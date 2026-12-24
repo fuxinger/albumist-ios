@@ -19,7 +19,7 @@ struct TextFailureTests {
         let cloud = Locked<Set<AssetID>>([]), quietAgain = Locked(false)
         let reads = Locked<[(id: AssetID, network: Bool)]>([])
         /// Before a picture is read: how often it was read before in this test.
-        let onRead = Locked<@Sendable (AssetID, Int) -> Void>({ _, _ in })
+        let onRead = Locked<@Sendable (AssetID, Int) async throws -> Void>({ _, _ in })
 
         func analyzeContent(_ asset: AssetSnapshot, request: ContentAnalysisRequest) async throws -> ContentAnalysis {
             ContentAnalysis(labels: [LabelScore("food", 0.7)], source: .localPreview)
@@ -30,7 +30,7 @@ struct TextFailureTests {
                 defer { reads.append((asset.id, allowNetwork)) }
                 return reads.count { $0.id == asset.id }
             }
-            onRead.withLock { $0 }(asset.id, before)
+            try await onRead.withLock { $0 }(asset.id, before)
             await Task.yield()
             if before > 0, quietAgain.withLock({ $0 }) { throw PhotosNotResponding(lane: .read, what: "image", notSent: false) }
             if cloud.withLock({ $0.contains(asset.id) }) { throw AnalysisError.unreadable }
@@ -46,8 +46,9 @@ struct TextFailureTests {
         let clock = Locked(Fixture.date("2026-07-01 12:00"))
         var photos: [AssetID] = [], screenshots: [AssetID] = []
 
-        /// A photo a day at home in June and a screenshot a day in May.
-        init(photos: Int = 12, screenshots: Int = 12, network: Bool = false) throws {
+        /// A photo a day at home in June and a screenshot a day in May. `lanes`: how many are read side by side. With one they come back
+        /// in their order; with two a good one can come back after the bad one behind it, and then says itself that Vision still reads.
+        init(photos: Int = 12, screenshots: Int = 12, network: Bool = false, lanes: Int = 2) throws {
             var lib = LibraryBuilder(), settings = OrganizationSettings()
             for day in 0..<photos {
                 self.photos.append(lib.photo(at: Fixture.date("2026-06-01 12:00").addingTimeInterval(Double(day) * 86_400), Fixture.Places.munichHome))
@@ -57,7 +58,8 @@ struct TextFailureTests {
             (store, reader) = (try AlbumistStore(url: nil), InMemoryLibraryReader(assets: lib.assets))
             pipeline = AnalysisPipeline(
                 store: store, reader: reader, analyzer: text, geocoder: FakeGeocoder(), map: AnalysisReliabilityTests.map,
-                conditions: FakeConditions(), settings: settings, calendar: Fixture.calendar, now: { [clock] in clock.withLock { $0 } })
+                conditions: FakeConditions(), settings: settings, calendar: Fixture.calendar, textLanes: lanes,
+                now: { [clock] in clock.withLock { $0 } })
         }
 
         static func screenshot(_ day: Int, in lib: inout LibraryBuilder) -> AssetID {
@@ -161,10 +163,17 @@ struct TextFailureTests {
 
     /// A Pause while it is asked whether Vision still reads is a Pause: nothing is counted, and the next run goes on.
     @Test(.timeLimit(.minutes(5))) func aPauseDuringTheQuestion() async throws {
-        let w = try World(), control = AnalysisRunControl(), bad = w.screenshots.suffix(5)
+        let w = try World(lanes: 1), control = AnalysisRunControl(), bad = w.screenshots.suffix(5)
         w.breaks(bad)
-        // Only the question reads a picture a second time.
-        w.text.onRead.withLock { $0 = { _, before in if before > 0 { control.pause() } } }
+        // Only the question reads a picture a second time. The answer does not come before the Pause is seen: a read that has just
+        // succeeded is an answer, and what failed is then counted, Pause or not.
+        w.text.onRead.withLock {
+            $0 = { _, before in
+                guard before > 0 else { return }
+                control.pause()
+                try await Task.sleep(for: .seconds(3_600))
+            }
+        }
         let report = try await w.pipeline.run(control: control)
         #expect(control.isPaused && report.pausedBecause == .userPaused && !report.analyzerUnavailable)
         #expect(try await w.texts().values.allSatisfy { $0.retries == nil })
@@ -176,7 +185,7 @@ struct TextFailureTests {
     /// just wait for the next run.
     @Test(arguments: [(5, true), (2, false)])
     func photosDoesNotAnswerTheQuestion(_ count: Int, ends: Bool) async throws {
-        let w = try World()
+        let w = try World(lanes: 1)
         w.breaks(w.screenshots.suffix(count))
         w.text.quietAgain.withLock { $0 = true }
         if ends {
@@ -185,6 +194,29 @@ struct TextFailureTests {
             #expect(try await w.pipeline.run().isComplete)
         }
         #expect(try await w.texts().count == 12 - count)
+        w.text.quietAgain.withLock { $0 = false }
+        #expect(try await w.pipeline.run().isComplete)
+        #expect(try await w.texts().count == 12)
+    }
+
+    /// Two are read side by side, and the last good one comes back after the first of the five bad ones. It says that Vision reads: that
+    /// bad one is counted, only four are left in a row, and nobody is asked before the end. The run is complete, and none is lost.
+    @Test(.timeLimit(.minutes(10))) func aGoodPictureThatComesBackLateIsTheAnswer() async throws {
+        let w = try World(lanes: 2), bad = w.screenshots.suffix(5), good = w.screenshots[6]
+        w.breaks(bad)
+        w.text.quietAgain.withLock { $0 = true }
+        // The good one comes back once the first bad one has, which makes room for the second; the second only after the good one,
+        // which makes room for the third.
+        let backAfter = [good: w.screenshots[8], w.screenshots[8]: w.screenshots[9]], text = w.text
+        text.onRead.withLock {
+            $0 = { id, _ in
+                guard let other = backAfter[id] else { return }
+                while text.count(other) == 0 { try await Task.sleep(for: .milliseconds(1)) }
+            }
+        }
+        #expect(try await w.pipeline.run().isComplete)
+        let texts = try await w.texts()
+        #expect(texts.count == 8 && texts[w.screenshots[7]]?.retries == 1)
         w.text.quietAgain.withLock { $0 = false }
         #expect(try await w.pipeline.run().isComplete)
         #expect(try await w.texts().count == 12)

@@ -7,7 +7,7 @@ import AlbumistCore
 @Suite("Threads of its own")
 struct OwnThreadsTests {
     /// Not how long it took: every thread is held until a task has run in the pool; if they were the pool's, nobody would let go.
-    @Test("Tasks and their child tasks that hold more threads than the device has cores leave Swift's shared pool free", .timeLimit(.minutes(5)))
+    @Test("Tasks and their child tasks that hold more threads than the device has cores leave Swift's shared pool free", .timeLimit(.minutes(10)))
     func thePoolStaysFree() async {
         let many = ProcessInfo.processInfo.activeProcessorCount * 2
         let letGo = DispatchSemaphore(value: 0)
@@ -33,6 +33,12 @@ struct OwnThreadsTests {
         #expect(await work.value, "a thread was held until the time ran out: the pool had none left to let it go")
     }
 
-    /// False when nobody let go in time.
-    private static func hold(until letGo: DispatchSemaphore) -> Bool { letGo.wait(timeout: .now() + 30) == .success }
+    /// False when nobody let go in time. Five minutes, only the way out should the pool be held: beside the whole suite a task waits for
+    /// a thread of the pool as long as the tests before it work, up to 70 s (measured 24.12.2026), and the 30 s this had ran out. The
+    /// first whose time runs out lets the next one go, so that they do not run out one after the other.
+    private static func hold(until letGo: DispatchSemaphore) -> Bool {
+        let inTime = letGo.wait(timeout: .now() + 300) == .success
+        if !inTime { letGo.signal() }
+        return inTime
+    }
 }

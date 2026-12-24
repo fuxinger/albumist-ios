@@ -90,14 +90,15 @@ struct SecondLookHeldUpTests {
         let first = try await w.pipeline.run(control: control) { progress in if progress.stage == .text { shown.withLock { $0.append(progress) } } }
         #expect(first.pausedBecause == .userPaused && !first.completedStages.contains(.text))
         let kept = try await w.texts().values.count { $0.nothingOnIt == true }
-        #expect(kept == 30)
+        // Two look side by side: the thirtieth may still be looking when the next one brings the Pause, and is then given up too.
+        #expect((29...30).contains(kept))
         w.eyes.onLook.withLock { $0 = { _ in } }
         #expect(try await w.pipeline.run { progress in if progress.stage == .text { shown.withLock { $0.append(progress) } } }.isComplete)
         let numbers = shown.withLock { $0 }
         #expect(numbers.allSatisfy { $0.total == 65 } && numbers.map(\.completed) == numbers.map(\.completed).sorted(), "\(numbers.map(\.completed))")
         #expect(numbers.first?.completed == 5 && numbers.last?.completed == 65)
         #expect(try await w.state("good") == .shows)
-        #expect(w.looked().count == 60 + started.withLock { $0 } - 30, "a photo was looked at again")
+        #expect(w.looked().count == 60 + started.withLock { $0 } - kept, "a photo was looked at again")
     }
 
     /// Stopped by the system (the background time is over), not by a Pause.

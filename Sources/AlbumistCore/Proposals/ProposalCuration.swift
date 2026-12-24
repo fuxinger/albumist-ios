@@ -100,11 +100,6 @@ extension ProposalEngine {
     /// Two suggestions are the same album when each holds at least this share of the other.
     static let sameAlbumShare = 0.9
 
-    func curated(_ proposals: [AlbumProposal], profile: LibraryProfile) -> [AlbumProposal] {
-        var standIns: [StandIn] = [], insideTrips: [AlbumProposal] = []
-        return curated(proposals, home: HomeContext(profile: profile), standIns: &standIns, insideTrips: &insideTrips)
-    }
-
     /// - Parameters:
     ///   - home: which countries, regions and towns are home at some time (rule 1).
     ///   - standIns: gets, for every suggestion left out under rule 2 or 3, the suggestion that

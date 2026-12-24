@@ -17,7 +17,6 @@ enum Theme {
     enum Radius {
         static let card: CGFloat = 20
         static let tile: CGFloat = 10
-        static let button: CGFloat = 16
         /// A `PhotoCard` across the page and one of two side by side (the drafts' 26 and 22 pt:
         /// the smaller card, the smaller corner).
         static let largeCard: CGFloat = 26
@@ -503,21 +502,6 @@ struct IconTile: View {
             .frame(width: side, height: side)
             .background(tint.opacity(0.14), in: RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
             .accessibilityHidden(true)
-    }
-}
-
-/// Capsule label for statuses ("Neu", "Album da", "Unsicher").
-struct StatusBadge: View {
-    var text: LocalizedStringKey
-    var tint: Color = Theme.accent
-
-    var body: some View {
-        Text(text)
-            .font(.caption.weight(.semibold))
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .foregroundStyle(tint)
-            .background(tint.opacity(0.12), in: Capsule())
     }
 }
 

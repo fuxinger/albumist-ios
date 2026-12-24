@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. „Nochmal“ am Ende eines Reise-Films spielt wieder alles, mit dem ganzen Album (E30-147, Fuchs: „Wie spiele ich nochmal das
+  volle Reise Video“). Bisher kam ab dem zweiten Mal immer die kurze Fassung. „Film abspielen“ beginnt bei einer schon gesehenen
+  Reise weiter kurz.
 - 23.12. Fotos leuchten, wie du sie aufgenommen hast (HDR; A194, E30-140, Fuchs: „Warum nicht alles?“): Sonne, Lichter und Schnee
   sind heller als das Weiß der App. Voll in der Foto-Ansicht, beim langen Drücken und auf dem Titelbild einer Reise, gedämpft auf
   der großen Reisekarte, auf Karten und Kacheln und in Rastern, wie Apple es für mehrere Fotos nebeneinander vorsieht. Das Foto
@@ -16,6 +19,9 @@
   „Deine Reisen“ und im Reisepass in der Zeile darunter („Oktober 2024 · 5 Tage · 16 Fotos“). Jede Karte hat eine Zeile für den
   Namen und eine darunter, alle auf einer Linie. „1 Ort“ entfällt. Das Album in Fotos behält seinen vollen Namen, selbst
   vergebene Namen bleiben, wie sie sind, und VoiceOver liest beides.
+- 23.12. Aufgeräumt (A179, Fuchs: „Passt“ zur Liste): Teile, die nichts mehr benutzte, sind weg, darunter die alte Vorstufe von
+  „Reise abspielen“, die alte Länderzählung neben der neuen, Reste im Film und 53 Texte. An der App ändert sich nichts. Die
+  Regeln der alten Länderzählung prüfen die Tests jetzt an der Zählung, die die App benutzt.
 - 23.12. Weltkugel (A196, E30-133, Fuchs: „Wenn man unten auf das Album klickt sollte es sich nach oben ausklappen. Die Erde kann man
   mit zwei Finger nicht drehen“): Ein Tipp auf die Karte einer Reise klappt sie nach oben auf, mit „Film abspielen“, ihren Orten und
   allen Fotos; ein Ort zeigt nur seine Fotos. Die Erde bleibt darüber zu sehen und lässt sich weiter drehen, ein Tipp auf ein
@@ -781,14 +787,12 @@
   von zu Hause“ statt „1354“ neben „82 von 1.176“ (Übersicht, Prüfbericht, Vorschläge und ihre
   Begründungen, Mediathek, Belege, Suche, Länder, Reise-Werkstatt, Siri). „1 Foto“ bleibt Einzahl;
   die Suche sagt auf Englisch „1 result“ statt „1 results“.
-<!-- rename:keep-begin: the rename names the old spelling -->
 - 20.11.: Arbeitsname Sortly → Albumist auch im Code: Paket und Module (`AlbumistKit`, `AlbumistCore` …), Ordner
   `App/Albumist*`, Xcode-Ziele und Schemata, Typ- und Testnamen, Start-Schalter der UI-Tests, Skripte und
   Dokumente (`tools/rename_albumist.py --apply`). Sichtbarer Name und Bundle-IDs waren schon richtig. Die Datenbank
   zieht beim ersten Start einmal von `sortly.sqlite` nach `albumist.sqlite` um (mit `-wal`/`-shm`, Rückweg bei
   einem Fehler); die gespeicherten Schlüssel der Albumist-Alben (`addedBySortly`, `createdBySortly`) bleiben.
   Der Name des Repositorys und die Adresse der Webseite folgen nach der Umbenennung auf GitHub.
-<!-- rename:keep-end -->
 - 20.11.: Große Mediatheken: Weniger Rechnungen über alle Fotos auf dem Haupt-Strang, wenn ein Bildschirm sie
   braucht (Fable P4-09). Die Fotodaten nach Kennung (Foto-Ansicht, Treffer der Suche) entstehen beim Auffrischen der
   Übersicht abseits des Haupt-Strangs und kommen mit den Fotodaten; sie sind keine zweite Kopie aller Fotodaten

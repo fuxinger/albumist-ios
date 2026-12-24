@@ -34,12 +34,11 @@ enum PhotoFileLight {
         guard photo.contentHeadroom > 1 else { return .ordinary }
         let whole = PixelSize(width: photo.extent.width, height: photo.extent.height), size = PhotoLight.drawnSize(of: whole, at: target, fills: fills)
         guard size.width >= 1, let colors = CGColorSpace(name: CGColorSpace.itur_2100_PQ) else { return .unread }
-        // Past its own edge the photo goes on, so making it smaller mixes no black into its border.
-        let small = photo.clampedToExtent()
-            .transformed(by: CGAffineTransform(scaleX: size.width / whole.width, y: size.height / whole.height), highQualityDownsample: true)
-        let context = CIContext(options: [.workingFormat: CIFormat.RGBAh, .cacheIntermediates: false])
-        let area = CGRect(x: 0, y: 0, width: size.width, height: size.height)
-        return context.createCGImage(small, from: area, format: .RGB10, colorSpace: colors).map { .picture(UIImage(cgImage: $0)) } ?? .unread
+        let small = photo.transformed(by: CGAffineTransform(scaleX: size.width / whole.width, y: size.height / whole.height), highQualityDownsample: true)
+        let area = CGRect(origin: small.extent.origin, size: CGSize(width: size.width, height: size.height))
+        let drawn = CIContext(options: [.workingFormat: CIFormat.RGBAh, .cacheIntermediates: false])
+            .createCGImage(small, from: area, format: .RGB10, colorSpace: colors)
+        return drawn.map { .picture(UIImage(cgImage: $0)) } ?? .unread
     }
 
     private static func file(of asset: ThumbnailRequest.Asset) async -> Data? {

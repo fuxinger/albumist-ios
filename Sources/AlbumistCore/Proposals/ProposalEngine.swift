@@ -304,12 +304,6 @@ public struct ProposalEngine: Sendable {
         settings.trips.template == .tripDateRange ? .tripDefault : settings.trips.template
     }
 
-    func tripProposals(_ trips: [Trip], facts: [AssetFacts], profile: LibraryProfile = LibraryProfile()) -> [AlbumProposal] {
-        var routineVisits: [StandIn] = []
-        return tripProposals(trips, facts: facts, profile: profile, home: HomeContext(profile: profile),
-                             leftOut: LeftOut(forwarded: AnalysisSnapshot.forwarded(in: facts)), routineVisits: &routineVisits)
-    }
-
     /// - Parameters:
     ///   - home: whether a region or country is home at the trip's date (no trip is named after it).
     ///   - leftOut: what "Vielleicht passend" does not offer; of it the photos the user excluded or ignored do not count for a trip's
@@ -1310,47 +1304,6 @@ public struct ProposalEngine: Sendable {
                 isSensitive: true,
                 requiresUserName: group.confirmedName == nil
             )
-        }
-    }
-}
-
-/// Figures for the result overview (prompt §7, Schritt 4).
-public struct AreaOverview: Hashable, Sendable, Identifiable {
-    public var area: OrganizationArea
-    public var proposalCount: Int
-    public var distinctAssets: Int
-    public var existingMatches: Int
-    public var newAlbumsNeeded: Int
-    public var extendable: Int
-    public var uncertain: Int
-    public var id: OrganizationArea { area }
-
-    public static func make(proposals: [AlbumProposal], matches: [AlbumistID: MatchResult]) -> [AreaOverview] {
-        var byArea: [OrganizationArea: [AlbumProposal]] = [:]
-        for p in proposals { byArea[p.kind.area, default: []].append(p) }
-        let matcher = AlbumMatcher()
-        return OrganizationArea.allCases.compactMap { area in
-            guard let ps = byArea[area] else { return nil }
-            var assets = Set<AssetID>()
-            var existing = 0, new = 0, extendable = 0, uncertain = 0
-            for p in ps {
-                assets.formUnion(p.assetIDs)
-                let status = matches[p.id]?.status
-                // "In deinen Alben" only where the photos count as sorted (`sortingAlbums`).
-                let sorted = !matcher.sortingAlbums(matches[p.id], kind: p.kind, title: p.title).isEmpty
-                switch status {
-                case .alreadyComplete: existing += 1
-                case .multipleMatches: if sorted { existing += 1 }
-                case .extendable: existing += 1; extendable += 1
-                // A possible match gets an album of its own (review 16.11.).
-                case .possibleMatch, .newAlbumRequired, .nameConflict, .notEditable, .none: new += 1
-                case .ambiguous: break
-                }
-                // One count per suggestion, whatever makes it uncertain.
-                if status == .ambiguous || p.reliability < .likely || p.requiresUserName { uncertain += 1 }
-            }
-            return AreaOverview(area: area, proposalCount: ps.count, distinctAssets: assets.count, existingMatches: existing,
-                                newAlbumsNeeded: new, extendable: extendable, uncertain: uncertain)
         }
     }
 }

@@ -167,7 +167,8 @@ struct FilmSwitchSourceTests {
         #expect(player.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete,"))
         let show = try #require(AppSource.body(of: "private func show(_ frame: FilmFrame, screenTime: Double?)", in: player))
         #expect(show.contains("if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }"))
-        #expect(show.contains("if newFilm { measureMemory() }"))
+        let gauge = try Self.code(Self.film + "FilmGauge.swift"), note = try #require(AppSource.body(of: "func noteForReport()", in: gauge))
+        #expect(player.contains("noteForReport()") && note.contains("guard newFilm else { return }"))
         for part in ["lineup.update(", "showLines(", "paperGlide.route(", "speakJump(", "speakLeg(", "showPostcard(", "showApproach("] {
             #expect(!show.contains(part), "\(part)")
         }
@@ -181,7 +182,8 @@ struct FilmSwitchSourceTests {
         #expect(made.contains("newFilm=asked==.journeyifasked==.journey{measurement.edition=flight.editionmeasurement.mapLook=mapLook}"))
         #expect(!made.contains("measurement.edition=asked"))
         let record = Self.squeezed(player)
-        #expect(record.contains("ifnewFilm{measurement.pairs=flight.pairs.countmeasurement.pairsShown=pairShows.values.filter{$0}.count}"))
+        #expect(record.contains("ifnewFilm{measurement.pairs=flight.pairs.count"
+            + "measurement.pairsShown=pairShows.values.filter{$0}.countmeasurement.take(gauge.memory,gauge.work.measured)}"))
     }
 
     /// The pictures of a flight's ground are made to fit beside each other once the whole flight is there, and the film sets off

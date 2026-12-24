@@ -190,13 +190,6 @@ extension FilmPlayer {
         UIAccessibility.post(notification: .announcement, argument: legWords[line.from])
     }
 
-    func measureMemory() {
-        let now = playback.time
-        guard now - memoryMeasured >= 0.5 || now < memoryMeasured else { return }
-        memoryMeasured = now
-        if let megabytes = FilmMemory.megabytes() { measurement.memoryPeak = max(measurement.memoryPeak ?? 0, megabytes) }
-    }
-
     func paired(_ photo: FilmPhoto?, _ second: FilmSecondPhoto?) -> (FilmPhoto?, FilmSecondPhoto?) {
         guard var photo, let pair = flight.visits.indices.contains(photo.stop) ? flight.visits[photo.stop].pair : nil else {
             return (photo, nil)

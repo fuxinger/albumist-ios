@@ -2,6 +2,12 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Reise-Film, Speicher und Bildrate (Z550 bis Z552, Diagnose von Build 117: 2.109 MB bei neun Orten, 1.187 bei drei; 35 statt 60
+  Bilder je Sekunde): Die Kartenbilder der Flüge warten auf dem Speicherplatz statt im Arbeitsspeicher, höchstens sieben liegen darin,
+  egal wie lang die Reise ist. Lässt iOS wenig übrig, gehen vor dem Film die Bilder der Weltkugel und der Listen darunter. Beim zweiten
+  Ansehen sind die Kartenbilder noch da. Der Diagnosebericht sagt jetzt, wohin der Speicher geht (vor dem Film, nach jedem Ort, am
+  höchsten Punkt je Teil) und was die Bilder aufhält (Karte, Flug, Fotos, Schwenk). Der Foto-Schwenk wird nur dann etwas gröber
+  gezeichnet, wenn ein iPhone mit ihm gemessen nicht nachkommt, und wieder ganz fein, wenn das nichts bringt.
 - 24.12. Der Reise-Film hat Ton (A208, E30-146, Fuchs: „Ja für resevideo“): leise Musik von Josh Woodward und Geräusche, die zum Bild
   passen: Blättern und Abheben im Album, der Flug, Fotos, die hingelegt werden, die Tauben am Schluss. An jedem Ort klingt zuerst
   das eigene Video oder Live Photo von dort, wenn es auf dem iPhone liegt und niemand darin spricht, sonst etwas Typisches (Meer,

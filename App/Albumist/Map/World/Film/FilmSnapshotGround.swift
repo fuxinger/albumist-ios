@@ -106,14 +106,16 @@ enum FilmLookAroundProbe {
 
 /// The pictures of the ground for the film's flights (`TripFlight.groundShots`), taken by Apple's `MKMapSnapshotter` in the
 /// background from the title card on, in the order the film needs them (`FilmFlightGroundView` shows them). Kept small
-/// (JPEG) and unpacked only shortly before their flight; kept for „Nochmal“ (one trip, `M3c`), gone on close and on
-/// `MemoryPressure`.
+/// (JPEG, on the iPhone's storage: `BytesAside`) and unpacked only shortly before their flight; kept for „Nochmal“ and the next time (one
+/// trip, `M3c`), gone with another trip's film and on `MemoryPressure`.
 @MainActor
 final class FilmSnapshotGround {
     static let shared = FilmSnapshotGround()
 
     struct Picture: Sendable {
         let data: Data
+        /// It lies on the iPhone's storage (`BytesAside`), so it takes no memory.
+        var isAside = false
         /// How much larger than the film's lens says Apple took it, and how far beside its middle, points.
         var zoom: Double
         var beside: CGVector
@@ -174,13 +176,22 @@ final class FilmSnapshotGround {
         running.values.forEach { $0.cancel() }
         running = [:]
         shots = []
-        pictures = [:]
-        images = [:]
-        unveiled = [:]
+        (pictures, images, unveiled) = ([:], [:], [:])
         ready = []
         asked = [:]
         unpacking = []
         spent = 0
+        forget()
+    }
+
+    /// The film is closed. Its pictures take no memory where they wait, so they stay for the next time: the same trip's film sets off at once
+    /// then, where it stood in its clouds for up to 8 s after the short album (Z551).
+    func rest() {
+        guard !pictures.isEmpty, pictures.values.allSatisfy(\.isAside) else { return clear() }
+        round += 1
+        running.values.forEach { $0.cancel() }
+        running = [:]
+        (images, unveiled, ready, unpacking) = ([:], [:], [], [])
         forget()
     }
 
@@ -331,7 +342,8 @@ final class FilmSnapshotGround {
         }
         guard let data = (image.map { UIImage(cgImage: $0) } ?? snapshot.image).jpegData(compressionQuality: 0.9) else { return nil }
         let lens = shot.lens, width = Int(lens.width), height = Int(lens.height)
-        var own = Picture(data: data, zoom: 1, beside: .zero)
+        let aside = BytesAside.put(data)
+        var own = Picture(data: aside ?? data, isAside: aside != nil, zoom: 1, beside: .zero)
         if let points = (image ?? whole).flatMap({ FilmSoftPicture.points($0, width: width, height: height) }) {
             own.small = FilmGroundTone.Small(bytes: points, wide: width, tall: height)
             own.veil = drawn ? nil : FilmGroundVeil.layer(over: points, width: width, height: height, metres: FilmGroundVeil.metres(shot))
@@ -349,51 +361,5 @@ final class FilmSnapshotGround {
         own.zoom = zoom
         own.beside = beside
         return own
-    }
-}
-
-/// Retains at most ONE warm `MKMapView` strictly across „Nochmal“ replays (`forReplay == true`) and purges immediately
-/// on film close or iOS `MemoryPressure` (`M3a`, `M3b`, `O8`, `K4`).
-@MainActor
-final class FilmWarmMapPool {
-    static let shared = FilmWarmMapPool()
-
-    private var warmView: MKMapView?
-
-    private init() {
-        MemoryPressure.shared.register("filmWarmMap", owner: self) { $0.purge() }
-    }
-
-    func acquire(size: CGSize) -> MKMapView {
-        if let view = warmView {
-            warmView = nil
-            view.frame = CGRect(origin: .zero, size: size)
-            view.overrideUserInterfaceStyle = .unspecified
-            return view
-        }
-        return MKMapView(frame: CGRect(origin: .zero, size: size))
-    }
-
-    func release(_ view: MKMapView, owner: any MKMapViewDelegate, forReplay: Bool) {
-        if view.delegate === owner || view.delegate == nil {
-            view.delegate = nil
-            view.removeOverlays(view.overlays)
-            view.removeAnnotations(view.annotations)
-            view.overrideUserInterfaceStyle = .unspecified
-        }
-        if forReplay {
-            warmView = view
-        } else if warmView === view || !forReplay {
-            warmView = nil
-        }
-    }
-
-    func purge() {
-        warmView?.delegate = nil
-        if let warmView {
-            warmView.removeOverlays(warmView.overlays)
-            warmView.removeAnnotations(warmView.annotations)
-        }
-        warmView = nil
     }
 }

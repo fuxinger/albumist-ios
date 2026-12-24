@@ -92,7 +92,7 @@ final class FilmGroundPatches {
             answer.wait(continuation)
             snapshotter.start(with: .global(qos: .userInitiated)) { snapshot, _ in
                 let square = snapshot?.image.cgImage.flatMap { $0.cropping(to: CGRect(x: 0, y: 0, width: $0.width, height: $0.width)) }
-                answer.give(square.flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.9) })
+                answer.give(square.flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.9) }.map { BytesAside.put($0) ?? $0 })
             }
             Task { @MainActor in
                 try? await Task.sleep(for: FilmSnapshotGround.timeLimit)

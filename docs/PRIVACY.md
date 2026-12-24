@@ -96,6 +96,9 @@ A197, E30-145), damit die Kachel beim nächsten Start sofort da ist: ein Bild de
 Reisen, ihre Orte und die Mitte des Heimatlandes, nie das Zuhause selbst und kein Foto; nach einer neuen Reise bis zu ihrer Drehung
 auch das Bild davor. Die Dateien haben denselben Dateischutz wie die
 Datenbank, sind kein Teil eines Backups, und „Analyse neu aufbauen“ löscht sie.
+Apples Kartenbilder für die Flüge eines Reise-Films warten auf dem Speicherplatz des iPhones statt im Arbeitsspeicher (24.12.2026): kein Foto,
+in Dateien, die schon beim Anlegen ihren Namen verlieren. Sie bleiben für das nächste Ansehen und sind weg, sobald der Film einer anderen
+Reise beginnt oder Albumist beendet wird; in ein Backup kommen sie nie.
 Die verbrauchten Gratis-Alben (je Album seine Kennung in Fotos und die Kennungen der Pläne, die es angelegt
 oder ergänzt haben; aus älteren Versionen je Plan eine Kennung und eine Zahl) und die gespielten Gratis-Filme
 (je Reise ein Prüfwert ihrer Kennung, bis zu 8 Prüfwerte von Foto-Kennungen und die Marke des iPhones, auf dem

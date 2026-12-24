@@ -24,6 +24,8 @@ struct TripFlightView: View {
     @State private var clock = FilmWatchClock()
     @State private var watched = false
     @State private var closing = false
+    /// The app's memory before anything of the film was there.
+    @State private var before: FilmMemoryMeasurement.Reading?
     @State private var holdingInspect = false
     @State private var screenTop: CGFloat = 0
     @State private var titlesTop: CGFloat?
@@ -134,6 +136,7 @@ struct TripFlightView: View {
     private func prepare() async {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
         await request.stage?.stood()
+        if before == nil { before = FilmMemory.reading() }
         let titleSince = CACurrentMediaTime()
         openAlbum()
         let resolved = request.resolvedProfile(reduceMotion: reduceMotion)
@@ -197,6 +200,7 @@ struct TripFlightView: View {
             pictures.stopAll()
             return
         }
+        FilmGauge.makeRoom()
         let made = FilmPlayer(title: request.title, when: request.when, facts: flight.counted(request.facts), flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
                               postcardWords: journey ? request.postcardWords(flight) : [], postcardLines: postcards, pictures: pictures, size: size,
@@ -205,6 +209,7 @@ struct TripFlightView: View {
         made.log = log
         made.onFrame = onFrame
         #endif
+        made.gauge.opened(before)
         made.map.tonesLine = tonesLine
         made.map.relief = FilmReliefMarkers(flight, shots: shots)
         made.map.relief?.put(on: made.map.view)
@@ -299,7 +304,7 @@ extension TripFlightView {
         player?.stop()
         album.close()
         FilmWarmMapPool.shared.purge()
-        FilmSnapshotGround.shared.clear()
+        FilmSnapshotGround.shared.rest()
         onClose()
     }
 }

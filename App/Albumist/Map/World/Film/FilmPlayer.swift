@@ -102,9 +102,9 @@ final class FilmPlayer {
     @ObservationIgnored var showcases: [Int: FilmShowcaseStage] = [:]
     /// ... and whether its first photo swings there (`decideSwing`).
     @ObservationIgnored var swingShows: [Int: Bool] = [:]
-    @ObservationIgnored lazy var swingRenderer = FilmSwingRenderer()
-    /// When the memory was last measured (`FilmMemory`).
-    @ObservationIgnored var memoryMeasured = -1.0
+    @ObservationIgnored lazy var swingRenderer = FilmSwingRenderer(gauge: gauge)
+    /// The memory and the work it takes, for the report.
+    @ObservationIgnored let gauge = FilmGauge()
     /// The switch asked for the new film (E30-42): only then the report counts its pairs and the memory.
     @ObservationIgnored let newFilm: Bool
     @ObservationIgnored var coldPhotoSince: Double?
@@ -184,6 +184,7 @@ final class FilmPlayer {
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         link.add(to: .main, forMode: .common)
         self.link = link
+        if newFilm { gauge.start() }
     }
 
     /// Stands still; `now` is when it was asked to, before the film was ready (`TripFlightView`).
@@ -192,6 +193,7 @@ final class FilmPlayer {
         isRunning = false
         playback.pause(at: now)
         measurement.paused()
+        gauge.paused()
         link?.isPaused = true
         book?.pause()
     }
@@ -219,6 +221,7 @@ final class FilmPlayer {
 
     func tick(_ link: CADisplayLink) {
         let screen = link.targetTimestamp
+        gauge.frame(at: screen, period: link.targetTimestamp - link.timestamp, scale: Double(map.view.traitCollection.displayScale))
         #if DEBUG
         let now = proofTime(screen)
         #else
@@ -252,6 +255,7 @@ final class FilmPlayer {
         }
         show(frame, screenTime: now)
         sayGoodbye()
+        noteForReport()
         #if DEBUG
         // While the album covers the map, the recording's clock is the album's (`TripFlightView.openBook`).
         if book?.isAtCut ?? true { onFrame?(playback.time) }
@@ -279,12 +283,14 @@ final class FilmPlayer {
     private func record() {
         guard !recorded else { return }
         recorded = true
+        gauge.stop()
         measurement.take(playback)
         measurement.photosAsked = pictures.asked
         measurement.photosSharp = pictures.sharp
         if newFilm {
             measurement.pairs = flight.pairs.count
             measurement.pairsShown = pairShows.values.filter { $0 }.count
+            measurement.take(gauge.memory, gauge.work.measured)
         }
         if let book {
             var line = book.measurement
@@ -304,17 +310,6 @@ final class FilmPlayer {
                     notes.growing, notes.missing, notes.underMarker, notes.slowest, map.largestLiftStep, map.misreadLifts))
         for line in measurement.lines { log?("FILM_REPORT \(line)") }
         #endif
-    }
-
-    /// The iPhone's warmth in the report's words (`ProcessInfo.ThermalState`).
-    private static func warmth() -> String {
-        switch ProcessInfo.processInfo.thermalState {
-        case .nominal: "nominal"
-        case .fair: "fair"
-        case .serious: "serious"
-        case .critical: "critical"
-        @unknown default: "unknown"
-        }
     }
 }
 
@@ -339,7 +334,6 @@ extension FilmPlayer {
         let nextParallax = flight.photoParallax(at: playback.time, photo: first)
         if motion.parallax != nextParallax { motion.parallax = nextParallax }
         updateHighlightMontage(first)
-        if newFilm { measureMemory() }
         keepPictures()
         announce(frame.photo)
         let waits = screenTime.map { playback.waitsUnderTitle(at: $0) > Self.titleWaitShown } ?? false

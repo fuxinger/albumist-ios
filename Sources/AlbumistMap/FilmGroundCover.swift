@@ -153,11 +153,16 @@ public struct FilmGroundCover: Sendable {
 
     /// The shots whose pictures lie unpacked at the film's `time`: those that show now and within `unpacksAhead`. Unpacked, one
     /// is 12 MB and more on an iPhone (recording of 22.12.2026: 760 MB with five seconds of them ahead, 362 MB without any).
+    /// Never more than `mostUnpacked`, however long the trip: the nearest in time.
     public static func needed(_ shots: [FilmGroundShot], at time: Double) -> Set<Int> {
-        Set(shots.indices.filter { index in
-            shots[index].fadesFrom - unpacksAhead <= time && time <= shots[index].until + 1.5 * fade
-        })
+        let near = shots.indices.filter { shots[$0].fadesFrom - unpacksAhead <= time && time <= shots[$0].until + 1.5 * fade }
+        guard near.count > mostUnpacked else { return Set(near) }
+        func away(_ index: Int) -> Double { max(shots[index].fadesFrom - time, time - shots[index].until, 0) }
+        return Set(near.sorted { (away($0), -$0) < (away($1), -$1) }.prefix(mostUnpacked))
     }
+
+    /// The most pictures unpacked at once; no film has needed more (`FilmAnywhereTests`).
+    public static let mostUnpacked = 7
 
     /// Unpacking takes a few hundredths of a second; a second and a half ahead held a third more pictures.
     public static let unpacksAhead = 0.6

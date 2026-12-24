@@ -80,6 +80,8 @@ public struct FilmTimeline: Sendable {
     public struct Wait: Hashable, Sendable {
         public var seconds: Double
         public var mapDrawn: Bool
+        /// So much of it while the album still lay over the map.
+        public var hidden = 0.0
     }
 
     /// The screen's time the title card appeared, if before the first frame (paused before it: when it went on).
@@ -97,6 +99,8 @@ public struct FilmTimeline: Sendable {
     private var waitingSince: Double?
     /// Paused while waiting: how long it had waited by then.
     private var waitedBeforePause: Double?
+    /// How long it had waited when the album was last over the map.
+    private var waitedHidden = 0.0
 
     /// `titleSince`: the screen's time the title card appeared, before the film's first frame (the film was worked
     /// out and its map built meanwhile).
@@ -183,9 +187,10 @@ public struct FilmTimeline: Sendable {
     /// The film stands at a reveal, `waited` seconds by now: it goes on with the next frame once the map is there or has had its time.
     private mutating func wait(_ waited: Double, mapDrawn: Bool, isHeld: Bool) {
         let over = isUnderTitle ? titleLeft <= 0 : waited >= Self.longestWait
+        if isHeld, isUnderTitle, !isLoaded { waitedHidden = waited }
         guard mapDrawn || over || (isLoaded && isUnderTitle) else { return }
         // What the film stands on for the album is no wait for the map.
-        if !isLoaded || !isUnderTitle { waits.append(Wait(seconds: waited, mapDrawn: mapDrawn)) }
+        if !isLoaded || !isUnderTitle { waits.append(Wait(seconds: waited, mapDrawn: mapDrawn, hidden: isUnderTitle ? waitedHidden : 0)) }
         if isUnderTitle { isLoaded = true }
         guard !(isHeld && isUnderTitle) else { return }
         waitingSince = nil

@@ -10,7 +10,7 @@ import AlbumistMap
 /// memory, only the last trip's.
 ///
 /// The tap waits at most `limit`, whatever Photos and Vision do (`AlikePhotos.inTime`): a photo without a print after `looking` is shown
-/// as before.
+/// as before. Everything up to the answer is on the main actor, so that the tap needs no thread of Swift's shared pool to go on.
 enum AlikePhotosFinder {
     static let limit: Duration = .seconds(1)
     /// So long for the prints; the rest is for comparing them.
@@ -23,9 +23,11 @@ enum AlikePhotosFinder {
         var prints: [AssetID: PhotoPrint] = [:]
     }
     private static let kept = LockedBox(Kept())
+    /// Vision holds the thread that calls it: off Swift's shared pool, which the film needs to start.
+    private static let threads = OwnThreads(label: "AlikePhotosFinder.prints")
 
     /// What the trip's film leaves out of `photos` (`WorldMapData.lookedPhotos`).
-    static func inFilm(_ trip: AlbumistID, geometry: TripGeometry, photos: TripPhotos) async -> AlikePhotos.Found {
+    @MainActor static func inFilm(_ trip: AlbumistID, geometry: TripGeometry, photos: TripPhotos) async -> AlikePhotos.Found {
         await measured(trip) { end in
             await photos.alikeInFilm(geometry: geometry, choices: FilmPictures.choices, prints: { await prints(of: $0, in: trip, until: end) },
                                      apart: apart)
@@ -33,20 +35,21 @@ enum AlikePhotosFinder {
     }
 
     /// What the story of these places leaves out, `nil`: of the whole trip.
-    static func inStory(_ trip: AlbumistID, places: [Int]?, photos: TripPhotos) async -> AlikePhotos.Found {
+    @MainActor static func inStory(_ trip: AlbumistID, places: [Int]?, photos: TripPhotos) async -> AlikePhotos.Found {
         await measured(trip) { end in
             await photos.alikeInStory(ofPlaces: places, taken: { photos.looks[$0]?.taken }, prints: { await prints(of: $0, in: trip, until: end) },
                                       apart: apart)
         }
     }
 
-    /// Off the main thread, with what it did for the diagnostic report.
-    private static func measured(_ trip: AlbumistID,
-                                 _ find: @escaping @Sendable (ContinuousClock.Instant) async -> AlikePhotos.Found) async -> AlikePhotos.Found {
+    /// The search off the main thread, with what it did for the diagnostic report; the report is written once the tap has gone on.
+    @MainActor private static func measured(_ trip: AlbumistID,
+                                            _ find: @escaping @Sendable (ContinuousClock.Instant) async -> AlikePhotos.Found) async -> AlikePhotos.Found {
         let start = ContinuousClock.now
         kept.update { if $0.trip != trip { $0 = Kept(trip: trip) } }
         let found = await AlikePhotos.inTime(limit) { await find(start + looking) }
-        WorldMapDiagnostics.store(alike: found, milliseconds: Int(((ContinuousClock.now - start) / .milliseconds(1)).rounded()))
+        let took = Int(((ContinuousClock.now - start) / .milliseconds(1)).rounded())
+        Task.detached(priority: .utility) { WorldMapDiagnostics.store(alike: found, milliseconds: took) }
         return found
     }
 
@@ -63,7 +66,7 @@ enum AlikePhotosFinder {
         let wanted = ids.filter { made[$0] == nil }
         guard !wanted.isEmpty, ContinuousClock.now < end else { return made }
         let (answers, answer) = AsyncStream.makeStream(of: (AssetID, PhotoPrint).self)
-        let work = Task.detached(priority: .userInitiated) {
+        let work = Task.detached(executorPreference: threads, priority: .userInitiated) {
             defer { answer.finish() }
             guard let photos = try? await PhotoKitLibrary.fetchAssets(wanted, what: "fetchAlikeAssets", lane: .thumbnail) else { return }
             await withTaskGroup(of: Void.self) { group in

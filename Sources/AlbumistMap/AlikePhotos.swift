@@ -1,3 +1,4 @@
+import Dispatch
 import Foundation
 import AlbumistCore
 
@@ -120,14 +121,19 @@ public enum AlikePhotos {
     }
 
     /// What `find` found, if it is there after `limit`; else that it was late. The tap goes on then, whatever holds up `find`: it is told to
-    /// stop after the tap went on and never waited for. (The first look into Vision after the app's start held up the wait inside it for
-    /// 2.2 to 2.5 s on the Mac, with every thread free beside it: Mac proofs 51508520759, 51533661469, 51539632737, Z537.)
-    public static func inTime(_ limit: Duration, _ find: @escaping @Sendable () async -> Found) async -> Found {
+    /// stop after the tap went on and never waited for.
+    ///
+    /// The wait needs its caller's actor (the main one) and threads of its own, never one of Swift's shared pool: Apple's Vision holds
+    /// those for up to two seconds when it loads for the first time (Mac proof 51550851381, Z537). A sleeping task wakes as late as that,
+    /// and a task that waits for an answer goes on over the pool, even back to the main thread; hence the timer and `waiting`.
+    nonisolated(nonsending) public static func inTime(_ limit: Duration, _ find: @escaping @Sendable () async -> Found) async -> Found {
         let answer = OneAnswer<Found, Task<Void, Never>>(fallback: .late) { $0.cancel() }
-        answer.limit(limit)
+        DispatchQueue(label: "AlikePhotos.limit", qos: .userInitiated).asyncAfter(deadline: .now() + limit / .seconds(1)) { answer.cancel() }
         answer.started(Task.detached(priority: .userInitiated) { answer.finish(await find()) })
-        return await withCheckedContinuation { _ = answer.begin($0) }
+        return await withTaskExecutorPreference(waiting) { await withCheckedContinuation { _ = answer.begin($0) } }
     }
+
+    private static let waiting = OwnThreads(label: "AlikePhotos.wait", oneAtATime: true)
 
     /// The pool's photos by the stretch of `within` they were taken in, the best first within each.
     private static func byMoment(_ pool: [AssetID], taken: (AssetID) -> Date?) -> [Int: [Dated]] {

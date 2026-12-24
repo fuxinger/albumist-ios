@@ -201,6 +201,27 @@ struct AlikePhotosTests {
         release.finish()
     }
 
+    /// Z537: as Vision does while it loads for the first time. The threads are held until the tap has gone on; if it needed one of them,
+    /// nobody would let go before the time runs out.
+    @Test("The tap goes on at the limit although every thread of Swift's shared pool is held", .timeLimit(.minutes(5))) @MainActor
+    func poolHeld() async {
+        let goesOn = Mutex(false), poolIsFree = Mutex(false)
+        for priority in [TaskPriority.userInitiated, .medium] {
+            for _ in 0..<(ProcessInfo.processInfo.activeProcessorCount * 2) {
+                Task.detached(priority: priority) {
+                    // Not asleep: Linux gives the pool another thread for one that sleeps.
+                    let end = ContinuousClock.now + .seconds(20)
+                    while !goesOn.withLock({ $0 }), ContinuousClock.now < end {}
+                }
+            }
+            Task.detached(priority: priority) { poolIsFree.withLock { $0 = true } }
+        }
+        let found = await AlikePhotos.inTime(.milliseconds(50)) { AlikePhotos.Found() }
+        #expect(!poolIsFree.withLock { $0 }, "the tap went on only when the pool had a thread again")
+        goesOn.withLock { $0 = true }
+        #expect(found.isLate)
+    }
+
     @Test("A trip of 50,000 photos at 300 places: the search itself in a fraction of a second")
     func longTripQuickly() async {
         let (geometry, photos) = FilmJourneyWorkTests.longTrip(places: 300, photos: 50_000, atOnePlace: 3_000)

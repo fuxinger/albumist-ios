@@ -39,15 +39,16 @@ struct AlikePhotosFinderTests {
         let all = saved.map(\.id)
         let photos = TripPhotos(all: all, byPlace: [all], preview: all, film: all, looks: looks)
 
-        // Beside the wait, only for the log: how long the main thread, a queue of its own and Swift's shared pool were held at most, and
-        // how long it takes to tell Vision to stop while it loads for the first time.
-        let main = Beat(on: .main), queue = Beat(on: DispatchQueue(label: "a180.beat", qos: .userInitiated)), pool = Beat(on: nil)
-        let picture = try #require(FilmProofTests.photo(named: "pienza")?.cgImage)
-        let beside = Task.detached { _ = try? await AlikePhotosFinder.request.perform(on: picture, orientation: .up) }
-        DispatchQueue(label: "a180.stop").asyncAfter(deadline: .now() + .milliseconds(800)) {
-            let telling = ContinuousClock.now
-            beside.cancel()
-            print("A180_STOP ms=\((ContinuousClock.now - telling) / .milliseconds(1))")
+        // Beside the first wait, only for the log: how long each thing the app needs was held at most while Vision loads for the first
+        // time (`back`: a task of the main actor goes on after waiting), and how long the report's line takes to be written then.
+        let main = Beat(.queue(.main)), queue = Beat(.queue(DispatchQueue(label: "a180.beat", qos: .userInitiated)))
+        let pool = Beat(.pool(.userInitiated)), low = Beat(.pool(.medium)), back = Beat(.mainActor)
+        for part in [0.3, 0.9] {
+            DispatchQueue(label: "a180.store").asyncAfter(deadline: .now() + part) {
+                let asked = ContinuousClock.now
+                WorldMapDiagnostics.store(alike: AlikePhotos.Found(), milliseconds: 0)
+                print("A180_STORE at=\(part) ms=\((ContinuousClock.now - asked) / .milliseconds(1))")
+            }
         }
         var waits: [Duration] = [], last = AlikePhotos.Found()
         let began = ContinuousClock.now
@@ -56,7 +57,12 @@ struct AlikePhotosFinderTests {
             let asked = ContinuousClock.now
             last = await AlikePhotosFinder.inStory(AlbumistID("a180-proof"), places: nil, photos: photos)
             waits.append(ContinuousClock.now - asked)
-            if waits.count == 1 { print("A180_HELD main=\(main.stop()) queue=\(queue.stop()) pool=\(pool.stop())") }
+            if waits.count == 1 {
+                // A second more: what Vision still does then would hold up the film's start.
+                try await Task.sleep(for: .seconds(1))
+                print("A180_HELD main=\(main.stop()) queue=\(queue.stop()) pool=\(pool.stop()) low=\(low.stop()) back=\(back.stop()) "
+                    + "priority=\(Task.currentPriority)")
+            }
             print("A180_WAIT \(last.line(milliseconds: Int(waits[waits.count - 1] / .milliseconds(1))))")
             if !last.isWhole { try await Task.sleep(for: .seconds(2)) }
         } while !last.isWhole && ContinuousClock.now - began < .seconds(120)
@@ -86,23 +92,34 @@ struct AlikePhotosFinderTests {
     }
 }
 
-/// Beats every ten milliseconds on a queue, or on Swift's shared pool, and knows its longest pause.
+/// Beats every ten milliseconds on a queue, on Swift's shared pool or in a task of the main actor, and knows its longest pause.
 private final class Beat: Sendable {
+    enum Place {
+        case queue(DispatchQueue), pool(TaskPriority), mainActor
+    }
     private struct Seen {
         var last = ContinuousClock.now, longest = Duration.zero, stopped = false
     }
     private let seen = LockedBox(Seen())
 
-    init(on queue: DispatchQueue?) {
-        if let queue {
-            next(on: queue)
-        } else {
-            Task.detached { [self] in
+    init(_ place: Place) {
+        switch place {
+        case .queue(let queue): next(on: queue)
+        case .pool(let priority): Task.detached(priority: priority) { [self] in await beatOn() }
+        case .mainActor:
+            Task { @MainActor [self] in
                 while !seen.value.stopped {
-                    try? await Task.sleep(for: .milliseconds(10))
+                    await withCheckedContinuation { back in DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(10)) { back.resume() } }
                     beat()
                 }
             }
+        }
+    }
+
+    private func beatOn() async {
+        while !seen.value.stopped {
+            try? await Task.sleep(for: .milliseconds(10))
+            beat()
         }
     }
 

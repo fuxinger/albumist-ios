@@ -52,12 +52,23 @@ public struct JourneyLayout: Hashable, Sendable {
     public var digitSize: Double { isSmall ? 74 : 88 }
     public var digitHeight: Double { isSmall ? 72 : 84 }
     public static let inset: Double = 24
+    /// The upper edge of the year with two lines of places under it, at the accessibility sizes.
+    public var wordsTop: Double { wordsBottom - digitHeight - 104 }
+
+    /// The dark that rises from below, over the whole height as (opacity, where): the words stand on it and not on a photo. At the
+    /// accessibility sizes the words stand higher, over the photo, and the dark begins above them.
+    public var fog: [(opacity: Double, at: Double)] {
+        let (start, words, full) = isLargest ? ((wordsTop - 80) / height, wordsTop / height, (wordsTop / height + 1) / 2) : (0.51, 0.677, 0.833)
+        return [(0, max(0, start)), (0.72, max(0, words)), (0.96, full), (0.96, 1)]
+    }
 
     // MARK: Reading
 
-    /// The middle of the ring of lights around the number, and what stays free in it.
-    public var ringY: Double { isLargest ? height * 0.36 : height * (isSmall ? 0.348 : 0.394) }
+    /// The middle of the ring of lights around the number, and what stays free in it. At the accessibility sizes the words need all the room
+    /// between the clock and the foot (`readingHeight`).
+    public var ringY: Double { isLargest ? top + 8 + readingHeight / 2 : height * (isSmall ? 0.348 : 0.394) }
     public var ringFree: Double { isSmall ? 128 : 146 }
+    public var readingHeight: Double { height - footBottom - foot - 16 - (top + 8) }
 
     public var room: JourneyLights.Room {
         JourneyLights.Room(width: width, height: height, centreX: width / 2, centreY: ringY, free: ringFree, line: lineY, inset: Self.inset)

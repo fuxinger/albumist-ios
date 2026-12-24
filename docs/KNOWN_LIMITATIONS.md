@@ -572,7 +572,8 @@
   15 %; auf 4 davon waren Menschen klein im Hintergrund. Je Jahr werden höchstens 48 Fotos angesehen, ein Jahr nur mit Fotos von
   Menschen fehlt also.
 - Fotos, die nur in iCloud liegen, fehlen. Mit „iPhone-Speicher optimieren“ können das viele sein. Ausgeblendete Fotos kommen nie vor.
-- Antwortet die Fotos-App fünf Sekunden lang nicht, endet die Suche. Die Analyse geht weiter, und der nächste Lauf versucht es neu.
+- Antwortet die Fotos-App fünf Sekunden lang nicht, endet die Suche, und die Analyse geht weiter. Wird sie dabei fertig, kommt die
+  Zeitreise nicht mehr von selbst, sondern nur aus den Einstellungen.
 - Sind „Themen“ und „Dokumente“ ausgeschaltet, sagt nichts, was ein Foto zeigt: Dann gibt es keine Zeitreise.
 - Bei Hitze oder fast leerem Akku wartet sie auf den nächsten Lauf der ersten Analyse.
 - „Zeitreise ansehen“ stellt sie neu aus dem zusammen, was die Analyse gespeichert hat: Neue oder gelöschte Fotos und ein anderes

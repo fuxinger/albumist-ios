@@ -6,6 +6,8 @@ import Testing
 import AlbumistTestSupport
 
 /// What the independent check of A195 found (24.12.2026), each as it was shown there.
+///
+/// The time limits only end a run that hangs: with the whole suite beside them these tests take minutes on GitHub's machines.
 @Suite("A195: findings of the check")
 struct JourneyCheckTests {
     typealias World = JourneyReferenceTests.World
@@ -25,7 +27,7 @@ struct JourneyCheckTests {
     // MARK: S1, Photos does not answer
 
     /// The whole run stood still, and only quitting Albumist helped.
-    @Test(.timeLimit(.minutes(1))) func aPauseEndsTheQuestionToPhotos() async throws {
+    @Test(.timeLimit(.minutes(10))) func aPauseEndsTheQuestionToPhotos() async throws {
         let world = try World(JourneyLibrary.assets()), news = News(), asked = Locked(0), control = AnalysisRunControl()
         let request = Self.silent(news, within: .seconds(3600), asked: asked)
         let run = Task { try await world.pipeline.run(control: control, journey: request) }
@@ -34,8 +36,9 @@ struct JourneyCheckTests {
         let report = try await run.value
         #expect(report.pausedBecause == .userPaused)
         #expect(news.last?.isOver == true && news.last?.wasStopped == true && news.last?.journey == nil)
-        // What was read stays read, and the next run ends as if there had been no journey.
-        #expect(try #require(report.journey).looked >= 1)
+        // What was read stays read, and the next run ends as if there had been no journey. (The Pause may come in the places step, whose
+        // report does not know of the search.)
+        #expect(try await !world.store.results(ContentAnalysis.self, kind: "content", minimumVersion: 0).isEmpty)
         _ = try await world.pipeline.run()
         let kept = ["assets ", "analysis_results ", "text_plain "]
         func rows(_ all: [String: String]) -> [String: String] { all.filter { row in kept.contains { row.key.hasPrefix($0) } } }
@@ -44,7 +47,7 @@ struct JourneyCheckTests {
     }
 
     /// Nobody taps Pause: the search ends by itself, and the analysis goes on to its end.
-    @Test(.timeLimit(.minutes(1))) func withoutAnAnswerTheAnalysisGoesOn() async throws {
+    @Test(.timeLimit(.minutes(10))) func withoutAnAnswerTheAnalysisGoesOn() async throws {
         let world = try World(JourneyLibrary.assets()), news = News(), asked = Locked(0)
         let report = try await world.pipeline.run(journey: Self.silent(news, within: .milliseconds(30), asked: asked))
         #expect(report.isComplete)
@@ -55,7 +58,7 @@ struct JourneyCheckTests {
     }
 
     /// From the settings there is no run to pause: the show closes when it is told that nothing more comes.
-    @Test(.timeLimit(.minutes(1))) func againWithoutAnAnswerOfPhotos() async throws {
+    @Test(.timeLimit(.minutes(10))) func againWithoutAnAnswerOfPhotos() async throws {
         let world = try World(JourneyLibrary.assets()), news = News(), asked = Locked(0)
         _ = try await world.pipeline.run()
         await world.pipeline.journeyFromStoredResults(Self.silent(news, within: .milliseconds(30), asked: asked))
@@ -131,6 +134,20 @@ struct JourneyCheckTests {
         #expect(try await world.store.countNeedingAnalysis(version: AnalysisPipeline.contentVersion, labelsVersion: AnalysisPipeline.labelsVersion) == 0)
     }
 
+    /// The photos asked once more may be only in iCloud by now, which says nothing of Vision: others are asked (second check, N2).
+    @Test func thePhotosAskedAgainAreOnlyInTheCloud() async throws {
+        let byDate = Self.small.sorted { $0.creationDate! < $1.creationDate! }.map { JourneyAnalyzer.number($0.id) }
+        let bad = Set(byDate[40..<46]), gone = Locked<Set<Int>>([])
+        let world = try World(Self.small)
+        (world.analyzer.inCloud, world.analyzer.broken) = ({ n in gone.withLock { $0.contains(n) } }, { bad.contains($0) })
+        #expect(try await world.pipeline.run().isComplete)
+        // Three at either end of the library are gone from the iPhone since.
+        gone.withLock { $0 = Set(byDate.prefix(3) + byDate.suffix(3)) }
+        world.clock.withLock { $0 += 7200 }
+        let next = try await world.pipeline.run()
+        #expect(next.isComplete && !next.analyzerUnavailable)
+    }
+
     /// Vision fails for good after the first photos: the run ends as before, and nothing is counted against the photos.
     @Test func whenVisionStopsWorkingInTheMiddle() async throws {
         let world = try World(Self.small), looks = world.analyzer.looks
@@ -145,7 +162,7 @@ struct JourneyCheckTests {
     }
 
     /// A Pause while it is asked whether Vision still works is a Pause, not a failure of Vision.
-    @Test(.timeLimit(.minutes(1))) func aPauseWhileVisionIsAskedAgain() async throws {
+    @Test(.timeLimit(.minutes(10))) func aPauseWhileVisionIsAskedAgain() async throws {
         let world = try World(Self.small), control = AnalysisRunControl(), seen = Locked<Set<AssetID>>([])
         let bad = Set(Self.small.sorted { $0.creationDate! < $1.creationDate! }.prefix(5).map { JourneyAnalyzer.number($0.id) })
         (world.analyzer.inCloud, world.analyzer.broken) = ({ _ in false }, { bad.contains($0) })

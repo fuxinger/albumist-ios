@@ -287,14 +287,14 @@ extension AnalysisPipeline {
         let settings = try await homeSettings(), detected = try await detectedHome()
         let asked = try await recurringPlaceReport()?.candidates.map(\.center) ?? []
         let calendar = try await homeCalendar(), date = now()
-        // Where the user lived then: what is another country today was home before a move. Before Albumist knows of a home there is none.
+        // Where the user lived then: what is another country today was home before a move.
         let home: @Sendable (Date) -> JourneyPlan.Home = { date in
             switch settings.home(at: date) {
             case .chosen(let place): return .place(place.center)
             case .none: return .none
             case .detected:
-                guard let detected, detected.since.map({ $0 <= date }) ?? true else { return .unknown }
-                return .place(detected.center)
+                guard let detected else { return .unknown }
+                return detected.since.map { $0 <= date } ?? true ? .place(detected.center) : .earlier
             }
         }
         return await offActor {

@@ -3,6 +3,10 @@ import AlbumistCore
 
 /// Everything written in the show: the number while the library is read, the title, the year and its places.
 struct JourneyWords: View {
+    /// Beyond it the words of one page have no room beside each other: „Im Hintergrund“ was cut off, the sentence lay over the time left
+    /// (Mac run 51534554865, small iPhone).
+    static let largest = DynamicTypeSize.accessibility3
+
     let show: TimeJourneyShow
     let layout: JourneyLayout
 
@@ -39,11 +43,13 @@ private struct JourneyNumber: View {
                     .font(.body)
                     .foregroundStyle(.white.opacity(0.78))
                     .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.6)
                     .padding(.top, 10)
                     .padding(.horizontal, layout.isLargest ? 20 : 40)
             }
             .foregroundStyle(.white)
-            .frame(maxWidth: layout.isLargest ? layout.width : 2 * layout.ringFree + 36)
+            .dynamicTypeSize(...JourneyWords.largest)
+            .frame(maxWidth: layout.isLargest ? layout.width : 2 * layout.ringFree + 36, maxHeight: layout.isLargest ? layout.readingHeight : nil)
             .position(x: layout.width / 2, y: layout.ringY)
             .opacity(there)
             .allowsHitTesting(false)
@@ -117,6 +123,7 @@ private struct JourneyYear: View {
                     .lineLimit(2)
                     .minimumScaleFactor(0.6)
                     .fixedSize(horizontal: false, vertical: true)
+                    .dynamicTypeSize(...JourneyWords.largest)
                     .opacity(clock.flight.placeOpacity(at: moment.position))
             }
             .foregroundStyle(.white)
@@ -185,6 +192,7 @@ struct JourneyFoot: View {
                 .accessibilityIdentifier("journey.progress")
             button
         }
+        .dynamicTypeSize(...JourneyWords.largest)
         .opacity(JourneyFlight.step(0.3, 0.9, show.moment.seconds) * show.moment.landing.words)
     }
 

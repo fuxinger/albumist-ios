@@ -57,10 +57,14 @@ extension ScreenImageTests {
             ScreenRendering.emit("screen-\(name)-\(variant.name)", shown)
             let elements = shown.elements()
             #expect(ScreenTree.shows(elements, moment.expected), "\(name) \(variant.name): none of \(moment.expected) read back")
-            // The way out is there from the first second to the landing.
+            // It covers the whole screen and knows what the clock and the home bar take of it.
+            let layout = try #require(show.layout)
+            #expect(layout.height == variant.height && layout.top == variant.top && layout.bottom == variant.bottom,
+                    "\(name) \(variant.name): \(layout.height) high, \(layout.top) above, \(layout.bottom) below")
+            // On its way to the start page everything fades: nothing of it is read any more. Until then the way out is there.
+            guard moment != .landing else { continue }
             #expect(elements.contains { $0.identifier == "journey.leave" }, "\(name) \(variant.name): no way out")
-            // On its way to the start page everything fades: nothing of it is read any more.
-            if moment != .landing { Self.check(name, variant, elements: elements, in: shown, fonts: ScreenRendering.lineFonts(variant)) }
+            Self.check(name, variant, elements: elements, in: shown, fonts: ScreenRendering.lineFonts(variant))
         }
     }
 }

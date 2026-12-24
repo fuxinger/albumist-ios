@@ -68,7 +68,7 @@ struct JourneyPlanTests {
         world.stay(Self.paris, "2019-05-01", "2019-05-01", kind: .dayTrip)
         #expect(world.plan().years.map(\.year) == [2017, 2018, 2019])
         // Before the home that was found (a move) only what was far away from where they lived then.
-        #expect(world.plan(home: { _ in .unknown }).years.map(\.year) == [2018, 2019])
+        #expect(world.plan(home: { _ in .earlier }).years.map(\.year) == [2018, 2019])
         // „Kein Zuhause“: the user said that every trip counts.
         #expect(world.plan(home: { _ in .none }).years.map(\.year) == [2015, 2016, 2017, 2018, 2019])
     }
@@ -80,6 +80,11 @@ struct JourneyPlanTests {
         world.stay(Self.home, "2018-05-01", "2018-05-02", distance: .greatestFiniteMagnitude)
         world.stay(Self.paris, "2019-05-01", "2019-05-05", distance: .greatestFiniteMagnitude)
         #expect(world.plan(home: { _ in .unknown }).years.isEmpty)
+        #expect(world.plan(home: { _ in .earlier }).years.isEmpty)
+        // Also when a place answered as „öfter hier“ gives the detection something to measure from.
+        world.stay(Self.hamburg, "2020-05-01", "2020-05-03")
+        #expect(world.plan(home: { _ in .unknown }).years.isEmpty)
+        world.trips.removeLast()
         #expect(world.plan(home: { _ in .none }).years.map(\.year) == [2018, 2019])
     }
 

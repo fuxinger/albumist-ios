@@ -26,7 +26,9 @@ public struct JourneyPlan: Sendable {
         case place(GeoCoordinate)
         /// They said that they have none („Kein Zuhause“): every trip counts.
         case none
-        /// Not found, or before the move to the one that was found.
+        /// Before the move to the one that was found: how far a trip went is measured, but not which country was home.
+        case earlier
+        /// Not found: days in one's own town look like a trip too, and no trip is sure.
         case unknown
     }
 
@@ -46,8 +48,8 @@ public struct JourneyPlan: Sendable {
     /// Photos closer together in time than this are one moment.
     static let moment: TimeInterval = 20 * 60
 
-    /// `home`: where the user lived then (chosen, or found by the trip detection); where it is not known only trips far away count, by
-    /// the distance the detection measured. `asked`: the places with an open „Bist du hier öfter?“.
+    /// `home`: where the user lived then (chosen, or found by the trip detection); before a move only trips far away count, by the
+    /// distance the detection measured, and where none was found no trip does. `asked`: the places with an open „Bist du hier öfter?“.
     public init(assets: [AssetSnapshot], trips: [Trip], home: (Date) -> Home, asked: [GeoCoordinate], calendar: Calendar, now: Date,
                 lookup: Lookup) {
         var countries: [GeoCoordinate: OfflineWorldMap.Region?] = [:]
@@ -133,8 +135,7 @@ public struct JourneyPlan: Sendable {
 
     static func isSure(_ trip: Trip, at match: OfflineWorldMap.Match, home: Home, homeCountry: OfflineWorldMap.Region?) -> Bool {
         if home == .none { return true }
-        // Without any home days in one's own town look like a trip too.
-        guard trip.maxDistanceFromHomeMeters < unmeasured else { return false }
+        guard home != .unknown, trip.maxDistanceFromHomeMeters < unmeasured else { return false }
         if trip.maxDistanceFromHomeMeters >= farAway { return true }
         guard let homeCountry, match.countryIsCertain, let country = match.country, country != homeCountry else { return false }
         return trip.kind != .dayTrip || trip.maxDistanceFromHomeMeters >= dayTripAway

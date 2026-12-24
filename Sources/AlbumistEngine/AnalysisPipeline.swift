@@ -1886,14 +1886,15 @@ public actor AnalysisPipeline {
     /// unreadable ones were left in a row, and every run from then on ended as if Vision did not work, without new suggestions.
     private func stillReads(_ last: AssetSnapshot?, of all: [AssetSnapshot], request: ContentAnalysisRequest,
                             control: AnalysisRunControl) async throws -> Bool {
-        let tries = 3
+        // The newest first: what was taken lately is likely still on the iPhone, where the others may be only in iCloud.
+        let tries = 20
         var known = last.map { [$0] } ?? []
         var rest = all[...]
         while known.count < tries, !rest.isEmpty {
-            let some = rest.prefix(500)
-            rest = rest.dropFirst(500)
+            let some = rest.suffix(500)
+            rest = rest.dropLast(500)
             let read = try await store.analyzedResults(ContentAnalysis.self, kind: "content", version: Self.contentVersion, of: some.map(\.id))
-            known += some.filter { $0.id != last?.id && read[$0.id].map { $0.failedAttempts == nil } ?? false }.prefix(tries - known.count)
+            known += some.reversed().filter { $0.id != last?.id && read[$0.id].map { $0.failedAttempts == nil } ?? false }.prefix(tries - known.count)
         }
         for photo in known {
             do {

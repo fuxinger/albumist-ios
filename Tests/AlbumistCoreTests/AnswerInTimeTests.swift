@@ -15,18 +15,18 @@ struct AnswerInTimeTests {
         #expect(await answer(within: .seconds(60)) { 7 } == 7)
     }
 
-    @Test(.timeLimit(.minutes(1))) func noneInTime() async {
+    @Test(.timeLimit(.minutes(10))) func noneInTime() async {
         #expect(await answer(within: .milliseconds(20)) { await Self.never() } == nil)
     }
 
-    @Test(.timeLimit(.minutes(1))) func nobodyWaitsAnyMore() async {
+    @Test(.timeLimit(.minutes(10))) func nobodyWaitsAnyMore() async {
         let asked = Task { await answer(within: .seconds(3600)) { await Self.never() } }
         asked.cancel()
         #expect(await asked.value == nil)
     }
 
     /// The work hears of it, so a request to Photos is taken back.
-    @Test(.timeLimit(.minutes(1))) func theWorkIsCancelled() async {
+    @Test(.timeLimit(.minutes(10))) func theWorkIsCancelled() async {
         let (heard, tell) = AsyncStream.makeStream(of: Void.self)
         _ = await answer(within: .milliseconds(20)) {
             try? await Task.sleep(for: .seconds(3600))

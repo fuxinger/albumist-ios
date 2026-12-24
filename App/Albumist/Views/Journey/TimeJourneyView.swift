@@ -14,10 +14,14 @@ struct TimeJourneyView: View {
     @State private var footHeight = 44.0
 
     var body: some View {
+        // The reader keeps to the safe area, or it would not know it (Mac run 51534554865: the title stood under the camera); the show in it
+        // covers the whole screen.
         GeometryReader { space in
+            let safe = space.safeAreaInsets
+            let screen = CGSize(width: space.size.width + safe.leading + safe.trailing, height: space.size.height + safe.top + safe.bottom)
             // Upright as drawn; turned to the side the same column stands in the middle (`JourneyLayout`).
-            let layout = JourneyLayout(width: min(space.size.width, 560), height: space.size.height, top: space.safeAreaInsets.top,
-                                       bottom: space.safeAreaInsets.bottom, foot: footHeight, isLargest: typeSize.isAccessibilitySize)
+            let layout = JourneyLayout(width: min(screen.width, 560), height: screen.height, top: safe.top, bottom: safe.bottom,
+                                       foot: footHeight, isLargest: typeSize.isAccessibilitySize)
             ZStack {
                 JourneyRoom(show: show)
                 ZStack(alignment: .topLeading) {
@@ -35,11 +39,10 @@ struct TimeJourneyView: View {
                 }
                 .frame(width: layout.width, height: layout.height)
             }
-            .frame(width: space.size.width, height: space.size.height)
+            .frame(width: screen.width, height: screen.height)
+            .ignoresSafeArea()
             .onChange(of: layout, initial: true) { _, layout in show.stands(in: layout) }
         }
-        // Outside the reader, which then covers the whole screen and still knows its safe area.
-        .ignoresSafeArea()
         .environment(\.colorScheme, .dark)
         .environment(\.layoutDirection, .leftToRight)
         .modifier(JourneyLeaving(show: show))
@@ -121,15 +124,12 @@ private struct JourneyFog: View {
 
     var body: some View {
         let moment = show.moment
-        LinearGradient(stops: Self.fog, startPoint: .top, endPoint: .bottom)
-            .frame(height: layout.isLargest ? layout.height * 0.69 : layout.height * 0.49)
-            .frame(width: layout.width, height: layout.height, alignment: .bottom)
+        LinearGradient(stops: JourneyColor.shade(layout.fog), startPoint: .top, endPoint: .bottom)
+            .frame(width: layout.width, height: layout.height)
             .opacity(moment.opening * moment.landing.words)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
-
-    private static let fog = JourneyColor.shade([(0, 0), (0.72, 0.34), (0.96, 0.66), (0.96, 1)])
 }
 
 // MARK: The photos

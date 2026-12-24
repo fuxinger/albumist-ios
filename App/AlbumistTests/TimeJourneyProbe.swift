@@ -43,16 +43,8 @@ private enum TimeJourneyProbe {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("time-journey-\(UUID().uuidString)", isDirectory: true)
         let model = try PassportFixture.modelWithMap(in: folder), look = isDark ? "dark" : "light"
-        var images: [AssetID: UIImage] = [:]
-        let stops = try years.map { stop in
-            let photos = try stop.photos.enumerated().map { number, name in
-                let image = try #require(FilmProofTests.photo(named: name), "no photo \(name)"), id = AssetID("journey-\(stop.year)-\(number)")
-                images[id] = image
-                return TimeJourney.Photo(id: id, aspect: image.size.width / image.size.height)
-            }
-            return TimeJourney.Stop(year: stop.year, places: [stop.place], photos: photos)
-        }
-        let show = TimeJourneyShow(.firstAnalysis, pictures: JourneyPictures(source: { [images] id, _ in
+        let (stops, images) = try stops()
+        let show = TimeJourneyShow(.firstAnalysis, pictures: JourneyPictures(source: { id, _ in
             images[id].map { .image($0, screenshot: false) } ?? .missing
         }))
         var ended = false
@@ -63,7 +55,7 @@ private enum TimeJourneyProbe {
 
         let window = UIWindow(windowScene: scene)
         window.overrideUserInterfaceStyle = isDark ? .dark : .light
-        ScreenImageTests.keepPhotos(for: model, width: window.bounds.width - 2 * Theme.Spacing.l)
+        try showFound(in: model, width: window.bounds.width)
         model.timeJourney = show
         window.rootViewController = UIHostingController(rootView: ScreenTabs(selected: 0) { OverviewView() }.modifier(JourneyOverTheApp())
             .environment(model).environment(Purchases.shared))
@@ -90,9 +82,40 @@ private enum TimeJourneyProbe {
             return ended
         }
         #expect(isOver, "\(look): the show did not end")
+        #expect(show.layout?.top == window.safeAreaInsets.top && window.safeAreaInsets.top > 0, "\(look): it stands under the clock")
         #expect(show.landsOn != nil, "\(look): it did not find the first trip's card at \(String(describing: show.firstCard))")
         print("SCREEN_FACT journey \(look): \(show.pace.line), still \(show.isStill), landed on \(String(describing: show.landsOn))")
         try? await Task.sleep(for: .seconds(2))
+    }
+
+    /// The years with their photos.
+    private static func stops() throws -> ([TimeJourney.Stop], [AssetID: UIImage]) {
+        var images: [AssetID: UIImage] = [:]
+        let stops = try years.map { stop in
+            let photos = try stop.photos.enumerated().map { number, name in
+                let image = try #require(FilmProofTests.photo(named: name), "no photo \(name)"), id = AssetID("journey-\(stop.year)-\(number)")
+                images[id] = image
+                return TimeJourney.Photo(id: id, aspect: image.size.width / image.size.height)
+            }
+            return TimeJourney.Stop(year: stop.year, places: [stop.place], photos: photos)
+        }
+        return (stops, images)
+    }
+
+    /// The page as the show finds it: the first analysis runs, and „Schon gefunden“ shows the trips so far, each with a photo.
+    private static func showFound(in model: AppModel, width: CGFloat) throws {
+        model.analysis.lastReport = nil
+        model.analysis.isRunning = true
+        (model.analysis.stage, model.analysis.completed, model.analysis.total) = (.content, 240, 14_776)
+        model.analysisCounts = AppModel.AnalysisCounts(photos: 14_776, analyzed: 240)
+        model.updateCard()
+        // In the card's own size (`CardShelf`, `CoverPhoto`): the simulator's library is empty.
+        let card = CardShelfMetrics.cardWidth(shelf: width, margin: Theme.Spacing.l, share: 0.72), scale = UITraitCollection.current.displayScale
+        let pixels = CGSize(width: card * scale, height: (card * 3 / 4).rounded(.up) * scale)
+        let photos = try ["florenz", "lissabon-tram", "kopenhagen", "siena"].map { try #require(FilmProofTests.photo(named: $0)) }
+        for (trip, photo) in zip(model.proposals.filter { $0.kind == .trip }, photos) {
+            for id in model.proposalCoverIDs(for: trip).prefix(2) { ThumbnailCache.shared.keepCover(photo, screenshot: false, for: id, pixels: pixels) }
+        }
     }
 
     private static func until(_ seconds: Double, _ condition: () -> Bool) async -> Bool {

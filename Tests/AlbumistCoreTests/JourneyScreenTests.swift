@@ -16,6 +16,7 @@ struct JourneyScreenTests {
         #expect(abs(874 - Self.pro.lineY - 150) < 1 && abs(667 - Self.se.lineY - 124) < 1)
         #expect(abs(Self.pro.ringY - 344) < 1 && abs(Self.se.ringY - 232) < 1)
         #expect(Self.pro.frame(0, isWide: true).width == 366)
+        #expect(abs(Self.pro.fog[0].at * 874 - 446) < 1 && Self.pro.fog.last?.at == 1)
         #expect(abs(Self.pro.frame(1, isWide: false).width - 168) < 1)
     }
 
@@ -41,6 +42,13 @@ struct JourneyScreenTests {
             #expect(layout.lineY < base.lineY)
             #expect(layout.lineY + 40 < layout.height - layout.footBottom - foot)
             #expect(layout.wordsBottom - layout.digitHeight - 60 > layout.top + 46)
+            // The year and its places stand on the dark, not on the photo (Mac run 51534554865: they stood on the bare photo).
+            let fog = layout.fog
+            #expect(fog[1].opacity >= 0.72 && fog[1].at * layout.height <= layout.wordsTop + 1e-9)
+            #expect(layout.wordsTop > layout.top && zip(fog, fog.dropFirst()).allSatisfy { $0.at < $1.at })
+            // The number and its words end above the foot.
+            #expect(layout.ringY + layout.readingHeight / 2 <= layout.height - layout.footBottom - foot - 16 + 1e-9)
+            #expect(layout.ringY - layout.readingHeight / 2 >= layout.top)
         }
     }
 

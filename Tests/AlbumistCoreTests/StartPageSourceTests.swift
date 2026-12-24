@@ -211,8 +211,13 @@ struct StartPageSourceTests {
     @Test func theBigTripAlwaysHasItsOneAction() throws {
         let hero = try Self.stage()
         let poster = try #require(AppSource.body(of: ["private struct TravelStagePoster", "var body: some View"], in: hero))
-        let one = /if plays \{\s*TravelStageButton\([^\n]*action: onPlay\)\s*\} else \{\s*Spacer\(minLength: 0\)\s*TravelStageArrow\(\)/
-        #expect(poster.contains(one), "\(poster)")
+        let one = /action: onPlay\)\s*\.padding\(\.top, 14\)\s*\} else \{\s*TravelStageArrowRow\([^\n]*\)\s*\.allowsHitTesting\(false\)/
+        #expect(poster.contains(one) && poster.contains("if plays {"), "\(poster)")
+        // Without a film the name stands at the foot beside the arrow, not over the place of a button that is not there (Fuchs 24.12.2026).
+        let row = try #require(AppSource.body(of: ["private struct TravelStageArrowRow: View", "var body: some View"], in: hero))
+        let beside = /HStack\(alignment: \.lastTextBaseline, spacing: 0\) \{\s*TravelStageWords\([^\n]*\)\s*Spacer\([^\n]*\)\s*TravelStageArrow\(\)/
+        #expect(row.contains(beside), "\(row)")
+        #expect(row.contains(".padding(.bottom, -TravelStage.drop("), "\(row)")
         let words = try #require(poster.range(of: "TravelStageWords(hero: hero"))
         let through = try #require(poster[words.upperBound...].range(of: ".allowsHitTesting(false)"), "the words keep the touch from the photo: \(poster)")
         let film = try #require(poster.range(of: "TravelStageButton("))

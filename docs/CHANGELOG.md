@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Startseite, großes Foto (Z571, Fuchs mit Build 119: „Oder ist sie zu zentriert. Eher links unten“): Bei einer Reise ohne Film stand
+  der Name über dem leeren Platz des Knopfes „Film abspielen“. Jetzt steht er ganz unten neben dem Pfeil. Name, Zeile und Knopf beginnen
+  links genau über „Deine Reisen“ und den Karten (vorher vier Punkte weiter innen).
 - 24.12. Reise-Film im Stromsparmodus (Z570, Fuchs mit Build 119 bei 15 % Akku: „Hä? Ich sehe einen alte Film Version?“): Bisher fehlten
   dort das Album am Anfang und Ende und der Foto-Schwenk. Jetzt läuft auch dann der ganze Film; nur bei Hitze oder knappem Speicher
   bleibt er einfacher.

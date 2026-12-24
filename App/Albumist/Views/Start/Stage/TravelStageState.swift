@@ -54,6 +54,8 @@ final class TravelStageState {
     /// The screen, in points, and the height of the status bar with the bar under it.
     var screen = CGSize.zero
     var bar = TravelStage.bar
+    /// What the tab bar takes of the screen from below.
+    var foot = 0.0
     private(set) var isAtTop = true
     /// Words and photos pass under the clock.
     private(set) var isMoving = false

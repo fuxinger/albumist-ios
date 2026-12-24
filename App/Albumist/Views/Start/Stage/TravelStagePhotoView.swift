@@ -1,10 +1,11 @@
 import SwiftUI
+import UIKit
 import AlbumistCore
 import AlbumistMap
 
 /// The stage's photo: the title photo at rest, over it the seconds in which it moves (`TravelStageShowView`), and behind the words the same
 /// photo a little out of focus. It goes along with the page more slowly than the sheet, and grows from its upper edge when the page is pulled
-/// down, so nothing opens over it. Until a photo is there, and where none is sharp on this iPhone, a calm ground in the page's colours, never black.
+/// down, so nothing opens over it. Until a photo is there, and where none is sharp on this iPhone, a calm ground (`TravelStageGround`).
 struct TravelStagePhotoView: View {
     let stage: TravelStageState
     let flight: TravelStageFlight
@@ -13,6 +14,7 @@ struct TravelStagePhotoView: View {
     var hidesPreview: Bool
     /// Nil where no words stand on it.
     var words: TravelStageShade.Words?
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         // Words under the photo, not on it: nothing of it goes on under them, also not while the page is scrolled.
@@ -20,8 +22,11 @@ struct TravelStagePhotoView: View {
         ZStack(alignment: .top) {
             if hidesPreview {
                 HiddenCoverPreview()
-            } else {
+            } else if isLow {
                 CoverPlaceholder(colors: stage.ground ?? [], symbol: stage.ground == nil ? nil : OrganizationArea.trips.symbol)
+            } else {
+                // Without the covers' sign: it stood behind the trip's name.
+                TravelStageGroundView(ground: TravelStageGround(of: stage, isDark: scheme == .dark))
             }
             if let title = stage.title, !hidesPreview {
                 Image(decorative: title.picture, scale: 1)
@@ -93,7 +98,7 @@ struct TravelStageShadeView: View {
     var body: some View {
         let increased = contrast == .increased
         ZStack {
-            if stage.photos.isEmpty, let look = TravelStageShade.Look.calm(dark: scheme == .dark) {
+            if stage.photos.isEmpty, let look = TravelStageGround(of: stage, isDark: scheme == .dark).look {
                 layer(TravelStageShade(look, words: words, increased: increased))
             }
             ForEach(Array(stage.photos.enumerated()), id: \.element.id) { index, photo in
@@ -112,9 +117,24 @@ struct TravelStageShadeView: View {
     }
 }
 
-extension TravelStageShade.Look {
-    /// The calm ground without a photo, as light as it can be: white words get the shade they need there too.
-    static func calm(dark: Bool) -> Self? { Self(columns: 2, rows: 2, bytes: [UInt8](repeating: dark ? 60 : 245, count: 16)) }
+extension TravelStageGround {
+    @MainActor
+    init(of stage: TravelStageState, isDark: Bool) {
+        self.init(preview: (stage.ground ?? []).map { color in
+            var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+            UIColor(color).getRed(&red, green: &green, blue: &blue, alpha: nil)
+            return SIMD3(Double(red), Double(green), Double(blue))
+        }, isDark: isDark)
+    }
+}
+
+private struct TravelStageGroundView: View {
+    var ground: TravelStageGround
+
+    var body: some View {
+        MeshGradient(width: 2, height: 2, points: [[0, 0], [1, 0], [0, 1], [1, 1]],
+                     colors: ground.corners.map { Color(.sRGB, red: $0.x, green: $0.y, blue: $0.z) })
+    }
 }
 
 /// Tells the page whether the clock and the gear are black or white on the photo that is seen now, and how strong their veil is
@@ -126,7 +146,8 @@ struct TravelStageSignsReader: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let look = stage.photos.indices.contains(stage.main) ? stage.photos[stage.main].look : TravelStageShade.Look.calm(dark: scheme == .dark)
+        let look = stage.photos.indices.contains(stage.main) ? stage.photos[stage.main].look
+            : TravelStageGround(of: stage, isDark: scheme == .dark).look
         // Only the sky counts here, not where the words stand.
         let words = TravelStageShade.Words(width: stage.width, height: height, top: 0, lineFoot: 0, lineEnd: 0, nameFoot: 0, nameEnd: 0)
         let shade = look.map { TravelStageShade($0, words: words, increased: contrast == .increased) }

@@ -24,7 +24,8 @@ extension ScreenImageTests {
         /// What only this state shows, as `Screen.expected`.
         var expected: [String] {
             switch self {
-            case .oneTrip: [ScreenFixture.trips[2].title]
+            // The year stands in the line over the name (A204).
+            case .oneTrip: [ScreenFixture.trips[2].city]
             case .film: ["startPage.hero.play"]
             case .albums, .noTrips: ["startPage.starterSet", "starterSet.create"]
             case .analysis: ["analysis.progress", "analysis.pause"]

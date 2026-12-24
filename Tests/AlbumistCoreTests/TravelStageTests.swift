@@ -97,6 +97,24 @@ struct TravelStageTests {
         }
     }
 
+    /// A stage without a photo is no grey fog: its own ground needs little more than the least shade, and the words read on it, also over the
+    /// colours of a pale preview.
+    @Test("The ground without a photo is deep enough for white words, and never black")
+    func theGroundWithoutAPhoto() throws {
+        let pale = [SIMD3(0.95, 0.93, 0.88), SIMD3(0.9, 0.95, 1), SIMD3(0.98, 0.9, 0.8), SIMD3<Double>(repeating: 1)]
+        for (preview, isDark) in [([], false), ([], true), (pale, false), ([SIMD3(repeating: .nan)], true)] as [([SIMD3<Double>], Bool)] {
+            let ground = TravelStageGround(preview: preview, isDark: isDark), look = try #require(ground.look)
+            #expect(ground.corners.count == 4 && (preview == pale) == (ground.corners == pale) && ground.corners.allSatisfy { $0.max() > 0.15 })
+            for words in [Self.pro, Self.small] {
+                for increased in [false, true] {
+                    let shade = TravelStageShade(look, words: words, increased: increased), reads = Self.worst(shade, look, words)
+                    #expect(reads.line >= (increased ? 7 : 4.5) && reads.name >= (increased ? 4.5 : 3), "\(preview.count) \(isDark) \(words.width): \(reads)")
+                    if preview.isEmpty, !increased { #expect(shade.stops.allSatisfy { $0.opacity < 0.62 }, "\(isDark): \(shade.stops.map(\.opacity))") }
+                }
+            }
+        }
+    }
+
     @Test("It is no darker than the words need, begins clear above them, and gets darker toward the photo's foot")
     func noDarkerThanNeeded() throws {
         let white = try Self.look { _, _ in SIMD3(repeating: 1) }, dark = try Self.look { _, _ in SIMD3(0.12, 0.1, 0.08) }

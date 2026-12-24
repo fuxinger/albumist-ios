@@ -36,6 +36,10 @@ Die Knöpfe bei GitHub sind englisch; sie stehen unten **fett**.
    | `ASC_KEY_P8` | ganzer Inhalt der Datei `AuthKey_….p8`, mit den Zeilen BEGIN und END |
    | `APPLE_TEAM_ID` | Team-ID (https://developer.apple.com/account > Mitgliedschaft) |
 
+   Dort liegt seit dem 24.12.2026 auch `DISTRIBUTION_KEY`, der Signier-Schlüssel für die Probe ohne Mac (A221, E30-156,
+   `docs/TESTFLIGHT.md`, „Probe: Signieren und Hochladen ohne Mac“). Der normale Upload braucht ihn nicht. Er gehört nur hierher,
+   nie zu den Repository secrets; der Probe-Ablauf prüft das.
+
 5. https://github.com/fuxinger/albumist-ios/settings/secrets/actions öffnen und unter **Repository
    secrets** dieselben vier Namen löschen, falls sie dort noch stehen. Alle anderen bleiben
    (zum Beispiel `APPETIZE_TOKEN`). Solange einer dort steht, kann ihn jeder Workflow lesen.

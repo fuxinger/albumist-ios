@@ -40,6 +40,7 @@ private struct FilmSoundCreditsView: View {
                 ForEach(FilmSoundCredits.free, id: \.self) { Text(verbatim: FilmSoundCredits.line($0)) }
             }
         }
+        .onPageGround()
         .font(.footnote)
         .textSelection(.enabled)
         .environment(\.locale, Locale(identifier: "en"))

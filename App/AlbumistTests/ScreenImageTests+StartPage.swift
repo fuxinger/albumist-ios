@@ -110,6 +110,10 @@ extension ScreenImageTests {
         for state in StartState.allCases {
             let name = "start-\(state.rawValue)"
             let model = state.model()
+            // One state with a photo on the stage, the others without.
+            if state == .film, let trip = model.proposals.first, let photo = model.proposalCoverIDs(for: trip).first {
+                Self.keepStagePhoto(photo, width: variant.width)
+            }
             let shown = try await ScreenRendering.render(state.view(), variant, model: model, expecting: state.expected)
             ScreenRendering.emit("screen-\(name)-\(variant.name)", shown)
             if state.startsWithATrip { checkTripButtonInReach(name, shown) }

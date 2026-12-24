@@ -98,10 +98,11 @@ extension ScreenImageTests {
     static func keepPhotos(for model: AppModel, width: CGFloat) {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        let photo = UIGraphicsImageRenderer(size: CGSize(width: 360, height: 240), format: format).image { _ in
-            AtlasRenderingTests.sampleCover().draw(in: CGRect(x: 0, y: 0, width: 360, height: 240))
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 336, height: 224), format: format).image { _ in
+            AtlasRenderingTests.sampleCover().draw(in: CGRect(x: 0, y: 0, width: 336, height: 224))
         }
-        // Few enough: the cache keeps 120 covers and threw the first ones out again, so the prints stayed empty (Mac run 51497090570).
+        // Few and small enough: the cache keeps 120 covers of 24 MB together and threw the first ones out again, so the prints stayed empty
+        // (Mac run 51497090570).
         let ids = Set(model.proposals.filter { $0.kind == .trip }.flatMap { model.proposalCoverIDs(for: $0).prefix(2) })
         let displayScale = max(UITraitCollection.current.displayScale, 1)
         var covers: [CGSize] = [], needles: Set<Int> = []

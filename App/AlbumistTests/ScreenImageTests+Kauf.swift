@@ -3,6 +3,7 @@ import SwiftUI
 import Testing
 import UIKit
 import AlbumistCore
+import AlbumistMap
 import AlbumistTestSupport
 @testable import Albumist
 
@@ -25,6 +26,7 @@ extension ScreenImageTests {
         let heroes = variant.largestNormal || variant.name.hasSuffix("-light-375") ? PurchaseHero.allCases : [.first, .locked]
         for hero in heroes {
             let purchases = try Self.purchases(filmsUsed: hero.filmsUsed)
+            if let photo = ScreenFixture.photoIDs(trip: 0).first { Self.keepStagePhoto(photo, width: variant.width) }
             let view = Self.heroView(hero, variant, proposal: proposal, purchases: purchases).environment(purchases)
             let shown = try await ScreenRendering.render(view, variant, height: Self.heroPageHeight, model: model,
                                                          expecting: ["startPage.hero.play"])
@@ -113,6 +115,18 @@ extension ScreenImageTests {
         return purchases
     }
 
+    /// A landscape as the trip's photo on the stage, in the size the stage asks for: the simulator's library is empty.
+    static func keepStagePhoto(_ id: AssetID, width: CGFloat) {
+        let format = UIGraphicsImageRendererFormat(), size = CGSize(width: 1_728, height: 1_152)
+        format.scale = 1
+        let photo = UIGraphicsImageRenderer(size: size, format: format).image { _ in
+            AtlasRenderingTests.sampleCover().draw(in: CGRect(origin: .zero, size: size))
+        }
+        let cut = TravelBookCover.Photo(columns: Int((width * max(UITraitCollection.current.displayScale, 1)).rounded()))
+        let isKept = ThumbnailCache.shared.keepCover(photo, screenshot: false, for: id, pixels: CGSize(width: cut.columns, height: cut.rows))
+        #expect(isKept, "the landscape is not sharp enough for \(cut)")
+    }
+
     /// The start page's big trip as `StartSections` draws it (A204): the stage from the screen's upper edge on, over its foot the sheet with
     /// the free films' line, with a long name.
     private static func heroView(_ hero: PurchaseHero, _ variant: ScreenVariant, proposal: AlbumProposal, purchases: Purchases) -> some View {
@@ -128,8 +142,8 @@ extension ScreenImageTests {
         let badge = purchases.filmBadge(FreeFilm(trip: trip, trips: FilmTrips([trip])), offer: hero.reason.isOffer)
         return VStack(spacing: 0) {
             TravelStageView(hero: TravelHero(trip: proposal.id, reason: hero.reason), title: title, words: words,
-                            covers: [], hidesPreview: false, plays: true, badge: badge, stage: stage, flight: flight,
-                            onOpen: {}, onPlay: {})
+                            covers: Array(ScreenFixture.photoIDs(trip: 0).prefix(1)), hidesPreview: false, plays: true, badge: badge,
+                            stage: stage, flight: flight, onOpen: {}, onPlay: {})
             StartFreeFilmsLine(badge: badge)
                 .padding(.vertical, Theme.Spacing.xl)
                 .modifier(TravelStageSheet(stage: stage, flight: flight, isOn: !largest))

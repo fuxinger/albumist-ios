@@ -240,7 +240,7 @@ class MineTests(unittest.TestCase):
 
 
 class ReadersTests(unittest.TestCase):
-    """Who else reads the two requests: the Mac queue and the conductor (a request that is not needed holds nobody up) and the
+    """Who else reads the two requests: the conductor (it cancels no night run for a request that is not needed) and the
     daily figures (an uploaded build is no red run)."""
 
     def jobs(self, first, second):
@@ -259,12 +259,12 @@ class ReadersTests(unittest.TestCase):
         for first, second, waiting in ((self.WAITS, self.WAITS, 2), (self.LOST, self.WAITS, 1), (self.WORKS, self.WAITS, 0),
                                        (self.WAITS, self.WORKS, 0), (self.UP, self.WAITS, 0), (self.RED, self.WAITS, 0)):
             with self.subTest(first=first, second=second):
-                self.assertEqual(len(mac_queue.queued_macs(self.jobs(first, second), release=True)), waiting)
+                self.assertEqual(len(mac_queue.queued_macs(upload_mac.needed(self.jobs(first, second)), release=True)), waiting)
 
     def test_a_result_of_an_earlier_attempt_does_not_hide_the_one_that_waits(self):
         first, second = self.jobs(self.WAITS, self.UP)
         second.update(created_at="2026-12-24T00:40:00Z", started_at="2026-12-24T00:11:00Z")
-        self.assertEqual(mac_queue.queued_macs([first, second], release=True), [first])
+        self.assertEqual(mac_queue.queued_macs(upload_mac.needed([first, second]), release=True), [first])
 
     def test_the_conductor_sees_no_wait_either(self):
         now = dt.datetime(2026, 12, 24, 0, 21, tzinfo=dt.timezone.utc)

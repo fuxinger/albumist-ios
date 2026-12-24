@@ -1153,7 +1153,8 @@ alle 2,5 statt alle 5 Minuten nach; gerechnet mit 19 % je Blick sind das nach 15
 - Kommt der eine nie zu einem Mac, während der andere hochlädt, sieht der Lauf bei GitHub rot aus, obwohl der Build oben ist. Er wird nicht neu gestartet;
   es gilt der grüne Schritt „Upload to TestFlight“ samt Markierung `build-<Nummer>`. Die Kennzahl zählt ihn als grün. Fehlte nur dem Job mit der Markierung
   ein Runner, startet `ui-requeue.yml` nur ihn neu.
-- Die Schlange der Mac-Läufe und der Taktgeber zählen die überzählige Anfrage nicht als Warten, sobald einer der zwei seinen Mac hat.
+- Der Taktgeber bricht für die überzählige Anfrage keinen Nachtlauf ab, sobald einer der zwei seinen Mac hat. Die Schlange der vollen Läufe (`mac_queue.py`)
+  zählt sie noch als Warten, höchstens 12 Minuten länger (Befund Z527).
 - Bekommen beide keinen, startet `ui-requeue.yml` den Lauf ab dem UI-Tor neu (`actions/jobs/<id>/rerun`), damit der Abstand der zwei Anfragen bleibt.
   „Re-run failed jobs“ ließe die Wartezeit dazwischen aus. Höchstens 6-mal wie bisher.
 

@@ -84,6 +84,7 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kurzbefund  # noqa: E402
 import mac_queue  # noqa: E402
+import upload_mac  # noqa: E402
 import requeue_no_runner  # noqa: E402
 import ui_evidence  # noqa: E402
 
@@ -364,7 +365,7 @@ def mac_waiting(now: dt.datetime, get=None) -> tuple[int, str]:
                  .get("workflow_runs", [])]
         for run, release in runs:
             jobs = get(f"actions/runs/{int(run['id'])}/jobs", per_page=100).get("jobs", [])
-            for job in mac_queue.queued_macs(jobs, release):
+            for job in mac_queue.queued_macs(upload_mac.needed(jobs), release):
                 waited = max(0, int((now - parse_time(job.get("created_at") or iso(now))).total_seconds()))
                 if waited > longest[0]:
                     longest = (waited, f"{'TestFlight ' if release else ''}run {run['id']}: {job.get('name')} waits "

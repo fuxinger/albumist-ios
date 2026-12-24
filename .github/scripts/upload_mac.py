@@ -72,6 +72,11 @@ def holder(jobs: list[dict]) -> str | None:
     return min((job for job in jobs if has_mac(job)), key=lambda job: (job["started_at"], JOBS.index(job["name"])), default={}).get("name")
 
 
+def needed(jobs: list[dict]) -> list[dict]:
+    """The jobs without the request that nobody needs any more: once one of the two has its Mac, the other one waits for nothing."""
+    return [job for job in jobs if job.get("name") not in JOBS or has_mac(job)] if any(map(has_mac, jobs)) else jobs
+
+
 def uploaded(jobs: list[dict]) -> bool:
     """Whether one of these jobs (of any attempts) uploaded the build."""
     return any(step.get("name") == UPLOAD_STEP and step.get("conclusion") == "success"

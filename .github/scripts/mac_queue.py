@@ -73,9 +73,6 @@ import time
 import urllib.parse
 import urllib.request
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import upload_mac  # noqa: E402
-
 MACS = 5  # the account's Macs (macOS jobs at once)
 GROUPS_AT_ONCE = 4  # the groups of a full run at once (ui.yml: ui, and ui-late after the build; ui_evidence.MAC_GROUPS)
 RELEASE_GROUPS_AT_ONCE = 3  # in TestFlight's UI flow (ui.yml: inputs.release && 3)
@@ -291,11 +288,8 @@ def queued_macs(jobs, release=False):
     out, free = [], {}
     # A186: one Mac is enough for a run that keeps its Macs, so once one of them works nobody waits for the other.
     kept = any(KEPT.match(base(job.get("name") or "")) and job.get("status") == "in_progress" for job in jobs)
-    # A209: the upload asks for two Macs and needs one.
-    upload = any(upload_mac.has_mac(job) for job in jobs)
     for job in jobs:
-        if (not is_mac(job) or job.get("status") not in NOT_STARTED or kept and KEPT.match(base(job["name"]))
-                or upload and job["name"] in upload_mac.JOBS):
+        if not is_mac(job) or job.get("status") not in NOT_STARTED or kept and KEPT.match(base(job["name"])):
             continue
         if is_group(job):
             fam = family(job["name"])

@@ -95,31 +95,35 @@ public struct OKLab: Hashable, Sendable {
 
 /// The app's colours a tint is checked against: `Theme.noteText` (normal contrast; Increase
 /// Contrast never gets a tint), the accent of `AccentColor`, the system's grouped background,
-/// cards and labels. Kept equal to the App's by `PhotoTintSourceTests`.
+/// cards and labels; and the dark mode's own grounds (E30-148), which `Theme` takes from here.
+/// Kept equal to the App's by `PhotoTintSourceTests`.
 public enum ThemeColors {
     public static let noteTextLight = SRGB(red: 0.39, green: 0.39, blue: 0.42)
     public static let noteTextDark = SRGB(red: 0.67, green: 0.67, blue: 0.70)
     public static let accentLight = SRGB(red: 0.039, green: 0.431, blue: 0.478)
     public static let accentDark = SRGB(red: 0.322, green: 0.765, blue: 0.792)
-    /// `systemGroupedBackground`.
+    /// `systemGroupedBackground` and `secondarySystemGroupedBackground`.
     public static let groundLight = SRGB(red: 0.949, green: 0.949, blue: 0.969)
-    public static let groundDark = SRGB(red: 0, green: 0, blue: 0)
-    /// `secondarySystemGroupedBackground`.
     public static let cardLight = SRGB(red: 1, green: 1, blue: 1)
-    public static let cardDark = SRGB(red: 0.110, green: 0.110, blue: 0.118)
+    /// Dark mode: a calm near-black, #0b0b0d, on a sheet #17171a; cards are 8 % white over it.
+    public static let groundDark = SRGB(red: 11.0 / 255, green: 11.0 / 255, blue: 13.0 / 255)
+    public static let sheetDark = SRGB(red: 23.0 / 255, green: 23.0 / 255, blue: 26.0 / 255)
+    public static let cardDark = Contrast.over(labelDark, opacity: 0.08, on: groundDark)
+    public static let sheetCardDark = Contrast.over(labelDark, opacity: 0.08, on: sheetDark)
     public static let labelLight = SRGB(red: 0, green: 0, blue: 0)
     public static let labelDark = SRGB(red: 1, green: 1, blue: 1)
 }
 
 /// Albumist's own handwriting (DS-11, design wave 3): a calm colour taken from the photo on
-/// screen, for the ground behind it, light and dark.
+/// screen, for the ground behind it in light mode. In dark mode the photo gives light instead
+/// (`PageLight`, E30-148).
 ///
 /// What Apple does, and what is taken from it:
 /// - Music (iOS 26.4): an album's artwork runs into a background in its own colour, and the
 ///   list stands on it with black or white text. Taken: the photo's colour carries on into the
 ///   page's ground. Not taken: its strength. In dark mode a light artwork gave a bright page
-///   ("flash bang"), and Increase Contrast had to tone it down: here dark stays dark and
-///   Increase Contrast gets the neutral ground at once.
+///   ("flash bang"), and Increase Contrast had to tone it down: here dark stays dark away from
+///   the photo, and Increase Contrast gets the neutral ground at once.
 /// - Photos' Memories and the App Store's Today cards: the colour comes from the main colour of
 ///   the picture, not from a muddy average of all its colours; text never sits on the photo
 ///   itself. Taken: the main colour (`from`), the text on a quiet ground below the photo.
@@ -130,31 +134,23 @@ public enum ThemeColors {
 /// hue, weighted by how strong it is there): mostly the colour that covers most of the photo,
 /// but a small, very saturated area can beat a large muted one; its share of the photo softens
 /// that in how strong the tint gets (`share * 3`, full from a third of the photo on). The ground
-/// keeps that hue at a fixed lightness (`lightLightness`, `darkLightness`)
-/// and a small chroma (`lightChroma`, `darkChroma`): a flat colour, no gradient, no glow. Then
+/// keeps that hue at a fixed lightness (`lightLightness`)
+/// and a small chroma (`lightChroma`): a flat colour, no gradient, no glow. Then
 /// it is checked (`check`): `.noteText` 4.6:1 and more, the accent and the page's sign 4.5:1,
 /// the cards still lighter than the ground; if not, the lightness moves away from the text
 /// until it is, and without a safe one there is no tint. A photo without a colour of its own
 /// gives none (nil): the page keeps its neutral ground.
 public struct PhotoTint: Hashable, Sendable {
     public var light: SRGB
-    public var dark: SRGB
 
-    public init(light: SRGB, dark: SRGB) {
+    public init(light: SRGB) {
         self.light = light
-        self.dark = dark
     }
 
     /// As light as the grouped background or a touch lighter: the sign's accent on its 12 %
     /// capsule keeps 4.5:1 only there (4.52:1 on the plain background).
     public static let lightLightness = 0.968
-    /// Darker than the cards (`secondarySystemGroupedBackground`, Oklab lightness 0.2275), so
-    /// they still stand out from it, though less than from black: 1.12 to 1.13 : 1 on the tint
-    /// against 1.23 : 1 on black (second review, K9; worth a look on a device with a red or a
-    /// blue cover).
-    public static let darkLightness = 0.17
     public static let lightChroma = 0.008...0.022
-    public static let darkChroma = 0.008...0.026
     /// Below this the photo has no colour of its own.
     public static let minimumStrength = 0.012
     /// What `.noteText` keeps on the ground, as Theme promises it everywhere.
@@ -166,16 +162,38 @@ public struct PhotoTint: Hashable, Sendable {
     /// row; transparent pixels count for nothing). Nil when the image has no colour of its own,
     /// or the bytes are not such an image.
     public static func from(rgba bytes: [UInt8], width: Int, height: Int) -> PhotoTint? {
-        guard width > 0, height > 0, bytes.count >= width * height * 4 else { return nil }
+        guard width > 0, height > 0, bytes.count >= width * height * 4,
+              let main = leading(rgba: bytes, width: width, rows: 0..<height), main.strength >= minimumStrength else { return nil }
+        return calm(OKLab(lightness: 0.5, a: main.a, b: main.b), strength: main.strength)
+    }
+
+    /// The colour that leads a photo, or some of its rows: the mean a and b of the sector with the largest summed chroma.
+    struct Leading {
+        var a: Double
+        var b: Double
+        /// Its mean chroma, softened by its share of the pixels (`share * 3`).
+        var strength: Double
+        /// The share of the pixels that carry any colour, and how light all of them are on average.
+        var coloured: Double
+        var lightness: Double
+        /// In degrees, 0..<360.
+        var hue: Double {
+            let angle = atan2(b, a) / .pi * 180
+            return angle < 0 ? angle + 360 : angle
+        }
+    }
+
+    static func leading(rgba bytes: [UInt8], width: Int, rows: Range<Int>) -> Leading? {
         let sectors = 12
         var sums = [(a: Double, b: Double, count: Double, chroma: Double)](repeating: (0, 0, 0, 0), count: sectors)
-        var counted = 0.0
-        for index in 0..<(width * height) {
+        var counted = 0.0, light = 0.0
+        for index in (rows.lowerBound * width)..<(rows.upperBound * width) {
             let at = index * 4
             guard bytes[at + 3] >= 128 else { continue }
             counted += 1
             let lab = OKLab(SRGB(red: Double(bytes[at]) / 255, green: Double(bytes[at + 1]) / 255,
                                  blue: Double(bytes[at + 2]) / 255))
+            light += lab.lightness
             let chroma = lab.chroma
             // Grey, nearly black or nearly white: no colour to speak of.
             guard chroma >= 0.03, lab.lightness > 0.12, lab.lightness < 0.98 else { continue }
@@ -188,63 +206,30 @@ public struct PhotoTint: Hashable, Sendable {
             sums[sector].chroma += chroma
         }
         guard counted > 0, let main = sums.max(by: { $0.chroma < $1.chroma }), main.count > 0 else { return nil }
-        let share = main.count / counted
-        let strength = main.chroma / main.count * min(1, share * 3)
-        guard strength >= minimumStrength else { return nil }
-        let hue = OKLab(lightness: 0.5, a: main.a / main.count, b: main.b / main.count)
-        return calm(hue, strength: strength)
+        return Leading(a: main.a / main.count, b: main.b / main.count,
+                       strength: main.chroma / main.count * min(1, main.count / counted * 3),
+                       coloured: sums.reduce(0) { $0 + $1.count } / counted, lightness: light / counted)
     }
 
-    /// The ground for `hue` (its a and b) at `strength` (chroma, 0…0.4): pale in light mode,
-    /// deep in dark mode, checked (`check`).
+    /// The ground for `hue` (its a and b) at `strength` (chroma, 0…0.4): pale, checked (`check`).
     static func calm(_ hue: OKLab, strength: Double) -> PhotoTint? {
-        let lightC = min(max(strength * 0.3, lightChroma.lowerBound), lightChroma.upperBound)
-        let darkC = min(max(strength * 0.3, darkChroma.lowerBound), darkChroma.upperBound)
-        guard let light = safe(hue, in: Lightnesses(start: lightLightness, step: 0.004, end: 0.99), chroma: lightC, isLight: true),
-              let dark = safe(hue, in: Lightnesses(start: darkLightness, step: -0.01, end: 0.08), chroma: darkC, isLight: false) else {
-            return nil
-        }
-        return PhotoTint(light: light, dark: dark)
-    }
-
-    /// The lightnesses `safe` tries: from `start` towards `end`, `step` at a time (below zero
-    /// towards the dark).
-    private struct Lightnesses {
-        var start: Double
-        var step: Double
-        var end: Double
-    }
-
-    /// The first lightness of `lightnesses` whose colour passes the checks.
-    private static func safe(_ hue: OKLab, in lightnesses: Lightnesses, chroma: Double, isLight: Bool) -> SRGB? {
-        let (step, end) = (lightnesses.step, lightnesses.end)
-        var lightness = lightnesses.start
-        while step > 0 ? lightness <= end + 1e-9 : lightness >= end - 1e-9 {
-            let color = hue.with(lightness: lightness, chroma: chroma).srgb
-            if isLight ? passesLight(color) : passesDark(color) { return color }
-            lightness += step
+        let chroma = min(max(strength * 0.3, lightChroma.lowerBound), lightChroma.upperBound)
+        // The first lightness, from `lightLightness` up, that passes the checks.
+        var lightness = lightLightness
+        while lightness <= 0.99 + 1e-9 {
+            let tint = PhotoTint(light: hue.with(lightness: lightness, chroma: chroma).srgb)
+            if check(tint) { return tint }
+            lightness += 0.004
         }
         return nil
     }
 
-    static func passesLight(_ ground: SRGB) -> Bool {
-        let sign = Contrast.over(ThemeColors.accentLight, opacity: 0.12, on: ground)
+    /// Whether the ground keeps every text on it readable (`from` only makes such tints).
+    public static func check(_ tint: PhotoTint) -> Bool {
+        let ground = tint.light, sign = Contrast.over(ThemeColors.accentLight, opacity: 0.12, on: ground)
         return Contrast.ratio(ThemeColors.noteTextLight, ground) >= noteContrast
             && Contrast.ratio(ThemeColors.accentLight, ground) >= accentContrast
             && Contrast.ratio(ThemeColors.accentLight, sign) >= accentContrast
             && Contrast.luminance(ground) < Contrast.luminance(ThemeColors.cardLight)
-    }
-
-    static func passesDark(_ ground: SRGB) -> Bool {
-        let sign = Contrast.over(ThemeColors.accentDark, opacity: 0.12, on: ground)
-        return Contrast.ratio(ThemeColors.noteTextDark, ground) >= noteContrast
-            && Contrast.ratio(ThemeColors.accentDark, ground) >= accentContrast
-            && Contrast.ratio(ThemeColors.accentDark, sign) >= accentContrast
-            && Contrast.luminance(ground) < Contrast.luminance(ThemeColors.cardDark)
-    }
-
-    /// Whether both grounds keep every text on them readable (`from` only makes such tints).
-    public static func check(_ tint: PhotoTint) -> Bool {
-        passesLight(tint.light) && passesDark(tint.dark)
     }
 }

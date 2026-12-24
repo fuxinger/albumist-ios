@@ -472,6 +472,22 @@ class GitTree:
     def files(self) -> dict[str, str]:
         return self._files
 
+    def prefetch(self, paths) -> int:
+        """Fetches the texts of `paths` that git does not have together, and returns how many those were. In a checkout without
+        file contents (changes.yml) `read` makes git fetch each one alone (Z548, 24.12.2026: 370 of them took minutes). It only
+        saves time: whatever does not come here `read` fetches, or fails on, as before."""
+        # What git has, not whether it has these: asked for one it has not fetched yet, it fetches it or gives up.
+        known = subprocess.run(["git", "cat-file", "--batch-all-objects", "--unordered", "--batch-check=%(objectname)"], cwd=self.cwd,
+                               capture_output=True, text=True, env=no_lazy_fetch())
+        missing = sorted({self._files[path] for path in paths if path in self._files and path not in self._submodules}
+                         - set(known.stdout.split()))
+        if missing:
+            # As git itself asks a partial clone's remote for objects (promisor-remote.c), all at once.
+            subprocess.run(["git", "-c", "fetch.negotiationAlgorithm=noop", "fetch", "origin", "--quiet", "--no-tags", "--no-write-fetch-head",
+                            "--recurse-submodules=no", "--filter=blob:none", "--stdin"], cwd=self.cwd, capture_output=True, text=True,
+                           input="".join(f"{blob}\n" for blob in missing))
+        return len(missing)
+
     def read(self, path: str) -> str | None:
         blob = self._files.get(path)
         if blob is None or path in self._submodules:

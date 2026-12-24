@@ -24,5 +24,6 @@ extension FilmRequest {
         )
         self.homes = homes
         self.book = book
+        sound = FilmSoundSource(journey: journey, stops: stops, photos: photos)
     }
 }

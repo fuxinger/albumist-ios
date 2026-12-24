@@ -35,6 +35,26 @@ struct TravelStageSourceTests {
         #expect(photo.contains("if let title = stage.title, !hidesPreview {"), "\(photo)")
     }
 
+    /// Vision holds the thread it is asked on. Three questions at once on Swift's shared threads stopped all of Albumist for good (UI run
+    /// 51527758400): the stage asks on a queue of its own, the film from its two actors, which look at one photo at a time each. The page
+    /// asks anew only for another screen or text size, not for the last digit of a layout pass.
+    @Test func visionNeverHoldsTheSharedThreads() throws {
+        let faces = try Self.body(["enum TravelStageFaces"], "TravelStagePhoto")
+        #expect(faces.contains("= OwnQueue(label:") && faces.contains("await looking.run {"), "\(faces)")
+        let cut = try Self.body(["enum TravelStageLoader", "private static func cut("], "TravelStagePhoto")
+        #expect(cut.contains("await TravelStageFaces.found(in: image)"), "\(cut)")
+        let swing = try Self.body(["struct TravelStageSwing", "static func make("], "TravelStageShowView")
+        #expect(swing.contains("await TravelStageFaces.found(in: photo.whole)"), "\(swing)")
+        let callers = try AppSource.swiftFiles(under: "App/Albumist").filter {
+            let code = AppSource.code(try AppSource.read($0))
+            return ["FilmDepthExtractor.analyzeScene(", "FilmDepthExtractor.faces(", "VNImageRequestHandler("].contains { code.contains($0) }
+        }
+        #expect(Set(callers.map { ($0 as NSString).lastPathComponent })
+            == ["FilmDepthExtractor.swift", "FilmPictureCut.swift", "FilmSwingMaker.swift", "TravelStagePhoto.swift"], "a new place that holds a thread")
+        let page = try Self.code("TravelStagePage")
+        #expect(page.components(separatedBy: "TravelStage.measured(").count == 5, "a size with a layout pass's last digit")
+    }
+
     /// It moves at most once a day, on the page in front, and never with Reduce Motion, in Low Power Mode, on a warm iPhone or in a test's
     /// pictures; it stops when the page or the app goes, and settles at a touch, a scroll and the tap on the button.
     @Test func itMovesOnceADayAndNeverAgainstTheUser() throws {

@@ -103,6 +103,7 @@ struct PhotoViewer: View {
             // Dark inside the viewer only; the sheets below keep the app's own appearance.
             .environment(\.colorScheme, .dark)
             .accessibilityAction(.escape) { closeNow() }
+            .closesForArrival { closeNow() }
             .sheet(item: $info) { facts in details(facts).sheetSize(.short) }
             .sheet(isPresented: addingBinding) { addSheet.sheetSize(.page) }
             // Said here, over the photo: the app's own alert cannot show over this full-screen

@@ -2,6 +2,7 @@ import AVFoundation
 import SwiftUI
 import UIKit
 import AlbumistCore
+import AlbumistMap
 
 // What the trip film asks of the rest of the app, as far as a film with given photos needs it. Whatever draws a pixel comes
 // from the app itself (`film_box.py`, `PIECES`); here is only what a recording never uses: the photo library, the purchase,
@@ -25,6 +26,25 @@ enum PhotoMotion {
     static func load(_ id: AssetID) async -> Found? { nil }
 
     static func done(_ found: Found) {}
+}
+
+/// The box's films are silent (E30-146): their requests have no sound (`FilmRequest.sound`), and nothing is listened to.
+@MainActor
+enum LiveAudio {
+    static let isReady = false
+    static func prepare() {}
+    static func settled() async {}
+}
+
+enum FilmSoundListener {
+    struct Answer: Sendable {
+        var samples: [Float]?
+        var listened = 0
+        var refused: [FilmOwnSound.Refusal: Int] = [:]
+    }
+
+    static var obstacle: String? { "film box" }
+    static func listen(to stop: FilmSoundTrip.Stop, at place: GeoCoordinate, wanted: Double) async -> Answer { Answer() }
 }
 
 @MainActor

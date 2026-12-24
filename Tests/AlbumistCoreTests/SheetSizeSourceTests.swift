@@ -49,7 +49,7 @@ struct SheetSizeSourceTests {
         #expect(modifier.contains("@Environment(\\.dynamicTypeSize) private var typeSize"), "\(modifier)")
         let body = Self.squeezed(try #require(AppSource.body(of: ["private struct SheetSizeModifier", "func body(content: Content)"], in: rule)))
         #expect(body == "{content.environment(\\.fitSheet,{fitted=$0}).presentationDetents(size.detents(at:typeSize,content:fitted))"
-            + ".presentationBackground(Theme.background)}", "\(body)")
+            + ".presentationBackground(Theme.background).closesForArrival(size==.fitted?.stays:.closes)}", "\(body)")
         let entry = Self.squeezed(try #require(AppSource.body(of: ["func sheetSize(_ size: SheetSize) -> some View"], in: rule)))
         #expect(entry == "{modifier(SheetSizeModifier(size:size))}", "\(entry)")
     }

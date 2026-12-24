@@ -259,8 +259,7 @@ final class AlbumistFlowUITests: XCTestCase {
     }
 
     private func back() {
-        let bar = app.navigationBars.firstMatch
-        if bar.buttons.firstMatch.exists { bar.buttons.element(boundBy: 0).tap() }
+        UITestScreens.back(app)
     }
 
     private func shot(_ name: String) {

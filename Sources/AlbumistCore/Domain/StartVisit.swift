@@ -63,6 +63,11 @@ public struct StartVisit: Equatable, Sendable {
         }
     }
 
+    /// "Nicht an diese Reise erinnern" for the big trip of this day: its place goes to another at once, though nothing else moves in a visit.
+    public mutating func remindsNoMore(of trip: AlbumistID) {
+        if hero?.trip == trip, case .anniversary? = hero?.reason { hero = nil }
+    }
+
     /// Remembers what the page shows now (after it is drawn).
     public mutating func saw(_ page: StartPage) {
         if let shelf = page.shelf { self.shelf = shelf.trips }

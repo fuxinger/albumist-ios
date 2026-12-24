@@ -111,17 +111,26 @@ enum FilmDepthExtractor {
         return vnModel
     }
 
+    /// Only the faces. Vision holds the thread it is asked on (`OwnQueue`).
+    nonisolated static func faces(in uprightCG: CGImage) -> [FilmNormalizedRect] {
+        let request = VNDetectFaceRectanglesRequest()
+        try? VNImageRequestHandler(cgImage: uprightCG, orientation: .up, options: [:]).perform([request])
+        return rects(of: request)
+    }
+
+    private nonisolated static func rects(of request: VNDetectFaceRectanglesRequest) -> [FilmNormalizedRect] {
+        (request.results ?? []).map(\.boundingBox).map {
+            FilmNormalizedRect(x: Double($0.minX), y: Double(1 - $0.maxY), width: Double($0.width), height: Double($0.height))
+        }
+    }
+
     nonisolated static func analyzeScene(_ uprightCG: CGImage) -> FilmSceneAnalysis {
         let handler = VNImageRequestHandler(cgImage: uprightCG, orientation: .up, options: [:])
         let faceReq = VNDetectFaceRectanglesRequest()
         let salReq = VNGenerateAttentionBasedSaliencyImageRequest()
         try? handler.perform([faceReq, salReq])
 
-        let faces: [FilmNormalizedRect] = (faceReq.results ?? []).map { obs in
-            let b = obs.boundingBox
-            return FilmNormalizedRect(x: Double(b.minX), y: Double(1 - b.maxY),
-                                      width: Double(b.width), height: Double(b.height))
-        }
+        let faces = rects(of: faceReq)
         var sumX = 0.0, sumY = 0.0, weight = 0.0
         var salientBoxes: [FilmNormalizedRect] = []
         for obj in salReq.results?.first?.salientObjects ?? [] {

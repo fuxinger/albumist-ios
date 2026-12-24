@@ -6,8 +6,8 @@ import Testing
 /// suggestion's large cover. Taken from the photo's pixels (`PhotoTint.from`), as calm as a ground
 /// can be and still be the photo's (no glow, no shine), and always readable: the small grey text
 /// (`.noteText`) keeps 4.6:1, the accent and the page's sign ("Vorschlag · noch nicht in Fotos",
-/// accent on 12 % accent) keep 4.5:1, light and dark. A photo without a colour of its own gives
-/// none: the neutral ground stays.
+/// accent on 12 % accent) keep 4.5:1. A photo without a colour of its own gives
+/// none: the neutral ground stays. In dark mode the photo gives light instead (`PageLightTests`).
 @Suite("Photo tint")
 struct PhotoTintTests {
     /// `width` × `height` pixels of one colour.
@@ -47,7 +47,8 @@ struct PhotoTintTests {
         #expect(abs(Contrast.ratio(ThemeColors.noteTextLight, ThemeColors.groundLight) - 5.30) < 0.05)
         let pill = Contrast.over(ThemeColors.accentLight, opacity: 0.12, on: ThemeColors.cardLight)
         #expect(abs(Contrast.ratio(ThemeColors.accentLight, pill) - 5.01) < 0.05)
-        #expect(Contrast.ratio(ThemeColors.noteTextDark, ThemeColors.groundDark) > 9)
+        #expect(Contrast.ratio(ThemeColors.noteTextDark, ThemeColors.groundDark) > 8.5)
+        #expect(Contrast.ratio(ThemeColors.noteTextDark, ThemeColors.cardDark) > 7)
     }
 
     @Test func oklabRoundTrips() {
@@ -63,34 +64,24 @@ struct PhotoTintTests {
 
     @Test func theTintIsThePhotosColourCalmed() throws {
         let tint = try #require(PhotoTint.from(rgba: Self.image(Self.red), width: 8, height: 8))
-        // Light: a pale red, not red; dark: a deep red, nearly black.
+        // A pale red, not red.
         #expect(tint.light.red > tint.light.green && tint.light.red > tint.light.blue)
-        #expect(tint.dark.red > tint.dark.green && tint.dark.red > tint.dark.blue)
         #expect(Contrast.luminance(tint.light) > 0.85)
-        #expect(Contrast.luminance(tint.dark) < 0.012)
         // Calm: close to grey, far from the photo's red.
         #expect(tint.light.red - min(tint.light.green, tint.light.blue) < 0.08)
         #expect(OKLab(tint.light).chroma <= PhotoTint.lightChroma.upperBound + 0.001)
-        #expect(OKLab(tint.dark).chroma <= PhotoTint.darkChroma.upperBound + 0.001)
     }
 
     /// Every colour a photo can have keeps the page readable: `.noteText` 4.6:1 and more (as
-    /// Theme promises for it), the accent and the sign 4.5:1, light and dark; the ground stays
-    /// below the cards in dark mode (they stand out from it, as from black).
+    /// Theme promises for it), the accent and the sign 4.5:1; the cards stand out from it.
     @Test func everyTintKeepsTheTextReadable() throws {
         for (name, color) in Self.colourful {
             let tint = try #require(PhotoTint.from(rgba: Self.image(color), width: 8, height: 8), "\(name)")
             #expect(Contrast.ratio(ThemeColors.noteTextLight, tint.light) >= 4.6, "\(name) light")
-            #expect(Contrast.ratio(ThemeColors.noteTextDark, tint.dark) >= 4.6, "\(name) dark")
             #expect(Contrast.ratio(ThemeColors.accentLight, tint.light) >= 4.5, "\(name) light accent")
-            #expect(Contrast.ratio(ThemeColors.accentDark, tint.dark) >= 4.5, "\(name) dark accent")
             let pillLight = Contrast.over(ThemeColors.accentLight, opacity: 0.12, on: tint.light)
-            let pillDark = Contrast.over(ThemeColors.accentDark, opacity: 0.12, on: tint.dark)
             #expect(Contrast.ratio(ThemeColors.accentLight, pillLight) >= 4.5, "\(name) light sign")
-            #expect(Contrast.ratio(ThemeColors.accentDark, pillDark) >= 4.5, "\(name) dark sign")
             #expect(Contrast.ratio(ThemeColors.labelLight, tint.light) >= 15, "\(name) light title")
-            #expect(Contrast.ratio(ThemeColors.labelDark, tint.dark) >= 15, "\(name) dark title")
-            #expect(Contrast.luminance(tint.dark) < Contrast.luminance(ThemeColors.cardDark), "\(name): the cards sink in")
             #expect(Contrast.luminance(tint.light) < Contrast.luminance(ThemeColors.cardLight), "\(name): the cards sink in")
             #expect(PhotoTint.check(tint), "\(name)")
         }
@@ -141,11 +132,10 @@ struct PhotoTintTests {
         #expect(PhotoTint.from(rgba: pixels, width: 10, height: 20) == PhotoTint.from(rgba: pixels, width: 10, height: 20))
     }
 
-    /// Pale in light mode, deep in dark mode, as UI test 3 reads the page's ground from its
-    /// screenshot (verification review V9): each channel at least 215 of 255 in light mode and at
-    /// most 80 in dark mode. Every tint keeps well inside, whatever its hue and strength (about
-    /// 228 and 27 at the extremes), so the UI test fails only on a ground that is not one.
-    @Test func everyTintIsPaleInLightAndDeepInDark() {
+    /// Pale, as UI test 3 reads the page's ground from its screenshot (verification review V9): each channel at least 215
+    /// of 255. Every tint keeps well inside, whatever its hue and strength (about 228 at the extreme), so the UI test fails
+    /// only on a ground that is not one. In dark mode it reads the light (`PageLightTests`).
+    @Test func everyTintIsPale() {
         var made = 0
         for degrees in stride(from: 0.0, to: 360.0, by: 5.0) {
             let angle = degrees * .pi / 180
@@ -156,16 +146,12 @@ struct PhotoTintTests {
                 for channel in [tint.light.red, tint.light.green, tint.light.blue] {
                     #expect(channel * 255 >= 215, "\(degrees)° at \(strength): light \(tint.light)")
                 }
-                for channel in [tint.dark.red, tint.dark.green, tint.dark.blue] {
-                    #expect(channel * 255 <= 80, "\(degrees)° at \(strength): dark \(tint.dark)")
-                }
             }
         }
         #expect(made >= 72 * 5, "\(made) tints made")
         for (name, color) in Self.colourful {
             guard let tint = PhotoTint.from(rgba: Self.image(color), width: 8, height: 8) else { continue }
             #expect([tint.light.red, tint.light.green, tint.light.blue].allSatisfy { $0 * 255 >= 215 }, "\(name): \(tint.light)")
-            #expect([tint.dark.red, tint.dark.green, tint.dark.blue].allSatisfy { $0 * 255 <= 80 }, "\(name): \(tint.dark)")
         }
     }
 }

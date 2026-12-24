@@ -51,6 +51,8 @@ struct TimeJourneyView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in show.updateCalm() }
         .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange).receive(on: RunLoop.main)) { _ in show.updateCalm() }
         .onDisappear { show.run(false) }
+        // The one of the first analysis comes only once: a tap on „Analyse fertig“ opens its page when the flight is over or left (Z483).
+        .closesForArrival(show.occasion == .firstAnalysis ? .stays : .closes) { show.leave() }
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { show.leave() }

@@ -31,6 +31,8 @@ import AlbumistCore
 ///   back into view; a cover made anew (a lazy row scrolled far away and back) tells it again,
 ///   so the card keeps its decision in its own state. Not told while the preview is hidden or
 ///   while Photos does not answer.
+/// - Its own light (A194): on an HDR screen the photo's HDR picture fades in over the ordinary one in the same crop, as much
+///   of it as its place allows (`BrightCopy`, `EnvironmentValues.photoPlace`).
 /// - Crop ("Bildausschnitt", `CoverLoader.focus`): screenshots keep their top; a photo cut at top
 ///   and bottom keeps its upper part (portraits centred a third down, where faces and heads are,
 ///   landscapes 40 % down); cut at the sides, around the middle. Cheap: no image analysis.
@@ -45,6 +47,7 @@ struct CoverPhoto: View {
     private let onOutcome: (@MainActor (CoverOutcome) -> Void)?
 
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.photoPlace) private var photoPlace
     @State private var width: CGFloat = 0
     @State private var loaded: CoverLoader.Loaded?
     @State private var latch = CoverOutcomeLatch()
@@ -155,6 +158,13 @@ struct CoverPhoto: View {
         } else if let current, case .photo(let image, let focus) = current.shown {
             GeometryReader { proxy in
                 CroppedCover(image: image, focus: focus, size: proxy.size)
+                    .overlay {
+                        if let photo = current.photo {
+                            BrightCopy(id: photo, ordinary: image, size: proxy.size, place: photoPlace ?? .cover(width: Double(width))) { bright in
+                                CroppedCover(image: bright, focus: focus, size: proxy.size)
+                            }
+                        }
+                    }
             }
             .transition(.opacity)
         } else if let current, case .placeholder(let colors) = current.shown {

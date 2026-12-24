@@ -35,6 +35,7 @@ struct TravelStagePhotoView: View {
                     .frame(width: width, height: stage.photoHeight)
                     .transition(.opacity)
                     .id(title.id)
+                TravelStageLight(stage: stage, flight: flight, title: title, size: CGSize(width: width, height: stage.photoHeight))
                 TravelStageShowView(stage: stage, size: CGSize(width: width, height: stage.photoHeight))
                 if let words {
                     TravelStageSoftView(stage: stage, words: words)
@@ -54,6 +55,34 @@ struct TravelStagePhotoView: View {
         // Under the sheet the photo goes on; the page's own measure is the stage.
         .frame(width: width, height: height, alignment: .top)
         .accessibilityHidden(true)
+    }
+}
+
+/// The title photo in its own light (HDR, A194), over it at rest in the very same cut (`BrightCopy`): softened, for words stand on it. The
+/// moving seconds and the film have ordinary pictures, so it goes before the way into the film begins.
+private struct TravelStageLight: View {
+    let stage: TravelStageState
+    let flight: TravelStageFlight
+    var title: TravelStagePhoto
+    var size: CGSize
+
+    var body: some View {
+        let isAway = flight.isPressed || flight.isBusy
+        BrightCopy(id: title.id, ordinary: title.whole, size: size, place: .underWords, isWanted: stage.run == nil && !isAway) { bright in
+            let whole = CGSize(width: size.width / title.window.width, height: size.height / title.window.height)
+            Image(uiImage: bright)
+                .resizable()
+                .accessibilityIgnoresInvertColors()
+                .frame(width: whole.width, height: whole.height)
+                .offset(x: -title.window.minX * whole.width, y: -title.window.minY * whole.height)
+                .frame(width: size.width, height: size.height, alignment: .topLeading)
+                .clipped()
+                // The shade under the words stands up to it (`TravelStageShade`).
+                .onAppear { stage.lit = title.id }
+                .onDisappear { if stage.lit == title.id { stage.lit = nil } }
+        }
+        .opacity(isAway ? 0 : 1)
+        .animation(.easeOut(duration: 0.2), value: isAway)
     }
 }
 
@@ -102,7 +131,8 @@ struct TravelStageShadeView: View {
                 layer(TravelStageShade(look, words: words, increased: increased))
             }
             ForEach(Array(stage.photos.enumerated()), id: \.element.id) { index, photo in
-                layer(TravelStageShade(photo.look, words: words, increased: increased))
+                layer(TravelStageShade(photo.look, words: words, increased: increased, light: stage.light(of: photo)))
+                    .animation(.easeInOut(duration: 0.4), value: stage.lit)
                     .modifier(TravelStageSeen(isSeen: index == stage.main))
             }
         }
@@ -146,11 +176,13 @@ struct TravelStageSignsReader: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        let look = stage.photos.indices.contains(stage.main) ? stage.photos[stage.main].look
-            : TravelStageGround(of: stage, isDark: scheme == .dark).look
+        let photo = stage.photos.indices.contains(stage.main) ? stage.photos[stage.main] : nil
+        let look = photo?.look ?? TravelStageGround(of: stage, isDark: scheme == .dark).look
         // Only the sky counts here, not where the words stand.
         let words = TravelStageShade.Words(width: stage.width, height: height, top: 0, lineFoot: 0, lineEnd: 0, nameFoot: 0, nameEnd: 0)
-        let shade = look.map { TravelStageShade($0, words: words, increased: contrast == .increased) }
+        let shade = look.map {
+            TravelStageShade($0, words: words, increased: contrast == .increased, light: photo.map(stage.light(of:)) ?? .standard)
+        }
         Color.clear
             .onChange(of: shade.map { TravelStageState.Signs(isDark: $0.hasDarkSigns, veil: $0.veil) }, initial: true) { _, signs in
                 if let signs { stage.signs = signs }

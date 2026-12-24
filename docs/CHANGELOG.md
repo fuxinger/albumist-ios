@@ -4,7 +4,8 @@
 ### Hinzugefügt
 - 24.12. Neue Startseite (A204, E30-142, Fuchs: „So bauen“): Das Foto der großen Reise füllt den oberen Teil bis unter die Uhr, alles
   andere liegt auf einem Blatt darunter. Das Foto bewegt sich einmal am Tag, beim ersten Öffnen. „Film abspielen“ macht aus ihm
-  das Titelfoto des Albums, und am Ende des Films wächst es wieder zur Startseite heraus. Mit „Bewegung reduzieren“, im
+  das Titelfoto des Albums, und am Ende des Films wächst es wieder zur Startseite heraus. Ein HDR-Foto leuchtet auch dort, solange es
+  ruht, gedämpft wie auf der Karte vorher; der Schatten unter dem Namen wird mit dem Licht dunkler. Mit „Bewegung reduzieren“, im
   Stromsparmodus und bei den größten Schriften bleibt es ruhig.
 - 24.12. Neue Kacheln „Weltkugel“ und „Reisepass“ (A197, E30-145, Fuchs: „So bauen“): Beide liegen auf dem Holztisch des Albums, mit
   Abzügen der eigenen Reisefotos. Die Kugel zeigt den Weg zur neuesten Reise, aus dem Pass schaut der neueste Stempel. Nach einer
@@ -14,6 +15,12 @@
 - 24.12. „Nochmal“ am Ende eines Reise-Films spielt wieder alles, mit dem ganzen Album (E30-147, Fuchs: „Wie spiele ich nochmal das
   volle Reise Video“). Bisher kam ab dem zweiten Mal immer die kurze Fassung. „Film abspielen“ beginnt bei einer schon gesehenen
   Reise weiter kurz.
+- 23.12. Fotos leuchten, wie du sie aufgenommen hast (HDR; A194, E30-140, Fuchs: „Warum nicht alles?“): Sonne, Lichter und Schnee
+  sind heller als das Weiß der App. Voll in der Foto-Ansicht, beim langen Drücken und auf dem Titelbild einer Reise, gedämpft auf
+  der großen Reisekarte, auf Karten und Kacheln und in Rastern, wie Apple es für mehrere Fotos nebeneinander vorsieht. Das Foto
+  erscheint wie bisher sofort und beginnt dann sanft zu leuchten, ohne Sprung. Schrift auf einem Foto bleibt gleich gut lesbar:
+  Der Schleier darunter wird mit dem Licht dunkler. Im Stromsparmodus und wenn das iPhone heiß wird, zeigt die App alle Fotos wie
+  bisher, mit „Kontrast erhöhen“ die unter Schrift. Kein Schalter. Fotos bleiben unverändert; der Film folgt später.
 - 23.12. Die große Reisekarte ist ruhiger (A202, E30-137, Fuchs: „Aktuell kämpfen zwei massive reinweiße Pillen … auf demselben
   Foto um Aufmerksamkeit“): Eine Reise ohne Film hat keinen Knopf „Reise ansehen“ mehr, das ganze Foto öffnet sie, und ein kleiner
   Pfeil aus Glas zeigt es. „Film abspielen“ bleibt. „Neueste Reise“ steht ohne weiße Fläche in der kleinen Zeile über dem Ort,

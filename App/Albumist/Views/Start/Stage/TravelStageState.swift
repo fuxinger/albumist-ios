@@ -47,6 +47,8 @@ final class TravelStageState {
     private(set) var ground: [Color]?
     /// The photo that is seen now: its shade, its signs beside the clock.
     var main = 0
+    /// The photo whose own light is there now (`TravelStageLight`).
+    var lit: AssetID?
     private(set) var run: TravelStageRun?
     /// Depths of the photos that swing, by their place in `photos`; the others glide flat.
     private(set) var swings: [Int: TravelStageSwing] = [:]
@@ -68,6 +70,9 @@ final class TravelStageState {
         var isDark = false
         var veil = 0.2
     }
+
+    /// How bright the words' ground may be there.
+    func light(of photo: TravelStagePhoto) -> PhotoLight { lit == photo.id ? PhotoLight.most(at: .underWords) : .standard }
 
     @ObservationIgnored private var made: Wanted?
     @ObservationIgnored private var ending: Task<Void, Never>?

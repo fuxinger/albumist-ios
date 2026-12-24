@@ -142,8 +142,7 @@ final class ThumbnailCache {
     }
 
     private func keep(_ image: UIImage, id: AssetID, side: CGFloat) {
-        let cost = Int(image.size.width * image.scale * image.size.height * image.scale * 4)
-        cache.setObject(image, forKey: Self.thumbnailKey(id, side), cost: cost)
+        cache.setObject(image, forKey: Self.thumbnailKey(id, side), cost: image.bytesInMemory)
         keptSides[id.rawValue] = side
     }
 

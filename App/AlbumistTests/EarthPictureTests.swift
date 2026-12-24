@@ -133,6 +133,19 @@ struct EarthPictureTests {
             let day = try Self.picture("\(name)-light", model, renderer)
             renderer.isDark = true
             let night = try Self.picture("\(name)-dark", model, renderer)
+            if name == "closest" {
+                // Rolled out as flat as Apple's map (E30-133): the round earth has England where the North Sea is now, and the sea where Pomerania is.
+                #expect(model.view.flat == 1)
+                // Paper is a little yellower than the sea (0.04 more green than blue): the mean of the ground round the place.
+                func warmth(_ latitude: Double, _ longitude: Double) -> Double {
+                    let at = model.view.point(of: GeoCoordinate(latitude: latitude, longitude: longitude)).point
+                    let ground = [-4.0, 0, 4].flatMap { x in [-4.0, 0, 4].map { day.colour(at: .init(x: at.x + x, y: at.y + $0), scale: 2) } }
+                    return ground.map { $0.y - $0.z }.reduce(0, +) / Double(ground.count)
+                }
+                let sea = warmth(53.85, 1.37), land = warmth(54.1, 17.96)
+                print("EARTH_FACT flat sea \(sea) land \(land)")
+                #expect(land > sea + 0.02, "the picture is not as flat as its places: \(sea) \(land)")
+            }
             guard name == "home" else { continue }
             let (visited, paper) = (max(place(day, umbria), place(day, auvergne)), min(place(day, castile), place(day, poland)))
             print("EARTH_FACT light visited \(visited) paper \(paper)")

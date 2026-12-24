@@ -79,7 +79,11 @@ public struct TileOpening: Hashable, Sendable {
 
     /// `part`: 0 on the tile, 1 open. `from`: the earth on the tile, `to`: on the opened page, both on the screen.
     public func globe(_ part: Double, from: EarthView, to: EarthView) -> Globe {
-        let way = Self.smooth(part), view = from.toward(to, at: way)
+        let way = Self.smooth(part)
+        var view = from.toward(to, at: way)
+        // An earth just before Apple's map comes over it is rolled out (`EarthView.flat`): round again at once on its way back, for small it
+        // would lie there as a sheet.
+        view.flat = to.flat * EarthView.smooth(0.65, 1, way)
         let picture = grown(around: from.centre, to: view.centre, size: view.radius / from.radius)
         return Globe(view: view, picture: picture, window: window(of: picture, way: way), ground: Self.part(way, from: 0.22, length: 0.34),
                      small: 1 - Self.part(way, from: 0.15, length: 0.7))

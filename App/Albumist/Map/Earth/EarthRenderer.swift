@@ -13,11 +13,10 @@ final class EarthRenderer: NSObject {
     struct Uniforms {
         var right, up, back: SIMD4<Float>
         var size, middle: SIMD2<Float>
-        var radius, scale, dark, contrast, appear: Float
+        var radius, scale, dark, contrast, appear, rolled, longitude: Float
         /// 1: in the colours of the start page's tile (`EarthStill`), 0: in the opened globe's; between them on the way (`TileOpening`).
         var small: Float = 0
-        /// To the end of a row of four.
-        var unused1: Float = 0, unused2: Float = 0
+        var sheet: SIMD4<Float>
     }
 
     /// `EarthInk` in the shader.
@@ -31,7 +30,7 @@ final class EarthRenderer: NSObject {
     static let picturesInFlight = 3
     static let appearSeconds = 0.35
 
-    private let model: EarthModel
+    let model: EarthModel
     private let device: (any MTLDevice)?
     private let queue: (any MTLCommandQueue)?
     private weak var view: MTKView?
@@ -59,6 +58,7 @@ final class EarthRenderer: NSObject {
         queue = device?.makeCommandQueue()
         super.init()
         model.needsPicture = { [weak self] in self?.needsPicture() }
+        model.isDrawn = { [weak self] in self.map { $0.textures != nil && $0.appear == 1 } ?? true }
     }
 
     func attach(to view: MTKView) {
@@ -132,9 +132,10 @@ final class EarthRenderer: NSObject {
         needsPicture()
     }
 
-    /// About 170 MB lie under the film, Apple's map or another page: they come again when the earth is in sight (`needsPicture`).
+    /// About 170 MB lie under the film, Apple's map or another page: they come again when the earth is in sight, or near it on the way
+    /// up from the ground (`needsPicture`).
     private func memoryIsShort() {
-        guard model.isCovered || view?.window == nil, textures != nil else { return }
+        guard model.isCovered || model.isOnGround || view?.window == nil, textures != nil else { return }
         (textures, appear) = (nil, 0)
     }
 
@@ -164,12 +165,17 @@ final class EarthRenderer: NSObject {
 
     func needsPicture() {
         guard let view else { return }
-        if textures == nil, pipeline != nil, loading == nil, !model.isCovered, model.problem == nil { load() }
+        loadAgain()
         view.preferredFramesPerSecond = ProcessInfo.processInfo.isLowPowerModeEnabled ? 60 : view.window?.windowScene?.screen.maximumFramesPerSecond ?? 60
         guard view.isPaused else { return }
         last = nil
         view.enableSetNeedsDisplay = false
         view.isPaused = false
+    }
+
+    /// The pictures went while nobody saw the earth (`memoryIsShort`).
+    private func loadAgain() {
+        if textures == nil, pipeline != nil, loading == nil, !model.isCovered, !model.isOnGround, model.problem == nil { load() }
     }
 
     private func rest() {
@@ -179,16 +185,19 @@ final class EarthRenderer: NSObject {
     }
 
     private func draw(_ view: MTKView) {
-        let now = CACurrentMediaTime(), step = last.map { min(0.1, max(0, now - $0)) } ?? 0
+        let now = CACurrentMediaTime(), before = last, step = before.map { min(0.1, max(0, now - $0)) } ?? 0
         last = now
+        loadAgain()
         let isReady = pipeline != nil && textures != nil
         var moves = model.advance(by: step)
+        if let before { model.drew(after: now - before) }
         if isReady, appear < 1 {
             appear = min(1, appear + step / Self.appearSeconds)
             moves = true
         }
         model.appear = appear
-        let isShown = !isReady || encode(in: view)
+        // Under the map alone nothing of the earth is seen.
+        let isShown = !isReady || model.landing == 1 || encode(in: view)
         misses = isShown ? 0 : misses + 1
         // Never rest on a picture that did not reach the screen (no drawable free), and never try for ever.
         if !moves, isShown || misses > 5 { rest() }
@@ -257,10 +266,12 @@ final class EarthRenderer: NSObject {
 extension EarthRenderer.Uniforms {
     init(_ camera: EarthView, size: CGSize, scale: Double, isDark: Bool, highContrast: Bool, appear: Double = 1, small: Double = 0) {
         func four(_ v: GlobeVector) -> SIMD4<Float> { SIMD4(Float(v.x), Float(v.y), Float(v.z), 0) }
-        let axes = camera.axes
+        let axes = camera.axes, sheet = camera.sheet, turn = camera.heading * .pi / 180
         self.init(right: four(axes.right), up: four(axes.up), back: four(axes.back), size: SIMD2(Float(size.width), Float(size.height)),
                   middle: SIMD2(Float(camera.centre.x), Float(camera.centre.y)), radius: Float(camera.radius), scale: Float(scale),
-                  dark: isDark ? 1 : 0, contrast: highContrast ? 1 : 0, appear: Float(appear), small: Float(small))
+                  dark: isDark ? 1 : 0, contrast: highContrast ? 1 : 0, appear: Float(appear), rolled: Float(camera.flat),
+                  longitude: Float(camera.middle.longitude * .pi / 180), small: Float(small),
+                  sheet: SIMD4(Float(sheet.wide), Float(sheet.north), Float(cos(turn)), Float(sin(turn))))
     }
 }
 

@@ -27,9 +27,10 @@ enum EarthShader {
         float dark;        // 1: night
         float contrast;    // 1: Increase Contrast
         float appear;      // 0 to 1
+        float rolled;      // how far the ground is rolled out to the flat map, 0 to 1 (EarthView.flat)
+        float longitude;   // of the middle, in radians
         float small;       // 1: the colours of the start page's tile, 0: the opened globe's
-        float unused1;
-        float unused2;
+        float4 sheet;      // the flat map: how wide a radian is, how far up the middle lies; cosine and sine of the heading
     };
 
     struct EarthInk {
@@ -66,6 +67,13 @@ enum EarthShader {
         float2 px = float2(in.q.x, -in.q.y) * u.size * 0.5 + u.size * 0.5;
         float2 d = (px - u.middle) / u.radius;
         d.y = -d.y;
+        if (u.rolled > 0.0) {
+            // Where the ball shows what the flat map shows here (EarthView.onBall): the two cover each other where Apple's map comes.
+            float2 ground = float2(d.x * u.sheet.z + d.y * u.sheet.w, d.y * u.sheet.z - d.x * u.sheet.w) / u.sheet.x;
+            float east = u.longitude + ground.x, north = u.sheet.y + ground.y;
+            float3 place = float3(sin(east), sinh(north), cos(east)) / cosh(north);
+            d += u.rolled * (float2(dot(place, u.right.xyz), dot(place, u.up.xyz)) - d);
+        }
         float r = length(d);
         float aa = 1.2 / (u.radius * u.scale);
         bool night = u.dark > 0.5;

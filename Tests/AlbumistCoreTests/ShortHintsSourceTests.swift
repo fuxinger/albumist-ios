@@ -29,7 +29,7 @@ struct ShortHintsSourceTests {
     @Test func thePrivacyFooterIsOneLineAndTheSentenceIsBehindMehrErfahren() throws {
         let settings = try Self.code("App/Albumist/Views/SettingsView.swift")
         let full = "Die Analyse läuft immer auf deinem Gerät. \(PromiseWordingTests.placeNamesDE), nie ein Foto. "
-            + LaunchTextsTests.mapImagesDE
+            + LaunchTextsTests.appMapImagesDE
         #expect(settings.contains("LearnMore(short: Text(\"Kein Foto wird hochgeladen.\"),"))
         #expect(settings.contains("full: Text(\"\(full)\"),"))
         #expect(Self.squeezed(settings).contains("title:Text(\"Datenschutz\"))"))

@@ -375,6 +375,8 @@ public actor AnalysisPipeline {
         static let homeSettings = "user.home"
         /// The home Albumist found by itself, from the last analysis (`DetectedHome`).
         static let detectedHome = "analysis.detectedHome"
+        /// How many towns were asked for, by which way, and when the last open one came (`TownLookups`, diagnostic report).
+        static let townLookups = "analysis.townLookups"
         /// The trial run's year chosen at the start (kept by "Analyse neu aufbauen").
         static let scope = "user.analysisScope"
         /// The user's decisions on suggestions (written by the app; here only to set decisions
@@ -389,6 +391,9 @@ public actor AnalysisPipeline {
         /// Suggestions the user chose before a change in "Dein Zuhause" would have changed or
         /// dropped them: kept as chosen (`HeldSuggestions`).
         static let heldSuggestions = "user.heldSuggestions"
+        /// The photos of the places the user decided on (`DecidedPlaces`). Kept with the decisions: "Analyse neu aufbauen" leaves
+        /// it, the safety copy carries it. Only with a decision.
+        static let decidedPlaces = "user.decidedPlaces"
         /// Which albums are a place's (`PlaceAlbums.places`). Kept with the records of the albums: "Analyse neu aufbauen" leaves
         /// it, the safety copy carries it. Only with a record, so never in a database without a decision of the user.
         static let placeAlbums = "user.placeAlbums"
@@ -403,18 +408,20 @@ public actor AnalysisPipeline {
     }
 
     let store: AlbumistStore
-    private let reader: any PhotoLibraryReading
+    let reader: any PhotoLibraryReading
     private let analyzer: any ContentAnalyzing
     private let geocoder: (any ReverseGeocoding)?
     private let map: OfflineWorldMap?
-    private let conditions: any AnalysisConditions
-    private let calendar: Calendar
-    private let time: TimeSource
+    let conditions: any AnalysisConditions
+    let calendar: Calendar
+    let time: TimeSource
     private let batchSize: Int
-    private let now: @Sendable () -> Date
+    let now: @Sendable () -> Date
     /// Bumped whenever the albums changed outside a run (a plan was applied): a run that
     /// computed its matches before that matches again before it saves them.
     private var albumGeneration = 0
+    /// The sets of suggestions with places of another name that the app has not shown yet (`areShown`), the latest last.
+    var renamedPlaces: [RenamedPlaces] = []
     /// Bumped whenever "Dein Zuhause" or the places the user is often at changed (after the
     /// change is stored): a run that detected its trips before that detects them again before it
     /// makes suggestions, so its suggestions never undo the change; and suggestions made from the
@@ -440,7 +447,7 @@ public actor AnalysisPipeline {
     /// Either way the towns left come with a later run or the overnight refinement, which may wait.
     private let foregroundOnlineBudget: Int?
     /// Every request to the geocoder of this pipeline's runs, for the throttle's window.
-    private let geocoderRequests = RequestLog()
+    let geocoderRequests = RequestLog()
     /// When a run in the app last asked Apple for town names and was left with towns still
     /// waiting because asking stopped early (Apple refused, the run's budget or the throttle's
     /// free slots ran out, or a Pause).
@@ -469,17 +476,21 @@ public actor AnalysisPipeline {
     }
     public private(set) var settings: OrganizationSettings
     /// The run in progress: `pause()` reaches it through its control.
-    private var activeControl: AnalysisRunControl?
+    var activeControl: AnalysisRunControl?
     /// One run at a time. The actor alone does not ensure that: a second run would interleave
     /// with the first at every `await`, analyse the same photos and count them twice.
     private var runInProgress = false
     private var queuedRuns: [CheckedContinuation<Void, Never>] = []
+    /// A run or a change waits for the one in progress.
+    var someoneWaits: Bool { !queuedRuns.isEmpty }
     /// The mode of the run in progress (online place lookups ask it between requests).
     private var runMode: Mode = .incremental
+    /// Who asks for the towns still open beside the app (`askForOpenTowns`, `askForTowns(near:)`).
+    var askingBeside: TownAsking?
     /// Told when the run in progress waits for the device, and when it goes on.
     private var runOnWaiting: @Sendable (PauseReason?) -> Void = { _ in }
     /// The photo access the run in progress started with.
-    private var runAccess: LibraryAccess = .notDetermined
+    var runAccess: LibraryAccess = .notDetermined
     /// The image step's newest report in the run in progress: the early suggestions are said
     /// with it (`earlySuggestions`), so the count never goes back.
     private var contentShown: Progress?
@@ -842,7 +853,7 @@ public actor AnalysisPipeline {
     /// Without a run in progress nothing happens (the next run is not affected).
     public func pause() { activeControl?.pause() }
 
-    private func beginRun() async {
+    func beginRun() async {
         if runInProgress {
             await withCheckedContinuation { queuedRuns.append($0) }
         } else {
@@ -855,7 +866,7 @@ public actor AnalysisPipeline {
         await waitForAbandonedWork()
     }
 
-    private func endRun() {
+    func endRun() {
         // Handed straight to the next waiting run, so no other caller slips in between.
         if queuedRuns.isEmpty { runInProgress = false } else { queuedRuns.removeFirst().resume() }
     }
@@ -863,9 +874,12 @@ public actor AnalysisPipeline {
     /// Checked between online place lookups, so Pause, heat or low battery stop that stage
     /// within one request instead of after all of them. The lookups left over wait for the
     /// overnight refinement; a run in the app goes on with the photos.
-    private func stopRequested() async -> Bool {
+    func stopRequested() async -> Bool {
         if activeControl?.isPaused == true || Task.isCancelled { return true }
-        if runMode == .refinement { return await conditions.pauseReason() != nil }
+        // Beside the app it makes way for a run or a change that waits for it, and nobody waits for the quiet one: it stops
+        // as the night does. A page the user looks at asks as a run in the app would.
+        if askingBeside != nil, someoneWaits { return true }
+        if askingBeside.map({ $0 == .quiet }) ?? (runMode == .refinement) { return await conditions.pauseReason() != nil }
         switch await conditions.pace() {
         case .normal, .gentle: return false
         case .wait, .stop: return true
@@ -1164,21 +1178,13 @@ public actor AnalysisPipeline {
 
         // The photos this run analyses: all of them, or one year and the trips that touch it. A
         // photo's year is that of its own clock (review P1-15): places are looked for wherever a
-        // photo may be in the year on any clock (`reach`), the image step looks at the photos of
+        // photo may be in the year on any clock (`photos(of:)`), the image step looks at the photos of
         // the year on the clocks known (`year`, again after the places step).
         var year = try await photosOfTheYear(scope, all: all, trips: trips)
-        let reach = Self.dateRange(of: scope, calendar: calendar, zones: Self.everyClock)
         // Read once: the workload said below and the image step count the same photos.
         let labels = Self.wantsLabels(settings) ? Self.labelsVersion : nil
         report.settingsUsed.labels = labels != nil
-        let scoped: [AssetSnapshot]
-        if let reach {
-            let inYear = Set(all.filter { $0.creationDate.map(reach.contains) ?? false }.map(\.id))
-            let tripMembers = Set(trips.filter { !inYear.isDisjoint(with: $0.geotaggedAssetIDs) }.flatMap(\.albumAssetIDs))
-            scoped = all.filter { inYear.contains($0.id) || tripMembers.contains($0.id) }
-        } else {
-            scoped = all
-        }
+        let scoped = Self.photos(of: scope, all: all, trips: trips, calendar: calendar)
         onProgress(Progress(stage: .patterns, completed: grouped.of, total: grouped.of,
                             workload: try await workload(all: all, scoped: scoped, year: year, labels: labels)))
 
@@ -1809,8 +1815,16 @@ public actor AnalysisPipeline {
         return attempts >= ContentAnalysis.maxFailedAttempts
     }
 
-    private func resolvePlaces(
-        _ all: [AssetSnapshot], trips: [Trip], frequent: [FrequentPlace], refining: Bool,
+    /// How many towns a run in the app may ask for now: none within its hour of rest. Nil: no limit but Apple's pace.
+    private func lookupBudget(_ asking: TownAsking) -> Int? {
+        guard asking == .run else { return nil }
+        let askedRecently = lastForegroundOnlineLookup.map { now().timeIntervalSince($0) < Self.foregroundOnlineCooldown } ?? false
+        return askedRecently ? 0 : foregroundOnlineBudget
+    }
+
+    /// `asking`: who asks for the towns, which decides how many lookups it may send and whether it waits for them (`TownAsking`).
+    func resolvePlaces(
+        _ all: [AssetSnapshot], trips: [Trip], frequent: [FrequentPlace], refining: Bool, asking: TownAsking = .run,
         onProgress: @escaping @Sendable (Progress) -> Void
     ) async throws -> PlaceResolutionService.Outcome {
         // Said before the stored places are read and keyed, as the trips step says it begins:
@@ -1833,7 +1847,7 @@ public actor AnalysisPipeline {
         let anew = try await cellsToAskAnew(policy, refining: refining)
         let askedAnew = Set(anew.photos.map(\.id))
         // With all photos of those cells, also from the years a trial leaves out.
-        let requests: [PlaceResolutionService.Request] = (all.filter { !askedAnew.contains($0.id) } + anew.photos).compactMap { asset in
+        let found: [PlaceResolutionService.Request] = (all.filter { !askedAnew.contains($0.id) } + anew.photos).compactMap { asset in
             guard let coordinate = asset.usableLocation else { return nil }
             if let place = existing[asset.id], !askedAnew.contains(asset.id) {
                 let pendingTown = policy.deepestLevel >= .locality && place.precisionMeters == nil
@@ -1845,8 +1859,20 @@ public actor AnalysisPipeline {
             return .init(assetID: asset.id, coordinate: coordinate, priority: priority, hasTown: stored?.precisionMeters != nil,
                          hasCountry: stored != nil && stored?.precisionMeters == nil, isAskedAnew: askedAnew.contains(asset.id))
         }
+        // By the photos still without a town: the next look asks for the rest around the home, not for a cell it knows.
+        let homes = try await homeCells(of: all.filter { existing[$0.id]?.precisionMeters == nil }, near: asking.places,
+                                        cellMeters: policy.cellMeters(refining: refining))
+        // One screen asks for its places only.
+        let requests = asking.places == nil ? found : found.filter {
+            homes.contains(GeoCell($0.coordinate, sizeMeters: policy.cellMeters(refining: refining)))
+        }
         guard !requests.isEmpty else {
-            try await saveWithoutCountry(.init())
+            if asking.places == nil {
+                try await saveWithoutCountry(.init())
+                try await noteLookups(.init(), by: refining ? .night : asking)
+            }
+            // Chosen by its region while the photos there had their town already.
+            try await nameTheHomes(from: all)
             return .init()
         }
         try await noteCellsOfTheSelection(requests, cellMeters: policy.cellMeters(refining: refining))
@@ -1859,15 +1885,14 @@ public actor AnalysisPipeline {
         // Those asked anew have their town.
         let waiting = requests.count { !$0.isAskedAnew }
         let before = max(0, total - waiting)
-        let askedRecently = lastForegroundOnlineLookup.map { now().timeIntervalSince($0) < Self.foregroundOnlineCooldown } ?? false
-        let budget = refining ? nil : (askedRecently ? 0 : foregroundOnlineBudget)
+        let budget = refining ? nil : lookupBudget(asking)
         onProgress(Progress(stage: .places, completed: before, total: total))
         // The count last shown, repeated with the time left while the run waits for the geocoder.
         let shown = Locked(before)
         let control = activeControl
         let names = map?.renamer(to: policy.language)
-        let outcome = try await service.resolve(requests, refining: refining, askingAnew: anew.cells, maxOnlineRequests: budget,
-                                         mayWait: refining,
+        let outcome = try await service.resolve(requests, refining: refining, first: homes, askingAnew: anew.cells, maxOnlineRequests: budget,
+                                         mayWait: refining || asking.places != nil,
                                          shouldStop: { [weak self] in await self?.stopRequested() ?? true },
                                          onlineAllowed: { [weak self] in await self?.settings.privacy.allowOnlineGeocoding ?? false },
                                          progress: { processed in
@@ -1904,11 +1929,13 @@ public actor AnalysisPipeline {
         // in the app does not wait for them) or a Pause in the middle of asking starts the hour.
         // A one-off error, being offline or towns that stay open after an answer (a border cell)
         // do not: photos added later get their towns at once.
-        if !refining, outcome.onlineRequests > 0,
+        if !refining, asking == .run, outcome.onlineRequests > 0,
            outcome.stoppedBecauseThrottled || outcome.stoppedAtRequestLimit || outcome.stoppedAsking {
             lastForegroundOnlineLookup = now()
         }
-        try await saveWithoutCountry(outcome)
+        try await noteLookups(outcome, by: refining ? .night : asking)
+        try await nameTheHomes(from: all)
+        if asking.places == nil { try await saveWithoutCountry(outcome) }
         return outcome
     }
 
@@ -1962,7 +1989,7 @@ public actor AnalysisPipeline {
     /// are forgotten. Also before each run and each new making of the suggestions: what the user said no to is told only by the
     /// last result, and the next one may not have it any more (fewer photos selected, towns switched off for a while; third check
     /// of Z455, 23.12.2026).
-    private func keepTownsTheUserKnows() async throws {
+    func keepTownsTheUserKnows() async throws {
         let noted = try await notedCells()
         guard !noted.isEmpty else { return }
         // By where the photos are: refined overnight their town comes from a smaller cell since.
@@ -2070,12 +2097,16 @@ public actor AnalysisPipeline {
     /// The suggestions something of the user's hangs on: a decision, a name, an album, photos taken out, or that they stay
     /// (`Key.heldSuggestions`). Values this build cannot read count as none.
     func decidedSuggestions() async throws -> Set<AlbumistID> {
+        try await store.managedAlbums().reduce(into: try await suggestionsWithADecision()) { $0.formUnion($1.allSourceIDs) }
+    }
+
+    /// The same without those that only have an album.
+    func suggestionsWithADecision() async throws -> Set<AlbumistID> {
         let titles = try await readable { try await store.value([AlbumistID: String].self, forKey: Key.titles) } ?? [:]
         let decisions = try await readable { try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) } ?? [:]
         var result = Set(titles.filter { !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }.keys)
         result.formUnion(decisions.filter { $0.value != .undecided }.keys)
         result.formUnion(try await heldSuggestions().map(\.id))
-        for state in try await store.managedAlbums() { result.formUnion(state.allSourceIDs) }
         for override in try await store.overrides() {
             switch override.scope {
             case .source(let id), .assetInSource(_, let id), .albumForSource(_, let id): result.insert(id)
@@ -2697,13 +2728,14 @@ public actor AnalysisPipeline {
     private func makeProposals(
         all: [AssetSnapshot], inventory: CollectionInventory, trips: [Trip], frequent: [FrequentPlace],
         groups: [ObservationGroup], scope: OrganizationScope, early: Bool = false, homeChange: Int, abandonable: Bool = false,
-        stopsAt control: AnalysisRunControl? = nil
+        stopsAt control: AnalysisRunControl? = nil, onlyTowns: Bool = false
     ) async throws -> ProposalSnapshot {
         // Dropped meanwhile (an early set, `abandonable`) or the run paused (`control`, review
         // P4-07: the step took 3.5 to 7.8 s over 50,000 to 100,000 photos without asking): no
         // more of the suggestions is made, and nothing is saved (`CancellationError`).
         let stop = WorkStop(control: control, whenCancelled: abandonable)
         func checkStop() throws { if stop.now { throw CancellationError() } }
+        try await followRenamedPlaces()
         let pending = try await pendingHomeChange()
         // The albums are read again: a plan applied while this run was busy (minutes or hours
         // on a large library) created albums the matching must see, or it would suggest them
@@ -2726,7 +2758,7 @@ public actor AnalysisPipeline {
         let facts = scope == .all ? library : library.filter { scope.includes($0, calendar: home) }
         // Dropped meanwhile: the suggestions (seconds over a large library) are not made at all.
         try checkStop()
-        let overrides = OverrideSet(try await store.overrides())
+        let storedOverrides = try await store.overrides(), overrides = OverrideSet(storedOverrides)
         let scopedIDs = Set(facts.map(\.id))
         let oftenHere = try await recurringPlaceReport()?.places ?? []
         var analysis = AnalysisSnapshot(
@@ -2755,16 +2787,17 @@ public actor AnalysisPipeline {
             return engine.suggestions(for: input, overrides: overrides, stoppingWhen: { Task.isCancelled })
         }
         try checkStop()
-        // Chosen before a change in "Dein Zuhause": stays as the user chose it, in this and
-        // every later run, until it is created or deselected.
-        let decisions = try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) ?? [:]
-        var held = try await heldSuggestions()
-        if let pending { held = HeldSuggestions.adding(pending.before.proposals, to: held, decisions: decisions, new: suggestions) }
         // A chosen suggestion keeps its photos set aside under "Ausgewählte Fotos" and shows only
         // the shared ones (second review of P1-07).
-        let inView = Set(all.map(\.id))
-        held = HeldSuggestions.apply(held, decisions: decisions, library: inView.union(try await store.outOfViewAssetIDs()),
-                                     inView: inView, to: &suggestions)
+        let inView = Set(all.map(\.id)), everyPhoto = inView.union(try await store.outOfViewAssetIDs())
+        let previous = try await latestProposals()
+        // "Hessen" that is a town now: what the user decided goes on with its photos (Z508).
+        let goingOn = try await decisionsGoingOn(from: previous, to: &suggestions, library: everyPhoto)
+        let decisions = goingOn.decisions
+        // Chosen before a change in "Dein Zuhause", or before the towns came: stays as the user chose
+        // it, in this and every later run, until it is created or deselected.
+        var held = try await toBeHeld(goingOn, since: pending, onlyTowns: onlyTowns, since: previous, new: suggestions)
+        held = HeldSuggestions.apply(held, decisions: decisions, library: everyPhoto, inView: inView, to: &suggestions)
         // A country or town held as chosen (chosen before a change in "Dein Zuhause", not made
         // yet) is shown as chosen, never kept back as well: one suggestion, one match (E30-23).
         // A choice that is not held rests while its suggestion is kept back: nothing is made of it.
@@ -2775,10 +2808,9 @@ public actor AnalysisPipeline {
         // minor: a decision must not lose its suggestion).
         var keptMatches: [AlbumistID: MatchResult] = [:]
         var keptEarly = Set<AlbumistID>()
-        if !early, let previous = try await latestProposals(), previous.isEarly,
-           let decided = try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) {
+        if !early, let previous, previous.isEarly {
             let present = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id)).union(suggestions.withheld.map(\.id))
-            for p in previous.proposals where !present.contains(p.id) && (decided[p.id] ?? .undecided) != .undecided {
+            for p in previous.proposals where !present.contains(p.id) && !goingOn.isRenamed(p.id) && (decisions[p.id] ?? .undecided) != .undecided {
                 suggestions.open.append(p)
                 keptEarly.insert(p.id)
                 keptMatches[p.id] = previous.matches[p.id]
@@ -2826,6 +2858,7 @@ public actor AnalysisPipeline {
             Key.proposals: snapshot, Key.heldSuggestions: held, Key.suggestionsLanguage: engine.settings.titleLanguage,
         ]
         var removing: Set<String> = []
+        if goingOn.places.isEmpty { removing.insert(Key.decidedPlaces) } else { values[Key.decidedPlaces] = goingOn.places }
         if let pending {
             let heldIDs = Set(held.map(\.id))
             let notice = try await homeChangeNotice()?.followed(by: snapshot, held: heldIDs, date: now())
@@ -2841,7 +2874,8 @@ public actor AnalysisPipeline {
         stopPointProbe?(.suggestionsBeforeSaving)
         try checkStop()
         proposalsGeneration += 1
-        try await store.setValues(values, removing: removing)
+        try await save(values, removing: removing, goingOn: goingOn, known: Set(storedOverrides.map(\.id)),
+                       madeAt: snapshot.generatedAt)
         return snapshot
     }
 
@@ -2989,7 +3023,7 @@ public actor AnalysisPipeline {
     /// `read`, with a stored value this build cannot decode read as not stored. For values the
     /// user set or that only add to what is shown: they must never stop an analysis, and
     /// "Analyse neu aufbauen" keeps the `user.*` ones, so nothing else would clear them.
-    private func readable<T>(_ read: () async throws -> T?) async throws -> T? {
+    func readable<T>(_ read: () async throws -> T?) async throws -> T? {
         do { return try await read() } catch is DecodingError { return nil }
     }
 
@@ -3013,7 +3047,9 @@ public actor AnalysisPipeline {
     /// suggestions are made ("Album fürs Zuhause vorschlagen", review P1-10).
     /// After a change of the language of album names the stored countries and regions are named
     /// again first, as a run does it (Z425).
-    public func resuggest(always: Bool = false) async throws -> HomeChangeNotice? {
+    /// `onlyTowns`: nothing but the towns of the photos changed (`TownCatchUp`, Z508): what the user chose keeps its photos, too.
+    /// Paused, `control` ends it before anything is saved (`CancellationError`).
+    public func resuggest(always: Bool = false, onlyTowns: Bool = false, control: AnalysisRunControl? = nil) async throws -> HomeChangeNotice? {
         await beginRun()
         defer { endRun() }
         guard let previous = try await latestProposals() else { return nil }
@@ -3032,7 +3068,8 @@ public actor AnalysisPipeline {
         trips = try await inDestinationTime(trips, all: all)
         let groups = try await store.value([ObservationGroup].self, forKey: Key.groups) ?? []
         _ = try await makeProposals(all: all, inventory: try await store.loadInventory(), trips: trips, frequent: frequent,
-                                    groups: groups, scope: previous.scope, early: previous.isEarly, homeChange: homeChange)
+                                    groups: groups, scope: previous.scope, early: previous.isEarly, homeChange: homeChange, stopsAt: control,
+                                    onlyTowns: onlyTowns)
         return try await homeChangeNotice()
     }
 

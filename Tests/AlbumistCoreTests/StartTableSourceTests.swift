@@ -119,6 +119,7 @@ struct StartTableSourceTests {
             #expect(code.contains(".navigationTransition(.zoom(sourceID: Self.zoomSource, in: zoom))"), "\(page): iOS' own way when there is none")
         }
         #expect(earth.contains("Task.sleep(for: .seconds(3))") && earth.contains("earth.stopWaiting()") && !earth.contains("earth.arrive()"))
+        #expect(try #require(AppSource.body(of: "private func close()", in: earth)).contains("earth.landing == 0"), "Apple's map does not shrink into a tile")
         // Whoever closes the page within these seconds is not thrown back into it.
         let way = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthModel+Way.swift"))
         #expect(try #require(AppSource.body(of: "func stopWaiting()", in: way)).contains("if way?.goesBack == false { arrive() }"))
@@ -153,6 +154,6 @@ struct StartTableSourceTests {
         let read = try #require(shader.components(separatedBy: "struct EarthUniforms {").last?.components(separatedBy: "};").first)
         let fields = written.matches(of: #/\b([a-z]\w*)(?=\s*[:,=])/#).map { String($0.1) }
         let wanted = read.matches(of: #/float\d?\s+(\w+);/#).map { String($0.1) }
-        #expect(fields == wanted && wanted.count == 13, "\(fields) \(wanted)")
+        #expect(fields == wanted && wanted.count == 14, "\(fields) \(wanted)")
     }
 }

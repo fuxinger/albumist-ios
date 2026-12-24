@@ -1,0 +1,111 @@
+import Foundation
+import Testing
+@testable import AlbumistEngine
+@testable import AlbumistCore
+@testable import AlbumistStore
+import AlbumistTestSupport
+
+/// Reference values for A195 („Deine Zeitreise“), written before the change (E30-51): what an analysis stores today, as one
+/// number per case. The journey changes only which photos are looked at first; „Danach alles wie heute; das Ergebnis bleibt
+/// gleich“ (BAUREGELN 23.12.2026). So these numbers stay, with a journey and without.
+///
+/// A number changes on purpose only when the analysis itself changes (a new rule, a new stored value). What it is made of:
+/// `ALBUMIST_JOURNEY_OUT=<folder>` writes the rows, one file per case, to compare with those of the commit before.
+@Suite("A195: what the analysis stores, before and after the journey")
+struct JourneyReferenceTests {
+    enum Case: String, CaseIterable, Sendable {
+        /// The library of eleven holidays: one run; with a pause in the middle; with subjects switched off, then on; only one year.
+        case whole, paused, labelsLater, oneYear
+        /// Photos come in after the first run.
+        case later
+        /// Two travel years; none; an empty library.
+        case young, atHome, empty
+
+        var assets: [AssetSnapshot] {
+            switch self {
+            case .young: JourneyLibrary.assets(years: 2024...2025)
+            case .atHome: JourneyLibrary.assets(years: 2018...2018)
+            case .empty: []
+            default: JourneyLibrary.assets()
+            }
+        }
+    }
+
+    /// Made with the analysis of 2bdcd7b9 (main 9ad5191 with the start page of #245), 24.12.2026.
+    static let expected: [Case: String] = [
+        .whole: "fdf2c1e2aa836b8", .paused: "fdf2c1e2aa836b8", .labelsLater: "f7af5152666032f6", .oneYear: "2831c9a7ff684cb0",
+        .later: "98348aa2b223f5b1", .young: "a3d84f941a53eabc", .atHome: "5be3603010b49bf9", .empty: "39d92e7275d60112",
+    ]
+
+    @Test(arguments: Case.allCases)
+    func whatIsStoredStays(_ which: Case) async throws {
+        let stored = try await Self.stored(which)
+        if let folder = ProcessInfo.processInfo.environment["ALBUMIST_JOURNEY_OUT"] {
+            // The rows themselves, to see what a changed number is made of.
+            let text = stored.sorted { $0.key < $1.key }.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n")
+            try text.write(toFile: "\(folder)/\(which.rawValue).txt", atomically: true, encoding: .utf8)
+        }
+        #expect(stored.fingerprint == Self.expected[which], "\(which): \(stored.count) rows")
+    }
+
+    /// One analysis with everything held still: its clock, the iPhone's state, the town lookup.
+    struct World {
+        let store: AlbumistStore
+        let reader: InMemoryLibraryReader
+        let analyzer = JourneyAnalyzer()
+        let conditions = FakeConditions(pauseAfterChecks: nil)
+        let pipeline: AnalysisPipeline
+
+        init(_ assets: [AssetSnapshot], settings: OrganizationSettings = World.settings) throws {
+            let store = try AlbumistStore(url: nil)
+            let clock = Fixture.date("2026-03-01 08:00")
+            self.store = store
+            reader = InMemoryLibraryReader(assets: assets)
+            pipeline = AnalysisPipeline(store: store, reader: reader, analyzer: analyzer, geocoder: FakeGeocoder(), map: DecisionLifecycleTests.map,
+                                        conditions: conditions, settings: settings, calendar: Fixture.calendar, time: ManualTime().source,
+                                        now: { clock })
+        }
+
+        static var settings: OrganizationSettings {
+            var settings = OrganizationSettings()
+            settings.titleLanguage = .german
+            return settings
+        }
+    }
+
+    static func stored(_ which: Case) async throws -> [String: String] {
+        var settings = World.settings
+        if which == .labelsLater { settings.enabledAreas.subtract([.imageCategories, .documents]) }
+        let world = try World(which.assets, settings: settings)
+        switch which {
+        case .paused:
+            // Stopped in the image step, a few hundred photos in.
+            let looks = world.analyzer.looks
+            let control = AnalysisRunControl()
+            world.analyzer.onLook = { _ in if looks.withLock({ $0.count }) == 300 { control.pause() } }
+            let first = try await world.pipeline.run(control: control)
+            #expect(first.pausedBecause == .userPaused)
+            _ = try await world.pipeline.run()
+        case .labelsLater:
+            _ = try await world.pipeline.run()
+            await world.pipeline.update(settings: World.settings)
+            _ = try await world.pipeline.run()
+        case .oneYear:
+            _ = try await world.pipeline.run(scope: .year(2022))
+        case .later:
+            _ = try await world.pipeline.run()
+            var more = LibraryBuilder()
+            more.daily(from: "2026-02-21", to: "2026-02-25", at: JourneyLibrary.holidays[1].place, perDay: 9)
+            let added = more.assets.map { asset in
+                var asset = asset
+                asset.id = AssetID("later-" + asset.id.rawValue)
+                return asset
+            }
+            await world.reader.set(assets: which.assets + added)
+            _ = try await world.pipeline.run()
+        default:
+            _ = try await world.pipeline.run()
+        }
+        return try await world.store.everything()
+    }
+}

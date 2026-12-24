@@ -40,6 +40,7 @@ struct AlbumistApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .modifier(TripReminderKeeper())
                 .environment(model)
                 .environment(purchases)
                 .preferredColorScheme(UITestSupport.forcesDarkMode ? .dark : nil)

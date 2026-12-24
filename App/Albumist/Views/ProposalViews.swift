@@ -876,6 +876,7 @@ struct ProposalDetailView: View {
             if !isTrip {
                 pill(card, text)
             }
+            anniversaryLine
             Text(verbatim: card.title)
                 .font(.title.weight(.bold))
                 .fixedSize(horizontal: false, vertical: true)
@@ -924,6 +925,16 @@ struct ProposalDetailView: View {
                 Label("Persönlicher Inhalt: wird nie automatisch ausgewählt.", systemImage: "lock")
                     .font(.footnote).foregroundStyle(.noteText)
             }
+        }
+    }
+
+    /// "Heute vor einem Jahr ging es los", on the day the trip began a year or more ago and the days after it: where its reminder leads (A158).
+    @ViewBuilder private var anniversaryLine: some View {
+        if let line = model.reminderLine(for: proposal) {
+            Text(verbatim: line)
+                .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("proposal.anniversary")
         }
     }
 
@@ -1554,6 +1565,13 @@ struct ProposalDetailView: View {
                         .disabled(!model.canChangeHome || busy)
                         .accessibilityIdentifier("proposal.oftenHere")
                     }
+                }
+            }
+            // Whether Albumist reminds of this trip (A158); its photos and its album stay as they are.
+            if let choice = model.reminderChoice(for: proposal) {
+                Section {
+                    TripReminderMenuButton(choice: choice) { model.choose(choice, for: proposal) }
+                        .accessibilityIdentifier("proposal.reminder")
                 }
             }
             // A trip has "Nicht jetzt" here, not in its bar (A144 E1, D-1); without full access the bar has it.

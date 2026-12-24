@@ -7,7 +7,8 @@ import Testing
 struct TripReminderNoticeTests {
     static func notice(_ trip: String, _ year: Int = 2027, title: String = "Heute vor einem Jahr", firstDay: Int? = nil) throws -> TripReminderNotice {
         let day = try TripAnniversaryTests.day(year, 2, 28)
-        let reminder = TripReminders.Reminder(trip: AlbumistID(trip), firstDay: try firstDay ?? TripAnniversaryTests.day(2024, 2, 29), day: day, years: year - 2024)
+        let first = try firstDay ?? TripAnniversaryTests.day(2024, 2, 29)
+        let reminder = TripReminders.Reminder(trip: AlbumistID(trip), firstDay: first, day: day, years: year - 2024)
         return TripReminderNotice(reminder, title: title, body: "Da ging deine Reise los.")
     }
 
@@ -46,7 +47,7 @@ struct TripReminderNoticeTests {
         // b speaks another language now, c is gone, d is new.
         let wanted = [try Self.notice("a"), try Self.notice("b", title: "One year ago today"), try Self.notice("d")]
         let changes = TripReminderNotice.changes(from: foreign + Self.pending(old), to: wanted)
-        #expect(Set(changes.remove) == ["trip.anniversary.b.2027", "trip.anniversary.c.2027"])
+        #expect(changes.remove == ["trip.anniversary.c.2027"], "b is replaced in one step")
         #expect(changes.add == [wanted[1], wanted[2]])
         // Everything off: all of its own, none of the others.
         #expect(TripReminderNotice.changes(from: foreign + Self.pending(old), to: []).remove == old.map(\.identifier))
@@ -56,6 +57,15 @@ struct TripReminderNoticeTests {
         // The trip begins on another day now, though the reminder comes on the same one.
         let moved = try Self.notice("a", firstDay: TripAnniversaryTests.day(2024, 2, 28))
         #expect(TripReminderNotice.changes(from: Self.pending(old), to: [moved]).add == [moved])
+    }
+
+    @Test("Another calendar on the iPhone: told anew, in its years")
+    func anotherCalendar() throws {
+        let reminder = TripReminders.Reminder(trip: id("a"), firstDay: 100, day: 465, years: 1)
+        let old = TripReminderNotice(reminder, title: "t", body: "b", calendar: "gregorian")
+        let new = TripReminderNotice(reminder, title: "t", body: "b", calendar: "buddhist")
+        #expect(TripReminderNotice.changes(from: Self.pending([old]), to: [new]).add == [new])
+        #expect(old.identifier == new.identifier)
     }
 
     // MARK: - Where a tap leads

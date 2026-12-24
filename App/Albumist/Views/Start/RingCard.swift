@@ -317,14 +317,15 @@ final class FinishNotificationAsk {
         permission = await Self.currentPermission()
     }
 
-    /// "Bescheid sagen, wenn fertig": iOS asks; allowed, the card promises it.
-    func ask() async {
+    /// "Bescheid sagen, wenn fertig": iOS asks; allowed, the card promises it. Not `forFinish`: asked for the reminders of trips, about
+    /// which this card says nothing (`AppModel.answerReminders`).
+    func ask(forFinish: Bool = true) async {
         guard !asking else { return }
         asking = true
         defer { asking = false }
         let granted = await Self.requestPermission()
         permission = await Self.currentPermission()
-        if granted && permission == .allowed { allowedHere = true }
+        if forFinish && granted && permission == .allowed { allowedHere = true }
     }
 
     nonisolated private static func currentPermission() async -> FinishNotice.Permission {

@@ -165,29 +165,34 @@ public struct TripReminderNotice: Hashable, Sendable {
     /// Only what begins with this is Albumist's to take back; "Analyse fertig" stays.
     public static let prefix = "trip.anniversary."
 
-    public var target: TripReminderTarget
-    /// The day it comes, as the calendar has it.
-    public var year: Int
-    public var month: Int
-    public var day: Int
-    public var title: String
-    public var body: String
+    public let reminder: TripReminders.Reminder
+    /// The day it comes, as the Gregorian calendar has it.
+    public let year: Int
+    public let month: Int
+    public let day: Int
+    public let title: String
+    public let body: String
+    /// The iPhone's calendar, in whose years iOS is told the day (`TripReminderCenter`): with another one it is told anew.
+    let calendar: String
 
-    public init(_ reminder: TripReminders.Reminder, title: String, body: String) {
-        target = TripReminderTarget(trip: reminder.trip, firstDay: reminder.firstDay)
+    public init(_ reminder: TripReminders.Reminder, title: String, body: String, calendar: String = "") {
+        self.reminder = reminder
         let date = TripAnniversary.date(reminder.day)
         (year, month, day) = (date.year ?? 0, date.month ?? 0, date.day ?? 0)
         self.title = title
         self.body = body
+        self.calendar = calendar
     }
 
-    public var identifier: String { "\(Self.start(of: target.trip))\(year)" }
+    public var target: TripReminderTarget { TripReminderTarget(trip: reminder.trip, firstDay: reminder.firstDay) }
+
+    public var identifier: String { "\(Self.start(of: reminder.trip))\(year)" }
 
     /// How the identifiers of all reminders of a trip begin.
     public static func start(of trip: AlbumistID) -> String { "\(prefix)\(trip.rawValue)." }
 
     /// Everything about it that can change under the same identifier: another language, another day after the trip was split.
-    var stamp: String { "\(year)-\(month)-\(day)|\(target.firstDay)|\(title)|\(body)" }
+    var stamp: String { "\(year)-\(month)-\(day)|\(calendar)|\(target.firstDay)|\(title)|\(body)" }
 
     private static let stampKey = "stamp"
 
@@ -205,14 +210,14 @@ public struct TripReminderNotice: Hashable, Sendable {
         }
     }
 
-    /// What to take back and what to hand over so that iOS has exactly `wanted`; nothing the second time. Another app part's
-    /// notifications are none of it.
+    /// What to take back and what to hand over so that iOS has exactly `wanted`; nothing the second time. One that changed is only handed
+    /// over: iOS puts it in the place of the one with its identifier, and takes back in its own time, which could be after that. Another app
+    /// part's notifications are none of it.
     public static func changes(from pending: [Pending], to wanted: [TripReminderNotice]) -> (remove: [String], add: [TripReminderNotice]) {
         let own = pending.filter { $0.identifier.hasPrefix(prefix) }
         let stamps = Dictionary(own.map { ($0.identifier, $0.userInfo[stampKey] ?? "") }, uniquingKeysWith: { first, _ in first })
-        let add = wanted.filter { stamps[$0.identifier] != $0.stamp }
-        let kept = Set(wanted.map(\.identifier)).subtracting(add.map(\.identifier))
-        return (own.map(\.identifier).filter { !kept.contains($0) }, add)
+        let stays = Set(wanted.map(\.identifier))
+        return (own.map(\.identifier).filter { !stays.contains($0) }, wanted.filter { stamps[$0.identifier] != $0.stamp })
     }
 }
 

@@ -33,6 +33,12 @@ public struct ReminderSettings: Hashable, Sendable, Codable {
         return kept
     }
 
+    /// What the menus of a trip with these days and so many photos offer; nil for one that is never reminded of (`TripAnniversary`).
+    public func choice(for trip: AlbumistID, days: ClosedRange<Int>, photos: Int) -> TripReminderChoice? {
+        guard days.count >= TripAnniversary.minimumDays, photos >= TripAnniversary.minimumPhotos else { return nil }
+        return isMuted(trip, days: days) ? .unmute : .mute
+    }
+
     private static func areOne(_ a: ClosedRange<Int>, _ b: ClosedRange<Int>) -> Bool {
         func begins(_ inner: ClosedRange<Int>, in outer: ClosedRange<Int>) -> Bool {
             inner.lowerBound == outer.lowerBound || (inner.lowerBound > outer.lowerBound && inner.lowerBound < outer.upperBound)
@@ -45,6 +51,14 @@ public struct ReminderSettings: Hashable, Sendable, Codable {
         struct Stored: Decodable { var reminders: ReminderSettings }
         return (try? JSONDecoder().decode(Stored.self, from: settings))?.reminders
     }
+}
+
+/// What a trip's menus offer about its reminder: the other of what holds now.
+public enum TripReminderChoice: Equatable, Sendable {
+    /// "Nicht an diese Reise erinnern".
+    case mute
+    /// "Wieder an diese Reise erinnern".
+    case unmute
 }
 
 /// The one question on the start page (E30-126): "Soll Albumist dich an deine Reisen erinnern?". After the first film of a trip, or on the

@@ -125,6 +125,8 @@ struct SettingsView: View {
                 Toggle("Foto in mehreren Alben erlauben", isOn: $model.settings.allowMultipleAssignments)
             }
 
+            TripReminderSection()
+
             Section {
                 Toggle("Ausgeblendete Fotos einbeziehen", isOn: $model.settings.privacy.includeHiddenAssets)
                 // What is missing without it, under the switch: the access page of the first start asks nothing about places
@@ -716,6 +718,8 @@ struct PrivacyView: View {
             Section("Was Albumist speichert") {
                 Text("Eine kleine Datenbank auf deinem Gerät: Datum, Ort und Analyseergebnisse deiner Fotos sowie deine Entscheidungen. Keine Bildkopien. Sie ist verschlüsselt und nicht im Backup.")
                 Text("Eine kleine Kopie deiner Entscheidungen gehört zum Backup deines Geräts, damit sie einen Gerätewechsel übersteht: Regeln, Ausnahmen, Einstellungen, eigene Namen, dein Zuhause mit Zeitzone und eigene Orte, welche Fotos zu welcher Reise gehören, die Regionen deiner Fotos, ausgewählte Vorschläge und der Verlauf mit den Albumnamen. Die Fotos selbst und erkannter Text gehören nicht dazu. Geschützt ist sie wie dein Backup.")
+                // The reminders of trips (A158): what iOS shows of them, and that they are planned here.
+                Text("Erinnerungen an Reisen plant Albumist auf deinem Gerät, und nur, wenn du sie einschaltest. Die Mitteilung nennt keinen Ort, keinen Namen und kein Foto.")
                 Text("Ausweise und medizinische Dokumente werden nicht als Text gespeichert. IBANs und Kartennummern werden unkenntlich gemacht.")
             }
             Section("Was dein Gerät verlässt") {

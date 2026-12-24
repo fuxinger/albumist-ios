@@ -202,6 +202,13 @@ struct MainTabs: View {
             }
             model.route = nil
         }
+        // What lies over the tabs closes first (Z483); a trip's reminder whose trip is gone leads to the page "Reisen" itself.
+        .opensArrivals {
+            if tab != .suggestions { QuickCreateMomentSources.shared.tabChosenInCode() }
+            if tab == .search { search.leftInCode() }
+            tab = .suggestions
+            suggestionsNavigator.path = []
+        }
         // Each message brings its own title (design review W15), e.g. "Das hat nicht geklappt".
         .alert(model.message?.title ?? "", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } }),
                presenting: model.message) { _ in

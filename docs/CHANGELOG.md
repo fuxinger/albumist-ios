@@ -2,6 +2,11 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Albumist erinnert dich an deine Reisen (A158, E30-126, Fuchs: „Ja, so bauen“): Am Tag, an dem eine Reise vor einem Jahr oder
+  mehreren begann, kommt morgens eine stille Mitteilung „Heute vor einem Jahr“, höchstens eine pro Woche. Auf dem Sperrbildschirm steht
+  nie, wo du warst. Ein Tipp öffnet die Reise, über ihrem Namen steht „Heute vor einem Jahr ging es los“, auch in den Tagen danach.
+  Albumist fragt einmal auf „Reisen“, ob du das möchtest; bis dahin kommt nichts. Der Schalter steht in den Einstellungen unter
+  „Mitteilungen“, und „Nicht an diese Reise erinnern“ in den Menüs jeder Reise und auf der Mitteilung.
 - 24.12. Neue Startseite (A204, E30-142, Fuchs: „So bauen“): Das Foto der großen Reise füllt den oberen Teil bis unter die Uhr, alles
   andere liegt auf einem Blatt darunter. Das Foto bewegt sich einmal am Tag, beim ersten Öffnen. „Film abspielen“ macht aus ihm
   das Titelfoto des Albums, und am Ende des Films wächst es wieder zur Startseite heraus. Ein HDR-Foto leuchtet auch dort, solange es
@@ -884,6 +889,9 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 24.12. Ein Tipp auf „Analyse fertig“, ein Siri-Kurzbefehl oder ein Treffer in der iPhone-Suche tat nichts Sichtbares, solange ein
+  Blatt, ein Film oder ein Foto offen war: Die Seite öffnete sich darunter. Jetzt schließt sich das Offene zuerst, dann kommt die
+  Seite (Z483). Das Kaufblatt bleibt, bis du es schließt.
 - 23.12. Fotos, die du aus einer Reise herausnimmst, fehlen jetzt auch auf der Karte und im Film dieser Reise, im Album um den Film und
   bei ihren Favoriten (Z350, Teil von A201, E30-136). Bisher zählte nur die Seite der Reise richtig. Tage, Orte und Fotozahl sind
   überall gleich; „Rückgängig“ stellt alles wieder her. Länder und Städte bleiben im Reisepass, denn du warst dort; erst wenn

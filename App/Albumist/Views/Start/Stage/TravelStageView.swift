@@ -108,6 +108,7 @@ struct TravelStageView: View {
         .accessibilityInputLabels([Text(verbatim: words.name)])
         .accessibilityHint(Text("Öffnet die Reise"))
         .accessibilityIdentifier("startPage.hero.open")
+        .modifier(TripReminderPhotoMenu(hero: hero))
     }
 
     /// The title photo comes to rest first, quickly: the way into the film begins at the photo as it was taken.

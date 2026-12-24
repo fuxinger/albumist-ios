@@ -19333,6 +19333,236 @@
           }
         }
       }
+    },
+    "Nicht an diese Reise erinnern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Don’t Remind Me of This Trip"
+          }
+        }
+      }
+    },
+    "Wieder an diese Reise erinnern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remind Me of This Trip Again"
+          }
+        }
+      }
+    },
+    "Eine deiner Reisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One of your trips"
+          }
+        }
+      }
+    },
+    "Da ging deine Reise los. Weißt du noch, wohin?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You set off on a trip. Remember where you went?"
+          }
+        }
+      }
+    },
+    "Heute vor einem Jahr ging es los" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One year ago today, you set off"
+          }
+        }
+      }
+    },
+    "Vor einem Jahr ging es los" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "One year ago, you set off"
+          }
+        }
+      }
+    },
+    "Heute vor %@ Jahren ging es los" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ years ago today, you set off"
+          }
+        }
+      }
+    },
+    "Vor %@ Jahren ging es los" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ years ago, you set off"
+          }
+        }
+      }
+    },
+    "Soll Albumist dich an deine Reisen erinnern?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Should Albumist remind you of your trips?"
+          }
+        }
+      }
+    },
+    "Mit einer Mitteilung, wenn eine Reise ein Jahr oder länger her ist. Höchstens eine pro Woche. Auf dem Sperrbildschirm steht nie, wo du warst." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With a notification when a trip was a year or more ago. At most one a week. Your Lock Screen never shows where you were."
+          }
+        }
+      }
+    },
+    "Ja, erinnern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes, Remind Me"
+          }
+        }
+      }
+    },
+    "Nein, danke" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No, Thanks"
+          }
+        }
+      }
+    },
+    "Albumist erinnert dich an deine Reisen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist will remind you of your trips."
+          }
+        }
+      }
+    },
+    "Ausschalten kannst du es jederzeit in den Einstellungen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can turn this off anytime in Settings."
+          }
+        }
+      }
+    },
+    "Mitteilungen sind für Albumist ausgeschaltet" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are off for Albumist"
+          }
+        }
+      }
+    },
+    "Mitteilungen sind für Albumist gerade ausgeschaltet." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications are currently off for Albumist."
+          }
+        }
+      }
+    },
+    "In den iPhone-Einstellungen erlauben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Allow in iPhone Settings"
+          }
+        }
+      }
+    },
+    "Mitteilungen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Notifications"
+          }
+        }
+      }
+    },
+    "An deine Reisen erinnern" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remind me of my trips"
+          }
+        }
+      }
+    },
+    "Am Jahrestag, höchstens einmal pro Woche. Auf dem Sperrbildschirm steht nie, wo du warst." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On the anniversary, at most once a week. Your Lock Screen never shows where you were."
+          }
+        }
+      }
+    },
+    "Reise nicht gefunden" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trip Not Found"
+          }
+        }
+      }
+    },
+    "Diese Reise ist nicht mehr in deinen Fotos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This trip is no longer in your photos."
+          }
+        }
+      }
+    },
+    "Erinnerungen an Reisen plant Albumist auf deinem Gerät, und nur, wenn du sie einschaltest. Die Mitteilung nennt keinen Ort, keinen Namen und kein Foto." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist plans trip reminders on your device, and only if you turn them on. The notification names no place and no trip, and shows no photo."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

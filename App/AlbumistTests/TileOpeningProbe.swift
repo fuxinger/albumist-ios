@@ -10,9 +10,15 @@ import AlbumistMap
 /// The globe and the passport out of their tiles on the start page and back (A197, E30-145), in the app's own tabs on the simulator's own
 /// screen, light and dark: for the recording of the Mac proof (mode film), because no picture taken in the app shows Metal and the start page
 /// in one. It says how evenly the pictures came (`SCREEN_FACT opening …`) and fails when a page does not open or does not go.
-@Suite("The start page's tiles open", .serialized)
+///
+/// One of the picture tests, so that it never has the screen, and the one kept globe, together with them.
+extension ScreenImageTests {
+    @Test(.enabled(if: FilmProofGate.isOn), arguments: [false, true])
+    func theTilesOpenAndClose(isDark: Bool) async throws { try await TileOpeningProbe.openAndClose(isDark: isDark) }
+}
+
 @MainActor
-struct TileOpeningProbe {
+private enum TileOpeningProbe {
     private enum Tile: String, CaseIterable {
         case globe, passport
 
@@ -20,8 +26,7 @@ struct TileOpeningProbe {
         var close: String { self == .globe ? "world.close" : "passport.close" }
     }
 
-    @Test(.enabled(if: FilmProofGate.isOn), arguments: [false, true])
-    func theTilesOpenAndClose(isDark: Bool) async throws {
+    static func openAndClose(isDark: Bool) async throws {
         guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let model = PassportFixture.model(PassportFixture.count()), look = isDark ? "dark" : "light"
@@ -36,19 +41,19 @@ struct TileOpeningProbe {
             window.isHidden = true
             window.rootViewController = nil
         }
-        try #require(await Self.until(15) { Self.object(Tile.passport.id, in: window) != nil }, "\(look): the tiles did not draw")
-        try Self.scroll(to: Tile.globe.id, in: window)
-        let hasGlobe = await Self.until(20) { TileGlobeStore.shared.shown != nil }
+        try #require(await until(15) { object(Tile.passport.id, in: window) != nil }, "\(look): the tiles did not draw")
+        try scroll(to: Tile.globe.id, in: window)
+        let hasGlobe = await until(20) { TileGlobeStore.shared.shown != nil }
         #expect(hasGlobe, "\(look): no earth on the tile")
         try? await Task.sleep(for: .seconds(1.5))
-        try await Self.watchTheTurn(look)
+        try await watchTheTurn(look)
         for tile in Tile.allCases {
             // Twice: the second time the earth's pictures and the book's pages are there sooner, and it opens where it was left.
             for turn in 1...2 {
                 let name = "\(tile.rawValue) \(look) \(turn)"
-                try await Self.tap(tile.id, "\(name) opens", in: window) { Self.object(tile.close, in: window) != nil }
-                if tile == .passport { try await Self.turnPage(in: window) }
-                try await Self.tap(tile.close, "\(name) closes", in: window) { Self.object(tile.close, in: window) == nil }
+                try await tap(tile.id, "\(name) opens", in: window) { object(tile.close, in: window) != nil }
+                if tile == .passport { try await turnPage(in: window) }
+                try await tap(tile.close, "\(name) closes", in: window) { object(tile.close, in: window) == nil }
             }
         }
     }

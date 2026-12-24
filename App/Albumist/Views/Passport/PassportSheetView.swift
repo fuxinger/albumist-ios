@@ -169,6 +169,7 @@ private struct PassportCountryList: View {
                 }
             }
         }
+        .onPageGround()
         .navigationTitle(year.map { Text("Länder \(String($0))") } ?? Text("Alle Länder"))
     }
 
@@ -234,6 +235,7 @@ private struct PassportContinentList: View {
                 Section { Text("Noch offen: \(open.formatted(.list(type: .and)))").foregroundStyle(.noteText) }
             }
         }
+        .onPageGround()
         .navigationTitle("Kontinente")
     }
 }
@@ -264,6 +266,7 @@ private struct PassportPlaceList: View {
                 }
             }
         }
+        .onPageGround()
         .navigationTitle("Orte")
     }
 }
@@ -285,6 +288,7 @@ private struct PassportTripList: View {
                     .textCase(nil)
             }
         }
+        .onPageGround()
         .navigationTitle(year.map { Text("Reisen \(String($0))") } ?? Text("Deine Reisen"))
     }
 }
@@ -329,6 +333,7 @@ private struct PassportHomeList: View {
                 }
             }
         }
+        .onPageGround()
         .navigationTitle(Text(verbatim: PassportStyle.countryName(home)))
     }
 }
@@ -350,6 +355,7 @@ private struct PassportTransferList: View {
                 Text("Hier bist du nur umgestiegen. Das zählt nicht als bereistes Land, außer du möchtest es.")
             }
         }
+        .onPageGround()
         .navigationTitle("Umstiege")
     }
 }
@@ -384,6 +390,7 @@ private struct PassportTransferQuestion: View {
                 if !counts { Text("Du kannst das hier jederzeit rückgängig machen.") }
             }
         }
+        .onPageGround()
         .navigationTitle(Text(verbatim: name))
     }
 }

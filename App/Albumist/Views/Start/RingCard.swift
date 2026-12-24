@@ -9,7 +9,6 @@ import AlbumistEngine
 /// is highlighted edge to edge. The rows of the settings' first section are the same (`LibraryStatusSection`).
 struct RingCardFrame<Content: View>: View {
     @ViewBuilder var content: Content
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
@@ -19,12 +18,7 @@ struct RingCardFrame<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card, in: shape)
         .clipShape(shape)
-        // White on light grey is only 1.1:1; with Increase Contrast the card gets an edge (as `Card`).
-        .overlay {
-            if contrast == .increased {
-                shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1)
-            }
-        }
+        .overlay { CardEdge(shape: shape) }
         .accessibilityElement(children: .contain)
     }
 }

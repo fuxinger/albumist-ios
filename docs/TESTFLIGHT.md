@@ -1188,6 +1188,17 @@ Läufen, die warten können: in 62 Fällen war ein kurzer Mac-Lauf unter den fü
 - **Noch nicht dabei:** die zweite Anfrage der vollen Läufe nach 6 Minuten (`ui.yml`; jede Änderung dort startet alle UI-Gruppen neu) und Modelltests aus
   dem Research-Repo.
 
+### Mehrere Pull Requests, ein Ergebnis für den Build (24.12.2026)
+
+So kamen #233 und #242 für Build 117 in einem Zug nach main, und der Build brauchte nur noch den Mac zum Hochladen (28 Minuten vom Start bis TestFlight):
+
+1. Der letzte PR der Reihe nimmt main und den fertigen Kopf jedes PRs davor in seinen Zweig, löst die Konflikte und prüft auf Linux.
+2. Alle gehen auf „Ready“. Der volle Lauf des letzten prüft den gemeinsamen Stand. Am Kopf eines enthaltenen PRs ändert sich danach nichts mehr; sonst
+   holt der letzte ihn neu herein und läuft noch einmal.
+3. Zusammengeführt wird der Reihe nach, jeder mit eigenem grünem „UI verdict (full)“, der letzte ohne neuen Commit. `git rev-parse origin/main^{tree}`
+   ist dann gleich dem Baum des geprüften Kopfes.
+4. `ui_evidence.py plan` nennt beide Gruppen „reuse“: Der kleine TestFlight-Lauf übernimmt das Ergebnis.
+
 ## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
 
 Gemessen vom 27.11. bis 1.12.2026 (rund 4 Tage, an den echten Läufen; Skript und Zahlen im Pull Request): Der

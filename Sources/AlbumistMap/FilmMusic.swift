@@ -17,6 +17,14 @@ public struct FilmMusic: Sendable {
         public var fadeOut: Double
         public var fadeIn: Double
 
+        public init(after: Double, at: Double?, to: Double, fadeOut: Double, fadeIn: Double) {
+            self.after = after
+            self.at = at
+            self.to = to
+            self.fadeOut = fadeOut
+            self.fadeIn = fadeIn
+        }
+
         /// Not told beforehand: what was made ready of the old place is not to be heard any more.
         public var isAtOnce: Bool { at != nil && after <= 0 }
     }
@@ -40,7 +48,15 @@ public struct FilmMusic: Sendable {
     private var isArriving = false
     /// The bar whose follower is settled.
     private var settled: Int?
-    private var plan: (bar: Int, left: Int, goal: FilmTune.Goal, seconds: Double)?
+    private var plan: Plan?
+
+    /// How long the way to `goal` takes after `bar`, with `left` beats to go.
+    private struct Plan: Sendable {
+        var bar: Int
+        var left: Int
+        var goal: FilmTune.Goal
+        var seconds: Double
+    }
 
     public init() {}
 
@@ -116,7 +132,7 @@ public struct FilmMusic: Sendable {
         left = min(left, FilmTuneWay.most)
         let way = FilmTuneWay.to(goal)
         if plan.map({ $0.bar != bar || $0.left != left || $0.goal != goal }) ?? true {
-            plan = (bar, left, goal, way.way(before: bar + 1, left: left).seconds)
+            plan = Plan(bar: bar, left: left, goal: goal, seconds: way.way(before: bar + 1, left: left).seconds)
         }
         steer(after + (plan?.seconds ?? 0), in: remaining, isFree: isWaiting || left == FilmTuneWay.most)
         let until = left == 0 ? min(after / rate, max(remaining, 0)) : after / rate

@@ -110,19 +110,11 @@ public struct FilmAtmosphere: Hashable, Sendable {
     /// The sound of `scene`. Time of day, season and the part of the world must all allow it; what is unknown allows nothing that depends on it.
     /// `bells`: whether church bells may ring here (not at two stops in a row).
     public init(_ scene: FilmSoundScene, bells: Bool = true) {
-        var beds: [Bed] = []
         let day = scene.sun.map { $0 > 6 } ?? false, evening = scene.sun.map { $0 < -3 } ?? false
-        if scene.shows(.waterfall) {
-            beds.append(Bed(sound: .waterfall, level: -33))
-        } else if scene.shows(.sea) {
-            beds.append(Bed(sound: .waves, level: -32))
-            if day, abs(scene.coordinate.latitude) > 25 { beds.append(Bed(sound: .gulls, level: -34)) }
-        } else if scene.shows(.brook), !scene.shows(.city) {
-            beds.append(Bed(sound: .brook, level: -36))
-        }
-        if beds.isEmpty, scene.shows(.city) {
+        var beds = Self.water(scene, day: day)
+        if beds.isEmpty, scene.shows(.city), scene.sun != nil {
             // People on a square by day, a quiet town in the evening; at an unknown hour neither.
-            if evening { beds.append(Bed(sound: .evening, level: -33)) } else if scene.sun != nil { beds.append(Bed(sound: .square, level: -32)) }
+            beds.append(evening ? Bed(sound: .evening, level: -33) : Bed(sound: .square, level: -32))
         }
         if beds.count < 2, let life = Self.life(scene, day: day, evening: evening) { beds.append(life) }
         if beds.isEmpty, scene.shows(.forest) { beds.append(Bed(sound: .leaves, level: -36)) }
@@ -135,6 +127,15 @@ public struct FilmAtmosphere: Hashable, Sendable {
         } else {
             self.beds = beds.isEmpty ? Self.neutral.beds : beds
         }
+    }
+
+    private static func water(_ scene: FilmSoundScene, day: Bool) -> [Bed] {
+        if scene.shows(.waterfall) { return [Bed(sound: .waterfall, level: -33)] }
+        if scene.shows(.sea) {
+            let gulls = day && abs(scene.coordinate.latitude) > 25 ? [Bed(sound: .gulls, level: -34)] : []
+            return [Bed(sound: .waves, level: -32)] + gulls
+        }
+        return scene.shows(.brook) && !scene.shows(.city) ? [Bed(sound: .brook, level: -36)] : []
     }
 
     init(beds: [Bed], accent: Bed? = nil, isNeutral: Bool = false) {

@@ -111,4 +111,40 @@ struct FilmMusicTapeTests {
         none.order(.init(after: 0, at: nil, to: 110, fadeOut: 0, fadeIn: 0))
         #expect(none.isEmpty && Self.read(&none, 0.1).right.allSatisfy { $0 == 0 })
     }
+
+    @Test("A tape that ran away from the film comes back slowly; what is right, what is about to be cut and what is far off stays", arguments: [0.12, -0.2])
+    func returns(away: Double) throws {
+        var tape = FilmMusicTape(samples: Self.samples, pace: Self.pace), heard = 110.0
+        tape.order(.init(after: 0, at: nil, to: 110 - away, fadeOut: 0, fadeIn: 0))
+        // The app reads 0.15 s ahead of what is heard.
+        _ = Self.read(&tape, 0.15)
+        for _ in 0..<(50 * 42) {
+            let before = try #require(tape.position)
+            heard += 0.02
+            tape.keep(to: heard, ready: 0.15)
+            _ = Self.read(&tape, 0.02)
+            // Half a hundredth faster or slower at most: nobody hears it.
+            #expect(abs(try #require(tape.position) - before - 0.02) < 0.000_11)
+        }
+        let position = try #require(tape.position)
+        // It has read one piece more since it was told.
+        #expect(abs(heard + 0.15 + 0.02 - position) <= FilmMusicTape.slack + 0.001)
+        var other = tape
+        tape.keep(to: position + 5, ready: 0)
+        other.keep(to: nil, ready: 0)
+        #expect(Self.read(&tape, 0.5).left == Self.read(&other, 0.5).left)
+    }
+
+    @Test("A cut that was lost with a changed output: soon it is where the film is, and a cut it never came to is forgotten")
+    func strays() throws {
+        var tape = FilmMusicTape(samples: Self.samples, pace: Self.pace), heard = 140.0
+        tape.order(.init(after: 0, at: nil, to: 110, fadeOut: 0, fadeIn: 0))
+        tape.order(.init(after: 0.3, at: 170, to: 130, fadeOut: 0, fadeIn: 0))
+        for _ in 0..<60 {
+            heard += 0.02
+            tape.keep(to: heard, ready: 0.16)
+            _ = Self.read(&tape, 0.02)
+        }
+        #expect(abs(try #require(tape.position) - heard - 0.16) < 0.05)
+    }
 }

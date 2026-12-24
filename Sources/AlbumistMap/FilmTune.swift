@@ -52,38 +52,38 @@ public enum FilmTune {
     /// Before the bar at `bar` would begin: what may play instead, and that bar itself. The seams were chosen by the chords (measured, every
     /// one leads to the next as elsewhere in the piece) and the first two are those of the accepted draft.
     static func steps(before bar: Int, to goal: Goal) -> [Step] {
-        var steps: [Step] = []
-        if bar != entrance, bar != full, bar < chord { steps.append(Step(bar: bar)) }
+        let goesOn = bar != entrance && bar != full && bar < chord ? [Step(bar: bar)] : []
+        let steps = goesOn + (bar > first && bar <= entrance ? quiet(before: bar) : seams(before: bar))
+        guard goal == .chord, bar <= full, bar > first else { return steps }
+        // Best out of a bar that leads home.
+        return steps + onAnyBeat(of: ending, cost: [4, 8, 12, 16].contains(bar) ? 1 : bar > 0 ? 2.5 : 3)
+    }
+
+    /// One beat more or less brings the entrance onto the picture.
+    private static func onAnyBeat(of bar: Int, cost: Double) -> [Step] {
+        (0..<beats).map { Step(bar: bar, beat: $0, cost: cost + ($0 > 0 ? 0.35 : 0)) }
+    }
+
+    /// The quiet part and the breath before the entrance.
+    private static func quiet(before bar: Int) -> [Step] {
+        guard bar > breath else {
+            let into = (breath..<entrance).filter { $0 != bar }.flatMap { onAnyBeat(of: $0, cost: 0.5 + ([-6, -4, -3].contains($0) ? 0.2 : 0)) }
+            return into + (bar == breath ? [Step(bar: -12, cost: 1)] : bar == -10 ? [Step(bar: -12, cost: 1.5)] : [])
+        }
+        let on = (bar..<entrance).dropFirst().flatMap { onAnyBeat(of: $0, cost: 2) }
+        // The breath may last while the map loads, but it is not taken twice without need.
+        return on + (bar == entrance || bar == -4 ? [Step(bar: breath, cost: 6)] : [])
+    }
+
+    /// The full band: round and round, or back into the quiet part.
+    private static func seams(before bar: Int) -> [Step] {
         switch bar {
-        case (first + 1)...breath:
-            for next in breath..<entrance where next != bar {
-                for beat in 0..<beats { steps.append(Step(bar: next, beat: beat, cost: 0.5 + ([-6, -4, -3].contains(next) ? 0.2 : 0) + (beat > 0 ? 0.35 : 0))) }
-            }
-            if bar == breath { steps.append(Step(bar: -12, cost: 1)) }
-            if bar == -10 { steps.append(Step(bar: -12, cost: 1.5)) }
-        case (breath + 1)...entrance:
-            for next in breath..<entrance where next > bar {
-                for beat in 0..<beats { steps.append(Step(bar: next, beat: beat, cost: 2 + (beat > 0 ? 0.35 : 0))) }
-            }
-            // The breath may last while the map loads, but it is not taken twice without need.
-            if bar == entrance || bar == -4 { steps.append(Step(bar: breath, cost: 6)) }
-        case full:
-            steps.append(Step(bar: 2, cost: 1))
+        case full: [Step(bar: 2, cost: 1)]
+        case 10: [Step(bar: 2, cost: 2)]
         case 5, 9, 13, 17:
-            steps += [Step(bar: -15, cost: bar == 17 ? 1 : 1.5), Step(bar: -13, cost: 2)]
-            for next in [breath, -7, -5, -1] {
-                for beat in 0..<beats { steps.append(Step(bar: next, beat: beat, cost: 3 + (beat > 0 ? 0.35 : 0))) }
-            }
-        case 10:
-            steps.append(Step(bar: 2, cost: 2))
-        default: break
+            [Step(bar: -15, cost: bar == 17 ? 1 : 1.5), Step(bar: -13, cost: 2)] + [breath, -7, -5, -1].flatMap { onAnyBeat(of: $0, cost: 3) }
+        default: []
         }
-        if goal == .chord, bar <= full, bar > first {
-            // Best out of a bar that leads home.
-            let cost = [4, 8, 12, 16].contains(bar) ? 1 : bar > 0 ? 2.5 : 3
-            for beat in 0..<beats { steps.append(Step(bar: ending, beat: beat, cost: cost + (beat > 0 ? 0.35 : 0))) }
-        }
-        return steps
     }
 
     /// What the music heads for.

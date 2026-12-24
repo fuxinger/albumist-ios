@@ -29,6 +29,8 @@ struct TripFlightView: View {
     @State private var titlesTop: CGFloat?
     /// The album that opens the film (A185).
     @State private var album = TravelBookBeginning()
+    /// The film's sound (E30-146).
+    @State private var sound = FilmSoundPlayer()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
@@ -64,7 +66,7 @@ struct TripFlightView: View {
                 FilmColdOpenLayer(player: player)
             }
             TravelBookStillLayer(stage: request.stage)
-            let controls = FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
+            let controls = FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close, sound: sound)
             if (player?.flight.edition ?? edition) == .journey {
                 controls
                     .opacity(holdingInspect ? 0.18 : 1.0)
@@ -82,20 +84,7 @@ struct TripFlightView: View {
                     .accessibilityHidden(true)
             }
         }
-        .background {
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear {
-                        screen = proxy.size
-                        screenTop = proxy.frame(in: .global).minY
-                    }
-                    .onChange(of: proxy.size) {
-                        screen = proxy.size
-                        screenTop = proxy.frame(in: .global).minY
-                    }
-            }
-            .ignoresSafeArea()
-        }
+        .background { FilmScreenReader(size: $screen, top: $screenTop).ignoresSafeArea() }
         // The film is always on the dark satellite map: its buttons and cards are dark too. Like a film in Photos it
         // takes the whole screen: no status bar, and the home indicator fades after a moment.
         .environment(\.colorScheme, .dark)
@@ -118,8 +107,12 @@ struct TripFlightView: View {
             if scenePhase != .active, player == nil, pausedEarly == nil, edition == .journey { pauseEarly() }
         }
         // The first film played, whichever trip and wherever, ends the start page's film offer (A92).
-        .onAppear { FilmOfferStore.shared.filmPlayed() }
+        .onAppear {
+            FilmOfferStore.shared.filmPlayed()
+            sound.begin(request, album: album) { standStill() }
+        }
         .onDisappear {
+            sound.end()
             player?.stop()
             album.close()
         }
@@ -222,6 +215,7 @@ struct TripFlightView: View {
         if let anchors = plan?.solarAnchors, !anchors.isEmpty {
             made.map.solarTimeline = FilmSolarTimeline(anchors: anchors)
         }
+        sound.join(made)
         player = made
         begin(made)
     }
@@ -281,8 +275,14 @@ struct TripFlightView: View {
         }
     }
 
+    /// A call, or headphones pulled out: the film waits until the user lets it go on.
+    private func standStill() {
+        if let player { player.pause() } else if pausedEarly == nil { pauseEarly() }
+    }
+
     private func close() {
         closing = true
+        sound.end()
         // Back to the start page's stage first; this comes again once the page lies there.
         if let stage = request.stage, !stage.isClosed { return stage.close(player, book: album.book) { close() } }
         player?.map.keepMapWarm = false
@@ -296,6 +296,7 @@ struct TripFlightView: View {
     /// The whole film once more, as at the first time, with the whole album (E30-147).
     private func again() {
         if let trip = request.tripID { TravelBookSeen.forget(trip) }
+        sound.end()
         player?.map.keepMapWarm = true
         player?.stop()
         album.close()
@@ -307,4 +308,23 @@ struct TripFlightView: View {
 private struct FilmScreen: Equatable {
     var size: CGSize
     var titles: CGFloat?
+}
+
+/// How large the film's screen is, and where it begins.
+private struct FilmScreenReader: View {
+    @Binding var size: CGSize
+    @Binding var top: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.clear
+                .onAppear { read(proxy) }
+                .onChange(of: proxy.size) { read(proxy) }
+        }
+    }
+
+    private func read(_ proxy: GeometryProxy) {
+        size = proxy.size
+        top = proxy.frame(in: .global).minY
+    }
 }

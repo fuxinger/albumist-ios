@@ -7,7 +7,7 @@ import Testing
 @Suite("Trip film: what the sound knows and where it comes from")
 struct FilmSoundTripTests {
     /// Photos of the sea at one place and of a town at the next, one of ten a Live Photo.
-    static func trip() -> (journey: FilmJourney, stops: [TripFlight.Stop], photos: TripPhotos) {
+    static func trip() -> (sound: FilmSoundTrip, stops: Int) {
         let places = [GeoCoordinate(latitude: 43.5, longitude: 10.3), GeoCoordinate(latitude: 43.32, longitude: 11.33)]
         let geometry = PlaybackFixture.geometry([(places[0], 0), (places[1], 1)])
         let facts = places.indices.flatMap { place in
@@ -22,13 +22,14 @@ struct FilmSoundTripTests {
         var photos = TripPhotos.collect(geometry: geometry, facts: facts, looks: true)
         photos.locations = Dictionary(uniqueKeysWithValues: facts.compactMap { fact in fact.asset.location.map { (fact.asset.id, $0) } })
         let journey = FilmJourney(geometry: geometry, photos: photos, choices: 3)
-        return (journey, TripFlight.stops(of: journey.stations, geometry: geometry), photos)
+        let stops = TripFlight.stops(of: journey.stations, geometry: geometry)
+        return (FilmSoundTrip(journey: journey, stops: stops, photos: photos), stops.count)
     }
 
     @Test("Each stop has what its photos show, when they were taken, and the videos and Live Photos from there")
     func stops() throws {
-        let (journey, stops, photos) = Self.trip(), sound = FilmSoundTrip(journey: journey, stops: stops, photos: photos)
-        #expect(sound.stops.count == stops.count && stops.count == 2)
+        let (sound, stops) = Self.trip()
+        #expect(sound.stops.count == stops && stops == 2)
         #expect(sound.stops[0].scene.shows(.sea) && !sound.stops[0].scene.shows(.city))
         #expect(sound.stops[1].scene.shows(.city) && sound.stops[1].scene.shows(.church) && sound.stops[1].scene.taken != nil)
         #expect(Set(sound.stops[0].recordings.map(\.id)) == [AssetID("p0-3"), AssetID("p0-13")])
@@ -65,7 +66,7 @@ struct FilmSoundTripTests {
 
     @Test("The app carries every sound and the music, nothing else, and all of it is small")
     func files() throws {
-        let found = try FileManager.default.contentsOfDirectory(atPath: Self.folder.path).filter { !$0.hasPrefix(".") }
+        let found = try FileManager.default.contentsOfDirectory(atPath: Self.folder.path).filter { !$0.hasPrefix(".") && !$0.hasSuffix(".txt") }
         let wanted = (FilmSound.allCases.map(\.file) + [FilmTune.file]).map { "\($0).\(FilmSound.fileKind)" }
         #expect(Set(found) == Set(wanted))
         let sizes = try found.map { try Data(contentsOf: Self.folder.appendingPathComponent($0)).count }
@@ -85,6 +86,7 @@ struct FilmSoundTripTests {
             let line = FilmSoundCredits.line(one)
             #expect(line.contains(one.author) && line.contains(one.licence.rawValue) && line.contains(one.address) && line.contains("shortened"))
         }
+        #expect(FilmSoundCredits.licences == "CC BY 3.0: https://creativecommons.org/licenses/by/3.0/\nCC BY 4.0: https://creativecommons.org/licenses/by/4.0/")
         #expect(FilmSoundCredits.music.contains("\u{201C}History Repeats (Instrumental)\u{201D} by Josh Woodward, CC BY 4.0"))
         #expect(FilmSoundCredits.music.hasSuffix("Free download: https://www.joshwoodward.com/"))
     }

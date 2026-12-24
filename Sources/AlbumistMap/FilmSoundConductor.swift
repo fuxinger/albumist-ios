@@ -30,6 +30,15 @@ public struct FilmSoundConductor: Sendable {
             self.isHurried = isHurried
             self.isFinished = isFinished
         }
+
+        /// What is heard only `lead` seconds from now (wireless headphones take a while) is decided for the picture that is shown then.
+        public func ahead(by lead: Double) -> Moment {
+            var moment = self
+            moment.album = album.map { $0 + lead }
+            // Before the film has begun its clock stands.
+            if film > 0 { moment.film = film + lead }
+            return moment
+        }
     }
 
     /// What the app does with one frame.
@@ -42,6 +51,8 @@ public struct FilmSoundConductor: Sendable {
         /// The music's share of its own loudest (0 ... 1).
         public var musicGain = 0.0
         public var musicRate = 1.0
+        /// Where in the recording the music is; nil: it has not begun.
+        public var musicPosition: Double?
     }
 
     /// A sound that comes later than this is left out: a page that turned before a tap skipped the album.
@@ -107,6 +118,7 @@ public struct FilmSoundConductor: Sendable {
         if moment.isHurried { filmShare = max(filmShare - step / Self.skipFade, 0) }
         play(moment, step: step, into: &orders)
         play(moment, step: heard, music: &orders)
+        orders.musicPosition = music.position
         return orders
     }
 

@@ -125,6 +125,8 @@ struct SettingsView: View {
                 Toggle("Foto in mehreren Alben erlauben", isOn: $model.settings.allowMultipleAssignments)
             }
 
+            FilmSoundSection()
+
             Section {
                 Toggle("Ausgeblendete Fotos einbeziehen", isOn: $model.settings.privacy.includeHiddenAssets)
                 // What is missing without it, under the switch: the access page of the first start asks nothing about places
@@ -243,6 +245,7 @@ struct SettingsView: View {
                     .font(.footnote).foregroundStyle(.noteText)
                 DepthModelLicenseRow()
                 LandHeightsCreditsRow()
+                FilmSoundCreditsRow()
             } header: {
                 Text("Über")
             } footer: {

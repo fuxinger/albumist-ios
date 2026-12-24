@@ -84,6 +84,11 @@ public enum FilmSoundCredits {
     public static let music = "Music - \u{201C}\(FilmTune.title)\u{201D} by \(FilmTune.author), \(FilmTune.licence.rawValue), shortened and cut to the film. "
         + "Free download: \(FilmTune.address)/"
 
+    /// Where the licences of those named stand.
+    public static var licences: String {
+        [FilmSound.Licence.attribution3, .attribution4].map { "\($0.rawValue): \($0.address)" }.joined(separator: "\n")
+    }
+
     /// The recordings whose authors ask to be named, each once.
     public static var named: [FilmSound.Recording] { recordings.filter(\.licence.asksForName) }
     /// The others, given to everybody (CC0): their authors are thanked.

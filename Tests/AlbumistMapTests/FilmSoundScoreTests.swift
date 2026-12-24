@@ -82,9 +82,9 @@ struct FilmSoundScoreTests {
         let cabin = try #require(Self.starts(score, [.cabin]).first), end = try #require(cabin.end)
         #expect(abs(cabin.start - (34.4 - 25.5)) < 0.2 && abs(end - (41.2 - 25.5)) < 0.3 && cabin.level == -34, "\(cabin.start) ... \(end)")
         // Its farewell began at 107.3 s of the video.
-        let close: [(FilmSound, Double, Double)] = [(.hand, 112.0, -37), (.coverCloses, 112.3, -23), (.coverShuts, 113.17, -17), (.papers1, 115.1, -29),
-                                                    (.papers2, 116.1, -23), (.papers3, 116.9, -27), (.wings, 116.3, -25), (.doves, 117.9, -29)]
-        for (sound, video, level) in close {
+        let close: [(sound: FilmSound, video: Double)] = [(.hand, 112.0), (.coverCloses, 112.3), (.coverShuts, 113.17), (.papers1, 115.1),
+                                                          (.papers2, 116.1), (.papers3, 116.9), (.wings, 116.3), (.doves, 117.9)]
+        for ((sound, video), level) in zip(close, [-37.0, -23, -17, -29, -23, -27, -25, -29]) {
             let cue = try #require(Self.starts(score, [sound]).last)
             #expect(abs(cue.start - farewell - (video - 107.3)) < 0.1 && cue.level == level, "\(sound) at \(cue.start - farewell)")
         }

@@ -14,6 +14,13 @@ public struct FilmMusicTape: Sendable {
     private var rest = 0
     private var next: FilmMusic.Cut?
     public var rate = 1.0
+    /// What brings it back when it has run away from the film (`keep`), and how often in a row it was found far off.
+    private var pull = 0.0, strays = 0
+
+    /// So far it may be from its place (seconds), and so much faster or slower it then plays: not to be heard.
+    static let slack = 0.04, mostPull = 0.005
+    /// From here on it is somewhere else in the piece; so many pictures in a row, and it goes where it belongs at once.
+    static let far = 0.4, mostStrays = 40
 
     private struct Head: Sendable {
         /// In samples, with their fractions.
@@ -43,6 +50,25 @@ public struct FilmMusicTape: Sendable {
     /// Nothing is ready any more and nothing plays (`FilmMusic.jump` into a silence): the next cut begins the music anew.
     public mutating func clear() { (now, before, next, rest) = (nil, nil, nil, 0) }
 
+    /// The iPhone's sound has a clock of its own and stops a moment later than the picture. `heard` is where the music should be now and
+    /// `ready` the seconds that are read already but not heard yet: a tape that is off comes back slowly. The app says it with every picture.
+    public mutating func keep(to heard: Double?, ready: Double) {
+        pull = 0
+        guard let heard, let position, rest == 0 else { return }
+        let away = heard + ready * rate - position
+        guard abs(away) >= Self.far else {
+            strays = 0
+            if abs(away) > Self.slack, next == nil, before == nil { pull = away > 0 ? Self.mostPull : -Self.mostPull }
+            return
+        }
+        // Around a cut one of the two has come to it and the other has not, for a moment. Longer: a cut was lost with a changed output.
+        strays += 1
+        guard strays > Self.mostStrays else { return }
+        before = Head(position: place(position), fade: Int(0.06 * pace))
+        now = Head(position: place(heard + ready * rate), fade: Int(0.04 * pace))
+        (next, strays) = (nil, 0)
+    }
+
     /// The next `count` samples, written left and right.
     public mutating func read(_ count: Int, _ write: (Int, Float, Float) -> Void) {
         for index in 0..<count {
@@ -54,7 +80,7 @@ public struct FilmMusicTape: Sendable {
                 if var head = now {
                     let gain = head.fade > 0 ? sin(min(Double(head.age) / Double(head.fade), 1) * .pi / 2) : 1
                     add(head.position, gain, &left, &right)
-                    head.position += rate
+                    head.position += rate + pull
                     head.age += 1
                     now = head
                 }

@@ -21,7 +21,8 @@ struct AlbumRuleRingTests {
     }
 
     /// The photos of `album` the ring counts as sorted after the analysis, and the suggestions.
-    private func sorted(of title: String, _ w: DecisionLifecycleTests.World, _ settings: OrganizationSettings) async throws -> (Set<AssetID>, ProposalSnapshot) {
+    private func sorted(of title: String, _ w: DecisionLifecycleTests.World,
+                        _ settings: OrganizationSettings) async throws -> (Set<AssetID>, ProposalSnapshot) {
         #expect(try await w.pipeline.run().isComplete)
         let snapshot = try #require(try await w.pipeline.latestProposals()), facts = try await w.pipeline.currentFacts()
         let inventory = try await w.store.loadInventory(), managed = try await w.store.managedAlbums()

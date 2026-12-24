@@ -13,16 +13,16 @@ public enum FilmSound: String, CaseIterable, Codable, Hashable, Sendable {
     // A photo laid on the map; sheets thrown into the air; doves that fly off with them; air going past.
     case card1, card2, card3, card4, papers1, papers2, papers3, wings, doves, whoosh, flutter
     // On the way.
-    case cabin, car1, car2, car3, car4, car5, moped
+    case cabin, car1, car2, car3, car4, car5
     // Places.
-    case wind, garden, songbirds, park, summerHills, cicadas, crickets, leaves, waves, gulls, brook, waterfall, square, street, evening
+    case wind, garden, songbirds, park, summerHills, cicadas, crickets, leaves, waves, gulls, brook, waterfall, square, evening
     case villageBell, cityBells
 
     /// One that goes on under a scene; the others sound once.
     public var isBed: Bool {
         switch self {
         case .cabin, .wind, .garden, .songbirds, .park, .summerHills, .cicadas, .crickets, .leaves, .waves, .gulls, .brook, .waterfall, .square,
-             .street, .evening, .cityBells: true
+             .evening, .cityBells: true
         default: false
         }
     }
@@ -30,34 +30,11 @@ public enum FilmSound: String, CaseIterable, Codable, Hashable, Sendable {
     /// How loud every file is made (dB of full scale).
     public static let level = -26.0
 
-    /// The file in the app, without its folder.
-    public var file: String { "\(rawValue).m4a" }
+    /// A bed goes round without a seam: any stretch of exactly `loop` seconds of its file does, and the file is `margin` longer at either end,
+    /// so that it makes no difference by how much the decoder shifts it.
+    public static let loop = 20.0, margin = 0.1
 
-    /// How a recording may be used.
-    public enum Licence: String, Codable, Hashable, Sendable {
-        /// Creative Commons Zero: free, nobody has to be named.
-        case zero = "CC0 1.0"
-        /// Creative Commons Attribution: free, its author has to be named (`FilmSoundCredits`).
-        case attribution3 = "CC BY 3.0"
-        case attribution4 = "CC BY 4.0"
-
-        public var asksForName: Bool { self != .zero }
-        public var address: String {
-            switch self {
-            case .zero: "https://creativecommons.org/publicdomain/zero/1.0/"
-            case .attribution3: "https://creativecommons.org/licenses/by/3.0/"
-            case .attribution4: "https://creativecommons.org/licenses/by/4.0/"
-            }
-        }
-    }
-
-    /// Where a file comes from: a recording on freesound.org.
-    public struct Recording: Hashable, Sendable {
-        public let number: Int
-        public let title: String
-        public let author: String
-        public let licence: Licence
-
-        public var address: String { "https://freesound.org/s/\(number)/" }
-    }
+    /// The file's name in the app.
+    public var file: String { "film-\(rawValue)" }
+    public static let fileKind = "m4a"
 }

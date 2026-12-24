@@ -74,6 +74,34 @@ public enum FilmOwnSound {
         return nil
     }
 
+    /// What was heard in a window of a recording, before its level is measured.
+    public struct Heard: Hashable, Sendable {
+        public var start: Double
+        public var seconds: Double
+        public var labels: [String: Double]
+
+        public init(start: Double, seconds: Double, labels: [String: Double]) {
+            (self.start, self.seconds, self.labels) = (start, seconds, labels)
+        }
+    }
+
+    /// The windows of a recording (`samples`, `pace` of them a second) that were listened to, with their levels. One that reaches past what
+    /// was read ends there; the analysis fills its last window up with silence.
+    public static func windows(of samples: [Float], pace: Double, heard: [Heard]) -> [Window] {
+        heard.compactMap { one in
+            let from = max(Int(one.start * pace), 0), to = min(Int((one.start + one.seconds) * pace), samples.count)
+            guard to > from else { return nil }
+            var power = 0.0, peak: Float = 0
+            for sample in samples[from..<to] {
+                power += Double(sample) * Double(sample)
+                peak = max(peak, abs(sample))
+            }
+            func level(_ value: Double) -> Double { 20 * log10(max(value, 1e-9)) }
+            return Window(start: Double(from) / pace, seconds: Double(to - from) / pace, loudness: level((power / Double(to - from)).squareRoot()),
+                          peak: level(Double(peak)), heard: one.labels)
+        }
+    }
+
     /// The best stretch of a recording of `length` seconds for a scene of `wanted` seconds at `level` dB; nil: none may be played.
     ///
     /// Beside a refused window its neighbours fall away too (a word begins before the analysis is sure of it), and between two windows there may
@@ -140,7 +168,8 @@ extension FilmOwnSound {
 
     /// `candidates` of one stop in the order they are listened to: the photo the film shows there first (its picture and its sound belong
     /// together), then the nearest place and the nearest hour, a video before a Live Photo.
-    public static func order(_ candidates: [Candidate], at place: GeoCoordinate, taken: Date?, shown: [AssetID]) -> [AssetID] {
+    public static func order(_ candidates: [Candidate], at place: GeoCoordinate, taken: Date?, shown: [AssetID],
+                             most: Int = mostAsked) -> [AssetID] {
         func cost(_ one: Candidate) -> Double {
             let rank = shown.firstIndex(of: one.id).map { Double($0) } ?? 20
             let away = one.coordinate.map { GeoMath.distance($0, place) / 100 } ?? 100
@@ -151,7 +180,7 @@ extension FilmOwnSound {
             let isHere = one.coordinate.map { GeoMath.distance($0, place) <= near } ?? shown.contains(one.id)
             return !one.isRetimed && one.seconds >= shortest && isHere
         }
-        return fit.map { (cost: cost($0), id: $0.id) }.sorted { ($0.cost, $0.id.rawValue) < ($1.cost, $1.id.rawValue) }.prefix(mostAsked).map(\.id)
+        return fit.map { (cost: cost($0), id: $0.id) }.sorted { ($0.cost, $0.id.rawValue) < ($1.cost, $1.id.rawValue) }.prefix(most).map(\.id)
     }
 
     /// Whether the iPhone has the strength to listen now; if not, the stops take their place's typical sound.

@@ -16,6 +16,9 @@ public struct FilmMusic: Sendable {
         /// How long the old place fades and the new one comes.
         public var fadeOut: Double
         public var fadeIn: Double
+
+        /// Not told beforehand: what was made ready of the old place is not to be heard any more.
+        public var isAtOnce: Bool { at != nil && after <= 0 }
     }
 
     /// The app is told of a cut at least this long before, so that the sound is ready.
@@ -77,7 +80,7 @@ public struct FilmMusic: Sendable {
 
     /// The music goes on at `bar` at once, whatever it plays (after a silence, or for the last chord after a tap).
     public mutating func jump(to bar: Int, after: Double = 0, fadeOut: Double = 0.3) -> Cut {
-        let cut = Cut(after: after, at: position, to: FilmTune.time(bar), fadeOut: fadeOut, fadeIn: 0.01)
+        let cut = Cut(after: after, at: position.map { $0 + after * rate }, to: FilmTune.time(bar), fadeOut: fadeOut, fadeIn: 0.01)
         (position, rate, next, settled, plan, isArriving) = (FilmTune.time(bar) - after, 1, nil, nil, nil, false)
         cuts += 1
         return cut

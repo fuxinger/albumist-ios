@@ -25,8 +25,9 @@ struct FilmSoundScoreTests {
         }
     }
 
-    static func stops(_ flight: TripFlight, own: [Int: Double] = [:], motifs: [[FilmMotif]] = [[.green, .church], [.green], [.green], [.city, .church], [.green], [.city]])
-        -> [FilmSoundScore.Stop] {
+    static let motifs: [[FilmMotif]] = [[.green, .church], [.green], [.green], [.city, .church], [.green], [.city]]
+
+    static func stops(_ flight: TripFlight, own: [Int: Double] = [:]) -> [FilmSoundScore.Stop] {
         flight.stops.enumerated().map { index, stop in
             let motifs = motifs[index % motifs.count]
             let scene = FilmSoundScene(coordinate: stop.coordinate, altitude: stop.height, taken: FilmSoundPlaceTests.date(9, 9.5, day: 12 + index),
@@ -39,7 +40,7 @@ struct FilmSoundScoreTests {
                                            pages: [nil, nil, FilmSoundScene(coordinate: FilmSoundPlaceTests.hamburg, motifs: [.sea: 1])], prints: 4, letters: 7)
 
     static func score(_ flight: TripFlight, album: FilmSoundScore.Album? = long, own: [Int: Double] = [:]) -> FilmSoundScore {
-        FilmSoundScore(flight: flight, stops: stops(flight, own: own), album: flight.opening == .album ? album : nil, landings: 6)
+        FilmSoundScore(flight: flight, stops: stops(flight, own: own), album: flight.opening == .album ? album : nil)
     }
 
     static func starts(_ score: FilmSoundScore, _ sounds: Set<FilmSound>, _ clock: FilmSoundCue.Clock = .film) -> [FilmSoundCue] {
@@ -87,8 +88,9 @@ struct FilmSoundScoreTests {
             let cue = try #require(Self.starts(score, [sound]).last)
             #expect(abs(cue.start - farewell - (video - 107.3)) < 0.1 && cue.level == level, "\(sound) at \(cue.start - farewell)")
         }
-        let landings = Self.starts(score, [.pop2]).suffix(6)
-        #expect(landings.count == 6 && abs((landings.first?.start ?? 0) - farewell - 13.12) < 0.05)
+        // The favourite photos that come back: the film has five of them, the draft had six.
+        let landings = Self.starts(score, [.pop2]).suffix(flight.editorialFinale.selectedStops.count)
+        #expect(landings.count == 5 && abs((landings.first?.start ?? 0) - farewell - 13.12) < 0.05)
         let closing = try #require(score.closing), silence = try #require(score.silence)
         #expect(abs(closing + 5.92 - farewell - (121.2 - 107.3)) < 0.1, "the last chord")
         #expect(silence < closing && FilmSoundCue.level(score.filmMusic, at: (silence + closing) / 2) <= -50, "quiet while the album falls shut")
@@ -138,12 +140,14 @@ struct FilmSoundScoreTests {
     @Test("The short album is quicker and has no pages of other trips")
     func short() {
         let book = TravelBookScore(version: .short, leaves: 3)
-        let score = Self.score(Self.film(), album: .init(score: book, pages: [FilmSoundScene(coordinate: FilmSoundPlaceTests.hamburg, motifs: [.sea: 1])], prints: 3, letters: 5))
-        #expect(!score.cues.contains { $0.group == .memory && $0.clock == .album } && score.cues.filter { $0.clock == .album }.allSatisfy { $0.start < book.end })
+        let sea = FilmSoundScene(coordinate: FilmSoundPlaceTests.hamburg, motifs: [.sea: 1])
+        let score = Self.score(Self.film(), album: .init(score: book, pages: [sea], prints: 3, letters: 5)), own = score.cues.filter { $0.clock == .album }
+        #expect(!own.contains { $0.group == .memory } && own.allSatisfy { $0.start < book.end })
         #expect(score.moments.first.map { $0.time > 5 && $0.time < book.cut } == true)
     }
 
-    @Test("Trips of one to thirty places, each with and without the album: every sound inside its film, never two entrances close together", arguments: [1, 2, 3, 6, 14, 30])
+    @Test("Trips of one to thirty places, each with and without the album: every sound inside its film, never two entrances close together",
+          arguments: [1, 2, 3, 6, 14, 30])
     func lengths(count: Int) {
         let base = FilmFingerprint.tuscany
         let stops = (0..<count).map { index in

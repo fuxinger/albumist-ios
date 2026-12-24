@@ -11,7 +11,8 @@ struct FilmOwnSoundTests {
     typealias Window = FilmOwnSound.Window
 
     /// Windows of one second, one every half second, as the app asks Apple's analysis for them.
-    static func windows(_ seconds: Double, loudness: Double = -38, peak: Double = -20, heard: (Double) -> [String: Double]? = { _ in ["wind": 0.4] }) -> [Window] {
+    static func windows(_ seconds: Double, loudness: Double = -38, peak: Double = -20,
+                        heard: (Double) -> [String: Double]? = { _ in ["wind": 0.4] }) -> [Window] {
         stride(from: 0, through: seconds - 1, by: 0.5).map { Window(start: $0, seconds: 1, loudness: loudness, peak: peak, heard: heard($0)) }
     }
 
@@ -94,8 +95,22 @@ struct FilmOwnSoundTests {
 
     @Test("In Low Power Mode, when it is hot or full, the iPhone does not listen")
     func rests() {
-        #expect(FilmOwnSound.mayListen(lowPower: false, isHot: false, freeBytes: nil) && FilmOwnSound.mayListen(lowPower: false, isHot: false, freeBytes: 5_000_000_000))
+        #expect(FilmOwnSound.mayListen(lowPower: false, isHot: false, freeBytes: nil))
+        #expect(FilmOwnSound.mayListen(lowPower: false, isHot: false, freeBytes: 5_000_000_000))
         #expect(!FilmOwnSound.mayListen(lowPower: true, isHot: false, freeBytes: nil) && !FilmOwnSound.mayListen(lowPower: false, isHot: true, freeBytes: nil))
         #expect(!FilmOwnSound.mayListen(lowPower: false, isHot: false, freeBytes: 100_000_000))
+    }
+
+    @Test("The levels of a recording's windows are measured from its samples; one that reaches past its end counts only what is there")
+    func measured() throws {
+        let pace = 16_000.0
+        // One second at half of full scale, one second silent, half a second at a tenth.
+        let samples = (0..<40_000).map { index -> Float in index < 16_000 ? (index.isMultiple(of: 2) ? 0.5 : -0.5) : index < 32_000 ? 0 : 0.1 }
+        let heard = [0.0, 1, 2, 3].map { FilmOwnSound.Heard(start: $0, seconds: 1, labels: ["wind": 0.3]) }
+        let windows = FilmOwnSound.windows(of: samples, pace: pace, heard: heard)
+        #expect(windows.count == 3, "nothing is there after 2.5 s")
+        #expect(abs(windows[0].loudness + 6.02) < 0.01 && abs(windows[0].peak + 6.02) < 0.01 && windows[1].loudness < -150)
+        #expect(windows[2].seconds == 0.5 && abs(windows[2].loudness + 20) < 0.01)
+        #expect(windows.map(FilmOwnSound.refusal(of:)) == [nil, .silent, nil])
     }
 }

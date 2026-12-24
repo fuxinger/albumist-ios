@@ -22,7 +22,8 @@ struct FilmSoundPlaceTests {
     static func sounds(_ place: GeoCoordinate, _ motifs: [FilmMotif], month: Int = 7, hour: Double = 11, altitude: Double? = nil) -> Set<FilmSound> {
         // Noon by the sun at the place's own longitude.
         let taken = date(month, hour).addingTimeInterval(-place.longitude / 15 * 3_600)
-        let sound = FilmAtmosphere(FilmSoundScene(coordinate: place, altitude: altitude, taken: taken, motifs: Dictionary(uniqueKeysWithValues: motifs.map { ($0, 0.5) })))
+        let shown = Dictionary(uniqueKeysWithValues: motifs.map { ($0, 0.5) })
+        let sound = FilmAtmosphere(FilmSoundScene(coordinate: place, altitude: altitude, taken: taken, motifs: shown))
         return Set(sound.beds.map(\.sound) + [sound.accent?.sound].compactMap { $0 })
     }
 
@@ -115,7 +116,8 @@ struct FilmSoundPlaceTests {
                     for hour in stride(from: 0.0, to: 24, by: 4) {
                         for motifs in [[], [.snow, .green], [.city, .church], [.sea, .forest, .heights]] as [[FilmMotif]] {
                             let place = GeoCoordinate(latitude: latitude, longitude: longitude)
-                            let scene = FilmSoundScene(coordinate: place, taken: Self.date(month, hour), motifs: Dictionary(uniqueKeysWithValues: motifs.map { ($0, 1) }))
+                            let shown = Dictionary(uniqueKeysWithValues: motifs.map { ($0, 1.0) })
+                            let scene = FilmSoundScene(coordinate: place, taken: Self.date(month, hour), motifs: shown)
                             let sound = FilmAtmosphere(scene), sun = scene.sun ?? 0
                             let isFine = (1...2).contains(sound.beds.count) && Set(sound.beds.map(\.sound)).count == sound.beds.count
                                 && !(motifs.contains(.snow) && sound.beds.contains { [.cicadas, .crickets, .songbirds].contains($0.sound) })

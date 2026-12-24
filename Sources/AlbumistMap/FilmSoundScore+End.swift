@@ -8,10 +8,11 @@ extension FilmSoundScore {
 
     /// The album closes, comes apart into photos that fly off, and the evening at the last place stays under the titles. A film that ends
     /// without the album has only the evening.
-    static func end(_ flight: TripFlight, stops: [Stop], sounds: [FilmAtmosphere], landings: Int) -> [FilmSoundCue] {
+    static func end(_ flight: TripFlight, stops: [Stop], sounds: [FilmAtmosphere]) -> [FilmSoundCue] {
         guard let last = stops.last, let visit = flight.visits.last else { return [] }
         let evening = FilmAtmosphere.evening(last.scene)
-        func bed(_ sound: FilmSound, _ group: FilmSoundCue.Group, _ from: Double, _ to: Double, _ level: Double, fades: Double = 1.6, pan: Double = 0) -> FilmSoundCue {
+        func bed(_ sound: FilmSound, _ group: FilmSoundCue.Group, _ from: Double, _ to: Double, _ level: Double, fades: Double = 1.6,
+                 pan: Double = 0) -> FilmSoundCue {
             FilmSoundCue(source: .clip(sound), group: group, start: from, end: to, level: level, fadeIn: fades, fadeOut: fades, pan: pan)
         }
         guard let farewell = flight.farewell else {
@@ -46,7 +47,8 @@ extension FilmSoundScore {
         }
         cues += evening.beds.map { bed($0.sound, .places, farewell + 11.3, flight.duration, $0.level) }
         let sides = [-0.6, -0.36, -0.12, 0.12, 0.36, 0.6]
-        cues += (0..<min(landings, 6)).map { once(.pop2, 13.12 + Double($0) * 0.15, -33, .land, pan: sides[$0]) }
+        // The favourite photos come back over the titles.
+        cues += (0..<min(flight.editorialFinale.selectedStops.count, 6)).map { once(.pop2, 13.12 + Double($0) * 0.15, -33, .land, pan: sides[$0]) }
         return cues
     }
 
@@ -103,7 +105,8 @@ extension FilmSoundScore {
             if let pass = visit.pass {
                 made += [(pass.lowerBound + 0.3, free), (pass.lowerBound + 1.3, -14), (pass.upperBound, -14), (pass.upperBound + 0.8, free)]
             } else if let entrance = moments.first(where: { abs($0 - visit.arrival) < 1 }) {
-                made += [(entrance - 0.1, -10), (entrance, -7), (entrance + 2, -8.5), (max(visit.full, entrance + 3), -14), (visit.fall, -14.5), (visit.closed + 0.6, free)]
+                made += [(entrance - 0.1, -10), (entrance, -7), (entrance + 2, -8.5), (max(visit.full, entrance + 3), -14), (visit.fall, -14.5),
+                         (visit.closed + 0.6, free)]
             } else {
                 made += [(visit.arrival - 1.5, free), (visit.arrival + 0.5, -16), (visit.fall - 0.5, -16), (visit.closed + 0.2, free)]
             }

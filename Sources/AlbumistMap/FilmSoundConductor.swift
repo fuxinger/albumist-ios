@@ -35,10 +35,11 @@ public struct FilmSoundConductor: Sendable {
     /// What the app does with one frame.
     public struct Orders: Hashable, Sendable {
         /// Sounds that begin now.
-        public var starts: [FilmSoundCue.ID] = []
-        /// How loud every sound that plays is now, as a factor for its file. One that is not in it any more ends.
+        public var starts: [FilmSoundCue] = []
+        /// How loud every sound that plays is now, as a share of `FilmSoundCue.loudest` (0 ... 1). One that is not in it any more ends.
         public var gains: [FilmSoundCue.ID: Double] = [:]
         public var music: FilmMusic.Cut?
+        /// The music's share of its own loudest (0 ... 1).
         public var musicGain = 0.0
         public var musicRate = 1.0
     }
@@ -50,11 +51,15 @@ public struct FilmSoundConductor: Sendable {
     /// The longest a sound that plays once can last (a car going by).
     static let longestOnce = 12.0
 
-    public let score: FilmSoundScore
+    public private(set) var score: FilmSoundScore
     public private(set) var music = FilmMusic()
     /// The entrances and the chord still to come.
     private var goals: ArraySlice<FilmSoundScore.Moment>
+    /// A tap has skipped the album before the band came in.
+    private var missesEntrance = false
     private var last: Double?
+    /// The film's time in the last frame.
+    private var film = -Double.infinity
     private var done: Set<FilmSoundCue.ID> = []
     /// Sounds that play once, and for how long they have.
     private var once: [FilmSoundCue.ID: Double] = [:]
@@ -67,18 +72,41 @@ public struct FilmSoundConductor: Sendable {
         goals = score.moments[...]
     }
 
+    /// The film behind the album is worked out: its sounds join the album's, which plays already.
+    public mutating func join(_ flight: TripFlight, stops: [FilmSoundScore.Stop]) {
+        guard !score.hasFilm else { return }
+        let known = score.moments.count
+        score.film(flight, stops: stops)
+        goals += score.moments.dropFirst(known)
+        if missesEntrance { comeInLater() }
+    }
+
+    /// A stop's own recording may be played. False: too late, the film is there already.
+    public mutating func hear(own seconds: Double, atStop index: Int) -> Bool {
+        guard let window = score.window(ofStop: index), film < window.lowerBound - 0.1 else { return false }
+        score.hear(own: seconds, atStop: index)
+        return true
+    }
+
+    /// The band comes in with the first place instead, unless its next entrance is near anyway.
+    private mutating func comeInLater() {
+        guard let first = score.skipped else { return }
+        if goals.first.map({ $0.time - first.time >= FilmSoundScore.nearest }) ?? true { goals = [first] + goals }
+    }
+
     /// Pictures stop, so does the sound; the time until it goes on does not count.
     public mutating func pause() { last = nil }
 
     public mutating func advance(_ moment: Moment) -> Orders {
         // After a hitch the film goes on where it was; the music was heard meanwhile.
-        let step = min(max(moment.now - (last ?? moment.now), 0), 1)
+        let heard = max(moment.now - (last ?? moment.now), 0), step = min(heard, 1)
         last = moment.now
+        film = moment.film
         var orders = Orders()
         if moment.isSkipped { albumShare = max(albumShare - step / Self.skipFade, 0) }
         if moment.isHurried { filmShare = max(filmShare - step / Self.skipFade, 0) }
         play(moment, step: step, into: &orders)
-        play(moment, step: step, music: &orders)
+        play(moment, step: heard, music: &orders)
         return orders
     }
 
@@ -97,13 +125,13 @@ public struct FilmSoundConductor: Sendable {
             if cue.end == nil {
                 if done.insert(cue.id).inserted, time - cue.start <= Self.latest, share > 0.5 {
                     once[cue.id] = 0
-                    orders.starts.append(cue.id)
+                    orders.starts.append(cue)
                 }
                 if once[cue.id] != nil, share > 0 { orders.gains[cue.id] = cue.gain(at: time) * share }
             } else {
                 let gain = cue.gain(at: time) * share
                 guard gain > 0 || (time < cue.end ?? 0 && share > 0) else { continue }
-                if done.insert(cue.id).inserted { orders.starts.append(cue.id) }
+                if done.insert(cue.id).inserted { orders.starts.append(cue) }
                 orders.gains[cue.id] = gain
             }
         }
@@ -112,7 +140,7 @@ public struct FilmSoundConductor: Sendable {
     // MARK: Music
 
     private mutating func play(_ moment: Moment, step: Double, music orders: inout Orders) {
-        orders.musicGain = pow(10, level(moment) / 20) * filmShare
+        orders.musicGain = Self.share(level(moment)) * filmShare
         if moment.isHurried {
             // The film is at its end in a second: only the last chord, on the title.
             if moment.isFinished, !ended {
@@ -121,20 +149,26 @@ public struct FilmSoundConductor: Sendable {
             } else if !moment.isFinished || ended {
                 _ = music.advance(by: step, to: nil, remaining: 0)
             }
-            if ended { orders.musicGain = pow(10, -7 / 20) }
+            if ended { orders.musicGain = 1 }
             orders.musicRate = music.rate
             return
         }
-        if let closing = score.closing, moment.film >= closing, !closed {
+        if let closing = score.closing, moment.film >= closing - FilmMusic.ahead, !closed {
             closed = true
-            orders.music = music.jump(to: FilmTune.ending)
+            orders.music = music.jump(to: FilmTune.ending, after: max(closing - moment.film, 0), fadeOut: 0.01)
             orders.musicRate = music.rate
             return
         }
         if moment.isSkipped, goals.first?.clock == .album {
-            // The band comes in with the first place instead, unless its next entrance is near anyway.
             goals.removeFirst()
-            if let first = score.skipped, goals.first.map({ $0.time - first.time >= FilmSoundScore.nearest }) ?? true { goals = [first] + goals }
+            missesEntrance = true
+            if score.hasFilm { comeInLater() }
+        }
+        guard score.hasFilm || !missesEntrance else {
+            // Nobody knows yet when the first place comes: the quiet part goes on.
+            let result = music.advance(by: step, to: .entrance, remaining: 60, isWaiting: true)
+            (orders.music, orders.musicRate) = (result.cut, music.rate)
+            return
         }
         let next = goals.first
         let result = music.advance(by: step, to: next?.goal, remaining: next.map { remaining($0, moment) } ?? 0, isWaiting: moment.isWaiting)
@@ -151,6 +185,8 @@ public struct FilmSoundConductor: Sendable {
         let left = max(score.cut - album, 0)
         return (moment.isSkipped ? min(left, TravelBookScore.skipSeconds / 2) : left) + goal.time - max(moment.film, 0)
     }
+
+    private static func share(_ level: Double) -> Double { min(pow(10, (level - FilmSoundMix.loudestMusic) / 20), 1) }
 
     private func level(_ moment: Moment) -> Double {
         if let album = moment.album, album < score.cut { return FilmSoundCue.level(score.albumMusic, at: album) }

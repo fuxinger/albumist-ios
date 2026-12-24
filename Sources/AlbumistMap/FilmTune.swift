@@ -10,7 +10,9 @@ public enum FilmTune {
     public static let author = "Josh Woodward"
     public static let address = "https://www.joshwoodward.com"
     public static let licence = FilmSound.Licence.attribution4
-    public static let file = "music.m4a"
+    public static let file = "film-music"
+    /// The file holds the recording from here on (its seconds).
+    public static let offset = 100.0
 
     static let first = -18, breath = -8, entrance = 0, full = 18, ending = 23, chord = 27
     static let beats = 4

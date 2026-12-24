@@ -43,6 +43,7 @@ public struct FilmSoundScore: Hashable, Sendable {
         public var goal: FilmTune.Goal
     }
 
+    /// In no order. A cue keeps its number when the film joins its album (`film`) and when a stop gets its own recording (`hear`).
     public private(set) var cues: [FilmSoundCue] = []
     public private(set) var moments: [Moment] = []
     /// Where the band comes in instead when a tap has skipped the album before its entrance: with the first place.
@@ -55,24 +56,73 @@ public struct FilmSoundScore: Hashable, Sendable {
     public private(set) var closing: Double?
     /// When the album is left for the film (its own clock).
     public let cut: Double
+    /// The film is worked out; until then the album plays without it.
+    public private(set) var hasFilm = false
+    private let album: Album?
+    private var stops: [Place] = []
 
-    /// `landings`: the photos that come back over the last picture (`TravelBookFarewell.landings`).
-    public init(flight: TripFlight, stops: [Stop], album: Album? = nil, landings: Int = 0) {
+    /// One stop: when it is heard, and what.
+    private struct Place: Hashable, Sendable {
+        var visit: TripFlight.Visit
+        var stop: Stop
+        var sound: FilmAtmosphere
+    }
+
+    /// The album alone: it plays from the tap on, while the film is still worked out.
+    public init(album: Album?) {
+        self.album = album
         cut = album?.score.cut ?? 0
-        if let album {
-            cues += Self.book(album) + Self.country(album)
-            albumMusic = Self.music(album.score)
-        }
-        let places = Self.atmospheres(stops)
-        cues += Self.places(flight, stops: stops, sounds: places) + Self.cards(flight, stops: stops)
-        if !flight.calm { cues += Self.ways(flight) + Self.rise(flight) }
-        cues += Self.end(flight, stops: stops, sounds: places, landings: landings)
-        for index in cues.indices { cues[index].id = index }
+        guard let album else { return }
+        cues = Self.numbered(Self.book(album) + Self.country(album), from: 0)
+        albumMusic = Self.music(album.score)
+        moments = [Moment(clock: .album, time: album.score.rises + 3.3 / album.score.pace, goal: .entrance)]
+    }
+
+    public init(flight: TripFlight, stops: [Stop], album: Album? = nil) {
+        self.init(album: album)
+        film(flight, stops: stops)
+    }
+
+    /// The film behind the album is worked out.
+    public mutating func film(_ flight: TripFlight, stops heard: [Stop]) {
+        guard !hasFilm else { return }
+        hasFilm = true
+        let sounds = Self.atmospheres(heard)
+        stops = zip(flight.visits, zip(heard, sounds)).map { Place(visit: $0, stop: $1.0, sound: $1.1) }
+        cues += stops.indices.flatMap { Self.place(stops[$0], index: $0) }
+        cues += Self.numbered(Self.cards(flight, stops: heard), from: 2_000)
+        if !flight.calm { cues += Self.numbered(Self.ways(flight) + Self.rise(flight), from: 3_000) }
+        cues += Self.numbered(Self.end(flight, stops: heard, sounds: sounds), from: 4_000)
         moments = Self.moments(flight, album: album?.score)
         if album != nil { skipped = Self.moments(flight, album: nil).first }
         filmMusic = Self.music(flight, moments: moments.filter { $0.clock == .film && $0.goal == .entrance }.map(\.time))
         if let farewell = flight.farewell { (silence, closing) = (farewell + 6.75, farewell + Self.lastBars) }
     }
+
+    /// When a stop is heard, on the film's clock; nil: there is no such stop.
+    public func window(ofStop index: Int) -> ClosedRange<Double>? { stops.indices.contains(index) ? Self.window(stops[index].visit) : nil }
+
+    /// A stop's own recording was listened to: `seconds` of it may be played.
+    public mutating func hear(own seconds: Double, atStop index: Int) {
+        guard stops.indices.contains(index) else { return }
+        stops[index].stop.own = seconds
+        let numbers = Self.numbers(ofStop: index)
+        cues.removeAll { numbers.contains($0.id) }
+        cues += Self.place(stops[index], index: index)
+    }
+
+    public func cue(_ id: FilmSoundCue.ID) -> FilmSoundCue? { cues.first { $0.id == id } }
+
+    private static func numbered(_ cues: [FilmSoundCue], from first: Int) -> [FilmSoundCue] {
+        cues.enumerated().map { index, cue in
+            var cue = cue
+            cue.id = first + index
+            return cue
+        }
+    }
+
+    /// Ten for each stop: its own recording, its beds and its bell.
+    static func numbers(ofStop index: Int) -> Range<Int> { (10_000 + index * 10)..<(10_010 + index * 10) }
 
     /// Each stop's sound; bells ring at no two stops in a row.
     static func atmospheres(_ stops: [Stop]) -> [FilmAtmosphere] {
@@ -91,7 +141,8 @@ public struct FilmSoundScore: Hashable, Sendable {
         func once(_ sound: FilmSound, _ at: Double, _ level: Double, pan: Double = 0) -> FilmSoundCue {
             FilmSoundCue(source: .clip(sound), group: .book, clock: .album, start: max(at, 0), level: level, pan: pan)
         }
-        var cues = [FilmSoundCue(source: .clip(.garden), group: .places, clock: .album, start: 0, end: score.rises + 0.2, level: -42, fadeIn: 1.2, fadeOut: 1.5)]
+        var cues = [FilmSoundCue(source: .clip(.garden), group: .places, clock: .album, start: 0, end: score.rises + 0.2, level: -42,
+                                 fadeIn: 1.2, fadeOut: 1.5)]
         if score.version == .long { cues.append(once(.hand, opens - 0.15, -36)) }
         cues += [once(.coverOpens, opens + 0.25, -29, pan: 0.2), once(.coverLies, opens + 1.12, -19, pan: -0.25)]
         let rustles: [FilmSound] = [.rustle1, .rustle2, .rustle3], pages: [FilmSound] = [.page1, .page2, .page3]
@@ -124,7 +175,9 @@ public struct FilmSoundScore: Hashable, Sendable {
         var cues = [once(.rumble, -0.25, -23), once(.debris, -0.15, -30), once(.creak, 0, -28)]
         cues.append(FilmSoundCue(source: .clip(.wind), group: .places, clock: .album, start: at(0), end: at(5.8), level: -36, fadeIn: 1.2, fadeOut: 0.8))
         let sides = [0.6, -0.3, -0.1, 0.4]
-        for index in 0..<min(album.prints, 6) { cues.append(once(index.isMultiple(of: 2) ? .pop1 : .pop2, 1.42 + Double(index) * 0.36, -27, pan: sides[index % 4])) }
+        for index in 0..<min(album.prints, 6) {
+            cues.append(once(index.isMultiple(of: 2) ? .pop1 : .pop2, 1.42 + Double(index) * 0.36, -27, pan: sides[index % 4]))
+        }
         let letters = min(album.letters, 14), each = min(0.085, 0.7 / Double(max(letters, 1)))
         for index in 0..<letters {
             cues.append(once(.letter, 3.16 + Double(index) * each, -27, pan: -0.6 + 1.2 * Double(index) / Double(max(letters - 1, 1))))
@@ -145,27 +198,27 @@ public struct FilmSoundScore: Hashable, Sendable {
         return max(visit.arrival - (visit.show == nil ? 0.6 : 2.2), 0.1)...(visit.closed + 0.3)
     }
 
-    private static func places(_ flight: TripFlight, stops: [Stop], sounds: [FilmAtmosphere]) -> [FilmSoundCue] {
-        zip(flight.visits, zip(stops, sounds)).enumerated().flatMap { index, one -> [FilmSoundCue] in
-            let (visit, (stop, sound)) = one, window = window(visit), seconds = window.upperBound - window.lowerBound
-            func bed(_ source: FilmSoundCue.Source, _ level: Double, until end: Double? = nil) -> FilmSoundCue {
-                FilmSoundCue(source: source, group: .places, start: window.lowerBound, end: end ?? window.upperBound, level: level,
-                             fadeIn: min(1.5, seconds / 4), fadeOut: min(1.2, seconds / 4))
-            }
-            var cues: [FilmSoundCue] = [], under = 0.0
-            if let own = stop.own, own >= FilmOwnSound.shortest {
-                cues.append(bed(.own(stop: index), ownLevel, until: window.lowerBound + min(own, seconds)))
-                // What was really there needs nothing beside it, unless it is over long before the picture.
-                if own >= seconds * 0.6 { return cues }
-                under = -6
-            }
-            cues += sound.beds.map { bed(.clip($0.sound), $0.level + under) }
-            if under == 0, let accent = sound.accent {
-                cues.append(accent.sound.isBed ? bed(.clip(accent.sound), accent.level)
-                    : FilmSoundCue(source: .clip(accent.sound), group: .places, start: max(visit.arrival - 0.5, 0.1), level: accent.level, pan: -0.35))
-            }
-            return cues
+    private static func place(_ place: Place, index: Int) -> [FilmSoundCue] {
+        let (visit, stop, sound) = (place.visit, place.stop, place.sound), window = window(visit), seconds = window.upperBound - window.lowerBound
+        let numbers = numbers(ofStop: index)
+        func bed(_ source: FilmSoundCue.Source, _ level: Double, number: Int, until end: Double? = nil) -> FilmSoundCue {
+            FilmSoundCue(id: numbers.lowerBound + number, source: source, group: .places, start: window.lowerBound, end: end ?? window.upperBound,
+                         level: level, fadeIn: min(1.5, seconds / 4), fadeOut: min(1.2, seconds / 4))
         }
+        var cues: [FilmSoundCue] = [], under = 0.0
+        if let own = stop.own, own >= FilmOwnSound.shortest {
+            cues.append(bed(.own(stop: index), ownLevel, number: 0, until: window.lowerBound + min(own, seconds)))
+            // What was really there needs nothing beside it, unless it is over long before the picture.
+            if own >= seconds * 0.6 { return cues }
+            under = -6
+        }
+        cues += sound.beds.enumerated().map { bed(.clip($1.sound), $1.level + under, number: 1 + $0) }
+        if under == 0, let accent = sound.accent {
+            cues.append(accent.sound.isBed ? bed(.clip(accent.sound), accent.level, number: 9)
+                : FilmSoundCue(id: numbers.lowerBound + 9, source: .clip(accent.sound), group: .places, start: max(visit.arrival - 0.5, 0.1),
+                               level: accent.level, pan: -0.35))
+        }
+        return cues
     }
 
     /// The level a stop's own recording is brought to.
@@ -218,8 +271,9 @@ public struct FilmSoundScore: Hashable, Sendable {
         func at(_ share: Double) -> Double { from + (to - from) * share }
         return [
             FilmSoundCue(source: .clip(.wind), group: .air, start: from, end: to, level: -24, fadeIn: 1.2, fadeOut: 1.6,
-                         swell: [.init(time: from, level: -12), .init(time: at(0.15), level: -2), .init(time: at(0.25), level: 0), .init(time: at(0.4), level: -5),
-                                 .init(time: at(0.78), level: -8), .init(time: at(0.9), level: -5), .init(time: to, level: -12)]),
+                         swell: [.init(time: from, level: -12), .init(time: at(0.15), level: -2), .init(time: at(0.25), level: 0),
+                                 .init(time: at(0.4), level: -5), .init(time: at(0.78), level: -8), .init(time: at(0.9), level: -5),
+                                 .init(time: to, level: -12)]),
             FilmSoundCue(source: .clip(.whoosh), group: .air, start: from + 0.35, level: -27)
         ]
     }

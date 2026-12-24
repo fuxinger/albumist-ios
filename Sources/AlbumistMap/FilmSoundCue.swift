@@ -11,21 +11,8 @@ public struct FilmSoundCue: Hashable, Sendable, Identifiable {
     /// The album runs before the film on a clock of its own (`TravelBookClock`), and so does its sound.
     public enum Clock: String, Hashable, Sendable { case album, film }
 
-    /// Sounds that belong together share a ceiling, so that a chance pile of them never booms.
-    public enum Group: String, CaseIterable, Hashable, Sendable {
-        case book, memory, land, photos, way, air, places, sheets
-
-        /// The highest peak of all its sounds together (dB of full scale), as in the draft.
-        public var ceiling: Double {
-            switch self {
-            case .book: -7
-            case .memory: -13
-            case .land, .air, .places: -10
-            case .photos, .way: -12
-            case .sheets: -9
-            }
-        }
-    }
+    /// What a sound belongs to.
+    public enum Group: String, CaseIterable, Hashable, Sendable { case book, memory, land, photos, way, air, places, sheets }
 
     public struct Point: Hashable, Sendable {
         public var time: Double
@@ -48,7 +35,10 @@ public struct FilmSoundCue: Hashable, Sendable, Identifiable {
     /// A bed that swells: dB on top of `level` at times of its clock.
     public var swell: [Point] = []
 
-    /// How loud a bed is at `time` of its clock, as a factor for its file; 0 outside its time.
+    /// The loudest any sound of the film is (dB, the cover that falls shut): the app's players only turn down, so that is their full volume.
+    public static let loudest = -17.0
+
+    /// How loud it is at `time` of its clock, as a share of `loudest`; a bed is silent outside its time.
     public func gain(at time: Double) -> Double {
         guard let end else { return time >= start ? full : 0 }
         guard time >= start, time < end else { return 0 }
@@ -57,7 +47,7 @@ public struct FilmSoundCue: Hashable, Sendable, Identifiable {
         return full * coming * coming * going * going * pow(10, Self.level(swell, at: time) / 20)
     }
 
-    private var full: Double { pow(10, (level - FilmSound.level) / 20) }
+    private var full: Double { pow(10, (level - Self.loudest) / 20) }
 
     /// The level at `time` on the straight lines between `points` (in time order); 0 without any.
     static func level(_ points: [Point], at time: Double) -> Double {
@@ -67,4 +57,22 @@ public struct FilmSoundCue: Hashable, Sendable, Identifiable {
         let from = points[next - 1], to = points[next]
         return from.level + (to.level - from.level) * (time - from.time) / (to.time - from.time)
     }
+
+    /// How much of a sound that comes once is heard left and right (the draft's law: in the middle a little less than whole on both sides).
+    public var sides: (left: Double, right: Double) { (cos((pan + 1) * .pi / 4) * 1.2, sin((pan + 1) * .pi / 4) * 1.2) }
+}
+
+/// How the film's sounds and its music come together, as in the accepted draft: the whole at -18 LUFS, the music under the sounds.
+public enum FilmSoundMix {
+    /// The highest peak the film has (dB of full scale); a limiter holds it.
+    public static let peak = -1.5
+    /// The draft had the sounds 2 dB above the music, and both together 5.46 dB louder (measured with the files the app has).
+    static let sounds = 2.0, whole = 5.46
+
+    /// What the limiter raises everything by before it holds the peak (dB).
+    public static let gain = FilmSoundCue.loudest - FilmSound.level + sounds + whole - peak
+    /// The music's own volume on the way there: its file lies at -15 LUFS.
+    public static let music = pow(10, (loudestMusic + whole - peak - gain) / 20)
+    /// The loudest the music is (dB), its full volume.
+    static let loudestMusic = -7.0
 }

@@ -185,6 +185,8 @@ struct MainTabs: View {
         // to another tab (with VoiceOver a tab is chosen without a touch the watcher sees).
         .watchesTheNextTap()
         .onChange(of: tab) { model.undoNotesLeft() }
+        // iOS names the tab in its report when it ends the app for its memory (A214).
+        .onChange(of: tab) { AppStateReporter.shared.shows(tab) }
         // Siri, Shortcuts, Spotlight and the analysis card's buttons open their target from
         // the tab "Reisen": pushed onto its path, and the route is taken.
         .onChange(of: model.route, initial: true) { _, target in

@@ -3,6 +3,9 @@
     "App/Albumist/App/Shortcuts.swift": {
       "var.static description": 4
     },
+    "App/Albumist/App/TripIntents.swift": {
+      "var.static description": 6
+    },
     "App/Albumist/DesignSystem/Theme.swift": {
       "function.method.instance wideNumber(_:weight:)": 1
     },
@@ -24,12 +27,18 @@
     "Sources/AlbumistCore/Analysis/ContentClassifiers.swift": {
       "var.instance allowsAutomaticAssignment": 1
     },
+    "Sources/AlbumistCore/Design/PageLight.swift": {
+      "function.method.instance color(column:row:)": 1,
+      "var.static notesBegin": 1,
+      "var.static secondaryText": 1,
+      "var.static textContrast": 1,
+      "var.static wordsBegin": 1
+    },
     "Sources/AlbumistCore/Design/PhotoTint.swift": {
-      "function.method.static check(_:)": 1,
-      "var.static groundDark": 1,
+      "var.static accentDark": 1,
       "var.static groundLight": 1,
-      "var.static labelDark": 1,
-      "var.static labelLight": 1
+      "var.static labelLight": 1,
+      "var.static noteTextDark": 1
     },
     "Sources/AlbumistCore/Diagnostics/GeometryTransformCycles.swift": {
       "function.method.instance cycles(at:)": 1
@@ -194,6 +203,12 @@
     "Sources/AlbumistCore/Time/CountryTimeZones.swift": {
       "var.static allZones": 1
     },
+    "Sources/AlbumistCore/TimeJourney/JourneySearch.swift": {
+      "var.instance isOver": 1
+    },
+    "Sources/AlbumistCore/TimeJourney/TimeJourney.swift": {
+      "function.method.instance keeping(_:)": 1
+    },
     "Sources/AlbumistCore/Trips/Home.swift": {
       "var.instance isEmpty": 1
     },
@@ -210,7 +225,6 @@
       "var.instance position": 1
     },
     "Sources/AlbumistEngine/AnalysisPipeline.swift": {
-      "function.method.instance currentFacts()": 1,
       "function.method.instance forgetRecentOnlineLookups()": 1,
       "function.method.instance pause()": 1,
       "function.method.instance setAfterPendingCheck(_:)": 1,
@@ -266,6 +280,9 @@
     "Sources/AlbumistMap/FilmFacts.swift": {
       "function.method.static busiestDay(of:)": 1
     },
+    "Sources/AlbumistMap/FilmMusic.swift": {
+      "var.instance bar": 1
+    },
     "Sources/AlbumistMap/FilmPass.swift": {
       "function.method.static place(origin:left:screen:words:top:bottomClearance:)": 1,
       "var.static aspect": 1,
@@ -285,6 +302,12 @@
     "Sources/AlbumistMap/FilmSolar.swift": {
       "enum Phase": 1,
       "var.instance phase": 1
+    },
+    "Sources/AlbumistMap/FilmSoundScore.swift": {
+      "function.constructor init(flight:stops:album:)": 1
+    },
+    "Sources/AlbumistMap/FilmSoundTrip.swift": {
+      "function.constructor init(stops:)": 1
     },
     "Sources/AlbumistMap/FilmSwing.swift": {
       "function.method.instance place(_:_:near:)": 1
@@ -337,11 +360,17 @@
       "enum PinGrouping": 1,
       "function.method.static visible(_:in:limit:spacingPoints:)": 1
     },
+    "Sources/AlbumistMap/TravelBookCover.swift": {
+      "var.instance photoHeight": 1
+    },
     "Sources/AlbumistMap/TravelBookSheet.swift": {
       "function.constructor init(middleX:middleY:scale:)": 1
     },
     "Sources/AlbumistMap/TravelCount.swift": {
       "function.method.instance countries(ofTrip:)": 1
+    },
+    "Sources/AlbumistMap/TravelStageShow.swift": {
+      "var.instance isAtRest": 1
     },
     "Sources/AlbumistMap/TripFlight+Turn.swift": {
       "var.instance fastest": 1

@@ -57,9 +57,9 @@ Trust comes first. Before anything changes, people see each album with its photo
 
 “Your World” puts every country, trip, and place from a library on a map and replays trips as calm movies.
 
-Albumist feels like part of iOS: Siri checks for new photos, Spotlight finds countries, on-device Apple Intelligence understands searches like “barbecue at Grandma’s last summer,” and progress appears on the Lock Screen. No account, no tracking, no ads, no subscription.
+Albumist feels like part of iOS: Siri plays trip movies, Spotlight finds trips and countries, on-device Apple Intelligence understands searches like “barbecue at Grandma’s last summer,” and progress appears on the Lock Screen. No account, no tracking, no ads, no subscription.
 ```
-(981 Zeichen; die Karte ist seit 30.11. in jeder Fassung, #51. 1.12., F-03/F-09: Der Satz zur Karte
+(988 Zeichen; Siri und Spotlight seit 24.12.2026 mit Reisen und Filmen, A217; die Karte ist seit 30.11. in jeder Fassung, #51. 1.12., F-03/F-09: Der Satz zur Karte
 sagt jetzt „replays trips as calm movies“, weil eine Reise an einem Ort eine Fotogeschichte wird und die
 App „movie“ sagt; der Satz zum Rückgängigmachen sagt „Changes can be undone“, V-09.)
 
@@ -71,9 +71,9 @@ places“ (so heißt die Funktion). „the Photos app“ statt „Apple Photos�
 Redaktion selbst. Kein „someone … their“ mehr, das zwischen Einzahl und Mehrzahl sprang.
 
 Belege im Code: Reisen und Ausflüge (`TripSettings`), echte Alben in Fotos, Vorschau vor jeder
-Änderung, Rückgängig, Abgleich mit vorhandenen Alben (`AlbumMatcher`), Siri-Kurzbefehl
-„Sort new photos with Albumist“ (`AppShortcuts.xcstrings`), Spotlight für Länder und Vorschläge
-(`AppEntities.swift`, `IndexedEntity`), Suche in natürlicher Sprache über Apple Intelligence auf
+Änderung, Rückgängig, Abgleich mit vorhandenen Alben (`AlbumMatcher`), Siri mit „Play my movie from Italy in
+Albumist“ und „Sort new photos with Albumist“ (`TripIntents.swift`, `AppShortcuts.xcstrings`), Spotlight für Reisen,
+Länder und Vorschläge (`TripEntity.swift`, `AppEntities.swift`, `IndexedEntity`), Suche in natürlicher Sprache über Apple Intelligence auf
 dem Gerät (`SmartAssistant.searchKeywords`), Fortschritt auf dem Sperrbildschirm
 (`BGContinuedProcessingTask`, `ContinuedAnalysis.swift`).
 

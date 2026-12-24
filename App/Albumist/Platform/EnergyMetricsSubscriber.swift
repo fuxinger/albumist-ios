@@ -11,6 +11,7 @@ import AlbumistEngine
 /// AlbumistEngine, the last week, `UserDefaults`); no call stacks, nothing about the photos, and
 /// nothing leaves the phone unless the user shares the report.
 ///
+/// From iOS 27 on `AppStateReporter` adds the single events with what the app was doing.
 /// Added at launch (`AlbumistApp.init`), so iOS can hand over what it collected.
 final class EnergyMetricsSubscriber: NSObject, MXMetricManagerSubscriber, Sendable {
     static let shared = EnergyMetricsSubscriber()
@@ -29,7 +30,10 @@ final class EnergyMetricsSubscriber: NSObject, MXMetricManagerSubscriber, Sendab
     }
 
     /// Lines for the diagnostic report.
-    static var summary: [String] { log.withLock { $0 }.reportLines }
+    static var summary: [String] {
+        let kept = log.withLock { $0 }
+        return kept.reportLines + [kept.eventLine(isHeard: AppStateReporter.isHeard)]
+    }
 
     func didReceive(_ payloads: [MXMetricPayload]) {
         Self.store(days: payloads.map(Self.day), reports: [])
@@ -107,9 +111,18 @@ final class EnergyMetricsSubscriber: NSObject, MXMetricManagerSubscriber, Sendab
     // MARK: Storage
 
     private static func store(days: [EnergyMetricsLog.Day], reports: [EnergyMetricsLog.Diagnostics]) {
-        log.withLock { log in
+        change { log in
             for day in days { log.add(day) }
             for report in reports { log.add(report) }
+        }
+    }
+
+    /// What `AppStateReporter` hears from iOS 27 on (A214).
+    static func store(_ event: EnergyMetricsLog.Event) { change { $0.add(event) } }
+
+    private static func change(_ change: @Sendable (inout EnergyMetricsLog) -> Void) {
+        log.withLock { log in
+            change(&log)
             if let data = try? JSONEncoder().encode(log) { UserDefaults.standard.set(data, forKey: key) }
         }
     }

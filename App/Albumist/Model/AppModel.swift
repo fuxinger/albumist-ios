@@ -198,7 +198,12 @@ final class AppModel {
     var access: LibraryAccess = .notDetermined
     var settings = OrganizationSettings() { didSet { libraryInputsChanged() } }
     /// Every change also reaches the background task's progress (read off the main thread).
-    var analysis = AnalysisState() { didSet { ContinuedAnalysis.publish(analysis, finish: analysisFinish) } }
+    var analysis = AnalysisState() {
+        didSet {
+            ContinuedAnalysis.publish(analysis, finish: analysisFinish)
+            if analysis.isRunning != oldValue.isRunning { AppStateReporter.shared.analysis(isRunning: analysis.isRunning) }
+        }
+    }
 
     // MARK: Analysis card (progress display v3)
     // Written by one tick every 250 ms while a run is busy (S2), never per progress report.
@@ -698,6 +703,8 @@ final class AppModel {
     /// Where a notification, Siri, Shortcuts or a Spotlight result wants to go: what lies over the tabs closes first (`ArrivalGate`), then
     /// it is the `route`.
     var arrival: Arrival?
+    /// The film asked for with it, until the trip's page plays it (`FilmAtArrival`).
+    var filmAtArrival: AskedFilm?
     /// Where the app goes now; the overview opens it.
     var route: Route?
 
@@ -3328,6 +3335,7 @@ final class AppModel {
             try? await store?.setValue(userTitles, forKey: Key.titles)
             saveSafetyBackup()
         }
+        SpotlightIndex.scheduleUpdate(self)
     }
 
     /// What the user decided about these suggestions, and named them, is said of the ones they are now (`followRenamedPlaces`), and
@@ -4055,6 +4063,7 @@ final class AppModel {
         // Where the question after the first analysis stands (A154), no places, no names.
         lines.append(HomeQuestionStore.shared.diagnosticLine)
         lines.append(reminderReport)
+        lines.append(TripVoiceStore.shared.use.report)
         lines.append("photos \(progress.total), fully sorted \(progress.fully), partly \(progress.partially), unsorted \(progress.unorganized), pending \(progress.pending), ignored \(progress.ignored), excluded \(progress.excluded)")
         // Where the sorted count comes from, per main area (device test 15.11.: 811 sorted before
         // "Analyse neu aufbauen", 141 after it).
@@ -4068,6 +4077,8 @@ final class AppModel {
         lines.append("main areas " + areaLines.joined(separator: "; ") + "; outside main areas \(progress.outsideMainAreas)")
         lines.append(statusReasons.line)
         lines.append(ForwardedMedia.diagnosticLine(facts: facts, proposals: proposals) { inventory[$0]?.title })
+        // The learned album rule beside the one before it (E30-149): only numbers.
+        if let rule = try? await pipeline?.albumRuleReport(of: facts) { lines += rule.lines }
         if let report = analysis.lastReport {
             let last = analysis.lastRun.map { iso.string(from: $0) } ?? "?"
             lines.append("analysis last \(last), complete \(report.isComplete), paused \(report.pausedBecause?.rawValue ?? "no"), stages \(report.completedStages.count), content \(report.contentAnalyzed), labels only \(report.labelsAdded), text \(report.textRecognized), text waiting \(report.textWaitingForOriginal), text seconds \(Int(report.textSeconds)), places pending online \(report.placesPendingOnline) (asked in vain \(report.placesAskedInVain)), places throttled \(report.placesThrottled), analyzer failing \(report.analyzerUnavailable), utility check failed \(report.utilityCheckFailed)")

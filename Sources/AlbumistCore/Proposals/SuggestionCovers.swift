@@ -26,10 +26,10 @@ public struct SuggestionCovers: Sendable {
                                    own: proposal.kind == .trip ? nil : proposal.id, dates: dates, ranks: ranks, look: facts.look)
     }
 
-    /// Per suggestion of `proposals` the photo it shows first; none for one without a photo to show.
-    public func first(of proposals: [AlbumProposal], removed: [AlbumistID: Set<AssetID>] = [:]) -> [AlbumistID: AssetID] {
-        var covers: [AlbumistID: AssetID] = [:]
-        for proposal in proposals { covers[proposal.id] = candidates(of: proposal, removed: removed[proposal.id] ?? []).first }
+    /// `candidates` of each of `proposals`.
+    public func candidates(of proposals: [AlbumProposal], removed: [AlbumistID: Set<AssetID>] = [:]) -> [AlbumistID: [AssetID]] {
+        var covers: [AlbumistID: [AssetID]] = [:]
+        for proposal in proposals { covers[proposal.id] = candidates(of: proposal, removed: removed[proposal.id] ?? []) }
         return covers
     }
 

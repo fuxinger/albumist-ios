@@ -189,7 +189,7 @@ struct SkySearchTests {
         #expect(AppSource.code(row).contains("CoverThumbnail(id: model.proposalRowCover(for: proposal)"))
         let model = try AppSource.read("App/Albumist/Model/AppModel+ProposalCard.swift")
         let cover = try #require(AppSource.body(of: ["func proposalRowCover"], in: model))
-        #expect(AppSource.code(cover).contains("proposalCoverIDs(for: proposal).first.map(CoverLoader.choices.shown(for:)) ?? coverID(for: proposal)"))
+        #expect(AppSource.code(cover).contains("CoverLoader.choices.shown(of: proposalCoverIDs(for: proposal)) ?? coverID(for: proposal)"))
     }
 
     @Test func poorlyRatedMeansBelowTheMiddle() {

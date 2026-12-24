@@ -77,11 +77,14 @@ private struct ArrivalGate: ViewModifier {
 
     private func go(to arrival: AppModel.Arrival) {
         model.arrival = nil
+        // A film asked for before and not begun yet is not wanted any more.
+        model.filmAtArrival = nil
         switch arrival {
         case .page(let route):
             model.route = route
-        case .trip(let target):
+        case .trip(let target), .film(let target):
             if let trip = model.trip(of: target) {
+                if case .film = arrival { model.filmAtArrival = AppModel.AskedFilm(trip: trip) }
                 model.route = .suggestion(trip)
             } else {
                 showTrips()

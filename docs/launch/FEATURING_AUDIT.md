@@ -15,8 +15,8 @@ gute Produktseite) und wie Albumist dasteht.
 |---|---|
 | iOS-27-Design | Systemleisten in Liquid Glass, Tab-Leiste schrumpft beim Scrollen, Suche als eigener Tab, Glasknöpfe (`glassProminent`/`glass`) |
 | Apple-Technik | SwiftUI, Vision (neue Swift-API), Foundation Models auf dem Gerät (Namen, Suche in Sätzen; die Foto-Geschichte ist für 1.0 herausgenommen, E30-70), App Intents, Spotlight (`IndexedEntity`), BackgroundTasks mit Fortschritt auf dem Sperrbildschirm, StoreKit 2 |
-| Siri und Kurzbefehle | „Neue Fotos sortieren“, „Fotos aus Italien in Albumist“, „Offene Vorschläge“, Vorschlag öffnen |
-| Spotlight | Länder („Italien, 120 Fotos“) und offene Vorschläge, Antippen öffnet sie |
+| Siri und Kurzbefehle | „Spiel meinen Film aus Italien“, „Spiel meinen letzten Film“, „Zeig meine letzte Reise“ (A217, mit Nachfrage, wenn mehrere Reisen passen), „Neue Fotos sortieren“, „Fotos aus Italien in Albumist“, „Offene Vorschläge“, Vorschlag öffnen |
+| Spotlight | Reisen mit Zeit und Fotozahl, Länder („Italien, 120 Fotos“) und offene Vorschläge, Antippen öffnet sie |
 | Barrierefreiheit | VoiceOver-Beschriftungen, Dynamic Type bis zur größten Stufe mit eigenem Layout, Dunkelmodus mit eigenen Farbvarianten, Bewegung reduzieren im Reisepass, Tippflächen mindestens 44 pt, automatischer Barrierefreiheits-Audit in jedem UI-Testlauf |
 | Haptik | Vibration bei Erfolg und Fehler beim Umsetzen |
 | Datenschutz | alles auf dem Gerät, keine Daten erhoben, Datenschutz-Manifest, keine Fremdbibliotheken |

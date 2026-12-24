@@ -37,17 +37,10 @@ public enum HeldSuggestions {
                              inView: Set<AssetID>? = nil, to suggestions: inout Suggestions) -> [AlbumProposal] {
         let partial = inView.map { !library.isSubset(of: $0) } ?? false
         var still: [AlbumProposal] = []
-        for var p in held where decisions[p.id]?.isAccepted == true {
-            p.assetIDs.formIntersection(library)
-            p.offerOnly(library)
+        for old in held where decisions[old.id]?.isAccepted == true {
+            let p = only(library, of: old)
             guard !p.assetIDs.isEmpty else { continue }
-            p.coverAssetID = cover(of: p)
-            var shown = p
-            if let inView {
-                shown.assetIDs.formIntersection(inView)
-                shown.offerOnly(inView)
-                shown.coverAssetID = cover(of: shown)
-            }
+            let shown = inView.map { only($0, of: p) } ?? p
             if let i = suggestions.open.firstIndex(where: { $0.id == p.id }) {
                 if same(suggestions.open[i], p) && !partial { continue }
                 if shown.assetIDs.isEmpty { suggestions.open.remove(at: i) } else { suggestions.open[i] = shown }
@@ -71,6 +64,15 @@ public enum HeldSuggestions {
             return p
         }
         return offeringAll(a) == offeringAll(b)
+    }
+
+    /// A suggestion as it was, with those of its photos that are in `photos` only.
+    static func only(_ photos: Set<AssetID>, of proposal: AlbumProposal) -> AlbumProposal {
+        var p = proposal
+        p.assetIDs.formIntersection(photos)
+        p.offerOnly(photos)
+        p.coverAssetID = cover(of: p)
+        return p
     }
 
     /// The cover of `p`, or its first photo when the cover left it.

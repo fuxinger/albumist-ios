@@ -144,8 +144,7 @@ struct StartWorldTile: View {
 
         private func photos(of trip: AlbumProposal) -> [AssetID] {
             let all = model.proposalCoverIDs(for: trip)
-            guard let first = all.first else { return [] }
-            let sharp = CoverLoader.choices.shown(for: first)
+            guard let sharp = CoverLoader.choices.shown(of: all) else { return [] }
             return [sharp] + all.lazy.filter { $0 != sharp }.prefix(TileTable.mostPrints)
         }
 

@@ -8,6 +8,23 @@
   und Bahn; nichts davon bei „Bewegung reduzieren“, im Stromsparmodus und bei Hitze. Fotos mit Gesichtern oder ohne tragende Tiefe bleiben,
   wie sie sind, und das eigene Leuchten bleibt beim Kippen erhalten. Dafür zeigt die Startseite rundum drei Hundertstel weniger vom Foto.
   Ruckelt die Zeitreise dabei, schaltet sich der Effekt dort ab, und der Diagnosebericht sagt es (Zeile „photo tilt“).
+- 24.12. Reisen und Filme mit Siri (A217, E30-151, Fuchs: „Ja“): „Spiel meinen Film aus Italien in Albumist“, „Spiel meinen letzten
+  Film …“, „Zeig meine Reise nach …“ und „Zeig meine letzte Reise …“, auf Deutsch und Englisch, auch als Kurzbefehl. Passen mehrere
+  Reisen, fragt Siri, welche du meinst; gibt es keine oder keinen Film, sagt sie es in einem Satz. Sie fragt auch, bevor ein Film
+  einer deiner kostenlosen wird. Die Suche des iPhones findet jetzt deine Reisen, mit ihrem Namen, ihrer Zeit und der Zahl ihrer
+  Fotos; ein Tipp öffnet sie. Das bleibt auf dem iPhone, Fotos bekommt Siri keine, und es braucht ein entsperrtes iPhone.
+- 24.12. Der Diagnosebericht sagt, ob iOS Albumist beendet hat, weil es zu viel Speicher brauchte, und was die App gerade tat:
+  Film, Analyse, Startseite oder ein anderer Tab, im Hintergrund (A214, E30-150). Dazu Hänger und Abstürze mit demselben Wort. Ab
+  iOS 27; nur feste Wörter, nichts über deine Fotos, und verschickt wird nichts.
+- 24.12. Mehr gute Fotos als Titelbild und im Film (A183 Teil B, E30-149): Albumist hielt 60 von 1.000 guten Reisefotos für Belege,
+  Dokumente oder Schilder und zeigte sie nie, jetzt sind es 24. Ausweise, Bankkarten und Fotos mit Passwörtern bleiben verborgen. Bei
+  Fotos, auf denen früher kein Text gefunden wurde, sieht Albumist beim nächsten Lauf einmal nach, nur auf der kleinen Vorschau auf dem
+  iPhone; bis dahin bleiben sie verborgen.
+- 24.12. Bessere Erkennung für 16 Motiv-Alben (A183, E30-149, Fuchs: „Ja, für alle 16 Alben“): Albumist sieht sich nicht mehr nur ein
+  Merkmal eines Fotos an, sondern alle zusammen, und findet auf Reisefotos gut dreimal so viele passende Fotos für Meer, Berge, Wald,
+  Architektur und zwölf andere. Kein Foto wird dafür neu gelesen, die Vorschläge kommen beim nächsten Lauf. Alben, die es schon gibt,
+  behalten ihre Fotos und ihren Platz unter den Vorschlägen; neue Fotos kommen nur dazu, wenn du es bestätigst. Die Suche findet
+  dieselben Fotos wie die Alben. Aus der Liste der Dokument-Merkmale sind fünf Namen gefallen, die Vision nicht kennt (Z429).
 - 24.12. Startseite, großes Foto (Z571, Fuchs mit Build 119: „Oder ist sie zu zentriert. Eher links unten“): Bei einer Reise ohne Film stand
   der Name über dem leeren Platz des Knopfes „Film abspielen“. Jetzt steht er ganz unten neben dem Pfeil. Name, Zeile und Knopf beginnen
   links genau über „Deine Reisen“ und den Karten (vorher vier Punkte weiter innen).
@@ -102,6 +119,8 @@
   den Fotos dieses Ortes auf, und er bleibt darüber groß im Bild. Ein Tipp mit zwei Fingern geht einen Schritt zurück. Ohne Internet
   oder mit ausgeschaltetem „Orte online genauer bestimmen“ bleibt die Kugel, so nah wie bisher, und sagt warum. Der Kompass hat eine
   schlanke Nadel mit „N“.
+- 24.12. Bau-Strecke: „What changed“ holt die Testdateien in einem Abruf statt 370 einzeln (Z548); nach einem Doku-Merge auf `main`
+  bremste das jeden Lauf um zwei bis fünf Minuten.
 - 24.12. Ein Wächter meldet nachts neuen unbenutzten Code (A179, `docs/TESTFLIGHT.md`, „Unbenutzter Code“).
 - 23.12. Aufgeräumt (A179, Fuchs: „Passt“ zur Liste): Teile, die nichts mehr benutzte, sind weg, darunter die alte Vorstufe von
   „Reise abspielen“, die alte Länderzählung neben der neuen, Reste im Film und 53 Texte. An der App ändert sich nichts. Die
@@ -960,6 +979,15 @@
   Italien“, nicht mehr in ein zweites „Trips › Italy“ (E30-128, Fuchs: „Ja“; Z431). Das gilt für alle Ordner, die Albumist
   anlegt, in beide Richtungen. Vorhandene Ordner behalten ihren Namen; ein gleichbedeutender Ordner von dir selbst, in dem kein
   Album von Albumist liegt, bleibt unberührt.
+- 24.12. Kleine Fehler aus der nachgeholten Prüfung vom 23.12.: Kommt beim Start eines Films gerade ein Anruf oder die
+  Mitteilungszentrale dazwischen, steht er danach mit „Fortsetzen“ da statt dunkel stehenzubleiben (Z513). Ein Gratis-Film zählt erst,
+  wenn der Film wirklich läuft, nicht schon in den Wolken eines übersprungenen Albums (Z514). Das Schlussalbum wartet auf ein Land, das
+  spät kommt; ein Foto nur in iCloud hält höchstens zwei Starts desselben Films auf; wer den Film schließt, beendet auch die Anfrage an
+  Apples Karte (Z517). Der Selbsttest sagt „Alles in Ordnung“ nur, wenn alle fünf Zeilen ihren Haken haben (Z520), speichert ohne ein
+  einziges Foto nichts (Z522) und zeigt auch bei wenigen Fotos eines Tages keine Ausweise (Z518). Ein Titelbild, das kein Kandidat mehr
+  ist, bleibt nicht stehen (Z519); steht das Bild der Karte vorn, fehlt das neueste gute Foto nicht mehr unter den vieren, und die Karte
+  zeigt nie einen Beleg (Z524). Ein Vorschlag aus dem frühen Stand, für den du dich entschieden hast, verliert gelöschte Fotos (Z523);
+  Fotos, die du Albumist gerade nur nicht zeigst, behält er.
 - 23.12. Film aus der offenen Karte (Z387, Z489): Hat sich seit dem Öffnen dein Zuhause geändert oder hast du Fotos aus einer Reise
   herausgenommen, rechnet die Karte vor dem Film neu, wie die Startseite. Bisher spielte sie den alten Stand.
 - 23.12. Seite einer Reise, deren Album schon angelegt ist: „„…“ passt nicht“ und „Stattdessen … ergänzen“ standen dort für immer

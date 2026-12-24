@@ -166,11 +166,9 @@ struct PassportScreen: View {
         .frame(height: 504 * scale, alignment: .top)
         .offset(x: Self.bookOffset.width, y: Self.bookOffset.height)
         .frame(maxWidth: .infinity)
-        .modifier(PassportFlight(way: way, turner: turner, cover: { width in
-            let cover = PassportBookShape.cover
-            return CGRect(x: (width - PassportStyle.page.width * scale) / 2 + Self.bookOffset.width, y: Self.bookOffset.height + cover.minY * scale,
-                          width: cover.width * scale, height: cover.height * scale)
-        }))
+        .modifier(PassportFlight(way: way, turner: turner, cover: CGRect(
+            x: Self.bookOffset.width - PassportStyle.page.width * scale / 2, y: Self.bookOffset.height + PassportBookShape.cover.minY * scale,
+            width: PassportBookShape.cover.width * scale, height: PassportBookShape.cover.height * scale)))
     }
 
     /// The first time the closed passport is seen, then it opens by itself.

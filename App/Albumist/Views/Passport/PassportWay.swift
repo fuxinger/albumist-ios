@@ -10,27 +10,34 @@ final class PassportWay {
     private(set) var isOpen: Bool
     /// 0 on the table, 1 on the desk.
     private(set) var part: Double
-    /// Where the book is laid out, and in it the closed cover, on the screen; known while it is on its way.
+    /// Where the book is laid out, and in it the closed cover, on the screen; only while it is on its way.
     private(set) var lying: Lying?
+    /// The same at any time: a page that scrolls draws nothing again.
+    @ObservationIgnored private var place: Lying?
     @ObservationIgnored private var isFlying = false
     @ObservationIgnored private var done: (@MainActor () -> Void)?
 
-    struct Lying: Equatable {
+    struct Lying: Equatable, Sendable {
         var view: TileOpening.Rect
         var cover: TileOpening.Rect
     }
 
     init(_ still: TileStill?) {
-        self.still = still?.pass == nil ? nil : still
-        isOpen = self.still == nil
+        let isOpen = still?.pass == nil
+        self.still = isOpen ? nil : still
+        self.isOpen = isOpen
         part = isOpen ? 1 : 0
     }
 
-    /// The book has its place on the page: now it can be flown there, or away from it.
-    func lies(_ lying: Lying?, turner: PassportTurner) {
-        guard !isOpen, let lying else { return }
-        self.lying = lying
-        guard !isFlying else { return }
+    /// The book has its place on the page: now it can be flown there.
+    func lies(at place: Lying, turner: PassportTurner) {
+        self.place = place
+        guard !isOpen else { return }
+        lying = place
+        if !isFlying, done == nil { fly(turner) }
+    }
+
+    private func fly(_ turner: PassportTurner) {
         isFlying = true
         let goesBack = done != nil, seconds = TileOpening.passSeconds * (goesBack ? TileOpening.back : 1)
         let wait = goesBack ? 1 - TileOpening.lidStart - TileOpening.lidLength : TileOpening.lidStart
@@ -47,10 +54,14 @@ final class PassportWay {
 
     /// Back onto the table; `done` when it lies there.
     func goBack(_ turner: PassportTurner, done: @escaping @MainActor () -> Void) async {
-        guard isOpen, still != nil else { return done() }
+        guard isOpen, still != nil, let place else { return done() }
         self.done = done
+        lying = place
         turner.lid = -180
         isOpen = false
+        // Once drawn with its cover on, it can close.
+        try? await Task.sleep(for: .milliseconds(34))
+        fly(turner)
         try? await Task.sleep(for: .seconds(2.5))
         arrive(turner)
     }
@@ -71,20 +82,19 @@ final class PassportWay {
 struct PassportFlight: ViewModifier {
     var way: PassportWay
     var turner: PassportTurner
-    /// The closed cover in the view, by the view's width.
-    var cover: (CGFloat) -> CGRect
+    /// The closed cover in the view, its `x` from the view's middle.
+    var cover: CGRect
 
     func body(content: Content) -> some View {
-        let isOpen = way.isOpen
+        let cover = cover
         content
-            .modifier(Flown(part: way.part, still: isOpen ? nil : way.still, lying: way.lying))
-            // Only on the way: a page that scrolls draws nothing again.
-            .onGeometryChange(for: PassportWay.Lying?.self) { space in
-                guard !isOpen else { return nil }
-                let frame = space.frame(in: .global), cover = cover(frame.width)
-                return .init(view: .init(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),
-                             cover: .init(x: frame.minX + cover.minX, y: frame.minY + cover.minY, width: cover.width, height: cover.height))
-            } action: { way.lies($0, turner: turner) }
+            .modifier(Flown(part: way.part, still: way.isOpen ? nil : way.still, lying: way.lying))
+            .onGeometryChange(for: PassportWay.Lying.self) { space in
+                let frame = space.frame(in: .global)
+                return PassportWay.Lying(
+                    view: TileOpening.Rect(x: frame.minX, y: frame.minY, width: frame.width, height: frame.height),
+                    cover: TileOpening.Rect(x: frame.midX + cover.minX, y: frame.minY + cover.minY, width: cover.width, height: cover.height))
+            } action: { way.lies(at: $0, turner: turner) }
     }
 
     private struct Flown: ViewModifier, Animatable {
@@ -99,10 +109,10 @@ struct PassportFlight: ViewModifier {
         }
 
         func body(content: Content) -> some View {
-            let flight = flight
+            let now = flight
             content
-                .projectionEffect(flight.way)
-                .opacity(flight.opacity)
+                .projectionEffect(now.way)
+                .opacity(now.opacity)
         }
 
         private var flight: (way: ProjectionTransform, opacity: Double) {

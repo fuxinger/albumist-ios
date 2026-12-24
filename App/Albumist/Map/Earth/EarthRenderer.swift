@@ -110,7 +110,7 @@ final class EarthRenderer: NSObject {
             // Out of its tile the earth is small at first: smaller pictures are there sooner, and the whole ones take their place.
             if self?.model.way != nil, case .success(let first) = await EarthImages.loaded(box, width: EarthStill.width),
                case .success(let pipeline) = await built, let self, !isStopped, !Task.isCancelled {
-                (textures, self.pipeline) = (first, pipeline.state)
+                (self.textures, self.pipeline) = (first, pipeline.state)
                 needsPicture()
             }
             async let drawn = EarthImages.loaded(box)

@@ -2,6 +2,14 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Neue Startseite (A204, E30-142, Fuchs: „So bauen“): Das Foto der großen Reise füllt den oberen Teil bis unter die Uhr, alles
+  andere liegt auf einem Blatt darunter. Das Foto bewegt sich einmal am Tag, beim ersten Öffnen. „Film abspielen“ macht aus ihm
+  das Titelfoto des Albums, und am Ende des Films wächst es wieder zur Startseite heraus. Mit „Bewegung reduzieren“, im
+  Stromsparmodus und bei den größten Schriften bleibt es ruhig.
+- 24.12. Neue Kacheln „Weltkugel“ und „Reisepass“ (A197, E30-145, Fuchs: „So bauen“): Beide liegen auf dem Holztisch des Albums, mit
+  Abzügen der eigenen Reisefotos. Die Kugel zeigt den Weg zur neuesten Reise, aus dem Pass schaut der neueste Stempel. Beim Tippen
+  wächst die Kugel aus der Kachel, und der Pass wird vom Tisch genommen und klappt auf; beim Schließen gehen beide zurück. Der
+  Reisepass hat dafür seinen grünen Einband mit der goldenen Weltkarte bekommen.
 - 24.12. „Nochmal“ am Ende eines Reise-Films spielt wieder alles, mit dem ganzen Album (E30-147, Fuchs: „Wie spiele ich nochmal das
   volle Reise Video“). Bisher kam ab dem zweiten Mal immer die kurze Fassung. „Film abspielen“ beginnt bei einer schon gesehenen
   Reise weiter kurz.

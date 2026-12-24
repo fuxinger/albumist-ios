@@ -108,7 +108,8 @@ struct AlikePhotosTests {
     @Test("The diagnostic report counts them, without a photo's name")
     func reportLine() async {
         let found = await Self.found([Photo(id: "a", second: 0, print: 1), Photo(id: "b", second: 5, print: 1.1), Photo(id: "c", second: 9, print: nil)])
-        #expect(found.line(milliseconds: 412) == "map film photos of the same: looked at 3, without a print 1, left out 1, 412 ms")
+        #expect(found.line(milliseconds: 412) == "map film photos of the same: looked at 3, without a print 1, left out 1, 412 ms, "
+                + "pairs apart to 0.2: 1, to 0.4: 0, to 0.6: 0, to 0.8: 0, more: 0")
     }
 
     @Test("The film shows each motif once; stops, route and counts stay; the trip keeps every photo")
@@ -165,6 +166,60 @@ struct AlikePhotosTests {
                                                  apart: { abs($0 - $1) }).leftOut
         #expect(photos.story(ofPlaces: nil).map { group($0.rawValue) } == [0, 1, 2])
         #expect(photos.story(ofPlaces: nil).first == "a-0")
+    }
+
+    // MARK: The tap waits for it
+
+    @Test("What is found in time is the answer")
+    func inTime() async {
+        let found = await AlikePhotos.inTime(.seconds(600)) {
+            await Self.found([Photo(id: "a", second: 0, print: 0), Photo(id: "b", second: 5, print: 0.1), Photo(id: "c", second: 9, print: nil)])
+        }
+        #expect(found.leftOut == ["b"] && found.missing == 1 && !found.isLate && !found.isWhole)
+        #expect(await AlikePhotos.inTime(.seconds(600)) { AlikePhotos.Found() }.isWhole)
+    }
+
+    /// Z537: whatever Vision holds up, the search itself or being told to stop. Not how long it took (a busy machine wakes a test late),
+    /// but that the tap went on although nothing ever came back.
+    @Test("The tap goes on at the limit although the search never comes back and stopping it takes long", .timeLimit(.minutes(5)))
+    func stuck() async {
+        let (never, release) = AsyncStream.makeStream(of: Void.self)
+        let stopping = DispatchSemaphore(value: 0), stoppedLong = Mutex(false)
+        let found = await AlikePhotos.inTime(.milliseconds(50)) {
+            await withTaskCancellationHandler {
+                await Task.detached { for await _ in never {} }.value
+            } onCancel: {
+                // Held until the tap has gone on (below); if the tap waited for this, nobody would let go.
+                if stopping.wait(timeout: .now() + 120) == .timedOut { stoppedLong.withLock { $0 = true } }
+            }
+            return AlikePhotos.Found()
+        }
+        #expect(found.isLate && !found.isWhole && found.leftOut.isEmpty)
+        #expect(!stoppedLong.withLock { $0 }, "the tap waited until the search had stopped")
+        #expect(found.line(milliseconds: 1_003) == "map film photos of the same: not known in time, 1003 ms")
+        stopping.signal()
+        release.finish()
+    }
+
+    /// Z537: as Vision does while it loads for the first time. The threads are held until the tap has gone on; if it needed one of them,
+    /// nobody would let go before the time runs out.
+    @Test("The tap goes on at the limit although every thread of Swift's shared pool is held", .timeLimit(.minutes(5))) @MainActor
+    func poolHeld() async {
+        let goesOn = Mutex(false), poolIsFree = Mutex(false)
+        for priority in [TaskPriority.userInitiated, .medium] {
+            for _ in 0..<(ProcessInfo.processInfo.activeProcessorCount * 2) {
+                Task.detached(priority: priority) {
+                    // Not asleep: Linux gives the pool another thread for one that sleeps.
+                    let end = ContinuousClock.now + .seconds(20)
+                    while !goesOn.withLock({ $0 }), ContinuousClock.now < end {}
+                }
+            }
+            Task.detached(priority: priority) { poolIsFree.withLock { $0 = true } }
+        }
+        let found = await AlikePhotos.inTime(.milliseconds(50)) { AlikePhotos.Found() }
+        #expect(!poolIsFree.withLock { $0 }, "the tap went on only when the pool had a thread again")
+        goesOn.withLock { $0 = true }
+        #expect(found.isLate)
     }
 
     @Test("A trip of 50,000 photos at 300 places: the search itself in a fraction of a second")

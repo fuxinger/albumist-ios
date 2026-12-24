@@ -897,6 +897,10 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 24.12. „Reise abspielen“ und die Foto-Geschichte warten höchstens eine Sekunde auf den Vergleich fast gleicher Fotos, auch beim ersten
+  Mal nach dem Start der App (A180, E30-117, Befund Z537). Im Simulator waren es da bis zu 2,5 Sekunden. Was nach der Sekunde fertig
+  wird, geht nicht mehr verloren und gilt beim nächsten Abspielen. Der Diagnosebericht nennt jetzt auch, wie ähnlich sich die
+  verglichenen Fotos waren, nur als Zahlen.
 - 23.12. Fotos, die du aus einer Reise herausnimmst, fehlen jetzt auch auf der Karte und im Film dieser Reise, im Album um den Film und
   bei ihren Favoriten (Z350, Teil von A201, E30-136). Bisher zählte nur die Seite der Reise richtig. Tage, Orte und Fotozahl sind
   überall gleich; „Rückgängig“ stellt alles wieder her. Länder und Städte bleiben im Reisepass, denn du warst dort; erst wenn

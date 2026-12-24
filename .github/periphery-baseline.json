@@ -3,6 +3,9 @@
     "App/Albumist/App/Shortcuts.swift": {
       "var.static description": 4
     },
+    "App/Albumist/App/TripIntents.swift": {
+      "var.static description": 6
+    },
     "App/Albumist/DesignSystem/Theme.swift": {
       "function.method.instance wideNumber(_:weight:)": 1
     },

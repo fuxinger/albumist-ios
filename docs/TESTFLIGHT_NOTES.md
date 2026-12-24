@@ -27,11 +27,11 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu, Startseite „Reisen“: Das Foto deiner großen Reise füllt oben den Bildschirm. Bewegt es sich beim ersten Öffnen am Tag ruhig?
 - Neu, „Film abspielen“ dort: Geht das Foto weich ins Album über und am Ende zurück? Zuerst steht einmal die Reise mit den meisten Lieblingsfotos oben, nach dem ersten Film oder beim dritten Öffnen der App die neueste. Stimmt das?
 - Neu im Film: Ein Fotoalbum öffnet und schließt ihn, ein Tipp überspringt es. Dazu Geräusche und Musik. Liegt die gelbe Linie ruhig, ohne graue Flächen? Auch bei kurzen Reisen?
-- Neu: Zeigt jede Reise ihr schönstes Bild?
-- Neu: Fotos leuchten, wie du sie aufgenommen hast. Stört beim Blättern etwas?
+- Neu: Zeigt jede Reise ihr schönstes Bild, nie einen Beleg?
+- Neu: Fotos leuchten wie aufgenommen. Stört etwas?
 - Neu, erste Analyse: ein Flug durch deine Jahre, auch unter Einstellungen › „Zeitreise ansehen“. Flüssig?
-- Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?
-- Karte: Zieh das Blatt „Deine Welt“ ganz herunter. Holt ein Tipp auf eine Stecknadel es wieder hoch?
+- Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen?
+- Karte: Zieh das Blatt „Deine Welt“ ganz herunter. Holt ein Tipp auf eine Nadel es zurück?
 - Neu, deine Weltkugel: Wächst sie weich aus ihrer Kachel und wieder hinein? Drehe sie mit zwei Fingern, vergrößere sie bis auf die Straße, tippe unten eine Reise an. Bleibt alles flüssig?
 - Neu: Lege ein Album an, lösche Albumist, installiere es neu und erlaube alle Fotos. Sind deine Alben, der Verlauf und „Rückgängig“ ohne Frage wieder da?
 - Neu, dein Reisepass: Er liegt mit deinen Fotos auf dem Tisch und klappt beim Tippen auf. Blättere, tippe Stempel an. Stimmen Länder, Monat und Jahr? Würdest du ihn jemandem zeigen?
@@ -42,11 +42,12 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Ausflüge an denselben Ort: Fährst du dreimal binnen eines Jahres kurz an denselben Ort, kommen diese Besuche ins Album des Ortes statt als eigene Reisen. Stimmt das?
 - Flugreise: Sind auch die Fotos vom Flughafen zu Hause im Album, hin und zurück?
 - Urlaube am selben Ort, viermal kurz hintereinander: Ist jeder eine Reise mit „Bist du hier öfter?“? Bleiben sie nach „Nein, das sind Reisen“ Reisen? Reisen ab 5 Fotos haben ein Album.
-- Neu: „Rückgängig“ geht mit einem Tipp, nur iOS fragt noch, bevor ein Album verschwindet. Weißt du vorher, was passiert? Liegen eigene Fotos von dir darin, bleibt es: Sagt der Beleg, warum?
+- Neu: „Rückgängig“ geht mit einem Tipp, nur iOS fragt noch, bevor ein Album verschwindet. Klar, was passiert? Liegen eigene Fotos von dir darin, bleibt es: Sagt der Beleg, warum?
 - Neu: Liegen alle Fotos einer Stadt schon in deinen Reisen, bekommt sie kein Album mehr. Dein Album gleichen Namens wird nur ergänzt, wenn schon ein Foto davon darin ist. Fehlt dir eins?
+- Neu: Alben wie „Meer“ finden mehr Fotos, „Architektur“ und „Sehenswürdigkeiten“ viele. Passen sie?
 - Neu: Nimm ein Foto aus einer Reise: Fehlt es auch im Film?
 
-Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.
+Stimmt etwas nicht? Schick den Bericht aus Einstellungen > „Diagnose teilen“ mit ein paar Worten. Er enthält keine Fotos, Namen oder Orte.
 <!-- testflight:end -->
 
 ## Frühere Builds

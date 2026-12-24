@@ -22,8 +22,8 @@ struct PreviewRankUtilityCheckTests {
     }
 
     @Test func aLookWhoseUtilityCheckFailedIsNotAKnownPhoto() {
-        // A photographed letter the labels missed ("paper" below 0.5): an ordinary photo before Z200.
-        let letter = ContentAnalysis(labels: [LabelScore("paper", 0.3), LabelScore("table", 0.6)], utilityCheckFailed: true)
+        // A photographed letter the labels missed ("document" below 0.5): an ordinary photo before Z200.
+        let letter = ContentAnalysis(labels: [LabelScore("document", 0.3), LabelScore("table", 0.6)], utilityCheckFailed: true)
         #expect(!letter.isDocumentLike)
         #expect(!facts(letter).contentKnown)
         #expect(PreviewRank(facts(letter)) == .unknown)

@@ -16,6 +16,10 @@ public struct TextResult: Hashable, Sendable, Codable {
     /// (`TextMinimizer.namesSecret`, security review S-10): the screenshot still counts as the
     /// messenger's, as it did while its text was stored. Only the app's own words, nothing of the chat.
     public var messengerTerms: [String]?
+    /// Whether nothing at all stood on the photo, no text and no code (E30-149). An empty `text` alone does not say it: nothing of an
+    /// ID or a password is stored either, and covers and the film leave both out (`PreviewRank`). False too when a second look could
+    /// not tell. `nil`: read before this was kept, and not looked at again yet (`AnalysisPipeline.needsSecondLook`).
+    public var nothingOnIt: Bool?
 
     public init(text: TextAnalysis? = nil, document: DocumentInfo? = nil, screenshotCategories: [String] = [], waitingForOriginal: Bool = false,
                 retries: Int? = nil, lastAttempt: Date? = nil) {
@@ -121,7 +125,7 @@ public enum FactsAssembler {
                 recognizedText: recognized,
                 keywords: content.map { LabelKeywords.keywords(of: $0.labels) } ?? [],
                 atHome: home.contains(asset.id),
-                looksLikeDocument: content?.isDocumentLike ?? false,
+                looksLikeDocument: content?.isPaper(textRead: text?.text != nil) ?? false,
                 // A failed read says nothing about the picture: it stays unknown. So does a look
                 // whose utility check failed: it does not say whether the picture is a document (Z200).
                 contentKnown: content.map { $0.failedAttempts == nil && $0.utilityCheckFailed != true } ?? false,
@@ -130,6 +134,7 @@ public enum FactsAssembler {
             )
             facts.timeZone = clocks?.zone(of: asset.id)
             facts.aestheticsScore = content?.aestheticsScore.flatMap { $0.isFinite ? $0 : nil }
+            facts.nothingToRead = text?.nothingOnIt == true
             facts.isForwarded = asset.usableLocation == nil && ForwardedMedia.isForwarded(asset, inMessengerAlbum: !messengerAlbums.isDisjoint(with: albums))
             return facts
         }

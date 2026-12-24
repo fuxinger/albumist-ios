@@ -78,7 +78,7 @@ final class TravelStageFlight {
     }
 
     /// The album is wanted behind the photo: to fly, or without motion to lie there for a moment with the photo on it.
-    private var isUseful: Bool { obstacle.map { ["Reduce Motion", "low power"].contains($0) } ?? true }
+    private var isUseful: Bool { obstacle.map { $0 == "Reduce Motion" } ?? true }
 
     // MARK: The album behind the photo
 

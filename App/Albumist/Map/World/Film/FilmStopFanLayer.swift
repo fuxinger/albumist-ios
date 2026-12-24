@@ -81,6 +81,12 @@ struct FilmStopFanLayer: View {
                     .accessibilityLabel(Text("Foto"))
                     .accessibilityValue(Text(verbatim: spokenCaption(stop)))
                     .accessibilityIdentifier("worldmap.film.station")
+                } else if count == 0 {
+                    // No photo came for this place: its name and its line over the map (`FilmPlayer.decideFan`).
+                    ZStack {
+                        FilmJourneyBottomScrim(height: proxy.size.height).opacity(photo.caption * player.captionShare(stop)).ignoresSafeArea()
+                        if let name { FilmLargeNameView(name: name) }
+                    }
                 }
             } else if let name {
                 FilmLargeNameView(name: name)

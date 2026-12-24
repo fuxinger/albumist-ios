@@ -85,7 +85,8 @@ Analyse (Akkustand, Anzahl Fotos, Dauer, Wärme, Stromsparmodus) und die Zahlen 
 MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, wie oft iOS die App beendet hat und warum, ihr höchster
 Speicherbedarf, die Dauer der App-Starts, Art eines Absturzes als Ausnahmetyp und Signal, keine Aufrufstapel) sowie die Kennungen der von
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet, und auf der
-Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), die Kennungen
+Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), ob „Deine Zeitreise“ schon lief, wie flüssig und
+mit wie viel Speicher (nur Zahlen, A195), die Kennungen
 der Reisen, deren Film schon mit dem ganzen Album lief (danach beginnt er mit dem kurzen), ob Filme Ton haben, der Stand der Frage
 nach dem Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen), für die Erinnerungen an
 Reisen, an welchen Tagen iOS zuletzt eine bekam, ob schon ein Film lief und welche Reise du auf der Mitteilung abgewählt hast
@@ -100,6 +101,9 @@ A197, E30-145), damit die Kachel beim nächsten Start sofort da ist: ein Bild de
 Reisen, ihre Orte und die Mitte des Heimatlandes, nie das Zuhause selbst und kein Foto; nach einer neuen Reise bis zu ihrer Drehung
 auch das Bild davor. Die Dateien haben denselben Dateischutz wie die
 Datenbank, sind kein Teil eines Backups, und „Analyse neu aufbauen“ löscht sie.
+Apples Kartenbilder für die Flüge eines Reise-Films warten auf dem Speicherplatz des iPhones statt im Arbeitsspeicher (24.12.2026): kein Foto,
+in Dateien, die schon beim Anlegen ihren Namen verlieren. Sie bleiben für das nächste Ansehen und sind weg, sobald der Film einer anderen
+Reise beginnt oder Albumist beendet wird; in ein Backup kommen sie nie.
 Die verbrauchten Gratis-Alben (je Album seine Kennung in Fotos und die Kennungen der Pläne, die es angelegt
 oder ergänzt haben; aus älteren Versionen je Plan eine Kennung und eine Zahl) und die gespielten Gratis-Filme
 (je Reise ein Prüfwert ihrer Kennung, bis zu 8 Prüfwerte von Foto-Kennungen und die Marke des iPhones, auf dem
@@ -172,6 +176,8 @@ Titelbilder in den Listen (Vorschläge, „Deine ersten Alben“, Alben, „Scho
 Reise-Werkstatt), die Vorschau und den Beleg eines Plans, die Sortier-Show, das Mosaik der
 ersten Analyse, „Gerade angesehen“ in den Details der Analyse-Karte, den Farbschein über den
 Fotos eines Landes und die Bilder im Reisepass (Kupferstiche, Film-Bühne).
+„Deine Zeitreise“ (A195) ist strenger: Sie zeigt nur Reisefotos, auf denen die Bilderkennung des iPhones sicher Landschaft oder
+Sehenswürdigkeiten und keine Menschen, Dokumente oder Bildschirme sieht, und lädt dafür nichts aus iCloud.
 Damit ein Reise-Film von fast gleichen Fotos nur das beste zeigt, vergleicht das iPhone kurz vor dem Start die kleinen
 Vorschauen einiger Fotos (Apples Vision, ohne Netz). Was es dabei ausrechnet, steht nur im Arbeitsspeicher und ist weg, sobald
 Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.

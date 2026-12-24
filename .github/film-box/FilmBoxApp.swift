@@ -18,7 +18,8 @@ struct FilmBoxApp: App {
 enum FilmBox {
     private static var started = false
     /// What the run names as its test (mac-proof.yml, `only_testing`); `look` plays `FilmBoxLook`, `roads` `FilmBoxRoads`,
-    /// `book` `FilmBoxBook`, `album` the film between the album's covers, `album-short` its beginning from the second time on,
+    /// `book` `FilmBoxBook`, `album` the film between the album's covers, `album-short` its beginning from the second time on, `long`
+    /// and `short` the same for a long and a short trip with the ground as the iPhone takes it,
     /// `stage` the way from the start page's photo into the album (`FilmBoxStage`), anything else the film alone.
     private static var probe: String { ProcessInfo.processInfo.environment["FILM_BOX_PROBE"] ?? "" }
 
@@ -30,7 +31,7 @@ enum FilmBox {
                 try await FilmBoxLook.run()
                 return end()
             }
-            if ["book", "album", "album-short", "stage"].contains(probe) { FilmProofTests.albumFilms = await FilmBoxFilms.make() }
+            if ["book", "album", "album-short", "long", "short", "stage"].contains(probe) { FilmProofTests.albumFilms = await FilmBoxFilms.make() }
             if probe == "book" {
                 try await FilmBoxBook.run()
                 return end()
@@ -49,6 +50,8 @@ enum FilmBox {
             try await FilmProofTests().testAAWarmUp()
             switch probe {
             case "album": try await FilmProofTests().testFilmMitAlbum()
+            case "long": try await FilmProofTests().testLangeReise()
+            case "short": try await FilmProofTests().testKurzeReise()
             case "album-short": try await FilmProofTests().testFilmMitKurzemAlbum()
             default: try await FilmProofTests().testGesamtfilmSatellit()
             }

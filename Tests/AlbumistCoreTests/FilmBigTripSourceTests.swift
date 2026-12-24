@@ -73,7 +73,8 @@ extension WorldMapFilmSourceTests {
         #expect(light.contains("if !activeDots.fading.isEmpty, activeDots.fadingOpacity > 0.001 {") && light.contains("for pt in activeDots.fading {"))
         // On the light drawn map as the line's dark core, so they read there as it does.
         #expect(light.contains("let dotFillColor = darkCore ?? FilmStyle.warmLine"))
-        let add = try #require(AppSource.body(of: ["struct FilmLightDots", "mutating func add("], in: light))
+        let parts = AppSource.code(try AppSource.read(Self.film + "FilmLightParts.swift"))
+        let add = try #require(AppSource.body(of: ["struct FilmLightDots", "mutating func add("], in: parts))
         #expect(add.contains("if opacity >= 0.999 {") && add.contains("fadingOpacity = max(fadingOpacity, opacity)"))
     }
 

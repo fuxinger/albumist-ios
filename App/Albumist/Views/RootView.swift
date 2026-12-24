@@ -37,6 +37,7 @@ struct RootView: View {
             NoPhotoAccessView()
         case .ready:
             MainTabs()
+                .modifier(JourneyOverTheApp())
         }
     }
 }

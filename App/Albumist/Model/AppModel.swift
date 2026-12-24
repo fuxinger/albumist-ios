@@ -246,6 +246,12 @@ final class AppModel {
     let towns = TownsBeside()
     /// Albumist is on screen (scene active): no gliding, no thumbnails, no announcements otherwise.
     var isOnScreen = true
+    /// „Deine Zeitreise“ over the start page, while the first analysis works (A195, `journeyForRun`).
+    var timeJourney: TimeJourneyShow?
+    /// The settings offer it again (`findJourneyAgain`).
+    var hasJourney = false
+    /// What the search for its photos did, for the diagnostic report.
+    @ObservationIgnored var journeyReport: JourneyReport?
     /// A long run finished while the app was open: the card says so until the next run or until
     /// the suggestions are opened from it (point 4).
     var analysisFinished: AnalysisFinished?
@@ -261,7 +267,7 @@ final class AppModel {
     /// that ended while the app was in the background plays it when the user comes back
     /// (review minor: it was not shown at all then).
     func claimFinishMoment() -> Bool {
-        guard analysisFinished != nil, isOnScreen else { return false }
+        guard analysisFinished != nil, isOnScreen, timeJourney == nil else { return false }
         return finishMoment.claim()
     }
 
@@ -815,6 +821,7 @@ final class AppModel {
         guard phase == .loading else { return }
         FirstAnalysisMomentStore.shared.launched() // Design W3 H13: the first 100 % (DS-08), read before the marker may be reset below
         _ = FinishAnnouncementStore.shared // Design W3 H14: made at launch, iOS says long before a run ends if notifications are allowed (Q2)
+        TimeJourneyStore.shared.launched() // „Deine Zeitreise“ (A195): before the marker may be reset below, too
         // Every start checks the copy anew (also after "Neu aufbauen"): until then it is not written.
         restoreChecked = false
         restoreFailed = nil
@@ -1655,6 +1662,7 @@ final class AppModel {
         tripChangeLedger.runStarted(generation)
         let control = AnalysisRunControl()
         analysisControl = control
+        let journey = journeyForRun(scope: scope, mode: mode)
         startTicks(run: generation)
         analysisTask = Task {
             if let scope {
@@ -1669,7 +1677,7 @@ final class AppModel {
                 // per report on the main actor).
                 let mailbox = progressMailbox
                 await selfCheck.runBegins(pipeline, settings: settings)
-                let report = try await pipeline.run(mode: mode, control: control, onProgress: { progress in
+                let report = try await pipeline.run(mode: mode, control: control, journey: journey, onProgress: { progress in
                     mailbox.post(progress)
                 }, onWaiting: { reason in
                     // Into the same mailbox as the progress, so the tick applies both in the
@@ -1692,6 +1700,7 @@ final class AppModel {
                 message = .failure(error.localizedDescription)
             }
             if analysisControl === control { analysisControl = nil }
+            journeyRunEnded(finished)
             // What follows this run (`AnalysisRunEnd`; second review of the labels fix): decided
             // against the settings it really read. A change it missed is never followed by
             // "Analyse fertig" but by one more run right away; a Pause tapped too late to stop it
@@ -1796,6 +1805,7 @@ final class AppModel {
             }
             // The overview is refreshed after this end: the card shows the analysis as it is now (Z181).
             runEndSettled(generation)
+            journeyRunSettled()
             selfCheck.look(afterRun: end.report, isNewest: analysisGeneration == generation, pipeline: pipeline)
             BackgroundWork.scheduleRefinement()
             if end.isFinished { retry.reset() }
@@ -2065,6 +2075,7 @@ final class AppModel {
             }
         }
         if let progress = taken.progress { receive(progress, at: now) }
+        if let progress = taken.progress { tellJourney(progress) } // A195: how many photos are read, and its lights
         if taken.progress != nil { firstAnalysisLegRuns(since: runClockStart, showedBar: runShowedBar) } // Design W3 H13: the first 100 % (DS-08), X9
         // Hot iPhone, battery nearly empty: as the pipeline said last, after its reports.
         if taken.waiting != analysis.waiting { analysis.waiting = taken.waiting }
@@ -2194,10 +2205,11 @@ final class AppModel {
         if recheck != analysisRecheck { analysisRecheck = recheck }
     }
 
-    /// The photo mosaic under the card: during the first analysis only (`ScanShowRule`).
+    /// The photo mosaic under the card: during the first analysis only (`ScanShowRule`), and only where it had no journey
+    /// to show (A195, which takes the mosaic's place).
     var showsScanShow: Bool {
-        ScanShowRule.shows(isRunning: analysis.isRunning, firstAnalysis: !AnalysisMarker.completedOnce,
-                           isQuickCheck: isQuickCheck)
+        timeJourney == nil && TimeJourneyStore.shared.occasion != .shown
+            && ScanShowRule.shows(isRunning: analysis.isRunning, firstAnalysis: !AnalysisMarker.completedOnce, isQuickCheck: isQuickCheck)
     }
 
     /// The mosaic's light sweep moves (`ScanShowRule.animates`). Read with the card's state,
@@ -4076,6 +4088,7 @@ final class AppModel {
         case .album: scopeText = "album"
         }
         lines.append("analysis scope \(scopeText), photos \(analysisCounts.photos), analysed \(analysisCounts.analyzed), unreadable \(analysisCounts.unreadable) (\(givenUpText)), utility unknown \(analysisCounts.utilityUnknown), running \(analysis.isRunning), waiting \(analysis.waiting?.rawValue ?? "no"), needs resume \(analysis.needsResume), background task \(ContinuedAnalysis.isActive)")
+        lines += journeyLines // A195: how the photos of „Deine Zeitreise“ were found and how evenly it was drawn, only numbers
         // How long the card waited for the end of the last run to refresh the overview (Z181).
         let settled = lastEndSettled.map { "\(Int(($0 / .milliseconds(1)).rounded())) ms" } ?? "none"
         lines.append("analysis end refreshing \(analysisSettling), last end refreshed in \(settled)")

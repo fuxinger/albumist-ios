@@ -45,7 +45,7 @@ struct TravelStageFlightSourceTests {
                               "presentedViewController == nil else { return }", "let made = TravelBookStage(", "request.stage = made",
                               "present(request, false)"],
                              in: begin))
-        // Reduce Motion, low power, heat and little memory: no album, the screen fades in, and the report says why.
+        // Reduce Motion, heat and little memory: no album, the screen fades in, and the report says why.
         #expect(begin.contains("TravelStageMeasurement(problem: request.book == nil ?") && begin.contains(": obstacle), book: TravelBookPlayer?"))
         #expect(begin.contains("made.stillStands = { [weak self] in self?.photo == photo }"))
         // The film's screen did not come: the page stays, and answers.

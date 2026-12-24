@@ -55,6 +55,14 @@ struct TravelStageSourceTests {
         #expect(page.components(separatedBy: "TravelStage.measured(").count == 5, "a size with a layout pass's last digit")
     }
 
+    /// Without a film the name stands at the foot beside the arrow, not over the place of a button that is not there (Z571, Fuchs 24.12.2026).
+    @Test func withoutAFilmTheNameStandsBesideTheArrow() throws {
+        let row = try Self.body(["private struct TravelStageArrowRow: View", "var body: some View"], "TravelStageView")
+        let beside = /HStack\(alignment: \.lastTextBaseline, spacing: 0\) \{\s*TravelStageWords\([^\n]*\)\s*Spacer\([^\n]*\)\s*TravelStageArrow\(\)/
+        #expect(row.contains(beside), "\(row)")
+        #expect(row.contains(".padding(.bottom, -TravelStage.drop("), "\(row)")
+    }
+
     /// It moves at most once a day, on the page in front, and never with Reduce Motion, in Low Power Mode, on a warm iPhone or in a test's
     /// pictures; it stops when the page or the app goes, and settles at a touch, a scroll and the tap on the button.
     @Test func itMovesOnceADayAndNeverAgainstTheUser() throws {
@@ -160,13 +168,13 @@ struct TravelStageSourceTests {
         }
     }
 
-    /// The arrow of a trip without a film stands under the name, where the shade is at least as strong: white on it reads 3:1 and more on a
-    /// white photo, 4.5:1 with Increase Contrast, by the shade alone; its glass is clear and adds nothing.
+    /// The arrow of a trip without a film stands beside the name at the photo's foot, where the shade is at least as strong: white on it reads
+    /// 3:1 and more on a white photo, 4.5:1 with Increase Contrast, by the shade alone; its glass is clear and adds nothing.
     @Test func theArrowReadsOnAWhitePhoto() throws {
         let look = try #require(TravelStageShade.Look(columns: 24, rows: 30, bytes: [UInt8](repeating: 255, count: 24 * 30 * 4)))
         for (width, height) in [(402.0, 502.0), (375, 412)] {
-            let foot = height - TravelStage.overlap - TravelStage.foot, name = foot - 64
-            let words = TravelStageShade.Words(width: width, height: height, top: name - 92, lineFoot: name - 67, lineEnd: 260, nameFoot: name, nameEnd: 200)
+            let foot = height - TravelStage.overlap - TravelStage.foot, name = foot + TravelStage.drop(arrow: 50, capitals: 42.3, descender: 14.5)
+            let words = TravelStageShade.Words(width: width, height: height, top: name - 96, lineFoot: name - 72, lineEnd: 260, nameFoot: name, nameEnd: 200)
             for increased in [false, true] {
                 let shade = TravelStageShade(look, words: words, increased: increased)
                 for y in [foot - 50, foot - 25, foot] {

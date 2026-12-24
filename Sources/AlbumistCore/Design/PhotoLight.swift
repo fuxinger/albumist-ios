@@ -41,6 +41,8 @@ public enum PhotoPlace: Hashable, Sendable {
     case thumbnail(side: Double)
     /// A photo mostly there to be marked or covered: under a preview's „+24“, in a grid while photos are ticked.
     case covered
+    /// The large photo of a year in „Deine Zeitreise“ while it stands there (`JourneyClock.shining`).
+    case journey
 }
 
 extension PhotoLight {
@@ -67,7 +69,7 @@ extension PhotoLight {
     /// The most light a photo may show at this place, whatever the moment is.
     public static func most(at place: PhotoPlace) -> PhotoLight {
         switch place {
-        case .photoView, .lifted, .pageCover: .full
+        case .photoView, .lifted, .pageCover, .journey: .full
         case .cover(let width): width >= smallestSide ? .softened : .standard
         case .underWords: .softened
         case .thumbnail(let side): side >= smallestSide ? .softened : .standard
@@ -83,8 +85,9 @@ extension PhotoLight {
     }
 
     /// Whether a photo that Photos hands out without light is looked at in its own file: only where it shows all of its light,
-    /// one photo across the screen. A card or a tile would cost as much for a softened light nobody has measured yet.
-    public static func readsFile(at place: PhotoPlace) -> Bool { most(at: place) == .full }
+    /// one photo across the screen. A card or a tile would cost as much for a softened light nobody has measured yet; and the
+    /// journey runs while the first analysis has the iPhone's hands full: nothing is opened for it then.
+    public static func readsFile(at place: PhotoPlace) -> Bool { place != .journey && most(at: place) == .full }
 
     /// Whether Photos is asked for the photo's HDR picture, which then comes in over the ordinary one: only where it
     /// would show now, and only on a screen that is brighter than white (an iPhone SE's is not).

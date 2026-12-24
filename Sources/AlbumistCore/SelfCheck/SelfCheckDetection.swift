@@ -281,6 +281,8 @@ public struct SelfCheckDetection: Sendable {
         let detector = TripDetector(configuration: configuration, calendar: calendar)
         var limit = Set<AssetID>(), last: Int?
         for (index, b) in located.enumerated() where onTrips.contains(b.id) {
+            // One at the airport of home may be of a trip too (E30-91 R4), but is no end of the pair; it counts as `between`.
+            if homes.distanceToHome(b.place, at: b.date) <= configuration.homeRadiusMeters, Airports.airport(at: b.place) != nil { continue }
             defer { last = index }
             guard let last, case let a = located[last], isFar(a.place, at: a.date), isFar(b.place, at: b.date),
                   GeoMath.distance(a.place, b.place) >= configuration.farApartMeters else { continue }

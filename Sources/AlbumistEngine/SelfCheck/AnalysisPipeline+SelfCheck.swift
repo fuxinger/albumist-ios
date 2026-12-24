@@ -169,6 +169,6 @@ extension AnalysisPipeline {
     }
 }
 
-private extension Duration {
+extension Duration {
     var inSeconds: Double { Double(components.seconds) + Double(components.attoseconds) / 1e18 }
 }

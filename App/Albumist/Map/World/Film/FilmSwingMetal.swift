@@ -197,6 +197,10 @@ final class FilmSwingRenderer {
     private var drawn: FilmSwingUniforms?
     private var drawnPhoto: ObjectIdentifier?
     private var drewSubject = false
+    /// The film's; the start page's photo has none.
+    private let gauge: FilmGauge?
+
+    init(gauge: FilmGauge? = nil) { self.gauge = gauge }
 
     private static func layer(opaque: Bool) -> CAMetalLayer {
         let made = CAMetalLayer()
@@ -219,17 +223,24 @@ final class FilmSwingRenderer {
     /// the drawn part's width.
     func draw(_ textures: FilmSwingTextures, _ lines: FilmSwing.Lines, photo: Double, largest: CGSize, withSubject: Bool) {
         guard let pipeline = FilmSwingPipeline.shared else { return }
-        let pixels = CGSize(width: min(max(largest.width.rounded(), 16), 2_048), height: min(max(largest.height.rounded(), 16), 2_048))
+        let share = gauge?.swingShare ?? 1
+        let pixels = CGSize(width: min(max((largest.width * share).rounded(), 16), 2_048), height: min(max((largest.height * share).rounded(), 16), 2_048))
         let smaller = log2(max(Double(textures.photo.width) / max(photo * pixels.width, 1), 1))
         let uniforms = FilmSwingUniforms(lines: lines, more: SIMD4(Float(smaller), 0, 0, 0))
         guard uniforms != drawn || drawnPhoto != ObjectIdentifier(textures.photo) || withSubject != drewSubject || whole.drawableSize != pixels else { return }
         for layer in [whole, subject] where layer.drawableSize != pixels { layer.drawableSize = pixels }
+        var waited = CACurrentMediaTime()
         guard let picture = whole.nextDrawable(), let buffer = pipeline.queue.makeCommandBuffer() else { return }
         let front = withSubject ? subject.nextDrawable() : nil
         guard !withSubject || front != nil else { return }
+        waited = CACurrentMediaTime() - waited
         pipeline.draw(textures, uniforms, whole: picture.texture, subject: front?.texture, with: buffer)
+        // `@Sendable`: Metal calls it on a thread of its own.
+        if let chip = gauge?.chip { buffer.addCompletedHandler { @Sendable in chip.add($0.gpuEndTime - $0.gpuStartTime) } }
         buffer.commit()
+        let scheduled = CACurrentMediaTime()
         buffer.waitUntilScheduled()
+        gauge?.swung(waited: waited + CACurrentMediaTime() - scheduled)
         picture.present()
         front?.present()
         (drawn, drawnPhoto, drewSubject) = (uniforms, ObjectIdentifier(textures.photo), withSubject)

@@ -367,6 +367,15 @@
   paar Wochen fotografiert, kann ein Besuch in der alten Stadt fehlen, solange die Mediathek dort die meisten Fototage hat
   (Test `aVisitToTheOldHomeAfterAMoveWithFewPhotosCanBeMissing`). Das Zuhause unter „Dein Zuhause“ hilft in den beiden
   letzten Fällen für die Zeit, für die es gilt.
+  Die letzte Reise in eine Stadt, in der man in den Monaten davor schon im Urlaub war, fehlt bis zum ersten Foto zu Hause (Befund
+  Z466, Test `aSecondWeekInOneTownIsATripAtOnce`): Ein Aufenthalt zählt nur als Zeit weg, wenn man davor und danach am selben Ort zu
+  Hause war. Eine Lösung war am 24.12.2026 gebaut und dreimal geprüft, brachte aber in seltenen Fällen andere Reisen zum Verschwinden
+  oder zeigte nach einem Umzug das alte Zuhause; darum bleibt es vorerst so. Welche Tage nicht so sind, wie sie sein sollten, steht
+  mit Befund in `TripsOnTheWayCasesTests`; ein bestätigtes Zuhause hilft sofort. Ebenso in drei sehr seltenen Fällen (einzelne unter
+  Tausenden ausgedachter Mediatheken, Test `theRarestLivesAreRightWithTheHomeConfirmed`): Die Mediathek beginnt wenige Wochen vor
+  einer langen Reise, dann fehlt deren erste Woche (Z465); zu Hause kaum Fotos und zwei Urlaube in Nachbarstädten, dann kann der
+  zweite fehlen (Z497); zu Hause ein bis drei Fototage im Monat und zwei Urlaube in derselben Stadt, dann können drei Tage zu Hause
+  dazwischen eine Reise sein (Z498).
   Die Regel gilt nur für einen Urlaubsort, in dessen Nähe (150 km) man nur zu Besuch war, also davor und danach am selben
   anderen Ort. Wer dorthin zieht, bei dem bleibt alles wie vor Z327 (Tests `lifeNextToATownOfFormerHolidaysIsNoTrip`,
   `everyPhotoAtTheNewHomeIsEverydayLife`, `theFirstWeeksAfterAMoveStayAsTheyWere`); eine Reise, die dort schon vorher geteilt
@@ -554,9 +563,10 @@
 - Das Schwenken der Fotos kostet Rechenzeit vor jedem Ort. Kommt es nicht rechtzeitig, bleibt das Foto ruhig. Wie lange es auf
   einem iPhone dauert und wie viele Fotos schwenkten, nennt der Diagnosebericht nach jedem Film.
 - Mit „Bewegung reduzieren“ zeigt der Film die ruhige Fassung über alle seine Orte.
-- Das Album um den Film (A185, 23.12.2026) fehlt bei „Bewegung reduzieren“, im Stromsparmodus, bei Hitze und wenn der Speicher knapp
-  ist: Dann beginnt und endet der Film mit seiner Titelkarte wie bisher; der Diagnosebericht nennt den Grund. Ohne andere Reisen mit
-  Fotos hat das Album nur die Seite dieser Reise.
+- Das Album um den Film (A185, 23.12.2026) fehlt bei „Bewegung reduzieren“, bei Hitze und wenn der Speicher knapp ist: Dann beginnt
+  und endet der Film mit seiner Titelkarte wie bisher; der Diagnosebericht nennt den Grund. Ohne andere Reisen mit Fotos hat das
+  Album nur die Seite dieser Reise. Im Stromsparmodus läuft seit 24.12.2026 der ganze Film (Z570), dort mit 30 Bildern je Sekunde;
+  nur das Anhören eigener Videos und die besonders hellen Fotos (HDR) bleiben dann aus.
 - Auf den Seiten bewegen sich nur Videos und Live Photos, die schon auf dem iPhone liegen, ohne Ton. Wo keines rechtzeitig bereit
   ist, kommt das beste Foto der Seite langsam näher. Ohne Internet hebt sich das Land aus Papier, ohne Apples Satellitenbild.
 - Hat die Reise kein Foto vom Abend, fliegen die Bilder am Schluss in einen gezeichneten Abendhimmel. Ob ein Foto am Abend entstand,
@@ -570,6 +580,27 @@
 - Fast gleiche Fotos (E30-117): Albumist findet etwa die Hälfte und lässt lieber ein doppeltes stehen als ein eigenes Motiv weg.
   Der Vergleich dauert vor dem Film höchstens eine Sekunde; was bis dahin nicht fertig ist, bleibt im Film. Die Karte unter dem
   Film und das Blatt der Reise zeigen weiter alle Fotos.
+
+## Deine Zeitreise (A195, E30-143)
+
+- Sie braucht drei Jahre mit einer sicheren Reise und zwölf Fotos, die sie zeigen darf. Sicher heißt: im Ausland oder mehr als 200 km
+  von zu Hause, gemessen am Zuhause von damals; Orte, zu denen Albumist noch fragt („Bist du hier öfter?“), bleiben weg. Sonst kommt
+  gleich die Startseite. Kennt Albumist kein Zuhause (kaum Fotos aus dem Alltag), gibt es keine Zeitreise, außer du sagst „Kein Zuhause“.
+- Gezeigt wird nur, was die Bilderkennung sicher als Landschaft oder Bauwerk erkennt, ohne Menschen. An 998 freien Reisefotos bestanden
+  15 %; auf 4 davon waren Menschen klein im Hintergrund. Je Jahr werden höchstens 48 Fotos angesehen, ein Jahr nur mit Fotos von
+  Menschen fehlt also.
+- Fotos, die nur in iCloud liegen, fehlen. Mit „iPhone-Speicher optimieren“ können das viele sein. Ausgeblendete Fotos kommen nie vor.
+- Antwortet die Fotos-App fünf Sekunden lang nicht, endet die Suche, und die Analyse geht weiter. Wird sie dabei fertig, kommt die
+  Zeitreise nicht mehr von selbst, sondern nur aus den Einstellungen.
+- Sind „Themen“ und „Dokumente“ ausgeschaltet, sagt nichts, was ein Foto zeigt: Dann gibt es keine Zeitreise.
+- Bei Hitze oder fast leerem Akku wartet sie auf den nächsten Lauf der ersten Analyse.
+- „Zeitreise ansehen“ stellt sie neu aus dem zusammen, was die Analyse gespeichert hat: Neue oder gelöschte Fotos und ein anderes
+  Zuhause ändern sie.
+- In HDR leuchten nur das große Foto des Jahres, solange es steht, und der goldene Punkt auf der Jahreslinie. Die Fotos, die vorbeifliegen,
+  und die vielen kleinen Lichter haben die gewöhnliche Helligkeit. Ohne HDR-Bildschirm, im Stromsparmodus, bei Hitze und nach einer
+  Speicherwarnung von iOS leuchtet nichts; während der ersten Analyse kann das öfter so sein.
+- Ob sie auf einem iPhone 60 Bilder in der Sekunde erreicht, ist nicht gemessen (im Simulator rund 27). Der Diagnosebericht sagt es nach
+  jedem Abspielen (Zeilen „time journey“).
 
 ## Häufige Orte
 

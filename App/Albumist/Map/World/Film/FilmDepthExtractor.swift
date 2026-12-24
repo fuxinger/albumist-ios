@@ -119,8 +119,11 @@ enum FilmDepthExtractor {
     }
 
     private nonisolated static func rects(of request: VNDetectFaceRectanglesRequest) -> [FilmNormalizedRect] {
-        (request.results ?? []).map(\.boundingBox).map {
-            FilmNormalizedRect(x: Double($0.minX), y: Double(1 - $0.maxY), width: Double($0.width), height: Double($0.height))
+        // In steps with their types: as one expression it took the compiler 6 seconds, and it gave up for the Intel simulator (Z572).
+        let faces: [VNFaceObservation] = request.results ?? []
+        return faces.map { face in
+            let box = face.boundingBox
+            return FilmNormalizedRect(x: Double(box.minX), y: Double(1 - box.maxY), width: Double(box.width), height: Double(box.height))
         }
     }
 

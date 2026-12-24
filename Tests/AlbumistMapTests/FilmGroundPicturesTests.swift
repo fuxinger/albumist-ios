@@ -247,7 +247,9 @@ struct FilmGroundPicturesTests {
             return place.map { $0.scale < FilmGroundCover.largestScale } ?? false
         })
         let time = shots[index].from + 0.1
-        _ = cover.layers(at: time - 0.2, camera: flight.camera(at: time - 0.2), drawn: false, ready: [index - 1])
+        for early in stride(from: 0.2, to: 0.01, by: -1.0 / 60) {
+            _ = cover.layers(at: time - early, camera: flight.camera(at: time - early), drawn: false, ready: [index - 1])
+        }
         let layers = cover.layers(at: time, camera: flight.camera(at: time), drawn: false, ready: [index - 1])
         #expect(layers.map(\.index) == [index - 1] && cover.share > 0.5)
         #expect(Self.film(Self.trips[0], calm: true).groundShots().isEmpty)

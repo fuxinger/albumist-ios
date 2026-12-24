@@ -43,7 +43,7 @@ final class TravelBookStage {
     /// The page's place for it.
     @ObservationIgnored private let slot: TravelBookCanvasHost
     @ObservationIgnored private let book: TravelBookPlayer?
-    /// The album that only lies there (Reduce Motion, low power).
+    /// The album that only lies there (Reduce Motion).
     @ObservationIgnored private(set) var still: TravelBookPlayer?
     @ObservationIgnored private var stoodFor = 0.0
     /// The page still has this photo on its stage: a new analysis meanwhile may have chosen another trip.

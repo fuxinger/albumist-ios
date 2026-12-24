@@ -13,7 +13,9 @@ struct FilmPostcardLayer: View {
 
     var body: some View {
         GeometryReader { proxy in
-            if let card = player.postcard, let origin = player.postcardOrigin, card.growth > 0 {
+            // Without its photo there is no print: never an empty one (`FilmPhotoArrivals`).
+            if let card = player.postcard, let origin = player.postcardOrigin, card.growth > 0,
+               let image = player.pictures.whole[card.stop] ?? player.pictures.large[card.stop] {
                 let safeBottom = max(proxy.safeAreaInsets.bottom, player.map.view.safeAreaInsets.bottom)
                 let bottomClear = Double(safeBottom + FilmAtmosphereView.attributionClearance + 12)
                 let screen = (width: Double(proxy.size.width), height: Double(proxy.size.height))
@@ -55,20 +57,16 @@ struct FilmPostcardLayer: View {
                     }
 
                     ZStack(alignment: .bottomLeading) {
-                        if let image = player.pictures.whole[card.stop] ?? player.pictures.large[card.stop] {
-                            let foc = player.pictures.focus[card.stop] ?? .center
-                            let box = CGSize(width: max(rect.width, 1), height: max(rect.height, 1))
-                            let placement = CoverLoader.placement(imageSize: image.size, focus: foc, filling: box)
-                            Image(uiImage: image)
-                                .resizable()
-                                .interpolation(.high)
-                                .accessibilityIgnoresInvertColors()
-                                .frame(width: placement.width, height: placement.height)
-                                .offset(x: placement.minX, y: placement.minY)
-                                .frame(width: box.width, height: box.height, alignment: .topLeading)
-                        } else {
-                            FilmStyle.cover
-                        }
+                        let foc = player.pictures.focus[card.stop] ?? .center
+                        let box = CGSize(width: max(rect.width, 1), height: max(rect.height, 1))
+                        let placement = CoverLoader.placement(imageSize: image.size, focus: foc, filling: box)
+                        Image(uiImage: image)
+                            .resizable()
+                            .interpolation(.high)
+                            .accessibilityIgnoresInvertColors()
+                            .frame(width: placement.width, height: placement.height)
+                            .offset(x: placement.minX, y: placement.minY)
+                            .frame(width: box.width, height: box.height, alignment: .topLeading)
                         if let lines, let place = lines.first, card.caption > 0.001 {
                             LinearGradient(
                                 stops: [

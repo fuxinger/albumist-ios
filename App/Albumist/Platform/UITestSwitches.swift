@@ -110,6 +110,10 @@ extension UITestSupport {
     /// yet at every launch (`PassportMomentStore.forgetForUITests`). Other UI runs never show it: it covers the page.
     static let showsPassportMoment = flag("-AlbumistUITestPassportMoment")
 
+    /// `-AlbumistUITestJourney`: „Deine Zeitreise“ (A195) may show in this UI run, owed at every launch and offered in the settings.
+    /// Other UI runs never show it: it covers the start page while the first analysis works.
+    static let showsJourney = flag("-AlbumistUITestJourney")
+
     /// `-AlbumistUITestFirstFinishOwed`: this launch starts as a fresh installation does for the
     /// first 100 %: owed, whatever an earlier test left in the defaults and whether an analysis
     /// was completed before. The simulators of the UI groups are not fresh; with

@@ -6,8 +6,9 @@ import Foundation
 public enum TravelStage {
     /// The page's sheet lies so far over the photo's foot; its corners are as round.
     public static let overlap = 32.0
-    /// The words' distance from the screen's sides, and their foot from the sheet's edge.
-    public static let side = 20.0
+    /// The words' distance from the screen's sides, the page's own margin: the name stands over "Deine Reisen" and the cards under it
+    /// (Fuchs 24.12.2026; it was 20). And their foot from the sheet's edge.
+    public static let side = 16.0
     public static let foot = 24.0
     /// Under the clock and the gear: the bar's height with the status bar on an iPhone with the island.
     public static let bar = 116.0
@@ -57,6 +58,17 @@ public enum TravelStage {
     /// The size of the trip's name: `largest` on one line where it fits, smaller where it does not, down to `smallest`; from there
     /// on it takes two lines. A smaller iPhone begins smaller.
     public static func nameSize(screen width: Double) -> (largest: Double, smallest: Double) { (width < 390 ? 54 : 60, 44) }
+
+    /// The arrow of a trip without a film: its distance from the screen's side, as the gear over it, and from the name beside it.
+    public static let arrowSide = 20.0
+    public static let arrowGap = 12.0
+
+    /// How wide the words are beside the arrow.
+    public static func roomBesideArrow(screen width: Double, arrow: Double) -> Double { max(width - side - arrowGap - arrow - arrowSide, 0) }
+
+    /// So far under the arrow's foot the name's own frame ends when the arrow's middle is at the middle of the name's capitals. The arrow then
+    /// stands `foot` over the sheet, as "Film abspielen" does.
+    public static func drop(arrow: Double, capitals: Double, descender: Double) -> Double { max(descender - (arrow - capitals) / 2, 0) }
 
     /// The photo moves only when Albumist is opened for the first time on a day (`today`, `last`: the day it moved last,
     /// `LocalTime.day`), never when the page only comes back.

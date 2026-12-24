@@ -19,6 +19,9 @@ public struct FilmGroundCover: Sendable {
     /// A picture comes and goes this long, and all of them together over the map; over the map again a little longer.
     public static let fade = 0.2
     public static let leaves = 0.25
+    /// After a frame that came late they go on where they were, as if it had been so long: else the ground and the line on it are over the
+    /// whole way at once (14 points after 0.13 s in a film with hitches, `FilmLineStillTests`).
+    static let longestStep = 0.05
     /// Apple's map shows again once it has stood drawn this long, ...
     public static let settles = 0.2
     /// ... at the latest this long after the flight.
@@ -78,7 +81,8 @@ public struct FilmGroundCover: Sendable {
         }
         let layers = stack(at: time, view, ready: ready, isFlying: isFlying)
         guard !layers.isEmpty else { return gone() }
-        share = isLeaving ? share - view.step / Self.leaves : min(share + (isFlying ? view.step / Self.fade : 0), 1)
+        let eased = min(view.step, Self.longestStep)
+        share = isLeaving ? share - eased / Self.leaves : min(share + (isFlying ? eased / Self.fade : 0), 1)
         return share > 0 ? layers : gone()
     }
 
@@ -153,11 +157,16 @@ public struct FilmGroundCover: Sendable {
 
     /// The shots whose pictures lie unpacked at the film's `time`: those that show now and within `unpacksAhead`. Unpacked, one
     /// is 12 MB and more on an iPhone (recording of 22.12.2026: 760 MB with five seconds of them ahead, 362 MB without any).
+    /// Never more than `mostUnpacked`, however long the trip: the nearest in time.
     public static func needed(_ shots: [FilmGroundShot], at time: Double) -> Set<Int> {
-        Set(shots.indices.filter { index in
-            shots[index].fadesFrom - unpacksAhead <= time && time <= shots[index].until + 1.5 * fade
-        })
+        let near = shots.indices.filter { shots[$0].fadesFrom - unpacksAhead <= time && time <= shots[$0].until + 1.5 * fade }
+        guard near.count > mostUnpacked else { return Set(near) }
+        func away(_ index: Int) -> Double { max(shots[index].fadesFrom - time, time - shots[index].until, 0) }
+        return Set(near.sorted { (away($0), -$0) < (away($1), -$1) }.prefix(mostUnpacked))
     }
+
+    /// The most pictures unpacked at once; no film has needed more (`FilmAnywhereTests`).
+    public static let mostUnpacked = 7
 
     /// Unpacking takes a few hundredths of a second; a second and a half ahead held a third more pictures.
     public static let unpacksAhead = 0.6

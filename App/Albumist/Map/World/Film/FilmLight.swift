@@ -31,6 +31,10 @@ final class FilmLightView: UIView {
     private var ringCapacities: [Int] = [0, 0, 0]
     private var ringIndex = 0
     private var wasCleared = false
+    /// What the layer shows and since when; nil: nothing it could keep.
+    private var drawn: Drawn?
+    /// Takes how long the main thread waited for the graphics chip, seconds (`FilmGauge.lineDrawn`).
+    var waited: (@MainActor (Double) -> Void)?
     private var activeCometTail: Float = 0
     private var activeCometBoost: Float = 0
 
@@ -43,9 +47,13 @@ final class FilmLightView: UIView {
             ml.pixelFormat = .rgba16Float
             ml.isOpaque = false
             ml.framebufferOnly = true
-            ml.maximumDrawableCount = 2
+            // Three: with two the main thread waits for the one on the screen.
+            ml.maximumDrawableCount = 3
             ml.allowsNextDrawableTimeout = true
-            ml.presentsWithTransaction = false
+            // In the same frame as the pictures of the ground, the stops and the photos: on its own the line reached the screen a frame
+            // before or after them when the iPhone hitched, and jumped beside its road (Fuchs 24.12.2026: „die gelbe Linie ist manchmal
+            // gesprungen“).
+            ml.presentsWithTransaction = true
             ml.wantsExtendedDynamicRangeContent = true
             if let linearSpace = CGColorSpace(name: CGColorSpace.extendedLinearSRGB) {
                 ml.colorspace = linearSpace
@@ -85,6 +93,8 @@ final class FilmLightView: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
+        // What was drawn before may not show any more.
+        drawn = nil
         syncDrawableSize()
     }
 
@@ -263,13 +273,36 @@ final class FilmLightView: UIView {
                                             cometTailActive: comet, rounds: winds, into: &vertices)
     }
 
+    /// What was drawn: the same again needs no new picture.
+    private struct Drawn {
+        /// Drawn anew at least this often, seconds, whatever became of the picture meanwhile (the app in the background).
+        static let keeps = 0.5
+
+        var vertices: [FilmLightVertex]
+        var winding: Int
+        var uniforms: FilmLightUniforms
+        var pixels: CGSize
+        var at: Double
+
+        func shows(_ next: Drawn) -> Bool {
+            next.at - at < Self.keeps && winding == next.winding && pixels == next.pixels && uniforms == next.uniforms
+                && vertices == next.vertices
+        }
+    }
+
     /// The first `winding` of `vertices` are the glow along roads (`appendWinding`).
     private func renderMetal(vertices: [FilmLightVertex], winding: Int = 0, photos: [CGRect]) {
         guard let pipeline, let metalLayer, bounds.width >= 1, bounds.height >= 1 else { return }
         if metalLayer.frame != bounds { syncDrawableSize() }
+        let headroom = Float(max(window?.windowScene?.screen.currentEDRHeadroom ?? 1.0, 1.0))
+        let uniforms = FilmLightMeshBuilder.uniforms(size: bounds.size, holes: holes + cardHoles, photos: photos, clearMargin: Self.clearMargin,
+                                                     edrHeadroom: headroom, cometTail: activeCometTail, cometBoost: activeCometBoost)
+        let next = Drawn(vertices: vertices, winding: winding, uniforms: uniforms, pixels: metalLayer.drawableSize, at: CACurrentMediaTime())
+        if drawn?.shows(next) == true { return }
         guard let drawable = metalLayer.nextDrawable(),
               let commandBuffer = pipeline.commandQueue.makeCommandBuffer()
         else { return }
+        var wait = CACurrentMediaTime() - next.at
 
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = drawable.texture
@@ -278,50 +311,56 @@ final class FilmLightView: UIView {
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
 
         if let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) {
-            if !vertices.isEmpty {
-                let headroom = Float(max(window?.windowScene?.screen.currentEDRHeadroom ?? 1.0, 1.0))
-                var uniforms = FilmLightMeshBuilder.uniforms(size: bounds.size, holes: holes + cardHoles, photos: photos,
-                                                             clearMargin: Self.clearMargin, edrHeadroom: headroom,
-                                                             cometTail: activeCometTail, cometBoost: activeCometBoost)
-                let byteLength = vertices.count * MemoryLayout<FilmLightVertex>.stride
-                if byteLength <= 4_096 {
-                    vertices.withUnsafeBytes { raw in
-                        if let base = raw.baseAddress {
-                            encoder.setVertexBytes(base, length: byteLength, index: 0)
-                        }
-                    }
-                } else {
-                    let slot = ringIndex
-                    ringIndex = (ringIndex + 1) % 3
-                    if ringCapacities[slot] < byteLength {
-                        let grown = max(byteLength, max(ringCapacities[slot] * 2, 16_384))
-                        vertexRing[slot] = pipeline.device.makeBuffer(length: grown, options: .storageModeShared)
-                        ringCapacities[slot] = vertexRing[slot] == nil ? 0 : grown
-                    }
-                    if let buffer = vertexRing[slot] {
-                        vertices.withUnsafeBytes { raw in
-                            if let base = raw.baseAddress { memcpy(buffer.contents(), base, byteLength) }
-                        }
-                        encoder.setVertexBuffer(buffer, offset: 0, index: 0)
-                    }
-                }
-                withUnsafeBytes(of: &uniforms) { raw in
-                    if let base = raw.baseAddress {
-                        encoder.setVertexBytes(base, length: MemoryLayout<FilmLightUniforms>.stride, index: 1)
-                        encoder.setFragmentBytes(base, length: MemoryLayout<FilmLightUniforms>.stride, index: 1)
-                    }
-                }
-                if winding > 0 {
-                    encoder.setRenderPipelineState(pipeline.windingState)
-                    encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: winding)
-                }
-                encoder.setRenderPipelineState(pipeline.pipelineState)
-                if vertices.count > winding { encoder.drawPrimitives(type: .triangle, vertexStart: winding, vertexCount: vertices.count - winding) }
-            }
+            if !vertices.isEmpty { encode(next, with: encoder, pipeline) }
             encoder.endEncoding()
         }
-        commandBuffer.present(drawable)
+        // Apple's way for a layer that shows with the others: committed, scheduled, then handed to Core Animation's own transaction.
         commandBuffer.commit()
+        let committed = CACurrentMediaTime()
+        commandBuffer.waitUntilScheduled()
+        wait += CACurrentMediaTime() - committed
+        drawable.present()
+        drawn = next
+        waited?(wait)
+    }
+
+    private func encode(_ next: Drawn, with encoder: any MTLRenderCommandEncoder, _ pipeline: FilmLightMetalPipeline) {
+        let vertices = next.vertices, winding = next.winding
+        var uniforms = next.uniforms
+        let byteLength = vertices.count * MemoryLayout<FilmLightVertex>.stride
+        if byteLength <= 4_096 {
+            vertices.withUnsafeBytes { raw in
+                if let base = raw.baseAddress {
+                    encoder.setVertexBytes(base, length: byteLength, index: 0)
+                }
+            }
+        } else {
+            let slot = ringIndex
+            ringIndex = (ringIndex + 1) % vertexRing.count
+            if ringCapacities[slot] < byteLength {
+                let grown = max(byteLength, max(ringCapacities[slot] * 2, 16_384))
+                vertexRing[slot] = pipeline.device.makeBuffer(length: grown, options: .storageModeShared)
+                ringCapacities[slot] = vertexRing[slot] == nil ? 0 : grown
+            }
+            if let buffer = vertexRing[slot] {
+                vertices.withUnsafeBytes { raw in
+                    if let base = raw.baseAddress { memcpy(buffer.contents(), base, byteLength) }
+                }
+                encoder.setVertexBuffer(buffer, offset: 0, index: 0)
+            }
+        }
+        withUnsafeBytes(of: &uniforms) { raw in
+            if let base = raw.baseAddress {
+                encoder.setVertexBytes(base, length: MemoryLayout<FilmLightUniforms>.stride, index: 1)
+                encoder.setFragmentBytes(base, length: MemoryLayout<FilmLightUniforms>.stride, index: 1)
+            }
+        }
+        if winding > 0 {
+            encoder.setRenderPipelineState(pipeline.windingState)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: winding)
+        }
+        encoder.setRenderPipelineState(pipeline.pipelineState)
+        if vertices.count > winding { encoder.drawPrimitives(type: .triangle, vertexStart: winding, vertexCount: vertices.count - winding) }
     }
 
     private func renderFallback(solid legs: [[CGPoint]], tint: UIColor) {
@@ -335,39 +374,4 @@ final class FilmLightView: UIView {
         fallbackShape.path = path
         CATransaction.commit()
     }
-}
-
-struct FilmLightRun {
-    var bright: [[CGPoint]]
-    var faint: [[CGPoint]]
-    var head: CGPoint?
-    var light: Double
-    var size = 1.0
-    var isCometWake = false
-}
-
-struct FilmLightDots {
-    var solid: [CGPoint] = []
-    var fading: [CGPoint] = []
-    var fadingOpacity = 0.0
-
-    mutating func add(_ point: CGPoint, opacity: Double) {
-        if opacity >= 0.999 {
-            solid.append(point)
-        } else {
-            fading.append(point)
-            fadingOpacity = max(fadingOpacity, opacity)
-        }
-    }
-}
-
-struct FilmFoot {
-    var point: CGPoint
-    var strength: Double
-}
-
-struct FilmLightRing {
-    var center: CGPoint
-    var radius: Double
-    var opacity: Double
 }

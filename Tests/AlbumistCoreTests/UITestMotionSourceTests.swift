@@ -43,7 +43,9 @@ struct UITestMotionSourceTests {
         // But the passport's moment (E30-109) opens and closes without the system's slide, for everybody: it has a way in of its own.
         // And the film from the start page's photo (A204): its album comes and goes with the page (`TravelBookStage`).
         // And the globe and the passport out of the start page's tiles (A197): the page brings its own way (`TileOpening`).
-        #expect(users == ["App/Albumist/App/AlbumistApp.swift", "App/Albumist/Platform/UITestSwitches.swift",
+        // And the journey seen again from the settings (A195): it fades by itself, and one that runs by itself stands still in UI runs.
+        #expect(users == ["App/Albumist/App/AlbumistApp.swift", "App/Albumist/Model/TimeJourneyShow.swift",
+                          "App/Albumist/Platform/UITestSwitches.swift", "App/Albumist/Views/Journey/JourneyPlaces.swift",
                           "App/Albumist/Views/Start/PassportMomentGate.swift", "App/Albumist/Views/Start/Stage/TravelStageFlight.swift",
                           "App/Albumist/Views/Start/Tile/TileStill.swift"], "\(users)")
     }

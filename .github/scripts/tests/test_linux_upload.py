@@ -345,7 +345,8 @@ class Apple:
 
     def GET_apps(self, path, parameters, body):
         if path == "apps/app/buildUploads":
-            return {"data": [{"id": version, "attributes": {"cfBundleVersion": version, "state": {"state": state}}}
+            return {"data": [{"id": version, "attributes": {"cfBundleVersion": version, "state": {"state": state, "errors": [
+                {"code": "90626", "description": f"Invalid Siri Support ({PERSON}, {TEAM})"}] if state == "FAILED" else None}}}
                              for version, state in self.uploads]}
         return {"data": [{"id": "app", "attributes": {"bundleId": linux.BUNDLE}},
                          {"id": "other", "attributes": {"bundleId": linux.BUNDLE + ".more"}}]}
@@ -515,6 +516,16 @@ class AppleTests(Folder):
                 found, out = self.run_it("check")
                 self.assertEqual(found, code)
                 self.assertIn(words, out)
+
+    def test_check_says_what_became_of_the_last_uploads(self):
+        # 24.12.2026: build 123 was sent, its job was green, and Apple never listed it.
+        self.apple.uploads = [("121", "FAILED"), ("120", "COMPLETE"), ("119", "COMPLETE"), ("118", "FAILED"), ("117", "COMPLETE"), ("116", "FAILED")]
+        code, out = self.run_it("check")
+        self.assertEqual((code, self.writes()), (0, []))
+        self.assertIn("- upload of build 121: FAILED\n- Apple, errors: 90626: Invalid Siri Support (<name>, <team>)\n"
+                      "- upload of build 120: COMPLETE\n", out)
+        self.assertIn("build 117", out)
+        self.assertNotIn("build 116", out)
 
     def test_a_missing_secret_is_said(self):
         for name, words in (("KEY_ID", "gives no KEY_ID"), ("ISSUER_ID", "gives no ISSUER_ID"), ("APPLE_TEAM_ID", "gives no APPLE_TEAM_ID"),

@@ -1867,7 +1867,7 @@ signiert und hochgeladen hat? `testflight.yml` ist davon unberührt. Alles start
 
 | `step` | Was passiert |
 |---|---|
-| `check` | liest nur: Zertifikate, neuester Build und seine Rechte, ist `DISTRIBUTION_KEY` da; dazu jede Probe, die schon bei Apple ist, mit Empfängerkreis und Vergleich |
+| `check` | liest nur: Zertifikate, neuester Build und seine Rechte, ist `DISTRIBUTION_KEY` da; dazu jede Probe, die schon bei Apple ist, mit Empfängerkreis und Vergleich, und was aus den letzten fünf Uploads wurde, mit Apples Grund (ein abgelehnter Build taucht sonst nirgends auf) |
 | `certificate` | ein Verteilungszertifikat für unseren eigenen Schlüssel und ein Profil dazu; was da ist, wird genommen, nie widerrufen. Liegt ein anderer Schlüssel als beim ersten Mal da, stoppt es, statt ein zweites anzulegen |
 | `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach und vergleicht mit dem, was Apple im neuesten Build aus Xcode gelesen hat: Rechte, Mindest-iOS, SDK, Symbole; dazu das festgelegte Xcode. Lädt nichts hoch |
 | `upload` | dasselbe, lädt danach hoch, wartet auf Apples Urteil und vergleicht, was Apple in beiden Builds liest |

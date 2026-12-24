@@ -32,8 +32,28 @@
   P1-07, selten).
 - Ortsnamen über `CLGeocoder` sind von Apple begrenzt (Drosselung, gelegentliche Fehler);
   Länder und Regionen kommen immer aus der Offline-Karte. Ein Lauf in der App fragt höchstens
-  40 Ortsnamen pro Minute und wartet nie darauf; was fehlt, kommt mit einem späteren Lauf
-  (frühestens nach einer Stunde) oder der nächtlichen Verfeinerung.
+  40 Ortsnamen pro Minute und wartet nie darauf, das Zuhause zuerst. Was fehlt, fragt Albumist seit
+  23.12.2026 (Befund Z508, A207) danach von selbst weiter, solange die App offen ist (`TownCatchUp`):
+  höchstens 40 Felder von 5 km pro Minute, 400 Orte brauchen also rund 10 Minuten (gemessen im Test mit
+  10.000 Fotos). Pause, ein neuer Lauf, die App im Hintergrund, Hitze, Stromsparmodus, schwacher Akku,
+  der Schalter „Orte online genauer bestimmen“ und kein Netz halten es an; nach einer Ablehnung von Apple
+  wartet es 30 Sekunden, dann jeweils doppelt so lange, höchstens 10 Minuten. Es geht nur bei offener App
+  weiter, sonst mit der nächtlichen Verfeinerung oder beim nächsten Öffnen.
+- Die Vorschläge bekommen die neuen Städtenamen gebündelt, höchstens alle 3 Minuten und einmal am Ende, nie
+  während eine Vorschlagsseite oder Vorschau offen ist oder ein Album entsteht. Bis dahin steht dort noch die Region.
+  Schon angelegte Alben behalten ihren Namen. Der Name einer Antwort auf „Bist du hier öfter?“ bleibt, wie er bei der
+  Antwort war; ein gewähltes oder früheres Zuhause bekommt seine Stadt nachträglich.
+- Bekommt ein Ort statt der Region seine Stadt, geht mit, was der Nutzer dazu entschieden hat, wenn mindestens 9 von 10 Fotos
+  dieselben sind (`DecidedPlaces`, 23.12.2026). Zerfällt „Hessen“ in zwei Städte, sind beide neue, offene Vorschläge; war
+  „Hessen“ ausgewählt, bleibt es mit seinen Fotos ausgewählt. Hat Albumist für „Hessen“ schon ein Album angelegt, bleibt das
+  Album, wie es ist, und „Fulda“ wird als eigener Vorschlag angeboten (seit E30-116 so, Prüfung vom 23.12.2026, K5).
+  Was der Nutzer antippt oder zurücknimmt, während die neuen Vorschläge entstehen, geht ebenso mit (`RenamedPlaces`, 24.12.2026).
+  Grenzen: Wählt er „Hessen“ genau in den Sekunden aus, in denen es in zwei Städte zerfällt, sieht er danach die beiden offen.
+  Kommen neue Fotos und Städte mit demselben Lauf, wächst ein ausgewählter Ort um die neuen Fotos wie jeder andere.
+- Liegt ein gewähltes Zuhause zwischen zwei Städten, heißt es nachträglich nach der, deren Name zuerst kommt, und wird danach
+  nicht mehr umbenannt (K1). Ändern lässt es sich unter „Dein Zuhause“.
+- „Dein Zuhause“ und die Wahl eines Ortes fragen beim Öffnen nur das Feld mit den meisten Fotos um den Ort, die Wahl für
+  höchstens 10 Orte. Läuft gerade eine Analyse, steht dort bis zu deren Ende die Region.
 - Albumists Zähler dieser Ortsabfragen (`RequestLog`, 40 pro Minute) liegt nur im Speicher:
   Wird die App beendet und innerhalb einer Minute wieder gestartet, kennt er die Abfragen davor
   nicht, und in dieser Minute können bis zu 80 an Apple gehen. Lehnt Apple dann ab, hört ein

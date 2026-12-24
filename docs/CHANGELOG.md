@@ -11,6 +11,12 @@
   erscheint wie bisher sofort und beginnt dann sanft zu leuchten, ohne Sprung. Schrift auf einem Foto bleibt gleich gut lesbar:
   Der Schleier darunter wird mit dem Licht dunkler. Im Stromsparmodus und wenn das iPhone heiß wird, zeigt die App alle Fotos wie
   bisher, mit „Kontrast erhöhen“ die unter Schrift. Kein Schalter. Fotos bleiben unverändert; der Film folgt später.
+- 23.12. Städtenamen kommen schneller (A207, Befund Z508): Die Analyse fragt zuerst nach der Stadt deines Zuhauses, dann nach
+  Orten, die noch gar keine Stadt haben. Was danach fehlt, holt Albumist leise nach, solange die App offen ist, statt nach
+  einer Stunde oder über Nacht: 400 Orte in rund 10 Minuten. „Dein Zuhause“ fragt beim Öffnen sofort und zeigt so lange „Name der
+  Stadt kommt gleich“; auch ein selbst gewähltes Zuhause bekommt seinen Stadtnamen nachträglich. Der Diagnosebericht sagt, wie
+  viele Orte auf welchem Weg gefragt wurden und seit wann keiner mehr offen ist. Wird aus „Hessen“ dabei „Fulda“, bleiben „Nicht
+  jetzt“, die Auswahl, dein eigener Name und herausgenommene Fotos bei denselben Fotos.
 - 23.12. Die große Reisekarte ist ruhiger (A202, E30-137, Fuchs: „Aktuell kämpfen zwei massive reinweiße Pillen … auf demselben
   Foto um Aufmerksamkeit“): Eine Reise ohne Film hat keinen Knopf „Reise ansehen“ mehr, das ganze Foto öffnet sie, und ein kleiner
   Pfeil aus Glas zeigt es. „Film abspielen“ bleibt. „Neueste Reise“ steht ohne weiße Fläche in der kleinen Zeile über dem Ort,

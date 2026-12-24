@@ -9,13 +9,14 @@ import AlbumistCore
 public enum HeldSuggestions {
     /// `held` with the suggestions of `before` that the user chose and that `new` would change
     /// or drop. A suggestion held already keeps the version it was chosen in.
+    /// `onlyTowns`: only the names of the towns came (Z508). With the same photos a suggestion takes the better name.
     public static func adding(_ before: [AlbumProposal], to held: [AlbumProposal], decisions: [AlbumistID: ProposalDecision],
-                              new: Suggestions) -> [AlbumProposal] {
+                              new: Suggestions, onlyTowns: Bool = false) -> [AlbumProposal] {
         var result = held
         var heldIDs = Set(held.map(\.id))
         let newByID = Dictionary((new.open + new.dismissed).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         for p in before where decisions[p.id]?.isAccepted == true && !heldIDs.contains(p.id)
-            && !(newByID[p.id].map { same($0, p) } ?? false) {
+            && !(newByID[p.id].map { onlyTowns ? $0.assetIDs == p.assetIDs : same($0, p) } ?? false) {
             result.append(p)
             heldIDs.insert(p.id)
         }

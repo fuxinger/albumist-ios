@@ -6534,6 +6534,16 @@
         }
       }
     },
+    "Name der Stadt kommt gleich" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The name of the town is on its way"
+          }
+        }
+      }
+    },
     "Name des neuen Albums" : {
       "localizations" : {
         "en" : {

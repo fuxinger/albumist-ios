@@ -67,6 +67,8 @@ Idempotenzschlüssel (Plan-ID + Index + Inhalts-Hash).
   Ebenso bleibt, für welchen Ort Albumist ein Album angelegt hat (`user.placeAlbums`, A178: Kennung,
   Name und Stufe des Orts, nur zu aufgezeichneten Alben): Danach führt nur derselbe Ort das Album
   weiter, auch wenn die Fotos den Ort nach „Analyse neu aufbauen“ nicht mehr nennen.
+  Und bei welchen Fotos eine Entscheidung zu einem Ort steht (`user.decidedPlaces`, Z508, nur zu Orts-Vorschlägen, zu denen
+  der Nutzer etwas entschieden hat): Heißt derselbe Ort später nach seiner Stadt, geht die Entscheidung mit (`DecidedPlaces`).
 - v7: `plan_wanted`: was die Vorschläge eines Plans je Album wollen (Prüfung P2-09), eine Zeile je
   Plan, geschrieben nur wenn es sich ändert. Im Plankopf wurde es mit jedem Schritt neu geschrieben
   (100.000 Fotos in 200 Alben: 165 s statt unter 20 s). Ältere Pläne behalten es im Kopf, bis sie

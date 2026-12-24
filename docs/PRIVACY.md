@@ -44,7 +44,8 @@ Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
 (Album- und Foto-Kennungen, Albumtitel), dazu die Regionen, aus denen die Fotos stammen
 (`user.regionKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
 (`user.heldSuggestions`), die Namen der Orte, für die Albumist ein Album angelegt hat
-(`user.placeAlbums`), die Titel im Hinweis nach einem Wechsel des Zuhauses
+(`user.placeAlbums`), die Foto-Kennungen der Orts-Vorschläge, zu denen du etwas entschieden hast
+(`user.decidedPlaces`), die Titel im Hinweis nach einem Wechsel des Zuhauses
 (`user.homeChangeNotice`) und deine Antworten „Stimmt“ im Selbsttest (Kennungen der Reisen und der Fotos
 mit Datum in der Zukunft, `user.selfCheckConfirmed`). Die Datei selbst ist nur komprimiert, nicht eigens verschlüsselt:
 geschützt ist sie wie das Backup (verschlüsselt in iCloud-Backups und verschlüsselten
@@ -54,7 +55,7 @@ hier öfter?“ beantwortet hast (mit deiner Antwort, dem Namen und deiner eigen
 sie kämen diese Antworten nach einer Wiederherstellung nicht zurück. Sonst kein erkannter Text,
 keine Analyseergebnisse (Orte und Koordinaten der einzelnen Fotos, Bildinhalte), keine Bilder. Sie verlässt das Gerät nur mit dem Backup des Nutzers.
 Die Foto-Kennungen darin (Reise-Kennungen `user.tripIdentities`, gewählte Vorschläge
-`user.heldSuggestions`, „Stimmt“ im Selbsttest `user.selfCheckConfirmed`) schließen bei „Ausgewählte Fotos“ auch die gerade nicht freigegebenen
+`user.heldSuggestions`, entschiedene Orte `user.decidedPlaces`, „Stimmt“ im Selbsttest `user.selfCheckConfirmed`) schließen bei „Ausgewählte Fotos“ auch die gerade nicht freigegebenen
 Fotos ein, bis Albumist wieder alle Fotos sieht.
 
 Was die Kopie beim Start zurückbringen soll, aber (noch) nicht in die Datenbank kam, etwa bei vollem
@@ -200,7 +201,9 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
 - **Apple-Geocoder**: Für Ortsnamen werden einzelne Aufnahmeorte als Koordinaten
   (genau, wie sie im Foto stehen, keine Fotos) und die Sprache der Ortsnamen (`preferredLocale`, die Sprache
   der Albumnamen) an Apples Kartendienst gesendet; wie bei jedem Internetdienst sieht Apple dabei
-  die IP-Adresse des Geräts. Von Anfang an eingeschaltet, ohne Frage beim ersten Start (Entscheidung Fuchs
+  die IP-Adresse des Geräts. Gefragt wird je Gegend einmal: während der Analyse, danach bei geöffneter App weiter, bis jede
+  Stadt bekannt ist, beim Öffnen von „Dein Zuhause“ und nachts beim Laden (seit 23.12.2026, Z508; dieselben Angaben wie
+  vorher, nur früher). Von Anfang an eingeschaltet, ohne Frage beim ersten Start (Entscheidung Fuchs
   21.12.2026, E30-98; ersetzt die Wahl vom 1.12.2026, E30-20): Die Zugriffs-Seite des Onboardings sagt es
   vor „Weiter“ und damit vor der ersten Analyse, und wo es sich ausschalten lässt. Der Schalter „Orte online
   genauer bestimmen“ steht in den Einstellungen unter „Datenschutz“. Wer ihn ausgeschaltet oder früher „Nur

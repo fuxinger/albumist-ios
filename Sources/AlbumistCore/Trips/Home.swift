@@ -146,6 +146,23 @@ public struct HomeSettings: Hashable, Sendable, Codable {
         (currentMode == .confirmed ? [confirmed].compactMap { $0 } : []) + former.map(\.place)
     }
 
+    /// The homes the user chose, current and former, that are still called by their region or not at all: chosen before
+    /// Albumist knew the town there.
+    public var placesWithoutTown: [HomePlace] { chosenPlaces.filter { HomeName($0.components).town == nil } }
+
+    /// These settings with the towns now known for homes that had none (Z508): only what a home is called, never where it is,
+    /// since when, or a town it already has. `components`: what the photos around a place say.
+    public func namingHomes(_ components: (HomePlace) -> PlaceComponents?) -> HomeSettings {
+        func named(_ place: HomePlace) -> HomePlace {
+            guard HomeName(place.components).town == nil, let known = components(place), HomeName(known).town != nil else { return place }
+            return HomePlace(id: place.id, center: place.center, components: known)
+        }
+        var copy = self
+        copy.confirmed = confirmed.map(named)
+        for index in copy.former.indices { copy.former[index].place = named(copy.former[index].place) }
+        return copy
+    }
+
     /// Some dates are left to the detection.
     public var usesDetection: Bool { currentMode == .automatic || (currentMode == .confirmed && confirmedFrom != nil) }
 
@@ -393,11 +410,18 @@ public struct HomeName: Hashable, Sendable {
     /// (`DerivedLibrary.namedHome` when its task is cancelled).
     public static func components(near center: GeoCoordinate, facts: [AssetFacts], radius: Double = RecurringPlaceAnswers.matchRadiusMeters,
                                   stoppingWhen stop: () -> Bool = { false }) -> PlaceComponents? {
+        components(near: center, photos: facts.lazy.map { ($0.asset.usableLocation, $0.gpsPlace) }, radius: radius, stoppingWhen: stop)
+    }
+
+    /// The same from where photos were taken and the place found there.
+    public static func components(near center: GeoCoordinate, photos: some Sequence<(GeoCoordinate?, PlaceComponents?)>,
+                                  radius: Double = RecurringPlaceAnswers.matchRadiusMeters,
+                                  stoppingWhen stop: () -> Bool = { false }) -> PlaceComponents? {
         var towns: [PlaceKey: (PlaceComponents, Int)] = [:]
         var regions: [PlaceKey: (PlaceComponents, Int)] = [:]
-        for (index, f) in facts.enumerated() {
+        for (index, photo) in photos.enumerated() {
             if index & 4095 == 0, stop() { return nil }
-            guard let place = f.gpsPlace, let c = f.asset.usableLocation, GeoMath.distance(c, center) <= radius else { continue }
+            guard let place = photo.1, let c = photo.0, GeoMath.distance(c, center) <= radius else { continue }
             if let key = place.key(at: .locality) { towns[key, default: (place, 0)].1 += 1 }
             if let key = place.key(at: .administrativeArea) ?? place.key(at: .country) { regions[key, default: (place, 0)].1 += 1 }
         }

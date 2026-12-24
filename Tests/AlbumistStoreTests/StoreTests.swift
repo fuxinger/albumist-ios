@@ -682,4 +682,15 @@ struct StoreTests {
         #expect(try await s.value(Later.self, forKey: "settings", defaults: Later()) == Later(minPhotos: 25, folderPerYear: true))
         #expect(try await s.value(Later.self, forKey: "missing", defaults: Later()) == nil)
     }
+
+    /// Worked out from a value the user changed meanwhile: nothing is written over (Z508).
+    @Test func aValueIsReplacedOnlyWhileItIsTheOneRead() async throws {
+        let store = try AlbumistStore(url: nil)
+        let read = HomeSettings(), chosen = HomeSettings(mode: .none), worked = HomeSettings(mode: .none, changedAt: Date(timeIntervalSince1970: 1))
+        #expect(try await !store.replaceValue(read, with: worked, forKey: "home", defaults: read), "nothing stored")
+        try await store.setValue(read, forKey: "home")
+        #expect(try await store.replaceValue(read, with: chosen, forKey: "home", defaults: read))
+        #expect(try await !store.replaceValue(read, with: worked, forKey: "home", defaults: read))
+        #expect(try await store.value(HomeSettings.self, forKey: "home") == chosen)
+    }
 }

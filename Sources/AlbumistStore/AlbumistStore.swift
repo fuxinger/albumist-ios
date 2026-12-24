@@ -1242,6 +1242,15 @@ public actor AlbumistStore: PlanJournal {
         try db.execute("DELETE FROM settings WHERE key = ?", [.text(key)])
     }
 
+    /// Stores `value` only while the one stored is still `old`, in one step: what the user changed since `old` was read is
+    /// never written over by something worked out from it.
+    @discardableResult
+    public func replaceValue<T: Codable & Equatable>(_ old: T, with value: T, forKey key: String, defaults: T) throws -> Bool {
+        guard try self.value(T.self, forKey: key, defaults: defaults) == old else { return false }
+        try setValue(value, forKey: key)
+        return true
+    }
+
     public func value<T: Decodable>(_ type: T.Type, forKey key: String) throws -> T? {
         try decode(T.self, db.query("SELECT payload FROM settings WHERE key = ?", [.text(key)]).first?["payload"])
     }

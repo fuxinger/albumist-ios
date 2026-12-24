@@ -49,6 +49,9 @@ enum HomeText {
         return String(localized: "Ort ohne Namen")
     }
 
+    /// Beside the region, while its town is asked for (`AppModel.townComes`).
+    static var townComes: Text { Text("Name der Stadt kommt gleich") }
+
     /// The town (or region) alone: "München".
     static func short(_ components: PlaceComponents?) -> String {
         let name = HomeName(components)
@@ -117,6 +120,11 @@ struct HomeSettingsView: View {
         }
         .navigationTitle("Dein Zuhause")
         .navigationBarTitleDisplayMode(.inline)
+        // Only the region is known: its town is asked for now, not with some later run (Z508).
+        .onChange(of: model.homesWithoutTown, initial: true) { _, places in model.askForTownsOfThePage(places) }
+        .onChange(of: model.analysis.isRunning) { _, runs in
+            if !runs { model.askForTownsOfThePage(model.homesWithoutTown) }
+        }
         .toolbar {
             // Stays while editing, so editing can always end; never the only way out of a list with nothing left in it.
             if hasRemovable || editing.isEditing {
@@ -154,7 +162,9 @@ struct HomeSettingsView: View {
             }
             switch model.homeSettings.currentMode {
             case .confirmed:
-                homeRow(title: HomeText.area(model.homeSettings.confirmed?.components), detail: Text("Von dir festgelegt"), symbol: "house.fill")
+                homeRow(title: HomeText.area(model.homeSettings.confirmed?.components),
+                        detail: model.townComes(for: model.homeSettings.confirmed?.components) ? HomeText.townComes : Text("Von dir festgelegt"),
+                        symbol: "house.fill")
                 // The newest photos point somewhere else (moved since): said, never changed by itself.
                 if let detected = model.detectedHomePlace, let chosen = model.homeSettings.confirmed,
                    GeoMath.distance(detected.center, chosen.center) > HomeText.radiusMeters {
@@ -169,7 +179,8 @@ struct HomeSettingsView: View {
                 changeLink(Text("Ändern"))
             case .automatic:
                 if let detected = model.detectedHomePlace {
-                    homeRow(title: HomeText.area(detected.components), detail: detectedDetail, symbol: "house")
+                    homeRow(title: HomeText.area(detected.components),
+                            detail: model.townComes(for: detected.components) ? HomeText.townComes : detectedDetail, symbol: "house")
                     if detected.components != nil {
                         Button {
                             Task { await model.confirmDetectedHome() }
@@ -386,6 +397,9 @@ struct HomePlacePicker: View {
     }
 
     private var candidates: [HomeCandidate] { HomeCandidates.filter(model.homeCandidates ?? [], query: query) }
+    private var regionsOnly: [GeoCoordinate] {
+        (model.homeCandidates ?? []).lazy.filter { $0.name.town == nil }.prefix(10).map(\.center)
+    }
     /// The places are made off the main thread when the screen opens (`AppModel.homeCandidates`):
     /// until then no "Noch keine Orte".
     private var placesMade: Bool { model.homeCandidates != nil }
@@ -435,7 +449,8 @@ struct HomePlacePicker: View {
                         HStack(spacing: Theme.Spacing.m) {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(HomeText.short(candidate.components)).foregroundStyle(.primary)
-                                Text(detail(candidate)).font(.subheadline).foregroundStyle(.noteText)
+                                (model.townComes(for: candidate.components) ? HomeText.townComes : Text(detail(candidate)))
+                                    .font(.subheadline).foregroundStyle(.noteText)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             if proposing == candidate.id {
@@ -453,6 +468,8 @@ struct HomePlacePicker: View {
                 if !candidates.isEmpty { Text("Orte aus deinen Fotos") }
             }
         }
+        // The places with most days that are only regions yet: their busiest towns now, the others follow by themselves (Z508).
+        .onChange(of: regionsOnly, initial: true) { _, places in model.askForTownsOfThePage(places) }
         .searchable(text: $query, prompt: Text("Ort suchen"))
         .navigationTitle(purpose == .current ? Text("Zuhause wählen") : Text("Ort wählen"))
         .navigationBarTitleDisplayMode(.inline)

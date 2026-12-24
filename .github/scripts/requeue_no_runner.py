@@ -139,9 +139,9 @@ class Watched(NamedTuple):
 TESTFLIGHT_UI_GATE = "UI gate (every group of the gate green for this app and its test code)"
 TESTFLIGHT_TAG = "Tag the TestFlight build"
 # Z562 (24.12.2026): red when no Mac uploaded the build although every gate is green (testflight.yml, `uploaded`). It only
-# reads how the two requests ended. GitHub does not call a job it gave no runner "cancelled" in `needs`, so this job is red
-# beside two lost requests too (51573017605), and its red kept them from their restart for 15 minutes. Alone it restarts
-# nothing: no job went without a runner then.
+# reads how the two requests ended. GitHub calls a job it gave no runner "abandoned" in `needs`, not "cancelled", so this job was red
+# beside two lost requests (51573017605), and its red kept them from their restart for 15 minutes. Its rule knows the word
+# now; here it stays as a second net. Alone it restarts nothing: no job went without a runner then.
 UPLOAD_MISSING = "Upload missing (every gate green, no build uploaded)"
 # Z77 (2.12.2026): the errors of that gate (ui_evidence.gate, --ui-red) that name only what jobs without a runner left
 # without a result; every other error (a red of a group for this app and test code, an entry of

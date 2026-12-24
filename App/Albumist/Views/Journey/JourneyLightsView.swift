@@ -11,15 +11,15 @@ struct JourneyLightsView: View {
     var body: some View {
         let moment = show.moment, lights = show.lights, room = layout.room, still = show.isStill, strong = contrast == .increased
         let head = moment.clock.flatMap { clock in lights.years.map { clock.flight.year(at: clock.position) - Double($0.lowerBound) } }
+        let count = lights.years?.count ?? 1, headX = head.map { room.x(of: $0, count: count) } ?? room.inset
         Canvas { context, _ in
             let now = JourneyLights.Moment(seconds: moment.seconds, show: moment.show, head: head, opening: moment.opening, still: still)
             let dots = lights.dots(at: now, in: room)
             let gold = context.resolve(Self.gold), cool = context.resolve(Self.cool)
-            let count = lights.years?.count ?? 1
             context.blendMode = .plusLighter
             // The line comes with the lights.
             let line = moment.clock == nil ? 0 : JourneyFlight.step(0.5, 1.5, moment.show)
-            let headX = head.map { room.x(of: $0, count: count) } ?? room.inset, end = room.width - room.inset
+            let end = room.width - room.inset
             if line > 0 {
                 stroke(&context, (moment.opening > 0 ? headX : room.inset, end), in: room, width: strong ? 3 : 1.5,
                        color: Color(red: 214 / 255, green: 226 / 255, blue: 250 / 255).opacity((strong ? 0.8 : 0.3) * line))
@@ -41,6 +41,13 @@ struct JourneyLightsView: View {
             context.fill(Path(ellipseIn: CGRect(x: headX - 5, y: y - 5, width: 10, height: 10)), with: .color(.white))
         }
         .frame(width: layout.width, height: layout.height)
+        .overlay {
+            if head != nil, moment.opening > 0 {
+                BrightPoint(color: Self.spark, size: 10)
+                    .position(x: headX, y: room.y(at: headX))
+                    .opacity(moment.opening)
+            }
+        }
         .opacity(moment.landing.words)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -56,6 +63,7 @@ struct JourneyLightsView: View {
         context.stroke(path, with: .color(color), style: StrokeStyle(lineWidth: width, lineCap: .round))
     }
 
+    private static let spark = Color(red: 1, green: 240 / 255, blue: 208 / 255)
     private static let gold = glow(UIColor(red: 1, green: 196 / 255, blue: 104 / 255, alpha: 1),
                                    core: UIColor(red: 1, green: 240 / 255, blue: 208 / 255, alpha: 1))
     private static let cool = glow(UIColor(red: 150 / 255, green: 176 / 255, blue: 220 / 255, alpha: 1),

@@ -124,13 +124,14 @@ extension PhotoPlace {
         case .photoView, .lifted: .photoView
         case .pageCover, .cover, .underWords: .cover
         case .thumbnail, .covered: .thumbnail
+        case .journey: .journey
         }
     }
 
     /// How long a photo stays on screen before its light is asked for: in lists and grids until the scrolling rests on it.
     var rest: Duration {
         switch self {
-        case .photoView, .lifted: .zero
+        case .photoView, .lifted, .journey: .zero
         case .pageCover, .cover, .underWords, .thumbnail, .covered: .milliseconds(300)
         }
     }

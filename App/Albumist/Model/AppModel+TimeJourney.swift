@@ -10,11 +10,11 @@ import AlbumistEngine
 final class TimeJourneyStore {
     /// The tests put one of their own here.
     static var shared = TimeJourneyStore()
-    private static let key = "analysis.timeJourney", lineKey = "analysis.timeJourney.line"
+    private static let key = "analysis.timeJourney", lineKeys = (first: "analysis.timeJourney.line", again: "analysis.timeJourney.line.again")
 
     private(set) var occasion: JourneyOccasion
-    /// The last one in numbers, for the diagnostic report: no photo, no place, no year.
-    private(set) var line: String
+    /// The one of the first analysis and the last one from the settings in numbers, for the diagnostic report: no photo, no place, no year.
+    private(set) var lines: (first: String, again: String)
 
     /// Never in UI runs, whose steps, screenshots and audits it would cover, but where one asks for it.
     let isAllowed: Bool
@@ -25,7 +25,7 @@ final class TimeJourneyStore {
         // A UI test that asks for the journey begins as a fresh installation.
         let kept = UITestSupport.showsJourney ? nil : defaults.string(forKey: Self.key)
         occasion = JourneyOccasion(kept: kept, analysedBefore: !UITestSupport.showsJourney && AnalysisMarker.completedOnce)
-        line = defaults.string(forKey: Self.lineKey) ?? "none"
+        lines = (defaults.string(forKey: Self.lineKeys.first) ?? "none", defaults.string(forKey: Self.lineKeys.again) ?? "none")
         defaults.set(occasion.rawValue, forKey: Self.key)
     }
 
@@ -38,9 +38,15 @@ final class TimeJourneyStore {
         defaults.set(occasion.rawValue, forKey: Self.key)
     }
 
-    func keep(line: String) {
-        self.line = line
-        defaults.set(line, forKey: Self.lineKey)
+    func keep(line: String, of occasion: TimeJourneyShow.Occasion) {
+        switch occasion {
+        case .firstAnalysis:
+            lines.first = line
+            defaults.set(line, forKey: Self.lineKeys.first)
+        case .again:
+            lines.again = line
+            defaults.set(line, forKey: Self.lineKeys.again)
+        }
     }
 }
 
@@ -90,14 +96,16 @@ extension AppModel {
         timeJourney.report(looked: analysisCounts.analyzed)
     }
 
-    private func keepJourneyLine(of show: TimeJourneyShow) {
-        let flight = show.pace.line
-        TimeJourneyStore.shared.keep(line: "\(show.journey.map { "\($0.stops.count) years" } ?? "no years"), \(flight)")
+    /// How it went, for the diagnostic report: also when it was played from the settings, the only way for whoever has analysed before.
+    func keepJourneyLine(of show: TimeJourneyShow) {
+        let years = show.journey.map { "\($0.stops.count) years" } ?? "no years"
+        TimeJourneyStore.shared.keep(line: "\(years)\(show.isStill ? " in place" : ""), \(show.pace.line)", of: show.occasion)
     }
 
     /// For the diagnostic report.
     var journeyLines: [String] {
-        var lines = ["time journey \(TimeJourneyStore.shared.occasion.rawValue), last \(TimeJourneyStore.shared.line)"]
+        let store = TimeJourneyStore.shared
+        var lines = ["time journey \(store.occasion.rawValue), first analysis: \(store.lines.first)", "time journey from the settings: \(store.lines.again)"]
         if let found = journeyReport ?? analysis.lastReport?.journey {
             let began = found.beganAfterSeconds.map { String(format: "%.1f s", $0) } ?? "never"
             lines.append("time journey search: years \(found.years), candidates \(found.candidates), looked at \(found.looked), may be shown \(found.shown), "

@@ -56,8 +56,8 @@ final class BrightCopies {
         guard let answer = await turns.run({ await Self.load(source, wish, way, readsFile) }), !Task.isCancelled else { return nil }
         let milliseconds = Int((ContinuousClock.now - started) / .milliseconds(1))
         guard let picture = remember(answer, source.version, kind, milliseconds) else { return nil }
-        // The photo view's pictures and the lifted one are as large as the screen: only the one on screen, never kept.
-        if kind != .photoView { kept.setObject(picture, forKey: key, cost: picture.bytesInMemory) }
+        // The photo view's pictures, the lifted one and the journey's are as large as the screen: only the one on screen, never kept.
+        if kind.isKept { kept.setObject(picture, forKey: key, cost: picture.bytesInMemory) }
         return covers(picture, wish, shown) ? picture : nil
     }
 

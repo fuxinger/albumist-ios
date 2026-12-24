@@ -12,7 +12,8 @@
   Foto landet auf der ersten Reise der Startseite. Ein Finger hält den Flug an, ein Wisch geht ein Jahr weiter, die Linie springt zu
   einem Jahr; „Im Hintergrund“ geht von Anfang an. Sie zeigt nur Fotos, auf denen das iPhone sicher Landschaft oder Bauwerke und keine
   Menschen erkennt, und lädt nichts aus iCloud. Die Analyse sieht sich dafür diese Fotos zuerst an, das Ergebnis bleibt gleich. Wer
-  schon analysiert hat, findet sie in den Einstellungen unter „Zeitreise ansehen“.
+  schon analysiert hat, findet sie in den Einstellungen unter „Zeitreise ansehen“. Das große Foto jedes Jahres leuchtet in HDR, solange
+  es steht (E30-140), und der goldene Punkt auf der Jahreslinie ist heller als Weiß.
 - 24.12. Einzelne Fotos, an denen die Bilderkennung scheitert, halten die Analyse nicht mehr auf (Z538, gefunden bei der Prüfung von
   A195): Waren nur noch fünf solche Fotos übrig, endete bisher jeder spätere Lauf, als ginge die Bilderkennung nicht, und neue Fotos
   brachten keine Vorschläge mehr. Jetzt prüft Albumist mit einem schon gelesenen Foto, ob es an den Fotos oder an der Erkennung liegt.

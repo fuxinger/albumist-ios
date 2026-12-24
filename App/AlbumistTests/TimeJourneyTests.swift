@@ -196,6 +196,21 @@ struct TimeJourneyTests {
         #expect(show.firstCard == nil)
     }
 
+    /// iOS warns that memory runs low while a photo shines: from then on none does, and the flight goes on. The report's line has what was.
+    @Test func aMemoryWarningTurnsTheLightOff() async {
+        let show = Self.show(.again)
+        show.request.onNews(Self.news(Self.journey()))
+        await Self.play(show, seconds: 12) { $0.shining == 0 }
+        #expect(show.shining == 0)
+        show.shone(0)
+        show.memoryRunsLow()
+        #expect(show.shining == nil)
+        await Self.play(show, seconds: 3)
+        #expect(show.shining == nil && show.moment.clock?.shining != nil, "the next year stands there, in ordinary light")
+        #expect(show.pace.bright == 1 && (show.pace.megabytes ?? 0) > 0)
+        #expect(show.pace.line.hasPrefix("60 pictures a second, 0 of "))
+    }
+
     @Test func thePhotosLookedAtOnlyRise() {
         let show = Self.show()
         show.report(looked: 300)

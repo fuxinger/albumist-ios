@@ -19,6 +19,10 @@ public struct JourneyFlight: Hashable, Sendable {
     static let drift: Double = 0.035
     /// Before the first year.
     static let start: Double = -0.8
+    /// The front photo's own light (HDR) is asked for so long before the photo stands, on the last, slow bit of its way, and takes so
+    /// long to fade again.
+    static let lightAhead: Double = 0.35
+    static let lightFades: Double = 0.4
 
     /// The years with a trip, oldest first.
     public let years: [Int]
@@ -207,6 +211,18 @@ public struct JourneyClock: Hashable, Sendable {
     /// Between the title and the landing a finger moves the show.
     public var answersFinger: Bool { (time >= JourneyFlight.title + 0.5 || jump != nil) && time < flight.end }
     public var isLanding: Bool { time >= flight.end }
+
+    /// The stop whose front photo may show in its own light now, brighter than white (HDR; Fuchs 23.12.2026, E30-140: „Warum nicht
+    /// alles?“): the one that stands there, from shortly before it does until the next year begins. One photo at a time, since the first
+    /// analysis works meanwhile; none before the first year and while a finger's jump goes past others, and the last one is ordinary
+    /// again before it lands: the start page's card is.
+    public var shining: Int? {
+        guard jump == nil, !flight.years.isEmpty else { return nil }
+        let index = flight.nearest(to: position).index, isLast = index == flight.years.count - 1
+        let from = flight.arrival(at: index) - JourneyFlight.lightAhead
+        let until = isLast ? flight.end - JourneyFlight.lightFades : flight.begin(of: index + 1)
+        return time >= from && time < until ? index : nil
+    }
     public var isOver: Bool { time >= flight.total }
     /// The landing, 0…1.
     public var landing: Double { JourneyFlight.clamp((time - flight.end) / JourneyFlight.landing) }

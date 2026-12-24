@@ -587,6 +587,11 @@
 - Bei Hitze oder fast leerem Akku wartet sie auf den nächsten Lauf der ersten Analyse.
 - „Zeitreise ansehen“ stellt sie neu aus dem zusammen, was die Analyse gespeichert hat: Neue oder gelöschte Fotos und ein anderes
   Zuhause ändern sie.
+- In HDR leuchten nur das große Foto des Jahres, solange es steht, und der goldene Punkt auf der Jahreslinie. Die Fotos, die vorbeifliegen,
+  und die vielen kleinen Lichter haben die gewöhnliche Helligkeit. Ohne HDR-Bildschirm, im Stromsparmodus, bei Hitze und nach einer
+  Speicherwarnung von iOS leuchtet nichts; während der ersten Analyse kann das öfter so sein.
+- Ob sie auf einem iPhone 60 Bilder in der Sekunde erreicht, ist nicht gemessen (im Simulator rund 27). Der Diagnosebericht sagt es nach
+  jedem Abspielen (Zeilen „time journey“).
 
 ## Häufige Orte
 

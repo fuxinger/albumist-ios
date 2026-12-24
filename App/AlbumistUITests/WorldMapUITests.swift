@@ -2,7 +2,7 @@ import XCTest
 import UIKit
 
 /// The map for laypeople on the analysed demo library, as the App Store build has it (A43, Fuchs
-/// approved the draft "Deine Welt" on 29.11.2026): the start page's tile "Karte" opens the
+/// approved the draft "Deine Welt" on 29.11.2026): the start page's tile "Weltkugel" opens the
 /// map with one tap, every pin answers a tap, a trip opens with one main button, and "Alle Länder
 /// als Liste" in the sheet leads to the passport with its list of countries. No launch
 /// argument: the map is in every build now, the measuring page of wave 0 is gone.

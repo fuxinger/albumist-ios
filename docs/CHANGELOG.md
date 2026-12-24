@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 23.12. Aufgeräumt (A179, Fuchs: „Passt“ zur Liste): Teile, die nichts mehr benutzte, sind weg, darunter die alte Vorstufe von
+  „Reise abspielen“, die alte Länderzählung neben der neuen, Reste im Film und 53 Texte. An der App ändert sich nichts. Die
+  Regeln der alten Länderzählung prüfen die Tests jetzt an der Zählung, die die App benutzt.
 - 23.12. Die große Reisekarte ist ruhiger (A202, E30-137, Fuchs: „Aktuell kämpfen zwei massive reinweiße Pillen … auf demselben
   Foto um Aufmerksamkeit“): Eine Reise ohne Film hat keinen Knopf „Reise ansehen“ mehr, das ganze Foto öffnet sie, und ein kleiner
   Pfeil aus Glas zeigt es. „Film abspielen“ bleibt. „Neueste Reise“ steht ohne weiße Fläche in der kleinen Zeile über dem Ort,
@@ -775,14 +778,12 @@
   von zu Hause“ statt „1354“ neben „82 von 1.176“ (Übersicht, Prüfbericht, Vorschläge und ihre
   Begründungen, Mediathek, Belege, Suche, Länder, Reise-Werkstatt, Siri). „1 Foto“ bleibt Einzahl;
   die Suche sagt auf Englisch „1 result“ statt „1 results“.
-<!-- rename:keep-begin: the rename names the old spelling -->
 - 20.11.: Arbeitsname Sortly → Albumist auch im Code: Paket und Module (`AlbumistKit`, `AlbumistCore` …), Ordner
   `App/Albumist*`, Xcode-Ziele und Schemata, Typ- und Testnamen, Start-Schalter der UI-Tests, Skripte und
   Dokumente (`tools/rename_albumist.py --apply`). Sichtbarer Name und Bundle-IDs waren schon richtig. Die Datenbank
   zieht beim ersten Start einmal von `sortly.sqlite` nach `albumist.sqlite` um (mit `-wal`/`-shm`, Rückweg bei
   einem Fehler); die gespeicherten Schlüssel der Albumist-Alben (`addedBySortly`, `createdBySortly`) bleiben.
   Der Name des Repositorys und die Adresse der Webseite folgen nach der Umbenennung auf GitHub.
-<!-- rename:keep-end -->
 - 20.11.: Große Mediatheken: Weniger Rechnungen über alle Fotos auf dem Haupt-Strang, wenn ein Bildschirm sie
   braucht (Fable P4-09). Die Fotodaten nach Kennung (Foto-Ansicht, Treffer der Suche) entstehen beim Auffrischen der
   Übersicht abseits des Haupt-Strangs und kommen mit den Fotodaten; sie sind keine zweite Kopie aller Fotodaten

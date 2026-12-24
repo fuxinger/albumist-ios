@@ -58,18 +58,6 @@ struct FilmRequest: Identifiable {
         get { journeyDraft.pairs }
         set { journeyDraft.pairs = newValue }
     }
-    var seconds: [Int: AssetID] {
-        get { journeyDraft.seconds }
-        set { journeyDraft.seconds = newValue }
-    }
-    var coldOpenPhoto: AssetID? {
-        get { journeyDraft.coldOpenPhoto }
-        set { journeyDraft.coldOpenPhoto = newValue }
-    }
-    var solarAnchors: [FilmSolar.Anchor] {
-        get { journeyDraft.solarAnchors }
-        set { journeyDraft.solarAnchors = newValue }
-    }
     var opening: FilmOpening {
         get { journeyDraft.opening }
         set { journeyDraft.opening = newValue }
@@ -175,20 +163,6 @@ struct FilmRequest: Identifiable {
     private func gap(from: Int, to: Int) -> Int? {
         guard days.indices.contains(from), days.indices.contains(to), let first = days[from], let last = days[to] else { return nil }
         return last - first
-    }
-
-    init(trip: MapTrip, film: TripFilm, photos: TripPhotos, free: FreeFilm?) {
-        self.free = free
-        tripID = trip.id
-        title = trip.title
-        when = WorldMapText.when(trip.geometry)
-        facts = FilmFacts(trip: trip, film: film)
-        stops = TripFlight.stops(of: film, geometry: trip.geometry)
-        home = trip.home?.coordinate
-        captions = FilmTexts.captions(trip, film)
-        days = film.stations.map { $0.dayNumber(in: trip.geometry) }
-        self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }
-        profile = .today
     }
 
     init(tripID: AlbumistID?, title: String, when: String, facts: FilmFacts, stops: [TripFlight.Stop], home: GeoCoordinate?,

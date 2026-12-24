@@ -14,8 +14,7 @@ import AlbumistCore
 /// - The film plays for trips with at least `minimumFilmStations` different stations (stations
 ///   that lie at least the radius from every earlier one). One station: a photo story.
 /// - The film itself is `TripFlight` ("Durch deine Augen", 2.12.2026): it flies from station to
-///   station on Apple's 3D map. `timeline` and `frame(at:)` are the first film's plan, kept for the
-///   sheet's numbers and the tests until the clean-up after 1.0.
+///   station on Apple's 3D map.
 public struct TripFilm: Hashable, Sendable {
     /// The largest station radius: places this far apart are always two stations.
     public static let stationRadiusMeters = 25_000.0
@@ -39,20 +38,6 @@ public struct TripFilm: Hashable, Sendable {
     public static let radiusStep = 1.4
     public static let largestStationRadiusMeters = 250_000.0
 
-    // Timing (seconds). The camera flies in, then for each station the line is drawn to it and
-    // its photos show; a long trip is shortened alike towards `maximumSeconds`, but no leg below
-    // `shortestScaledLegSeconds` and no photo below `shortestScaledHoldSeconds`: a calm camera
-    // (Fuchs 26.11.2026) before a short film.
-    public static let flyInSeconds = 1.8
-    public static let shortestLegSeconds = 1.6
-    public static let longestLegSeconds = 3.4
-    /// Seconds of drawing per metre of leg, before clamping.
-    public static let legSecondsPerMeter = 1.2 / 100_000
-    public static let holdSeconds = 3.6
-    public static let maximumSeconds = 60.0
-    public static let shortestScaledLegSeconds = 1.5
-    public static let shortestScaledHoldSeconds = 2.5
-
     /// What the trip's main button does.
     public enum Kind: Hashable, Sendable {
         /// At least two stations: "Reise abspielen".
@@ -68,16 +53,6 @@ public struct TripFilm: Hashable, Sendable {
     /// Where the still camera looks and how wide its view is.
     public var center: GeoCoordinate
     public var viewWidthMeters: Double
-    /// One per station, in order: when the line starts to that station (the first: when the
-    /// camera has arrived), when the dot arrives, and when its photos are done.
-    public var timeline: [StationTimes]
-    public var duration: Double
-
-    public struct StationTimes: Hashable, Sendable {
-        public var legStart: Double
-        public var arrival: Double
-        public var end: Double
-    }
 
     public init(geometry: TripGeometry) {
         var radius = Self.stationRadius(of: geometry)
@@ -94,7 +69,6 @@ public struct TripFilm: Hashable, Sendable {
         self.center = center
         let spread = coordinates.reduce(0) { max($0, GeoMath.distance(center, $1)) }
         viewWidthMeters = max(Self.minimumViewMeters, 2 * spread * Self.viewMargin)
-        (timeline, duration) = Self.timeline(of: stations)
     }
 
     // MARK: Stations
@@ -199,50 +173,6 @@ public struct TripFilm: Hashable, Sendable {
     static func kind(of stations: [TripFilmStation], radius: Double = stationRadiusMeters) -> Kind {
         differentStations(stations, radius: radius) >= minimumFilmStations ? .film : .photoStory
     }
-
-    // MARK: Time
-
-    static func timeline(of stations: [TripFilmStation]) -> ([StationTimes], Double) {
-        var wanted: [(leg: Double, hold: Double)] = []
-        for (i, station) in stations.enumerated() {
-            var leg = 0.0
-            if i > 0 {
-                let meters = GeoMath.distance(stations[i - 1].coordinate, station.coordinate)
-                leg = min(longestLegSeconds, max(shortestLegSeconds, meters * legSecondsPerMeter))
-            }
-            wanted.append((leg, holdSeconds))
-        }
-        let total = flyInSeconds + wanted.reduce(0) { $0 + $1.leg + $1.hold }
-        let scale = total > maximumSeconds ? (maximumSeconds - flyInSeconds) / (total - flyInSeconds) : 1
-        var clock = flyInSeconds
-        var times: [StationTimes] = []
-        for part in wanted {
-            let legStart = clock
-            clock += part.leg > 0 ? max(part.leg * scale, min(part.leg, shortestScaledLegSeconds)) : 0
-            let arrival = clock
-            clock += max(part.hold * scale, min(part.hold, shortestScaledHoldSeconds))
-            times.append(StationTimes(legStart: legStart, arrival: arrival, end: clock))
-        }
-        return (times, stations.isEmpty ? 0 : clock)
-    }
-
-    /// What shows at `time` (clamped to the film).
-    public func frame(at time: Double) -> TripFilmFrame {
-        let t = min(max(time, 0), duration)
-        guard !timeline.isEmpty else { return TripFilmFrame(phase: .finished, reachedStations: 0) }
-        if t < Self.flyInSeconds { return TripFilmFrame(phase: .flyingIn(progress: t / Self.flyInSeconds), reachedStations: 0) }
-        for (i, times) in timeline.enumerated() {
-            if t < times.arrival {
-                let length = times.arrival - times.legStart
-                return TripFilmFrame(phase: .travelling(toStation: i, progress: length > 0 ? (t - times.legStart) / length : 1), reachedStations: i)
-            }
-            if t < times.end {
-                let length = times.end - times.arrival
-                return TripFilmFrame(phase: .atStation(i, progress: length > 0 ? (t - times.arrival) / length : 1), reachedStations: i + 1)
-            }
-        }
-        return TripFilmFrame(phase: .finished, reachedStations: timeline.count)
-    }
 }
 
 /// One stop of the film: places close together, with all their photos.
@@ -262,20 +192,4 @@ public struct TripFilmStation: Hashable, Sendable {
     public func dayNumber(in geometry: TripGeometry) -> Int? {
         firstDay.map { geometry.firstDay.days(to: $0) + 1 }.flatMap { $0 >= 1 ? $0 : nil }
     }
-}
-
-public struct TripFilmFrame: Hashable, Sendable {
-    public enum Phase: Hashable, Sendable {
-        case flyingIn(progress: Double)
-        /// The line grows from the station before to this one.
-        case travelling(toStation: Int, progress: Double)
-        /// The dot is at the station; its photos show.
-        case atStation(Int, progress: Double)
-        /// The end card.
-        case finished
-    }
-
-    public var phase: Phase
-    /// Stations the dot has reached (their dots and lines are drawn in full).
-    public var reachedStations: Int
 }

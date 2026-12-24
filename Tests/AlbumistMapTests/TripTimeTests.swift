@@ -134,7 +134,13 @@ struct TripTimeTests {
             FilmJourneyTests.facts("p\($0)", 6, at: $1.0, day: $1.1, trip: geometry.id, screenshots: $0 == 4)
         }, choices: 3)
         #expect(named.map(\.mainPlaceIndex) == [0, 1, 2, 3])
-        // The sample trip: the page said 14, the film 16.
-        #expect(FilmJourney.countedPlaces(geometry: DemoTrip.iceland().geometry, ownFacts: [], choices: 3).count == 16)
+        // A road trip round Iceland, 17 places in nine days: the page said 14, the film 16.
+        let iceland = PlaybackFixture.geometry([
+            (64.1466, -21.9426, 0), (64.2559, -21.1299, 1), (64.3104, -20.3024, 1), (64.3271, -20.1199, 1), (63.6156, -19.9886, 2),
+            (63.5321, -19.5114, 2), (63.4186, -19.0060, 2), (64.0161, -16.9721, 3), (64.0784, -16.2306, 3), (64.2539, -15.2082, 4),
+            (65.2653, -14.3948, 4), (65.8147, -16.3846, 5), (65.6039, -16.9961, 5), (65.6828, -17.5502, 6), (65.6885, -18.1262, 6),
+            (64.5383, -21.9206, 7), (64.0671, -21.9377, 8),
+        ].map { (PlaybackFixture.at($0.0, $0.1), $0.2) })
+        #expect(FilmJourney.countedPlaces(geometry: iceland, ownFacts: [], choices: 3).count == 16)
     }
 }

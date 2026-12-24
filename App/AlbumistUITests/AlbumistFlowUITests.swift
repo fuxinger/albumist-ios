@@ -1457,7 +1457,7 @@ final class AlbumistFlowUITests: XCTestCase {
                 // "Rückgängig gemacht" is also the section title of a partial undo; on the
                 // first real iPhone nothing was taken back and the test would not have
                 // noticed (15.11.). Everything must be gone.
-                let partial = anything("Nicht alles ließ sich rückgängig machen").exists || anything("teilweise rückgängig").exists
+                let partial = anything("Nicht alles ließ sich rückgängig machen").exists || anything("Teilweise rückgängig gemacht").exists
                 let removedRow = anything("Entfernte Alben und Ordner").exists
                 print(!partial && removedRow ? "UI_STEP_OK undo took back everything" : "UI_STEP_MISSING undo took back everything (partial \(partial), removed row \(removedRow))")
                 XCTAssertFalse(partial, "Undo was only partial")

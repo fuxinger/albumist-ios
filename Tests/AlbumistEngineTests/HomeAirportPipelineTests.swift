@@ -59,8 +59,10 @@ struct HomeAirportPipelineTests {
         // One trip, to Italy: the airport adds neither a trip to Germany nor a town.
         #expect(CountryPhotos.collect(countryCode: "DE", facts: facts).tripCount == 0)
         #expect(CountryPhotos.collect(countryCode: "IT", facts: facts).tripCount == 1)
-        let atlas = TravelAtlas.compute(facts: facts, calendar: Fixture.calendar)
+        let count = TravelCount.make(MapInput(facts: facts, trips: trips).countInput)
+        let atlas = TravelAtlas(count: count)
         #expect(atlas.tripCount == 1 && atlas.trips.map(\.place) == ["Rom"] && atlas.trips.map(\.photoCount) == [20])
         #expect(atlas.favoriteTripCity == "Rom" && atlas.longestTripDays == 5)
+        #expect(count.countryCodes == ["IT"] && count.towns.map(\.name) == ["Rom"])
     }
 }

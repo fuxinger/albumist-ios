@@ -73,22 +73,9 @@ nach jeder Änderung und vor jedem Schritt an Fotos und holt es in eine neue Dat
 Swift 6 mit strikter Prüfung. `AnalysisPipeline`, `PlaceResolutionService` und `AlbumistStore`
 sind Actors; die UI-Schicht ist `@MainActor`.
 
-<!-- rename:keep-begin: tools/rename_albumist.py leaves this section as it is -->
-## Umbenennung des Arbeitsnamens „Sortly“ in Albumist
-Sichtbar heißt die App Albumist (Bundle-ID `app.albumist.ios`); intern tragen Paket, Module,
-Ordner, Targets, Schemata, Typen, Test-Schalter, Skripte und Dokumente noch den Arbeitsnamen
-„Sortly“. `tools/rename_albumist.py` benennt das in einem Schritt um (Tests:
-`.github/scripts/tests/test_rename_albumist.py`):
-
-    python3 tools/rename_albumist.py                          # Plan: Verschiebungen, Ersetzungen je Datei, Ausnahmen
-    python3 tools/rename_albumist.py --apply                  # git mv und Ersetzungen, nur auf sauberem Arbeitsbaum
-    python3 tools/rename_albumist.py --apply --repo-renamed   # erst nach dem Umbenennen des Repositorys
-
-Sortly → Albumist, sortly → albumist, SORTLY → ALBUMIST, auch in längeren Namen (`SortlyID` →
-`AlbumistID`); jede andere Schreibweise hält das Skript an. Danach erzeugt es `docs/CODEMAP.md`
-neu. Ein zweiter Lauf nach dem Commit findet nichts mehr.
-
-Gespeicherte Namen dürfen sich nicht still ändern, sonst verliert ein Update Daten:
+## Gespeicherte Namen mit dem früheren Arbeitsnamen „Sortly“
+Paket, Module, Typen, Skripte und Dokumente heißen seit dem 21.11.2026 Albumist. Nur gespeicherte
+Namen dürfen sich nicht still ändern, sonst verliert ein Update Daten:
 - Datenbankdatei: `DatabaseFile` (Store-Modul) zieht `sortly.sqlite` mit `-wal` und `-shm` einmal
   auf den neuen Namen um, in `AppModel.databaseURL()` bevor die Datenbank öffnet. Gibt es die neue
   Datei schon, bleibt alles, wie es ist; ältere Dateien daneben (etwa nach einem älteren Build, der
@@ -100,24 +87,12 @@ Gespeicherte Namen dürfen sich nicht still ändern, sonst verliert ein Update D
   `Quarantine/<Zeit>-stray/` (verschoben, nicht gelöscht; SQLite spielte es sonst über neuere
   Zeilen; „Neu aufbauen“ behält davon die zwei neuesten, getrennt von den zwei neuesten
   beiseitegelegten Datenbanken), dann
-  zieht die Datenbank um; „Neu aufbauen“ nimmt solche Logs beider Namen mit in die Quarantäne. Bis zur Umbenennung sind beide
-  Namen gleich und nichts zieht um.
+  zieht die Datenbank um; „Neu aufbauen“ nimmt solche Logs beider Namen mit in die Quarantäne.
 - JSON-Schlüssel `addedBySortly` und `createdBySortly` der verwalteten Alben (Datenbank,
-  Sicherungskopie): feste Rohwerte in `ManagedAlbumState.CodingKeys`; nur die Swift-Namen ändern sich.
+  Sicherungskopie): feste Rohwerte in `ManagedAlbumState.CodingKeys`.
 - Alle anderen gespeicherten Namen tragen den alten Namen nicht: UserDefaults-Schlüssel,
   Schlüsselbund-Dienst, Hintergrund-Aufgaben, Mitteilungen, Kauf-ID, Ordner `Albumist` in
   *Application Support*.
 
-Bewusst nicht umbenannt (Liste mit Gründen: `EXCLUSIONS` im Skript, der Plan zeigt jede Stelle):
-der alte Zweig `claude/sortly-app`, die Appetize-Notiz `sortly-ci` (eine neue Notiz hieße eine
-neue Appetize-App mit neuem Testlink), Ordner früherer Prüfungen `sortly-review/`, Sätze über den
-früheren Namen. Die Repository-Adressen (`fuxinger/sortly-ios`, `fuxinger.github.io/sortly-ios`)
-ändern sich nur mit `--repo-renamed`: GitHub leitet die alte Repository-Adresse weiter, die alte
-Pages-Adresse nicht. Datenschutz-Link der App und die URLs in App Store Connect wechseln deshalb im
-selben Schritt wie die Umbenennung. Erledigt: Das Repository heißt seit 21.11.2026 `albumist-ios`,
-der Lauf mit `--repo-renamed` ist gemacht.
-
-Danach auf dem Mac: Xcode-Projekt neu erzeugen (`xcodegen` in `App/`), das alte, ignorierte
-`App/Sortly.xcodeproj` und DerivedData löschen. Target, Schema und Programmdatei heißen dann
-Albumist; die Bundle-ID bleibt, ein Update ersetzt die App wie bisher.
-<!-- rename:keep-end -->
+Auch der alte Zweig `claude/sortly-app`, die Appetize-Notiz `sortly-ci` (eine neue Notiz hieße eine
+neue Appetize-App mit neuem Testlink) und die Ordner früherer Prüfungen `sortly-review/` behalten ihn.

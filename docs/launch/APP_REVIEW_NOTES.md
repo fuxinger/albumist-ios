@@ -156,7 +156,7 @@ löschen und neu installieren, Nicht-Stören an, keine privaten Fotos im Bild, d
 | 40–50 s | „Deine ersten Alben“, Vorschau, „Jetzt anlegen“ | Vorschau vor dem Anlegen, Fotos fliegen in Alben |
 | 50–55 s | „Fotos-App öffnen“, Sammlungen › Alben | Die neuen Alben in Fotos |
 | 55–60 s | Zurück, „Rückgängig machen“ | Die neuen Alben verschwinden wieder |
-| 60–70 s | Startseite, unter „Deine Welt“ auf „Karte“ tippen, eine Stecknadel antippen, „Reise abspielen“ | Die Karte mit den eigenen Reisen; der Film startet erst auf Tippen |
+| 60–70 s | Startseite, unter „Deine Welt“ auf „Weltkugel“ tippen, eine Stecknadel antippen, „Reise abspielen“ | Die Karte mit den eigenen Reisen; der Film startet erst auf Tippen |
 
 Für das Video bei der Prüfnotiz gibt es keine Längengrenze.
 

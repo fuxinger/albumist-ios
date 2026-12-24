@@ -25,34 +25,6 @@ public enum OrganizationArea: String, Sendable, Codable, CaseIterable, Identifia
     }
 }
 
-/// How a piece of information was obtained (prompt §17). Ordered from strongest to weakest
-/// *except* for `userConfirmed`, which always wins.
-public enum EvidenceSource: String, Sendable, Codable, Comparable {
-    case userConfirmed
-    case metadata          // deterministic: PhotoKit subtype, date, ...
-    case geocoded          // GPS + reverse geocoding
-    case existingAlbum     // membership in an album the user created
-    case ruleBased         // keyword rules on recognized text etc.
-    case modelBased        // image classifier output
-    case similarity        // embedding similarity / clustering
-    case contentInferred   // e.g. location guessed from image content
-
-    private var rank: Int {
-        switch self {
-        case .userConfirmed: 0
-        case .metadata: 1
-        case .geocoded: 2
-        case .existingAlbum: 3
-        case .ruleBased: 4
-        case .modelBased: 5
-        case .similarity: 6
-        case .contentInferred: 7
-        }
-    }
-
-    public static func < (lhs: EvidenceSource, rhs: EvidenceSource) -> Bool { lhs.rank < rhs.rank }
-}
-
 /// Qualitative reliability. Albumist deliberately shows no uncalibrated percentages (§17).
 public enum Reliability: Int, Sendable, Codable, Comparable, CaseIterable {
     case uncertain = 0

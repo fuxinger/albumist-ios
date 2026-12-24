@@ -232,7 +232,7 @@ enum UITestWait {
     /// 44814382842, 44828248004) every first Home press of the suite (5 of 5 per run) left the
     /// app in the foreground and every second one worked within 1.4 s; each press came seconds
     /// after a run the user started (rebuild, disk full, backup, analysis), which is when the app
-    /// asks for notifications (`ContinuedAnalysis.requestNotificationPermission`), and no test of
+    /// asks for notifications, and no test of
     /// those groups had answered that question before. A Home press closes it unanswered, so
     /// iOS asks again at the next run. The notification question is answered here as everywhere
     /// in the UI tests ("Nicht erlauben", A10); any other system alert is only named, never

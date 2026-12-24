@@ -104,11 +104,4 @@ public struct AssetFacts: Hashable, Sendable, Identifiable {
     public var gpsPlace: PlaceComponents? {
         placeSource == .gpsReverseGeocoded || placeSource == .userAssigned ? place : nil
     }
-
-    public func hasCategory(_ id: String, minimum: Reliability = .likely) -> Bool {
-        if let r = categories[id], r >= minimum { return true }
-        // Parent categories match their children: "vehicle" matches "vehicle.car".
-        let prefix = id + "."
-        return categories.contains { $0.key.hasPrefix(prefix) && $0.value >= minimum }
-    }
 }

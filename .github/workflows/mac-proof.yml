@@ -87,9 +87,31 @@ env:
   ROLE: ${{ inputs.role || 'default' }}
 
 jobs:
+  places:
+    # A211 (24.12.2026, BEFUNDE Z528): a request that waits takes one of the account's five Mac places too, and a short proof
+    # was among the five in 62 of the 74 cases in which a build or a full run had no place. So a proof asks for its Mac only
+    # when nobody more important needs it (mac_places.py); at the latest after three hours. Never red, so it stops no proof.
+    name: Mac place (a short proof waits here while a build needs the Macs)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 195
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Mac place
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/mac_places.py wait
+
   proof:
     name: Mac proof (one test class)
-    if: ${{ (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' }}
+    needs: places
+    if: ${{ !cancelled() && (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' }}
     runs-on: xcode-27
     # The app build of CI's iOS job took 6-12 min; the test itself seconds. Mode film records films and compresses the
     # recording: six films took 32 min to record and 31 min to compress on 3.12.2026 (run 47211920293) and over 43 min
@@ -388,7 +410,8 @@ jobs:
     # took 7.5 min for the build instead of 1.6 (run 50961707574; 50937209256 before). No gate. The recording and the marks leave the
     # Mac only encrypted, as in mode film. Each step's time is in the run's own list of steps.
     name: Film recording (film box)
-    if: ${{ inputs.mode == 'filmbox' }}
+    needs: places
+    if: ${{ !cancelled() && inputs.mode == 'filmbox' }}
     runs-on: xcode-27
     timeout-minutes: ${{ inputs.waits == 'true' && 45 || 30 }}
     env:
@@ -538,7 +561,8 @@ jobs:
     # history and undo are there. Apple never promised that keychain items outlive an app, so each new iOS shows it here, with a
     # small app of its own (keychain_proof.py), signed for this Mac only: without a signature an app has no keychain. No gate.
     name: Mac proof (keychain outlives the app)
-    if: ${{ inputs.mode == 'keychain' }}
+    needs: places
+    if: ${{ !cancelled() && inputs.mode == 'keychain' }}
     runs-on: xcode-27
     timeout-minutes: 20
     env:
@@ -586,7 +610,8 @@ jobs:
     # (a second sample: an erased simulator booted faster but granted photo access slower in
     # proofs 46876102389 and 46883350024). Never gates a merge, as the proof above.
     name: Mac proof (UI machinery)
-    if: ${{ inputs.mode == 'ui' }}
+    needs: places
+    if: ${{ !cancelled() && inputs.mode == 'ui' }}
     runs-on: xcode-27
     # Boot 3-7 min and 4 min watched, the tests, and with control boot and watch once more
     # (up to 13 min, CONTROL_MINUTES): the tests end JOB_MINUTES - 12 - CONTROL_MINUTES after the

@@ -2,6 +2,12 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Tiefe beim Kippen (A220, E30-155, Fuchs: „Kann man leichten tiefeneffwkr auf der ersten Steite bei den Fotos einbauen?“, dann „So
+  bauen“): Das große Foto der Startseite und das vordere Foto in „Deine Zeitreise“ bekommen ein wenig Tiefe, wenn man das iPhone leicht
+  kippt; Nahes rückt anders als Fernes. Ist das iPhone still, steht das Foto still. Von selbst Pause auf dem Tisch, beim Gehen und in Bus
+  und Bahn; nichts davon bei „Bewegung reduzieren“, im Stromsparmodus und bei Hitze. Fotos mit Gesichtern oder ohne tragende Tiefe bleiben,
+  wie sie sind, und das eigene Leuchten bleibt beim Kippen erhalten. Dafür zeigt die Startseite rundum drei Hundertstel weniger vom Foto.
+  Ruckelt die Zeitreise dabei, schaltet sich der Effekt dort ab, und der Diagnosebericht sagt es (Zeile „photo tilt“).
 - 24.12. Startseite, großes Foto (Z571, Fuchs mit Build 119: „Oder ist sie zu zentriert. Eher links unten“): Bei einer Reise ohne Film stand
   der Name über dem leeren Platz des Knopfes „Film abspielen“. Jetzt steht er ganz unten neben dem Pfeil. Name, Zeile und Knopf beginnen
   links genau über „Deine Reisen“ und den Karten (vorher vier Punkte weiter innen).

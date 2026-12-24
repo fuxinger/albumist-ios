@@ -138,6 +138,11 @@ class Watched(NamedTuple):
 # each of its errors names only what the jobs without a runner left without a result (check_gate).
 TESTFLIGHT_UI_GATE = "UI gate (every group of the gate green for this app and its test code)"
 TESTFLIGHT_TAG = "Tag the TestFlight build"
+# Z562 (24.12.2026): red when no Mac uploaded the build although every gate is green (testflight.yml, `uploaded`). It only
+# reads how the two requests ended. GitHub does not call a job it gave no runner "cancelled" in `needs`, so this job is red
+# beside two lost requests too (51573017605), and its red kept them from their restart for 15 minutes. Alone it restarts
+# nothing: no job went without a runner then.
+UPLOAD_MISSING = "Upload missing (every gate green, no build uploaded)"
 # Z77 (2.12.2026): the errors of that gate (ui_evidence.gate, --ui-red) that name only what jobs without a runner left
 # without a result; every other error (a red of a group for this app and test code, an entry of
 # .github/ui-report-only.json before a build for testers, the API) stays after a restart.
@@ -159,7 +164,7 @@ WATCHED = {
                                                     ui_replace.WATCH_JOB)),
     ".github/workflows/ci.yml": Watched("CI", ()),
     ".github/workflows/testflight.yml": Watched("TestFlight", ("Repeats and flaky tests (UI flow and stress pass)",
-                                                               TESTFLIGHT_UI_GATE, f"UI flow / {BUILD_STARTED}",
+                                                               TESTFLIGHT_UI_GATE, UPLOAD_MISSING, f"UI flow / {BUILD_STARTED}",
                                                                f"UI smoke test (fast gate) / {BUILD_STARTED}"), True),
     # speed.JUDGE: it only reads the values of the speed job; without a Mac there it is red ("no value is no green") after
     # its steps ran, and would keep the whole night from its restart (second check of package 4, 22.12.2026, M1).

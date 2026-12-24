@@ -374,6 +374,36 @@ class RestartTests(unittest.TestCase):
         for job in ("release", "release-more", "release-again", "tag"):
             self.assertIn("ui-gate", JOBS[job]["needs"])
 
+    def missing(self, api):
+        """Adds the job "Upload missing" as GitHub answered it beside the two requests without a Mac (51573017605, 24.12.2026)."""
+        answer = api.answers[f"actions/runs/{api.run['id']}/attempts/1/jobs"]
+        started = api.job(upload_mac.FIRST)["started_at"]
+        steps = (("Set up job", "success"), ("Upload made by neither Mac", "failure"), ("Complete job", "success"))
+        job = {"id": 159411998345, "name": requeue_no_runner.UPLOAD_MISSING, "status": "completed", "conclusion": "failure", "runner_id": 9,
+               "started_at": started, "steps": [{"name": name, "status": "completed", "conclusion": end, "started_at": started} for name, end in steps]}
+        api.answers[f"check-runs/{job['id']}/annotations"] = [
+            {"annotation_level": "failure", "title": "Upload", "message": "Every gate is green, but neither Mac uploaded the build."}]
+        answer["jobs"].append(job)
+        answer["total_count"] += 1
+        return api
+
+    def test_the_job_that_says_so_does_not_stop_the_restart(self):
+        # Z562: it is red beside two requests without a Mac, for GitHub does not call those "cancelled" in `needs`.
+        self.assertEqual(JOBS["uploaded"]["name"], requeue_no_runner.UPLOAD_MISSING)
+        api = self.missing(self.run_of("no mac"))
+        gate = api.job(requeue_no_runner.TESTFLIGHT_UI_GATE)["id"]
+        self.assertEqual(tr.decide(api), requeue_no_runner.Decision(True, "TestFlight", tr.REQUEUED, upload_mac.JOBS, (), gate))
+        self.assertEqual(self.sent(api), [f"actions/jobs/{gate}/rerun"])
+
+    def test_the_job_that_says_so_restarts_nothing_alone(self):
+        # Both Macs came and neither uploaded: that is no missing Mac, someone has to look.
+        api = self.run_of("success", uploaded=False)
+        api.job(upload_mac.FIRST).update(conclusion="success", runner_id=8, steps=copy.deepcopy(api.job(upload_mac.SECOND)["steps"]))
+        self.assertEqual(self.sent(self.missing(api)), [])
+
+    def test_a_red_archive_beside_it_stays_red(self):
+        self.assertEqual(self.sent(self.missing(self.run_of("failure"))), [])
+
     def test_an_uploaded_build_is_not_uploaded_again(self):
         api = self.run_of("success")
         self.assertEqual(tr.decide(api).reason, "a Mac of this run uploaded the build (A209)")

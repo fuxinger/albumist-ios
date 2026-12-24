@@ -96,6 +96,13 @@ extension LibraryRuleTests {
             [florence, DayShot(at: "2025-05-05 \(hour)", place: place, onTrip: false), rome]
         }
         #expect(try boundary(between(DecidedCasesTests.munichAirport, at: "14:00"), hours: 1) == 2)
+        // The same photo as one of the trip after it (backToBack 5846).
+        #expect(try boundary([florence, DayShot(at: "2025-05-05 14:00", place: DecidedCasesTests.munichAirport), rome], hours: 1) == 2)
+        #expect(try boundary([florence, DayShot(at: "2025-05-05 12:00", place: DecidedCasesTests.munichAirport), rome], hours: 1) == 0)
+        // At an airport 115 km from home it is a photo on the way as anywhere, and the pair is none.
+        let salzburgAirport = GeoCoordinate(latitude: 47.794, longitude: 13.004)
+        #expect(Airports.airport(at: salzburgAirport) != nil)
+        #expect(try boundary([florence, DayShot(at: "2025-05-05 14:00", place: salzburgAirport), rome], hours: 1) == 0)
         #expect(try boundary(between(DecidedCasesTests.munichAirport, at: "12:00"), hours: 1) == 0)
         #expect(try boundary(between(Fixture.Places.munichHome, at: "14:00"), hours: 1) == 0)
     }
@@ -154,8 +161,10 @@ extension LibraryRuleTests {
     static func oneTripLess(_ library: Library, random: inout RandomLibraryTests.Seeded, unsettled: Set<AssetID> = []) -> String? {
         guard let gone = library.trips.randomElement(using: &random) else { return nil }
         let removed = Set(gone.photos)
-        let before = trips(library.assets), after = trips(library.assets.filter { !removed.contains($0.id) })
-        let changed = before.filter { $0.isDisjoint(with: removed) && !$0.isSubset(of: unsettled) }.subtracting(after)
+        // A stay in the second home may be a trip or everyday life, also as part of the trip next to it (twoHomes 5405).
+        func settled(_ assets: [AssetSnapshot]) -> Set<Set<AssetID>> { Set(trips(assets).map { $0.subtracting(unsettled) }.filter { !$0.isEmpty }) }
+        let before = settled(library.assets), after = settled(library.assets.filter { !removed.contains($0.id) })
+        let changed = before.filter { $0.isDisjoint(with: removed) }.subtracting(after)
         guard !changed.isEmpty else { return nil }
         return "without the trip from \(RandomLibraryTests.iso(gone.start)), \(changed.count) trips without its photos changed: "
             + compare(before, after)

@@ -875,6 +875,10 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 24.12. Die Reise, von der du gerade zurückkommst, ist gleich da, auch wenn du früher schon einmal in dieser Stadt im Urlaub warst
+  (Z466). Bisher fehlte sie, bis zu Hause das erste Foto entstand. Das gilt auch nach einem Umzug und für
+  zwei Urlaube in einer Stadt mit ein, zwei Wochen zu Hause dazwischen; dort fehlten sogar beide. Wer eben umgezogen ist oder zu
+  Hause kaum fotografiert, bei dem rät Albumist nicht.
 - 23.12. Fotos, die du aus einer Reise herausnimmst, fehlen jetzt auch auf der Karte und im Film dieser Reise, im Album um den Film und
   bei ihren Favoriten (Z350, Teil von A201, E30-136). Bisher zählte nur die Seite der Reise richtig. Tage, Orte und Fotozahl sind
   überall gleich; „Rückgängig“ stellt alles wieder her. Länder und Städte bleiben im Reisepass, denn du warst dort; erst wenn

@@ -265,8 +265,9 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
         return merged
     }
 
-    /// Labels that indicate a document even if the analyzer did not flag one.
-    static let documentLabels: Set<String> = ["document", "receipt", "printed_page", "paper", "envelope", "letter", "text", "menu", "ticket", "invoice"]
+    /// Labels that indicate a document even if the analyzer did not flag one. Only names Vision knows (`KnownLabelTests`): `paper`,
+    /// `letter`, `text`, `menu` and `invoice`, here until E30-149, are none of them and never came (Z429).
+    static let documentLabels: Set<String> = ["document", "receipt", "printed_page", "envelope", "ticket"]
 
     /// Speed-up 5: full text recognition only for screenshots and document-like images.
     public func needsTextRecognition(for asset: AssetSnapshot) -> Bool {

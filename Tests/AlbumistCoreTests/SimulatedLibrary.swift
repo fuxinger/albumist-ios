@@ -155,6 +155,17 @@ struct SimulatedLibrary {
         list.append(LabelScore(id, rng.double(0.45, 0.98)))
     }
 
+    /// A photo of a motif the learned album rule decides (E30-149): of seven in thirteen Vision says what it says of real ones
+    /// (`labelsOfMotifs`; the rule finds 54 of 100), of the others only the motif's own label, unsure. As many random numbers as `label`.
+    private mutating func motif(_ id: String, _ identifiers: [String], _ probability: Double, into list: inout [LabelScore]) {
+        var drawn: [LabelScore] = []
+        label(identifiers, probability, into: &drawn)
+        guard let own = drawn.first else { return }
+        let real = Self.labelsOfMotifs[id] ?? []
+        guard own.confidence >= 0.7, !real.isEmpty else { return list.append(own) }
+        list += real[Int(own.confidence * 1_000) % real.count]
+    }
+
     /// Vision-like labels for a scene: what a classifier finds in everyday photos, with the
     /// generic labels (building, table, clothing) far more common than the interesting ones.
     private mutating func sceneLabels(_ scene: Scene) -> [LabelScore] {
@@ -164,19 +175,19 @@ struct SimulatedLibrary {
         case .home:
             label(["interior_room", "living_room", "kitchen"], 0.35, into: &l)
             label(["furniture", "table", "chair", "sofa"], 0.3, into: &l)
-            label(["pizza", "pasta", "cake", "salad", "soup"], 0.14, into: &l)
+            motif("food.dish", ["pizza", "pasta", "cake", "salad", "soup"], 0.14, into: &l)
             label(["coffee", "wine", "drink", "tea_drink"], 0.1, into: &l)
             label(["plant", "decorative_plant"], 0.12, into: &l)
             label(["phone", "computer", "television"], 0.06, into: &l)
-            label(["cat"], 0.015, into: &l)
+            motif("animal.cat", ["cat"], 0.015, into: &l)
             label(["toy", "figurine"], 0.03, into: &l)
         case .city, .countryside:
             label(["building", "house_single", "apartment"], 0.35, into: &l)
-            label(["bridge", "tower", "fountain"], 0.06, into: &l)
-            label(["car", "automobile"], 0.06, into: &l)
-            label(["bicycle"], 0.04, into: &l)
+            motif("misc.architecture", ["bridge", "tower", "fountain"], 0.06, into: &l)
+            motif("vehicle.car", ["car", "automobile"], 0.06, into: &l)
+            motif("vehicle.bicycle", ["bicycle"], 0.04, into: &l)
             label(["flower", "blossom", "tulip"], 0.07, into: &l)
-            label(["dog"], 0.03, into: &l)
+            motif("animal.dog", ["dog"], 0.03, into: &l)
             label(["grass"], 0.1, into: &l)
             label(["coffee", "beer", "drink"], 0.08, into: &l)
             label(["storefront"], 0.04, into: &l)
@@ -188,36 +199,36 @@ struct SimulatedLibrary {
             label(["dumbbell", "treadmill"], 0.6, into: &l)
         case .lake:
             label(["lake"], 0.6, into: &l)
-            label(["sailboat", "boat", "rowboat"], 0.2, into: &l)
-            label(["mountain", "hill"], 0.25, into: &l)
-            label(["sunset_sunrise"], 0.12, into: &l)
+            motif("vehicle.boat", ["sailboat", "boat", "rowboat"], 0.2, into: &l)
+            motif("nature.mountain", ["mountain", "hill"], 0.25, into: &l)
+            motif("nature.sunset", ["sunset_sunrise"], 0.12, into: &l)
             label(["beer", "drink"], 0.1, into: &l)
         case .beach:
-            label(["beach", "ocean", "shore"], 0.5, into: &l)
-            label(["boat", "sailboat", "yacht"], 0.1, into: &l)
-            label(["sunset_sunrise"], 0.08, into: &l)
-            label(["pasta", "pizza", "salad", "dessert"], 0.12, into: &l)
+            motif("nature.sea", ["beach", "ocean", "shore"], 0.5, into: &l)
+            motif("vehicle.boat", ["boat", "sailboat", "yacht"], 0.1, into: &l)
+            motif("nature.sunset", ["sunset_sunrise"], 0.08, into: &l)
+            motif("food.dish", ["pasta", "pizza", "salad", "dessert"], 0.12, into: &l)
             label(["restaurant"], 0.06, into: &l)
             label(["building", "house_single"], 0.15, into: &l)
             label(["cocktail", "wine", "drink"], 0.08, into: &l)
         case .cityTrip:
             label(["building", "apartment"], 0.4, into: &l)
-            label(["monument", "statue", "ruins"], 0.12, into: &l)
-            label(["tower", "bridge", "fountain", "castle"], 0.12, into: &l)
+            motif("misc.landmark", ["monument", "statue", "ruins"], 0.12, into: &l)
+            motif("misc.architecture", ["tower", "bridge", "fountain", "castle"], 0.12, into: &l)
             label(["museum", "painting", "art"], 0.07, into: &l)
-            label(["pasta", "pizza", "dessert", "sandwich"], 0.12, into: &l)
+            motif("food.dish", ["pasta", "pizza", "dessert", "sandwich"], 0.12, into: &l)
             label(["restaurant"], 0.06, into: &l)
             label(["wine", "beer", "coffee"], 0.1, into: &l)
             label(["storefront"], 0.05, into: &l)
         case .ski:
             label(["snow", "skiing", "ski_equipment"], 0.6, into: &l)
-            label(["mountain", "glacier"], 0.5, into: &l)
+            motif("nature.mountain", ["mountain", "glacier"], 0.5, into: &l)
             label(["beer", "drink"], 0.06, into: &l)
         case .desert:
             label(["building"], 0.3, into: &l)
             label(["desert"], 0.18, into: &l)
             label(["storefront", "interior_shop"], 0.12, into: &l)
-            label(["soup", "salad", "dessert"], 0.12, into: &l)
+            motif("food.dish", ["soup", "salad", "dessert"], 0.12, into: &l)
         case .stadium:
             label(["soccer", "football"], 0.65, into: &l)
         case .wedding:

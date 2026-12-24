@@ -2,6 +2,11 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Bessere Erkennung für 16 Motiv-Alben (A183, E30-149, Fuchs: „Ja, für alle 16 Alben“): Albumist sieht sich nicht mehr nur ein
+  Merkmal eines Fotos an, sondern alle zusammen, und findet auf Reisefotos gut dreimal so viele passende Fotos für Meer, Berge, Wald,
+  Architektur und zwölf andere. Kein Foto wird dafür neu gelesen, die Vorschläge kommen beim nächsten Lauf. Alben, die es schon gibt,
+  behalten ihre Fotos und ihren Platz unter den Vorschlägen; neue Fotos kommen nur dazu, wenn du es bestätigst. Die Suche findet
+  dieselben Fotos wie die Alben. Aus der Liste der Dokument-Merkmale sind fünf Namen gefallen, die Vision nicht kennt (Z429).
 - 24.12. „Deine Zeitreise“ (A195, E30-143, Fuchs: „Lichter“): Während der ersten Analyse kreisen Lichter um die Zahl deiner Fotos. Dann
   werden sie zur Linie deiner Jahre, und du fliegst durch deine Reisen, Jahr für Jahr mit Land und den schönsten Landschaften. Das letzte
   Foto landet auf der ersten Reise der Startseite. Ein Finger hält den Flug an, ein Wisch geht ein Jahr weiter, die Linie springt zu

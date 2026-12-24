@@ -625,6 +625,13 @@
 
 ## Bilderkennung
 - Begriffe statt Bedeutung, mögliche Fehlzuordnungen; deshalb Schwellen und Bestätigung.
+- Motiv-Alben nach der gelernten Regel (E30-149, `AI_PIPELINE.md`): Auf Reisefotos findet Albumist etwa die Hälfte der passenden Fotos
+  (54 von 100, vorher 16). Hunde und Pferde auf Reisefotos erkennt es weiter selten (Hunde 2 von 17 im Prüfteil), weil sie dort klein im
+  Bild sind. Einzelne Fotos, die vorher gefunden wurden, fallen heraus (28 von 162); die Suche findet sie weiter.
+- „Architektur“ und „Sehenswürdigkeiten“ überschneiden sich: Viele Fotos passen in beide Alben. Zwei Alben bleiben es, solange nicht
+  je 90 % ihrer Fotos dieselben sind.
+- 55 Merkmale, nach denen Wörter der Suche fragen, kennt Vision nicht (etwa `monkey`, `rain`, `office`); solche Wörter finden nur, was
+  andere Merkmale, Orte oder Texte hergeben. Die Liste steht in `KnownLabelTests` und darf nur kürzer werden.
 - Analyse auf Vorschaubildern; kleine Motive werden eventuell nicht erkannt.
 - Personen- und Haustiergruppen sind noch nicht umgesetzt (Bereich ausgeblendet).
 - Bildlabels gibt es nur, solange „Themen“ oder „Dokumente“ an ist; später eingeschaltet,

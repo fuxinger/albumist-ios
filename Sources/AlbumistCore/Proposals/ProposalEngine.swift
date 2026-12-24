@@ -104,7 +104,7 @@ public struct ProposalEngine: Sendable {
         if areas.contains(.mediaTypes) { result += mediaTypeProposals(usable) }
         if stop() { return none }
         if areas.contains(.screenshots) { result += screenshotProposals(usable, profile: profile) }
-        if areas.contains(.imageCategories) { result += imageCategoryProposals(usable, profile: profile) }
+        if areas.contains(.imageCategories) { result += imageCategoryProposals(usable, profile: profile, users: users, overrides: overrides) }
         if stop() { return none }
         if areas.contains(.documents) { result += documentProposals(usable, profile: profile) }
         if areas.contains(.messenger) { result += messengerProposals(usable) }
@@ -1197,12 +1197,21 @@ public struct ProposalEngine: Sendable {
     /// A theme is something that comes back: photos of it on at least this many days. One
     /// afternoon at a horse farm is an event, not "Pferde".
     static let minimumThemeDays = 5
-    /// At most this many themes, the biggest. Themes come after trips and places in the list,
+    /// At most this many themes, the biggest (`imageCategoryProposals`). Themes come after trips and places in the list,
     /// and a dozen of them pushed everything else out of sight; any other theme is one search
     /// away ("Kunst"), and a search result can be saved as an album.
     static let maximumThemes = 8
 
-    func imageCategoryProposals(_ facts: [AssetFacts], profile: LibraryProfile = LibraryProfile()) -> [AlbumProposal] {
+    /// A motif with enough photos for an album.
+    struct Theme {
+        var category: ImageCategory
+        var assets: Set<AssetID>
+        /// The id of its suggestion.
+        var id: AlbumistID { .stable("category", category.id) }
+    }
+
+    /// The motifs with enough photos on enough days, the biggest first.
+    func themes(in facts: [AssetFacts], profile: LibraryProfile) -> [Theme] {
         var groups: [String: Set<AssetID>] = [:]
         // Days on the photos' own clocks (review P1-15).
         var days: [String: Set<Int>] = [:]
@@ -1215,21 +1224,33 @@ public struct ProposalEngine: Sendable {
         }
         // 15 photos at least, and 2.5 per thousand photos: 125 in a library of 50,000.
         let minimum = LibraryProfile.scaled(settings.imageCategories.minPhotos, perMille: 2.5, of: profile.photoCount)
-        let themes = groups.compactMap { id, assets -> (category: ImageCategory, assets: Set<AssetID>)? in
+        return groups.compactMap { id, assets -> Theme? in
             guard let category = ImageTaxonomy.byID[id], !settings.imageCategories.disabledCategories.contains(id),
                   !Self.incidentalThemes.contains(id), profile.shots(in: assets) >= minimum,
                   (days[id]?.count ?? 0) >= Self.minimumThemeDays else { return nil }
             if settings.imageCategories.leafCategoriesOnly && category.parentID == nil { return nil }
-            return (category, assets)
+            return Theme(category: category, assets: assets)
         }
         .sorted { ($0.assets.count, $1.category.id) > ($1.assets.count, $0.category.id) }
-        .prefix(Self.maximumThemes)
+    }
+
+    /// `users`: suggestions that have their album or that the user chose. Those with enough photos are always among the themes,
+    /// unless the user turned them down or deleted the album; the biggest others fill up to `maximumThemes`. More motifs are
+    /// found since the learned rule (E30-149), and an album Albumist made would otherwise be offered no new photos any more.
+    func imageCategoryProposals(_ facts: [AssetFacts], profile: LibraryProfile = LibraryProfile(), users: Set<AlbumistID> = [],
+                                overrides: OverrideSet = OverrideSet()) -> [AlbumProposal] {
+        let kept = { (theme: Theme) in
+            users.contains(theme.id) && !overrides.isRejected(theme.id) && !overrides.mustNotRecreate(theme.id)
+        }
+        let enough = themes(in: facts, profile: profile)
+        let own = enough.filter(kept)
+        let others = enough.filter { !kept($0) }.prefix(max(0, Self.maximumThemes - own.count))
         // All in one folder "Themen": with a handful of themes, parent folders ("Natur",
         // "Weitere Bereiche") only put each album one tap further away.
-        return themes.map { theme in
+        return (own + others).map { theme in
             let category = theme.category
             return AlbumProposal(
-                id: .stable("category", category.id), kind: .imageCategory(category.id), title: labels.name(category),
+                id: theme.id, kind: .imageCategory(category.id), title: labels.name(category),
                 folderPath: [labels.folder(for: .imageCategories)],
                 assetIDs: theme.assets, reliability: settings.imageCategories.minimumReliability,
                 reasons: [.recognizedContent(count: theme.assets.count, label: labels.name(category))]

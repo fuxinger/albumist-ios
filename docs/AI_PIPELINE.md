@@ -33,13 +33,31 @@ Die Taxonomie (`ImageTaxonomy` in `ContentClassifiers.swift`) ordnet Vision-Begr
 40 Themen zu (Fahrzeuge, Tiere, Essen, Natur, Sport, Wohnen, Beruf, Weiteres) mit
 Ober- und Unterkategorien. Alle verwendeten Begriffe wurden gegen die tatsächlich
 unterstützte Liste geprüft (App-Test `taxonomyUsesKnownIdentifiers`).
+**Gelernte Regel für 16 Motive** (`AlbumRule`, A183, E30-149, 24.12.2026): Meer, Berge, Wald, Sonnenuntergänge, Sehenswürdigkeiten,
+Architektur, Gerichte, Boote, Flugzeuge, Züge, Hunde, Katzen, Pferde, Autos, Motorräder und Fahrräder. Bis dahin zählte nur das eigene
+Merkmal des Motivs ab 0,8. Jetzt wiegt die Regel alle Merkmale, die Vision einem Foto gibt: Jedes zählt mit
+m(p) = ln((p + 0,01) / 0,01) / ln(101) mal seinem Gewicht, dazu das höchste der eigenen Merkmale; über der Schwelle gehört das Foto zum
+Motiv. Kein eigenes Modell und kein neuer Blick auf ein Foto: Es sind die Merkmale, die Albumist schon gespeichert hat. Gewichte und
+Schwellen (`AlbumRuleTable`) sind im Research-Repo an echten Fotos gelernt und dort einmal an anderen geprüft worden: Von 100 passenden
+Reisefotos findet Albumist 54 statt 16, und wie vorher sind etwa 3 von 100 Fotos in den Alben falsch. Die Tabelle wird nie von Hand
+geändert. Alle übrigen Kategorien, auch Seen, Kunst, Vögel und Blumen, gehen weiter nach ihren eigenen Merkmalen.
+
+Entschieden wird an einer Stelle (`ImageTaxonomy.categories(from:)`), darum stimmen Alben, Suche und Übersicht überein:
+- Sagt die Regel ja, ist das Foto „wahrscheinlich“ vom Motiv, auch ohne dessen eigenes Merkmal.
+- Sagt sie nein, gilt das eigene Merkmal wie bisher, aber höchstens als „möglich“: Die Suche findet das Foto weiter, ein Album
+  schlägt es nicht mehr vor. Was schon in einem Album liegt, bleibt dort.
+
+Vorgeschlagen werden höchstens acht Motive, die größten zuerst. Ein Motiv, dessen Album Albumist schon angelegt hat oder das der Nutzer
+gewählt hat, behält seinen Platz, solange es genug Fotos hat. Der Diagnosebericht zählt je Motiv die Fotos nach der neuen Regel, nach
+der alten und nach beiden (`AlbumRuleReport`).
+
 Screenshots werden über erkannten Text in Bestellungen, Tickets, Rezepte, Chats usw.
 eingeteilt; Dokumente in Rechnungen, Verträge, Kassenbons u. a. Sensible Dokumente
 (Ausweis, Gesundheit, Bank) erscheinen nur, wenn der Nutzer das einschaltet.
 
 ## Zuverlässigkeit
 Konfidenz ≥ 0,8 → wahrscheinlich, ≥ 0,55 → möglich, darunter unsicher (pro Kategorie
-mindestens 0,35). Themenalben entstehen standardmäßig erst ab 15 Fotos mit Stufe
+mindestens 0,35); bei den 16 Motiven der gelernten Regel entscheidet diese über „wahrscheinlich“. Themenalben entstehen standardmäßig erst ab 15 Fotos mit Stufe
 „wahrscheinlich“. Reisen und Orte beruhen auf GPS und gelten als sicher bzw. wahrscheinlich;
 Fotos ohne GPS werden nur zeitlich zugeordnet und als „nur vorgeschlagen“ markiert.
 

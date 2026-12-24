@@ -159,7 +159,12 @@ struct EarthMapProofTests {
         earth.mapChanged(isThere: false, atOnce: true)
         earth.motion.jump(to: earth.motion.frame.trip(at: Self.florence, radius: earth.motion.frame.closest))
         earth.needsPicture()
+        // The map is made and has its pictures: it would be back at once.
+        for _ in 0..<20 {
+            earth.mapChanged(isThere: false, atOnce: true)
+            earth.needsPicture()
+            try await stage.wait(0.1)
+        }
         stage.mark("still words, map on its way: \(earth.isAtEnd)")
-        try await stage.wait(2)
     }
 }

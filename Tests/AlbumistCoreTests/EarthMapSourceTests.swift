@@ -19,8 +19,8 @@ struct EarthMapSourceTests {
         }
         let source = try Self.map(), code = AppSource.code(source)
         let open = AppSource.code(try #require(AppSource.body(of: "private func open()", in: source)))
-        let asked = try #require(open.range(of: "guard isAllowed, view == nil")), made = try #require(open.range(of: "EarthMapView("))
-        #expect(asked.upperBound < made.lowerBound && code.components(separatedBy: "EarthMapView(").count == 2 && !code.contains("MKMapView("))
+        let asked = try #require(open.range(of: "guard isAllowed, view == nil")), made = try #require(open.range(of: "MKMapView("))
+        #expect(asked.upperBound < made.lowerBound && code.components(separatedBy: "MKMapView(").count == 2)
         #expect(code.contains("var isAllowed = false { didSet { if isAllowed != oldValue { isAllowed ? model.needsPicture() : close(atOnce: true) } } }"))
         let surface = AppSource.code(try AppSource.read("\(Self.folder)/EarthSurface.swift"))
         #expect(surface.contains("fingers.map.isAllowed = allowsMap") && surface.components(separatedBy: "isAllowed").count == 2)
@@ -83,8 +83,18 @@ struct EarthMapSourceTests {
         let follow = AppSource.code(try #require(AppSource.body(of: "private func follow(rests: Bool)", in: source)))
         #expect(follow.contains("showPins(model.landing == 1 || wasLast)") && follow.contains("showPins(false)"))
         #expect(code.contains("view.isSeen = showsPins") && code.contains("content?.isHidden = !isSeen"))
-        let map = AppSource.code(try #require(AppSource.body(of: "private final class EarthMapView: MKMapView", in: source)))
-        #expect(map.contains("override var safeAreaInsets: UIEdgeInsets { .zero }"))
+        // Under the title the map is cut off sharply; the veil knows that it is there (`EarthLandingTests.theVeilCoversTheMapsEdge`).
+        #expect(stage.contains("EarthFrame.veil(under: earth.titleBottom, landing: earth.landing)"))
+    }
+
+    /// The dates of a trip break after a dot, never before it, on the card and under its photo at the largest text (Mac proof 51496397766).
+    @Test func aLineNeverBeginsWithADot() throws {
+        let words = try AppSource.read("\(Self.folder)/EarthWords.swift")
+        #expect(words.contains(#"replacingOccurrences(of: " · ", with: "\u{00A0}· ")"#))
+        for file in ["EarthCards", "EarthTripSheet"] {
+            let code = AppSource.code(try AppSource.read("\(Self.folder)/\(file).swift"))
+            #expect(code.contains("var line: String { EarthWords.line(card, of: trip) }"), "\(file)")
+        }
     }
 
     /// Over Apple's map by night clear glass takes the grey of the houses, and light words on it had 2.2 : 1 (critique 24.12.2026, S2): whatever

@@ -32,6 +32,18 @@ extension EarthFrame {
         return down && radius > closest * 1.06 || radius > landed * 0.96 ? landed : closest
     }
 
+    /// The veil that keeps the title readable: how strong it is at which height, from the top down. Over the globe it runs out already under
+    /// the title. Apple's map blurs itself as far as the title's bar reaches, and is cut off there right across the screen (Mac proof
+    /// 51496397766: with labels cut in half): over it the veil covers that edge and only then runs out.
+    public static func veil(under title: Double, landing: Double) -> [(y: Double, strength: Double)] {
+        let end = title + 34, bend = end * 0.62
+        let globe = [(0, 0.94)] + (0...4).map { (bend + (end - bend) * Double($0) / 4, 0.88 * (1 - Double($0) / 4)) }
+        let map = [(0, 0.98), (title + 2, 0.98), (title + 12, 0.8), (title + 24, 0.42), (title + 36, 0.13), (title + 48, 0)]
+        // The edge comes with the map: covered by the time half of that is seen.
+        let share = min(1, max(0, landing * 2))
+        return zip(globe, map).map { ($0.0 + ($1.0 - $0.0) * share, $0.1 + ($1.1 - $0.1) * share) }
+    }
+
     // MARK: The same camera
 
     /// Apple's map is seen from an eye this many points over the ground, whatever its size (`FilmLens.appleFieldOfView`, measured).

@@ -151,8 +151,7 @@ struct EarthTripCover: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @State private var wordsHeight: CGFloat = 0
 
-    /// Over two lines a dot ends the first and never begins the second.
-    private var line: String { (card?.line ?? String(trip.year)).replacingOccurrences(of: " · ", with: "\u{00A0}· ") }
+    private var line: String { EarthWords.line(card, of: trip) }
     /// „Oktober 2024“ of „Oktober 2024 · 6 Tage · 16 Fotos“.
     private var shortLine: String { line.components(separatedBy: "\u{00A0}· ").first ?? line }
 

@@ -79,16 +79,16 @@ private struct EarthGround: View {
     }
 }
 
-/// Near, land runs under the title: a veil of paper or night keeps it readable.
+/// Near, land runs under the title: a veil of paper or night keeps it readable (`EarthFrame.veil`).
 private struct EarthVeil: View {
     var earth: EarthModel
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let color = scheme == .dark ? EarthStyle.veilByNight : EarthStyle.veilByDay
-        LinearGradient(stops: [.init(color: color.opacity(0.94), location: 0), .init(color: color.opacity(0.88), location: 0.62),
-                               .init(color: color.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-            .frame(height: earth.titleBottom + 34)
+        let veil = EarthFrame.veil(under: earth.titleBottom, landing: earth.landing), height = veil.last?.y ?? 1
+        LinearGradient(stops: veil.map { .init(color: color.opacity($0.strength), location: $0.y / height) }, startPoint: .top, endPoint: .bottom)
+            .frame(height: height)
             .opacity(earth.isVeiled ? 1 : 0)
             .animation(.easeInOut(duration: 0.25), value: earth.isVeiled)
             .allowsHitTesting(false)

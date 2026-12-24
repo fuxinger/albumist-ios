@@ -30,7 +30,7 @@ struct EarthTripSheet: View {
     @State private var playing: AlbumistID?
 
     private var title: String { card?.title ?? trip.title }
-    private var line: String { card?.line ?? String(trip.year) }
+    private var line: String { EarthWords.line(card, of: trip) }
 
     var body: some View {
         let places = places

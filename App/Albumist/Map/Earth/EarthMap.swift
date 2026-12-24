@@ -64,7 +64,7 @@ final class EarthMap: NSObject {
         waiting?.cancel()
         waiting = nil
         guard isAllowed, view == nil, container.bounds.width > 0 else { return }
-        let map = EarthMapView(frame: container.bounds)
+        let map = MKMapView(frame: container.bounds)
         // Flat as the globe has rolled out by then (`EarthFrame.flat`). With mountains it might be a globe of its own from far away, and their
         // coarse shapes lay torn over the coasts (Mac proof 51449028313).
         let look = MKStandardMapConfiguration(elevationStyle: .flat, emphasisStyle: .muted)
@@ -222,12 +222,6 @@ extension EarthMap: @preconcurrency MKMapViewDelegate {
         view.isSeen = showsPins
         return view
     }
-}
-
-/// Apple's map blurs itself above its safe area, sharply cut off right across the screen where the title ends (critique 24.12.2026, M3). Under
-/// the title lies the globe's own veil, which runs out softly, and what the map needs to keep free it is told (`layoutMargins`).
-private final class EarthMapView: MKMapView {
-    override var safeAreaInsets: UIEdgeInsets { .zero }
 }
 
 /// A photo or the house on the map: MapKit moves it with the ground, so it never slides over it.

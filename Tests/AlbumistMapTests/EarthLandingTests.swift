@@ -313,6 +313,29 @@ struct EarthLandingTests {
     }
 }
 
+extension EarthLandingTests {
+    /// Apple's map is cut off where the title ends (Mac proof 51496397766): there the veil covers it, below it runs out softly, and over the
+    /// globe it is as it was.
+    @Test(arguments: [74.0, 116, 140]) func theVeilCoversTheMapsEdge(under title: Double) {
+        func strength(_ y: Double, _ landing: Double) -> Double {
+            let veil = EarthFrame.veil(under: title, landing: landing)
+            guard let next = veil.firstIndex(where: { $0.y >= y }), next > 0 else { return y <= 0 ? veil[0].strength : 0 }
+            let (a, b) = (veil[next - 1], veil[next])
+            return a.strength + (b.strength - a.strength) * (y - a.y) / (b.y - a.y)
+        }
+        #expect(abs(strength((title + 34) * 0.62, 0) - 0.88) < 1e-9 && strength(0, 0) == 0.94 && strength(title + 34, 0) < 1e-9)
+        for landing in stride(from: 0.0, through: 1, by: 0.05) {
+            let veil = EarthFrame.veil(under: title, landing: landing)
+            #expect(veil.first?.y == 0 && veil.last?.strength == 0 && zip(veil, veil.dropFirst()).allSatisfy { $0.y < $1.y && $0.strength >= $1.strength })
+            // What is left to see of the edge: the map's own share of what the veil lets through.
+            #expect(landing * (1 - strength(title, landing)) < (landing < 0.5 ? 0.12 : 0.021), "\(landing)")
+            // It never flickers on the way.
+            for y in stride(from: 0.0, through: title + 50, by: 2) { #expect(abs(strength(y, landing) - strength(y, landing + 0.02)) < 0.05) }
+        }
+        #expect(strength(title + 30, 1) < 0.35, "the map is clear again soon")
+    }
+}
+
 private extension EarthMotion {
     mutating func aim(radius: Double) {
         jump(to: .init(middle: aim.middle, radius: radius, heading: aim.heading * frame.turning(radius)))

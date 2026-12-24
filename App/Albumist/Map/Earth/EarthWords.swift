@@ -25,6 +25,11 @@ enum EarthWords {
         trip.map { String(localized: "Karte. In der Mitte: \($0).") } ?? String(localized: "Karte")
     }
 
+    /// „Oktober 2024 · 6 Tage · 16 Fotos“: over several lines a dot ends one and never begins the next.
+    static func line(_ card: PassportTrip?, of trip: EarthContent.Trip) -> String {
+        (card?.line ?? String(trip.year)).replacingOccurrences(of: " · ", with: "\u{00A0}· ")
+    }
+
     /// What a tap on the earth found.
     struct Land {
         var name: String

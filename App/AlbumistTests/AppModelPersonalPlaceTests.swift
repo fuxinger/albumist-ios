@@ -13,7 +13,7 @@ import AlbumistCore
 @Suite("AppModel: a place only the user can name")
 @MainActor
 struct AppModelPersonalPlaceTests {
-    /// The demo library's second frequent place (`DemoLibrary.grandma`): no name of its own.
+    /// The demo library's second frequent place (`DemoLibraryPlan.grandma`): no name of its own.
     static let place = AlbumProposal(id: AlbumistID("place-grandma"), kind: .frequentPlace, title: "Häufiger Ort in Musterstadt",
                                      folderPath: ["Orte"], assetIDs: Set((0..<12).map { AssetID("g\($0)") }), reliability: .likely,
                                      isSensitive: true, requiresUserName: true)

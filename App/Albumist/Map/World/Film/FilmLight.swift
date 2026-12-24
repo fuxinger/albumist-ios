@@ -13,7 +13,6 @@ final class FilmLightView: UIView {
     ]
     static let dotRadius: CGFloat = 3
     static let clearMargin: CGFloat = 4
-    static let clearFade: CGFloat = 10
 
     var darkCore: UIColor?
     var isSatellite = true
@@ -123,10 +122,6 @@ final class FilmLightView: UIView {
         wasCleared = true
         renderMetal(vertices: [], photos: [])
         fallbackShape?.path = nil
-    }
-
-    func show(dots shown: FilmLightDots) {
-        cachedDots = shown
     }
 
     func show(

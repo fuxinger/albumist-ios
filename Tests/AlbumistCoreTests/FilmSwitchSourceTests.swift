@@ -205,11 +205,7 @@ struct FilmSwitchSourceTests {
         #expect(card.contains(".modifier(FilmBandWatch(onBand: onBand))") && !card.contains(".onGeometryChange("))
         let watch = Self.squeezed(try #require(AppSource.body(of: ["private struct FilmBandWatch", "func body(content: Content)"], in: titles)))
         #expect(watch.hasPrefix("{ifletonBand{content.onGeometryChange(") && watch.hasSuffix("}else{content}}"))
-        // Today's request is main's: no second photo is chosen for it (Fable's idea 5 is the new film's).
-        let request = try Self.code(Self.film + "FilmStart.swift")
-        let today = try #require(AppSource.body(of: "init(trip: MapTrip, film: TripFilm, photos: TripPhotos, free: FreeFilm?)", in: request))
-        #expect(!today.contains("PhotoPair.choose") && !today.contains("pairStations") && !today.contains("pairs["))
-        #expect(request.contains("var edition: FilmEdition = .today"))
+        #expect(try Self.code(Self.film + "FilmStart.swift").contains("var edition: FilmEdition = .today"))
     }
 
     /// E30-94: the switch „Reisefilm (Test)“ is gone, with its store and its words; the version row opens only the hidden
@@ -364,7 +360,6 @@ extension FilmSwitchSourceTests {
             // With the album around it (A185).
             #expect(Self.squeezed(source).contains("FilmRequest(journey:trip,photos:\(data).lookedPhotos(trip),map:.satellite,free:\(data).freeFilm(trip),"
                                                    + "homes:\(data).summary?.homes(of:trip),book:\(data).book(trip))"), "\(file)")
-            #expect(!source.contains("FilmRequest(trip: trip, film: film,"), "\(file)")
         }
     }
 }

@@ -270,12 +270,6 @@ public enum ScreenChecks {
         return stamp + Double(words + 1) * nameLine + underneath + 2 * 8
     }
 
-    /// The mosaic's "+N" (P3-18): its width holds the whole count at half the size its line's
-    /// height shows, the smallest it may shrink to (`minimumScaleFactor(0.5)`), 3 pt of rounding.
-    public static func countShownInFull(width: Double, neededAtHalfSize: Double) -> Bool {
-        width + 3 >= neededAtHalfSize
-    }
-
     /// A button in reach without scrolling ("Zum Ergebnis" during the sorting show,
     /// P3-18): wholly on screen, below the navigation bar and above the tab bar (a point of
     /// rounding each).

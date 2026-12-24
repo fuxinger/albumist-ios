@@ -934,13 +934,6 @@ struct HabitualArea: Sendable {
         return extraHomes.reduce(usual) { min($0, GeoMath.distance($1, coordinate)) }
     }
 
-    /// The shortest way from `a` to `b` through the habitual area of `date` (or a place the
-    /// user is often at).
-    func wayViaHome(_ a: GeoCoordinate, _ b: GeoCoordinate, at date: Date) -> Double {
-        let points = homeClusters(at: date).map { clusterCentroids[$0] } + extraHomes
-        return points.map { GeoMath.distance(a, $0) + GeoMath.distance($0, b) }.min() ?? .infinity
-    }
-
     /// The centres of the habitual area at `date` (several near a border or during a long stay away).
     func centers(at date: Date) -> [GeoCoordinate] {
         homeClusters(at: date).map { clusterCentroids[$0] }

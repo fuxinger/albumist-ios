@@ -87,6 +87,8 @@ struct TripDecidedRulesTests {
     /// A life on the road is one trip however many photos it has (E30-106 rule 1), and finding it takes time in step with
     /// them: every photo copied the whole trip so far, 53 s for 50,000 (second check of 22.12.2026, M2). The same days with
     /// more photos a day, because the destinations of a stay compare each of its days with each (`RecurringPlaces.places`).
+    /// The time this thread works, not the clock on the wall: beside 3,000 other tests that one also counts the waiting for a
+    /// core, 0.42 s to 4.03 s once (Z544).
     @Test func aLifeOnTheRoadTakesTimeInStepWithItsPhotos() {
         func seconds(perDay: Int) -> Double {
             var lib = LibraryBuilder()
@@ -96,9 +98,9 @@ struct TripDecidedRulesTests {
                 let place = GeoCoordinate(latitude: 40 + Double(day % 40) * 0.4, longitude: Double(day / 40 % 5) * 0.6)
                 _ = lib.photo(at: start.addingTimeInterval(Double(day) * 86_400 + Double(photo % perDay) * 300), place)
             }
-            let noHome = HomeSettings().withoutHome(date: start), clock = ContinuousClock(), begin = clock.now
+            let noHome = HomeSettings().withoutHome(date: start), begin = Self.threadSeconds()
             let trips = detector.analyse(in: lib.assets, home: noHome).trips
-            let seconds = (clock.now - begin) / .seconds(1)
+            let seconds = Self.threadSeconds() - begin
             #expect(trips.count == 1 && trips.first?.geotaggedAssetIDs.count == 500 * perDay)
             return seconds
         }
@@ -106,6 +108,13 @@ struct TripDecidedRulesTests {
         let short = seconds(perDay: 20), long = seconds(perDay: 80)
         print("LIFE_ON_THE_ROAD \(short) s for 10,000 photos, \(long) s for 40,000")
         #expect(long < short * 8, "\(short) s for 10,000 photos, \(long) s for 40,000")
+    }
+
+    /// CPU time the calling thread has used; `analyse` runs on one thread.
+    static func threadSeconds() -> Double {
+        var time = timespec()
+        clock_gettime(CLOCK_THREAD_CPUTIME_ID, &time)
+        return Double(time.tv_sec) + Double(time.tv_nsec) / 1_000_000_000
     }
 
     static func moved(_ place: GeoCoordinate, north: Double, east: Double) -> GeoCoordinate {

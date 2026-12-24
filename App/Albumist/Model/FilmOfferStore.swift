@@ -53,7 +53,10 @@ final class FilmOfferStore {
     func appOpened() { change { $0.appOpened() } }
 
     /// A film started.
-    func filmPlayed() { change { $0.filmPlayed() } }
+    func filmPlayed() {
+        change { $0.filmPlayed() }
+        TripReminderStore.shared.playedAFilm()
+    }
 
     private func change(_ step: (inout FilmOffer) -> Void) {
         guard !foreign else { return }

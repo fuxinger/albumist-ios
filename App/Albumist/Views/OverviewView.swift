@@ -103,7 +103,7 @@ struct OverviewView: View {
         .onDisappear { model.startPageLeft() }
         .refreshable { await model.refreshDerived() }
         // "Dein Reisepass ist da", "Neues Land!" (E30-109).
-        .modifier(PassportMomentGate(isFree: !showSettings && !showAnalysis && film == nil && !flight.isBusy, playFilm: { film = $0 }))
+        .modifier(PassportMomentGate(isFree: !showSettings && !showAnalysis && film == nil && !flight.isBusy && model.timeJourney == nil, playFilm: { film = $0 }))
     }
 
     /// The card at the end of "Alben in Fotos" has a row to show.
@@ -156,7 +156,15 @@ struct StartTopCards: View {
                     AnalysisFinishedView { showAnalysis = true }
                 }
             }
+            // The last and never beside another one: whether Albumist may remind of trips (A158).
+            TripReminderSlot(isBusy: needsTheUser)
         }
+    }
+
+    /// One of the cards above stands there.
+    private var needsTheUser: Bool {
+        model.interruptedPlan != nil || model.restoredFromBackup != nil || model.homeQuestionStep != nil || model.recheckedSuggestions > 0
+            || model.homeChangeNotice != nil || model.access == .limited || empty != nil || place == .startTop || firstFinishAgain
     }
 
     /// The first 100 % was cut short by a run that replaced "Analyse fertig", and that run is over: it plays once more

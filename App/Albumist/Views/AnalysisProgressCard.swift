@@ -664,6 +664,8 @@ struct AnalysisFinishedView: View {
         .onAppear(perform: play)
         // Finished while the app was in the background: played when it is on screen again.
         .onChange(of: model.isOnScreen) { _, onScreen in if onScreen { play() } }
+        // The same while „Deine Zeitreise“ lies over the page (A195).
+        .onChange(of: model.timeJourney == nil) { _, isGone in if isGone { play() } }
         .accessibilityIdentifier("analysis.finished")
     }
 

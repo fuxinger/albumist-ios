@@ -63,6 +63,7 @@ struct PlanReceiptView: View {
                 undoSection(receipt)
             }
         }
+        .onPageGround()
         .navigationTitle("Änderungen")
         .navigationBarTitleDisplayMode(.inline)
         // Opened from the result, the receipt belongs to it: the App Store rating question

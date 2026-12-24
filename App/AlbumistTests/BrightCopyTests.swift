@@ -116,11 +116,7 @@ struct BrightCopyTests {
         let view = Image(uiImage: ordinary).resizable().frame(width: 120, height: 120).overlay {
             BrightCopy(id: id, ordinary: ordinary, size: Self.tile, place: .photoView) { Image(uiImage: $0).resizable() }
         }
-        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let window = UIWindow(windowScene: scene)
-        window.frame = CGRect(x: 0, y: 0, width: 240, height: 240)
-        window.rootViewController = UIHostingController(rootView: view)
-        window.isHidden = false
+        let window = try Self.window(view, CGSize(width: 240, height: 240))
         defer { window.isHidden = true }
         try await Task.sleep(for: .milliseconds(800))
         #expect(Self.middle(of: window) == .ordinary, "a screen without HDR")
@@ -134,24 +130,80 @@ struct BrightCopyTests {
         #expect(await Self.settles(window, on: .ordinary), "still bright on a hot iPhone")
     }
 
+    /// „Deine Zeitreise“ (A195): the photo of the year that stands there shines, is ordinary when the next year comes and after iOS's
+    /// memory warning.
+    @Test func theJourneyShinesWhereItStands() async throws {
+        defer { tidy() }
+        let journey = TimeJourneyTests.journey(years: [2016, 2018, 2019, 2022]), size = CGSize(width: 900, height: 1_200)
+        let ordinary = try Self.picture(size, light: 1), bright = try Self.picture(size, light: 4)
+        BrightCopies.shared.give(Dictionary(uniqueKeysWithValues: journey.stops.map { ($0.photos[0].id, bright) }))
+        PhotoLightNow.shared.give(headroom: 8)
+        let show = TimeJourneyShow(.again, pictures: JourneyPictures(source: { _, _ in .image(ordinary, screenshot: false) }), runsByItself: false)
+        let window = try Self.window(TimeJourneyView(show: show), CGSize(width: 402, height: 874))
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(300))
+        show.request.onNews(TimeJourneyTests.news(journey))
+        await TimeJourneyTests.play(show, seconds: 12) { $0.shining == 0 }
+        await TimeJourneyTests.play(show, seconds: 0.5)
+        let layout = try #require(show.layout), photo = CGPoint(x: window.bounds.midX, y: layout.middleY)
+        #expect(await Self.settles(window, on: .bright, at: photo), "the first year's photo stays ordinary")
+        // The next year is on its way: a picture held in the middle of the flight.
+        await TimeJourneyTests.play(show, seconds: 5) { $0.shining == nil }
+        #expect(await Self.settles(window, on: .ordinary, at: photo), "still bright on its way out")
+        await TimeJourneyTests.play(show, seconds: 5) { $0.shining == 1 }
+        await TimeJourneyTests.play(show, seconds: 0.5)
+        #expect(await Self.settles(window, on: .bright, at: photo), "the second year's photo stays ordinary")
+        #expect(show.pace.bright == 2)
+        show.memoryRunsLow()
+        #expect(await Self.settles(window, on: .ordinary, at: photo), "still bright after the memory warning")
+    }
+
+    /// The head of the journey's line, red here over blue: there on an HDR screen, nothing of it elsewhere and in the low power mode.
+    @Test func thePointIsThereOnlyWhereItMayShine() async throws {
+        defer { tidy() }
+        PhotoLightNow.shared.give(headroom: 1)
+        let view = ZStack {
+            Color(red: 0, green: 0, blue: 1)
+            // Large enough for the middle of the window: the view keeps below the clock (Mac run 51585349115 measured beside a smaller one).
+            BrightPoint(color: Color(red: 1, green: 0, blue: 0), size: 120)
+        }
+        let window = try Self.window(view, CGSize(width: 240, height: 240))
+        defer { window.isHidden = true }
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(Self.middle(of: window) == .ordinary, "a screen without HDR")
+        PhotoLightNow.shared.give(headroom: 8)
+        #expect(await Self.settles(window, on: .bright), "the point did not come")
+        PhotoLightNow.shared.give(headroom: 8, lowPower: true)
+        #expect(await Self.settles(window, on: .ordinary), "still there in the low power mode")
+    }
+
+    private static func window(_ view: some View, _ size: CGSize) throws -> UIWindow {
+        let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.frame = CGRect(origin: .zero, size: size)
+        window.rootViewController = UIHostingController(rootView: view)
+        window.isHidden = false
+        return window
+    }
+
     private enum Seen { case bright, ordinary, neither }
 
-    private static func settles(_ window: UIWindow, on wanted: Seen) async -> Bool {
+    private static func settles(_ window: UIWindow, on wanted: Seen, at point: CGPoint? = nil) async -> Bool {
         for _ in 0..<50 {
-            if middle(of: window) == wanted { return true }
+            if middle(of: window, at: point) == wanted { return true }
             try? await Task.sleep(for: .milliseconds(100))
         }
         return false
     }
 
-    /// The colour in the middle of the window.
-    private static func middle(of window: UIWindow) -> Seen {
+    /// The colour in the middle of the window, or at `point`.
+    private static func middle(of window: UIWindow, at point: CGPoint? = nil) -> Seen {
+        let at = point ?? CGPoint(x: window.bounds.midX, y: window.bounds.midY)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         format.preferredRange = .standard
         let drawn = UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1), format: format).image { _ in
-            window.drawHierarchy(in: CGRect(x: -window.bounds.midX, y: -window.bounds.midY, width: window.bounds.width, height: window.bounds.height),
-                                 afterScreenUpdates: true)
+            window.drawHierarchy(in: CGRect(x: -at.x, y: -at.y, width: window.bounds.width, height: window.bounds.height), afterScreenUpdates: true)
         }
         guard let image = drawn.cgImage else { return .neither }
         var pixel = [UInt8](repeating: 0, count: 4)

@@ -39,7 +39,8 @@ Orte und Text aller Fotos).
 
 Eine kleine Kopie nur der Entscheidungen liegt in *Application Support/Albumist Backup*
 (`decisions.json`, gleicher Dateischutz) und ist Teil des Geräte-Backups: Ausnahmen, Regeln,
-Einstellungen (auch Länder, in denen du nur umgestiegen bist und die für dich trotzdem zählen), eigene
+Einstellungen (auch Länder, in denen du nur umgestiegen bist und die für dich trotzdem zählen, und Reisen, an die Albumist
+dich nicht erinnern soll, als Kennung mit ihren Tagen), eigene
 Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
 (Album- und Foto-Kennungen, Albumtitel), dazu die Regionen, aus denen die Fotos stammen
 (`user.regionKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
@@ -66,8 +67,8 @@ es). Bis alles zurück ist, wird die Kopie nicht überschrieben, und Albumist le
 übernehmen, wartet auch jede Analyse, die nächtliche eingeschlossen; jeder Start, jede Rückkehr in
 die App und „Erneut versuchen“ auf der Übersicht versuchen es wieder. Warten nur die Alben-Einträge
 und der Verlauf darauf, dass Albumist alle Fotos sehen darf, läuft die Analyse schon. Hat der Nutzer
-inzwischen eine Datenschutz-Einstellung strenger gestellt (etwa „Orte online genauer bestimmen“ ausgeschaltet), bleibt
-sie es, auch wenn die Kopie sie lockerer hatte. Kann Albumist die Kopie gar nicht lesen (beschädigt
+inzwischen eine Datenschutz-Einstellung strenger gestellt (etwa „Orte online genauer bestimmen“ ausgeschaltet) oder die
+Erinnerungen an Reisen abgelehnt, bleibt es dabei, auch wenn die Kopie sie lockerer hatte. Kann Albumist die Kopie gar nicht lesen (beschädigt
 oder von einer neueren Version), legt es sie unverändert daneben ab
 (`decisions-unreadable-<Zeit>.json`, gleicher Ordner, gleicher Dateischutz, weiter Teil des
 Geräte-Backups), damit keine neue Kopie sie ersetzt, und beginnt ohne sie; brauchte die Datenbank
@@ -84,9 +85,12 @@ Analyse (Akkustand, Anzahl Fotos, Dauer, Wärme, Stromsparmodus) und die Zahlen 
 MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, wie oft iOS die App beendet hat und warum, ihr höchster
 Speicherbedarf, die Dauer der App-Starts, Art eines Absturzes als Ausnahmetyp und Signal, keine Aufrufstapel) sowie die Kennungen der von
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet, und auf der
-Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), die Kennungen
-der Reisen, deren Film schon mit dem ganzen Album lief (danach beginnt er mit dem kurzen), ob Filme Ton haben, der Stand der Frage nach dem
-Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen) und
+Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), ob „Deine Zeitreise“ schon lief, wie flüssig und
+mit wie viel Speicher (nur Zahlen, A195), die Kennungen
+der Reisen, deren Film schon mit dem ganzen Album lief (danach beginnt er mit dem kurzen), ob Filme Ton haben, der Stand der Frage
+nach dem Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen), für die Erinnerungen an
+Reisen, an welchen Tagen iOS zuletzt eine bekam, ob schon ein Film lief und welche Reise du auf der Mitteilung abgewählt hast
+(Kennung und erster Tag, bis es in den Einstellungen steht), und
 ob der Hinweis zur Karte ohne Ortsnamen ausgeblendet ist, für den Reisepass, welche Länder schon gestempelt gezeigt wurden (nur
 ihre Länderkürzel, damit „Neues Land!“ einmal kommt) und welche Hinweise du schon befolgt hast, für die Weltkugel, welche Länder ihre Farbe
 schon bekommen haben (auch nur ihre Länderkürzel), und wie lange ihre Bilder zum Laden brauchten, dazu die Stellung des versteckten Test-Schalters für den Reise-Film: welcher
@@ -157,6 +161,8 @@ Titelbilder in den Listen (Vorschläge, „Deine ersten Alben“, Alben, „Scho
 Reise-Werkstatt), die Vorschau und den Beleg eines Plans, die Sortier-Show, das Mosaik der
 ersten Analyse, „Gerade angesehen“ in den Details der Analyse-Karte, den Farbschein über den
 Fotos eines Landes und die Bilder im Reisepass (Kupferstiche, Film-Bühne).
+„Deine Zeitreise“ (A195) ist strenger: Sie zeigt nur Reisefotos, auf denen die Bilderkennung des iPhones sicher Landschaft oder
+Sehenswürdigkeiten und keine Menschen, Dokumente oder Bildschirme sieht, und lädt dafür nichts aus iCloud.
 Damit ein Reise-Film von fast gleichen Fotos nur das beste zeigt, vergleicht das iPhone kurz vor dem Start die kleinen
 Vorschauen einiger Fotos (Apples Vision, ohne Netz). Was es dabei ausrechnet, steht nur im Arbeitsspeicher und ist weg, sobald
 Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
@@ -202,8 +208,11 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
 - Keine Standortberechtigung: Orte stammen aus den GPS-Daten der Fotos.
 - Hintergrundverarbeitung (nachts beim Laden) und Fortsetzen der Analyse im Hintergrund mit
   Fortschritt auf dem Sperrbildschirm (`BGContinuedProcessingTask`, vom Nutzer gestartet).
-- Mitteilungen (optional, nach dem Onboarding gefragt): nur „Analyse fertig“ mit der Zahl der
-  Vorschläge, ohne Fotos, Orte oder Albumnamen auf dem Sperrbildschirm.
+- Mitteilungen (optional, nach dem Onboarding gefragt): „Analyse fertig“ mit der Zahl der
+  Vorschläge und, nur wer es einschaltet, die Erinnerung am Jahrestag einer Reise („Heute vor einem Jahr“, „Da ging deine Reise
+  los. Weißt du noch, wohin?“). Beide ohne Fotos, Orte, Reise- oder Albumnamen auf dem Sperrbildschirm. Albumist gibt iOS
+  die nächsten Erinnerungen auf dem Gerät selbst, höchstens 30 für ein Jahr, ohne Server: den Text, den Tag und dazu, unsichtbar, die
+  Kennung der Reise und ihren ersten Tag, damit ein Tipp sie öffnet. Schaltest du die Erinnerungen aus, sind alle geplanten weg.
 
 ## Externe Dienste
 - **Apple-Geocoder**: Für Ortsnamen werden einzelne Aufnahmeorte als Koordinaten

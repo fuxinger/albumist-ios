@@ -176,6 +176,7 @@ struct StartFilm: View {
             }
         }
         .task(id: isAllowed) { if !isAllowed { onClose() } }
+        .closesForArrival(close: onClose)
         .filmGate(films) { request = $0 }
     }
 

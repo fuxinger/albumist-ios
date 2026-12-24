@@ -6,7 +6,7 @@ import AlbumistMap
 /// A159 point 10), as the start page does
 /// (`Purchases.filmBadge`, BEFUNDE Z150); a tap then shows the purchase sheet "Film" (`FilmStarter`, `WorldMapView`).
 extension WorldMapSheet {
-    /// The one main button of a part of the sheet. Its words in `Theme.onAccent`: the system's white read 2.1:1 on the
+    /// The one main button of a part of the sheet. Its words in `Theme.onFill`: the system's white read 2.1:1 on the
     /// teal of dark mode (A144, D-64); at the accessibility sizes the symbol above the words (D-68).
     func mainButton(_ title: LocalizedStringKey, systemImage: String, identifier: String, action: @escaping () -> Void) -> some View {
         mainButton(title, identifier: identifier, action: action) { Image(systemName: systemImage) }
@@ -16,10 +16,11 @@ extension WorldMapSheet {
     func mainButton<Icon: View>(_ title: LocalizedStringKey, identifier: String, action: @escaping () -> Void,
                                 @ViewBuilder icon: () -> Icon) -> some View {
         Button(action: action) {
-            Label { Text(title) } icon: { icon() }.font(.headline).labelStyle(WholeWordsLabelStyle()).onAccentLabel()
+            Label { Text(title) } icon: { icon() }.font(.headline).labelStyle(WholeWordsLabelStyle()).onFillLabel()
                 .frame(maxWidth: .infinity, minHeight: 34)
         }
         .buttonStyle(.borderedProminent)
+        .tint(Theme.fill)
         .buttonBorderShape(.capsule)
         .controlSize(.large)
         .accessibilityIdentifier(identifier)

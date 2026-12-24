@@ -246,6 +246,12 @@ final class AppModel {
     let towns = TownsBeside()
     /// Albumist is on screen (scene active): no gliding, no thumbnails, no announcements otherwise.
     var isOnScreen = true
+    /// „Deine Zeitreise“ over the start page, while the first analysis works (A195, `journeyForRun`).
+    var timeJourney: TimeJourneyShow?
+    /// The settings offer it again (`findJourneyAgain`).
+    var hasJourney = false
+    /// What the search for its photos did, for the diagnostic report.
+    @ObservationIgnored var journeyReport: JourneyReport?
     /// A long run finished while the app was open: the card says so until the next run or until
     /// the suggestions are opened from it (point 4).
     var analysisFinished: AnalysisFinished?
@@ -261,13 +267,14 @@ final class AppModel {
     /// that ended while the app was in the background plays it when the user comes back
     /// (review minor: it was not shown at all then).
     func claimFinishMoment() -> Bool {
-        guard analysisFinished != nil, isOnScreen else { return false }
+        guard analysisFinished != nil, isOnScreen, timeJourney == nil else { return false }
         return finishMoment.claim()
     }
 
     /// The start page goes off screen (another tab, a page on it, another app): "Analyse fertig" was seen, so the page gets its
-    /// room back (E30-134). One not seen yet stays for the next visit.
+    /// room back (E30-134). One not seen yet stays for the next visit. The answer on the question about the reminders goes too (A158).
     func startPageLeft() {
+        TripReminderStore.shared.startPageLeft()
         guard analysisFinished != nil, finishMoment.played else { return }
         analysisFinished = nil
         updateCard()
@@ -688,7 +695,10 @@ final class AppModel {
     /// A constant: views observe its properties, not the model (see `ExecutionProgress`).
     let executionProgress = ExecutionProgress()
     var message: AppMessage?
-    /// Where Siri, Shortcuts or a Spotlight result wants to go; the overview opens it.
+    /// Where a notification, Siri, Shortcuts or a Spotlight result wants to go: what lies over the tabs closes first (`ArrivalGate`), then
+    /// it is the `route`.
+    var arrival: Arrival?
+    /// Where the app goes now; the overview opens it.
     var route: Route?
 
     enum Route: Hashable {
@@ -809,6 +819,7 @@ final class AppModel {
         guard phase == .loading else { return }
         FirstAnalysisMomentStore.shared.launched() // Design W3 H13: the first 100 % (DS-08), read before the marker may be reset below
         _ = FinishAnnouncementStore.shared // Design W3 H14: made at launch, iOS says long before a run ends if notifications are allowed (Q2)
+        TimeJourneyStore.shared.launched() // „Deine Zeitreise“ (A195): before the marker may be reset below, too
         // Every start checks the copy anew (also after "Neu aufbauen"): until then it is not written.
         restoreChecked = false
         restoreFailed = nil
@@ -872,6 +883,8 @@ final class AppModel {
                     Bitte prüfe sie in den Einstellungen.
                     """))
             }
+            // "Nicht an diese Reise erinnern", chosen on a notification while Albumist was closed (A158).
+            await followReminders(store)
             await followTitleLanguage(store)
             await dropOldRootFolderDefault(store)
             decisions = try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) ?? [:]
@@ -922,6 +935,13 @@ final class AppModel {
             step("failed")
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// "Nicht an diese Reise erinnern" on a notification since the last start goes into the stored settings (`remindersRead`).
+    private func followReminders(_ store: AlbumistStore) async {
+        guard remindersRead(),
+              ((try? await store.value(OrganizationSettings.self, forKey: Key.settings, defaults: OrganizationSettings())) ?? nil) != nil else { return }
+        try? await store.setValue(settings, forKey: Key.settings)
     }
 
     /// The album names follow the iPhone's language unless the user picked another one (Z430). Settings stored by an earlier
@@ -1247,10 +1267,14 @@ final class AppModel {
         let privacy = settings.privacy.keepingStricterChoices(of: chosen.privacy)
         let keepsChoice = privacy != settings.privacy
         settings.privacy = privacy
+        // A reminder said no to meanwhile stays away too (A158).
+        let reminders = settings.reminders.keepingQuieterChoices(of: chosen.reminders)
+        let keepsReminders = reminders != settings.reminders
+        settings.reminders = reminders
         decisions = (try? await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions)) ?? decisions
         userTitles = (try? await store.value([AlbumistID: String].self, forKey: Key.titles)) ?? userTitles
         await pipeline?.update(settings: settings)
-        if keepsChoice { saveSettings() }
+        if keepsChoice || keepsReminders { saveSettings() }
         tripCorrections = (try? await pipeline?.tripCorrections()) ?? tripCorrections
         recurringPlaces = (try? await pipeline?.recurringPlaceAnswers()) ?? recurringPlaces
         homeSettings = (try? await pipeline?.homeSettings()) ?? homeSettings
@@ -1636,6 +1660,7 @@ final class AppModel {
         tripChangeLedger.runStarted(generation)
         let control = AnalysisRunControl()
         analysisControl = control
+        let journey = journeyForRun(scope: scope, mode: mode)
         startTicks(run: generation)
         analysisTask = Task {
             if let scope {
@@ -1650,7 +1675,7 @@ final class AppModel {
                 // per report on the main actor).
                 let mailbox = progressMailbox
                 await selfCheck.runBegins(pipeline, settings: settings)
-                let report = try await pipeline.run(mode: mode, control: control, onProgress: { progress in
+                let report = try await pipeline.run(mode: mode, control: control, journey: journey, onProgress: { progress in
                     mailbox.post(progress)
                 }, onWaiting: { reason in
                     // Into the same mailbox as the progress, so the tick applies both in the
@@ -1673,6 +1698,7 @@ final class AppModel {
                 message = .failure(error.localizedDescription)
             }
             if analysisControl === control { analysisControl = nil }
+            journeyRunEnded(finished)
             // What follows this run (`AnalysisRunEnd`; second review of the labels fix): decided
             // against the settings it really read. A change it missed is never followed by
             // "Analyse fertig" but by one more run right away; a Pause tapped too late to stop it
@@ -1777,6 +1803,7 @@ final class AppModel {
             }
             // The overview is refreshed after this end: the card shows the analysis as it is now (Z181).
             runEndSettled(generation)
+            journeyRunSettled()
             selfCheck.look(afterRun: end.report, isNewest: analysisGeneration == generation, pipeline: pipeline)
             BackgroundWork.scheduleRefinement()
             if end.isFinished { retry.reset() }
@@ -2046,6 +2073,7 @@ final class AppModel {
             }
         }
         if let progress = taken.progress { receive(progress, at: now) }
+        if let progress = taken.progress { tellJourney(progress) } // A195: how many photos are read, and its lights
         if taken.progress != nil { firstAnalysisLegRuns(since: runClockStart, showedBar: runShowedBar) } // Design W3 H13: the first 100 % (DS-08), X9
         // Hot iPhone, battery nearly empty: as the pipeline said last, after its reports.
         if taken.waiting != analysis.waiting { analysis.waiting = taken.waiting }
@@ -2175,10 +2203,11 @@ final class AppModel {
         if recheck != analysisRecheck { analysisRecheck = recheck }
     }
 
-    /// The photo mosaic under the card: during the first analysis only (`ScanShowRule`).
+    /// The photo mosaic under the card: during the first analysis only (`ScanShowRule`), and only where it had no journey
+    /// to show (A195, which takes the mosaic's place).
     var showsScanShow: Bool {
-        ScanShowRule.shows(isRunning: analysis.isRunning, firstAnalysis: !AnalysisMarker.completedOnce,
-                           isQuickCheck: isQuickCheck)
+        timeJourney == nil && TimeJourneyStore.shared.occasion != .shown
+            && ScanShowRule.shows(isRunning: analysis.isRunning, firstAnalysis: !AnalysisMarker.completedOnce, isQuickCheck: isQuickCheck)
     }
 
     /// The mosaic's light sweep moves (`ScanShowRule.animates`). Read with the card's state,
@@ -4025,6 +4054,7 @@ final class AppModel {
         lines.append("place albums towns \(placeAlbums.includesCities), countries \(placeAlbums.includesCountries), levels \(levels)")
         // Where the question after the first analysis stands (A154), no places, no names.
         lines.append(HomeQuestionStore.shared.diagnosticLine)
+        lines.append(reminderReport)
         lines.append("photos \(progress.total), fully sorted \(progress.fully), partly \(progress.partially), unsorted \(progress.unorganized), pending \(progress.pending), ignored \(progress.ignored), excluded \(progress.excluded)")
         // Where the sorted count comes from, per main area (device test 15.11.: 811 sorted before
         // "Analyse neu aufbauen", 141 after it).
@@ -4054,6 +4084,7 @@ final class AppModel {
         case .album: scopeText = "album"
         }
         lines.append("analysis scope \(scopeText), photos \(analysisCounts.photos), analysed \(analysisCounts.analyzed), unreadable \(analysisCounts.unreadable) (\(givenUpText)), utility unknown \(analysisCounts.utilityUnknown), running \(analysis.isRunning), waiting \(analysis.waiting?.rawValue ?? "no"), needs resume \(analysis.needsResume), background task \(ContinuedAnalysis.isActive)")
+        lines += journeyLines // A195: how the photos of „Deine Zeitreise“ were found and how evenly it was drawn, only numbers
         // How long the card waited for the end of the last run to refresh the overview (Z181).
         let settled = lastEndSettled.map { "\(Int(($0 / .milliseconds(1)).rounded())) ms" } ?? "none"
         lines.append("analysis end refreshing \(analysisSettling), last end refreshed in \(settled)")

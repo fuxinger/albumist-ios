@@ -5,7 +5,7 @@ import Foundation
 /// The app reckons the distance itself, exactly as `AlikePhotos.distance` was measured on 1,365 pairs of real photos (A180): the straight
 /// line between the two rows of numbers, 0 for the same picture, around 1.1 for two that have nothing in common. Apple's own
 /// `distance(to:)` says nowhere what its number means, and at the measured limit it took five different motifs for one (Mac proof
-/// 51533661469, 24.12.2026, Z542).
+/// 51533661469, 24.12.2026, Z543).
 public struct PhotoPrint: Hashable, Sendable {
     /// So many numbers has a print of revision 2.
     public static let length = 768

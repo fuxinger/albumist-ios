@@ -875,7 +875,7 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
-- 24.12. Film und Foto-Geschichte lassen nur noch wirklich fast gleiche Fotos weg (A180, E30-117, Befund Z542). Seit Build 113 konnten
+- 24.12. Film und Foto-Geschichte lassen nur noch wirklich fast gleiche Fotos weg (A180, E30-117, Befund Z543). Seit Build 113 konnten
   auch verschiedene Motive fehlen, wenn du sie innerhalb von drei Minuten aufgenommen hast: Die App nahm für den Vergleich eine andere
   Rechnung als die, mit der die Grenze gemessen wurde. In den Alben fehlte nie etwas. Der Diagnosebericht nennt jetzt auch, wie ähnlich
   sich die verglichenen Fotos waren, nur als Zahlen.

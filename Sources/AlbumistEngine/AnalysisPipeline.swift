@@ -2758,7 +2758,7 @@ public actor AnalysisPipeline {
         let facts = scope == .all ? library : library.filter { scope.includes($0, calendar: home) }
         // Dropped meanwhile: the suggestions (seconds over a large library) are not made at all.
         try checkStop()
-        let overrides = OverrideSet(try await store.overrides())
+        let storedOverrides = try await store.overrides(), overrides = OverrideSet(storedOverrides)
         let scopedIDs = Set(facts.map(\.id))
         let oftenHere = try await recurringPlaceReport()?.places ?? []
         var analysis = AnalysisSnapshot(
@@ -2874,7 +2874,8 @@ public actor AnalysisPipeline {
         stopPointProbe?(.suggestionsBeforeSaving)
         try checkStop()
         proposalsGeneration += 1
-        try await save(values, removing: removing, goingOn: goingOn, madeAt: snapshot.generatedAt)
+        try await save(values, removing: removing, goingOn: goingOn, known: Set(storedOverrides.map(\.id)),
+                       madeAt: snapshot.generatedAt)
         return snapshot
     }
 

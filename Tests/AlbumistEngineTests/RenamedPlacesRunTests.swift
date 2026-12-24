@@ -13,9 +13,9 @@ struct RenamedPlacesRunTests {
     typealias Said = DecidedPlacesRunTests.Said
     typealias Key = AnalysisPipeline.Key
 
-    /// When the user taps: while the suggestions are matched with the albums, once they are stored and not shown yet, or then while the
-    /// next ones are made.
-    enum Moment: CaseIterable { case whileMade, beforeShown, whileTheNextAreMade }
+    /// When the user taps: while the suggestions are worked out, while they are matched with the albums, once they are stored and not
+    /// shown yet, or then while the next ones are made.
+    enum Moment: CaseIterable { case whileWorkedOut, whileMatched, beforeShown, whileTheNextAreMade }
 
     /// "Hessen" is on screen, and the town is known.
     static func ready() async throws -> (Decided.Setup, AlbumProposal) {
@@ -30,13 +30,14 @@ struct RenamedPlacesRunTests {
     static func remake(_ s: Decided.Setup, _ moment: Moment, _ tap: @escaping @Sendable () async -> Void) async throws {
         if moment == .whileTheNextAreMade { _ = try await s.pipeline.resuggest(always: true, onlyTowns: true) }
         if moment != .beforeShown {
-            // The last step beside the pipeline is the matching with the albums: the decisions are read.
+            // The last step beside the pipeline is the matching with the albums, after the decisions are read; the one before it
+            // works out the suggestions, after the overrides are read.
             let (probe, _) = try await ready(), steps = Locked(0), count = Locked(0)
             await probe.pipeline.setOffActorProbe { steps.withLock { $0 += 1 } }
             _ = try await probe.pipeline.resuggest(always: true, onlyTowns: true)
-            let last = steps.withLock { $0 }
+            let step = steps.withLock { $0 } - (moment == .whileWorkedOut ? 1 : 0)
             await s.pipeline.setOffActorProbe {
-                if count.withLock({ $0 += 1; return $0 }) == last { await tap() }
+                if count.withLock({ $0 += 1; return $0 }) == step { await tap() }
             }
         }
         _ = try await s.pipeline.resuggest(always: true, onlyTowns: true)
@@ -64,7 +65,10 @@ struct RenamedPlacesRunTests {
         try await Self.remake(s, moment) { try? await said.say(of: region, in: store) }
         var decisions: [AlbumistID: ProposalDecision] = said == .chosen ? [region.id: Decided.made] : [:]
         var titles: [AlbumistID: String] = said == .named ? [region.id: "Familie"] : [:]
+        let made = try await Decided.latest(s).generatedAt
         try await Self.show(s, holding: &decisions, &titles)
+        // Made without knowing it: once more.
+        if [.photoTakenOut, .albumDoesNotFit].contains(said) { #expect(try await Decided.latest(s).generatedAt > made) }
         for _ in 0..<2 {
             let (town, isOpen) = try await Self.town(s, like: region)
             #expect(try await said.isSaid(of: town, in: s.store))

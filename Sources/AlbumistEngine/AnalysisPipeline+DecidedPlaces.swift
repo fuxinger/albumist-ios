@@ -14,8 +14,6 @@ extension AnalysisPipeline {
         var decisions: [AlbumistID: ProposalDecision] = [:]
         /// Dismissed for what was said of their old names.
         var setAside: Set<AlbumistID> = []
-        /// The overrides they were made with.
-        var overrides: Set<AlbumistID> = []
 
         /// Whether this decided suggestion is another one now.
         func isRenamed(_ id: AlbumistID) -> Bool { renamed.contains { $0.before == id } }
@@ -49,7 +47,6 @@ extension AnalysisPipeline {
         result.undecided = Self.renamed(others.successors(among: shown, decided: taken.union(result.renamed.map(\.now)), first: []))
         guard !result.renamed.isEmpty else { return result }
         var overrides = try await store.overrides(), noTitles: [AlbumistID: String] = [:], change = RenamedPlaces.Change()
-        result.overrides = Set(overrides.map(\.id))
         for place in result.renamed {
             if let now = shown.first(where: { $0.id == place.now }) { result.places.goOn(place.before, as: now) }
             place.goOn(decisions: &result.decisions, titles: &noTitles)
@@ -98,8 +95,10 @@ extension AnalysisPipeline {
     }
 
     /// The new suggestions, with what was said of their old names until this moment, in one step.
-    func save(_ values: [String: any Encodable & Sendable], removing: Set<String>, goingOn: DecisionsGoingOn, madeAt: Date) async throws {
-        let new = RenamedPlaces(goingOn.renamed + goingOn.undecided, madeAt: madeAt, setAside: goingOn.setAside, known: goingOn.overrides)
+    /// - Parameter known: the overrides they were made with.
+    func save(_ values: [String: any Encodable & Sendable], removing: Set<String>, goingOn: DecisionsGoingOn, known: Set<AlbumistID>,
+              madeAt: Date) async throws {
+        let new = RenamedPlaces(goingOn.renamed + goingOn.undecided, madeAt: madeAt, setAside: goingOn.setAside, known: known)
         // These were made with all that was known when they were begun (`followRenamedPlaces`).
         var sets = renamedPlaces
         for i in sets.indices { sets[i].isReplaced() }

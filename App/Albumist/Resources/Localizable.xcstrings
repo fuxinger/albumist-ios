@@ -19204,12 +19204,12 @@
         }
       }
     },
-    "Musik im Reisefilm: Josh Woodward. Geräusche: freie Aufnahmen von Freesound." : {
+    "Musik im Reisefilm: Josh Woodward. Geräusche von Freesound." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Music in the trip movie: Josh Woodward. Sounds: free recordings from Freesound."
+            "value" : "Music in the trip movie: Josh Woodward. Sounds from Freesound."
           }
         }
       }

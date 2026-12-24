@@ -19,7 +19,7 @@ struct FilmSoundSection: View {
 struct FilmSoundCreditsRow: View {
     var body: some View {
         NavigationLink { FilmSoundCreditsView() } label: {
-            Text("Musik im Reisefilm: Josh Woodward. Geräusche: freie Aufnahmen von Freesound.")
+            Text("Musik im Reisefilm: Josh Woodward. Geräusche von Freesound.")
                 .font(.footnote).foregroundStyle(.noteText)
         }
         .accessibilityIdentifier("settings.about.soundCredits")

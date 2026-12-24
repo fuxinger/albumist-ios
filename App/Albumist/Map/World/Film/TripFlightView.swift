@@ -107,12 +107,10 @@ struct TripFlightView: View {
             if scenePhase != .active, player == nil, pausedEarly == nil, edition == .journey { pauseEarly() }
         }
         // The first film played, whichever trip and wherever, ends the start page's film offer (A92).
-        .onAppear {
-            FilmOfferStore.shared.filmPlayed()
-            sound.begin(request, album: album) { standStill() }
-        }
+        .onAppear { FilmOfferStore.shared.filmPlayed() }
+        .onAppear { sound.begin(request, album: album) { standStill() } }
+        .onDisappear { sound.end() }
         .onDisappear {
-            sound.end()
             player?.stop()
             album.close()
         }

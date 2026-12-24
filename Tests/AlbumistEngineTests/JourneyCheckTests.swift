@@ -134,6 +134,32 @@ struct JourneyCheckTests {
         #expect(try await world.store.countNeedingAnalysis(version: AnalysisPipeline.contentVersion, labelsVersion: AnalysisPipeline.labelsVersion) == 0)
     }
 
+    /// The very first run begins with five or more such photos: no photo was read yet that could say whether Vision works. Every run ended there.
+    @Test(arguments: [5, 12]) func theFirstPhotosOfAllAreUnreadable(_ count: Int) async throws {
+        let newest = Set(Self.small.sorted { $0.creationDate! > $1.creationDate! }.prefix(count).map { JourneyAnalyzer.number($0.id) })
+        let world = try World(Self.small)
+        (world.analyzer.inCloud, world.analyzer.broken) = ({ _ in false }, { newest.contains($0) })
+        for run in 1...2 {
+            let report = try await world.pipeline.run()
+            #expect(report.isComplete && !report.analyzerUnavailable, "run \(run)")
+            world.clock.withLock { $0 += 7200 }
+        }
+        let tries = try await world.store.results(ContentAnalysis.self, kind: "content", minimumVersion: 0).values.compactMap(\.failedAttempts)
+        #expect(tries == Array(repeating: 2, count: count), "\(tries)")
+    }
+
+    /// Vision fails from the first photo on: a few more are asked, not the whole library, and nothing is counted against any of them.
+    @Test func visionFailsFromTheStart() async throws {
+        let world = try World(Self.small)
+        (world.analyzer.inCloud, world.analyzer.broken) = ({ _ in false }, { _ in true })
+        let report = try await world.pipeline.run()
+        #expect(report.analyzerUnavailable && !report.isComplete)
+        #expect(world.analyzer.looks.withLock { $0.count } < 30)
+        #expect(try await world.store.results(ContentAnalysis.self, kind: "content", minimumVersion: 0).isEmpty)
+        world.analyzer.broken = { _ in false }
+        #expect(try await world.pipeline.run().isComplete)
+    }
+
     /// The photos asked once more may be only in iCloud by now, which says nothing of Vision: others are asked (second check, N2).
     @Test func thePhotosAskedAgainAreOnlyInTheCloud() async throws {
         let byDate = Self.small.sorted { $0.creationDate! < $1.creationDate! }.map { JourneyAnalyzer.number($0.id) }

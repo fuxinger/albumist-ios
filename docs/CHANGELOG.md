@@ -11,6 +11,7 @@
 - 24.12. Einzelne Fotos, an denen die Bilderkennung scheitert, halten die Analyse nicht mehr auf (Z538, gefunden bei der Prüfung von
   A195): Waren nur noch fünf solche Fotos übrig, endete bisher jeder spätere Lauf, als ginge die Bilderkennung nicht, und neue Fotos
   brachten keine Vorschläge mehr. Jetzt prüft Albumist mit einem schon gelesenen Foto, ob es an den Fotos oder an der Erkennung liegt.
+  Ist noch keins gelesen, weil gleich die neuesten Fotos die unlesbaren sind, fragt es ein paar andere aus der ganzen Mediathek.
 - 24.12. Neue Startseite (A204, E30-142, Fuchs: „So bauen“): Das Foto der großen Reise füllt den oberen Teil bis unter die Uhr, alles
   andere liegt auf einem Blatt darunter. Das Foto bewegt sich einmal am Tag, beim ersten Öffnen. „Film abspielen“ macht aus ihm
   das Titelfoto des Albums, und am Ende des Films wächst es wieder zur Startseite heraus. Ein HDR-Foto leuchtet auch dort, solange es

@@ -1504,7 +1504,7 @@ public actor AnalysisPipeline {
                                 suspects.append(asset.id)
                                 if suspects.count >= Self.analyzerFailureLimit, stopped == nil {
                                     do {
-                                        if try await stillReads(readLast, of: all, request: peopleRequest, control: control) {
+                                        if try await stillReads(readLast, of: all, besides: suspects, request: peopleRequest, control: control) {
                                             finished += try await recordFailures(suspects, labelsOnly: labelsOnlyIDs)
                                             suspects = []
                                         } else {
@@ -1557,7 +1557,7 @@ public actor AnalysisPipeline {
             // The last photos failed and none came after them: the same question, so they are not read in every run from now on.
             if !suspects.isEmpty {
                 do {
-                    if try await stillReads(readLast, of: all, request: peopleRequest, control: control) {
+                    if try await stillReads(readLast, of: all, besides: suspects, request: peopleRequest, control: control) {
                         let givenUp = try await recordFailures(suspects, labelsOnly: labelsOnlyIDs)
                         try await store.saveResults([(AssetID, ContentAnalysis)](), kind: "content", version: Self.contentVersion,
                                                     markingAnalyzed: givenUp, labelsVersion: labels)
@@ -1884,19 +1884,23 @@ public actor AnalysisPipeline {
     /// The analyzer failed on photos in a row: does it fail on every photo, or are these the problem? It looks once more at one it has
     /// read before, `last` or one of an earlier run. Before (check of A195, M1): once the good photos of a library were read, five
     /// unreadable ones were left in a row, and every run from then on ended as if Vision did not work, without new suggestions.
-    private func stillReads(_ last: AssetSnapshot?, of all: [AssetSnapshot], request: ContentAnalysisRequest,
+    /// Where none was read yet (the newest photos of a new library are the unreadable ones), it looks at others from the whole library.
+    private func stillReads(_ last: AssetSnapshot?, of all: [AssetSnapshot], besides suspects: [AssetID], request: ContentAnalysisRequest,
                             control: AnalysisRunControl) async throws -> Bool {
         // The newest first: what was taken lately is likely still on the iPhone, where the others may be only in iCloud.
         let tries = 20
-        var known = last.map { [$0] } ?? []
+        var known = last.map { [$0] } ?? [], untried: [AssetSnapshot] = []
         var rest = all[...]
         while known.count < tries, !rest.isEmpty {
             let some = rest.suffix(500)
             rest = rest.dropLast(500)
             let read = try await store.analyzedResults(ContentAnalysis.self, kind: "content", version: Self.contentVersion, of: some.map(\.id))
             known += some.reversed().filter { $0.id != last?.id && read[$0.id].map { $0.failedAttempts == nil } ?? false }.prefix(tries - known.count)
+            untried += some.reversed().filter { $0.id != last?.id && read[$0.id] == nil && !suspects.contains($0.id) }
         }
-        for photo in known {
+        let others = stride(from: 0, to: untried.count, by: max(untried.count / tries, 1)).prefix(tries).map { untried[$0] }
+        var failed = 0
+        for (number, photo) in (known + others).enumerated() {
             do {
                 _ = try await control.cancellingOnPause { [analyzer] in try await analyzer.analyzeContent(photo, request: request) }
                 return true
@@ -1906,7 +1910,9 @@ public actor AnalysisPipeline {
             } catch let stop where stop is CancellationError || stop is PhotosNotResponding {
                 throw stop
             } catch {
-                return false
+                // One it has read before says it alone; one of the others may be unreadable itself.
+                failed += 1
+                if number < known.count || failed == 3 { return false }
             }
         }
         return false

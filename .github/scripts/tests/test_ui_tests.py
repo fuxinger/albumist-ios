@@ -9,6 +9,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import tempfile
 import threading
@@ -295,6 +296,102 @@ Testing failed:
         verdict, _ = ui_tests.decide(65, self.RUNNER_HUNG, crash_reports=["/tmp/Albumist-2026-11-28.ips"],
                                      bundle=list(self.BUNDLE_ABRT))
         self.assertEqual(verdict, "fail")
+
+    # Job 159276752846 (undo, 24.12.2026, load 375-600, Z539): the same hang under Xcode 27.2. XCTest's own watch over a wait that
+    # does not end stopped the runner sooner, worded it otherwise, and its stop left a crash report of the runner.
+    RUNNER_STALLED = """\
+2026-12-24 07:09:48.817583+0000 AlbumistUITests-Runner[6341:25354] [Default] Running tests...
+2026-12-24 07:14:40.637 xcodebuild[4742:20524] [MT] IDETestOperationsObserverDebug: 317.229 elapsed -- Testing started completed.
+2026-12-24 07:14:40.637 xcodebuild[4742:20524] [MT] IDETestOperationsObserverDebug: 0.000 sec, +0.000 sec -- start
+2026-12-24 07:14:40.637 xcodebuild[4742:20524] [MT] IDETestOperationsObserverDebug: 317.229 sec, +317.229 sec -- end
+
+Test session results, code coverage, and logs:
+\t/Users/runner/work/albumist-ios/albumist-ios/build/undo.xcresult
+
+Testing failed:
+\tAlbumistUITests-Runner (6341) encountered an error (The test runner crashed while preparing to run tests: \
+AlbumistUITests-Runner at -[XCTWaiter(StallHandling) handleStalledWait:])
+
+** TEST EXECUTE FAILED **
+
+Testing started
+"""
+    BUNDLE_STALLED = ["result bundle: The test runner crashed while preparing to run tests: AlbumistUITests-Runner at "
+                      "-[XCTWaiter(StallHandling) handleStalledWait:]"]
+    STALL_FRAMES = (("libsystem_kernel.dylib", "__pthread_kill", 8), ("libsystem_pthread.dylib", "pthread_kill", 264),
+                    ("libsystem_c.dylib", "abort", 116), ("XCTestCore", "-[XCTWaiter(StallHandling) handleStalledWait:]", 204),
+                    ("XCTestCore", "__52-[XCTWaiter(StallHandling) handleStalledWait:after:]_block_invoke", 96),
+                    ("libdispatch.dylib", "_dispatch_client_callout", 12))
+
+    def stall_reports(self, name="AlbumistUITests-Runner-2026-12-24-071251.ips", frames=STALL_FRAMES, signal="SIGABRT", faulting=1, **more):
+        """The path of a crash report like the one of job 159276752846 (its summary is in the log), in a folder of its own."""
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder)
+        images = sorted({image for image, _, _ in frames})
+        body = {"exception": {"type": "EXC_CRASH", "signal": signal}, "termination": {"namespace": "SIGNAL", "indicator": "Abort trap: 6"},
+                "faultingThread": faulting, "usedImages": [{"name": image} for image in images],
+                "threads": [{"id": 25354, "frames": [{"imageIndex": 0, "symbol": "mach_msg2_trap", "symbolLocation": 8}]},
+                            {"id": 25360, "queue": "com.apple.dt.async-test-waiter-stall",
+                             "frames": [{"imageIndex": images.index(image), "symbol": symbol, "symbolLocation": at}
+                                        for image, symbol, at in frames]}], **more}
+        path = os.path.join(folder, name)
+        with open(path, "w", encoding="utf-8") as report:
+            report.write(json.dumps({"app_name": "AlbumistUITests-Runner"}) + "\n" + json.dumps(body))
+        return [path]
+
+    def stalled(self, log=None, reports=None, bundle=None):
+        return ui_tests.decide(65, self.RUNNER_STALLED if log is None else log,
+                               crash_reports=self.stall_reports() if reports is None else reports,
+                               bundle=list(self.BUNDLE_STALLED if bundle is None else bundle))
+
+    def test_a_runner_xctest_stopped_as_stalled_is_retried_once(self):
+        self.assertEqual(self.stalled(), ("retry", ["test runner hung before the tests"]))
+        # The report can come late or be missing: the line and the bundle say the same.
+        self.assertEqual(self.stalled(reports=[])[0], "retry")
+
+    def test_a_stalled_runner_needs_the_wait_and_no_started_test(self):
+        for wait, verdict in (("120.000", "retry"), ("119.900", "fail"), ("42.100", "fail")):
+            with self.subTest(wait=wait):
+                self.assertEqual(self.stalled(self.RUNNER_STALLED.replace("317.229 elapsed", f"{wait} elapsed"))[0], verdict)
+        no_wait = "\n".join(line for line in self.RUNNER_STALLED.splitlines() if "elapsed" not in line)
+        self.assertEqual(self.stalled(no_wait)[0], "fail")
+        for started in ("Test Case '-[AlbumistUITests.AlbumistFlowUITests test1d_Search]' started.\n",
+                        "Test Suite 'AlbumistFlowUITests' started at 2026-12-24 07:09:49.000\n"):
+            with self.subTest(started=started):
+                self.assertEqual(self.stalled(started + self.RUNNER_STALLED)[0], "fail")
+
+    def test_any_other_crash_of_the_runner_stays_red(self):
+        stop = "AlbumistUITests-Runner at -[XCTWaiter(StallHandling) handleStalledWait:]"
+        for other in ("AlbumistUITests-Runner at swift_unexpectedError", "AlbumistUITests-Runner",
+                      "Albumist at -[XCTWaiter(StallHandling) handleStalledWait:]"):
+            with self.subTest(other=other):
+                self.assertEqual(self.stalled(self.RUNNER_STALLED.replace(stop, other))[0], "fail")
+                self.assertEqual(self.stalled(bundle=[self.BUNDLE_STALLED[0].replace(stop, other)])[0], "fail")
+        for extra in ("Fatal error: Unexpectedly found nil\n", "A11Y_FAIL contrast on start\n"):
+            with self.subTest(extra=extra):
+                self.assertEqual(self.stalled(extra + self.RUNNER_STALLED)[0], "fail")
+        self.assertEqual(self.stalled(bundle=self.BUNDLE_STALLED + ["result bundle: something else"])[0], "fail")
+
+    def test_only_the_report_of_the_stop_itself_is_left_out(self):
+        elsewhere = self.STALL_FRAMES[:3] + (("AlbumistUITests", "UITestSupport.launch()", 40),)
+        backtrace = [{"imageIndex": 0, "symbol": "objc_exception_throw", "symbolLocation": 60}]
+        for case, reports in (("the app beside it", self.stall_reports() + self.stall_reports("Albumist-2026-12-24-071250.ips")),
+                              ("another place in the runner", self.stall_reports(frames=elsewhere)),
+                              ("another signal", self.stall_reports(signal="SIGSEGV")),
+                              ("not the faulting thread", self.stall_reports(faulting=0)),
+                              ("no faulting thread", self.stall_reports(faulting=None)),
+                              ("an exception", self.stall_reports(lastExceptionBacktrace=backtrace)),
+                              ("no such file", ["/nowhere/AlbumistUITests-Runner-2026-12-24-071251.ips"])):
+            with self.subTest(case=case):
+                verdict, reasons = self.stalled(reports=reports)
+                self.assertEqual(verdict, "fail")
+                self.assertTrue(any(reason.startswith("crash report ") for reason in reasons), reasons)
+        broken = self.stall_reports()
+        with open(broken[0], "w", encoding="utf-8") as report:
+            report.write("{}\nhandleStalledWait SIGABRT")
+        self.assertEqual(self.stalled(reports=broken)[0], "fail")
+        # Without XCTest's line in the log its report is a finding like any other.
+        self.assertEqual(ui_tests.decide(65, self.RUNNER_HUNG, crash_reports=self.stall_reports(), bundle=list(self.BUNDLE_ABRT))[0], "fail")
 
     def test_runner_crash_inside_a_test_is_not_retried(self):
         log = RUNNER_TERMINATED.replace("Test crashed with signal term while preparing to run tests", "Test crashed with signal trap")
@@ -718,6 +815,12 @@ class SelectionTests(unittest.TestCase):
         code, marker, log = self.run_with_passes([hung, "** TEST SUCCEEDED **\n" + PASSED_ONE])
         self.assertEqual((code, marker), (0, False), log)
         self.assertIn("test runner hung before the tests", log)
+        # Xcode 27.2's wording of the same hang (Z539).
+        stalled = DecideTests.RUNNER_STALLED
+        code, marker, log = self.run_with_passes([stalled, stalled])
+        self.assertEqual((code, marker), (1, False), log)
+        self.assertIn("the repeat after a runner that hung before its first test was not green either", log)
+        self.assertEqual(self.run_with_passes([stalled, "** TEST SUCCEEDED **\n" + PASSED_ONE])[:2], (0, False))
 
     def test_an_app_xctest_lost_although_it_came_up_is_repeated_once_and_a_red_repeat_is_red(self):
         # Z4 (27.11.): one repeat on a fresh simulator, counted; the same again is red.

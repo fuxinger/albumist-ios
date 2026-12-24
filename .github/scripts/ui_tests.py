@@ -537,6 +537,12 @@ def daemon_crash(log: str, bundle: list[str]) -> tuple[str, list[str], list[str]
 RUNNER_ABRT = re.compile(r"Test crashed with signal abrt (?:before establishing connection|while preparing to run tests)")
 RUNNER_WAIT = re.compile(r"IDETestOperationsObserverDebug: (\d+(?:\.\d+)?) elapsed -- Testing started completed")
 RUNNER_HUNG_AFTER = 600
+# Xcode 27.2 stops the same runner sooner and words it otherwise (Z539, undo, job 159276752846, 24.12.2026, load 375-600: "Running
+# tests..." at 07:09:48, the report at 07:12:04, 317 s until xcodebuild was done): XCTest's own watch over a wait that does not end
+# (`handleStalledWait`) ended it. The line names the stall, so the long wait need not prove it; a shorter one than this is no hang.
+RUNNER_STALLED = re.compile(r"The test runner crashed while preparing to run tests: AlbumistUITests-Runner at "
+                            r"-\[XCTWaiter\(StallHandling\) handleStalledWait:\]")
+RUNNER_STALLED_AFTER = 120
 # A test class's suite that started (its class setUp is test code); "All tests" and the bundle's
 # own suite start before any test code runs.
 SUITE_STARTED = re.compile(r"Test Suite '(?!All tests'|Selected tests'|AlbumistUITests\.xctest')[^']+' started")
@@ -566,19 +572,36 @@ def zero_exit_red(log: str) -> list[str]:
     return reasons
 
 
+def stall_report(path: str) -> bool:
+    """Whether the crash report at `path` is the one XCTest's stop of a stalled runner writes (Z539): the runner's own, SIGABRT, with
+    `handleStalledWait` on the faulting thread. One that cannot be read, or of anything else, is not."""
+    if not os.path.basename(path).startswith("AlbumistUITests-Runner"):
+        return False
+    try:
+        with open(path, encoding="utf-8", errors="replace") as report_file:
+            lines = crash_summary(report_file.read())
+    except OSError:
+        return False
+    # The frames of an exception's backtrace are another cause.
+    return ("exception EXC_CRASH SIGABRT" in lines and "last exception backtrace" not in lines
+            and any(re.search(r"XCTestCore -\[XCTWaiter\(StallHandling\) handleStalledWait:\]", line) for line in lines))
+
+
 def runner_hung(log: str, bundle: list[str]) -> tuple[str, list[str]]:
     """The log and bundle with XCTest's SIGABRT of a hung runner named as such (an infrastructure
     line), only when no test or test class started and XCTest's testing had run RUNNER_HUNG_AFTER s
     or more (its "elapsed -- Testing started completed") before it gave up (job 141057598167: 900.5 s, then "Test crashed with signal abrt
     while preparing to run tests"). No app code ran then. Unchanged otherwise: an abrt after a
-    short wait, or once a test started, is a crash and stays red."""
-    if STARTED.search(log) or SUITE_STARTED.search(log) or not RUNNER_ABRT.search(log):
+    short wait, or once a test started, is a crash and stays red. Since Xcode 27.2 XCTest names the stall
+    itself, after RUNNER_STALLED_AFTER s or more (RUNNER_STALLED, Z539)."""
+    if STARTED.search(log) or SUITE_STARTED.search(log):
         return log, bundle
-    waits = [float(m.group(1)) for m in RUNNER_WAIT.finditer(log)]
-    if not waits or max(waits) < RUNNER_HUNG_AFTER:
-        return log, bundle
-    # The bundle's finding for it is the same stop: left out (an infrastructure line, like in the log).
-    return RUNNER_ABRT.sub(RUNNER_HUNG_LINE, log), [f for f in bundle if not RUNNER_ABRT.search(f)]
+    waited = max((float(m.group(1)) for m in RUNNER_WAIT.finditer(log)), default=0)
+    for stopped, after in ((RUNNER_ABRT, RUNNER_HUNG_AFTER), (RUNNER_STALLED, RUNNER_STALLED_AFTER)):
+        if stopped.search(log) and waited >= after:
+            # The bundle's finding for it is the same stop: left out (an infrastructure line, like in the log).
+            return stopped.sub(RUNNER_HUNG_LINE, log), [f for f in bundle if not stopped.search(f)]
+    return log, bundle
 
 
 def decide(status: int, log: str, crash_reports: list[str] | None = None, probe: str = "",
@@ -609,7 +632,11 @@ def decide(status: int, log: str, crash_reports: list[str] | None = None, probe:
             return "fail", [f"no test passed: {skipped} skipped themselves (XCTSkip), so the group tested nothing"]
         return "pass", []
     log, bundle, daemon = daemon_crash(log, list(bundle or []))
+    stalled = RUNNER_STALLED.search(log)
     log, bundle = runner_hung(log, bundle)
+    if stalled and not RUNNER_STALLED.search(log):
+        # XCTest's stop of the stalled runner writes a report of its own; any other report is a finding.
+        crash_reports = [path for path in crash_reports or [] if not stall_report(path)]
     real, infra = scan(log)
     infra[:0] = daemon
     up = lost_while_up(log, crash_reports)

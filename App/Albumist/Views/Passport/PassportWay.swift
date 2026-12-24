@@ -34,8 +34,17 @@ final class PassportWay {
         self.place = place
         guard !isOpen else { return }
         lying = place
-        if !isFlying, done == nil { fly(turner) }
+        guard !isFlying, done == nil else { return }
+        isFlying = true
+        Task {
+            await drawn()
+            if !isOpen, done == nil { fly(turner) }
+        }
     }
+
+    /// The book is drawn on the table, or on its place with its cover on: the first picture of all its pages takes a while, and a motion
+    /// begun before would be half over when it is seen (Mac run 51497090570: 427 ms).
+    private func drawn() async { try? await Task.sleep(for: .milliseconds(34)) }
 
     private func fly(_ turner: PassportTurner) {
         isFlying = true
@@ -59,8 +68,7 @@ final class PassportWay {
         lying = place
         turner.lid = -180
         isOpen = false
-        // Once drawn with its cover on, it can close.
-        try? await Task.sleep(for: .milliseconds(34))
+        await drawn()
         fly(turner)
         try? await Task.sleep(for: .seconds(2.5))
         arrive(turner)

@@ -14,7 +14,12 @@ struct TravelStageTests {
             TravelStage.height(screen: screen, photo: width * 499.5 / 400, largest: largest)
         }
         #expect(height(402, 874) == 502 && height(375, 667) == 412)
-        #expect(height(402, 874, largest: true) == 300 && height(375, 667, largest: true) == 200)
+        // At the largest text 555 points of words, button and tab bar stand under it, on every iPhone that has them.
+        for (width, screen) in [(375.0, 667.0), (375, 812), (390, 844), (402, 874), (440, 956)] {
+            let made = height(width, screen, largest: true)
+            #expect(made >= 112 && made <= 300 && screen - made >= 555, "\(screen): \(made)")
+        }
+        #expect(height(402, 874, largest: true) == 300 && height(375, 667, largest: true) == 112)
         // iPhone 17e, 16, Air, 18 Pro Max.
         for (width, screen) in [(390.0, 844.0), (393, 852), (420, 912), (440, 956), (375, 812), (430, 932)] {
             let made = height(width, screen)

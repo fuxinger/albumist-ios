@@ -99,7 +99,7 @@ struct EarthScreen: View {
             .animation(.easeOut(duration: 0.18), value: earth.tapped)
             .onChange(of: Room(size: size, top: insets.top, bottom: insets.bottom, foot: footHeight), initial: true) { _, room in room.lay(earth) }
         }
-        .navigationTitle(earth.opening == nil ? Text("Weltkugel") : Text(verbatim: ""))
+        .navigationTitle("Weltkugel")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
@@ -211,6 +211,7 @@ struct EarthScreen: View {
                     .accessibilityIdentifier("world.close")
             }
         }
+        if earth.opening != nil { ToolbarItem(placement: .principal) { TileOpeningBar() } }
         // With "Orte online genauer bestimmen" off there is no map of Apple's (`show`).
         if !earth.content.isEmpty, earth.telling == nil, earth.opening == nil, model.settings.privacy.allowOnlineGeocoding {
             ToolbarItem(placement: .topBarTrailing) {

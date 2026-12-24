@@ -196,7 +196,6 @@ struct PassportScreen: View {
     // MARK: The bar
 
     private var barTitle: Text {
-        guard way.isOpen else { return Text(verbatim: "") }
         if isDown, case .country(let code) = settled { return Text(verbatim: PassportStyle.countryName(code)) }
         // Beside "‹ Übersicht" there is no room for it (it was cut to "Reisepa…", Mac run 51079186577).
         return trail.last == nil ? Text("Reisepass") : Text(verbatim: "")
@@ -211,6 +210,7 @@ struct PassportScreen: View {
                     .accessibilityIdentifier("passport.close")
             }
         }
+        if !way.isOpen { ToolbarItem(placement: .principal) { TileOpeningBar() } }
         if way.isOpen, let last = trail.last {
             ToolbarSpacer(.fixed, placement: .topBarLeading)
             ToolbarItem(placement: .topBarLeading) {

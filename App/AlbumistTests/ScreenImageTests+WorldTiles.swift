@@ -94,16 +94,32 @@ extension ScreenImageTests {
         #expect(store.shown?.trip?.rawValue == "rom" && store.next == nil, "the trip before is the newest again")
     }
 
-    /// A landscape for every photo the prints can ask for, in their sizes: the simulator's library is empty.
+    /// A landscape for every photo the prints and the needle can ask for, in their sizes: the simulator's library is empty.
     static func keepPhotos(for model: AppModel, width: CGFloat) {
-        let photo = AtlasRenderingTests.sampleCover(), photos = Set(model.proposals.flatMap { model.proposalCoverIDs(for: $0) })
-        for (globe, wide) in [(true, false), (true, true), (false, false), (false, true)] {
-            let picture = TileTable.Picture(globe: globe, wide: wide)
-            let scale = Double(wide ? width : (width - Theme.Spacing.m) / 2) / picture.size.width
-            for (print, displayScale) in picture.prints.flatMap({ print in [2.0, 3].map { (print, CGFloat($0)) } }) {
-                let pixels = print.pixels(scale: scale, displayScale: displayScale)
-                for id in photos { ThumbnailCache.shared.keepCover(photo, screenshot: false, for: id, pixels: pixels) }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let photo = UIGraphicsImageRenderer(size: CGSize(width: 360, height: 240), format: format).image { _ in
+            AtlasRenderingTests.sampleCover().draw(in: CGRect(x: 0, y: 0, width: 360, height: 240))
+        }
+        // Few enough: the cache keeps 120 covers and threw the first ones out again, so the prints stayed empty (Mac run 51497090570).
+        let ids = Set(model.proposals.filter { $0.kind == .trip }.flatMap { model.proposalCoverIDs(for: $0).prefix(2) })
+        let displayScale = max(UITraitCollection.current.displayScale, 1)
+        var covers: [CGSize] = [], needles: Set<Int> = []
+        for picture in TileTable.Picture.allCases {
+            let tile = picture.isWide ? width : (width - Theme.Spacing.m) / 2
+            // The tile's width comes to whole pixels, up or down.
+            for laid in [(tile * displayScale).rounded(.down) / displayScale, (tile * displayScale).rounded(.up) / displayScale] {
+                let scale = Double(laid) / picture.size.width
+                for pixels in picture.prints.map({ $0.pixels(scale: scale, displayScale: displayScale) }) where !covers.contains(pixels) {
+                    covers.append(pixels)
+                }
+                needles.insert(Int((TileGlobe.photo * 2 - 3.8) * scale))
             }
         }
+        for id in ids {
+            for pixels in covers { ThumbnailCache.shared.keepCover(photo, screenshot: false, for: id, pixels: pixels) }
+            for side in needles { ThumbnailCache.shared.keepThumbnail(photo, for: id, side: CGFloat(side)) }
+        }
+        #expect(ids.count * covers.count <= 120, "\(ids.count) photos in \(covers.count) sizes are more than the cache keeps")
     }
 }

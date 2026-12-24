@@ -16,12 +16,14 @@ public enum TravelStage {
     /// names under "Deine Reisen" stand clear above the tab bar on both; the others between and beyond by their height.
     /// Never higher than the `photo` itself, which is as wide as the screen in the shape of the album's cover (`TravelBookCover.Stage`):
     /// on some iPhones that is a little less. `largest`: at the accessibility sizes it is lower, and the words stand under it with the
-    /// button above the tab bar.
+    /// button above the tab bar: with two lines for the date, two for the name and two in "Film abspielen" under its symbol they are 555
+    /// points high at the largest text, tab bar and all (Mac run 51497090570, where a photo of 200 pushed the button under the bar).
     public static func height(screen: Double, photo: Double, largest: Bool = false) -> Double {
         guard screen.isFinite, screen > 0, photo.isFinite, photo > 0 else { return 0 }
-        let (low, high) = largest ? (200.0, 300.0) : (412.0, 502.0)
-        let wanted = low + (high - low) * (screen - 667) / (874 - 667)
-        return min(max(wanted, screen * 0.3).rounded(), (photo + 0.01).rounded(.down))
+        let most = (photo + 0.01).rounded(.down)
+        guard !largest else { return min(max(min(screen - 555, 300), 112).rounded(), most) }
+        let wanted = 412 + (502.0 - 412) * (screen - 667) / (874 - 667)
+        return min(max(wanted, screen * 0.3).rounded(), most)
     }
 
     /// What the page's scrolling does to the stage. `scrolled`: how far the page went up; under 0 it is pulled down.

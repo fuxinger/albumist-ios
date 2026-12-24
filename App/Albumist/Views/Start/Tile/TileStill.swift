@@ -38,7 +38,7 @@ final class TileStill {
     }
 
     /// What the bars take of the page: the bar under the clock, the tab bar.
-    private static let bar = 44.0, tabBar = 83.0
+    private static let bar = 54.0, tabBar = 83.0
 
     /// `picture`: the tile's picture on the screen.
     private init?(of picture: CGRect, isWide: Bool) {
@@ -133,6 +133,12 @@ struct TileOpeningGround<Table: View, Ground: View>: View {
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
+}
+
+/// The bar of a page on its way out of the tile or back into it. It shows nothing yet, but keeps its height: without title and buttons
+/// iOS takes the bar away, and the page would jump by its 54 points when they come (Mac run 51497090570).
+struct TileOpeningBar: View {
+    var body: some View { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) }
 }
 
 /// The tile's picture, laid out as large as on the tile and grown from there.

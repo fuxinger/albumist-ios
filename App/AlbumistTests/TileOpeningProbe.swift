@@ -9,7 +9,8 @@ import AlbumistMap
 
 /// The globe and the passport out of their tiles on the start page and back (A197, E30-145), in the app's own tabs on the simulator's own
 /// screen, light and dark: for the recording of the Mac proof (mode film), because no picture taken in the app shows Metal and the start page
-/// in one. It says how evenly the pictures came (`SCREEN_FACT opening …`) and fails when a page does not open or does not go.
+/// in one. It says how evenly the pictures came (`SCREEN_FACT opening …`) and fails when a page does not open, does not go, or moves while
+/// it does because its bar comes or goes.
 ///
 /// One of the picture tests, so that it never has the screen, and the one kept globe, together with them.
 extension ScreenImageTests {
@@ -29,7 +30,8 @@ private enum TileOpeningProbe {
     static func openAndClose(isDark: Bool) async throws {
         guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
-        let model = PassportFixture.model(PassportFixture.count()), look = isDark ? "dark" : "light"
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tile-opening-\(UUID().uuidString)", isDirectory: true)
+        let model = try PassportFixture.modelWithMap(in: folder), look = isDark ? "dark" : "light"
         let window = UIWindow(windowScene: scene)
         window.overrideUserInterfaceStyle = isDark ? .dark : .light
         ScreenImageTests.keepPhotos(for: model, width: window.bounds.width - 2 * Theme.Spacing.l)
@@ -40,8 +42,12 @@ private enum TileOpeningProbe {
         defer {
             window.isHidden = true
             window.rootViewController = nil
+            try? FileManager.default.removeItem(at: folder)
         }
         try #require(await until(15) { object(Tile.passport.id, in: window) != nil }, "\(look): the tiles did not draw")
+        // With the trips' places the page may get another big trip: only then its tiles stay where they are.
+        try #require(await until(20) { model.travel.map?.summary != nil }, "\(look): no map of the trips")
+        try? await Task.sleep(for: .seconds(1))
         try scroll(to: Tile.globe.id, in: window)
         let hasGlobe = await until(20) { TileGlobeStore.shared.shown != nil }
         #expect(hasGlobe, "\(look): no earth on the tile")
@@ -78,12 +84,20 @@ private enum TileOpeningProbe {
     /// Taps, and watches the pictures until what is to come is there and has come to rest.
     private static func tap(_ id: String, _ name: String, in window: UIWindow, until isDone: () -> Bool) async throws {
         let thing = try #require(object(id, in: window), "\(name): no \(id)"), frames = FrameWatch(), began = CACurrentMediaTime()
-        frames.start()
+        // Where the page's room began, and for how many pictures.
+        var rooms: [(top: Double, pictures: Int)] = []
+        frames.start {
+            guard let top = pushedTop(in: window) else { return }
+            if rooms.last?.top == top { rooms[rooms.count - 1].pictures += 1 } else { rooms.append((top, 1)) }
+        }
         #expect(thing.accessibilityActivate(), "\(name): nothing took the tap")
         let isThere = await until(8, isDone), seconds = CACurrentMediaTime() - began
         frames.stop()
         #expect(isThere, "\(name): still not after 8 s")
-        print("SCREEN_FACT opening \(name): \(Int(seconds * 1_000)) ms, \(frames.told)")
+        // Before it is laid out for the first time it says anything.
+        let tops = rooms.filter { $0.pictures > 2 }.map(\.top)
+        print("SCREEN_FACT opening \(name): \(Int(seconds * 1_000)) ms, \(frames.told); the page's room began at \(rooms)")
+        #expect(tops.count <= 1, "\(name): the page moved with its bar, its room began at \(tops)")
         try? await Task.sleep(for: .seconds(1.6))
     }
 
@@ -104,6 +118,19 @@ private enum TileOpeningProbe {
         print("SCREEN_FACT opening: the tile was at \(tile), the page now stands at \(page.contentOffset.y) of \(lowest)")
     }
 
+    /// Where the room of the opened page begins, under its bar; nil while none is pushed.
+    private static func pushedTop(in window: UIWindow) -> Double? {
+        var waiting = [window.rootViewController].compactMap { $0 }
+        while let next = waiting.popLast() {
+            if let pages = next as? UINavigationController, pages.viewControllers.count > 1, let page = pages.topViewController, page.isViewLoaded,
+               page.view.window != nil {
+                return page.view.safeAreaInsets.top
+            }
+            waiting += next.children
+        }
+        return nil
+    }
+
     private static func object(_ id: String, in window: UIWindow) -> NSObject? {
         ScreenTree.objects(in: window).last { ScreenTree.identifier(of: $0) == id }
     }
@@ -122,18 +149,25 @@ private enum TileOpeningProbe {
         private var link: CADisplayLink?
         private var last: CFTimeInterval?
         private var gaps: [Double] = []
+        private var each: () -> Void = {}
 
-        func start() {
+        /// `each`: also asked at every picture.
+        func start(each: @escaping () -> Void = {}) {
+            self.each = each
             let link = CADisplayLink(target: self, selector: #selector(tick))
             link.add(to: .main, forMode: .common)
             self.link = link
         }
 
-        func stop() { link?.invalidate() }
+        func stop() {
+            link?.invalidate()
+            each = {}
+        }
 
         @objc private func tick(_ link: CADisplayLink) {
             if let last { gaps.append(link.timestamp - last) }
             last = link.timestamp
+            each()
         }
 
         var told: String {

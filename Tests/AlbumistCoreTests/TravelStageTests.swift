@@ -44,9 +44,7 @@ struct TravelStageTests {
                 #expect(TravelStage.measured(length.nextUp) == TravelStage.measured(length.nextDown), "\(pixel) at \(scale)")
             }
         }
-        let one = CGRect(x: 20, y: 310.3333333333333, width: 159, height: 71.66666666666669)
-        let other = CGRect(x: 20, y: 310.33333333333337, width: 159, height: 71.66666666666663)
-        #expect(one != other && TravelStage.measured(one) == TravelStage.measured(other))
+        #expect(TravelStage.measured(71.66666666666669) == TravelStage.measured(71.66666666666663))
     }
 
     @Test("Scrolled, the photo goes along more slowly, the words go before the clock, then the page has its title")

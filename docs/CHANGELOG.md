@@ -19,6 +19,16 @@
   „Deine Reisen“ und im Reisepass in der Zeile darunter („Oktober 2024 · 5 Tage · 16 Fotos“). Jede Karte hat eine Zeile für den
   Namen und eine darunter, alle auf einer Linie. „1 Ort“ entfällt. Das Album in Fotos behält seinen vollen Namen, selbst
   vergebene Namen bleiben, wie sie sind, und VoiceOver liest beides.
+- 23.12. Die Karte unter der Weltkugel hat Ecken, die parallel zu den Ecken des iPhones laufen (A205, Fuchs: „Kann man die
+  abgerundeten Ecken genau an die iPhone Ecken anpassen?“): Sie steht jetzt unten so weit vom Rand wie an den Seiten, und ihre
+  Rundung folgt der des Bildschirms. Beim Ziehen von Karte zu Karte ändert sie sich nicht. Vor iOS 27 und auf dem iPhone SE, dessen
+  Bildschirm eckig ist, bleibt die Rundung wie bisher.
+- 23.12. Weltkugel (A196, E30-133, Fuchs: „Mann muss viel weiter rein zoomen können“): Beim Vergrößern geht die Kugel ohne Sprung in
+  Apples Karte über, bis auf die Straße, und beim Verkleinern wieder zurück. Beide zeigen dabei dieselbe Stelle, gleich groß und
+  gleich gedreht. Aus der Nähe hat jeder Ort einer Reise sein eigenes Foto, dort, wo es entstand; ein Tipp darauf klappt die Karte mit
+  den Fotos dieses Ortes auf, und er bleibt darüber groß im Bild. Ein Tipp mit zwei Fingern geht einen Schritt zurück. Ohne Internet
+  oder mit ausgeschaltetem „Orte online genauer bestimmen“ bleibt die Kugel, so nah wie bisher, und sagt warum. Der Kompass hat eine
+  schlanke Nadel mit „N“.
 - 23.12. Aufgeräumt (A179, Fuchs: „Passt“ zur Liste): Teile, die nichts mehr benutzte, sind weg, darunter die alte Vorstufe von
   „Reise abspielen“, die alte Länderzählung neben der neuen, Reste im Film und 53 Texte. An der App ändert sich nichts. Die
   Regeln der alten Länderzählung prüfen die Tests jetzt an der Zählung, die die App benutzt.

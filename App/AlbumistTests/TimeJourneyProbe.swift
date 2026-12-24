@@ -90,8 +90,7 @@ private enum TimeJourneyProbe {
         #expect(isOver, "\(look): the show did not end")
         #expect(show.layout?.top == window.safeAreaInsets.top && window.safeAreaInsets.top > 0, "\(look): it stands under the clock")
         #expect(show.landsOn != nil, "\(look): it did not find the first trip's card at \(String(describing: show.firstCard))")
-        print("SCREEN_FACT journey \(look): \(show.pace.line), still \(show.isStill), landed on \(String(describing: show.landsOn))"
-              + ", card \(String(describing: show.firstCard)), said by itself \(show.cardNotes)")
+        print("SCREEN_FACT journey \(look): \(show.pace.line), still \(show.isStill), landed on \(String(describing: show.landsOn))")
         try? await Task.sleep(for: .seconds(2))
     }
 

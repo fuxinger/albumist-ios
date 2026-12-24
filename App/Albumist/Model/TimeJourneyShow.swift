@@ -60,7 +60,6 @@ final class TimeJourneyShow: Identifiable {
     /// Where the photo of the first trip's card is on the start page, in the window's measures.
     @ObservationIgnored private(set) var firstCard: CGRect?
     @ObservationIgnored private var shelf: ObjectIdentifier?
-    @ObservationIgnored var cardNotes: [String] = []
     /// The same as the landing began; nil when there was none to land on.
     @ObservationIgnored private(set) var landsOn: CGRect?
     /// Told once: the flight begins, the show is over.

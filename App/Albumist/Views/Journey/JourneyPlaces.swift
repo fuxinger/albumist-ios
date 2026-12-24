@@ -15,8 +15,8 @@ struct JourneyOverTheApp: ViewModifier {
 }
 
 /// Where the last photo of the journey lands: on the photo of the first trip found (`TimeJourneyShow.firstCard`). On the whole shelf
-/// (`CardShelf`), whose first card stands at its left margin: a card in it measured itself only on the second shelf of the app, never on the
-/// first one, which is the one every new user sees (Mac run 51539492875).
+/// (`CardShelf`), whose first card stands at its left margin, not on the card: the first shelf the app ever draws makes its cards anew once it
+/// knows its width, and one that goes spoke last, from where it was on its way out (Mac run 51547404074). Every new user sees that shelf.
 struct JourneyLandingPlace: ViewModifier {
     /// The shelf „Schon gefunden“ of the first analysis.
     var isOn: Bool
@@ -48,19 +48,6 @@ struct JourneyLandingPlace: ViewModifier {
     }
 
     private func tell() { model.timeJourney?.firstCard(isOn ? place.photo : nil, on: ObjectIdentifier(place)) }
-}
-
-/// Only for one Mac proof: what the card itself says (see above).
-struct JourneyCardNote: ViewModifier {
-    var isFirst: Bool
-    @Environment(AppModel.self) private var model
-
-    func body(content: Content) -> some View {
-        let isFirst = isFirst
-        content.onGeometryChange(for: CGRect?.self) { isFirst ? $0.frame(in: .global) : nil } action: { card in
-            model.timeJourney?.cardNotes.append("\(card.map { "\($0)" } ?? "not first")")
-        }
-    }
 }
 
 /// „Deine Zeitreise“ in the settings: once the analysis went through and there is one.

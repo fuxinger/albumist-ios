@@ -51,7 +51,12 @@ final class TravelStageState {
     var lit: AssetID?
     private(set) var run: TravelStageRun?
     /// Depths of the photos that swing, by their place in `photos`; the others glide flat.
-    private(set) var swings: [Int: TravelStageSwing] = [:]
+    private(set) var depths: [Int: PhotoDepth] = [:]
+    /// The title photo at rest answers a tilt of the iPhone (A220).
+    @ObservationIgnored let tilt = TravelStageTilt()
+
+    /// The title photo stands as it was taken: the show is over, and the iPhone is not tilted.
+    var isAtRest: Bool { run == nil && !tilt.reader.isAway }
 
     /// The screen, in points, and the height of the status bar with the bar under it.
     var screen = CGSize.zero
@@ -96,6 +101,7 @@ final class TravelStageState {
         isShown = stage
         if !stage {
             stop()
+            tilt.release()
             (photos, ground, made, main) = ([], nil, nil, 0)
         }
     }
@@ -176,24 +182,27 @@ final class TravelStageState {
         guard !order.isEmpty else { return }
         deepening = Task { [weak self] in
             for index in order {
-                let made = await TravelStageSwing.make(photos[index], stage: stage)
+                let made = await photos[index].depth(width: stage)
                 guard !Task.isCancelled else { return }
                 self?.deepen(index, made)
+                // It stays there afterwards, and answers a tilt.
+                if index == 0 { self?.tilt.takes(made, for: photos[0]) }
             }
             await FilmSwingMaker.shared.rest()
         }
     }
 
     /// Only a photo nobody has seen yet gets its depth: one that is seen would jump.
-    private func deepen(_ index: Int, _ made: TravelStageSwing?) {
-        guard let made, let run, run.settling == nil else { return }
+    private func deepen(_ index: Int, _ made: PhotoDepth.Answer) {
+        guard case .depth(let made, _) = made, let run, run.settling == nil else { return }
         let moment = run.moment(at: .now)
         guard moment.under.photo != index, moment.over?.photo != index else { return }
-        swings[index] = made
+        depths[index] = made
     }
 
     /// A touch, a scroll or the tap on the button: the title photo comes to rest from wherever the show is.
     func settle(within length: Double = TravelStageShow.settling) {
+        tilt.reader.rest()
         guard var next = run, next.settling == nil else { return }
         next.settling = TravelStageRun.Settling(began: .now, from: next.moment(at: .now), length: length)
         run = next
@@ -214,7 +223,7 @@ final class TravelStageState {
         ending?.cancel()
         deepening?.cancel()
         guard run != nil else { return }
-        (run, swings, main) = (nil, [:], 0)
+        (run, depths, main) = (nil, [:], 0)
         // The others were only for these seconds.
         photos = Array(photos.prefix(1))
         Task { await FilmSwingMaker.shared.rest() }

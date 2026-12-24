@@ -1,0 +1,86 @@
+import Foundation
+import Testing
+import AlbumistTestSupport
+
+/// What a build on Linux can see of the photos that answer a tilt in the app (A220, E30-155): the rules are `PhotoTiltTests` and
+/// `JourneyLeanTests`. The sensors are read in one place, only while a photo may answer, and what they say goes nowhere.
+@Suite("Photos that answer a tilt, in the app")
+struct PhotoTiltSourceTests {
+    private static let folder = "App/Albumist/DesignSystem/PhotoTilt/"
+    private static let stage = "App/Albumist/Views/Start/Stage/"
+
+    private static func code(_ path: String) throws -> String { AppSource.code(try AppSource.read(path), keepStrings: true) }
+
+    /// `docs/PRIVACY.md`: read only for the photo, neither kept nor passed on. Apple allows one motion manager for the whole app.
+    @Test func theSensorsAreReadInOnePlaceAndGoNowhere() throws {
+        let readers = try AppSource.swiftFiles(under: "App/Albumist").filter {
+            let code = AppSource.code(try AppSource.read($0))
+            return ["import CoreMotion", "CMMotion", "CMDeviceMotion", "UIInterpolatingMotionEffect"].contains { code.contains($0) }
+        }
+        #expect(readers.map { ($0 as NSString).lastPathComponent } == ["PhotoTiltReader.swift"])
+        let reader = try Self.code(Self.folder + "PhotoTiltReader.swift")
+        #expect(reader.components(separatedBy: "CMMotionManager()").count == 2 && reader.contains("static let shared = PhotoTiltSensor()"))
+        for goes in ["UserDefaults", "Logger", "print(", "write(", "FileManager", "URLSession", "NotificationCenter"] {
+            #expect(!reader.contains(goes), "the sensors' words go into \(goes)")
+        }
+        // Nothing asks for more than the way it turns: no steps, no activity, no compass.
+        for more in ["CMPedometer", "CMMotionActivity", "CMAltimeter", "xMagneticNorth", "xTrueNorth", "Magnetometer"] {
+            #expect(!reader.contains(more), "\(more)")
+        }
+        let end = try #require(AppSource.body(of: "private func end()", in: reader))
+        #expect(end.contains("motion.stopDeviceMotionUpdates()") && end.contains("link?.invalidate()"), "\(end)")
+    }
+
+    /// Never in UI runs and the unit tests' host, never while something else moves the photo, and off at once when the page goes.
+    @Test func thePageLetsItAnswerOnlyAtRest() throws {
+        let allowed = try #require(AppSource.body(of: "static var isAllowed: Bool", in: try Self.code(Self.folder + "PhotoTiltReader.swift")))
+        for rule in ["!UITestSupport.isRunning", "!Purchases.hostsUnitTests", "FilmSwingMaker.isOn"] { #expect(allowed.contains(rule), "\(allowed)") }
+        let tilts = try #require(AppSource.body(of: ["struct TravelStageTilts: ViewModifier", "func body(content: Content)"],
+                                                in: try Self.code(Self.stage + "TravelStageTilt.swift")))
+        for rule in ["mayMove && stage.isAtTop && stage.run == nil", "!now.lowPower && !now.hot", "PhotoTiltReader.isAllowed",
+                     "stage.run == nil && !flight.isPressed && !flight.isBusy", ".onDisappear { stage.tilt.reader.stop() }", "stage.tilt.release()"] {
+            #expect(tilts.contains(rule), "\(rule): \(tilts)")
+        }
+        let view = try Self.code(Self.stage + "TravelStageView.swift")
+        #expect(view.contains("mayMove: isInFront && scenePhase == .active && model.timeJourney == nil"))
+        let settle = try #require(AppSource.body(of: "func settle(within", in: try Self.code(Self.stage + "TravelStageState.swift")))
+        #expect(settle.hasPrefixIgnoringSpace("tilt.reader.rest()"), "a touch does not let it rest while no show runs: \(settle)")
+    }
+
+    /// The photo keeps the light it lay there with (HDR, E30-140): the drawn one is just as bright, or it does not answer at all.
+    @Test func thePhotoKeepsItsLight() throws {
+        let light = try Self.code(Self.stage + "TravelStagePhotoView.swift")
+        #expect(light.contains("stage.tilt.shines(bright)") && light.contains(".onDisappear { stage.tilt.shines(nil) }"))
+        let journey = try Self.code("App/Albumist/Views/Journey/TimeJourneyView.swift")
+        #expect(journey.contains("tilt.shines(picture, of: id)") && journey.contains("tilt.shines(nil, of: id)"))
+        for path in [Self.stage + "TravelStageTilt.swift", "App/Albumist/Model/JourneyTilt.swift"] {
+            let code = try Self.code(path)
+            #expect(code.contains("isDull"), "\(path) shows a photo whose light could not be drawn")
+        }
+        let texture = try Self.code("App/Albumist/DesignSystem/PhotoLight/PhotoLightTexture.swift")
+        for rule in [".softened: .constrainedHigh", ".full: .high", "rgba16Float", "extendedDisplayP3", "contentsHeadroom"] {
+            #expect(texture.contains(rule), "\(rule)")
+        }
+    }
+
+    /// At rest nothing is drawn, and the values that change with every picture are read only by small views.
+    @Test func atRestNothingIsDrawn() throws {
+        let picture = try #require(AppSource.body(of: ["struct PhotoTiltPicture: View", "var body: some View"], in: try Self.code(Self.folder + "PhotoDepth.swift")))
+        #expect(picture.contains("guard pose != .rest else { return }"), "\(picture)")
+        for path in ["App/Albumist/Views/OverviewView.swift", "App/Albumist/Views/Start/StartSections.swift", Self.stage + "TravelStageView.swift",
+                     Self.stage + "TravelStagePage.swift"] {
+            #expect(!(try Self.code(path)).contains("reader.pose"), "\(path)")
+        }
+    }
+
+    /// In the first analysis it gives way: one depth at a time, none after the show stuttered or iOS warned about memory.
+    @Test func inTheJourneyTheAnalysisComesFirst() throws {
+        let tilt = try Self.code("App/Albumist/Model/JourneyTilt.swift")
+        for rule in ["guard working == nil", "prefix(2)", "if pace.stutters(since: before) { return leaveOut() }", "guard isOn, PhotoTiltReader.isAllowed"] {
+            #expect(tilt.contains(rule), "\(rule)")
+        }
+        let show = try Self.code("App/Albumist/Model/TimeJourneyShow.swift")
+        #expect(show.contains("isOn: !isStill && !isShortOfMemory && !isLeaving && !PhotoLightNow.shared.hot"))
+        #expect(try Self.code("App/Albumist/Model/AppModel+TimeJourney.swift").contains("show.tilt.line"), "the report does not say how it went")
+    }
+}

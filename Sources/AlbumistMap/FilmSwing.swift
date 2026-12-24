@@ -62,7 +62,7 @@ public struct FilmSwing: Hashable, Sendable {
         public var z: Double
 
         /// How much it is off the photo's own place.
-        var way: Double { (x * x + y * y).squareRoot() }
+        public var way: Double { (x * x + y * y).squareRoot() }
     }
 
     /// `time`: seconds since the photo came. `strength`: how much of the swing there is, 0 is the photo as it was taken.
@@ -81,7 +81,7 @@ public struct FilmSwing: Hashable, Sendable {
 
     /// ... and how far to the right, with the camera at `pose`.
     public func goes(_ near: Double, at pose: Pose) -> Double {
-        -pose.x * Self.lens * Double(max(width, height)) / Double(width) * (near - focus) * (1 - 1 / farthest)
+        moves(near, at: pose).x
     }
 
     /// Where the whole photo lies in a card of this size, from its upper left corner, for the card to show `window` of it (shares of

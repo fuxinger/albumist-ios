@@ -36,6 +36,7 @@ struct TravelStagePhotoView: View {
                     .transition(.opacity)
                     .id(title.id)
                 TravelStageLight(stage: stage, flight: flight, title: title, size: CGSize(width: width, height: stage.photoHeight))
+                TravelStageTiltView(stage: stage, title: title, size: CGSize(width: width, height: stage.photoHeight))
                 TravelStageShowView(stage: stage, size: CGSize(width: width, height: stage.photoHeight))
                 if let words {
                     TravelStageSoftView(stage: stage, words: words)
@@ -68,7 +69,8 @@ private struct TravelStageLight: View {
 
     var body: some View {
         let isAway = flight.isPressed || flight.isBusy
-        BrightCopy(id: title.id, ordinary: title.whole, size: size, place: .underWords, isWanted: stage.run == nil && !isAway) { bright in
+        BrightCopy(id: title.id, ordinary: title.whole, size: size, density: title.closer, place: .underWords,
+                   isWanted: stage.run == nil && !isAway) { bright in
             let whole = CGSize(width: size.width / title.window.width, height: size.height / title.window.height)
             Image(uiImage: bright)
                 .resizable()
@@ -80,6 +82,9 @@ private struct TravelStageLight: View {
                 // The shade under the words stands up to it (`TravelStageShade`).
                 .onAppear { stage.lit = title.id }
                 .onDisappear { if stage.lit == title.id { stage.lit = nil } }
+                // A tilt draws the photo anew, as bright as this.
+                .onChange(of: ObjectIdentifier(bright), initial: true) { stage.tilt.shines(bright) }
+                .onDisappear { stage.tilt.shines(nil) }
         }
         .opacity(isAway ? 0 : 1)
         .animation(.easeOut(duration: 0.2), value: isAway)
@@ -105,6 +110,8 @@ private struct TravelStageSoftView: View {
                         .resizable()
                         .interpolation(.high)
                         .accessibilityIgnoresInvertColors()
+                        .frame(width: stage.width * photo.softer.width, height: height * photo.softer.height)
+                        .modifier(TravelStageSoftTilts(stage: stage, photo: photo, size: CGSize(width: stage.width, height: height)))
                         .modifier(TravelStageSeen(isSeen: index == stage.main))
                 }
             }

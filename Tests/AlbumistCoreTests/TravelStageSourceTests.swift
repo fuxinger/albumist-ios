@@ -43,8 +43,8 @@ struct TravelStageSourceTests {
         #expect(faces.contains("= OwnQueue(label:") && faces.contains("await looking.run {"), "\(faces)")
         let cut = try Self.body(["enum TravelStageLoader", "private static func cut("], "TravelStagePhoto")
         #expect(cut.contains("await TravelStageFaces.found(in: image)"), "\(cut)")
-        let swing = try Self.body(["struct TravelStageSwing", "static func make("], "TravelStageShowView")
-        #expect(swing.contains("await TravelStageFaces.found(in: photo.whole)"), "\(swing)")
+        let swing = AppSource.code(try AppSource.read("App/Albumist/DesignSystem/PhotoTilt/PhotoDepth.swift"))
+        #expect(swing.contains("await TravelStageFaces.found(in: photo)") && swing.contains("guard faces.isEmpty else"), "\(swing)")
         let callers = try AppSource.swiftFiles(under: "App/Albumist").filter {
             let code = AppSource.code(try AppSource.read($0))
             return ["FilmDepthExtractor.analyzeScene(", "FilmDepthExtractor.faces(", "VNImageRequestHandler("].contains { code.contains($0) }
@@ -74,6 +74,8 @@ struct TravelStageSourceTests {
             #expect(calm.contains(rule), "\(rule): \(calm)")
         }
         let may = try Self.body(["struct TravelStageView: View", "private var mayMove: Bool"], "TravelStageView")
+            + Self.body(["struct TravelStageView: View", "private var isInFront: Bool"], "TravelStageView")
+        #expect(may.contains("isInFront && "), "\(may)")
         for rule in ["!reduceMotion", "!typeSize.isAccessibilitySize", "scenePhase != .background", "model.isOnScreen",
                      "!flight.isBusy", "$0.showing && $0.path.isEmpty", "TravelStageDay.isDue"] {
             #expect(may.contains(rule), "\(rule): \(may)")
@@ -82,7 +84,9 @@ struct TravelStageSourceTests {
         #expect(view.contains(".onDisappear { stage.stop() }") && view.contains("if phase != .active { stage.stop() }"), "\(view)")
         #expect(view.contains("if scenePhase == .active, mayMove { await stage.movesAgain("), "a new day begins only with a launch: \(view)")
         #expect(view.contains("if reduced { stage.stop() }"), "\(view)")
-        #expect(view.contains(".onChange(of: stage.run == nil, initial: true) { _, rests in flight.isAtRest = rests }"), "\(view)")
+        let tilts = try Self.body(["struct TravelStageTilts: ViewModifier", "func body(content: Content)"], "TravelStageTilt")
+        #expect(tilts.contains(".onChange(of: stage.isAtRest, initial: true) { _, rests in flight.isAtRest = rests }"), "\(tilts)")
+        #expect(try Self.body(["var isAtRest: Bool"], "TravelStageState").contains("run == nil && !tilt.reader.isAway"))
         #expect(try Self.body(["private func tapped()"], "TravelStageView").contains("stage.settle(within: 0.24)"))
         #expect(try Self.code("TravelStagePage").contains(".onScrollPhaseChange { _, phase in if phase != .idle { stage.settle() } }"))
         // Nothing runs at rest.

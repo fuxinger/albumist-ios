@@ -33,6 +33,12 @@ public struct JourneyPace: Hashable, Sendable {
         if passed > Self.stallAfter { stalls += 1 }
     }
 
+    /// The show stuttered since `before`, while something was worked out beside it: one picture in ten was late, and at least six.
+    public func stutters(since before: JourneyPace) -> Bool {
+        let late = late - before.late, pictures = pictures - before.pictures
+        return late >= 6 && late * 10 >= pictures
+    }
+
     public mutating func shone(_ stop: Int) { lit.insert(stop) }
 
     public mutating func holds(megabytes: Int?) {

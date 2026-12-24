@@ -45,7 +45,7 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
         pipelineState = state
     }
 
-    nonisolated func makeColorTexture(from image: UIImage) -> (any MTLTexture)? {
+    nonisolated func makeColorTexture(from image: UIImage, colors: CFString = CGColorSpace.sRGB) -> (any MTLTexture)? {
         let maxSide = 2_048.0
         let upright: UIImage
         if image.imageOrientation == .up, image.cgImage != nil {
@@ -69,7 +69,7 @@ final class FilmDepthMetalPipeline: @unchecked Sendable {
         let height = max(Int((Double(cg.height) * scale).rounded()), 2)
         let rowBytes = width * 4
         var pixels = [UInt8](repeating: 0, count: height * rowBytes)
-        let space = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
+        let space = CGColorSpace(name: colors) ?? CGColorSpaceCreateDeviceRGB()
         let info = CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Big.rawValue
         let drawn = pixels.withUnsafeMutableBytes { raw -> Bool in
             guard let ctx = CGContext(data: raw.baseAddress, width: width, height: height, bitsPerComponent: 8,

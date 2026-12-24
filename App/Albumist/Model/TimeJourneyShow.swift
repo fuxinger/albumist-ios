@@ -58,6 +58,8 @@ final class TimeJourneyShow: Identifiable {
     /// iOS warned that memory runs low: no photo shows in its own light any more. The first analysis needs the memory more.
     private(set) var isShortOfMemory = false
     let pictures: JourneyPictures
+    /// The front photo answers a tilt of the iPhone (A220).
+    let tilt = JourneyTilt()
 
     /// Where the photo of the first trip's card is on the start page, in the window's measures.
     @ObservationIgnored private(set) var firstCard: CGRect?
@@ -142,6 +144,7 @@ final class TimeJourneyShow: Identifiable {
     func run(_ runs: Bool = true) {
         guard runs, layout != nil, !isOver else {
             keepsAwake = false
+            tilt.pauses()
             return ticker.stop()
         }
         updateCalm()
@@ -185,6 +188,8 @@ final class TimeJourneyShow: Identifiable {
         // Measured when a photo's light is asked for and when it goes: with it the show holds the most.
         if next.clock?.shining != moment.clock?.shining { pace.holds(megabytes: FilmMemory.megabytes()) }
         moment = next
+        tilt.step(seconds, journey, next.clock, pictures: pictures, pace: pace,
+                  isOn: !isStill && !isShortOfMemory && !isLeaving && !PhotoLightNow.shared.hot)
         // Like a video: the iPhone does not lock itself while it plays, nor while the user waits for it; at most three minutes of that.
         keepsAwake = next.clock.map { !$0.isHeld } ?? (next.seconds < 180)
         if let journey, let clock = next.clock {
@@ -233,6 +238,7 @@ final class TimeJourneyShow: Identifiable {
         guard !isOver else { return }
         isOver = true
         keepsAwake = false
+        tilt.end()
         pictures.release()
         onEnd?()
         onEnd = nil

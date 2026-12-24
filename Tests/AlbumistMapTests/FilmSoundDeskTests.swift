@@ -20,15 +20,15 @@ struct FilmSoundDeskTests {
         }
     }
 
+    struct Playing {
+        var cue: FilmSoundCue
+        var volume: Double
+        var since: Double
+    }
+
     /// What the players do while a film plays, checked at every picture.
     struct Players {
-        struct Sound {
-            var cue: FilmSoundCue
-            var volume: Double
-            var since: Double
-        }
-
-        var plays: [Int: Sound] = [:]
+        var plays: [Int: Playing] = [:]
         var desk = FilmSoundDesk()
         var faults: [String] = []
         var most = 0
@@ -39,7 +39,7 @@ struct FilmSoundDeskTests {
                 case .begin(let player, let cue, let volume):
                     if let one = plays[player] { faults.append("\(cue.source) cuts \(one.cue.source) off") }
                     if (player < FilmSoundDesk.beds) != (cue.end != nil) || !(0..<FilmSoundDesk.players).contains(player) { faults.append("player \(player)") }
-                    plays[player] = Sound(cue: cue, volume: volume, since: now)
+                    plays[player] = Playing(cue: cue, volume: volume, since: now)
                 case .volume(let player, let volume):
                     if plays[player] == nil { faults.append("volume of nothing") }
                     plays[player]?.volume = volume

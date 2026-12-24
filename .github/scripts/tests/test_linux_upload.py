@@ -6,6 +6,7 @@ it is asked. Nothing here reaches the network."""
 import base64
 import contextlib
 import datetime
+import hashlib
 import http.client
 import io
 import json
@@ -408,7 +409,10 @@ class Apple:
              "requestHeaders": [{"name": "Content-Type", "value": "application/octet-stream"}]} for at, length in self.parts]}}}
 
     def PATCH_buildUploadFiles(self, path, parameters, body):
-        self.sum = body["data"]["attributes"]["sourceFileChecksums"]["file"]
+        assert body["data"]["attributes"]["uploaded"] is True
+        self.sum = (body["data"]["attributes"].get("sourceFileChecksums") or {}).get("file")
+        if self.sum and self.sum["algorithm"] != "MD5":  # so the real one on 24.12.2026
+            raise urllib.error.HTTPError(path, 409, "no", {}, io.BytesIO(b'{"errors": [{"code": "ENTITY_ERROR.ATTRIBUTE.INVALID"}]}'))
         return {}
 
     def GET_buildUploads(self, path, parameters, body):
@@ -721,7 +725,8 @@ class AppleTests(Folder):
         with open(os.path.join(self.folder, "probe.ipa"), "rb") as f:
             self.assertEqual(self.apple.put, f.read())
         self.assertEqual((self.apple.file["uti"], self.apple.file["assetType"]), ("com.apple.ipa", "ASSET"))
-        self.assertEqual(self.apple.sum, {"algorithm": "SHA_256", "hash": linux.sha256(os.path.join(self.folder, "probe.ipa"))})
+        self.assertEqual(self.apple.sum, {"algorithm": "MD5", "hash": hashlib.md5(self.apple.put).hexdigest()})
+        self.assertNotIn("without a checksum", out)
         self.assertNotIn(("DELETE", "buildUploads/up"), self.apple.calls)
         self.assertIn("Apple, warnings: 90000: Kleinigkeit", out)
         self.assertIn("audience INTERNAL_ONLY", out)
@@ -797,8 +802,9 @@ class AppleTests(Folder):
         self.assertEqual(self.apple.put, b"")
 
     def test_the_last_step_refused_or_unclear(self):
-        self.apple.refuse["PATCH", "buildUploadFiles"] = [409]
+        self.apple.refuse["PATCH", "buildUploadFiles"] = [409, 409]
         self.assertEqual((self.upload()[0], self.writes()[-1]), (1, ("DELETE", "buildUploads/up")))
+        self.assertEqual(self.apple.calls.count(("PATCH", "buildUploadFiles/file")), 2)
         self.apple.calls.clear()
         for lost in (TimeoutError("lang"), http.client.IncompleteRead(b"{"), 502, ValueError("no JSON")):
             with self.subTest(lost):
@@ -808,6 +814,20 @@ class AppleTests(Folder):
                 self.assertEqual(code, 0, out)
                 self.assertIn("no clear answer to the last step", out)
                 self.assertNotIn(("DELETE", "buildUploads/up"), self.apple.calls)
+
+    def test_a_checksum_apple_does_not_take_is_left_out(self):
+        self.apple.refuse["PATCH", "buildUploadFiles"] = [409]
+        code, out = self.upload()
+        self.assertEqual((code, self.apple.sum), (0, None), out)
+        self.assertIn("once more without a checksum: PATCH buildUploadFiles: HTTP 409", out)
+        self.assertNotIn(("DELETE", "buildUploads/up"), self.apple.calls)
+        self.apple.builds = [b for b in self.apple.builds if b["version"] != "120.1"]
+        self.apple.calls.clear()
+        self.apple.refuse["PATCH", "buildUploadFiles"] = [409, 502]  # not known whether the second one arrived: Apple's state says it
+        code, out = self.upload()
+        self.assertEqual(code, 0, out)
+        self.assertIn("no clear answer to the last step", out)
+        self.assertNotIn(("DELETE", "buildUploads/up"), self.apple.calls)
 
     def test_a_stop_from_outside_in_the_last_step_deletes_nothing(self):
         self.apple.refuse["PATCH", "buildUploadFiles"] = [KeyboardInterrupt()]

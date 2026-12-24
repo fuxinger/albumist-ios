@@ -488,6 +488,23 @@ def whole(operations: list[dict], size: int) -> bool:
     return at == size
 
 
+def commit(file: str, ipa: str) -> None:
+    """Says that every part is there. Apple's description of the interface knows SHA_256 too, but Apple refused it (24.12.2026, run
+    51687197306: "is not a valid value for the attribute 'sourceFileChecksums'"), as others found as well. So MD5, and if Apple does not
+    take that either, none: it is optional, Apple counts the bytes, and the signature covers the app itself. A refusal commits nothing."""
+    with open(ipa, "rb") as f:
+        checksum = hashlib.file_digest(f, lambda: hashlib.md5(usedforsecurity=False)).hexdigest()
+    step = {"type": "buildUploadFiles", "id": file}
+    try:
+        call("PATCH", f"buildUploadFiles/{file}", {"data": step | {"attributes": {
+            "uploaded": True, "sourceFileChecksums": {"file": {"algorithm": "MD5", "hash": checksum}}}}})
+    except Unclear:
+        raise
+    except Stop as problem:
+        say(f"::warning::once more without a checksum: {problem}")
+        call("PATCH", f"buildUploadFiles/{file}", {"data": step | {"attributes": {"uploaded": True}}})
+
+
 def wait(what: str, minutes: float, look) -> dict:
     """Asks `look` until it has an answer (not None). A question that Apple leaves open is asked again like any other."""
     end = time.monotonic() + minutes * 60
@@ -535,8 +552,7 @@ def upload(ipa: str, number: str) -> None:
             send_part(ipa, operation)
         committed = True  # from here on only a clear refusal says that Apple does not have it
         try:
-            call("PATCH", f"buildUploadFiles/{file['id']}", {"data": {"type": "buildUploadFiles", "id": file["id"], "attributes": {
-                "uploaded": True, "sourceFileChecksums": {"file": {"algorithm": "SHA_256", "hash": sha256(ipa)}}}}})
+            commit(file["id"], ipa)
         except Unclear as problem:  # the upload's own state below says whether it arrived
             say(f"::warning::no clear answer to the last step of the upload: {problem}")
         except Stop:
@@ -608,11 +624,6 @@ def say_what_to_test(build: str, number: str, old: str) -> None:
 def info_of(ipa: str) -> dict:
     done = subprocess.run(["unzip", "-p", ipa, "Payload/*.app/Info.plist"], capture_output=True, check=True)
     return plistlib.loads(done.stdout)
-
-
-def sha256(path: str) -> str:
-    with open(path, "rb") as f:
-        return hashlib.file_digest(f, "sha256").hexdigest()
 
 
 def source(number: str, archive_run: str) -> str:

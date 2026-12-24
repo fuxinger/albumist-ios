@@ -146,13 +146,13 @@ extension EnvironmentValues {
 
 // MARK: - On the page
 
-/// The place for an album's canvas on the start page: the whole screen, from its upper edge.
+/// The place for an album's canvas on the start page. The page gives it its frame, the whole screen from its upper edge; a safe area that is added
+/// here as well would move it (`TravelBookCanvasHost.fillsScreen`).
 struct TravelBookSlotView: View {
     let host: TravelBookCanvasHost
 
     var body: some View {
         Slot(host: host)
-            .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -166,7 +166,7 @@ struct TravelBookSlotView: View {
     }
 }
 
-/// The photo on its way from the closing row back into the stage, over that place.
+/// The photo on its way from the closing row back into the stage, over that place and in the same frame.
 struct TravelBookGrowingView: View {
     let stage: TravelBookStage?
 
@@ -184,7 +184,6 @@ struct TravelBookGrowingView: View {
                         .offset(x: place.x - place.width / 2, y: place.y - place.height / 2)
                 }
             }
-            .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

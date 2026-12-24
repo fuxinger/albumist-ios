@@ -288,7 +288,6 @@ private struct JourneyCard: View {
             BrightCopy(id: id, ordinary: card.image, size: CGSize(width: card.width, height: card.height), density: closer,
                        place: .journey, isWanted: card.isBright) { picture in
                 photo(picture)
-                    .accessibilityIgnoresInvertColors()
                     .onAppear(perform: onLight)
                     // A tilt draws the photo anew, as bright as this.
                     .onChange(of: ObjectIdentifier(picture), initial: true) { tilt.shines(picture, of: id) }
@@ -303,6 +302,7 @@ private struct JourneyCard: View {
         Image(uiImage: picture)
             .resizable()
             .scaledToFill()
+            .accessibilityIgnoresInvertColors()
             .frame(width: card.width * closer, height: card.height * closer)
             .frame(width: card.width, height: card.height)
     }

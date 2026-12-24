@@ -12,6 +12,8 @@ struct BrightPhotoSourceTests {
     static let copies = "\(folder)/BrightCopies.swift"
     static let copy = "\(folder)/BrightCopy.swift"
     static let point = "\(folder)/BrightPoint.swift"
+    /// The same picture, drawn by the graphics chip while the photo answers a tilt (A220).
+    static let texture = "\(folder)/PhotoLightTexture.swift"
 
     static func code(_ path: String) throws -> String { AppSource.code(try AppSource.read(path)) }
 
@@ -21,11 +23,15 @@ struct BrightPhotoSourceTests {
         try AppSource.swiftFiles(under: "App/Albumist").map { ($0, try code($0)) }
     }
 
-    /// One place asks Photos for HDR and one shows it; everything else goes through them.
+    /// One place asks Photos for HDR and one shows it, and one draws what that one shows while the photo is tilted; everything else goes
+    /// through them.
     @Test func oneDoorForBrightPictures() throws {
         for (path, code) in try Self.appCode() {
             for name in ["preferHDR", "targetHDRHeadroom", "isHighDynamicRange"] where code.contains(name) {
-                #expect(path == Self.copies, "\(path): \(name)")
+                #expect(path == Self.copies || (path == Self.texture && name == "isHighDynamicRange"), "\(path): \(name)")
+            }
+            for name in ["preferredDynamicRange", "contentsHeadroom", "toneMapMode"] where code.contains(name) {
+                #expect(path == Self.texture, "\(path): \(name)")
             }
             #expect(!code.contains("allowedDynamicRange(") || [Self.copy, Self.point].contains(path), "\(path) sets a light of its own")
             #expect(!code.contains("exposureAdjust(") || path == Self.point, "\(path) has a colour brighter than white")
@@ -109,7 +115,8 @@ struct BrightPhotoSourceTests {
         for (path, place) in [
             ("App/Albumist/Views/ProposalViews.swift", ".environment(\\.photoPlace, .pageCover)"),
             ("App/Albumist/Map/World/PhotoStoryView.swift", ".environment(\\.photoPlace, .underWords)"),
-            ("App/Albumist/Views/Start/Stage/TravelStagePhotoView.swift", "place: .underWords, isWanted: stage.run == nil && !isAway)"),
+            ("App/Albumist/Views/Start/Stage/TravelStagePhotoView.swift", "isWanted: stage.run == nil && !isAway)"),
+            ("App/Albumist/Views/Start/Stage/TravelStagePhotoView.swift", "density: title.closer, place: .underWords,"),
             ("App/Albumist/Map/Earth/EarthCards.swift", ".environment(\\.photoPlace, showsWords ? .underWords : nil)"),
             ("App/Albumist/Views/PhotoGrid/PhotoGrid.swift", ".environment(\\.photoPlace, selecting ? .covered : nil)"),
             ("App/Albumist/Map/World/WorldMapSheet.swift", "photoPlace, offset == shown.count - 1 && ids.count > shown.count ? .covered : nil)"),
@@ -131,7 +138,7 @@ struct BrightPhotoSourceTests {
         let view = try Self.code("App/Albumist/Views/Journey/TimeJourneyView.swift")
         #expect(view.contains("front: number == 0 ? photo.id : nil, stop: index,") && view.contains("isBright: index == show.shining,"))
         let light = Self.squeezed(try #require(AppSource.body(of: "private var light: some View", in: view)))
-        #expect(light.contains("size:CGSize(width:card.width,height:card.height),place:.journey,isWanted:card.isBright)"))
+        #expect(light.contains("size:CGSize(width:card.width,height:card.height),density:closer,place:.journey,isWanted:card.isBright)"))
         let show = try Self.code("App/Albumist/Model/TimeJourneyShow.swift")
         #expect(show.contains("var shining: Int? { isShortOfMemory ? nil : moment.clock?.shining }"))
         #expect(show.contains(", owner: self) { $0.memoryRunsLow() }") && show.contains("func memoryRunsLow() { isShortOfMemory = true }"))

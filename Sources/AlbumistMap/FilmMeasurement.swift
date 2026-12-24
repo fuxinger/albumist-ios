@@ -55,6 +55,8 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     /// also when that came (second check 2.12.2026, N5): how often Photos was busy, not what the film missed
     /// (`photosMissing`).
     public var photosNoAnswer: Int?
+    /// What the cards of the stops showed (`FilmPhotoArrivals`); nil in a report from before 24.12.2026.
+    public var cards: FilmPhotoArrivals.Measured?
     /// How long the film stood at its first frame until the screen ran smoothly (building Apple's map), milliseconds;
     /// its frames are not counted above.
     public var warmUp = 0
@@ -172,7 +174,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         case landings, landingsOff, farthestLanding, landingsDrawing, largestPhotoStep
         case edition, mapLook, pairs, pairsShown, memoryPeak
         case openingPhotos, fans, swings, swingSeconds, bridged, grounds, groundsReady, groundSeconds, lensOff
-        case book, sound, waitedHidden, memory, work, line, bare
+        case book, sound, waitedHidden, memory, work, line, bare, cards
     }
 
     /// A frame shown at `now` (the screen's clock, seconds), in `part` of the film; `period`: the screen's time per
@@ -314,7 +316,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         }
         if let book { lines.append(book.line) }
         if let sound { lines.append(sound.line) }
-        lines += (memory?.lines ?? []) + (work?.lines ?? []) + [line?.line, bare?.line].compactMap(\.self)
+        lines += (memory?.lines ?? []) + (work?.lines ?? []) + [line?.line, bare?.line, cards?.line].compactMap(\.self)
         return lines
     }
 

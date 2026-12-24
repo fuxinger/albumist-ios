@@ -1,4 +1,5 @@
 import CoreGraphics
+import QuartzCore
 import SwiftUI
 import UIKit
 import AlbumistCore
@@ -6,11 +7,11 @@ import AlbumistMap
 
 @MainActor @Observable
 final class FilmPictures {
-    private(set) var large: [Int: UIImage] = [:]
-    private(set) var soft: [Int: UIImage] = [:]
+    var large: [Int: UIImage] = [:]
+    var soft: [Int: UIImage] = [:]
     private(set) var round: [Int: UIImage] = [:]
     private(set) var gallery: [Int: UIImage] = [:]
-    private(set) var focus: [Int: UnitPoint] = [:]
+    var focus: [Int: UnitPoint] = [:]
     private(set) var missing: Set<Int> = []
     private(set) var second: [Int: UIImage] = [:]
     private(set) var whole: [Int: UIImage] = [:]
@@ -19,7 +20,7 @@ final class FilmPictures {
     private(set) var presentation: [Int: FilmPhotoPresentation] = [:]
     private(set) var depthLarge: [Int: FilmDepthMap] = [:]
     private(set) var depthWhole: [Int: FilmDepthMap] = [:]
-    private(set) var montage: [Int: [FilmMontageBeatAsset]] = [:]
+    var montage: [Int: [FilmMontageBeatAsset]] = [:]
     var coldLarge: UIImage?
     var coldFocus: UnitPoint?
     private(set) var coldFailed = false
@@ -58,8 +59,8 @@ final class FilmPictures {
     @ObservationIgnored let enablesDepth: Bool
     @ObservationIgnored private var secondLoads: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private var secondTokens: [Int: UInt64] = [:]
-    @ObservationIgnored private var montageLoads: [Int: Task<Void, Never>] = [:]
-    @ObservationIgnored private var montageTokens: [Int: UInt64] = [:]
+    @ObservationIgnored var montageLoads: [Int: Task<Void, Never>] = [:]
+    @ObservationIgnored var montageTokens: [Int: UInt64] = [:]
     @ObservationIgnored var fanLoads: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored var fanTokens: [Int: UInt64] = [:]
     @ObservationIgnored var fanAttempted: Set<Int> = []
@@ -71,13 +72,16 @@ final class FilmPictures {
 
     @ObservationIgnored let ids: [[AssetID]]
     nonisolated static let choices = 3
-    @ObservationIgnored private var choice: [Int: Int] = [:]
+    @ObservationIgnored var choice: [Int: Int] = [:]
     @ObservationIgnored let given: [UIImage?]?
     @ObservationIgnored let pixels: CGSize
     @ObservationIgnored var arrived: @MainActor (Int) -> Void = { _ in }
     @ObservationIgnored private var loads: [Int: Task<Void, Never>] = [:]
     @ObservationIgnored private var loadTokens: [Int: UInt64] = [:]
     @ObservationIgnored private var nextToken: UInt64 = 0
+    /// What came of each stop's photo by the time its card opened (`opens`), and the photo as it came until it is worked out.
+    @ObservationIgnored var arrivals = FilmPhotoArrivals()
+    @ObservationIgnored var asItCame: [Int: (image: UIImage, id: AssetID?)] = [:]
     @ObservationIgnored private(set) var asked = 0
     @ObservationIgnored private(set) var sharp = 0
     @ObservationIgnored private(set) var unanswered: Set<Int> = []
@@ -185,6 +189,8 @@ final class FilmPictures {
         keepCutouts(wanted)
         keepSwings(wanted)
         for stop in large.keys where !wanted.contains(stop) { large[stop] = nil; soft[stop] = nil; focus[stop] = nil }
+        arrivals.keep(wanted)
+        asItCame = asItCame.filter { wanted.contains($0.key) }
         for stop in second.keys where !wanted.contains(stop) { second[stop] = nil }
         for stop in whole.keys where !wanted.contains(stop) { whole[stop] = nil; cutWindow[stop] = nil }
         for stop in presentation.keys where !wanted.contains(stop) { presentation[stop] = nil }
@@ -210,7 +216,7 @@ final class FilmPictures {
         endSwings()
         releaseColdOpen()
         for stop in large.keys where stop != keptStop { large[stop] = nil }
-        soft.removeAll(); focus.removeAll(); second.removeAll()
+        soft.removeAll(); focus.removeAll(); second.removeAll(); asItCame.removeAll()
         whole.removeAll(); cutWindow.removeAll(); presentation.removeAll()
         depthLarge.removeAll(); depthWhole.removeAll(); montage.removeAll()
         fanExtras.removeAll(); fanAttempted.removeAll(); fallbackPreview.removeAll()
@@ -233,24 +239,6 @@ final class FilmPictures {
         montageLoads.removeAll(); montageTokens.removeAll()
         for load in fanLoads.values { load.cancel() }
         fanLoads.removeAll(); fanTokens.removeAll()
-    }
-
-    private func fetchMontage(_ stop: Int) {
-        let extras = givenMontage[stop] ?? []
-        let startIdx = (choice[stop] ?? 0) + 1
-        let extraIDs = ( extras.isEmpty && given == nil && ids.indices.contains(stop) && startIdx < ids[stop].count )
-            ? Array(ids[stop].dropFirst(startIdx).prefix(2)) : []
-        guard !extras.isEmpty || !extraIDs.isEmpty else { return }
-        let token = issueToken(), px = pixels, depth = enablesDepth
-        montageTokens[stop] = token
-        montageLoads[stop] = Task { [weak self] in
-            let built = await Self.buildMontageAssets(givenImages: Array(extras.prefix(2)), assetIDs: extraIDs,
-                                                      pixels: px, wantsDepth: depth)
-            guard !Task.isCancelled, let self, self.montageTokens[stop] == token else { return }
-            self.montageLoads[stop] = nil
-            self.montageTokens[stop] = nil
-            if !built.isEmpty { self.montage[stop] = built }
-        }
     }
 
     private func fetchSecond(_ stop: Int) {
@@ -355,6 +343,7 @@ final class FilmPictures {
     private func cut(_ image: UIImage, stop: Int, assetID: AssetID?, token: UInt64, sharp isSharp: Bool) async {
         asked += 1
         if isSharp { sharp += 1 }
+        came(image, stop: stop, id: assetID)
         let pixels = pixels
         let isPaired = pairs[stop] != nil
         let needsWhole = pairs[stop]?.form == .stacked || stop == wholeFirst || passing.contains(stop) || showcases[stop] != nil
@@ -366,17 +355,23 @@ final class FilmPictures {
             tone: readsTones,
             assetID: assetID,
             isPaired: isPaired,
-            wantsDepth: enablesDepth && !passing.contains(stop)
+            wantsDepth: enablesDepth && !passing.contains(stop),
+            first: true
         )
         guard !Task.isCancelled, loadTokens[stop] == token, let cut else { return }
         loads[stop] = nil
         loadTokens[stop] = nil
+        asItCame[stop] = nil
+        // Its card shows it as it came, or the map without one: only what the map's round photo and the film's end need.
+        guard arrivals.isWorkedOut(stop, at: CACurrentMediaTime()) else {
+            keepSmall(cut, stop: stop)
+            return
+        }
         if let assetID { leadAssetID[stop] = assetID }
         large[stop] = cut.large
         soft[stop] = cut.soft
         focus[stop] = UnitPoint(x: cut.focus.x, y: cut.focus.y)
         presentation[stop] = cut.presentation
-        if let hue = cut.hue { hues[stop] = hue }
         let staysWhole = needsWhole || cut.presentation == .editorialPrint
         if let all = cut.whole, staysWhole {
             whole[stop] = all
@@ -384,15 +379,17 @@ final class FilmPictures {
         }
         depthLarge[stop] = cut.depthLarge
         depthWhole[stop] = cut.depthWhole
-        if gallery[stop] == nil, let print = cut.gallery {
-            gallery[stop] = print
-        }
-        if round[stop] == nil {
-            round[stop] = cut.round
-            arrived(stop)
-        }
+        keepSmall(cut, stop: stop)
         startCutout(stop)
         // On its card lies the whole photo, or the part of it that fills the screen (`fanAsset`).
         if swings, let all = cut.whole { startSwing(stop, whole: all, window: cut.window, isWhole: staysWhole) }
+    }
+
+    private func keepSmall(_ cut: FilmPictureCut.Cut, stop: Int) {
+        if let hue = cut.hue { hues[stop] = hue }
+        if gallery[stop] == nil, let print = cut.gallery { gallery[stop] = print }
+        guard round[stop] == nil else { return }
+        round[stop] = cut.round
+        arrived(stop)
     }
 }

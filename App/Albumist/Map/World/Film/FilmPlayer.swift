@@ -303,6 +303,7 @@ final class FilmPlayer {
         if let sound { measurement.sound = sound.measurement }
         measurement.photosMissing = pictures.missing.count
         measurement.photosNoAnswer = pictures.unanswered.count
+        measurement.cards = pictures.arrivals.measured
         measurement.loadFailures = map.loadFailures
         measurement.lowPowerAtEnd = ProcessInfo.processInfo.isLowPowerModeEnabled
         measurement.warmthAtEnd = Self.warmth()

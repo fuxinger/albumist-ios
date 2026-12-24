@@ -9,7 +9,10 @@
   und eine Speicherwarnung wirft die Kartenbilder nicht mehr weg. Der Diagnosebericht nennt den größten Sprung der Linie und die Stellen,
   an denen die Karte nicht fertig gezeichnet war, mit Filmsekunde. Auf der Albumseite einer kurzen Reise liegt das Land näher, Orte, die
   sonst aufeinander lägen, sind ein Punkt, und die Fotos stehen möglichst neben den Orten statt davor (das gilt für jede Reise). Das Datum
-  unter dem Namen versinkt nicht mehr in einem Hang (Z568).
+  unter dem Namen versinkt nicht mehr in einem Hang (Z568). Und kein Foto erscheint mehr als leere, dunkelgraue Karte (Z569): War das
+  Foto eines Ortes noch nicht für den Film vorbereitet, weil andere Bilder vor ihm an der Reihe waren, füllte bisher eine leere Karte
+  den Bildschirm. Jetzt kommt das Hauptfoto zuerst dran, sonst erscheint es so, wie es ist; gibt es gar keins, bleibt die Karte zu
+  sehen. Der Diagnosebericht zählt beides.
 - 24.12. Reise-Film, Speicher und Bildrate (Z550 bis Z552, Diagnose von Build 117: 2.109 MB bei neun Orten, 1.187 bei drei; 35 statt 60
   Bilder je Sekunde): Die Kartenbilder der Flüge warten auf dem Speicherplatz statt im Arbeitsspeicher, höchstens sieben liegen darin,
   egal wie lang die Reise ist. Lässt iOS wenig übrig, gehen vor dem Film die Bilder der Weltkugel und der Listen darunter. Beim zweiten

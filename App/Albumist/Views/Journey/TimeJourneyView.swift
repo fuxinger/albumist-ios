@@ -97,6 +97,7 @@ private struct JourneyRoom: View {
                             .resizable()
                             .interpolation(.high)
                             .scaledToFill()
+                            .accessibilityIgnoresInvertColors()
                             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                             .clipped()
                             .opacity(light)

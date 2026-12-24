@@ -120,6 +120,8 @@ struct SheetSizeSourceTests {
             case "App/Albumist/Views/Start/PassportMomentGate.swift": [".clear"]
             // No sheet either: the film from the start page's photo, under which that page stays (A204).
             case "App/Albumist/Views/Start/Stage/TravelStageFlight.swift": [".clear"]
+            // Nor this: „Zeitreise ansehen“ comes up out of the settings, which show until its own dark room has come up (A195).
+            case "App/Albumist/Views/Journey/JourneyPlaces.swift": [".clear"]
             default: [String]()
             }
             #expect(grounds == solid, "\(path): \(grounds)")

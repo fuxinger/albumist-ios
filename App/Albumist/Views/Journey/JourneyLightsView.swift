@@ -61,7 +61,7 @@ struct JourneyLightsView: View {
     private static let cool = glow(UIColor(red: 150 / 255, green: 176 / 255, blue: 220 / 255, alpha: 1),
                                    core: UIColor(red: 226 / 255, green: 234 / 255, blue: 250 / 255, alpha: 1))
 
-    /// A bright core in a soft glow, drawn once.
+    /// A bright core in a soft glow, drawn once. No photo: with Smart Invert it turns with the line it stands on.
     private static func glow(_ color: UIColor, core: UIColor) -> Image {
         let side = 64.0, format = UIGraphicsImageRendererFormat()
         (format.scale, format.opaque) = (1, false)
@@ -72,7 +72,7 @@ struct JourneyLightsView: View {
             let middle = CGPoint(x: side / 2, y: side / 2)
             context.cgContext.drawRadialGradient(gradient, startCenter: middle, startRadius: 0, endCenter: middle, endRadius: side / 2, options: [])
         }
-        return Image(uiImage: picture)
+        return picture.cgImage.map { Image(decorative: $0, scale: 1) } ?? Image(systemName: "circle.fill")
     }
 }
 

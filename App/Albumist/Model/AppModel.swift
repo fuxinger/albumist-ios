@@ -814,8 +814,8 @@ final class AppModel {
     private func load() async {
         guard phase == .loading else { return }
         FirstAnalysisMomentStore.shared.launched() // Design W3 H13: the first 100 % (DS-08), read before the marker may be reset below
-        TimeJourneyStore.shared.launched() // the same for „Deine Zeitreise“ (A195)
         _ = FinishAnnouncementStore.shared // Design W3 H14: made at launch, iOS says long before a run ends if notifications are allowed (Q2)
+        TimeJourneyStore.shared.launched() // „Deine Zeitreise“ (A195): before the marker may be reset below, too
         // Every start checks the copy anew (also after "Neu aufbauen"): until then it is not written.
         restoreChecked = false
         restoreFailed = nil
@@ -2054,10 +2054,8 @@ final class AppModel {
                 }
             }
         }
-        if let progress = taken.progress {
-            receive(progress, at: now)
-            tellJourney(progress)
-        }
+        if let progress = taken.progress { receive(progress, at: now) }
+        if let progress = taken.progress { tellJourney(progress) } // A195: how many photos are read, and its lights
         if taken.progress != nil { firstAnalysisLegRuns(since: runClockStart, showedBar: runShowedBar) } // Design W3 H13: the first 100 % (DS-08), X9
         // Hot iPhone, battery nearly empty: as the pipeline said last, after its reports.
         if taken.waiting != analysis.waiting { analysis.waiting = taken.waiting }
@@ -2190,8 +2188,8 @@ final class AppModel {
     /// The photo mosaic under the card: during the first analysis only (`ScanShowRule`), and only where it had no journey
     /// to show (A195, which takes the mosaic's place).
     var showsScanShow: Bool {
-        timeJourney == nil && TimeJourneyStore.shared.occasion != .shown && ScanShowRule.shows(isRunning: analysis.isRunning, firstAnalysis: !AnalysisMarker.completedOnce,
-                           isQuickCheck: isQuickCheck)
+        timeJourney == nil && TimeJourneyStore.shared.occasion != .shown
+            && ScanShowRule.shows(isRunning: analysis.isRunning, firstAnalysis: !AnalysisMarker.completedOnce, isQuickCheck: isQuickCheck)
     }
 
     /// The mosaic's light sweep moves (`ScanShowRule.animates`). Read with the card's state,

@@ -28,7 +28,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu, „Film abspielen“ dort: Geht das Foto weich ins Album über und am Ende zurück? Zuerst steht einmal die Reise mit den meisten Lieblingsfotos oben, nach dem ersten Film oder beim dritten Öffnen der App die neueste. Stimmt das?
 - Neu im Film: Ein Fotoalbum öffnet und schließt ihn, ein Tipp überspringt es, „Nochmal“ zeigt es ganz. Alles flüssig?
 - Neu: Zeigt jede Reise ihr schönstes Bild?
-- Neu: Fotos leuchten, wie du sie aufgenommen hast. Stört beim Blättern etwas?
+- Neu: Fotos leuchten wie aufgenommen. Stört etwas?
 - Neu, erste Analyse: ein Flug durch deine Jahre, auch unter Einstellungen › „Zeitreise ansehen“. Flüssig?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?
 - Karte: Zieh das Blatt „Deine Welt“ ganz herunter. Holt ein Tipp auf eine Stecknadel es wieder hoch?
@@ -44,9 +44,10 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Urlaube am selben Ort, viermal kurz hintereinander: Ist jeder eine Reise mit „Bist du hier öfter?“? Bleiben sie nach „Nein, das sind Reisen“ Reisen? Reisen ab 5 Fotos haben ein Album.
 - Neu: „Rückgängig“ geht mit einem Tipp, nur iOS fragt noch, bevor ein Album verschwindet. Weißt du vorher, was passiert? Liegen eigene Fotos von dir darin, bleibt es: Sagt der Beleg, warum?
 - Neu: Liegen alle Fotos einer Stadt schon in deinen Reisen, bekommt sie kein Album mehr. Dein Album gleichen Namens wird nur ergänzt, wenn schon ein Foto davon darin ist. Fehlt dir eins?
+- Neu: Alben wie „Meer“ finden mehr Fotos. Passen sie?
 - Neu: Nimm ein Foto aus einer Reise: Fehlt es auch im Film?
 
-Wenn etwas nicht stimmt: Einstellungen > „Diagnose teilen“ und den Bericht mit einer kurzen Beschreibung schicken. Der Bericht enthält keine Fotos, Namen oder Orte.
+Stimmt etwas nicht? Schick den Bericht aus Einstellungen > „Diagnose teilen“ mit ein paar Worten. Er enthält keine Fotos, Namen oder Orte.
 <!-- testflight:end -->
 
 ## Frühere Builds

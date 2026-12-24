@@ -31,10 +31,12 @@ struct JourneyReferenceTests {
         }
     }
 
-    /// Made with the analysis of 2bdcd7b9 (main 9ad5191 with the start page of #245), 24.12.2026.
+    /// Made with the analysis of 2bdcd7b9 (main 9ad5191 with the start page of #245), 24.12.2026; on the same day once more with the
+    /// learned album rule (E30-149). Row by row only the motif suggestions differ from before (of the bare labels `JourneyAnalyzer`
+    /// makes up, "Berge" and "Gerichte" in the place of "Meer"); every photo, result, text and place is stored as it was.
     static let expected: [Case: String] = [
-        .whole: "fdf2c1e2aa836b8", .paused: "fdf2c1e2aa836b8", .labelsLater: "f7af5152666032f6", .oneYear: "2831c9a7ff684cb0",
-        .later: "98348aa2b223f5b1", .young: "a3d84f941a53eabc", .atHome: "5be3603010b49bf9", .empty: "39d92e7275d60112",
+        .whole: "cb2a6b84dbd6cff", .paused: "cb2a6b84dbd6cff", .labelsLater: "b8af757e54376041", .oneYear: "1adc8b1a725a0f68",
+        .later: "5fa0892757435f2c", .young: "6458bd798ae48465", .atHome: "c0019fb3fa4de4ab", .empty: "39d92e7275d60112",
     ]
 
     @Test(arguments: Case.allCases)

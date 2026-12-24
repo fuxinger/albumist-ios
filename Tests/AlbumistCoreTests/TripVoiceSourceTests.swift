@@ -195,6 +195,47 @@ struct TripVoiceSourceTests {
         }
     }
 
+    /// Apple takes no build in which an action's title, description or phrase names Siri or Apple (ITMS-90626): the upload is green, and the build
+    /// never appears in TestFlight. Build 123 had "… fragt Siri, welche Reise du meinst" in two descriptions (Z580, 24.12.2026). Every text next
+    /// to an action, in German and in English; `Siri` in the code's comments is fine.
+    @Test func noActionNamesSiriOrApple() throws {
+        let files = try AppSource.swiftFiles(under: "App/Albumist").filter { try Self.code($0).contains("import AppIntents") }
+        #expect(files.contains(Self.intents) && files.contains(Self.entity) && files.contains(Self.entities) && files.contains(Self.shortcuts))
+        let localizable = try Self.catalog("Localizable")
+        var texts: Set<String> = []
+        for path in files { texts.formUnion(Self.literals(in: try Self.code(path))) }
+        #expect(texts.contains { $0.hasPrefix("Spielt den Film deiner Reise in ein Land.") }, "the descriptions are not read")
+        var english = 0
+        for text in texts {
+            let translated = Self.translations(of: text, in: localizable)
+            english += translated.count
+            for said in [text] + translated { #expect(!Self.namesApple(said), "\(said)") }
+        }
+        #expect(english > 40, "\(english)")
+        for (phrase, entry) in try Self.catalog("AppShortcuts") {
+            let languages = (entry as? [String: Any])?["localizations"] as? [String: [String: [String: Any]]] ?? [:]
+            let values = languages.values.flatMap { $0["stringSet"]?["values"] as? [String] ?? [] }
+            #expect(!values.isEmpty, "\(phrase)")
+            for said in [phrase] + values { #expect(!Self.namesApple(said), "\(said)") }
+        }
+    }
+
+    @Test(arguments: [("Warst du dort mehrmals, fragt Siri, welche Reise du meinst.", true), ("Siri asks which trip you mean.", true),
+                      ("Opens Apple’s Photos.", true), ("Hey SIRI", true), ("Warst du dort mehrmals, wählst du die Reise aus.", false),
+                      ("Zeigt eine Ananas.", false), ("Shows a pineapple.", false)])
+    func whatNamesApple(text: String, names: Bool) { #expect(Self.namesApple(text) == names) }
+
+    static func namesApple(_ text: String) -> Bool { text.lowercased().contains(#/\b(?:siri|apple)/#) }
+
+    static func translations(of text: String, in catalog: [String: Any]) -> [String] {
+        let languages = (catalog[text] as? [String: Any])?["localizations"] as? [String: Any] ?? [:]
+        func values(_ any: Any) -> [String] {
+            guard let part = any as? [String: Any] else { return [] }
+            return part.flatMap { key, inner in key == "value" ? [inner as? String].compactMap { $0 } : values(inner) }
+        }
+        return values(languages)
+    }
+
     // MARK: The diagnosis
 
     @Test func theDiagnosisSaysHowOften() throws {

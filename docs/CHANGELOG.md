@@ -961,6 +961,8 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 25.12. Zwei Beschreibungen von Kurzbefehlen nennen Siri nicht mehr (Z580): „Warst du dort mehrmals, wählst du die Reise aus.“ Apple nimmt
+  keinen Build an, in dem die Beschreibung einer Aktion „Siri“ oder „Apple“ sagt. Build 123 war hochgeladen und erschien nie in TestFlight.
 - 24.12. Zwei Städte mit gleichem Namen stehen im Namen einer Reise nur noch einmal: „Victoria & Seattle“ statt „Victoria, Victoria &
   Seattle“, ebenso in der Begründung (Z535). Fotos und Alben ändern sich dadurch nicht.
 - 24.12. „Reise abspielen“ und die Foto-Geschichte warten höchstens eine Sekunde auf den Vergleich fast gleicher Fotos, auch beim ersten

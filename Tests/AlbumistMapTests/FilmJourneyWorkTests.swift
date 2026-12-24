@@ -88,7 +88,10 @@ struct FilmJourneyWorkTests {
             let stations: [[Int]] = (0..<Int(random.next() % 6)).map { _ in
                 (0..<Int(random.next() % 3)).map { _ in Int(random.next() % UInt64(places + 1)) }
             }
-            let before = stations.map { photos.best(ofPlaces: $0, limit: Int.max) }
+            let before = stations.map { station in
+                let wanted = Set(station.filter { byPlace.indices.contains($0) }.flatMap { byPlace[$0] })
+                return film.filter { wanted.contains($0) }
+            }
             #expect(photos.taken(ofStations: stations) == before, "round \(round)")
         }
     }

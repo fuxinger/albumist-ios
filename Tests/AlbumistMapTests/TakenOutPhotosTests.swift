@@ -54,7 +54,7 @@ struct TakenOutPhotosTests {
             guard let trip = trip(id) else { return "nicht da" }
             let geometry = trip.geometry
             let places = geometry.places.map { "\($0.name ?? "?") \($0.photoCount)" }.joined(separator: ", ")
-            let film = TripFilm(geometry: geometry), countries = FilmFacts(trip: trip, film: film).countries
+            let film = TripFilm(geometry: geometry), countries = FilmFacts(trip: trip, places: film.stations.count).countries
             return "\(geometry.photoCount) Fotos, \(geometry.firstDay) bis \(geometry.lastDay); \(places.isEmpty ? "-" : places); "
                 + "\(film.kind); Länder \(countries.map(String.init) ?? "-")"
         }

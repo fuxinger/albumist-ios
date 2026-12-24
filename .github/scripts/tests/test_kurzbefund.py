@@ -358,7 +358,7 @@ class WiringTests(unittest.TestCase):
 
     STEP = "Upload Kurzbefund (only when red)"
     WIRED = {
-        "ui.yml": {"core-linux": "ui-core-linux", "core-macos": "ui-core-macos", "build": "ui-build",
+        "ui.yml": {"core-linux-part": "ui-core-linux-${{ matrix.part }}", "core-macos": "ui-core-macos", "build": "ui-build",
                    "ui": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}",
                    "ui-late": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}",
                    "ui-replace": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}",
@@ -366,7 +366,7 @@ class WiringTests(unittest.TestCase):
                    "mac-1": "ui-${{ github.job }}", "mac-2": "ui-${{ github.job }}", "mac-1-again": "ui-${{ github.job }}",
                    "mac-2-again": "ui-${{ github.job }}",
                    "kept": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}"},
-        "ci.yml": {"core-linux": "ci-core-linux", "ios": "ci-ios", "ios-release": "ci-ios"},
+        "ci.yml": {"core-linux-part": "ci-core-linux-${{ matrix.part }}", "ios": "ci-ios", "ios-release": "ci-ios"},
         "nightly.yml": {"core-linux": "nightly-linux", "macos": "nightly-macos", "speed": "nightly-speed",
                         "release-smoke": "release-smoke"},
         # The Linux job runs in two parts (BEFUNDE Z302, Z444): tsan-linux-engine and tsan-linux (all others), from its matrix.
@@ -415,7 +415,7 @@ class WiringTests(unittest.TestCase):
                         self.assertLess(names.index(self.STEP), names.index("Upload results"))
 
     def test_every_test_job_is_wired_or_left_out_on_purpose(self):
-        runs_tests = re.compile(r"swift test|xcodebuild (?:test|build-for-testing|archive)|ui_tests\.py run")
+        runs_tests = re.compile(r"swift test|core_parts\.py test|xcodebuild (?:test|build-for-testing|archive)|ui_tests\.py run")
         for workflow in ("ui.yml", "ci.yml", "nightly.yml", "sanitize.yml", "ui-stress.yml", "testflight.yml", "mac-proof.yml"):
             for job_id, job in self.jobs(workflow).items():
                 text = json.dumps(job.get("steps") or [])

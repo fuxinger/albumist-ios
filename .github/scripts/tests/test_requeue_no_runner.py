@@ -454,6 +454,62 @@ class NightTests(unittest.TestCase):
                 self.assertIn("after its steps had started", found.reason)
 
 
+class CorePartTests(unittest.TestCase):
+    """A part of the core tests on Linux that got no runner (Z413, 23.12.2026): "Core tests (Linux)" is red for it after a step of
+    its own, which must not keep the run from its restart. A red test still does."""
+
+    PARTS = ("libraries", "engine", "map", "core")
+    NOTE = [{"annotation_level": "failure", "message": NightTests.NOTE}]
+    WORKFLOWS = ((".github/workflows/ci.yml", ""), (".github/workflows/ui.yml", ""), (".github/workflows/testflight.yml", "Tests / "),
+                 (".github/workflows/testflight.yml", "UI flow / "))
+
+    def judged(self, workflow, before, ends, whole=earlier_attempts.CORE_LINUX_SUM):
+        """(why the job list stops a restart, the jobs without a runner); `ends`: part -> its red step, None: no runner."""
+        def job(number, name, red, lost=False):
+            steps = [{"name": step, "status": "completed", "conclusion": end, "started_at": "2026-12-23T22:00:00Z"} for step, end in
+                     (("Set up job", "success"), (red or "Build and test", "failure" if red else "success"), ("Upload log", "skipped"))]
+            return {"id": number, "name": before + name, "status": "completed", "runner_id": 0 if lost else 7, "run_attempt": 1,
+                    "conclusion": "failure" if red or lost else "success", "steps": [] if lost else steps}
+        jobs = [job(n, f"Core tests, {part} (Linux)", ends.get(part), part in ends and not ends[part]) for n, part in enumerate(self.PARTS, 1)]
+        jobs.append(job(9, earlier_attempts.CORE_LINUX, whole))
+        watched = requeue_no_runner.WATCHED[workflow]
+        notes = {j["id"]: self.NOTE if not j["steps"] else [{"message": "Process completed with exit code 1."}] for j in jobs}
+        why = requeue_no_runner.check_jobs(watched, jobs)
+        lost, more = requeue_no_runner.lost_jobs(watched, jobs, notes)
+        earlier = requeue_no_runner.check_earlier(watched, [(1, {"total_count": len(jobs), "jobs": jobs})])
+        return why or more, lost, earlier
+
+    def test_a_part_without_a_runner_is_restarted(self):
+        for workflow, before in self.WORKFLOWS:
+            with self.subTest(workflow=workflow, before=before):
+                self.assertEqual(self.judged(workflow, before, {"map": None}), (None, (f"{before}Core tests, map (Linux)",), None))
+
+    def test_a_red_part_blocks_the_restart(self):
+        for workflow, before in self.WORKFLOWS:
+            for ends in ({"map": "Build and test"}, {"map": "Build and test", "core": None}, {"core": "Build the core and its tests"}):
+                with self.subTest(workflow=workflow, before=before, ends=ends):
+                    why, _, earlier = self.judged(workflow, before, ends)
+                    self.assertIn("a red test or build is never re-run until green", why)
+                    self.assertIn("a red test or build is never re-run until green", earlier)
+
+    def test_a_red_test_in_the_job_itself_blocks_the_restart(self):
+        # A run from before the parts: the job ran the tests. And a sum that is red in another step is no mere sum.
+        for step in ("Build and test", "Whether all time limits held"):
+            why, _, _ = self.judged(".github/workflows/ci.yml", "", {"map": None}, whole=step)
+            self.assertIn("job Core tests (Linux) is failure after its steps had started", why)
+
+    def test_testflights_gate_is_red_only_for_the_part(self):
+        watched = requeue_no_runner.WATCHED[".github/workflows/testflight.yml"]
+        part, whole = "UI flow / Core tests, map (Linux)", "UI flow / Core tests (Linux)"
+        sum_step = {"name": earlier_attempts.CORE_LINUX_SUM, "conclusion": "failure", "started_at": "2026-12-23T22:00:00Z"}
+        for steps, red in (([sum_step], False), ([dict(sum_step, name="Build and test")], True)):
+            jobs = [{"id": 1, "name": part, "conclusion": "failure", "steps": []}, {"id": 2, "name": whole, "conclusion": "failure", "steps": steps},
+                    {"id": 3, "name": requeue_no_runner.TESTFLIGHT_UI_GATE, "conclusion": "failure", "steps": [sum_step]}]
+            said = {3: [{"annotation_level": "failure", "title": requeue_no_runner.GATE_FLOW_RED, "message": f"{name}: failure in this run."}
+                        for name in (part, whole)]}
+            self.assertEqual(requeue_no_runner.check_gate(watched, jobs, (part,), said) is not None, red)
+
+
 class RuleTests(unittest.TestCase):
     """Derived from (a), one rule each; fail closed."""
 

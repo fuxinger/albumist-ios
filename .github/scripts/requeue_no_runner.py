@@ -207,6 +207,12 @@ def red(jobs: list[dict]) -> list[dict]:
     return [job for job in jobs if job.get("conclusion") in RED]
 
 
+def only_judges(watched: Watched, job: dict) -> bool:
+    """Whether the job only judges or collects what others did: a verdict, or the sum of the parts of the core tests (Z413),
+    which are jobs of this list themselves and are read as every other job."""
+    return job.get("name") in watched.verdicts or earlier_attempts.only_sum(job)
+
+
 def check_jobs(watched: Watched, jobs: list[dict]) -> str | None:
     """Rule 2, before any annotation is read: every job ended, and a red job either judges or collects
     only, or ran no step. Why not, or None."""
@@ -214,7 +220,7 @@ def check_jobs(watched: Watched, jobs: list[dict]) -> str | None:
         name, conclusion = job.get("name", "?"), job.get("conclusion")
         if job.get("status") != "completed":
             return f"job {name} is {job.get('status')}"
-        if conclusion in GREEN or name in watched.verdicts:
+        if conclusion in GREEN or only_judges(watched, job):
             continue
         if conclusion not in RED:
             return f"job {name} ended {conclusion}"
@@ -244,7 +250,7 @@ def check_earlier(watched: Watched, answers: list[tuple[int, dict]]) -> str | No
         jobs = job_list(answer)
         if jobs is None:
             return f"the job list of attempt {number} is missing or incomplete"
-        jobs = [job for job in jobs if job.get("name") not in watched.verdicts]
+        jobs = [job for job in jobs if not only_judges(watched, job)]
         for job in red(jobs):
             if not isinstance(job.get("steps"), list):
                 return f"job {job.get('name', '?')} is {job.get('conclusion')} in attempt {number} and its steps are not listed"
@@ -269,7 +275,7 @@ def lost_jobs(watched: Watched, jobs: list[dict], notes: dict) -> tuple[tuple[st
         name = job.get("name", "?")
         if ran_a_step(job) is False and not_acquired(notes.get(job.get("id"))):
             lost.append(name)
-        elif name not in watched.verdicts:
+        elif not only_judges(watched, job):
             return (), f"job {name} is {job.get('conclusion')} without a step and without GitHub's note \"{NOT_ACQUIRED}\""
     if not lost:
         return (), "no job of this attempt went without a runner"
@@ -287,7 +293,8 @@ def check_gate(watched: Watched, jobs: list[dict], lost: tuple[str, ...], notes:
         return None
     groups = {m.group(1) for m in map(ui_evidence.JOB_NAME.search, lost) if m}
     flow = any(name.startswith(GATE_FLOWS) for name in lost)
-    named = tuple(f"{name}: " for name in (*lost, *watched.verdicts))
+    judges = (job["name"] for job in red(jobs) if only_judges(watched, job))
+    named = tuple(f"{name}: " for name in (*lost, *watched.verdicts, *judges))
     said = notes.get(gate.get("id"))
     errors = [(a.get("title") or "", a.get("message") or "") for a in said if isinstance(a, dict)
               and a.get("annotation_level") == "failure"] if isinstance(said, list) else []

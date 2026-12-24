@@ -230,27 +230,6 @@ public enum SampleLibrary {
         return nil
     }
 
-    /// Of the folders asked to be deleted, the ones that may go: deleting a folder in Photos
-    /// deletes everything in it, so a folder goes only while everything inside it goes too.
-    /// Checked again inside the change itself, against the children Photos has right then.
-    /// - Parameters:
-    ///   - folders: folder id → ids of what is inside it now.
-    ///   - albums: the albums being deleted.
-    public static func foldersSafeToDelete(_ folders: [String: [String]], deletingAlbums albums: Set<String>) -> Set<String> {
-        var safe = Set<String>()
-        var changed = true
-        while changed {
-            changed = false
-            for (folder, children) in folders where !safe.contains(folder) {
-                if children.allSatisfy({ albums.contains($0) || safe.contains($0) }) {
-                    safe.insert(folder)
-                    changed = true
-                }
-            }
-        }
-        return safe
-    }
-
     // MARK: Checked again inside the deletion (review P2-05, 18.11.2026)
 
     /// A photo as Photos shows it inside the change that deletes it.

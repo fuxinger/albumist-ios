@@ -14,7 +14,6 @@ import AlbumistEngine
 /// (`AnalysisPlace`), and goes by itself afterwards.
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @State private var showSettings = false

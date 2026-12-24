@@ -15,7 +15,9 @@ struct WorldMapPhotosSourceTests {
         let request = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift"))
         let film = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         // The best first; the next when Photos no longer has one on the iPhone (second check 2.12.2026, K1).
-        #expect(request.contains("self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }"))
+        let journey = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmRequest+Journey.swift"))
+        #expect(journey.contains("FilmJourney(geometry: trip.geometry, photos: photos, choices: FilmPictures.choices)"))
+        #expect(journey.contains("photos: journey.best,"))
         #expect(!request.contains("photos(ofPlaces:") && !film.contains("photos(ofPlaces:"))
         let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"))
         let load = try #require(AppSource.body(of: "private func load", in: pictures))
@@ -194,7 +196,7 @@ struct WorldMapFilmSourceTests {
     @Test func theFilmsWordsStayReadable() throws {
         let titles = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmTitles.swift"))
         let card = try #require(AppSource.body(of: ["struct FilmTitleCard", "var body"], in: titles))
-        // Sprint A: the titles grow with every size up to the largest (`FilmStyle.largestType`, AX5); the end card scrolls.
+        // Sprint A: the titles grow with every size up to the largest (AX5); the end card scrolls.
         // N1: VoiceOver's frame is the words, set before the card spreads over the screen, and they keep clear of the
         // buttons at the top.
         let element = try #require(card.range(of: ".accessibilityElement(children: .ignore)"))
@@ -214,7 +216,6 @@ struct WorldMapFilmSourceTests {
         #expect(closing.contains("cover: player.isInAlbum ? 1 : player.lineup.finalPhoto"))
         #expect(end.contains("ScrollView { words }"))
         let style = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStyle.swift"))
-        #expect(style.contains("static let largestType = DynamicTypeSize.accessibility5"))
         #expect(style.contains("static let controlsClearance: CGFloat = 72"))
         let facts = try #require(AppSource.body(of: ["struct FilmFactsRow", "private func item"], in: titles))
         #expect(facts.contains("typeSize.isAccessibilitySize ? Font.title3 : Font.title"))

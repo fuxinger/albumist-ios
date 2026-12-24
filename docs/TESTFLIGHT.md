@@ -1172,6 +1172,22 @@ alle 2,5 statt alle 5 Minuten nach; gerechnet mit 19 % je Blick sind das nach 15
 - Bekommen beide keinen, startet `ui-requeue.yml` den Lauf ab dem UI-Tor neu (`actions/jobs/<id>/rerun`), damit der Abstand der zwei Anfragen bleibt.
   „Re-run failed jobs“ ließe die Wartezeit dazwischen aus. Höchstens 6-mal wie bisher.
 
+### Unsere fünf Mac-Plätze (A211, Befund Z528, 24.12.2026; Fuchs: „Der Github mac Runner Algorithmus ist noch nciht zu Ende geknackt“)
+
+Gemessen an 420 Anfragen vom 22. bis 24.12.2026: GitHub zählt auch eine WARTENDE Anfrage als einen der fünf Macs des Kontos. Unter fünf unterwegs
+bekommt jede zweite Anfrage binnen 11,5 Minuten einen Mac; von 121 Anfragen mit fünf und mehr vor sich bekamen ihn 4 sofort, und für die anderen beginnen
+GitHubs 15 Minuten nicht einmal. 74 von 194 Anfragen eines Builds, eines vollen Laufs oder von CI standen so hinter fünf eigenen, 64 davon nur wegen
+Läufen, die warten können: in 62 Fällen war ein kurzer Mac-Lauf unter den fünf, in 44 der Stresslauf, in 16 die Nachtprüfung.
+
+- **Wer warten kann, fragt erst, wenn Platz ist** (`mac_places.py`): Kein Build und kein voller Lauf wartet auf einen Mac, und mit den eigenen Macs sind
+  höchstens fünf unterwegs, wartende mitgezählt. Für das Hochladen eines laufenden Builds bleibt ein Platz frei.
+- **Kurze Mac-Läufe** (`mac-proof.yml`): Der Linux-Job „Mac place“ wartet davor, der Reihe nach, der ältere zuerst. Nach höchstens drei Stunden geht es
+  ohne Platz weiter, mit Warnung. Er wird nie rot. Niemand muss mehr von Hand auf einen Build achten.
+- **Nachtläufe** (`conductor.py`, `Slot.macs`): `CONDUCTOR_HOLD … (A211)`, bis die Macs des Laufs in die fünf passen, spätestens 30 Minuten vor dem Ende
+  seines Fensters startet er trotzdem. Wartet danach ein Build oder ein Pull Request drei Minuten auf einen Mac, weicht er wie bisher (E30-22, E30-121).
+- **Noch nicht dabei:** die zweite Anfrage der vollen Läufe nach 6 Minuten (`ui.yml`; jede Änderung dort startet alle UI-Gruppen neu) und Modelltests aus
+  dem Research-Repo.
+
 ## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
 
 Gemessen vom 27.11. bis 1.12.2026 (rund 4 Tage, an den echten Läufen; Skript und Zahlen im Pull Request): Der

@@ -2,6 +2,7 @@ import CoreImage
 import Foundation
 import Testing
 import UIKit
+import Vision
 import AlbumistCore
 @testable import Albumist
 
@@ -56,9 +57,28 @@ struct SecondLookReadingTests {
 
     @Test(arguments: Drawn.allCases)
     func onlyAPictureWithNothingOnItShowsNoText(_ kind: Drawn) async throws {
-        let showsNoText = try await VisionAnalyzer.showsNoText(Self.picture(kind))
-        print("A183_READ \(kind.rawValue) shows_no_text=\(showsNoText)")
-        #expect(showsNoText == kind.showsNoText)
+        let showsNoText = try await VisionAnalyzer.showsNoText(Self.picture(kind)), readsCodes = try await Self.readsCodes()
+        print("A183_READ \(kind.rawValue) shows_no_text=\(showsNoText) vision_reads_codes=\(readsCodes)")
+        withKnownIssue("Vision reads no code at all here: the simulator cannot build the model for them") {
+            #expect(showsNoText == kind.showsNoText)
+        } when: {
+            kind == .code && !readsCodes
+        }
+    }
+
+    /// Whether Vision finds a large code on white, with nothing else on it. The simulator of iOS 27.2 on GitHub's Macs does not (run
+    /// 51604900573: "MRCErrorDomain -6001, Unable to compile network" at every search for codes, and no code found). Where it does,
+    /// the picture with a code is tested as hard as the others.
+    static func readsCodes() async throws -> Bool {
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 1_000, height: 1_000), format: format).image { context in
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: 1_000, height: 1_000))
+            code("ALBUMIST BEISPIEL 1234567890")?.draw(in: CGRect(x: 200, y: 200, width: 600, height: 600))
+        }
+        let picture = try #require(LoadedImage(image))
+        return try await !DetectBarcodesRequest().perform(on: picture.cgImage, orientation: picture.orientation).isEmpty
     }
 
     /// Too small to read anything on it: no answer, so the photo stays hidden, whatever it shows.

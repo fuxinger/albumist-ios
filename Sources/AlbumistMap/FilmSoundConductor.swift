@@ -52,8 +52,8 @@ public struct FilmSoundConductor: Sendable {
 
     public let score: FilmSoundScore
     public private(set) var music = FilmMusic()
-    /// Which entrance or chord comes next.
-    private var goal = 0
+    /// The entrances and the chord still to come.
+    private var goals: ArraySlice<FilmSoundScore.Moment>
     private var last: Double?
     private var done: Set<FilmSoundCue.ID> = []
     /// Sounds that play once, and for how long they have.
@@ -62,7 +62,10 @@ public struct FilmSoundConductor: Sendable {
     private var albumShare = 1.0, filmShare = 1.0
     private var closed = false, ended = false
 
-    public init(_ score: FilmSoundScore) { self.score = score }
+    public init(_ score: FilmSoundScore) {
+        self.score = score
+        goals = score.moments[...]
+    }
 
     /// Pictures stop, so does the sound; the time until it goes on does not count.
     public mutating func pause() { last = nil }
@@ -128,11 +131,14 @@ public struct FilmSoundConductor: Sendable {
             orders.musicRate = music.rate
             return
         }
-        // Skipping leaves the album's entrance out: the band comes in with the first place instead.
-        if moment.isSkipped, goal < score.moments.count, score.moments[goal].clock == .album { goal += 1 }
-        let next = goal < score.moments.count ? score.moments[goal] : nil
+        if moment.isSkipped, goals.first?.clock == .album {
+            // The band comes in with the first place instead, unless its next entrance is near anyway.
+            goals.removeFirst()
+            if let first = score.skipped, goals.first.map({ $0.time - first.time >= FilmSoundScore.nearest }) ?? true { goals = [first] + goals }
+        }
+        let next = goals.first
         let result = music.advance(by: step, to: next?.goal, remaining: next.map { remaining($0, moment) } ?? 0, isWaiting: moment.isWaiting)
-        if result.arrived { goal += 1 }
+        if result.arrived { goals.removeFirst() }
         if result.cut == nil, music.position == nil { orders.musicGain = 0 }
         orders.music = result.cut
         orders.musicRate = music.rate
@@ -141,7 +147,9 @@ public struct FilmSoundConductor: Sendable {
     /// The film's seconds until `goal`, if nothing waits on the way.
     private func remaining(_ goal: FilmSoundScore.Moment, _ moment: Moment) -> Double {
         guard let album = moment.album else { return goal.time - moment.film }
-        return goal.clock == .album ? goal.time - album : max(score.cut - album, 0) + goal.time - max(moment.film, 0)
+        if goal.clock == .album { return goal.time - album }
+        let left = max(score.cut - album, 0)
+        return (moment.isSkipped ? min(left, TravelBookScore.skipSeconds / 2) : left) + goal.time - max(moment.film, 0)
     }
 
     private func level(_ moment: Moment) -> Double {

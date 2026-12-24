@@ -45,6 +45,8 @@ public struct FilmSoundScore: Hashable, Sendable {
 
     public private(set) var cues: [FilmSoundCue] = []
     public private(set) var moments: [Moment] = []
+    /// Where the band comes in instead when a tap has skipped the album before its entrance: with the first place.
+    public private(set) var skipped: Moment?
     /// The music's level on each clock (dB).
     public private(set) var albumMusic: [FilmSoundCue.Point] = []
     public private(set) var filmMusic: [FilmSoundCue.Point] = []
@@ -67,6 +69,7 @@ public struct FilmSoundScore: Hashable, Sendable {
         cues += Self.end(flight, stops: stops, sounds: places, landings: landings)
         for index in cues.indices { cues[index].id = index }
         moments = Self.moments(flight, album: album?.score)
+        if album != nil { skipped = Self.moments(flight, album: nil).first }
         filmMusic = Self.music(flight, moments: moments.filter { $0.clock == .film && $0.goal == .entrance }.map(\.time))
         if let farewell = flight.farewell { (silence, closing) = (farewell + 6.75, farewell + Self.lastBars) }
     }

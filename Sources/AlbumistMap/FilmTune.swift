@@ -76,7 +76,11 @@ public enum FilmTune {
             steps.append(Step(bar: 2, cost: 2))
         default: break
         }
-        if goal == .chord, bar <= full, bar > first { steps.append(Step(bar: ending, cost: [4, 8, 12, 16].contains(bar) ? 1 : bar > 0 ? 2.5 : 3)) }
+        if goal == .chord, bar <= full, bar > first {
+            // Best out of a bar that leads home.
+            let cost = [4, 8, 12, 16].contains(bar) ? 1 : bar > 0 ? 2.5 : 3
+            for beat in 0..<beats { steps.append(Step(bar: ending, beat: beat, cost: cost + (beat > 0 ? 0.35 : 0))) }
+        }
         return steps
     }
 

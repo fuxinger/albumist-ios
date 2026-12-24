@@ -59,8 +59,8 @@ public struct FilmMusic: Sendable {
             return step
         }
         var now = from + seconds * rate
-        if let cut = next, let at = cut.at, now >= at {
-            now = cut.to + (now - at)
+        if let cut = next, let at = cut.at, now >= at - 1e-6 {
+            now = cut.to + max(now - at, 0)
             next = nil
             settled = nil
             step.arrived = isArriving

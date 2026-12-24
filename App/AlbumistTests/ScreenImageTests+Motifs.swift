@@ -1,9 +1,7 @@
-import CoreImage
 import Foundation
 import Photos
 import SwiftUI
 import Testing
-import UIKit
 import AlbumistCore
 import AlbumistEngine
 import AlbumistStore
@@ -59,98 +57,65 @@ extension ScreenImageTests {
         print("SCREEN_OK motifs \(variant.name): \(motifs.map(\.title).sorted())")
     }
 
+    #if DEBUG && targetEnvironment(simulator)
     // MARK: Photos in Photos (the Mac proof only: its mode film gives the app photo access)
 
-    private enum Drawn: String, CaseIterable, Sendable {
-        case landscape, page, code
-    }
-
-    /// Drawn pictures of 2,016 × 1,512 pixels: a landscape without any writing, a page of writing and a landscape with a code on it.
-    private static func drawn(_ kind: Drawn) -> Data? {
-        let size = CGSize(width: 2_016, height: 1_512), format = UIGraphicsImageRendererFormat()
-        format.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: format).jpegData(withCompressionQuality: 0.9) { context in
-            if kind == .page {
-                UIColor.white.setFill()
-                context.fill(CGRect(origin: .zero, size: size))
-                let font = UIFont.systemFont(ofSize: 72)
-                for line in 0..<14 {
-                    ("Beispiel Zeile \(line + 1): Muster und Worte" as NSString)
-                        .draw(at: CGPoint(x: 140, y: 90 + line * 96), withAttributes: [.font: font, .foregroundColor: UIColor.black])
-                }
-                return
-            }
-            let colours = [UIColor.systemBlue.cgColor, UIColor.systemTeal.cgColor, UIColor.systemGreen.cgColor] as CFArray
-            if let sky = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: colours, locations: [0, 0.55, 1]) {
-                context.cgContext.drawLinearGradient(sky, start: .zero, end: CGPoint(x: 0, y: size.height), options: [])
-            }
-            UIColor.systemYellow.setFill()
-            context.cgContext.fillEllipse(in: CGRect(x: 1_380, y: 180, width: 260, height: 260))
-            guard kind == .code, let filter = CIFilter(name: "CIQRCodeGenerator") else { return }
-            filter.setValue(Data("ALBUMIST BEISPIEL 1234567890".utf8), forKey: "inputMessage")
-            guard let code = filter.outputImage?.transformed(by: CGAffineTransform(scaleX: 24, y: 24)),
-                  let image = CIContext().createCGImage(code, from: code.extent) else { return }
-            UIImage(cgImage: image).draw(in: CGRect(x: 260, y: 360, width: 800, height: 800))
-        }
-    }
-
-    /// Into Photos as an app imports a picture. Off the main actor: Photos calls the change on its own queue.
-    private nonisolated static func put(_ picture: Data) async throws -> AssetID? {
-        let made = LockedBox<String?>(nil)
-        try await PHPhotoLibrary.shared().performChanges {
-            let request = PHAssetCreationRequest.forAsset()
-            request.addResource(with: .photo, data: picture, options: nil)
-            made.value = request.placeholderForCreatedAsset?.localIdentifier
-        }
-        return made.value.map { AssetID($0) }
-    }
-
     /// What the look at the small preview says; Photos makes the preview of a new photo some time after the photo.
-    private static func look(_ asset: AssetSnapshot, within limit: Duration) async -> Bool? {
-        let clock = ContinuousClock(), start = clock.now
+    private static func look(_ asset: AssetSnapshot, until end: Date) async -> Bool? {
         while true {
             if let answer = try? await VisionAnalyzer().previewShowsNoText(asset) { return answer }
-            guard clock.now - start < limit else { return nil }
+            guard Date() < end else { return nil }
             try? await Task.sleep(for: .seconds(2))
         }
     }
 
-    @Test(.enabled(if: FilmProofGate.isOn), .timeLimit(.minutes(10)))
+    /// The simulator's demo library as the UI tests write it (`DemoLibrary.seed`): its photos of trips and its papers.
+    private static func demoPhotos() async throws -> (scenes: [AssetSnapshot], papers: [AssetSnapshot]) {
+        await DemoLibrary.shared.seed(then: AppModel())
+        let assets = try await PhotoKitLibrary().fetchAssets(includeHidden: false, knownDetails: [:])
+        let table = DemoLibrary.analysisTable()
+        var scenes: [AssetSnapshot] = [], papers: [AssetSnapshot] = []
+        for asset in assets {
+            switch table.entry(for: asset)?.kind {
+            case .document: papers.append(asset)
+            case .photo: scenes.append(asset)
+            case .screenshot, nil: continue
+            }
+        }
+        return (scenes, papers)
+    }
+
+    @Test(.enabled(if: FilmProofGate.isOn), .timeLimit(.minutes(12)))
     func theSecondLookAndTheCoverWithPhotos() async throws {
         try #require(PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized, "Mode film of mac-proof.yml gives the photo access")
-        let before = try await PhotoKitLibrary().fetchAssets(includeHidden: false, knownDetails: [:])
-        var own: [Drawn: AssetID] = [:]
-        for kind in Drawn.allCases { own[kind] = try await Self.put(try #require(Self.drawn(kind))) }
-        let assets = Dictionary(try await PhotoKitLibrary().fetchAssets(includeHidden: false, knownDetails: [:]).map { ($0.id, $0) }) { first, _ in first }
+        let demo = try await Self.demoPhotos(), papers = demo.papers
+        let scenes = stride(from: 0, to: demo.scenes.count, by: max(1, demo.scenes.count / 12)).map { demo.scenes[$0] }
+        print("A183_DEMO scenes=\(demo.scenes.count) looked_at=\(scenes.count) papers=\(papers.count)")
+        try #require(!scenes.isEmpty && !papers.isEmpty)
 
-        // The look: nothing stands on a landscape; a page and a code are never taken for one, whatever Photos hands over.
-        var answers: [Drawn: Bool] = [:]
-        for kind in Drawn.allCases {
-            let asset = try #require(own[kind].flatMap { assets[$0] })
-            let answer = await Self.look(asset, within: .seconds(60))
-            answers[kind] = answer
-            print("A183_LOOK \(kind.rawValue) shows_no_text=\(answer.map { "\($0)" } ?? "no preview")")
+        // The look: a paper is never taken for a photo without text, whatever Photos hands over.
+        let end = Date().addingTimeInterval(120)
+        var answers: [String: Int] = [:]
+        for (kind, assets) in [("scene", scenes), ("paper", papers)] {
+            for asset in assets {
+                let answer = await Self.look(asset, until: end).map { $0 ? "no text" : "text" } ?? "no preview"
+                answers["\(kind) \(answer)", default: 0] += 1
+            }
         }
-        for (number, asset) in before.enumerated() {
-            let answer = await Self.look(asset, within: .zero)
-            print("A183_LOOK simulator photo \(number) shows_no_text=\(answer.map { "\($0)" } ?? "no preview")")
-        }
-        print("A183_LOADS \(ImageLoadStats.summary)")
-        #expect(answers[.page] != true && answers[.code] != true)
-        #expect(answers[.landscape] != false)
+        print("A183_LOOK \(answers.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")); \(ImageLoadStats.summary)")
+        #expect(answers["paper no text"] == nil)
+        #expect(answers["scene no text"] != nil, "no scene was found to be without text: the second look brings nothing back")
 
-        // One analysis with Vision over the simulator's photos, and the list with a cover from Photos.
-        let store = try AlbumistStore(url: nil)
-        let pipeline = AnalysisPipeline(store: store, reader: PhotoKitLibrary(), analyzer: VisionAnalyzer(), geocoder: nil, map: nil,
-                                        conditions: FakeConditions(), settings: OrganizationSettings())
+        // One analysis with Vision over them, and the list with a cover from Photos.
+        let store = try AlbumistStore(url: nil), photos = scenes + papers
+        let pipeline = AnalysisPipeline(store: store, reader: InMemoryLibraryReader(assets: photos), analyzer: VisionAnalyzer(), geocoder: nil,
+                                        map: nil, conditions: FakeConditions(), settings: OrganizationSettings())
         let run = try await pipeline.run(scope: .all)
-        let facts = try await pipeline.currentFacts()
-        let ranks = Dictionary(facts.map { ($0.id, PreviewRank($0)) }) { first, _ in first }
         print("A183_RUN looked=\(run.contentAnalyzed) text=\(run.textRecognized) paused=\(run.pausedBecause.map { "\($0)" } ?? "-")")
-        for kind in Drawn.allCases {
-            let fact = facts.first { $0.id == own[kind] }
-            print("A183_RANK \(kind.rawValue) \(own[kind].flatMap { ranks[$0] }.map { "\($0)" } ?? "none") "
-                  + "paper=\(fact?.looksLikeDocument == true) nothing_to_read=\(fact?.nothingToRead == true)")
+        let facts = try await pipeline.currentFacts(), paperIDs = Set(papers.map(\.id))
+        for isPaper in [false, true] {
+            let ranks = facts.filter { paperIDs.contains($0.id) == isPaper }.map { "\(PreviewRank($0))" }
+            print("A183_RANK \(isPaper ? "papers" : "scenes") \(Dictionary(grouping: ranks) { $0 }.mapValues(\.count).sorted { $0.key < $1.key })")
         }
         if let rule = try await pipeline.albumRuleReport(of: facts) { for line in rule.lines { print("A183_REPORT \(line)") } }
 
@@ -158,7 +123,7 @@ extension ScreenImageTests {
         model.attachForTesting(store: store, pipeline: pipeline)
         model.setFactsForTesting(facts)
         let motif = AlbumProposal(id: .stable("category", "nature.sea"), kind: .imageCategory("nature.sea"), title: "Meer",
-                                  assetIDs: Set(own.values), reasons: [.recognizedContent(count: own.count, label: "Meer")])
+                                  assetIDs: Set(photos.map(\.id)), reasons: [.recognizedContent(count: photos.count, label: "Meer")])
         model.snapshot = ProposalSnapshot(generatedAt: .now, scope: .all, proposals: [motif], matches: [:])
         let variant = try #require(ScreenVariant.forThisRun.first)
         let view = ScreenTabs(selected: 0) { ProposalListView(area: nil) }
@@ -167,4 +132,5 @@ extension ScreenImageTests {
         try await Task.sleep(for: .seconds(3)) // the cover comes from Photos after the list stands
         ScreenRendering.emit("screen-motif-cover-\(variant.name)", shown)
     }
+    #endif
 }

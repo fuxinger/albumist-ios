@@ -5,6 +5,7 @@
 - 23.12. Aufgeräumt (A179, Fuchs: „Passt“ zur Liste): Teile, die nichts mehr benutzte, sind weg, darunter die alte Vorstufe von
   „Reise abspielen“, die alte Länderzählung neben der neuen, Reste im Film und 53 Texte. An der App ändert sich nichts. Die
   Regeln der alten Länderzählung prüfen die Tests jetzt an der Zählung, die die App benutzt.
+- 24.12. Ein Wächter meldet nachts neuen unbenutzten Code (A179, `docs/TESTFLIGHT.md`, „Unbenutzter Code“).
 - 23.12. Die große Reisekarte ist ruhiger (A202, E30-137, Fuchs: „Aktuell kämpfen zwei massive reinweiße Pillen … auf demselben
   Foto um Aufmerksamkeit“): Eine Reise ohne Film hat keinen Knopf „Reise ansehen“ mehr, das ganze Foto öffnet sie, und ein kleiner
   Pfeil aus Glas zeigt es. „Film abspielen“ bleibt. „Neueste Reise“ steht ohne weiße Fläche in der kleinen Zeile über dem Ort,

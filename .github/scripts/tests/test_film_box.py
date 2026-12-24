@@ -151,6 +151,15 @@ class FilmBoxTests(unittest.TestCase):
                     with self.subTest(step=name, line=line.strip()):
                         self.assertIn(" apple=", line)
 
+    def test_every_mode_makes_the_small_iphone(self):
+        """No Mac has the small iPhone: the film box looked for it among the ready ones and ended after 40 seconds (run 51519692826)."""
+        import yaml
+        jobs = yaml.safe_load(read(".github/workflows/mac-proof.yml"))["jobs"]
+        for job, name in (("proof", "Pick simulator"), ("film-box", "Choose the simulator")):
+            with self.subTest(job=job):
+                run = next(step["run"] for step in jobs[job]["steps"] if step.get("name") == name)
+                self.assertRegex(run, r'if \[ "\$ROLE" = small \]; then(\n\s*#.*)?\n\s*UDID=\$\(python3 \.github/scripts/ui_tests\.py pick --device se\)')
+
 
 if __name__ == "__main__":
     unittest.main()

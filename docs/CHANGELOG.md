@@ -2,6 +2,12 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. „Deine Zeitreise“ (A195, E30-143, Fuchs: „Lichter“): Während der ersten Analyse kreisen Lichter um die Zahl deiner Fotos. Dann
+  werden sie zur Linie deiner Jahre, und du fliegst durch deine Reisen, Jahr für Jahr mit Land und den schönsten Landschaften. Das letzte
+  Foto landet auf der ersten Reise der Startseite. Ein Finger hält den Flug an, ein Wisch geht ein Jahr weiter, die Linie springt zu
+  einem Jahr; „Im Hintergrund“ geht von Anfang an. Sie zeigt nur Fotos, auf denen das iPhone sicher Landschaft oder Bauwerke und keine
+  Menschen erkennt, und lädt nichts aus iCloud. Die Analyse sieht sich dafür diese Fotos zuerst an, das Ergebnis bleibt gleich. Wer
+  schon analysiert hat, findet sie in den Einstellungen unter „Zeitreise ansehen“.
 - 24.12. Neue Startseite (A204, E30-142, Fuchs: „So bauen“): Das Foto der großen Reise füllt den oberen Teil bis unter die Uhr, alles
   andere liegt auf einem Blatt darunter. Das Foto bewegt sich einmal am Tag, beim ersten Öffnen. „Film abspielen“ macht aus ihm
   das Titelfoto des Albums, und am Ende des Films wächst es wieder zur Startseite heraus. Ein HDR-Foto leuchtet auch dort, solange es

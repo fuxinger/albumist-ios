@@ -50,6 +50,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
 import flaky_history  # noqa: E402
 import ui_evidence  # noqa: E402
+import upload_mac  # noqa: E402
 
 FULL_VERDICT = "UI verdict (full)"
 RUN_LIMIT = 70  # minutes from Ready to the verdict: "deutlich unter 70 Minuten" (project instructions)
@@ -177,6 +178,9 @@ def judge(read: list[tuple[dict, list[dict]]]) -> dict:
         attempts = by_attempt(run, jobs) or {int(run.get("run_attempt") or 1): []}
         for attempt in sorted(attempts):
             result = state(run, attempt, attempts[attempt])
+            if result == "failure" and upload_mac.only_the_other_mac_missing(
+                    [j for j in attempts[attempt] if not summing(j) and flaky_history.outcome(j) not in (None, "green")], attempts[attempt]):
+                result = "success"  # A209: uploaded; the second request got no Mac and none was needed
             if result in ("success", "failure"):
                 finished += 1
             if result == "cancelled":
@@ -198,9 +202,13 @@ def main_state(api) -> list[dict]:
         answer = api.get(f"actions/workflows/{workflow}/runs", branch="main", per_page=5)
         runs = [r for r in answer.get("workflow_runs") or [] if r.get("event") != "pull_request"]
         if runs:
-            r = runs[0]
+            r, said = runs[0], runs[0].get("conclusion")
+            if workflow == "testflight.yml" and said == "failure":  # A209: red for the request that was not needed, or for real?
+                tag = f"build-{r.get('run_number')}"
+                if any(ref.get("ref") == f"refs/tags/{tag}" for ref in api.get(f"git/matching-refs/tags/{tag}") or []):
+                    said = "failure (build uploaded)"
             rows.append({"workflow": workflow, "run": r["id"], "created": r.get("created_at"), "event": r.get("event"),
-                         "status": r.get("status"), "conclusion": r.get("conclusion"), "sha": (r.get("head_sha") or "")[:8]})
+                         "status": r.get("status"), "conclusion": said, "sha": (r.get("head_sha") or "")[:8]})
         else:
             rows.append({"workflow": workflow, "run": None})
     return rows

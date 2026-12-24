@@ -1144,11 +1144,16 @@ Der Hochlade-Job (`release`) wartete an 18 Builds seit 16.12.2026 im Mittel 11 M
 2,5 Minuten nach der ersten Anfrage ein zweites Mal (`release-more`, `upload_mac.py`; `release-again`), wenn die erste noch keinen Mac hat. GitHub sieht so
 alle 2,5 statt alle 5 Minuten nach; gerechnet mit 19 % je Blick sind das nach 15 Minuten 72 statt 47 % (etwas zu günstig, die Blicke hängen zusammen).
 
-- Beide Jobs haben dieselben Schritte (YAML-Alias), dieselben Tore und dieselbe Umgebung. Es lädt immer nur einer hoch: Der erste Schritt „Upload taken by this Mac“
-  legt ein Artefakt an, dessen Name es im Lauf nur einmal geben kann. Der andere Mac endet dort nach Sekunden, grün; rot wird er, wenn niemand den Upload hat.
+- Beide Jobs haben dieselben Schritte (YAML-Alias), dieselben Tore und dieselbe Umgebung. Es lädt immer nur einer hoch: der Mac, der in diesem
+  Versuch zuerst begonnen hat (`upload_mac.py mine`, aus GitHubs Liste der Jobs; in derselben Sekunde die erste Anfrage). Gefragt wird vor dem Archiv und noch
+  einmal danach, vor den letzten Toren und dem Schlüssel. Der andere endet nach Sekunden, grün. Ohne Antwort von GitHub ist der Schritt rot, nie wird auf Verdacht hochgeladen.
+- Ein rotes Archiv holt der andere Mac nicht nach, und hat ein Mac dieses Laufs schon hochgeladen (in irgendeinem Versuch), hält der Schritt auf.
+- Ein Artefaktname taugt als Sperre nicht: GitHub nimmt denselben Namen in einem Lauf zweimal an (Nachweis 24.12.2026, gefunden in der Zweitprüfung).
 - Die Versions-Markierung folgt dem Mac, der hochgeladen hat (`tag`).
 - Kommt der eine nie zu einem Mac, während der andere hochlädt, sieht der Lauf bei GitHub rot aus, obwohl der Build oben ist. Er wird nicht neu gestartet;
-  es gilt der grüne Hochlade-Job samt Markierung `build-<Nummer>`.
+  es gilt der grüne Schritt „Upload to TestFlight“ samt Markierung `build-<Nummer>`. Die Kennzahl zählt ihn als grün. Fehlte nur dem Job mit der Markierung
+  ein Runner, startet `ui-requeue.yml` nur ihn neu.
+- Die Schlange der Mac-Läufe und der Taktgeber zählen die überzählige Anfrage nicht als Warten, sobald einer der zwei seinen Mac hat.
 - Bekommen beide keinen, startet `ui-requeue.yml` den Lauf ab dem UI-Tor neu (`actions/jobs/<id>/rerun`), damit der Abstand der zwei Anfragen bleibt.
   „Re-run failed jobs“ ließe die Wartezeit dazwischen aus. Höchstens 6-mal wie bisher.
 

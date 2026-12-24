@@ -10,10 +10,15 @@ in 28. So a second request belongs between the looks of the first, not beside it
   python3 .github/scripts/upload_mac.py more   job release-more: waits until AFTER seconds after the first request and
                                                writes again=true to $GITHUB_OUTPUT when that one has no Mac yet
 
-Which of two Macs uploads decides the step "Upload taken by this Mac" (an artifact name exists once). requeue_no_runner.py reads JOBS
-and restarts both requests through the UI gate, so that the second one asks later than the first one again.
+  python3 .github/scripts/upload_mac.py mine   on the Mac, before the archive and again after it: mine=true when the
+                                               upload is this job's, false when the other Mac began first
 
-Environment: GH_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_OUTPUT.
+Of two Macs the one that began first in this attempt has the upload, also when it ended red: a red archive is never made up
+for by the other one. That order comes from GitHub's list of the jobs, not from an artifact's name: GitHub takes the same
+name twice in one run (probe 24.12.2026). requeue_no_runner.py restarts both requests through the UI gate, so that the
+second one asks later than the first one again, and nothing but the tag once the build is uploaded.
+
+Environment: GH_TOKEN (actions: read), GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_JOB, GITHUB_OUTPUT.
 """
 from __future__ import annotations
 
@@ -29,6 +34,8 @@ import mac_keep  # noqa: E402
 FIRST = "Archive and upload to TestFlight"
 SECOND = f"{FIRST} (asked for once more)"
 JOBS = (FIRST, SECOND)
+IDS = {"release": FIRST, "release-again": SECOND}  # GITHUB_JOB, the names above (test_upload_mac.py checks them)
+UPLOAD_STEP = "Upload to TestFlight"
 AFTER = 150  # half of the five minutes between two looks
 
 
@@ -38,7 +45,7 @@ def seconds_since(moment: str | None, now: dt.datetime) -> float:
 
 def more(read_jobs, sleep=time.sleep, now=lambda: dt.datetime.now(dt.timezone.utc)) -> bool:
     """Whether to ask for a second Mac: the first request has none AFTER seconds after it was made. Also when GitHub does
-    not say: a Mac that is not needed ends at once ("Upload taken by this Mac"), a missing one costs minutes."""
+    not say: a Mac that is not needed ends at once (`mine`), a missing one costs minutes."""
     def first() -> dict:
         try:
             return next((job for job in read_jobs() if job.get("name") == FIRST), {})
@@ -53,10 +60,60 @@ def more(read_jobs, sleep=time.sleep, now=lambda: dt.datetime.now(dt.timezone.ut
     return again
 
 
+def has_mac(job: dict) -> bool:
+    """Whether this job asks for the upload's Mac and got one in its attempt. A job that waits or was given up has the runner 0
+    (and a started_at all the same); a result taken over from an earlier attempt began before GitHub listed it in this one."""
+    return (job.get("name") in JOBS and bool(job.get("runner_id"))
+            and (job.get("status") == "in_progress" or (job.get("started_at") or "") >= (job.get("created_at") or "")))
+
+
+def holder(jobs: list[dict]) -> str | None:
+    """The job of this attempt whose upload it is: the one that began first; in the same second the first request."""
+    return min((job for job in jobs if has_mac(job)), key=lambda job: (job["started_at"], JOBS.index(job["name"])), default={}).get("name")
+
+
+def uploaded(jobs: list[dict]) -> bool:
+    """Whether one of these jobs (of any attempts) uploaded the build."""
+    return any(step.get("name") == UPLOAD_STEP and step.get("conclusion") == "success"
+               for job in jobs if job.get("name") in JOBS for step in job.get("steps") or [])
+
+
+def only_the_other_mac_missing(red: list[dict], jobs: list[dict]) -> bool:
+    """Whether the attempt with these jobs uploaded the build and nothing but the request that was not needed is red."""
+    return uploaded(jobs) and all(job.get("name") in JOBS and not job.get("runner_id") for job in red)
+
+
+def mine(read_attempt, me: str, attempt: int, tries: int = 6, pause: float = 10, sleep=time.sleep) -> bool:
+    """Whether the upload is this job's. Raises when GitHub does not list this job on its Mac, or when a Mac of this run
+    uploaded the build already."""
+    for left in reversed(range(tries)):
+        jobs = read_attempt(attempt)
+        if any(job.get("name") == me and has_mac(job) for job in jobs):
+            break
+        if not left:
+            raise LookupError(f"GitHub does not list {me} on its Mac")
+        sleep(pause)
+    first = holder(jobs)
+    if first != me:
+        print(f"UPLOAD_MAC not needed: {first} began before {me}", flush=True)
+        return False
+    if any(uploaded(jobs if n == attempt else read_attempt(n)) for n in range(1, attempt + 1)):
+        raise LookupError("a Mac of this run uploaded the build already; without its tag re-run only the job \"Tag the TestFlight build\"")
+    print(f"UPLOAD_MAC the upload is with {me}", flush=True)
+    return True
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("command", choices=["more"])
-    parser.parse_args(argv)
+    parser.add_argument("command", choices=["more", "mine"])
+    if parser.parse_args(argv).command == "mine":
+        try:
+            yes = mine(lambda n: mac_keep.again(lambda: mac_keep.jobs_of(n)), IDS[os.environ["GITHUB_JOB"]], mac_keep.attempt())
+        except Exception as error:  # noqa: BLE001 - nothing is uploaded without knowing
+            print(f"::error title=Upload::{type(error).__name__}: {error}")
+            return 1
+        mac_keep.output(mine="true" if yes else "false")
+        return 0
     again = more(lambda: mac_keep.again(lambda: mac_keep.jobs_of(mac_keep.attempt()), tries=2, pause=5))
     mac_keep.output(again="true" if again else "false")
     return 0

@@ -58,8 +58,10 @@ failing closed (in doubt, no restart):
   A209 (24.12.2026; upload_mac.py): the upload of a TestFlight run asks for two Macs, the second one 2.5 minutes after the
   first, so that GitHub's looks for the two do not coincide. When only these two are without a runner, the restart is
   POST actions/jobs/{UI gate}/rerun instead: the gate judges once more (it only reads recorded results) and the jobs after
-  it run, the wait between the two requests too, which "Re-run failed jobs" would leave out. When one of the two ended
-  green, the build is uploaded: no restart.
+  it run, the wait between the two requests too, which "Re-run failed jobs" would leave out. Once a Mac of this run, in any
+  attempt, has its step "Upload to TestFlight" green, the build is uploaded: no restart, but for a tag job without a
+  runner, and then only that one (POST actions/jobs/{tag}/rerun). A Mac that only ended green says nothing: it may have had
+  nothing to do.
   8. A restart prints "RUNNER_NOT_ACQUIRED_REQUEUE <workflow> run <id> attempt <n>: <jobs>" (n is
      the attempt that lost its runner) to the log, the job summary and a ::warning, whose message
      begins with that line (counted: docs/TESTFLIGHT.md). Every run it does not restart gets
@@ -135,6 +137,7 @@ class Watched(NamedTuple):
 # earlier_attempts.py), and a real red test keeps its own group job red, which blocks a restart here. Z77: only while
 # each of its errors names only what the jobs without a runner left without a result (check_gate).
 TESTFLIGHT_UI_GATE = "UI gate (every group of the gate green for this app and its test code)"
+TESTFLIGHT_TAG = "Tag the TestFlight build"
 # Z77 (2.12.2026): the errors of that gate (ui_evidence.gate, --ui-red) that name only what jobs without a runner left
 # without a result; every other error (a red of a group for this app and test code, an entry of
 # .github/ui-report-only.json before a build for testers, the API) stays after a restart.
@@ -382,9 +385,12 @@ def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = ""
         return no(f"every job without a runner was replaced in this run ({'; '.join(done)}): "
                   f"{ui_replace.COUNTED} (ui.yml, ui-replace)")
     begin = None
-    if set(lost) <= set(upload_mac.JOBS):  # A209
-        if any(job.get("name") in upload_mac.JOBS and job.get("conclusion") == "success" for job in jobs):
-            return no("the other Mac of this run uploaded the build (A209)")
+    if upload_mac.uploaded([job for listed in [jobs, *(job_list(answer) or [] for _, answer in earlier)] for job in listed]):  # A209
+        if TESTFLIGHT_TAG not in lost:
+            return no("a Mac of this run uploaded the build (A209)")
+        lost = (TESTFLIGHT_TAG,)
+        begin = next(job["id"] for job in jobs if job.get("name") == TESTFLIGHT_TAG)
+    elif set(lost) <= set(upload_mac.JOBS):
         begin = next((job["id"] for job in jobs if job.get("name") == TESTFLIGHT_UI_GATE and job.get("conclusion") == "success"), None)
     # A186: a run that keeps its Macs asks for two, and one is enough (mac_keep.py). A green verdict: nothing is missing.
     if all(mac_keep.base({"name": name}) in mac_keep.MACS.values() for name in lost) and any(

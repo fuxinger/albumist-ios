@@ -9,11 +9,11 @@ import contextlib
 import copy
 import datetime as dt
 import io
+import json
 import os
-import subprocess
 import sys
-import tempfile
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -24,10 +24,13 @@ import requeue_no_runner  # noqa: E402
 import test_requeue_no_runner as tr  # noqa: E402
 import upload_mac  # noqa: E402
 from test_workflows import ROOT, gh_expr, job_field, read  # noqa: E402
+import conductor  # noqa: E402
+import kennzahl  # noqa: E402
+import mac_queue  # noqa: E402
 
 TEXT = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
 JOBS = yaml.safe_load(TEXT)["jobs"]
-TAKEN = "steps.take.outcome == 'success'"
+TAKEN, STILL = "steps.take.outputs.mine == 'true'", "steps.still.outputs.mine == 'true'"
 NO_MAC = "i-testflight-upload-no-mac-51452007832-1"
 
 
@@ -81,40 +84,36 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("environment", JOBS["release-more"])
         self.assertTrue(JOBS["release-more"]["runs-on"].startswith("ubuntu-"))
 
-    def test_only_the_mac_that_took_the_upload_does_anything(self):
+    def test_only_the_mac_that_has_the_upload_does_anything(self):
         steps = JOBS["release"]["steps"]
         names = [s.get("name") or s["uses"].split("@")[0] for s in steps]
-        self.assertEqual(names[:7], ["App Store Connect secrets present", "actions/checkout", "Upload taker written down",
-                                     "Upload taken by this Mac", "Download who has the upload", "Upload held by the other Mac",
+        self.assertEqual(names[:4], ["App Store Connect secrets present", "actions/checkout", "Upload taken by this Mac",
                                      "Not uploaded by this run yet"])
-        take, other = steps[3], steps[5]
-        self.assertEqual((take["id"], take["with"]["name"]), ("take", "upload-take-attempt-${{ github.run_attempt }}"))
-        self.assertNotIn("overwrite", take["with"])  # an overwritten name would let both upload
+        key = names.index("App Store Connect key")
+        self.assertEqual(names[key - 4:key + 4], [
+            "Archive of the tested commit", "Upload still with this Mac", "Core tests of this app again right before the upload",
+            "UI gate again right before the upload", "App Store Connect key", upload_mac.UPLOAD_STEP,
+            'Set "Was testen" for this build', "Remove key"])
+        again = key - 3
+        take, still = steps[2], steps[again]
+        for step, name in ((take, "take"), (still, "still")):
+            self.assertEqual((step["id"], step["run"]), (name, "python3 .github/scripts/upload_mac.py mine"))
+            self.assertEqual(step["env"], {"GH_TOKEN": "${{ github.token }}"})
+            self.assertNotIn("continue-on-error", step)  # no answer is red, never an upload without knowing
         self.assertNotIn("if", take)
-        self.assertEqual(steps[4]["with"]["name"], take["with"]["name"])
-        for step in (steps[4], other):
-            self.assertEqual(step["if"], "${{ steps.take.outcome != 'success' }}")
-        self.assertNotIn("continue-on-error", other)
-        for step in steps[6:]:
+        for n, step in enumerate(steps[3:], 3):
             with self.subTest(step=step["name"]):
                 if step["name"] == "Remove key":
                     self.assertEqual(step["if"], "always()")
                     continue
                 # And-ed with nothing but a narrower condition; without a status function a red before it stops it.
-                self.assertRegex(step["if"], r"^\$\{\{ steps\.take\.outcome == 'success'( && [^|]*)? \}\}$")
+                self.assertRegex(step["if"], r"^\$\{\{ %s( && [^|]*)? \}\}$" % (TAKEN if n <= again else STILL).replace(".", r"\."))
                 self.assertNotRegex(step["if"], r"always\(|failure\(|cancelled\(")
-
-    def test_red_when_no_other_mac_has_it(self):
-        run = next(s for s in JOBS["release"]["steps"] if s.get("name") == "Upload held by the other Mac")["run"]
-        for has, status in (("release-again\n", 0), ("release\n", 1), ("", 1), (None, 1)):
-            with self.subTest(has=has), tempfile.TemporaryDirectory() as folder:
-                if has is not None:
-                    os.mkdir(os.path.join(folder, "taken"))
-                    with open(os.path.join(folder, "taken", "take.txt"), "w", encoding="utf-8") as f:
-                        f.write(has)
-                done = subprocess.run(["bash", "-eo", "pipefail", "-c", run], cwd=folder, capture_output=True, text=True, check=False,
-                                      env={"PATH": os.environ["PATH"], "GITHUB_JOB": "release"})
-                self.assertEqual(done.returncode, status, done.stdout + done.stderr)
+        # The secrets are named only after the second look, but for the team id in the archive and "are they set at all".
+        for step in steps[1:key]:
+            self.assertNotRegex(str(step), r"secrets\.ASC_")
+        # upload_mac.py knows the two jobs by their ids.
+        self.assertEqual({job: JOBS[job]["name"] for job in upload_mac.IDS}, upload_mac.IDS)
 
     def test_the_tag_follows_the_mac_that_uploaded(self):
         def tagged(first, second):
@@ -135,19 +134,168 @@ class WorkflowTests(unittest.TestCase):
                 self.assertFalse(tagged(*pair))
         for output in ("attempt", "earlier"):
             self.assertIn(output, JOBS["release"]["outputs"])
-        self.assertEqual(JOBS["release"]["outputs"]["attempt"], "${{ %s && github.run_attempt || '' }}" % TAKEN)
+        # Only a Mac whose upload step is green says an attempt, not one that ended green with nothing to do.
+        self.assertEqual(JOBS["release"]["outputs"]["attempt"], "${{ steps.upload.outcome == 'success' && github.run_attempt || '' }}")
+        self.assertEqual([s["name"] for s in JOBS["release"]["steps"] if s.get("id") == "upload"], [upload_mac.UPLOAD_STEP])
 
     def test_a_restart_after_a_red_there_hides_nothing(self):
         # Before the archive, and named like the other steps that only move files (earlier_attempts.MACHINERY_PREFIXES).
-        for name in ("Upload has a Mac", "Upload taker written down", "Upload taken by this Mac", "Download who has the upload",
-                     "Upload held by the other Mac"):
+        for name in ("Upload has a Mac", "Upload taken by this Mac", "Upload still with this Mac"):
             self.assertTrue(earlier_attempts.is_machinery(name), name)
+
+
+PROBE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "upload-mac", "probe.json")
+
+
+class MineTests(unittest.TestCase):
+    """Which of two Macs has the upload, with GitHub's own answers from the probe of 24.12.2026 (three runs in a private
+    repository with jobs named as these, on Linux): the jobs as they were listed while the two worked, and at the end."""
+
+    @classmethod
+    def setUpClass(cls):
+        with open(PROBE, encoding="utf-8") as f:
+            cls.probe = json.load(f)
+
+    def mine(self, attempts, me, attempt=None):
+        """`attempts`: the answers for attempt 1, 2 ...; one that is a list of lists changes with every look."""
+        slept, attempt = [], attempt or len(attempts)
+
+        def jobs(n):
+            answer = attempts[n - 1]
+            return answer.pop(0) if answer and isinstance(answer[0], list) else answer
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            return upload_mac.mine(jobs, me, attempt, sleep=slept.append), slept, out.getvalue()
+
+    def test_the_probe(self):
+        """Every look of the probe, played again: the answer is the one the job gave there, and never two yes in one attempt."""
+        for case, looks in self.probe["looks"].items():
+            for look in looks:
+                with self.subTest(case=case, me=look["me"], attempt=look["attempt"]):
+                    self.assertEqual(upload_mac.holder(look["jobs"]) == look["me"], look["mine"])
+        for case, attempts in self.probe["ends"].items():
+            for number, jobs in enumerate(attempts, 1):
+                with self.subTest(case=case, attempt=number):
+                    self.assertLessEqual(sum(upload_mac.uploaded([job]) and job["started_at"] >= job["created_at"] for job in jobs), 1)
+
+    def job(self, name, started, status="in_progress", runner=5, created="2026-12-24T00:10:00Z", conclusion=None, steps=()):
+        return {"name": name, "status": status, "runner_id": runner, "created_at": created, "started_at": started,
+                "conclusion": conclusion, "steps": [{"name": s, "conclusion": c} for s, c in steps]}
+
+    def test_the_first_to_begin_has_it(self):
+        first = self.job(upload_mac.FIRST, "2026-12-24T00:16:00Z")
+        for started, holder in (("2026-12-24T00:15:59Z", upload_mac.SECOND), ("2026-12-24T00:16:00Z", upload_mac.FIRST),
+                                ("2026-12-24T00:16:01Z", upload_mac.FIRST)):
+            jobs = [self.job(upload_mac.SECOND, started), first]
+            with self.subTest(started=started):
+                self.assertEqual([self.mine([jobs], me)[0] for me in upload_mac.JOBS], [me == holder for me in upload_mac.JOBS])
+
+    def test_a_job_without_a_mac_holds_nothing(self):
+        # GitHub fills started_at of a waiting job too (build 114).
+        for status, conclusion in (("queued", None), ("completed", "cancelled")):
+            jobs = [self.job(upload_mac.FIRST, "2026-12-24T00:10:00Z", status, 0, conclusion=conclusion),
+                    self.job(upload_mac.SECOND, "2026-12-24T00:16:00Z")]
+            self.assertTrue(self.mine([jobs], upload_mac.SECOND)[0])
+
+    def test_a_red_one_keeps_it(self):
+        # A red archive is no reason for the other Mac to archive once more: the run stays red.
+        jobs = [self.job(upload_mac.FIRST, "2026-12-24T00:11:00Z", "completed", conclusion="failure", steps=[("Archive", "failure")]),
+                self.job(upload_mac.SECOND, "2026-12-24T00:16:00Z")]
+        self.assertFalse(self.mine([jobs], upload_mac.SECOND)[0])
+
+    def test_a_result_of_an_earlier_attempt_holds_nothing(self):
+        # "Re-run failed jobs": the second one ended green in attempt 1 with nothing to do and is only taken over.
+        taken_over = self.job(upload_mac.SECOND, "2026-12-24T00:16:00Z", "completed", created="2026-12-24T00:40:00Z", conclusion="success")
+        jobs = [taken_over, self.job(upload_mac.FIRST, "2026-12-24T00:45:00Z", created="2026-12-24T00:40:00Z")]
+        self.assertTrue(self.mine([[], jobs], upload_mac.FIRST)[0])
+
+    def test_nothing_is_uploaded_twice(self):
+        up = self.job(upload_mac.SECOND, "2026-12-24T00:11:00Z", "completed", conclusion="success", steps=[(upload_mac.UPLOAD_STEP, "success")])
+        now = [self.job(upload_mac.FIRST, "2026-12-24T00:45:00Z", created="2026-12-24T00:40:00Z")]
+        with self.assertRaisesRegex(LookupError, "uploaded the build already"):
+            self.mine([[up], now], upload_mac.FIRST)
+        up["steps"][0]["conclusion"] = "failure"
+        self.assertTrue(self.mine([[up], now], upload_mac.FIRST)[0])
+        # In the same attempt the later one has nothing to do.
+        up = self.job(upload_mac.FIRST, "2026-12-24T00:11:00Z", "completed", conclusion="success", steps=[(upload_mac.UPLOAD_STEP, "success")])
+        self.assertFalse(self.mine([[up, self.job(upload_mac.SECOND, "2026-12-24T00:16:00Z")]], upload_mac.SECOND)[0])
+
+    def test_waits_until_github_lists_this_job_and_never_guesses(self):
+        waiting, there = [self.job(upload_mac.FIRST, "2026-12-24T00:10:00Z", "queued", 0)], [self.job(upload_mac.FIRST, "2026-12-24T00:11:00Z")]
+        self.assertEqual(self.mine([[waiting, [], there]], upload_mac.FIRST, 1)[:2], (True, [10, 10]))
+        with self.assertRaisesRegex(LookupError, "does not list"):
+            self.mine([[waiting] * 6], upload_mac.FIRST, 1)
+
+    def test_no_answer_is_red(self):
+        env = {"GITHUB_JOB": "release", "GITHUB_RUN_ATTEMPT": "1", "GITHUB_OUTPUT": os.devnull}
+        for answer, status, line in ((OSError("503"), 1, "::error title=Upload::OSError: 503"), ([], 1, "does not list"),
+                                     ([self.job(upload_mac.FIRST, "2026-12-24T00:11:00Z")], 0, "mine=true"),
+                                     ([self.job(upload_mac.FIRST, "2026-12-24T00:11:00Z"),
+                                       self.job(upload_mac.SECOND, "2026-12-24T00:10:30Z")], 0, "mine=false")):
+            ask = mock.Mock(side_effect=answer) if isinstance(answer, Exception) else mock.Mock(return_value=answer)
+            with self.subTest(line=line), mock.patch.dict(os.environ, env), mock.patch.object(upload_mac.mac_keep, "jobs_of", ask), \
+                    mock.patch("time.sleep"), mock.patch.object(upload_mac.mine, "__defaults__", (6, 10, lambda _: None)), \
+                    contextlib.redirect_stdout(io.StringIO()) as out:
+                self.assertEqual(upload_mac.main(["mine"]), status)
+                self.assertIn(line, out.getvalue())
+
+
+class ReadersTests(unittest.TestCase):
+    """Who else reads the two requests: the Mac queue and the conductor (a request that is not needed holds nobody up) and the
+    daily figures (an uploaded build is no red run)."""
+
+    def jobs(self, first, second):
+        def job(name, state):
+            status, runner, conclusion = state
+            created, begun = "2026-12-24T00:10:00Z", "2026-12-24T00:11:00Z" if runner else "2026-12-24T00:10:00Z"
+            return {"name": name, "status": status, "conclusion": conclusion, "runner_id": runner, "labels": ["xcode-27"],
+                    "created_at": created, "started_at": begun, "completed_at": "2026-12-24T00:25:00Z", "run_attempt": 1, "steps": [
+                        {"name": upload_mac.UPLOAD_STEP, "status": "completed", "conclusion": conclusion}] if runner and conclusion else []}
+        return [job(upload_mac.FIRST, first), job(upload_mac.SECOND, second)]
+
+    WAITS, WORKS, LOST = ("queued", 0, None), ("in_progress", 5, None), ("completed", 0, "cancelled")
+    UP, RED = ("completed", 5, "success"), ("completed", 5, "failure")
+
+    def test_nobody_waits_for_the_request_that_is_not_needed(self):
+        for first, second, waiting in ((self.WAITS, self.WAITS, 2), (self.LOST, self.WAITS, 1), (self.WORKS, self.WAITS, 0),
+                                       (self.WAITS, self.WORKS, 0), (self.UP, self.WAITS, 0), (self.RED, self.WAITS, 0)):
+            with self.subTest(first=first, second=second):
+                self.assertEqual(len(mac_queue.queued_macs(self.jobs(first, second), release=True)), waiting)
+
+    def test_a_result_of_an_earlier_attempt_does_not_hide_the_one_that_waits(self):
+        first, second = self.jobs(self.WAITS, self.UP)
+        second.update(created_at="2026-12-24T00:40:00Z", started_at="2026-12-24T00:11:00Z")
+        self.assertEqual(mac_queue.queued_macs([first, second], release=True), [first])
+
+    def test_the_conductor_sees_no_wait_either(self):
+        now = dt.datetime(2026, 12, 24, 0, 21, tzinfo=dt.timezone.utc)
+        for states, waited in (((self.WORKS, self.WAITS), -1), ((self.WAITS, self.WAITS), 660)):
+            def get(path, jobs=self.jobs(*states), **query):
+                if path.endswith("/jobs"):
+                    return {"jobs": jobs}
+                return {"workflow_runs": [{"id": 1}] if "testflight" in path and query["status"] == "in_progress" else []}
+            self.assertEqual(conductor.mac_waiting(now, get)[0], waited)
+
+    def test_an_uploaded_build_is_no_red_run(self):
+        run = {"id": 1, "path": ".github/workflows/testflight.yml", "run_attempt": 1, "status": "completed", "conclusion": "failure"}
+        for first, second, red in ((self.UP, self.LOST, 0), (self.LOST, self.UP, 0), (self.LOST, self.LOST, 1), (self.RED, self.LOST, 1),
+                                   (self.UP, self.RED, 1)):
+            with self.subTest(first=first, second=second):
+                self.assertEqual(kennzahl.judge([(run, self.jobs(first, second))])["red"], red)
+
+    def test_the_newest_testflight_run_says_so(self):
+        for tags, said in (([{"ref": "refs/tags/build-115"}], "failure (build uploaded)"), ([], "failure")):
+            api = mock.Mock()
+            api.get = lambda path, tags=tags, **query: tags if "matching-refs/tags/build-115" in path else {"workflow_runs": [
+                {"id": 1, "run_number": 115, "event": "workflow_dispatch", "status": "completed", "conclusion": "failure"}]}
+            rows = {row["workflow"]: row["conclusion"] for row in kennzahl.main_state(api)}
+            self.assertEqual(rows["testflight.yml"], said)
+            self.assertEqual({v for k, v in rows.items() if k != "testflight.yml"}, {"failure"})
 
 
 class RestartTests(unittest.TestCase):
     """requeue_no_runner.py, played with build 114's first attempt as GitHub answered (23.12.2026)."""
 
-    def run_of(self, second=None, **changes):
+    def run_of(self, second=None, uploaded=True, **changes):
         """The real run; `second`: the second request's end beside it, as the real job without a Mac or `second` instead."""
         api = tr.Api(NO_MAC)
         answer = api.answers[f"actions/runs/{api.run['id']}/attempts/1/jobs"]
@@ -158,7 +306,9 @@ class RestartTests(unittest.TestCase):
             if second != "no mac":
                 other.update(conclusion=second, runner_id=7, steps=[
                     {"name": "Archive (unsigned; signed for the App Store during export)", "status": "completed",
-                     "conclusion": second, "started_at": lost["started_at"]}])
+                     "conclusion": second if uploaded else "skipped", "started_at": lost["started_at"]},
+                    {"name": upload_mac.UPLOAD_STEP, "status": "completed", "started_at": lost["started_at"],
+                     "conclusion": "success" if second == "success" and uploaded else "skipped"}])
             answer["jobs"].append(other)
             answer["total_count"] += 1
         for name, conclusion in changes.items():
@@ -182,8 +332,24 @@ class RestartTests(unittest.TestCase):
 
     def test_an_uploaded_build_is_not_uploaded_again(self):
         api = self.run_of("success")
-        self.assertEqual(tr.decide(api).reason, "the other Mac of this run uploaded the build (A209)")
+        self.assertEqual(tr.decide(api).reason, "a Mac of this run uploaded the build (A209)")
         self.assertEqual(self.sent(api), [])
+
+    def test_a_green_job_that_uploaded_nothing_is_no_upload(self):
+        # The other Mac had nothing to do in an earlier attempt and its green is only taken over.
+        api = self.run_of("success", uploaded=False)
+        self.assertEqual(self.sent(api), [f"actions/jobs/{api.job(requeue_no_runner.TESTFLIGHT_UI_GATE)['id']}/rerun"])
+
+    def test_a_missing_tag_is_made_alone(self):
+        # The build is up and GitHub had no runner for the tag's job: only that one runs again, never an upload.
+        api = self.run_of("success")
+        lost, tag = api.job(upload_mac.FIRST), api.job(requeue_no_runner.TESTFLIGHT_TAG)
+        tag.update({k: copy.deepcopy(lost[k]) for k in ("status", "conclusion", "runner_id", "runner_name", "steps") if k in lost})
+        api.answers[f"check-runs/{tag['id']}/annotations"] = copy.deepcopy(api.answers[f"check-runs/{lost['id']}/annotations"])
+        self.assertEqual(tr.decide(api), requeue_no_runner.Decision(True, "TestFlight", tr.REQUEUED, (requeue_no_runner.TESTFLIGHT_TAG,), (),
+                                                                    tag["id"]))
+        self.assertEqual(self.sent(api), [f"actions/jobs/{tag['id']}/rerun"])
+        self.assertEqual(JOBS["tag"]["name"], requeue_no_runner.TESTFLIGHT_TAG)
 
     def test_a_red_archive_on_the_other_mac_stays_red(self):
         for second in ("failure", "cancelled"):

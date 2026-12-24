@@ -3331,9 +3331,10 @@ class UploadGateAgainTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
         self.assertEqual(order[1] + 1, order[2])  # nothing between it and the key, and the key's step before the upload
         self.assertEqual(order[2] + 1, order[3])
-        # No condition but that this Mac took the upload (A209; the key and the upload ask for the same), and no
+        # No condition but that the upload is this Mac's (A209; the gate, the key and the upload ask for the same), and no
         # continue-on-error: a red or a failure stops the job before the key is on disk.
-        self.assertEqual({steps[n][1] for n in order}, {"${{ steps.take.outcome == 'success' }}"})
+        self.assertEqual({steps[n][1] for n in order}, {"${{ steps.take.outputs.mine == 'true' }}", "${{ steps.still.outputs.mine == 'true' }}"})
+        self.assertEqual({steps[n][1] for n in order[1:]}, {"${{ steps.still.outputs.mine == 'true' }}"})
         own = self.text.split(f"      - name: {self.AGAIN}\n", 1)[1].split("\n      - name: ", 1)[0]
         own_code = "\n".join(strip_comment(line) for line in own.splitlines())
         self.assertNotIn("continue-on-error", own_code)

@@ -22,10 +22,10 @@ enum FilmBoxStageWay {
         window.rootViewController = UIHostingController(rootView: FilmBoxPage(model: page))
         let box = Box(cut: cut, size: size, page: page, clock: clock)
         // ✕ while the cover is still shut: in the middle of the way up, and just before it opens.
-        try await box.way("early", from: -95) { stage in try await stage.waits(0.95) }
-        try await box.way("late", from: -85) { stage in try await stage.waits(1.9) }
+        try await box.way("early", from: -95) { try await reached(0.95, $0) }
+        try await box.way("late", from: -85) { try await reached(1.9, $0) }
         // ... with the album open, and „Fertig“ under the closing titles.
-        try await box.way("open", from: -75) { stage in try await stage.waits(3.6) }
+        try await box.way("open", from: -75) { try await reached(3.6, $0) }
         FilmPlayer.proofSpeed = 2
         try await box.way("grown", from: -65) { [weak page] _ in
             for _ in 0..<1_800 where page?.isFinished == false { try await Task.sleep(for: .milliseconds(100)) }
@@ -36,6 +36,11 @@ enum FilmBoxStageWay {
         above.isHidden = true
     }
 
+    /// Until the album is so far on its way, in the draft's seconds: by its own clock, for the simulator leaves pictures out.
+    private static func reached(_ seconds: Double, _ book: TravelBookPlayer) async throws {
+        for _ in 0..<3_000 where (book.clock.score.way(book.clock.time) ?? 0) < seconds && !book.isOver { try await Task.sleep(for: .milliseconds(5)) }
+    }
+
     @MainActor
     private struct Box {
         let cut: CGImage
@@ -43,7 +48,7 @@ enum FilmBoxStageWay {
         let page: FilmBoxPage.Model
         let clock: FilmBoxClock
 
-        func way(_ name: String, from start: Double, until: (FilmBoxStageWait) async throws -> Void) async throws {
+        func way(_ name: String, from start: Double, until: (TravelBookPlayer) async throws -> Void) async throws {
             TravelBookSeen.forget()
             var asked = FilmProofTests.album()
             asked.cover = cut
@@ -67,7 +72,7 @@ enum FilmBoxStageWay {
             page.isFinished = false
             clock.run(from: start + 1, upTo: start + 4.9)
             page.show(request, stage)
-            try await until(FilmBoxStageWait())
+            try await until(book)
             guard let close = stage.closeForTesting else {
                 FilmBoxChecks.failures.append("stage \(name): the film's screen did not come")
                 return
@@ -78,17 +83,13 @@ enum FilmBoxStageWay {
             FilmProofTests.mark("FILM_STAGE back \(name) \(stage.measurement.line)")
             let wanted = ["early": "turned", "late": "turned", "open": "faded", "grown": "grew"][name]
             if page.film != nil || stage.measurement.back != wanted {
-                FilmBoxChecks.failures.append("stage \(name): \(page.film == nil ? "went" : "stays"), \(stage.measurement.back ?? "no way") instead of \(wanted ?? "-")")
+                let found = "\(page.film == nil ? "gone" : "still there"), \(stage.measurement.back ?? "no way")"
+                FilmBoxChecks.failures.append("stage \(name): \(found) instead of \(wanted ?? "-")")
             }
             try await Task.sleep(for: .seconds(1.2))
             clock.stand(at: 0)
         }
     }
-}
-
-/// Waits as long as the film's screen has been there.
-struct FilmBoxStageWait {
-    func waits(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
 }
 
 /// The strip's number: it stands, or runs with the screen's own pictures.

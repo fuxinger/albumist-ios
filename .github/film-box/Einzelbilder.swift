@@ -6,9 +6,8 @@ import Foundation
 // clock's strip (`FilmClockStrip`; "-" when it cannot be read), and the picture itself, grey, 36 points wide and 78 high, as hexadecimal numbers.
 // The strip's row is left out. The sample photos are free ones; the lines stay on the Mac.
 
-let wide = 36, tall = 78, left = 30, side = 6, bits = 18
-
 struct Picture {
+    static let wide = 36, tall = 78, left = 30, side = 6, bits = 18
     let base: UnsafePointer<UInt8>
     let width: Int, height: Int, row: Int
 
@@ -20,21 +19,24 @@ struct Picture {
     /// The strip's squares are six points wide, from the thirtieth on, at the screen's upper edge.
     var number: Double? {
         let scale = width >= 1_000 ? 3 : 2
-        let white = (0..<(bits + 4)).map { index in grey((left + index * side + side / 2) * scale, side / 2 * scale) > 127 }
-        guard white[0], !white[1], white[bits + 3] else { return nil }
-        let data = white[2..<(bits + 2)]
-        guard (data.filter { $0 }.count % 2 == 1) == white[bits + 2] else { return nil }
+        let white = (0..<(Self.bits + 4)).map { grey((Self.left + $0 * Self.side + Self.side / 2) * scale, Self.side / 2 * scale) > 127 }
+        guard white[0], !white[1], white[Self.bits + 3] else { return nil }
+        let data = white[2..<(Self.bits + 2)]
+        guard (data.filter { $0 }.count % 2 == 1) == white[Self.bits + 2] else { return nil }
         return Double(data.reduce(0) { $0 << 1 | ($1 ? 1 : 0) }) / 1_000 - 100
     }
 
     var small: String {
         let top = 60 * (width >= 1_000 ? 3 : 2)
         var line = ""
-        for y in 0..<tall {
-            for x in 0..<wide {
-                let fromX = x * width / wide, toX = (x + 1) * width / wide, fromY = top + y * (height - top) / tall, toY = top + (y + 1) * (height - top) / tall
+        for y in 0..<Self.tall {
+            let rows = (top + y * (height - top) / Self.tall)..<(top + (y + 1) * (height - top) / Self.tall)
+            for x in 0..<Self.wide {
+                let columns = (x * width / Self.wide)..<((x + 1) * width / Self.wide)
                 var sum = 0, count = 0
-                for v in stride(from: fromY, to: toY, by: 4) { for u in stride(from: fromX, to: toX, by: 4) { (sum, count) = (sum + grey(u, v), count + 1) } }
+                for v in stride(from: rows.lowerBound, to: rows.upperBound, by: 4) {
+                    for u in stride(from: columns.lowerBound, to: columns.upperBound, by: 4) { (sum, count) = (sum + grey(u, v), count + 1) }
+                }
                 line += String(format: "%02x", count == 0 ? 0 : sum / count)
             }
         }

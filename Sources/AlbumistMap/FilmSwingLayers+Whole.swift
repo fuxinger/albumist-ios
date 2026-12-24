@@ -22,6 +22,16 @@ extension FilmSwingLayers {
                   quality: Quality(hidden: 0, edges: 0, busy: 0))
     }
 
+    /// How near the things in `part` of the photo (shares of its width and height) are: the middle value, every fifth point is enough.
+    public func near(in part: PhotoPair.Rect) -> Double {
+        func points(_ from: Double, _ share: Double, _ count: Int) -> StrideTo<Int> {
+            let low = min(max(Int(from * Double(count)), 0), count - 1), high = min(max(Int((from + share) * Double(count)), low + 1), count)
+            return stride(from: low, to: high, by: 5)
+        }
+        let some = points(part.y, part.height, height).flatMap { y in points(part.x, part.width, width).map { depths[(y * width + $0) * 2] } }.sorted()
+        return Double(some[some.count / 2]) / 65_535
+    }
+
     /// The largest value within `near` points, then three times the mean within `band` points: close to a bell curve.
     static func soft(_ depth: [Float], width: Int, height: Int, near: Int, band: Int) -> [Float] {
         var values = lines(depth, width: width, height: height) { largest($0, within: near) }

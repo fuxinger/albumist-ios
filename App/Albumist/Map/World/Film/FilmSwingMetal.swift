@@ -9,7 +9,7 @@ import AlbumistMap
 /// What the shader below gets, in the same order there.
 struct FilmSwingUniforms: Equatable {
     var lines: FilmSwing.Lines
-    /// x: which size of the full photo is sampled (0: all of it).
+    /// x: which size of the full photo is sampled (0: all of it); y: how much of the photo's own light there is (`FilmSwingTextures.light`).
     var more: SIMD4<Float>
 
     fileprivate var values: [SIMD4<Float>] { [lines.x, lines.y, lines.z, lines.lens, lines.search, more] }
@@ -22,8 +22,11 @@ struct FilmSwingTextures: @unchecked Sendable {
     let ground: any MTLTexture
     let depths: any MTLTexture
     let subject: (any MTLTexture)?
+    /// The photo in its own light (HDR), where it shows in it.
+    var light: PhotoLightTexture?
 
-    nonisolated init?(_ layers: FilmSwingLayers, photo image: UIImage, on device: any MTLDevice) {
+    /// `colors`: what the photo is drawn in; the renderer's layer has the same.
+    nonisolated init?(_ layers: FilmSwingLayers, photo image: UIImage, on device: any MTLDevice, colors: CFString = CGColorSpace.sRGB) {
         func texture(_ format: MTLPixelFormat, _ bytesPerPoint: Int, _ values: [some Any]) -> (any MTLTexture)? {
             let form = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: layers.width, height: layers.height, mipmapped: false)
             form.usage = [.shaderRead]
@@ -36,7 +39,8 @@ struct FilmSwingTextures: @unchecked Sendable {
             return made
         }
         guard let own = texture(.rgba8Unorm, 4, layers.own), let ground = texture(.rgba8Unorm, 4, layers.ground),
-              let depths = texture(.rg16Unorm, 4, layers.depths), let photo = FilmDepthMetalPipeline.shared?.makeColorTexture(from: image) else { return nil }
+              let depths = texture(.rg16Unorm, 4, layers.depths),
+              let photo = FilmDepthMetalPipeline.shared?.makeColorTexture(from: image, colors: colors) else { return nil }
         self.photo = photo
         self.own = own
         self.ground = ground
@@ -54,22 +58,26 @@ final class FilmSwingPipeline: @unchecked Sendable {
     let device: any MTLDevice
     let queue: any MTLCommandQueue
     private let picture: any MTLRenderPipelineState
+    /// The same into a layer that can be brighter than white.
+    private let bright: any MTLRenderPipelineState
     private let both: any MTLRenderPipelineState
 
     private nonisolated init?() {
         guard let depth = FilmDepthMetalPipeline.shared, let library = try? depth.device.makeLibrary(source: Self.source, options: nil),
               let corners = library.makeFunction(name: "filmSwingVertex") else { return nil }
-        func state(_ name: String, _ pictures: Int) -> (any MTLRenderPipelineState)? {
+        func state(_ name: String, _ pictures: Int, _ format: MTLPixelFormat = .bgra8Unorm) -> (any MTLRenderPipelineState)? {
             let form = MTLRenderPipelineDescriptor()
             form.vertexFunction = corners
             form.fragmentFunction = library.makeFunction(name: name)
-            for index in 0..<pictures { form.colorAttachments[index].pixelFormat = .bgra8Unorm }
+            for index in 0..<pictures { form.colorAttachments[index].pixelFormat = format }
             return try? depth.device.makeRenderPipelineState(descriptor: form)
         }
-        guard let picture = state("filmSwingPicture", 1), let both = state("filmSwingBoth", 2) else { return nil }
+        guard let picture = state("filmSwingPicture", 1), let bright = state("filmSwingPicture", 1, PhotoLightTexture.format),
+              let both = state("filmSwingBoth", 2) else { return nil }
         device = depth.device
         queue = depth.commandQueue
         self.picture = picture
+        self.bright = bright
         self.both = both
     }
 
@@ -84,11 +92,12 @@ final class FilmSwingPipeline: @unchecked Sendable {
             pass.colorAttachments[index].storeAction = .store
         }
         guard let encoder = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
-        encoder.setRenderPipelineState(subject == nil ? picture : both)
+        encoder.setRenderPipelineState(subject != nil ? both : whole.pixelFormat == PhotoLightTexture.format ? bright : picture)
         uniforms.values.withUnsafeBytes { raw in
             if let base = raw.baseAddress { encoder.setFragmentBytes(base, length: raw.count, index: 0) }
         }
-        for (index, texture) in [textures.photo, textures.own, textures.ground, textures.depths, textures.subject].enumerated() {
+        let light = textures.light?.texture ?? textures.photo
+        for (index, texture) in [textures.photo, textures.own, textures.ground, textures.depths, textures.subject, light].enumerated() {
             encoder.setFragmentTexture(texture, index: index)
         }
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
@@ -122,7 +131,7 @@ final class FilmSwingPipeline: @unchecked Sendable {
     }
 
     static SwingBoth swing(float2 uv, constant SwingUniforms &u, bool wantsSubject, texture2d<float> photo, texture2d<float> own,
-                           texture2d<float> ground, texture2d<float> depths, texture2d<float> subject) {
+                           texture2d<float> ground, texture2d<float> depths, texture2d<float> subject, texture2d<float> light) {
         constexpr sampler soft(address::clamp_to_edge, filter::linear);
         constexpr sampler sharp(address::clamp_to_edge, filter::linear, mip_filter::linear);
         float3 at = float3(uv, 1.0), camera = float3(u.x.w, u.y.w, u.z.w);
@@ -147,7 +156,9 @@ final class FilmSwingPipeline: @unchecked Sendable {
                 // Between two things, one before the other, the photo has nothing: there the line goes on.
                 if (max(meets.y, max(pair.x, pair.y) - min(pair.z, pair.w)) <= u.search.x) {
                     float4 met = own.sample(soft, place, level(0.0));
-                    met.rgb = mix(met.rgb, photo.sample(sharp, place, level(u.more.x)).rgb * met.a, smoothstep(0.95, 1.0, met.a));
+                    float3 taken = photo.sample(sharp, place, level(u.more.x)).rgb;
+                    if (u.more.y > 0.0) { taken = mix(taken, light.sample(sharp, place, level(u.more.x)).rgb, u.more.y); }
+                    met.rgb = mix(met.rgb, taken * met.a, smoothstep(0.95, 1.0, met.a));
                     color += left * met.rgb;
                     if (wantsSubject) { front += left * met * subject.sample(soft, place, level(0.0)).r; }
                     left *= 1.0 - met.a;
@@ -176,15 +187,16 @@ final class FilmSwingPipeline: @unchecked Sendable {
 
     fragment float4 filmSwingPicture(SwingVertex in [[stage_in]], constant SwingUniforms &u [[buffer(0)]],
                                      texture2d<float> photo [[texture(0)]], texture2d<float> own [[texture(1)]],
-                                     texture2d<float> ground [[texture(2)]], texture2d<float> depths [[texture(3)]]) {
-        return swing(in.uv, u, false, photo, own, ground, depths, own).picture;
+                                     texture2d<float> ground [[texture(2)]], texture2d<float> depths [[texture(3)]],
+                                     texture2d<float> light [[texture(5)]]) {
+        return swing(in.uv, u, false, photo, own, ground, depths, own, light).picture;
     }
 
     fragment SwingBoth filmSwingBoth(SwingVertex in [[stage_in]], constant SwingUniforms &u [[buffer(0)]],
                                      texture2d<float> photo [[texture(0)]], texture2d<float> own [[texture(1)]],
                                      texture2d<float> ground [[texture(2)]], texture2d<float> depths [[texture(3)]],
                                      texture2d<float> subject [[texture(4)]]) {
-        return swing(in.uv, u, true, photo, own, ground, depths, subject);
+        return swing(in.uv, u, true, photo, own, ground, depths, subject, photo);
     }
     """
 }
@@ -192,17 +204,24 @@ final class FilmSwingPipeline: @unchecked Sendable {
 /// The two layers one swinging photo is drawn into, both in the same pass.
 @MainActor
 final class FilmSwingRenderer {
-    let whole = FilmSwingRenderer.layer(opaque: true)
-    let subject = FilmSwingRenderer.layer(opaque: false)
+    let whole: CAMetalLayer
+    let subject: CAMetalLayer
     private var drawn: FilmSwingUniforms?
     private var drawnPhoto: ObjectIdentifier?
+    private var drawnLight: ObjectIdentifier?
     private var drewSubject = false
     /// The film's; the start page's photo has none.
     private let gauge: FilmGauge?
+    private let colors: CFString
 
-    init(gauge: FilmGauge? = nil) { self.gauge = gauge }
+    /// `colors`: those of its textures (`FilmSwingTextures`).
+    init(gauge: FilmGauge? = nil, colors: CFString = CGColorSpace.sRGB) {
+        (self.gauge, self.colors) = (gauge, colors)
+        whole = Self.layer(opaque: true, colors)
+        subject = Self.layer(opaque: false, colors)
+    }
 
-    private static func layer(opaque: Bool) -> CAMetalLayer {
+    private static func layer(opaque: Bool, _ colors: CFString) -> CAMetalLayer {
         let made = CAMetalLayer()
         made.device = FilmSwingPipeline.shared?.device
         made.pixelFormat = .bgra8Unorm
@@ -211,7 +230,7 @@ final class FilmSwingRenderer {
         made.allowsNextDrawableTimeout = true
         // With the card it lies in, the name between the two and each other, in the same frame.
         made.presentsWithTransaction = true
-        if let colors = CGColorSpace(name: CGColorSpace.sRGB) { made.colorspace = colors }
+        made.colorspace = CGColorSpace(name: colors)
         made.actions = ["position": NSNull(), "bounds": NSNull(), "contents": NSNull(), "opacity": NSNull(), "transform": NSNull()]
         return made
     }
@@ -220,14 +239,17 @@ final class FilmSwingRenderer {
     func forget() { drawn = nil }
 
     /// `largest`: the drawn part's size on the screen where it is largest, in pixels; `photo`: how wide the whole photo is in shares of
-    /// the drawn part's width.
-    func draw(_ textures: FilmSwingTextures, _ lines: FilmSwing.Lines, photo: Double, largest: CGSize, withSubject: Bool) {
+    /// the drawn part's width. `light`: how much of the photo's own light there is, where the textures have it.
+    func draw(_ textures: FilmSwingTextures, _ lines: FilmSwing.Lines, photo: Double, largest: CGSize, withSubject: Bool, light: Double = 0) {
         guard let pipeline = FilmSwingPipeline.shared else { return }
         let share = gauge?.swingShare ?? 1
         let pixels = CGSize(width: min(max((largest.width * share).rounded(), 16), 2_048), height: min(max((largest.height * share).rounded(), 16), 2_048))
         let smaller = log2(max(Double(textures.photo.width) / max(photo * pixels.width, 1), 1))
-        let uniforms = FilmSwingUniforms(lines: lines, more: SIMD4(Float(smaller), 0, 0, 0))
-        guard uniforms != drawn || drawnPhoto != ObjectIdentifier(textures.photo) || withSubject != drewSubject || whole.drawableSize != pixels else { return }
+        let uniforms = FilmSwingUniforms(lines: lines, more: SIMD4(Float(smaller), textures.light == nil ? 0 : Float(light), 0, 0))
+        let shines = textures.light.map { ObjectIdentifier($0.texture) }
+        guard uniforms != drawn || drawnPhoto != ObjectIdentifier(textures.photo) || drawnLight != shines || withSubject != drewSubject
+                || whole.drawableSize != pixels else { return }
+        if (whole.pixelFormat == PhotoLightTexture.format) != (shines != nil) { textures.light.show(on: whole, colors: colors) }
         for layer in [whole, subject] where layer.drawableSize != pixels { layer.drawableSize = pixels }
         var waited = CACurrentMediaTime()
         guard let picture = whole.nextDrawable(), let buffer = pipeline.queue.makeCommandBuffer() else { return }
@@ -243,7 +265,7 @@ final class FilmSwingRenderer {
         gauge?.swung(waited: waited + CACurrentMediaTime() - scheduled)
         picture.present()
         front?.present()
-        (drawn, drawnPhoto, drewSubject) = (uniforms, ObjectIdentifier(textures.photo), withSubject)
+        (drawn, drawnPhoto, drawnLight, drewSubject) = (uniforms, ObjectIdentifier(textures.photo), shines, withSubject)
     }
 }
 

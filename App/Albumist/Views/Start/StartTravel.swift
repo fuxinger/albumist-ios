@@ -148,6 +148,12 @@ final class StartTravel {
         return map.freeFilm(trip)
     }
 
+    /// The trips that play as a film, worked out for `key`; nil until then.
+    func films(for key: Key) -> Set<AlbumistID>? {
+        guard loadedFor == key, let facts else { return nil }
+        return Set(facts.filter { $0.value.playsAsFilm }.keys)
+    }
+
     /// The trip plays as a film.
     func plays(_ id: AlbumistID) -> Bool { facts?[id]?.playsAsFilm ?? false }
 }

@@ -19604,6 +19604,376 @@
         }
       }
     },
+    "Kein Film zu dieser Reise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No movie of this trip"
+          }
+        }
+      }
+    },
+    "Für einen Film braucht eine Reise Fotos von mehreren Orten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For a movie, a trip needs photos from several places."
+          }
+        }
+      }
+    },
+    "Film" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movie"
+          }
+        }
+      }
+    },
+    "Film aus einem Land" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Movie from a country"
+          }
+        }
+      }
+    },
+    "Neuester Film" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Latest movie"
+          }
+        }
+      }
+    },
+    "Reisefilm" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trip movie"
+          }
+        }
+      }
+    },
+    "Reise in ein Land" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trip to a country"
+          }
+        }
+      }
+    },
+    "Letzte Reise" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last trip"
+          }
+        }
+      }
+    },
+    "Film aus einem Land abspielen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play movie from a country"
+          }
+        }
+      }
+    },
+    "Spielt den Film deiner Reise in ein Land. Warst du dort mehrmals, fragt Siri, welche Reise du meinst." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plays the movie of your trip to a country. If you’ve been there more than once, Siri asks which trip you mean."
+          }
+        }
+      }
+    },
+    "Film einer Reise abspielen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play movie of a trip"
+          }
+        }
+      }
+    },
+    "Spielt eine deiner Reisen als Film." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plays one of your trips as a movie."
+          }
+        }
+      }
+    },
+    "Neuesten Film abspielen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play latest movie"
+          }
+        }
+      }
+    },
+    "Spielt den Film deiner letzten Reise." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Plays the movie of your last trip."
+          }
+        }
+      }
+    },
+    "Reise in ein Land zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show trip to a country"
+          }
+        }
+      }
+    },
+    "Zeigt deine Reise in ein Land. Warst du dort mehrmals, fragt Siri, welche Reise du meinst." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows your trip to a country. If you’ve been there more than once, Siri asks which trip you mean."
+          }
+        }
+      }
+    },
+    "Letzte Reise zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show last trip"
+          }
+        }
+      }
+    },
+    "Zeigt deine letzte Reise in Albumist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Shows your last trip in Albumist."
+          }
+        }
+      }
+    },
+    "Öffnet eine deiner Reisen in Albumist." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens one of your trips in Albumist."
+          }
+        }
+      }
+    },
+    "Welche Reise?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which trip?"
+          }
+        }
+      }
+    },
+    "Aus welchem Land?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "From which country?"
+          }
+        }
+      }
+    },
+    "In welches Land?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "To which country?"
+          }
+        }
+      }
+    },
+    "Film aus ${country} abspielen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play movie from ${country}"
+          }
+        }
+      }
+    },
+    "Film von ${trip} abspielen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Play movie of ${trip}"
+          }
+        }
+      }
+    },
+    "Reise nach ${country} zeigen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show trip to ${country}"
+          }
+        }
+      }
+    },
+    "Du hast noch einen kostenlosen Film. Soll ich ihn für „%@“ nehmen?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have one free movie left. Should I use it for “%@”?"
+          }
+        }
+      }
+    },
+    "Du hast noch %lld kostenlose Filme. Soll ich einen davon für „%@“ nehmen?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have %lld free movies left. Should I use one for “%@”?"
+          }
+        }
+      }
+    },
+    "Öffne zuerst die App Albumist, dort geht es weiter." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open the Albumist app first and continue there."
+          }
+        }
+      }
+    },
+    "Albumist darf deine Fotos nicht sehen. Das änderst du in den Einstellungen des iPhones." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist isn’t allowed to see your photos. You can change that in the iPhone’s Settings."
+          }
+        }
+      }
+    },
+    "Für Filme braucht Albumist Zugriff auf alle deine Fotos." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For movies, Albumist needs access to all your photos."
+          }
+        }
+      }
+    },
+    "Für Filme braucht Albumist „Orte online genauer bestimmen“. Du schaltest es in den Einstellungen von Albumist ein." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For movies, Albumist needs “Refine places online.” You can turn it on in Albumist’s settings."
+          }
+        }
+      }
+    },
+    "Albumist hat deine Fotos noch nicht ganz durchgesehen. Öffne die App, dann geht es weiter." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist hasn’t looked through all your photos yet. Open the app and it goes on."
+          }
+        }
+      }
+    },
+    "Albumist stellt deine Reisen gerade neu zusammen. Versuch es gleich noch einmal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist is putting your trips together again right now. Try again in a moment."
+          }
+        }
+      }
+    },
+    "Albumist hat in deinen Fotos noch keine Reise gefunden." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist hasn’t found a trip in your photos yet."
+          }
+        }
+      }
+    },
+    "Albumist findet keine Reise mit dem Ziel %@." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist can’t find a trip for %@."
+          }
+        }
+      }
+    },
+    "Von „%@“ gibt es keinen Film. Dafür braucht eine Reise Fotos von mehreren Orten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no movie of “%@.” For that, a trip needs photos from several places."
+          }
+        }
+      }
+    },
+    "Von diesen Reisen gibt es noch keinen Film. Dafür braucht eine Reise Fotos von mehreren Orten." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There is no movie of these trips yet. For that, a trip needs photos from several places."
+          }
+        }
+      }
+    },
     "Deine Zeitreise" : {
       "comment" : "Title of the show during the first analysis: a flight through the years of the user's trips",
       "localizations" : {

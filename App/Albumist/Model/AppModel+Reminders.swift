@@ -7,8 +7,16 @@ extension AppModel {
     /// Where a notification, Siri, Shortcuts or a Spotlight result leads. What lies over the tabs closes first (`ArrivalGate`, Z483).
     enum Arrival: Hashable {
         case page(Route)
-        /// A trip's reminder.
+        /// A trip's reminder, or a trip asked for with Siri.
         case trip(TripReminderTarget)
+        /// Its film too (`TripIntents.swift`).
+        case film(TripReminderTarget)
+    }
+
+    /// A film asked for with Siri: its trip, and when the way there was free.
+    struct AskedFilm: Hashable {
+        var trip: AlbumistID
+        var since = ContinuousClock.now
     }
 
     // MARK: The trips

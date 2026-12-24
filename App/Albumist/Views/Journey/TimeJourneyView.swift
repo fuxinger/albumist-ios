@@ -1,5 +1,6 @@
 import SwiftUI
 import AlbumistCore
+import AlbumistMap
 
 /// „Deine Zeitreise“ (A195, E30-143; draft „Lichter“, Fuchs 23.12.2026): over the start page while the first analysis works, or from the
 /// settings. While the library is read, lights circle around the number of photos; then they flow down and are the line of the years, and
@@ -150,12 +151,12 @@ private struct JourneyPhotos: View {
         ZStack {
             Color.clear
             ForEach(cards(moment)) { card in
-                JourneyCard(card: card) { show.shone(card.stop) }
+                JourneyCard(card: card, tilt: show.tilt) { show.shone(card.stop) }
                     .position(x: layout.width / 2 + card.x, y: layout.middleY + card.y)
                     .zIndex(card.depth)
             }
             if landing, let card = landingCard(moment) {
-                JourneyCard(card: card)
+                JourneyCard(card: card, tilt: show.tilt)
                     .position(x: card.x, y: card.y)
                     .zIndex(1_000)
             }
@@ -190,6 +191,8 @@ private struct JourneyPhotos: View {
         var front: AssetID?
         var stop = 0
         var isBright = false
+        /// So much of the photo lies outside at each side, for the front one to answer a tilt.
+        var air = 0.0
         var width: Double
         var height: Double
         var x = 0.0
@@ -217,7 +220,7 @@ private struct JourneyPhotos: View {
                 let frame = layout.frame(number, isWide: photo.isWide)
                 var card = Card(id: "\(stop.year)-\(number)", image: image, front: number == 0 ? photo.id : nil, stop: index,
                                 isBright: index == show.shining, width: frame.width, height: frame.height)
-                card.hasShadow = number == 0
+                (card.hasShadow, card.air) = (number == 0, number == 0 ? FilmSwing.air : 0)
                 if show.isStill {
                     card.opacity = JourneyFlight.still(index, at: moment.position) * words
                     card.depth = -abs(Double(index) - moment.position)
@@ -240,7 +243,7 @@ private struct JourneyPhotos: View {
               let from = JourneyFlight.place(0, of: stops.count - 1, at: moment.position, size: screen) else { return nil }
         let frame = layout.frame(0, isWide: photo.isWide), landing = moment.landing
         var card = Card(id: "landing", image: image, width: frame.width * from.scale, height: frame.height * from.scale)
-        (card.x, card.y, card.hasShadow) = (layout.width / 2, layout.middleY, landing.way < 0.7)
+        (card.x, card.y, card.hasShadow, card.air) = (layout.width / 2, layout.middleY, landing.way < 0.7, FilmSwing.air)
         guard let target = show.landsOn else {
             card.opacity = landing.room
             return card
@@ -249,6 +252,7 @@ private struct JourneyPhotos: View {
         (card.width, card.height) = (way(card.width, target.width), way(card.height, target.height))
         (card.x, card.y) = (way(card.x, target.midX), way(card.y, target.midY))
         card.lowerCorner = way(JourneyLayout.corner, 0)
+        card.air = way(FilmSwing.air, 0)
         // The card has a photo of its own trip: over the last bit of the way one becomes the other.
         card.opacity = 1 - JourneyFlight.step(0.82, 1, moment.clock?.landing ?? 0)
         return card
@@ -257,17 +261,16 @@ private struct JourneyPhotos: View {
 
 private struct JourneyCard: View {
     let card: JourneyPhotos.Card
+    let tilt: JourneyTilt
     /// The photo's own light is there.
     var onLight: () -> Void = {}
 
     var body: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: card.corner, bottomLeadingRadius: card.lowerCorner,
                                            bottomTrailingRadius: card.lowerCorner, topTrailingRadius: card.corner, style: .continuous)
-        Image(uiImage: card.image)
-            .resizable()
-            .scaledToFill()
-            .frame(width: card.width, height: card.height)
+        photo(card.image)
             .overlay { light }
+            .overlay { tilted }
             .overlay { Color.black.opacity(card.shade) }
             .clipShape(shape)
             .overlay { shape.strokeBorder(.white.opacity(0.22), lineWidth: 0.75) }
@@ -282,15 +285,32 @@ private struct JourneyCard: View {
     /// while the photo comes nearer.
     @ViewBuilder private var light: some View {
         if let id = card.front {
-            BrightCopy(id: id, ordinary: card.image, size: CGSize(width: card.width, height: card.height), place: .journey,
-                       isWanted: card.isBright) { picture in
-                Image(uiImage: picture)
-                    .resizable()
-                    .scaledToFill()
-                    .accessibilityIgnoresInvertColors()
-                    .frame(width: card.width, height: card.height)
+            BrightCopy(id: id, ordinary: card.image, size: CGSize(width: card.width, height: card.height), density: closer,
+                       place: .journey, isWanted: card.isBright) { picture in
+                photo(picture)
                     .onAppear(perform: onLight)
+                    // A tilt draws the photo anew, as bright as this.
+                    .onChange(of: ObjectIdentifier(picture), initial: true) { tilt.shines(picture, of: id) }
+                    .onDisappear { tilt.shines(nil, of: id) }
             }
+        }
+    }
+
+    private var closer: CGFloat { 1 / (1 - 2 * card.air) }
+
+    private func photo(_ picture: UIImage) -> some View {
+        Image(uiImage: picture)
+            .resizable()
+            .scaledToFill()
+            .accessibilityIgnoresInvertColors()
+            .frame(width: card.width * closer, height: card.height * closer)
+            .frame(width: card.width, height: card.height)
+    }
+
+    /// The front photo while it answers a tilt of the iPhone.
+    @ViewBuilder private var tilted: some View {
+        if let id = card.front, let photo = tilt.photo(id) {
+            PhotoTiltPicture(photo: photo, reader: tilt.reader, strength: tilt.lean.share(of: card.stop), size: CGSize(width: card.width, height: card.height))
         }
     }
 }

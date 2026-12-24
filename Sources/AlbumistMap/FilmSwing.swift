@@ -19,6 +19,9 @@ public struct FilmSwing: Hashable, Sendable {
     let focus: Double
     /// So much larger the photo lies in its card: what comes in at the sides has to be there.
     public let zoom: Double
+    /// Where one thing stands before another the photo has nothing between the two; not in a whole photo, whose depth never jumps
+    /// (`FilmSwingLayers.init(whole:depth:point:)`).
+    var tears = true
     /// From one side to the other in so many seconds.
     public static let seconds = 2.75
     /// How far away the photo's longer side was taken from, in that side's lengths: about an iPhone's main camera.
@@ -62,7 +65,7 @@ public struct FilmSwing: Hashable, Sendable {
         public var z: Double
 
         /// How much it is off the photo's own place.
-        var way: Double { (x * x + y * y).squareRoot() }
+        public var way: Double { (x * x + y * y).squareRoot() }
     }
 
     /// `time`: seconds since the photo came. `strength`: how much of the swing there is, 0 is the photo as it was taken.
@@ -81,7 +84,7 @@ public struct FilmSwing: Hashable, Sendable {
 
     /// ... and how far to the right, with the camera at `pose`.
     public func goes(_ near: Double, at pose: Pose) -> Double {
-        -pose.x * Self.lens * Double(max(width, height)) / Double(width) * (near - focus) * (1 - 1 / farthest)
+        moves(near, at: pose).x
     }
 
     /// Where the whole photo lies in a card of this size, from its upper left corner, for the card to show `window` of it (shares of
@@ -112,7 +115,7 @@ public struct FilmSwing: Hashable, Sendable {
         public var z: SIMD4<Float>
         /// The lens in shares of the photo's width and height, the farthest thing's nearness and how much more the nearest one has.
         public var lens: SIMD4<Float>
-        /// The step between two things, how many steps the search takes; the size of a point of the layers.
+        /// The step between two things (2: there is none), how many steps the search takes; the size of a point of the layers.
         public var search: SIMD4<Float>
     }
 
@@ -130,7 +133,7 @@ public struct FilmSwing: Hashable, Sendable {
         let steps = min(max((focal * (1 - 1 / farthest) * pose.way + focal * 0.5 * pose.z) / 1.5, 6).rounded(.up), 64)
         return Lines(x: row(cy, -sy * sp, sy * cp, pose.x), y: row(0, cp, sp, pose.y), z: row(-sy, -cy * sp, cy * cp, pose.z),
                      lens: SIMD4(Float(focal / Double(width)), Float(focal / Double(height)), Float(1 / farthest), Float(1 - 1 / farthest)),
-                     search: SIMD4(FilmSwingLayers.jump, Float(steps), 1 / Float(width), 1 / Float(height)))
+                     search: SIMD4(tears ? FilmSwingLayers.jump : 2, Float(steps), 1 / Float(width), 1 / Float(height)))
     }
 }
 

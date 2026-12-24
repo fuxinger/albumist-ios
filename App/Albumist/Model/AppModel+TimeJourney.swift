@@ -99,7 +99,7 @@ extension AppModel {
     /// How it went, for the diagnostic report: also when it was played from the settings, the only way for whoever has analysed before.
     func keepJourneyLine(of show: TimeJourneyShow) {
         let years = show.journey.map { "\($0.stops.count) years" } ?? "no years"
-        TimeJourneyStore.shared.keep(line: "\(years)\(show.isStill ? " in place" : ""), \(show.pace.line)", of: show.occasion)
+        TimeJourneyStore.shared.keep(line: "\(years)\(show.isStill ? " in place" : ""), \(show.pace.line); \(show.tilt.line)", of: show.occasion)
     }
 
     /// For the diagnostic report.

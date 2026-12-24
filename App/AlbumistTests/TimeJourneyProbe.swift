@@ -19,15 +19,15 @@ extension ScreenImageTests {
 }
 
 @MainActor
-private enum TimeJourneyProbe {
-    private struct Year {
+enum TimeJourneyProbe {
+    struct Year {
         var year: Int
         var place: TimeJourney.Place
         var photos: [String]
     }
 
-    private static let italy = TimeJourney.Place(german: "Italien", english: "Italy")
-    private static let years = [
+    static let italy = TimeJourney.Place(german: "Italien", english: "Italy")
+    static let years = [
         Year(year: 2016, place: .init(german: "Dänemark", english: "Denmark"), photos: ["kopenhagen", "siena", "lissabon-bica"]),
         Year(year: 2018, place: italy, photos: ["siena-dom", "montepulciano", "pienza", "montalcino", "asciano"]),
         Year(year: 2019, place: .init(german: "Frankreich", english: "France"), photos: ["paris", "florenz", "lissabon-gasse"]),
@@ -39,14 +39,17 @@ private enum TimeJourneyProbe {
     private static let perYear = [2014: 310, 2015: 620, 2016: 1_180, 2017: 890, 2018: 1_730, 2019: 2_050, 2020: 960, 2021: 1_240, 2022: 1_910,
                                   2023: 1_400, 2024: 1_120, 2025: 1_366]
 
-    static func play(isDark: Bool) async throws {
+    /// `begins`: before the show is seen, with the photos by their ids. `looks`: about twenty times a second until it is over.
+    static func play(isDark: Bool, years: [Year] = Self.years, begins: (TimeJourneyShow, [AssetID: UIImage]) throws -> Void = { _, _ in },
+                     looks: (TimeJourneyShow, UIWindow) -> Void = { _, _ in }) async throws {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("time-journey-\(UUID().uuidString)", isDirectory: true)
         let model = try PassportFixture.modelWithMap(in: folder), look = isDark ? "dark" : "light"
-        let (stops, images) = try stops()
+        let (stops, images) = try stops(of: years)
         let show = TimeJourneyShow(.firstAnalysis, pictures: JourneyPictures(source: { id, _ in
             images[id].map { .image($0, screenshot: false) } ?? .missing
         }))
+        try begins(show, images)
         var ended = false
         show.onEnd = {
             ended = true
@@ -85,6 +88,7 @@ private enum TimeJourneyProbe {
         let isOver = await until(60) {
             looked += 1
             show.report(looked: looked)
+            looks(show, window)
             return ended
         }
         #expect(isOver, "\(look): the show did not end")
@@ -105,7 +109,7 @@ private enum TimeJourneyProbe {
     }
 
     /// The years with their photos.
-    private static func stops() throws -> ([TimeJourney.Stop], [AssetID: UIImage]) {
+    private static func stops(of years: [Year]) throws -> ([TimeJourney.Stop], [AssetID: UIImage]) {
         var images: [AssetID: UIImage] = [:]
         let stops = try years.map { stop in
             let photos = try stop.photos.enumerated().map { number, name in

@@ -116,5 +116,7 @@ extension FilmSwing {
     public init?(stage layers: FilmSwingLayers, depth: [Float]) {
         guard layers.width > 0, layers.height > 0, depth.count == layers.width * layers.height else { return nil }
         self.init(width: layers.width, height: layers.height, depth: depth)
+        // At its steepest edges it is steeper than the step: there the photo's soft small copy was seen, without its own light (HDR).
+        tears = false
     }
 }

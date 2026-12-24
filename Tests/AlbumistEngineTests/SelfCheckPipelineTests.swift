@@ -87,6 +87,25 @@ struct SelfCheckPipelineTests {
         expectSkipped(try await Self.run(analysis, build: "1.0 (8)"), "after suggestions before the end")
     }
 
+    /// Z522: without a photo there is nothing to check, after a run and at night: „Noch nicht geprüft“, not five ticks. What was
+    /// checked before stays with its date (every photo unshared meanwhile, or none could be read).
+    @Test func withoutAPhotoNothingIsChecked() async throws {
+        let empty = try Analysis([], albums: [])
+        try #require(try await empty.pipeline.run().isComplete)
+        let input = SelfCheckInput(DerivedLibrary(), snapshot: ProposalSnapshot(generatedAt: Date(), scope: .all, proposals: [], matches: [:]),
+                                   settings: Analysis.settings)
+        func check(_ analysis: Analysis) async -> SelfCheckRecord? {
+            await analysis.pipeline.selfCheck(afterRunOn: input, startedWith: input.settings, userState: nil, offeredEarly: false, build: "2")
+        }
+        #expect(await check(empty) == nil)
+        #expect(await empty.pipeline.selfCheck(atNight: 1, build: "2", stoppingWhen: { false }) == nil)
+        #expect(SelfCheckSummary(await empty.pipeline.selfCheckRecord()).state == .notChecked)
+        let analysis = try Self.analysis()
+        let first = try await Self.run(analysis)
+        #expect(await check(analysis) == nil)
+        #expect(await analysis.pipeline.selfCheckRecord() == first)
+    }
+
     /// A pass that is cancelled (a new run begins) stores nothing; the numbers before stay.
     @Test func aCancelledPassStoresNothing() async throws {
         let analysis = try Self.analysis()

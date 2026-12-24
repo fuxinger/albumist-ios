@@ -52,7 +52,7 @@ Background work and notifications: A long first analysis runs as a continued pro
 
 Map (“Your World”): The map and trip replay use the photos’ own locations. Map images come from Apple, only for the areas the globe, map, and trip replay show; no photos, album names, or trips are sent. With Settings › “Refine places online” off, “Your World” shows only the Passport, whose world map is part of the app. With the sample photos, “Your World” lists the trip of February 2025 (three stops in the Dolomites); tap “Play”.
 
-Siri and Shortcuts: “Sort new photos with Albumist” starts an analysis of new photos; Spotlight lists countries and pending suggestions.
+Siri and Shortcuts: “Sort new photos with Albumist” or “Play my latest movie in Albumist”; Spotlight lists trips and countries.
 
 Video: A screen recording (about 70 seconds) with a real photo library is attached.
 ```
@@ -113,8 +113,8 @@ gehen nicht dorthin. Ist Einstellungen › „Orte online genauer bestimmen“ a
 nur der Reisepass, dessen Weltkarte in der App liegt. Mit den Beispielfotos zeigt „Deine Welt“
 die Reise vom Februar 2025 (drei Stationen in den Dolomiten); auf „Abspielen“ tippen.
 
-**Siri und Kurzbefehle:** „Neue Fotos sortieren mit Albumist“ startet die Analyse neuer Fotos;
-Spotlight findet Länder und offene Vorschläge.
+**Siri und Kurzbefehle:** „Neue Fotos sortieren mit Albumist“ oder „Spiel meinen letzten Film in Albumist“;
+Spotlight findet Reisen und Länder.
 
 **Video:** Eine Bildschirmaufnahme von etwa 70 Sekunden mit echter Mediathek ist angehängt.
 

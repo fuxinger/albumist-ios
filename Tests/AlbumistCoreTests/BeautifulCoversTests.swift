@@ -107,6 +107,11 @@ struct BeautifulCoversTests {
         // Also one that is not among the best few.
         let many = Self.photos((0..<40).map { 0.02 * Double($0) })
         #expect(Self.candidates(many, lead: "p3").first == "p3")
+        // The newest good one stays the last that is tried, whoever leads: Photos keeps it on the iPhone the longest (Z524).
+        let falling = Self.photos((0..<40).map { 0.9 - 0.01 * Double($0) })
+        #expect(Self.candidates(falling) == ["p0", "p1", "p2", "p39"])
+        #expect(Self.candidates(falling, lead: "p20") == ["p20", "p0", "p1", "p39"])
+        #expect(Self.candidates(falling, lead: "p39") == ["p39", "p0", "p1", "p2"])
     }
 
     @Test("A country shows none of its trips' pictures, and its town another one of its best")

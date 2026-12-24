@@ -63,7 +63,7 @@ struct TravelStageView: View {
         .onChange(of: Standing(photo: stage.title, trip: hero.trip, screen: stage.screen), initial: true) { _, now in
             flight.stands(now.photo, trip: now.trip, screen: now.screen)
         }
-        .onChange(of: stage.run == nil, initial: true) { _, rests in flight.isAtRest = rests }
+        .modifier(TravelStageTilts(stage: stage, flight: flight, mayMove: isInFront && scenePhase == .active && model.timeJourney == nil))
         .onChange(of: reduceMotion) { _, reduced in if reduced { stage.stop() } }
         .onChange(of: scenePhase) { _, phase in if phase != .active { stage.stop() } }
         // Back in Albumist or on the page on a day on which it has not moved yet: the photo is there already.
@@ -80,9 +80,11 @@ struct TravelStageView: View {
 
     /// The photo moves only once a day, on the page in front, and never with Reduce Motion or at the largest text sizes, where it is low.
     /// At a launch the scene is not active yet when the page asks.
-    private var mayMove: Bool {
-        !reduceMotion && !typeSize.isAccessibilitySize && scenePhase != .background && model.isOnScreen && !flight.isBusy
-            && (navigator.map { $0.showing && $0.path.isEmpty } ?? true) && TravelStageDay.isDue
+    private var mayMove: Bool { isInFront && !flight.isBusy && TravelStageDay.isDue }
+
+    private var isInFront: Bool {
+        !reduceMotion && !typeSize.isAccessibilitySize && scenePhase != .background && model.isOnScreen
+            && (navigator.map { $0.showing && $0.path.isEmpty } ?? true)
     }
 
     private func wanted(height: Double) -> TravelStageState.Wanted {

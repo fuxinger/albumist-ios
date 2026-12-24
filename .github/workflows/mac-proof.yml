@@ -61,6 +61,10 @@ on:
           modes unit, film and filmbox: the simulator, by its role in .github/toolchain.json (default = iPhone 17e, pro = iPhone 18 Pro,
           small = a new iPhone SE)
         default: 'default'
+      optimized:
+        description: >-
+          mode film: the app built with Swift's optimization, as the iPhone has it; without it a photo's depth takes minutes (A220)
+        default: 'false'
       waits:
         description: >-
           mode filmbox: the Mac is taken now and boots its simulator, then waits up to 15 minutes for a commit on this branch
@@ -238,16 +242,18 @@ jobs:
         if: ${{ inputs.mode == 'film' }}
         env:
           UDID: ${{ steps.sim.outputs.udid }}
+          OPTIMIZED: ${{ inputs.optimized }}
         run: |
           set +e
           cd App
+          SETTINGS=(COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO)
+          if [ "$OPTIMIZED" = true ]; then SETTINGS+=(SWIFT_COMPILATION_MODE=wholemodule SWIFT_OPTIMIZATION_LEVEL=-O); fi
           xcodebuild build-for-testing \
             -project Albumist.xcodeproj \
             -scheme Albumist \
             -destination "id=$UDID" \
             -derivedDataPath ../DD \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
+            "${SETTINGS[@]}" > ../proof-log.txt 2>&1
           status=$?
           echo "STATION_BUILD status=$status seconds=$(( $(date +%s) - SETUP_END ))" >> ../proof-log.txt
           if [ "$status" = 0 ]; then

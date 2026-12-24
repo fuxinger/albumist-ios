@@ -29,16 +29,16 @@ public struct TravelStageCrop: Hashable, Sendable {
     public let height: Double
 
     /// `aspect`: the photo's width for its height, `shape`: the stage's. `usual`: where a cover's middle lies without anybody in it
-    /// (`CoverLoader.focus`).
-    public init(aspect: Double, shape: Double, usual: (x: Double, y: Double), faces: [Face]) {
-        let aspect = aspect.isFinite && aspect > 0 ? aspect : shape
-        width = min(shape / aspect, 1)
-        height = min(aspect / shape, 1)
+    /// (`CoverLoader.focus`). `air`: so much of the photo stays out of sight at each side, for the photo to answer a tilt (A220).
+    public init(aspect: Double, shape: Double, usual: (x: Double, y: Double), faces: [Face], air: Double = 0) {
+        let aspect = aspect.isFinite && aspect > 0 ? aspect : shape, air = min(max(air, 0), 0.2)
+        width = min(shape / aspect, 1) * (1 - 2 * air)
+        height = min(aspect / shape, 1) * (1 - 2 * air)
         let seen = faces.filter { $0.area > 0 }
-        x = width < 1 ? Self.middle(of: seen, within: width) ?? usual.x : usual.x
+        x = shape < aspect ? Self.middle(of: seen, within: width) ?? usual.x : usual.x
         y = usual.y
-        left = min(max(x - width / 2, 0), 1 - width)
-        top = min(max(y - height / 2, 0), 1 - height)
+        left = min(max(x - width / 2, air), 1 - air - width)
+        top = min(max(y - height / 2, air), 1 - air - height)
     }
 
     /// The middle of all the faces where they fit in `width`; else the largest one's, with those beside it that still fit: a

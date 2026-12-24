@@ -15,11 +15,13 @@ enum WorldMapDiagnostics {
     private static let filmKey = "map.film.last"
     private static let alikeKey = "map.film.alike"
     private static let stageKey = "map.film.stage"
+    private static let tiltKey = "start.photoTilt"
 
     /// The lines for `AppModel.diagnosticReport`: the summary, then how the last trip film played (`FilmMeasurement`).
     static func lines() -> [String] {
         (load([String].self, summaryKey) ?? []) + (load(FilmMeasurement.self, filmKey)?.lines ?? [])
             + (load([String].self, alikeKey) ?? []) + (load(TravelStageMeasurement.self, stageKey).map { [$0.line] } ?? [])
+            + (load(PhotoTiltMeasurement.self, tiltKey).map { [$0.line("start page")] } ?? [])
     }
 
     /// How the trip film played this time (frames, waits for the map, photos), for the next report.
@@ -35,6 +37,11 @@ enum WorldMapDiagnostics {
     /// The last way from the start page's photo into a film and back, or why there was none (A204).
     static func store(stage: TravelStageMeasurement) {
         save(stage, stageKey)
+    }
+
+    /// How the start page's photo answered the iPhone's tilt, or why it stayed flat (A220).
+    static func store(tilt: PhotoTiltMeasurement) {
+        save(tilt, tiltKey)
     }
 
     /// The summary of the user's own trips as the report has it (`MapDiagnostics`: counts and

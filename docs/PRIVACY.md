@@ -83,14 +83,17 @@ Kauf-Transaktionen, die gespielten Gratis-Filme
 Diagnose-Zähler für den Diagnosebericht ohne Foto- oder Albumnamen, die Akku-Abschnitte der
 Analyse (Akkustand, Anzahl Fotos, Dauer, Wärme, Stromsparmodus) und die Zahlen aus Apples
 MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, wie oft iOS die App beendet hat und warum, ihr höchster
-Speicherbedarf, die Dauer der App-Starts, Art eines Absturzes als Ausnahmetyp und Signal, keine Aufrufstapel) sowie die Kennungen der von
+Speicherbedarf, die Dauer der App-Starts, Art eines Absturzes als Ausnahmetyp und Signal, keine Aufrufstapel), ab iOS 27 dazu
+höchstens 20 einzelne Ereignisse daraus (Art, Tag, Build und was Albumist gerade tat, nur feste Wörter wie „film“, „analysis“ oder
+„start page“; diese Wörter sagt Albumist dafür auch iOS auf dem Gerät) sowie die Kennungen der von
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet, und auf der
 Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), ob „Deine Zeitreise“ schon lief, wie flüssig und
 mit wie viel Speicher (nur Zahlen, A195), die Kennungen
 der Reisen, deren Film schon mit dem ganzen Album lief (danach beginnt er mit dem kurzen), ob Filme Ton haben, der Stand der Frage
 nach dem Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen), für die Erinnerungen an
 Reisen, an welchen Tagen iOS zuletzt eine bekam, ob schon ein Film lief und welche Reise du auf der Mitteilung abgewählt hast
-(Kennung und erster Tag, bis es in den Einstellungen steht), und
+(Kennung und erster Tag, bis es in den Einstellungen steht), wie oft Siri, ein Kurzbefehl oder die iPhone-Suche eine Reise oder einen
+Film geöffnet hat (nur Zahlen), und
 ob der Hinweis zur Karte ohne Ortsnamen ausgeblendet ist, für den Reisepass, welche Länder schon gestempelt gezeigt wurden (nur
 ihre Länderkürzel, damit „Neues Land!“ einmal kommt) und welche Hinweise du schon befolgt hast, für die Weltkugel, welche Länder ihre Farbe
 schon bekommen haben (auch nur ihre Länderkürzel), und wie lange ihre Bilder zum Laden brauchten, dazu die Stellung des versteckten Test-Schalters für den Reise-Film: welcher
@@ -121,8 +124,22 @@ diesem iPhone lesbar, nie im iCloud-Schlüsselbund und auch nicht mit einem Back
 Albumist rückgängig macht, verschwindet auch dort; Einträge zu Alben, die Fotos nicht mehr zeigt, bleiben liegen,
 weil ein Album auch nur eine Weile fehlen kann.
 Für Spotlight und Siri legt Albumist im lokalen Spotlight-Index des iPhones nur Ländernamen mit
-Fotoanzahl und die Titel offener Vorschläge ab (kein erkannter Text, keine Bilder, keine
-Koordinaten). Der Index wird nach jeder Analyse ersetzt und ist nach „Analyse neu aufbauen“ leer.
+Fotoanzahl, die Titel offener Vorschläge und deine Reisen ab (A217, E30-151): je Reise ihren Namen, ihre Zeit („Juli 2025“), die
+Zahl ihrer Fotos und die Namen ihrer Länder. Kein erkannter Text, keine Bilder, keine Städte außer in einem Namen, keine
+Koordinaten. Der Index wird nach jeder Analyse und jedem neuen Namen ersetzt und ist nach „Analyse neu aufbauen“ leer.
+Er bleibt auf dem iPhone; Apple: „The indexes you create using Core Spotlight remain on device, and are private to the owner of
+the device. Devices don’t share indexed data with Apple, or synchronize that data with the person’s other devices.“
+(https://developer.apple.com/documentation/corespotlight, gelesen 24.12.2026).
+
+### Siri
+„Spiel meinen Film aus Italien in Albumist“ (A217): Den gesprochenen Satz versteht Siri, nach Apples Regeln für Siri. Welche Reise
+gemeint ist, sucht Albumist auf dem iPhone heraus; Siri bekommt dafür nur Name, Zeit und Fotozahl der Reisen, zwischen denen sie
+fragt. Bilder bekommt sie nie, und alles davon braucht ein entsperrtes iPhone. In den Sätzen, die Albumist bei iOS anmeldet, stehen
+nur Ländernamen, nie der Name einer Reise. Albumist bietet seine Reisen keinem Modell auf einem Server an: Es folgt keinem von
+Apples Schemata für Siri AI (dort dürfen Apps aus dem App Store nur Inhalte nach diesen Schemata zeigen,
+https://developer.apple.com/documentation/appintents/siri-ai-developer-preview, gelesen 24.12.2026) und gibt nichts zum Teilen
+heraus; `TripVoiceSourceTests` hält das fest. Ändert Apple das, wird es neu geprüft, spätestens vor dem App Store.
+Der Zähler dazu (`tripVoice.use`) steht oben bei `UserDefaults` und in der Diagnose, die du selbst schickst.
 
 ### Datensparsamkeit beim erkannten Text
 Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassung
@@ -209,6 +226,10 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
 - Ein Bild zu den Fotos hinzufügen (`NSPhotoLibraryAddUsageDescription`): nur, wenn der Nutzer im Teilen-Blatt des Reisepasses
   „Bild sichern“ antippt, und nur dieses Bild. Beim Teilen eines Fotos bietet Albumist „Bild sichern“ nicht an.
 - Keine Standortberechtigung: Orte stammen aus den GPS-Daten der Fotos.
+- Keine Berechtigung für Bewegung: Das große Foto der Startseite und der „Zeitreise“ antwortet leicht, wenn du das iPhone kippst (E30-155).
+  Dafür liest Albumist die Bewegungssensoren, solange so ein Foto vor dir steht (`PhotoTiltSensor`, die einzige Stelle). iOS fragt dafür
+  nicht. Was sie sagen, rückt nur das Foto; es wird nicht gespeichert und nicht weitergegeben. Wie nah die Dinge in dem Foto sind, rechnet
+  das iPhone selbst aus, mit demselben Modell wie im Film; auch das wird nicht gespeichert.
 - Hintergrundverarbeitung (nachts beim Laden) und Fortsetzen der Analyse im Hintergrund mit
   Fortschritt auf dem Sperrbildschirm (`BGContinuedProcessingTask`, vom Nutzer gestartet).
 - Mitteilungen (optional, nach dem Onboarding gefragt): „Analyse fertig“ mit der Zahl der
@@ -260,7 +281,7 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
   Wie nah die Dinge in einem Foto sind, damit es im Film ein wenig schwenken kann, rechnet das iPhone selbst aus, mit einem
   Modell, das in der App liegt (`FilmSwingMaker`); dafür geht nichts hinaus, und das Ergebnis wird nicht gespeichert.
   Das Album, das den Film öffnet und schließt (A185), zeichnet das iPhone selbst. Für das Land, das sich aus der Seite hebt, lädt es
-  Apples Satellitenbild der Gegend der Reise und bis zu drei nähere um den Punkt, an dem der Film beginnt (Apples
+  Apples Satellitenbild der Gegend der Reise und bis zu sieben nähere um den Punkt, an dem der Film beginnt (Apples
   Kartenschnappschüsse), dieselbe Gegend, die der Film danach zeigt; wie hoch die Berge sind, steht in der App. Fotos anderer Reisen,
   die im Album liegen, kommen aus der Mediathek auf dem iPhone. Damit sich ein Live Photo auf der Seite bewegt, legt die App seinen
   kurzen Film als Kopie in ihren vorübergehenden Ordner (`tmp`) und entfernt sie sofort danach (spätestens beim nächsten Start);
@@ -306,13 +327,15 @@ selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gib
 - **Kurzbefehl „Offene Vorschläge“** (auch über Siri): gibt die Titel und Fotozahlen der offenen
   Vorschläge an die App Kurzbefehle weiter, ohne dass Albumist sich öffnet; von dort gehen sie
   dorthin, wohin dein Kurzbefehl sie schickt.
+- **Kurzbefehle für Reisen und Filme** (auch über Siri): In der App Kurzbefehle wählst du eine Reise nach Name, Zeit und Fotozahl
+  aus. Sie öffnen die Reise oder ihren Film in Albumist und geben nichts weiter.
 - **Diagnose:** siehe „Sicherheitsprüfung“ unten; du siehst den Text vor dem Senden.
 
 ## Sicherheitsprüfung (14.11.2026)
 | Bereich | Ergebnis |
 |---|---|
 | Netzwerk | Kein eigener Netzwerkcode (`URLSession` o. ä. kommt nicht vor). Nur Apple-Dienste: Geocoder, die Kartenbilder der Karte „Deine Welt“ und ihres Reise-Films und dessen Fragen nach „Umsehen“ und den Wegen mit dem Auto (alles mit einem Schalter abschaltbar), iCloud-Fotos (Zustimmung), StoreKit. |
-| Diagnose | Nur auf Wunsch über das Teilen-Menü: App- und iOS-Version, Gerätemodell, Fotozugriff, Zahlen und Zustände der letzten Pläne mit Fehlercodes, Akkuverbrauch der Analyse (Akkustände, Fotoanzahl, Dauer, Wärme), Zahlen der letzten Analyse (angesehene Fotos, gelesene Texte, offene Ortsnamen, bei wie vielen Fotos Apples Prüfung auf Dokumente nicht antwortete), MetricKit-Zahlen (CPU-/GPU-Zeit, Hänger, Beendigungen, höchster Speicherbedarf, Dauer der App-Starts, Art eines Absturzes; die MetricKit-Zahlen gibt iOS der App auf dem Gerät, Albumist sendet nichts) und wie der letzte Reise-Film lief (Zahl der Stationen, Bilder pro Sekunde, Ruckler, Wartezeiten auf die Karte, wie lange die sichtbare Karte noch lud oder zeichnete, wie oft das Laden der Karte scheiterte, wie weit ein Ort beim Ankommen neben der Bildmitte lag und wie weit ein Foto in einem Bild höchstens sprang (in Bildpunkten), Zahl der Fotos, wie viele davon schwenkten und wie lange das Ausrechnen dauerte, Stromsparmodus und Wärme des iPhones; nur beim neuen Film hinter dem Test-Schalter zusätzlich welcher Film und welche Karte, an wie vielen Orten zwei Fotos standen und der höchste Speicherbedarf in MB, E30-42; `FilmMeasurement`) und zum Kauf, ob die Vollversion gekauft ist (oder noch nicht gelesen), wie viele Gratis-Filme auf diesem iPhone verbraucht und wie viele insgesamt gezählt sind, ob die Kennung dieses iPhones für die Gratis-Filme gelesen wurde (nur ja oder nein), wie viele Gratis-Alben verbraucht sind, ob einer der beiden gespeicherten Zähler beschädigt ist oder sich gerade nicht prüfen lässt, und wie die zwei gespeicherten Kopien beider Zähler (in der App und im Schlüsselbund) beim Lesen aussahen, nur als Zustand wie „ok“, „fehlt“, „nicht zugänglich“ oder „beschädigt“ (`Purchases.diagnosticLine`). Dazu der Selbsttest (A157, E30-106 Punkt 9): je Prüfung nur ihre Art, wie oft sie anschlug (auch in bis zu fünf Builds davor) oder warum sie nicht lief, die Zahl der geprüften Fotos, die Dauer und zu jeder Art, die anschlug, ein fest eingebautes, erfundenes Beispiel, für alle gleich und nie aus deiner Mediathek (`SelfCheckRecord.reportLines`). Keine Fotos, Album- oder Ortsnamen, keine Foto-Kennungen. |
+| Diagnose | Nur auf Wunsch über das Teilen-Menü: App- und iOS-Version, Gerätemodell, Fotozugriff, Zahlen und Zustände der letzten Pläne mit Fehlercodes, Akkuverbrauch der Analyse (Akkustände, Fotoanzahl, Dauer, Wärme), Zahlen der letzten Analyse (angesehene Fotos, gelesene Texte, offene Ortsnamen, bei wie vielen Fotos Apples Prüfung auf Dokumente nicht antwortete), MetricKit-Zahlen (CPU-/GPU-Zeit, Hänger, Beendigungen, höchster Speicherbedarf, Dauer der App-Starts, Art eines Absturzes, ab iOS 27 auch, ob iOS die App wegen zu viel Speicher beendet hat und was sie gerade tat, nur als festes Wort wie „film“ oder „analysis“; die MetricKit-Zahlen gibt iOS der App auf dem Gerät, Albumist sendet nichts) und wie der letzte Reise-Film lief (Zahl der Stationen, Bilder pro Sekunde, Ruckler, Wartezeiten auf die Karte, wie lange die sichtbare Karte noch lud oder zeichnete, wie oft das Laden der Karte scheiterte, wie weit ein Ort beim Ankommen neben der Bildmitte lag und wie weit ein Foto in einem Bild höchstens sprang (in Bildpunkten), Zahl der Fotos, wie viele davon schwenkten und wie lange das Ausrechnen dauerte, Stromsparmodus und Wärme des iPhones; nur beim neuen Film hinter dem Test-Schalter zusätzlich welcher Film und welche Karte, an wie vielen Orten zwei Fotos standen und der höchste Speicherbedarf in MB, E30-42; `FilmMeasurement`), wie das große Foto auf das Kippen antwortete (wie viele Fotos Tiefe hatten oder warum nicht, wie lange das Ausrechnen dauerte, Sekunden, Bilder pro Sekunde und wie oft es von selbst anhielt; nichts von dem, was die Sensoren sagten; `PhotoTiltMeasurement`) und zum Kauf, ob die Vollversion gekauft ist (oder noch nicht gelesen), wie viele Gratis-Filme auf diesem iPhone verbraucht und wie viele insgesamt gezählt sind, ob die Kennung dieses iPhones für die Gratis-Filme gelesen wurde (nur ja oder nein), wie viele Gratis-Alben verbraucht sind, ob einer der beiden gespeicherten Zähler beschädigt ist oder sich gerade nicht prüfen lässt, und wie die zwei gespeicherten Kopien beider Zähler (in der App und im Schlüsselbund) beim Lesen aussahen, nur als Zustand wie „ok“, „fehlt“, „nicht zugänglich“ oder „beschädigt“ (`Purchases.diagnosticLine`). Dazu der Selbsttest (A157, E30-106 Punkt 9): je Prüfung nur ihre Art, wie oft sie anschlug (auch in bis zu fünf Builds davor) oder warum sie nicht lief, die Zahl der geprüften Fotos, die Dauer und zu jeder Art, die anschlug, ein fest eingebautes, erfundenes Beispiel, für alle gleich und nie aus deiner Mediathek (`SelfCheckRecord.reportLines`). Keine Fotos, Album- oder Ortsnamen, keine Foto-Kennungen. |
 | Speicherung | Datenbank verschlüsselt (Dateischutz), nicht im Backup, keine Bildkopien, sensible Texte nicht gespeichert, Kontonummern maskiert. Nur die Entscheidungen liegen als kleine Kopie im Geräte-Backup. |
 | SQL | Nur gebundene Parameter, keine zusammengesetzten SQL-Texte aus Nutzereingaben. |
 | Käufe | Nur von Apple signierte Transaktionen (`.verified`) schalten frei; Test-Freischaltung existiert nur in Debug-Builds. |

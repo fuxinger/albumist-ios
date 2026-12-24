@@ -33,6 +33,34 @@ public struct JourneyPace: Hashable, Sendable {
         if passed > Self.stallAfter { stalls += 1 }
     }
 
+    /// The show stuttered since `before`, while something was worked out beside it: one picture in ten was late, and at least six.
+    public func stutters(since before: JourneyPace) -> Bool {
+        let late = late - before.late, pictures = pictures - before.pictures
+        return late >= 6 && late * 10 >= pictures
+    }
+
+    /// Whether the show stutters while something else moves in it: looked at for two seconds at a time, so that a long calm while does not
+    /// hide a bad moment.
+    public struct Watch: Hashable, Sendable {
+        private var began: JourneyPace?
+
+        public init() {}
+
+        public mutating func stutters(_ now: JourneyPace, while moves: Bool) -> Bool {
+            guard moves else {
+                began = nil
+                return false
+            }
+            guard let before = began else {
+                began = now
+                return false
+            }
+            if now.stutters(since: before) { return true }
+            if now.seconds - before.seconds >= 2 { began = now }
+            return false
+        }
+    }
+
     public mutating func shone(_ stop: Int) { lit.insert(stop) }
 
     public mutating func holds(megabytes: Int?) {

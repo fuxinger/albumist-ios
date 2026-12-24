@@ -86,8 +86,8 @@ struct FilmSwitchSourceTests {
         let body = try #require(AppSource.body(of: ["struct TripFlightView: View", "var body: some View"], in: view))
         let phase = Self.squeezed(try #require(AppSource.body(of: ".onChange(of: scenePhase)", in: body)))
         #expect(phase == "{ifscenePhase!=.active{player?.pause()}ifscenePhase!=.active,player==nil,pausedEarly==nil,edition==.journey{pauseEarly()}}")
-        // The one other call: a call or headphones pulled out while the album plays (E30-146).
-        #expect(AppSource.calls(of: "pauseEarly(", in: view).count == 2, "the early pause is called elsewhere too")
+        // The two other calls: a call or headphones pulled out while the album plays (E30-146), and the app not in front as it comes (Z513).
+        #expect(AppSource.calls(of: "pauseEarly(", in: view).count == 3, "the early pause is called elsewhere too")
         let standStill = Self.squeezed(try #require(AppSource.body(of: "private func standStill()", in: view)))
         #expect(standStill == "{ifletplayer{player.pause()}elseifpausedEarly==nil{pauseEarly()}}")
         #expect(view.contains("private var edition: FilmEdition { request.resolvedProfile(reduceMotion: reduceMotion).edition }"))
@@ -335,6 +335,15 @@ private extension FilmSwitchSourceTests {
 }
 
 extension FilmSwitchSourceTests {
+    /// The app not in front as the film comes is a pause with a button to go on, not an album that stands for good (Z513).
+    @Test func aFilmThatComesBehindSomethingWaitsWithAButton() throws {
+        let view = try Self.code(Self.film + "TripFlightView.swift", keepStrings: true)
+        let open = try #require(AppSource.body(of: "private func openAlbum()", in: view))
+        let pause = try #require(open.range(of: "if scenePhase != .active, pausedEarly == nil, edition == .journey { pauseEarly() }"))
+        let opened = try #require(open.range(of: "album.open(request, calm: reduceMotion, isPaused: pausedEarly != nil)"))
+        #expect(pause.upperBound <= opened.lowerBound)
+    }
+
     /// The version row takes a hold of three seconds or five taps, on the whole row and not only on its words. The UI test
     /// that holds it (3.5 s) runs at night and before a build for testers only; in the second check of package 4
     /// (22.12.2026) 30 seconds and a row without its shape stayed unseen before a merge.

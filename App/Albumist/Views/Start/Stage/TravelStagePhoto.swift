@@ -15,12 +15,17 @@ struct TravelStagePhoto: Equatable, @unchecked Sendable {
     /// The whole photo, and the part of it that `picture` shows, in shares of its width and height: for the camera's way once a day.
     let whole: UIImage
     let window: CGRect
-    /// `picture` so small that it is soft when it is drawn as large: behind the words.
+    /// `picture`, and a little of the photo around it (`softer`), so small that it is soft when it is drawn as large: behind the words.
     var soft: CGImage?
     /// Its light on the head of the sheet over its foot, in dark mode (`PageLight`, E30-148).
     var shine: CGImage?
 
     static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.picture === b.picture }
+
+    /// How much larger `soft` is than the stage: its border stays outside while the photo answers a tilt.
+    var softer: CGSize { CGSize(width: 1 + 2 * FilmSwing.air / window.width, height: 1 + 2 * FilmSwing.air / window.height) }
+    /// The photo reaches past the stage at every side: so much sharper it is asked for.
+    var closer: CGFloat { TravelStageLoader.closer }
 }
 
 /// The faces in the stage's photos, one photo after the other. The page asks anew at every text size, and each question holds its thread: on
@@ -48,12 +53,20 @@ enum TravelStageLoader {
         var foot: Double
         var words: Double
 
-        /// What is asked of Photos: the cut's own size.
+        /// What is asked of Photos: the cut's own size, and the border around it.
         var pixels: CGSize {
+            let closer = TravelStageLoader.closer
+            return CGSize(width: (cut.width * closer).rounded(.up), height: (cut.height * closer).rounded(.up))
+        }
+        /// A photo sharp enough for the cut stays the trip's, also where its border makes it a little softer.
+        var cut: CGSize {
             let cut = TravelBookCover.Photo(columns: columns)
             return CGSize(width: cut.columns, height: cut.rows)
         }
     }
+
+    /// The stage shows the photo without a narrow border, which comes into sight when the iPhone is tilted (A220).
+    static let closer: CGFloat = 1 / (1 - 2 * FilmSwing.air)
 
     enum Answer {
         case photo(TravelStagePhoto)
@@ -72,7 +85,7 @@ enum TravelStageLoader {
 
     @MainActor
     private static func look(for id: AssetID, size: Size) async -> Found {
-        let loaded = await CoverLoader.load(CoverLoader.Request(ids: [id], pixels: size.pixels))
+        let loaded = await CoverLoader.load(CoverLoader.Request(ids: [id], pixels: size.pixels, least: size.cut))
         switch loaded.shown {
         case .photo(let image, let focus):
             guard let made = await cut(image, id: id, focus: focus, size: size) else { return Task.isCancelled ? .silent : .blurry([]) }
@@ -128,11 +141,14 @@ enum TravelStageLoader {
     nonisolated private static func cut(_ image: UIImage, id: AssetID, focus: UnitPoint, size: Size) async -> (photo: TravelStagePhoto, hidesFace: Bool)? {
         guard image.size.width > 0, image.size.height > 0, image.cgImage != nil, let found = await TravelStageFaces.found(in: image) else { return nil }
         let faces = found.map { TravelStageCrop.Face(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
-        let crop = TravelStageCrop(aspect: image.size.width / image.size.height, shape: TravelBookCover.shape, usual: (focus.x, focus.y), faces: faces)
-        guard !Task.isCancelled, let picture = await TravelBookCut.made(image, columns: size.columns, focus: UnitPoint(x: crop.x, y: crop.y)),
-              let look = look(of: picture, above: size.foot) else { return nil }
+        let crop = TravelStageCrop(aspect: image.size.width / image.size.height, shape: TravelBookCover.shape, usual: (focus.x, focus.y), faces: faces,
+                                  air: FilmSwing.air)
         let window = CGRect(x: crop.left, y: crop.top, width: crop.width, height: crop.height)
-        return (TravelStagePhoto(id: id, picture: picture, look: look, whole: image, window: window, soft: soft(picture), shine: look.shine?.image),
+        guard !Task.isCancelled, let picture = await TravelBookCut.made(image, columns: size.columns, window: window),
+              let look = look(of: picture, above: size.foot) else { return nil }
+        let wide = window.insetBy(dx: -FilmSwing.air, dy: -FilmSwing.air), high = 320 / image.size.width * image.size.height * wide.height / wide.width
+        let around = await TravelBookCut.made(image, columns: 320, rows: max(Int(high.rounded()), 1), window: wide)
+        return (TravelStagePhoto(id: id, picture: picture, look: look, whole: image, window: window, soft: around.flatMap(soft), shine: look.shine?.image),
                 crop.hidesFace(faces, under: size.words))
     }
 
@@ -156,8 +172,7 @@ enum TravelStageLoader {
 
     /// Drawn as large as the stage it is as soft as the photo behind 5 points of blur.
     nonisolated private static func soft(_ picture: CGImage) -> CGImage? {
-        guard let half = drawn(picture, width: 320, height: 320 * picture.height / max(picture.width, 1)) else { return nil }
-        return drawn(half, width: 64, height: 64 * picture.height / max(picture.width, 1))
+        drawn(picture, width: 64, height: 64 * picture.height / max(picture.width, 1))
     }
 
     nonisolated private static func drawn(_ picture: CGImage, width: Int, height: Int) -> CGImage? {

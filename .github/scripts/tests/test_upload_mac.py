@@ -171,8 +171,11 @@ class WorkflowTests(unittest.TestCase):
                               (("success", "1"), ("cancelled", ""))):
             self.assertFalse(red(first=first, second=second))
         # Red, cancelled or without a Mac: the run is red already, and a restart must find only that job.
-        for first, second in ((("failure", ""), ("success", "")), (("cancelled", ""), ("cancelled", "")), (("success", ""), ("failure", ""))):
+        # Without a Mac GitHub says "abandoned" here (Z562; in the job's own answer "cancelled").
+        for first, second in ((("failure", ""), ("success", "")), (("cancelled", ""), ("cancelled", "")), (("success", ""), ("failure", "")),
+                              (("abandoned", ""), ("abandoned", "")), (("abandoned", ""), ("success", ""))):
             self.assertFalse(red(first=first, second=second))
+        self.assertFalse(red(first=("skipped", ""), tsan="abandoned"))
         # Nothing to upload, or a gate that is not green.
         self.assertFalse(red(ready=""))
         self.assertFalse(red(gate="failure", first=("skipped", "")))
@@ -388,7 +391,7 @@ class RestartTests(unittest.TestCase):
         return api
 
     def test_the_job_that_says_so_does_not_stop_the_restart(self):
-        # Z562: it is red beside two requests without a Mac, for GitHub does not call those "cancelled" in `needs`.
+        # Z562: it is red beside two requests without a Mac, for GitHub calls those "abandoned" in `needs`, not "cancelled".
         self.assertEqual(JOBS["uploaded"]["name"], requeue_no_runner.UPLOAD_MISSING)
         api = self.missing(self.run_of("no mac"))
         gate = api.job(requeue_no_runner.TESTFLIGHT_UI_GATE)["id"]
@@ -399,10 +402,14 @@ class RestartTests(unittest.TestCase):
         # Both Macs came and neither uploaded: that is no missing Mac, someone has to look.
         api = self.run_of("success", uploaded=False)
         api.job(upload_mac.FIRST).update(conclusion="success", runner_id=8, steps=copy.deepcopy(api.job(upload_mac.SECOND)["steps"]))
-        self.assertEqual(self.sent(self.missing(api)), [])
+        self.missing(api)
+        self.assertEqual(tr.decide(api).reason, "no job of this attempt went without a runner")
+        self.assertEqual(self.sent(api), [])
 
     def test_a_red_archive_beside_it_stays_red(self):
-        self.assertEqual(self.sent(self.missing(self.run_of("failure"))), [])
+        api = self.missing(self.run_of("failure"))
+        self.assertIn(f"job {upload_mac.SECOND} is failure after its steps had started", tr.decide(api).reason)
+        self.assertEqual(self.sent(api), [])
 
     def test_an_uploaded_build_is_not_uploaded_again(self):
         api = self.run_of("success")

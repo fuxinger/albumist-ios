@@ -14,8 +14,8 @@ struct TravelStageSwing: @unchecked Sendable {
     /// film's own rule). All of it on this iPhone, off the main thread. `stage`: how wide the stage is, in points.
     @concurrent
     nonisolated static func make(_ photo: TravelStagePhoto, stage: Double) async -> TravelStageSwing? {
-        guard photo.whole.imageOrientation == .up, let image = photo.whole.cgImage, let pipeline = FilmSwingPipeline.shared,
-              FilmDepthExtractor.analyzeScene(image).faces.isEmpty, !Task.isCancelled,
+        guard photo.whole.imageOrientation == .up, photo.whole.cgImage != nil, let pipeline = FilmSwingPipeline.shared,
+              await TravelStageFaces.found(in: photo.whole)?.isEmpty == true, !Task.isCancelled,
               let (small, raw) = await FilmSwingMaker.shared.depth(of: photo.whole), !Task.isCancelled else { return nil }
         let near = FilmDepthWindows.stretched(raw)
         // Whether the depth carries is seen in the film's own layers; the stage shows the photo as one.

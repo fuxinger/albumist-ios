@@ -9,6 +9,10 @@
   Entscheidung 30.11.2026, `BackgroundTimeGate`). Läufe, die die App selbst startet (neue Fotos,
   Fortsetzung nach einem Fehler oder Neustart, Kurzbefehl), laufen nur, solange Albumist offen ist;
   der Sperrbildschirm zeigt sie nicht.
+- Die Erinnerungen an Reisen (A158) plant Albumist, solange es offen ist, für ein Jahr im Voraus und höchstens 30: Wer die App länger
+  als ein Jahr nicht öffnet, bekommt danach keine mehr. Eine Reise, deren Fotos inzwischen gelöscht wurden, kann noch einmal eine
+  Mitteilung auslösen, wenn Albumist seitdem nicht offen war; der Tipp sagt dann, dass die Reise nicht mehr da ist. „Nicht an diese
+  Reise erinnern“ hängt an den Tagen der Reise: Zwei Vorschläge, die sich Tage teilen, gelten dabei als eine Reise.
 - Apps können die Fotos-App öffnen, aber nicht ein bestimmtes Album darin.
 - Bei „Ausgewählte Fotos“ sieht Albumist nur diese Auswahl: Vorschläge, Reisen, Zuhause,
   Zählung und Suche entstehen nur aus diesen Fotos. Die übrigen Fotos werden beiseitegelegt,

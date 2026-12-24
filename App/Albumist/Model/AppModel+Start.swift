@@ -87,17 +87,6 @@ extension AppModel {
             rebuilding: page.rebuilding, analysing: page.analysing, interruptedPlan: interruptedPlan != nil,
             tripFacts: page.tripFacts, offering: page.offering, anniversaries: startAnniversaries(on: .now), visit: page.visit))
     }
-
-    /// The trips that began on this day a year or more ago (`TripAnniversary`), by the days of their photos.
-    func startAnniversaries(on date: Date, in zone: TimeZone = .current) -> [AlbumistID: Int] {
-        let today = LocalTime.day(LocalTime.wallClock(date, in: zone))
-        var years: [AlbumistID: Int] = [:]
-        for trip in proposals where trip.kind.area == .trips {
-            guard let days = factsByID.tripDays[trip.id] else { continue }
-            years[trip.id] = TripAnniversary.years(of: days, photos: trip.assetIDs.count, today: today)
-        }
-        return years
-    }
 }
 
 // MARK: - How the analysis stands (E30-134)

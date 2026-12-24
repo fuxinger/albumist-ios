@@ -49,6 +49,7 @@ struct PassportMomentView: View {
         .ignoresSafeArea()
         .sensoryFeedback(trigger: show.impacts) { _, _ in .impact(weight: show.country == nil ? .light : .heavy, intensity: 0.9) }
         .accessibilityAction(.escape) { show.answer(.done) }
+        .closesForArrival { show.answer(.done) }
         .environment(\.layoutDirection, .leftToRight)
         .onChange(of: show.hasWords) { _, are in if are { readsWords = true } }
     }

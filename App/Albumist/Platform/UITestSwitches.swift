@@ -101,6 +101,11 @@ extension UITestSupport {
     /// steps, screenshots and audits.
     static let asksHomeQuestion = flag("-AlbumistUITestHomeQuestion")
 
+    /// `-AlbumistUITestTripReminders`: the reminders of trips (A158) work in this UI run: the question on the start page, asked afresh at
+    /// every launch (`TripReminderStore.forgetForUITests`), and iOS gets them. Other UI runs know nothing of them: the start page would
+    /// change under their steps, screenshots and audits.
+    static let asksTripReminders = flag("-AlbumistUITestTripReminders")
+
     /// `-AlbumistUITestPassportMoment`: "Dein Reisepass ist da" may show in this UI run, from a passport nobody has seen
     /// yet at every launch (`PassportMomentStore.forgetForUITests`). Other UI runs never show it: it covers the page.
     static let showsPassportMoment = flag("-AlbumistUITestPassportMoment")
@@ -288,6 +293,7 @@ extension UITestSupport {
         FilmOfferStore.forgetForUITests()
         TravelBookSeen.forget()
         HomeQuestionStore.forgetForUITests()
+        TripReminderStore.forgetForUITests()
         PassportMomentStore.forgetForUITests()
         // A database set aside without the analysed library: whatever was fixed is gone with it.
         if rebuildsDatabase, !analysedLibrary { UserDefaults.standard.removeObject(forKey: DemoAnalysis.stampKey) }

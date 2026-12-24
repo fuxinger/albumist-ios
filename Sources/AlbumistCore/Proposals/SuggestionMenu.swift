@@ -10,7 +10,8 @@ import Foundation
 /// 2. For a trip, as in the open suggestion's "…": "Reise aufteilen oder zusammenlegen" (before
 ///    Albumist made its album) and "Keine Reise, hier bin ich öfter" (where the suggestion
 ///    offers it; it waits while the suggestions cannot change, `AppModel.canChangeHome`).
-/// 3. "Nicht jetzt", unless the suggestion is set aside already.
+/// 3. For a trip there is a reminder of: "Nicht an diese Reise erinnern", or "Wieder an diese Reise erinnern" (A158).
+/// 4. "Nicht jetzt", unless the suggestion is set aside already.
 ///
 /// Only what still makes sense: nothing while the card's album is made or its preview prepared,
 /// once it is made ("✓ Angelegt"; "Widerrufen" is on its banner), or while the list selects
@@ -29,6 +30,8 @@ public struct SuggestionMenu: Equatable, Sendable {
         case reshapeTrip
         /// "Keine Reise, hier bin ich öfter", asked first ("Keine Reise?").
         case notATrip
+        /// "Nicht an diese Reise erinnern", or "Wieder an diese Reise erinnern".
+        case reminder(TripReminderChoice)
         /// "Nicht jetzt": sets the suggestion aside; its photos and albums stay as they are.
         case notNow
 
@@ -39,6 +42,8 @@ public struct SuggestionMenu: Equatable, Sendable {
             case .adjust: "adjust"
             case .reshapeTrip: "reshapeTrip"
             case .notATrip: "notATrip"
+            case .reminder(.mute): "remindNot"
+            case .reminder(.unmute): "remindAgain"
             case .notNow: "notNow"
             }
         }
@@ -77,10 +82,12 @@ public struct SuggestionMenu: Equatable, Sendable {
         public var offersNotATrip: Bool
         /// The answer can be given now (`AppModel.canChangeHome`).
         public var canAnswerNotATrip: Bool
+        /// What a trip offers about its reminder (`AppModel.reminderChoice`); nil where there is none.
+        public var reminder: TripReminderChoice?
 
         public init(action: ProposalCardAction, made: Bool = false, working: Bool = false, waits: Bool = false,
                     selecting: Bool = false, setAside: Bool = false, canReshape: Bool = false,
-                    offersNotATrip: Bool = false, canAnswerNotATrip: Bool = true) {
+                    offersNotATrip: Bool = false, canAnswerNotATrip: Bool = true, reminder: TripReminderChoice? = nil) {
             self.action = action
             self.made = made
             self.working = working
@@ -90,6 +97,7 @@ public struct SuggestionMenu: Equatable, Sendable {
             self.canReshape = canReshape
             self.offersNotATrip = offersNotATrip
             self.canAnswerNotATrip = canAnswerNotATrip
+            self.reminder = reminder
         }
     }
 
@@ -106,6 +114,7 @@ public struct SuggestionMenu: Equatable, Sendable {
         if card.canReshape { trip.append(Entry(.reshapeTrip)) }
         if card.offersNotATrip { trip.append(Entry(.notATrip, isEnabled: card.canAnswerNotATrip)) }
         if !trip.isEmpty { sections.append(trip) }
+        if let reminder = card.reminder { sections.append([Entry(.reminder(reminder))]) }
         if !card.setAside { sections.append([Entry(.notNow)]) }
         self.sections = sections
     }
@@ -154,14 +163,14 @@ public struct SuggestionMenu: Equatable, Sendable {
     /// where the suggestion offers it. The same menu as `init(_:)` with these values.
     public init(action: ProposalCardAction, made: Bool, working: Bool, waits: Bool, selecting: Bool,
                 setAside: () -> Bool, canReshape: () -> Bool, offersNotATrip: () -> Bool,
-                canAnswerNotATrip: () -> Bool) {
+                canAnswerNotATrip: () -> Bool, reminder: () -> TripReminderChoice? = { nil }) {
         guard Self.isOffered(made: made, working: working, selecting: selecting) else {
             self.init(Card(action: action, made: made, working: working, waits: waits, selecting: selecting))
             return
         }
         let offers = offersNotATrip()
         self.init(Card(action: action, waits: waits, setAside: setAside(), canReshape: canReshape(),
-                       offersNotATrip: offers, canAnswerNotATrip: offers ? canAnswerNotATrip() : true))
+                       offersNotATrip: offers, canAnswerNotATrip: offers ? canAnswerNotATrip() : true, reminder: reminder()))
     }
 
     /// The suggestion `drawn` as the analysis has it now: the one with its id, with its photos

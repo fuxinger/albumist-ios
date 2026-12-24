@@ -38,13 +38,13 @@ struct ContrastAndAccessibilitySourceTests {
         text[..<offset].reduce(into: 1) { if $1 == "\n" { $0 += 1 } }
     }
 
-    // MARK: D-64 Filled buttons on the teal
+    // MARK: D-64 Filled buttons
 
-    /// A system filled button (`.borderedProminent`, `.glassProminent`) draws its words white. On the app's teal that
-    /// reads 2.1:1 in dark mode (A144, D-64), so each one either writes in `Theme.onAccent` (`onAccentLabel()`, as
-    /// `PrimaryButtonStyle` does), or has a fill of its own (`.tint`) with words in a colour of their own (the film's
-    /// warm white with black words). Code written on its own text: from the button (`Button`, `ShareLink`, `Link`) the
-    /// style belongs to, to the end of its modifiers.
+    /// A system filled button (`.borderedProminent`, `.glassProminent`) fills with the app's teal and draws its words white:
+    /// 2.1:1 in dark mode (A144, D-64), where the big buttons are white themselves since E30-148. So each one either has
+    /// `Theme.fill` (`.tint(Theme.fill)`) with its words in `Theme.onFill` (`onFillLabel()`), as `PrimaryButtonStyle`, or a
+    /// fill of its own with words in a colour of their own (the film's warm white with black words). Code written on its own
+    /// text: from the button (`Button`, `ShareLink`, `Link`) the style belongs to, to the end of its modifiers.
     static func filledButtonsWithoutTheirWords(in code: String) -> [Int] {
         var offenders: [Int] = []
         for match in code.matches(of: /\.buttonStyle\(\s*(\.borderedProminent|BorderedProminentButtonStyle\(\)|\.glassProminent)\s*\)/) {
@@ -56,8 +56,8 @@ struct ContrastAndAccessibilitySourceTests {
                 continue
             }
             let button = String(code[opened..<match.range.lowerBound]) + chain(at: match.range.lowerBound, in: code)
-            let ownWords = button.contains(".onAccentLabel()")
-            let ownFill = button.contains(".tint(") && button.contains(".foregroundStyle(")
+            let ownWords = button.contains(".onFillLabel()") && button.contains(".tint(Theme.fill)")
+            let ownFill = button.contains(".tint(") && !button.contains(".tint(Theme.fill)") && button.contains(".foregroundStyle(")
             if !ownWords && !ownFill { offenders.append(line(of: match.range.lowerBound, in: code)) }
         }
         return offenders
@@ -78,17 +78,21 @@ struct ContrastAndAccessibilitySourceTests {
         #expect(Self.filledButtonsWithoutTheirWords(in: before) == [4, 8])
         let after = """
         Button(action: action) {
-            Label(title, systemImage: systemImage).font(.headline).onAccentLabel()
+            Label(title, systemImage: systemImage).font(.headline).onFillLabel()
         }
         .buttonStyle(.borderedProminent)
+        .tint(Theme.fill)
         Button(action: onClose) { Text("Fertig").foregroundStyle(.black) }
             .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
             .tint(FilmStyle.warmWhite)
         """
         #expect(Self.filledButtonsWithoutTheirWords(in: after).isEmpty)
+        // Dark words on the teal, or white ones on white: one without the other.
+        #expect(Self.filledButtonsWithoutTheirWords(in: after.replacingOccurrences(of: ".tint(Theme.fill)", with: "")) == [4])
+        #expect(Self.filledButtonsWithoutTheirWords(in: after.replacingOccurrences(of: ".onFillLabel()", with: "")) == [4])
     }
 
-    /// Every filled system button of the App writes on its fill in a colour that holds: `Theme.onAccent` on the teal
+    /// Every filled system button of the App writes on its fill in a colour that holds: `Theme.onFill` on `Theme.fill`
     /// ("Fotos ansehen", "Reise abspielen", "Alle Fotos ansehen" on the map, "Teilen" of the atlas, "Neu aufbauen",
     /// "Weiter" and "Einstellungen öffnen" without photo access, the demo library's button), or its own on its own fill.
     @Test func everyFilledSystemButtonWritesInAColourThatHolds() throws {
@@ -97,19 +101,61 @@ struct ContrastAndAccessibilitySourceTests {
             let code = try Self.code(file)
             found += code.matches(of: /\.buttonStyle\(\s*\.borderedProminent\s*\)/).count
             let offenders = Self.filledButtonsWithoutTheirWords(in: code)
-            #expect(offenders.isEmpty, "\(file), lines \(offenders): white words on the teal; write them with .onAccentLabel()")
+            #expect(offenders.isEmpty, "\(file), lines \(offenders): no words of their own; .onFillLabel() with .tint(Theme.fill)")
         }
         #expect(found >= 8, "the filled buttons are not found: \(found)")
     }
 
-    /// `onAccentLabel()` is `Theme.onAccent` while the button can be tapped, and the system's own grey words when not.
-    @Test func onAccentWordsAreThePrimaryButtonsWords() throws {
+    /// `onFillLabel()` is `Theme.onFill` while the button can be tapped, and the system's own grey words when not.
+    @Test func onFillWordsAreThePrimaryButtonsWords() throws {
         let theme = try Self.code("App/Albumist/DesignSystem/Theme.swift")
-        let modifier = try Self.body(["struct OnAccentLabel", "func body("], in: theme)
-        #expect(modifier.contains(/if\s+isEnabled\s*\{\s*content\.foregroundStyle\(Theme\.onAccent\)\s*\}\s*else\s*\{\s*content\s*\}/),
+        let modifier = try Self.body(["struct OnFillLabel", "func body("], in: theme)
+        #expect(modifier.contains(/if\s+isEnabled\s*\{\s*content\.foregroundStyle\(Theme\.onFill\)\s*\}\s*else\s*\{\s*content\s*\}/),
                 "\(modifier)")
         let primary = try Self.body(["private struct PrimaryButtonBody", "var body: some View"], in: theme)
-        #expect(primary.contains(".foregroundStyle(isEnabled ? Theme.onAccent :"), "\(primary)")
+        #expect(primary.contains(".foregroundStyle(isEnabled ? Theme.onFill :"), "\(primary)")
+        #expect(primary.contains(".background(isEnabled ? Theme.fill :"), "\(primary)")
+    }
+
+    /// The big buttons and the chosen filter are white in dark mode (E30-148, Fuchs 24.12.2026: „Muss das unbedingt so Türkises
+    /// sein?“), the accent in light mode; what is written on them reads 4.5:1 and more in each.
+    @Test func theBigButtonsAreWhiteInDarkMode() throws {
+        let theme = try Self.code("App/Albumist/DesignSystem/Theme.swift")
+        let fill = try #require(theme.firstMatch(of: /static let fill = Color\(uiColor: UIColor \{ traits in([\s\S]*?)\n    \}\)/)).output.1
+        #expect(fill.contains("guard traits.userInterfaceStyle == .dark else { return (UIColor(named:"), "\(fill)")
+        let night = try #require(fill.firstMatch(of: /\.high \? \.white : UIColor\(red: ([\d.]+), green: ([\d.]+), blue: ([\d.]+)/))
+        let white = SRGB(red: Double(night.output.1)!, green: Double(night.output.2)!, blue: Double(night.output.3)!)
+        #expect(Contrast.ratio(white, ThemeColors.groundDark) > 15 && min(white.red, white.green, white.blue) > 0.9, "\(white)")
+        let words = try #require(theme.firstMatch(of: /static let onFill = Color\(uiColor: UIColor \{ traits in([\s\S]*?)\n    \}\)/)).output.1
+        #expect(words.contains("else { return .white }") && words.contains(".high ? .black : UIColor(ThemeColors.groundDark)"), "\(words)")
+        #expect(Contrast.ratio(SRGB(red: 1, green: 1, blue: 1), ThemeColors.accentLight) >= 4.5)
+        for (file, chosen) in [("App/Albumist/Views/LibraryView.swift", "b == bucket"), ("App/Albumist/Map/Earth/EarthTripSheet.swift", "isOn")] {
+            let code = try Self.code(file)
+            #expect(code.contains(".background(\(chosen) ? Theme.fill :") && code.contains(".foregroundStyle(\(chosen) ? Theme.onFill :"), "\(file)")
+        }
+        // The buttons on cards: the same colour on a wash of itself, 11 % by day and 14 % at night.
+        let card = try Self.code("App/Albumist/DesignSystem/CardActionButtonStyle.swift")
+        #expect(!card.contains("Theme.accent") && card.contains("isEnabled ? Theme.fill : Theme.noteText") && card.contains("? 0.14 : 0.11"))
+        for (words, share, ground) in [(white, 0.14, ThemeColors.cardDark), (white, 0.14, ThemeColors.sheetCardDark),
+                                       (ThemeColors.accentLight, 0.11, SRGB(red: 1, green: 1, blue: 1))] {
+            #expect(Contrast.ratio(words, Contrast.over(words, opacity: share, on: ground)) >= 4.5, "\(ground)")
+        }
+    }
+
+    /// Every list and form stands on the app's own ground (`onPageGround()`): the system's is black in dark mode (E30-148).
+    @Test func everyListStandsOnThePagesGround() throws {
+        var found = 0
+        for file in Self.appFiles {
+            let lines = try Self.code(file).split(separator: "\n", omittingEmptySubsequences: false)
+            for (index, line) in lines.enumerated() {
+                guard let opened = line.firstMatch(of: /^(\s*)(return )?(List|Form)\s*[{(]/) else { continue }
+                found += 1
+                let end = lines[index...].firstIndex { $0 == "\(opened.output.1)}" }
+                let next = end.flatMap { lines.indices.contains($0 + 1) ? lines[$0 + 1] : nil } ?? ""
+                #expect(next.trimmingCharacters(in: .whitespaces) == ".onPageGround()", "\(file), line \(index + 1): \(next)")
+            }
+        }
+        #expect(found >= 20, "\(found)")
     }
 
     /// Text on a solid teal of its own (`.background(Theme.accent, …)`, no wash of it) is in `Theme.onAccent`, never

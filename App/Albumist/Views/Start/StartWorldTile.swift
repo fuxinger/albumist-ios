@@ -43,6 +43,7 @@ struct StartWorldTile: View {
                 .padding(Theme.Spacing.l)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+                .overlay { CardEdge(shape: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)) }
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("startPage.world.empty")
             } else {
@@ -215,6 +216,8 @@ private struct WorldTile<Picture: View>: View {
                 if isStrong {
                     shape.strokeBorder(Color.primary, lineWidth: 1.5)
                         .allowsHitTesting(false)
+                } else {
+                    CardEdge(shape: shape)
                 }
             }
         }

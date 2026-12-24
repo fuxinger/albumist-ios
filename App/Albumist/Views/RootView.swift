@@ -19,9 +19,10 @@ struct RootView: View {
             } actions: {
                 // A damaged database is no dead end: Albumist's own data can always be rebuilt
                 // from the library. Photos, albums and the purchase are not affected.
-                // Its words in `Theme.onAccent`: the system's white read 2.1:1 on the teal of dark mode (A144, D-64).
-                Button { Task { await model.rebuildAfterFailure() } } label: { Text("Neu aufbauen").onAccentLabel() }
+                // Its words in `Theme.onFill`: the system's white read 2.1:1 on the teal of dark mode (A144, D-64).
+                Button { Task { await model.rebuildAfterFailure() } } label: { Text("Neu aufbauen").onFillLabel() }
                     .buttonStyle(.borderedProminent)
+                    .tint(Theme.fill)
                 if AppModel.safetyBackupDate() != nil {
                     Text("Albumist beginnt dann neu und holt deine Entscheidungen aus der Sicherung zurück. Deine Fotos, Alben und dein Kauf bleiben, wie sie sind.")
                         .font(.footnote).foregroundStyle(.noteText)
@@ -60,9 +61,10 @@ struct NoPhotoAccessView: View {
                 // As big as a main button, with what comes after it (usability review U-14: a
                 // small "Weiter" left unclear what it does).
                 Button { Task { await model.requestAccess() } } label: {
-                    Text("Weiter").onAccentLabel().frame(maxWidth: .infinity)
+                    Text("Weiter").onFillLabel().frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Theme.fill)
                 .controlSize(.large)
                 .accessibilityIdentifier("access.continue")
                 Text("Danach fragt iOS, ob Albumist deine Fotos lesen darf.")
@@ -73,9 +75,10 @@ struct NoPhotoAccessView: View {
                 Button {
                     if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
                 } label: {
-                    Text("Einstellungen öffnen").onAccentLabel().frame(maxWidth: .infinity)
+                    Text("Einstellungen öffnen").onFillLabel().frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Theme.fill)
                 .controlSize(.large)
                 .accessibilityIdentifier("access.settings")
                 PhotoAccessSettingsPicture()
@@ -201,6 +204,13 @@ struct MainTabs: View {
                 suggestionsNavigator.push(.route(target))
             }
             model.route = nil
+        }
+        // What lies over the tabs closes first (Z483); a trip's reminder whose trip is gone leads to the page "Reisen" itself.
+        .opensArrivals {
+            if tab != .suggestions { QuickCreateMomentSources.shared.tabChosenInCode() }
+            if tab == .search { search.leftInCode() }
+            tab = .suggestions
+            suggestionsNavigator.path = []
         }
         // Each message brings its own title (design review W15), e.g. "Das hat nicht geklappt".
         .alert(model.message?.title ?? "", isPresented: Binding(get: { model.message != nil }, set: { if !$0 { model.message = nil } }),

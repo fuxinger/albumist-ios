@@ -199,10 +199,12 @@ def api_entries(tree):
 
 
 def mac_reads(head):
-    """The files outside the app and the tests that a test of the macOS job reads at `head` (ui_groups.core_reads; its
-    readers are about 30 files, about 340 KB, fetched on demand in this job's checkout without file contents)."""
+    """The files outside the app and the tests that a test of the macOS job reads at `head` (ui_groups.core_reads). It looks
+    into every test file, and this job's checkout has no file contents: they are fetched together first (Z548)."""
     import ui_groups  # pylint: disable=import-outside-toplevel
-    return ui_groups.core_reads(ui_groups.GitTree(head, cwd=os.getcwd()))
+    tree = ui_groups.GitTree(head, cwd=os.getcwd())
+    tree.prefetch(path for path in tree.files() if ui_groups.is_core_test(path) and path.endswith(".swift"))
+    return ui_groups.core_reads(tree)
 
 
 def documentation_difference(tree, head):

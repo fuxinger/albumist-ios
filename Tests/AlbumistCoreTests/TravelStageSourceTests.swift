@@ -15,7 +15,7 @@ struct TravelStageSourceTests {
     static func body(_ path: [String], _ file: String) throws -> String { try #require(AppSource.body(of: path, in: try code(file)), "\(path)") }
 
     /// The photos come only from the trip's own cover candidates, without a hidden one, only sharp ones on this iPhone (`CoverLoader`), and
-    /// the ground without one is the covers' calm one, never black.
+    /// the ground without one is a calm one, never black, with no sign behind the words.
     @Test func thePhotoIsOneOfTheTripsCovers() throws {
         let sections = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartSections.swift"))
         let made = try #require(AppSource.body(of: "private func stageView(", in: sections))
@@ -30,7 +30,8 @@ struct TravelStageSourceTests {
         #expect(forget.contains("guard wanted.hidesPreview || photos.contains(where: { !wanted.candidates.contains($0.id) }) else { return }"), "\(forget)")
         #expect(load.contains("CoverLoader.retryDelays"), "Photos that did not answer are not asked again: \(load)")
         let photo = try Self.body(["struct TravelStagePhotoView", "var body: some View"], "TravelStagePhotoView")
-        #expect(photo.contains("HiddenCoverPreview()") && photo.contains("CoverPlaceholder(") && !photo.contains("Color.black"), "\(photo)")
+        #expect(photo.contains("HiddenCoverPreview()") && photo.contains("TravelStageGround(of: stage,") && !photo.contains("Color.black"), "\(photo)")
+        #expect(photo.filter { !$0.isWhitespace }.contains("}elseifisLow{CoverPlaceholder("), "the sign only where no words stand on it: \(photo)")
         #expect(photo.contains("if let title = stage.title, !hidesPreview {"), "\(photo)")
     }
 

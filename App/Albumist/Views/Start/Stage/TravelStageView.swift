@@ -292,7 +292,8 @@ private struct TravelStageButton: View {
 
     var body: some View {
         Button(action: action) {
-            Label { Text("Film abspielen") } icon: { FilmPlayGlyph(locked: locked) }
+            // The lock stands out over the play sign: with a little room it does not touch the words.
+            Label { Text("Film abspielen").padding(.leading, locked ? 4 : 0) } icon: { FilmPlayGlyph(locked: locked) }
                 .font(.headline)
                 .foregroundStyle(Color.black)
                 .padding(.horizontal, 21)

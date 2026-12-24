@@ -66,7 +66,7 @@ class Box(unittest.TestCase):
         with open(os.path.join(ROOT, ".github", "workflows", "mac-proof.yml"), encoding="utf-8") as f:
             jobs = yaml.safe_load(f)["jobs"]
         job = jobs["keychain"]
-        self.assertEqual(job["if"], "${{ inputs.mode == 'keychain' }}")
+        self.assertEqual(job["if"], "${{ !cancelled() && inputs.mode == 'keychain' }}")
         self.assertNotIn("permissions", job)
         self.assertNotIn("CODE_SIGNING_ALLOWED=NO", json.dumps(job))
         self.assertIn("inputs.mode != 'keychain'", jobs["proof"]["if"])

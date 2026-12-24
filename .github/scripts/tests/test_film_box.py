@@ -137,7 +137,7 @@ class FilmBoxTests(unittest.TestCase):
     def test_the_recording_leaves_the_mac_only_encrypted_and_without_apples_values(self):
         import yaml
         job = yaml.safe_load(read(".github/workflows/mac-proof.yml"))["jobs"]["film-box"]
-        self.assertEqual(job["if"], "${{ inputs.mode == 'filmbox' }}")
+        self.assertEqual(job["if"], "${{ !cancelled() && inputs.mode == 'filmbox' }}")
         self.assertNotIn("permissions", job)
         steps = {step.get("name", ""): step for step in job["steps"]}
         seal = steps["Encrypt the recording and the marks"]["run"]

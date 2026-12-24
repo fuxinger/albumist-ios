@@ -29,6 +29,7 @@ private struct TravelStageScroll: ViewModifier {
     private struct Room: Equatable {
         var screen: CGSize
         var bar: Double
+        var foot: Double
     }
 
     func body(content: Content) -> some View {
@@ -43,11 +44,13 @@ private struct TravelStageScroll: ViewModifier {
                 let bars = proxy.safeAreaInsets
                 return GeometryCycleWatch.noteTransform("TravelStageScroll.room", Room(
                     screen: CGSize(width: proxy.size.width + bars.leading + bars.trailing, height: proxy.size.height + bars.top + bars.bottom),
-                    bar: bars.top))
+                    bar: bars.top, foot: bars.bottom))
             } action: { room in
                 GeometryCycleWatch.note("TravelStageScroll.room", room)
                 if stage.screen != room.screen { stage.screen = room.screen }
                 if stage.bar != room.bar, room.bar > 0 { stage.bar = room.bar }
+                // Without the tab bar the film is on its way: the page keeps its length.
+                if stage.foot != room.foot, !flight.hidesBars { stage.foot = room.foot }
             }
             .onAppear {
                 flight.toTop = { [stage] in
@@ -110,10 +113,12 @@ struct TravelStageSheet: ViewModifier {
         let round = isOn ? TravelStage.overlap : 0, shape = UnevenRoundedRectangle(topLeadingRadius: round, topTrailingRadius: round, style: .continuous)
         let top = stage.height(largest: false) - TravelStage.overlap, isDark = scheme == .dark
         content
-            .frame(maxWidth: .infinity, minHeight: isOn ? max(stage.screen.height - top, 0) : nil, alignment: .topLeading)
+            // Down to the tab bar, so a page with little on it does not scroll; its ground goes on under the bar.
+            .frame(maxWidth: .infinity, minHeight: isOn ? max(stage.screen.height - top - stage.foot, 0) : nil, alignment: .topLeading)
             .background {
                 if isOn {
                     shape.fill(Theme.background)
+                        .padding(.bottom, -stage.foot)
                         .shadow(color: .black.opacity(isDark ? 0.53 : 0.2), radius: 15, y: -8)
                         .overlay {
                             // On a dark photo the dark sheet needs an edge.

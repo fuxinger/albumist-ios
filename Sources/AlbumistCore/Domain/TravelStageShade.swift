@@ -85,7 +85,8 @@ public struct TravelStageShade: Hashable, Sendable {
     static let least = 0.45
     static let darkest = 0.96
 
-    public init(_ look: Look, words: Words, increased: Bool) {
+    /// `light`: the photo shows its own light (HDR, `PhotoLight`, A194), so what is light in it may be that much brighter than in `look`.
+    public init(_ look: Look, words: Words, increased: Bool, light: PhotoLight = .standard) {
         let words = words.isSound ? words : Self.usual(words)
         let block = Area(x: 0...1, y: (words.top / words.height)...1)
         tint = Self.dark(look.points(in: block).map(\.color))
@@ -100,7 +101,7 @@ public struct TravelStageShade: Hashable, Sendable {
             for point in look.points(in: area) {
                 let there = Self.opacity(at: point.y * words.height, words)
                 guard there > 0.01 else { continue }
-                strength = max(strength, Self.needed(over: point.color, tint: tint, contrast: contrast) / there)
+                strength = max(strength, Self.needed(over: Self.lit(point.color, light), tint: tint, contrast: contrast) / there)
             }
         }
         let from = words.top - Self.rise
@@ -116,9 +117,17 @@ public struct TravelStageShade: Hashable, Sendable {
         // How much of a veil each of the two needs: white signs 3:1, black ones 4.5:1 (a thin black sign is lost sooner).
         let black = Self.mix(from: high, to: 0) { 1.05 / ($0 + 0.05) >= 3 }
         let white = Self.mix(from: low, to: 1) { ($0 + 0.05) / 0.05 >= 4.5 }
+        // Never other signs because the photo's light came.
         hasDarkSigns = black > white + 0.05
         // White signs always have a little veil: the clock reads calmly on a sky with clouds too.
-        veil = hasDarkSigns ? white : max(black, 0.2)
+        veil = hasDarkSigns ? white : max(black, Self.mix(from: high * light.headroom, to: 0) { 1.05 / ($0 + 0.05) >= 3 }, 0.2)
+    }
+
+    /// The colour as bright as it may be in this light, on the same scale: more than 1 is brighter than white.
+    static func lit(_ color: SIMD3<Double>, _ light: PhotoLight) -> SIMD3<Double> {
+        guard light != .standard else { return color }
+        func brighter(_ value: Double) -> Double { Contrast.encoded(Contrast.linear(min(max(value, 0), 1)) * light.headroom) }
+        return SIMD3(brighter(color.x), brighter(color.y), brighter(color.z))
     }
 
     /// How much of the shade lies at `y` (points from the stage's upper edge) before its strength is worked out.
@@ -176,7 +185,8 @@ public struct TravelStageShade: Hashable, Sendable {
 
     static func luminance(_ color: SIMD3<Double>) -> Double {
         func linear(_ value: Double) -> Double {
-            let value = min(max(value, 0), 1)
+            // Brighter than white counts as what it is (`lit`).
+            let value = max(value, 0)
             return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
         }
         return 0.2126 * linear(color.x) + 0.7152 * linear(color.y) + 0.0722 * linear(color.z)

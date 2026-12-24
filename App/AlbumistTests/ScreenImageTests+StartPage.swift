@@ -24,7 +24,8 @@ extension ScreenImageTests {
         /// What only this state shows, as `Screen.expected`.
         var expected: [String] {
             switch self {
-            case .oneTrip: [ScreenFixture.trips[2].title]
+            // The year stands in the line over the name (A204).
+            case .oneTrip: [ScreenFixture.trips[2].city]
             case .film: ["startPage.hero.play"]
             case .albums, .noTrips: ["startPage.starterSet", "starterSet.create"]
             case .analysis: ["analysis.progress", "analysis.pause"]
@@ -109,6 +110,10 @@ extension ScreenImageTests {
         for state in StartState.allCases {
             let name = "start-\(state.rawValue)"
             let model = state.model()
+            // One state with a photo on the stage, the others without.
+            if state == .film, let trip = model.proposals.first, let photo = model.proposalCoverIDs(for: trip).first {
+                Self.keepStagePhoto(photo, width: variant.width)
+            }
             let shown = try await ScreenRendering.render(state.view(), variant, model: model, expecting: state.expected)
             ScreenRendering.emit("screen-\(name)-\(variant.name)", shown)
             if state.startsWithATrip { checkTripButtonInReach(name, shown) }

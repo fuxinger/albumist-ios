@@ -5,6 +5,10 @@ import AlbumistTestSupport
 
 /// The long press of photos (`LongPressSourceTests`).
 extension LongPressSourceTests {
+    /// The lifted photo's own light over it, in the same box (A194).
+    private static let light = ".overlay{BrightCopy(id:id,ordinary:lift.image,size:lift.size,place:.lifted){brightin"
+        + "Image(uiImage:bright).resizable().accessibilityIgnoresInvertColors().scaledToFill()}}"
+
     /// A page whose photos are not the shared grid's: where its cell is (a declaration path in
     /// `path`), the long press it adds, the side its photos are shown at, and its photo's name.
     struct GridOfItsOwn {
@@ -132,7 +136,8 @@ extension LongPressSourceTests {
         let body = Self.squeezed(try Self.body(["struct PhotoPreview", "var body: some View"], in: Self.photoMenu))
         // The photo keeps its colours with Smart Invert (A144, D-66, `ContrastAndAccessibilitySourceTests`).
         #expect(body.contains("{ifletlift=sharp??fromMemory{Image(uiImage:lift.image).resizable().accessibilityIgnoresInvertColors().scaledToFill()"
-                              + ".frame(width:lift.size.width,height:lift.size.height).clipped().accessibilityHidden(true)"
+                              + ".frame(width:lift.size.width,height:lift.size.height)" + Self.light
+                              + ".clipped().accessibilityHidden(true)"
                               + ".task{awaitsharpen()}}else{AssetThumbnail(id:id,side:side)"), "\(body)")
         #expect(body.contains(".frame(width:cellSquare,height:cellSquare)"), "gone from memory: a square of its cell: \(body)")
         let square = Self.squeezed(try Self.body(["struct PhotoPreview", "private var cellSquare"], in: Self.photoMenu))

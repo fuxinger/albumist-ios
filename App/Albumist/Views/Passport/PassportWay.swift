@@ -34,8 +34,17 @@ final class PassportWay {
         self.place = place
         guard !isOpen else { return }
         lying = place
-        if !isFlying, done == nil { fly(turner) }
+        guard !isFlying, done == nil else { return }
+        isFlying = true
+        Task {
+            await drawn()
+            if !isOpen, done == nil { fly(turner) }
+        }
     }
+
+    /// The book is drawn on the table, or on its place with its cover on: the first picture of all its pages takes a while, and a motion
+    /// begun before would be half over when it is seen (Mac runs 51497090570, 51505465372: 427 and 389 ms).
+    private func drawn() async { try? await Task.sleep(for: .milliseconds(50)) }
 
     private func fly(_ turner: PassportTurner) {
         isFlying = true
@@ -59,8 +68,7 @@ final class PassportWay {
         lying = place
         turner.lid = -180
         isOpen = false
-        // Once drawn with its cover on, it can close.
-        try? await Task.sleep(for: .milliseconds(34))
+        await drawn()
         fly(turner)
         try? await Task.sleep(for: .seconds(2.5))
         arrive(turner)
@@ -120,7 +128,8 @@ struct PassportFlight: ViewModifier {
             guard let lying else { return (ProjectionTransform(), 0) }
             let pass = still.opening.pass(part, cover: cover, place: lying.cover), view = lying.view
             let corners = pass.corners(of: view, holding: lying.cover).moved(byX: -view.x, y: -view.y)
-            return (ProjectionTransform(corners, from: CGSize(width: view.width, height: view.height)), pass.book)
+            // Never nothing: SwiftUI would draw the book only on its way, and the first picture of all its pages took the first half of it.
+            return (ProjectionTransform(corners, from: CGSize(width: view.width, height: view.height)), max(0.01, pass.book))
         }
     }
 }

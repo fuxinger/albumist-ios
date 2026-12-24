@@ -48,7 +48,7 @@ final class TileGlobeStore {
         var next: Kept?
     }
 
-    /// What the tile shows; nil until the first picture is there: the table's own globe is white and empty.
+    /// What the tile shows; nil until the first picture is there: only the sea is seen.
     private(set) var shown: Shown?
     /// The new trip's globe, while the tile still shows the one before.
     private(set) var next: Shown?
@@ -77,7 +77,7 @@ final class TileGlobeStore {
             switch await Self.drawn(order) {
             case .success(let picture): (new.picture, isNew) = (picture, true)
             case .failure(let error):
-                // The table's white globe stays. A drawing that was only broken off is no problem.
+                // The sea alone stays. A drawing that was only broken off is no problem.
                 if !Task.isCancelled { EarthDiagnostics.store(tileProblem: error.message) }
                 return
             }
@@ -131,7 +131,7 @@ final class TileGlobeStore {
         for isDark in [false, true] { try? FileManager.default.removeItem(at: Self.file(isDark: isDark)) }
     }
 
-    /// `isNew`: just drawn, so it comes softly also over the table's white globe.
+    /// `isNew`: just drawn, so it comes softly also over the empty sea.
     private func show(_ file: File, isNew: Bool) {
         guard let now = Self.shown(file.shown) else { return }
         // It may stand there already.

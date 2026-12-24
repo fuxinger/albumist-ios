@@ -25,6 +25,8 @@ struct EarthScreen: View {
     @State private var earth: EarthModel
     @State private var cards: [PassportTrip] = []
     @State private var isLoaded = false
+    /// It lies on its tile again and is about to go (`Navigator.leave`).
+    @State private var showsTabBar = false
     @State private var footHeight: CGFloat = 0
     @State private var map: MapRequest?
     /// „Alle Länder als Liste“ of Apple's map: the passport opens once the map is gone.
@@ -99,11 +101,11 @@ struct EarthScreen: View {
             .animation(.easeOut(duration: 0.18), value: earth.tapped)
             .onChange(of: Room(size: size, top: insets.top, bottom: insets.bottom, foot: footHeight), initial: true) { _, room in room.lay(earth) }
         }
-        .navigationTitle(earth.opening == nil ? Text("Weltkugel") : Text(verbatim: ""))
+        .navigationTitle("Weltkugel")
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbarVisibility(showsTabBar ? .automatic : .hidden, for: .tabBar)
         .toolbar { bar }
         .accessibilityAction(.escape) { if earth.telling != nil { earth.skip() } else { close() } }
         .filmGate(films) { film = $0 }
@@ -128,10 +130,9 @@ struct EarthScreen: View {
         .onAppear(perform: appeared)
         .onChange(of: film != nil || map != nil) { _, isCovered in earth.isCovered = isCovered }
         .task {
-            // A picture that never comes keeps no one waiting.
             guard earth.opening != nil else { return }
             try? await Task.sleep(for: .seconds(3))
-            if !Task.isCancelled { earth.arrive() }
+            if !Task.isCancelled { earth.stopWaiting() }
         }
         .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
         .task(id: Moment(count: model.travelCount, map: model.travel.map.map(ObjectIdentifier.init))) { await load() }
@@ -211,6 +212,7 @@ struct EarthScreen: View {
                     .accessibilityIdentifier("world.close")
             }
         }
+        if earth.opening != nil { ToolbarItem(placement: .principal) { TileOpeningBar() } }
         // With "Orte online genauer bestimmen" off there is no map of Apple's (`show`).
         if !earth.content.isEmpty, earth.telling == nil, earth.opening == nil, model.settings.privacy.allowOnlineGeocoding {
             ToolbarItem(placement: .topBarTrailing) {
@@ -334,11 +336,11 @@ extension EarthScreen {
     private func close() {
         guard let still, let place = still.earth, still.isCurrent, !reduceMotion, earth.isOpen, earth.opening == nil, earth.problem == nil,
               let navigator else { return dismiss() }
-        let mark = navigator.mark, leave: @MainActor () -> Void = { navigator.still { $0.pop(ifStill: mark) } }
-        earth.goBack(still.opening, to: place, done: leave)
+        let mark = navigator.mark
+        earth.goBack(still.opening, to: place) { Task { await navigator.leave(ifStill: mark) { showsTabBar = true } } }
         Task {
             try? await Task.sleep(for: .seconds(2))
-            leave()
+            await navigator.leave(ifStill: mark) { showsTabBar = true }
         }
     }
 

@@ -14,7 +14,12 @@ struct TravelStageTests {
             TravelStage.height(screen: screen, photo: width * 499.5 / 400, largest: largest)
         }
         #expect(height(402, 874) == 502 && height(375, 667) == 412)
-        #expect(height(402, 874, largest: true) == 300 && height(375, 667, largest: true) == 200)
+        // At the largest text 555 points of words, button and tab bar stand under it, on every iPhone that has them.
+        for (width, screen) in [(375.0, 667.0), (375, 812), (390, 844), (402, 874), (440, 956)] {
+            let made = height(width, screen, largest: true)
+            #expect(made >= 112 && made <= 300 && screen - made >= 555, "\(screen): \(made)")
+        }
+        #expect(height(402, 874, largest: true) == 300 && height(375, 667, largest: true) == 112)
         // iPhone 17e, 16, Air, 18 Pro Max.
         for (width, screen) in [(390.0, 844.0), (393, 852), (420, 912), (440, 956), (375, 812), (430, 932)] {
             let made = height(width, screen)
@@ -65,10 +70,11 @@ struct TravelStageTests {
     }
 
     /// The worst contrast white words have in their two areas, under the shade as it is drawn.
-    static func worst(_ shade: TravelStageShade, _ look: TravelStageShade.Look, _ words: TravelStageShade.Words) -> (line: Double, name: Double) {
+    static func worst(_ shade: TravelStageShade, _ look: TravelStageShade.Look, _ words: TravelStageShade.Words,
+                      _ light: PhotoLight = .standard) -> (line: Double, name: Double) {
         func least(_ from: Double, _ to: Double, _ end: Double) -> Double {
             look.points(in: .init(x: 20 / words.width...end / words.width, y: from / words.height...to / words.height))
-                .map { shade.contrast(over: $0.color, at: $0.y) }.min() ?? 0
+                .map { shade.contrast(over: TravelStageShade.lit($0.color, light), at: $0.y) }.min() ?? 0
         }
         return (least(words.top, words.lineFoot, words.lineEnd), least(words.lineFoot, words.nameFoot, words.nameEnd))
     }
@@ -93,6 +99,43 @@ struct TravelStageTests {
                 #expect(reads.line >= 4.5 && reads.name >= 3, "\(photo.name), \(words.width): \(reads)")
                 #expect(clear.line >= 7 && clear.name >= 4.5, "\(photo.name), \(words.width): \(clear)")
                 #expect(zip(plain.stops, more.stops).allSatisfy { $0.opacity <= $1.opacity + 1e-9 })
+            }
+        }
+    }
+
+    /// HDR (A194): the photo's light may be twice as bright as white, and the words read on it as before.
+    @Test("The words read on a photo in its own light too, and nothing changes where it has none")
+    func readsInItsLight() throws {
+        let light = PhotoLight.most(at: .underWords)
+        for photo in Self.photos {
+            let look = try Self.look(photo.color)
+            for words in [Self.pro, Self.small] {
+                let plain = TravelStageShade(look, words: words, increased: false), lit = TravelStageShade(look, words: words, increased: false, light: light)
+                let reads = Self.worst(lit, look, words, light)
+                #expect(reads.line >= 4.5 && reads.name >= 3, "\(photo.name), \(words.width): \(reads)")
+                #expect(plain == TravelStageShade(look, words: words, increased: false, light: .standard) && lit.tint == plain.tint)
+                #expect(lit.hasDarkSigns == plain.hasDarkSigns && lit.veil >= plain.veil, "\(photo.name): the clock changes its colour")
+                #expect(zip(plain.stops, lit.stops).allSatisfy { $0.opacity <= $1.opacity + 1e-9 && $1.opacity <= 0.96 })
+            }
+        }
+        let snow = try Self.look { _, _ in SIMD3(repeating: 1) }
+        #expect(Self.worst(TravelStageShade(snow, words: Self.pro, increased: false), snow, Self.pro, light).line < 4.5, "the ordinary shade would not do")
+    }
+
+    /// A stage without a photo is no grey fog: its own ground needs little more than the least shade, and the words read on it, also over the
+    /// colours of a pale preview.
+    @Test("The ground without a photo is deep enough for white words, and never black")
+    func theGroundWithoutAPhoto() throws {
+        let pale = [SIMD3(0.95, 0.93, 0.88), SIMD3(0.9, 0.95, 1), SIMD3(0.98, 0.9, 0.8), SIMD3<Double>(repeating: 1)]
+        for (preview, isDark) in [([], false), ([], true), (pale, false), ([SIMD3(repeating: .nan)], true)] as [([SIMD3<Double>], Bool)] {
+            let ground = TravelStageGround(preview: preview, isDark: isDark), look = try #require(ground.look)
+            #expect(ground.corners.count == 4 && (preview == pale) == (ground.corners == pale) && ground.corners.allSatisfy { $0.max() > 0.15 })
+            for words in [Self.pro, Self.small] {
+                for increased in [false, true] {
+                    let shade = TravelStageShade(look, words: words, increased: increased), reads = Self.worst(shade, look, words)
+                    #expect(reads.line >= (increased ? 7 : 4.5) && reads.name >= (increased ? 4.5 : 3), "\(preview.count) \(isDark) \(words.width): \(reads)")
+                    if preview.isEmpty, !increased { #expect(shade.stops.allSatisfy { $0.opacity < 0.62 }, "\(isDark): \(shade.stops.map(\.opacity))") }
+                }
             }
         }
     }

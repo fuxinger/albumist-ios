@@ -5,7 +5,8 @@ import AlbumistMap
 
 /// The globe on its tile (A197, E30-145): the drawn earth (`TileGlobeStore`) in the light of the table, and over it the way from home to the
 /// newest trip, that trip's photo on a needle and golden points for the trips before (`TileGlobe`). It stands still, but for one turn to a
-/// new trip once it is in sight. Until the earth is drawn the table's own white globe is seen.
+/// new trip once it is in sight. Until the earth is drawn there is only its sea: the drawn table's own globe is white by day and by night a
+/// lamp so bright that the earth coming over it looked like a light going out.
 struct StartGlobe: View {
     /// The one count's trips.
     var count: TravelCount
@@ -45,6 +46,7 @@ struct StartGlobe: View {
         let middle = CGPoint(x: place.middle.x * scale, y: place.middle.y * scale), radius = place.radius * scale
         ZStack(alignment: .topLeading) {
             if isDark { Self.glow(radius: radius, scale: scale).position(middle) }
+            TileEarth(image: nil, radius: radius, scale: scale).position(middle)
             if let turn = store.turning, let shown = store.shown, let next = store.next, next.order.isDark == isDark {
                 TileTurning(turn: turn, before: shown, next: next, isWide: isWide, scale: scale, cover: cover)
             } else if let shown = store.shown, shown.order.isDark == isDark {
@@ -57,6 +59,13 @@ struct StartGlobe: View {
         }
         .task(id: wanted) { await draw(wanted) }
         .onScrollVisibilityChange(threshold: 0.6) { isInSight = $0 }
+        .task(id: opensSoon) {
+            guard opensSoon, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+            // Not while the page only scrolls by.
+            try? await Task.sleep(for: .milliseconds(500))
+            if !Task.isCancelled { EarthAhead.shared.prepare() }
+        }
+        .onChange(of: model.isOnScreen) { _, isOnScreen in if !isOnScreen { EarthAhead.shared.letGo() } }
         .task(id: turnsNow) {
             guard turnsNow else { return }
             // A moment to see where it stands.
@@ -66,10 +75,14 @@ struct StartGlobe: View {
         }
     }
 
-    /// A new trip's globe waits, and the tile is what one looks at: on the page in front, in the app in front.
-    private var turnsNow: Bool {
-        store.next != nil && isInSight && model.isOnScreen && (navigator.map { $0.showing && $0.path.isEmpty } ?? true)
-    }
+    /// The tile is what one looks at: on the page in front, in the app in front.
+    private var isSeen: Bool { isInSight && model.isOnScreen && (navigator.map { $0.showing && $0.path.isEmpty } ?? true) }
+
+    /// A new trip's globe waits.
+    private var turnsNow: Bool { store.next != nil && isSeen }
+
+    /// A tap would open the globe out of the tile: what it is drawn with is made ready (`EarthAhead`).
+    private var opensSoon: Bool { store.shown != nil && store.next == nil && isSeen && !reduceMotion }
 
     private var wanted: Wanted {
         let trips = count.trips.suffix(Self.mostTrips).map(\.id.rawValue)
@@ -138,15 +151,23 @@ private struct TileTurning: View {
 
 /// The drawn earth, by day under the light of the drawn table (the shadows of the leaves), by night with a warm gleam.
 private struct TileEarth: View {
-    var image: UIImage
+    /// nil: only the sea.
+    var image: UIImage?
     var radius: Double
     var scale: Double
     @Environment(\.colorScheme) private var scheme
 
+    /// As the sea in the drawn earth.
+    private static let sea = PassportStyle.adaptive(0xB9D3E8, 0x2D486C)
+
     var body: some View {
-        let isDark = scheme == .dark, side = image.size.width, warm = Color(red: 1, green: isDark ? 0.89 : 0.96, blue: isDark ? 0.72 : 0.88)
+        let isDark = scheme == .dark, warm = Color(red: 1, green: isDark ? 0.89 : 0.96, blue: isDark ? 0.72 : 0.88)
         ZStack {
-            Image(uiImage: image).resizable().accessibilityIgnoresInvertColors().frame(width: side, height: side)
+            if let image {
+                Image(uiImage: image).resizable().accessibilityIgnoresInvertColors().frame(width: image.size.width, height: image.size.width)
+            } else {
+                Self.sea.accessibilityIgnoresInvertColors()
+            }
             if !isDark { Image("TableGlobeLight").resizable().frame(width: radius * 2, height: radius * 2).blendMode(.multiply) }
             RadialGradient(colors: [warm.opacity(isDark ? 0.18 : 0.25), warm.opacity(0)], center: UnitPoint(x: 0.34, y: isDark ? 0.24 : 0.22),
                            startRadius: 0, endRadius: radius * (isDark ? 0.886 : 0.776))

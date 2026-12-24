@@ -18,7 +18,9 @@ struct TravelHeroVeil: View {
         GeometryReader { proxy in
             let top = proxy.size.height > 0 && wordsHeight > 0 ? Double(1 - (wordsHeight - padding) / proxy.size.height) : 0.5
             let stops = TravelHero.veil(wordsTop: top, stronger: contrast == .increased)
-            LinearGradient(stops: stops.map { Gradient.Stop(color: .black.opacity($0.opacity), location: CGFloat($0.location)) },
+            // Darker by as much as the photo under the words may be brighter than white (A194).
+            let light = PhotoLightNow.shared.light(at: .underWords, contrast: contrast)
+            LinearGradient(stops: stops.map { Gradient.Stop(color: .black.opacity(light.veil($0.opacity)), location: CGFloat($0.location)) },
                            startPoint: .top, endPoint: .bottom)
         }
         .allowsHitTesting(false)

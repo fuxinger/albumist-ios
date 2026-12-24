@@ -2,6 +2,12 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Der Reise-Film hat Ton (A208, E30-146, Fuchs: „Ja für resevideo“): leise Musik von Josh Woodward und Geräusche, die zum Bild
+  passen: Blättern und Abheben im Album, der Flug, Fotos, die hingelegt werden, die Tauben am Schluss. An jedem Ort klingt zuerst
+  das eigene Video oder Live Photo von dort, wenn es auf dem iPhone liegt und niemand darin spricht, sonst etwas Typisches (Meer,
+  Zikaden, Dorfglocke, Platz) und im Zweifel nur leiser Wind. Ist das iPhone stumm, bleibt es auch der Film; eigene Musik läuft
+  weiter, dann schweigt die Musik des Films. Ein Knopf im Film und ein Schalter in den Einstellungen schalten den Ton aus. Bild und
+  Ablauf des Films sind unverändert. Das Anhören geschieht nur auf dem iPhone, nichts wird dafür geladen oder gespeichert.
 - 24.12. Neue Startseite (A204, E30-142, Fuchs: „So bauen“): Das Foto der großen Reise füllt den oberen Teil bis unter die Uhr, alles
   andere liegt auf einem Blatt darunter. Das Foto bewegt sich einmal am Tag, beim ersten Öffnen. „Film abspielen“ macht aus ihm
   das Titelfoto des Albums, und am Ende des Films wächst es wieder zur Startseite heraus. Ein HDR-Foto leuchtet auch dort, solange es

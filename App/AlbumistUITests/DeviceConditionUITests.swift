@@ -999,8 +999,7 @@ final class DeviceConditionUITests: XCTestCase {
         print("UI_FACT album \(title) exists: \(found != nil)")
         // Out of "Alle N" again, so the next look starts on the tab itself.
         if found?.place == "Alle N", !app.buttons["albums.managed"].exists {
-            let bar = app.navigationBars.firstMatch
-            if bar.buttons.firstMatch.exists { bar.buttons.element(boundBy: 0).tap() }
+            UITestScreens.back(app)
             _ = UITestWait.holds(timeout: 10) { app.buttons["albums.managed"].exists }
         }
         tap(tabButton(UITestScreens.StartPage.title), "start page after albums")

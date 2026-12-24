@@ -85,6 +85,20 @@ class FilmBoxTests(unittest.TestCase):
                 with self.subTest(workflow=name):
                     self.assertNotRegex(read(".github/workflows/" + name), r"(?i)film[-_]?box")
 
+    def test_what_the_film_asks_of_the_apps_sound_has_a_stand_in(self):
+        # E30-146: the film's sound stands in the film's folder; the audio session and the photo library do not.
+        stand_ins = read(".github/film-box/FilmBoxStandIns.swift")
+        sound = os.path.join(ROOT, film_box.FILM, "Sound")
+        code = "".join(read(os.path.join(sound, name)) for name in os.listdir(sound) if "Sound/" + name not in film_box.LEFT_OUT)
+        code = re.sub(r"//.*", "", code)
+        for holder in ("LiveAudio", "FilmSoundListener"):
+            names = set(re.findall(holder + r"\.(\w+)", code))
+            self.assertTrue(names, holder)
+            body = stand_ins.split("enum " + holder + " {", 1)[1].split("\n}", 1)[0]
+            for name in names:
+                with self.subTest(name=f"{holder}.{name}"):
+                    self.assertRegex(body, rf"(?:func|let|var) {name}\b")
+
     def test_app_and_box_ship_the_film_s_own_depth_model_with_its_license(self):
         import hashlib
         import yaml

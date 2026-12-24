@@ -118,6 +118,8 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     public var lensOff: Double?
     /// The album around the film (A185); nil in a report from before 23.12.2026 and for today's film.
     public var book: TravelBookMeasurement?
+    /// Its sound (E30-146); nil in a report from before 24.12.2026.
+    public var sound: FilmSoundMeasurement?
 
     /// Frames of one part of the film (`FilmPart`).
     public struct Part: Codable, Hashable, Sendable {
@@ -162,6 +164,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         case landings, landingsOff, farthestLanding, landingsDrawing, largestPhotoStep
         case edition, mapLook, pairs, pairsShown, memoryPeak
         case openingPhotos, fans, swings, swingSeconds, bridged, grounds, groundsReady, groundSeconds, lensOff
+        case book, sound
     }
 
     /// A frame shown at `now` (the screen's clock, seconds), in `part` of the film; `period`: the screen's time per
@@ -293,6 +296,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
                          + "\(Self.seconds(lensOff)) pt beside the map")
         }
         if let book { lines.append(book.line) }
+        if let sound { lines.append(sound.line) }
         return lines
     }
 

@@ -112,6 +112,8 @@ final class FilmPlayer {
     @ObservationIgnored var book: TravelBookPlayer?
     @ObservationIgnored var farewell: TravelBookFarewellPlayer?
     var isInAlbum = false
+    /// What it sounds like (E30-146); nil in a film without sound.
+    @ObservationIgnored var sound: FilmSoundPlayer?
     @ObservationIgnored var hasNoFarewell = false
     #if DEBUG
     /// What the film notes while it plays (the Mac proof: Apple's camera against the plan, where each photo starts,
@@ -289,6 +291,7 @@ final class FilmPlayer {
             farewell?.report(into: &line, isShown: isInAlbum)
             measurement.book = line
         }
+        if let sound { measurement.sound = sound.measurement }
         measurement.photosMissing = pictures.missing.count
         measurement.photosNoAnswer = pictures.unanswered.count
         measurement.loadFailures = map.loadFailures

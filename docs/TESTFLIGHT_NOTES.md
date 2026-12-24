@@ -26,7 +26,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Einstellungen › Vollversion: Stimmen die Zahlen der freien Filme und Alben? Was sagt „Kauf wiederherstellen“?
 - Neu, Startseite „Reisen“: Das Foto deiner großen Reise füllt oben den Bildschirm. Bewegt es sich beim ersten Öffnen am Tag ruhig?
 - Neu, „Film abspielen“ dort: Geht das Foto weich ins Album über und am Ende zurück? Zuerst steht einmal die Reise mit den meisten Lieblingsfotos oben, nach dem ersten Film oder beim dritten Öffnen der App die neueste. Stimmt das?
-- Neu im Film: Ein Fotoalbum öffnet und schließt ihn, ein Tipp überspringt es, „Nochmal“ zeigt es ganz. Alles flüssig?
+- Neu im Film: Ein Fotoalbum öffnet und schließt ihn, ein Tipp überspringt es. Dazu Geräusche und Musik. Passt alles?
 - Neu: Zeigt jede Reise ihr schönstes Bild?
 - Neu: Fotos leuchten, wie du sie aufgenommen hast. Stört beim Blättern etwas?
 - Erste Analyse: Springt im Mosaik oder bei „Schon gefunden“ etwas herum, während neue Reisen dazukommen?

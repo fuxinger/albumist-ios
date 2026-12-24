@@ -86,7 +86,10 @@ struct FilmSwitchSourceTests {
         let body = try #require(AppSource.body(of: ["struct TripFlightView: View", "var body: some View"], in: view))
         let phase = Self.squeezed(try #require(AppSource.body(of: ".onChange(of: scenePhase)", in: body)))
         #expect(phase == "{ifscenePhase!=.active{player?.pause()}ifscenePhase!=.active,player==nil,pausedEarly==nil,edition==.journey{pauseEarly()}}")
-        #expect(AppSource.calls(of: "pauseEarly(", in: view).count == 1, "the early pause is called elsewhere too")
+        // The one other call: a call or headphones pulled out while the album plays (E30-146).
+        #expect(AppSource.calls(of: "pauseEarly(", in: view).count == 2, "the early pause is called elsewhere too")
+        let standStill = Self.squeezed(try #require(AppSource.body(of: "private func standStill()", in: view)))
+        #expect(standStill == "{ifletplayer{player.pause()}elseifpausedEarly==nil{pauseEarly()}}")
         #expect(view.contains("private var edition: FilmEdition { request.resolvedProfile(reduceMotion: reduceMotion).edition }"))
         #expect(Self.squeezed(try #require(AppSource.body(of: "private func prepare()", in: view))).hasSuffix("player=madebegin(made)}"))
         let begin = Self.squeezed(try #require(AppSource.body(of: "private func begin(_ made: FilmPlayer)", in: view)))

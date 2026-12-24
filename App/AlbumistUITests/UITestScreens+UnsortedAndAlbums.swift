@@ -157,10 +157,6 @@ extension UITestScreens {
         @discardableResult
         static func takeBackNewestPlans(_ app: XCUIApplication, limit: Int, _ label: String,
                                         file: StaticString = #filePath, line: UInt = #line) -> Int {
-            func back() {
-                let bar = app.navigationBars.firstMatch
-                if bar.buttons.firstMatch.exists { bar.buttons.element(boundBy: 0).tap() }
-            }
             let albumsTab = app.tabBars.buttons["Alben"]
             guard albumsTab.waitUntilExists(timeout: 15) else {
                 print("UI_STEP_MISSING albums tab (\(label))")
@@ -192,11 +188,11 @@ extension UITestScreens {
                 }
                 // A receipt whose plan was taken back may go back to the history by itself (UI run
                 // 45717521559: the back tap then left the history too).
-                if !UITestWait.holds(timeout: 2, { history.exists }) { back() }
+                if !UITestWait.holds(timeout: 2, { history.exists }) { UITestScreens.back(app) }
                 UITestWait.appears(history, "back on the history (\(label))", timeout: 10, file: file, line: line)
             }
             print("UI_FACT \(label): plans taken back to have suggestions again: \(undone)")
-            back()
+            UITestScreens.back(app)
             UITestWait.disappears(history, "history closed (\(label))", timeout: 10, file: file, line: line)
             let startTab = app.tabBars.buttons[Tabs.german.suggestions]
             if startTab.waitUntilExists(timeout: 15) {
@@ -255,8 +251,7 @@ extension UITestScreens {
                 all.tap()
                 if tile.waitUntilExists(timeout: 10) { return found("Alle N") }
                 // Not one of Albumist's: back to the tab for "Deine Alben".
-                let bar = app.navigationBars.firstMatch
-                if bar.buttons.firstMatch.exists { bar.buttons.element(boundBy: 0).tap() }
+                UITestScreens.back(app)
                 _ = UITestWait.holds(timeout: 10) { !all.exists || all.isHittable }
             }
             var swipes = 0

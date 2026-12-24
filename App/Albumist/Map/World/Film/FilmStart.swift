@@ -27,6 +27,8 @@ struct FilmRequest: Identifiable {
     var book: TravelBookSource?
     /// It begins with the large photo on the start page and ends there (A204); nil: from everywhere else.
     var stage: TravelBookStage?
+    /// What its sound needs to know of the trip (E30-146); nil: it is silent.
+    var sound: FilmSoundSource?
 
     var edition: FilmEdition = .today
     private var journeyDraft = FilmJourneyProfile()

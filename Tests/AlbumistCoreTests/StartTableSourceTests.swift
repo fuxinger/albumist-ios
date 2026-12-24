@@ -91,6 +91,18 @@ struct StartTableSourceTests {
         #expect(soon.contains("isSeen") && soon.contains("!reduceMotion"), "\(soon)")
     }
 
+    /// Metal's loader takes the bytes of a smaller picture in another order than ImageIO makes them: the countries were violet for half a second on
+    /// the way out of the tile (Mac run 51514843320). So they are drawn into the texture's order first; on the Mac `theSmallerDayHasItsColours`.
+    @Test func theSmallerDayKeepsItsColours() throws {
+        for path in AppSource.swiftFiles(under: "App/Albumist") {
+            #expect(!AppSource.code(try AppSource.read(path)).contains("newTexture(cgImage"), "\(path)")
+        }
+        let images = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthImages.swift"))
+        let smaller = try #require(AppSource.body(of: "private static func smaller(", in: images))
+        #expect(smaller.contains("pixelFormat: .rgba8Unorm") && smaller.contains("CGImageAlphaInfo.noneSkipLast"), "\(smaller)")
+        #expect(images.contains("detail + mask + (width == nil ? [] : [day])"), "the smaller day has no smaller sizes of itself")
+    }
+
     /// The tile's picture of the globe gives way to the drawn earth, so the way out of the tile begins only once that can be drawn: begun
     /// before, one saw the continents twice (Mac run 51505465372).
     @Test func theGlobeGrowsOnlyOnceItIsDrawn() throws {

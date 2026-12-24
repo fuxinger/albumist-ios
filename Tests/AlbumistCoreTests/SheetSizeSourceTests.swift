@@ -118,6 +118,8 @@ struct SheetSizeSourceTests {
             case "App/Albumist/Map/World/WorldMapSheet.swift", Self.rule: ["Theme.background"]
             // No sheet: the passport's moment lies over the start page, which shows until its own dark ground has come up.
             case "App/Albumist/Views/Start/PassportMomentGate.swift": [".clear"]
+            // No sheet either: the film from the start page's photo, under which that page stays (A204).
+            case "App/Albumist/Views/Start/Stage/TravelStageFlight.swift": [".clear"]
             default: [String]()
             }
             #expect(grounds == solid, "\(path): \(grounds)")

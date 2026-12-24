@@ -112,8 +112,9 @@ struct PhotoLightTests {
         for (width, height) in [(4032.0, 3024.0), (3024.0, 4032.0), (4284.0, 5712.0), (1179.0, 2556.0), (16_000.0, 1_500.0)] {
             for (across, down, fills) in [(1110.0, 832.0, true), (2412.0, 4800.0, false), (300.0, 300.0, true)] {
                 let picture = drawn(width, height, across, down, fills)
-                #expect(PhotoLight.mayCover(picture, ordinary: PixelSize(width: width, height: height), at: PixelSize(width: across, height: down), fills: fills)
-                        || picture.width < across && picture.height < down, "\(width) x \(height) at \(across) x \(down)")
+                let whole = PixelSize(width: width, height: height), target = PixelSize(width: across, height: down)
+                #expect(PhotoLight.mayCover(picture, ordinary: whole, at: target, fills: fills) || picture.width < across && picture.height < down,
+                        "\(width) x \(height) at \(across) x \(down)")
             }
         }
     }

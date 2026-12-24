@@ -858,6 +858,7 @@ struct ProposalDetailView: View {
         // Its calm colour, once a sharp photo shows: never of "Vorschau ausgeblendet" or the
         // placeholder.
         .coverTint(of: ids, aspectRatio: ratio, sharp: coverIsPhoto, hidden: card.hidesPreview, into: $tint) // Design W3 H13: photo tint
+        .environment(\.photoPlace, .pageCover)
         .overlay { coverPlay }
         .accessibilityHidden(true)
         // The cover starts under the bar, which keeps the system's look: over a bright photo the clock and the buttons were

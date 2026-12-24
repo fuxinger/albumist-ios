@@ -71,6 +71,7 @@ struct TravelHeroCard: View {
     /// The photo with the words and the button on it.
     private func poster(_ badge: FilmBadge) -> some View {
         photo(aspectRatio: TravelHero.posterAspect(width: width, words: wordsHeight))
+            .environment(\.photoPlace, .underWords)
             .onGeometryChange(for: CGFloat.self) { GeometryCycleWatch.noteTransform("TravelHeroCard.width", $0.size.width) } action: {
                 GeometryCycleWatch.note("TravelHeroCard.width", $0)
                 width = $0

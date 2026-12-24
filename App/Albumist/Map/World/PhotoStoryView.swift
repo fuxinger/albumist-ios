@@ -59,6 +59,7 @@ struct PhotoStoryView: View {
             if story.pages.indices.contains(index) {
                 let page = story.pages[index]
                 AssetThumbnail(id: page.photo, side: 600).environment(\.thumbnailShowsVideoLength, false)
+                    .environment(\.photoPlace, .underWords)
                     .ignoresSafeArea()
                     .id(page.photo)
                     .transition(.opacity)
@@ -202,11 +203,14 @@ private struct PhotoStoryVeil: View {
 
     var body: some View {
         let words = contrast == .increased ? 0.8 : 0.64, edge = contrast == .increased ? 0.9 : 0.74
+        // Darker by as much as the photo may be brighter than white (A194).
+        let light = PhotoLightNow.shared.light(at: .underWords, contrast: contrast)
+        let dark = light.veil(words), darkest = light.veil(edge)
         VStack(spacing: 0) {
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(words * 0.3), location: 0.4),
-                                   .init(color: .black.opacity(words), location: 1)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(dark * 0.3), location: 0.4),
+                                   .init(color: .black.opacity(dark), location: 1)], startPoint: .top, endPoint: .bottom)
                 .frame(height: Self.rise)
-            LinearGradient(colors: [.black.opacity(words), .black.opacity(edge)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.black.opacity(dark), .black.opacity(darkest)], startPoint: .top, endPoint: .bottom)
         }
         .padding(.top, -Self.rise)
         .ignoresSafeArea(edges: .bottom)

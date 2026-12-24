@@ -158,6 +158,7 @@ struct EarthTripCover: View {
     var body: some View {
         let photo = CoverPhoto(ids: card?.covers ?? [trip.cover].compactMap { $0 }, aspectRatio: aspectRatio, cornerRadius: 0,
                                hidesPreview: card?.hidesPreview ?? false, placeholderSymbol: OrganizationArea.trips.symbol)
+            .environment(\.photoPlace, showsWords ? .underWords : nil)
         if showsWords {
             photo
                 .overlay { TravelHeroVeil(wordsHeight: wordsHeight, padding: Theme.Spacing.m) }

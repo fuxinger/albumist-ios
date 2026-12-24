@@ -181,11 +181,11 @@ public struct TravelBookCountry: Sendable {
         var towns = stops.indices.map { town([$0]) }, points = towns.map(seen)
         // Always the nearest two first; the middle of two can come near a third.
         while true {
-            var next: (a: Int, b: Int, away: Double)?
+            var next: (a: Int, b: Int)?, nearest = Double.infinity
             for a in points.indices {
                 for b in points.indices where b > a && abs(points[a].x - points[b].x) < townWidth && abs(points[a].y - points[b].y) < townHeight {
                     let away = hypot(points[a].x - points[b].x, points[a].y - points[b].y)
-                    if away < next?.away ?? .infinity { next = (a, b, away) }
+                    if away < nearest { (next, nearest) = ((a, b), away) }
                 }
             }
             guard let next else { return towns }
@@ -253,12 +253,21 @@ public struct TravelBookCountry: Sendable {
         }
     }
 
+    /// Where a photo may stand, and what it covers of the screen there.
+    private struct Spot {
+        var x: Double
+        var z: Double
+        var box: Box
+    }
+
     /// Each photo beside its place, where it covers no other and stands well inside the screen while the country is looked at; of such
     /// spots the first that hides the fewest houses.
     private static func prints(_ photos: [Photo], towns: [Town]) -> [Print] {
         let looked = TravelBookOpening.looking
-        let beside: [(Double, Double)] = [(42, -34), (58, -18), (-30, 58), (74, -4), (-70, -24), (4, -62), (-66, 34), (56, 48), (-100, 6), (104, 30), (0, 84),
-                                          (120, -50), (-120, -50), (30, -110), (-40, -110), (-130, 44), (134, 66), (-160, -20), (164, -10), (-60, 104), (70, 110)]
+        let beside: [(Double, Double)] = [
+            (42, -34), (58, -18), (-30, 58), (74, -4), (-70, -24), (4, -62), (-66, 34), (56, 48), (-100, 6), (104, 30), (0, 84), (120, -50),
+            (-120, -50), (30, -110), (-40, -110), (-130, 44), (134, 66), (-160, -20), (164, -10), (-60, 104), (70, 110),
+        ]
         let houses = towns.prefix(mostTowns).compactMap { town in
             looked.shown(Vector3(x: town.x, y: 0, z: town.z), width: screen.width, height: screen.height).map {
                 Box(left: $0.x - townWidth / 2, right: $0.x + townWidth / 2, top: $0.y - townHeight * 0.7, bottom: $0.y + townHeight * 0.3)
@@ -268,14 +277,15 @@ public struct TravelBookCountry: Sendable {
         for photo in photos where made.count < mostPrints {
             guard let town = towns.first(where: { $0.stops.contains(photo.stop) }) else { continue }
             let aspect = min(max(photo.aspect, 0.66), 1.7), wide = aspect >= 1 ? printWidth : printWidth * 0.8 * max(aspect, 0.72), high = wide / aspect
-            let spots = beside.compactMap { (x, z) -> (x: Double, z: Double, box: Box)? in
-                let at = (x: town.x + x, z: town.z + z)
+            let spots = beside.compactMap { (x, z) -> Spot? in
+                let at = (x: town.x + x, z: town.z + z), top = 20 + high + printRim
                 guard let foot = looked.shown(Vector3(x: at.x, y: 20, z: at.z), width: screen.width, height: screen.height),
-                      let head = looked.shown(Vector3(x: at.x, y: 20 + high + printRim, z: at.z), width: screen.width, height: screen.height) else { return nil }
+                      let head = looked.shown(Vector3(x: at.x, y: top, z: at.z), width: screen.width, height: screen.height) else { return nil }
                 let half = (foot.y - head.y) / (high + printRim) * (wide + printRim) / 2
                 let box = Box(left: foot.x - half, right: foot.x + half, top: head.y, bottom: foot.y)
-                guard taken.allSatisfy({ box.isClear(of: $0, by: 5) }), box.left > 6, box.right < screen.width - 6, box.top > 118, box.bottom < 520 else { return nil }
-                return (at.x, at.z, box)
+                guard taken.allSatisfy({ box.isClear(of: $0, by: 5) }), box.left > 6, box.right < screen.width - 6, box.top > 118,
+                      box.bottom < 520 else { return nil }
+                return Spot(x: at.x, z: at.z, box: box)
             }
             let hidden = spots.map { spot in houses.count { !spot.box.isClear(of: $0, by: 6) } }
             guard let least = hidden.min(), let spot = zip(spots, hidden).first(where: { $1 == least })?.0 else { continue }

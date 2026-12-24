@@ -73,6 +73,7 @@ extension FilmPlayer {
         measurement.grounds = FilmSnapshotGround.shared.shots.count
         measurement.groundsReady = FilmSnapshotGround.shared.pictures.count
         measurement.groundSeconds = FilmSnapshotGround.shared.seconds
+        gauge.has(FilmSnapshotGround.shared.blanks, askedAgain: FilmSnapshotGround.shared.askedAgain.count)
         guard let relief = map.relief else { return }
         relief.remove(from: map.view)
         #if DEBUG

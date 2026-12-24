@@ -19,6 +19,9 @@ public struct FilmGroundCover: Sendable {
     /// A picture comes and goes this long, and all of them together over the map; over the map again a little longer.
     public static let fade = 0.2
     public static let leaves = 0.25
+    /// After a frame that came late they go on where they were, as if it had been so long: else the ground and the line on it are over the
+    /// whole way at once (14 points after 0.13 s in a film with hitches, `FilmLineStillTests`).
+    static let longestStep = 0.05
     /// Apple's map shows again once it has stood drawn this long, ...
     public static let settles = 0.2
     /// ... at the latest this long after the flight.
@@ -78,7 +81,8 @@ public struct FilmGroundCover: Sendable {
         }
         let layers = stack(at: time, view, ready: ready, isFlying: isFlying)
         guard !layers.isEmpty else { return gone() }
-        share = isLeaving ? share - view.step / Self.leaves : min(share + (isFlying ? view.step / Self.fade : 0), 1)
+        let eased = min(view.step, Self.longestStep)
+        share = isLeaving ? share - eased / Self.leaves : min(share + (isFlying ? eased / Self.fade : 0), 1)
         return share > 0 ? layers : gone()
     }
 

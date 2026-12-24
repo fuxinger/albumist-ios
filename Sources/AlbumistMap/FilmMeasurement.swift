@@ -125,6 +125,9 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     /// Where its memory went, and what held its frames up; nil for today's film and in a report from before 24.12.2026.
     public var memory: FilmMemoryMeasurement?
     public var work: FilmWorkMeasurement?
+    /// How still its light line lay, and where it may have shown grey (Z557, Z558); nil as the two above.
+    public var line: FilmLineMeasurement?
+    public var bare: FilmBareMeasurement?
 
     /// Frames of one part of the film (`FilmPart`).
     public struct Part: Codable, Hashable, Sendable {
@@ -169,7 +172,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         case landings, landingsOff, farthestLanding, landingsDrawing, largestPhotoStep
         case edition, mapLook, pairs, pairsShown, memoryPeak
         case openingPhotos, fans, swings, swingSeconds, bridged, grounds, groundsReady, groundSeconds, lensOff
-        case book, sound, waitedHidden, memory, work
+        case book, sound, waitedHidden, memory, work, line, bare
     }
 
     /// A frame shown at `now` (the screen's clock, seconds), in `part` of the film; `period`: the screen's time per
@@ -254,9 +257,9 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         if hidden > 0 { waitedHidden = hidden }
     }
 
-    /// Its memory and its work (`FilmMemoryMeasurement`, `FilmWorkMeasurement`), and the most memory of it all in the line it has always had.
-    public mutating func take(_ memory: FilmMemoryMeasurement, _ work: FilmWorkMeasurement) {
-        (self.memory, self.work) = (memory, work)
+    /// Its memory, its work, its light line and its bare map, and the most memory of it all in the line it has always had.
+    public mutating func take(_ memory: FilmMemoryMeasurement, _ work: FilmWorkMeasurement, _ line: FilmLineMeasurement, _ bare: FilmBareMeasurement) {
+        (self.memory, self.work, self.line, self.bare) = (memory, work, line, bare)
         if memory.most > 0 { memoryPeak = memory.most }
     }
 
@@ -311,7 +314,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         }
         if let book { lines.append(book.line) }
         if let sound { lines.append(sound.line) }
-        lines += (memory?.lines ?? []) + (work?.lines ?? [])
+        lines += (memory?.lines ?? []) + (work?.lines ?? []) + [line?.line, bare?.line].compactMap(\.self)
         return lines
     }
 

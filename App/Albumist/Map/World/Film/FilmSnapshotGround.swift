@@ -123,6 +123,9 @@ final class FilmSnapshotGround {
         var small: FilmGroundTone.Small?
         /// The layer that takes away its veil (`FilmGroundVeil`).
         var veil: FilmGroundVeil.Layer?
+        /// How much of it is missing: Apple's empty grey tiles (`FilmGroundBlank`), 0 ... 1.
+        var blank = 0.0
+        var isPatchy: Bool { blank > FilmGroundBlank.least }
     }
 
     static let timeLimit: Duration = .seconds(10)
@@ -144,6 +147,8 @@ final class FilmSnapshotGround {
     private(set) var ready: Set<Int> = []
     private var time = 0.0
     private var asked: [Int: Int] = [:]
+    /// Those Apple is asked for a second time, as a piece of them was missing.
+    private(set) var askedAgain: Set<Int> = []
     private var unpacking: Set<Int> = []
     private var looks = FilmGroundLooks()
     /// How often a picture could not be unpacked: after twice the map shows in its place.
@@ -161,7 +166,7 @@ final class FilmSnapshotGround {
     #endif
 
     private init() {
-        MemoryPressure.shared.register("filmSnapshot", owner: self) { $0.clear() }
+        MemoryPressure.shared.register("filmSnapshot", owner: self) { $0.makeRoom() }
     }
 
     /// Every picture is taken, or did not come twice, and those the film shows first are unpacked: it may set off (`FilmPlayback.frame`).
@@ -171,6 +176,26 @@ final class FilmSnapshotGround {
     /// How long one took on average, for the diagnostics; nil without any.
     var seconds: Double? { pictures.isEmpty ? nil : spent / Double(pictures.count) }
 
+    /// The pictures with a piece missing, and when the film shows them, for the report.
+    var blanks: [FilmBareMeasurement.Blank] {
+        pictures.compactMap { index, picture in
+            guard picture.isPatchy, shots.indices.contains(index) else { return nil }
+            return .init(second: shots[index].from, share: max(Int((picture.blank * 100).rounded()), 1))
+        }
+    }
+
+    /// Whether a flight wants a picture at the film's `time` that is not there.
+    func isLate(at time: Double) -> Bool {
+        shots.indices.contains { shots[$0].from <= time && time < shots[$0].flies && !ready.contains($0) }
+    }
+
+    /// Memory is short. Pictures on the iPhone's storage take none, only the few unpacked ones do, and those the film needs now: until
+    /// 24.12.2026 all of them went, and every later flight of that film showed Apple's map alone, grey where it had not loaded.
+    private func makeRoom() {
+        guard !pictures.isEmpty, pictures.values.allSatisfy(\.isAside) else { return clear() }
+        follow(time)
+    }
+
     func clear() {
         round += 1
         running.values.forEach { $0.cancel() }
@@ -179,6 +204,7 @@ final class FilmSnapshotGround {
         (pictures, images, unveiled) = ([:], [:], [:])
         ready = []
         asked = [:]
+        askedAgain = []
         unpacking = []
         spent = 0
         forget()
@@ -266,7 +292,7 @@ final class FilmSnapshotGround {
 
     /// The film still needs picture `index`, and it was asked for less than twice.
     private func isOpen(_ index: Int) -> Bool {
-        pictures[index] == nil && running[index] == nil && asked[index, default: 0] < 2 && shots[index].until > time + 0.5
+        pictures[index]?.isPatchy != false && running[index] == nil && asked[index, default: 0] < 2 && shots[index].until > time + 0.5
     }
 
     /// Takes the next pictures the film still needs.
@@ -275,6 +301,7 @@ final class FilmSnapshotGround {
             let open = shots.indices.filter(isOpen)
             guard let index = open.min(by: { (asked[$0, default: 0], $0) < (asked[$1, default: 0], $1) }) else { return }
             asked[index, default: 0] += 1
+            if pictures[index] != nil { askedAgain.insert(index) }
             capture(index)
         }
     }
@@ -319,10 +346,11 @@ final class FilmSnapshotGround {
             guard round == self.round else { return }
             running[index] = nil
             let now = CACurrentMediaTime()
-            if let picture {
+            // One that came a second time counts where less of it is missing, and only before the film shows it.
+            if let picture, pictures[index].map({ picture.blank < $0.blank && !ready.contains(index) && !unpacking.contains(index) }) ?? true {
                 pictures[index] = picture
-                spent += now - began
             }
+            if picture != nil { spent += now - began }
             #if DEBUG
             log?(String(format: "FILM_GROUND shot=%ld taken=%d ms=%.0f larger=%.1f since=%.1f kb=%ld zoom=%.4f beside=%.1f,%.1f film=%.1f mem=%ld", index,
                         picture == nil ? 0 : 1, (now - began) * 1_000, larger, now - started, (picture?.data.count ?? 0) / 1_024, picture?.zoom ?? 0,
@@ -347,6 +375,8 @@ final class FilmSnapshotGround {
         if let points = (image ?? whole).flatMap({ FilmSoftPicture.points($0, width: width, height: height) }) {
             own.small = FilmGroundTone.Small(bytes: points, wide: width, tall: height)
             own.veil = drawn ? nil : FilmGroundVeil.layer(over: points, width: width, height: height, metres: FilmGroundVeil.metres(shot))
+            // A drawn map is as smooth and grey itself.
+            own.blank = drawn ? 0 : FilmGroundBlank.share(points, width: width, height: height, foot: Int(FilmGroundPlace.foot))
         }
         func point(_ x: Double) -> CGPoint? {
             lens.ground(x: x, y: lens.height / 2, camera: shot.camera).map {

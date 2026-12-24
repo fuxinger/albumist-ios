@@ -31,6 +31,8 @@ final class FilmMap: NSObject {
     let focus = FilmFocusAnnotation()
     private(set) var house: FilmHouseAnnotation?
     private(set) var shownCamera: FilmCamera?
+    /// When this frame's markers were read (`FilmLightSupports.freshLifts`).
+    private(set) var shownAt = 0.0
     #if DEBUG
     private(set) var shownMoves = 0
     #endif
@@ -125,6 +127,7 @@ final class FilmMap: NSObject {
     func show(_ frame: FilmFrame, camera: FilmCamera, time: Double) {
         if let ground { return showToday(frame, camera: camera, ground: ground) }
         let now = CACurrentMediaTime()
+        shownAt = now
         let next = frame.lineTips.firstIndex { $0 < 1 } ?? frame.lineTips.count - 1
         if next >= 0 {
             supports.updateWindow(activeLeg: next, in: view)

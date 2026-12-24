@@ -11,6 +11,9 @@ import AlbumistMap
 final class FilmGauge {
     private(set) var memory = FilmMemoryMeasurement()
     private(set) var work = FilmWork()
+    /// How still the light line lies on its ground, and where the map shows bare.
+    private(set) var line = FilmLineWatch()
+    private(set) var bare = FilmBareWatch()
     /// Where the graphics chip leaves how long it took for the swinging photo.
     let chip = FilmChipTimes()
     private var looked: Double?
@@ -42,7 +45,28 @@ final class FilmGauge {
         observer = nil
     }
 
-    func paused() { work.paused() }
+    func paused() {
+        work.paused()
+        looksAway()
+    }
+
+    /// The map does not show: nothing of it is compared with the frame before.
+    func looksAway() {
+        line.paused()
+        bare.paused()
+    }
+
+    /// What the map shows in this frame (`FilmPlayer.noteForReport`).
+    func looks(at screen: Double, _ moment: FilmMoment, _ ground: FilmBareWatch.Ground, spots: [FilmLineWatch.Place: FilmLineWatch.Spot]) {
+        line.frame(at: screen, moment: moment, pictures: ground.pictures, spots: spots)
+        bare.frame(at: screen, moment: moment, ground)
+    }
+
+    /// The light line was drawn anew; the main thread waited so long for the graphics chip.
+    func lineDrawn(waited: Double) { line.drew(waited: waited) }
+
+    /// The film sets off with these pictures of the ground.
+    func has(_ blanks: [FilmBareMeasurement.Blank], askedAgain: Int) { bare.has(blanks, askedAgain: askedAgain) }
 
     /// A frame for `screen` begins.
     func frame(at screen: Double, period: Double, scale: Double) {
@@ -88,14 +112,19 @@ final class FilmChipTimes: Sendable {
 }
 
 extension FilmPlayer {
-    /// After a frame has been put together (`tick`).
-    func noteForReport() {
+    /// After a frame has been put together (`tick`), for the screen's time `screen`.
+    func noteForReport(_ frame: FilmFrame, at screen: Double) {
         guard newFilm else { return }
         gauge.shows(scene, at: moment) { [pictures] in
             let ground = FilmSnapshotGround.shared.megabytes, photos = pictures.megabytes
             return [.waiting: ground.waiting, .unpacked: ground.unpacked, .photos: photos.photos, .layers: photos.layers,
                     .globe: EarthRenderer.megabytes]
         }
+        guard isWarm, frame.mapShows, !flight.calm, let scene else { return gauge.looksAway() }
+        let pictures = map.flightGround
+        let ground = FilmBareWatch.Ground(pictures: pictures.share, covered: FilmGroundHold.covers(pictures.sheets, share: pictures.share, lens: map.lens),
+                                          isDrawn: map.isDrawn, isLate: FilmSnapshotGround.shared.isLate(at: playback.time))
+        gauge.looks(at: screen, FilmMoment(second: playback.time, scene: scene, stop: max(nextVisit, 0) + 1), ground, spots: map.lineSpots(frame))
     }
 
     /// The iPhone's warmth in the report's words (`ProcessInfo.ThermalState`).

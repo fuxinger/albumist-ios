@@ -2,6 +2,13 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Reise-Film, Fuchs' Befunde nach Build 117 (Z557 bis Z559: „Es waren auch noch graue Flächen drin und die gelbe liene ist manchmal
+  gesprungen. Kurze Reisen sehen auf der Übersicht am Anfang komisch aus weil die Punkte fest aufeinander liegen“): Die gelbe Linie kommt
+  jetzt im selben Bild auf den Bildschirm wie der Boden, auf dem sie liegt; bei Hängern kam sie ein Bild früher oder später an. Der Wechsel
+  von Apples Karte zum Kartenbild bleibt auch nach einem Hänger weich. Ein Kartenbild, dem ein Stück fehlt, holt die App ein zweites Mal,
+  und eine Speicherwarnung wirft die Kartenbilder nicht mehr weg. Der Diagnosebericht nennt den größten Sprung der Linie und die Stellen,
+  an denen die Karte nicht fertig gezeichnet war, mit Filmsekunde. Auf der Albumseite einer kurzen Reise liegt das Land näher, Orte, die
+  sonst aufeinander lägen, sind ein Punkt, und die Fotos stehen möglichst neben den Orten statt davor (das gilt für jede Reise).
 - 24.12. Reise-Film, Speicher und Bildrate (Z550 bis Z552, Diagnose von Build 117: 2.109 MB bei neun Orten, 1.187 bei drei; 35 statt 60
   Bilder je Sekunde): Die Kartenbilder der Flüge warten auf dem Speicherplatz statt im Arbeitsspeicher, höchstens sieben liegen darin,
   egal wie lang die Reise ist. Lässt iOS wenig übrig, gehen vor dem Film die Bilder der Weltkugel und der Listen darunter. Beim zweiten

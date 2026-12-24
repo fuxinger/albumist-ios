@@ -184,7 +184,9 @@ final class FilmPlayer {
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         link.add(to: .main, forMode: .common)
         self.link = link
-        if newFilm { gauge.start() }
+        guard newFilm else { return }
+        gauge.start()
+        map.light.waited = { [weak gauge] in gauge?.lineDrawn(waited: $0) }
     }
 
     /// Stands still; `now` is when it was asked to, before the film was ready (`TripFlightView`).
@@ -255,7 +257,7 @@ final class FilmPlayer {
         }
         show(frame, screenTime: now)
         sayGoodbye()
-        noteForReport()
+        noteForReport(frame, at: screen)
         #if DEBUG
         // While the album covers the map, the recording's clock is the album's (`TripFlightView.openBook`).
         if book?.isAtCut ?? true { onFrame?(playback.time) }
@@ -284,13 +286,14 @@ final class FilmPlayer {
         guard !recorded else { return }
         recorded = true
         gauge.stop()
+        gauge.looksAway()
         measurement.take(playback)
         measurement.photosAsked = pictures.asked
         measurement.photosSharp = pictures.sharp
         if newFilm {
             measurement.pairs = flight.pairs.count
             measurement.pairsShown = pairShows.values.filter { $0 }.count
-            measurement.take(gauge.memory, gauge.work.measured)
+            measurement.take(gauge.memory, gauge.work.measured, gauge.line.measured, gauge.bare.measured)
         }
         if let book {
             var line = book.measurement

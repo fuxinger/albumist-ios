@@ -28,8 +28,8 @@ struct TravelBookShortTripTests {
 
     private static func country(_ places: [GeoCoordinate], _ sheet: TravelBookSheet) -> TravelBookCountry {
         let stops = places.map { sheet.point($0) }, photos = places.indices.prefix(5).map { TravelBookCountry.Photo(stop: $0, aspect: 1.5, part: [0, 0, 1, 1]) }
-        return TravelBookCountry(stops: stops, way: TravelBookWay(stops).points, relief: .flat, ground: nil, latitude: places[0].latitude, photos: photos, name: [],
-                                 date: nil, seed: 31)
+        return TravelBookCountry(stops: stops, way: TravelBookWay(stops).points, relief: .flat, ground: nil, latitude: places[0].latitude,
+                                 photos: photos, name: [], date: nil, seed: 31)
     }
 
     @Test("No two places stand in one another's houses: what lies too near is one point in their middle, and every place is in one", arguments: 0..<60)
@@ -66,7 +66,8 @@ struct TravelBookShortTripTests {
         var hidden = 0, all = 0, prints = 0, wanted = 0
         for seed in 0..<60 {
             let places = Self.trip(seed), sheet = try #require(TravelBookSheet(places: places)), country = Self.country(places, sheet)
-            let towns = try TravelBookCountry.towns(places.map { sheet.point($0) }).prefix(TravelBookCountry.mostTowns).map { try Self.seen($0.x, $0.z, high: 8) }
+            let towns = try TravelBookCountry.towns(places.map { sheet.point($0) }).prefix(TravelBookCountry.mostTowns)
+                .map { try Self.seen($0.x, $0.z, high: 8) }
             let boxes = try country.prints.map { print in
                 let foot = try Self.seen(print.x, print.z, high: 20), head = try Self.seen(print.x, print.z, high: 28 + print.high)
                 return (x: foot.x, half: (foot.y - head.y) / (print.high + 8) * (print.wide + 8) / 2, top: head.y, bottom: foot.y)

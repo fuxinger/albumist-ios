@@ -52,6 +52,11 @@ not give way to pull requests (second review M1, 9.12.2026): no hold, and no can
 none (a pass that runs after all is cancelled as any night run). Past that wait without a green pass it gives way as
 any night run. An unreadable TestFlight list holds nothing. The Sunday pass of 50,000 photos is another key, never waits.
 
+The five Mac places (A211, BEFUNDE Z528, 24.12.2026): GitHub counts a request that waits as one of the account's five Macs
+too, so a night run started beside a build took places the build needed (24.12., 01:00 UTC). A night run now starts only when
+nothing more important waits for a Mac and its own Macs (Slot.macs) still fit into the five (mac_places.taken, CONDUCTOR_HOLD),
+until TWIN_MARGIN_MINUTES before its window closes; then it starts all the same. That also puts the night in a row by itself.
+
 Nights without a change (E30-121, Fuchs 23.12.2026: 7 of 21 nights since 2.12. had no new commit on main). A slot with
 `unchanged` is left out when main was, at the slot's time, still the very commit its last night run ended green on
 (main_unchanged): CONDUCTOR_UNCHANGED, neither started nor missed. Only a green counts, only the newest night run that
@@ -84,7 +89,9 @@ import urllib.request
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
 import kurzbefund  # noqa: E402
+import mac_places  # noqa: E402
 import mac_queue  # noqa: E402
+import upload_mac  # noqa: E402
 import requeue_no_runner  # noqa: E402
 import ui_evidence  # noqa: E402
 
@@ -149,6 +156,7 @@ class Slot:
     late: int = 180  # minutes after the slot in which it may still start
     yields: bool = True  # E30-22: gives way to pull requests (not the daily build, whose TestFlight run goes on)
     twin: bool = False  # Z128: the same pass as a TestFlight run's stress pass; waits for one on the same commit
+    macs: int = 1  # A211: the Macs it asks for at once
     unchanged: bool = False  # E30-121: left out while main is the commit its last night run ended green on
     # What a cancelled run of the slot is: "restart" (it gave way: again in a gap of the window), "missed" (no result, and no
     # second run either: red when the window closes) or "done" (a cancel by hand stands: no second TestFlight run).
@@ -171,7 +179,7 @@ TIMETABLE = (
     Slot("ui-stress.yml", "00:40", (0, 1, 2, 3, 4, 5), (("night", "true"), ("photos", "10000"), ("minutes", "15")),
          twin=True),
     # 01:00 UTC: clean build and all app tests on main (nightly.yml).
-    Slot("nightly.yml", "01:00", unchanged=True),
+    Slot("nightly.yml", "01:00", macs=4, unchanged=True),
     # 01:10 UTC: Thread Sanitizer on Linux (sanitize.yml, no Mac: it never gives way). Until 23.12.2026 only a part of
     # nightly.yml, which a waiting pull request cancels; since A189 (E30-125) no build of the owner's runs it any more, so the
     # night has to: a cancelled one is no result, and it is said (BEFUNDE Z450). It does not start again: a second run could
@@ -180,7 +188,7 @@ TIMETABLE = (
     # 01:30 UTC: CodeQL Swift (codeql.yml).
     Slot("codeql.yml", "01:30", unchanged=True),
     # 02:10 UTC: the UI night run, large library (ui.yml with night, the same run as its schedule).
-    Slot("ui.yml", "02:10", inputs=(("night", "true"),), unchanged=True),
+    Slot("ui.yml", "02:10", inputs=(("night", "true"),), macs=mac_places.MACS, unchanged=True),
     # 03:30 UTC = 04:30 in Berlin in winter: the daily TestFlight build (daily-build.yml decides
     # whether there is something new). Its window is longer: until 09:30 UTC the build is still
     # there in the morning.
@@ -365,7 +373,7 @@ def mac_waiting(now: dt.datetime, get=None) -> tuple[int, str]:
                  .get("workflow_runs", [])]
         for run, release in runs:
             jobs = get(f"actions/runs/{int(run['id'])}/jobs", per_page=100).get("jobs", [])
-            for job in mac_queue.queued_macs(jobs, release):
+            for job in mac_queue.queued_macs(upload_mac.needed(jobs), release):
                 waited = max(0, int((now - parse_time(job.get("created_at") or iso(now))).total_seconds()))
                 if waited > longest[0]:
                     longest = (waited, f"{'TestFlight ' if release else ''}run {run['id']}: {job.get('name')} waits "
@@ -527,10 +535,11 @@ def night_after_cancel(run: dict, now: dt.datetime, judge, warn_only: bool) -> i
 def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dispatch, reader=runs_reader,
               hop_minutes: int = HOP_MINUTES, waiting=mac_waiting, cancel=cancel_run,
               judge=red_before_cancel, flights=testflight_beside, macs=mac_jobs,
-              still=main_unchanged) -> tuple[dt.datetime, int]:
+              still=main_unchanged, room=None) -> tuple[dt.datetime, int]:
     """One hop. Returns (checked up to, number of problems). Never raises: a failed check is a
     problem, and the clock looks again after RETRY_MINUTES (second review R1 (2))."""
     clock = clock or (lambda: dt.datetime.now(UTC))
+    room = room or (lambda need: mac_places.taken(api, need))
 
     def spared(run: dict, now: dt.datetime) -> str:
         """Z128, second review M1: why a waiting pull request gains no Mac by cancelling this night run ('' when it does):
@@ -622,6 +631,19 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
                         told.add(("hold", key))
                         say(f"CONDUCTOR_HOLD {slot.workflow} slot={iso(moment)}: another run needs the Macs ({pr})")
                     continue
+                if action == "start" and slot.yields and not twin.green and now < wait_until:
+                    # A211: it can wait, so it asks for its Macs only when they fit into the account's five.
+                    try:
+                        full = room(slot.macs)
+                    except Exception as error:  # noqa: BLE001 - unreadable: it starts as before A211
+                        full = ""
+                        say(f"::warning::CONDUCTOR_PLACES_UNREADABLE {type(error).__name__}: {error}")
+                    if full:
+                        soon = True
+                        if ("places", key) not in told:
+                            told.add(("places", key))
+                            say(f"CONDUCTOR_HOLD {slot.workflow} slot={iso(moment)}: it needs {slot.macs} Mac(s); {full} (A211)")
+                        continue
                 if action == "start" and twin.green and pr and ("reuse", key) not in told:
                     told.add(("reuse", key))
                     say(f"CONDUCTOR_NO_HOLD {slot.workflow} slot={iso(moment)}: {twin.green}; this pass reuses it without "

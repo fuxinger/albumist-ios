@@ -141,6 +141,14 @@ struct TravelStageShowTests {
         #expect(steepest < Double(FilmSwingLayers.jump), "\(steepest)")
         #expect(layers.own == layers.ground && stride(from: 3, to: layers.own.count, by: 4).allSatisfy { layers.own[$0] == 255 })
         #expect(FilmSwingLayers(whole: photo, depth: [1], point: 1) == nil && FilmSwingLayers(whole: photo, depth: depth, point: .nan) == nil)
+        // A photo that lies on its side has fewer points for each of the screen: its edges are steeper than the film's step between two
+        // things. The shader may not take them for one, or it shows the soft small copy there, without the photo's own light (A220).
+        let coarse = try #require(FilmSwingLayers(whole: photo, depth: depth, point: 1)), swing = try #require(FilmSwing(stage: coarse, depth: depth))
+        let row = (0..<width - 1).map { abs(Int(coarse.depths[(120 * width + $0 + 1) * 2]) - Int(coarse.depths[(120 * width + $0) * 2])) }
+        #expect(Float(row.max() ?? 0) / 65_535 > FilmSwingLayers.jump)
+        let card = PhotoPair.Rect(x: 0, y: 0, width: 300, height: 240)
+        func step(_ swing: FilmSwing) -> Float { swing.lines(.rest, photo: card, size: (300, 240)).search.x }
+        #expect(step(swing) > 1 && step(FilmSwing(width: width, height: height, depth: depth)) == FilmSwingLayers.jump)
         // As slow and plain as it can be written.
         let line = (0..<40).map { Float(($0 * 7) % 11) / 11 }
         let soft = FilmSwingLayers.soft(line, width: 40, height: 1, near: 3, band: 2)

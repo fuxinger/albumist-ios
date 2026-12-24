@@ -1,4 +1,5 @@
 import Observation
+import QuartzCore
 import SwiftUI
 import UIKit
 import AlbumistCore
@@ -64,19 +65,21 @@ final class TiltedPhoto {
     private(set) var light = 0.0
     /// Its own light could not be drawn with its depth: it then stays as it is, rather than lose that by a tilt.
     private(set) var isDull = false
+    /// Its own light is there, or on its way.
+    var isBright: Bool { depth.textures.light != nil }
     @ObservationIgnored private let level: PhotoLight
     @ObservationIgnored private var bright: UIImage?
     @ObservationIgnored private var fading: Task<Void, Never>?
 
     init(_ depth: PhotoDepth, place: PhotoPlace) { (self.depth, level) = (depth, .most(at: place)) }
 
-    /// It shows in its own light, `picture`, or no longer (nil). Returns once that can be drawn.
-    func shines(_ picture: UIImage?) async {
+    /// It shows in its own light, `picture`, since then (`CACurrentMediaTime`), or no longer (nil). Returns once that can be drawn.
+    func shines(_ picture: UIImage?, since: CFTimeInterval = CACurrentMediaTime()) async {
         guard picture !== bright else { return }
         bright = picture
         guard let picture else {
             isDull = false
-            return fade(to: 0)
+            return fade(to: 0, since: since)
         }
         guard let device = FilmSwingPipeline.shared?.device else { return }
         let made = await PhotoLightTexture.made(of: picture, level: level, on: device)
@@ -84,20 +87,25 @@ final class TiltedPhoto {
         isDull = made == nil
         guard let made else { return }
         depth.textures.light = made
-        fade(to: 1)
+        fade(to: 1, since: since)
     }
 
-    /// As slowly as the light itself opens up and goes (`BrightCopy.fade`).
-    private func fade(to end: Double) {
+    /// In step with the light under it, which opens up and goes in this time (`BrightCopy.fade`): one that has long been there is there at
+    /// once, or the photo would turn dark for a moment as it begins to answer (first Mac run, 24.12.2026).
+    private static let fades = 0.4
+
+    private func fade(to end: Double, since: CFTimeInterval) {
         fading?.cancel()
         let begin = light
+        func step() -> Bool {
+            let share = min(max((CACurrentMediaTime() - since) / Self.fades, 0), 1)
+            light = begin + (end - begin) * share * share * (3 - 2 * share)
+            if share == 1, end == 0 { depth.textures.light = nil }
+            return share < 1
+        }
+        guard step() else { return }
         fading = Task {
-            for step in 1...24 {
-                light = begin + (end - begin) * Double(step) / 24
-                try? await Task.sleep(for: .milliseconds(16))
-                guard !Task.isCancelled else { return }
-            }
-            if end == 0 { depth.textures.light = nil }
+            repeat { try? await Task.sleep(for: .milliseconds(16)) } while !Task.isCancelled && step()
         }
     }
 }

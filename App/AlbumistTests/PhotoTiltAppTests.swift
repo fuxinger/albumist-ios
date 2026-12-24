@@ -1,5 +1,6 @@
 import CoreImage
 import Metal
+import Observation
 import QuartzCore
 import SwiftUI
 import Testing
@@ -44,6 +45,9 @@ struct PhotoTiltAppTests {
             return sum / max(all, 1)
         }
 
+        /// The point that is darkest, all three colours together.
+        var darkest: Float { stride(from: 0, to: values.count, by: 4).map { values[$0] + values[$0 + 1] + values[$0 + 2] }.min() ?? 0 }
+
         func apart(from other: Points) -> Double {
             zip(values, other.values).reduce(0) { $0 + Double(abs($1.0 - $1.1)) } / Double(max(values.count, 1))
         }
@@ -86,23 +90,70 @@ struct PhotoTiltAppTests {
         #expect(await PhotoLightTexture.made(of: scene.image, level: .full, on: pipeline.device) == nil, "an ordinary photo has no light of its own")
     }
 
+    /// As the start page and the time journey draw it: the whole photo as one layer.
+    private static func depth(of scene: FilmSwingAppTests.Scene, light: PhotoLightTexture? = nil) throws -> PhotoDepth {
+        let pipeline = try #require(FilmSwingPipeline.shared), layers = try #require(FilmSwingLayers(whole: scene.photo, depth: scene.depth, point: 1))
+        var textures = try #require(FilmSwingTextures(layers, photo: scene.image, on: pipeline.device, colors: PhotoDepth.colors))
+        textures.light = light
+        return PhotoDepth(swing: try #require(FilmSwing(stage: layers, depth: scene.depth)), textures: textures,
+                          window: PhotoPair.Rect(x: 0, y: 0, width: 1, height: 1), foot: 0.5)
+    }
+
     @Test("While it answers it is drawn in that light, point for point at rest, and its house goes as far as the core says")
     func theLightGoesAlong() async throws {
         let scene = try FilmSwingAppTests.scene(), pipeline = try #require(FilmSwingPipeline.shared)
-        let layers = try #require(FilmSwingLayers(photo: scene.photo, depth: scene.depth))
-        let swing = FilmSwing(width: FilmSwingAppTests.width, height: FilmSwingAppTests.height, depth: scene.depth)
-        var textures = try #require(FilmSwingTextures(layers, photo: scene.image, on: pipeline.device, colors: PhotoDepth.colors))
         let light = try #require(await PhotoLightTexture.made(of: try Self.bright(scene.image, times: 3), level: .full, on: pipeline.device))
-        textures.light = light
-        let own = Points(light.texture), still = try Self.drawn(textures, swing, .rest, light: 1), plain = try Self.drawn(textures, swing, .rest, light: 0)
-        #expect(still.apart(from: own) < 0.012, "at rest it is not the light: \(still.apart(from: own))")
+        let photo = try Self.depth(of: scene, light: light), swing = photo.swing
+        let own = Points(light.texture), still = try Self.drawn(photo.textures, swing, .rest, light: 1)
+        let plain = try Self.drawn(photo.textures, swing, .rest, light: 0)
+        #expect(still.apart(from: own) < 0.004, "at rest it is not the light: \(still.apart(from: own))")
         #expect((plain.values.max() ?? 2) <= 1.001, "without its light it is an ordinary photo")
-        let pose = swing.pose(FilmSwing.seconds), wanted = swing.goes(0.9, at: pose) * Double(FilmSwingAppTests.width)
-        let moved = try Self.drawn(textures, swing, pose, light: 1), went = moved.house - still.house
-        print("TILT_FACT light: at rest \(still.apart(from: own)) apart, tilted the house went \(went) of \(wanted), its red \(moved[75, 150].x)")
+        let pose = swing.answers(FilmSwing.Pose(x: -PhotoTilt.most, y: 0, z: 0)), wanted = swing.goes(0.9, at: pose) * Double(FilmSwingAppTests.width)
+        let moved = try Self.drawn(photo.textures, swing, pose, light: 1), went = moved.house - still.house
+        print("TILT_FACT light: at rest \(still.apart(from: own)) apart, tilted the house went \(went) of \(wanted), its red \(moved[75, 150].x), "
+            + "darkest \(own.darkest) at rest, \(moved.darkest) tilted, \(plain.darkest) without it")
         #expect(abs(wanted) > 1 && abs(went - wanted) < 0.35 * abs(wanted), "\(went) instead of \(wanted)")
         #expect(abs(moved[75, 150].x - own[75, 150].x) < 0.03, "it lost its light by the tilt")
+        // Also along the house's outline, where the depth is steepest: not a point as dark as the ordinary photo.
+        #expect(moved.darkest > 0.95 * own.darkest, "\(moved.darkest) instead of \(own.darkest)")
     }
+
+    /// The first Mac run (24.12.2026): the photo turned dark for a moment when it began to answer, though its light had long been there.
+    @Test("Light that has long been there is there at once; light that just opens up goes along with it")
+    @MainActor
+    func theLightIsNeverLate() async throws {
+        let scene = try FilmSwingAppTests.scene(), bright = try Self.bright(scene.image, times: 3), depth = try Self.depth(of: scene)
+        let photo = TiltedPhoto(depth, place: .journey)
+        await photo.shines(bright, since: CACurrentMediaTime() - 5)
+        #expect(photo.light == 1 && photo.isBright && !photo.isDull)
+        await photo.shines(nil)
+        #expect(photo.light > 0.5 && photo.isBright, "it goes at one blow: \(photo.light)")
+        #expect(await Self.until(20) { photo.light == 0 && !photo.isBright })
+        let opens = TiltedPhoto(depth, place: .journey), now = CACurrentMediaTime()
+        await opens.shines(bright, since: now + 5)
+        #expect(opens.light == 0 && opens.isBright, "it is there before the light under it: \(opens.light)")
+    }
+
+    /// The first Mac run (24.12.2026): the depth was there, and the page never drew it, for nobody had told it.
+    @Test("The start page hears of the photo's depth as soon as it is there, and that it is gone")
+    @MainActor
+    func thePageHearsOfTheDepth() throws {
+        let scene = try FilmSwingAppTests.scene(), picture = try #require(scene.image.cgImage), tilt = TravelStageTilt()
+        let look = try #require(TravelStageLoader.look(of: picture, above: 1))
+        let photo = TravelStagePhoto(id: AssetID("tilt"), picture: picture, look: look, whole: scene.image, window: CGRect(x: 0, y: 0, width: 1, height: 1))
+        /// Whether a view that draws the photo now is told when `change` happens.
+        func hears(_ change: () -> Void) -> Bool {
+            let told = Told()
+            withObservationTracking { _ = tilt.photo(photo) } onChange: { told.isTold = true }
+            change()
+            return told.isTold
+        }
+        let depth = try Self.depth(of: scene)
+        #expect(hears { tilt.takes(.depth(depth, seconds: 1), for: photo) } && tilt.photo(photo) != nil)
+        #expect(hears { tilt.release() } && tilt.photo(photo) == nil)
+    }
+
+    private final class Told: @unchecked Sendable { var isTold = false }
 
     // MARK: The pages
 
@@ -205,26 +256,29 @@ struct PhotoTiltAppTests {
             window.rootViewController = nil
             Self.tidy()
         }
+        func line() -> String { WorldMapDiagnostics.lines().first { $0.hasPrefix("photo tilt, start page") } ?? "no line in the report" }
+        // At rest nothing is drawn, so the hand tilts it from the start.
         let start = CACurrentMediaTime()
-        #expect(await Self.until(90) { !Self.lights(in: window.layer).isEmpty }, "the photo's depth or its light did not come")
-        print("TILT_FACT start page: ready after \(Int((CACurrentMediaTime() - start).rounded())) s")
-        try await Task.sleep(for: .seconds(2))
-        pace.begin()
-        try await Task.sleep(for: .seconds(5))
-        print("TILT_FACT start page, held still: \(pace.end())")
-        hand.began = CACurrentMediaTime()
+        hand.began = start
+        let came = await Self.until(90) { !Self.lights(in: window.layer).isEmpty }
+        print("TILT_FACT start page: \(came ? "answers" : "does not answer") after \(Int((CACurrentMediaTime() - start).rounded())) s")
         pace.begin()
         try await Task.sleep(for: .seconds(12))
         print("TILT_FACT start page, tilted: \(pace.end())")
-        for layer in Self.lights(in: window.layer) { print("TILT_FACT start page, layer: \(Self.said(layer))") }
-        let light = try #require(Self.lights(in: window.layer).first)
-        #expect(light.preferredDynamicRange == .constrainedHigh && light.contentsHeadroom > 1 && light.toneMapMode == .ifSupported, "\(Self.said(light))")
+        let lights = Self.lights(in: window.layer)
+        for layer in lights { print("TILT_FACT start page, layer: \(Self.said(layer))") }
+        hand.began = nil
+        pace.begin()
+        try await Task.sleep(for: .seconds(5))
+        print("TILT_FACT start page, held still: \(pace.end())")
         // Another page in front: it comes to rest, and the report has its line.
         model.isOnScreen = false
         try await Task.sleep(for: .seconds(2))
-        let line = WorldMapDiagnostics.lines().first { $0.hasPrefix("photo tilt, start page") }
-        print("TILT_FACT \(line ?? "no line in the report")")
-        #expect(line?.contains("depth for 1 ") == true && line?.contains("own light yes") == true)
+        print("TILT_FACT \(line())")
+        #expect(came, "the photo's depth or its light did not come: \(line())")
+        #expect(line().contains("depth for 1 ") && line().contains("own light yes"), "\(line())")
+        let light = try #require(lights.first)
+        #expect(light.preferredDynamicRange == .constrainedHigh && light.contentsHeadroom > 1 && light.toneMapMode == .ifSupported, "\(Self.said(light))")
     }
 
     /// Twice the same journey with the photos' own light, first without a hand: the difference is what the effect costs. The second year is

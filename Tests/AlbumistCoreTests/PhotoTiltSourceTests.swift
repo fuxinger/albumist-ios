@@ -64,6 +64,17 @@ struct PhotoTiltSourceTests {
         }
     }
 
+    /// The page draws the photo as soon as its depth is there. SwiftUI tells it only of what it asked for: the first Mac run showed a start page
+    /// whose photo never answered, because an unobserved value was asked first and the observed one never.
+    @Test func thePageHearsOfTheDepth() throws {
+        let tilt = try Self.code(Self.stage + "TravelStageTilt.swift")
+        let asks = try #require(AppSource.body(of: "func photo(_ photo: TravelStagePhoto)", in: tilt))
+        #expect(asks.drop { $0.isWhitespace || $0 == "{" }.hasPrefix("shown."), "\(asks)")
+        #expect(!asks.contains("known") && !tilt.contains("@ObservationIgnored private var shown"), "\(asks)")
+        let journey = try #require(AppSource.body(of: "func photo(_ id: AssetID)", in: try Self.code("App/Albumist/Model/JourneyTilt.swift")))
+        #expect(journey.drop { $0.isWhitespace || $0 == "{" }.hasPrefix("photos[id]"), "\(journey)")
+    }
+
     /// At rest nothing is drawn, and the values that change with every picture are read only by small views.
     @Test func atRestNothingIsDrawn() throws {
         let code = try Self.code(Self.folder + "PhotoDepth.swift")

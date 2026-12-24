@@ -1,3 +1,4 @@
+import QuartzCore
 import SwiftUI
 import UIKit
 import AlbumistCore
@@ -11,9 +12,11 @@ import AlbumistMap
 @MainActor @Observable
 final class TravelStageTilt {
     let reader = PhotoTiltReader()
-    private var tilted: TiltedPhoto?
-    /// The photo in its own light as it lies over the page at rest (`BrightCopy`).
-    @ObservationIgnored private var bright: UIImage?
+    /// The photo that may be looked around. The page is told of it only because it asks this first (`photo(_:)`), never after `known`.
+    private var shown: (photo: TravelStagePhoto, tilted: TiltedPhoto)?
+    private var tilted: TiltedPhoto? { shown?.tilted }
+    /// The photo in its own light as it lies over the page at rest (`BrightCopy`), and since when.
+    @ObservationIgnored private var bright: (picture: UIImage, since: CFTimeInterval)?
     /// The photo whose depth is known: there, or not to be had.
     @ObservationIgnored private var known: TravelStagePhoto?
 
@@ -26,7 +29,7 @@ final class TravelStageTilt {
     private static let waits = Duration.milliseconds(500)
 
     /// The photo with its depth, while it may be looked around.
-    func photo(_ photo: TravelStagePhoto) -> TiltedPhoto? { known == photo && tilted?.isDull == false ? tilted : nil }
+    func photo(_ photo: TravelStagePhoto) -> TiltedPhoto? { shown.flatMap { $0.photo == photo && !$0.tilted.isDull ? $0.tilted : nil } }
 
     /// `photo`: the one that may answer now, nil: none. `width`: the stage's, in points.
     func follow(_ photo: TravelStagePhoto?, width: Double) async {
@@ -39,7 +42,7 @@ final class TravelStageTilt {
             guard !Task.isCancelled else { return }
             takes(answer, for: photo)
         }
-        await tilted?.shines(bright)
+        await lights()
         guard !Task.isCancelled, self.photo(photo) != nil else { return }
         reader.start()
     }
@@ -51,23 +54,26 @@ final class TravelStageTilt {
         release()
         reader.found(answer)
         known = photo
-        if case .depth(let depth, _) = answer { tilted = TiltedPhoto(depth, place: .underWords) }
+        if case .depth(let depth, _) = answer { shown = (photo, TiltedPhoto(depth, place: .underWords)) }
     }
 
     /// The photo shows in its own light (`picture`), or no longer.
     func shines(_ picture: UIImage?) {
-        guard picture !== bright else { return }
-        bright = picture
-        Task {
-            await tilted?.shines(picture)
-            if tilted?.light != 0 { reader.shines() }
-        }
+        guard picture !== bright?.picture else { return }
+        bright = picture.map { ($0, CACurrentMediaTime()) }
+        Task { await lights() }
+    }
+
+    private func lights() async {
+        guard let tilted else { return }
+        await tilted.shines(bright?.picture, since: bright?.since ?? CACurrentMediaTime())
+        if tilted.isBright { reader.shines() }
     }
 
     /// Nothing of it stays in memory: short of it, Albumist left the screen, or the page has no photo any more.
     func release() {
         reader.stop()
-        (tilted, known) = (nil, nil)
+        (shown, known) = (nil, nil)
     }
 }
 

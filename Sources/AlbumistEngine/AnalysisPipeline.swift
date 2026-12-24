@@ -1898,7 +1898,8 @@ public actor AnalysisPipeline {
             known += some.reversed().filter { $0.id != last?.id && read[$0.id].map { $0.failedAttempts == nil } ?? false }.prefix(tries - known.count)
             untried += some.reversed().filter { $0.id != last?.id && read[$0.id] == nil && !suspects.contains($0.id) }
         }
-        let others = stride(from: 0, to: untried.count, by: max(untried.count / tries, 1)).prefix(tries).map { untried[$0] }
+        // These from the other end: the newest are read first, so what failed just now stands beside the newest of them.
+        let others = stride(from: 0, to: untried.count, by: max(untried.count / tries, 1)).prefix(tries).map { untried[$0] }.reversed()
         var failed = 0
         for (number, photo) in (known + others).enumerated() {
             do {

@@ -127,6 +127,8 @@ struct SlowedAnalyzer: ContentAnalyzing {
         try await base.recognizeText(asset, allowNetwork: allowNetwork)
     }
 
+    func previewShowsNoText(_ asset: AssetSnapshot) async throws -> Bool { try await base.previewShowsNoText(asset) }
+
     /// Handed on: without the preview prefetch every photo of a slowed run came back
     /// unreadable (UI run 43753915509, "246 Fotos konnten noch nicht gelesen werden").
     func willAnalyze(_ upcoming: [AssetSnapshot]) async {

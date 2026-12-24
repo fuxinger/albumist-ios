@@ -79,6 +79,11 @@ struct AnalysedLibraryAnalyzer: ContentAnalyzing {
         return DemoAnalysis.text(for: entry)
     }
 
+    func previewShowsNoText(_ asset: AssetSnapshot) async throws -> Bool {
+        guard let entry = entry(for: asset) else { return try await base.previewShowsNoText(asset) }
+        return DemoAnalysis.text(for: entry).text.isEmpty
+    }
+
     /// Only the photos Vision looks at have their previews loaded ahead.
     func willAnalyze(_ upcoming: [AssetSnapshot]) async {
         await base.willAnalyze(upcoming.filter { table.entry(for: $0) == nil })
@@ -130,6 +135,12 @@ struct StampClearingAnalyzer: ContentAnalyzing {
 
     func recognizeText(_ asset: AssetSnapshot, allowNetwork: Bool) async throws -> TextAnalysis {
         let result = try await base.recognizeText(asset, allowNetwork: allowNetwork)
+        clear(asset)
+        return result
+    }
+
+    func previewShowsNoText(_ asset: AssetSnapshot) async throws -> Bool {
+        let result = try await base.previewShowsNoText(asset)
         clear(asset)
         return result
     }

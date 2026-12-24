@@ -135,11 +135,12 @@ struct AnalysisReliabilityTests {
         }
         let report = try await s.pipeline.run(control: control)
         #expect(report.pausedBecause == .userPaused)
-        #expect(report.contentAnalyzed == 5)
+        // The fifth itself is done, or given up for the Pause: whichever comes first.
+        #expect((4...5).contains(report.contentAnalyzed))
         // The next run goes on and leaves no photo out.
         let rest = try await s.pipeline.run()
         #expect(rest.isComplete)
-        #expect(rest.contentAnalyzed == 25)
+        #expect(rest.contentAnalyzed == 30 - report.contentAnalyzed)
     }
 
     // MARK: Photos that cannot be read

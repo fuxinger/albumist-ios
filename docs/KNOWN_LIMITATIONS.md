@@ -639,6 +639,13 @@
 
 ## Bilderkennung
 - Begriffe statt Bedeutung, mögliche Fehlzuordnungen; deshalb Schwellen und Bestätigung.
+- Motiv-Alben nach der gelernten Regel (E30-149, `AI_PIPELINE.md`): Auf Reisefotos findet Albumist etwa die Hälfte der passenden Fotos
+  (54 von 100, vorher 16). Hunde und Pferde auf Reisefotos erkennt es weiter selten (Hunde 2 von 17 im Prüfteil), weil sie dort klein im
+  Bild sind. Einzelne Fotos, die vorher gefunden wurden, fallen heraus (28 von 162); die Suche findet sie weiter.
+- „Architektur“ und „Sehenswürdigkeiten“ überschneiden sich: Viele Fotos passen in beide Alben. Zwei Alben bleiben es, solange nicht
+  je 90 % ihrer Fotos dieselben sind.
+- 55 Merkmale, nach denen Wörter der Suche fragen, kennt Vision nicht (etwa `monkey`, `rain`, `office`); solche Wörter finden nur, was
+  andere Merkmale, Orte oder Texte hergeben. Die Liste steht in `KnownLabelTests` und darf nur kürzer werden.
 - Analyse auf Vorschaubildern; kleine Motive werden eventuell nicht erkannt.
 - Personen- und Haustiergruppen sind noch nicht umgesetzt (Bereich ausgeblendet).
 - Bildlabels gibt es nur, solange „Themen“ oder „Dokumente“ an ist; später eingeschaltet,
@@ -730,7 +737,8 @@
   Bildanalyse für ein Dokument hielt, gilt als sensibel, solange sein Text es nicht als harmloses
   Dokument erklärt (Text noch nicht gelesen, Original nur in iCloud, unlesbar wegen Spiegelung
   oder Winkel, Kartennummer auf der Rückseite oder verlesen, Ausweis oder Arztbrief ohne
-  erkannte Dokumentart). Ebenso sensibel: jedes Bild mit leerem gespeichertem Text, mit oder ohne
+  erkannte Dokumentart). Ob ein gelesenes Foto ein Dokument ist, sagt die gelernte Regel (E30-149, `AI_PIPELINE.md`).
+  Ebenso sensibel: jedes Bild mit leerem gespeichertem Text, außer es stand gar nichts darauf (E30-149), mit oder ohne
   Dokument-Einordnung: ein Dokument mit einem Geheimnis, das nur seine Einordnung behält (eine
   Rechnung mit „Kontonummer“ und „BLZ“; Entscheidung Fuchs 9.12.2026, E30-41, Befund Z136), und
   ein Ausweis- oder Arzt-Screenshot, wie ihn ältere Versionen ohne Einordnung speicherten (nichts
@@ -738,12 +746,15 @@
   Screenshot-Thema erklärt. Auch ein harmloses Dokument mit einem dieser Wörter fehlt deshalb in
   Vorschauen (etwa eine ältere Rechnung, die „Kontonummer“ und „BLZ“ nur als Bankverbindung des
   Händlers nennt); im Album und im Vorschlag bleibt es. Was trotzdem durchrutschen kann:
+  - Bei Fotos, die vor E30-149 gelesen wurden, sieht Albumist nur auf der kleinen Vorschau nach, ob etwas darauf steht. Winzige
+    Schrift ist dort nicht zu lesen: Ein Ausweis klein im Bild, den weder die Regel noch ein Merkmal als Papier erkennt, kann so
+    erscheinen. Gemessen ist das nicht. Gibt es keine Vorschau oder ist sie zu klein, bleibt das Foto verborgen.
   - Ein Foto, das die Bildanalyse **nicht** für ein Dokument hielt, wird nie gelesen und gilt als
     gewöhnliches Foto, auch eine Bankkarte. Welche Bildmerkmale Vision einem Kartenfoto gibt,
-    ist noch nicht auf einem Gerät geprüft (Liste `ContentAnalysis.documentLabels` kennt kein
-    Karten-Merkmal); Idee in `IMPROVEMENTS.md` (Kartenform ID-1).
+    ist noch nicht auf einem Gerät geprüft (`credit_card`, `passport` und `checkbook` verbergen ein Foto seit
+    E30-149 immer); Idee in `IMPROVEMENTS.md` (Kartenform ID-1).
   - Sind „Themen“ und „Dokumente“ aus, fragt die Bildanalyse keine Merkmale ab: dann zählt nur
-    Visions Kennzeichen für Gebrauchsbilder. Sind „Screenshots“, „Dokumente“ und „Messenger“ aus,
+    Visions Kennzeichen für Gebrauchsbilder, wie vor E30-149. Sind „Screenshots“, „Dokumente“ und „Messenger“ aus,
     wird kein Text gelesen: dann fehlen alle Bildschirmfotos und alle Bilder, die die Bildanalyse
     für ein Dokument hielt, in Vorschauen; bei Fotos zählt nur die Bildanalyse.
   - Fotos, die die Bildanalyse noch nicht angesehen hat (vor allem während der ersten Analyse:
@@ -761,7 +772,7 @@
     gespeicherten Fotos und die der letzten Analyse); ein späterer neuer Versuch ist offen (Z211).
   - Themen, die vor allem aus Bildern mit Dokument-Anschein bestehen (Whiteboards, technische
     Dokumentation), zeigen oft „Vorschau ausgeblendet“: ohne erklärenden Text gelten diese Bilder
-    als sensibel. Das Album bekommt trotzdem alle Fotos.
+    als sensibel, wenn die Regel sie für Papiere hält. Das Album bekommt trotzdem alle Fotos.
   - Ein Beleg, der „VISA“ oder „girocard“ nennt, gilt für Vorschauen als sensibel und fehlt dort;
     im Beleg-Album bleibt er (die Kartenwörter ändern die Dokument-Einordnung nicht). Ein Beleg,
     der „Kreditkarte“, eine IBAN oder „BIC“ nennt, ist dagegen schon länger als finanziell

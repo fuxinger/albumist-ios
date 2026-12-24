@@ -20,6 +20,10 @@ Kein eigenes Modell, kein Training, kein Netzwerkzugriff für die Analyse.
   „iPhone-Speicher optimieren“ immer auf dem Gerät hat.
 - Texterkennung nur für Screenshots und dokumentähnliche Bilder; dafür wird das Original
   verwendet, aus iCloud nur mit Zustimmung und im WLAN. Videos werden nie geladen.
+- Beim Lesen merkt sich Albumist, ob gar nichts auf dem Bild stand, weder Text noch Code (`TextResult.nothingOnIt`, E30-149). Bei
+  Ergebnissen von vorher fehlt das. Darum sieht der Text-Schritt jedes betroffene Foto **einmal** nach, nur auf der kleinen Vorschau,
+  nie im Original und nie aus iCloud (`AnalysisPipeline.lookAgain`). Betroffen sind Fotos mit leerem Text ohne Dokument-Einordnung, die
+  die gelernte Regel nicht mehr für ein Papier hält, geschätzt 50 von 1.000 Fotos.
 - Ergebnisse werden versioniert gespeichert (`contentVersion`, `textVersion`).
 - Bildlabels werden nur berechnet, solange „Themen“ oder „Dokumente“ an ist. Die Datenbank
   merkt sich je Foto, ob es Labels hat (`labels_version`, `labelsVersion`). Wird einer der
@@ -33,13 +37,45 @@ Die Taxonomie (`ImageTaxonomy` in `ContentClassifiers.swift`) ordnet Vision-Begr
 40 Themen zu (Fahrzeuge, Tiere, Essen, Natur, Sport, Wohnen, Beruf, Weiteres) mit
 Ober- und Unterkategorien. Alle verwendeten Begriffe wurden gegen die tatsächlich
 unterstützte Liste geprüft (App-Test `taxonomyUsesKnownIdentifiers`).
+**Gelernte Regel für 16 Motive** (`AlbumRule`, A183, E30-149, 24.12.2026): Meer, Berge, Wald, Sonnenuntergänge, Sehenswürdigkeiten,
+Architektur, Gerichte, Boote, Flugzeuge, Züge, Hunde, Katzen, Pferde, Autos, Motorräder und Fahrräder. Bis dahin zählte nur das eigene
+Merkmal des Motivs ab 0,8. Jetzt wiegt die Regel alle Merkmale, die Vision einem Foto gibt: Jedes zählt mit
+m(p) = ln((p + 0,01) / 0,01) / ln(101) mal seinem Gewicht, dazu das höchste der eigenen Merkmale; über der Schwelle gehört das Foto zum
+Motiv. Kein eigenes Modell und kein neuer Blick auf ein Foto: Es sind die Merkmale, die Albumist schon gespeichert hat. Gewichte und
+Schwellen (`AlbumRuleTable`) sind im Research-Repo an echten Fotos gelernt und dort einmal an anderen geprüft worden: Von 100 passenden
+Reisefotos findet Albumist 54 statt 16, und wie vorher sind etwa 3 von 100 Fotos in den Alben falsch. Die Tabelle wird nie von Hand
+geändert. Alle übrigen Kategorien, auch Seen, Kunst, Vögel und Blumen, gehen weiter nach ihren eigenen Merkmalen.
+
+Entschieden wird an einer Stelle (`ImageTaxonomy.categories(from:)`), darum stimmen Alben, Suche und Übersicht überein:
+- Sagt die Regel ja, ist das Foto „wahrscheinlich“ vom Motiv, auch ohne dessen eigenes Merkmal.
+- Sagt sie nein, gilt das eigene Merkmal wie bisher, aber höchstens als „möglich“: Die Suche findet das Foto weiter, ein Album
+  schlägt es nicht mehr vor. Was schon in einem Album liegt, bleibt dort.
+
+Vorgeschlagen werden höchstens acht Motive, die größten zuerst. Ein Motiv, dessen Album Albumist schon angelegt hat oder das der Nutzer
+gewählt hat, behält seinen Platz, solange es genug Fotos hat; bei mehr als acht solchen Motiven stehen alle da, und kein neues kommt dazu.
+Ein Motiv über der Mindestzahl, das nicht gezeigt wird, zählt nur für den Ring: Ein eigenes Album davon behält seine Fotos als sortiert
+(`Suggestions.withheld`). Der Diagnosebericht zählt je Motiv die Fotos nach der neuen Regel, nach
+der alten und nach beiden (`AlbumRuleReport`).
+
+**Titelbilder und Film** (`ContentAnalysis.isPaper`, E30-149): Belege, Dokumente und Schilder sind kein Titelbild und nicht im Film.
+Bis dahin reichte dafür Visions Kennzeichen für Gebrauchsbilder; so fehlten 60 von 1.000 guten Reisefotos, mit der gelernten Regel 24.
+Ein Papier ist ein Foto, wenn eins davon gilt:
+- Die Regel (Block `papers` der Tabelle) sagt es. Sie wiegt alle Merkmale, das Kennzeichen und Visions Bewertung der Schönheit.
+- `document`, `receipt`, `printed_page`, `envelope` oder `ticket` ab 0,5, oder `credit_card`, `passport` oder `checkbook` überhaupt.
+- Es galt bisher als Dokument (`isDocumentLike`), und sein Text ist noch nicht gelesen.
+- Der Regel fehlt etwas (das Kennzeichen, die Bewertung oder jedes Merkmal): Dann gilt `isDocumentLike` wie bisher.
+
+Welche Fotos gelesen werden, entscheidet weiter `isDocumentLike`; Dokumente-Alben und „Gerade angesehen“ ändern sich nicht. Ein leerer
+Text verbirgt ein Foto nur noch, wenn darauf etwas stand (Ausweis, Passwort) oder niemand weiß, ob etwas darauf stand (`PreviewRank`).
+Der Diagnosebericht zählt die Papiere jetzt und vorher, die wieder erscheinen, und die, bei denen noch nicht nachgesehen wurde.
+
 Screenshots werden über erkannten Text in Bestellungen, Tickets, Rezepte, Chats usw.
 eingeteilt; Dokumente in Rechnungen, Verträge, Kassenbons u. a. Sensible Dokumente
 (Ausweis, Gesundheit, Bank) erscheinen nur, wenn der Nutzer das einschaltet.
 
 ## Zuverlässigkeit
 Konfidenz ≥ 0,8 → wahrscheinlich, ≥ 0,55 → möglich, darunter unsicher (pro Kategorie
-mindestens 0,35). Themenalben entstehen standardmäßig erst ab 15 Fotos mit Stufe
+mindestens 0,35); bei den 16 Motiven der gelernten Regel entscheidet diese über „wahrscheinlich“. Themenalben entstehen standardmäßig erst ab 15 Fotos mit Stufe
 „wahrscheinlich“. Reisen und Orte beruhen auf GPS und gelten als sicher bzw. wahrscheinlich;
 Fotos ohne GPS werden nur zeitlich zugeordnet und als „nur vorgeschlagen“ markiert.
 

@@ -37,7 +37,7 @@ public enum JourneyScenery {
     /// Whether the journey may show the photo.
     public static func shows(_ analysis: ContentAnalysis, of asset: AssetSnapshot) -> Bool {
         guard analysis.failedAttempts == nil, analysis.faces.isEmpty, analysis.animals.isEmpty, analysis.isUtility != true else { return false }
-        var facts = AssetFacts(asset: asset, looksLikeDocument: analysis.isDocumentLike, contentKnown: analysis.utilityCheckFailed != true)
+        var facts = AssetFacts(asset: asset, looksLikeDocument: analysis.isPaper(textRead: false), contentKnown: analysis.utilityCheckFailed != true)
         facts.aestheticsScore = analysis.aestheticsScore
         guard PreviewRank(facts) == .photo, let score = analysis.aestheticsScore, score >= PreviewPicker.poorScore else { return false }
         var isSure = false

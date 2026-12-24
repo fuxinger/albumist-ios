@@ -7,6 +7,15 @@
   Reisen, fragt Siri, welche du meinst; gibt es keine oder keinen Film, sagt sie es in einem Satz. Sie fragt auch, bevor ein Film
   einer deiner kostenlosen wird. Die Suche des iPhones findet jetzt deine Reisen, mit ihrem Namen, ihrer Zeit und der Zahl ihrer
   Fotos; ein Tipp öffnet sie. Das bleibt auf dem iPhone, Fotos bekommt Siri keine, und es braucht ein entsperrtes iPhone.
+- 24.12. Mehr gute Fotos als Titelbild und im Film (A183 Teil B, E30-149): Albumist hielt 60 von 1.000 guten Reisefotos für Belege,
+  Dokumente oder Schilder und zeigte sie nie, jetzt sind es 24. Ausweise, Bankkarten und Fotos mit Passwörtern bleiben verborgen. Bei
+  Fotos, auf denen früher kein Text gefunden wurde, sieht Albumist beim nächsten Lauf einmal nach, nur auf der kleinen Vorschau auf dem
+  iPhone; bis dahin bleiben sie verborgen.
+- 24.12. Bessere Erkennung für 16 Motiv-Alben (A183, E30-149, Fuchs: „Ja, für alle 16 Alben“): Albumist sieht sich nicht mehr nur ein
+  Merkmal eines Fotos an, sondern alle zusammen, und findet auf Reisefotos gut dreimal so viele passende Fotos für Meer, Berge, Wald,
+  Architektur und zwölf andere. Kein Foto wird dafür neu gelesen, die Vorschläge kommen beim nächsten Lauf. Alben, die es schon gibt,
+  behalten ihre Fotos und ihren Platz unter den Vorschlägen; neue Fotos kommen nur dazu, wenn du es bestätigst. Die Suche findet
+  dieselben Fotos wie die Alben. Aus der Liste der Dokument-Merkmale sind fünf Namen gefallen, die Vision nicht kennt (Z429).
 - 24.12. Startseite, großes Foto (Z571, Fuchs mit Build 119: „Oder ist sie zu zentriert. Eher links unten“): Bei einer Reise ohne Film stand
   der Name über dem leeren Platz des Knopfes „Film abspielen“. Jetzt steht er ganz unten neben dem Pfeil. Name, Zeile und Knopf beginnen
   links genau über „Deine Reisen“ und den Karten (vorher vier Punkte weiter innen).

@@ -198,7 +198,12 @@ final class AppModel {
     var access: LibraryAccess = .notDetermined
     var settings = OrganizationSettings() { didSet { libraryInputsChanged() } }
     /// Every change also reaches the background task's progress (read off the main thread).
-    var analysis = AnalysisState() { didSet { ContinuedAnalysis.publish(analysis, finish: analysisFinish) } }
+    var analysis = AnalysisState() {
+        didSet {
+            ContinuedAnalysis.publish(analysis, finish: analysisFinish)
+            if analysis.isRunning != oldValue.isRunning { AppStateReporter.shared.analysis(isRunning: analysis.isRunning) }
+        }
+    }
 
     // MARK: Analysis card (progress display v3)
     // Written by one tick every 250 ms while a run is busy (S2), never per progress report.

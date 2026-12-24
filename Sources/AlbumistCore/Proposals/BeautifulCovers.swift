@@ -163,13 +163,14 @@ public enum BeautifulCovers {
             if rank < .document { choice.offer(entry(id), rank) }
         }
         var photos = choice.ordinary()
-        if let newest = choice.newest, count > 2, photos.count >= count, !photos.prefix(count).contains(where: { $0.id == newest.id }) {
-            photos.insert(newest, at: count - 1)
-        }
         if let lead, ids.contains(lead) {
             let first = entry(lead), rank = ranks[lead] ?? .photo
             if rank == .photo, first.isGood { put(first, first: &photos) }
             if rank == .unknown { put(first, first: &choice.unseen.kept) }
+        }
+        // After `lead`, which would push it out of the few (Z524, K1).
+        if let newest = choice.newest, count > 2, photos.count >= count, !photos.prefix(count).contains(where: { $0.id == newest.id }) {
+            photos.insert(newest, at: count - 1)
         }
         let found = (photos + choice.unseen.kept).prefix(count).map(\.id)
         return found.isEmpty ? choice.unfit.kept.map(\.id) : found

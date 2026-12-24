@@ -57,10 +57,11 @@ extension AnalysisPipeline {
     /// `startedWith`: the settings as the run began; with others now (trips switched on since) the suggestions are not theirs.
     ///
     /// Away from the main thread and from this actor. nil, and nothing stored, when its task was cancelled (a new run), the
-    /// settings changed or nothing could be stored: the numbers before stay, with their build.
+    /// settings changed, there is no photo to check (Z522: five ticks for an empty library, or for one that could not be read)
+    /// or nothing could be stored: the numbers before stay, with their build.
     public nonisolated func selfCheck(afterRunOn input: SelfCheckInput, startedWith settings: OrganizationSettings, userState: UInt64?,
                                       offeredEarly: Bool, build: String) async -> SelfCheckRecord? {
-        guard settings == input.settings else { return nil }
+        guard settings == input.settings, !input.facts.isEmpty else { return nil }
         var input = input
         let held = (try? await heldSuggestions()) ?? []
         let trips = Set(input.trips.map(\.id))
@@ -93,13 +94,14 @@ extension AnalysisPipeline {
 
     /// The pass of the night (N1, N2), on power after everything else: the trips of the library as it is stored, detected again
     /// on copies changed in ways that must not matter. `night`: any number that is another one each night. `stop` is asked
-    /// all the time; what was checked until then counts, the rest reads as stopped.
+    /// all the time; what was checked until then counts, the rest reads as stopped. nil without a photo, as after a run.
     public nonisolated func selfCheck(atNight night: Int, build: String, stoppingWhen stop: @escaping @Sendable () -> Bool) async -> SelfCheckRecord? {
         let started = ContinuousClock.now
         var found = SelfCheckFindings(), photos = 0
         do {
             let input = try await nightInput()
             photos = input?.detection.assets.count ?? 0
+            if input != nil, photos == 0 { return nil }
             let pass = Task.detached(priority: .utility) { () -> SelfCheckFindings in
                 guard let input else {
                     var off = SelfCheckFindings()

@@ -90,6 +90,10 @@ ob der Hinweis zur Karte ohne Ortsnamen ausgeblendet ist, für den Reisepass, we
 ihre Länderkürzel, damit „Neues Land!“ einmal kommt) und welche Hinweise du schon befolgt hast, für die Weltkugel, welche Länder ihre Farbe
 schon bekommen haben (auch nur ihre Länderkürzel), und wie lange ihre Bilder zum Laden brauchten, dazu die Stellung des versteckten Test-Schalters für den Reise-Film: welcher
 Film und welche Karte, nur zwei Wörter, E30-42).
+Die kleine Weltkugel der Startseite zeichnet das iPhone einmal und legt das Bild in seinen Cache-Ordner (je eine Datei für hell und dunkel,
+A197, E30-145), damit die Kachel beim nächsten Start sofort da ist: ein Bild der Erde mit den besuchten Ländern, dazu die Kennungen der
+Reisen, ihre Orte und die Mitte des Heimatlandes, nie das Zuhause selbst und kein Foto. Die Dateien haben denselben Dateischutz wie die
+Datenbank, sind kein Teil eines Backups, und „Analyse neu aufbauen“ löscht sie.
 Die verbrauchten Gratis-Alben (je Album seine Kennung in Fotos und die Kennungen der Pläne, die es angelegt
 oder ergänzt haben; aus älteren Versionen je Plan eine Kennung und eine Zahl) und die gespielten Gratis-Filme
 (je Reise ein Prüfwert ihrer Kennung, bis zu 8 Prüfwerte von Foto-Kennungen und die Marke des iPhones, auf dem

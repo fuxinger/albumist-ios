@@ -10,15 +10,15 @@ struct PassportMomentView: View {
     /// The new country's trip plays as a film (nil: no button for it), and whether it waits for the full version.
     var filmIsLocked: Bool?
     /// Where the closed passport lies on its tile, on screen; nil while none is there.
-    var tile: () -> CGRect?
+    var tile: () -> PassportLanding?
     var onClose: (PassportMomentShow.Answer) -> Void
-    @State private var target: CGRect?
+    @State private var target: PassportLanding?
     @Environment(\.colorScheme) private var scheme
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
     @AccessibilityFocusState private var readsWords: Bool
 
-    init(show: PassportMomentShow, filmIsLocked: Bool?, tile: @escaping () -> CGRect?, onClose: @escaping (PassportMomentShow.Answer) -> Void) {
+    init(show: PassportMomentShow, filmIsLocked: Bool?, tile: @escaping () -> PassportLanding?, onClose: @escaping (PassportMomentShow.Answer) -> Void) {
         _show = State(initialValue: show)
         (self.filmIsLocked, self.tile, self.onClose) = (filmIsLocked, tile, onClose)
     }
@@ -39,7 +39,7 @@ struct PassportMomentView: View {
             .task {
                 guard let answer = await show.run() else { return }
                 // A tile off the screen (a page that did not scroll) is no place to fly to.
-                target = answer == .film ? nil : tile().flatMap { CGRect(origin: .zero, size: whole).contains($0) ? $0 : nil }
+                target = answer == .film ? nil : tile().flatMap { CGRect(origin: .zero, size: whole).contains($0.rect) ? $0 : nil }
                 await show.close(ontoTile: target != nil)
                 guard !Task.isCancelled else { return }
                 onClose(answer)
@@ -71,23 +71,23 @@ struct PassportMomentView: View {
 
     private func book(_ layout: Layout) -> some View {
         let page = PassportStyle.page, small = Layout.closed.width / page.width, place = show.place
-        let isOnTile = place == .tile, target = target ?? CGRect(origin: layout.middle, size: .zero)
+        let isOnTile = place == .tile, rect = target?.rect ?? CGRect(origin: layout.middle, size: .zero)
         let scale = switch place {
         case .below: small * 0.92
         case .closed, .open: small
         case .near: small * layout.near
-        case .tile: target.width / page.width
+        case .tile: rect.width / page.width
         }
         let middle = switch place {
         case .below: CGPoint(x: layout.middle.x, y: layout.middle.y + 30)
         case .closed, .near: layout.middle
         // The spine in the middle of the screen, a page on either side.
         case .open: CGPoint(x: layout.middle.x + Layout.closed.width / 2, y: layout.middle.y)
-        case .tile: CGPoint(x: target.midX, y: target.midY)
+        case .tile: CGPoint(x: rect.midX, y: rect.midY)
         }
         return PassportMomentBook(show: show, corner: isOnTile ? page.width * 0.1 : 15)
-            .rotation3DEffect(.degrees(isOnTile ? PassportObject.turn : 0), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
-            .rotationEffect(.degrees(isOnTile ? PassportObject.tilt : 0))
+            .rotation3DEffect(.degrees(isOnTile ? target?.back ?? 0 : 0), axis: (x: 1, y: 0, z: 0), perspective: 0.1)
+            .rotationEffect(.degrees(isOnTile ? target?.turn ?? 0 : 0))
             .scaleEffect(scale)
             .position(middle)
             .opacity(show.bookOpacity)

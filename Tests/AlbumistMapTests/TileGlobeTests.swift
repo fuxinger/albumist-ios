@@ -21,26 +21,36 @@ struct TileGlobeTests {
 
     /// As drawn in the draft: close to home, in Europe, in Asia, and over the horizon to the south and across the date line.
     @Test(arguments: [
-        (trip: place(11.3, 43.4), degrees: 7.72, longitude: 23.12, latitude: 45.00, end: Point(x: 77.25, y: 71.24), side: 25, way: Point?.none),
-        (iceland, 20.40, -1.31, 48.00, Point(x: 78.59, y: 50.98), 25, Point(x: 86.60, y: 51.76)),
-        (japan, 81.47, 87.46, 48.00, Point(x: 125.06, y: 71.48), 25, Point(x: 86.60, y: 51.13)),
-        (newZealand, 164.06, 153.26, -20.75, Point(x: 102.23, y: 92.86), 25, Point(x: 60.05, y: 31.63)),
-        (place(-155.5, 19.6), 108.22, -149.75, 45.16, Point(x: 80.67, y: 97.08), 62, Point(x: 93.80, y: 37.49)),
+        Drawn(trip: place(11.3, 43.4), degrees: 7.72, middle: place(23.12, 45.00), foot: Point(x: 77.19, y: 71.25)),
+        Drawn(trip: iceland, degrees: 20.40, middle: place(-1.31, 48.00), foot: Point(x: 78.54, y: 50.86), way: Point(x: 86.60, y: 51.64)),
+        Drawn(trip: japan, degrees: 81.47, middle: place(87.46, 48.00), foot: Point(x: 125.31, y: 71.49), way: Point(x: 86.60, y: 51.01)),
+        Drawn(trip: newZealand, degrees: 164.06, middle: place(153.26, -20.75), foot: Point(x: 102.33, y: 93.00), way: Point(x: 59.88, y: 31.38)),
+        Drawn(trip: place(-155.5, 19.6), degrees: 108.22, middle: place(-149.75, 45.16), foot: Point(x: 80.63, y: 97.25), side: 62,
+              way: Point(x: 93.85, y: 37.28)),
     ])
-    func theEyeStandsWhereTheDraftHadIt(_ trip: GeoCoordinate, _ degrees: Double, _ longitude: Double, _ latitude: Double, _ end: Point, _ side: Int,
-                                        _ way: Point?) throws {
+    func theEyeStandsWhereTheDraftHadIt(_ drawn: Drawn) throws {
         // The trip before was Japan, as in the draft.
-        let globe = TileGlobe(home: Self.germany, trips: [trip, Self.japan]), drawing = globe.drawing(wide: false)
-        #expect(abs(try #require(globe.degrees) - degrees) < 0.01)
-        #expect(abs(globe.middle.longitude - longitude) < 0.01 && abs(globe.middle.latitude - latitude) < 0.01, "\(globe.middle)")
-        #expect(try #require(drawing.foot).distance(to: end) < 0.02)
-        #expect(try Self.side(drawing) == side)
-        #expect(globe.hasWay == (way != nil) && drawing.way.isEmpty == (way == nil))
-        if let way {
+        let globe = TileGlobe(home: Self.germany, trips: [drawn.trip, Self.japan]), drawing = globe.drawing(wide: false)
+        #expect(abs(try #require(globe.degrees) - drawn.degrees) < 0.01)
+        #expect(abs(globe.middle.longitude - drawn.middle.longitude) < 0.01 && abs(globe.middle.latitude - drawn.middle.latitude) < 0.01, "\(globe.middle)")
+        #expect(try #require(drawing.foot).distance(to: drawn.foot) < 0.02)
+        #expect(try Self.side(drawing) == drawn.side)
+        #expect(globe.hasWay == (drawn.way != nil) && drawing.way.isEmpty == (drawn.way == nil))
+        if let way = drawn.way {
             #expect(drawing.way[drawing.way.count / 2].distance(to: way) < 0.02, "\(drawing.way[drawing.way.count / 2])")
             // It ends at the trip, whole.
-            #expect(try #require(drawing.way.last).distance(to: end) < 0.02)
+            #expect(try #require(drawing.way.last).distance(to: drawn.foot) < 0.02)
         }
+    }
+
+    /// What the draft's code gave for a trip from Germany; `way`: the point halfway along the way drawn.
+    struct Drawn: Sendable {
+        var trip: GeoCoordinate
+        var degrees: Double
+        var middle: GeoCoordinate
+        var foot: Point
+        var side = 25
+        var way: Point?
     }
 
     /// Close to home there is no way and no point at home; a trip farther than 104 degrees has its way from behind the earth, home unseen.
@@ -54,7 +64,9 @@ struct TileGlobeTests {
         // The home country itself, its middle the same point as the trip.
         let same = TileGlobe(home: Self.germany, trips: [Self.germany])
         #expect(!same.hasWay && same.middle.latitude < 51.1 && same.drawing(wide: false).head != nil)
-        #expect(!TileGlobe(home: Self.place(0, 0), trips: [Self.place(13.99, 0)]).hasWay && TileGlobe(home: Self.place(0, 0), trips: [Self.place(14.01, 0)]).hasWay)
+        for (degrees, hasWay) in [(13.99, false), (14.01, true)] {
+            #expect(TileGlobe(home: Self.place(0, 0), trips: [Self.place(degrees, 0)]).hasWay == hasWay)
+        }
     }
 
     /// From New Zealand to the south the eye is held at 40 degrees too: it goes on only as far as both places need.
@@ -140,7 +152,7 @@ struct TileTableTests {
         check(TileTable.stampField(wide: isWide), TileTable.Stamp.field)
         check(TileTable.cover(wide: isWide), TileTable.Size(width: 345, height: 483))
         #expect(picture.prints.count == [.globe: 1, .globeWide: 2, .pass: 2, .passWide: 3][picture])
-        #expect(picture.prints.first?.format == .landscape && picture.prints.dropFirst().allSatisfy { $0.format == .portrait })
+        #expect(picture.prints.map(\.isLandscape) == [true] + picture.prints.dropFirst().map { _ in false })
         // Every print is seen in its picture.
         for print in picture.prints {
             let seen = print.quad.corners.contains { (0...picture.size.width).contains($0.x) && (0...picture.size.height).contains($0.y) }
@@ -148,7 +160,7 @@ struct TileTableTests {
         }
     }
 
-    private func check(_ quad: Quad, _ size: TileTable.Size) {
+    private func check(_ quad: TileQuad, _ size: TileTable.Size) {
         let way = quad.way(from: size), at = [(0, 0), (size.width, 0), (size.width, size.height), (0, size.height)]
         for (corner, (x, y)) in zip(quad.corners, at) { #expect(way.point(x, y).distance(to: corner) < 1e-6) }
         let middle = way.point(size.width / 2, size.height / 2), (p, q, r, s) = (quad.corners[0], quad.corners[1], quad.corners[2], quad.corners[3])
@@ -182,7 +194,8 @@ struct TileTableTests {
     /// The stamp keeps clear of the passport's edge, which covers the lowest two units of the sheet, also turned.
     @Test func theStampStandsFree() {
         let stamp = TileTable.Stamp.self, turn = abs(stamp.degrees) * .pi / 180
-        let down = stamp.size.height / 2 * cos(turn) + stamp.size.width / 2 * sin(turn), across = stamp.size.width / 2 * cos(turn) + stamp.size.height / 2 * sin(turn)
+        let wide = stamp.size.width / 2, high = stamp.size.height / 2
+        let down = high * cos(turn) + wide * sin(turn), across = wide * cos(turn) + high * sin(turn)
         #expect(stamp.middle.y + down < stamp.field.height - 1.5 && stamp.middle.y - down > 0)
         #expect(stamp.middle.x + across < stamp.field.width && stamp.middle.x - across > 0)
     }

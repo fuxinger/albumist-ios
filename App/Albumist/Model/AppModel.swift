@@ -4579,6 +4579,7 @@ final class AppModel {
         MainThreadWatch.shared.section("rebuild: clear snapshot and Spotlight") {
             snapshot = nil
             SpotlightIndex.clear()
+            TileGlobeStore.shared.forget()
         }
         await refreshDerived()
         return true

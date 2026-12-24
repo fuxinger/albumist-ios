@@ -29,46 +29,47 @@ public enum TileTable {
         /// cut: both tiles show their part of the same photo.
         public var prints: [Print] {
             switch self {
-            case .globe: [Print(.landscape, 131.69, 119.31, 236.57, 104.18, 251.8, 167.36, 143.82, 183.42)]
-            case .globeWide: [Print(.landscape, 241.31, 89.58, 346.42, 103.01, 339.03, 166.3, 230.79, 152.04),
-                              Print(.portrait, 12.75, 83.09, 79.53, 71.8, 95.62, 147.23, 26.46, 159.37)]
-            case .pass: [Print(.landscape, -59.31, 119.31, 45.57, 104.18, 60.8, 167.36, -47.18, 183.42),
-                         Print(.portrait, 104.92, 49.15, 170.4, 62.92, 152.04, 136.72, 84.33, 121.94)]
-            case .passWide: [Print(.landscape, 18.92, 105.46, 123.92, 90.52, 135.65, 152.86, 27.54, 168.71),
-                             Print(.portrait, 218.81, 53.75, 283.93, 67.58, 262.71, 141.74, 195.4, 126.89),
-                             Print(.portrait, 273.63, 82.65, 340.18, 75.07, 359.42, 151.86, 290.44, 160.02)]
+            case .globe: [Print(landscape: true, 131.69, 119.31, 236.57, 104.18, 251.8, 167.36, 143.82, 183.42)]
+            case .globeWide: [Print(landscape: true, 241.31, 89.58, 346.42, 103.01, 339.03, 166.3, 230.79, 152.04),
+                              Print(landscape: false, 12.75, 83.09, 79.53, 71.8, 95.62, 147.23, 26.46, 159.37)]
+            case .pass: [Print(landscape: true, -59.31, 119.31, 45.57, 104.18, 60.8, 167.36, -47.18, 183.42),
+                         Print(landscape: false, 104.92, 49.15, 170.4, 62.92, 152.04, 136.72, 84.33, 121.94)]
+            case .passWide: [Print(landscape: true, 18.92, 105.46, 123.92, 90.52, 135.65, 152.86, 27.54, 168.71),
+                             Print(landscape: false, 218.81, 53.75, 283.93, 67.58, 262.71, 141.74, 195.4, 126.89),
+                             Print(landscape: false, 273.63, 82.65, 340.18, 75.07, 359.42, 151.86, 290.44, 160.02)]
             }
         }
     }
 
-    /// The globe's middle and radius on its picture.
-    public static func globe(wide: Bool) -> (middle: Point, radius: Double) { (Point(x: wide ? 176.76 : 86.6, y: 70.17), 62.85) }
+    /// The globe's middle and radius on its picture: measured 62.85, and a little more, so that nothing of the drawn white one shows.
+    public static func globe(wide: Bool) -> (middle: Point, radius: Double) { (Point(x: wide ? 176.76 : 86.6, y: 70.17), 63.25) }
 
     /// The passport's cover, and the part of the sheet that looks out over it where the newest stamp stands.
-    public static func cover(wide: Bool) -> Quad {
-        wide ? Quad(132.55, 58.47, 221.69, 48.24, 239.94, 153.81, 146.19, 164.9) : Quad(34.52, 58.47, 123.39, 48.24, 146.47, 153.81, 53.03, 164.9)
+    public static func cover(wide: Bool) -> TileQuad {
+        wide ? TileQuad(132.55, 58.47, 221.69, 48.24, 239.94, 153.81, 146.19, 164.9) : TileQuad(34.52, 58.47, 123.39, 48.24, 146.47, 153.81, 53.03, 164.9)
     }
 
-    public static func stampField(wide: Bool) -> Quad {
-        wide ? Quad(142.68, 30.07, 209.79, 25.46, 212.61, 50.59, 144.84, 55.3) : Quad(43.52, 30.07, 110.42, 25.46, 114.12, 50.59, 46.57, 55.3)
+    public static func stampField(wide: Bool) -> TileQuad {
+        wide ? TileQuad(142.68, 30.07, 209.79, 25.46, 212.61, 50.59, 144.84, 55.3) : TileQuad(43.52, 30.07, 110.42, 25.46, 114.12, 50.59, 46.57, 55.3)
     }
 
     // MARK: A photo
 
     public struct Print: Hashable, Sendable {
-        /// The shape of the photo on its paper.
-        public enum Format: Sendable { case landscape, portrait }
+        /// The shape of the photo on its paper: wider than high, or higher than wide.
+        public var isLandscape: Bool
+        public var quad: TileQuad
 
-        public var format: Format
-        public var quad: Quad
-
-        init(_ format: Format, _ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, _ x3: Double, _ y3: Double) {
-            self.format = format
-            quad = Quad(x0, y0, x1, y1, x2, y2, x3, y3)
+        init(landscape isLandscape: Bool, _ x0: Double, _ y0: Double, _ x1: Double, _ y1: Double, _ x2: Double, _ y2: Double, _ x3: Double, _ y3: Double) {
+            self.isLandscape = isLandscape
+            quad = TileQuad(x0, y0, x1, y1, x2, y2, x3, y3)
         }
 
-        public var size: Size { format == .landscape ? Size(width: 107, height: 77) : Size(width: 69, height: 95) }
+        public var size: Size { isLandscape ? Size(width: 107, height: 77) : Size(width: 69, height: 95) }
     }
+
+    /// The most prints there are: two on the wide globe's picture and three on the wide passport's, under one another.
+    public static let mostPrints = 5
 
     /// Which photos lie on the table: the photo of each of the newest trips, a trip once; with fewer trips than prints the next photos of
     /// the same ones, in turn. `trips`: newest first, of each its photos, best first (`SuggestionCovers`: without those the user took out,
@@ -101,7 +102,7 @@ public enum TileTable {
 }
 
 /// Four corners in a picture, clockwise from the upper left one, and how a flat picture is laid onto them.
-public struct Quad: Hashable, Sendable {
+public struct TileQuad: Hashable, Sendable {
     public typealias Point = EarthView.Point
 
     /// Upper left, upper right, lower right, lower left.
@@ -111,7 +112,7 @@ public struct Quad: Hashable, Sendable {
         corners = [Point(x: x0, y: y0), Point(x: x1, y: y1), Point(x: x2, y: y2), Point(x: x3, y: y3)]
     }
 
-    public func scaled(by scale: Double) -> Quad {
+    public func scaled(by scale: Double) -> TileQuad {
         var scaled = self
         scaled.corners = corners.map { Point(x: $0.x * scale, y: $0.y * scale) }
         return scaled

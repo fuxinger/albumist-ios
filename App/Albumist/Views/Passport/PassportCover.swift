@@ -2,35 +2,9 @@ import SwiftUI
 import AlbumistCore
 import AlbumistMap
 
-/// The closed passport as it lies on the start page's tile and in the moments: a little turned, on its pages.
-struct PassportObject: View {
-    var newest: Passport.Country?
-    var since: Int?
-    var width: CGFloat = 70
-
-    /// How it lies there, in degrees: also where the moments' book lands.
-    static let turn = -14.0, tilt = -7.0
-
-    var body: some View {
-        let height = width * PassportCover.size.height / PassportCover.size.width, corner = width * 0.1
-        let shape = UnevenRoundedRectangle(topLeadingRadius: corner / 2, bottomLeadingRadius: corner / 2, bottomTrailingRadius: corner,
-                                           topTrailingRadius: corner)
-        PassportCover(newest: newest, since: since)
-            .frame(width: width, height: height)
-            .clipShape(shape)
-            .background {
-                shape.fill(LinearGradient(colors: [PassportStyle.edge, PassportStyle.paper, PassportStyle.edge], startPoint: .leading, endPoint: .trailing))
-                    .padding(EdgeInsets(top: 2, leading: 4, bottom: -3, trailing: -3))
-                    .shadow(color: .black.opacity(0.28), radius: width * 0.09, x: width * 0.03, y: width * 0.08)
-            }
-            .rotation3DEffect(.degrees(Self.turn), axis: (x: 0, y: 1, z: 0), perspective: 0.4)
-            .rotationEffect(.degrees(Self.tilt))
-            .accessibilityHidden(true)
-    }
-}
-
-/// The passport's cover: petrol, its words pressed in, and in the oval window the newest country, engraved. In the book, on the
-/// start page's tile and in the moment of a new country; it scales with its frame (300 by 420).
+/// The passport's cover: petrol, its words pressed in, and in the oval window the newest country, engraved. In the book and in
+/// the moment of a new country; it scales with its frame (300 by 420). The start page's tile shows the new green cover of A197 as a
+/// drawing (`StartTable`); here it follows with the passport's opening.
 struct PassportCover: View {
     var newest: Passport.Country?
     var since: Int?

@@ -57,6 +57,38 @@ public struct TravelBookFlock: Hashable, Sendable {
         return Array(taken.prefix(most))
     }
 
+    /// One photo of the row over the closing titles.
+    public enum RowPhoto: Hashable, Sendable {
+        /// The start page's large photo (A204), out of which its stage grows again.
+        case title
+        /// The stop's own, as the film has always shown it.
+        case own
+        /// Another one: the stop's own is the start page's photo, which lies in the middle already.
+        case other(AssetID)
+        /// The one that would lie in the middle.
+        case middle
+    }
+
+    /// Where the start page's photo lies in a row of so many.
+    public static func middle(of count: Int) -> Int { count / 2 }
+
+    /// The row with the start page's photo in its middle, no photo twice. `own`: what the film shows of each stop of the row (nil: nobody knows
+    /// which it is); `more`: the stop's other photos, the best first.
+    public static func row(own: [AssetID?], more: [[AssetID]], title: AssetID) -> [RowPhoto] {
+        let middle = middle(of: own.count)
+        var taken = Set(own.compactMap { $0 })
+        taken.insert(title)
+        return own.indices.map { index in
+            if index == middle { return .title }
+            guard own[index] == title else { return .own }
+            if let next = more.indices.contains(index) ? more[index].first(where: { !taken.contains($0) }) : nil {
+                taken.insert(next)
+                return .other(next)
+            }
+            return .middle
+        }
+    }
+
     /// The best photo the analysis saw a low sun in; else one with a sky, taken while the sun stood low. Wide ones first: the sky fills the
     /// screen while the camera looks up.
     private static func evening(of trip: TravelBookTrip, place: GeoCoordinate?) -> AssetID? {

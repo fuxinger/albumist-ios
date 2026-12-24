@@ -47,7 +47,8 @@ public struct TravelBookScore: Hashable, Sendable {
     /// From `time` on, how long until nothing large moves for `room` seconds: then something slow on the way (Apple's map comes to life behind
     /// the album) is not seen. The short version never stands still long enough, nor does the country.
     public func calm(after time: Double, room: Double = 0.8) -> Double {
-        guard version == .long else { return 0 }
+        // The way from the stage alone has the room it needs.
+        guard version == .long else { return fromStage ? max(opens.lowerBound - max(time, 0), 0) : 0 }
         let moving = [fromStage ? 0...opens.upperBound : opens] + turns.map { $0...($0 + Self.turnSeconds) } + [rises...cut]
         var at = max(time, 0)
         for part in moving where part.upperBound > at && part.lowerBound < at + room { at = part.upperBound }
@@ -67,7 +68,10 @@ public struct TravelBookScore: Hashable, Sendable {
     }
 
     /// The way from the stage at `time`, in the draft's seconds; nil: this album does not begin there.
-    func way(_ time: Double) -> Double? { fromStage ? time * Self.opensAt / opens.lowerBound : nil }
+    public func way(_ time: Double) -> Double? { fromStage ? time * Self.opensAt / opens.lowerBound : nil }
+
+    /// The outside of the cover, with the photo on it, is seen: until it stands upright.
+    public func showsCover(at time: Double) -> Bool { time < opens.lowerBound + 1.1 }
 
     /// Seconds since the country began to rise, at the draft's pace.
     func land(_ time: Double) -> Double { (time - rises) * pace }
@@ -109,6 +113,8 @@ public struct TravelBookClock: Hashable, Sendable {
     /// Seconds spent waiting in the clouds.
     public private(set) var waited = 0.0
     public private(set) var isRunning = true
+    /// Closed before the cover opened: it goes back the way it came.
+    public private(set) var isTurning = false
 
     /// The longest step a picture takes: after a hitch the album goes on where it was.
     static let longestStep = 1.0 / 15
@@ -128,6 +134,11 @@ public struct TravelBookClock: Hashable, Sendable {
         guard isRunning, !isOver else { return }
         let step = min(gap, Self.longestStep)
         drift += step
+        if isTurning {
+            let back = time - step * TravelStageWay.backwards * score.opens.lowerBound / TravelBookScore.opensAt
+            time = back < 1e-6 ? 0 : back
+            return
+        }
         if let since = skipped {
             skipped = since + step
             guard since + step >= TravelBookScore.skipSeconds || isAtCut else {
@@ -162,6 +173,17 @@ public struct TravelBookClock: Hashable, Sendable {
         guard skipped == nil, time < score.cut else { return }
         skipped = 0
     }
+
+    /// The photo can go back onto the stage the way it came: its cover is still shut, or has only just begun to open.
+    public var canTurnBack: Bool { skipped == nil && !isTurning && (score.way(time) ?? .infinity) < TravelStageWay.turns }
+
+    /// The same pictures backwards until the photo lies on the stage again (`isBack`); also while it was paused.
+    public mutating func turnBack() {
+        guard canTurnBack else { return }
+        (isTurning, isRunning) = (true, true)
+    }
+
+    public var isBack: Bool { isTurning && time <= 0 }
 
     /// How thick the clouds are (0 ... 1).
     public var cloud: Double {

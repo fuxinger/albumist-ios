@@ -9,7 +9,7 @@ struct TravelBookOpeningLayer: View {
 
     var body: some View {
         if !book.isOver {
-            TravelBookCanvasView(canvas: book.canvas)
+            TravelBookCanvasView(canvas: book.canvas, stage: request.stage)
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture { book.skip() }
@@ -25,6 +25,24 @@ struct TravelBookOpeningLayer: View {
     private var spoken: String {
         let parts = FilmTitleText.parts(title: request.title, when: request.when)
         return FilmTexts.spokenTitle(name: parts.name, when: parts.when, facts: request.facts)
+    }
+}
+
+/// Without motion the closed album lies there first, with the start page's photo on it (A204).
+struct TravelBookStillLayer: View {
+    let stage: TravelBookStage?
+
+    var body: some View {
+        if let stage, let still = stage.still {
+            ZStack {
+                FilmStyle.cover
+                TravelBookCanvasView(canvas: still.canvas)
+            }
+            .ignoresSafeArea()
+            .opacity(stage.standing)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
     }
 }
 
@@ -44,14 +62,6 @@ struct TravelBookFarewellLayer: View {
                 .transition(.opacity)
         }
     }
-}
-
-private struct TravelBookCanvasView: UIViewRepresentable {
-    let canvas: TravelBookCanvas
-
-    func makeUIView(context: Context) -> TravelBookCanvas { canvas }
-
-    func updateUIView(_ view: TravelBookCanvas, context: Context) {}
 }
 
 extension FilmPlayer {

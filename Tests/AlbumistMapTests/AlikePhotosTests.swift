@@ -108,7 +108,8 @@ struct AlikePhotosTests {
     @Test("The diagnostic report counts them, without a photo's name")
     func reportLine() async {
         let found = await Self.found([Photo(id: "a", second: 0, print: 1), Photo(id: "b", second: 5, print: 1.1), Photo(id: "c", second: 9, print: nil)])
-        #expect(found.line(milliseconds: 412) == "map film photos of the same: looked at 3, without a print 1, left out 1, 412 ms")
+        #expect(found.line(milliseconds: 412) == "map film photos of the same: looked at 3, without a print 1, left out 1, 412 ms, "
+                + "pairs apart to 0.2: 1, to 0.4: 0, to 0.6: 0, to 0.8: 0, more: 0")
     }
 
     @Test("The film shows each motif once; stops, route and counts stay; the trip keeps every photo")

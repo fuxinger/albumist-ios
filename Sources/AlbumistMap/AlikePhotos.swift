@@ -11,7 +11,7 @@ import AlbumistCore
 public enum AlikePhotos {
     /// Photos taken farther apart than this are two moments, however much they look alike (the same view in the morning and at night).
     public static let within: TimeInterval = 180
-    /// The feature prints of two photos of the same are at most this far apart.
+    /// The feature prints of two photos of the same are at most this far apart (`PhotoPrint.distance`, as it was measured).
     public static let distance = 0.40
     /// So many photos at most are looked at for one film: about three times what a film shows.
     public static let most = 120
@@ -28,12 +28,19 @@ public enum AlikePhotos {
         /// How many photos were looked at (their print was asked for), and how many of them had none in time.
         public var asked = 0
         public var missing = 0
+        /// How many pairs of one moment were compared, by how far apart they are: up to each of `steps`, and farther. Tells from a real
+        /// iPhone whether its prints lie as the measured ones do.
+        public private(set) var pairs = Array(repeating: 0, count: steps.count + 1)
+        static let steps = [0.2, AlikePhotos.distance, 0.6, 0.8]
 
         public init() {}
 
+        mutating func compared(_ far: Double) { pairs[Self.steps.firstIndex { far <= $0 } ?? Self.steps.count] += 1 }
+
         /// For the diagnostic report: counts and the time only.
         public func line(milliseconds: Int) -> String {
-            "map film photos of the same: looked at \(asked), without a print \(missing), left out \(leftOut.count), \(milliseconds) ms"
+            "map film photos of the same: looked at \(asked), without a print \(missing), left out \(leftOut.count), \(milliseconds) ms, "
+                + "pairs apart " + zip(Self.steps, pairs).map { "to \($0): \($1)" }.joined(separator: ", ") + ", more: \(pairs[Self.steps.count])"
         }
     }
 
@@ -48,7 +55,7 @@ public enum AlikePhotos {
         apart: (Print, Print) -> Double?
     ) async -> Found {
         var found = Found(), known: [AssetID: Print] = [:], asked: Set<AssetID> = [], moments: [Int: [Dated]] = [:]
-        var place: [AssetID: Int] = [:]
+        var place: [AssetID: Int] = [:], counted: Set<[AssetID]> = []
         place.reserveCapacity(pool.count)
         for (index, id) in pool.enumerated() where place[id] == nil { place[id] = index }
 
@@ -62,6 +69,7 @@ public enum AlikePhotos {
         }
         func areAlike(_ a: AssetID, _ b: AssetID) -> Bool {
             guard let first = known[a], let second = known[b], let far = apart(first, second) else { return false }
+            if counted.insert([a, b]).inserted { found.compared(far) }
             return far <= distance
         }
 

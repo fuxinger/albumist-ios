@@ -18,6 +18,10 @@ public struct PhotoLightTally: Sendable, Equatable {
         case photoView = "photo view"
         case cover = "covers"
         case thumbnail = "thumbnails"
+        case journey = "time journey"
+
+        /// The ones as large as the screen are only held while they show, never kept for later.
+        public var isKept: Bool { self == .cover || self == .thumbnail }
     }
 
     private var loads: [Kind: Loads] = [:]

@@ -110,8 +110,8 @@ extension ScreenImageTests {
         for state in StartState.allCases {
             let name = "start-\(state.rawValue)"
             let model = state.model()
-            // One state with a photo on the stage, the others without.
-            if state == .film, let trip = model.proposals.first, let photo = model.proposalCoverIDs(for: trip).first {
+            // With a photo on the stage once under a film's button and once beside the arrow (Z571), the others without.
+            if state == .film || state == .oneTrip, let trip = model.proposals.first, let photo = model.proposalCoverIDs(for: trip).first {
                 Self.keepStagePhoto(photo, width: variant.width)
             }
             let shown = try await ScreenRendering.render(state.view(), variant, model: model, expecting: state.expected)

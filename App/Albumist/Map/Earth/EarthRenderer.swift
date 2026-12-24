@@ -30,6 +30,12 @@ final class EarthRenderer: NSObject {
     static let picturesInFlight = 3
     static let appearSeconds = 0.35
 
+    /// The globe on a page now, also under a film: what its pictures take, megabytes.
+    private static weak var shown: EarthRenderer?
+    static var megabytes: Int { shown?.textures?.megabytes ?? 0 }
+    /// A film begins over it with little memory left.
+    static func makeRoom() { shown?.memoryIsShort() }
+
     let model: EarthModel
     private let device: (any MTLDevice)?
     private let queue: (any MTLCommandQueue)?
@@ -75,6 +81,7 @@ final class EarthRenderer: NSObject {
         view.enableSetNeedsDisplay = true
         (view.layer as? CAMetalLayer)?.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         self.view = view
+        Self.shown = self
         warning = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil,
                                                          queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.memoryIsShort() }

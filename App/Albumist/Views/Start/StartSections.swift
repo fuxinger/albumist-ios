@@ -330,6 +330,7 @@ extension StartSections {
                     }
                 }
             }
+            .modifier(JourneyLandingPlace(isOn: shelf.finding && !shown.isEmpty, share: Self.tripShare, aspect: Self.tripAspect))
             if !shelf.finding { offlineNote }
         }
         .accessibilityElement(children: .contain)

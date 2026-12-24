@@ -38,6 +38,17 @@ struct WorldMapPhotosSourceTests {
         #expect(story.contains("for id in photos.story(ofPlaces: Self.isWhole(trip, places) ? nil : places) {"))
         #expect(!story.contains("photos.preview") && !story.contains("photos.all") && !story.contains("photos.photos("))
     }
+
+    /// Before the film the tap waits for the comparison of almost the same photos, a second at most (`AlikePhotos.inTime`, tested with
+    /// Swift's shared pool held). Here: nothing around that wait needs the pool either, and Vision does not hold it (Z537).
+    @Test func theTapNeedsNoThreadThatVisionHolds() throws {
+        let finder = AppSource.code(try AppSource.read("App/Albumist/Map/World/AlikePhotosFinder.swift"))
+        for way in ["static func inFilm(", "static func inStory(", "private static func measured("] { #expect(finder.contains("@MainActor \(way)")) }
+        #expect(finder.contains("await AlikePhotos.inTime(limit) {"))
+        #expect(finder.contains("Task.detached(priority: .utility) { WorldMapDiagnostics.store(alike: "))
+        #expect(finder.contains("let work = Task.detached(executorPreference: threads, priority: .userInitiated) {"))
+        #expect(finder.contains("private static let threads = OwnThreads("))
+    }
 }
 
 /// The film "Durch deine Augen" in the app (Fuchs 2.12.2026: "Am besten dann gleich in die App"; "es ruckelt noch

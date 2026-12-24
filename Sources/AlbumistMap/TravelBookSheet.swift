@@ -14,8 +14,12 @@ public struct TravelBookSheet: Hashable, Sendable {
     public static let height = TravelBook.pageHeight
     /// The trip's places lie in this part of the page, where the camera looks: so wide and tall, its middle this far above the page's.
     static let room = (width: 322.0, height: 349.0, above: 88.0)
-    /// A trip to one place still shows this much country across (metres).
-    static let leastMetres = 14_000.0
+    /// So much country at least lies across that part (metres): a short trip comes nearer than one to a single place, so its places lie
+    /// apart (Fuchs 24.12.2026: „weil die Punkte fest aufeinander liegen“). Nearer still, the app's heights (about 600 m a point) would
+    /// show no land any more, and the dive to the film's first camera (`TripFlight.albumDistance`) would hardly come down.
+    static let leastMetres = 6_000.0, onePlaceMetres = 14_000.0
+    /// Places no farther apart than this are one point even from there (`TravelBookCountry.towns`).
+    static let onePlaceReach = 800.0
 
     init(middleX: Double, middleY: Double, scale: Double) {
         (self.middleX, self.middleY, self.scale) = (middleX, middleY, scale)
@@ -30,7 +34,8 @@ public struct TravelBookSheet: Hashable, Sendable {
         }
         let west = points.map(\.x).min() ?? start.x, east = points.map(\.x).max() ?? start.x
         let north = points.map(\.y).min() ?? start.y, south = points.map(\.y).max() ?? start.y
-        let least = Self.leastMetres / Self.metres(atY: (north + south) / 2)
+        let metres = Self.metres(atY: (north + south) / 2), isOne = max(east - west, south - north) * metres < Self.onePlaceReach
+        let least = (isOne ? Self.onePlaceMetres : Self.leastMetres) / metres
         let wanted = min(Self.room.width / max(east - west, least), Self.room.height / max(south - north, least))
         scale = max(wanted, Self.width)
         middleX = (west + east) / 2

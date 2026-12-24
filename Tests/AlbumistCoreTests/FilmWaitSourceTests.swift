@@ -32,6 +32,37 @@ struct FilmWaitSourceTests {
         #expect(roads.contains("static var hardTimeout: Duration = .seconds(4)"))
     }
 
+    /// Z558: on its own the line's Metal layer reached the screen a frame before or after the pictures of the ground and the stops, which
+    /// Core Animation moves, whenever the iPhone hitched: the line jumped beside its road. Apple's way for a layer that shows with the
+    /// others: committed, scheduled, then handed to the transaction, never by the command buffer itself.
+    @Test("The light line comes to the screen in the same frame as the ground it lies on")
+    func lineWithItsGround() throws {
+        let light = try Self.code("FilmLight.swift")
+        #expect(light.contains("ml.presentsWithTransaction = true") && light.contains("ml.maximumDrawableCount = 3"))
+        let draws = try #require(AppSource.body(of: "private func renderMetal(vertices: [FilmLightVertex], winding: Int = 0, photos: [CGRect])", in: light))
+        let steps = try ["commandBuffer.commit()", "commandBuffer.waitUntilScheduled()", "drawable.present()"]
+            .map { try #require(draws.range(of: $0)).lowerBound }
+        #expect(steps == steps.sorted())
+        // So does the photo that swings in its card.
+        #expect(try Self.code("FilmSwingMetal.swift").contains("made.presentsWithTransaction = true"))
+        // The report hears of each frame, and of the time the line waited.
+        #expect(try Self.code("FilmPlayer.swift").contains("map.light.waited = { [weak gauge] in gauge?.lineDrawn(waited: $0) }"))
+    }
+
+    /// Z557: a memory warning threw away all the pictures of the ground, and every later flight of that film showed Apple's map alone.
+    @Test("The pictures of the ground outlast a memory warning, and one with a piece missing is asked for once more")
+    func groundStays() throws {
+        let ground = try Self.code("FilmSnapshotGround.swift")
+        #expect(ground.contains("owner: self) { $0.makeRoom() }") && !ground.contains("owner: self) { $0.clear() }"))
+        let room = try #require(AppSource.body(of: "private func makeRoom()", in: ground))
+        #expect(room.contains("pictures.values.allSatisfy(\\.isAside) else { return clear() }") && room.contains("follow(time)"))
+        let open = try #require(AppSource.body(of: "private func isOpen(_ index: Int) -> Bool", in: ground))
+        #expect(open.contains("pictures[index]?.isPatchy != false") && open.contains("asked[index, default: 0] < 2"))
+        #expect(ground.contains("own.blank = drawn ? 0 : FilmGroundBlank.share("))
+        let notes = try #require(AppSource.body(of: "func noteForReport(_ frame: FilmFrame, at screen: Double)", in: try Self.code("FilmGauge.swift")))
+        #expect(notes.contains("frame.mapShows") && notes.contains("isDrawn: map.isDrawn") && notes.contains("spots: map.lineSpots(frame)"))
+    }
+
     /// Two photos were still taken apart, and the depth model stayed in memory until the next film was over.
     @Test("Closed before its player is there, the film stops its photos itself")
     func closedEarly() throws {

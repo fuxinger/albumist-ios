@@ -2,6 +2,40 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. Startseite, großes Foto (Z571, Fuchs mit Build 119: „Oder ist sie zu zentriert. Eher links unten“): Bei einer Reise ohne Film stand
+  der Name über dem leeren Platz des Knopfes „Film abspielen“. Jetzt steht er ganz unten neben dem Pfeil. Name, Zeile und Knopf beginnen
+  links genau über „Deine Reisen“ und den Karten (vorher vier Punkte weiter innen).
+- 24.12. Reise-Film im Stromsparmodus (Z570, Fuchs mit Build 119 bei 15 % Akku: „Hä? Ich sehe einen alte Film Version?“): Bisher fehlten
+  dort das Album am Anfang und Ende und der Foto-Schwenk. Jetzt läuft auch dann der ganze Film; nur bei Hitze oder knappem Speicher
+  bleibt er einfacher.
+- 24.12. Reise-Film, Fuchs' Befunde nach Build 117 (Z557 bis Z559: „Es waren auch noch graue Flächen drin und die gelbe liene ist manchmal
+  gesprungen. Kurze Reisen sehen auf der Übersicht am Anfang komisch aus weil die Punkte fest aufeinander liegen“): Die gelbe Linie kommt
+  jetzt im selben Bild auf den Bildschirm wie der Boden, auf dem sie liegt; bei Hängern kam sie ein Bild früher oder später an. Der Wechsel
+  von Apples Karte zum Kartenbild bleibt auch nach einem Hänger weich. Ein Kartenbild, dem ein Stück fehlt, holt die App ein zweites Mal,
+  und eine Speicherwarnung wirft die Kartenbilder nicht mehr weg. Der Diagnosebericht nennt den größten Sprung der Linie und die Stellen,
+  an denen die Karte nicht fertig gezeichnet war, mit Filmsekunde. Auf der Albumseite einer kurzen Reise liegt das Land näher, Orte, die
+  sonst aufeinander lägen, sind ein Punkt, und die Fotos stehen möglichst neben den Orten statt davor (das gilt für jede Reise). Das Datum
+  unter dem Namen versinkt nicht mehr in einem Hang (Z568). Und kein Foto erscheint mehr als leere, dunkelgraue Karte (Z569): War das
+  Foto eines Ortes noch nicht für den Film vorbereitet, weil andere Bilder vor ihm an der Reihe waren, füllte bisher eine leere Karte
+  den Bildschirm. Jetzt kommt das Hauptfoto zuerst dran, sonst erscheint es so, wie es ist; gibt es gar keins, bleibt die Karte zu
+  sehen. Der Diagnosebericht zählt beides.
+- 24.12. Reise-Film, Speicher und Bildrate (Z550 bis Z552, Diagnose von Build 117: 2.109 MB bei neun Orten, 1.187 bei drei; 35 statt 60
+  Bilder je Sekunde): Die Kartenbilder der Flüge warten auf dem Speicherplatz statt im Arbeitsspeicher, höchstens sieben liegen darin,
+  egal wie lang die Reise ist. Lässt iOS wenig übrig, gehen vor dem Film die Bilder der Weltkugel und der Listen darunter. Beim zweiten
+  Ansehen sind die Kartenbilder noch da. Der Diagnosebericht sagt jetzt, wohin der Speicher geht (vor dem Film, nach jedem Ort, am
+  höchsten Punkt je Teil) und was die Bilder aufhält (Karte, Flug, Fotos, Schwenk). Der Foto-Schwenk wird nur dann etwas gröber
+  gezeichnet, wenn ein iPhone mit ihm gemessen nicht nachkommt, und wieder ganz fein, wenn das nichts bringt.
+- 24.12. „Deine Zeitreise“ (A195, E30-143, Fuchs: „Lichter“): Während der ersten Analyse kreisen Lichter um die Zahl deiner Fotos. Dann
+  werden sie zur Linie deiner Jahre, und du fliegst durch deine Reisen, Jahr für Jahr mit Land und den schönsten Landschaften. Das letzte
+  Foto landet auf der ersten Reise der Startseite. Ein Finger hält den Flug an, ein Wisch geht ein Jahr weiter, die Linie springt zu
+  einem Jahr; „Im Hintergrund“ geht von Anfang an. Sie zeigt nur Fotos, auf denen das iPhone sicher Landschaft oder Bauwerke und keine
+  Menschen erkennt, und lädt nichts aus iCloud. Die Analyse sieht sich dafür diese Fotos zuerst an, das Ergebnis bleibt gleich. Wer
+  schon analysiert hat, findet sie in den Einstellungen unter „Zeitreise ansehen“. Das große Foto jedes Jahres leuchtet in HDR, solange
+  es steht (E30-140), und der goldene Punkt auf der Jahreslinie ist heller als Weiß.
+- 24.12. Einzelne Fotos, an denen die Bilderkennung scheitert, halten die Analyse nicht mehr auf (Z538, gefunden bei der Prüfung von
+  A195): Waren nur noch fünf solche Fotos übrig, endete bisher jeder spätere Lauf, als ginge die Bilderkennung nicht, und neue Fotos
+  brachten keine Vorschläge mehr. Jetzt prüft Albumist mit einem schon gelesenen Foto, ob es an den Fotos oder an der Erkennung liegt.
+  Ist noch keins gelesen, weil gleich die neuesten Fotos die unlesbaren sind, fragt es ein paar andere aus der ganzen Mediathek.
 - 24.12. Albumist erinnert dich an deine Reisen (A158, E30-126, Fuchs: „Ja, so bauen“): Am Tag, an dem eine Reise vor einem Jahr oder
   mehreren begann, kommt morgens eine stille Mitteilung „Heute vor einem Jahr“, höchstens eine pro Woche. Auf dem Sperrbildschirm steht
   nie, wo du warst. Ein Tipp öffnet die Reise, über ihrem Namen steht „Heute vor einem Jahr ging es los“, auch in den Tagen danach.
@@ -902,6 +936,13 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 24.12. „Reise abspielen“ und die Foto-Geschichte warten höchstens eine Sekunde auf den Vergleich fast gleicher Fotos, auch beim ersten
+  Mal nach dem Start der App (A180, E30-117, Befund Z537). Im Simulator waren es da bis zu 2,5 Sekunden. Was nach der Sekunde fertig
+  wird, geht nicht mehr verloren und gilt beim nächsten Abspielen. Der Diagnosebericht nennt jetzt auch, wie ähnlich sich die
+  verglichenen Fotos waren, nur als Zahlen.
+- 24.12. Bildschirmfotos und Dokumente, deren Text iOS nicht lesen kann, halten die Analyse nicht mehr an (Z538). Lagen fünf davon
+  nebeneinander, hielt Albumist die Texterkennung für kaputt und hörte in jedem Lauf dort auf: Neue Fotos brachten keine Vorschläge
+  mehr. Jetzt prüft es an einem schon gelesenen Bild nach, versucht die fünf noch zweimal und macht dann ohne sie weiter.
 - 24.12. Ein Tipp auf „Analyse fertig“, ein Siri-Kurzbefehl oder ein Treffer in der iPhone-Suche tat nichts Sichtbares, solange ein
   Blatt, ein Film oder ein Foto offen war: Die Seite öffnete sich darunter. Jetzt schließt sich das Offene zuerst, dann kommt die
   Seite (Z483). Das Kaufblatt bleibt, bis du es schließt.

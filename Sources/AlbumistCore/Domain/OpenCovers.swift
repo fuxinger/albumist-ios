@@ -1,12 +1,12 @@
 /// What lies over the tabs when a notification, Siri or a Spotlight result leads into the app (finding Z483): the tabs pushed the page it
 /// leads to under an open sheet, a film or the photo viewer, and the tap seemed to do nothing. Now these close first, then the page opens.
 ///
-/// Two things stay, and the page waits for their end: the purchase sheet (a purchase may be on its way), and whatever is open while albums
-/// are being made in Photos.
+/// Three things stay, and the page waits for their end: the purchase sheet (a purchase may be on its way), „Deine Zeitreise“ of the first
+/// analysis (it comes only once), and whatever is open while albums are being made in Photos.
 public struct OpenCovers<ID: Hashable & Sendable>: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case closes
-        /// The purchase sheet.
+        /// The purchase sheet, the journey of the first analysis.
         case stays
     }
 

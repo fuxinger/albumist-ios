@@ -19603,6 +19603,211 @@
           }
         }
       }
+    },
+    "Deine Zeitreise" : {
+      "comment" : "Title of the show during the first analysis: a flight through the years of the user's trips",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your Journey So Far"
+          }
+        }
+      }
+    },
+    "Albumist liest, wann und wo sie entstanden sind." : {
+      "comment" : "Under the large number of photos while the library is read",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist is reading when and where they were taken."
+          }
+        }
+      }
+    },
+    "Fotos (unter der großen Zahl)" : {
+      "comment" : "Only the word; the number stands large above it",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Fotos"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "photos"
+          }
+        }
+      }
+    },
+    "%lld %@ Fotos. Albumist liest, wann und wo sie entstanden sind." : {
+      "comment" : "Read out by VoiceOver while the library is read",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@. Albumist liest, wann und wo sie entstanden sind."
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Foto"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Fotos"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@. Albumist is reading when and where they were taken."
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photo"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ photos"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Noch etwa %lld Minuten" : {
+      "localizations" : {
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Noch etwa %lld Minute"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Noch etwa %lld Minuten"
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "About %lld minute left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "About %lld minutes left"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Gleich geht es los" : {
+      "comment" : "The show of the first analysis begins in a moment",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starting soon"
+          }
+        }
+      }
+    },
+    "%@ von %@ Fotos" : {
+      "comment" : "How far the analysis is, at the lower edge of the show",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ of %2$@ photos"
+          }
+        }
+      }
+    },
+    "Im Hintergrund" : {
+      "comment" : "Button: leaves the show, the analysis goes on",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "In Background"
+          }
+        }
+      }
+    },
+    "Zeitreise ansehen" : {
+      "comment" : "Settings: plays „Deine Zeitreise“ again",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View Journey"
+          }
+        }
+      }
+    },
+    "Ein Flug durch deine Reisejahre." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A flight through your years of travel."
+          }
+        }
+      }
+    },
+    "Die Fotos dafür liegen gerade nur in iCloud." : {
+      "comment" : "Settings, under „Zeitreise ansehen“, after it found none to show",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Its photos are only in iCloud right now."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

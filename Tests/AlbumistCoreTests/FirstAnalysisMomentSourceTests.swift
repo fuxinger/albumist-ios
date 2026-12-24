@@ -229,7 +229,7 @@ struct FirstAnalysisMomentSourceTests {
         #expect(play.contains("if !calm {"), "\(play)")
         #expect(play.contains("withAnimation(calm ? .easeInOut(duration: Timing.fade) : .smooth(duration: Timing.fold)) { store.ended() }"), "\(play)")
         let start = try Self.body(["struct FirstAnalysisMomentHeader", "private func start()"], in: ring)
-        #expect(start.contains("guard run == nil, model.isOnScreen else { return }"), "\(start)")
+        #expect(start.contains("guard run == nil, model.isOnScreen, model.timeJourney == nil else { return }"), "\(start)")
         let claim = try #require(start.range(of: "store.claim(onScreen: model.isOnScreen)"), "\(start)")
         let claimed = try #require(start.range(of: "guard claimed else { return }"), "\(start)")
         let said = try #require(start.range(of: "AccessibilityNotification.Announcement(spoken).post()"), "\(start)")
@@ -289,7 +289,7 @@ struct FirstAnalysisMomentSourceTests {
     @Test func aMomentPlayedAgainJoinsItsBarAgain() throws {
         let ring = try Self.code(Self.ringCard)
         let start = try Self.body(["struct FirstAnalysisMomentHeader", "private func start()"], in: ring)
-        let playing = try #require(start.range(of: "guard run == nil, model.isOnScreen else { return }"), "\(start)")
+        let playing = try #require(start.range(of: "guard run == nil, model.isOnScreen, model.timeJourney == nil else { return }"), "\(start)")
         let cut = try #require(start.range(of: "if again, !store.moment.cutShort { return }"), "\(start)")
         let apart = try #require(start.range(of: "joined = false"), "a second play starts with its bar joined: \(start)")
         let claim = try #require(start.range(of: "store.claim(onScreen: model.isOnScreen)"), "\(start)")

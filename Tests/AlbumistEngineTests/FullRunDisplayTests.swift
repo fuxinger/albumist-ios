@@ -56,6 +56,29 @@ struct FullRunDisplayTests {
         sim.finish()
     }
 
+    /// (a2) The same with the journey of a first analysis (A195): the photos it may show are looked at beside the places step.
+    /// Every rule of the card holds, no photo is looked at twice, and the journey can begin before the town names are done.
+    @Test func fullRunWithTheJourney() async throws {
+        let sim = try Sim()
+        sim.analyzer.scenery = true
+        let news = Locked<[(news: JourneyNews, t: Duration)]>([])
+        sim.journey = JourneyRequest(isSharp: { _ in true }, onNews: { [clock = sim.clock] new in news.withLock { $0.append((new, clock.now)) } })
+        let run = await sim.run("a2")
+        sim.expectComplete(run)
+        #expect(sim.analyzer.contentCalls.withLock { $0 } == sim.library.total)
+        #expect(run.report?.contentAnalyzed == sim.library.total)
+        #expect(run.stagesShown == Stage.allCases, "\(run.stagesShown)")
+        #expect(sim.longestStill("a2", in: .places) <= .seconds(10), "\(sim.longestStill("a2", in: .places))")
+        let said = news.withLock { $0 }
+        let journey = try #require(said.last?.news.journey)
+        #expect(journey.stops.map(\.year) == [2023, 2024, 2025, 2026])
+        #expect(said.filter(\.news.isOver).count == 1)
+        let begins = try #require(said.first { $0.news.journey != nil }).t - run.start
+        let imageStep = try #require(run.timeline.first { if case .progress(let p) = $0.kind { p.stage == .content } else { false } }).t - run.start
+        #expect(begins < imageStep, "\(begins), \(imageStep)")
+        sim.finish()
+    }
+
     /// (b) Pause in places (while the town names are looked up), in content and in text; each
     /// time a new run goes on. (Until 18.11. the Pause came while the run waited 30 s for Apple
     /// after a refusal; a run in the app no longer waits for it: `throttledGeocoderAndUsedUpBudget`.)
@@ -575,12 +598,15 @@ final class SimAnalyzer: ContentAnalyzing, @unchecked Sendable {
     let clock: SimClock
     let contentCalls = Locked(0)
     var onCall: (@Sendable (Stage) -> Void)?
+    /// Every photo a landscape that may be shown (`JourneyScenery`).
+    var scenery = false
     init(clock: SimClock) { self.clock = clock }
 
     func analyzeContent(_ asset: AssetSnapshot, request: ContentAnalysisRequest) async throws -> ContentAnalysis {
         onCall?(.content)
         contentCalls.withLock { $0 += 1 }
         clock.advance(SimCost.content)
+        if scenery, !asset.isScreenshotLike { return ContentAnalysis(labels: [LabelScore("mountain", 0.9)], source: .localPreview, aestheticsScore: 0.5) }
         let labels = asset.isScreenshotLike ? [LabelScore("document", 0.3)] : [LabelScore(asset.id.rawValue.hasSuffix("3") ? "dog" : "outdoor", 0.8)]
         return ContentAnalysis(labels: labels, source: .localPreview)
     }
@@ -783,6 +809,8 @@ final class Sim: @unchecked Sendable {
     var finishTimes: [(run: String, t: Duration, shown: FinishEstimate, end: Duration, complete: Bool)] = []
     var violations: [String] = []
     var onProgress: (@Sendable (PipelineProgress, Duration) -> Void)?
+    /// The first analysis shows its journey (A195).
+    var journey: JourneyRequest?
     private let current = Locked<RunLog?>(nil)
     var currentLog: RunLog? { current.withLock { $0 } }
     /// The Pause (or the end of the app) planned for the run in progress. Data, not closures:
@@ -995,11 +1023,11 @@ final class Sim: @unchecked Sendable {
         let control = AnalysisRunControl()
         let pipeline = self.pipeline!
         let clock = self.clock
-        let onProgress = self.onProgress
+        let onProgress = self.onProgress, journey = self.journey
         if let pause { armed.withLock { $0 = Armed(trigger: pause, action: action, control: control) } }
         log.start = clock.now
         let task = Task {
-            try await pipeline.run(mode: mode, control: control, onProgress: { [weak self] progress in
+            try await pipeline.run(mode: mode, control: control, journey: journey, onProgress: { [weak self] progress in
                 let t = clock.now
                 log.add(.progress(progress), at: t)
                 onProgress?(progress, t)
@@ -1088,7 +1116,8 @@ final class Sim: @unchecked Sendable {
 
     private func check(_ run: RunLog) {
         let timeline = run.timeline
-        let maxGap: Duration = .seconds(2)
+        // With the journey two steps work side by side, and the simulated clock adds up their work: the app's own limit then.
+        let maxGap: Duration = journey == nil ? .seconds(2) : .seconds(10)
 
         // 7. Ends complete or with a reason, never silently.
         if run.report == nil {
@@ -1112,7 +1141,8 @@ final class Sim: @unchecked Sendable {
                 announced.insert(p.stage)
                 stageNow = p.stage
             case .work(let stage):
-                if !announced.contains(stage) {
+                // The journey's photos are looked at beside the places step (A195).
+                if !announced.contains(stage), !(journey != nil && stage == .content && stageNow == .places) {
                     fail(run, 1, "\(stage) works before it says that it begins (card shows \(stageNow.map { "\($0)" } ?? "nothing"))", at: event.t)
                     announced.insert(stage)
                 }

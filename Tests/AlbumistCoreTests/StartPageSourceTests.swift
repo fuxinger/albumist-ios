@@ -211,8 +211,8 @@ struct StartPageSourceTests {
     @Test func theBigTripAlwaysHasItsOneAction() throws {
         let hero = try Self.stage()
         let poster = try #require(AppSource.body(of: ["private struct TravelStagePoster", "var body: some View"], in: hero))
-        let one = /if plays \{\s*TravelStageButton\([^\n]*action: onPlay\)\s*\} else \{\s*Spacer\(minLength: 0\)\s*TravelStageArrow\(\)/
-        #expect(poster.contains(one), "\(poster)")
+        let one = /action: onPlay\)\s*\.padding\(\.top, 14\)\s*\} else \{\s*TravelStageArrowRow\([^\n]*\)\s*\.allowsHitTesting\(false\)/
+        #expect(poster.contains(one) && poster.contains("if plays {"), "\(poster)")
         let words = try #require(poster.range(of: "TravelStageWords(hero: hero"))
         let through = try #require(poster[words.upperBound...].range(of: ".allowsHitTesting(false)"), "the words keep the touch from the photo: \(poster)")
         let film = try #require(poster.range(of: "TravelStageButton("))

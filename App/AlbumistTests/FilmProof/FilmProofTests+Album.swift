@@ -30,9 +30,10 @@ extension FilmProofTests {
         XCTAssertEqual(line.contains("at the end shown"), true, line)
     }
 
-    static func album() -> TravelBookRequest {
+    static func album(of title: String = "Toskana", photos names: [String] = albumPhotos, stops ids: [AssetID] = albumStops,
+                      place: GeoCoordinate = stops[0].coordinate) -> TravelBookRequest {
         var photos: [AssetID: UIImage] = [:]
-        for name in albumPhotos + albumOthers.values.flatMap(\.self) { photos[AssetID(name)] = photo(named: name) }
+        for name in names + albumOthers.values.flatMap(\.self) { photos[AssetID(name)] = photo(named: name) }
         func trip(_ title: String, _ year: Int, _ month: Int, _ names: [String]) -> TravelBookTrip {
             let start = Calendar.current.date(from: DateComponents(year: year, month: month, day: 3)) ?? .now
             let looks = names.enumerated().map { index, name in
@@ -43,10 +44,10 @@ extension FilmProofTests {
             return TravelBookTrip(id: AlbumistID(title), title: title, start: start, end: start.addingTimeInterval(800_000),
                                   photos: names.map { AssetID($0) }, looks: Dictionary(uniqueKeysWithValues: looks))
         }
-        return TravelBookRequest(trip: trip("Toskana", 2025, 9, albumPhotos),
+        return TravelBookRequest(trip: trip(title, 2025, 9, names),
                                  others: [trip("Lissabon", 2023, 5, albumOthers["Lissabon"] ?? []), trip("Paris", 2023, 10, albumOthers["Paris"] ?? []),
                                           trip("Kopenhagen", 2024, 6, albumOthers["Kopenhagen"] ?? [])],
-                                 when: "September 2025 · 9 Tage", place: stops.first?.coordinate,
-                                 given: .init(photos: photos, stops: albumStops, films: albumFilms))
+                                 when: "September 2025 · 9 Tage", place: place,
+                                 given: .init(photos: photos, stops: ids, films: albumFilms))
     }
 }

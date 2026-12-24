@@ -147,22 +147,56 @@ public struct TravelBookCountry: Sendable {
         self.relief = relief
         self.latitude = latitude
         var dice = TravelBookDice(seed)
-        let towns = Self.apart(stops, by: 30, most: Self.mostTowns).filter { ground?.isWater(x: $0.x, z: $0.z) != true }
-        houses = Self.houses(at: towns, latitude: latitude, dice: &dice)
+        let towns = Self.towns(stops)
+        houses = Self.houses(at: towns.prefix(Self.mostTowns).filter { ground?.isWater(x: $0.x, z: $0.z) != true }, latitude: latitude, dice: &dice)
         trees = ground.map { Self.trees(along: way, towns: stops, ground: $0, latitude: latitude, dice: &dice) } ?? []
-        prints = Self.prints(photos, stops: stops)
+        prints = Self.prints(photos, towns: towns)
         letters = Self.words(name: name, date: date, relief: relief)
         clouds = Self.clouds(dice: &dice)
     }
 
-    /// The first places that do not crowd one another.
-    private static func apart(_ places: [(x: Double, z: Double)], by least: Double, most: Int) -> [(x: Double, z: Double)] {
-        var kept: [(x: Double, z: Double)] = []
-        for place in places where kept.count < most && kept.allSatisfy({ hypot($0.x - place.x, $0.z - place.z) >= least }) { kept.append(place) }
-        return kept
+    /// A point of the page with houses: one of the trip's places, or the middle of several that lie too near one another to be told apart.
+    struct Town: Hashable, Sendable {
+        var x: Double, z: Double
+        /// Its places, as they stand in `stops`; a place the trip comes back to several times.
+        var stops: [Int]
     }
 
-    private static func houses(at towns: [(x: Double, z: Double)], latitude: Double, dice: inout TravelBookDice) -> [House] {
+    /// How wide and how tall a town's houses are on the screen while the country is looked at: nearer than this two of them are one heap.
+    static let townWidth = 42.0, townHeight = 26.0
+
+    /// The trip's places in their order, those that would stand in one another's houses as one (Fuchs 24.12.2026: „Kurze Reisen sehen auf
+    /// der Übersicht am Anfang komisch aus weil die Punkte fest aufeinander liegen“).
+    static func towns(_ stops: [(x: Double, z: Double)]) -> [Town] {
+        func town(_ indices: [Int]) -> Town {
+            var places: [(x: Double, z: Double)] = []
+            for stop in indices.map({ stops[$0] }) where !places.contains(where: { hypot($0.x - stop.x, $0.z - stop.z) < 1 }) { places.append(stop) }
+            let count = Double(max(places.count, 1))
+            return Town(x: places.map(\.x).reduce(0, +) / count, z: places.map(\.z).reduce(0, +) / count, stops: indices)
+        }
+        func seen(_ town: Town) -> SIMD2<Double> {
+            let at = TravelBookOpening.looking.shown(Vector3(x: town.x, y: 0, z: town.z), width: screen.width, height: screen.height)
+            return SIMD2(at?.x ?? .infinity, at?.y ?? .infinity)
+        }
+        var towns = stops.indices.map { town([$0]) }, points = towns.map(seen)
+        // Always the nearest two first; the middle of two can come near a third.
+        while true {
+            var next: (a: Int, b: Int)?, nearest = Double.infinity
+            for a in points.indices {
+                for b in points.indices where b > a && abs(points[a].x - points[b].x) < townWidth && abs(points[a].y - points[b].y) < townHeight {
+                    let away = hypot(points[a].x - points[b].x, points[a].y - points[b].y)
+                    if away < nearest { (next, nearest) = ((a, b), away) }
+                }
+            }
+            guard let next else { return towns }
+            towns[next.a] = town((towns[next.a].stops + towns[next.b].stops).sorted())
+            points[next.a] = seen(towns[next.a])
+            towns.remove(at: next.b)
+            points.remove(at: next.b)
+        }
+    }
+
+    private static func houses(at towns: [Town], latitude: Double, dice: inout TravelBookDice) -> [House] {
         let walls: [SIMD3<Float>] = [[0.87, 0.76, 0.60], [0.77, 0.54, 0.32], [0.84, 0.80, 0.70]]
         // Tiles in the south, slate in the north and the far south; paper either way, no town's own colours.
         let warm = abs(latitude) < 52, roofs: [SIMD3<Float>] = warm ? [[0.46, 0.10, 0.035], [0.40, 0.12, 0.05]] : [[0.10, 0.11, 0.13], [0.30, 0.08, 0.045]]
@@ -207,33 +241,56 @@ public struct TravelBookCountry: Sendable {
 
     static func isNorth(_ latitude: Double) -> Bool { abs(latitude) > 57 }
 
-    /// The room a photo takes on the screen.
+    /// The screen the photos and the towns are placed for: the iPhone 18 Pro's.
+    private static let screen = (width: 402.0, height: 874.0)
+
+    /// The room something takes on the screen.
     private struct Box {
         var left: Double, right: Double, top: Double, bottom: Double
+
+        func isClear(of other: Box, by room: Double) -> Bool {
+            right < other.left + room || left > other.right - room || bottom < other.top + room || top > other.bottom - room
+        }
     }
 
-    /// Each photo beside its place, where it covers no other and stands well inside the screen while the country is looked at.
-    private static func prints(_ photos: [Photo], stops: [(x: Double, z: Double)]) -> [Print] {
-        let looked = TravelBookOpening.looking, screen = (width: 402.0, height: 874.0)
-        let beside: [(Double, Double)] = [(42, -34), (58, -18), (-30, 58), (74, -4), (-70, -24), (4, -62), (-66, 34), (56, 48), (-100, 6), (104, 30), (0, 84),
-                                          (120, -50), (-120, -50), (30, -110), (-40, -110)]
+    /// Where a photo may stand, and what it covers of the screen there.
+    private struct Spot {
+        var x: Double
+        var z: Double
+        var box: Box
+    }
+
+    /// Each photo beside its place, where it covers no other and stands well inside the screen while the country is looked at; of such
+    /// spots the first that hides the fewest houses.
+    private static func prints(_ photos: [Photo], towns: [Town]) -> [Print] {
+        let looked = TravelBookOpening.looking
+        let beside: [(Double, Double)] = [
+            (42, -34), (58, -18), (-30, 58), (74, -4), (-70, -24), (4, -62), (-66, 34), (56, 48), (-100, 6), (104, 30), (0, 84), (120, -50),
+            (-120, -50), (30, -110), (-40, -110), (-130, 44), (134, 66), (-160, -20), (164, -10), (-60, 104), (70, 110),
+        ]
+        let houses = towns.prefix(mostTowns).compactMap { town in
+            looked.shown(Vector3(x: town.x, y: 0, z: town.z), width: screen.width, height: screen.height).map {
+                Box(left: $0.x - townWidth / 2, right: $0.x + townWidth / 2, top: $0.y - townHeight * 0.7, bottom: $0.y + townHeight * 0.3)
+            }
+        }
         var made: [Print] = [], taken: [Box] = []
-        for photo in photos where made.count < mostPrints && stops.indices.contains(photo.stop) {
+        for photo in photos where made.count < mostPrints {
+            guard let town = towns.first(where: { $0.stops.contains(photo.stop) }) else { continue }
             let aspect = min(max(photo.aspect, 0.66), 1.7), wide = aspect >= 1 ? printWidth : printWidth * 0.8 * max(aspect, 0.72), high = wide / aspect
-            for (x, z) in beside {
-                let at = (x: stops[photo.stop].x + x, z: stops[photo.stop].z + z)
+            let spots = beside.compactMap { (x, z) -> Spot? in
+                let at = (x: town.x + x, z: town.z + z), top = 20 + high + printRim
                 guard let foot = looked.shown(Vector3(x: at.x, y: 20, z: at.z), width: screen.width, height: screen.height),
-                      let head = looked.shown(Vector3(x: at.x, y: 20 + high + printRim, z: at.z), width: screen.width, height: screen.height) else { continue }
+                      let head = looked.shown(Vector3(x: at.x, y: top, z: at.z), width: screen.width, height: screen.height) else { return nil }
                 let half = (foot.y - head.y) / (high + printRim) * (wide + printRim) / 2
                 let box = Box(left: foot.x - half, right: foot.x + half, top: head.y, bottom: foot.y)
-                let isFree = taken.allSatisfy {
-                    box.right < $0.left + 5 || box.left > $0.right - 5 || box.bottom < $0.top + 5 || box.top > $0.bottom - 5
-                }
-                guard isFree, box.left > 6, box.right < screen.width - 6, box.top > 118, box.bottom < 520 else { continue }
-                taken.append(box)
-                made.append(Print(x: at.x, z: at.z, wide: wide, high: high, delay: 1.5 + Double(made.count) * 0.36, part: photo.part))
-                break
+                guard taken.allSatisfy({ box.isClear(of: $0, by: 5) }), box.left > 6, box.right < screen.width - 6, box.top > 118,
+                      box.bottom < 520 else { return nil }
+                return Spot(x: at.x, z: at.z, box: box)
             }
+            let hidden = spots.map { spot in houses.count { !spot.box.isClear(of: $0, by: 6) } }
+            guard let least = hidden.min(), let spot = zip(spots, hidden).first(where: { $1 == least })?.0 else { continue }
+            taken.append(spot.box)
+            made.append(Print(x: spot.x, z: spot.z, wide: wide, high: high, delay: 1.5 + Double(made.count) * 0.36, part: photo.part))
         }
         return made
     }
@@ -242,32 +299,52 @@ public struct TravelBookCountry: Sendable {
     private static func words(name: [TravelBookWord], date: TravelBookWord?, relief: TravelBookRelief) -> [Letter] {
         var made: [Letter] = [], number = 0
         let widest = max(name.map(\.width).max() ?? 1, 0.01), size = min(nameHeight * (name.count > 1 ? 0.72 : 1), nameRoom / widest)
-        func line(_ word: TravelBookWord, size: Double, down: Double, delay: (first: Double, each: Double), layers: Int) -> [Letter] {
-            let line = (-6...6).map { step -> Double in
-                let at = place(along: Double(step) * word.width * size / 13, down: down)
-                return max(relief.height(x: at.x, z: at.z), relief.height(x: at.x + 5, z: at.z + 10))
-            }.reduce(0, +) / 13 + 11
-            return word.letters.enumerated().map { index, letter in
-                let (x, z) = place(along: (letter.left + letter.width / 2 - word.width / 2) * size, down: down)
-                // A large letter stands on the highest ground round its foot, the small ones all on one line over it.
-                let foot = size > 30 ? [(0.0, 0.0), (-14, 7), (14, -7), (0, 16)].map { relief.height(x: x + $0.0, z: z + $0.1) }.max() ?? 0 : line
-                return Letter(letter: letter, x: x, z: z, foot: foot, size: size, delay: delay.first + Double(index) * delay.each, layers: layers)
-            }
-        }
         for (index, word) in name.enumerated() {
-            let count = max(Double(word.letters.count), 1)
-            made += line(word, size: size, down: Double(index - (name.count - 1)) * size * 0.95,
-                         delay: (3.15 + Double(index) * 0.2, min(0.085, 0.7 / count)), layers: 6)
+            let each = min(0.085, 0.7 / max(Double(word.letters.count), 1)), down = Double(index - (name.count - 1)) * size * 0.95
+            let line = line(word, size: size, down: down, relief: relief)
+            made += zip(word.letters, line.feet).enumerated().map { number, item in
+                let (letter, at) = item
+                // A large letter stands on the highest ground round its foot, small ones all on one line over it.
+                let own = [(0.0, 0.0), (-14, 7), (14, -7), (0, 16)].map { relief.height(x: at.x + $0.0, z: at.z + $0.1) }.max() ?? 0
+                return Letter(letter: letter, x: at.x, z: at.z, foot: size > 30 ? own : at.y, size: size,
+                              delay: 3.15 + Double(index) * 0.2 + Double(number) * each, layers: 6)
+            }
             number = word.letters.count
         }
         guard let date, number > 0 else { return made }
-        // Where the ground rises towards the reader the time would stand before the name's feet: then farther down the page.
-        let above = made.suffix(number), rows = stride(from: dateDown, through: dateLowest, by: 4).map { down in
-            line(date, size: min(17, nameRoom / max(date.width, 0.01)), down: down, delay: (3.95, 0.022), layers: 3)
+        // Where the ground rises towards the reader the time would stand before the name's feet, or high over the ground: then farther down.
+        let small = min(17, nameRoom / max(date.width, 0.01)), above = made.suffix(number)
+        let rows = stride(from: dateDown, through: dateLowest, by: 4).map { down -> (letters: [Letter], amiss: Double) in
+            let line = line(date, size: small, down: down, relief: relief)
+            let letters = zip(date.letters, line.feet).enumerated().map { index, item in
+                Letter(letter: item.0, x: item.1.x, z: item.1.z, foot: item.1.y, size: small, delay: 3.95 + Double(index) * 0.022, layers: 3)
+            }
+            let clear = letters.map { Self.clearance(of: $0, under: above) }.min() ?? 0
+            return (letters, 2 * max(dateClear - clear, 0) + max(line.lifted - 4, 0))
         }
-        let clear = rows.map { row in row.map { small in Self.clearance(of: small, under: above) }.min() ?? 0 }
-        let first = clear.firstIndex { $0 >= dateClear } ?? clear.indices.max { clear[$0] < clear[$1] } ?? 0
-        return made + rows[first]
+        return made + (rows.min { $0.amiss < $1.amiss }?.letters ?? [])
+    }
+
+    /// Where the feet of a word's small letters stand, `down` the page from the name's line: on one straight line over the ground, which leans
+    /// with it a little. `lifted`: how much higher than usual it had to go so that no slope hides a letter.
+    private static func line(_ word: TravelBookWord, size: Double, down: Double, relief: TravelBookRelief) -> (feet: [Vector3], lifted: Double) {
+        let alongs = word.letters.map { ($0.left + $0.width / 2 - word.width / 2) * size }, spots = alongs.map { place(along: $0, down: down) }
+        let grounds = spots.map { cover(of: relief, before: $0) }, count = Double(max(spots.count, 1)), middle = alongs.reduce(0, +) / count
+        let spread = alongs.reduce(0) { $0 + ($1 - middle) * ($1 - middle) }
+        let slope = zip(alongs, grounds).reduce(0) { $0 + ($1.0 - middle) * $1.1 } / max(spread, 1), lean = min(max(slope, -mostLean), mostLean)
+        let rest = zip(alongs, grounds).map { $1 - lean * $0 }, usual = rest.reduce(0, +) / count + 11, height = max(usual, rest.max() ?? 0)
+        return (zip(alongs, spots).map { Vector3(x: $1.x, y: height + lean * $0, z: $1.z) }, height - usual)
+    }
+
+    /// How much such a line rises or falls for its length at most: seven degrees.
+    static let mostLean = 0.12
+
+    /// How high a small letter there must stand so that no ground before it hides its foot from the reader, who looks at it `wordTilt` from
+    /// straight above (recording 51585861495: the end of a short trip's time had sunk into a slope).
+    static func cover(of relief: TravelBookRelief, before spot: (x: Double, z: Double)) -> Double {
+        stride(from: 0.0, through: 40, by: 4).map { near in
+            relief.height(x: spot.x + near * sin(wordTurn), z: spot.z + near * cos(wordTurn)) - near / tan(wordTilt)
+        }.max() ?? 0
     }
 
     /// How far down the page from the name's line the time stands, at least and at most, and how far under the name's feet it shows.

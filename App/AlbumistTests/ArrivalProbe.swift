@@ -70,7 +70,8 @@ private enum ArrivalProbe {
         let trip = try #require(model.proposals.first { $0.title == ScreenFixture.trips[1].title })
         let first = try #require(model.factsByID.tripDays[trip.id]).lowerBound, isGone = cover == .settingsForATripThatIsGone
         let began = CACurrentMediaTime()
-        model.arrival = .trip(isGone ? TripReminderTarget(trip: AlbumistID("gone"), firstDay: first - 40)
+        // A day before all the trips: the fixture's span several years, and a day within one finds it.
+        model.arrival = .trip(isGone ? TripReminderTarget(trip: AlbumistID("gone"), firstDay: 1)
                                      : TripReminderTarget(trip: trip.id, firstDay: first))
         if cover == .purchase {
             try? await Task.sleep(for: .seconds(3))
@@ -121,7 +122,8 @@ private enum ArrivalProbe {
         let isDrawn = await until(8) { object(id, in: window) != nil }
         let known = ScreenTree.objects(in: window).map { ScreenTree.identifier(of: $0) }.filter { !$0.isEmpty }
         try #require(isDrawn, "no \(id) among \(known)")
-        let isTaken = object(id, in: window)?.accessibilityActivate() ?? false
+        // In a bar the button and what is round it say the same identifier; one of them takes the tap.
+        let isTaken = ScreenTree.objects(in: window).reversed().contains { ScreenTree.identifier(of: $0) == id && $0.accessibilityActivate() }
         #expect(isTaken, "\(id) took no tap")
         let isOpen = await until(8, isDone)
         try #require(isOpen, "\(id) opened nothing")
@@ -194,6 +196,10 @@ private enum ArrivalProbe {
         }
         #expect(wanted.count >= 3, "planned \(wanted.count)")
         let live = TripReminderNotifications()
+        let said = await Self.whatIOSSays(of: try #require(wanted.first))
+        print("SCREEN_FACT reminders: \(said.words)")
+        // The run on 24.12.2026 (51531157238) had none afterwards: whether iOS takes any at all from a test's app is asked first.
+        guard said.takesAny else { return }
         let has = await TripReminderUpkeep.bring(wanted, to: live)
         #expect(has == wanted, "iOS took \(has.count) of \(wanted.count)")
         let days = await Self.days()
@@ -211,6 +217,30 @@ private enum ArrivalProbe {
         let buttons = await Self.buttons()
         #expect(buttons[TripReminderNotifications.category] == [TripReminderNotifications.muteAction], "\(buttons)")
         print("SCREEN_FACT reminders: buttons \(buttons)")
+    }
+
+    /// What iOS answers to a reminder and to a plain notification in ten minutes, which it keeps until it is taken back here.
+    nonisolated private static func whatIOSSays(of notice: TripReminderNotice) async -> (takesAny: Bool, words: String) {
+        let center = UNUserNotificationCenter.current(), content = UNMutableNotificationContent(), plain = "proof.plain"
+        content.title = "Plain"
+        var words = ["status \(await center.notificationSettings().authorizationStatus.rawValue)"], takesAny = false
+        do {
+            let later = UNTimeIntervalNotificationTrigger(timeInterval: 600, repeats: false)
+            try await center.add(UNNotificationRequest(identifier: plain, content: content, trigger: later))
+            takesAny = await center.pendingNotificationRequests().contains { $0.identifier == plain }
+            words.append("a plain one: taken, there \(takesAny)")
+        } catch {
+            words.append("a plain one: \(error)")
+        }
+        do {
+            try await TripReminderNotifications().add(notice)
+            let isThere = await center.pendingNotificationRequests().contains { $0.identifier == notice.identifier }
+            words.append("a reminder: taken, there \(isThere)")
+        } catch {
+            words.append("a reminder: \(error)")
+        }
+        center.removePendingNotificationRequests(withIdentifiers: [plain, notice.identifier])
+        return (takesAny, words.joined(separator: "; "))
     }
 
     /// When iOS shows each reminder it has: year, month, day, hour, minute on this clock.

@@ -14,7 +14,7 @@ extension ScreenImageTests {
     @Test(arguments: ScreenVariant.forThisRun)
     func theQuestionAboutRemindersIsWhole(_ variant: ScreenVariant) async throws {
         for (name, card, expected) in [("question", AppModel.ReminderCard.question, ["reminders.yes", "reminders.no"]),
-                                       ("promised", .answered(.promised), ["reminders.card"]),
+                                       ("promised", .answered(.promised), [String(localized: "Albumist erinnert dich an deine Reisen.")]),
                                        ("denied", .answered(.denied), ["reminders.openSettings"])] {
             try await drawReminders("screen-reminders-\(name)", variant, expected, ScreenFixture.model()) {
                 ScrollView {

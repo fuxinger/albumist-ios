@@ -164,8 +164,6 @@ public struct MapTrip: Hashable, Sendable, Codable, Identifiable {
 public struct MapSummary: Hashable, Sendable, Codable {
     /// Stored with the value: a summary of another version is worked out again, never read.
     public static let formatVersion = 1
-    /// A country needs this many photos (as the atlas counts today).
-    public static let minimumPhotosPerCountry = 3
     /// At most this many arcs at once (concept §9); the strongest and newest are kept.
     public static let maxArcs = 150
     /// At most this many pins on screen at once (concept §9).

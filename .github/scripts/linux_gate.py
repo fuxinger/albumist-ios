@@ -30,6 +30,8 @@ starts and the verdict is red at once instead of after an hour on the Macs.
 
 Usage: linux_gate.py --sha <head sha> [--wait seconds] [--core-only]
        linux_gate.py --sha <head sha> --other-runs <this run's id>
+"Core tests (Linux)" always means its parts too (core_parts.py, since 23.12.2026): the job of that name only says whether
+all of them are green, a red test stands in a part.
 `--core-only`: only "Core tests (Linux)" (a full run by hand, whose verdict carries the merge gate's name).
 `--other-runs` (step of the verdict, second review of A176): "Core tests (Linux)" in every attempt of every other run of
 ui.yml on this commit; red outside the machinery (earlier_attempts.red_steps) in one of them ends 1, and so does an API that
@@ -50,7 +52,7 @@ import ui_evidence  # noqa: E402
 
 LINUX = ("App rules and strings", "SwiftLint", "Core tests (Linux)")
 QUICK = ("App rules and strings", "SwiftLint")
-CORE = "Core tests (Linux)"
+CORE = earlier_attempts.CORE_LINUX  # and its parts (core_parts.py)
 RED = ("failure", "timed_out", "action_required")
 # Says nothing about the commit: the run before it counts.
 NO_RESULT = ("cancelled", "skipped", "stale")
@@ -62,12 +64,17 @@ PAGES = 3
 
 def newest(runs):
     """{(Linux check, its check suite for the core tests): its newest run with a result, or a newer run that is still
-    going}. The newest is the highest id: GitHub numbers check runs in the order it creates them."""
+    going}. The newest is the highest id: GitHub numbers check runs in the order it creates them. Where a check suite has the
+    parts of the core tests, they count and not the job that sums them up: it starts after the last of them, so while a
+    part runs again after a lost download the old red of the sum would still stand."""
     latest = {}
+    suite = lambda run: (run.get("check_suite") or {}).get("id")  # noqa: E731
+    in_parts = {suite(run) for run in runs if run.get("name") != CORE and earlier_attempts.of_core_linux(run.get("name"))}
     for run in sorted(runs, key=lambda r: r.get("id") or 0, reverse=True):
         name = run.get("name")
-        key = (name, (run.get("check_suite") or {}).get("id") if name == CORE else None)
-        if name not in LINUX or key in latest:
+        core = earlier_attempts.of_core_linux(name)
+        key = (name, suite(run) if core else None)
+        if not (core or name in LINUX) or key in latest or name == CORE and suite(run) in in_parts:
             continue
         if run.get("status") != "completed" or run.get("conclusion") not in NO_RESULT:
             latest[key] = run
@@ -133,11 +140,12 @@ def other_runs(sha, run_id, call=ui_evidence.api):
         if len(runs) != total or any(run["head_sha"] != sha for run in runs) or run_id not in [run["id"] for run in runs]:
             raise ValueError(f"{len(runs)} of {total} runs listed, this one {'not ' * (run_id not in [r['id'] for r in runs])}among them")
         others = [run for run in runs if run["id"] != run_id]
-        jobs = [(run, job) for run in others for job in ui_evidence.job_list(call, run) if job.get("name") == CORE]
+        jobs = [(run, job) for run in others for job in ui_evidence.job_list(call, run)
+                if earlier_attempts.of_core_linux(job.get("name"))]
     except (ui_evidence.ApiError, KeyError, TypeError, ValueError) as error:
         return 1, [earlier_attempts.command("error", "Other runs of this commit", f"not readable ({error}); re-run this job "
                                             "once GitHub's API answers")]
-    red = {(run["id"], job.get("started_at")): (run, job, steps) for run, job in jobs
+    red = {(run["id"], job.get("name"), job.get("started_at")): (run, job, steps) for run, job in jobs
            if (steps := earlier_attempts.red_steps(job))}
     if not red:
         return 0, [f"OTHER_RUNS {len(others)} other run(s) of {sha[:7]}: no red {CORE}"]
@@ -158,7 +166,8 @@ def main(argv=None):
         status, out = other_runs(args.sha, args.other_runs)
         print("\n".join(out))
         return status
-    status, out = gate(lambda: [run for run in check_runs(args.sha) if not args.core_only or run.get("name") == CORE], args.wait)
+    status, out = gate(lambda: [run for run in check_runs(args.sha) if not args.core_only
+                                or earlier_attempts.of_core_linux(run.get("name"))], args.wait)
     print("\n".join(out))
     return status
 

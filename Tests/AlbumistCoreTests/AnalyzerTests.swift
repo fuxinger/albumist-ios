@@ -186,12 +186,4 @@ struct SimilarityTests {
         #expect(bello?.confirmedName == "Bello")
         #expect(bello?.observationIDs == ["o0", "o1", "o2", "o3"])
     }
-
-    @Test func personalCategoryUsesOnlyConfirmedExamples() {
-        let positives = [vec(3, noise: 0.05, seed: 1), vec(3, noise: 0.05, seed: 2)]
-        let negatives = [vec(9, noise: 0.05, seed: 3)]
-        let candidates: [(AssetID, Embedding)] = [("near", vec(3, noise: 0.1, seed: 7)), ("far", vec(12, noise: 0.1, seed: 8)), ("neg", vec(9, noise: 0.05, seed: 9))]
-        let s = ExampleSimilaritySearch(maxDistance: 0.3).suggestions(positives: positives, negatives: negatives, candidates: candidates, excluding: [])
-        #expect(s.map(\.assetID) == ["near"])
-    }
 }

@@ -87,11 +87,10 @@ struct StringCatalogTests {
     }
 
     /// Design review W4: one word for photos. "Aufnahmen", "Bilder" and "Medien" are gone from
-    /// the catalog, except in the analysis show that is rebuilt elsewhere (ScanShow).
+    /// the catalog.
     @Test func photosAreCalledFotos() throws {
-        let allowed: Set<String> = ["%lld %@ Aufnahmen"]
         let words = try Regex("\\b(Aufnahmen|Bilder|Medien)\\b")
-        let left = try Self.catalog().keys.filter { $0.contains(words) && !allowed.contains($0) }
+        let left = try Self.catalog().keys.filter { $0.contains(words) }
         #expect(left.isEmpty, "\(left.sorted())")
     }
 

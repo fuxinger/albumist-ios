@@ -26,7 +26,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Einstellungen › Vollversion: Stimmen die Zahlen der freien Filme und Alben? Was sagt „Kauf wiederherstellen“?
 - Startseite „Reisen“: Oben deine große Reise, darunter „Deine Reisen“, „Deine Welt“ und „Alben in Fotos“. Findest du dich zurecht?
 - Große Reise: „Film abspielen“ zeigt den Film „Durch deine Augen“. Zuerst lädt sie dich einmal zum Film deiner Reise mit den meisten Lieblingsfotos ein. Nach dem ersten Film oder beim dritten Öffnen der App steht dort deine neueste Reise. Stimmt das?
-- Neu im Film: Ein Fotoalbum öffnet und schließt ihn, ein Tipp überspringt es. Bleibt alles flüssig?
+- Neu im Film: Ein Fotoalbum öffnet und schließt ihn, ein Tipp überspringt es, „Nochmal“ zeigt es ganz. Alles flüssig?
 - Neu: Zeigt jede Reise ihr schönstes Bild?
 - Erste Analyse: Springt im Mosaik oder bei „Schon gefunden“ etwas herum, während neue Reisen dazukommen?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen, bis du woanders tippst?
@@ -36,8 +36,8 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu, dein Reisepass: Unter „Deine Welt“ öffnet ihn die Kachel „Reisepass“. Blättere, tippe Stempel an, halte ein Bild. Stimmen Länder, Monat und Jahr? Würdest du ihn jemandem zeigen?
 - Karte: Öffnet ein Tipp auf „Rechtl. Informationen“ unten links Apples Hinweise? Nennt das Blatt so viele Länder wie dein Reisepass?
 - Einstellungen: Ganz oben steht neu, wie viel sortiert ist. Hat der „Selbsttest“ recht?
-- Größte Schrift, dunkles Aussehen und VoiceOver auf der Startseite: Ist alles lesbar?
-- Öffne gleich nach dem Start ein Foto und zieh es langsam nach unten: Schließt es jedes Mal?
+- Größte Schrift, dunkles Aussehen, VoiceOver auf der Startseite: Alles lesbar?
+- Öffne gleich nach dem Start ein Foto, zieh es langsam nach unten: Schließt es immer?
 - Ausflüge an denselben Ort: Fährst du dreimal binnen eines Jahres kurz an denselben Ort, kommen diese Besuche ins Album des Ortes statt als eigene Reisen. Stimmt das?
 - Flugreise: Sind auch die Fotos vom Flughafen zu Hause im Album, hin und zurück?
 - Urlaube am selben Ort, viermal kurz hintereinander: Ist jeder eine Reise mit „Bist du hier öfter?“? Bleiben sie nach „Nein, das sind Reisen“ Reisen? Reisen ab 5 Fotos haben ein Album.

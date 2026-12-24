@@ -156,9 +156,7 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     Logs, große Dateien und breite Suchen liest ein Helfer: Er schreibt alles vollständig in seine Datei und gibt eine
     kurze Zusammenfassung zurück, in der jeder schwere und mittlere Befund ungekürzt steht (die Seitengrenze gilt nur
     für den Rest; Prüfer und Kritiker kürzen ihre Befunde nie; der Strang liest in der Datei nach, was er umsetzt);
-    Ausgaben filtern (seit 22.12.2026 schneidet die Umgebung jede Befehlsausgabe nach 12.000 Zeichen ab, Versuch A174: Das
-    Ende mit dem Ergebnis steht dann nur in der gespeicherten Datei und wird dort gelesen), nie ein ganzes Log oder eine
-    ganze große Datei in den Verlauf, aber nie allein aus einer
+    Ausgaben filtern, nie ein ganzes Log oder eine ganze große Datei in den Verlauf, aber nie allein aus einer
     gefilterten Ausgabe auf „grün“ oder „erledigt“ schließen: Das Gesamtergebnis (Urteil, Fehlercode) wird immer
     mitgelesen, und passt beides nicht zusammen, liest der Strang gezielt nach (Fuchs 16.12.2026: „Das klappt aber
     schon immer auf Spitzen Niveau?“); beim Warten nicht nachsehen, sondern sich zur erwarteten Endzeit wecken lassen;
@@ -270,6 +268,10 @@ blieb ohne Neustart unbekannt, ob im Repo, im Sitzungsordner oder im Benutzerord
 aufwärts, und Sitzungen mit mehreren Repos starten in `/home/user`), und für die Bau-Strecke zählt jeder Ordner außerhalb
 der bekannten zur App (`ui_groups.is_app`), was einen vollen Mac-Lauf und einen neuen Tagesbuild auslösen würde. Eine neue
 Rolle bekommt ihr Profil per Doku-PR samt Zeile in dieser Tabelle.
+
+Solange Helfer arbeiten, steht der Strang still: Er kann weder antworten noch seine Schrittliste ändern. Darum schreibt er
+unmittelbar vor dem Start in die Schrittliste, was die Helfer machen, seit wann und wie lange es ungefähr dauert
+(Fuchs 23.12.2026, 23:55: „Warum sehe ich das eigentlich nicht ?“).
 
 Mac-Kurzbeweis (Fuchs 30.11.2026, BEFUNDE Z21): Eine neue Testart oder neue Test-Maschinerie
 (Bau-Strecke, Testhilfen, alles, was nur der Mac ausführt) zeigt zuerst an einem Bildschirm oder

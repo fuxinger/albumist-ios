@@ -3,6 +3,7 @@
 Run: python3 -m unittest discover -s .github/scripts/tests -v
 """
 import glob
+import itertools
 import json
 import os
 import sys
@@ -695,6 +696,17 @@ class CompileFirstTests(unittest.TestCase):
         # The core tests run on the core's own build (A39 review), which follows the app build.
         self.assertIn("!cancelled()", rules["Core tests (macOS)"])
         self.assertIn("steps.corebuild.outcome == 'success'", rules["Core tests (macOS)"])
+        # Z505 (23.12.2026): core tests that are red or were stopped must not keep the app's own tests from running (run
+        # 51405948142). The job stays red through its core step: nothing lets that step's red pass.
+        results = {"appbuild": "success", "corebuild": "success", "fresh": "success", "sim": "success"}
+        for core, step in itertools.product(("success", "failure"), ("Fresh simulator (erased and booted)", "Build and test app",
+                                                                     "Screen images in German")):
+            with self.subTest(core=core, step=step):
+                context = {"steps": {k: {"outcome": v, "outputs": {}} for k, v in dict(results, core=core).items()}}
+                self.assertIs(bool(gh_expr(rules[step].strip("${} "), context)), True)
+        core = job_blocks(ci)["ios"].split("\n      - name: Core tests (macOS)\n", 1)[1].split("\n      - name:", 1)[0]
+        self.assertNotIn("continue-on-error", core)
+        self.assertNotIn("|| true", core)
         self.assertIn("id: appbuild", ci)
         import importlib.util
         spec = importlib.util.spec_from_file_location(
@@ -807,9 +819,9 @@ class HangLimitTests(unittest.TestCase):
         ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
         ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
         watched = 0
-        for text, job in ((ci, "core-linux"), (ci, "ios"), (ui, "core-linux"), (ui, "core-macos")):
+        for text, job in ((ci, "core-linux-part"), (ci, "ios"), (ui, "core-linux-part"), (ui, "core-macos")):
             for name, _, run in job_steps(text, job):
-                if "swift test" not in run:
+                if "swift test" not in run and "core_parts.py test" not in run:
                     continue
                 with self.subTest(job=job, step=name):
                     self.assertIn("python3 .github/scripts/swift_test_watch.py --minutes", run)
@@ -820,20 +832,21 @@ class HangLimitTests(unittest.TestCase):
                     # The watchdog reports (and gives the backtrace a minute) before GitHub kills.
                     self.assertLessEqual(minutes + 2, int(limit.group(1)))
                     watched += 1
-        # ci: core and load (Linux), macOS core; ui: core (Linux, the merge gate). The macOS load test left core-macos with
-        # A100 1e (2.12.2026), the macOS core tests with A176 (22.12.2026); both run on the Mac at night (nightly.yml), the
-        # core tests also before every upload (ci.yml, called by testflight.yml).
-        self.assertEqual(watched, 4)
+        # ci: the parts of the core tests on Linux, the load test among them (core_parts.py), and macOS core; ui: the parts
+        # (Linux, the merge gate). The macOS load test left core-macos with A100 1e (2.12.2026), the macOS core tests with
+        # A176 (22.12.2026); both run on the Mac at night (nightly.yml), the core tests also before every upload (ci.yml,
+        # called by testflight.yml).
+        self.assertEqual(watched, 3)
         # 26.11.2026 (runs 45903536608, 45906029051): the Linux build is a step of its own, so the
         # watchdog times the tests alone and a slow build never stops tests that passed.
         for text in (ci, ui):
-            steps = job_steps(text, "core-linux")
+            steps = job_steps(text, "core-linux-part")
             names = [name for name, _, _ in steps]
             runs = dict((name, run) for name, _, run in steps)
             with self.subTest(file="ci" if text is ci else "ui"):
-                self.assertIn("swift build --build-tests", runs["Build the core and its tests"])
+                self.assertEqual(runs["Build the core and its tests"], 'python3 .github/scripts/core_parts.py build "$PART"')
                 self.assertLess(names.index("Build the core and its tests"), names.index("Build and test"))
-                self.assertIn("swift test --skip-build --parallel", runs["Build and test"])
+                self.assertTrue(runs["Build and test"].endswith(' -- python3 .github/scripts/core_parts.py test "$PART"'))
         # The same on the Mac (A39 review): the core's build before the watched tests.
         steps = job_steps(ci, "ios")
         build = [name for name, _, _ in steps].index("Build the core and its tests (macOS)")
@@ -1278,7 +1291,7 @@ class ReadyPullRequestTests(unittest.TestCase):
         core = {name: (rule, run) for name, rule, run in job_steps(self.ui, "core-macos")}
         build = "\n".join(run for _, _, run in job_steps(self.ui, "build"))
         full = "\n".join(run for _, run in core.values())
-        linux = "\n".join(run for _, _, run in job_steps(self.ui, "core-linux"))
+        linux = "\n".join(run for _, _, run in job_steps(self.ui, "core-linux-part"))
         covered = 0
         for name, _, run in steps:
             if not run or name in self.NOT_TESTS:
@@ -1290,8 +1303,10 @@ class ReadyPullRequestTests(unittest.TestCase):
                     self.assertRegex(where.replace("\\\n", " "), rf"xcodebuild\s+{action}\s[^\n]*?-scheme\s+{scheme}\b")
                     covered += 1
                 for command in re.findall(r"swift test[^\n]*", run):
-                    # The core tests: the same command on Linux in the same run since A176 (22.12.2026).
-                    self.assertIn(command, linux)
+                    # The core tests: all of them on Linux in the same run since A176 (22.12.2026), in parts since 23.12.
+                    # (test_core_parts.py: every test runs in exactly one part, and which parts the job has).
+                    self.assertEqual(command, "swift test --skip-build --parallel")
+                    self.assertIn('core_parts.py test "$PART"', linux)
                     covered += 1
         self.assertGreaterEqual(covered, 4)  # app build, UI build, core tests, app tests
         # A test action without "run:" would slip past the loop above: only checkout and uploads.
@@ -1342,9 +1357,9 @@ class HardTimeLimitTests(unittest.TestCase):
         self.verdict = {name: (rule, run) for name, rule, run in job_steps(self.ui, "verdict")}
 
     def timing(self, context, docs_only="false"):
-        """ALBUMIST_TIMING of core-linux as GitHub sets it: the job's own value goes before the workflow's."""
-        value = re.search(r"\n    env:\s+ALBUMIST_TIMING: \$\{\{ (.*) \}\}\n",
-                          job_blocks(self.ui)["core-linux"]).group(1)
+        """ALBUMIST_TIMING of core-linux-part as GitHub sets it: the job's own value goes before the workflow's."""
+        value = re.search(r"\n    env:\n(?:(?:      .*)?\n)*?      ALBUMIST_TIMING: \$\{\{ (.*) \}\}\n",
+                          job_blocks(self.ui)["core-linux-part"]).group(1)
         return gh_expr(value, dict(context, needs={"plan": {"result": "success", "outputs": {"docs_only": docs_only}}}))
 
     def test_the_limits_are_hard_wherever_the_mac_job_ran_them(self):
@@ -1367,13 +1382,15 @@ class HardTimeLimitTests(unittest.TestCase):
 
     def test_the_job_runs_in_every_run_with_a_verdict(self):
         # GitHub counts a skipped required job as passed; the verdict takes only "success" of core-linux.
-        rule = ReadyPullRequestTests.condition(self.ui, "core-linux")
-        for docs_only in ("false", "true"):
-            for kind, context in {"ready": pr_context(), "draft": pr_context(draft=True),
-                                  "hand": dispatch_context("refs/heads/claude/x")}.items():
-                with self.subTest(kind=kind, docs_only=docs_only):
-                    needs = {"plan": {"result": "success", "outputs": {"docs_only": docs_only, "core": "reuse"}}}
-                    self.assertTrue(gh_expr(rule, dict(context, needs=needs)))
+        for job in ("core-linux-part", "core-linux"):
+            rule = ReadyPullRequestTests.condition(self.ui, job)
+            for docs_only in ("false", "true"):
+                for kind, context in {"ready": pr_context(), "draft": pr_context(draft=True),
+                                      "hand": dispatch_context("refs/heads/claude/x")}.items():
+                    with self.subTest(job=job, kind=kind, docs_only=docs_only):
+                        needs = {"plan": {"result": "success", "outputs": {"docs_only": docs_only, "core": "reuse"}},
+                                 "core-linux-part": {"result": "failure"}}
+                        self.assertTrue(gh_expr(rule, dict(context, needs=needs)))
         self.assertEqual(self.verdict[self.STEP][0], "")  # no condition: checked in every verdict
 
     def test_the_merge_gate_reads_the_other_runs_of_its_commit(self):
@@ -1433,6 +1450,9 @@ class HardTimeLimitTests(unittest.TestCase):
         green = self.job("success", start="2026-12-22T12:00:00Z")
         not_green, red = "::error title=Core tests (Linux)::", "::error title=Red in attempt 1::Core tests (Linux)"
         again = "::warning title=Re-run after attempt 1::Core tests (Linux)"
+        part = "Core tests, map (Linux)"
+        summed = dict(self.job("failure"), steps=[{"name": "Every part of the core tests green", "status": "completed",
+                                                   "conclusion": "failure", "started_at": "2026-12-22T10:30:00Z"}])
         cases = {
             "first attempt green": ("success", [], 0, "core-linux: success"),
             "first attempt red": ("failure", [], 1, not_green),
@@ -1448,6 +1468,11 @@ class HardTimeLimitTests(unittest.TestCase):
             "no runner before": ("success", [[dict(self.job("cancelled"), steps=[], runner_id=0)]], 0, again),
             "another job's red": ("success", [[green, self.job("failure", "Build and test", name="Other")]], 0,
                                   "core-linux: success"),
+            # In parts since 23.12.2026: the red test stands in a part, the job of the name only sums them up.
+            "a red test in a part": ("success", [[green, self.job("failure", "Build and test", name=part), summed]], 1,
+                                     "::error title=Red in attempt 1::" + part),
+            "a part without its download": ("success", [[self.job("failure", "Install SQLite headers", name=part), summed]], 0,
+                                            "::warning title=Re-run after attempt 1::" + part),
         }
         for what, (result, lists, code, says) in cases.items():
             with self.subTest(what=what):
@@ -1474,7 +1499,7 @@ class HardTimeLimitTests(unittest.TestCase):
     def test_no_red_step_of_the_merge_gates_tests_is_let_through(self):
         # Second review of A176, K5: continue-on-error would turn a red test into a green job. Only steps that keep or
         # report something may have it.
-        for job in ("core-linux", "core-macos", "build", "ui", "ui-late", "verdict"):
+        for job in ("core-linux-part", "core-linux", "core-macos", "build", "ui", "ui-late", "verdict"):
             block = job_blocks(self.ui)[job]
             with self.subTest(job=job):
                 self.assertNotRegex(block, r"\n    continue-on-error:")
@@ -2582,7 +2607,7 @@ class MacQueueTests(unittest.TestCase):
         self.assertFalse(gh_expr(plan_if.replace("${{", "").replace("}}", ""), bot))
         self.assertTrue(gh_expr(plan_if.replace("${{", "").replace("}}", ""), person))
         self.assertTrue(gh_expr(plan_if.replace("${{", "").replace("}}", ""), dispatch_context("refs/heads/dependabot/x")))
-        for job in ("core-linux", "build", "ui", "verdict"):
+        for job in ("core-linux-part", "core-linux", "build", "ui", "verdict"):
             with self.subTest(job=job):
                 self.assertIn("plan", job_field(self.ui, job, "needs"))
         self.assertIn("github.event.pull_request.user.login != 'dependabot[bot]'", job_field(self.ci, "ios", "if"))
@@ -2946,7 +2971,7 @@ class IosJobTimeLimitTests(unittest.TestCase):
         "Build app and its tests": 10,
         "Build UI tests": 5,
         "Build the core and its tests (macOS)": 15,
-        "Core tests (macOS)": 15,
+        "Core tests (macOS)": 20,
         "Fresh simulator (erased and booted)": 30,
         "Build and test app": 18,
         "Screen images in German": 25,
@@ -3177,13 +3202,15 @@ class Build53GateTests(unittest.TestCase):
                     need: {"result": state[need], "outputs": {}} for need in needs}))))
                 state[job] = "success" if started else "skipped"
                 runs += [job] if started else []
-            self.assertEqual(sorted(runs), ["core-linux", "ios-release", "lint"], event)
-        for job in ("lint", "core-linux", "ios", "ios-release"):
+            self.assertEqual(sorted(runs), ["core-linux", "core-linux-part", "ios-release", "lint"], event)
+        for job in ("lint", "core-linux-part", "core-linux", "ios", "ios-release"):
             self.assertNotIn("continue-on-error", jobs[job], job)
             swallowed = [step.get("name", step.get("uses")) for step in jobs[job]["steps"] if step.get("continue-on-error")]
-            self.assertEqual([name for name in swallowed if not name.startswith("Upload ")], [], job)
+            self.assertEqual([name for name in swallowed if not name.startswith(("Upload ", "Download "))], [], job)
         self.assertEqual([jobs["lint"].get(field) for field in ("if", "needs")], [None, None])
-        self.assertEqual([jobs["core-linux"].get(field) for field in ("if", "needs")], ["${{ !inputs.release || inputs.core }}", None])
+        self.assertEqual([jobs["core-linux-part"].get(field) for field in ("if", "needs")], ["${{ !inputs.release || inputs.core }}", None])
+        self.assertEqual([jobs["core-linux"].get(field) for field in ("if", "needs")],
+                         ["${{ !cancelled() && (!inputs.release || inputs.core) }}", "core-linux-part"])
         # Whoever calls CI without a word about it gets everything.
         called = yaml.safe_load(ci)[True]["workflow_call"]["inputs"]
         self.assertEqual({name: called[name]["default"] for name in ("mac", "core")}, {"mac": True, "core": True})

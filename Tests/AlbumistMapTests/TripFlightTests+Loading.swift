@@ -238,10 +238,10 @@ struct FilmFactsTests {
         let trip = MapTrip(geometry: geometry, title: "Toskana", stats: TripStats(metersOnSite: 0, metersTraveled: 0, metersFromHome: nil),
                            home: nil)
         let film = TripFilm(geometry: geometry)
-        let facts = FilmFacts(trip: trip, film: film)
+        let facts = FilmFacts(trip: trip, places: film.stations.count)
         #expect(facts.days == geometry.days && facts.photos == geometry.photoCount && facts.places == film.stations.count)
         #expect(facts.highest == nil, "322 m is no mountain trip")
         geometry.places[1].altitude = 1_204.4
-        #expect(FilmFacts(trip: MapTrip(geometry: geometry, title: "Toskana", stats: trip.stats, home: nil), film: film).highest == 1_204)
+        #expect(FilmFacts(trip: MapTrip(geometry: geometry, title: "Toskana", stats: trip.stats, home: nil), places: 3).highest == 1_204)
     }
 }

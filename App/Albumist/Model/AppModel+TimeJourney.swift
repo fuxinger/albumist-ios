@@ -8,19 +8,25 @@ import AlbumistEngine
 /// first 100 % and for the same reasons (`FirstAnalysisMomentStore`): a rebuilt database does not bring it back.
 @MainActor @Observable
 final class TimeJourneyStore {
-    static let shared = TimeJourneyStore()
+    /// The tests put one of their own here.
+    static var shared = TimeJourneyStore()
     private static let key = "analysis.timeJourney", lineKey = "analysis.timeJourney.line"
 
     private(set) var occasion: JourneyOccasion
     /// The last one in numbers, for the diagnostic report: no photo, no place, no year.
     private(set) var line: String
 
-    private init() {
+    /// Never in UI runs, whose steps, screenshots and audits it would cover, but where one asks for it.
+    let isAllowed: Bool
+    @ObservationIgnored private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard, isAllowed: Bool = UITestSupport.isRunning ? UITestSupport.showsJourney : !Purchases.hostsUnitTests) {
+        (self.defaults, self.isAllowed) = (defaults, isAllowed)
         // A UI test that asks for the journey begins as a fresh installation.
-        let kept = UITestSupport.showsJourney ? nil : UserDefaults.standard.string(forKey: Self.key)
+        let kept = UITestSupport.showsJourney ? nil : defaults.string(forKey: Self.key)
         occasion = JourneyOccasion(kept: kept, analysedBefore: !UITestSupport.showsJourney && AnalysisMarker.completedOnce)
-        line = UserDefaults.standard.string(forKey: Self.lineKey) ?? "none"
-        UserDefaults.standard.set(occasion.rawValue, forKey: Self.key)
+        line = defaults.string(forKey: Self.lineKey) ?? "none"
+        defaults.set(occasion.rawValue, forKey: Self.key)
     }
 
     /// At launch, before the marker of an earlier analysis may be reset (`AppModel.load`).
@@ -29,22 +35,19 @@ final class TimeJourneyStore {
     func becomes(_ occasion: JourneyOccasion) {
         guard occasion != self.occasion else { return }
         self.occasion = occasion
-        UserDefaults.standard.set(occasion.rawValue, forKey: Self.key)
+        defaults.set(occasion.rawValue, forKey: Self.key)
     }
 
     func keep(line: String) {
         self.line = line
-        UserDefaults.standard.set(line, forKey: Self.lineKey)
+        defaults.set(line, forKey: Self.lineKey)
     }
-
-    /// Never in UI runs, whose steps, screenshots and audits it would cover, but where one asks for it.
-    static var isAllowed: Bool { UITestSupport.isRunning ? UITestSupport.showsJourney : !Purchases.hostsUnitTests }
 }
 
 extension AppModel {
     /// A run starts: the journey comes over the start page when it is due, and the run is asked for its photos.
     func journeyForRun(scope: OrganizationScope?, mode: AnalysisPipeline.Mode) -> JourneyRequest? {
-        guard TimeJourneyStore.isAllowed, phase == .ready, mode == .incremental else { return nil }
+        guard TimeJourneyStore.shared.isAllowed, phase == .ready, mode == .incremental else { return nil }
         // One is still in flight, or the user just left it: the run needs no other. One that only stopped with the run before (Albumist
         // was in the background meanwhile) makes room for the new one.
         if let timeJourney, !timeJourney.wasStopped { return nil }

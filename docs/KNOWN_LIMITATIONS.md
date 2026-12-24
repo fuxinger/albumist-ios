@@ -563,6 +563,19 @@
   Der Vergleich dauert vor dem Film höchstens eine Sekunde; was bis dahin nicht fertig ist, bleibt im Film. Die Karte unter dem
   Film und das Blatt der Reise zeigen weiter alle Fotos.
 
+## Deine Zeitreise (A195, E30-143)
+
+- Sie braucht drei Jahre mit einer sicheren Reise und zwölf Fotos, die sie zeigen darf. Sicher heißt: im Ausland oder mehr als 200 km
+  von zu Hause; Orte, zu denen Albumist noch fragt („Bist du hier öfter?“), bleiben weg. Sonst kommt gleich die Startseite.
+- Gezeigt wird nur, was die Bilderkennung sicher als Landschaft oder Bauwerk erkennt, ohne Menschen. An 998 freien Reisefotos bestanden
+  15 %; auf 4 davon waren Menschen klein im Hintergrund. Je Jahr werden höchstens 48 Fotos angesehen, ein Jahr nur mit Fotos von
+  Menschen fehlt also.
+- Fotos, die nur in iCloud liegen, fehlen. Mit „iPhone-Speicher optimieren“ können das viele sein.
+- Sind „Themen“ und „Dokumente“ ausgeschaltet, sagt nichts, was ein Foto zeigt: Dann gibt es keine Zeitreise.
+- Bei Hitze oder fast leerem Akku wartet sie auf den nächsten Lauf der ersten Analyse.
+- „Zeitreise ansehen“ stellt sie neu aus dem zusammen, was die Analyse gespeichert hat: Neue oder gelöschte Fotos und ein anderes
+  Zuhause ändern sie.
+
 ## Häufige Orte
 
 - Ein häufiger Ort behält seine Kennung (und damit Name, „Nicht jetzt“, Entscheidung und Album)

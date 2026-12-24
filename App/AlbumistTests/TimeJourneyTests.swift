@@ -133,6 +133,47 @@ struct TimeJourneyTests {
         #expect(show.moment.clock != nil)
     }
 
+    /// Which run brings it, and when never again. No pause in it, so no other test sees its store or the marker.
+    @Test func theFirstAnalysisBringsItOnce() throws {
+        let suite = "albumist.tests.journey.\(UUID().uuidString)", kept = TimeJourneyStore.shared
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            TimeJourneyStore.shared = kept
+            AnalysisMarker.reset()
+        }
+        AnalysisMarker.reset()
+        TimeJourneyStore.shared = TimeJourneyStore(defaults: defaults, isAllowed: true)
+        let model = ScreenFixture.model()
+        #expect(model.journeyForRun(scope: nil, mode: .refinement) == nil)
+        model.isOnScreen = false
+        #expect(model.journeyForRun(scope: nil, mode: .incremental) == nil)
+        model.isOnScreen = true
+
+        // The run ends before the flight, without the user's word: the next one brings it again, also while the first still goes.
+        #expect(model.journeyForRun(scope: nil, mode: .incremental) != nil)
+        let first = try #require(model.timeJourney)
+        model.journeyRunEnded(nil)
+        #expect(model.journeyForRun(scope: nil, mode: .incremental) != nil)
+        let second = try #require(model.timeJourney)
+        #expect(second !== first)
+        for _ in 0..<12 { first.step(0.1) }
+        #expect(first.isOver && model.timeJourney === second && TimeJourneyStore.shared.occasion == .owed)
+
+        // „Im Hintergrund“: not again by itself, also after the next launch.
+        second.leave()
+        #expect(model.journeyForRun(scope: nil, mode: .incremental) == nil)
+        for _ in 0..<12 { second.step(0.1) }
+        #expect(model.timeJourney == nil && TimeJourneyStore.shared.occasion == .spent)
+        #expect(model.journeyForRun(scope: nil, mode: .incremental) == nil)
+        #expect(TimeJourneyStore(defaults: defaults, isAllowed: true).occasion == .spent)
+
+        // Analysed before this version: never by itself.
+        defaults.removePersistentDomain(forName: suite)
+        AnalysisMarker.finished()
+        #expect(TimeJourneyStore(defaults: defaults, isAllowed: true).occasion == .spent)
+    }
+
     /// The last photo lands on the first card only where that is wholly on screen.
     @Test(arguments: [(CGRect(x: 20, y: 420, width: 240, height: 180), true), (CGRect(x: 20, y: 760, width: 240, height: 180), false)])
     func itLandsOnACardThatIsSeen(_ card: CGRect, _ lands: Bool) async {

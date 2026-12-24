@@ -17,6 +17,8 @@ struct TravelStagePhoto: Equatable, @unchecked Sendable {
     let window: CGRect
     /// `picture` so small that it is soft when it is drawn as large: behind the words.
     var soft: CGImage?
+    /// Its light on the head of the sheet over its foot, in dark mode (`PageLight`, E30-148).
+    var shine: CGImage?
 
     static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.picture === b.picture }
 }
@@ -130,7 +132,7 @@ enum TravelStageLoader {
         guard !Task.isCancelled, let picture = await TravelBookCut.made(image, columns: size.columns, focus: UnitPoint(x: crop.x, y: crop.y)),
               let look = look(of: picture, above: size.foot) else { return nil }
         let window = CGRect(x: crop.left, y: crop.top, width: crop.width, height: crop.height)
-        return (TravelStagePhoto(id: id, picture: picture, look: look, whole: image, window: window, soft: soft(picture)),
+        return (TravelStagePhoto(id: id, picture: picture, look: look, whole: image, window: window, soft: soft(picture), shine: look.shine?.image),
                 crop.hidesFace(faces, under: size.words))
     }
 

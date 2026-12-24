@@ -92,6 +92,7 @@ struct TripWorkshopView: View {
                 }
             }
         }
+        .onPageGround()
         .navigationTitle("Reise anpassen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

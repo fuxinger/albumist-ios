@@ -23,6 +23,12 @@
   neuen Reise dreht sich die Kugel einmal dorthin, sobald sie zu sehen ist. Beim Tippen
   wächst die Kugel aus der Kachel, und der Pass wird vom Tisch genommen und klappt auf; beim Schließen gehen beide zurück. Der
   Reisepass hat dafür seinen grünen Einband mit der goldenen Weltkarte bekommen.
+- 24.12. Neuer Dunkelmodus (A194, E30-148, Fuchs: „So bauen“): Der Grund ist ein ruhiges Fast-Schwarz statt reinem Schwarz, Karten
+  haben eine feine Lichtkante. Licht kommt nur noch aus dem großen Foto einer Seite: Auf der Startseite, in einer Reise und bei einem
+  Land leuchtet seine Unterkante in ihren eigenen Farben auf die Seite darunter und bleibt beim Rollen unter der Leiste stehen, bis
+  das Foto weg ist. Die großen Knöpfe und der gewählte Filter sind dunkel weiß statt türkis, die Knöpfe auf Karten neutral; Türkis
+  bleibt für Links, kleine Zeichen und den gewählten Tab (Fuchs: „Muss das unbedingt so Türkises sein?“). Der helle Modus bleibt, wie
+  er ist. Mit „Kontrast erhöhen“ und „Transparenz reduzieren“ leuchtet nichts.
 - 24.12. „Nochmal“ am Ende eines Reise-Films spielt wieder alles, mit dem ganzen Album (E30-147, Fuchs: „Wie spiele ich nochmal das
   volle Reise Video“). Bisher kam ab dem zweiten Mal immer die kurze Fassung. „Film abspielen“ beginnt bei einer schon gesehenen
   Reise weiter kurz.

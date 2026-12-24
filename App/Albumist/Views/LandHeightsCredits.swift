@@ -18,6 +18,7 @@ private struct LandHeightsCreditsView: View {
             // As they ask for it, so in English.
             Text(verbatim: credit).font(.footnote).textSelection(.enabled)
         }
+        .onPageGround()
         .environment(\.locale, Locale(identifier: "en"))
         .navigationTitle("Höhendaten")
         .navigationBarTitleDisplayMode(.inline)

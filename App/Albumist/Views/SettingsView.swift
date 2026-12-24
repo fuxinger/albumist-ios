@@ -257,6 +257,7 @@ struct SettingsView: View {
             // Hidden (E30-86): the test unlock of Fuchs' own builds; the film's switch went with E30-94, the drafts' with E30-100.
             TestUnlockSection()
         }
+        .onPageGround()
         // The trip reset greys and its note comes and goes with the run, without a jump.
         .animation(reduceMotion ? nil : .smooth, value: model.tripChangeWait)
         .navigationTitle("Einstellungen")
@@ -493,6 +494,7 @@ struct HistoryView: View {
                 }
             }
         }
+        .onPageGround()
         .navigationTitle("Verlauf und Rückgängig")
         .navigationBarTitleDisplayMode(.inline)
         // The covers of the changes listed, again when the facts change (the photos' dates and
@@ -750,6 +752,7 @@ struct PrivacyView: View {
                 Link("Vollständige Datenschutzerklärung", destination: AppInfo.privacyPolicyURL)
             }
         }
+        .onPageGround()
         .navigationTitle("Datenschutz")
         .navigationBarTitleDisplayMode(.inline)
     }

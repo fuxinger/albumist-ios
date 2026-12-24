@@ -4,8 +4,9 @@ import SwiftUI
 /// standard size (shrinking to 85 % before it would be cut), wrapping at the accessibility sizes.
 ///
 /// Design rule 3: one filled main button per page at most; actions on cards are tinted: the
-/// accent as text on a light fill of the accent, a capsule at least 44 pt high ("Anlegen",
-/// "Ergänzen …", "Benennen …", "Ansehen …", "✓ Angelegt"). Not glass: it sits in the content.
+/// colour of the filled button (`Theme.fill`) as text on a light wash of itself, a capsule at least 44 pt high ("Anlegen",
+/// "Ergänzen …", "Benennen …", "Ansehen …", "✓ Angelegt"). In light mode that is the accent, in dark mode white: the teal
+/// is for links, small signs and the chosen tab there (E30-148). Not glass: it sits in the content.
 /// Under a compact `PhotoCard` it spans the card's width (`cardActionFillsWidth`), elsewhere it is
 /// as wide as its words; the room beside the word is `cardActionInset` (18 pt, 10 in a card side
 /// by side). Up to the largest standard text size the word keeps to one line and shrinks a little
@@ -15,12 +16,11 @@ import SwiftUI
 ///
 /// WCAG 2 contrast of the text on its fill (sRGB, alpha composited), on a card:
 /// light 5.09:1 (11 % fill on white), Increase Contrast 6.92:1 (deeper teal);
-/// dark 5.71:1 (18 % fill on #1C1C1E), 4.67:1 on a card in a sheet (#2C2C2E), Increase Contrast
-/// 6.19:1 and 4.92:1. Pressed, the fill fades to half, so the text only gains contrast
-/// (light 5.52:1, dark 6.92:1, in a sheet 5.62:1). Disabled: `Theme.noteText` on the grey fill
-/// (5.13:1 light, 5.62:1 dark), never the accent. Increase Contrast adds an accent edge (the
-/// accent itself on the card: 8.27:1 light, 9.48:1 dark, 7.38:1 in a sheet, far above the 3:1
-/// for a control's outline). Off a card, on the grouped background: light 4.59:1, so keep it on cards.
+/// dark 9.96:1 (14 % white on #1f1f20), 8.58:1 on a card in a sheet (#2a2a2c), Increase Contrast 11.05:1 and 8.91:1.
+/// Pressed, the fill fades to half, so the text only gains contrast. Disabled: `Theme.noteText` on the grey fill
+/// (5.13:1 light, 5.47:1 dark, 4.82:1 in a sheet), never the button's own colour. Increase Contrast adds an edge in that
+/// colour (8.27:1 on the card light, 17:1 dark, far above the 3:1 for a control's outline). Off a card, on the grouped
+/// background: light 4.59:1, so keep it on cards.
 struct CardActionButtonStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         CardActionButtonBody(configuration: configuration)
@@ -46,7 +46,7 @@ private struct CardActionButtonBody: View {
             .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
             .minimumScaleFactor(0.85)
             .fixedSize(horizontal: false, vertical: true)
-            .foregroundStyle(isEnabled ? Theme.accent : Theme.noteText)
+            .foregroundStyle(isEnabled ? Theme.fill : Theme.noteText)
             .padding(.horizontal, inset)
             .padding(.vertical, 10)
             .frame(maxWidth: fillsWidth ? .infinity : nil, minHeight: 44)
@@ -56,7 +56,7 @@ private struct CardActionButtonBody: View {
             .background(fill, in: shape)
             .overlay {
                 if contrast == .increased && isEnabled {
-                    shape.strokeBorder(Theme.accent, lineWidth: 1)
+                    shape.strokeBorder(Theme.fill, lineWidth: 1)
                 }
             }
             .contentShape(shape)
@@ -64,12 +64,12 @@ private struct CardActionButtonBody: View {
             .hoverEffect(.highlight)
     }
 
-    /// 11 % of the accent in light mode, 18 % in dark mode (the drafts' "tealtint"), half of it
-    /// while pressed; the system's grey fill when disabled.
+    /// 11 % of the accent in light mode, 14 % white in dark mode, half of it while pressed; the system's grey fill when
+    /// disabled.
     private var fill: Color {
         guard isEnabled else { return Color(uiColor: .tertiarySystemFill) }
-        let share = colorScheme == .dark ? 0.18 : 0.11
-        return Theme.accent.opacity(configuration.isPressed ? share / 2 : share)
+        let share = colorScheme == .dark ? 0.14 : 0.11
+        return Theme.fill.opacity(configuration.isPressed ? share / 2 : share)
     }
 }
 

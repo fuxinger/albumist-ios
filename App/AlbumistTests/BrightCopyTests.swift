@@ -164,7 +164,8 @@ struct BrightCopyTests {
         PhotoLightNow.shared.give(headroom: 1)
         let view = ZStack {
             Color(red: 0, green: 0, blue: 1)
-            BrightPoint(color: Color(red: 1, green: 0, blue: 0), size: 60)
+            // Large enough for the middle of the window: the view keeps below the clock (Mac run 51585349115 measured beside a smaller one).
+            BrightPoint(color: Color(red: 1, green: 0, blue: 0), size: 120)
         }
         let window = try Self.window(view, CGSize(width: 240, height: 240))
         defer { window.isHidden = true }

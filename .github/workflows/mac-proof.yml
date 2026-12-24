@@ -429,7 +429,12 @@ jobs:
         run: python3 .github/scripts/toolchain.py xcode --runtime
       - name: Choose the simulator
         run: |
-          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
+          if [ "$ROLE" = small ]; then
+            # The image has no small iPhone, so a new one as in the mode film (run 51519692826 ended here, 24.12.2026).
+            UDID=$(python3 .github/scripts/ui_tests.py pick --device se)
+          else
+            UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
+          fi
           echo "UDID=$UDID" >> "$GITHUB_ENV"
       # A new simulator sets itself up at its first start (4.6 min, run 50951578459), later it starts in seconds. It is shut
       # down again: even booted before, it slowed the build beside it (run 50990025634).

@@ -13,7 +13,7 @@ final class AppStateReporter {
     /// Whether this iOS tells of such events at all.
     nonisolated static var isHeard: Bool { if #available(iOS 27.0, *) { true } else { false } }
 
-    private var states = AppStates()
+    private(set) var states = AppStates()
     /// Listens for as long as the app runs and holds the one manager Apple asks for.
     private var listening: Task<Void, Never>?
 

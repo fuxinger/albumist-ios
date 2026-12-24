@@ -27,7 +27,7 @@ struct WorldMapPhotosSourceTests {
         // The photo of the trip's card; for a trip without a suggestion the best of its own (`SuggestionCovers`).
         #expect(sheet.contains("data.cover(trip)"))
         let data = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapData.swift"))
-        #expect(data.contains("covers[trip.id] ?? photos(trip).preview.first ?? trip.geometry.places.first?.coverCandidates.first"))
+        #expect(data.contains("covers[trip.id] ?? trip.geometry.places.lazy.compactMap(\\.coverCandidates.first).first"))
         #expect(!sheet.contains(".all.first"))
         #expect(sheet.contains("grid(photos.preview, all: photos.all)"))
         #expect(sheet.contains("grid(photos.shown(ofPlaces: [index]), all: own)"))
@@ -37,6 +37,18 @@ struct WorldMapPhotosSourceTests {
         // Nor unfit ones or two of the same (E30-117): which ones says `TripPhotos.story(ofPlaces:)` (`FilmUnfitTests`, `AlikePhotosTests`).
         #expect(story.contains("for id in photos.story(ofPlaces: Self.isWhole(trip, places) ? nil : places) {"))
         #expect(!story.contains("photos.preview") && !story.contains("photos.all") && !story.contains("photos.photos("))
+    }
+
+    /// A photo only in iCloud without a preview never gets an answer: the second tap on the same film finds as many lacking as the first, and
+    /// the third no longer waits the second for it (Z517, K4). Another trip in between begins anew: its prints are gone then.
+    @Test func photosThatNeverAnswerHoldUpTwoTapsAtMost() throws {
+        let data = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapData.swift"))
+        let leaves = try #require(AppSource.body(of: "func leaveOutAlike(_ trip: MapTrip) async", in: data))
+        let known = try #require(leaves.range(
+            of: "if found.missing == 0 || (alikeMissing?.trip == trip.id && alikeMissing?.count == found.missing) { alikeKnown.insert(trip.id) }"))
+        let kept = try #require(leaves.range(of: "alikeMissing = (trip.id, found.missing)"))
+        #expect(leaves.contains("guard !alikeKnown.contains(trip.id) else { return }") && known.upperBound <= kept.lowerBound)
+        #expect(data.contains("private var alikeMissing: (trip: AlbumistID, count: Int)?"))
     }
 }
 

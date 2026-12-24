@@ -240,7 +240,7 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
   Wie nah die Dinge in einem Foto sind, damit es im Film ein wenig schwenken kann, rechnet das iPhone selbst aus, mit einem
   Modell, das in der App liegt (`FilmSwingMaker`); dafür geht nichts hinaus, und das Ergebnis wird nicht gespeichert.
   Das Album, das den Film öffnet und schließt (A185), zeichnet das iPhone selbst. Für das Land, das sich aus der Seite hebt, lädt es
-  Apples Satellitenbild der Gegend der Reise und bis zu drei nähere um den Punkt, an dem der Film beginnt (Apples
+  Apples Satellitenbild der Gegend der Reise und bis zu sieben nähere um den Punkt, an dem der Film beginnt (Apples
   Kartenschnappschüsse), dieselbe Gegend, die der Film danach zeigt; wie hoch die Berge sind, steht in der App. Fotos anderer Reisen,
   die im Album liegen, kommen aus der Mediathek auf dem iPhone. Damit sich ein Live Photo auf der Seite bewegt, legt die App seinen
   kurzen Film als Kopie in ihren vorübergehenden Ordner (`tmp`) und entfernt sie sofort danach (spätestens beim nächsten Start);

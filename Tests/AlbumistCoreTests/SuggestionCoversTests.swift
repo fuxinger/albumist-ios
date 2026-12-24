@@ -66,27 +66,48 @@ struct SuggestionCoversTests {
         let covers = Self.covers(facts)
         let trip = Self.trip(facts, cover: "p0")
         let screenshot = AlbumProposal(id: AlbumistID("screenshot"), kind: .trip, title: "", assetIDs: ["p5"], coverAssetID: "p5")
-        let first = covers.first(of: [trip, screenshot], removed: [trip.id: ["p0"]])
-        #expect(first == [trip.id: covers.candidates(of: trip, removed: ["p0"])[0]])
-        #expect(first[trip.id] != "p0")
+        let all = covers.candidates(of: [trip, screenshot], removed: [trip.id: ["p0"]])
+        #expect(all == [trip.id: covers.candidates(of: trip, removed: ["p0"]), screenshot.id: []])
+        #expect(all[trip.id]?.isEmpty == false && all[trip.id]?.contains("p0") == false)
     }
 
     /// With "iPhone-Speicher optimieren" the big cover may show its second or third candidate: the pin and the rows, with
     /// room for one photo, show the same one (second review of 22.12.2026, M2). The widest cover decides.
     @Test func thePinShowsWhatTheBigCoverShows() {
         var choices = CoverChoices()
-        #expect(choices.shown(for: "p0") == "p0")
-        choices.note("p2", of: ["p0", "p1", "p2"], width: 1_200)
-        #expect(choices.shown(for: "p0") == "p2" && choices.shown(for: "p1") == "p1")
+        let three: [AssetID] = ["p0", "p1", "p2"]
+        #expect(choices.shown(of: three) == "p0" && choices.shown(of: []) == nil)
+        choices.note("p2", of: three, width: 1_200)
+        #expect(choices.shown(of: three) == "p2" && choices.shown(of: ["p1", "p2"]) == "p1")
         // Sharp on a small card: the big one still shows the other photo.
-        choices.note("p0", of: ["p0", "p1", "p2"], width: 300)
-        #expect(choices.shown(for: "p0") == "p2")
+        choices.note("p0", of: three, width: 300)
+        #expect(choices.shown(of: three) == "p2")
         // The original came from iCloud meanwhile: the first one is sharp at full width.
-        choices.note("p0", of: ["p0", "p1", "p2"], width: 1_200)
-        #expect(choices.shown(for: "p0") == "p0")
+        choices.note("p0", of: three, width: 1_200)
+        #expect(choices.shown(of: three) == "p0")
         choices.note("p9", of: ["p0", "p1"], width: 1_200)
         choices.note("p1", of: [], width: 1_200)
-        #expect(choices.shown(for: "p0") == "p0")
+        #expect(choices.shown(of: three) == "p0")
+    }
+
+    /// Z519: the big cover showed the third photo. Then the text step read it as a bank statement, or the user took it out: it is
+    /// no candidate any more, and the pin and the rows must not show it either.
+    @Test func whatIsNoCandidateAnyMoreIsNotShown() {
+        let trip = Self.trip(Self.facts(6), cover: "p0")
+        let before = Self.covers(Self.facts(6)).candidates(of: trip)
+        let shown = before[2]
+        var choices = CoverChoices()
+        choices.note(shown, of: before, width: 1_200)
+        #expect(choices.shown(of: before) == shown)
+        let sensitive = Self.covers(Self.facts(6) { _, fact in
+            guard fact.id == shown else { return }
+            fact.document = DocumentInfo(type: .letter, typeReliability: .likely, keywords: [], sensitivity: .financial)
+        }).candidates(of: trip)
+        let takenOut = Self.covers(Self.facts(6)).candidates(of: trip, removed: [shown])
+        for now in [sensitive, takenOut] {
+            #expect(now.first == before.first && !now.contains(shown))
+            #expect(choices.shown(of: now) == now.first)
+        }
     }
 
     /// The library's favourites once, for every suggestion.
@@ -102,10 +123,10 @@ struct SuggestionCoversTests {
     @Test func everyScreenAsksTheSameRule() throws {
         let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+ProposalCard.swift"), keepStrings: true)
         #expect(model.contains("func proposalCoverIDs(for proposal: AlbumProposal) -> [AssetID] {"))
-        #expect(model.contains("covers.first(of: trips, removed: removed)"))
+        #expect(model.contains("covers.candidates(of: trips, removed: removed)"))
         // Where there is room for one photo it is the one the big cover shows (`CoverChoices`).
-        #expect(model.contains("return first.mapValues(CoverLoader.choices.shown(for:))"))
-        #expect(model.contains("proposalCoverIDs(for: proposal).first.map(CoverLoader.choices.shown(for:)) ?? coverID(for: proposal)"))
+        #expect(model.contains("return candidates.compactMapValues(CoverLoader.choices.shown(of:))"))
+        #expect(model.contains("CoverLoader.choices.shown(of: proposalCoverIDs(for: proposal)) ?? coverID(for: proposal)"))
         let loader = AppSource.code(try AppSource.read("App/Albumist/DesignSystem/CoverLoader.swift"), keepStrings: true)
         #expect(loader.contains("choices.note(id, of: request.ids, width: request.pixels.width)"))
         for path in AppSource.swiftFiles(under: "App/Albumist") where !path.hasSuffix("/AlbumTiles.swift") {

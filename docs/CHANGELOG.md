@@ -883,6 +883,14 @@
   Italien“, nicht mehr in ein zweites „Trips › Italy“ (E30-128, Fuchs: „Ja“; Z431). Das gilt für alle Ordner, die Albumist
   anlegt, in beide Richtungen. Vorhandene Ordner behalten ihren Namen; ein gleichbedeutender Ordner von dir selbst, in dem kein
   Album von Albumist liegt, bleibt unberührt.
+- 24.12. Kleine Fehler aus der nachgeholten Prüfung vom 23.12.: Kommt beim Start eines Films gerade ein Anruf oder die
+  Mitteilungszentrale dazwischen, steht er danach mit „Fortsetzen“ da statt dunkel stehenzubleiben (Z513). Ein Gratis-Film zählt erst,
+  wenn der Film wirklich läuft, nicht schon in den Wolken eines übersprungenen Albums (Z514). Das Schlussalbum wartet auf ein Land, das
+  spät kommt; ein Foto nur in iCloud hält höchstens zwei Starts desselben Films auf; wer den Film schließt, beendet auch die Anfrage an
+  Apples Karte (Z517). Der Selbsttest sagt „Alles in Ordnung“ nur, wenn alle fünf Zeilen ihren Haken haben (Z520), speichert ohne ein
+  einziges Foto nichts (Z522) und zeigt auch bei wenigen Fotos eines Tages keine Ausweise (Z518). Ein Titelbild, das kein Kandidat mehr
+  ist, bleibt nicht stehen (Z519); steht das Bild der Karte vorn, fehlt das neueste gute Foto nicht mehr unter den vieren, und die Karte
+  zeigt nie einen Beleg (Z524). Ein Vorschlag aus dem frühen Stand, für den du dich entschieden hast, verliert gelöschte Fotos (Z523).
 - 23.12. Film aus der offenen Karte (Z387, Z489): Hat sich seit dem Öffnen dein Zuhause geändert oder hast du Fotos aus einer Reise
   herausgenommen, rechnet die Karte vor dem Film neu, wie die Startseite. Bisher spielte sie den alten Stand.
 - 23.12. Seite einer Reise, deren Album schon angelegt ist: „„…“ passt nicht“ und „Stattdessen … ergänzen“ standen dort für immer

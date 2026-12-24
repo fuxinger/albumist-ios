@@ -138,7 +138,7 @@ struct SelfCheckSummaryTests {
         #expect(summary.hints == 0 && summary.state == .fineSoFar && summary.marks[.sameAgain] == .open(atNight: true))
     }
 
-    /// Trips off, or only a year analysed: the line says why, and the rest can still be fine.
+    /// Trips off, or only a year analysed: the line says why, and the page does not say „Alles in Ordnung“ (Z520, E30-112).
     @Test func whatCannotBeCheckedIsNoTickAndNotOpen() {
         var found = Self.day()
         let ofTrips: [SelfCheckKind] = [.tripWithoutAlbum, .tripWithoutPlaceName, .tripAlbumLacksPhotos, .photosInTwoTrips, .datesDoNotFit]
@@ -147,13 +147,17 @@ struct SelfCheckSummaryTests {
         record.add(found, pass: Self.pass("1"))
         var summary = SelfCheckSummary(record)
         #expect(summary.marks[.noTripIsLost] == .doesNotApply(.tripsOff) && summary.marks[.noPhotoInTwoTrips] == .doesNotApply(.tripsOff))
-        #expect(summary.marks[.detailsFit] == .doesNotApply(.tripsOff) && summary.state == .fine)
-        #expect(!summary.isStillOpen && !summary.everyLineHasItsTick)
+        #expect(summary.marks[.detailsFit] == .doesNotApply(.tripsOff) && summary.state == .fineSoFar)
+        #expect(!summary.everyLineHasItsTick)
+        // The night cannot change that.
+        record.add(Self.night(), pass: Self.pass("1", hours: 12), atNight: true)
+        #expect(SelfCheckSummary(record).state == .fineSoFar)
 
         found = Self.day()
         found.skip([.tripWithoutAlbum], .partOfTheLibrary)
         record.add(found, pass: Self.pass("1"))
         #expect(SelfCheckSummary(record).marks[.noTripIsLost] == .doesNotApply(.partOfTheLibrary))
+        #expect(SelfCheckSummary(record).state == .fineSoFar)
 
         found = Self.day()
         found.skip([.tripWithoutAlbum], .failed)
@@ -190,23 +194,6 @@ struct SelfCheckSummaryTests {
         #expect(summary.marks[.sameAgain] == .open(atNight: true) && summary.state == .fineSoFar)
         record.add(Self.day(), pass: Self.pass("1", hours: 14))
         #expect(SelfCheckSummary(record).state == .fine, "two analyses in a row found the same trips")
-    }
-
-    /// Below the hints one line stands for the five: a tick only where each has its own, „bisher“ while one waits.
-    @Test func belowTheHintsATickStandsForAllFive() {
-        var first = Self.day(compared: false)
-        first.note(.photosAtHomeDuringTrip, at: [Self.trips[0]])
-        var record = SelfCheckRecord()
-        record.add(first, pass: Self.pass("1"))
-        var summary = SelfCheckSummary(record, offered: Self.trips)
-        #expect(summary.state == .hints(1) && summary.isStillOpen && !summary.everyLineHasItsTick)
-        record.add(Self.night(), pass: Self.pass("1", hours: 12), atNight: true)
-        summary = SelfCheckSummary(record, offered: Self.trips)
-        #expect(summary.state == .hints(1) && !summary.isStillOpen && summary.everyLineHasItsTick)
-        first.skip([.tripWithoutAlbum], .partOfTheLibrary)
-        record.add(first, pass: Self.pass("1", hours: 13))
-        summary = SelfCheckSummary(record, offered: Self.trips)
-        #expect(summary.state == .hints(1) && !summary.isStillOpen && !summary.everyLineHasItsTick)
     }
 
     // MARK: The hints
@@ -320,5 +307,35 @@ struct SelfCheckSummaryTests {
         let found = SelfCheckSuspicionTests.found(test)
         #expect(found.allSatisfy { $0.kinds.isEmpty == $0.atHome.isEmpty })
         #expect(found.allSatisfy { Set($0.atHome).isDisjoint(with: $0.trip.albumAssetIDs) })
+    }
+}
+
+extension SelfCheckSummaryTests {
+    /// Below the hints one line stands for the five: a tick only where each has its own, „bisher“ while one waits.
+    @Test func belowTheHintsATickStandsForAllFive() {
+        var first = Self.day(compared: false)
+        first.note(.photosAtHomeDuringTrip, at: [Self.trips[0]])
+        var record = SelfCheckRecord()
+        record.add(first, pass: Self.pass("1"))
+        var summary = SelfCheckSummary(record, offered: Self.trips)
+        #expect(summary.state == .hints(1) && !summary.everyLineHasItsTick)
+        record.add(Self.night(), pass: Self.pass("1", hours: 12), atNight: true)
+        summary = SelfCheckSummary(record, offered: Self.trips)
+        #expect(summary.state == .hints(1) && summary.everyLineHasItsTick)
+        first.skip([.tripWithoutAlbum], .partOfTheLibrary)
+        record.add(first, pass: Self.pass("1", hours: 13))
+        summary = SelfCheckSummary(record, offered: Self.trips)
+        #expect(summary.state == .hints(1) && !summary.everyLineHasItsTick)
+    }
+
+    /// Z518: a day's photos on the page of a trip, however few: none of them a card or an identity document. The photos dated in the
+    /// future are all shown.
+    @Test func aFewPhotosAreNoDocumentsEither() throws {
+        let ranks: [AssetID: PreviewRank] = ["identity": .sensitive, "receipt": .document]
+        #expect(PreviewPicker.evenly(["a", "identity", "receipt"], count: 4, ranks: ranks) { $0 } == ["a", "receipt"])
+        #expect(PreviewPicker.evenly(["identity"], count: 4, ranks: ranks) { $0 }.isEmpty)
+        let page = AppSource.code(try AppSource.read("App/Albumist/Views/SelfCheck/SelfCheckTripView.swift"), keepStrings: true)
+        #expect(page.contains("limit.map { PreviewPicker.evenly(photos, count: $0, ranks: model.previewRanks) { $0 } } ?? photos"))
+        #expect(page.components(separatedBy: "limit: nil").count == 2 && page.contains("photos: side.photos, limit: 4"))
     }
 }

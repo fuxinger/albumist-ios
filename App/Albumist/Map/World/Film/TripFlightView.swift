@@ -237,15 +237,19 @@ struct TripFlightView: View {
         #if DEBUG
         (album.log, album.onFrame) = (log, onFrame)
         #endif
-        album.open(request, calm: reduceMotion, isPaused: pausedEarly != nil || scenePhase != .active)
+        // Notification centre, Siri or a call lies over the app as the film comes: a pause like the one for leaving it, with
+        // „Fortsetzen“. Held without one, nothing let the album go on, and the screen stayed dark (Z513).
+        if scenePhase != .active, pausedEarly == nil, edition == .journey { pauseEarly() }
+        album.open(request, calm: reduceMotion, isPaused: pausedEarly != nil)
     }
 
     /// Whether the film plays now: from the tap on (the title card too, until paused with the early button, except while
     /// stalled waiting for the map), then the film itself while it runs; never with the app off screen.
     private var watching: FilmWatching {
         let playing = player.map { $0.isRunning && !$0.isFinished && !$0.waitsForMap } ?? (pausedEarly == nil)
-        // The album is not the film yet: closed during it, none of the free films is used (E30-28: „echte Wiedergabe“).
-        let begun = !showsBook || album.book?.isAtCut == true
+        // The album is not the film yet: closed during it, none of the free films is used (E30-28: „echte Wiedergabe“). Nor are
+        // the clouds of a skipped album while the film is worked out and its map warms up (Z514).
+        let begun = !showsBook || album.book?.isAtCut == true && player?.isWarm == true
         return FilmWatching(playing: playing && begun && scenePhase == .active && !closing, finished: player?.isFinished ?? false)
     }
 

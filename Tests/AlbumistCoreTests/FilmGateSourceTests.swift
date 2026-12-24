@@ -268,8 +268,9 @@ struct FilmGateSourceTests {
         let watching = AppSource.code(try #require(AppSource.body(of: "private var watching: FilmWatching", in: flight)))
         // Sprint A: while the film waits for its map (`FilmPlayer.waitsForMap`) the clock stands too.
         #expect(watching.contains("let playing = player.map { $0.isRunning && !$0.isFinished && !$0.waitsForMap } ?? (pausedEarly == nil)"))
-        // A185: and while the album before the film still plays; closed there, the film has not been played.
-        #expect(watching.contains("let begun = !showsBook || album.book?.isAtCut == true"))
+        // A185: and while the album before the film still plays; closed there, the film has not been played. Z514: nor while a skipped
+        // album's clouds cover the film, which is not there yet or whose map still warms up.
+        #expect(watching.contains("let begun = !showsBook || album.book?.isAtCut == true && player?.isWarm == true"))
         #expect(watching.contains(
             "return FilmWatching(playing: playing && begun && scenePhase == .active && !closing, finished: player?.isFinished ?? false)"))
         // Closed before the ten seconds: the clock stands from the tap on, while the film fades out (K4).

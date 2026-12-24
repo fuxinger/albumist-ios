@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import AlbumistTestSupport
 @testable import AlbumistCore
 @testable import AlbumistMap
 
@@ -64,6 +65,17 @@ struct TravelBookLandTests {
             #expect(sides.count >= 2 && sides.count <= 7 && zip(sides, sides.dropFirst()).allSatisfy { $0 > $1 }, "\(sides)")
         }
         #expect(TravelBookSheet.sides(for: landing(2_000)).isEmpty)
+    }
+
+    /// `docs/PRIVACY.md` said „bis zu drei“ where the album asks Apple for up to seven (Z515).
+    @Test("The privacy text names as many finer pictures as the album asks for at most")
+    func privacyNamesThem() throws {
+        let most = (0...400).map { step in
+            TravelBookSheet.sides(for: .init(x: 0, z: 0, distance: 0.01 * pow(1.05, Double(step)), tilt: 30, turn: 0, below: 0)).count
+        }.max()
+        #expect(most == 7)
+        let text = try AppSource.read("docs/PRIVACY.md").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        #expect(text.contains("Apples Satellitenbild der Gegend der Reise und bis zu sieben nähere um den Punkt, an dem der Film beginnt"))
     }
 
     // MARK: Heights

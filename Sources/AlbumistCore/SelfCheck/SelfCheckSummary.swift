@@ -35,9 +35,10 @@ public struct SelfCheckSummary: Hashable, Sendable {
     public enum State: Hashable, Sendable {
         /// No pass yet.
         case notChecked
-        /// Every line that applies has its tick.
+        /// Every line has its tick (E30-112: a tick only where it was really checked).
         case fine
-        /// Nothing found, and a line is still open.
+        /// Nothing found, and a line has no tick: its turn comes, or it cannot be checked with these settings (Z520: with trips
+        /// off, four of the five lines).
         case fineSoFar
         case hints(Int)
         /// Albumist broke one of its rules. Goes before the hints: they may come from the same fault.
@@ -106,14 +107,11 @@ public struct SelfCheckSummary: Hashable, Sendable {
         } else if hints > 0 {
             state = .hints(hints)
         } else {
-            state = isStillOpen ? .fineSoFar : .fine
+            state = everyLineHasItsTick ? .fine : .fineSoFar
         }
     }
 
-    /// Whether a line waits for its turn: nothing can be said of all of them yet.
-    public var isStillOpen: Bool { marks.values.contains { if case .open = $0 { true } else { false } } }
-
-    /// Whether every line has its tick; only then may one tick stand for all of them („Alles andere ist in Ordnung“).
+    /// Whether every line has its tick; only then may one tick stand for all of them („Alles in Ordnung“, „Alles andere ist in Ordnung“).
     public var everyLineHasItsTick: Bool { marks.values.allSatisfy { $0 == .fine } }
 
     /// How many rows of the page want a look: what the number in „2 Hinweise“ counts.

@@ -48,7 +48,8 @@ final class TravelBookFarewellPlayer {
 
     /// `favourite`: the photo the film's end has always shown of a stop.
     func prepare(favourite: @escaping @MainActor (Int) -> UIImage?) {
-        guard task == nil, !isReady, problem == nil else { return }
+        // The country may still be on its way: looked for again with every picture until the end begins (Z517, K5).
+        guard task == nil, !isReady, problem == nil, book.land != nil else { return }
         task = Task { [weak self] in await self?.load(favourite) }
     }
 
@@ -194,7 +195,7 @@ final class TravelBookFarewellPlayer {
 
     /// The film's end is there and the album is not: it does not come any more.
     func giveUp() {
-        if problem == nil { problem = "late" }
+        if problem == nil { problem = book.land == nil ? "country" : "late" }
         close()
     }
 

@@ -88,17 +88,24 @@ final class FilmGroundPatches {
         options.scale = scale
         options.preferredConfiguration = MKImageryMapConfiguration(elevationStyle: .realistic)
         let snapshotter = MKMapSnapshotter(options: options), answer = FilmFirstAnswer<Data?>()
-        return await withCheckedContinuation { continuation in
-            answer.wait(continuation)
-            snapshotter.start(with: .global(qos: .userInitiated)) { snapshot, _ in
-                let square = snapshot?.image.cgImage.flatMap { $0.cropping(to: CGRect(x: 0, y: 0, width: $0.width, height: $0.width)) }
-                answer.give(square.flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.9) })
+        let picture: Data? = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                answer.wait(continuation)
+                snapshotter.start(with: .global(qos: .userInitiated)) { snapshot, _ in
+                    let square = snapshot?.image.cgImage.flatMap { $0.cropping(to: CGRect(x: 0, y: 0, width: $0.width, height: $0.width)) }
+                    answer.give(square.flatMap { UIImage(cgImage: $0).jpegData(compressionQuality: 0.9) })
+                }
+                Task {
+                    try? await Task.sleep(for: FilmSnapshotGround.timeLimit)
+                    answer.give(nil)
+                }
             }
-            Task { @MainActor in
-                try? await Task.sleep(for: FilmSnapshotGround.timeLimit)
-                if answer.give(nil) { snapshotter.cancel() }
-            }
+        } onCancel: {
+            answer.give(nil)
         }
+        // Neither the time limit nor the film's end stops the snapshotter by itself (Z517, K3; as `TravelBookStill.taken`).
+        if picture == nil { snapshotter.cancel() }
+        return picture
     }
 }
 

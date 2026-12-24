@@ -147,22 +147,56 @@ public struct TravelBookCountry: Sendable {
         self.relief = relief
         self.latitude = latitude
         var dice = TravelBookDice(seed)
-        let towns = Self.apart(stops, by: 30, most: Self.mostTowns).filter { ground?.isWater(x: $0.x, z: $0.z) != true }
-        houses = Self.houses(at: towns, latitude: latitude, dice: &dice)
+        let towns = Self.towns(stops)
+        houses = Self.houses(at: towns.prefix(Self.mostTowns).filter { ground?.isWater(x: $0.x, z: $0.z) != true }, latitude: latitude, dice: &dice)
         trees = ground.map { Self.trees(along: way, towns: stops, ground: $0, latitude: latitude, dice: &dice) } ?? []
-        prints = Self.prints(photos, stops: stops)
+        prints = Self.prints(photos, towns: towns)
         letters = Self.words(name: name, date: date, relief: relief)
         clouds = Self.clouds(dice: &dice)
     }
 
-    /// The first places that do not crowd one another.
-    private static func apart(_ places: [(x: Double, z: Double)], by least: Double, most: Int) -> [(x: Double, z: Double)] {
-        var kept: [(x: Double, z: Double)] = []
-        for place in places where kept.count < most && kept.allSatisfy({ hypot($0.x - place.x, $0.z - place.z) >= least }) { kept.append(place) }
-        return kept
+    /// A point of the page with houses: one of the trip's places, or the middle of several that lie too near one another to be told apart.
+    struct Town: Hashable, Sendable {
+        var x: Double, z: Double
+        /// Its places, as they stand in `stops`; a place the trip comes back to several times.
+        var stops: [Int]
     }
 
-    private static func houses(at towns: [(x: Double, z: Double)], latitude: Double, dice: inout TravelBookDice) -> [House] {
+    /// How wide and how tall a town's houses are on the screen while the country is looked at: nearer than this two of them are one heap.
+    static let townWidth = 42.0, townHeight = 26.0
+
+    /// The trip's places in their order, those that would stand in one another's houses as one (Fuchs 24.12.2026: „Kurze Reisen sehen auf
+    /// der Übersicht am Anfang komisch aus weil die Punkte fest aufeinander liegen“).
+    static func towns(_ stops: [(x: Double, z: Double)]) -> [Town] {
+        func town(_ indices: [Int]) -> Town {
+            var places: [(x: Double, z: Double)] = []
+            for stop in indices.map({ stops[$0] }) where !places.contains(where: { hypot($0.x - stop.x, $0.z - stop.z) < 1 }) { places.append(stop) }
+            let count = Double(max(places.count, 1))
+            return Town(x: places.map(\.x).reduce(0, +) / count, z: places.map(\.z).reduce(0, +) / count, stops: indices)
+        }
+        func seen(_ town: Town) -> SIMD2<Double> {
+            let at = TravelBookOpening.looking.shown(Vector3(x: town.x, y: 0, z: town.z), width: screen.width, height: screen.height)
+            return SIMD2(at?.x ?? .infinity, at?.y ?? .infinity)
+        }
+        var towns = stops.indices.map { town([$0]) }, points = towns.map(seen)
+        // Always the nearest two first; the middle of two can come near a third.
+        while true {
+            var next: (a: Int, b: Int, away: Double)?
+            for a in points.indices {
+                for b in points.indices where b > a && abs(points[a].x - points[b].x) < townWidth && abs(points[a].y - points[b].y) < townHeight {
+                    let away = hypot(points[a].x - points[b].x, points[a].y - points[b].y)
+                    if away < next?.away ?? .infinity { next = (a, b, away) }
+                }
+            }
+            guard let next else { return towns }
+            towns[next.a] = town((towns[next.a].stops + towns[next.b].stops).sorted())
+            points[next.a] = seen(towns[next.a])
+            towns.remove(at: next.b)
+            points.remove(at: next.b)
+        }
+    }
+
+    private static func houses(at towns: [Town], latitude: Double, dice: inout TravelBookDice) -> [House] {
         let walls: [SIMD3<Float>] = [[0.87, 0.76, 0.60], [0.77, 0.54, 0.32], [0.84, 0.80, 0.70]]
         // Tiles in the south, slate in the north and the far south; paper either way, no town's own colours.
         let warm = abs(latitude) < 52, roofs: [SIMD3<Float>] = warm ? [[0.46, 0.10, 0.035], [0.40, 0.12, 0.05]] : [[0.10, 0.11, 0.13], [0.30, 0.08, 0.045]]
@@ -207,33 +241,46 @@ public struct TravelBookCountry: Sendable {
 
     static func isNorth(_ latitude: Double) -> Bool { abs(latitude) > 57 }
 
-    /// The room a photo takes on the screen.
+    /// The screen the photos and the towns are placed for: the iPhone 18 Pro's.
+    private static let screen = (width: 402.0, height: 874.0)
+
+    /// The room something takes on the screen.
     private struct Box {
         var left: Double, right: Double, top: Double, bottom: Double
+
+        func isClear(of other: Box, by room: Double) -> Bool {
+            right < other.left + room || left > other.right - room || bottom < other.top + room || top > other.bottom - room
+        }
     }
 
-    /// Each photo beside its place, where it covers no other and stands well inside the screen while the country is looked at.
-    private static func prints(_ photos: [Photo], stops: [(x: Double, z: Double)]) -> [Print] {
-        let looked = TravelBookOpening.looking, screen = (width: 402.0, height: 874.0)
+    /// Each photo beside its place, where it covers no other and stands well inside the screen while the country is looked at; of such
+    /// spots the first that hides the fewest houses.
+    private static func prints(_ photos: [Photo], towns: [Town]) -> [Print] {
+        let looked = TravelBookOpening.looking
         let beside: [(Double, Double)] = [(42, -34), (58, -18), (-30, 58), (74, -4), (-70, -24), (4, -62), (-66, 34), (56, 48), (-100, 6), (104, 30), (0, 84),
-                                          (120, -50), (-120, -50), (30, -110), (-40, -110)]
+                                          (120, -50), (-120, -50), (30, -110), (-40, -110), (-130, 44), (134, 66), (-160, -20), (164, -10), (-60, 104), (70, 110)]
+        let houses = towns.prefix(mostTowns).compactMap { town in
+            looked.shown(Vector3(x: town.x, y: 0, z: town.z), width: screen.width, height: screen.height).map {
+                Box(left: $0.x - townWidth / 2, right: $0.x + townWidth / 2, top: $0.y - townHeight * 0.7, bottom: $0.y + townHeight * 0.3)
+            }
+        }
         var made: [Print] = [], taken: [Box] = []
-        for photo in photos where made.count < mostPrints && stops.indices.contains(photo.stop) {
+        for photo in photos where made.count < mostPrints {
+            guard let town = towns.first(where: { $0.stops.contains(photo.stop) }) else { continue }
             let aspect = min(max(photo.aspect, 0.66), 1.7), wide = aspect >= 1 ? printWidth : printWidth * 0.8 * max(aspect, 0.72), high = wide / aspect
-            for (x, z) in beside {
-                let at = (x: stops[photo.stop].x + x, z: stops[photo.stop].z + z)
+            let spots = beside.compactMap { (x, z) -> (x: Double, z: Double, box: Box)? in
+                let at = (x: town.x + x, z: town.z + z)
                 guard let foot = looked.shown(Vector3(x: at.x, y: 20, z: at.z), width: screen.width, height: screen.height),
-                      let head = looked.shown(Vector3(x: at.x, y: 20 + high + printRim, z: at.z), width: screen.width, height: screen.height) else { continue }
+                      let head = looked.shown(Vector3(x: at.x, y: 20 + high + printRim, z: at.z), width: screen.width, height: screen.height) else { return nil }
                 let half = (foot.y - head.y) / (high + printRim) * (wide + printRim) / 2
                 let box = Box(left: foot.x - half, right: foot.x + half, top: head.y, bottom: foot.y)
-                let isFree = taken.allSatisfy {
-                    box.right < $0.left + 5 || box.left > $0.right - 5 || box.bottom < $0.top + 5 || box.top > $0.bottom - 5
-                }
-                guard isFree, box.left > 6, box.right < screen.width - 6, box.top > 118, box.bottom < 520 else { continue }
-                taken.append(box)
-                made.append(Print(x: at.x, z: at.z, wide: wide, high: high, delay: 1.5 + Double(made.count) * 0.36, part: photo.part))
-                break
+                guard taken.allSatisfy({ box.isClear(of: $0, by: 5) }), box.left > 6, box.right < screen.width - 6, box.top > 118, box.bottom < 520 else { return nil }
+                return (at.x, at.z, box)
             }
+            let hidden = spots.map { spot in houses.count { !spot.box.isClear(of: $0, by: 6) } }
+            guard let least = hidden.min(), let spot = zip(spots, hidden).first(where: { $1 == least })?.0 else { continue }
+            taken.append(spot.box)
+            made.append(Print(x: spot.x, z: spot.z, wide: wide, high: high, delay: 1.5 + Double(made.count) * 0.36, part: photo.part))
         }
         return made
     }

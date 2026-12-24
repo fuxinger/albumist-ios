@@ -9,6 +9,7 @@ struct TravelBookLandTests {
     static let trips: [(name: String, places: [GeoCoordinate])] = [
         ("Tuscany", FilmFingerprint.tuscany.map(\.coordinate)),
         ("one place", [GeoCoordinate(latitude: 43.0925, longitude: 11.7808)]),
+        ("two places in one town", [GeoCoordinate(latitude: 43.0925, longitude: 11.7808), GeoCoordinate(latitude: 43.1175, longitude: 11.7550)]),
         ("across the date line", [GeoCoordinate(latitude: -17, longitude: 178.2), GeoCoordinate(latitude: -14, longitude: -171.8)]),
         ("round the world", [GeoCoordinate(latitude: 52, longitude: 13), GeoCoordinate(latitude: 40, longitude: -74),
                              GeoCoordinate(latitude: 35, longitude: 139), GeoCoordinate(latitude: -34, longitude: 151)]),
@@ -38,7 +39,8 @@ struct TravelBookLandTests {
     /// The heart of the transition: under the clouds the album's land and Apple's map show the same place at the same point of the screen.
     @Test("At the cut the ground lies where the film's camera sees it, within two points", arguments: [AppleMap.pro, FilmGroundPicturesTests.small])
     func meetsAppleMap(lens: FilmLens) throws {
-        for stops in [FilmFingerprint.tuscany, Array(FilmFingerprint.tuscany.prefix(1)), FilmFingerprint.stops(400, count: 5)] {
+        let short = [(0.0, 0.0), (0.03, 0.02), (0.01, -0.04)].map { TripFlight.Stop(coordinate: GeoCoordinate(latitude: 43.1 + $0.0, longitude: 11.78 + $0.1)) }
+        for stops in [FilmFingerprint.tuscany, Array(FilmFingerprint.tuscany.prefix(1)), short, FilmFingerprint.stops(400, count: 5)] {
             let flight = FilmAlbumTests.film(.album, .album, stops: stops, lens: lens), camera = flight.albumCamera
             let sheet = try #require(TravelBookSheet(places: stops.map(\.coordinate)))
             let score = TravelBookScore(version: .long, leaves: 3)

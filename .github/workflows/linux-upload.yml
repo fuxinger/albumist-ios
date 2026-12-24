@@ -1,0 +1,148 @@
+name: Linux upload (probe)
+run-name: Linux upload probe ${{ inputs.step }} ${{ inputs.build }}
+
+# A221 b (E30-156). Fuchs on 24.12.2026 to "Soll ich an einem Probe-Build testen, ob das Hochladen ohne Mac klappt?": "Ja, testen".
+# One probe: the archive a Mac built without a signature (mac-proof.yml, mode archive) is signed on Linux and uploaded through
+# App Store Connect's own interface (linux_upload.py). It answers whether Apple takes such a build. It is no way to ship: by hand
+# only, on main only, always for internal testers only, and only an app that testflight.yml has uploaded already (its tag
+# build-<n>), so every gate has seen this app. It changes no gate, no build number of testflight.yml (a probe is <n>.1) and no tag.
+#
+# The job `probe` is the second one that names the environment testflight-upload (testflight.yml's upload job is the first): the
+# App Store Connect key makes the certificate and takes the upload, DISTRIBUTION_KEY signs. Neither is in a step that runs a tool
+# from outside before that tool's SHA-256 is checked. A signed app names Fuchs and his team, so it never leaves as an artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      step:
+        description: "check only reads; certificate makes certificate and profile once; sign tries the signature; upload signs and uploads"
+        type: choice
+        options: [check, certificate, sign, upload]
+        default: check
+      build:
+        description: "sign, upload: the probe's number, <newest build>.<n>, e.g. 120.1"
+        default: ''
+      archive_run:
+        description: "sign, upload: the run of mac-proof.yml (mode archive) that built this build's commit"
+        default: ''
+      archive_sha256:
+        description: "sign, upload: the SHA-256 that run printed (HANDOVER sha256)"
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-upload
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    # As the first job of testflight.yml: no run gets to the environment unless it exists and only main may use it.
+    name: Upload setup (probe)
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      commit: ${{ steps.tag.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Upload setup checked
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPLOAD_PRIVATE_PLAN_OK: ${{ vars.UPLOAD_PRIVATE_PLAN_OK }}
+        run: python3 .github/scripts/upload_approval.py check
+      - name: The commit of the build this probe repeats
+        id: tag
+        if: ${{ inputs.step == 'sign' || inputs.step == 'upload' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BUILD: ${{ inputs.build }}
+        run: |
+          [[ "$BUILD" =~ ^[1-9][0-9]*\.[1-9][0-9]*$ ]] || { echo "::error::build is <newest build>.<n>, e.g. 120.1"; exit 1; }
+          # An annotated tag (job tag of testflight.yml): it points at a tag object, and that at the commit.
+          object=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/build-${BUILD%%.*}" --jq .object.sha)
+          commit=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$object" --jq .object.sha)
+          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::build-${BUILD%%.*} names no commit"; exit 1; }
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+
+  probe:
+    name: Sign and upload on Linux (probe)
+    needs: setup
+    if: github.ref == 'refs/heads/main'
+    environment: testflight-upload
+    runs-on: ubuntu-24.04
+    # Signing and sending take minutes; Apple may take 30 for the upload and 30 for the build.
+    timeout-minutes: 80
+    permissions:
+      contents: read
+      # The archive of another run (download-artifact with run-id).
+      actions: read
+    env:
+      STEP: ${{ inputs.step }}
+      BUILD: ${{ inputs.build }}
+      COMMIT: ${{ needs.setup.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: The unsigned app
+        if: ${{ inputs.step == 'sign' || inputs.step == 'upload' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: unsigned-app
+          path: ${{ runner.temp }}/handover
+          run-id: ${{ inputs.archive_run }}
+          github-token: ${{ github.token }}
+      - name: The unsigned app, file by file
+        if: ${{ inputs.step == 'sign' || inputs.step == 'upload' }}
+        env:
+          SHA256: ${{ inputs.archive_sha256 }}
+        run: python3 .github/scripts/unsigned_archive.py unpack "$RUNNER_TEMP/handover" "$RUNNER_TEMP/tree" --sha256 "$SHA256" --commit "$COMMIT"
+      - name: Signing tool
+        if: ${{ inputs.step == 'sign' || inputs.step == 'upload' }}
+        # rcodesign 0.29.0 as its author publishes it, checked against its SHA-256 before it is unpacked. No key is on disk yet.
+        env:
+          URL: https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0/apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
+          SHA256: PENDING
+        run: |
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/rcodesign.tar.gz" "$URL"
+          echo "$SHA256  $RUNNER_TEMP/rcodesign.tar.gz" | sha256sum --check --quiet
+          mkdir "$RUNNER_TEMP/rcodesign"
+          tar xzf "$RUNNER_TEMP/rcodesign.tar.gz" -C "$RUNNER_TEMP/rcodesign" --strip-components 1
+          "$RUNNER_TEMP/rcodesign/rcodesign" --version
+      - name: Keys
+        env:
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          DISTRIBUTION_KEY: ${{ secrets.DISTRIBUTION_KEY }}
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/keys"
+          printf '%s\n' "$KEY_P8" > "$RUNNER_TEMP/keys/AuthKey.p8"
+          # Empty until Fuchs has stored it; `check` says so, every other step stops.
+          [ -z "$DISTRIBUTION_KEY" ] || printf '%s\n' "$DISTRIBUTION_KEY" > "$RUNNER_TEMP/keys/distribution.pem"
+      - name: ${{ inputs.step }}
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          export KEY_PATH="$RUNNER_TEMP/keys/AuthKey.p8" DISTRIBUTION_KEY_PATH="$RUNNER_TEMP/keys/distribution.pem"
+          export RCODESIGN="$RUNNER_TEMP/rcodesign/rcodesign"
+          upload() { python3 .github/scripts/linux_upload.py "$@"; }
+          case "$STEP" in
+            check | certificate) upload "$STEP" ;;
+            sign) upload sign "$RUNNER_TEMP/tree" "$RUNNER_TEMP/Albumist.ipa" --build "$BUILD" --commit "$COMMIT" ;;
+            upload)
+              upload sign "$RUNNER_TEMP/tree" "$RUNNER_TEMP/Albumist.ipa" --build "$BUILD" --commit "$COMMIT"
+              upload upload "$RUNNER_TEMP/Albumist.ipa" --build "$BUILD" ;;
+          esac
+      - name: Remove keys
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys" "$RUNNER_TEMP/tree" "$RUNNER_TEMP/Albumist.ipa"

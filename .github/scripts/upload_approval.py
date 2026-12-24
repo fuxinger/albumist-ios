@@ -9,8 +9,8 @@ of 18.11.: the upload runs without a click once every gate of the run is green).
       from the branch main only; then it writes ready=true to $GITHUB_OUTPUT. Otherwise an error
       that points to SETUP, exit 1.
 
-Why: the upload job of testflight.yml (with its twin release-again, A209) is the only job that names this environment, and the App
-Store Connect secrets live in it (docs/launch/FREIGABE_EINRICHTEN.md). GitHub creates an
+Why: only the upload job of testflight.yml (with its twin release-again, A209) and the probe of linux-upload.yml (A221 b, by hand)
+name this environment, and the App Store Connect secrets live in it (docs/launch/FREIGABE_EINRICHTEN.md). GitHub creates an
 environment that a job names but that does not exist yet, without any rule: that job could then
 run from any branch. So no run gets past its first job unless the environment exists with its
 branch rule, and the upload job never creates one.

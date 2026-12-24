@@ -4,6 +4,7 @@ import io
 import json
 import os
 import plistlib
+import re
 import sys
 import tarfile
 import tempfile
@@ -11,6 +12,9 @@ import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import unsigned_archive as hand  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
+COMMIT = "a" * 40
 
 
 def write(path, data=b"x", mode=0o644):
@@ -38,11 +42,11 @@ class HandOverTests(unittest.TestCase):
 
     def pack(self, symbols=True):
         with contextlib.redirect_stdout(io.StringIO()):
-            return hand.pack(self.archive, self.out, self.symbols if symbols else None)
+            return hand.pack(self.archive, self.out, COMMIT, self.symbols if symbols else None)
 
-    def unpack(self, name):
+    def unpack(self, name, commit=COMMIT):
         with contextlib.redirect_stdout(io.StringIO()):
-            return hand.unpack(self.out, self.target, name)
+            return hand.unpack(self.out, self.target, name, commit)
 
     def refused(self, name, words):
         with self.assertRaisesRegex(hand.Refused, words):
@@ -80,6 +84,11 @@ class HandOverTests(unittest.TestCase):
     def test_another_list_is_refused(self):
         self.pack()
         self.refused("0" * 64, "SHA-256")
+
+    def test_the_app_of_another_commit_is_refused(self):
+        with self.assertRaisesRegex(hand.Refused, "built from aaa"):
+            self.unpack(self.pack(), commit="b" * 40)
+        self.assertFalse(os.path.exists(self.target))
 
     def test_a_changed_file_is_refused(self):
         name = self.pack()
@@ -126,10 +135,20 @@ class HandOverTests(unittest.TestCase):
                 with self.assertRaisesRegex(hand.Refused, words):
                     self.pack()
 
+    def test_the_mac_builds_as_the_upload_does(self):
+        # testflight.yml archives without a signature too and signs at the export; only team, commit and number are its own.
+        def command(name):
+            with open(os.path.join(ROOT, ".github", "workflows", name), encoding="utf-8") as f:
+                text = f.read()
+            lines = text.split("xcodebuild archive \\\n", 1)[1].split(" > ", 1)[0].split("\\\n")
+            return [line.strip() for line in lines if not re.search(r"DEVELOPMENT_TEAM|ALBUMIST_COMMIT|CURRENT_PROJECT_VERSION|-archivePath", line)]
+        self.assertEqual(command("mac-proof.yml"), command("testflight.yml"))
+        self.assertEqual(len(command("mac-proof.yml")), 7)
+
     def test_a_refusal_is_red_on_the_command_line(self):
         self.pack()
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            code = hand.main(["unpack", self.out, self.target, "--sha256", "0" * 64])
+            code = hand.main(["unpack", self.out, self.target, "--sha256", "0" * 64, "--commit", COMMIT])
         self.assertEqual(code, 1)
         self.assertIn("::error title=Unsigned archive::", out.getvalue())
         with open(os.path.join(self.out, hand.LIST), encoding="utf-8") as f:

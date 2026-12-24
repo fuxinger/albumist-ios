@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """The app of an unsigned Release archive, handed from a Mac to Linux (A221 b, E30-156).
 
-  python3 unsigned_archive.py pack ARCHIVE OUT [--symbols DIR]
+  python3 unsigned_archive.py pack ARCHIVE OUT --commit SHA [--symbols DIR]
       On the Mac, after `xcodebuild archive` without a signature and without a team. Writes OUT/app.tar (the app as
-      Payload/<name>.app and Apple's symbol files as Symbols/) and OUT/files.json (SHA-256, size and mode of every file).
+      Payload/<name>.app and Apple's symbol files as Symbols/) and OUT/files.json (the commit it was built from; SHA-256,
+      size and mode of every file).
       Prints HANDOVER lines: sizes, what is inside, and the SHA-256 of files.json, which names this app for whoever takes it.
-  python3 unsigned_archive.py unpack OUT TARGET --sha256 SHA
-      On Linux. files.json must have exactly that SHA-256, and app.tar exactly the files it names, no other, each with its
+  python3 unsigned_archive.py unpack OUT TARGET --sha256 SHA --commit SHA
+      On Linux. files.json must have exactly that SHA-256 and name that commit, and app.tar exactly the files it names, no other, each with its
       SHA-256, size and mode. Anything else (a link, a path outside, a file twice) is refused and TARGET stays empty.
 
 An archive holds no secret as long as no team is in it: `pack` refuses one that names a team or carries a profile.
@@ -77,7 +78,7 @@ def listing(root: str, prefix: str) -> dict[str, dict]:
     return files
 
 
-def pack(archive: str, out: str, symbols: str | None) -> str:
+def pack(archive: str, out: str, commit: str, symbols: str | None) -> str:
     app = find_app(archive)
     if problems := team_problems(archive, app):
         raise Refused("; ".join(problems))
@@ -96,7 +97,7 @@ def pack(archive: str, out: str, symbols: str | None) -> str:
                 with open(os.path.join(root, os.path.relpath(name, prefix)), "rb") as f:
                     tar.addfile(info, f)
     with open(os.path.join(out, LIST), "w", encoding="utf-8") as f:
-        json.dump({"files": files}, f, indent=1, sort_keys=True, ensure_ascii=False)
+        json.dump({"commit": commit, "files": files}, f, indent=1, sort_keys=True, ensure_ascii=False)
     name = sha256(os.path.join(out, LIST))
     app_size = sum(entry["size"] for path, entry in files.items() if path.startswith("Payload/"))
     print(f"HANDOVER {len(files)} files, app {app_size / 1e6:.1f} MB, "
@@ -105,14 +106,17 @@ def pack(archive: str, out: str, symbols: str | None) -> str:
     return name
 
 
-def unpack(source: str, target: str, name: str) -> dict[str, dict]:
+def unpack(source: str, target: str, name: str, commit: str) -> dict[str, dict]:
     if os.path.exists(target) and os.listdir(target):
         raise Refused(f"{target} is not empty")
     got = sha256(os.path.join(source, LIST))
     if got != name.lower():
         raise Refused(f"{LIST} has SHA-256 {got}, not {name}")
     with open(os.path.join(source, LIST), encoding="utf-8") as f:
-        files = json.load(f)["files"]
+        told = json.load(f)
+    if told["commit"] != commit:
+        raise Refused(f"the app was built from {told['commit']}, not from {commit}")
+    files = told["files"]
     try:
         seen = set()
         with tarfile.open(os.path.join(source, TAR), "r:") as tar:
@@ -146,17 +150,19 @@ def main(argv: list[str] | None = None) -> int:
     one = commands.add_parser("pack")
     one.add_argument("archive")
     one.add_argument("out")
+    one.add_argument("--commit", required=True)
     one.add_argument("--symbols")
     two = commands.add_parser("unpack")
     two.add_argument("out")
     two.add_argument("target")
     two.add_argument("--sha256", required=True)
+    two.add_argument("--commit", required=True)
     args = parser.parse_args(argv)
     try:
         if args.command == "pack":
-            pack(args.archive, args.out, args.symbols)
+            pack(args.archive, args.out, args.commit, args.symbols)
         else:
-            unpack(args.out, args.target, args.sha256)
+            unpack(args.out, args.target, args.sha256, args.commit)
     except (Refused, OSError, tarfile.TarError, ValueError, KeyError) as error:
         print(f"::error title=Unsigned archive::{error}")
         return 1

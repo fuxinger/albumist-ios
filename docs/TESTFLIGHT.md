@@ -1847,6 +1847,29 @@ Jobs davor brauchen sie nicht.
   steht auf `true`; die setzt der Eigentümer erst, wenn sein Tarif Umgebungen in privaten
   Repositorys hat. Dann gelten dieselben Prüfungen wie im öffentlichen Repository.
 
+## Probe: Signieren und Hochladen ohne Mac (A221 b, E30-156, Fuchs 24.12.2026: „Ja, testen“)
+
+Eine einzelne Probe, kein Weg zum Ausliefern und kein Tor: Nimmt Apple einen Build an, den ein Mac nur gebaut und Linux
+signiert und hochgeladen hat? `testflight.yml` ist davon unberührt. Alles startet nur von Hand.
+
+1. **Bauen:** „Mac proof“ (`mac-proof.yml`), `mode: archive`, `commit:` der Commit des neuesten Builds (Tag `build-<n>`). Der Mac
+   archiviert mit denselben Schaltern wie `testflight.yml`, ohne Team, Commit und Nummer, und druckt die Prüfsumme (`HANDOVER`).
+2. **Hochladen:** „Linux upload (probe)“ (`linux-upload.yml`), nur auf `main`, in der Umgebung `testflight-upload`:
+
+| `step` | Was passiert |
+|---|---|
+| `check` | liest nur: Zertifikate, neuester Build und seine Rechte, ist `DISTRIBUTION_KEY` da |
+| `certificate` | ein Verteilungszertifikat für unseren eigenen Schlüssel und ein Profil dazu; was da ist, wird genommen, nie widerrufen |
+| `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach, vergleicht die Rechte mit dem neuesten Build aus Xcode; lädt nichts hoch |
+| `upload` | dasselbe, lädt danach hoch, wartet auf Apples Urteil und vergleicht, was Apple in beiden Builds liest |
+
+- **Nummer:** `<neuester Build>.<n>`, zum Beispiel `120.1`. Ein echter Build hat immer eine ganze Zahl; die Probe stößt mit keinem
+  zusammen und ist älter als der nächste. Ist inzwischen ein neuerer Build da, bricht `upload` ab.
+- **Schlüssel:** `DISTRIBUTION_KEY` (RSA, 2048 Bit, PEM) legt Fuchs selbst in der Umgebung ab. Apple bekommt nur die Signieranfrage.
+  Eine signierte App nennt sein Team; sie wird darum nie als Artefakt abgelegt, und im öffentlichen Log stehen weder Team noch Name.
+- **Antwort unklar:** Ein Schreibbefehl an Apple wird nie wiederholt. Bleibt das Ergebnis offen, ist der Lauf rot, und `check`
+  zeigt, was bei Apple angekommen ist.
+
 ## Zwei Tore: täglicher Build und Build für Tester (Entscheidung Fuchs 18.11.2026, Nr. 10)
 
 Seit 23.12.2026 gilt für alles, was nur Fuchs bekommt, das noch kleinere Tor im Abschnitt „Kleines Tor, solange nur Fuchs testet“ (A184).

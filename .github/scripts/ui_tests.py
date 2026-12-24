@@ -60,7 +60,7 @@ new one, and only for the tests that did not pass (-only-testing as before, plus
     recorded issue, no A11Y_FAIL, no "Fatal error", "Crash:", "crashed", "Test crashed with signal ..." (other than the SIGTERM
     above) or "execution time allowance";
   - no crash report of the app or the test runner (~/Library/Logs/DiagnosticReports/Albumist*)
-    was written during the pass;
+    was written during the pass (other than the one XCTest's stop of a stalled runner writes, `stall_report`);
   - the result bundle agrees: no test case failed with a message other than the
     infrastructure ones above, no issue outside a test, and it can be read at all (a JSON
     object with a list "testNodes").
@@ -537,9 +537,10 @@ def daemon_crash(log: str, bundle: list[str]) -> tuple[str, list[str], list[str]
 RUNNER_ABRT = re.compile(r"Test crashed with signal abrt (?:before establishing connection|while preparing to run tests)")
 RUNNER_WAIT = re.compile(r"IDETestOperationsObserverDebug: (\d+(?:\.\d+)?) elapsed -- Testing started completed")
 RUNNER_HUNG_AFTER = 600
-# Xcode 27.2 stops the same runner sooner and words it otherwise (Z539, undo, job 159276752846, 24.12.2026, load 375-600: "Running
-# tests..." at 07:09:48, the report at 07:12:04, 317 s until xcodebuild was done): XCTest's own watch over a wait that does not end
-# (`handleStalledWait`) ended it. The line names the stall, so the long wait need not prove it; a shorter one than this is no hang.
+# Xcode 27.2 stops the same runner sooner and words it otherwise (Z539, undo, job 159276752846, 24.12.2026, load 375-600: the runner
+# launched at 07:09:44, the report at 07:12:04, xcodebuild done after 317 s): XCTest's own watch over a wait that does not end
+# (`handleStalledWait`) ended it. The line itself names the stall; xcodebuild's whole time only has to be RUNNER_STALLED_AFTER s or
+# more, so that a runner that gives up at once stays red.
 RUNNER_STALLED = re.compile(r"The test runner crashed while preparing to run tests: AlbumistUITests-Runner at "
                             r"-\[XCTWaiter\(StallHandling\) handleStalledWait:\]")
 RUNNER_STALLED_AFTER = 120
@@ -2014,22 +2015,23 @@ def report(text: str, status: int, label: str) -> None:
 CRASH_FRAMES = 25
 
 
-def crash_summary(text: str) -> list[str]:
+def crash_summary(text: str, main_thread: bool = False) -> list[str]:
     """`crash_lines`, never raising: a damaged or foreign report must not end the group without
     its retry and result (second review of 976b084)."""
     try:
-        return crash_lines(text)
+        return crash_lines(text, main_thread)
     except Exception:  # noqa: BLE001 - only a report: the run goes on without its summary
         return []
 
 
-def crash_lines(text: str) -> list[str]:
+def crash_lines(text: str, main_thread: bool = False) -> list[str]:
     """The decisive part of an .ips crash report (a JSON header line, then a JSON body): the
     exception, the termination, the faulting thread with its name, queue and first CRASH_FRAMES
     frames (image and symbol), the app's last exception backtrace and `asi`. Device test03 in UI
     run 46231233600 (job 141247987362): SIGSEGV on thread 21, but the first 6000 characters
     printed only part of the main thread, and the result bundle's upload failed, so the crash
-    could be placed neither in the app nor in the system. [] when the text is no such report."""
+    could be placed neither in the app nor in the system. [] when the text is no such report.
+    main_thread: only the main thread's frames, all of them (what a stalled runner hung in, Z539)."""
     _, _, rest = text.partition("\n")
     try:
         body = json.loads(rest)
@@ -2045,6 +2047,10 @@ def crash_lines(text: str) -> list[str]:
         symbol = entry.get("symbol") or f"+{entry.get('imageOffset', '?')}"
         return f"{image} {symbol}" + (f" + {entry['symbolLocation']}" if "symbolLocation" in entry else "")
 
+    if main_thread:
+        main = [thread for thread in body["threads"] if isinstance(thread, dict) and thread.get("queue") == "com.apple.main-thread"]
+        return [f"  {number} {frame(entry)[:200]}" for thread in main[:1] for number, entry in enumerate(thread.get("frames") or [])
+                if isinstance(entry, dict)]
     lines = []
     exception = body.get("exception") or {}
     if exception:
@@ -2080,6 +2086,10 @@ def print_crash_reports(paths: list[str], label: str) -> None:
         # head of the report as before.
         for line in crash_summary(text):
             print(f"UI_CRASH_SUMMARY {line}")
+        if stall_report(path):
+            # The report names only XCTest's watch; when the repeat is green, no result bundle keeps where the runner hung.
+            for line in ["main thread (where the runner hung)"] + crash_summary(text, main_thread=True):
+                print(f"UI_CRASH_SUMMARY {line}")
         for line in text[:6000].splitlines()[:150]:
             print(f"UI_CRASH {line}")
 

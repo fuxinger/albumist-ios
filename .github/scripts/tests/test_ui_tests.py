@@ -318,25 +318,21 @@ Testing started
 """
     BUNDLE_STALLED = ["result bundle: The test runner crashed while preparing to run tests: AlbumistUITests-Runner at "
                       "-[XCTWaiter(StallHandling) handleStalledWait:]"]
-    STALL_FRAMES = (("libsystem_kernel.dylib", "__pthread_kill", 8), ("libsystem_pthread.dylib", "pthread_kill", 264),
-                    ("libsystem_c.dylib", "abort", 116), ("XCTestCore", "-[XCTWaiter(StallHandling) handleStalledWait:]", 204),
-                    ("XCTestCore", "__52-[XCTWaiter(StallHandling) handleStalledWait:after:]_block_invoke", 96),
-                    ("libdispatch.dylib", "_dispatch_client_callout", 12))
+    STALL_REPORT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "z539", "runner-stalled.ips")
 
-    def stall_reports(self, name="AlbumistUITests-Runner-2026-12-24-071251.ips", frames=STALL_FRAMES, signal="SIGABRT", faulting=1, **more):
-        """The path of a crash report like the one of job 159276752846 (its summary is in the log), in a folder of its own."""
+    def stall_reports(self, name="AlbumistUITests-Runner-2026-12-24-071251.ips", change=None):
+        """The path of the crash report of job 159276752846 (kept without the machine's identifiers), its body changed by `change`,
+        in a folder of its own."""
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder)
-        images = sorted({image for image, _, _ in frames})
-        body = {"exception": {"type": "EXC_CRASH", "signal": signal}, "termination": {"namespace": "SIGNAL", "indicator": "Abort trap: 6"},
-                "faultingThread": faulting, "usedImages": [{"name": image} for image in images],
-                "threads": [{"id": 25354, "frames": [{"imageIndex": 0, "symbol": "mach_msg2_trap", "symbolLocation": 8}]},
-                            {"id": 25360, "queue": "com.apple.dt.async-test-waiter-stall",
-                             "frames": [{"imageIndex": images.index(image), "symbol": symbol, "symbolLocation": at}
-                                        for image, symbol, at in frames]}], **more}
+        with open(self.STALL_REPORT, encoding="utf-8") as report:
+            head, _, rest = report.read().partition("\n")
+        body = json.loads(rest)
+        if change:
+            change(body)
         path = os.path.join(folder, name)
         with open(path, "w", encoding="utf-8") as report:
-            report.write(json.dumps({"app_name": "AlbumistUITests-Runner"}) + "\n" + json.dumps(body))
+            report.write(head + "\n" + json.dumps(body))
         return [path]
 
     def stalled(self, log=None, reports=None, bundle=None):
@@ -353,6 +349,11 @@ Testing started
         for wait, verdict in (("120.000", "retry"), ("119.900", "fail"), ("42.100", "fail")):
             with self.subTest(wait=wait):
                 self.assertEqual(self.stalled(self.RUNNER_STALLED.replace("317.229 elapsed", f"{wait} elapsed"))[0], verdict)
+        # Beside a line of its own that is infrastructure, too: the report is left out only with a hang that counts.
+        quoted = self.RUNNER_STALLED.replace("317.229 elapsed", "60.000 elapsed").replace(
+            "error (The test", "error (Failed to initialize for UI testing. The test")
+        self.assertEqual(self.stalled(quoted, bundle=[])[0], "fail")
+        self.assertEqual(self.stalled(quoted, reports=[], bundle=[])[0], "retry")
         no_wait = "\n".join(line for line in self.RUNNER_STALLED.splitlines() if "elapsed" not in line)
         self.assertEqual(self.stalled(no_wait)[0], "fail")
         for started in ("Test Case '-[AlbumistUITests.AlbumistFlowUITests test1d_Search]' started.\n",
@@ -373,14 +374,18 @@ Testing started
         self.assertEqual(self.stalled(bundle=self.BUNDLE_STALLED + ["result bundle: something else"])[0], "fail")
 
     def test_only_the_report_of_the_stop_itself_is_left_out(self):
-        elsewhere = self.STALL_FRAMES[:3] + (("AlbumistUITests", "UITestSupport.launch()", 40),)
+        def elsewhere(body):
+            for frame in body["threads"][2]["frames"]:
+                if "handleStalledWait" in frame["symbol"]:
+                    frame["symbol"] = "UITestSupport.launch()"
+
         backtrace = [{"imageIndex": 0, "symbol": "objc_exception_throw", "symbolLocation": 60}]
         for case, reports in (("the app beside it", self.stall_reports() + self.stall_reports("Albumist-2026-12-24-071250.ips")),
-                              ("another place in the runner", self.stall_reports(frames=elsewhere)),
-                              ("another signal", self.stall_reports(signal="SIGSEGV")),
-                              ("not the faulting thread", self.stall_reports(faulting=0)),
-                              ("no faulting thread", self.stall_reports(faulting=None)),
-                              ("an exception", self.stall_reports(lastExceptionBacktrace=backtrace)),
+                              ("another place in the runner", self.stall_reports(change=elsewhere)),
+                              ("another signal", self.stall_reports(change=lambda body: body["exception"].update(signal="SIGSEGV"))),
+                              ("not the faulting thread", self.stall_reports(change=lambda body: body.update(faultingThread=0))),
+                              ("no faulting thread", self.stall_reports(change=lambda body: body.pop("faultingThread"))),
+                              ("an exception", self.stall_reports(change=lambda body: body.update(lastExceptionBacktrace=backtrace))),
                               ("no such file", ["/nowhere/AlbumistUITests-Runner-2026-12-24-071251.ips"])):
             with self.subTest(case=case):
                 verdict, reasons = self.stalled(reports=reports)
@@ -390,6 +395,11 @@ Testing started
         with open(broken[0], "w", encoding="utf-8") as report:
             report.write("{}\nhandleStalledWait SIGABRT")
         self.assertEqual(self.stalled(reports=broken)[0], "fail")
+        # Its log says where the runner hung (no bundle is kept once the repeat is green); any other report's says the faulting thread.
+        for change, times in ((None, 1), (elsewhere, 0)):
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                ui_tests.print_crash_reports(self.stall_reports(change=change), "first")
+            self.assertEqual(len(re.findall(r"UI_CRASH_SUMMARY  +\d+ \S+ -\[XCAXClient_iOS loadAccessibility:\]", out.getvalue())), times)
         # Without XCTest's line in the log its report is a finding like any other.
         self.assertEqual(ui_tests.decide(65, self.RUNNER_HUNG, crash_reports=self.stall_reports(), bundle=list(self.BUNDLE_ABRT))[0], "fail")
 

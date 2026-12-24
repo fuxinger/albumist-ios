@@ -110,6 +110,18 @@ struct SuggestionCoversTests {
         }
     }
 
+    /// Every screen asks with the candidates of now. The start page's tile, newer than the fix, still asked with the first one alone, and
+    /// only a Mac saw it (Z519, run 51640232689).
+    @Test func everyScreenAsksWithTheCandidatesOfNow() throws {
+        var asked = 0
+        for path in AppSource.swiftFiles(under: "App/Albumist") {
+            let source = AppSource.code(try AppSource.read(path)), shown = source.ranges(of: "choices.shown(").count
+            #expect(source.ranges(of: "choices.shown(of:").count == shown, "\(path)")
+            asked += shown
+        }
+        #expect(asked == 3, "the trip's row, the map and the start page's tile")
+    }
+
     /// The library's favourites once, for every suggestion.
     @Test func theFactsKnowTheFavourites() {
         let facts = Self.facts(4) { index, fact in fact.asset.isFavorite = index % 2 == 0 }

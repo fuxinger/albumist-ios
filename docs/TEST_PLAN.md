@@ -347,6 +347,8 @@ Echte Testbilder nur mit freier Lizenz (CC0/gemeinfrei) und Lizenzliste.
 - 20 000 Fotos in die Datenbank schreiben: 0,33 s (Linux-Container).
 - 500 Offline-Kartenabfragen: ca. 0,6 s.
 - Vision kennt im Simulator 1303 Begriffe; alle Begriffe der Taxonomie sind darin enthalten.
+- Vision gibt im Simulator jedem Bild denselben Abdruck (`GenerateImageFeaturePrintRequest`, alle Abstände 0,0; Befund Z543, 24.12.2026). Ob
+  zwei Bilder gleich aussehen, prüft darum nur ein Test direkt auf macOS (`PhotoPrintVisionTests`) oder ein iPhone, nie der Simulator.
 
 ## Lücken in den Tests selbst (Prüfung 18.11.2026, G5)
 Hier prüft ein Test weniger, als er verspricht. Keine dieser Lücken hält einen Build auf (Grund in

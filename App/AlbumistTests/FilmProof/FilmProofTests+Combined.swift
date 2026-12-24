@@ -34,6 +34,12 @@ extension FilmProofTests {
         try await playCombined(label: "film-mit-album", album: .long)
     }
 
+    /// The same with the ground as the iPhone takes it, beside `testKurzeReise` (film package, Z550 to Z559).
+    func testLangeReise() async throws {
+        try FilmProofGate.require()
+        try await playCombined(label: "lange-reise", album: .long, larger: 1)
+    }
+
     func testFilmMitKurzemAlbum() async throws {
         try FilmProofGate.require()
         try await playCombined(label: "film-mit-kurzem-album", until: 6, album: .short)
@@ -88,7 +94,7 @@ extension FilmProofTests {
     }
 
     private func playCombined(label: String, typeSize: DynamicTypeSize? = nil, beginning: FilmBeginning = .photoAndRide,
-                              until: Double? = nil, album: TravelBookScore.Version? = nil) async throws {
+                              until: Double? = nil, album: TravelBookScore.Version? = nil, larger: Double = 1.5) async throws {
         // Florence begins with the photo taken at its sight, where the camera lands (`Self.landings`), not with the sunset.
         let photos = (Self.photoNames.dropLast() + ["florenz-ponte-vecchio"]).map { Self.photo(named: $0) }
         XCTAssertEqual(photos.compactMap { $0 }.count, 6, "The photos next to this file could not be read")
@@ -122,21 +128,27 @@ extension FilmProofTests {
             request.tripID = Self.albumTrip
             if album == .short { TravelBookSeen.insert(Self.albumTrip) }
         }
+        // Along the roads (Fuchs 22.12.2026: „Kann sich die Leicht Linien nicht durch allen Straßen schlängeln?“). The recorded trip is made
+        // up and has no home to keep away from; where a home is not known no road is asked for (`FilmRoadAsk.all`).
+        request.homes = []
+        try await loaded(larger: larger) { [request] in try await self.play(request, label: label, clock: true, typeSize: typeSize, until: until) }
+    }
+
+    /// `play` with everything as the recordings have it: at `slowly`, along the roads, loading as long as the simulator needs. `larger`: how
+    /// much sharper the ground gets when it is taken larger, and how much longer that takes (`FILM_GROUND`); 1 as on the iPhone.
+    func loaded(larger: Double, _ play: @MainActor () async throws -> Void) async throws {
         FilmPlayer.proofSpeed = Self.slowly
         let wait = FilmPictures.openingWait
         FilmPictures.openingWait = .seconds(12)
         // The film as it plays with everything loaded; the log tells how long the simulator took (`FILM_GROUND`).
         FilmPlayer.longestLoad = 60
-        // How much sharper the ground gets when it is taken larger, and how much longer that takes (`FILM_GROUND`).
-        FilmSnapshotGround.larger = 1.5
-        // Along the roads (Fuchs 22.12.2026: „Kann sich die Leicht Linien nicht durch allen Straßen schlängeln?“). The recorded trip is made
-        // up and has no home to keep away from; where a home is not known no road is asked for (`FilmRoadAsk.all`).
-        request.homes = []
+        FilmSnapshotGround.larger = larger
         let patience = FilmRoads.hardTimeout
         FilmRoads.isOn = true
-        // The photos swing with their depth (Fuchs 22.12.2026: „Das Foto evtl ein bisschen schwenken, so das es aussieht als wäre man dort?“).
-        FilmSwingMaker.isOn = true
         FilmRoads.hardTimeout = .seconds(30)
+        // The photos swing with their depth (Fuchs 22.12.2026: „Das Foto evtl ein bisschen schwenken, so das es aussieht als wäre man dort?“),
+        // but only in the film box: it is built as for the iPhone (-O), without that taking a photo apart is some fifty times slower.
+        FilmSwingMaker.isOn = Bundle.main.bundleIdentifier == "app.albumist.filmbox"
         defer {
             FilmRoads.isOn = false
             FilmSwingMaker.isOn = false
@@ -146,6 +158,6 @@ extension FilmProofTests {
             FilmPlayer.proofSpeed = 1
             FilmPictures.openingWait = wait
         }
-        try await play(request, label: label, clock: true, typeSize: typeSize, until: until)
+        try await play()
     }
 }

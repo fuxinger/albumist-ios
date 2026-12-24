@@ -37,8 +37,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu, dein Reisepass: Er liegt mit deinen Fotos auf dem Tisch und klappt beim Tippen auf. Blättere, tippe Stempel an. Stimmen Länder, Monat und Jahr? Würdest du ihn jemandem zeigen?
 - Karte: Öffnet ein Tipp auf „Rechtl. Informationen“ unten links Apples Hinweise? Nennt das Blatt so viele Länder wie dein Reisepass?
 - Einstellungen: Ganz oben steht neu, wie viel sortiert ist. Hat der „Selbsttest“ recht?
-- Neu, dunkles Aussehen: Das Licht kommt nur aus dem großen Foto. Gefällt es dir, ist alles lesbar?
-- Größte Schrift, VoiceOver auf der Startseite: Alles lesbar?
+- Größte Schrift, das neue dunkle Aussehen, VoiceOver auf der Startseite: Alles lesbar?
 - Öffne gleich nach dem Start ein Foto, zieh es langsam nach unten: Schließt es immer?
 - Ausflüge an denselben Ort: Fährst du dreimal binnen eines Jahres kurz an denselben Ort, kommen diese Besuche ins Album des Ortes statt als eigene Reisen. Stimmt das?
 - Flugreise: Sind auch die Fotos vom Flughafen zu Hause im Album, hin und zurück?

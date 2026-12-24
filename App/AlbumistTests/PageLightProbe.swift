@@ -4,6 +4,7 @@ import QuartzCore
 import SwiftUI
 import Testing
 import UIKit
+import UniformTypeIdentifiers
 import AlbumistCore
 @testable import Albumist
 
@@ -138,31 +139,28 @@ private enum PageLightProbe {
         print("SCREEN_FACT light \(what) unix_ms=\(Int((Date().timeIntervalSince1970 * 1_000).rounded()))")
     }
 
-    /// The free photos in the simulator's library, one list of ids per trip of the fixture.
+    /// The free photos in the simulator's library, one list of ids per trip of the fixture: through the demo library's own door, which
+    /// only simulator builds have (`PhotoChangeSourceTests`), each at a minute of its own, by which it is found again.
     private static func putIntoPhotos() async throws -> [[AssetID]] {
-        var trips: [[AssetID]] = []
-        for names in photos {
-            var ids: [AssetID] = []
-            for name in names {
-                let photo = try #require(FilmProofTests.photo(named: name), "\(name).jpg is not in the test bundle")
-                ids.append(AssetID(try #require(try await put(photo), "Photos did not take \(name).jpg")))
+        let first = Date(timeIntervalSince1970: 1_500_000_000), names = photos.flatMap(\.self)
+        let items = try names.enumerated().map { index, name in
+            let photo = try #require(FilmProofTests.photo(named: name)?.jpegData(compressionQuality: 0.95), "\(name).jpg is not in the test bundle")
+            return DemoLibrary.Item(data: photo, type: .jpeg, name: "\(name).jpg", date: first.addingTimeInterval(Double(index) * 60), location: nil)
+        }
+        try await DemoLibrary.save(items)
+        var ids: [Int: AssetID] = [:]
+        PHAsset.fetchAssets(with: .image, options: nil).enumerateObjects { asset, _, _ in
+            guard let date = asset.creationDate else { return }
+            ids[Int((date.timeIntervalSince(first) / 60).rounded())] = AssetID(asset.localIdentifier)
+        }
+        var next = 0
+        return try photos.map { trip in
+            try trip.map { name in
+                defer { next += 1 }
+                return try #require(ids[next], "\(name).jpg did not come back out of Photos")
             }
-            trips.append(ids)
         }
-        return trips
     }
-
-    /// Off the main actor: Photos calls the change on a queue of its own.
-    private nonisolated static func put(_ photo: UIImage) async throws -> String? {
-        let made = MadePhoto()
-        try await PHPhotoLibrary.shared().performChanges {
-            made.id = PHAssetChangeRequest.creationRequestForAsset(from: photo).placeholderForCreatedAsset?.localIdentifier
-        }
-        return made.id
-    }
-
-    /// Written once, inside Photos' own change.
-    private final class MadePhoto: @unchecked Sendable { var id: String? }
 
     /// How evenly the pictures came.
     private final class FrameWatch: NSObject {

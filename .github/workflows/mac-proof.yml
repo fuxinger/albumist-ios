@@ -687,7 +687,7 @@ jobs:
         run: |
           begun=$(date +%s)
           python3 .github/scripts/unsigned_archive.py pack "$RUNNER_TEMP/Albumist.xcarchive" "$RUNNER_TEMP/handover" \
-            --commit "$COMMIT" --symbols "$RUNNER_TEMP/Symbols"
+            --commit "$(git -C ../app-tree rev-parse HEAD)" --symbols "$RUNNER_TEMP/Symbols"
           echo "ARCHIVE_PACK_SECONDS $(( $(date +%s) - begun )), job so far $(( ($(date +%s) - START) / 60 )) min"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

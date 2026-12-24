@@ -22,7 +22,7 @@ on:
         description: "sign, upload: the probe's number, <newest build>.<n>, e.g. 120.1"
         default: ''
       archive_run:
-        description: "sign, upload: the run of mac-proof.yml (mode archive) that built this build's commit"
+        description: "sign, upload: the run of mac-proof.yml (mode archive, on main) that built this build's commit"
         default: ''
       archive_sha256:
         description: "sign, upload: the SHA-256 that run printed (HANDOVER sha256)"
@@ -46,7 +46,7 @@ jobs:
       contents: read
       actions: read
     outputs:
-      commit: ${{ steps.tag.outputs.commit }}
+      commit: ${{ steps.source.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,19 +57,20 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           UPLOAD_PRIVATE_PLAN_OK: ${{ vars.UPLOAD_PRIVATE_PLAN_OK }}
         run: python3 .github/scripts/upload_approval.py check
-      - name: The commit of the build this probe repeats
-        id: tag
+      - name: The signing key lies in the environment alone
+        # This job names no environment, so it must not see the key. Among the repository's secrets every workflow could read it.
+        env:
+          MISPLACED: ${{ secrets.DISTRIBUTION_KEY != '' }}
+        run: |
+          [ "$MISPLACED" = false ] || { echo "::error::DISTRIBUTION_KEY belongs among the secrets of the upload environment, not of the repository"; exit 1; }
+      - name: The build this probe repeats
+        id: source
         if: ${{ inputs.step == 'sign' || inputs.step == 'upload' }}
         env:
           GH_TOKEN: ${{ github.token }}
           BUILD: ${{ inputs.build }}
-        run: |
-          [[ "$BUILD" =~ ^[1-9][0-9]*\.[1-9][0-9]*$ ]] || { echo "::error::build is <newest build>.<n>, e.g. 120.1"; exit 1; }
-          # An annotated tag (job tag of testflight.yml): it points at a tag object, and that at the commit.
-          object=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/build-${BUILD%%.*}" --jq .object.sha)
-          commit=$(gh api "repos/$GITHUB_REPOSITORY/git/tags/$object" --jq .object.sha)
-          [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::build-${BUILD%%.*} names no commit"; exit 1; }
-          echo "commit=$commit" >> "$GITHUB_OUTPUT"
+          ARCHIVE_RUN: ${{ inputs.archive_run }}
+        run: python3 .github/scripts/linux_upload.py source --build "$BUILD" --archive-run "$ARCHIVE_RUN"
 
   probe:
     name: Sign and upload on Linux (probe)

@@ -5,6 +5,8 @@ whose certificates were made for this (Test Pérson, TEST123456; the keys were t
 it is asked. Nothing here reaches the network."""
 import base64
 import contextlib
+import datetime
+import http.client
 import io
 import json
 import os
@@ -12,6 +14,7 @@ import plistlib
 import re
 import shutil
 import stat
+import struct
 import subprocess
 import sys
 import tarfile
@@ -28,6 +31,7 @@ sys.path.insert(0, os.path.dirname(HERE))
 import ios_signature  # noqa: E402
 import linux_upload as linux  # noqa: E402
 
+REAL_PINS = linux.pins
 TEAM, PERSON, COMMIT = "TEST123456", "Test Pérson", "a" * 40
 
 
@@ -142,6 +146,31 @@ class SignatureTests(Folder):
         self.assertEqual(len(found), 1)
         self.assertIn("the certificate's signature does not hold", found[0])
 
+    def in_code_directory(self, app, offset, data):
+        path = os.path.join(app, "Albumist")
+        with open(path, "r+b") as f:
+            at = f.read().index(b"\xfa\xde\x0c\x02")
+            f.seek(at + offset)
+            f.write(data)
+
+    def test_what_the_code_directory_leaves_out_is_found(self):
+        # The fields of the code directory: pages, code limit, flags of the main program (Apple's CS_CodeDirectory).
+        for offset, data, words in ((32, struct.pack(">I", 4096), "it does not cover the whole program"),
+                                    (28, struct.pack(">I", 1), "the program is not the one that was signed"),
+                                    (80, struct.pack(">Q", 0), "it is not marked as the app's main program")):
+            with self.subTest(words):
+                app = self.signed()
+                self.in_code_directory(app, offset, data)
+                self.assertIn(words, self.problems(app))
+                shutil.rmtree(app)
+
+    def test_the_signature_of_another_app_is_found(self):
+        app = self.signed()
+        data = ios_signature.read(os.path.join(app, "Albumist"))
+        at = data.index(b"\xfa\xde\x0c\x02")
+        self.in_code_directory(app, data.index(b"app.albumist.ios\0", at) - at, b"app.albumist.iox")
+        self.assertIn("it names another app", self.problems(app))
+
     def test_no_signature_and_no_program(self):
         app = self.signed()
         for data, words in ((b"#!/bin/sh\n" * 9, "not one arm64 program"), (b"", "not one arm64 program")):
@@ -161,7 +190,7 @@ app, box = sys.argv[-1], {box!r}
 pem = sys.argv[sys.argv.index("--pem-file") + 1]
 with open(pem) as f:
     text = f.read()
-json.dump({{"arguments": sys.argv[1:-1], "mode": stat.S_IMODE(os.stat(pem).st_mode), "pem": pem,
+json.dump({{"arguments": sys.argv[1:-1], "environment": sorted(os.environ), "mode": stat.S_IMODE(os.stat(pem).st_mode), "pem": pem,
            "keys": text.count("PRIVATE KEY") // 2, "certificates": text.count("BEGIN CERTIFICATE")}}, open(box + "/asked", "w"))
 if os.path.exists(box + "/fail"):
     sys.exit("Error: no luck with {team}")
@@ -232,6 +261,7 @@ class SigningTests(Folder):
         self.assertEqual((asked["mode"], asked["keys"], asked["certificates"]), (0o600, 1, 2))
         self.assertFalse(os.path.exists(asked["pem"]))  # the copy of the key is gone
         self.assertEqual(asked["arguments"][:2], ["sign", "--shallow"])
+        self.assertFalse({"KEY_ID", "KEY_PATH", "DISTRIBUTION_KEY_PATH", "RCODESIGN"} & set(asked["environment"]))
         self.assertEqual(asked["arguments"][asked["arguments"].index("--timestamp-url") + 1], "none")
         self.assertEqual(asked["arguments"][asked["arguments"].index("--team-name") + 1], TEAM)
 
@@ -244,6 +274,12 @@ class SigningTests(Folder):
         linux.write_info(self.app, "120.1", COMMIT)
         with mock.patch(f"{__name__}.fixture", lambda name, real=fixture: linux.APPLE_ROOT if name == "root.pem" else real(name)):
             self.assertIn("the certificate's signature does not hold", str(self.sign()[0]))
+
+    def test_a_signature_with_other_rights_than_the_profile_stops(self):
+        linux.write_info(self.app, "120.1", COMMIT)
+        other = {"application-identifier": f"{TEAM}.{linux.BUNDLE}"}
+        with mock.patch.object(linux, "rights_of", lambda profile: {**other, "com.apple.developer.team-identifier": TEAM}):
+            self.assertIn("the signature gives other rights than the profile", str(self.sign()[0]))
 
     def test_a_tool_that_fails_stops_and_leaves_no_key(self):
         open(os.path.join(self.box, "fail"), "w").close()
@@ -274,15 +310,15 @@ class Apple:
     """App Store Connect as far as the script asks it. `refuse` answers a question with an error, `calls` keeps them all."""
 
     def __init__(self):
-        self.calls, self.refuse, self.certificates, self.profiles, self.builds = [], {}, [], [], []
+        self.calls, self.refuse, self.certificates, self.profiles, self.builds, self.uploads = [], {}, [], [], [], []
         self.states = [{"state": "PROCESSING"}, {"state": "COMPLETE", "warnings": [{"code": "90000", "description": "Kleinigkeit"}]}]
         self.next_build = self.build("120.1")
         self.parts, self.put, self.notes = [(0, 6), (6, None)], b"", None
         self.signer = None
 
     @staticmethod
-    def build(version, audience="INTERNAL_ONLY", state="VALID", symbols=True, rights=None):
-        return {"version": version, "processingState": state, "buildAudienceType": audience, "rights": {
+    def build(version, audience="INTERNAL_ONLY", state="VALID", symbols=True, rights=None, **more):
+        return {"version": version, "processingState": state, "buildAudienceType": audience, "more": more, "rights": {
             "application-identifier": f"{TEAM}.{linux.BUNDLE}", "com.apple.developer.team-identifier": TEAM,
             "get-task-allow": "false", "beta-reports-active": "true", **(rights or {})}, "symbols": symbols}
 
@@ -308,6 +344,9 @@ class Apple:
         return json.dumps(getattr(self, f"{request.method}_{kind}")(path, parameters, json.loads(body) if body else None)).encode()
 
     def GET_apps(self, path, parameters, body):
+        if path == "apps/app/buildUploads":
+            return {"data": [{"id": version, "attributes": {"cfBundleVersion": version, "state": {"state": state}}}
+                             for version, state in self.uploads]}
         return {"data": [{"id": "app", "attributes": {"bundleId": linux.BUNDLE}},
                          {"id": "other", "attributes": {"bundleId": linux.BUNDLE + ".more"}}]}
 
@@ -319,8 +358,9 @@ class Apple:
                           "relationships": {"buildBundles": {"data": [{"type": "buildBundles", "id": "b" + b["version"]}]}}}
                          for b in there],
                 "included": [{"type": "buildBundles", "id": "b" + b["version"], "attributes": {
-                    "bundleId": linux.BUNDLE, "includesSymbols": b["symbols"], "sdkBuild": "24B8117", "minimumOsVersion": "26.0",
-                    "locales": ["de", "en"] if b["version"] == "120" else ["en", "de"],
+                    "bundleId": linux.BUNDLE, "includesSymbols": b["symbols"], "sdkBuild": "24B8118", "platformBuild": "24B8118",
+                    "minimumOsVersion": "26.0",
+                    "locales": ["de", "en"] if b["version"] == "120" else ["en", "de"], **b["more"],
                     "entitlements": {"Albumist.app/Albumist": b["rights"]}}} for b in there]}
 
     def POST_betaBuildLocalizations(self, path, parameters, body):
@@ -385,7 +425,7 @@ class AppleTests(Folder):
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
         cls.keys = folder.name
-        for name in ("mine", "other"):
+        for name in ("mine", "other", "again"):
             openssl("genrsa", "-out", os.path.join(cls.keys, name), "2048")
         openssl("genpkey", "-algorithm", "EC", "-pkeyopt", "ec_paramgen_curve:P-256", "-out", os.path.join(cls.keys, "ec"))
         openssl("genrsa", "-out", os.path.join(cls.keys, "short"), "1024")
@@ -394,7 +434,7 @@ class AppleTests(Folder):
 
     def setUp(self):
         super().setUp()
-        self.apple = Apple()
+        self.apple, self.without = Apple(), {}
         self.apple.signer = self.certificate_for
         self.apple.builds = [self.apple.build("120"), self.apple.build("119")]
         self.apple.certificates = [self.certificate_for(self.request("other"), "old")]
@@ -406,7 +446,7 @@ class AppleTests(Folder):
     def key(self, name):
         self.enterContext(mock.patch.dict(os.environ, {"DISTRIBUTION_KEY_PATH": os.path.join(self.keys, name)}))
 
-    def certificate_for(self, request, identity, ends="2036-12-24T00:00:00.000+00:00", kind="DISTRIBUTION"):
+    def certificate_for(self, request, identity, days=200, kind="DISTRIBUTION"):
         """What Apple makes of a request: its own names, the request's key."""
         with tempfile.TemporaryDirectory() as folder:
             ca = os.path.join(folder, "ca.pem")
@@ -419,16 +459,29 @@ class AppleTests(Folder):
             der = openssl("x509", "-req", "-CA", ca, "-CAkey", os.path.join(self.keys, "other"), "-days", "2",
                           "-force_pubkey", public, "-outform", "DER", data=new)
         return {"id": identity, "attributes": {"certificateType": kind, "certificateContent": base64.b64encode(der).decode(),
-                                               "expirationDate": ends, "name": f"Apple Distribution: {PERSON} ({TEAM})",
+                                               "expirationDate": self.in_days(days), "name": f"Apple Distribution: {PERSON} ({TEAM})",
                                                "displayName": PERSON, "serialNumber": "5E71A1"}}
+
+    @staticmethod
+    def in_days(days):
+        ends = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=days)
+        return ends.strftime("%Y-%m-%dT%H:%M:%S.000+00:00")
 
     def request(self, name):
         return openssl("req", "-new", "-key", os.path.join(self.keys, name), "-subj", "/CN=any").decode()
 
     def run_it(self, *arguments):
-        """Exit code and output; the output must never hold anything private."""
-        with mock.patch.dict(os.environ, {"APPLE_TEAM_ID": TEAM}):
+        """Exit code and output; neither it nor the run's summary may ever hold anything private."""
+        summary, key = os.path.join(self.folder, "summary"), os.path.join(self.folder, "AuthKey.p8")
+        with open(key, "w", encoding="utf-8") as f:
+            f.write("a key of App Store Connect")
+        with mock.patch.dict(os.environ, {"APPLE_TEAM_ID": TEAM, "KEY_ID": "K", "ISSUER_ID": "I", "KEY_PATH": key,
+                                          "GITHUB_STEP_SUMMARY": summary, **self.without}):
             code, out = self.quietly(linux.main, list(arguments))
+        with open(summary, encoding="utf-8") as f:
+            told = f.read()
+        for private in (TEAM, PERSON, "5E71A1"):
+            self.assertNotIn(private, told)
         for private in (TEAM, PERSON, "5E71A1", "PRIVATE KEY"):
             self.assertNotIn(private, out)
         return code, out
@@ -446,6 +499,31 @@ class AppleTests(Folder):
         self.assertIn("newest build 120: VALID", out)
         self.assertIn('"application-identifier": "<team>.app.albumist.ios"', out)
         self.assertIn("distribution key: there, no certificate for it yet", out)
+
+    def test_check_shows_a_probe_and_whether_it_is_right(self):
+        self.apple.builds.insert(0, self.apple.build("120.1"))
+        code, out = self.run_it("check")
+        self.assertEqual((code, self.writes()), (0, []), out)
+        self.assertIn("probe 120.1: VALID, audience INTERNAL_ONLY", out)
+        self.assertIn("build 120.1 is like build 120 in Apple's eyes", out)
+        for build, code, words in ((self.apple.build("120.1", audience="APP_STORE_ELIGIBLE"), 1, "must expire in App Store Connect"),
+                                   (self.apple.build("120.1", symbols=False), 1, "not known to be like build 120"),
+                                   (self.apple.build("118.1"), 1, "not known to be like build 118"),
+                                   (self.apple.build("120.1", state="PROCESSING"), 0, "probe 120.1: PROCESSING")):
+            with self.subTest(words):
+                self.apple.builds[0] = build
+                found, out = self.run_it("check")
+                self.assertEqual(found, code)
+                self.assertIn(words, out)
+
+    def test_a_missing_secret_is_said(self):
+        for name, words in (("KEY_ID", "gives no KEY_ID"), ("ISSUER_ID", "gives no ISSUER_ID"), ("APPLE_TEAM_ID", "gives no APPLE_TEAM_ID"),
+                            ("KEY_PATH", "no App Store Connect key")):
+            with self.subTest(name):
+                self.without = {name: ""}
+                code, out = self.run_it("check")
+                self.assertEqual((code, self.apple.calls), (1, []))
+                self.assertIn(words, out)
 
     def test_check_says_what_is_wrong_with_the_key(self):
         for name, words in (("none", "is missing"), ("ec", "no RSA key of 2048 bits"), ("short", "no RSA key of 2048 bits"),
@@ -479,6 +557,26 @@ class AppleTests(Folder):
         self.assertEqual((code, self.writes()), (1, [("POST", "certificates")]))
         self.assertIn("HTTP 409, NO: nicht für <name> (<team>)", out)
 
+    def test_apples_sentences_wait_until_the_name_is_known(self):
+        self.apple.certificates = []
+        self.apple.refuse["POST", "certificates"] = [409]
+        code, out = self.run_it("certificate")
+        self.assertEqual(code, 1)
+        self.assertIn("POST certificates: HTTP 409, NO\n", out)
+
+    def test_another_key_makes_no_second_certificate(self):
+        self.assertEqual(self.run_it("certificate")[0], 0)
+        self.key("again")
+        self.apple.calls.clear()
+        code, out = self.run_it("certificate")
+        self.assertEqual((code, self.writes()), (1, []))
+        self.assertIn("no certificate for this key: is it another key than before?", out)
+        # Also when the profile was never made.
+        self.apple.profiles, self.apple.certificates[-1] = [], self.certificate_for(self.request("mine"), "fresh", days=364)
+        code, out = self.run_it("certificate")
+        self.assertEqual((code, self.writes()), (1, []))
+        self.assertIn("younger than a month", out)
+
     def test_an_unclear_answer_is_not_asked_twice_and_the_next_run_finds_it(self):
         self.apple.refuse["POST", "certificates"] = [TimeoutError("lang")]
         self.assertEqual((self.run_it("certificate")[0], self.writes()), (1, [("POST", "certificates")]))
@@ -493,7 +591,7 @@ class AppleTests(Folder):
         self.assertIn("for another key", out)
 
     def test_an_ended_certificate_and_a_foreign_profile_stop(self):
-        self.apple.certificates = [self.certificate_for(self.request("mine"), "mine", ends="2026-01-01T00:00:00.000+00:00")]
+        self.apple.certificates = [self.certificate_for(self.request("mine"), "mine", days=-1)]
         self.assertIn("has ended", self.run_it("certificate")[1])
         self.apple.certificates = [self.certificate_for(self.request("mine"), "mine")]
         self.apple.profiles = [{"id": "p", "attributes": {"name": linux.PROFILE, "profileType": "IOS_APP_STORE", "profileState": "INVALID"},
@@ -501,9 +599,15 @@ class AppleTests(Folder):
         code, out = self.run_it("certificate")
         self.assertEqual((code, self.writes()), (1, []))
         self.assertIn("not one for this certificate", out)
+        # A profile that holds ours and one more.
+        self.apple.profiles[0]["attributes"]["profileState"] = "ACTIVE"
+        self.apple.profiles[0]["relationships"]["certificates"]["data"].append({"id": "old"})
+        code, out = self.run_it("certificate")
+        self.assertEqual((code, self.writes()), (1, []))
+        self.assertIn("not one for this certificate", out)
 
     def test_reading_is_repeated_and_gives_up(self):
-        self.apple.refuse["GET", "apps"] = [503, TimeoutError("lang"), 429]
+        self.apple.refuse["GET", "apps"] = [503, http.client.IncompleteRead(b""), 429]
         self.assertEqual(self.run_it("check")[0], 0)
         self.apple.refuse["GET", "apps"] = [503] * 4
         self.assertIn("HTTP 503", self.run_it("check")[1])
@@ -519,41 +623,54 @@ class AppleTests(Folder):
         self.assertEqual((code, self.writes()), (1, []))
         self.assertIn("run the step certificate first", out)
 
-    def sign_fixture(self):
+    def sign_fixture(self, symbols=True):
         """`sign` around the app that is signed already; the signing itself is SigningTests'."""
         self.run_it("certificate")
         payload = os.path.join(self.folder, "tree", "Payload")
+        shutil.rmtree(os.path.dirname(payload), ignore_errors=True)
         os.makedirs(payload)
         shutil.move(self.signed(), payload)
         os.makedirs(os.path.join(self.folder, "tree", "Symbols"))
-        open(os.path.join(self.folder, "tree", "Symbols", "A.symbols"), "w").close()
+        if symbols:
+            open(os.path.join(self.folder, "tree", "Symbols", "A.symbols"), "w").close()
         ipa = os.path.join(self.folder, "a.ipa")
+        # The pinned Xcode moves on; the fixture says 27B52 for good.
+        if linux.pins is REAL_PINS:
+            self.enterContext(mock.patch.object(linux, "pins", lambda: {"xcode": {"version": "27.2", "build": "27B52"}}))
         with mock.patch.object(linux, "write_info", lambda app, number, commit: "0.1.0"), \
                 mock.patch.object(linux, "sign_app") as signed:
             code, out = self.run_it("sign", os.path.join(self.folder, "tree"), ipa, "--build", "120.1", "--commit", COMMIT)
         self.assertEqual(signed.call_args.args[4], linux.APPLE_ROOT)
         return code, out, ipa
 
-    def test_other_rights_than_the_newest_build_stop_before_anything_is_sent(self):
-        self.apple.builds = [self.apple.build("120", rights={"aps-environment": "production"})]
-        code, out, ipa = self.sign_fixture()
-        self.assertEqual((code, os.path.exists(ipa)), (1, False))
-        self.assertIn("rights: build 120 from Xcode", out)
+    def test_a_probe_unlike_the_newest_build_stops_before_anything_is_sent(self):
+        build = self.apple.build
+        for newest, words in ((build("120", rights={"aps-environment": "production"}), "rights: build 120 from Xcode"),
+                              (build("120", minimumOsVersion="17.0"), 'minimumOsVersion: build 120 from Xcode "17.0", ours "26.0"'),
+                              (build("120", sdkBuild="23A1"), 'sdkBuild: build 120 from Xcode "23A1"'),
+                              (build("120", platformBuild="23A1"), 'platformBuild: build 120 from Xcode "23A1"'),
+                              (build("120", symbols=False), "includesSymbols: build 120 from Xcode false, ours true"),
+                              (build("120", state="PROCESSING"), "build 120 is PROCESSING"),
+                              ({**build("120"), "rights": {}}, "Apple names no rights for it yet")):
+            with self.subTest(words):
+                self.apple.builds[0] = newest
+                code, out, ipa = self.sign_fixture()
+                self.assertEqual((code, os.path.exists(ipa)), (1, False))
+                self.assertIn(words, out)
 
-    def test_rights_apple_does_not_name_are_said_out_loud(self):
-        self.apple.builds[0]["rights"] = {}
-        code, out, _ = self.sign_fixture()
-        self.assertEqual(code, 0, out)
-        self.assertIn("::warning::Apple names no rights for build 120", out)
-        self.apple.next_build["rights"] = {}
-        code, out = self.upload()
-        self.assertEqual(code, 1)
-        self.assertIn("build 120.1 is not known to be like build 120", out)
+    def test_a_probe_without_symbols_or_from_another_xcode_stops(self):
+        code, out, ipa = self.sign_fixture(symbols=False)
+        self.assertEqual((code, os.path.exists(ipa)), (1, False))
+        self.assertIn("includesSymbols: build 120 from Xcode true, ours false", out)
+        with mock.patch.object(linux, "pins", lambda: {"xcode": {"version": "28", "build": "28A1"}}):
+            code, out, ipa = self.sign_fixture()
+        self.assertEqual((code, os.path.exists(ipa)), (1, False))
+        self.assertIn("the pinned Xcode 28 is 28A1", out)
 
     def test_sign_writes_an_ipa_with_the_symbols(self):
         code, out, ipa = self.sign_fixture()
         self.assertEqual(code, 0, out)
-        self.assertIn("rights: the 4 of build 120 from Xcode, no other", out)
+        self.assertIn("as build 120 from Xcode: the 4 rights and no other, minimum iOS, SDK, symbols", out)
         names = subprocess.run(["unzip", "-Z1", ipa], capture_output=True, text=True, check=True).stdout.split("\n")
         self.assertIn("Payload/Albumist.app/Albumist", names)
         self.assertIn("Symbols/A.symbols", names)
@@ -599,11 +716,15 @@ class AppleTests(Folder):
         self.assertIn("audience INTERNAL_ONLY", out)
         self.assertIn("build 120.1 is like build 120 in Apple's eyes", out)
         self.assertIn("dieselbe App wie Build 120", self.apple.notes)
+        self.apple.calls.clear()
+        self.assertEqual((self.upload()[0], self.writes()), (1, []))  # one is all there is
 
     def test_nothing_is_sent_when_the_probe_does_not_fit(self):
         newer = [self.apple.build("121")] + self.apple.builds
         there = [self.apple.build("120.1")] + self.apple.builds
-        for builds, change, words in ((newer, {}, "the newest build is 121"), (there, {}, "build 120.1 is there already"),
+        for builds, change, words in ((newer, {}, "the newest build is 121"), (there, {}, "the probe 120.1 is there already"),
+                                      ([self.apple.build("119.1")] + self.apple.builds, {}, "the probe 119.1 is there already"),
+                                      ([self.apple.build("120.1", state="INVALID")] + self.apple.builds, {}, "120.1 is there already"),
                                       ([], {}, "no build from testflight.yml"), (None, {"CFBundleVersion": "120.2"}, "not the probe"),
                                       (None, {"TFInternalTestingOnly": False}, "not the probe"),
                                       (None, {"TFInternalTestingOnly": "YES"}, "not the probe")):
@@ -615,6 +736,18 @@ class AppleTests(Folder):
                 self.assertIn(words, out)
                 self.apple.builds = kept
 
+    def test_a_build_on_its_way_and_a_probe_on_its_way_stop(self):
+        for uploads, code, words in (([("121", "PROCESSING")], 1, "build 121 is on its way"), ([("121", "COMPLETE")], 1, "build 121 is on"),
+                                     ([("120.1", "PROCESSING")], 1, "the probe 120.1 was sent already"),
+                                     ([("119.2", "COMPLETE")], 1, "the probe 119.2 was sent already"),
+                                     ([("121", "FAILED"), ("119.2", "FAILED"), ("120", "COMPLETE"), ("119.3", "AWAITING_UPLOAD")], 0, "sent")):
+            with self.subTest(uploads):
+                self.apple.uploads = uploads
+                self.apple.calls.clear()
+                found, out = self.upload()
+                self.assertEqual((found, bool(self.writes())), (code, not code), out)
+                self.assertIn(words, out)
+
     def test_a_part_is_sent_again_and_then_given_up(self):
         real, times = self.apple.answer, []
 
@@ -622,7 +755,7 @@ class AppleTests(Folder):
             if request.method == "PUT":
                 times.append(request.full_url)
                 if len(times) <= self.lost:
-                    raise urllib.error.URLError("weg")
+                    raise http.client.RemoteDisconnected("weg")
             return real(request, timeout)
 
         with mock.patch.object(linux, "answer", answer):
@@ -640,19 +773,42 @@ class AppleTests(Folder):
         self.assertNotIn(("PATCH", "buildUploadFiles/file"), self.apple.calls)
 
     def test_parts_that_are_not_the_file_are_refused(self):
-        self.apple.parts = [(0, 6), (7, None)]
-        code, out = self.upload()
-        self.assertEqual((code, self.apple.put, self.writes()[-1]), (1, b"", ("DELETE", "buildUploads/up")))
+        for parts in ([(0, 6), (7, None)], [(0, 6)], [(6, None)]):
+            with self.subTest(parts):
+                self.apple.parts = parts
+                code, out = self.upload()
+                self.assertEqual((code, self.apple.put, self.writes()[-1]), (1, b"", ("DELETE", "buildUploads/up")))
+                self.assertIn("other parts than the file has", out)
+
+    def test_a_part_goes_nowhere_without_https(self):
+        with self.assertRaisesRegex(linux.Stop, "without https"):
+            linux.send_part(self.ipa(), {"method": "PUT", "url": "http://store.example/0", "offset": 0, "length": 6})
+        self.assertEqual(self.apple.put, b"")
 
     def test_the_last_step_refused_or_unclear(self):
         self.apple.refuse["PATCH", "buildUploadFiles"] = [409]
         self.assertEqual((self.upload()[0], self.writes()[-1]), (1, ("DELETE", "buildUploads/up")))
         self.apple.calls.clear()
-        self.apple.refuse["PATCH", "buildUploadFiles"] = [TimeoutError("lang")]
+        for lost in (TimeoutError("lang"), http.client.IncompleteRead(b"{"), 502, ValueError("no JSON")):
+            with self.subTest(lost):
+                self.apple.builds = [b for b in self.apple.builds if b["version"] != "120.1"]
+                self.apple.refuse["PATCH", "buildUploadFiles"] = [lost]
+                code, out = self.upload()
+                self.assertEqual(code, 0, out)
+                self.assertIn("no clear answer to the last step", out)
+                self.assertNotIn(("DELETE", "buildUploads/up"), self.apple.calls)
+
+    def test_a_stop_from_outside_in_the_last_step_deletes_nothing(self):
+        self.apple.refuse["PATCH", "buildUploadFiles"] = [KeyboardInterrupt()]
+        with self.assertRaises(KeyboardInterrupt):
+            self.upload()
+        self.assertNotIn(("DELETE", "buildUploads/up"), self.apple.calls)
+
+    def test_a_question_apple_leaves_open_while_waiting_is_asked_again(self):
+        self.apple.refuse["GET", "buildUploads"] = [503] * 9 + [http.client.IncompleteRead(b"")]
         code, out = self.upload()
         self.assertEqual(code, 0, out)
-        self.assertIn("no clear answer to the last step", out)
-        self.assertNotIn(("DELETE", "buildUploads/up"), self.apple.calls)
+        self.assertIn("asked again", out)
 
     def test_apple_refuses_the_build(self):
         self.apple.states = [{"state": "FAILED", "errors": [{"code": "90034", "description": f"Missing or invalid signature {TEAM}"}]}]
@@ -670,20 +826,24 @@ class AppleTests(Folder):
 
     def test_a_build_apple_finds_invalid_or_for_everyone_or_different(self):
         for build, words in ((self.apple.build("120.1", state="INVALID"), "Apple did not accept the build"),
-                             (self.apple.build("120.1", audience="APP_STORE_ELIGIBLE"), "audience: build 120"),
+                             (self.apple.build("120.1", audience="APP_STORE_ELIGIBLE"), "is not for internal testers only"),
                              (self.apple.build("120.1", symbols=False), "includesSymbols: build 120 true, build 120.1 false"),
                              (self.apple.build("120.1", rights={"keychain-access-groups": "x"}), "rights: build 120")):
             with self.subTest(words):
                 self.apple.builds = [b for b in self.apple.builds if b["version"] != "120.1"]
                 self.apple.next_build, self.apple.states = build, [{"state": "COMPLETE"}]
                 code, out = self.upload()
-                self.assertEqual(code, 1)
+                self.assertEqual((code, self.apple.notes), (1, None))
                 self.assertIn(words, out)
 
     def test_a_newest_build_open_to_everyone_never_makes_an_open_probe_right(self):
         self.apple.builds = [self.apple.build("120", audience="APP_STORE_ELIGIBLE")]
         self.apple.next_build = self.apple.build("120.1", audience="APP_STORE_ELIGIBLE")
         self.assertEqual(self.upload()[0], 1)
+        # A probe for internal testers is right beside it.
+        self.apple.builds, self.apple.next_build = self.apple.builds[1:], self.apple.build("120.1")
+        code, out = self.upload()
+        self.assertEqual(code, 0, out)
 
     def test_what_to_test_is_only_a_warning(self):
         self.apple.refuse["POST", "betaBuildLocalizations"] = [409]
@@ -694,6 +854,65 @@ class AppleTests(Folder):
     def test_it_never_revokes_or_deletes_anything_but_its_own_upload(self):
         with open(linux.__file__, encoding="utf-8") as f:
             self.assertEqual(re.findall(r'call\("DELETE", (.+?)\)', f.read()), ['f"buildUploads/{made}"'])
+
+
+class SourceTests(Folder):
+    """`source`: which commit a probe repeats, and what GitHub must say before any key is there."""
+
+    def setUp(self):
+        super().setUp()
+        self.answers = {
+            "actions/runs/7": {"path": ".github/workflows/mac-proof.yml", "head_branch": "main", "event": "workflow_dispatch",
+                               "conclusion": "success", "head_repository": {"full_name": "me/app"}},
+            "actions/workflows/testflight.yml/runs?per_page=100": {"workflow_runs": [{"id": 1, "status": "completed"}]},
+            "git/ref/tags/build-120": {"object": {"type": "tag", "sha": "t"}},
+            "git/tags/t": {"object": {"type": "commit", "sha": COMMIT}}}
+        self.out = os.path.join(self.folder, "out")
+        self.enterContext(mock.patch.object(linux.upload_approval, "_get", lambda path: self.answers.get(path)))
+        self.enterContext(mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "me/app", "GITHUB_OUTPUT": self.out}))
+        for name in ("KEY_ID", "ISSUER_ID", "KEY_PATH", "GITHUB_STEP_SUMMARY"):
+            os.environ.pop(name, None)
+
+    def source(self, build="120.1", run="7"):
+        code, out = self.quietly(linux.main, ["source", "--build", build, "--archive-run", run])
+        return code, out, os.path.exists(self.out)
+
+    def test_the_commit_of_the_tag(self):
+        self.assertEqual(self.source()[0], 0)
+        with open(self.out, encoding="utf-8") as f:
+            self.assertEqual(f.read(), f"commit={COMMIT}\n")
+
+    def test_an_archive_from_elsewhere_is_refused(self):
+        run = self.answers["actions/runs/7"]
+        for change in ({"path": ".github/workflows/ci.yml"}, {"head_branch": "claude/other"}, {"event": "push"}, {"conclusion": "failure"},
+                       {"conclusion": None}, {"head_repository": {"full_name": "other/app"}}, {"head_repository": None}):
+            with self.subTest(change):
+                self.answers["actions/runs/7"] = {**run, **change}
+                code, out, wrote = self.source()
+                self.assertEqual((code, wrote), (1, False))
+                self.assertIn("is no finished archive of mac-proof.yml on main", out)
+        for number in ("8", "", "7/jobs", "0"):
+            self.assertEqual(self.source(run=number)[0], 1)
+
+    def test_a_testflight_run_under_way_stops(self):
+        for status in ("queued", "in_progress", "waiting"):
+            self.answers["actions/workflows/testflight.yml/runs?per_page=100"]["workflow_runs"][0]["status"] = status
+            code, out, wrote = self.source()
+            self.assertEqual((code, wrote), (1, False))
+            self.assertIn("TestFlight run 1 is under way", out)
+
+    def test_a_build_without_its_tag_is_refused(self):
+        self.assertEqual(self.source(build="121.1")[0], 1)
+        for tag in ({"object": {"type": "commit", "sha": COMMIT}}, {"object": {"type": "tag", "sha": "gone"}}, {}):
+            self.answers["git/ref/tags/build-120"] = tag
+            self.assertEqual((self.source()[0], self.source()[2]), (1, False))
+        self.assertEqual(self.source(build="120")[0], 1)
+
+    def test_github_does_not_answer(self):
+        def lost(path):
+            raise linux.upload_approval.ApiError("GitHub API: lost")
+        with mock.patch.object(linux.upload_approval, "_get", lost):
+            self.assertEqual((self.source()[0], self.source()[2]), (1, False))
 
 
 class WorkflowTests(unittest.TestCase):
@@ -719,7 +938,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual((self.jobs["probe"]["needs"], self.jobs["probe"]["environment"]), ("setup", "testflight-upload"))
         self.assertIn("upload_approval.py check", self.jobs["setup"]["steps"][1]["run"])
         self.assertNotIn("environment", self.jobs["setup"])
-        self.assertNotIn("secrets.", json.dumps(self.jobs["setup"]))
+        # Only whether the key lies where every workflow could read it, never the key.
+        self.assertEqual(re.findall(r"\$\{\{ (secrets\..+?) \}\}", json.dumps(self.jobs["setup"])), ["secrets.DISTRIBUTION_KEY != ''"])
+        self.assertIn("MISPLACED", self.jobs["setup"]["steps"][2]["env"])
         self.assertEqual(self.flow["concurrency"], {"group": "linux-upload", "cancel-in-progress": False})
         for permissions in [self.flow["permissions"]] + [job["permissions"] for job in self.jobs.values()]:
             self.assertNotIn("write", permissions.values())
@@ -739,6 +960,44 @@ class WorkflowTests(unittest.TestCase):
             named = re.findall(r"secrets\.(\w+)", json.dumps(step))
             self.assertEqual(bool(named), i in (keys, keys + 1), step.get("name"))
         self.assertNotIn("secrets.", json.dumps(self.jobs["probe"].get("env")))
+
+    def test_the_commit_is_the_builds_own_and_the_mac_says_what_it_built(self):
+        source = self.jobs["setup"]["steps"][3]
+        self.assertEqual((source["id"], source["run"]), (
+            "source", 'python3 .github/scripts/linux_upload.py source --build "$BUILD" --archive-run "$ARCHIVE_RUN"'))
+        self.assertEqual(source["env"]["ARCHIVE_RUN"], "${{ inputs.archive_run }}")
+        self.assertEqual(self.jobs["setup"]["outputs"], {"commit": "${{ steps.source.outputs.commit }}"})
+        self.assertEqual(self.jobs["probe"]["env"]["COMMIT"], "${{ needs.setup.outputs.commit }}")
+        self.assertEqual(self.steps[self.step("The unsigned app")]["with"]["run-id"], "${{ inputs.archive_run }}")
+        unpack = self.steps[self.step("The unsigned app, file by file")]["run"]
+        self.assertTrue(unpack.endswith('--sha256 "$SHA256" --commit "$COMMIT"'))
+        with open(os.path.join(ROOT, ".github", "workflows", "mac-proof.yml"), encoding="utf-8") as f:
+            mac = f.read()
+        self.assertIn('git worktree add --quiet --detach ../app-tree "$COMMIT"\n', mac)
+        self.assertIn('--commit "$(git -C ../app-tree rev-parse HEAD)"', mac)
+
+    def test_the_keys_and_the_commands_word_for_word(self):
+        # Every way a key could reach the log or a red could turn green is a change of these lines.
+        self.assertEqual(self.steps[self.step("Keys")]["run"].splitlines(), [
+            "umask 077", 'mkdir "$RUNNER_TEMP/keys"', """printf '%s\\n' "$KEY_P8" > "$RUNNER_TEMP/keys/AuthKey.p8\"""",
+            "# Empty until Fuchs has stored it; `check` says so, every other step stops.",
+            """[ -z "$DISTRIBUTION_KEY" ] || printf '%s\\n' "$DISTRIBUTION_KEY" > "$RUNNER_TEMP/keys/distribution.pem\""""])
+        self.assertNotIn("||", self.steps[self.step("Keys") + 1]["run"])
+        self.assertNotIn("continue-on-error", self.text)
+
+    def test_the_shell_stops_after_a_signature_that_failed(self):
+        run = self.steps[self.step("Keys") + 1]["run"]
+        with tempfile.TemporaryDirectory() as folder:
+            tool = os.path.join(folder, "python3")
+            for red, code, calls in (("nothing", 0, ["sign", "upload"]), ("sign", 1, ["sign"]), ("upload", 1, ["sign", "upload"])):
+                with open(tool, "w", encoding="utf-8") as f:
+                    f.write(f'#!/bin/sh\necho "$2" >> {folder}/calls\n[ "$2" != {red} ]\n')
+                os.chmod(tool, 0o755)
+                done = subprocess.run(["bash", "-e", "-c", run], env={"PATH": f"{folder}:{os.environ['PATH']}", "STEP": "upload",
+                                                                       "RUNNER_TEMP": folder, "BUILD": "120.1", "COMMIT": COMMIT}, check=False)
+                with open(os.path.join(folder, "calls"), encoding="utf-8") as f:
+                    self.assertEqual((done.returncode, f.read().split()), (code, calls))
+                os.remove(os.path.join(folder, "calls"))
 
     def test_the_keys_go_and_nothing_signed_is_handed_out(self):
         last = self.steps[-1]

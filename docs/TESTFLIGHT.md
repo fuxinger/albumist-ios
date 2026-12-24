@@ -1852,23 +1852,26 @@ Jobs davor brauchen sie nicht.
 Eine einzelne Probe, kein Weg zum Ausliefern und kein Tor: Nimmt Apple einen Build an, den ein Mac nur gebaut und Linux
 signiert und hochgeladen hat? `testflight.yml` ist davon unberührt. Alles startet nur von Hand.
 
-1. **Bauen:** „Mac proof“ (`mac-proof.yml`), `mode: archive`, `commit:` der Commit des neuesten Builds (Tag `build-<n>`). Der Mac
+1. **Bauen:** „Mac proof“ (`mac-proof.yml`) auf `main`, `mode: archive`, `commit:` der Commit des neuesten Builds (Tag `build-<n>`). Der Mac
    archiviert mit denselben Schaltern wie `testflight.yml`, ohne Team, Commit und Nummer, und druckt die Prüfsumme (`HANDOVER`).
 2. **Hochladen:** „Linux upload (probe)“ (`linux-upload.yml`), nur auf `main`, in der Umgebung `testflight-upload`:
 
 | `step` | Was passiert |
 |---|---|
-| `check` | liest nur: Zertifikate, neuester Build und seine Rechte, ist `DISTRIBUTION_KEY` da |
-| `certificate` | ein Verteilungszertifikat für unseren eigenen Schlüssel und ein Profil dazu; was da ist, wird genommen, nie widerrufen |
-| `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach, vergleicht die Rechte mit dem neuesten Build aus Xcode; lädt nichts hoch |
+| `check` | liest nur: Zertifikate, neuester Build und seine Rechte, ist `DISTRIBUTION_KEY` da; dazu jede Probe, die schon bei Apple ist, mit Empfängerkreis und Vergleich |
+| `certificate` | ein Verteilungszertifikat für unseren eigenen Schlüssel und ein Profil dazu; was da ist, wird genommen, nie widerrufen. Liegt ein anderer Schlüssel als beim ersten Mal da, stoppt es, statt ein zweites anzulegen |
+| `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach und vergleicht mit dem, was Apple im neuesten Build aus Xcode gelesen hat: Rechte, Mindest-iOS, SDK, Symbole; dazu das festgelegte Xcode. Lädt nichts hoch |
 | `upload` | dasselbe, lädt danach hoch, wartet auf Apples Urteil und vergleicht, was Apple in beiden Builds liest |
 
 - **Nummer:** `<neuester Build>.<n>`, zum Beispiel `120.1`. Ein echter Build hat immer eine ganze Zahl; die Probe stößt mit keinem
-  zusammen und ist älter als der nächste. Ist inzwischen ein neuerer Build da, bricht `upload` ab.
+  zusammen und ist älter als der nächste. Ist ein neuerer Build da oder unterwegs oder läuft gerade ein TestFlight-Lauf, stoppt die
+  Probe. Es gibt nur eine: Hat Apple eine angenommen, lädt `upload` keine zweite hoch.
+- **Herkunft:** Das Archiv muss aus einem grünen Lauf von `mac-proof.yml` auf `main` kommen und den Commit des Tags `build-<n>` haben.
 - **Schlüssel:** `DISTRIBUTION_KEY` (RSA, 2048 Bit, PEM) legt Fuchs selbst in der Umgebung ab. Apple bekommt nur die Signieranfrage.
   Eine signierte App nennt sein Team; sie wird darum nie als Artefakt abgelegt, und im öffentlichen Log stehen weder Team noch Name.
-- **Antwort unklar:** Ein Schreibbefehl an Apple wird nie wiederholt. Bleibt das Ergebnis offen, ist der Lauf rot, und `check`
-  zeigt, was bei Apple angekommen ist.
+- **Antwort unklar:** Ein Schreibbefehl an Apple wird nie wiederholt. Bleibt das Ergebnis offen, ist der Lauf rot; `check` holt den
+  Vergleich nach, sobald Apple den Build fertig hat. Ist er nicht nur für interne Tester, wird `check` rot, und der Build muss auf
+  Fuchs' Wort in App Store Connect ablaufen.
 
 ## Zwei Tore: täglicher Build und Build für Tester (Entscheidung Fuchs 18.11.2026, Nr. 10)
 

@@ -172,6 +172,23 @@ actor TakeTurns {
         # A file or line that is not there proves nothing: the finding counts.
         self.assertTrue(all(periphery_report.fails(f) for f in found))
 
+    def test_a_value_used_as_a_binding_never_fails(self):
+        # As in SettingsView: Periphery called `statusSheet` unused, though the sheet opens with it.
+        source = """\
+struct SettingsView: View {
+    @State private var statusSheet: LibraryStatusSheet?
+    @State private var status = 0
+    @Environment(\\.dynamicTypeSize) private var typeSize // no $typeSize anywhere
+    var body: some View { List {}.sheet(item: $statusSheet) { _ in EmptyView() } }
+}
+"""
+        with tempfile.TemporaryDirectory() as folder:
+            path = os.path.join(folder, "SettingsView.swift")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(source)
+            found = [finding(name, f"{path}:{line}:24", "var.instance") for name, line in (("statusSheet", 2), ("status", 3), ("typeSize", 4))]
+            self.assertEqual([f["name"] for f in found if periphery_report.fails(f)], ["status", "typeSize"])
+
     def test_removed_code_is_named_and_passes(self):
         code, out, err, written = self.run_main(real_findings()[:3], periphery_report.unused(real_findings()))
         self.assertEqual(code, 0)

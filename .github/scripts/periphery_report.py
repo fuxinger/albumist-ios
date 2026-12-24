@@ -9,8 +9,8 @@ than 0, or a JSON report that cannot be read. With `--baseline` it also fails on
 numbers, so moving code changes nothing. Each is an annotation and a `PERIPHERY_NEW` line: remove the code, or add
 it to the baseline when Periphery cannot see its use. The other kinds of finding (only assigned, needlessly public)
 are reported and never fail, and neither do parameters, imports, the tests' own code and what is marked as made for
-the tests (`fails`): in the first night all five new findings were of these kinds, and none was dead code. Baseline
-entries that are gone are named, so the list shrinks (`PERIPHERY_GONE`).
+the tests or used as a binding (`fails`): in the first run all five new findings were of these kinds, and none was
+dead code. Baseline entries that are gone are named, so the list shrinks (`PERIPHERY_GONE`).
 
 The summary counts the findings by kind of finding ("unused", "assignOnlyProperty", ...), by
 declaration kind and by folder, and lists the first ones with their place. Every finding also goes into
@@ -45,19 +45,34 @@ TEST_FOLDERS = ("App/AlbumistTests/", "App/AlbumistUITests/")
 FOR_TESTS = re.compile(r"\b(for|only in) (the )?(\w+ )?test(s|ing)\b", re.IGNORECASE)
 
 
+def source(finding: dict) -> tuple[list[str], int]:
+    """The lines of the finding's file and the index of its own; no lines when the place is not there."""
+    path, _, line = place(finding).rpartition(":")
+    try:
+        with open(path, encoding="utf-8") as f:
+            lines = f.read().split("\n")
+        return (lines, int(line) - 1) if 0 < int(line) <= len(lines) else ([], 0)
+    except (OSError, ValueError):
+        return [], 0
+
+
+def bound(finding: dict) -> bool:
+    """Whether a value is used as a binding, which Periphery does not count: `@State private var sheet` and `$sheet`."""
+    if finding.get("kind") != "var.instance":
+        return False
+    binding = re.compile(r"\$" + re.escape(str(finding.get("name"))) + r"\b")
+    return any(binding.search(line.partition("//")[0]) for line in source(finding)[0])
+
+
 def for_tests(finding: dict) -> bool:
     """Whether the code says it is there for the tests: "…ForTesting" in its name, or "for the tests" in the comment at its
     line or right above it. Periphery sees only the app's scheme, not the core tests on Linux."""
     if "ForTest" in str(finding.get("name", "")):
         return True
-    path, _, line = place(finding).rpartition(":")
-    try:
-        with open(path, encoding="utf-8") as f:
-            lines = f.read().split("\n")
-        at = int(line) - 1
-        comment = [lines[at].partition("//")[2]]
-    except (OSError, ValueError, IndexError):
+    lines, at = source(finding)
+    if not lines:
         return False
+    comment = [lines[at].partition("//")[2]]
     while at > 0 and lines[at - 1].strip().startswith(("//", "@")):
         at -= 1
         comment.insert(0, lines[at].strip().lstrip("/ "))
@@ -67,7 +82,7 @@ def for_tests(finding: dict) -> bool:
 def fails(finding: dict) -> bool:
     """Whether a finding is dead code of the app or its core, so a new one makes the check red."""
     return ("unused" in (finding.get("hints") or []) and finding.get("kind") not in HARMLESS_KINDS
-            and not place(finding).startswith(TEST_FOLDERS) and not for_tests(finding))
+            and not place(finding).startswith(TEST_FOLDERS) and not for_tests(finding) and not bound(finding))
 
 
 def unused(findings: list[dict]) -> dict[str, dict[str, int]]:

@@ -18,13 +18,6 @@
     "App/Albumist/Views/Passport/PassportShareView.swift": {
       "var.instance typeSize": 1
     },
-    "App/Albumist/Views/SelfCheck/SelfCheckView.swift": {
-      "var.instance showsTopics": 1
-    },
-    "App/Albumist/Views/SettingsView.swift": {
-      "var.instance rowUndo": 1,
-      "var.instance statusSheet": 1
-    },
     "Sources/AlbumistCore/Analysis/AnalysisContracts.swift": {
       "function.constructor init(kind:observation:)": 1
     },

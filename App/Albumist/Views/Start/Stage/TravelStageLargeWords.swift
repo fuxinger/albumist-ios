@@ -1,4 +1,5 @@
 import SwiftUI
+import AlbumistCore
 
 /// At the accessibility sizes: under the photo, on the page's ground, the line, the name on two lines at most and the page's main button as wide
 /// as the page. A trip without a film has "Reise ansehen" there: an arrow would be missed (A159, point 18).

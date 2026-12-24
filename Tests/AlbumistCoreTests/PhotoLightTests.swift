@@ -6,11 +6,11 @@ import Testing
 @Suite("Photos in their own light")
 struct PhotoLightTests {
     static let places: [PhotoPlace] = [.photoView, .lifted, .pageCover, .cover(width: 343), .cover(width: 56), .underWords,
-                                       .thumbnail(side: 134), .thumbnail(side: 80), .covered]
+                                       .thumbnail(side: 134), .thumbnail(side: 80), .covered, .journey]
 
     @Test func theWholeLightOnlyWhereThePhotoIsWhatTheScreenIsAbout() {
         #expect(Self.places.map { PhotoLight.shown(at: $0, .init()) }
-                == [.full, .full, .full, .softened, .standard, .softened, .softened, .standard, .standard])
+                == [.full, .full, .full, .softened, .standard, .softened, .softened, .standard, .standard, .full])
     }
 
     @Test func lowPowerAndHeatTurnEveryPhotoDown() {
@@ -80,7 +80,9 @@ struct PhotoLightTests {
     @Test func theFileComesOnlyAfterPhotosAndOnlyForLargePhotos() {
         let large: [PhotoPlace] = [.photoView, .lifted, .pageCover]
         for place in large { #expect(PhotoLight.readsFile(at: place), "\(place)") }
-        for place in [PhotoPlace.cover(width: 360), .underWords, .thumbnail(side: 130), .covered] { #expect(!PhotoLight.readsFile(at: place), "\(place)") }
+        // The journey's photo shows all of its light, but no file is opened while the first analysis works.
+        let others: [PhotoPlace] = [.cover(width: 360), .underWords, .thumbnail(side: 130), .covered, .journey]
+        for place in others { #expect(!PhotoLight.readsFile(at: place), "\(place)") }
         var known = KnownPhotoLight(limit: 2)
         #expect(known.way(to: "a", readsFile: true) == .photos && known.way(to: "a", readsFile: false) == .photos)
         known.found(nothingFor: "a", sawFile: false)

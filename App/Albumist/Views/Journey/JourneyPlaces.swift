@@ -65,6 +65,7 @@ struct JourneySettingsSection: View {
                     let again = TimeJourneyShow(.again)
                     again.onEnd = { [weak again] in
                         hasNoPhotos = again?.foundNothing == true
+                        if let again { model.keepJourneyLine(of: again) }
                         var still = Transaction()
                         still.disablesAnimations = true
                         withTransaction(still) { show = nil }

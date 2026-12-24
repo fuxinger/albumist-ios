@@ -148,7 +148,7 @@ private struct JourneyPhotos: View {
         ZStack {
             Color.clear
             ForEach(cards(moment)) { card in
-                JourneyCard(card: card)
+                JourneyCard(card: card) { show.shone(card.stop) }
                     .position(x: layout.width / 2 + card.x, y: layout.middleY + card.y)
                     .zIndex(card.depth)
             }
@@ -183,6 +183,11 @@ private struct JourneyPhotos: View {
     struct Card: Identifiable {
         var id: String
         var image: UIImage
+        /// The photo of the year in front; nil: one passing by, or on its way to the start page. Only that one has its own light (HDR),
+        /// and only while it stands (`isBright`).
+        var front: AssetID?
+        var stop = 0
+        var isBright = false
         var width: Double
         var height: Double
         var x = 0.0
@@ -208,7 +213,8 @@ private struct JourneyPhotos: View {
                 // The last photo is on its way to the start page.
                 if landing, number == 0, index == journey.stops.count - 1, !show.isStill { continue }
                 let frame = layout.frame(number, isWide: photo.isWide)
-                var card = Card(id: "\(stop.year)-\(number)", image: image, width: frame.width, height: frame.height)
+                var card = Card(id: "\(stop.year)-\(number)", image: image, front: number == 0 ? photo.id : nil, stop: index,
+                                isBright: index == show.shining, width: frame.width, height: frame.height)
                 card.hasShadow = number == 0
                 if show.isStill {
                     card.opacity = JourneyFlight.still(index, at: moment.position) * words
@@ -249,6 +255,8 @@ private struct JourneyPhotos: View {
 
 private struct JourneyCard: View {
     let card: JourneyPhotos.Card
+    /// The photo's own light is there.
+    var onLight: () -> Void = {}
 
     var body: some View {
         let shape = UnevenRoundedRectangle(topLeadingRadius: card.corner, bottomLeadingRadius: card.lowerCorner,
@@ -257,6 +265,7 @@ private struct JourneyCard: View {
             .resizable()
             .scaledToFill()
             .frame(width: card.width, height: card.height)
+            .overlay { light }
             .overlay { Color.black.opacity(card.shade) }
             .clipShape(shape)
             .overlay { shape.strokeBorder(.white.opacity(0.22), lineWidth: 0.75) }
@@ -265,5 +274,21 @@ private struct JourneyCard: View {
             .scaleEffect(card.scale)
             .rotationEffect(.degrees(card.degrees))
             .opacity(card.opacity)
+    }
+
+    /// The front photo in its own light over its ordinary picture (`BrightCopy`): asked for at the size of its frame, which stays the same
+    /// while the photo comes nearer.
+    @ViewBuilder private var light: some View {
+        if let id = card.front {
+            BrightCopy(id: id, ordinary: card.image, size: CGSize(width: card.width, height: card.height), place: .journey,
+                       isWanted: card.isBright) { picture in
+                Image(uiImage: picture)
+                    .resizable()
+                    .scaledToFill()
+                    .accessibilityIgnoresInvertColors()
+                    .frame(width: card.width, height: card.height)
+                    .onAppear(perform: onLight)
+            }
+        }
     }
 }

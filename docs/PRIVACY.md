@@ -84,8 +84,8 @@ Analyse (Akkustand, Anzahl Fotos, Dauer, Wärme, Stromsparmodus) und die Zahlen 
 MetricKit der letzten 7 Tage (CPU- und GPU-Zeit, Hänger mit Dauer, wie oft iOS die App beendet hat und warum, ihr höchster
 Speicherbedarf, die Dauer der App-Starts, Art eines Absturzes als Ausnahmetyp und Signal, keine Aufrufstapel) sowie die Kennungen der von
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet, und auf der
-Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), ob „Deine Zeitreise“ schon lief und wie flüssig
-(nur Zahlen, A195), die Kennungen
+Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), ob „Deine Zeitreise“ schon lief, wie flüssig und
+mit wie viel Speicher (nur Zahlen, A195), die Kennungen
 der Reisen, deren Film schon mit dem ganzen Album lief (danach beginnt er mit dem kurzen), der Stand der Frage nach dem
 Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen) und
 ob der Hinweis zur Karte ohne Ortsnamen ausgeblendet ist, für den Reisepass, welche Länder schon gestempelt gezeigt wurden (nur

@@ -63,6 +63,16 @@ struct JourneySourceTests {
         }
     }
 
+    /// Whether it ran smoothly stands in the diagnostic report, also when it was played from the settings: whoever has analysed before
+    /// sees it only there (24.12.2026: that way wrote nothing, and Fuchs' question after the 60 pictures a second had stayed open).
+    @Test func bothWaysTellHowItRan() throws {
+        #expect(try Self.body(["func journeyForRun("], in: try Self.code(Self.journey)).contains("keepJourneyLine(of: show)"))
+        #expect(try Self.code("App/Albumist/Views/Journey/JourneyPlaces.swift").contains("if let again { model.keepJourneyLine(of: again) }"))
+        let lines = try Self.body(["var journeyLines: [String]"], in: try Self.code(Self.journey))
+        #expect(lines.contains("store.lines.first") && lines.contains("store.lines.again"))
+        #expect(try Self.code("App/Albumist/Model/AppModel.swift").contains("journeyLines"))
+    }
+
     /// The iPhone may lock itself again as soon as it is over or not in front.
     @Test func theScreenMayLockAgain() throws {
         let show = try Self.code(Self.show)

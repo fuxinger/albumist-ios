@@ -55,6 +55,8 @@ final class TimeJourneyShow: Identifiable {
     private(set) var isDark = true
     /// With VoiceOver it does not run by itself: the year is set by hand.
     private(set) var speaks = false
+    /// iOS warned that memory runs low: no photo shows in its own light any more. The first analysis needs the memory more.
+    private(set) var isShortOfMemory = false
     let pictures: JourneyPictures
 
     /// Where the photo of the first trip's card is on the start page, in the window's measures.
@@ -89,7 +91,17 @@ final class TimeJourneyShow: Identifiable {
     /// `runsByItself`: false in the tests, which move its time themselves (`step`).
     init(_ occasion: Occasion, pictures: JourneyPictures = JourneyPictures(), runsByItself: Bool = true) {
         (self.occasion, self.pictures, self.runsByItself) = (occasion, pictures, runsByItself)
+        MemoryPressure.shared.register("time journey's light", owner: self) { $0.memoryRunsLow() }
     }
+
+    func memoryRunsLow() { isShortOfMemory = true }
+
+    /// The stop whose front photo shows in its own light now (`JourneyClock.shining`); the screen, heat and the low power mode have their
+    /// say in `BrightCopy`.
+    var shining: Int? { isShortOfMemory ? nil : moment.clock?.shining }
+
+    /// The photo of this stop shows in its own light.
+    func shone(_ stop: Int) { pace.shone(stop) }
 
     // MARK: From the analysis
 
@@ -170,6 +182,8 @@ final class TimeJourneyShow: Identifiable {
             landsOn = isStill ? nil : place(ofCard: firstCard)
             isDark = false
         }
+        // Measured when a photo's light is asked for and when it goes: with it the show holds the most.
+        if next.clock?.shining != moment.clock?.shining { pace.holds(megabytes: FilmMemory.megabytes()) }
         moment = next
         // Like a video: the iPhone does not lock itself while it plays, nor while the user waits for it; at most three minutes of that.
         keepsAwake = next.clock.map { !$0.isHeld } ?? (next.seconds < 180)
@@ -259,22 +273,4 @@ final class TimeJourneyShow: Identifiable {
 
     /// The app's language, not the albums'.
     static var language: TitleLanguage { Bundle.main.preferredLocalizations.first?.hasPrefix("de") == true ? .german : .english }
-}
-
-/// How evenly the show was drawn, for the diagnostic report.
-struct JourneyPace: Equatable {
-    private(set) var pictures = 0
-    private(set) var seconds = 0.0
-    /// Pictures that came later than a thirtieth of a second after the one before.
-    private(set) var late = 0
-
-    mutating func count(_ passed: Double, flying: Bool) {
-        // A stop of the app is not a slow picture.
-        guard flying, passed > 0, passed < 1 else { return }
-        pictures += 1
-        seconds += passed
-        if passed > 1 / 30.0 + 0.004 { late += 1 }
-    }
-
-    var line: String { "\(seconds > 0 ? Int((Double(pictures) / seconds).rounded()) : 0) pictures a second, \(late) of \(pictures) late" }
 }

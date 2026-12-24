@@ -9,9 +9,12 @@ import AlbumistMap
 /// from the small previews Photos keeps on it: nothing is loaded from iCloud, nothing leaves the iPhone, and the prints stay in
 /// memory, only the last trip's.
 ///
-/// The tap waits at most `limit`, whatever Photos and Vision do: a photo without a print by then is shown as before.
+/// The tap waits at most `limit`, whatever Photos and Vision do (`AlikePhotos.inTime`): a photo without a print after `looking` is shown
+/// as before.
 enum AlikePhotosFinder {
     static let limit: Duration = .seconds(1)
+    /// So long for the prints; the rest is for comparing them.
+    private static let looking: Duration = .milliseconds(800)
     /// So many photos at once: more would only wait for each other.
     private static let atOnce = 4
 
@@ -42,7 +45,7 @@ enum AlikePhotosFinder {
                                  _ find: @escaping @Sendable (ContinuousClock.Instant) async -> AlikePhotos.Found) async -> AlikePhotos.Found {
         let start = ContinuousClock.now
         kept.update { if $0.trip != trip { $0 = Kept(trip: trip) } }
-        let found = await Task.detached(priority: .userInitiated) { await find(start + limit) }.value
+        let found = await AlikePhotos.inTime(limit) { await find(start + looking) }
         WorldMapDiagnostics.store(alike: found, milliseconds: Int(((ContinuousClock.now - start) / .milliseconds(1)).rounded()))
         return found
     }

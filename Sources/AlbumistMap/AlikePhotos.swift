@@ -32,14 +32,26 @@ public enum AlikePhotos {
         /// iPhone whether its prints lie as the measured ones do.
         public private(set) var pairs = Array(repeating: 0, count: steps.count + 1)
         static let steps = [0.2, AlikePhotos.distance, 0.6, 0.8]
+        /// The tap could not wait for it (`inTime`): nothing is left out this time.
+        public private(set) var isLate = false
 
         public init() {}
+
+        static let late: Found = {
+            var found = Found()
+            found.isLate = true
+            return found
+        }()
+
+        /// Every photo was looked at; else it is looked at again the next time.
+        public var isWhole: Bool { missing == 0 && !isLate }
 
         mutating func compared(_ far: Double) { pairs[Self.steps.firstIndex { far <= $0 } ?? Self.steps.count] += 1 }
 
         /// For the diagnostic report: counts and the time only.
         public func line(milliseconds: Int) -> String {
-            "map film photos of the same: looked at \(asked), without a print \(missing), left out \(leftOut.count), \(milliseconds) ms, "
+            guard !isLate else { return "map film photos of the same: not known in time, \(milliseconds) ms" }
+            return "map film photos of the same: looked at \(asked), without a print \(missing), left out \(leftOut.count), \(milliseconds) ms, "
                 + "pairs apart " + zip(Self.steps, pairs).map { "to \($0): \($1)" }.joined(separator: ", ") + ", more: \(pairs[Self.steps.count])"
         }
     }
@@ -105,6 +117,16 @@ public enum AlikePhotos {
         }
         found.asked = asked.count
         return found
+    }
+
+    /// What `find` found, if it is there after `limit`; else that it was late. The tap goes on then, whatever holds up `find`: it is told to
+    /// stop after the tap went on and never waited for. (The first look into Vision after the app's start held up the wait inside it for
+    /// 2.2 to 2.5 s on the Mac, with every thread free beside it: Mac proofs 51508520759, 51533661469, 51539632737, Z537.)
+    public static func inTime(_ limit: Duration, _ find: @escaping @Sendable () async -> Found) async -> Found {
+        let answer = OneAnswer<Found, Task<Void, Never>>(fallback: .late) { $0.cancel() }
+        answer.limit(limit)
+        answer.started(Task.detached(priority: .userInitiated) { answer.finish(await find()) })
+        return await withCheckedContinuation { _ = answer.begin($0) }
     }
 
     /// The pool's photos by the stretch of `within` they were taken in, the best first within each.

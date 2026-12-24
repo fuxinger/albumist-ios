@@ -3,8 +3,7 @@ import Testing
 import AlbumistCore
 @testable import AlbumistMap
 
-/// The distance the limit of `AlikePhotos` was measured with (A180). The app took Apple's own number for it, which means something else
-/// (Mac proof 51533661469: five different motifs were one, Z543).
+/// The distance the limit of `AlikePhotos` was measured with (A180). What Vision's prints tell of real pictures: `PhotoPrintVisionTests`.
 @Suite("Photo print")
 struct PhotoPrintTests {
     /// A print that lies `far` from `straight`, both of length 1: two sides of 1 with an angle between them.

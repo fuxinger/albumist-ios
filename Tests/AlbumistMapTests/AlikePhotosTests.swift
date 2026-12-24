@@ -168,6 +168,39 @@ struct AlikePhotosTests {
         #expect(photos.story(ofPlaces: nil).first == "a-0")
     }
 
+    // MARK: The tap waits for it
+
+    @Test("What is found in time is the answer")
+    func inTime() async {
+        let found = await AlikePhotos.inTime(.seconds(600)) {
+            await Self.found([Photo(id: "a", second: 0, print: 0), Photo(id: "b", second: 5, print: 0.1), Photo(id: "c", second: 9, print: nil)])
+        }
+        #expect(found.leftOut == ["b"] && found.missing == 1 && !found.isLate && !found.isWhole)
+        #expect(await AlikePhotos.inTime(.seconds(600)) { AlikePhotos.Found() }.isWhole)
+    }
+
+    /// Z537: whatever Vision holds up, the search itself or being told to stop. Not how long it took (a busy machine wakes a test late),
+    /// but that the tap went on although nothing ever came back.
+    @Test("The tap goes on at the limit although the search never comes back and stopping it takes long", .timeLimit(.minutes(5)))
+    func stuck() async {
+        let (never, release) = AsyncStream.makeStream(of: Void.self)
+        let stopping = DispatchSemaphore(value: 0), stoppedLong = Mutex(false)
+        let found = await AlikePhotos.inTime(.milliseconds(50)) {
+            await withTaskCancellationHandler {
+                await Task.detached { for await _ in never {} }.value
+            } onCancel: {
+                // Held until the tap has gone on (below); if the tap waited for this, nobody would let go.
+                if stopping.wait(timeout: .now() + 120) == .timedOut { stoppedLong.withLock { $0 = true } }
+            }
+            return AlikePhotos.Found()
+        }
+        #expect(found.isLate && !found.isWhole && found.leftOut.isEmpty)
+        #expect(!stoppedLong.withLock { $0 }, "the tap waited until the search had stopped")
+        #expect(found.line(milliseconds: 1_003) == "map film photos of the same: not known in time, 1003 ms")
+        stopping.signal()
+        release.finish()
+    }
+
     @Test("A trip of 50,000 photos at 300 places: the search itself in a fraction of a second")
     func longTripQuickly() async {
         let (geometry, photos) = FilmJourneyWorkTests.longTrip(places: 300, photos: 50_000, atOnePlace: 3_000)

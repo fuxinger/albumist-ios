@@ -124,7 +124,7 @@ final class WorldMapData {
         guard !alikeKnown.contains(trip.id) else { return }
         let photos = lookedPhotos(trip), found = await AlikePhotosFinder.inFilm(trip.id, geometry: trip.geometry, photos: photos)
         looked[trip.id]?.alike = found.leftOut
-        if found.missing == 0 { alikeKnown.insert(trip.id) }
+        if found.isWhole { alikeKnown.insert(trip.id) }
     }
 
     /// The photo story of these places of a trip, without what shows the same as a better photo of it.

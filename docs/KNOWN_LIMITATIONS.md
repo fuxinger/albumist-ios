@@ -9,6 +9,10 @@
   Entscheidung 30.11.2026, `BackgroundTimeGate`). Läufe, die die App selbst startet (neue Fotos,
   Fortsetzung nach einem Fehler oder Neustart, Kurzbefehl), laufen nur, solange Albumist offen ist;
   der Sperrbildschirm zeigt sie nicht.
+- Die Erinnerungen an Reisen (A158) plant Albumist, solange es offen ist, für ein Jahr im Voraus und höchstens 30: Wer die App länger
+  als ein Jahr nicht öffnet, bekommt danach keine mehr. Eine Reise, deren Fotos inzwischen gelöscht wurden, kann noch einmal eine
+  Mitteilung auslösen, wenn Albumist seitdem nicht offen war; der Tipp sagt dann, dass die Reise nicht mehr da ist. „Nicht an diese
+  Reise erinnern“ hängt an den Tagen der Reise: Zwei Vorschläge, die sich Tage teilen, gelten dabei als eine Reise.
 - Apps können die Fotos-App öffnen, aber nicht ein bestimmtes Album darin.
 - Bei „Ausgewählte Fotos“ sieht Albumist nur diese Auswahl: Vorschläge, Reisen, Zuhause,
   Zählung und Suche entstehen nur aus diesen Fotos. Die übrigen Fotos werden beiseitegelegt,
@@ -555,9 +559,10 @@
 - Das Schwenken der Fotos kostet Rechenzeit vor jedem Ort. Kommt es nicht rechtzeitig, bleibt das Foto ruhig. Wie lange es auf
   einem iPhone dauert und wie viele Fotos schwenkten, nennt der Diagnosebericht nach jedem Film.
 - Mit „Bewegung reduzieren“ zeigt der Film die ruhige Fassung über alle seine Orte.
-- Das Album um den Film (A185, 23.12.2026) fehlt bei „Bewegung reduzieren“, im Stromsparmodus, bei Hitze und wenn der Speicher knapp
-  ist: Dann beginnt und endet der Film mit seiner Titelkarte wie bisher; der Diagnosebericht nennt den Grund. Ohne andere Reisen mit
-  Fotos hat das Album nur die Seite dieser Reise.
+- Das Album um den Film (A185, 23.12.2026) fehlt bei „Bewegung reduzieren“, bei Hitze und wenn der Speicher knapp ist: Dann beginnt
+  und endet der Film mit seiner Titelkarte wie bisher; der Diagnosebericht nennt den Grund. Ohne andere Reisen mit Fotos hat das
+  Album nur die Seite dieser Reise. Im Stromsparmodus läuft seit 24.12.2026 der ganze Film (Z570), dort mit 30 Bildern je Sekunde;
+  nur das Anhören eigener Videos und die besonders hellen Fotos (HDR) bleiben dann aus.
 - Auf den Seiten bewegen sich nur Videos und Live Photos, die schon auf dem iPhone liegen, ohne Ton. Wo keines rechtzeitig bereit
   ist, kommt das beste Foto der Seite langsam näher. Ohne Internet hebt sich das Land aus Papier, ohne Apples Satellitenbild.
 - Hat die Reise kein Foto vom Abend, fliegen die Bilder am Schluss in einen gezeichneten Abendhimmel. Ob ein Foto am Abend entstand,

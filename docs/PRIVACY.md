@@ -39,7 +39,8 @@ Orte und Text aller Fotos).
 
 Eine kleine Kopie nur der Entscheidungen liegt in *Application Support/Albumist Backup*
 (`decisions.json`, gleicher Dateischutz) und ist Teil des Geräte-Backups: Ausnahmen, Regeln,
-Einstellungen (auch Länder, in denen du nur umgestiegen bist und die für dich trotzdem zählen), eigene
+Einstellungen (auch Länder, in denen du nur umgestiegen bist und die für dich trotzdem zählen, und Reisen, an die Albumist
+dich nicht erinnern soll, als Kennung mit ihren Tagen), eigene
 Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
 (Album- und Foto-Kennungen, Albumtitel), dazu die Regionen, aus denen die Fotos stammen
 (`user.regionKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
@@ -66,8 +67,8 @@ es). Bis alles zurück ist, wird die Kopie nicht überschrieben, und Albumist le
 übernehmen, wartet auch jede Analyse, die nächtliche eingeschlossen; jeder Start, jede Rückkehr in
 die App und „Erneut versuchen“ auf der Übersicht versuchen es wieder. Warten nur die Alben-Einträge
 und der Verlauf darauf, dass Albumist alle Fotos sehen darf, läuft die Analyse schon. Hat der Nutzer
-inzwischen eine Datenschutz-Einstellung strenger gestellt (etwa „Orte online genauer bestimmen“ ausgeschaltet), bleibt
-sie es, auch wenn die Kopie sie lockerer hatte. Kann Albumist die Kopie gar nicht lesen (beschädigt
+inzwischen eine Datenschutz-Einstellung strenger gestellt (etwa „Orte online genauer bestimmen“ ausgeschaltet) oder die
+Erinnerungen an Reisen abgelehnt, bleibt es dabei, auch wenn die Kopie sie lockerer hatte. Kann Albumist die Kopie gar nicht lesen (beschädigt
 oder von einer neueren Version), legt es sie unverändert daneben ab
 (`decisions-unreadable-<Zeit>.json`, gleicher Ordner, gleicher Dateischutz, weiter Teil des
 Geräte-Backups), damit keine neue Kopie sie ersetzt, und beginnt ohne sie; brauchte die Datenbank
@@ -86,8 +87,10 @@ Speicherbedarf, die Dauer der App-Starts, Art eines Absturzes als Ausnahmetyp un
 Albumist angelegten Beispielfotos, damit „Beispielfotos wieder entfernen“ genau diese findet, und auf der
 Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Starts, vorbei), ob „Deine Zeitreise“ schon lief, wie flüssig und
 mit wie viel Speicher (nur Zahlen, A195), die Kennungen
-der Reisen, deren Film schon mit dem ganzen Album lief (danach beginnt er mit dem kurzen), der Stand der Frage nach dem
-Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen) und
+der Reisen, deren Film schon mit dem ganzen Album lief (danach beginnt er mit dem kurzen), ob Filme Ton haben, der Stand der Frage
+nach dem Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen), für die Erinnerungen an
+Reisen, an welchen Tagen iOS zuletzt eine bekam, ob schon ein Film lief und welche Reise du auf der Mitteilung abgewählt hast
+(Kennung und erster Tag, bis es in den Einstellungen steht), und
 ob der Hinweis zur Karte ohne Ortsnamen ausgeblendet ist, für den Reisepass, welche Länder schon gestempelt gezeigt wurden (nur
 ihre Länderkürzel, damit „Neues Land!“ einmal kommt) und welche Hinweise du schon befolgt hast, für die Weltkugel, welche Länder ihre Farbe
 schon bekommen haben (auch nur ihre Länderkürzel), und wie lange ihre Bilder zum Laden brauchten, dazu die Stellung des versteckten Test-Schalters für den Reise-Film: welcher
@@ -97,6 +100,9 @@ A197, E30-145), damit die Kachel beim nächsten Start sofort da ist: ein Bild de
 Reisen, ihre Orte und die Mitte des Heimatlandes, nie das Zuhause selbst und kein Foto; nach einer neuen Reise bis zu ihrer Drehung
 auch das Bild davor. Die Dateien haben denselben Dateischutz wie die
 Datenbank, sind kein Teil eines Backups, und „Analyse neu aufbauen“ löscht sie.
+Apples Kartenbilder für die Flüge eines Reise-Films warten auf dem Speicherplatz des iPhones statt im Arbeitsspeicher (24.12.2026): kein Foto,
+in Dateien, die schon beim Anlegen ihren Namen verlieren. Sie bleiben für das nächste Ansehen und sind weg, sobald der Film einer anderen
+Reise beginnt oder Albumist beendet wird; in ein Backup kommen sie nie.
 Die verbrauchten Gratis-Alben (je Album seine Kennung in Fotos und die Kennungen der Pläne, die es angelegt
 oder ergänzt haben; aus älteren Versionen je Plan eine Kennung und eine Zahl) und die gespielten Gratis-Filme
 (je Reise ein Prüfwert ihrer Kennung, bis zu 8 Prüfwerte von Foto-Kennungen und die Marke des iPhones, auf dem
@@ -205,8 +211,11 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
 - Keine Standortberechtigung: Orte stammen aus den GPS-Daten der Fotos.
 - Hintergrundverarbeitung (nachts beim Laden) und Fortsetzen der Analyse im Hintergrund mit
   Fortschritt auf dem Sperrbildschirm (`BGContinuedProcessingTask`, vom Nutzer gestartet).
-- Mitteilungen (optional, nach dem Onboarding gefragt): nur „Analyse fertig“ mit der Zahl der
-  Vorschläge, ohne Fotos, Orte oder Albumnamen auf dem Sperrbildschirm.
+- Mitteilungen (optional, nach dem Onboarding gefragt): „Analyse fertig“ mit der Zahl der
+  Vorschläge und, nur wer es einschaltet, die Erinnerung am Jahrestag einer Reise („Heute vor einem Jahr“, „Da ging deine Reise
+  los. Weißt du noch, wohin?“). Beide ohne Fotos, Orte, Reise- oder Albumnamen auf dem Sperrbildschirm. Albumist gibt iOS
+  die nächsten Erinnerungen auf dem Gerät selbst, höchstens 30 für ein Jahr, ohne Server: den Text, den Tag und dazu, unsichtbar, die
+  Kennung der Reise und ihren ersten Tag, damit ein Tipp sie öffnet. Schaltest du die Erinnerungen aus, sind alle geplanten weg.
 
 ## Externe Dienste
 - **Apple-Geocoder**: Für Ortsnamen werden einzelne Aufnahmeorte als Koordinaten
@@ -256,6 +265,11 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
   die im Album liegen, kommen aus der Mediathek auf dem iPhone. Damit sich ein Live Photo auf der Seite bewegt, legt die App seinen
   kurzen Film als Kopie in ihren vorübergehenden Ordner (`tmp`) und entfernt sie sofort danach (spätestens beim nächsten Start);
   das Original bleibt unverändert, und aus iCloud lädt sie dafür nichts (`PhotoMotion`, 23.12.2026).
+  Für den Ton des Films (E30-146) hört das iPhone, während der Film läuft, in einige deiner Videos und Live Photos von den Orten der
+  Reise hinein und nimmt daraus kurze Stücke mit dem Klang des Ortes (`FilmSoundListener`, `FilmOwnSound`). Das macht Apples
+  Klangerkennung auf dem iPhone: Nichts geht hinaus, nichts wird geschrieben oder gespeichert, nichts aus iCloud geladen, und ein
+  Stück, in dem sie eine Stimme erkennt, spielt der Film nicht. Das Mikrofon benutzt Albumist nie. Alle anderen Geräusche und die
+  Musik liegen in der App.
   Beginnt die Reise zu Hause,
   zeigt er zuerst die Gegend um dein Zuhause, auf etwa 10 km gerundet (`MapHome.gridMeters`, wie das Haus
   auf der Karte). Fotos, Album- und Ortsnamen und die

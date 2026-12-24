@@ -55,6 +55,8 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     /// also when that came (second check 2.12.2026, N5): how often Photos was busy, not what the film missed
     /// (`photosMissing`).
     public var photosNoAnswer: Int?
+    /// What the cards of the stops showed (`FilmPhotoArrivals`); nil in a report from before 24.12.2026.
+    public var cards: FilmPhotoArrivals.Measured?
     /// How long the film stood at its first frame until the screen ran smoothly (building Apple's map), milliseconds;
     /// its frames are not counted above.
     public var warmUp = 0
@@ -118,6 +120,16 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     public var lensOff: Double?
     /// The album around the film (A185); nil in a report from before 23.12.2026 and for today's film.
     public var book: TravelBookMeasurement?
+    /// Its sound (E30-146); nil in a report from before 24.12.2026.
+    public var sound: FilmSoundMeasurement?
+    /// What of its waits lay under the album, seconds: nobody saw a map that stood there.
+    public var waitedHidden: Double?
+    /// Where its memory went, and what held its frames up; nil for today's film and in a report from before 24.12.2026.
+    public var memory: FilmMemoryMeasurement?
+    public var work: FilmWorkMeasurement?
+    /// How still its light line lay, and where it may have shown grey (Z557, Z558); nil as the two above.
+    public var line: FilmLineMeasurement?
+    public var bare: FilmBareMeasurement?
 
     /// Frames of one part of the film (`FilmPart`).
     public struct Part: Codable, Hashable, Sendable {
@@ -154,7 +166,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
     private var drawingStretch = 0.0
     private var lastBridge: Double?
 
-    enum CodingKeys: String, CodingKey {
+    enum CodingKeys: String, CodingKey, CaseIterable {
         case stops, calm, length, played, frames, intervals, slowFrames, hitches, longestFrame, waits, waited, waitsTimedOut
         case photosAsked, photosSharp, photosMissing, finished, warmUp, titleCard, preloadDrawn, preloadUndrawn, preloadSkipped, parts
         case allowedRate, lowPowerAtStart, lowPowerAtEnd, warmthAtStart, warmthAtEnd, photosNoAnswer
@@ -162,6 +174,7 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         case landings, landingsOff, farthestLanding, landingsDrawing, largestPhotoStep
         case edition, mapLook, pairs, pairsShown, memoryPeak
         case openingPhotos, fans, swings, swingSeconds, bridged, grounds, groundsReady, groundSeconds, lensOff
+        case book, sound, waitedHidden, memory, work, line, bare, cards
     }
 
     /// A frame shown at `now` (the screen's clock, seconds), in `part` of the film; `period`: the screen's time per
@@ -242,6 +255,14 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
         self.waits = waits.count
         waited = waits.reduce(0) { $0 + $1.seconds }
         waitsTimedOut = waits.filter { !$0.mapDrawn }.count
+        let hidden = waits.reduce(0) { $0 + $1.hidden }
+        if hidden > 0 { waitedHidden = hidden }
+    }
+
+    /// Its memory, its work, its light line and its bare map, and the most memory of it all in the line it has always had.
+    public mutating func take(_ memory: FilmMemoryMeasurement, _ work: FilmWorkMeasurement, _ line: FilmLineMeasurement, _ bare: FilmBareMeasurement) {
+        (self.memory, self.work, self.line, self.bare) = (memory, work, line, bare)
+        if memory.most > 0 { memoryPeak = memory.most }
     }
 
     /// What the film's clock and the hidden map counted (`FilmPlayback`).
@@ -268,7 +289,8 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
             "map film iPhone at the start: low power \(Self.yesNo(lowPowerAtStart)), warmth \(warmthAtStart ?? "-"); "
                 + "at the end: low power \(Self.yesNo(lowPowerAtEnd)), warmth \(warmthAtEnd ?? "-")",
             "map film title card \(Self.seconds(titleCard)) s (warm-up \(warmUp) ms); waits for the map \(waits) "
-                + "(\(Self.seconds(waited)) s), shown undrawn \(waitsTimedOut); photos \(photosSharp) sharp of \(photosAsked), "
+                + "(\(Self.seconds(waited)) s\(waitedHidden.map { ", \(Self.seconds($0)) s under the album" } ?? "")), "
+                + "shown undrawn \(waitsTimedOut); photos \(photosSharp) sharp of \(photosAsked), "
                 + "missing \(photosMissing), no answer at first \(photosNoAnswer.map(String.init) ?? "-"); "
                 + "hidden map views drawn \(preloadDrawn), undrawn \(preloadUndrawn), skipped \(preloadSkipped)",
             "map film parts: " + FilmPart.allCases.map { part in
@@ -293,6 +315,8 @@ public struct FilmMeasurement: Codable, Hashable, Sendable {
                          + "\(Self.seconds(lensOff)) pt beside the map")
         }
         if let book { lines.append(book.line) }
+        if let sound { lines.append(sound.line) }
+        lines += (memory?.lines ?? []) + (work?.lines ?? []) + [line?.line, bare?.line, cards?.line].compactMap(\.self)
         return lines
     }
 

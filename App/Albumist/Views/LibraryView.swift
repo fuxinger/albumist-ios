@@ -298,8 +298,8 @@ struct LibraryView: View {
                             Text(b.label)
                                 .font(.subheadline.weight(.semibold))
                                 .padding(.horizontal, 14).padding(.vertical, 8)
-                                .background(b == bucket ? Theme.accent : Theme.card, in: Capsule())
-                                .foregroundStyle(b == bucket ? Theme.onAccent : Color.primary)
+                                .background(b == bucket ? Theme.fill : Theme.card, in: Capsule())
+                                .foregroundStyle(b == bucket ? Theme.onFill : Color.primary)
                                 // The capsule stays as it is; the tap area is 44 pt (design review W9).
                                 .minimumHitTarget()
                         }
@@ -542,6 +542,7 @@ struct AssetDetailView: View {
                     }
                 }
             }
+            .onPageGround()
             .accessibilityIdentifier("detail.list")
             .navigationTitle("Info")
             .navigationBarTitleDisplayMode(.inline)
@@ -694,6 +695,7 @@ struct AddToAlbumSheet: View {
                     Text("Deine Alben")
                 }
             }
+            .onPageGround()
             .searchable(text: $query, prompt: Text("Album suchen"))
             .navigationTitle(Text("\(assets.count) \(assets.count.formatted()) Fotos hinzufügen"))
             .navigationBarTitleDisplayMode(.inline)

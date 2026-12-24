@@ -73,6 +73,7 @@ extension FilmPlayer {
         measurement.grounds = FilmSnapshotGround.shared.shots.count
         measurement.groundsReady = FilmSnapshotGround.shared.pictures.count
         measurement.groundSeconds = FilmSnapshotGround.shared.seconds
+        gauge.has(FilmSnapshotGround.shared.blanks, askedAgain: FilmSnapshotGround.shared.askedAgain.count)
         guard let relief = map.relief else { return }
         relief.remove(from: map.view)
         #if DEBUG
@@ -135,12 +136,23 @@ extension FilmPlayer {
     /// the photo on the screen for the fan, and a fan never ends in the full-screen photo (review of update v2, 22.12.2026).
     func decideFan(_ photo: FilmPhoto?) {
         guard let photo, fanShows[photo.stop] == nil else { return }
-        let fans = flight.fans(photo.stop, photos: pictures.fanPhotoCount(for: photo.stop))
+        let shown = opensCard(photo.stop)
+        // Without a photo the map stays in sight under the place's name, never an empty card (Z569).
+        let isBare = shown == .nothing && flight.edition == .journey && !flight.calm
+        let fans = isBare || flight.fans(photo.stop, photos: pictures.fanPhotoCount(for: photo.stop))
         fanShows[photo.stop] = fans
-        guard fans else { return }
+        guard fans, !isBare else { return }
         measurement.fans = (measurement.fans ?? 0) + 1
         decideSwing(photo.stop)
         if swingShows[photo.stop] == true { measurement.swings = (measurement.swings ?? 0) + 1 }
+    }
+
+    @discardableResult private func opensCard(_ stop: Int) -> FilmPhotoArrivals.Shown {
+        let shown = pictures.opens(stop)
+        #if DEBUG
+        log?(String(format: "FILM_CARD t=%.2f stop=%ld ", playback.time, stop) + "shows=\(shown)")
+        #endif
+        return shown
     }
 
     var coldPhotoAvailable: Bool {
@@ -168,6 +180,7 @@ extension FilmPlayer {
     }
 
     func showPostcard(_ card: FilmPostcard?) {
+        if let card, card.stop != postcard?.stop { opensCard(card.stop) }
         if card != postcard { postcard = card }
         let origin = card.flatMap { map.point(ofStop: $0.stop) }
         if origin != postcardOrigin { postcardOrigin = origin }
@@ -188,13 +201,6 @@ extension FilmPlayer {
         announcedLeg = line.from
         guard UIAccessibility.isVoiceOverRunning else { return }
         UIAccessibility.post(notification: .announcement, argument: legWords[line.from])
-    }
-
-    func measureMemory() {
-        let now = playback.time
-        guard now - memoryMeasured >= 0.5 || now < memoryMeasured else { return }
-        memoryMeasured = now
-        if let megabytes = FilmMemory.megabytes() { measurement.memoryPeak = max(measurement.memoryPeak ?? 0, megabytes) }
     }
 
     func paired(_ photo: FilmPhoto?, _ second: FilmSecondPhoto?) -> (FilmPhoto?, FilmSecondPhoto?) {

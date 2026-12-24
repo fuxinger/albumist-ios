@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import AlbumistTestSupport
 @testable import AlbumistCore
 
 /// The start page's stage (A204): its height, what scrolling does to it, and that the words on its photo can be read whatever the
@@ -29,6 +30,41 @@ struct TravelStageTests {
         }
         #expect(TravelStage.height(screen: 0, photo: 500) == 0 && TravelStage.height(screen: .nan, photo: 1) == 0)
         #expect(TravelStage.nameSize(screen: 402).largest == 60 && TravelStage.nameSize(screen: 375).largest == 54)
+    }
+
+    /// Fuchs 24.12.2026, Build 119: „Oder ist sie zu zentriert. Eher links unten“. Without a film the name hung over the empty place of the button,
+    /// and stood four points further in than "Deine Reisen" under it.
+    @Test("Without a film the name stands at the photo's foot beside the arrow, on the page's own margin")
+    func theNameWithoutAFilm() throws {
+        let theme = try AppSource.read("App/Albumist/DesignSystem/Theme.swift")
+        #expect(theme.contains("static let l: CGFloat = 16") && TravelStage.side == 16, "the page's margin and the stage's")
+        // The system font: capitals 0.705, what hangs under the line 0.241 of its size.
+        for size in [44.0, 54, 60] {
+            let capitals = size * 0.705, descender = size * 0.241, drop = TravelStage.drop(arrow: 50, capitals: capitals, descender: descender)
+            // The name's line lies as far over the arrow's foot as its capitals leave to the arrow's height, on both sides the same.
+            let line = descender - drop
+            #expect(abs(line - (50 - capitals) / 2) < 0.001, "\(size): \(line)")
+            #expect(TravelStage.foot - drop + descender < 40, "\(size): the name hangs \(TravelStage.foot - drop + descender) over the sheet")
+            #expect(TravelStage.foot - drop > 8, "\(size): a letter that goes under the line meets the sheet")
+        }
+        #expect(TravelStage.drop(arrow: 50, capitals: 20, descender: 6) == 0)
+        #expect(TravelStage.roomBesideArrow(screen: 402, arrow: 50) == 304 && TravelStage.roomBesideArrow(screen: 60, arrow: 50) == 0)
+    }
+
+    /// Each new size asks for the photos anew: the last digit of a layout pass is none (UI run 51527758400).
+    @Test("The same screen is the same however it was added up, on every pixel of both kinds of screen")
+    func measuredWithoutNoise() {
+        for (noisy, clean) in [(402.00000000000006, 402.0), (874, 874), (116.00000000000001, 116), (66.00000000000001, 66)] {
+            #expect(TravelStage.measured(noisy) == clean)
+        }
+        for scale in [2.0, 3] {
+            for pixel in 0..<2700 {
+                let length = Double(pixel) / scale
+                #expect(abs(TravelStage.measured(length) - length) < 1e-9)
+                #expect(TravelStage.measured(length.nextUp) == TravelStage.measured(length.nextDown), "\(pixel) at \(scale)")
+            }
+        }
+        #expect(TravelStage.measured(71.66666666666669) == TravelStage.measured(71.66666666666663))
     }
 
     @Test("Scrolled, the photo goes along more slowly, the words go before the clock, then the page has its title")

@@ -43,8 +43,9 @@ private struct TravelStageScroll: ViewModifier {
             .onGeometryChange(for: Room.self) { proxy in
                 let bars = proxy.safeAreaInsets
                 return GeometryCycleWatch.noteTransform("TravelStageScroll.room", Room(
-                    screen: CGSize(width: proxy.size.width + bars.leading + bars.trailing, height: proxy.size.height + bars.top + bars.bottom),
-                    bar: bars.top, foot: bars.bottom))
+                    screen: CGSize(width: TravelStage.measured(proxy.size.width + bars.leading + bars.trailing),
+                                   height: TravelStage.measured(proxy.size.height + bars.top + bars.bottom)),
+                    bar: TravelStage.measured(bars.top), foot: TravelStage.measured(bars.bottom)))
             } action: { room in
                 GeometryCycleWatch.note("TravelStageScroll.room", room)
                 if stage.screen != room.screen { stage.screen = room.screen }
@@ -118,12 +119,17 @@ struct TravelStageSheet: ViewModifier {
             .background {
                 if isOn {
                     shape.fill(Theme.background)
+                        // In dark mode the stage's photo shines onto the head of the sheet (E30-148): only its title photo, so the
+                        // light rests while the photos move. It begins a little above the edge: the brightest is under the photo.
+                        .overlay(alignment: .top) { PageLightView(image: stage.title?.shine, edge: .bottom).offset(y: -14) }
+                        .clipShape(shape)
+                        .animation(PhotoTintGround.arrival, value: stage.title?.id)
                         .padding(.bottom, -stage.foot)
                         .shadow(color: .black.opacity(isDark ? 0.53 : 0.2), radius: 15, y: -8)
                         .overlay {
-                            // On a dark photo the dark sheet needs an edge.
+                            // On a dark photo the dark sheet needs an edge: light falls on it.
                             if isDark {
-                                shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.7)
+                                shape.strokeBorder(Color.white.opacity(0.22), lineWidth: 0.7)
                                     .mask(alignment: .top) { Rectangle().frame(height: TravelStage.overlap) }
                             }
                         }

@@ -73,7 +73,7 @@ public struct TravelHero: Hashable, Sendable {
             return playing.max { before($0, $1, by: \.photos) }.map { TravelHero(trip: $0.id, reason: .mostPhotos) }
         }
         if let kept, candidates.contains(where: { $0.id == kept.trip }) { return kept }
-        // Several on one day: the one with the most favourites, then the newer one, as the reminder of A158 has it.
+        // One on a day: of several that began on it the one the reminder takes (`TripReminders.ofToday`).
         if let today = candidates.filter({ $0.anniversary != nil }).max(by: { before($0, $1, by: \.favorites) }),
            let years = today.anniversary {
             return TravelHero(trip: today.id, reason: .anniversary(years: years))

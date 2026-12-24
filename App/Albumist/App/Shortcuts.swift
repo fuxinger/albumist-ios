@@ -52,7 +52,7 @@ struct OpenSuggestionIntent: OpenIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        AppModel.shared.route = .suggestion(AlbumistID(target.id))
+        AppModel.shared.arrival = .page(.suggestion(AlbumistID(target.id)))
         return .result()
     }
 }
@@ -68,7 +68,7 @@ struct OpenCountryIntent: OpenIntent {
 
     @MainActor
     func perform() async throws -> some IntentResult {
-        AppModel.shared.route = .country(target.id)
+        AppModel.shared.arrival = .page(.country(target.id))
         return .result()
     }
 }

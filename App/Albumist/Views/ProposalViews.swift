@@ -175,10 +175,11 @@ struct ProposalListView: View {
                                 .font(.footnote.weight(.semibold))
                                 .accessibilityHidden(true)
                         }
-                        .onAccentLabel()
+                        .onFillLabel()
                         .frame(maxWidth: .infinity)
                     }
                     .buttonStyle(.glassProminent)
+                    .tint(Theme.fill)
                     .disabled(count == 0)
                     .accessibilityIdentifier("suggestions.createSelected")
                 }
@@ -509,6 +510,7 @@ struct ProposalDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(Navigator.self) private var navigator: Navigator?
     @Environment(\.colorSchemeContrast) private var contrast
+    @ShowsPageLight private var showsLight
     @Environment(\.dynamicTypeSize) private var typeSize
     var proposal: AlbumProposal
     /// The namespace of the card the page was opened from: the page zooms out of that card and
@@ -552,7 +554,7 @@ struct ProposalDetailView: View {
     @State private var coverIsPhoto = false
     /// The calm colour of the cover on screen (DS-11, `PhotoTint`): the page's ground, under the
     /// header, the photos and the bar. Nil while not known or without one: the grouped background.
-    @State private var tint: PhotoTint? // Design W3 H13: photo tint
+    @State private var tint: CoverColours? // Design W3 H13: photo tint
     /// The page's title has gone under the bar: the bar shows the name, as Photos does in an album.
     @State private var pastTitle = false
     /// Where the bar ends at the top of the page, in the scroll view's space: the status bar and
@@ -639,9 +641,9 @@ struct ProposalDetailView: View {
         return (cache.days, model.proposalCoverIDs(for: proposal))
     }
 
-    /// The page's ground: the cover's calm colour, else the grouped background; Increase Contrast
-    /// always gets the grouped background (`PhotoTintGround`).
-    private var ground: Color { PhotoTintGround.color(tint) } // Design W3 H13: photo tint
+    /// The page's ground: in light mode the cover's calm colour, else the plain one (`PhotoTintGround`); in dark mode the
+    /// cover shines onto it (`cover`).
+    private var ground: Color { PhotoTintGround.color(tint?.tint) } // Design W3 H13: photo tint
 
     /// "N aus Vorschlag entfernen": the selection ends as the photos leave the page, at once, as in Photos, and the
     /// suggestion is matched again behind it (UI run 45567033486: the selection's bar stayed over 5 s while that ran). Its
@@ -721,6 +723,7 @@ struct ProposalDetailView: View {
             }
             .padding(.bottom, Theme.Spacing.l)
         }
+        .modifier(PageLightBar(colours: tint, top: coverTop, aspectRatio: coverRatio))
         // The cover reaches up under the status bar and the bar's glass buttons (draft E2).
         .ignoresSafeArea(edges: .top)
         // The grid scrolls the page while a finger selects at an edge, and keeps its place when
@@ -848,9 +851,7 @@ struct ProposalDetailView: View {
     /// placeholder; "Vorschau ausgeblendet" for sensitive documents (`CoverPhoto`). Never a
     /// screenshot, a document or a sensitive photo (`AppModel.proposalCoverIDs`).
     private func cover(_ card: ProposalCardText, ids: [AssetID]) -> some View {
-        // A plain number for the geometry closure, which runs off the main actor.
-        let barBottom = self.barBottom
-        let ratio: CGFloat = typeSize.isAccessibilitySize ? 2 : 1.25
+        let ratio = coverRatio
         return CoverPhoto(ids: ids,
                           aspectRatio: ratio, cornerRadius: 0, hidesPreview: card.hidesPreview,
                           placeholderSymbol: proposal.placeholderSymbol) { outcome in
@@ -861,11 +862,17 @@ struct ProposalDetailView: View {
         .coverTint(of: ids, aspectRatio: ratio, sharp: coverIsPhoto, hidden: card.hidesPreview, into: $tint) // Design W3 H13: photo tint
         .environment(\.photoPlace, .pageCover)
         .overlay { coverPlay }
+        .shinesOntoPage(tint)
         .accessibilityHidden(true)
         // The cover starts under the bar, which keeps the system's look: over a bright photo the clock and the buttons were
         // white on light glass, 1.3 to 2.7:1 (a trip since A144 E1, M4; every page since the design review of 22.12.2026).
-        .padding(.top, max(0, barBottom - 7))
+        .padding(.top, coverTop)
     }
+
+    private var coverRatio: CGFloat { typeSize.isAccessibilitySize ? 2 : 1.25 }
+
+    /// Where the cover begins, under the bar.
+    private var coverTop: CGFloat { max(0, barBottom - 7) }
 
     /// The sign, the name, the count with the days and where the album goes (draft E2), then
     /// what the user should know before it is made.
@@ -876,6 +883,7 @@ struct ProposalDetailView: View {
             if !isTrip {
                 pill(card, text)
             }
+            anniversaryLine
             Text(verbatim: card.title)
                 .font(.title.weight(.bold))
                 .fixedSize(horizontal: false, vertical: true)
@@ -927,6 +935,16 @@ struct ProposalDetailView: View {
         }
     }
 
+    /// "Heute vor einem Jahr ging es los", on the day the trip began a year or more ago and the days after it: where its reminder leads (A158).
+    @ViewBuilder private var anniversaryLine: some View {
+        if let line = model.reminderLine(for: proposal) {
+            Text(verbatim: line)
+                .font(.subheadline.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("proposal.anniversary")
+        }
+    }
+
     /// "Namen vorschlagen" under the name; a small spinner while the name is being suggested.
     private var suggestTitleButton: some View {
         Button {
@@ -951,7 +969,8 @@ struct ProposalDetailView: View {
 
     /// "Vorschlag · noch nicht in Fotos" on its own tinted ground, never on the photo: it stays
     /// until the album is made (design report, Scheibe 2). The accent on its 12 % ground is
-    /// 5.01:1; Increase Contrast adds an edge.
+    /// 5.01:1; in the cover's light, where it falls to 3.2:1, the page's ground lies half under it (6.8:1 at the least,
+    /// `PageLightTests`); Increase Contrast adds an edge.
     private func pill(_ card: ProposalCardText, _ text: ProposalDetailText) -> some View {
         let inPhotos: Bool = { if case .alreadyIn = card.outcome { true } else { false } }()
         return Label(text.pill, systemImage: inPhotos ? "checkmark.circle" : "rectangle.dashed")
@@ -960,7 +979,7 @@ struct ProposalDetailView: View {
             .padding(.leading, 9)
             .padding(.trailing, 11)
             .padding(.vertical, 5)
-            .background(Theme.accent.opacity(0.12), in: Capsule())
+            .background(showsLight && tint != nil ? Theme.background.opacity(0.55) : Theme.accent.opacity(0.12), in: Capsule())
             .overlay {
                 if contrast == .increased {
                     Capsule().strokeBorder(Theme.accent, lineWidth: 1)
@@ -1042,13 +1061,7 @@ struct ProposalDetailView: View {
                         .onTapGesture { if !busy { nameFocused = true } }
                         .accessibilityHidden(true)
                 }
-                // With Increase Contrast the row gets an edge, like `Card`.
-                .overlay {
-                    if contrast == .increased {
-                        shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1)
-                            .allowsHitTesting(false)
-                    }
-                }
+                .overlay { CardEdge(shape: shape) }
             nameFootnote
                 .font(.footnote)
                 .foregroundStyle(.noteText)
@@ -1556,6 +1569,13 @@ struct ProposalDetailView: View {
                     }
                 }
             }
+            // Whether Albumist reminds of this trip (A158); its photos and its album stay as they are.
+            if let choice = model.reminderChoice(for: proposal) {
+                Section {
+                    TripReminderMenuButton(choice: choice) { model.choose(choice, for: proposal) }
+                        .accessibilityIdentifier("proposal.reminder")
+                }
+            }
             // A trip has "Nicht jetzt" here, not in its bar (A144 E1, D-1); without full access the bar has it.
             if isTrip && !needsFullAccess {
                 Section {
@@ -1867,6 +1887,7 @@ struct AdjustProposalView: View {
                 Text("Wohin sollen die Fotos?")
             }
         }
+        .onPageGround()
         .navigationTitle("Anpassen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -1999,6 +2020,7 @@ struct AlbumPickerView: View {
                 .accessibilityIdentifier("albumPicker.album")
             }
         }
+        .onPageGround()
         .searchable(text: $query, prompt: Text("Album suchen"))
         .navigationTitle("Album wählen")
         .navigationBarTitleDisplayMode(.inline)

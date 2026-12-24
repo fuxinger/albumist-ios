@@ -92,9 +92,9 @@ struct WorldMapView: View {
             }
         }
         .overlay { if !data.loaded { ProgressView().accessibilityLabel(Text("Karte wird geladen")) } }
-        // VoiceOver's escape (senior review 4, V-02): stops the film, or closes the map. Over the
-        // sheet the sheet's own escape does it (`WorldMapSheet`).
+        // VoiceOver's escape (senior review 4, V-02): stops the film, or closes the map. Over the sheet its own does it (`WorldMapSheet`).
         .accessibilityAction(.escape) { if playing != nil { stopFilm() } else { dismiss() } }
+        .closesForArrival()
         .sheet(isPresented: sheetShown) {
             WorldMapSheet(data: data, selection: $selection, onTap: perform, onPlay: { play($0, through: films) },
                           onCountryList: onCountryList.map { list in { list(); dismiss() } }, onCloseMap: { dismiss() },

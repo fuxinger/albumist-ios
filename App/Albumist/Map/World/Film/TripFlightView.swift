@@ -24,11 +24,15 @@ struct TripFlightView: View {
     @State private var clock = FilmWatchClock()
     @State private var watched = false
     @State private var closing = false
+    /// The app's memory before anything of the film was there.
+    @State private var before: FilmMemoryMeasurement.Reading?
     @State private var holdingInspect = false
     @State private var screenTop: CGFloat = 0
     @State private var titlesTop: CGFloat?
     /// The album that opens the film (A185).
     @State private var album = TravelBookBeginning()
+    /// The film's sound (E30-146).
+    @State private var sound = FilmSoundPlayer()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
@@ -64,7 +68,7 @@ struct TripFlightView: View {
                 FilmColdOpenLayer(player: player)
             }
             TravelBookStillLayer(stage: request.stage)
-            let controls = FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)
+            let controls = FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close, sound: sound)
             if (player?.flight.edition ?? edition) == .journey {
                 controls
                     .opacity(holdingInspect ? 0.18 : 1.0)
@@ -82,20 +86,7 @@ struct TripFlightView: View {
                     .accessibilityHidden(true)
             }
         }
-        .background {
-            GeometryReader { proxy in
-                Color.clear
-                    .onAppear {
-                        screen = proxy.size
-                        screenTop = proxy.frame(in: .global).minY
-                    }
-                    .onChange(of: proxy.size) {
-                        screen = proxy.size
-                        screenTop = proxy.frame(in: .global).minY
-                    }
-            }
-            .ignoresSafeArea()
-        }
+        .background { FilmScreenReader(size: $screen, top: $screenTop).ignoresSafeArea() }
         // The film is always on the dark satellite map: its buttons and cards are dark too. Like a film in Photos it
         // takes the whole screen: no status bar, and the home indicator fades after a moment.
         .environment(\.colorScheme, .dark)
@@ -119,6 +110,8 @@ struct TripFlightView: View {
         }
         // The first film played, whichever trip and wherever, ends the start page's film offer (A92).
         .onAppear { FilmOfferStore.shared.filmPlayed() }
+        .onAppear { sound.begin(request, album: album) { standStill() } }
+        .onDisappear { sound.end() }
         .onDisappear {
             player?.stop()
             album.close()
@@ -143,6 +136,7 @@ struct TripFlightView: View {
     private func prepare() async {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
         await request.stage?.stood()
+        if before == nil { before = FilmMemory.reading() }
         let titleSince = CACurrentMediaTime()
         openAlbum()
         let resolved = request.resolvedProfile(reduceMotion: reduceMotion)
@@ -206,6 +200,7 @@ struct TripFlightView: View {
             pictures.stopAll()
             return
         }
+        FilmGauge.makeRoom()
         let made = FilmPlayer(title: request.title, when: request.when, facts: flight.counted(request.facts), flight: flight, supports: supports,
                               captions: request.shownCaptions(flight), jumpWords: request.jumpWords(flight), legWords: request.legWords(flight),
                               postcardWords: journey ? request.postcardWords(flight) : [], postcardLines: postcards, pictures: pictures, size: size,
@@ -214,6 +209,7 @@ struct TripFlightView: View {
         made.log = log
         made.onFrame = onFrame
         #endif
+        made.gauge.opened(before)
         made.map.tonesLine = tonesLine
         made.map.relief = FilmReliefMarkers(flight, shots: shots)
         made.map.relief?.put(on: made.map.view)
@@ -222,6 +218,7 @@ struct TripFlightView: View {
         if let anchors = plan?.solarAnchors, !anchors.isEmpty {
             made.map.solarTimeline = FilmSolarTimeline(anchors: anchors)
         }
+        sound.join(made)
         player = made
         begin(made)
     }
@@ -284,6 +281,7 @@ struct TripFlightView: View {
     /// The whole film once more, as at the first time, with the whole album (E30-147).
     private func again() {
         if let trip = request.tripID { TravelBookSeen.forget(trip) }
+        sound.end()
         player?.map.keepMapWarm = true
         player?.stop()
         album.close()
@@ -292,15 +290,21 @@ struct TripFlightView: View {
 }
 
 extension TripFlightView {
+    /// A call, or headphones pulled out: the film waits until the user lets it go on.
+    private func standStill() {
+        if let player { player.pause() } else if pausedEarly == nil { pauseEarly() }
+    }
+
     private func close() {
         closing = true
+        sound.end()
         // Back to the start page's stage first; this comes again once the page lies there.
         if let stage = request.stage, !stage.isClosed { return stage.close(player, book: album.book) { close() } }
         player?.map.keepMapWarm = false
         player?.stop()
         album.close()
         FilmWarmMapPool.shared.purge()
-        FilmSnapshotGround.shared.clear()
+        FilmSnapshotGround.shared.rest()
         onClose()
     }
 }
@@ -309,4 +313,23 @@ extension TripFlightView {
 private struct FilmScreen: Equatable {
     var size: CGSize
     var titles: CGFloat?
+}
+
+/// How large the film's screen is, and where it begins.
+private struct FilmScreenReader: View {
+    @Binding var size: CGSize
+    @Binding var top: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            Color.clear
+                .onAppear { read(proxy) }
+                .onChange(of: proxy.size) { read(proxy) }
+        }
+    }
+
+    private func read(_ proxy: GeometryProxy) {
+        size = proxy.size
+        top = proxy.frame(in: .global).minY
+    }
 }

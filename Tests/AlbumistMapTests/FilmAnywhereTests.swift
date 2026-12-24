@@ -55,6 +55,18 @@ struct FilmAnywhereTests {
         let isPro = lens.width > 390, memory = FilmGroundPicturesTests.unpacked(shots, seconds: flight.duration, scale: isPro ? 3 : 2)
         #expect(shots.count >= 4 && shots.count <= 150 && memory <= (isPro ? 300 : 75), "\(shots.count) pictures, \(memory) MB of them unpacked at once")
         var cover = FilmGroundCover(shots: shots, lens: lens), bare: [Double] = [], soft = (much: 0.0, at: 0.0), since = 0.0, cut = 0.0
+        // However long the trip, only so much lies in memory (24.12.2026: 2,109 MB with nine places), and no film misses a picture for it.
+        let closed = flight.visits.map(\.closed)
+        for time in stride(from: 0.0, to: flight.duration, by: 0.1) {
+            let ahead = FilmGroundCover.unpacksAhead, after = 1.5 * FilmGroundCover.fade
+            let near = shots.count { $0.fadesFrom - ahead <= time && time <= $0.until + after }
+            let stops = FilmRoundTrip.keptStops(closedTimes: closed, passing: flight.passing, at: time, edition: flight.edition,
+                                                lineupPhotos: flight.lineupPhotos)
+            guard near <= FilmGroundCover.mostUnpacked, stops.count <= 3 else {
+                Issue.record("\(near) pictures and the photos of \(stops.count) stops at \(time) s")
+                break
+            }
+        }
         for time in stride(from: 0.0, to: flight.duration, by: 1.0 / 30) {
             let camera = flight.camera(at: time), before = cover.share
             let layers = cover.layers(at: time, camera: camera, drawn: false, ready: FilmGroundCover.needed(shots, at: time))

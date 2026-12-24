@@ -48,25 +48,49 @@ enum Theme {
     /// near-black on teal 8.95:1 (dark), black on teal 12.86:1 (dark, Increase Contrast);
     /// teal text on white cards 5.97:1, on the grouped background 5.35:1, on its own 12 % badge 5.01:1.
     static let accent = Color("AccentColor")
-    /// Text and symbols on an accent fill: white on the dark teal of light mode, near-black
-    /// on the lighter teal of dark mode (white there would fall below 3:1 contrast).
+    /// Text and symbols on a small accent fill (a pin's number, "Neu", a check): white on the dark teal of light mode,
+    /// near-black on the lighter teal of dark mode (white there would fall below 3:1 contrast).
     static let onAccent = Color(uiColor: UIColor { traits in
         guard traits.userInterfaceStyle == .dark else { return .white }
         return traits.accessibilityContrast == .high ? .black : UIColor(white: 0.07, alpha: 1)
     })
+    /// The big filled buttons and the chosen filter (E30-148): the accent in light mode, in dark mode white, as "Film
+    /// abspielen" on a photo is (Fuchs 24.12.2026 on the teal ones: „Muss das unbedingt so Türkises sein?“). The teal stays
+    /// for links, small signs and the chosen tab. `onFill` on it: 5.97:1 light, 17.9:1 dark, 21:1 dark with Increase Contrast.
+    static let fill = Color(uiColor: UIColor { traits in
+        guard traits.userInterfaceStyle == .dark else { return (UIColor(named: "AccentColor") ?? .tintColor).resolvedColor(with: traits) }
+        return traits.accessibilityContrast == .high ? .white : UIColor(red: 0.957, green: 0.957, blue: 0.965, alpha: 1)
+    })
+    /// Text and symbols on `fill`.
+    static let onFill = Color(uiColor: UIColor { traits in
+        guard traits.userInterfaceStyle == .dark else { return .white }
+        return traits.accessibilityContrast == .high ? .black : UIColor(ThemeColors.groundDark)
+    })
     /// One-line buttons are capsules (radius = half of 50 pt); a label that wraps at the
     /// largest text sizes keeps rounded corners instead of turning into an oval.
     static var buttonShape: RoundedRectangle { RoundedRectangle(cornerRadius: 25, style: .continuous) }
-    static let background = Color(uiColor: .systemGroupedBackground)
-    static let card = Color(uiColor: .secondarySystemGroupedBackground)
+    /// The pages' ground: the system's grouped background, in dark mode a calm near-black instead of black (E30-148, draft
+    /// „Licht aus den Fotos“), a little lighter in a sheet. Increase Contrast keeps the system's black.
+    static let background = Color(uiColor: ground)
+    static let ground = night(ThemeColors.groundDark, inSheet: ThemeColors.sheetDark, else: .systemGroupedBackground)
+    /// The cards on it: in dark mode 8 % white over the ground, with a fine edge of light (`CardEdge`).
+    static let card = Color(uiColor: night(ThemeColors.cardDark, inSheet: ThemeColors.sheetCardDark, else: .secondarySystemGroupedBackground))
+
+    /// `ground` in dark mode (`inSheet` on a sheet), the system's colour in light mode and with Increase Contrast.
+    private static func night(_ ground: SRGB, inSheet: SRGB, else system: UIColor) -> UIColor {
+        UIColor { traits in
+            guard traits.userInterfaceStyle == .dark, traits.accessibilityContrast != .high else { return system.resolvedColor(with: traits) }
+            return UIColor(traits.userInterfaceLevel == .elevated ? inSheet : ground)
+        }
+    }
     /// Small secondary text (footnote, caption, subheadline) on cards, list rows, the grouped
     /// background and the grey fill chips, as `.foregroundStyle(.noteText)` (review P3-14). The
     /// system `secondaryLabel` is 3.4:1 on white and 3.3:1 on the grouped background in light
     /// mode (WCAG 1.4.3 asks 4.5:1). This is the lightest grey that holds 4.6:1 on all of them,
     /// so it stays clearly lighter than the primary text, as Apple's grey does:
     /// light 5.9:1 on white, 5.3:1 on the grouped background, 5.1:1 on a fill chip on a card,
-    /// 4.6:1 on a fill chip on the grouped background; dark 7.5:1 on cards, 9.2:1 on black,
-    /// 6.1:1 on cards in a sheet, 5.6:1 on a fill chip, 4.7:1 on a fill chip in a sheet;
+    /// 4.6:1 on a fill chip on the grouped background; dark 7.2:1 on cards, 8.6:1 on the ground,
+    /// 6.1:1 on cards in a sheet, 5.5:1 on a fill chip, 4.7:1 on a fill chip in a sheet;
     /// Increase Contrast clearly stronger: light 8.4:1 on white, 5.7:1 at the least (chip on
     /// the grouped background); dark 9.0:1 on cards, 5.2:1 at the least (chip in a sheet).
     /// Not on the photo colour wash: there it falls short, that is `secondaryText`.
@@ -152,7 +176,6 @@ extension ShapeStyle where Self == Color {
 /// White rounded card on the grouped background.
 struct Card<Content: View>: View {
     @ViewBuilder var content: Content
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
@@ -160,12 +183,7 @@ struct Card<Content: View>: View {
             .padding(Theme.Spacing.l)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.card, in: shape)
-            // White on light grey is only 1.1:1; with Increase Contrast the card gets an edge.
-            .overlay {
-                if contrast == .increased {
-                    shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1)
-                }
-            }
+            .overlay { CardEdge(shape: shape) }
     }
 }
 
@@ -222,7 +240,7 @@ struct ProgressRing: View {
     }
 }
 
-/// Full-width primary action: a solid accent capsule (`Theme.buttonShape`), Apple's filled button.
+/// Full-width primary action: a solid capsule (`Theme.buttonShape`) in `Theme.fill`, Apple's filled button.
 ///
 /// Deliberately not Liquid Glass (`glassProminent`, used until 15.11.): glass belongs to the
 /// navigation layer that floats above content (HIG), these buttons sit in the content. And
@@ -248,13 +266,13 @@ private struct PrimaryButtonBody: View {
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             // Disabled: the system's grey fill and secondary text, like a disabled filled button.
-            .foregroundStyle(isEnabled ? Theme.onAccent : Color(uiColor: .secondaryLabel))
+            .foregroundStyle(isEnabled ? Theme.onFill : Color(uiColor: .secondaryLabel))
             .padding(.horizontal, sideBySide ? Theme.Spacing.m : Theme.Spacing.xl)
             .padding(.vertical, 14)
             .frame(maxWidth: .infinity, minHeight: Theme.buttonHeight)
             // Never shorter than its words, however little height is offered (`CardActionButtonStyle`).
             .fixedSize(horizontal: false, vertical: true)
-            .background(isEnabled ? Theme.accent : Color(uiColor: .tertiarySystemFill), in: Theme.buttonShape)
+            .background(isEnabled ? Theme.fill : Color(uiColor: .tertiarySystemFill), in: Theme.buttonShape)
             .contentShape(Theme.buttonShape)
             .opacity(configuration.isPressed ? 0.78 : 1)
             .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
@@ -262,17 +280,17 @@ private struct PrimaryButtonBody: View {
     }
 }
 
-/// The words and symbol of the system's filled button (`.borderedProminent`) on the app's teal: `Theme.onAccent`,
-/// as `PrimaryButtonStyle` has them. The system writes white there, which on the lighter teal of dark mode reads 2.1:1
-/// and with Increase Contrast 1.6:1 (design review A144, D-64: "Fotos ansehen" on the map, "Teilen" of the atlas);
-/// `Theme.onAccent` reads 9 to 13:1. Disabled, the system's own grey words stay. On the button's label, inside the
+/// The words and symbol of the system's filled button (`.borderedProminent`) on `Theme.fill`: `Theme.onFill`, as
+/// `PrimaryButtonStyle` has them. The system writes white there, which on the teal of dark mode read 2.1:1 and with
+/// Increase Contrast 1.6:1 (design review A144, D-64: "Fotos ansehen" on the map, "Teilen" of the atlas), and on the
+/// white of dark mode nothing at all. Disabled, the system's own grey words stay. On the button's label, inside the
 /// button: a style draws its label with its own colour unless the label brings one (`ContrastAndAccessibilitySourceTests`).
-struct OnAccentLabel: ViewModifier {
+struct OnFillLabel: ViewModifier {
     @Environment(\.isEnabled) private var isEnabled
 
     func body(content: Content) -> some View {
         if isEnabled {
-            content.foregroundStyle(Theme.onAccent)
+            content.foregroundStyle(Theme.onFill)
         } else {
             content
         }
@@ -280,8 +298,8 @@ struct OnAccentLabel: ViewModifier {
 }
 
 extension View {
-    /// Text and symbols of a `.borderedProminent` button on the app's teal (`OnAccentLabel`).
-    func onAccentLabel() -> some View { modifier(OnAccentLabel()) }
+    /// Text and symbols of a `.borderedProminent` button (`OnFillLabel`); the button itself takes `.tint(Theme.fill)`.
+    func onFillLabel() -> some View { modifier(OnFillLabel()) }
 }
 
 /// A button's symbol and words; at the accessibility text sizes the symbol stands above the words, so the words have

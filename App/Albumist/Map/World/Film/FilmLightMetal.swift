@@ -6,7 +6,7 @@ import UIKit
 import AlbumistMap
 
 /// 16-byte-aligned uniform block (`10 × SIMD4<Float>` = 160 bytes) shared identically with MSL `Uniforms`.
-struct FilmLightUniforms: Sendable {
+struct FilmLightUniforms: Equatable, Sendable {
     var viewportAndCounts = SIMD4<Float>(1, 1, 0, 0)
     /// x: currentEDRHeadroom (>= 1.0), y: cometTailPoints, z: cometBoost (`0 ... 1`), w: unused.
     var edrAndComet = SIMD4<Float>(1, 0, 0, 0)

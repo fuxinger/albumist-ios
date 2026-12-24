@@ -28,6 +28,20 @@ struct MemoryPressureTests {
         func dropCaches() { indexCache = nil }
     }
 
+    /// A trip film begins with little memory left (24.12.2026): only what lies under it goes, and the report counts no warning.
+    @Test func makingRoomEmptiesOnlyTheNamedCaches() {
+        final class Owner { var emptied = 0 }
+        let pressure = MemoryPressure(), first = Owner(), second = Owner()
+        var third: Owner? = Owner()
+        pressure.register("thumbnails", owner: first) { $0.emptied += 1 }
+        pressure.register("search", owner: second) { $0.emptied += 1 }
+        pressure.register("gone", owner: third!) { $0.emptied += 1 }
+        third = nil
+        #expect(pressure.makeRoom(without: ["thumbnails", "gone", "unknown"]) == ["thumbnails"])
+        #expect(first.emptied == 1 && second.emptied == 0 && pressure.warnings == 0)
+        #expect(pressure.warning() == ["thumbnails", "search"] && pressure.warnings == 1)
+    }
+
     @Test func aWarningEmptiesARegisteredCacheAndLeavesTheStateAlone() {
         let pressure = MemoryPressure()
         let owner = Owner()

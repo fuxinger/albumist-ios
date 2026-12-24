@@ -38,6 +38,7 @@ struct SelfCheckTripView: View {
                 Text("An dieser Reise ist nichts mehr auffällig.").foregroundStyle(.noteText)
             }
         }
+        .onPageGround()
         .navigationTitle(model.userTitles[proposal.id] ?? proposal.title)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) {

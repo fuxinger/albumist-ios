@@ -156,7 +156,15 @@ struct StartTopCards: View {
                     AnalysisFinishedView { showAnalysis = true }
                 }
             }
+            // The last and never beside another one: whether Albumist may remind of trips (A158).
+            TripReminderSlot(isBusy: needsTheUser)
         }
+    }
+
+    /// One of the cards above stands there.
+    private var needsTheUser: Bool {
+        model.interruptedPlan != nil || model.restoredFromBackup != nil || model.homeQuestionStep != nil || model.recheckedSuggestions > 0
+            || model.homeChangeNotice != nil || model.access == .limited || empty != nil || place == .startTop || firstFinishAgain
     }
 
     /// The first 100 % was cut short by a run that replaced "Analyse fertig", and that run is over: it plays once more

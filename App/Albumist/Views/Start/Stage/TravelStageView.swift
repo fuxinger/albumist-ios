@@ -108,6 +108,7 @@ struct TravelStageView: View {
         .accessibilityInputLabels([Text(verbatim: words.name)])
         .accessibilityHint(Text("Öffnet die Reise"))
         .accessibilityIdentifier("startPage.hero.open")
+        .modifier(TripReminderPhotoMenu(hero: hero))
     }
 
     /// The title photo comes to rest first, quickly: the way into the film begins at the photo as it was taken.
@@ -168,18 +169,15 @@ private struct TravelStagePoster<Opening: View>: View {
             TravelStageVeil(stage: stage, flight: flight)
             VStack(alignment: .leading, spacing: 0) {
                 Spacer(minLength: 0)
-                TravelStageWords(hero: hero, words: words, width: width, line: $line, name: $name)
-                    .allowsHitTesting(false)
-                HStack(spacing: 0) {
-                    if plays {
-                        TravelStageButton(title: title, locked: locked, flight: flight, action: onPlay)
-                    } else {
-                        Spacer(minLength: 0)
-                        TravelStageArrow()
-                            .allowsHitTesting(false)
-                    }
+                if plays {
+                    TravelStageWords(hero: hero, words: words, width: width, room: width - 2 * TravelStage.side, line: $line, name: $name)
+                        .allowsHitTesting(false)
+                    TravelStageButton(title: title, locked: locked, flight: flight, action: onPlay)
+                        .padding(.top, 14)
+                } else {
+                    TravelStageArrowRow(hero: hero, words: words, width: width, line: $line, name: $name)
+                        .allowsHitTesting(false)
                 }
-                .padding(.top, 14)
             }
             .padding(.horizontal, TravelStage.side)
             .padding(.bottom, TravelStage.overlap + TravelStage.foot)
@@ -188,6 +186,32 @@ private struct TravelStagePoster<Opening: View>: View {
         }
         .frame(width: width, height: height, alignment: .topLeading)
         .coordinateSpace(.named(TravelStageWords.space))
+    }
+}
+
+/// A trip without a film has no button under its name, so the name itself stands at the photo's foot, on the left, with the arrow beside it, its
+/// middle at the middle of the capitals. Under it was the button's empty place (Fuchs 24.12.2026, Build 119: „Eher links unten“).
+private struct TravelStageArrowRow: View {
+    var hero: TravelHero
+    var words: TripWords
+    var width: Double
+    @Binding var line: CGRect
+    @Binding var name: CGRect
+
+    var body: some View {
+        let arrow = Double(Theme.buttonHeight), room = TravelStage.roomBesideArrow(screen: width, arrow: arrow)
+        let font = UIFont.systemFont(ofSize: TravelStageWords.size(words.name, width: width, room: room).points, weight: .bold)
+        let capitals = font.capHeight
+        HStack(alignment: .lastTextBaseline, spacing: 0) {
+            TravelStageWords(hero: hero, words: words, width: width, room: room, line: $line, name: $name)
+            Spacer(minLength: TravelStage.arrowGap)
+            TravelStageArrow()
+                .alignmentGuide(.lastTextBaseline) { ($0.height + capitals) / 2 }
+                // The arrow stands under the gear.
+                .padding(.trailing, TravelStage.arrowSide - TravelStage.side)
+        }
+        // The arrow keeps its place over the sheet; what the letters need under their line goes lower.
+        .padding(.bottom, -TravelStage.drop(arrow: arrow, capitals: Double(capitals), descender: -Double(font.descender)))
     }
 }
 
@@ -212,12 +236,14 @@ struct TravelStageWords: View {
     var hero: TravelHero
     var words: TripWords
     var width: Double
+    /// How wide the words may be.
+    var room: Double
     @Binding var line: CGRect
     @Binding var name: CGRect
     @ScaledMetric(relativeTo: .headline) private var lineSize: CGFloat = 19
 
     var body: some View {
-        let line = Self.line(hero, words), size = Self.size(words.name, width: width)
+        let line = Self.line(hero, words), size = Self.size(words.name, width: width, room: room)
         VStack(alignment: .leading, spacing: 1) {
             if !line.isEmpty {
                 Text(verbatim: line)
@@ -226,7 +252,7 @@ struct TravelStageWords: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                     .onGeometryChange(for: CGRect.self) {
-                        GeometryCycleWatch.noteTransform("TravelStageWords.line", $0.frame(in: .named(Self.space)))
+                        GeometryCycleWatch.noteTransform("TravelStageWords.line", Self.measured($0.frame(in: .named(Self.space))))
                     } action: {
                         GeometryCycleWatch.note("TravelStageWords.line", $0)
                         self.line = $0
@@ -239,7 +265,7 @@ struct TravelStageWords: View {
                 .minimumScaleFactor(0.6)
                 .fixedSize(horizontal: false, vertical: true)
                 .onGeometryChange(for: CGRect.self) {
-                    GeometryCycleWatch.noteTransform("TravelStageWords.name", $0.frame(in: .named(Self.space)))
+                    GeometryCycleWatch.noteTransform("TravelStageWords.name", Self.measured($0.frame(in: .named(Self.space))))
                 } action: {
                     GeometryCycleWatch.note("TravelStageWords.name", $0)
                     self.name = $0
@@ -248,6 +274,12 @@ struct TravelStageWords: View {
         .foregroundStyle(Color.white)
         .accessibilityHidden(true)
         .onChange(of: line.isEmpty) { _, isEmpty in if isEmpty { self.line = .zero } }
+    }
+
+    /// Without the last digit of a layout pass (`TravelStage.measured`).
+    nonisolated private static func measured(_ frame: CGRect) -> CGRect {
+        CGRect(x: TravelStage.measured(frame.minX), y: TravelStage.measured(frame.minY),
+               width: TravelStage.measured(frame.width), height: TravelStage.measured(frame.height))
     }
 
     /// Over the newest trip "Neueste Reise" and its time; on the day it began years ago that ("Heute vor einem Jahr"); over the film offer
@@ -273,8 +305,8 @@ struct TravelStageWords: View {
     }
 
     /// As large as the name fits on one line, down to `TravelStage.nameSize`; from there on two lines, breaking between its words.
-    static func size(_ name: String, width: Double) -> (points: Double, lines: Int) {
-        let (largest, smallest) = TravelStage.nameSize(screen: width), room = width - 2 * TravelStage.side
+    static func size(_ name: String, width: Double, room: Double) -> (points: Double, lines: Int) {
+        let (largest, smallest) = TravelStage.nameSize(screen: width)
         let font = UIFont.systemFont(ofSize: largest, weight: .bold)
         let wide = Double((name as NSString).size(withAttributes: [.font: font, .kern: -0.02 * largest]).width)
         guard wide > room else { return (largest, 1) }

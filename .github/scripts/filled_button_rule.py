@@ -160,6 +160,13 @@ TAKE_TURNS = {
          [("App/Albumist/Views/EmptyLibraryCard.swift",
            r"samplesPresent: samples\.arePresent,\s*empty: state, trialYear: trialYear\)\s*&& model\.interruptedPlan == nil"),
           ("App/Albumist/Views/OverviewView.swift", r"if let interrupted = model\.interruptedPlan \{\s*InterruptedPlanCard\(")]),
+        ({"TripReminderQuestionView.answers", "EmptyLibraryCard.body", "InterruptedPlanCard.body"},
+         "the question about the reminders of trips (A158) shows only while no other card does (`needsTheUser`), "
+         "and an empty library has no trip to remind of",
+         [("App/Albumist/Views/OverviewView.swift", r"TripReminderSlot\(isBusy: needsTheUser\)"),
+          ("App/Albumist/Views/OverviewView.swift", r"model\.interruptedPlan != nil \|\| model\.restoredFromBackup != nil"),
+          ("App/Albumist/Views/OverviewView.swift", r"model\.access == \.limited \|\| empty != nil"),
+          ("App/Albumist/Model/AppModel+Reminders.swift", r"TripReminderQuestion\.asks\(input\) \? \.question : nil")]),
     ],
 }
 # A `ForEach` whose rows show a filled button once: the view and the property or function the

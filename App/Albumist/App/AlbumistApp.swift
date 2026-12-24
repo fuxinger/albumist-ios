@@ -40,6 +40,7 @@ struct AlbumistApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .modifier(TripReminderKeeper())
                 .environment(model)
                 .environment(purchases)
                 // White clock over the dark room of „Deine Zeitreise“ (A195), until the start page comes out of it.

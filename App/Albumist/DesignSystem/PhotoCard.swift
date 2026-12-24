@@ -68,7 +68,6 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
     var spoken: Text?
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.colorSchemeContrast) private var contrast
     /// The texts of a large card keep this much width beside the action (`ActionBesideText`).
     @ScaledMetric(relativeTo: .title3) private var minimumTextWidth: CGFloat = CardTextMetrics.minimumTextBesideAction
     /// The body's button is held: cover and texts dim, as a plain button's label does.
@@ -175,13 +174,7 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
         .background { cardBody }
         .background(Theme.card, in: shape)
         .clipShape(shape)
-        // White on light grey is only 1.1:1; with Increase Contrast the card gets an edge (as `Card`).
-        .overlay {
-            if contrast == .increased {
-                shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
-        }
+        .overlay { CardEdge(shape: shape) }
         // A long press lifts the card itself in its own shape (the system's has smaller corners).
         .contentShape(.contextMenuPreview, shape)
         .accessibilityElement(children: .contain)

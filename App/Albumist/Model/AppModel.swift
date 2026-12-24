@@ -272,8 +272,9 @@ final class AppModel {
     }
 
     /// The start page goes off screen (another tab, a page on it, another app): "Analyse fertig" was seen, so the page gets its
-    /// room back (E30-134). One not seen yet stays for the next visit.
+    /// room back (E30-134). One not seen yet stays for the next visit. The answer on the question about the reminders goes too (A158).
     func startPageLeft() {
+        TripReminderStore.shared.startPageLeft()
         guard analysisFinished != nil, finishMoment.played else { return }
         analysisFinished = nil
         updateCard()
@@ -694,7 +695,10 @@ final class AppModel {
     /// A constant: views observe its properties, not the model (see `ExecutionProgress`).
     let executionProgress = ExecutionProgress()
     var message: AppMessage?
-    /// Where Siri, Shortcuts or a Spotlight result wants to go; the overview opens it.
+    /// Where a notification, Siri, Shortcuts or a Spotlight result wants to go: what lies over the tabs closes first (`ArrivalGate`), then
+    /// it is the `route`.
+    var arrival: Arrival?
+    /// Where the app goes now; the overview opens it.
     var route: Route?
 
     enum Route: Hashable {
@@ -879,6 +883,8 @@ final class AppModel {
                     Bitte prüfe sie in den Einstellungen.
                     """))
             }
+            // "Nicht an diese Reise erinnern", chosen on a notification while Albumist was closed (A158).
+            await followReminders(store)
             await followTitleLanguage(store)
             await dropOldRootFolderDefault(store)
             decisions = try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) ?? [:]
@@ -929,6 +935,13 @@ final class AppModel {
             step("failed")
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// "Nicht an diese Reise erinnern" on a notification since the last start goes into the stored settings (`remindersRead`).
+    private func followReminders(_ store: AlbumistStore) async {
+        guard remindersRead(),
+              ((try? await store.value(OrganizationSettings.self, forKey: Key.settings, defaults: OrganizationSettings())) ?? nil) != nil else { return }
+        try? await store.setValue(settings, forKey: Key.settings)
     }
 
     /// The album names follow the iPhone's language unless the user picked another one (Z430). Settings stored by an earlier
@@ -1254,10 +1267,14 @@ final class AppModel {
         let privacy = settings.privacy.keepingStricterChoices(of: chosen.privacy)
         let keepsChoice = privacy != settings.privacy
         settings.privacy = privacy
+        // A reminder said no to meanwhile stays away too (A158).
+        let reminders = settings.reminders.keepingQuieterChoices(of: chosen.reminders)
+        let keepsReminders = reminders != settings.reminders
+        settings.reminders = reminders
         decisions = (try? await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions)) ?? decisions
         userTitles = (try? await store.value([AlbumistID: String].self, forKey: Key.titles)) ?? userTitles
         await pipeline?.update(settings: settings)
-        if keepsChoice { saveSettings() }
+        if keepsChoice || keepsReminders { saveSettings() }
         tripCorrections = (try? await pipeline?.tripCorrections()) ?? tripCorrections
         recurringPlaces = (try? await pipeline?.recurringPlaceAnswers()) ?? recurringPlaces
         homeSettings = (try? await pipeline?.homeSettings()) ?? homeSettings
@@ -4037,6 +4054,7 @@ final class AppModel {
         lines.append("place albums towns \(placeAlbums.includesCities), countries \(placeAlbums.includesCountries), levels \(levels)")
         // Where the question after the first analysis stands (A154), no places, no names.
         lines.append(HomeQuestionStore.shared.diagnosticLine)
+        lines.append(reminderReport)
         lines.append("photos \(progress.total), fully sorted \(progress.fully), partly \(progress.partially), unsorted \(progress.unorganized), pending \(progress.pending), ignored \(progress.ignored), excluded \(progress.excluded)")
         // Where the sorted count comes from, per main area (device test 15.11.: 811 sorted before
         // "Analyse neu aufbauen", 141 after it).

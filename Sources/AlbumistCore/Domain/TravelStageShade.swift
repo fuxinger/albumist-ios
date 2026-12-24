@@ -20,6 +20,12 @@ public struct TravelStageShade: Hashable, Sendable {
             points = (0..<columns * rows).map { SIMD3(Double(bytes[$0 * 4]), Double(bytes[$0 * 4 + 1]), Double(bytes[$0 * 4 + 2])) / 255 }
         }
 
+        /// The light the photo throws on the sheet over its foot, in dark mode (`PageLight`, E30-148).
+        public var shine: PageLight? {
+            let bytes = points.flatMap { point in [point.x, point.y, point.z, 1].map { UInt8((min(max($0, 0), 1) * 255).rounded()) } }
+            return PageLight.edge(.bottom, rgba: bytes, width: columns, height: rows)
+        }
+
         /// The points whose middle lies in `area` (shares of the photo's width and height), with their height; the nearest one where
         /// none does.
         func points(in area: Area) -> [(color: SIMD3<Double>, y: Double)] {

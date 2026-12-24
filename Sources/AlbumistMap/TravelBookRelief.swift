@@ -78,6 +78,8 @@ public struct TravelBookRelief: Sendable {
     /// The highest a point of `numbers` can stand.
     public static let most = 128.0
     static let mostTimes = 17.0
+    /// Nearer than over one place (`TravelBookSheet.onePlaceMetres`) flat land does not rise any higher than there.
+    static let nearest = TravelBookSheet.room.width / TravelBookSheet.onePlaceMetres
 
     /// `heights` as the graphics chip reads them between two points too: shares of `most`.
     public var numbers: [UInt16] { heights.map { UInt16(min(max($0 / Float(Self.most), 0), 1) * 65_535) } }
@@ -100,7 +102,7 @@ public struct TravelBookRelief: Sendable {
         let hasSea = sorted.count < all * 97 / 100
         let ground = hasSea ? 0 : sorted[sorted.count / 50], top = sorted[sorted.count * 98 / 100]
         let scale = 1 / sheet.metresPerPoint(z: 0), range = max(Double(top - ground), 1)
-        let times = min(Self.high / range, Self.mostTimes * scale)
+        let times = min(Self.high / range, Self.mostTimes * min(scale, Self.nearest))
         heights = Self.carved(metres.map { max($0 - ground, 0) * Float(times) }, seed: Int((sheet.middleX + sheet.middleY) * 7_919) & 1_023)
         trueShare = min(scale / times, 1)
     }

@@ -9,7 +9,6 @@ import AlbumistEngine
 /// is highlighted edge to edge. The rows of the settings' first section are the same (`LibraryStatusSection`).
 struct RingCardFrame<Content: View>: View {
     @ViewBuilder var content: Content
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
@@ -19,12 +18,7 @@ struct RingCardFrame<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card, in: shape)
         .clipShape(shape)
-        // White on light grey is only 1.1:1; with Increase Contrast the card gets an edge (as `Card`).
-        .overlay {
-            if contrast == .increased {
-                shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1)
-            }
-        }
+        .overlay { CardEdge(shape: shape) }
         .accessibilityElement(children: .contain)
     }
 }
@@ -319,14 +313,15 @@ final class FinishNotificationAsk {
         permission = await Self.currentPermission()
     }
 
-    /// "Bescheid sagen, wenn fertig": iOS asks; allowed, the card promises it.
-    func ask() async {
+    /// "Bescheid sagen, wenn fertig": iOS asks; allowed, the card promises it. Not `forFinish`: asked for the reminders of trips, about
+    /// which this card says nothing (`AppModel.answerReminders`).
+    func ask(forFinish: Bool = true) async {
         guard !asking else { return }
         asking = true
         defer { asking = false }
         let granted = await Self.requestPermission()
         permission = await Self.currentPermission()
-        if granted && permission == .allowed { allowedHere = true }
+        if forFinish && granted && permission == .allowed { allowedHere = true }
     }
 
     nonisolated private static func currentPermission() async -> FinishNotice.Permission {

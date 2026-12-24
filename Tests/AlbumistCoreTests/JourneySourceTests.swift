@@ -54,6 +54,13 @@ struct JourneySourceTests {
         }
     }
 
+    /// A tap on „Analyse fertig“ or a reminder (Z483): the one flight of the first analysis plays on, and the page opens after it; the one
+    /// from the settings goes, as every other full screen does.
+    @Test func whatANotificationOpensWaitsForTheOneFlight() throws {
+        let view = try Self.body(["struct TimeJourneyView", "var body"], in: try Self.code("App/Albumist/Views/Journey/TimeJourneyView.swift"))
+        #expect(view.contains(".closesForArrival(show.occasion == .firstAnalysis ? .stays : .closes) { show.leave() }"))
+    }
+
     /// Its photos come from the covers' store alone, which loads nothing from iCloud and changes nothing; no other way to Photos.
     @Test func itsPhotosComeFromTheIPhone() throws {
         let pictures = try Self.code(Self.pictures), show = try Self.code(Self.show)

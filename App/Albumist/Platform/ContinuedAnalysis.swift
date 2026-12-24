@@ -347,20 +347,21 @@ enum ContinuedAnalysis {
     }
 }
 
-/// Answers taps on Albumist's notifications. Set as the notification center's delegate at
-/// launch (`AlbumistApp.init`), before iOS hands over the tap that opened the app.
+/// Answers taps on Albumist's notifications: "Analyse fertig" and the reminders of trips (`TripReminderNotifications`). Set as the
+/// notification center's delegate at launch (`AlbumistApp.init`), before iOS hands over the tap that opened the app.
 final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, Sendable {
     static let shared = NotificationRouter()
     static let finishedIdentifier = "analysis.finished"
     static let finishedCategory = "analysis.finished"
     static let reviewAction = "analysis.review"
 
-    /// The category with "Vorschläge prüfen"; opens the app (foreground).
+    /// The category with "Vorschläge prüfen", which opens the app (foreground), and the reminders'. All in one call: a second one would
+    /// take the first ones' buttons away.
     static func register() {
         let center = UNUserNotificationCenter.current()
         let review = UNNotificationAction(identifier: reviewAction, title: String(localized: "Vorschläge prüfen"), options: [.foreground])
         let finished = UNNotificationCategory(identifier: finishedCategory, actions: [review], intentIdentifiers: [], options: [])
-        center.setNotificationCategories([finished])
+        center.setNotificationCategories([finished, TripReminderNotifications.notificationCategory])
         center.delegate = shared
     }
 
@@ -368,9 +369,26 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, Send
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
         let category = response.notification.request.content.categoryIdentifier
         let action = response.actionIdentifier
+        if category == TripReminderNotifications.category {
+            guard let target = TripReminderNotifications.target(of: response.notification.request.content) else { return }
+            return await Self.reminderTapped(target, action: action)
+        }
         guard category == Self.finishedCategory,
               action == Self.reviewAction || action == UNNotificationDefaultActionIdentifier else { return }
-        await MainActor.run { AppModel.shared.route = .proposals }
+        await MainActor.run { AppModel.shared.arrival = .page(.proposals) }
+    }
+
+    /// A trip's reminder: a tap opens the trip; "Nicht an diese Reise erinnern" leaves it out without opening Albumist.
+    nonisolated private static func reminderTapped(_ target: TripReminderTarget, action: String) async {
+        switch action {
+        case UNNotificationDefaultActionIdentifier:
+            await MainActor.run { AppModel.shared.arrival = .trip(target) }
+        case TripReminderNotifications.muteAction:
+            await MainActor.run { AppModel.shared.leaveOut(target) }
+            await TripReminderNotifications.remove(of: target.trip)
+        default:
+            break
+        }
     }
 
     /// While Albumist is open nothing is shown (the card says it); `notifyFinished` posts only

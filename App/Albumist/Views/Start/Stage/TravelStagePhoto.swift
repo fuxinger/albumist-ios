@@ -17,8 +17,24 @@ struct TravelStagePhoto: Equatable, @unchecked Sendable {
     let window: CGRect
     /// `picture` so small that it is soft when it is drawn as large: behind the words.
     var soft: CGImage?
+    /// Its light on the head of the sheet over its foot, in dark mode (`PageLight`, E30-148).
+    var shine: CGImage?
 
     static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.picture === b.picture }
+}
+
+/// The faces in the stage's photos, one photo after the other. The page asks anew at every text size, and each question holds its thread: on
+/// Swift's shared ones three of them stopped all of Albumist for good (`OwnQueue`).
+enum TravelStageFaces {
+    private static let looking = OwnQueue(label: "app.albumist.stage.faces")
+
+    /// None for a photo that does not stand upright: they would lie elsewhere. Nil when the caller went away before its turn.
+    static func found(in photo: UIImage) async -> [FilmNormalizedRect]? {
+        await looking.run {
+            guard photo.imageOrientation == .up, let points = photo.cgImage else { return [] }
+            return FilmDepthExtractor.faces(in: points)
+        }
+    }
 }
 
 /// Finds and cuts the stage's photos: the trip's own cover candidates (`AppModel.proposalCoverIDs`), only from the iPhone and only sharp ones
@@ -59,7 +75,7 @@ enum TravelStageLoader {
         let loaded = await CoverLoader.load(CoverLoader.Request(ids: [id], pixels: size.pixels))
         switch loaded.shown {
         case .photo(let image, let focus):
-            guard let made = await cut(image, id: id, focus: focus, size: size) else { return .blurry([]) }
+            guard let made = await cut(image, id: id, focus: focus, size: size) else { return Task.isCancelled ? .silent : .blurry([]) }
             return .photo(made.photo, hidesFace: made.hidesFace)
         case .placeholder(let colors):
             return loaded.counted == nil ? .silent : .blurry(colors)
@@ -110,16 +126,13 @@ enum TravelStageLoader {
     /// Off the main thread: finds the faces, cuts the photo and makes its small pictures.
     @concurrent
     nonisolated private static func cut(_ image: UIImage, id: AssetID, focus: UnitPoint, size: Size) async -> (photo: TravelStagePhoto, hidesFace: Bool)? {
-        guard image.size.width > 0, image.size.height > 0, let points = image.cgImage else { return nil }
-        // The faces of a photo that does not stand upright would lie elsewhere: it keeps the usual part.
-        let faces = image.imageOrientation == .up ? FilmDepthExtractor.analyzeScene(points).faces.map {
-            TravelStageCrop.Face(x: $0.x, y: $0.y, width: $0.width, height: $0.height)
-        } : []
+        guard image.size.width > 0, image.size.height > 0, image.cgImage != nil, let found = await TravelStageFaces.found(in: image) else { return nil }
+        let faces = found.map { TravelStageCrop.Face(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
         let crop = TravelStageCrop(aspect: image.size.width / image.size.height, shape: TravelBookCover.shape, usual: (focus.x, focus.y), faces: faces)
         guard !Task.isCancelled, let picture = await TravelBookCut.made(image, columns: size.columns, focus: UnitPoint(x: crop.x, y: crop.y)),
               let look = look(of: picture, above: size.foot) else { return nil }
         let window = CGRect(x: crop.left, y: crop.top, width: crop.width, height: crop.height)
-        return (TravelStagePhoto(id: id, picture: picture, look: look, whole: image, window: window, soft: soft(picture)),
+        return (TravelStagePhoto(id: id, picture: picture, look: look, whole: image, window: window, soft: soft(picture), shine: look.shine?.image),
                 crop.hidesFace(faces, under: size.words))
     }
 

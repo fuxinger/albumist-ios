@@ -1248,7 +1248,8 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   (Linux)“ in jedem CI-Lauf. Jede andere Datei, eine Datei nur auf einer Seite, eine `.md` unterhalb der obersten
   Ebene, ein gekürzter Baum der API oder eine nicht lesbare Testliste: Der Job läuft. Getestet an den echten Läufen
   von #74 (übersprungen) und #49 (nur `CLAUDE.md` anders, übersprungen) und an abgeleiteten roten Fällen
-  (`test_changes.py`).
+  (`test_changes.py`). Dafür liest der Job jede Testdatei. Sein Checkout hat keine Dateiinhalte, darum holt er sie zuerst
+  zusammen (`GitTree.prefetch`; Befund Z548, 24.12.2026: einzeln geholt brauchte er 130 bis 315 statt 15 Sekunden).
   **Grenzen:** Ein Release-Tag (`release.yml`, `ci_gate.py`, bisher nie benutzt) verlangt den Mac-Job auf genau dem
   Commit: dann CI von Hand auf ihm starten.
   **Was dabei wegfällt** (Zweitprüfung 1.12.2026, an den echten Läufen nachgerechnet): Weil 6 der 12 Merges oben

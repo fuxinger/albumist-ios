@@ -35,6 +35,8 @@
   den Fotos dieses Ortes auf, und er bleibt darüber groß im Bild. Ein Tipp mit zwei Fingern geht einen Schritt zurück. Ohne Internet
   oder mit ausgeschaltetem „Orte online genauer bestimmen“ bleibt die Kugel, so nah wie bisher, und sagt warum. Der Kompass hat eine
   schlanke Nadel mit „N“.
+- 24.12. Bau-Strecke: „What changed“ holt die Testdateien in einem Abruf statt 370 einzeln (Z548); nach einem Doku-Merge auf `main`
+  bremste das jeden Lauf um zwei bis fünf Minuten.
 - 24.12. Ein Wächter meldet nachts neuen unbenutzten Code (A179, `docs/TESTFLIGHT.md`, „Unbenutzter Code“).
 - 23.12. Aufgeräumt (A179, Fuchs: „Passt“ zur Liste): Teile, die nichts mehr benutzte, sind weg, darunter die alte Vorstufe von
   „Reise abspielen“, die alte Länderzählung neben der neuen, Reste im Film und 53 Texte. An der App ändert sich nichts. Die
@@ -890,7 +892,8 @@
   Apples Karte (Z517). Der Selbsttest sagt „Alles in Ordnung“ nur, wenn alle fünf Zeilen ihren Haken haben (Z520), speichert ohne ein
   einziges Foto nichts (Z522) und zeigt auch bei wenigen Fotos eines Tages keine Ausweise (Z518). Ein Titelbild, das kein Kandidat mehr
   ist, bleibt nicht stehen (Z519); steht das Bild der Karte vorn, fehlt das neueste gute Foto nicht mehr unter den vieren, und die Karte
-  zeigt nie einen Beleg (Z524). Ein Vorschlag aus dem frühen Stand, für den du dich entschieden hast, verliert gelöschte Fotos (Z523).
+  zeigt nie einen Beleg (Z524). Ein Vorschlag aus dem frühen Stand, für den du dich entschieden hast, verliert gelöschte Fotos (Z523);
+  Fotos, die du Albumist gerade nur nicht zeigst, behält er.
 - 23.12. Film aus der offenen Karte (Z387, Z489): Hat sich seit dem Öffnen dein Zuhause geändert oder hast du Fotos aus einer Reise
   herausgenommen, rechnet die Karte vor dem Film neu, wie die Startseite. Bisher spielte sie den alten Stand.
 - 23.12. Seite einer Reise, deren Album schon angelegt ist: „„…“ passt nicht“ und „Stattdessen … ergänzen“ standen dort für immer

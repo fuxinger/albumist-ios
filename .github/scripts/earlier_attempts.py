@@ -14,8 +14,8 @@ that was stopped did not pass). A job that never ran a step (no runner) counts a
   python3 .github/scripts/earlier_attempts.py --attempt 2 --job "Core and app tests hard (macOS)" jobs-1.json
 
 Also ui.yml's verdict (since 27.11.), for its job "Core and app tests hard (macOS)" and, since A176
-(22.12.2026), its job "Core tests (Linux)" with the hard time limits: a red app or core test there is
-never re-run to green either.
+(22.12.2026), its job "Core tests (Linux)" with the hard time limits, whose parts count under its name
+(core_parts.py): a red app or core test there is never re-run to green either.
 
 Each file is the answer of GET /repos/{repo}/actions/runs/{run_id}/attempts/{n}/jobs for one
 earlier attempt, in order (testflight.yml fetches them with curl). Prints a warning for each
@@ -32,8 +32,13 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 
+# The core tests on Linux in ci.yml and ui.yml: this job says in its first step whether all of its parts are green, the parts
+# run the tests (since 23.12.2026, core_parts.py; before, this job ran them itself).
+CORE_LINUX = "Core tests (Linux)"
+CORE_LINUX_SUM = "Every part of the core tests green"
 MACHINERY_STEPS = {
     "Set up job", "Initialize containers", "Stop containers", "Complete job",
     "Install SQLite headers", "Install XcodeGen",
@@ -71,6 +76,9 @@ MACHINERY_STEPS = {
     "Core tests of this app again right before the upload",
     # ui-stress.yml, the same for the stress pass (decision 20.11.2026, 17:20).
     "Key of this pass and whether it runs", "Stress pass green for this app and test code",
+    # ci.yml and ui.yml, job core-linux: decides from the results of its parts alone. Which test, build or download of a part
+    # was red stands in the part's own job, which every reader of the core tests reads too (of_core_linux).
+    CORE_LINUX_SUM,
     # ui.yml: the build products without tests (a build or artifact problem, not a test), and
     # a group whose every pass failed on the simulator or XCTest alone (ui_tests.py exit 75):
     # there is no test result, so a re-run hides none.
@@ -100,6 +108,12 @@ MACHINERY_STEPS = {
 MACHINERY_PREFIXES = ("Upload ", "Download ", "Post ", "Run actions/checkout@")
 NOT_PASSED = ("failure", "timed_out", "cancelled")
 PASSED_STEP = ("success", "skipped", "neutral")
+CORE_LINUX_PART = re.compile(r"Core tests, .+ \(Linux\)")
+
+
+def of_core_linux(name: str | None) -> bool:
+    """Whether a job or check of this name can hold a red core test: the job itself or one of its parts."""
+    return name == CORE_LINUX or bool(CORE_LINUX_PART.fullmatch(name or ""))
 
 
 def is_machinery(step: str) -> bool:
@@ -122,6 +136,12 @@ def failed_steps(job: dict) -> list[str]:
     ran are "skipped" or not listed, and a job that never started has no steps (CI 43763857204)."""
     return [s.get("name", "?") for s in job.get("steps") or []
             if s.get("conclusion") not in PASSED_STEP and (s.get("conclusion") or s.get("started_at"))]
+
+
+def only_sum(job: dict) -> bool:
+    """Whether the job is "Core tests (Linux)" of any flow whose one red step says that not every part is green: it judges, and
+    the parts beside it say why. A run from before the parts has the tests in that job, a red step of its own: not this."""
+    return (job.get("name") or "").rpartition(" / ")[2] == CORE_LINUX and failed_steps(job) == [CORE_LINUX_SUM]
 
 
 def red_steps(job: dict) -> list[str]:
@@ -232,7 +252,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("answers", nargs="*", help="jobs of attempts 1 to N-1, in order")
     # ui.yml's verdict (27.11.): only its macOS core and app tests; the UI groups have their own
     # record by fingerprint (ui_evidence.py), where a red result never counts.
-    parser.add_argument("--job", action="append", default=[], help="only the jobs of this name (repeatable)")
+    parser.add_argument("--job", action="append", default=[], help="only the jobs of this name (repeatable); of the core tests on Linux their parts too")
     args = parser.parse_args(argv)
     if len(args.answers) != args.attempt - 1:
         print(f"::error title=Earlier attempts::expected the jobs of {args.attempt - 1} earlier attempt(s), "
@@ -250,7 +270,8 @@ def main(argv: list[str] | None = None) -> int:
             if why:
                 raise ValueError(why)
             if args.job:
-                answer = dict(answer, jobs=[j for j in answer["jobs"] if j.get("name") in args.job])
+                answer = dict(answer, jobs=[j for j in answer["jobs"] if j.get("name") in args.job
+                                            or CORE_LINUX in args.job and of_core_linux(j.get("name"))])
             attempts.append((number, answer))
         except (OSError, ValueError, TypeError) as error:
             print(command("error", "Earlier attempts", f"the jobs of attempt {number} are not readable ({error}); "

@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 24.12. „Nochmal“ am Ende eines Reise-Films spielt wieder alles, mit dem ganzen Album (E30-147, Fuchs: „Wie spiele ich nochmal das
+  volle Reise Video“). Bisher kam ab dem zweiten Mal immer die kurze Fassung. „Film abspielen“ beginnt bei einer schon gesehenen
+  Reise weiter kurz.
 - 23.12. Die große Reisekarte ist ruhiger (A202, E30-137, Fuchs: „Aktuell kämpfen zwei massive reinweiße Pillen … auf demselben
   Foto um Aufmerksamkeit“): Eine Reise ohne Film hat keinen Knopf „Reise ansehen“ mehr, das ganze Foto öffnet sie, und ein kleiner
   Pfeil aus Glas zeigt es. „Film abspielen“ bleibt. „Neueste Reise“ steht ohne weiße Fläche in der kleinen Zeile über dem Ort,

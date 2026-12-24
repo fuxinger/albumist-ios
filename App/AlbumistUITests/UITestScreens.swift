@@ -68,6 +68,20 @@ enum UITestScreens {
 
     // MARK: Tabs
 
+    /// Back by the bar's first button, never by the start page's gear, which is the first one at
+    /// its root. Right after a launch the app can stand still for longer than a test waits for
+    /// that page's title: the tap then opened the settings over everything, and test1c went on
+    /// tapping in them (full run 51544517030, 24.12.2026).
+    static func back(_ app: XCUIApplication) {
+        let first = app.navigationBars.firstMatch.buttons.element(boundBy: 0)
+        guard first.exists else { return }
+        if (try? first.snapshot())?.identifier == "overview.settings" {
+            print("UI_FACT back: no back button, the start page is showing")
+            return
+        }
+        first.tap()
+    }
+
     /// A tab bar button by its name ("Reisen", "Unsortiert", "Alben"; the search tab is
     /// `Search.button`): the one every UI test class uses (review S7 of H14; the photo grid's
     /// and the show's tests keep their own copies for now, neither searches). While a search

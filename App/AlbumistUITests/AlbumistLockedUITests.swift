@@ -118,8 +118,7 @@ final class AlbumistLockedUITests: XCTestCase {
     }
 
     private func back() {
-        let bar = app.navigationBars.firstMatch
-        if bar.buttons.firstMatch.exists { bar.buttons.element(boundBy: 0).tap() }
+        UITestScreens.back(app)
     }
 
     /// CI runs groups of UI tests on separate simulators: when this test runs without the flow

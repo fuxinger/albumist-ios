@@ -22,7 +22,20 @@ extension UITestScreens {
         /// went through (`EmptyLibraryState.evaluate`). The Pause button first: one query while
         /// the analysis runs; the card only when there is no line.
         static func isIdle(_ app: XCUIApplication) -> Bool {
-            !app.buttons["Pause"].exists && (line(app).exists || emptyLibraryCard(app).exists)
+            guard !app.buttons["Pause"].exists else { return false }
+            return line(app).exists || emptyLibraryCard(app).exists || (readsSettings && restsInSettings(app))
+        }
+
+        /// The Release build draws no marker (`UITestSupport.isRunning` is false there), so its one test (`ReleaseSmokeUITests`)
+        /// reads the line where a user does, in the settings. Without this it waited 20 minutes beside a finished analysis
+        /// (night run 51698181425, 25.12.2026, Z581).
+        static let readsSettings = ProcessInfo.processInfo.environment["ALBUMIST_RELEASE_SMOKE"] == "1"
+
+        /// Whether the settings show the analysis' line; they are opened for it and closed again.
+        private static func restsInSettings(_ app: XCUIApplication) -> Bool {
+            guard openSettings(app) else { return false }
+            defer { closeSheet(app) }
+            return app.buttons["analysis.summary"].waitUntilExists(timeout: 5)
         }
 
         /// The card for an empty library or one with nothing to suggest (`EmptyLibraryCard`,
@@ -40,7 +53,7 @@ extension UITestScreens {
         static func openSheet(_ app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
             let done = app.buttons["analysis.summary.done"]
             if done.exists { return true }
-            guard line(app).waitUntilExists(timeout: timeout) else {
+            guard readsSettings || line(app).waitUntilExists(timeout: timeout) else {
                 print("UI_FACT the start page does not show the analysis at rest: no sheet \"Analyse\"")
                 return false
             }
@@ -187,7 +200,10 @@ extension UITestScreens {
         /// many photos could not be read; it is opened and closed again. A line or a sheet that
         /// cannot be read is `readFailed`, never complete (it was, while `try?` gave nil).
         static func counts(_ app: XCUIApplication, wait: TimeInterval = 3) -> Counts? {
-            let row = line(app)
+            // A Release build: the same words in the settings, open until the counts are read (`readsSettings`).
+            if readsSettings { guard openSettings(app) else { return nil } }
+            defer { if readsSettings { closeSheet(app) } }
+            let row = readsSettings ? app.buttons["analysis.summary"] : line(app)
             guard row.waitUntilExists(timeout: wait) else { return nil }
             let read = snapshot(of: row)
             if read.gone { return nil }

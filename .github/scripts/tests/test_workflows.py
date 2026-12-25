@@ -1915,6 +1915,16 @@ class ReleaseSmokeTests(unittest.TestCase):
         self.assertIn("func test1_ReleaseBuildOnboardsAnalysesAndApplies()", swift)
         # No test switch of the app: a Release build ignores them, and the test must not lean on one.
         self.assertNotIn('"-AlbumistUITest', swift)
+        # Nor on what only UI runs draw (Z581, night run 51698181425): the marker of the analysis at rest is not in a
+        # Release build, so there the test reads the line in the settings.
+        views = read(os.path.join(ROOT, "App", "Albumist", "Views", "LibraryStatusSection.swift"))
+        marker = views[views.index("struct AnalysisAtRestMarker"):]
+        self.assertIn("if UITestSupport.isRunning", marker[:marker.index('"analysis.atRest"')])
+        analysis = read(os.path.join(ROOT, "App", "AlbumistUITests", "UITestScreens+Analysis.swift"))
+        self.assertIn('static let readsSettings = ProcessInfo.processInfo.environment["ALBUMIST_RELEASE_SMOKE"] == "1"', analysis)
+        idle = analysis[analysis.index("static func isIdle("):]
+        self.assertIn("(readsSettings && restsInSettings(app))", idle[:idle.index("\n        }\n")])
+        self.assertIn("UITestScreens.Analysis.counts(app", swift)
         for name in ("ui.yml", "ui-stress.yml", "ci.yml"):
             with self.subTest(workflow=name):
                 self.assertNotIn("ALBUMIST_RELEASE_SMOKE", read(os.path.join(ROOT, ".github", "workflows", name)))

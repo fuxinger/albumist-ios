@@ -85,9 +85,10 @@ struct ScreenImageTests {
 
     /// Tall enough for the longest page at the largest text size (the settings: about 10,800 pt
     /// in Mac proof 7, 12,230 pt in German at XXXL since A102's places settings, run 46956724676
-    /// on 2.12.2026, 14,175 pt in English at XXXL, night run 51261275913 on 23.12.2026, Z454); a page
+    /// on 2.12.2026, 14,175 pt in English at XXXL, night run 51261275913 on 23.12.2026, Z454; 16,368 pt since the look and the
+    /// reminder have their rows, night run 51698181425 on 25.12.2026, Z582); a page
     /// that does not fit fails (`RenderedScreen.overflow`), as it would be checked only in part.
-    static let pageHeight: CGFloat = 16_000
+    static let pageHeight: CGFloat = 20_000
 
     /// Every main screen in one variant: its picture, and the checks on the whole page.
     @Test(arguments: ScreenVariant.forThisRun)

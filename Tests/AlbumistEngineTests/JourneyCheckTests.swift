@@ -33,7 +33,7 @@ struct JourneyCheckTests {
     // MARK: S1, Photos does not answer
 
     /// The whole run stood still, and only quitting Albumist helped.
-    @Test(.timeLimit(.minutes(30))) func aPauseEndsTheQuestionToPhotos() async throws {
+    @Test(.timeLimit(.minutes(10))) func aPauseEndsTheQuestionToPhotos() async throws {
         let world = try World(JourneyLibrary.assets()), news = News(), asked = Asked(), control = AnalysisRunControl()
         let request = Self.silent(news, within: .seconds(3600), asked: asked)
         let run = Task { try await world.pipeline.run(control: control, journey: request) }
@@ -53,7 +53,7 @@ struct JourneyCheckTests {
     }
 
     /// Nobody taps Pause: the search ends by itself, and the analysis goes on to its end.
-    @Test(.timeLimit(.minutes(30))) func withoutAnAnswerTheAnalysisGoesOn() async throws {
+    @Test(.timeLimit(.minutes(10))) func withoutAnAnswerTheAnalysisGoesOn() async throws {
         let world = try World(JourneyLibrary.assets()), news = News(), asked = Asked()
         let report = try await world.pipeline.run(journey: Self.silent(news, within: .milliseconds(30), asked: asked))
         #expect(report.isComplete)
@@ -64,7 +64,7 @@ struct JourneyCheckTests {
     }
 
     /// From the settings there is no run to pause: the show closes when it is told that nothing more comes.
-    @Test(.timeLimit(.minutes(30))) func againWithoutAnAnswerOfPhotos() async throws {
+    @Test(.timeLimit(.minutes(10))) func againWithoutAnAnswerOfPhotos() async throws {
         let world = try World(JourneyLibrary.assets()), news = News(), asked = Asked()
         _ = try await world.pipeline.run()
         await world.pipeline.journeyFromStoredResults(Self.silent(news, within: .milliseconds(30), asked: asked))

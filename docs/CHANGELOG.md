@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 25.12. Erster Start (Z584, Befund der großen Prüfung A219): Auf einem frisch installierten Albumist kam die iOS-Frage nach den Fotos schon
+  auf der Willkommensseite, ohne Tippen und bevor Albumist erklärt, wofür. Der Start las die Albenliste, ohne ein Recht dazu zu haben. Jetzt
+  fasst er Fotos ohne Recht nicht an; die Frage kommt erst nach „Weiter“ auf der Seite „Zugriff auf deine Fotos“.
 - 24.12. Tiefe beim Kippen (A220, E30-155, Fuchs: „Kann man leichten tiefeneffwkr auf der ersten Steite bei den Fotos einbauen?“, dann „So
   bauen“): Das große Foto der Startseite und das vordere Foto in „Deine Zeitreise“ bekommen ein wenig Tiefe, wenn man das iPhone leicht
   kippt; Nahes rückt anders als Fernes. Ist das iPhone still, steht das Foto still. Von selbst Pause auf dem Tisch, beim Gehen und in Bus

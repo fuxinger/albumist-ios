@@ -33,7 +33,7 @@ public struct ManagedAlbumCheck: Sendable {
     }
 
     /// - Parameter access: the photo access now. Only full access is compared: a limited
-    ///   library would look like deleted albums and photos.
+    ///   library would look like deleted albums and photos. Without any, Photos is not touched.
     /// - Throws: when the albums or the records cannot be read or stored. Nothing is recorded
     ///   then, and planning waits (fails closed, audit 2, 1.5).
     public func run(access: LibraryAccess, now: Date = Date()) async throws -> Outcome {
@@ -52,6 +52,11 @@ public struct ManagedAlbumCheck: Sendable {
     /// Nil when the records changed while it ran.
     private func attempt(access: LibraryAccess, now: Date) async throws -> Outcome? {
         let stored = try await store.managedAlbums()
+        // Without photo access the album list is not even asked for: iOS answers the very first read with its own question, on
+        // the welcome page, before Albumist has said what it is for (Z584). Denied, Photos would list nothing anyway.
+        guard access.canRead else {
+            return Outcome(managedAlbums: stored, inventory: CollectionInventory(), foundChanges: false)
+        }
         let listed = try await library.currentInventory()
         // Albums of a create Photos did not answer that may have landed since (L3).
         let late = try await store.lateCreates()

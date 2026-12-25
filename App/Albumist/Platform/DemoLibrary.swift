@@ -192,9 +192,10 @@ struct DemoLibraryCard: View {
                 Button {
                     Task { await demo.seed(then: model) }
                 } label: {
-                    Text("Beispiel-Mediathek anlegen").onAccentLabel()
+                    Text("Beispiel-Mediathek anlegen").onFillLabel()
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Theme.fill)
                 .disabled(!model.access.canRead)
             }
         }

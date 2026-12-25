@@ -22,11 +22,14 @@ APP = "App/Albumist/"
 FILM = APP + "Map/World/Film"
 # Read as they are.
 WHOLE = [APP + "Map/World/FilmTexts.swift", APP + "Map/World/WorldMapDiagnostics.swift", APP + "Resources/Localizable.xcstrings",
+         APP + "DesignSystem/PhotoLight/PhotoLightTexture.swift",
          ".github/film-box/FilmBoxApp.swift", ".github/film-box/FilmBoxBook.swift", ".github/film-box/FilmBoxFilms.swift",
          ".github/film-box/FilmBoxLook.swift", ".github/film-box/FilmBoxRoads.swift",
+         ".github/film-box/FilmBoxStage.swift", ".github/film-box/FilmBoxStageWay.swift",
          ".github/film-box/FilmBoxStandIns.swift"]
-# In the film's folder, but tied to the purchase and the app's screens: only its PIECES.
-LEFT_OUT = ["FilmStart.swift"]
+# In the film's folder, but tied to the purchase and the app's screens: only its PIECES. The sound's listener reads the photo library:
+# a stand-in (a recording has no sound).
+LEFT_OUT = ["FilmStart.swift", "Sound/FilmSoundListener.swift"]
 # (file, the type the piece stands in or None, the first line of each piece)
 PIECES = [
     (FILM + "/FilmStart.swift", None, ["struct FilmRequest: Identifiable {", "struct FreeFilm {", "struct FilmWatching: Hashable {"]),

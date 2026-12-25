@@ -111,6 +111,8 @@ public struct TravelBookPath: Hashable, Sendable {
             view = TravelBookView(distance: distance, tilt: tilt, turn: turn, x: x, z: z, y: y)
         }
 
+        init(_ time: Double, _ view: TravelBookView) { (self.time, self.view) = (time, view) }
+
         fileprivate var numbers: [Double] { [log(view.distance), view.tilt, view.turn, view.x, view.z, view.y] }
     }
 

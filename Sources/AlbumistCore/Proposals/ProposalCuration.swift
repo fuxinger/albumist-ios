@@ -53,7 +53,8 @@ public struct Suggestions: Sendable {
     /// fits one (the user's own "Italien", or one Albumist made before E30-23) keeps its photos
     /// sorted; a photo in no such album does not count for them (`LibraryStatus`), so turning
     /// countries off leaves no photo unsorted for good. Home and countries or towns seen on one
-    /// trip only are not among them (curation rules 1 and 2).
+    /// trip only are not among them (curation rules 1 and 2). Motifs beyond the most that are shown are here too
+    /// (`ProposalEngine.themeProposals`).
     public var withheld: [AlbumProposal] = []
 
     public init(open: [AlbumProposal], dismissed: [AlbumProposal] = [], standIns: [StandIn] = [], homePlaces: Set<AlbumistID> = [],

@@ -122,9 +122,36 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
         }
     }
 
+    /// What an `Event` was.
+    public enum EventKind: String, Codable, Sendable, CaseIterable {
+        case memoryLimit = "memory limit", crash, hang, cpu = "cpu exception", diskWrites = "disk writes", launch = "slow launch", other
+    }
+
+    /// One event iOS told of with what Albumist was doing then (A214, from iOS 27 on: `MetricManager.diagnosticReports`): above all that
+    /// it ended the app over its memory limit. Beside `Diagnostics`, which iOS 26 has too: the numbers of the two are never added up.
+    public struct Event: Codable, Sendable, Equatable {
+        public var date: Date
+        public var kind: EventKind
+        public var build: String?
+        /// `AppStates.known`.
+        public var states: [String]
+
+        public init(date: Date, kind: EventKind, build: String?, states: [String]) {
+            (self.date, self.kind, self.build, self.states) = (date, kind, build, states)
+        }
+
+        /// "film + analysis"
+        fileprivate var doing: String { states.isEmpty ? "state unknown" : states.joined(separator: " + ") }
+    }
+
+    /// How many events are kept.
+    public static let keptEvents = 20
+
     /// Oldest first.
     public private(set) var days: [Day] = []
     public private(set) var diagnostics: [Diagnostics] = []
+    /// nil in a log stored before A214 and until the first event.
+    public private(set) var events: [Event]?
 
     public init() {}
 
@@ -158,6 +185,31 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
         diagnostics.append(report)
         diagnostics.sort { $0.begin < $1.begin }
         diagnostics = Array(diagnostics.suffix(Self.kept))
+    }
+
+    /// An event told twice is kept once.
+    public mutating func add(_ event: Event) {
+        let sorted = ((events ?? []).filter { $0 != event } + [event]).sorted { $0.date < $1.date }
+        var kept = Array(sorted.suffix(Self.keptEvents))
+        // The last time the memory ran out stays, however many hangs come after it.
+        if let limit = sorted.last(where: { $0.kind == .memoryLimit }), !kept.contains(limit) { kept = [limit] + kept.dropFirst() }
+        events = kept
+    }
+
+    /// "metrickit events 3: memory limit 2 (film 1, background + analysis 1), hang 1 (start page 1); last memory limit 2026-12-24 build
+    /// 120, film". `isHeard`: this iOS tells of them (from 27 on); else "none" would say that nothing happened.
+    public func eventLine(isHeard: Bool) -> String {
+        guard let events, let first = events.first else { return "metrickit events \(isHeard ? "none" : "- (from iOS 27 on)")" }
+        let kinds = EventKind.allCases.compactMap { kind -> String? in
+            let those = events.filter { $0.kind == kind }
+            guard !those.isEmpty else { return nil }
+            return "\(kind.rawValue) \(those.count) (\(Self.kinds(those.map(\.doing), unknown: 0)))"
+        }
+        var line = "metrickit events \(events.count) since \(Self.date(first.date)): \(kinds.joined(separator: ", "))"
+        if let last = events.last(where: { $0.kind == .memoryLimit }) {
+            line += "; last memory limit \(Self.date(last.date)) build \(last.build ?? "?"), \(last.doing)"
+        }
+        return line
     }
 
     /// Lines for the diagnostic report, in English like the rest of it.

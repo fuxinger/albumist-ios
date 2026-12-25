@@ -737,7 +737,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Simulator oder XCTest bricht in einem UI-Durchgang ab (genaue Muster `ui_tests.py` `INFRA`, `STRONG_REAL` geht vor), auch ein Absturz von testmanagerd in einem laufenden Test (Entscheidung 18.11.) | einmal, nur die nicht bestandenen Tests, auf gelöschtem Simulator, `FLAKY_RETRY`; stürzt testmanagerd im selben Test wieder ab: rot | Zusammenfassung, Anmerkung | ja („passed on repeat“) |
 | App-Start zu spät: jeder Fehler des Durchgangs ist ein Start-Fehler („Failed to launch“ oder „Timed out while launching“), kein Absturzbericht, der App-Prozess startete 30 s oder später nach der Anfrage (Regel 26.11.). „does not have a process ID“ ist kein Start-Fehler und bleibt rot, außer die nächste Zeile (Z4) greift (Befund Z78, 2.12.2026) | einmal auf frischem Simulator; ist die Wiederholung nicht grün: rot, echter Befund | Zusammenfassung, Anmerkung | ja |
 | XCTest verlor die App, obwohl sie oben war (Z4, 27.11., `lost_while_up`) | einmal; nicht grün: rot | Zusammenfassung, Anmerkung | ja |
-| Testlauf hängt vor dem ersten Test (`test runner hung before the tests`) | einmal; hängt er wieder: rot | Zusammenfassung, Anmerkung | ja |
+| Testlauf hängt vor dem ersten Test (`test runner hung before the tests`): XCTest beendete ihn nach 600 s oder mehr („Test crashed with signal abrt while preparing to run tests“); seit Xcode 27.2 auch, wenn xcodebuild insgesamt 120 s oder mehr lief, mit dem Wortlaut „The test runner crashed while preparing to run tests: AlbumistUITests-Runner at -[XCTWaiter(StallHandling) handleStalledWait:]“ (Z539, Bau-Strang nach E30-63, 24.12.2026, mit Zweitprüfung). Sein eigener Absturzbericht (SIGABRT, `handleStalledWait` im abgestürzten Faden) zählt dann nicht; jeder andere Bericht, ein begonnener Test oder ein anderer Fehler bleibt rot | einmal; hängt er wieder: rot | Zusammenfassung, Anmerkung | ja |
 | Kontrastprüfung hängt zweimal, die drei anderen Prüfarten werden fertig (Koordinator 27.11.) | genau einmal nur die Kontrastprüfung, nachdem die App im Hintergrund war und zurückkam (derselbe Bildschirm), `UI_FLAKY_RETRY` (`AccessibilityUITests.contrastHangRetry`); hängt sie wieder: echter Befund. Wird sie fertig und findet etwas: nie wiederholt | Log, Zusammenfassung | ja, in der Tageskennzahl ausgewiesen |
 | Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
 | Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal); seit 22.12.2026 (Bau-Strang nach E30-63, mit Zweitprüfung): die Zeile der Analyse (seit 23.12.2026 oben in den Einstellungen, E30-134) verschwand genau beim Tipp, weil die Nachprüfung der App begann (Z305: nur wenn sie binnen 3 s nach dem Tipp weg ist, noch ein Tipp, sobald sie wieder da ist), Tipp neben ein Popover ohne Wirkung nach 5 s (Z314: noch einer, nur solange Popover und freie Fläche unverändert dastehen); seit 23.12.2026 (Fragen-Strang nach E30-63, Z492): die Frage „Alles rückgängig machen?“ in Gerätetest 07 kam später als 8 s nach dem Tipp (nur länger gewartet, höchstens 30 s, kein zweiter Tipp) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
@@ -1199,6 +1199,15 @@ So kamen #233 und #242 für Build 117 in einem Zug nach main, und der Build brau
    ist dann gleich dem Baum des geprüften Kopfes.
 4. `ui_evidence.py plan` nennt beide Gruppen „reuse“: Der kleine TestFlight-Lauf übernimmt das Ergebnis.
 
+Seit 24.12.2026, 18:20 deutscher Zeit, ist das der normale Weg zu einem Build für Fuchs (A221): zwei bis drei fertige PRs in einem Zug, und nur der letzte
+geht auf „Ready“. Enthält er die anderen ganz, wird nur er zusammengeführt; die übrigen werden geschlossen, mit dem Beleg, dass ihr Kopf in seinem
+enthalten ist. So kamen #248, #251 und #252 mit #254 in Build 120. Ist „UI verdict (full)“ grün, folgen Zusammenführen und TestFlight-Start in einem
+Zug mit `zug.sh` (Projektlaufwerk, `sortly-review/bau-strecke/tools/`): Es prüft den vollen Kopf-Commit, die fünf Pflichtprüfungen und danach den Baum
+von `main`.
+
+Gemessen an 12 Builds bis 24.12.2026: vom Start des vollen Laufs bis hochgeladen im Median 108 Minuten, 9 von 10 unter 152. GitHubs Mac-Vergabe ist nur
+rund ein Viertel davon. Je Testgruppe kostet allein der Start des Simulators rund 6 Minuten (Läufe 51502963510, 51606529012, 51634982571).
+
 ## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
 
 Gemessen vom 27.11. bis 1.12.2026 (rund 4 Tage, an den echten Läufen; Skript und Zahlen im Pull Request): Der
@@ -1248,7 +1257,8 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   (Linux)“ in jedem CI-Lauf. Jede andere Datei, eine Datei nur auf einer Seite, eine `.md` unterhalb der obersten
   Ebene, ein gekürzter Baum der API oder eine nicht lesbare Testliste: Der Job läuft. Getestet an den echten Läufen
   von #74 (übersprungen) und #49 (nur `CLAUDE.md` anders, übersprungen) und an abgeleiteten roten Fällen
-  (`test_changes.py`).
+  (`test_changes.py`). Dafür liest der Job jede Testdatei. Sein Checkout hat keine Dateiinhalte, darum holt er sie zuerst
+  zusammen (`GitTree.prefetch`; Befund Z548, 24.12.2026: einzeln geholt brauchte er 130 bis 315 statt 15 Sekunden).
   **Grenzen:** Ein Release-Tag (`release.yml`, `ci_gate.py`, bisher nie benutzt) verlangt den Mac-Job auf genau dem
   Commit: dann CI von Hand auf ihm starten.
   **Was dabei wegfällt** (Zweitprüfung 1.12.2026, an den echten Läufen nachgerechnet): Weil 6 der 12 Merges oben
@@ -1845,6 +1855,32 @@ Jobs davor brauchen sie nicht.
   immer an (mit Hinweis auf GitHub Free), außer die Repository-Variable `UPLOAD_PRIVATE_PLAN_OK`
   steht auf `true`; die setzt der Eigentümer erst, wenn sein Tarif Umgebungen in privaten
   Repositorys hat. Dann gelten dieselben Prüfungen wie im öffentlichen Repository.
+
+## Probe: Signieren und Hochladen ohne Mac (A221 b, E30-156, Fuchs 24.12.2026: „Ja, testen“)
+
+Eine einzelne Probe, kein Weg zum Ausliefern und kein Tor: Nimmt Apple einen Build an, den ein Mac nur gebaut und Linux
+signiert und hochgeladen hat? `testflight.yml` ist davon unberührt. Alles startet nur von Hand.
+
+1. **Bauen:** „Mac proof“ (`mac-proof.yml`) auf `main`, `mode: archive`, `commit:` der Commit des neuesten Builds (Tag `build-<n>`). Der Mac
+   archiviert mit denselben Schaltern wie `testflight.yml`, ohne Team, Commit und Nummer, und druckt die Prüfsumme (`HANDOVER`).
+2. **Hochladen:** „Linux upload (probe)“ (`linux-upload.yml`), nur auf `main`, in der Umgebung `testflight-upload`:
+
+| `step` | Was passiert |
+|---|---|
+| `check` | liest nur: Zertifikate, neuester Build und seine Rechte, ist `DISTRIBUTION_KEY` da; dazu jede Probe, die schon bei Apple ist, mit Empfängerkreis und Vergleich, und was aus den letzten fünf Uploads wurde, mit Apples Grund (ein abgelehnter Build taucht sonst nirgends auf) |
+| `certificate` | ein Verteilungszertifikat für unseren eigenen Schlüssel und ein Profil dazu; was da ist, wird genommen, nie widerrufen. Liegt ein anderer Schlüssel als beim ersten Mal da, stoppt es, statt ein zweites anzulegen |
+| `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach und vergleicht mit dem, was Apple im neuesten Build aus Xcode gelesen hat: Rechte, Mindest-iOS, SDK, Symbole; dazu das festgelegte Xcode. Lädt nichts hoch |
+| `upload` | dasselbe, lädt danach hoch, wartet auf Apples Urteil und vergleicht, was Apple in beiden Builds liest |
+
+- **Nummer:** `<neuester Build>.<n>`, zum Beispiel `120.1`. Ein echter Build hat immer eine ganze Zahl; die Probe stößt mit keinem
+  zusammen und ist älter als der nächste. Ist ein neuerer Build da oder unterwegs oder läuft gerade ein TestFlight-Lauf, stoppt die
+  Probe. Es gibt nur eine: Hat Apple eine angenommen, lädt `upload` keine zweite hoch.
+- **Herkunft:** Das Archiv muss aus einem grünen Lauf von `mac-proof.yml` auf `main` kommen und den Commit des Tags `build-<n>` haben.
+- **Schlüssel:** `DISTRIBUTION_KEY` (RSA, 2048 Bit, PEM) legt Fuchs selbst in der Umgebung ab. Apple bekommt nur die Signieranfrage.
+  Eine signierte App nennt sein Team; sie wird darum nie als Artefakt abgelegt, und im öffentlichen Log stehen weder Team noch Name.
+- **Antwort unklar:** Ein Schreibbefehl an Apple wird nie wiederholt. Bleibt das Ergebnis offen, ist der Lauf rot; `check` holt den
+  Vergleich nach, sobald Apple den Build fertig hat. Ist er nicht nur für interne Tester, wird `check` rot, und der Build muss auf
+  Fuchs' Wort in App Store Connect ablaufen.
 
 ## Zwei Tore: täglicher Build und Build für Tester (Entscheidung Fuchs 18.11.2026, Nr. 10)
 

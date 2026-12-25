@@ -68,29 +68,4 @@ public struct PassportGlobe: Sendable {
             line.map(point).split { !$0.isInFront }.filter { $0.count > 1 }.map { $0.map(\.point) }
         }
     }
-
-    /// The shortest way over the earth between two places, as far as it lies in front.
-    public func arc(from start: GeoCoordinate, to end: GeoCoordinate) -> [NaturalEarthProjection.Point] {
-        let a = Self.vector(start), b = Self.vector(end), angle = acos(min(1, max(-1, (a * b).sum())))
-        // The same place, or its opposite on the earth: no one shortest way.
-        guard angle > 1e-6, angle < .pi - 1e-3 else { return [] }
-        let steps = max(2, Int((angle * 180 / .pi / 4).rounded(.up)))
-        let line = (0...steps).map { step -> (point: NaturalEarthProjection.Point, isInFront: Bool) in
-            let part = Double(step) / Double(steps), first = sin((1 - part) * angle) / sin(angle), second = sin(part * angle) / sin(angle)
-            return point(Self.place(first * a + second * b))
-        }
-        let front = line.split { !$0.isInFront }.max { $0.count < $1.count } ?? []
-        return front.count > 1 ? front.map(\.point) : []
-    }
-
-    /// The first of these points that stand clear of each other and of `other`: small photos on the globe never cover one another.
-    public static func apart(_ points: [(id: String, point: NaturalEarthProjection.Point)], from other: NaturalEarthProjection.Point?, by gap: Double,
-                             atMost count: Int, where fits: (NaturalEarthProjection.Point) -> Bool) -> [String] {
-        var kept: [(id: String, point: NaturalEarthProjection.Point)] = []
-        for next in points where kept.count < count && fits(next.point) {
-            if let other, hypot(next.point.x - other.x, next.point.y - other.y) < gap * 0.7 { continue }
-            if kept.allSatisfy({ hypot($0.point.x - next.point.x, $0.point.y - next.point.y) >= gap }) { kept.append(next) }
-        }
-        return kept.map(\.id)
-    }
 }

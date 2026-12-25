@@ -148,6 +148,12 @@ final class StartTravel {
         return map.freeFilm(trip)
     }
 
+    /// The trips that play as a film, worked out for `key`; nil until then.
+    func films(for key: Key) -> Set<AlbumistID>? {
+        guard loadedFor == key, let facts else { return nil }
+        return Set(facts.filter { $0.value.playsAsFilm }.keys)
+    }
+
     /// The trip plays as a film.
     func plays(_ id: AlbumistID) -> Bool { facts?[id]?.playsAsFilm ?? false }
 }
@@ -176,11 +182,14 @@ struct StartFilm: View {
             }
         }
         .task(id: isAllowed) { if !isAllowed { onClose() } }
+        .closesForArrival(close: onClose)
         .filmGate(films) { request = $0 }
     }
 
     private func playAgain() {
-        guard let id = request.tripID, let next = again(id) else { return onClose() }
+        guard let id = request.tripID, var next = again(id) else { return onClose() }
+        // It still ends on the start page's stage if it began there (A204).
+        next.stage = request.stage
         films.start(next, purchases: purchases) { request = $0 }
     }
 }

@@ -21,7 +21,8 @@ final class TravelBookCanvas: UIView {
         let layer = metal
         layer.device = MTLCreateSystemDefaultDevice()
         layer.pixelFormat = .bgra8Unorm
-        layer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
+        // The screen's own colours, as the shader writes them (`TravelBookShader`): the start page's photo keeps them on the cover.
+        layer.colorspace = CGColorSpace(name: CGColorSpace.displayP3)
         layer.framebufferOnly = true
         layer.isOpaque = false
         layer.maximumDrawableCount = 3
@@ -34,6 +35,9 @@ final class TravelBookCanvas: UIView {
         super.layoutSubviews()
         resize()
     }
+
+    /// Points of the picture for a point of the screen, before any picture was too slow.
+    var sharpest: Double { min(traitCollection.displayScale, sharpness) }
 
     private func resize() {
         let scale = min(traitCollection.displayScale, sharpness)

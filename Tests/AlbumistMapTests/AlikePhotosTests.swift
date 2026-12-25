@@ -181,7 +181,7 @@ struct AlikePhotosTests {
 
     /// Z537: whatever Vision holds up, the search itself or being told to stop. Not how long it took (a busy machine wakes a test late),
     /// but that the tap went on although nothing ever came back.
-    @Test("The tap goes on at the limit although the search never comes back and stopping it takes long", .timeLimit(.minutes(5)))
+    @Test("The tap goes on at the limit although the search never comes back and stopping it takes long", .timeLimit(.minutes(10)))
     func stuck() async {
         let (never, release) = AsyncStream.makeStream(of: Void.self)
         let stopping = DispatchSemaphore(value: 0), stoppedLong = Mutex(false)
@@ -189,8 +189,9 @@ struct AlikePhotosTests {
             await withTaskCancellationHandler {
                 await Task.detached { for await _ in never {} }.value
             } onCancel: {
-                // Held until the tap has gone on (below); if the tap waited for this, nobody would let go.
-                if stopping.wait(timeout: .now() + 120) == .timedOut { stoppedLong.withLock { $0 = true } }
+                // Held until the tap has gone on (below); if the tap waited for this, nobody would let go. Five minutes, because the test
+                // itself waits for a thread of the pool beside the whole suite, half a minute and more.
+                if stopping.wait(timeout: .now() + 300) == .timedOut { stoppedLong.withLock { $0 = true } }
             }
             return AlikePhotos.Found()
         }
@@ -201,24 +202,35 @@ struct AlikePhotosTests {
         release.finish()
     }
 
+    /// Set once, by any thread; its lock is one Thread Sanitizer knows.
+    private final class Flag: @unchecked Sendable {
+        private let lock = NSLock()
+        private var value = false
+
+        var isSet: Bool { lock.withLock { value } }
+        func set() { lock.withLock { value = true } }
+    }
+
     /// Z537: as Vision does while it loads for the first time. The threads are held until the tap has gone on; if it needed one of them,
     /// nobody would let go before the time runs out.
     @Test("The tap goes on at the limit although every thread of Swift's shared pool is held", .timeLimit(.minutes(5))) @MainActor
     func poolHeld() async {
-        let goesOn = Mutex(false), poolIsFree = Mutex(false)
+        // `Flag`, not `Mutex`: Thread Sanitizer cannot see the lock of Swift's own library on Linux and took the two threads that
+        // hold it one after the other for a data race (night run 51699489425, Z583).
+        let goesOn = Flag(), poolIsFree = Flag()
         for priority in [TaskPriority.userInitiated, .medium] {
             for _ in 0..<(ProcessInfo.processInfo.activeProcessorCount * 2) {
                 Task.detached(priority: priority) {
                     // Not asleep: Linux gives the pool another thread for one that sleeps.
                     let end = ContinuousClock.now + .seconds(20)
-                    while !goesOn.withLock({ $0 }), ContinuousClock.now < end {}
+                    while !goesOn.isSet, ContinuousClock.now < end {}
                 }
             }
-            Task.detached(priority: priority) { poolIsFree.withLock { $0 = true } }
+            Task.detached(priority: priority) { poolIsFree.set() }
         }
         let found = await AlikePhotos.inTime(.milliseconds(50)) { AlikePhotos.Found() }
-        #expect(!poolIsFree.withLock { $0 }, "the tap went on only when the pool had a thread again")
-        goesOn.withLock { $0 = true }
+        #expect(!poolIsFree.isSet, "the tap went on only when the pool had a thread again")
+        goesOn.set()
         #expect(found.isLate)
     }
 

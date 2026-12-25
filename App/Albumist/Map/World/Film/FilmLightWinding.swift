@@ -3,7 +3,7 @@ import simd
 import UIKit
 
 /// 16-byte-aligned vertex (`5 × SIMD4<Float>` = 80 bytes) shared identically with MSL `VertexIn`.
-struct FilmLightVertex: Sendable {
+struct FilmLightVertex: Equatable, Sendable {
     var posAndLocal: SIMD4<Float>
     var primaryColor: SIMD4<Float>
     var secondaryColor: SIMD4<Float>

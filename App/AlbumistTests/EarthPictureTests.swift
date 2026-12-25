@@ -179,6 +179,45 @@ struct EarthPictureTests {
         #expect(model.colours.codes == all, "after the story other countries have their colour than before")
     }
 
+    /// The small earth of the start page's tile (A197): the visited countries are coloured, the others are not, nothing stands around it, and
+    /// the pictures it is drawn with are much smaller than the globe's.
+    @Test func theTilesEarthIsDrawnOnce() async throws {
+        let umbria = GeoCoordinate(latitude: 43.0, longitude: 12.5), poland = GeoCoordinate(latitude: 52.0, longitude: 19.4)
+        for (isDark, highContrast) in [(false, false), (true, false), (false, true), (true, true)] {
+            let order = EarthStill.Order(middle: GeoCoordinate(latitude: 46, longitude: 8), countries: ["FR", "IT"], isDark: isDark,
+                                         highContrast: highContrast, radius: 64, scale: 3)
+            let drawn = try await EarthStill.drawn(order).get(), name = "tile-\(isDark ? "dark" : "light")\(highContrast ? "-contrast" : "")"
+            print("EARTH_FACT \(name) \(drawn.milliseconds) ms, \(drawn.megabytes) MB")
+            AtlasRenderingTests.emit("earth-\(name)", UIImage(cgImage: drawn.image).jpegData(compressionQuality: 0.8))
+            let picture = try #require(Picture(drawn.image)), side = 2 * (order.radius + EarthStill.margin)
+            #expect(picture.width == 390 && picture.height == 390 && drawn.megabytes < 40)
+            #expect(picture.bytes[3] == 0, "\(name): something stands around the earth")
+            let earth = EarthView(middle: order.middle, radius: order.radius, centre: EarthView.Point(x: side / 2, y: side / 2))
+            let visited = picture.colour(at: earth.point(of: umbria).point, scale: 3), other = picture.colour(at: earth.point(of: poland).point, scale: 3)
+            let apart = max(abs(visited.x - other.x), abs(visited.y - other.y), abs(visited.z - other.z))
+            print("EARTH_FACT \(name) visited \(visited) other \(other)")
+            #expect(apart > 0.08, "\(name): a visited country looks like the others")
+        }
+    }
+
+    /// The smaller pictures have the colours of the whole ones: a desert is sand and a forest green. Out of the tile the countries were violet for
+    /// half a second until the whole pictures came (Mac run 51514843320).
+    @Test func theSmallerDayHasItsColours() async throws {
+        let box = EarthDevice(device: try #require(MTLCreateSystemDefaultDevice()))
+        let day = try await EarthImages.loaded(box, width: EarthStill.width).get().day
+        #expect(day.width == EarthStill.width && day.mipmapLevelCount > 1)
+        func colour(_ latitude: Double, _ longitude: Double) -> SIMD3<Double> {
+            var bytes = [UInt8](repeating: 0, count: 4)
+            let column = Int((longitude + 180) / 360 * Double(day.width)), row = Int((90 - latitude) / 180 * Double(day.height))
+            day.getBytes(&bytes, bytesPerRow: 4, from: MTLRegionMake2D(column, row, 1, 1), mipmapLevel: 0)
+            return SIMD3(Double(bytes[0]), Double(bytes[1]), Double(bytes[2])) / 255
+        }
+        let sahara = colour(23, 3), amazon = colour(-5, -65)
+        print("EARTH_FACT smaller day: Sahara \(sahara) Amazon \(amazon)")
+        #expect(sahara.x > sahara.y && sahara.y > sahara.z + 0.1, "the desert is not sand: \(sahara)")
+        #expect(amazon.y > amazon.x && amazon.y > amazon.z, "the forest is not green: \(amazon)")
+    }
+
     /// How long one picture takes here; on an iPhone the diagnostics say it.
     @Test func aPictureIsDrawnInTime() async throws {
         let (model, renderer) = try await Self.open()

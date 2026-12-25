@@ -38,6 +38,7 @@ struct SelfCheckTripView: View {
                 Text("An dieser Reise ist nichts mehr auffällig.").foregroundStyle(.noteText)
             }
         }
+        .onPageGround()
         .navigationTitle(model.userTitles[proposal.id] ?? proposal.title)
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -71,7 +72,7 @@ struct SelfCheckPhotosView: View {
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 Text("Das Datum kannst du in der Fotos-App ändern.").font(.subheadline).foregroundStyle(.noteText)
-                SelfCheckPhotos(photos: photos.sorted(), limit: .max)
+                SelfCheckPhotos(photos: photos.sorted(), limit: nil)
             }
             .padding(Theme.Spacing.l)
         }
@@ -117,13 +118,15 @@ private struct SelfCheckSide: View {
 private struct SelfCheckPhotos: View {
     @Environment(AppModel.self) private var model
     var photos: [AssetID]
-    var limit: Int
+    /// At most so many, none of them a sensitive document (`PreviewPicker.evenly`), however few there are (Z518). nil: every one,
+    /// because the user has to see which photos it is about.
+    var limit: Int?
     @State private var viewing: PhotoViewer.Start?
     @Namespace private var zoom
 
     var body: some View {
         let facts = model.factsByID
-        let shown = limit < photos.count ? PreviewPicker.evenly(photos, count: limit, ranks: model.previewRanks) { $0 } : photos
+        let shown = limit.map { PreviewPicker.evenly(photos, count: $0, ranks: model.previewRanks) { $0 } } ?? photos
         LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 4), spacing: 3) {
             ForEach(shown, id: \.self) { id in
                 Button { viewing = PhotoViewer.Start(id: id, ids: photos) } label: {

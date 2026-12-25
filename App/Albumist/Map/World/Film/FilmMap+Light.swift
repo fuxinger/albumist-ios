@@ -316,7 +316,7 @@ extension FilmMap {
     }
 
     /// Where Apple's map has a point of the line, lifted onto its ground.
-    private func lifted(_ coordinate: GeoCoordinate, by lift: FilmLight.Lift) -> CGPoint? {
+    func lifted(_ coordinate: GeoCoordinate, by lift: FilmLight.Lift) -> CGPoint? {
         let point = view.convert(CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude), toPointTo: view)
         guard point.x.isFinite, point.y.isFinite else { return nil }
         return CGPoint(x: Double(point.x) + lift.x, y: Double(point.y) + lift.y)

@@ -118,6 +118,7 @@ struct HomeSettingsView: View {
             placesSection
             homeAlbumSection
         }
+        .onPageGround()
         .navigationTitle("Dein Zuhause")
         .navigationBarTitleDisplayMode(.inline)
         // Only the region is known: its town is asked for now, not with some later run (Z508).
@@ -468,6 +469,7 @@ struct HomePlacePicker: View {
                 if !candidates.isEmpty { Text("Orte aus deinen Fotos") }
             }
         }
+        .onPageGround()
         // The places with most days that are only regions yet: their busiest towns now, the others follow by themselves (Z508).
         .onChange(of: regionsOnly, initial: true) { _, places in model.askForTownsOfThePage(places) }
         .searchable(text: $query, prompt: Text("Ort suchen"))
@@ -547,6 +549,7 @@ struct HomeSinceSheet: View {
                     Text("Vorgeschlagen nach deinen Fotos. Für Fotos von davor bleibt alles wie bisher.")
                 }
             }
+            .onPageGround()
             .navigationTitle("Zuhause festlegen")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -589,6 +592,7 @@ struct FormerHomeEditor: View {
                 Text("Fotos bis zu diesem Tag misst Albumist an diesem Zuhause. Gab es davor noch ein Zuhause, füge es ebenso hinzu.")
             }
         }
+        .onPageGround()
         .navigationTitle("Früheres Zuhause")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -648,6 +652,7 @@ struct PersonalPlaceEditor: View {
                 Text("Aufenthalte dort zählen nicht als Reisen. Der Name ist nur für dich, das Album heißt wie der Ort.")
             }
         }
+        .onPageGround()
         .navigationTitle("Ort hinzufügen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {

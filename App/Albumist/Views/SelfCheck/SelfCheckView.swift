@@ -65,6 +65,7 @@ struct SelfCheckView: View {
                 }
             }
         }
+        .onPageGround()
         .navigationTitle("Selbsttest")
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("selfCheck.page")

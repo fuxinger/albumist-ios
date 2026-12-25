@@ -193,8 +193,8 @@ struct EarthTripSheet: View {
         Button(action: action) {
             name.font(.subheadline.weight(isOn ? .semibold : .regular)).lineLimit(1)
                 .padding(.horizontal, 14).padding(.vertical, 8)
-                .foregroundStyle(isOn ? Theme.onAccent : Color.primary)
-                .background(isOn ? Theme.accent : Color(uiColor: .tertiarySystemFill), in: Capsule())
+                .foregroundStyle(isOn ? Theme.onFill : Color.primary)
+                .background(isOn ? Theme.fill : Color(uiColor: .tertiarySystemFill), in: Capsule())
                 .minimumHitTarget()
         }
         .buttonStyle(.plain)

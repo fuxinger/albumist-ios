@@ -112,13 +112,13 @@ struct VideoViewerSourceTests {
                 "a video plays on in the background")
         #expect(pager.contains(".onReceive(NotificationCenter.default.publisher(for:UIApplication.didEnterBackgroundNotification)){_invideo.pause()}"),
                 "a video plays on in the background where the cover misses the scene's phase")
-        // It stops at once when the photo view closes, by the button, the pull or VoiceOver's
-        // escape: its sound does not run on over the grid while the view slides away (review F,
+        // It stops at once when the photo view closes, by the button, the pull, VoiceOver's
+        // escape or a tap on a notification that leads elsewhere: its sound does not run on over the grid while the view slides away (review F,
         // F15; `closed` lets its player go only after that).
         let closeNow = try #require(AppSource.body(of: "func closeNow(", in: viewer))
         #expect(Self.inOrder(["video.pause()", "dismiss()"], in: closeNow), "\(closeNow)")
         #expect(Self.count(#"(?<![\w.])dismiss\(\)"#, in: viewer) == 1, "a way to close that leaves the video playing")
-        #expect(Self.count(#"(?<!func )closeNow\(\)"#, in: viewer) == 3, "the button, the pull and the escape")
+        #expect(Self.count(#"(?<!func )closeNow\(\)"#, in: viewer) == 4, "the button, the pull, the escape and an arrival (A158, Z483)")
 
         try Self.theVideoModelPlaysAsInPhotos()
         // Its picture: fitted as the still, under no finger, hidden from VoiceOver (the page says it).

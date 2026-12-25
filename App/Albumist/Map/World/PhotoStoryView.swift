@@ -98,6 +98,7 @@ struct PhotoStoryView: View {
         }
         .statusBarHidden()
         .accessibilityAction(.escape) { dismiss() }
+        .closesForArrival()
         .task(id: StoryClock(index: index, voiceOver: voiceOver)) {
             shownSince = .now
             guard PhotoStoryStep.movesOnByItself(reduceMotion: reduceMotion, voiceOver: voiceOver, pages: story.pages.count) else { return }

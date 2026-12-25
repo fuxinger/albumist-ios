@@ -44,11 +44,22 @@ public final class MemoryPressure {
     @discardableResult
     public func warning() -> [String] {
         warnings += 1
+        return empty { _ in true }
+    }
+
+    /// Something large begins while iOS leaves the app little memory (a trip film): these caches are emptied before iOS has to warn, for it
+    /// ends an app that fills its memory too fast. No warning is counted. The names of the emptied ones.
+    @discardableResult
+    public func makeRoom(without caches: Set<String>) -> [String] {
+        empty { caches.contains($0) }
+    }
+
+    private func empty(_ goes: (String) -> Bool) -> [String] {
         var emptied: [String] = []
         var gone: Set<Int> = []
         // Goes through the caches as they were at the warning; one registered meanwhile (by a
         // purge) is kept for the next warning: only the caches whose owner is gone are removed.
-        for cache in caches {
+        for cache in caches where goes(cache.name) {
             if cache.purge() { emptied.append(cache.name) } else { gone.insert(cache.id) }
         }
         caches.removeAll { gone.contains($0.id) }

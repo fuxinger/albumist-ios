@@ -131,13 +131,15 @@ extension AlbumistStore {
             if let choices = PrivacySettings.readable(in: backup.values[index].payload) {
                 var kept = current
                 kept.privacy = current.privacy.keepingStricterChoices(of: choices)
+                kept.reminders = OrganizationSettings.afterUnreadable(backup.values[index].payload).reminders.keepingQuieterChoices(of: current.reminders)
                 merged.values.append(SafetyBackup.Row(key: Self.userSettingsKey, payload: try encoder.encode(kept)))
             }
             return merged
         }
         let privacy = settings.privacy.keepingStricterChoices(of: current.privacy)
-        guard privacy != settings.privacy else { return backup }
-        settings.privacy = privacy
+        let reminders = settings.reminders.keepingQuieterChoices(of: current.reminders)
+        guard privacy != settings.privacy || reminders != settings.reminders else { return backup }
+        (settings.privacy, settings.reminders) = (privacy, reminders)
         merged.values[index].payload = try encoder.encode(settings)
         return merged
     }

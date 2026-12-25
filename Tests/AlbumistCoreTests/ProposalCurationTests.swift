@@ -220,6 +220,23 @@ struct ProposalCurationRuleTests {
         #expect(name([garda, garda, garda]) == "Gardasee")
     }
 
+    /// Two towns of one name are said once, in the trip's name and in its reason (campaign seeds 5894 and 5464: „Victoria, Victoria & …“, Z535).
+    /// Which towns name the trip stays as it was: a third one of another name keeps its place.
+    @Test func townsOfOneNameAreSaidOnce() {
+        let canada = place("CA", "Kanada", "British Columbia", "Victoria"), hongKong = place("HK", "Hongkong", nil, "Victoria")
+        let seattle = place("US", "USA", "Washington", "Seattle"), small = place("US", "USA", "Washington", "Tacoma")
+        func times(_ town: PlaceComponents, _ count: Int) -> [PlaceComponents] { Array(repeating: town, count: count) }
+        let three = times(canada, 4) + times(hongKong, 3) + times(seattle, 2) + times(small, 1)
+        #expect(name(three) == "Victoria & Seattle")
+        #expect(name(times(seattle, 4) + times(canada, 3) + times(hongKong, 3)) == "Seattle & Victoria")
+        let two = times(canada, 3) + times(hongKong, 3)
+        #expect(name(two) == "Victoria")
+        // It is neither town's own name: no place stands for the whole trip.
+        #expect(ProposalEngine.primaryPlaceName(two, kind: .vacation, labels: labels, profile: Self.home).1 == nil)
+        #expect(ProposalEngine.visitedTowns(three, labels: labels) == "Victoria, Seattle und Tacoma")
+        #expect(ProposalEngine.visitedTowns(two, labels: labels) == "Victoria")
+    }
+
     /// Builds facts for a trip at one place, `perDay` photos on each day.
     func trip(_ lib: inout LibraryBuilder, _ coordinate: GeoCoordinate, from: String, to: String, perDay: Int) -> [AssetID] {
         lib.daily(from: from, to: to, at: coordinate, perDay: perDay, hour: 10)

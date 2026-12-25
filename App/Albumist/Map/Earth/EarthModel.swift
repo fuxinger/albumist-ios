@@ -60,6 +60,9 @@ final class EarthModel {
     /// Between two pictures with Reduce Motion.
     private(set) var isFaded = false
 
+    /// On its way out of the start page's tile or back into it (`EarthModel+Way`); nil once the page lies open.
+    var opening: Opening?
+
     struct Shadow: Equatable {
         var x: Double
         var y: Double
@@ -81,8 +84,11 @@ final class EarthModel {
     /// By code: half its width, and how far its land reaches from where its colour starts.
     @ObservationIgnored var halfWidths: [String: Double] = [:]
     @ObservationIgnored var reaches: [String: Double] = [:]
-    @ObservationIgnored private var isOpen = false
+    @ObservationIgnored private(set) var isOpen = false
     @ObservationIgnored var isReady = false
+    @ObservationIgnored var way: Way?
+    /// How far the drawn earth is there, 0…1: told by the renderer.
+    @ObservationIgnored var appear = 0.0
     @ObservationIgnored private var fades = 0
     /// Two fingers hold the earth, and where.
     @ObservationIgnored var grip: EarthGrip?
@@ -115,7 +121,7 @@ final class EarthModel {
 
     // MARK: What the renderer reads
 
-    var view: EarthView { motion.view }
+    var view: EarthView { opening?.step.view ?? motion.view }
     /// The country of the trip in the middle, a little brighter.
     var front: String? { showsPhotos && telling == nil ? trip(current)?.mainCountry : nil }
     var tappedCode: String? {
@@ -151,7 +157,13 @@ final class EarthModel {
             motion.jump(to: motion.frame.opening(over: trips.map(\.place)))
         }
         if telling != nil { return }
-        if bloomed { colours.set(content.coloured(year: year)) } else { bloom() }
+        if bloomed {
+            colours.set(content.coloured(year: year))
+        } else {
+            // On the way out of the tile what was seen before has its colour already.
+            if way != nil { colours.set(content.coloured(year: year).subtracting(new.map(\.visit.code))) }
+            bloom()
+        }
         needsPicture()
     }
 
@@ -183,15 +195,18 @@ final class EarthModel {
 
     func failed(_ message: String) {
         problem = message
+        arrive()
         place()
         EarthDiagnostics.store(problem: message)
     }
 
-    /// Whatever is new since the last visit gets its colour; the first time that is every country.
-    private func bloom() {
-        guard isReady, isOpen, !bloomed, !content.isEmpty, !shapes.isEmpty else { return }
+    private var new: [(visit: EarthStory.Visit, after: Double)] { calm ? [] : content.story.bloom(seen: seen.codes) }
+
+    /// Whatever is new since the last visit gets its colour; the first time that is every country. Never on the way out of the tile.
+    func bloom() {
+        guard isReady, isOpen, !bloomed, !content.isEmpty, !shapes.isEmpty, way == nil else { return }
         bloomed = true
-        let new = calm ? [] : content.story.bloom(seen: seen.codes)
+        let new = self.new
         colours.set(content.coloured(year: year).subtracting(new.map(\.visit.code)))
         for (visit, after) in new { colours.start(visit, whole: reaches[visit.code] ?? 0.3, after: after + 0.25) }
         if new.isEmpty { seen.add(content.story.visits.map(\.code)) }
@@ -204,12 +219,12 @@ final class EarthModel {
     func advance(by seconds: Double) -> Bool {
         for event in show?.advance(by: seconds) ?? [] { tell(event) }
         meetMap()
-        let moves = motion.advance(by: seconds)
+        let moves = motion.advance(by: seconds), isOnWay = goOn(by: seconds)
         let wasRunning = colours.isRunning, runs = colours.advance(by: seconds)
         if wasRunning, !runs, telling == nil { seen.add(content.story.visits.map(\.code)) }
         place()
-        moved(!moves && grip == nil)
-        return moves || runs || show != nil
+        moved(!moves && !isOnWay && grip == nil)
+        return moves || runs || show != nil || isOnWay
     }
 
     /// A picture came `gap` seconds after the one before: the longest wait between globe and map is what a finger feels there, and only an
@@ -259,6 +274,7 @@ final class EarthModel {
     /// What stands over the earth in this picture.
     private func place() {
         let view = motion.view, frame = motion.frame
+        change(\.opening, to: way.map { Opening($0, to: view, appear: appear) })
         change(\.showsAll, to: motion.showsAll)
         change(\.showsPhotos, to: motion.showsPhotos)
         change(\.landing, to: isDrawn() || motion.landing == 0 ? motion.landing : 1)
@@ -278,7 +294,7 @@ final class EarthModel {
         change(\.shadow, to: under > 0 ? Shadow(x: view.centre.x, y: view.centre.y + view.radius * 1.1 - 3, width: view.radius * 1.6, opacity: under) : nil)
     }
 
-    private func change<Value: Equatable>(_ path: ReferenceWritableKeyPath<EarthModel, Value>, to value: Value) {
+    func change<Value: Equatable>(_ path: ReferenceWritableKeyPath<EarthModel, Value>, to value: Value) {
         if self[keyPath: path] != value { self[keyPath: path] = value }
     }
 

@@ -85,7 +85,7 @@ extension AppModel {
             starterSetLimit: page.starterSetLimit,
             nothingMadeYet: history.isEmpty && acceptedProposals.isEmpty, libraryHint: page.libraryHint,
             rebuilding: page.rebuilding, analysing: page.analysing, interruptedPlan: interruptedPlan != nil,
-            tripFacts: page.tripFacts, offering: page.offering, visit: page.visit))
+            tripFacts: page.tripFacts, offering: page.offering, anniversaries: startAnniversaries(on: .now), visit: page.visit))
     }
 }
 

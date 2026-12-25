@@ -23,6 +23,14 @@ public enum TimingLimit {
         environment["ALBUMIST_TIMING"] == "report"
     }
 
+    /// Whether Thread Sanitizer runs these tests (sanitize.yml hands them its options). It slows reads and writes of memory
+    /// far more than plain arithmetic, so a comparison of two ways of doing the same says nothing there; a limit of its own does.
+    public static var isSanitized: Bool { isSanitized(in: ProcessInfo.processInfo.environment) }
+
+    public static func isSanitized(in environment: [String: String]) -> Bool {
+        environment["TSAN_OPTIONS"] != nil
+    }
+
     /// Whether `measured` is under `limit` (or at most `limit` with `orEqual`). In report
     /// mode an exceeded limit prints its TIMING_OVER line and still answers true, so
     /// `#expect(TimingLimit.holds(...))` fails only where the limit is hard.

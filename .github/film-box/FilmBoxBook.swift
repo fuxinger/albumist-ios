@@ -10,14 +10,19 @@ import AlbumistMap
 enum FilmBoxBook {
     static let opening: [Double] = [0.6, 2.6, 4.8, 6.3, 8, 12.4, 16.2, 18.6, 19.6, 21, 22.5, 24, 24.6, 25.2]
 
-    static func run() async throws {
+    /// A window over everything, its view, and the screen's points for each of its own.
+    static func window() throws -> (window: UIWindow, stage: UIView, scale: Double) {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { throw FilmBoxMissing(line: #line) }
         let window = UIWindow(windowScene: scene)
         window.windowLevel = .alert + 1
         window.rootViewController = UIViewController()
         window.makeKeyAndVisible()
         guard let stage = window.rootViewController?.view else { throw FilmBoxMissing(line: #line) }
-        let strip = FilmClockStrip()
+        return (window, stage, Double(scene.screen.scale))
+    }
+
+    static func run() async throws {
+        let (window, stage, scale) = try Self.window(), strip = FilmClockStrip()
         window.addSubview(strip)
 
         let request = FilmProofTests.album()
@@ -25,7 +30,7 @@ enum FilmBoxBook {
         let camera = FilmCamera(center: stops[0], distance: 6_500, pitch: 29.6, heading: 2)
         let film = TravelBookPlayer.Film(stops: stops, line: stops, camera: camera, below: 14, photos: [], title: "Toskana")
 
-        try await single(film, of: request, on: stage, scale: scene.screen.scale, strip: strip)
+        try await single(film, of: request, on: stage, scale: scale, strip: strip)
         try await whole(film, of: request, on: stage, strip: strip)
         window.isHidden = true
     }

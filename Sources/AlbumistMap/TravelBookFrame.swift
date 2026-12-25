@@ -31,6 +31,8 @@ public struct TravelBookValues: Hashable, Sendable {
     /// edge it reaches, and how much its own rim shows.
     public var film: TravelBookMatrix = .identity
     public var rim = SIMD4<Float>()
+    /// The photo on the cover (`TravelBookCover.look`).
+    public var cover = SIMD4<Float>()
 
     public init() {}
 }

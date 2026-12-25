@@ -94,8 +94,7 @@ final class ShowAndHandwritingUITests: XCTestCase {
     }
 
     func back() {
-        let bar = app.navigationBars.firstMatch
-        if bar.buttons.firstMatch.exists { bar.buttons.element(boundBy: 0).tap() }
+        UITestScreens.back(app)
     }
 
     /// The onboarded demo library with nothing running, as each test needs it: the fast start

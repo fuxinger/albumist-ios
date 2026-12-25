@@ -39,7 +39,7 @@ struct UnlockButton: View {
         } label: {
             switch state {
             case .purchasing:
-                ProgressView().tint(prominent ? Theme.onAccent : nil)
+                ProgressView().tint(prominent ? Theme.onFill : nil)
                     .accessibilityLabel(Text("Kauf läuft"))
             case .buy:
                 if let price = purchases.displayPrice {
@@ -47,7 +47,7 @@ struct UnlockButton: View {
                 }
             case .loadingPrice:
                 HStack(spacing: Theme.Spacing.s) {
-                    ProgressView().tint(prominent ? Theme.onAccent : nil)
+                    ProgressView().tint(prominent ? Theme.onFill : nil)
                         .accessibilityHidden(true) // the text beside it says what runs
                     Text("Preis wird geladen …")
                 }

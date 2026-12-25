@@ -86,7 +86,7 @@ enum EarthWords {
 /// The globe's lines in the diagnostic report: how long its pictures took and how much memory, or why it could not be drawn. No place, no
 /// country.
 enum EarthDiagnostics {
-    private static let key = "world.earth.last"
+    private static let key = "world.earth.last", tileKey = "world.earth.tile", turnKey = "world.earth.tileTurn"
     private static let mapKey = "world.earth.map", passageKey = "world.earth.passage"
 
     static func store(loadMilliseconds: Int, megabytes: Int) {
@@ -107,8 +107,25 @@ enum EarthDiagnostics {
         UserDefaults.standard.set("nicht gezeichnet: \(problem.prefix(300))", forKey: key)
     }
 
+    /// The start page's tile (`EarthStill`): how long its one picture took, and the memory of the earth's pictures meanwhile.
+    static func store(tileMilliseconds: Int, megabytes: Int) {
+        UserDefaults.standard.set("gezeichnet in \(tileMilliseconds) ms, kurz \(megabytes) MB Bilder", forKey: tileKey)
+    }
+
+    static func store(tileProblem: String) {
+        UserDefaults.standard.set("nicht gezeichnet: \(tileProblem.prefix(300))", forKey: tileKey)
+    }
+
+    /// The tile's one turn to a new trip (`EarthStill.turn`): how evenly its pictures came.
+    static func store(_ turned: EarthStill.Turned) {
+        UserDefaults.standard.set("\(turned.pictures) Bilder, das längste stand \(turned.longest) ms", forKey: turnKey)
+    }
+
     static func lines() -> [String] {
-        let known = [key, mapKey, passageKey].compactMap { UserDefaults.standard.string(forKey: $0) }
-        return known.isEmpty ? [] : ["Weltkugel: \(known.joined(separator: ", "))"]
+        [("Weltkugel", [key, mapKey, passageKey]), ("Weltkugel auf der Kachel", [tileKey]), ("Letzte Drehung zur neuen Reise", [turnKey])]
+            .compactMap { name, keys in
+                let known = keys.compactMap { UserDefaults.standard.string(forKey: $0) }
+                return known.isEmpty ? nil : "\(name): \(known.joined(separator: ", "))"
+            }
     }
 }

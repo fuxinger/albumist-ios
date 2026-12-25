@@ -68,7 +68,7 @@ extension AppModel {
     /// The one photo of a suggestion where there is room for one (a row of a list): the one its big cover shows
     /// (`CoverChoices`).
     func proposalRowCover(for proposal: AlbumProposal) -> AssetID? {
-        proposalCoverIDs(for: proposal).first.map(CoverLoader.choices.shown(for:)) ?? coverID(for: proposal)
+        CoverLoader.choices.shown(of: proposalCoverIDs(for: proposal)) ?? coverID(for: proposal)
     }
 
     /// The photo each trip shows, by the same rule, for the map's pins and rows: worked out off the main thread.
@@ -77,8 +77,8 @@ extension AppModel {
         await makeDatesAndRanksOffMain()
         let covers = SuggestionCovers(dates: creationDates, ranks: previewRanks, facts: factsByID)
         let trips = proposals.filter { $0.kind == .trip }, removed = removedFromProposals
-        let first = await Task.detached(priority: .userInitiated) { covers.first(of: trips, removed: removed) }.value
-        return first.mapValues(CoverLoader.choices.shown(for:))
+        let candidates = await Task.detached(priority: .userInitiated) { covers.candidates(of: trips, removed: removed) }.value
+        return candidates.compactMapValues(CoverLoader.choices.shown(of:))
     }
 
     /// The photos of `proposal` by day, as Photos shows its days: each photo on the day of the

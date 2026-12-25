@@ -11,6 +11,9 @@ struct BrightPhotoSourceTests {
     static let folder = "App/Albumist/DesignSystem/PhotoLight"
     static let copies = "\(folder)/BrightCopies.swift"
     static let copy = "\(folder)/BrightCopy.swift"
+    static let point = "\(folder)/BrightPoint.swift"
+    /// The same picture, drawn by the graphics chip while the photo answers a tilt (A220).
+    static let texture = "\(folder)/PhotoLightTexture.swift"
 
     static func code(_ path: String) throws -> String { AppSource.code(try AppSource.read(path)) }
 
@@ -20,21 +23,27 @@ struct BrightPhotoSourceTests {
         try AppSource.swiftFiles(under: "App/Albumist").map { ($0, try code($0)) }
     }
 
-    /// One place asks Photos for HDR and one shows it; everything else goes through them.
+    /// One place asks Photos for HDR and one shows it, and one draws what that one shows while the photo is tilted; everything else goes
+    /// through them.
     @Test func oneDoorForBrightPictures() throws {
         for (path, code) in try Self.appCode() {
             for name in ["preferHDR", "targetHDRHeadroom", "isHighDynamicRange"] where code.contains(name) {
-                #expect(path == Self.copies, "\(path): \(name)")
+                #expect(path == Self.copies || (path == Self.texture && name == "isHighDynamicRange"), "\(path): \(name)")
             }
-            #expect(!code.contains("allowedDynamicRange(") || path == Self.copy, "\(path) sets a light of its own")
+            for name in ["preferredDynamicRange", "contentsHeadroom", "toneMapMode"] where code.contains(name) {
+                #expect(path == Self.texture, "\(path): \(name)")
+            }
+            #expect(!code.contains("allowedDynamicRange(") || [Self.copy, Self.point].contains(path), "\(path) sets a light of its own")
+            #expect(!code.contains("exposureAdjust(") || path == Self.point, "\(path) has a colour brighter than white")
         }
     }
 
-    /// The bright picture lies over a thumbnail, a cover, the photo view's still and the lifted photo, nowhere else: the
+    /// The bright picture lies over a thumbnail, a cover, the photo view's still, the lifted photo and the journey's, nowhere else: the
     /// film, the passport's and the share picture draw ordinary ones.
     @Test func brightPicturesOnlyWherePhotosShow() throws {
         let used = Set(try Self.appCode().filter { !$0.path.hasPrefix(Self.folder) && $0.code.contains("BrightCopy(") }.map(\.path))
         #expect(used == ["App/Albumist/Views/AssetThumbnail.swift", "App/Albumist/DesignSystem/CoverPhoto.swift",
+                         "App/Albumist/Views/Start/Stage/TravelStagePhotoView.swift", "App/Albumist/Views/Journey/TimeJourneyView.swift",
                          "App/Albumist/Views/PhotoViewer/ZoomablePhoto.swift", "App/Albumist/Views/Menus/PhotoMenuItems.swift"])
     }
 
@@ -106,7 +115,8 @@ struct BrightPhotoSourceTests {
         for (path, place) in [
             ("App/Albumist/Views/ProposalViews.swift", ".environment(\\.photoPlace, .pageCover)"),
             ("App/Albumist/Map/World/PhotoStoryView.swift", ".environment(\\.photoPlace, .underWords)"),
-            ("App/Albumist/Views/Start/TravelHeroCard.swift", ".environment(\\.photoPlace, .underWords)"),
+            ("App/Albumist/Views/Start/Stage/TravelStagePhotoView.swift", "isWanted: stage.run == nil && !isAway)"),
+            ("App/Albumist/Views/Start/Stage/TravelStagePhotoView.swift", "density: title.closer, place: .underWords,"),
             ("App/Albumist/Map/Earth/EarthCards.swift", ".environment(\\.photoPlace, showsWords ? .underWords : nil)"),
             ("App/Albumist/Views/PhotoGrid/PhotoGrid.swift", ".environment(\\.photoPlace, selecting ? .covered : nil)"),
             ("App/Albumist/Map/World/WorldMapSheet.swift", "photoPlace, offset == shown.count - 1 && ids.count > shown.count ? .covered : nil)"),
@@ -122,10 +132,37 @@ struct BrightPhotoSourceTests {
         #expect(viewer.contains(onlyThePageShown), "the pages beside it hold no second picture as large as the screen")
     }
 
+    /// „Deine Zeitreise“ (A195) runs while the first analysis has the iPhone's hands full: only the front photo of the year that stands
+    /// there, at a size that does not change with every picture; gone at iOS's memory warning; and nothing as large is kept for later.
+    @Test func theJourneyShinesOnePhotoAtATime() throws {
+        let view = try Self.code("App/Albumist/Views/Journey/TimeJourneyView.swift")
+        #expect(view.contains("front: number == 0 ? photo.id : nil, stop: index,") && view.contains("isBright: index == show.shining,"))
+        let light = Self.squeezed(try #require(AppSource.body(of: "private var light: some View", in: view)))
+        #expect(light.contains("size:CGSize(width:card.width,height:card.height),density:closer,place:.journey,isWanted:card.isBright)"))
+        let show = try Self.code("App/Albumist/Model/TimeJourneyShow.swift")
+        #expect(show.contains("var shining: Int? { isShortOfMemory ? nil : moment.clock?.shining }"))
+        #expect(show.contains(", owner: self) { $0.memoryRunsLow() }") && show.contains("func memoryRunsLow() { isShortOfMemory = true }"))
+        #expect(try Self.code(Self.copies).contains("if kind.isKept { kept.setObject("))
+        #expect(PhotoLightTally.Kind.allCases.filter(\.isKept) == [.cover, .thumbnail])
+    }
+
+    /// The head of the journey's line: nothing of it where nothing may be brighter than white.
+    @Test func thePointKeepsToTheRules() throws {
+        let point = try Self.code(Self.point)
+        #expect(point.contains("if !isInverted, PhotoLightNow.shared.light(at: .journey, contrast: contrast) == .full {"))
+        #expect(point.contains(".allowsHitTesting(false)") && point.contains(".accessibilityHidden(true)"))
+        let used = try Self.appCode().filter { $0.code.contains("BrightPoint(") }.map(\.path)
+        #expect(used == ["App/Albumist/Views/Journey/JourneyLightsView.swift"])
+    }
+
     /// Words and "▶" on a photo that may be brighter than white: their darkening grows with it (`PhotoLight.veil`).
     @Test func darkeningsStandUpToTheLight() throws {
         let veil = try Self.code("App/Albumist/Views/Start/TravelHeroVeil.swift")
         #expect(veil.contains("PhotoLightNow.shared.light(at: .underWords, contrast: contrast)") && veil.contains(".black.opacity(light.veil($0.opacity))"))
+        // The start page's stage works its shade out from the photo, and with its light once that is there.
+        let stage = try Self.code("App/Albumist/Views/Start/Stage/TravelStagePhotoView.swift")
+        #expect(stage.contains("TravelStageShade(photo.look, words: words, increased: increased, light: stage.light(of: photo))"))
+        #expect(stage.contains("let isAway = flight.isPressed || flight.isBusy"), "the film begins with the ordinary picture")
         let story = try #require(AppSource.body(of: "private struct PhotoStoryVeil: View", in: try Self.code("App/Albumist/Map/World/PhotoStoryView.swift")))
         #expect(story.contains("let dark = light.veil(words), darkest = light.veil(edge)"))
         let strengths = story[(try #require(story.range(of: "VStack("))).lowerBound...]

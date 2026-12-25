@@ -38,9 +38,9 @@ extension ContrastAndAccessibilitySourceTests {
         let stacked = /if\s+typeSize\.isAccessibilitySize\s*\{\s*VStack\(alignment: alignment, spacing: Theme\.Spacing\.xs\)\s*\{/
         #expect(label.contains(stacked) && label.contains(/configuration\.icon\s+configuration\.title\s*\}/), "\(label)")
         #expect(label.contains("Label(configuration)"), "\(label)")
-        let hero = try Self.code("App/Albumist/Views/Start/TravelHeroCard.swift", keepStrings: true)
-        let play = try Self.body(["struct TravelHeroCard", "private func button("], in: hero)
-        #expect(play.contains("buttonLabel(words, filmLocked: filmLocked).labelStyle(WholeWordsLabelStyle())"), "\(play)")
+        let hero = try Self.code("App/Albumist/Views/Start/Stage/TravelStageLargeWords.swift", keepStrings: true)
+        let play = try Self.body(["struct TravelStageLargeWords", "private var mainButton: some View"], in: hero)
+        #expect(play.contains("icon: { FilmPlayGlyph(locked: locked) }.labelStyle(WholeWordsLabelStyle())"), "\(play)")
         let sheet = try Self.code("App/Albumist/Map/World/WorldMapSheet.swift", keepStrings: true)
         let list = try #require(sheet.firstRange(of: "Label(\"Alle Länder als Liste\""))
         #expect(Self.chain(at: list.lowerBound, in: sheet).contains(".labelStyle(WholeWordsLabelStyle())"))
@@ -86,24 +86,27 @@ extension ContrastAndAccessibilitySourceTests {
     // MARK: D-65 What it costs and what stays safe
 
     /// The sentences that say what something costs or that the photos stay safe stand at the text's own size and in
-    /// its colour, not as small grey footnotes (A144, D-65; "Mit 62 brauche ich dafür die Brille").
+    /// its colour, not as small grey footnotes (A144, D-65; "Mit 62 brauche ich dafür die Brille"). The free films' line on the start
+    /// page is grey since its stage, as Fuchs saw it in the draft and said „So bauen“ (A204, E30-142), but still no footnote: the text's
+    /// own size, and the grey that reads 4.6:1 and more everywhere (`Theme.noteText`).
     @Test func costAndSafetySentencesAreNotGreyFootnotes() throws {
         let review = try Self.code("App/Albumist/Views/PlanReviewView.swift", keepStrings: true)
         let free = try Self.body(["private func freeAlbumNote("], in: review)
         let promise = try Self.body(["private func promise("], in: review)
         let notes = try Self.body(["func applyNotes("], in: review)
-        let hero = try Self.code("App/Albumist/Views/Start/TravelHeroCard.swift", keepStrings: true)
-        let films = try Self.body(["struct TravelHeroCard", "private func footLine("], in: hero)
+        let line = try Self.code("App/Albumist/Views/Start/StartFreeFilmsLine.swift", keepStrings: true)
+        let films = try Self.body(["struct StartFreeFilmsLine", "var body: some View"], in: line)
         let overview = try Self.code("App/Albumist/Views/OverviewView.swift", keepStrings: true)
         let kept = try #require(overview.firstRange(of: "Text(\"Deine Fotos bleiben in jedem Fall unverändert.\")"))
         let fixed = try #require(overview[kept.upperBound...].firstRange(of: ".fixedSize("))
         let interrupted = String(overview[kept.lowerBound..<fixed.lowerBound])
-        for (name, text) in [("free albums", free), ("promise", promise), ("free films", films), ("interrupted plan", interrupted)] {
+        for (name, text) in [("free albums", free), ("promise", promise), ("interrupted plan", interrupted)] {
             #expect(text.contains(".font(.subheadline)"), "\(name): \(text)")
             #expect(!text.contains(".font(.footnote)") && !text.contains(".noteText") && !text.contains(".secondary"), "\(name): \(text)")
         }
         let question = try #require(notes.firstRange(of: "DeleteQuestionNote.text").map { String(notes[$0.lowerBound...].prefix(120)) })
         #expect(question.contains(".font(.subheadline)") && !question.contains(".noteText"), "\(question)")
-        #expect(films.contains(".foregroundStyle(Color.primary)"), "\(films)")
+        #expect(films.contains(".font(.subheadline)") && films.contains(".foregroundStyle(.noteText)"), "\(films)")
+        #expect(films.contains(".fixedSize(horizontal: false, vertical: true)") && !films.contains("lineLimit("), "\(films)")
     }
 }

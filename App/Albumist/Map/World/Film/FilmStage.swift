@@ -9,14 +9,19 @@ struct FilmStage: View {
     let player: FilmPlayer
     let onClose: () -> Void
     let onAgain: () -> Void
+    /// The start page's stage, if the film began there (A204).
+    var stage: TravelBookStage?
+    /// The last picture goes over onto it: only that and the closing titles are left here.
+    private var isLeaving: Bool { stage?.isLeaving ?? false }
 
     var body: some View {
         ZStack {
             FilmMapView(map: player.map)
+                .opacity(isLeaving ? 0 : 1)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
             // The new film's layers (E30-42) only: today's film shows main's layers alone.
-            let journey = player.flight.edition == .journey
+            let journey = player.flight.edition == .journey && !isLeaving
             if journey {
                 FilmAtmosphereLayer(map: player.map)
                     .ignoresSafeArea()
@@ -53,7 +58,9 @@ struct FilmStage: View {
                 FilmApproachLayer(player: player)
             }
             FilmClosingTitles(player: player, onClose: onClose, onAgain: onAgain)
+                .modifier(TravelBookStageTitles(stage: stage))
         }
+        .environment(\.filmIsLeaving, isLeaving)
     }
 }
 
@@ -82,11 +89,12 @@ private struct FilmLightLayer: UIViewRepresentable {
 /// on 60-Hz `photo.scale` ticks.
 private struct FilmBackdropLayer: View {
     let player: FilmPlayer
+    @Environment(\.filmIsLeaving) private var isLeaving
 
     var body: some View {
         let usesOrbitFan = player.activePhotoStop.map { player.usesOrbitFan(for: $0) } ?? false
         let dim = usesOrbitFan ? 0 : player.motion.mapDim
-        if dim > 0 {
+        if dim > 0, !isLeaving {
             let image = player.activePhotoStop.flatMap { player.pictures.soft[$0] }
             Color.black
                 .overlay {

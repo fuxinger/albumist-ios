@@ -23,6 +23,8 @@ enum CoverLoader {
         var ids: [AssetID]
         /// The drawn size in pixels.
         var pixels: CGSize
+        /// The size a photo has to be sharp for, where a little more is asked for than must be there (`TravelStageLoader`).
+        var least: CGSize?
     }
 
     struct Loaded {
@@ -63,7 +65,7 @@ enum CoverLoader {
             switch await source.cover(for: id, pixels: request.pixels) {
             case .image(let image, let screenshot):
                 if Task.isCancelled { break candidates }
-                if ThumbnailRequest.isSharp(image, for: request.pixels) {
+                if ThumbnailRequest.isSharp(image, for: request.least ?? request.pixels) {
                     let crop = Self.focus(imageSize: image.size, screenshot: screenshot, target: request.pixels)
                     choices.note(id, of: request.ids, width: request.pixels.width)
                     return Loaded(ids: request.ids, shown: .photo(image, focus: crop), counted: index == 0 ? .sharp : .sharpLater, photo: id)

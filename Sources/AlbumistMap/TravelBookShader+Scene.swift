@@ -130,31 +130,7 @@ public extension TravelBookShader {
         return normal + float3(cos(at.x * 2.9), 0.0, cos(at.y * 2.9)) * 0.30 * near;
     }
 
-    // The gold on the cover: two fine frames, and the title out of its picture (430 by 106 points around 65 above the middle).
-    float gold(WITH, float2 at) {
-        float2 uv = (at + float2(215.0, 118.0)) / float2(430.0, 144.0), q = abs(at) - float2(274.0, 408.0);
-        float inside = step(0.0, uv.x) * step(uv.x, 1.0) * step(0.0, uv.y) * step(uv.y, 1.0);
-        float word = smoothstep(0.25, 0.75, HOLD(title, clamp(uv, 0.0, 1.0)).x) * inside, frame = max(q.x, q.y), soft = max(fwidth(frame), 0.01);
-        return max(word, max(smoothstep(1.0 + soft, 1.0 - soft, abs(frame)), smoothstep(0.65 + soft, 0.65 - soft, abs(frame + 7.0))));
-    }
-
-    Face cover(WITH, float3 world, float3 local, float3 normal, float3 colour) {
-        Face face;
-        face.colour = linen(kit, local.xz, world, colour);
-        face.normal = threads(kit, local.xz, normal);
-        face.rough = 0.85;
-        face.metal = 0.0;
-        // Inside it is lined with paper.
-        if (local.y < -2.0) { face.colour = float3(0.80, 0.74, 0.62) * (0.97 + 0.03 * SEE(paper, world.xz / 170.0).z); face.normal = normal; }
-        if (local.y > 2.0) {
-            float mark = gold(kit, local.xz), glint = exp(-pow((dot(local.xz, float2(0.8, 0.6)) - V.tear.y) / 70.0, 2.0));
-            face.colour = mix(face.colour, float3(1.15, 0.805, 0.345) * (1.0 + 1.6 * glint), mark);
-            face.rough = mix(face.rough, 0.26 + 0.2 * SEE(paper, world.xz / 40.0).z, mark);
-            face.metal = mark;
-            face.normal = mix(face.normal, normal, mark);
-        }
-        return face;
-    }
+    \(cover)
 
     float3 bare(WITH, float2 at) { return float3(0.86, 0.79, 0.67) * (0.93 + 0.10 * SEE(paper, at / 110.0).z); }
 
@@ -221,6 +197,7 @@ public extension TravelBookShader {
                 face.colour = mix(linen(kit, on, world, colour.xyz), float3(1.15, 0.805, 0.345), mark);
                 face.rough = mix(0.85, 0.3, mark);
                 face.metal = mark;
+                if (V.cover.x > 0.5) { face.colour = mix(face.colour, photoAt(kit, on), photoShare(kit, on)); }
                 itself = 0.0;
             } else {
                 float number = front ? fmod(part.x * 7.0 + 5.0 + how.z * 13.0, part.y) : part.x;
@@ -235,6 +212,10 @@ public extension TravelBookShader {
         if (made == 1) {
             // The table is lost in the dark far away.
             light = mix(light, float3(0.0060, 0.0037, 0.0024), smoothstep(3800.0, 8200.0, distance(world, V.eye.xyz)));
+        } else if (made == 3 && V.cover.x > 0.5 && local.y > 2.0) {
+            // The photo shines by itself: wholly at the first moment, when it still is the start page's, up to its brightest white.
+            float3 photo = -log(1.0 - min(photoAt(kit, local.xz), float3(0.985 + 0.0149 * pow(V.cover.z, 8.0))));
+            light = mix(light, photo, photoShare(kit, local.xz) * V.cover.z);
         } else if (made == 0 || made == 6 || made == 7) {
             light += face.colour * itself;
         } else if (made == 8) {

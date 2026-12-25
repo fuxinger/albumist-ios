@@ -174,10 +174,12 @@ class UploadApprovalTests(unittest.TestCase):
             self.assertEqual(yaml.safe_load(text)["jobs"]["release"]["environment"], upload_approval.ENVIRONMENT)
         # No other job of any workflow names this environment: no second door to its secrets
         # (pages.yml has its own, github-pages). release-again is the upload job on a second Mac, the same steps behind
-        # the same gates (A209; test_upload_mac.py).
+        # the same gates (A209; test_upload_mac.py). probe is the one probe Fuchs allowed on 24.12.2026 (A221 b, E30-156):
+        # by hand, on main, for internal testers only (test_linux_upload.py).
+        doors = (("testflight.yml", "release"), ("testflight.yml", "release-again"), ("linux-upload.yml", "probe"))
         for path in WORKFLOWS:
             for job, block in job_blocks(read(path)).items():
-                if (os.path.basename(path), job) not in (("testflight.yml", "release"), ("testflight.yml", "release-again")):
+                if (os.path.basename(path), job) not in doors:
                     with self.subTest(workflow=os.path.basename(path), job=job):
                         self.assertNotIn(upload_approval.ENVIRONMENT, block)
 
@@ -197,14 +199,18 @@ class UploadApprovalTests(unittest.TestCase):
                 self.assertEqual(sorted(blocks), sorted(yaml.safe_load(text)["jobs"]), name)
             users += [(name, job, sorted(set(APPLE_SECRET.findall(block)))) for job, block in blocks.items()
                       if APPLE_SECRET.search(block)]
-        self.assertEqual(users, [("testflight.yml", "release", sorted(APPLE_SECRETS))])
+        self.assertEqual(sorted(users), [("linux-upload.yml", "probe", sorted(APPLE_SECRETS)),
+                                         ("testflight.yml", "release", sorted(APPLE_SECRETS))])
+        # The key that signs without Xcode (A221 b) is named by the probe alone.
+        self.assertEqual([os.path.basename(path) for path in WORKFLOWS if "secrets.DISTRIBUTION_KEY" in read(path)], ["linux-upload.yml"])
         # YAML aliases bring steps into a job that its text does not show: the jobs as GitHub reads them. release-again runs
         # the upload job's own steps (A209).
         if yaml is not None:
             for path in WORKFLOWS:
                 for job, spec in yaml.safe_load(read(path))["jobs"].items():
                     if APPLE_SECRET.search(json.dumps(spec)):
-                        self.assertIn((os.path.basename(path), job), [("testflight.yml", "release"), ("testflight.yml", "release-again")])
+                        self.assertIn((os.path.basename(path), job), [
+                            ("testflight.yml", "release"), ("testflight.yml", "release-again"), ("linux-upload.yml", "probe")])
         # The jobs before the upload need none: the first one checks the environment instead.
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         self.assertIn("run: python3 .github/scripts/upload_approval.py check", job_blocks(text)["check"])
@@ -306,7 +312,7 @@ class TestFlightWiringTests(unittest.TestCase):
             trigger = text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
             events = re.findall(r"^  ([a-z_]+):", trigger, re.M)
             with self.subTest(workflow=os.path.basename(path)):
-                if os.path.basename(path) == "testflight.yml":
+                if os.path.basename(path) in ("testflight.yml", "linux-upload.yml"):
                     self.assertEqual(events, ["workflow_dispatch"])
                 else:
                     self.assertNotIn("push", events)
@@ -1909,6 +1915,16 @@ class ReleaseSmokeTests(unittest.TestCase):
         self.assertIn("func test1_ReleaseBuildOnboardsAnalysesAndApplies()", swift)
         # No test switch of the app: a Release build ignores them, and the test must not lean on one.
         self.assertNotIn('"-AlbumistUITest', swift)
+        # Nor on what only UI runs draw (Z581, night run 51698181425): the marker of the analysis at rest is not in a
+        # Release build, so there the test reads the line in the settings.
+        views = read(os.path.join(ROOT, "App", "Albumist", "Views", "LibraryStatusSection.swift"))
+        marker = views[views.index("struct AnalysisAtRestMarker"):]
+        self.assertIn("if UITestSupport.isRunning", marker[:marker.index('"analysis.atRest"')])
+        analysis = read(os.path.join(ROOT, "App", "AlbumistUITests", "UITestScreens+Analysis.swift"))
+        self.assertIn('static let readsSettings = ProcessInfo.processInfo.environment["ALBUMIST_RELEASE_SMOKE"] == "1"', analysis)
+        idle = analysis[analysis.index("static func isIdle("):]
+        self.assertIn("(readsSettings && restsInSettings(app))", idle[:idle.index("\n        }\n")])
+        self.assertIn("UITestScreens.Analysis.counts(app", swift)
         for name in ("ui.yml", "ui-stress.yml", "ci.yml"):
             with self.subTest(workflow=name):
                 self.assertNotIn("ALBUMIST_RELEASE_SMOKE", read(os.path.join(ROOT, ".github", "workflows", name)))

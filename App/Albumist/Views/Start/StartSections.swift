@@ -3,11 +3,13 @@ import AlbumistCore
 import AlbumistEngine
 import AlbumistMap
 
-/// The start page "Reisen" under what needs the user first, as `StartPage` decides it (Entwurf A „Plakat“, Fuchs
-/// 21.12.2026, E30-100, tidied up with A159, points 1 and 2): the photo mosaic of the first analysis, the big trip with the
-/// page's one main action, the shelf "Deine Reisen" with the others ("Schon gefunden" while the first analysis runs),
-/// "Deine Welt" with the tile of the map, then "Alben in Fotos": "Deine ersten Alben", or one calm card that says why when
-/// nothing is open, the one line "Weitere Alben", and at the end the page's own card (`note`) while it has something to say.
+/// The start page "Reisen", as `StartPage` decides it (Entwurf A „Plakat“, Fuchs 21.12.2026, E30-100, tidied up with A159, points 1
+/// and 2; the big trip as the page's stage since A204, E30-142): the big trip with the page's one main action from edge to edge under the
+/// clock (`TravelStageView`), and over its foot the rest as a sheet (`TravelStageSheet`): what needs the user first (`top`), the free
+/// films' line, the shelf "Deine Reisen" with the other trips, "Deine Welt" with the tile of the map, then "Alben in Fotos": "Deine ersten
+/// Alben", or one calm card that says why when nothing is open, the one line "Weitere Alben", and at the end the page's own card (`note`)
+/// while it has something to say. Without a big trip (the first analysis with its photo mosaic and "Schon gefunden", an empty library) there
+/// is no stage, and the page is as every other.
 ///
 /// Its own view with plain values from the page above, so the analysis' many changes do not redraw the cards: it reads
 /// the suggestions, the decisions, the purchases and what the page knows of the trips (`StartTravel`). What it keeps
@@ -15,7 +17,7 @@ import AlbumistMap
 /// everything else keeps the page's margin. What a card's long press opens ("Anpassen", the trip workshop, "Keine
 /// Reise?") is the page's scroll view's (`suggestionMenuFlows(_:)` in `OverviewView`), not this tall stack's (review C
 /// of design wave 2, M1).
-struct StartSections<Note: View>: View {
+struct StartSections<Note: View, Top: View, Foot: View>: View {
     @Environment(AppModel.self) private var model
     @Environment(Purchases.self) private var purchases
     @Environment(Navigator.self) private var navigator: Navigator?
@@ -36,12 +38,19 @@ struct StartSections<Note: View>: View {
     var analysing: Bool
     /// The trips' films and favourites (loaded by the page above).
     var travel: StartTravel
+    /// What the page knows of its stage, and the way from it into the film.
+    let stage: TravelStageState
+    let flight: TravelStageFlight
     /// Plays a trip's film (`OverviewView` presents it); on the main actor, so the free films' gate (`FilmStarter`) may.
     var playFilm: @MainActor (FilmRequest) -> Void
     /// The page's card at the end has something to say (`OverviewView`): the title "Alben in Fotos" never stands alone.
     var showsNote: Bool
     /// The page's card at the end of "Alben in Fotos": a longer check for new photos, the trial year.
     var note: Note
+    /// What needs the user first (`StartTopCards`): above everything, on the sheet where the page has a stage.
+    var top: Top
+    /// The page's last lines, under everything.
+    var foot: Foot
 
     @State private var visit = StartVisit()
     /// The suggestion whose preview ("Ergänzen …") is being made.
@@ -58,18 +67,24 @@ struct StartSections<Note: View>: View {
     private static var tripShare: CGFloat { 0.72 }
     /// The trips' photos: 4:3 (draft 1: 268 × 200 pt).
     private static var tripAspect: CGFloat { 4.0 / 3.0 }
+    /// The first line on the sheet stands so far under its edge.
+    private static var sheetTop: CGFloat { 26 }
     init(libraryHint: Bool, analysedOnce: Bool, showsMosaic: Bool, rebuilding: Bool, analysing: Bool, travel: StartTravel,
-         playFilm: @escaping @MainActor (FilmRequest) -> Void,
-         showsNote: Bool, @ViewBuilder note: () -> Note) {
+         stage: TravelStageState, flight: TravelStageFlight, playFilm: @escaping @MainActor (FilmRequest) -> Void,
+         showsNote: Bool, @ViewBuilder note: () -> Note, @ViewBuilder top: () -> Top, @ViewBuilder foot: () -> Foot) {
         self.libraryHint = libraryHint
         self.analysedOnce = analysedOnce
         self.showsMosaic = showsMosaic
         self.rebuilding = rebuilding
         self.analysing = analysing
         self.travel = travel
+        self.stage = stage
+        self.flight = flight
         self.playFilm = playFilm
         self.showsNote = showsNote
         self.note = note()
+        self.top = top()
+        self.foot = foot()
     }
 
     var body: some View {
@@ -79,27 +94,41 @@ struct StartSections<Note: View>: View {
         let byID = Dictionary(model.proposals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         // The trips, then "Alben in Fotos"; without a trip "Deine Welt" stands under them (`StartPage.make`).
         let split = page.sections.firstIndex(of: .suggestions)
-        let trips = split.map { Array(page.sections[..<$0]) } ?? page.sections
+        let hero = page.hero.flatMap { hero in byID[hero.trip].map { (hero: hero, trip: $0) } }
+        let trips = (split.map { Array(page.sections[..<$0]) } ?? page.sections).filter { !$0.isHero }
         let rest = split.map { Array(page.sections[($0 + 1)...]) } ?? []
         let albums = rest.filter { $0 != .world }
-        VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
-            ForEach(trips) { section in
-                self.section(section, page: page, proposals: byID)
-            }
-            if split != nil, showsNote || !albums.isEmpty {
-                VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                    StartSectionHeader(title: Text("Alben in Fotos"))
-                        .accessibilityIdentifier("startPage.suggestions")
-                    ForEach(albums) { section in
-                        self.section(section, page: page, proposals: byID)
-                    }
-                    if showsNote { note }
+        VStack(alignment: .leading, spacing: 0) {
+            if let hero { stageView(hero.hero, trip: hero.trip) }
+            VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+                top
+                if let hero { underStage(hero.hero, alone: page.shelf == nil) }
+                ForEach(trips) { section in
+                    self.section(section, page: page, proposals: byID)
                 }
-                .padding(.horizontal, Theme.Spacing.l)
+                if split != nil, showsNote || !albums.isEmpty {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.m) {
+                        StartSectionHeader(title: Text("Alben in Fotos"))
+                            .accessibilityIdentifier("startPage.suggestions")
+                        ForEach(albums) { section in
+                            self.section(section, page: page, proposals: byID)
+                        }
+                        if showsNote { note }
+                    }
+                    .padding(.horizontal, Theme.Spacing.l)
+                }
+                if rest.contains(.world) {
+                    self.section(.world, page: page, proposals: byID)
+                }
+                foot
             }
-            if rest.contains(.world) {
-                self.section(.world, page: page, proposals: byID)
-            }
+            .padding(.top, hero == nil ? Theme.Spacing.s : Self.sheetTop)
+            .padding(.bottom, Theme.Spacing.xl)
+            .modifier(TravelStageSheet(stage: stage, flight: flight, isOn: hero != nil && !typeSize.isAccessibilitySize))
+        }
+        .onChange(of: hero == nil, initial: true) { _, isEmpty in
+            stage.shows(!isEmpty)
+            if isEmpty { flight.stands(nil, trip: nil, screen: stage.screen) }
         }
         .onAppear {
             // A new visit, but not under a swipe back that has not ended: the page appears when
@@ -129,6 +158,10 @@ struct StartSections<Note: View>: View {
         // "Rückgängig" on the banner, or the history, took back a plan a card made here: the
         // card says "Anlegen" again.
         .onChange(of: model.undonePlans) { _, plans in visit.undone(plans) }
+        // "Nicht an diese Reise erinnern", on the big photo itself or elsewhere: another trip takes its place at once.
+        .onChange(of: model.settings.reminders) {
+            if let hero, model.isLeftOut(hero.trip.id) { visit.remindsNoMore(of: hero.trip.id) }
+        }
         // The banner "„Name“ angelegt" for a card tapped here says "Angelegt" on it, also when
         // the album was made only after the purchase sheet (`continueQuickCreate`).
         .onChange(of: model.quickCreateBanner?.id) { _, _ in
@@ -183,8 +216,9 @@ struct StartSections<Note: View>: View {
             StartWorldTile()
                 .padding(.horizontal, Theme.Spacing.l)
                 .id(StartWorldTile.place)
-        case .hero(let hero):
-            heroCard(hero, proposal: proposals[hero.trip], alone: page.shelf == nil)
+        case .hero:
+            // The page's stage, over all the others (`body`).
+            EmptyView()
         case .shelf(let shelf):
             self.shelf(shelf, page: page, proposals: proposals)
         case .suggestions:
@@ -254,21 +288,25 @@ struct StartSections<Note: View>: View {
 // MARK: - The trips
 
 extension StartSections {
-    /// The big trip: its words as its card on the shelf would have them, its favourites first on the photo.
+    /// The big trip as the page's stage: its words as its card on the shelf would have them, its favourites first on the photo.
+    private func stageView(_ hero: TravelHero, trip proposal: AlbumProposal) -> some View {
+        let text = model.proposalCard(for: proposal)
+        return TravelStageView(hero: hero, title: text.title, words: model.tripWords(for: proposal, card: text),
+                               covers: text.hidesPreview ? [] : model.proposalCoverIDs(for: proposal), hidesPreview: text.hidesPreview,
+                               plays: travel.plays(hero.trip), badge: badge(hero), stage: stage, flight: flight,
+                               onOpen: { open(proposal) }, onPlay: { flight.play(hero.trip, model: model, purchases: purchases) })
+    }
+
+    /// The big trip as the free films count it: the lock on "Film abspielen" while its film waits for the full version, and the line under
+    /// the stage (`Purchases.filmBadge`, draft 1); the trip itself opens as always.
+    private func badge(_ hero: TravelHero) -> FilmBadge { purchases.filmBadge(travel.freeFilm(hero.trip), offer: hero.reason.isOffer) }
+
+    /// The sheet's first lines under what needs the user: how many films are free, and where the map and the films are when they are off.
     /// `alone`: no shelf stands under it, whose note about the map and the films it shows then.
     @ViewBuilder
-    private func heroCard(_ hero: TravelHero, proposal: AlbumProposal?, alone: Bool) -> some View {
-        if let proposal {
-            let text = model.proposalCard(for: proposal)
-            let covers = text.hidesPreview ? [] : model.proposalCoverIDs(for: proposal)
-            VStack(alignment: .leading, spacing: Theme.Spacing.m) {
-                TravelHeroCard(hero: hero, title: text.title, words: model.tripWords(for: proposal, card: text),
-                               covers: covers, hidesPreview: text.hidesPreview, plays: travel.plays(hero.trip), free: travel.freeFilm(hero.trip),
-                               onOpen: { open(proposal) }, onPlay: { play(hero.trip) })
-                    .padding(.horizontal, Theme.Spacing.l)
-                if alone { offlineNote }
-            }
-        }
+    private func underStage(_ hero: TravelHero, alone: Bool) -> some View {
+        if travel.plays(hero.trip) { StartFreeFilmsLine(badge: badge(hero)) }
+        if alone { offlineNote }
     }
 
     /// "Deine Reisen": every trip but the big one side by side, newest first; "Alle anzeigen" opens all of them. While
@@ -292,6 +330,7 @@ extension StartSections {
                     }
                 }
             }
+            .modifier(JourneyLandingPlace(isOn: shelf.finding && !shown.isEmpty, share: Self.tripShare, aspect: Self.tripAspect))
             if !shelf.finding { offlineNote }
         }
         .accessibilityElement(children: .contain)
@@ -345,4 +384,8 @@ extension StartSections {
     private func open(_ proposal: AlbumProposal) {
         Navigator.push(.proposal(ProposalRef(proposal)), on: navigator)
     }
+}
+
+private extension StartPage.Section {
+    var isHero: Bool { if case .hero = self { true } else { false } }
 }

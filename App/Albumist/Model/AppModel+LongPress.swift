@@ -36,7 +36,8 @@ extension AppModel {
     func suggestionMenu(for proposal: AlbumProposal, card: SuggestionCardState) -> SuggestionMenu {
         SuggestionMenu(action: card.action, made: card.made, working: card.working, waits: card.waits, selecting: card.selecting,
                        setAside: { isSetAside(proposal) }, canReshape: { canReshape(proposal) },
-                       offersNotATrip: { offersNotATrip(proposal) }, canAnswerNotATrip: { canChangeHome })
+                       offersNotATrip: { offersNotATrip(proposal) }, canAnswerNotATrip: { canChangeHome },
+                       reminder: { reminderChoice(for: proposal) })
     }
 
     /// The suggestion as the analysis has it now, found by its id, with its photos and name now

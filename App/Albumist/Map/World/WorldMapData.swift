@@ -31,6 +31,8 @@ final class WorldMapData {
     @ObservationIgnored private var looked: [AlbumistID: TripPhotos] = [:]
     /// The trips whose film was looked through for photos of the same (`leaveOutAlike`), each photo of it in time.
     @ObservationIgnored private var alikeKnown: Set<AlbumistID> = []
+    /// The last trip looked through and how many of its photos had no answer in time (`AlikePhotosFinder` keeps only one trip's).
+    @ObservationIgnored private var alikeMissing: (trip: AlbumistID, count: Int)?
     /// Which photos the map draws (`MapSummary.make`): the new film lands at no other photo's place (S1, 22.12.2026).
     @ObservationIgnored private var drawn: DrawnPhotos?
     @ObservationIgnored private(set) var pinsByID: [String: MapPin] = [:]
@@ -83,9 +85,10 @@ final class WorldMapData {
         return film
     }
 
-    /// The photo of a trip's row: the one its card shows; for a trip without a suggestion one of its own.
+    /// The photo of a trip's row: the one its card shows; for a trip without a suggestion that of a place on its pins. Never a
+    /// receipt or a screenshot (Z524, K4): the row shows none then, as the card does.
     func cover(_ trip: MapTrip) -> AssetID? {
-        covers[trip.id] ?? photos(trip).preview.first ?? trip.geometry.places.first?.coverCandidates.first
+        covers[trip.id] ?? trip.geometry.places.lazy.compactMap(\.coverCandidates.first).first
     }
 
     func photos(_ trip: MapTrip) -> TripPhotos {
@@ -115,7 +118,7 @@ final class WorldMapData {
         }
         return TravelBookSource(trip: told(trip, alike: lookedPhotos(trip).alike),
                                 others: (summary?.trips ?? []).filter { $0.id != trip.id }.map { told($0) }, when: WorldMapText.when(trip.geometry),
-                                place: trip.geometry.places.max { $0.photoCount < $1.photoCount }?.coordinate)
+                                place: trip.geometry.places.max { $0.photoCount < $1.photoCount }?.coordinate, cover: cover(trip))
     }
 
     /// Before the trip's film starts: from then on `lookedPhotos` leaves out what shows the same as a better photo of the film (E30-117),
@@ -124,7 +127,11 @@ final class WorldMapData {
         guard !alikeKnown.contains(trip.id) else { return }
         let photos = lookedPhotos(trip), found = await AlikePhotosFinder.inFilm(trip.id, geometry: trip.geometry, photos: photos)
         looked[trip.id]?.alike = found.leftOut
-        if found.isWhole { alikeKnown.insert(trip.id) }
+        // As many lacking as at the last tap on the same trip: they never come, such as photos only in iCloud without a preview (Z517, K4).
+        // An answer that came too late as a whole says nothing about them.
+        let neverCome = !found.isLate && alikeMissing?.trip == trip.id && alikeMissing?.count == found.missing
+        if found.isWhole || neverCome { alikeKnown.insert(trip.id) }
+        alikeMissing = found.isLate ? nil : (trip.id, found.missing)
     }
 
     /// The photo story of these places of a trip, without what shows the same as a better photo of it.

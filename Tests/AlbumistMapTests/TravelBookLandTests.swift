@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import AlbumistTestSupport
 @testable import AlbumistCore
 @testable import AlbumistMap
 
@@ -9,6 +10,7 @@ struct TravelBookLandTests {
     static let trips: [(name: String, places: [GeoCoordinate])] = [
         ("Tuscany", FilmFingerprint.tuscany.map(\.coordinate)),
         ("one place", [GeoCoordinate(latitude: 43.0925, longitude: 11.7808)]),
+        ("two places in one town", [GeoCoordinate(latitude: 43.0925, longitude: 11.7808), GeoCoordinate(latitude: 43.1175, longitude: 11.7550)]),
         ("across the date line", [GeoCoordinate(latitude: -17, longitude: 178.2), GeoCoordinate(latitude: -14, longitude: -171.8)]),
         ("round the world", [GeoCoordinate(latitude: 52, longitude: 13), GeoCoordinate(latitude: 40, longitude: -74),
                              GeoCoordinate(latitude: 35, longitude: 139), GeoCoordinate(latitude: -34, longitude: 151)]),
@@ -38,7 +40,8 @@ struct TravelBookLandTests {
     /// The heart of the transition: under the clouds the album's land and Apple's map show the same place at the same point of the screen.
     @Test("At the cut the ground lies where the film's camera sees it, within two points", arguments: [AppleMap.pro, FilmGroundPicturesTests.small])
     func meetsAppleMap(lens: FilmLens) throws {
-        for stops in [FilmFingerprint.tuscany, Array(FilmFingerprint.tuscany.prefix(1)), FilmFingerprint.stops(400, count: 5)] {
+        let short = [(0.0, 0.0), (0.03, 0.02), (0.01, -0.04)].map { TripFlight.Stop(coordinate: GeoCoordinate(latitude: 43.1 + $0.0, longitude: 11.78 + $0.1)) }
+        for stops in [FilmFingerprint.tuscany, Array(FilmFingerprint.tuscany.prefix(1)), short, FilmFingerprint.stops(400, count: 5)] {
             let flight = FilmAlbumTests.film(.album, .album, stops: stops, lens: lens), camera = flight.albumCamera
             let sheet = try #require(TravelBookSheet(places: stops.map(\.coordinate)))
             let score = TravelBookScore(version: .long, leaves: 3)
@@ -64,6 +67,17 @@ struct TravelBookLandTests {
             #expect(sides.count >= 2 && sides.count <= 7 && zip(sides, sides.dropFirst()).allSatisfy { $0 > $1 }, "\(sides)")
         }
         #expect(TravelBookSheet.sides(for: landing(2_000)).isEmpty)
+    }
+
+    /// `docs/PRIVACY.md` said „bis zu drei“ where the album asks Apple for up to seven (Z515).
+    @Test("The privacy text names as many finer pictures as the album asks for at most")
+    func privacyNamesThem() throws {
+        let most = (0...400).map { step in
+            TravelBookSheet.sides(for: .init(x: 0, z: 0, distance: 0.01 * pow(1.05, Double(step)), tilt: 30, turn: 0, below: 0)).count
+        }.max()
+        #expect(most == 7)
+        let text = try AppSource.read("docs/PRIVACY.md").split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        #expect(text.contains("Apples Satellitenbild der Gegend der Reise und bis zu sieben nähere um den Punkt, an dem der Film beginnt"))
     }
 
     // MARK: Heights
@@ -193,6 +207,7 @@ struct TravelBookLandTests {
         ("flat", { _, _ in 0 }), ("rising to the reader", { _, down in min(max((down + 60) * 0.25, 0), 50) }),
         ("a ridge under the time", { _, down in 30 * exp(-pow((down - 46) / 9, 2)) }), ("hills", { along, down in 24 + 22 * sin(along / 13) * cos(down / 10) }),
         ("a mountain behind", { along, down in 60 * exp(-(pow(along - 40, 2) + pow(down + 60, 2)) / 1_800) }),
+        ("a slope at the end of the line", { along, _ in 45 / (1 + exp((70 - along) / 14)) }),
     ]
 
     /// Recording 51295351566: over Tuscany's hills the date stood before the feet of the letters above it.
@@ -214,6 +229,11 @@ struct TravelBookLandTests {
                 try #require(view.shown(Vector3(x: letter.x, y: letter.foot + high, z: letter.z), width: 402, height: 874))
             }
             for small in date {
+                // Recording 51585861495: the end of a short trip's time had sunk into a slope. Ground before a letter hides its foot from the reader.
+                let hidden = stride(from: 0.0, through: 40, by: 2).map { near in
+                    relief.height(x: small.x + near * sin(turn), z: small.z + near * cos(turn)) - near / tan(TravelBookCountry.wordTilt)
+                }.max() ?? 0
+                #expect(hidden <= small.foot + 2, "\(ground.name), \(count) letters: a letter of the date has sunk by \(hidden - small.foot)")
                 let top = try seen(small, high: small.size * 0.72)
                 for large in name {
                     let foot = try seen(large, high: 0)

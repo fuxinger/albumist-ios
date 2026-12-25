@@ -3,6 +3,22 @@ import Observation
 import AlbumistCore
 import AlbumistMap
 
+/// How the closed passport lies on its tile (`TileTable.cover`): where, turned on the table and tipped back from the eye, in degrees.
+struct PassportLanding: Equatable {
+    var rect: CGRect
+    var turn: Double
+    var back: Double
+
+    /// `picture`: the tile's picture on the screen.
+    init(on picture: CGRect, wide: Bool) {
+        let scale = Double(picture.width) / TileTable.Picture(globe: false, wide: wide).size.width
+        let page = PassportStyle.page, lying = TileTable.cover(wide: wide).scaled(by: scale).lying(proportion: Double(page.height / page.width))
+        let left = Double(picture.minX) + lying.middle.x - lying.width / 2, top = Double(picture.minY) + lying.middle.y - lying.height / 2
+        rect = CGRect(x: left, y: top, width: lying.width, height: lying.height)
+        (turn, back) = (lying.turn, lying.back)
+    }
+}
+
 /// Which countries the user has seen stamped on this iPhone (`PassportMoment`): only their codes, in the user defaults beside the
 /// app's other small memories, so a rebuilt database celebrates nothing again. And while a moment runs, what the passport's tile
 /// shows meanwhile: its book is on its way, its number still the one before.
@@ -36,7 +52,7 @@ final class PassportMomentStore {
     /// The countries on the tile until the book has landed there; nil: no moment runs.
     private(set) var countBefore: Int?
     /// Where the closed passport lies on its tile, on screen. Written while the page scrolls, read once: not observed.
-    @ObservationIgnored var tile: CGRect?
+    @ObservationIgnored var tile: PassportLanding?
 
     private init() {}
 

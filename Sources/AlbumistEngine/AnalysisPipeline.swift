@@ -288,6 +288,9 @@ public actor AnalysisPipeline {
         /// The settings this run read for its work, each where it read it: a change after that
         /// point is decided at the run's end (`AnalysisRunEnd`).
         public var settingsUsed = SettingsUsed()
+        /// What the search for the photos of „Deine Zeitreise“ did (A195); nil in a run without one. The photos it read count in
+        /// `contentAnalyzed`.
+        public var journey: JourneyReport?
 
         public var isComplete: Bool { pausedBecause == nil && completedStages.count == Stage.allCases.count }
 
@@ -312,6 +315,8 @@ public actor AnalysisPipeline {
     /// whose text is not read. Card and financial words in the stored text count for both.
     /// `.other` makes no album. What is stored of a text and its masks did not change, so no
     /// text needs reading again.
+    /// Not raised for `TextResult.nothingOnIt` either (E30-149): the results without it get one look at their small preview
+    /// (`needsSecondLook`), and until then they stay hidden.
     public static let textVersion = 2
     /// Both versions together: a marker that kept another one was written before an update
     /// that changed the analysis ("Analyse nach Update", `ResumedRun`).
@@ -409,9 +414,9 @@ public actor AnalysisPipeline {
 
     let store: AlbumistStore
     let reader: any PhotoLibraryReading
-    private let analyzer: any ContentAnalyzing
+    let analyzer: any ContentAnalyzing
     private let geocoder: (any ReverseGeocoding)?
-    private let map: OfflineWorldMap?
+    let map: OfflineWorldMap?
     let conditions: any AnalysisConditions
     let calendar: Calendar
     let time: TimeSource
@@ -494,14 +499,18 @@ public actor AnalysisPipeline {
     /// The image step's newest report in the run in progress: the early suggestions are said
     /// with it (`earlySuggestions`), so the count never goes back.
     private var contentShown: Progress?
+    /// Photos the journey's search has read and stored in the run in progress (A195, `lookAhead`), and who is told of each
+    /// further one: only while the image step waits for the search, so the count moves (`run`).
+    var readAhead = 0
+    var onReadAhead: ((Int) -> Void)?
     /// A warm device: break after every photo. Waiting: how often the device is asked again.
     static let gentleBreak: Duration = .milliseconds(250)
     static let waitCheck: Duration = .seconds(2)
     /// Photos looked at side by side at full speed (image loading, which waits for the disk,
     /// overlaps with Vision); half of them when the device is warm, none while it waits.
-    private let contentLanes: Int
+    let contentLanes: Int
     /// Text recognition reads larger images and is heavier: fewer side by side.
-    private let textLanes: Int
+    let textLanes: Int
 
     public init(
         store: AlbumistStore,
@@ -767,7 +776,7 @@ public actor AnalysisPipeline {
     /// The calendar the analysis counts days in where no photo's own clock is asked (home days,
     /// trips at home, the places the user is often at): the iPhone's calendar in the home time
     /// zone, so the iPhone's time zone during an analysis changes nothing (review P1-15).
-    private func homeCalendar() async throws -> Calendar {
+    func homeCalendar() async throws -> Calendar {
         var home = calendar
         home.timeZone = try await homeTimeZone()
         return home
@@ -890,7 +899,7 @@ public actor AnalysisPipeline {
     /// at once. A run in the app never ends because of the device: it slows down when warm
     /// and waits when hot, then goes on by itself. Only Pause, the end of the app's time and
     /// the overnight refinement's rules end a run.
-    private func admission(lanes: Int) async -> (stop: PauseReason?, width: Int) {
+    func admission(lanes: Int) async -> (stop: PauseReason?, width: Int) {
         guard let control = activeControl else { return (.timeBudget, 0) }
         if control.isPaused { return (.userPaused, 0) }
         if Task.isCancelled { return (.timeBudget, 0) }
@@ -925,7 +934,7 @@ public actor AnalysisPipeline {
     /// Access taken away or changed in Settings while the run is busy: photos cannot be read
     /// (or other ones can), and must not be marked unreadable for that. The run ends; the
     /// next one reads the library as it is then.
-    private func accessChanged() async -> Bool {
+    func accessChanged() async -> Bool {
         await reader.access() != runAccess
     }
 
@@ -1062,6 +1071,7 @@ public actor AnalysisPipeline {
         mode: Mode = .incremental,
         scope requested: OrganizationScope? = nil,
         control: AnalysisRunControl = AnalysisRunControl(),
+        journey: JourneyRequest? = nil,
         onProgress: @escaping @Sendable (Progress) -> Void = { _ in },
         onWaiting: @escaping @Sendable (PauseReason?) -> Void = { _ in }
     ) async throws -> Report {
@@ -1191,6 +1201,18 @@ public actor AnalysisPipeline {
         // 3. Places
         // A Pause during the trips step: the places step does not begin (review P4-07).
         if control.isPaused { report.pausedBecause = .userPaused; return report }
+        // The first analysis shows a journey through the years (A195): the photos it may show are looked at now, beside the places
+        // step, because the town names take longer than the user would watch an empty screen. Only over the whole library, and
+        // only what the image step would do with these photos anyway (`lookAhead`).
+        let aheadRequest = scope == .all ? journey : nil
+        if let journey, aheadRequest == nil { journey.onNews(.none) }
+        readAhead = 0
+        defer { onReadAhead = nil }
+        if aheadRequest != nil { try await reopenGivenUpPhotos(all, within: nil, labels: labels) }
+        let readBefore = aheadRequest == nil ? 0
+            : max(0, all.count - (try await store.countNeedingAnalysis(version: Self.contentVersion, labelsVersion: labels)))
+        let found = trips
+        async let ahead = lookAhead(aheadRequest, all: all, trips: found, labels: labels, before: readBefore)
         // What `resolvePlaces` reads first thing (same moment, no wait in between).
         report.settingsUsed.places = PlaceResolutionPolicy(settings: settings)
         let placeOutcome = try await resolvePlaces(scoped, trips: trips, frequent: frequent, refining: mode == .refinement, onProgress: onProgress)
@@ -1220,21 +1242,16 @@ public actor AnalysisPipeline {
         if year != nil { year = try await photosOfTheYear(scope, all: all, trips: trips) }
 
         // 4. Content
-        let peopleRequest = ContentAnalysisRequest(
-            classify: labels != nil,
-            detectFaces: settings.people.faceGroupingEnabled && settings.enabledAreas.contains(.peopleAndPets),
-            detectAnimals: settings.people.petGroupingEnabled && settings.enabledAreas.contains(.peopleAndPets),
-            featurePrint: true
-        )
+        let peopleRequest = Self.contentRequest(settings, labels: labels)
         // Photos given up as unreadable a week ago or longer get one more read (review P1-08).
         try await reopenGivenUpPhotos(all, within: year, labels: labels)
         // With labels wanted, also the photos analysed while they were not: only their labels
         // are asked for (`labelsOnly` below). Each counts as one photo, like a full look.
-        let contentTotal = try await store.countNeedingAnalysis(version: Self.contentVersion, labelsVersion: labels,
+        var contentTotal = try await store.countNeedingAnalysis(version: Self.contentVersion, labelsVersion: labels,
                                                                 within: year?.range, excluding: year?.otherYears ?? [])
         // Shown over the whole library: after a pause the count goes on from what is done
         // (first device test 15.11.: "1.450 von 14.332", then "2.700 von 12.708").
-        let contentBefore = max(0, (year?.count ?? all.count) - contentTotal)
+        var contentBefore = max(0, (year?.count ?? all.count) - contentTotal)
         // Every report of this step goes through here: the early suggestions are said with the
         // newest one (`earlySuggestions`). Nothing of an earlier run's step.
         contentShown = nil
@@ -1245,7 +1262,8 @@ public actor AnalysisPipeline {
         // Said also when nothing is left to look at: every stage says when it begins, or the
         // card kept showing the stage before ("Orte werden bestimmt · 1.600 von 1.600") while
         // the run went on (device test 15.11.: "jetzt hängt es hier").
-        sayContent(Progress(stage: .content, completed: contentBefore, total: contentBefore + contentTotal))
+        sayContent(Progress(stage: .content, completed: aheadRequest == nil ? contentBefore : readBefore + readAhead,
+                            total: contentBefore + contentTotal))
         // First results early: trips, countries and places need no image analysis. On a first
         // run (no suggestions yet) they are offered while the image analysis begins instead of
         // after it, which takes hours on a large library. The full set replaces them later;
@@ -1288,7 +1306,22 @@ public actor AnalysisPipeline {
                 report.earlyProposalsFailure = String(describing: error)
             }
         }
+        // The journey's photos first (A195): the step goes on when none of them is in work any more, so no photo is looked at twice.
+        // The early suggestions are made meanwhile: the start page needs them when the journey ends. Its count is the step's.
+        if aheadRequest != nil {
+            onReadAhead = { read in sayContent(Progress(stage: .content, completed: readBefore + read, total: all.count)) }
+            onReadAhead?(readAhead)
+            report.journey = await ahead
+            onReadAhead = nil
+            report.contentAnalyzed += report.journey?.looked ?? 0
+            report.utilityCheckFailed += report.journey?.utilityCheckFailed ?? 0
+        }
         do {
+            if aheadRequest != nil {
+                contentTotal = try await store.countNeedingAnalysis(version: Self.contentVersion, labelsVersion: labels)
+                contentBefore = max(0, all.count - contentTotal)
+                sayContent(Progress(stage: .content, completed: contentBefore, total: contentBefore + contentTotal))
+            }
             // Photos still to analyse that have a result of this version already: their labels
             // were saved by a run that ended before it marked them (or only their place or date
             // changed since), so they are not looked at twice; or they could not be read before.
@@ -1310,8 +1343,10 @@ public actor AnalysisPipeline {
             // run, spaced out), or the analyzer failed on them.
             var deferred = Set<AssetID>()
             // Analyzer errors in a row, not counted against the photos yet: only when a later photo
-            // works was it the photo. When every photo fails, the analyzer is the problem.
+            // works was it the photo. When every photo fails, the analyzer is the problem; a photo
+            // it has read before says which it is (`stillReads`).
             var suspects: [AssetID] = []
+            var readLast: AssetSnapshot?
             // The last photos looked at, for "Gerade angesehen" (no screenshots: account numbers,
             // ID cards would be shown large on the overview, B4).
             var lookedAt: [AssetID] = []
@@ -1437,6 +1472,7 @@ public actor AnalysisPipeline {
                         case .success(let result):
                             results.append((asset.id, result))
                             finished.append(asset.id)
+                            readLast = asset
                             analyzed += 1
                             if labelsOnly[asset.id] != nil || analysedBefore[asset.id] != nil {
                                 report.labelsAdded += 1
@@ -1453,9 +1489,7 @@ public actor AnalysisPipeline {
                                 if lookedAt.count > 3 { lookedAt.removeFirst() }
                             }
                             // The analyzer works: the photos it failed on just before were the problem.
-                            for id in suspects {
-                                if try await recordFailure(id, labelsOnly: labelsOnlyIDs.contains(id), inCloud: false) { finished.append(id) }
-                            }
+                            finished += try await recordFailures(suspects, labelsOnly: labelsOnlyIDs)
                             suspects = []
                         case .failure(let error):
                             deferred.insert(asset.id)
@@ -1471,10 +1505,21 @@ public actor AnalysisPipeline {
                             } else if !(error is AnalysisError), !triedAgain.contains(asset.id) {
                                 suspects.append(asset.id)
                                 if suspects.count >= Self.analyzerFailureLimit, stopped == nil {
-                                    // Vision itself fails: going through every photo would mark all
-                                    // of them as unreadable. The run ends; the photos wait untouched.
-                                    report.analyzerUnavailable = true
-                                    stopped = .timeBudget
+                                    do {
+                                        if try await stillReads(readLast, of: all, besides: suspects, request: peopleRequest, control: control) {
+                                            finished += try await recordFailures(suspects, labelsOnly: labelsOnlyIDs)
+                                            suspects = []
+                                        } else {
+                                            // Vision itself fails: going through every photo would mark all
+                                            // of them as unreadable. The run ends; the photos wait untouched.
+                                            report.analyzerUnavailable = true
+                                            stopped = .timeBudget
+                                        }
+                                    } catch is CancellationError {
+                                        if control.isPaused, !Task.isCancelled { stopped = .userPaused; stopSeen = .now } else { cancelled = true }
+                                    } catch let quiet as PhotosNotResponding {
+                                        if photosQuiet == nil { photosQuiet = quiet }
+                                    }
                                 }
                             } else if await accessChanged() {
                                 // Not the photo: the access was taken away. Nothing is counted.
@@ -1510,6 +1555,22 @@ public actor AnalysisPipeline {
                 sayContent(Progress(stage: .content, completed: contentBefore + contentDone,
                                     total: contentBefore + max(contentTotal, contentDone), recent: lookedAt))
                 if let stopped { report.pausedBecause = stopped; await settleEarly(stopping: stopSeen ?? .now); return report }
+            }
+            // The last photos failed and none came after them: the same question, so they are not read in every run from now on.
+            if !suspects.isEmpty {
+                do {
+                    if try await stillReads(readLast, of: all, besides: suspects, request: peopleRequest, control: control) {
+                        let givenUp = try await recordFailures(suspects, labelsOnly: labelsOnlyIDs)
+                        try await store.saveResults([(AssetID, ContentAnalysis)](), kind: "content", version: Self.contentVersion,
+                                                    markingAnalyzed: givenUp, labelsVersion: labels)
+                    }
+                } catch is CancellationError where control.isPaused && !Task.isCancelled {
+                    report.pausedBecause = .userPaused
+                    await settleEarly(stopping: .now)
+                    return report
+                } catch is PhotosNotResponding {
+                    // Nobody can say it now: they stay as they are for the next run.
+                }
             }
             await settleEarly(stopping: nil)
         } catch {
@@ -1557,6 +1618,16 @@ public actor AnalysisPipeline {
         report.completedStages.append(.proposals)
         onProgress(Progress(stage: .proposals, completed: snapshot.proposals.count, total: snapshot.proposals.count))
         return report
+    }
+
+    /// What the image step asks of each photo; the same for the photos looked at first (`lookAhead`).
+    static func contentRequest(_ settings: OrganizationSettings, labels: Int?) -> ContentAnalysisRequest {
+        ContentAnalysisRequest(
+            classify: labels != nil,
+            detectFaces: settings.people.faceGroupingEnabled && settings.enabledAreas.contains(.peopleAndPets),
+            detectAnimals: settings.people.petGroupingEnabled && settings.enabledAreas.contains(.peopleAndPets),
+            featurePrint: true
+        )
     }
 
     // MARK: Stages
@@ -1803,6 +1874,51 @@ public actor AnalysisPipeline {
     /// `inCloud`: the photo is only in iCloud, not damaged (`ContentAnalysis.failedInCloud`).
     private func recordFailure(_ id: AssetID, labelsOnly: Bool, inCloud: Bool) async throws -> Bool {
         labelsOnly ? try await recordLabelsFailure(id) : try await recordContentFailure(id, inCloud: inCloud)
+    }
+
+    /// Counts a failed read against each of them; those that are given up now.
+    private func recordFailures(_ ids: [AssetID], labelsOnly: Set<AssetID>) async throws -> [AssetID] {
+        var givenUp: [AssetID] = []
+        for id in ids where try await recordFailure(id, labelsOnly: labelsOnly.contains(id), inCloud: false) { givenUp.append(id) }
+        return givenUp
+    }
+
+    /// The analyzer failed on photos in a row: does it fail on every photo, or are these the problem? It looks once more at one it has
+    /// read before, `last` or one of an earlier run. Before (check of A195, M1): once the good photos of a library were read, five
+    /// unreadable ones were left in a row, and every run from then on ended as if Vision did not work, without new suggestions.
+    /// Where none was read yet (the newest photos of a new library are the unreadable ones), it looks at others from the whole library.
+    private func stillReads(_ last: AssetSnapshot?, of all: [AssetSnapshot], besides suspects: [AssetID], request: ContentAnalysisRequest,
+                            control: AnalysisRunControl) async throws -> Bool {
+        // The newest first: what was taken lately is likely still on the iPhone, where the others may be only in iCloud.
+        let tries = 20
+        var known = last.map { [$0] } ?? [], untried: [AssetSnapshot] = []
+        var rest = all[...]
+        while known.count < tries, !rest.isEmpty {
+            let some = rest.suffix(500)
+            rest = rest.dropLast(500)
+            let read = try await store.analyzedResults(ContentAnalysis.self, kind: "content", version: Self.contentVersion, of: some.map(\.id))
+            known += some.reversed().filter { $0.id != last?.id && read[$0.id].map { $0.failedAttempts == nil } ?? false }.prefix(tries - known.count)
+            untried += some.reversed().filter { $0.id != last?.id && read[$0.id] == nil && !suspects.contains($0.id) }
+        }
+        // These from the other end: the newest are read first, so what failed just now stands beside the newest of them.
+        let others = stride(from: 0, to: untried.count, by: max(untried.count / tries, 1)).prefix(tries).map { untried[$0] }.reversed()
+        var failed = 0
+        for (number, photo) in (known + others).enumerated() {
+            do {
+                _ = try await control.cancellingOnPause { [analyzer] in try await analyzer.analyzeContent(photo, request: request) }
+                return true
+            } catch is AnalysisError {
+                // This one is not on the iPhone any more, which says nothing of Vision.
+                continue
+            } catch let stop where stop is CancellationError || stop is PhotosNotResponding {
+                throw stop
+            } catch {
+                // One it has read before says it alone; one of the others may be unreadable itself.
+                failed += 1
+                if number < known.count || failed == 3 { return false }
+            }
+        }
+        return false
     }
 
     /// Counts a failed read against a photo that only needed its labels. Returns true when it
@@ -2209,6 +2325,26 @@ public actor AnalysisPipeline {
         }
     }
 
+    /// How many screenshots and documents are done, and when to show it: with every photo that takes time (device test 15.11.: shown
+    /// only every 20 photos, the stage looked stuck), and in steps of 20 when they go fast.
+    struct TextCount {
+        private(set) var completed: Int
+        let total: Int
+        private var processed = 0
+        private var lastShown: Date
+
+        init(completed: Int, total: Int, shown: Date) { (self.completed, self.total, lastShown) = (completed, total, shown) }
+
+        /// One more is done; what to show now, if anything.
+        mutating func add(at time: Date) -> Progress? {
+            completed += 1
+            processed += 1
+            guard processed % 20 == 0 || completed == total || time.timeIntervalSince(lastShown) >= 1 else { return nil }
+            lastShown = time
+            return Progress(stage: .text, completed: completed, total: total)
+        }
+    }
+
     struct TextOutcome {
         var recognized = 0
         var waiting = 0
@@ -2225,7 +2361,7 @@ public actor AnalysisPipeline {
         let done = try await store.results(TextResult.self, kind: "text", minimumVersion: Self.textVersion)
         let networkAllowed = await networkAllowedNow()
         let started = now()
-        let needing: [AssetSnapshot]
+        let needing: [AssetSnapshot], old: [AssetSnapshot]
         var screenshotLabels: [AssetID: Set<String>] = [:]
         do {
             // Every photo's labels are read once here and let go before the slow part: on a
@@ -2235,6 +2371,7 @@ public actor AnalysisPipeline {
                 guard let content = contents[asset.id] else { return false }
                 return content.needsTextRecognition(for: asset)
             }
+            old = needing.filter { asset in contents[asset.id].map { Self.needsSecondLook(asset, $0, done[asset.id]) } ?? false }
             for asset in needing where asset.isScreenshotLike {
                 screenshotLabels[asset.id] = Set(contents[asset.id]?.labels.map(\.identifier) ?? [])
             }
@@ -2243,8 +2380,9 @@ public actor AnalysisPipeline {
             guard let previous = done[asset.id] else { return true }
             return previous.shouldRetry(networkAllowed: networkAllowed, now: started)
         }
+        let toRead = Set(candidates.map(\.id)), secondLooks = old.filter { !toRead.contains($0.id) }
         // Counted over all screenshots and documents, so a later run goes on from the real state.
-        let textBefore = needing.count - candidates.count
+        let textBefore = needing.count - candidates.count - secondLooks.count
         // Said as soon as the count is known, also when nothing is left to read. A "0" said
         // before the count put the bar of a run that goes on in this step below where the
         // paused run had got to (simulated full run: 86 % back to 80 %).
@@ -2253,19 +2391,12 @@ public actor AnalysisPipeline {
         let screenshots = ScreenshotClassifier()
         let analyzer = self.analyzer
         let control = activeControl ?? AnalysisRunControl()
-        // Analyzer errors in a row, not counted against the photos yet (see the content stage).
+        // Analyzer errors in a row, not counted against the photos yet (see the content stage); the last one read (`stillReadsText`).
         var suspects: [AssetID] = []
-        var processed = 0
-        var lastShown = now()
-        // The count moves with every photo that takes time (device test 15.11.: shown only
-        // every 20 photos, the stage looked stuck), and in steps of 20 when they go fast.
+        var readLast: AssetSnapshot?
+        var count = TextCount(completed: textBefore, total: needing.count, shown: now())
         func counted() {
-            processed += 1
-            let time = now()
-            if processed % 20 == 0 || processed == candidates.count || time.timeIntervalSince(lastShown) >= 1 {
-                lastShown = time
-                onProgress(Progress(stage: .text, completed: textBefore + processed, total: needing.count))
-            }
+            if let progress = count.add(at: now()) { onProgress(progress) }
         }
         try await withThrowingTaskGroup(of: (AssetSnapshot, Bool, Result<TextAnalysis, any Error>).self) { group in
             var next = 0
@@ -2339,6 +2470,7 @@ public actor AnalysisPipeline {
                     // Analysis used the full text; only a minimized copy is kept on disk.
                     var stored = text
                     stored.text = TextMinimizer.storable(text.text)
+                    result.nothingOnIt = text.text.isEmpty && text.barcodePayloads.isEmpty
                     // A text withheld for a secret still tells a messenger screenshot (S-10, review).
                     if stored.text.isEmpty, TextMinimizer.sensitivity(of: text.text) < .identity {
                         result.messengerTerms = MessengerClassifier.uiTermsFound(in: text.text)
@@ -2359,6 +2491,7 @@ public actor AnalysisPipeline {
                         result.lastAttempt = now()
                     }
                     outcome.recognized += 1
+                    readLast = asset
                     // The analyzer works: the photos it failed on just before were the problem.
                     for id in suspects { try await recordTextFailure(id, previous: done[id]) }
                     suspects = []
@@ -2391,9 +2524,20 @@ public actor AnalysisPipeline {
                         // Vision failed, maybe not because of this photo: nothing is counted yet.
                         suspects.append(asset.id)
                         counted()
-                        if suspects.count >= Self.analyzerFailureLimit, outcome.paused == nil {
-                            outcome.analyzerUnavailable = true
-                            outcome.paused = .timeBudget
+                        if suspects.count >= Self.analyzerFailureLimit, outcome.paused == nil, !cancelled, photosQuiet == nil {
+                            do {
+                                if try await countIfVisionReads(suspects, last: readLast, of: all, done: done, control: control) {
+                                    suspects = []
+                                } else {
+                                    // Going through every picture would use up the tries of all of them: they wait untouched.
+                                    outcome.analyzerUnavailable = true
+                                    outcome.paused = .timeBudget
+                                }
+                            } catch is CancellationError {
+                                if control.isPaused, !Task.isCancelled { outcome.paused = .userPaused } else { cancelled = true }
+                            } catch let quiet as PhotosNotResponding {
+                                photosQuiet = quiet
+                            }
                         }
                         continue
                     }
@@ -2410,9 +2554,20 @@ public actor AnalysisPipeline {
                 try await store.saveResult(result, kind: "text", asset: asset.id, version: Self.textVersion)
                 counted()
             }
+            // The last pictures failed and none came after them: the same question, so they are not read in every run from now on.
+            if !suspects.isEmpty, outcome.paused == nil, !cancelled, photosQuiet == nil {
+                do {
+                    _ = try await countIfVisionReads(suspects, last: readLast, of: all, done: done, control: control)
+                } catch is CancellationError {
+                    if control.isPaused, !Task.isCancelled { outcome.paused = .userPaused } else { cancelled = true }
+                } catch is PhotosNotResponding {
+                    // Nobody can say it now: they stay as they are for the next run.
+                }
+            }
             if cancelled { throw CancellationError() }
             if let photosQuiet { throw photosQuiet }
         }
+        if outcome.paused == nil { outcome.paused = try await lookAgain(at: secondLooks, of: all, done: done, total: needing.count, onProgress: onProgress) }
         return outcome
     }
 
@@ -2424,6 +2579,55 @@ public actor AnalysisPipeline {
         result.retries = (previous?.retries ?? 0) + 1
         result.lastAttempt = now()
         try await store.saveResult(result, kind: "text", asset: id, version: Self.textVersion)
+    }
+
+    /// Counts a failed read against each of `suspects` when Vision still reads others (`stillReadsText`); false when it reads none.
+    private func countIfVisionReads(_ suspects: [AssetID], last: AssetSnapshot?, of all: [AssetSnapshot], done: [AssetID: TextResult],
+                                    control: AnalysisRunControl) async throws -> Bool {
+        let reads = try await stillReadsText(last, of: all, done: done, control: control) { [analyzer] in
+            _ = try await analyzer.recognizeText($0, allowNetwork: false)
+        }
+        guard reads else { return false }
+        for id in suspects { try await recordTextFailure(id, previous: done[id]) }
+        return true
+    }
+
+    /// Vision failed on pictures in a row: does it read no text any more, or are these the problem (Z538)? It reads once more a picture
+    /// it has read before, `last` or one of an earlier run, the newest first; where there is none, a photo the image step could look at.
+    /// What it reads there is not kept, and never with the network. Three that fail say Vision does not work; one may be a bad picture
+    /// too. Before, five unreadable screenshots in a row ended every run as if Vision did not work, before the suggestions.
+    /// `read`: how it reads one, as the step that asks does.
+    func stillReadsText(_ last: AssetSnapshot?, of all: [AssetSnapshot], done: [AssetID: TextResult], control: AnalysisRunControl,
+                        read: @escaping @Sendable (AssetSnapshot) async throws -> Void) async throws -> Bool {
+        let tries = 20
+        var asked = last.map { [$0] } ?? []
+        asked += all.reversed().lazy.filter { $0.id != last?.id && done[$0.id].map { $0.text != nil && $0.retries == nil } ?? false }
+            .prefix(tries - asked.count)
+        var rest = all[...]
+        while asked.count < tries, !rest.isEmpty {
+            let some = rest.suffix(500).reversed()
+            rest = rest.dropLast(500)
+            let looked = try await store.analyzedResults(ContentAnalysis.self, kind: "content", version: Self.contentVersion, of: some.map(\.id))
+            asked += some.filter { photo in
+                photo.kind == .image && looked[photo.id].map { $0.failedAttempts == nil && !$0.needsTextRecognition(for: photo) } ?? false
+            }.prefix(tries - asked.count)
+        }
+        var failed = 0
+        for picture in asked {
+            do {
+                try await control.cancellingOnPause { try await read(picture) }
+                return true
+            } catch is AnalysisError {
+                // This one is not on the iPhone any more, which says nothing of Vision.
+                continue
+            } catch let stop where stop is CancellationError || stop is PhotosNotResponding {
+                throw stop
+            } catch {
+                failed += 1
+                if failed == 3 { return false }
+            }
+        }
+        return false
     }
 
     /// iCloud rule: originals only with consent, on Wi-Fi unless cellular is allowed. Read from
@@ -2476,6 +2680,8 @@ public actor AnalysisPipeline {
             result.text?.text = masked
             result.document = document
             result.messengerTerms = messengerTerms
+            // Something stood on it: no second look at the small preview, which may be too small to read.
+            result.nothingOnIt = masked.isEmpty && !text.isEmpty ? false : result.nothingOnIt
             // The search index first: a run ended between the two writes finds the old text in the
             // result next time and does the row again.
             if masked.isEmpty {
@@ -2616,7 +2822,7 @@ public actor AnalysisPipeline {
     /// Work that grows with the library (the facts of every photo, the suggestions, the
     /// matching), done off this actor: over 50,000 photos it takes seconds, and the image step
     /// of the run goes on meanwhile (`run`). The work itself is plain computation on copies.
-    private func offActor<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+    func offActor<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
         let probe = offActorProbe
         return await Task.detached(priority: Task.currentPriority) {
             await probe?()
@@ -2805,13 +3011,15 @@ public actor AnalysisPipeline {
         suggestions.withheld.removeAll { shownIDs.contains($0.id) }
         // The full set after an early one: a suggestion of the early set the user already
         // decided on stays, even when the full analysis would not make it any more (review
-        // minor: a decision must not lose its suggestion).
+        // minor: a decision must not lose its suggestion). Without the photos deleted since (Z523); those only set aside under
+        // "Ausgewählte Fotos" stay, or a later run with all photos again would make an album of the shared ones.
         var keptMatches: [AlbumistID: MatchResult] = [:]
         var keptEarly = Set<AlbumistID>()
         if !early, let previous, previous.isEarly {
             let present = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id)).union(suggestions.withheld.map(\.id))
-            for p in previous.proposals where !present.contains(p.id) && !goingOn.isRenamed(p.id) && (decisions[p.id] ?? .undecided) != .undecided {
-                suggestions.open.append(p)
+            for p in previous.proposals where !present.contains(p.id) && !goingOn.isRenamed(p.id) && (decisions[p.id] ?? .undecided) != .undecided
+                && !p.assetIDs.isDisjoint(with: everyPhoto) {
+                suggestions.open.append(HeldSuggestions.only(everyPhoto, of: p))
                 keptEarly.insert(p.id)
                 keptMatches[p.id] = previous.matches[p.id]
             }

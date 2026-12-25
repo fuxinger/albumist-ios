@@ -48,11 +48,11 @@ Purchase: The first 3 trips played as movies and the first 10 albums are free; s
 
 Privacy: Photos are never uploaded, and all analysis happens on the device. If “Refine places online” is on (on from the start; the app says so before the first analysis), coordinates and the language for place names are sent to Apple’s map service for place names and trip movies; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and the photos it added. The only photos it ever deletes are its own sample photos (step 5).
 
-Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can continue after the user leaves the app; iOS shows its progress on the Lock Screen and can stop it at any time. The local “Analysis complete” notification comes only if notifications are allowed. Nothing runs on a server.
+Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can continue after the user leaves the app; iOS shows its progress on the Lock Screen and can stop it at any time. Local notifications come only if allowed: “Analysis complete” and, only if turned on (“Remind me of my trips”), one on a trip’s anniversary. Nothing runs on a server.
 
 Map (“Your World”): The map and trip replay use the photos’ own locations. Map images come from Apple, only for the areas the globe, map, and trip replay show; no photos, album names, or trips are sent. With Settings › “Refine places online” off, “Your World” shows only the Passport, whose world map is part of the app. With the sample photos, “Your World” lists the trip of February 2025 (three stops in the Dolomites); tap “Play”.
 
-Siri and Shortcuts: “Sort new photos with Albumist” starts an analysis of new photos; Spotlight lists countries and pending suggestions.
+Siri and Shortcuts: “Sort new photos with Albumist” or “Play my latest movie in Albumist”; Spotlight lists trips and countries.
 
 Video: A screen recording (about 70 seconds) with a real photo library is attached.
 ```
@@ -102,7 +102,9 @@ sie nur, wenn es ihre eigenen Beispielfotos sind (Schritt 5).
 **Hintergrund und Mitteilungen:** Eine lange erste Analyse läuft als fortgesetzte Aufgabe
 (BGContinuedProcessingTask) und kann deshalb nach dem Verlassen der App weiterlaufen; iOS zeigt
 dabei den Fortschritt auf dem Sperrbildschirm und kann die Aufgabe jederzeit beenden. Die
-Mitteilung „Analyse fertig“ kommt nur, wenn Mitteilungen erlaubt sind. Auf keinem Server läuft etwas.
+Mitteilung „Analyse fertig“ kommt nur, wenn Mitteilungen erlaubt sind. Wer „An deine Reisen erinnern“ einschaltet
+(einmal auf der Startseite gefragt, Schalter in den Einstellungen unter „Mitteilungen“, bis dahin aus), bekommt am Jahrestag einer
+Reise eine stille Mitteilung, höchstens eine pro Woche; sie nennt nie einen Ort oder eine Reise. Auf keinem Server läuft etwas.
 
 **Karte („Deine Welt“):** Karte und „Reise abspielen“ nutzen die Aufnahmeorte der Fotos.
 Kartenbilder kommen von Apple, nur für die Gegenden, die Karte und Film zeigen (den nächsten Ort lädt
@@ -111,8 +113,8 @@ gehen nicht dorthin. Ist Einstellungen › „Orte online genauer bestimmen“ a
 nur der Reisepass, dessen Weltkarte in der App liegt. Mit den Beispielfotos zeigt „Deine Welt“
 die Reise vom Februar 2025 (drei Stationen in den Dolomiten); auf „Abspielen“ tippen.
 
-**Siri und Kurzbefehle:** „Neue Fotos sortieren mit Albumist“ startet die Analyse neuer Fotos;
-Spotlight findet Länder und offene Vorschläge.
+**Siri und Kurzbefehle:** „Neue Fotos sortieren mit Albumist“ oder „Spiel meinen letzten Film in Albumist“;
+Spotlight findet Reisen und Länder.
 
 **Video:** Eine Bildschirmaufnahme von etwa 70 Sekunden mit echter Mediathek ist angehängt.
 

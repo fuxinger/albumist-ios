@@ -9,6 +9,14 @@
   Entscheidung 30.11.2026, `BackgroundTimeGate`). Läufe, die die App selbst startet (neue Fotos,
   Fortsetzung nach einem Fehler oder Neustart, Kurzbefehl), laufen nur, solange Albumist offen ist;
   der Sperrbildschirm zeigt sie nicht.
+- Die Erinnerungen an Reisen (A158) plant Albumist, solange es offen ist, für ein Jahr im Voraus und höchstens 30: Wer die App länger
+  als ein Jahr nicht öffnet, bekommt danach keine mehr. Eine Reise, deren Fotos inzwischen gelöscht wurden, kann noch einmal eine
+  Mitteilung auslösen, wenn Albumist seitdem nicht offen war; der Tipp sagt dann, dass die Reise nicht mehr da ist. „Nicht an diese
+  Reise erinnern“ hängt an den Tagen der Reise: Zwei Vorschläge, die sich Tage teilen, gelten dabei als eine Reise.
+- Siri (A217): Der Satz muss „Albumist“ enthalten, so will es iOS für die Sätze von Apps („Spiel meinen Film aus Italien in Albumist“).
+  Ohne den Namen geht es nur mit einem eigenen Kurzbefehl, dem du einen Namen gibst. Ob Siri jeden Satz versteht, zeigt nur ein
+  iPhone, kein Test. Kennt Albumist nach zehn Sekunden noch nicht jeden Film (sehr große Mediathek, App ganz neu gestartet), öffnet
+  sich die Reise, und ihre Seite spielt den Film, sobald er bereit ist, oder sagt, dass es keinen gibt.
 - Apps können die Fotos-App öffnen, aber nicht ein bestimmtes Album darin.
 - Bei „Ausgewählte Fotos“ sieht Albumist nur diese Auswahl: Vorschläge, Reisen, Zuhause,
   Zählung und Suche entstehen nur aus diesen Fotos. Die übrigen Fotos werden beiseitegelegt,
@@ -359,6 +367,15 @@
   paar Wochen fotografiert, kann ein Besuch in der alten Stadt fehlen, solange die Mediathek dort die meisten Fototage hat
   (Test `aVisitToTheOldHomeAfterAMoveWithFewPhotosCanBeMissing`). Das Zuhause unter „Dein Zuhause“ hilft in den beiden
   letzten Fällen für die Zeit, für die es gilt.
+  Die letzte Reise in eine Stadt, in der man in den Monaten davor schon im Urlaub war, fehlt bis zum ersten Foto zu Hause (Befund
+  Z466, Test `aSecondWeekInOneTownIsATripAtOnce`): Ein Aufenthalt zählt nur als Zeit weg, wenn man davor und danach am selben Ort zu
+  Hause war. Eine Lösung war am 24.12.2026 gebaut und dreimal geprüft, brachte aber in seltenen Fällen andere Reisen zum Verschwinden
+  oder zeigte nach einem Umzug das alte Zuhause; darum bleibt es vorerst so. Welche Tage nicht so sind, wie sie sein sollten, steht
+  mit Befund in `TripsOnTheWayCasesTests`; ein bestätigtes Zuhause hilft sofort. Ebenso in drei sehr seltenen Fällen (einzelne unter
+  Tausenden ausgedachter Mediatheken, Test `theRarestLivesAreRightWithTheHomeConfirmed`): Die Mediathek beginnt wenige Wochen vor
+  einer langen Reise, dann fehlt deren erste Woche (Z465); zu Hause kaum Fotos und zwei Urlaube in Nachbarstädten, dann kann der
+  zweite fehlen (Z497); zu Hause ein bis drei Fototage im Monat und zwei Urlaube in derselben Stadt, dann können drei Tage zu Hause
+  dazwischen eine Reise sein (Z498).
   Die Regel gilt nur für einen Urlaubsort, in dessen Nähe (150 km) man nur zu Besuch war, also davor und danach am selben
   anderen Ort. Wer dorthin zieht, bei dem bleibt alles wie vor Z327 (Tests `lifeNextToATownOfFormerHolidaysIsNoTrip`,
   `everyPhotoAtTheNewHomeIsEverydayLife`, `theFirstWeeksAfterAMoveStayAsTheyWere`); eine Reise, die dort schon vorher geteilt
@@ -531,6 +548,10 @@
   höchstens 15 s vor; was dann noch fehlt, kommt während des Films, und wo ein Bild nicht rechtzeitig da ist, zeigt er
   das nächstbeste oder Apples Karte. Lange Reisen brauchen bis zu 138 Bilder (200 Zufallsreisen, 22.12.2026; meist
   rund 60).
+- Dass iOS die App wegen Speicher beendet hat, steht im Diagnosebericht erst ab iOS 27 mit dem, was sie gerade tat (A214), und nur,
+  wenn Albumist selbst über seine Grenze kam. Braucht eine andere App den Speicher und iOS beendet Albumist deshalb im Hintergrund,
+  zählt es nur die Tageszahl („memory pressure“). iOS liefert die Meldung nach eigenem Zeitplan, nicht für jeden Fall und nie auf
+  einem Simulator: Ob sie ankommt, zeigt erst ein iPhone.
 - Apples Satellitenkarte ist aus Luftaufnahmen verschiedener Tage und Jahreszeiten zusammengesetzt. Den blassen Schleier
   und die Naht nimmt der Film nur im Flug weg, wo seine eigenen Bilder des Bodens liegen. An den Orten zeigt Apples
   Karte sich selbst, mit ihrem Schleier und ihrer Naht. Die Schärfe der Aufnahmen bleibt verschieden: Rund um Siena ist
@@ -546,9 +567,10 @@
 - Das Schwenken der Fotos kostet Rechenzeit vor jedem Ort. Kommt es nicht rechtzeitig, bleibt das Foto ruhig. Wie lange es auf
   einem iPhone dauert und wie viele Fotos schwenkten, nennt der Diagnosebericht nach jedem Film.
 - Mit „Bewegung reduzieren“ zeigt der Film die ruhige Fassung über alle seine Orte.
-- Das Album um den Film (A185, 23.12.2026) fehlt bei „Bewegung reduzieren“, im Stromsparmodus, bei Hitze und wenn der Speicher knapp
-  ist: Dann beginnt und endet der Film mit seiner Titelkarte wie bisher; der Diagnosebericht nennt den Grund. Ohne andere Reisen mit
-  Fotos hat das Album nur die Seite dieser Reise.
+- Das Album um den Film (A185, 23.12.2026) fehlt bei „Bewegung reduzieren“, bei Hitze und wenn der Speicher knapp ist: Dann beginnt
+  und endet der Film mit seiner Titelkarte wie bisher; der Diagnosebericht nennt den Grund. Ohne andere Reisen mit Fotos hat das
+  Album nur die Seite dieser Reise. Im Stromsparmodus läuft seit 24.12.2026 der ganze Film (Z570), dort mit 30 Bildern je Sekunde;
+  nur das Anhören eigener Videos und die besonders hellen Fotos (HDR) bleiben dann aus.
 - Auf den Seiten bewegen sich nur Videos und Live Photos, die schon auf dem iPhone liegen, ohne Ton. Wo keines rechtzeitig bereit
   ist, kommt das beste Foto der Seite langsam näher. Ohne Internet hebt sich das Land aus Papier, ohne Apples Satellitenbild.
 - Hat die Reise kein Foto vom Abend, fliegen die Bilder am Schluss in einen gezeichneten Abendhimmel. Ob ein Foto am Abend entstand,
@@ -562,6 +584,27 @@
 - Fast gleiche Fotos (E30-117): Albumist findet etwa die Hälfte und lässt lieber ein doppeltes stehen als ein eigenes Motiv weg.
   Der Vergleich dauert vor dem Film höchstens eine Sekunde; was bis dahin nicht fertig ist, bleibt im Film. Die Karte unter dem
   Film und das Blatt der Reise zeigen weiter alle Fotos.
+
+## Deine Zeitreise (A195, E30-143)
+
+- Sie braucht drei Jahre mit einer sicheren Reise und zwölf Fotos, die sie zeigen darf. Sicher heißt: im Ausland oder mehr als 200 km
+  von zu Hause, gemessen am Zuhause von damals; Orte, zu denen Albumist noch fragt („Bist du hier öfter?“), bleiben weg. Sonst kommt
+  gleich die Startseite. Kennt Albumist kein Zuhause (kaum Fotos aus dem Alltag), gibt es keine Zeitreise, außer du sagst „Kein Zuhause“.
+- Gezeigt wird nur, was die Bilderkennung sicher als Landschaft oder Bauwerk erkennt, ohne Menschen. An 998 freien Reisefotos bestanden
+  15 %; auf 4 davon waren Menschen klein im Hintergrund. Je Jahr werden höchstens 48 Fotos angesehen, ein Jahr nur mit Fotos von
+  Menschen fehlt also.
+- Fotos, die nur in iCloud liegen, fehlen. Mit „iPhone-Speicher optimieren“ können das viele sein. Ausgeblendete Fotos kommen nie vor.
+- Antwortet die Fotos-App fünf Sekunden lang nicht, endet die Suche, und die Analyse geht weiter. Wird sie dabei fertig, kommt die
+  Zeitreise nicht mehr von selbst, sondern nur aus den Einstellungen.
+- Sind „Themen“ und „Dokumente“ ausgeschaltet, sagt nichts, was ein Foto zeigt: Dann gibt es keine Zeitreise.
+- Bei Hitze oder fast leerem Akku wartet sie auf den nächsten Lauf der ersten Analyse.
+- „Zeitreise ansehen“ stellt sie neu aus dem zusammen, was die Analyse gespeichert hat: Neue oder gelöschte Fotos und ein anderes
+  Zuhause ändern sie.
+- In HDR leuchten nur das große Foto des Jahres, solange es steht, und der goldene Punkt auf der Jahreslinie. Die Fotos, die vorbeifliegen,
+  und die vielen kleinen Lichter haben die gewöhnliche Helligkeit. Ohne HDR-Bildschirm, im Stromsparmodus, bei Hitze und nach einer
+  Speicherwarnung von iOS leuchtet nichts; während der ersten Analyse kann das öfter so sein.
+- Ob sie auf einem iPhone 60 Bilder in der Sekunde erreicht, ist nicht gemessen (im Simulator rund 27). Der Diagnosebericht sagt es nach
+  jedem Abspielen (Zeilen „time journey“).
 
 ## Häufige Orte
 
@@ -600,6 +643,13 @@
 
 ## Bilderkennung
 - Begriffe statt Bedeutung, mögliche Fehlzuordnungen; deshalb Schwellen und Bestätigung.
+- Motiv-Alben nach der gelernten Regel (E30-149, `AI_PIPELINE.md`): Auf Reisefotos findet Albumist etwa die Hälfte der passenden Fotos
+  (54 von 100, vorher 16). Hunde und Pferde auf Reisefotos erkennt es weiter selten (Hunde 2 von 17 im Prüfteil), weil sie dort klein im
+  Bild sind. Einzelne Fotos, die vorher gefunden wurden, fallen heraus (28 von 162); die Suche findet sie weiter.
+- „Architektur“ und „Sehenswürdigkeiten“ überschneiden sich: Viele Fotos passen in beide Alben. Zwei Alben bleiben es, solange nicht
+  je 90 % ihrer Fotos dieselben sind.
+- 55 Merkmale, nach denen Wörter der Suche fragen, kennt Vision nicht (etwa `monkey`, `rain`, `office`); solche Wörter finden nur, was
+  andere Merkmale, Orte oder Texte hergeben. Die Liste steht in `KnownLabelTests` und darf nur kürzer werden.
 - Analyse auf Vorschaubildern; kleine Motive werden eventuell nicht erkannt.
 - Personen- und Haustiergruppen sind noch nicht umgesetzt (Bereich ausgeblendet).
 - Bildlabels gibt es nur, solange „Themen“ oder „Dokumente“ an ist; später eingeschaltet,
@@ -691,7 +741,8 @@
   Bildanalyse für ein Dokument hielt, gilt als sensibel, solange sein Text es nicht als harmloses
   Dokument erklärt (Text noch nicht gelesen, Original nur in iCloud, unlesbar wegen Spiegelung
   oder Winkel, Kartennummer auf der Rückseite oder verlesen, Ausweis oder Arztbrief ohne
-  erkannte Dokumentart). Ebenso sensibel: jedes Bild mit leerem gespeichertem Text, mit oder ohne
+  erkannte Dokumentart). Ob ein gelesenes Foto ein Dokument ist, sagt die gelernte Regel (E30-149, `AI_PIPELINE.md`).
+  Ebenso sensibel: jedes Bild mit leerem gespeichertem Text, außer es stand gar nichts darauf (E30-149), mit oder ohne
   Dokument-Einordnung: ein Dokument mit einem Geheimnis, das nur seine Einordnung behält (eine
   Rechnung mit „Kontonummer“ und „BLZ“; Entscheidung Fuchs 9.12.2026, E30-41, Befund Z136), und
   ein Ausweis- oder Arzt-Screenshot, wie ihn ältere Versionen ohne Einordnung speicherten (nichts
@@ -699,12 +750,15 @@
   Screenshot-Thema erklärt. Auch ein harmloses Dokument mit einem dieser Wörter fehlt deshalb in
   Vorschauen (etwa eine ältere Rechnung, die „Kontonummer“ und „BLZ“ nur als Bankverbindung des
   Händlers nennt); im Album und im Vorschlag bleibt es. Was trotzdem durchrutschen kann:
+  - Bei Fotos, die vor E30-149 gelesen wurden, sieht Albumist nur auf der kleinen Vorschau nach, ob etwas darauf steht. Winzige
+    Schrift ist dort nicht zu lesen: Ein Ausweis klein im Bild, den weder die Regel noch ein Merkmal als Papier erkennt, kann so
+    erscheinen. Gemessen ist das nicht. Gibt es keine Vorschau oder ist sie zu klein, bleibt das Foto verborgen.
   - Ein Foto, das die Bildanalyse **nicht** für ein Dokument hielt, wird nie gelesen und gilt als
     gewöhnliches Foto, auch eine Bankkarte. Welche Bildmerkmale Vision einem Kartenfoto gibt,
-    ist noch nicht auf einem Gerät geprüft (Liste `ContentAnalysis.documentLabels` kennt kein
-    Karten-Merkmal); Idee in `IMPROVEMENTS.md` (Kartenform ID-1).
+    ist noch nicht auf einem Gerät geprüft (`credit_card`, `passport` und `checkbook` verbergen ein Foto seit
+    E30-149 immer); Idee in `IMPROVEMENTS.md` (Kartenform ID-1).
   - Sind „Themen“ und „Dokumente“ aus, fragt die Bildanalyse keine Merkmale ab: dann zählt nur
-    Visions Kennzeichen für Gebrauchsbilder. Sind „Screenshots“, „Dokumente“ und „Messenger“ aus,
+    Visions Kennzeichen für Gebrauchsbilder, wie vor E30-149. Sind „Screenshots“, „Dokumente“ und „Messenger“ aus,
     wird kein Text gelesen: dann fehlen alle Bildschirmfotos und alle Bilder, die die Bildanalyse
     für ein Dokument hielt, in Vorschauen; bei Fotos zählt nur die Bildanalyse.
   - Fotos, die die Bildanalyse noch nicht angesehen hat (vor allem während der ersten Analyse:
@@ -722,7 +776,7 @@
     gespeicherten Fotos und die der letzten Analyse); ein späterer neuer Versuch ist offen (Z211).
   - Themen, die vor allem aus Bildern mit Dokument-Anschein bestehen (Whiteboards, technische
     Dokumentation), zeigen oft „Vorschau ausgeblendet“: ohne erklärenden Text gelten diese Bilder
-    als sensibel. Das Album bekommt trotzdem alle Fotos.
+    als sensibel, wenn die Regel sie für Papiere hält. Das Album bekommt trotzdem alle Fotos.
   - Ein Beleg, der „VISA“ oder „girocard“ nennt, gilt für Vorschauen als sensibel und fehlt dort;
     im Beleg-Album bleibt er (die Kartenwörter ändern die Dokument-Einordnung nicht). Ein Beleg,
     der „Kreditkarte“, eine IBAN oder „BIC“ nennt, ist dagegen schon länger als finanziell

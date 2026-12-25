@@ -45,4 +45,28 @@ struct TravelBookSourceTests {
         let show = try #require(AppSource.body(of: ["private func show("], in: player))
         #expect(show.contains("guard clock.time <= clock.score.holds + 0.1"))
     }
+
+    /// The closing album gave up for good when the country was not there at the first try, although it was on its way (Z517, K5).
+    @Test("The closing album looks for the country with every picture until the film's end begins, and says so when it never came")
+    func lateCountry() throws {
+        let farewell = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/Book/TravelBookFarewellPlayer.swift"), keepStrings: true)
+        let prepare = try #require(AppSource.body(of: "func prepare(favourite: @escaping @MainActor (Int) -> UIImage?)", in: farewell))
+        let guarded = try #require(prepare.range(of: "guard task == nil, !isReady, problem == nil, book.land != nil else { return }"))
+        let begins = try #require(prepare.range(of: "task = Task {"))
+        #expect(guarded.upperBound <= begins.lowerBound)
+        let givesUp = try #require(AppSource.body(of: "func giveUp()", in: farewell))
+        #expect(givesUp.contains("if problem == nil { problem = book.land == nil ? \"country\" : \"late\" }"))
+    }
+
+    /// Whoever closes the film stops what it still asks Apple for (Z517, K3): a cancelled task alone does not stop the maker of the pictures.
+    @Test("Neither the time limit nor a closed film leaves Apple's maker of pictures at work")
+    func snapshotsStop() throws {
+        for (file, what) in [("Book/TravelBookStill.swift", "static func taken("), ("FilmGroundPatches.swift", "private static func taken(")] {
+            let source = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/" + file))
+            let taken = try #require(AppSource.body(of: what, in: source), "\(file)")
+            let cancelled = try #require(taken.range(of: "} onCancel: {"), "\(file)")
+            let stops = try #require(taken.range(of: "if picture == nil { snapshotter.cancel() }"), "\(file)")
+            #expect(taken.contains("await withTaskCancellationHandler {") && cancelled.upperBound <= stops.lowerBound, "\(file)")
+        }
+    }
 }

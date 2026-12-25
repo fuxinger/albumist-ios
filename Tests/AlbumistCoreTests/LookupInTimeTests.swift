@@ -8,12 +8,14 @@ import AlbumistTestSupport
 struct LookupInTimeTests {
     static let place = GeoCoordinate(latitude: 50.0, longitude: 8.6)
 
-    /// Silent, and deaf to a cancelled task, like Apple's. It ends with the test.
+    /// Silent for good, and deaf to a cancelled task, like Apple's. Whoever waited for its answer would hang until the time limit of the test:
+    /// no clock is read, because beside the whole suite even a test that does not wait may take a minute.
     final class Silent: ReverseGeocoding, Sendable {
         let asked = Locked(0)
+        private let kept = Locked<[CheckedContinuation<Void, Never>]>([])
         func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
             asked.withLock { $0 += 1 }
-            await Task.detached { try? await Task.sleep(for: .seconds(40)) }.value
+            await withCheckedContinuation { answer in kept.withLock { $0.append(answer) } }
             return PlaceComponents(isoCountryCode: "DE", country: "Germany", locality: "Zu spät")
         }
     }
@@ -27,19 +29,17 @@ struct LookupInTimeTests {
     }
 
     /// As offline: the next lookup would only be silent as well, so a run is not held once for each of its places.
-    @Test(.timeLimit(.minutes(1))) func silentForTooLongIsOffline() async throws {
-        let geocoder = Silent(), start = ContinuousClock.now
+    @Test(.timeLimit(.minutes(10))) func silentForTooLongIsOffline() async throws {
+        let geocoder = Silent()
         let outcome = try await resolve(geocoder, limit: .milliseconds(600))
-        #expect(ContinuousClock.now - start < .seconds(20))
         #expect(outcome.stoppedBecauseOffline && outcome.onlineRequests == 1 && geocoder.asked.withLock { $0 } == 1)
         #expect(outcome.pendingOnline.count == 5 && outcome.asked.isEmpty)
     }
 
     /// "Pause", or whoever waits: at once, not after the answer.
-    @Test(.timeLimit(.minutes(1))) func stopsWhileItWaits() async throws {
-        let geocoder = Silent(), start = ContinuousClock.now
-        let outcome = try await resolve(geocoder, limit: .seconds(35)) { geocoder.asked.withLock { $0 } > 0 }
-        #expect(ContinuousClock.now - start < .seconds(20))
+    @Test(.timeLimit(.minutes(10))) func stopsWhileItWaits() async throws {
+        let geocoder = Silent()
+        let outcome = try await resolve(geocoder, limit: .seconds(3600)) { geocoder.asked.withLock { $0 } > 0 }
         #expect(outcome.stoppedAsking && !outcome.stoppedBecauseOffline && geocoder.asked.withLock { $0 } == 1)
         #expect(outcome.pendingOnline.count == 5)
     }

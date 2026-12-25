@@ -94,7 +94,7 @@ All analysis happens on your iPhone. No photo is ever uploaded, and there’s no
 Map images come from Apple, only for the areas the map and trip movies show. You can turn that off, too.
 
 KEEPS WORKING IN THE BACKGROUND
-Big libraries take time. You can leave Albumist while it works: as long as iOS allows, it keeps analyzing and shows its progress on your Lock Screen. New photos get suggestions, too, and Siri can start the analysis for you.
+Big libraries take time. You can leave Albumist while it works: as long as iOS allows, it keeps analyzing and shows its progress on your Lock Screen. New photos get suggestions, too, and Siri can start the analysis for you or play the movie of a trip.
 
 PAY ONCE, NO SUBSCRIPTION
 Your first 10 albums are free. After that, a one-time purchase unlocks as many albums as you like.

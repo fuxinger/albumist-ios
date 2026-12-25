@@ -53,6 +53,10 @@ final class ReleaseSmokeUITests: XCTestCase {
         let onboarded = UITestOnboarding.completeIfNeeded(app, in: "release smoke")
         print("UI_FACT release smoke: onboarding and demo library done here: \(onboarded)")
         guard UITestWait.until("release smoke analysis finished", timeout: 1200, { UITestOnboarding.analysisIdle(app) }) else { return }
+        // Read, not only not seen to be partial: without a line `expectCompleteAnalysis` has nothing to judge.
+        let counts = UITestScreens.Analysis.counts(app, wait: 10)
+        print("UI_FACT release smoke: the settings say '\(counts?.label ?? "nothing")'")
+        XCTAssertEqual(counts?.complete, true, "release smoke: the settings do not say that every photo is analysed")
 
         // Several suggestions as one plan, as a new user makes it: "Deine ersten Alben" (a new
         // install has made nothing yet), else the ticks of a list ("Alle auswählen",

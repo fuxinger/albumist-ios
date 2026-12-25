@@ -85,6 +85,20 @@ class FilmBoxTests(unittest.TestCase):
                 with self.subTest(workflow=name):
                     self.assertNotRegex(read(".github/workflows/" + name), r"(?i)film[-_]?box")
 
+    def test_what_the_film_asks_of_the_apps_sound_has_a_stand_in(self):
+        # E30-146: the film's sound stands in the film's folder; the audio session and the photo library do not.
+        stand_ins = read(".github/film-box/FilmBoxStandIns.swift")
+        sound = os.path.join(ROOT, film_box.FILM, "Sound")
+        code = "".join(read(os.path.join(sound, name)) for name in os.listdir(sound) if "Sound/" + name not in film_box.LEFT_OUT)
+        code = re.sub(r"//.*", "", code)
+        for holder in ("LiveAudio", "FilmSoundListener"):
+            names = set(re.findall(holder + r"\.(\w+)", code))
+            self.assertTrue(names, holder)
+            body = stand_ins.split("enum " + holder + " {", 1)[1].split("\n}", 1)[0]
+            for name in names:
+                with self.subTest(name=f"{holder}.{name}"):
+                    self.assertRegex(body, rf"(?:func|let|var) {name}\b")
+
     def test_app_and_box_ship_the_film_s_own_depth_model_with_its_license(self):
         import hashlib
         import yaml
@@ -136,6 +150,15 @@ class FilmBoxTests(unittest.TestCase):
                 if re.search(r"\b(grep -E|tail)\b.*film-log\.txt", line) and "> marks.txt" not in line:
                     with self.subTest(step=name, line=line.strip()):
                         self.assertIn(" apple=", line)
+
+    def test_every_mode_makes_the_small_iphone(self):
+        """No Mac has the small iPhone: the film box looked for it among the ready ones and ended after 40 seconds (run 51519692826)."""
+        import yaml
+        jobs = yaml.safe_load(read(".github/workflows/mac-proof.yml"))["jobs"]
+        for job, name in (("proof", "Pick simulator"), ("film-box", "Choose the simulator")):
+            with self.subTest(job=job):
+                run = next(step["run"] for step in jobs[job]["steps"] if step.get("name") == name)
+                self.assertRegex(run, r'if \[ "\$ROLE" = small \]; then(\n\s*#.*)?\n\s*UDID=\$\(python3 \.github/scripts/ui_tests\.py pick --device se\)')
 
 
 if __name__ == "__main__":

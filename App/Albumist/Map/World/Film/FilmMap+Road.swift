@@ -52,6 +52,36 @@ extension FilmMap {
             .map { CGPoint(x: $0.x, y: $0.y) }
     }
 
+    /// The line in the frame shown last, at the same few places of its last two legs, for the report (`FilmLineWatch`).
+    func lineSpots(_ frame: FilmFrame) -> [FilmLineWatch.Place: FilmLineWatch.Spot] {
+        guard let camera = shownCamera, let last = frame.lineTips.lastIndex(where: { $0 > 0 }) else { return [:] }
+        let lens = lens.apple, across = FilmRoute.Leg.scale(frame.camera, lens: lens) * lens.width, now = shownAt
+        var spots: [FilmLineWatch.Place: FilmLineWatch.Spot] = [:]
+        for index in max(last - 1, 0)...last where flight.route.legs.indices.contains(index) && supports.shares.indices.contains(index)
+            && frame.lineOpacities[index] >= 0.999 {
+            let leg = flight.route.legs[index], road = road(index, camera: camera, now: now), shares = supports.shares[index]
+            let lifts = road == nil ? FilmLight.lifted(supports.freshLifts(index, now: now), shares: shares) : []
+            for along in FilmLineWatch.places(upTo: frame.lineTips[index], length: leg.length, across: across) {
+                let place = leg.point(along: along)
+                guard let flat = lens.project(place, height: frame.camera.aim, camera: frame.camera), (0...lens.height).contains(flat.y),
+                      (0...lens.width).contains(flat.x) else { continue }
+                let at: FilmLightTrace.Point?, apart: Double?
+                if let road {
+                    at = onScreen(road.point(along), share: along)
+                    apart = road.apart(at: along)
+                } else {
+                    let lift = FilmLight.lift(at: along, lifts: lifts, shares: shares)
+                    at = spot(place, lift: lift, share: along, camera: camera)
+                    let apple = hold == nil ? nil : lifted(place, by: lift).map { (x: Double($0.x), y: Double($0.y)) }
+                    apart = hold.flatMap { $0.apart($0.onPictures(place), apple: apple) }
+                }
+                guard let at else { continue }
+                spots[.init(leg: index, along: along)] = .init(x: at.x - flat.x, y: at.y - flat.y, apart: apart)
+            }
+        }
+        return spots
+    }
+
     /// While the film loads: whether the hidden map has to stay in this view until its markers tell how high the ground lies there.
     func readsRelief(at now: Double) -> Bool {
         guard let shownCamera else { return false }

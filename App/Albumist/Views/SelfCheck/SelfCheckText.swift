@@ -47,9 +47,9 @@ enum SelfCheckText {
         }
     }
 
-    /// The five lines in one below the hints: „bisher“ as in the state of the page while a line is still open.
+    /// The five lines in one below the hints: „bisher“ as in the state of the page while a line has no tick.
     static func rest(_ summary: SelfCheckSummary) -> String {
-        summary.isStillOpen ? String(localized: "Alles andere ist bisher in Ordnung") : String(localized: "Alles andere ist in Ordnung")
+        summary.everyLineHasItsTick ? String(localized: "Alles andere ist in Ordnung") : String(localized: "Alles andere ist bisher in Ordnung")
     }
 
     /// The sign in front of a line, for VoiceOver; nil where there is none.

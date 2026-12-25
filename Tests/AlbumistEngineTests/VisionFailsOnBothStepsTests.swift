@@ -34,7 +34,7 @@ struct VisionFailsOnBothStepsTests {
         reader.text.broken.withLock { $0 = { unread.contains($0) } }
         let pipeline = AnalysisPipeline(
             store: world.store, reader: world.reader, analyzer: reader, geocoder: FakeGeocoder(), map: AnalysisReliabilityTests.map,
-            conditions: FakeConditions(), settings: OrganizationSettings(), calendar: Fixture.calendar, now: { clock.withLock { $0 } })
+            conditions: FakeConditions(), settings: OrganizationSettings(), calendar: Fixture.calendar, now: { clock.now.withLock { $0 } })
         var made: [Date] = []
         for run in 1...6 {
             let report = try await pipeline.run()
@@ -57,7 +57,7 @@ struct VisionFailsOnBothStepsTests {
         reader.text.broken.withLock { $0 = { _ in down.withLock { $0 } } }
         let pipeline = AnalysisPipeline(
             store: world.store, reader: world.reader, analyzer: reader, geocoder: FakeGeocoder(), map: AnalysisReliabilityTests.map,
-            conditions: FakeConditions(), settings: OrganizationSettings(), calendar: Fixture.calendar, now: { clock.withLock { $0 } })
+            conditions: FakeConditions(), settings: OrganizationSettings(), calendar: Fixture.calendar, now: { clock.now.withLock { $0 } })
         for _ in 1...3 {
             #expect(try await pipeline.run().analyzerUnavailable)
             world.later()

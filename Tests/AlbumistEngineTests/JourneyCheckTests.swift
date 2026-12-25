@@ -13,13 +13,18 @@ struct JourneyCheckTests {
     typealias World = JourneyReferenceTests.World
     typealias News = JourneyAheadTests.News
 
+    /// How often Photos was asked (a class: `Locked` cannot be handed on).
+    final class Asked: Sendable {
+        let times = Locked(0)
+    }
+
     /// Photos never says whether a photo is sharp; ends only when nobody waits any more, like `ThumbnailRequest`.
-    static func silent(_ news: News, within limit: Duration, asked: Locked<Int>) -> JourneyRequest {
+    static func silent(_ news: News, within limit: Duration, asked: Asked) -> JourneyRequest {
         var request = JourneyRequest(isSharp: { _ in
-            asked.withLock { $0 += 1 }
+            asked.times.withLock { $0 += 1 }
             try? await Task.sleep(for: .seconds(3600))
             return false
-        }, onNews: { [all = news.all] new in all.withLock { $0.append(new) } })
+        }, onNews: { new in news.all.withLock { $0.append(new) } })
         request.answersWithin = limit
         return request
     }
@@ -28,10 +33,10 @@ struct JourneyCheckTests {
 
     /// The whole run stood still, and only quitting Albumist helped.
     @Test(.timeLimit(.minutes(10))) func aPauseEndsTheQuestionToPhotos() async throws {
-        let world = try World(JourneyLibrary.assets()), news = News(), asked = Locked(0), control = AnalysisRunControl()
+        let world = try World(JourneyLibrary.assets()), news = News(), asked = Asked(), control = AnalysisRunControl()
         let request = Self.silent(news, within: .seconds(3600), asked: asked)
         let run = Task { try await world.pipeline.run(control: control, journey: request) }
-        while asked.withLock({ $0 }) == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        while asked.times.withLock({ $0 }) == 0 { try await Task.sleep(for: .milliseconds(5)) }
         control.pause()
         let report = try await run.value
         #expect(report.pausedBecause == .userPaused)
@@ -48,18 +53,18 @@ struct JourneyCheckTests {
 
     /// Nobody taps Pause: the search ends by itself, and the analysis goes on to its end.
     @Test(.timeLimit(.minutes(10))) func withoutAnAnswerTheAnalysisGoesOn() async throws {
-        let world = try World(JourneyLibrary.assets()), news = News(), asked = Locked(0)
+        let world = try World(JourneyLibrary.assets()), news = News(), asked = Asked()
         let report = try await world.pipeline.run(journey: Self.silent(news, within: .milliseconds(30), asked: asked))
         #expect(report.isComplete)
         #expect(news.last?.isOver == true && news.last?.wasStopped == true && news.last?.journey == nil)
-        #expect(asked.withLock { $0 } <= 8, "goes on asking")
+        #expect(asked.times.withLock { $0 } <= 8, "goes on asking")
         let differences = try await world.store.everything().differences(from: try await JourneyReferenceTests.reference(.whole))
         #expect(differences.isEmpty, "\(differences.count) rows, \(differences.prefix(3))")
     }
 
     /// From the settings there is no run to pause: the show closes when it is told that nothing more comes.
     @Test(.timeLimit(.minutes(10))) func againWithoutAnAnswerOfPhotos() async throws {
-        let world = try World(JourneyLibrary.assets()), news = News(), asked = Locked(0)
+        let world = try World(JourneyLibrary.assets()), news = News(), asked = Asked()
         _ = try await world.pipeline.run()
         await world.pipeline.journeyFromStoredResults(Self.silent(news, within: .milliseconds(30), asked: asked))
         #expect(news.last?.isOver == true && news.last?.journey == nil)
@@ -107,7 +112,7 @@ struct JourneyCheckTests {
             for run in 1...2 {
                 let report = try await world.pipeline.run(journey: journey ? news.request() : nil)
                 #expect(report.isComplete && !report.analyzerUnavailable, "\(which), journey \(journey), run \(run)")
-                world.clock.withLock { $0 += 7200 }
+                world.clock.now.withLock { $0 += 7200 }
             }
             let tries = try await world.store.results(ContentAnalysis.self, kind: "content", minimumVersion: 0).values.compactMap(\.failedAttempts)
             #expect(tries == Array(repeating: 2, count: bad.count), "journey \(journey): \(tries)")
@@ -125,7 +130,7 @@ struct JourneyCheckTests {
         #expect(try await world.pipeline.run().isComplete)
         let first = try #require(try await world.pipeline.latestProposals()?.generatedAt)
         for _ in 1..<ContentAnalysis.maxFailedAttempts {
-            world.clock.withLock { $0 += 7200 }
+            world.clock.now.withLock { $0 += 7200 }
             let next = try await world.pipeline.run()
             #expect(next.isComplete && !next.analyzerUnavailable)
         }
@@ -142,7 +147,7 @@ struct JourneyCheckTests {
         for run in 1...2 {
             let report = try await world.pipeline.run()
             #expect(report.isComplete && !report.analyzerUnavailable, "run \(run)")
-            world.clock.withLock { $0 += 7200 }
+            world.clock.now.withLock { $0 += 7200 }
         }
         let tries = try await world.store.results(ContentAnalysis.self, kind: "content", minimumVersion: 0).values.compactMap(\.failedAttempts)
         #expect(tries == Array(repeating: 2, count: count), "\(tries)")
@@ -169,16 +174,16 @@ struct JourneyCheckTests {
         #expect(try await world.pipeline.run().isComplete)
         // Three at either end of the library are gone from the iPhone since.
         gone.withLock { $0 = Set(byDate.prefix(3) + byDate.suffix(3)) }
-        world.clock.withLock { $0 += 7200 }
+        world.clock.now.withLock { $0 += 7200 }
         let next = try await world.pipeline.run()
         #expect(next.isComplete && !next.analyzerUnavailable)
     }
 
     /// Vision fails for good after the first photos: the run ends as before, and nothing is counted against the photos.
     @Test func whenVisionStopsWorkingInTheMiddle() async throws {
-        let world = try World(Self.small), looks = world.analyzer.looks
+        let world = try World(Self.small)
         world.analyzer.inCloud = { _ in false }
-        world.analyzer.broken = { _ in looks.withLock { $0.count } > 100 }
+        world.analyzer.broken = { [unowned analyzer = world.analyzer] _ in analyzer.looks.withLock { $0.count } > 100 }
         let report = try await world.pipeline.run()
         #expect(report.analyzerUnavailable && !report.isComplete)
         let results = try await world.store.results(ContentAnalysis.self, kind: "content", minimumVersion: 0)

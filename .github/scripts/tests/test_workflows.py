@@ -944,7 +944,8 @@ class HangLimitTests(unittest.TestCase):
         conditions = dict((name, condition) for name, condition, _ in job_steps(text, "macos"))
         built = "${{ !cancelled() && steps.corebuild.outcome == 'success' }}"
         self.assertEqual(conditions["Load tests"], built)
-        self.assertEqual(conditions["Build (no cache) and test app"], "${{ !cancelled() }}")
+        app = "${{ !cancelled() && !inputs.only_core }}"  # by hand on a branch without the app; at night always
+        self.assertEqual(conditions["Build (no cache) and test app"], app)
         self.assertEqual(conditions["Upload logs"], "always()")
         upload = "\n" + job_blocks(text)["macos"].split("- name: Upload logs\n", 1)[1].split("\n      - ", 1)[0]
         self.assertNotIn("hashFiles", upload)
@@ -957,7 +958,7 @@ class HangLimitTests(unittest.TestCase):
         self.assertEqual(len(tests), 4)
         for name, condition, run in tests:
             with self.subTest(step=name):
-                self.assertEqual(condition, "${{ !cancelled() }}" if "xcodebuild" in run else built)
+                self.assertEqual(condition, app if "xcodebuild" in run else built)
 
     def test_the_nightly_stress_test_runs_alone_on_the_mac(self):
         # BEFUNDE Z148 (nightly 47958745539 on 8.12.2026, 48909784802 on 12.12.): the wall-clock limit "labels later"

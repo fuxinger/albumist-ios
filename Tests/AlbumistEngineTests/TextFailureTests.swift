@@ -43,7 +43,7 @@ struct TextFailureTests {
 
     struct World {
         let store: AlbumistStore, reader: InMemoryLibraryReader, text = TextReader(), pipeline: AnalysisPipeline
-        let clock = Locked(Fixture.date("2026-07-01 12:00"))
+        let clock = HeldClock(Fixture.date("2026-07-01 12:00"))
         var photos: [AssetID] = [], screenshots: [AssetID] = []
 
         /// A photo a day at home in June and a screenshot a day in May. `lanes`: how many are read side by side. With one they come back
@@ -59,7 +59,7 @@ struct TextFailureTests {
             pipeline = AnalysisPipeline(
                 store: store, reader: reader, analyzer: text, geocoder: FakeGeocoder(), map: AnalysisReliabilityTests.map,
                 conditions: FakeConditions(), settings: settings, calendar: Fixture.calendar, textLanes: lanes,
-                now: { [clock] in clock.withLock { $0 } })
+                now: { [clock] in clock.now.withLock { $0 } })
         }
 
         static func screenshot(_ day: Int, in lib: inout LibraryBuilder) -> AssetID {
@@ -85,7 +85,7 @@ struct TextFailureTests {
         }
 
         func texts() async throws -> [AssetID: TextResult] { try await store.results(TextResult.self, kind: "text") }
-        func later() { clock.withLock { $0 += TextResult.retrySpacing } }
+        func later() { clock.now.withLock { $0 += TextResult.retrySpacing } }
     }
 
     /// Five unreadable screenshots side by side, wherever they are among the others: every run comes to its suggestions. They are tried
@@ -135,12 +135,12 @@ struct TextFailureTests {
     /// Vision reads nothing, from the first picture on or from the seventh: the run ends as before, and nothing is counted.
     @Test(arguments: [0, 6])
     func whenVisionReadsNothingTheRunEnds(after good: Int) async throws {
-        let w = try World(), reads = w.text.reads
-        w.text.broken.withLock { $0 = { _ in reads.withLock { $0.count } > good } }
+        let w = try World()
+        w.text.broken.withLock { $0 = { [unowned text = w.text] _ in text.reads.withLock { $0.count } > good } }
         let report = try await w.pipeline.run()
         #expect(report.analyzerUnavailable && report.pausedBecause == .timeBudget)
         #expect(try await w.texts().values.allSatisfy { $0.retries == nil && $0.text != nil })
-        #expect(reads.withLock { $0.count } <= good + AnalysisPipeline.analyzerFailureLimit + 5)
+        #expect(w.text.reads.withLock { $0.count } <= good + AnalysisPipeline.analyzerFailureLimit + 5)
         w.breaks([])
         let next = try await w.pipeline.run()
         #expect(next.isComplete)

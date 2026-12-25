@@ -35,6 +35,10 @@ on:
         description: Only the speed of the app and the slow UI tests (one Mac), to try them on a branch
         type: boolean
         default: false
+      only_core:
+        description: Only the core on a Mac (one Mac) - built, core tests, stress and load tests, without the app; to prove a branch
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -56,7 +60,7 @@ concurrency:
 
 jobs:
   core-linux:
-    if: ${{ !inputs.only_tsan && !inputs.only_speed }}
+    if: ${{ !inputs.only_tsan && !inputs.only_speed && !inputs.only_core }}
     name: Stress and load tests (Linux)
     runs-on: ubuntu-24.04
     container: swift:6.4-noble
@@ -184,7 +188,7 @@ jobs:
         # Deliberately without ci.yml's "Fresh simulator" step (18.11.): the nightly run is the
         # unchanged control for the StoreKit "no product" case. Also after a red step before it (BEFUNDE Z288: on
         # 17.12.2026 two broken load-test limits skipped the app's clean build and tests and the upload of the logs).
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.only_core }}
         run: |
           set +e
           cd App
@@ -234,7 +238,7 @@ jobs:
           retention-days: 7
 
   speed:
-    if: ${{ !inputs.only_tsan }}
+    if: ${{ !inputs.only_tsan && !inputs.only_core }}
     name: Speed and slow UI tests (macOS)
     # On a simulator of its own: after the large library or next to other tests the values would not be comparable. The three
     # tests took 6.8 min in the full UI run (17.12.2026: 123, 85 and 200 s); here they also make the demo library. The slow
@@ -349,7 +353,7 @@ jobs:
     # A184 (E30-123, Fuchs 23.12.2026): while the small gate of ui-groups.json holds, no build of the owner's waits for this
     # test, so it runs here, on main, once a night. Its steps are those of testflight.yml's job of the same name, word for
     # word (test_workflows.py compares them; the reasons stand there).
-    if: ${{ !inputs.only_tsan && !inputs.only_speed }}
+    if: ${{ !inputs.only_tsan && !inputs.only_speed && !inputs.only_core }}
     name: Release build smoke test (UI)
     runs-on: xcode-27
     timeout-minutes: 75
@@ -489,7 +493,7 @@ jobs:
     # Data races in the app's unit tests (Mac, about 30 min), owner's decision 16.11.2026; red on any report
     # (sanitize.yml). The core's (Linux) only by hand: at night they run in sanitize.yml's own run, which no waiting Mac
     # cancels (A189).
-    if: ${{ !inputs.only_speed }}
+    if: ${{ !inputs.only_speed && !inputs.only_core }}
     uses: ./.github/workflows/sanitize.yml
     with:
       mac: ${{ !inputs.only_tsan }}

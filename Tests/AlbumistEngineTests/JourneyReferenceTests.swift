@@ -57,7 +57,7 @@ struct JourneyReferenceTests {
         let reader: InMemoryLibraryReader
         let analyzer = JourneyAnalyzer()
         let conditions = FakeConditions(pauseAfterChecks: nil)
-        let clock = Locked(Fixture.date("2026-03-01 08:00"))
+        let clock = HeldClock(Fixture.date("2026-03-01 08:00"))
         let pipeline: AnalysisPipeline
 
         init(_ assets: [AssetSnapshot], settings: OrganizationSettings = World.settings) throws {
@@ -67,7 +67,7 @@ struct JourneyReferenceTests {
             reader = InMemoryLibraryReader(assets: assets)
             pipeline = AnalysisPipeline(store: store, reader: reader, analyzer: analyzer, geocoder: FakeGeocoder(), map: DecisionLifecycleTests.map,
                                         conditions: conditions, settings: settings, calendar: Fixture.calendar, time: ManualTime().source,
-                                        now: { clock.withLock { $0 } })
+                                        now: { clock.now.withLock { $0 } })
         }
 
         static var settings: OrganizationSettings {
@@ -95,9 +95,8 @@ struct JourneyReferenceTests {
         switch which {
         case .paused:
             // Stopped in the image step, a few hundred photos in.
-            let looks = world.analyzer.looks
             let control = AnalysisRunControl()
-            world.analyzer.onLook = { _ in if looks.withLock({ $0.count }) >= 300 { control.pause() } }
+            world.analyzer.onLook = { [unowned analyzer = world.analyzer] _ in if analyzer.looks.withLock({ $0.count }) >= 300 { control.pause() } }
             let first = try await world.pipeline.run(control: control, journey: journey)
             #expect(first.pausedBecause == .userPaused)
             _ = try await world.pipeline.run(journey: journey)

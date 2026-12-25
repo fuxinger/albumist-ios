@@ -469,7 +469,7 @@ class TestFlightTests(unittest.TestCase):
     def test_the_night_runs_what_his_build_leaves_out(self):
         nightly = yaml.safe_load(tw.read(os.path.join(ROOT, ".github", "workflows", "nightly.yml")))["jobs"]
         self.assertEqual((nightly["tsan"]["uses"], nightly["tsan"]["if"]),
-                         ("./.github/workflows/sanitize.yml", "${{ !inputs.only_speed }}"))
+                         ("./.github/workflows/sanitize.yml", "${{ !inputs.only_speed && !inputs.only_core }}"))
         self.assertIn("core-linux", nightly)
 
     def gate_lines(self, gate, light):
@@ -513,7 +513,7 @@ class TestFlightTests(unittest.TestCase):
         flight = tog.FLOW["jobs"]["release-smoke"]
         for field in ("steps", "name", "runs-on", "timeout-minutes"):
             self.assertEqual(nightly[field], flight[field], field)
-        self.assertEqual(nightly["if"], "${{ !inputs.only_tsan && !inputs.only_speed }}")  # so in the conductor's run
+        self.assertEqual(nightly["if"], "${{ !inputs.only_tsan && !inputs.only_speed && !inputs.only_core }}")  # so in the conductor's run
         self.assertNotIn("continue-on-error", nightly)
 
 

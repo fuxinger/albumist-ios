@@ -34,20 +34,18 @@ extension TownCatchUpTests {
         let asked = Locked(false), answers = Locked(false), pipeline = s.pipeline
         defer { answers.withLock { $0 = true } }
         // It does not notice that nobody waits for it any more, like Apple's.
-        towns.onCall.withLock { call in
-            call = { n in
-                guard n == 45 else { return }
-                asked.withLock { $0 = true }
-                // At most five minutes, so that a failure ends too.
-                await Task.detached { for _ in 0..<15_000 where !answers.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(20)) } }.value
-            }
+        towns.onCall.set { n in
+            guard n == 45 else { return }
+            asked.withLock { $0 = true }
+            // At most five minutes, so that a failure ends too.
+            await Task.detached { for _ in 0..<15_000 where !answers.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(20)) } }.value
         }
         let control = AnalysisRunControl()
         let quiet = Task { await TownCatchUp(pipeline).run(control: control) { true } }
         while !asked.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(5)) }
         // Without a Pause: whoever waits for it is enough. It goes on afterwards by itself.
         _ = try await pipeline.resuggest(always: true, onlyTowns: true)
-        towns.onCall.withLock { $0 = { _ in } }
+        towns.onCall.set { _ in }
         #expect(await !quiet.value)
         #expect(try await open(s) == 0)
     }
@@ -57,13 +55,11 @@ extension TownCatchUpTests {
         let (s, towns) = try await afterTheFirstRun()
         s.time.now.withLock { $0 += .seconds(60) }
         let start = s.time.now.withLock { $0 }, pipeline = s.pipeline, change = Locked<Task<Void, Never>?>(nil)
-        towns.onCall.withLock { call in
-            call = { n in
-                guard n == 45 else { return }
-                change.withLock { $0 = Task { _ = try? await pipeline.resuggest(always: true) } }
-                // Until it waits for its turn.
-                while await !pipeline.someoneWaits { await Task.yield() }
-            }
+        towns.onCall.set { n in
+            guard n == 45 else { return }
+            change.withLock { $0 = Task { _ = try? await pipeline.resuggest(always: true) } }
+            // Until it waits for its turn.
+            while await !pipeline.someoneWaits { await Task.yield() }
         }
         #expect(await !TownCatchUp(pipeline).run(control: AnalysisRunControl()) { true })
         await change.withLock { $0 }?.value
@@ -84,9 +80,9 @@ extension TownCatchUpTests {
                           pixelWidth: 4032, pixelHeight: 3024)
         }
         await s.reader.set(assets: Sooner.library() + more)
-        towns.onCall.withLock { $0 = { _ in throw GeocodingError.offline } }
+        towns.onCall.set { _ in throw GeocodingError.offline }
         _ = try await s.pipeline.run()
-        towns.onCall.withLock { $0 = { _ in } }
+        towns.onCall.set { _ in }
         s.time.now.withLock { $0 += .seconds(60) }
         for look in 1...2 {
             #expect(try await s.pipeline.askForTowns(near: [spot]).answered == 1, "look \(look)")

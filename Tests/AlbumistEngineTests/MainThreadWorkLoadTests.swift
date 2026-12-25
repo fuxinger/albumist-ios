@@ -254,7 +254,8 @@ extension LoadTests {
         // measured 243-274 / 475-554 ms
         #expect(TimingLimit.holds(nameTook, under: .milliseconds(800) * scale, "DerivedLibrary.namedHome"),
                 "DerivedLibrary.namedHome took \(nameTook)")
-        #expect(TimingLimit.holds(byIDTook, under: .milliseconds(200) * scale, "FactsByID"), "FactsByID took \(byIDTook)") // measured 40-54 / 89-96 ms
+        // measured 40-54 / 89-96 ms on Linux, 110-140 / 172-401 ms on GitHub's Macs (23. and 25.12.2026), so with their room (`machinePace`)
+        #expect(TimingLimit.holds(byIDTook, under: .milliseconds(200) * scale * LoadTests.machinePace, "FactsByID"), "FactsByID took \(byIDTook)")
         #expect(TimingLimit.holds(lookupTook, under: .milliseconds(5), "1,000 lookups"), "1,000 lookups took \(lookupTook)") // measured 0.5-0.8 ms
         // measured 643-852 / 1,410-1,889 ms on Linux, 1,062-1,206 / 2,234-3,020 ms on GitHub's Macs (22.12.2026, BEFUNDE Z368:
         // the limit was 1.4 times the first Linux measurement, not three times, and the first night with the count was red on

@@ -4,7 +4,7 @@ import Testing
 
 /// Two pages that load the same thing at once froze the app for good (second check of the passport, 22.12.2026, S1): the start
 /// page's globe and the passport opened right after it.
-@Suite struct OneLoadingTests {
+@Suite(.timeLimit(.minutes(15))) struct OneLoadingTests {
     @MainActor
     private final class Shelf {
         let loading = OneLoading()
@@ -30,21 +30,27 @@ import Testing
         }
     }
 
-    /// Watched from outside the main thread: there a freeze could not be noticed.
+    /// Watched from outside the main thread: there a freeze could not be noticed. A frozen main thread answers no more; one that only
+    /// has much to do answers late. So its answer counts, not how long the work takes: beside 3,237 other tests that was 10 s on a slow
+    /// runner (51263926881, 23.12.2026) and more than 120 s on a Mac (51746908886, 25.12.2026), and nothing was stuck.
     private func ends(_ work: @escaping @MainActor () async -> Void) async -> Bool {
         let done = Locked(false)
         Task { @MainActor in
             await work()
             done.withLock { $0 = true }
         }
-        // A freeze never ends, so the wait may be long; a green test is over at once. 10 s were too few (run 51263926881,
-        // 23.12.2026): beside 2,712 other tests on a slow runner the main thread was only busy that long, not stuck.
-        let deadline = ContinuousClock.now + .seconds(120)
-        while ContinuousClock.now < deadline {
-            if done.withLock({ $0 }) { return true }
-            try? await Task.sleep(for: .milliseconds(5))
+        let asked = Locked<ContinuousClock.Instant?>(nil)
+        while !done.withLock({ $0 }) {
+            if let since = asked.withLock({ $0 }) {
+                if ContinuousClock.now - since > .seconds(120) { return false }
+            } else {
+                asked.withLock { $0 = .now }
+                DispatchQueue.main.async { asked.withLock { $0 = nil } }
+            }
+            // Ended by the time limit: someone waits for ever, with a free main thread.
+            do { try await Task.sleep(for: .milliseconds(5)) } catch { return false }
         }
-        return done.withLock { $0 }
+        return true
     }
 
     @Test("Two, three and ten callers at once: nobody freezes, one loads after the other", arguments: [2, 3, 10])

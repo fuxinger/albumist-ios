@@ -202,14 +202,10 @@ struct AnalysisRunEndTests {
     /// was read, before the run decides on labels (the change lands there for certain, not when
     /// a task happens to run).
     final class FirstCheck: AnalysisConditions, Sendable {
-        let action = Locked<(@Sendable () async -> Void)?>(nil)
+        let action = Hook<(@Sendable () async -> Void)?>(nil)
         func pauseReason() async -> PauseReason? { nil }
         func pace() async -> AnalysisPace {
-            let act = action.withLock { a in
-                defer { a = nil }
-                return a
-            }
-            await act?()
+            await action.set(nil)?()
             return .normal
         }
         func isOnWiFi() async -> Bool { true }
@@ -221,7 +217,7 @@ struct AnalysisRunEndTests {
         let check = FirstCheck()
         let s = try T.setup(photos: 12, screenshots: 0, labels: false, conditions: check)
         let pipeline = s.pipeline
-        check.action.withLock { $0 = { _ = await pipeline.update(settings: Self.on) } }
+        check.action.set { _ = await pipeline.update(settings: Self.on) }
         let report = try await pipeline.run()
         #expect(report.isComplete)
         #expect(report.settingsUsed.labels == true)

@@ -31,10 +31,10 @@ struct VisionFailsOnBothStepsTests {
         // The 12 newest photos of all, so no picture was looked at before them; no screenshot of this library can be read.
         let unseen = Set(world.photos.suffix(12) + world.screenshots.prefix(shared)), reader = Reader(looks: { unseen.contains($0) })
         let unread = Set(world.screenshots)
-        reader.text.broken.withLock { $0 = { unread.contains($0) } }
+        reader.text.broken.set { unread.contains($0) }
         let pipeline = AnalysisPipeline(
             store: world.store, reader: world.reader, analyzer: reader, geocoder: FakeGeocoder(), map: AnalysisReliabilityTests.map,
-            conditions: FakeConditions(), settings: OrganizationSettings(), calendar: Fixture.calendar, now: { clock.withLock { $0 } })
+            conditions: FakeConditions(), settings: OrganizationSettings(), calendar: Fixture.calendar, now: { clock.now.withLock { $0 } })
         var made: [Date] = []
         for run in 1...6 {
             let report = try await pipeline.run()
@@ -54,10 +54,10 @@ struct VisionFailsOnBothStepsTests {
     @Test func whenVisionFailsInBoth() async throws {
         let world = try TextFailureTests.World(photos: 30, screenshots: 5), clock = world.clock, down = Locked(true)
         let reader = Reader(looks: { _ in down.withLock { $0 } })
-        reader.text.broken.withLock { $0 = { _ in down.withLock { $0 } } }
+        reader.text.broken.set { _ in down.withLock { $0 } }
         let pipeline = AnalysisPipeline(
             store: world.store, reader: world.reader, analyzer: reader, geocoder: FakeGeocoder(), map: AnalysisReliabilityTests.map,
-            conditions: FakeConditions(), settings: OrganizationSettings(), calendar: Fixture.calendar, now: { clock.withLock { $0 } })
+            conditions: FakeConditions(), settings: OrganizationSettings(), calendar: Fixture.calendar, now: { clock.now.withLock { $0 } })
         for _ in 1...3 {
             #expect(try await pipeline.run().analyzerUnavailable)
             world.later()

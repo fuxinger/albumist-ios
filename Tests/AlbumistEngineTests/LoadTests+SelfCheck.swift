@@ -24,7 +24,10 @@ extension LoadTests {
         let more = peakMemoryMB().flatMap { peak in before.map { peak - $0 } }
         print("LOAD_SELFCHECK photos \(photos) after the run \(ms(day)) ms | at night \(ms(night)) ms | "
               + "memory on top \(more.map { "\($0) MB" } ?? "unknown")")
-        #expect(TimingLimit.holds(day, under: .seconds(5), "self-check after the run"), "after the run took \(day)")
+        // The Mac's test build needs ten times as long as Linux: 10.8 s against 1.0 s (nightly.yml 51758017752, 25.12.2026, its first run
+        // there). In the finished app on an iPhone it is well under a second.
+        let limit: Duration = machinePace > 1 ? .seconds(15) : .seconds(5)
+        #expect(TimingLimit.holds(day, under: limit, "self-check after the run"), "after the run took \(day)")
         #expect(TimingLimit.holds(night, under: .seconds(45), "self-check at night"), "at night took \(night)")
         if let more { #expect(more < 600) }
         #expect(afterRun?.afterRun?.photos == photos)

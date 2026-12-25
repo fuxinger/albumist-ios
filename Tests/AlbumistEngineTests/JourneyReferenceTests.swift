@@ -34,10 +34,11 @@ struct JourneyReferenceTests {
     /// Made with the analysis of 2bdcd7b9 (main 9ad5191 with the start page of #245), 24.12.2026; on the same day once more with the
     /// learned album rule (E30-149). Row by row only the motif suggestions differ from before (of the bare labels `JourneyAnalyzer`
     /// makes up, "Berge" and "Gerichte" in the place of "Meer"); every photo, result, text and place is stored as it was. And a third
-    /// time for `TextResult.nothingOnIt`: with that one line of `recognizeText` left out, all eight numbers were those of before.
+    /// time for `TextResult.nothingOnIt`: with that one line of `recognizeText` left out, all eight numbers were those of before. On
+    /// 25.12.2026 the comparison went from all digits to six decimals (`number`), for the Mac: all 28,390 rows of before, rounded, are these.
     static let expected: [Case: String] = [
-        .whole: "a74df0f0e929051f", .paused: "a74df0f0e929051f", .labelsLater: "76114c2869328961", .oneYear: "80e077fe802df4d2",
-        .later: "a128838609d5c68f", .young: "128996372dc809a8", .atHome: "ee0a1f5bddae7534", .empty: "39d92e7275d60112",
+        .whole: "64bda9cc4819cfdb", .paused: "64bda9cc4819cfdb", .labelsLater: "b797d4e3d503ab0b", .oneYear: "38a96c05622ac728",
+        .later: "2bf8830b9013160e", .young: "5b6f88e9db10d65e", .atHome: "49a8750855f50e29", .empty: "39d92e7275d60112",
     ]
 
     @Test(arguments: Case.allCases)
@@ -48,7 +49,7 @@ struct JourneyReferenceTests {
             let text = stored.sorted { $0.key < $1.key }.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n")
             try text.write(toFile: "\(folder)/\(which.rawValue).txt", atomically: true, encoding: .utf8)
         }
-        #expect(stored.fingerprint == Self.expected[which], "\(which): \(stored.count) rows")
+        #expect(stored.fingerprint == Self.expected[which], "\(which): \(stored.count) rows\n\(stored.parts)")
     }
 
     /// One analysis with everything held still: its clock, the iPhone's state, the town lookup.
@@ -57,7 +58,7 @@ struct JourneyReferenceTests {
         let reader: InMemoryLibraryReader
         let analyzer = JourneyAnalyzer()
         let conditions = FakeConditions(pauseAfterChecks: nil)
-        let clock = Locked(Fixture.date("2026-03-01 08:00"))
+        let clock = HeldClock(Fixture.date("2026-03-01 08:00"))
         let pipeline: AnalysisPipeline
 
         init(_ assets: [AssetSnapshot], settings: OrganizationSettings = World.settings) throws {
@@ -67,7 +68,7 @@ struct JourneyReferenceTests {
             reader = InMemoryLibraryReader(assets: assets)
             pipeline = AnalysisPipeline(store: store, reader: reader, analyzer: analyzer, geocoder: FakeGeocoder(), map: DecisionLifecycleTests.map,
                                         conditions: conditions, settings: settings, calendar: Fixture.calendar, time: ManualTime().source,
-                                        now: { clock.withLock { $0 } })
+                                        now: { clock.now.withLock { $0 } })
         }
 
         static var settings: OrganizationSettings {
@@ -95,9 +96,8 @@ struct JourneyReferenceTests {
         switch which {
         case .paused:
             // Stopped in the image step, a few hundred photos in.
-            let looks = world.analyzer.looks
             let control = AnalysisRunControl()
-            world.analyzer.onLook = { _ in if looks.withLock({ $0.count }) >= 300 { control.pause() } }
+            world.analyzer.onLook = { [unowned analyzer = world.analyzer] _ in if analyzer.looks.withLock({ $0.count }) >= 300 { control.pause() } }
             let first = try await world.pipeline.run(control: control, journey: journey)
             #expect(first.pausedBecause == .userPaused)
             _ = try await world.pipeline.run(journey: journey)

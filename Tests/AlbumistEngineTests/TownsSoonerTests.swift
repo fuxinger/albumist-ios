@@ -99,21 +99,26 @@ struct TownsSoonerTests {
         #expect(onlyFiner.isEmpty, "\(onlyFiner.count) photos got a finer town before others had any")
     }
 
+    struct Limit {
+        var left: Int
+        let then: @Sendable () -> Void
+    }
+
     /// Answers like `FakeGeocoder` and says when it has answered often enough.
     final class CountingGeocoder: ReverseGeocoding, @unchecked Sendable {
         private let answers = TownsSoonerTests.geocoder()
-        private let limit = Locked<(left: Int, then: @Sendable () -> Void)?>(nil)
+        private let limit = Locked<Limit?>(nil)
 
         /// The raster cells asked for, in this order.
         func cells(sizeMeters: Double) -> [GeoCell] { answers.calls.map { GeoCell($0, sizeMeters: sizeMeters) } }
 
-        func stop(after calls: Int, then: @escaping @Sendable () -> Void) { limit.withLock { $0 = (calls, then) } }
+        func stop(after calls: Int, then: @escaping @Sendable () -> Void) { limit.withLock { $0 = Limit(left: calls, then: then) } }
 
         func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
             let ended: (@Sendable () -> Void)? = limit.withLock { limit in
-                guard let (left, then) = limit else { return nil }
-                limit = left > 1 ? (left - 1, then) : nil
-                return left == 1 ? then : nil
+                guard let now = limit else { return nil }
+                limit = now.left > 1 ? Limit(left: now.left - 1, then: now.then) : nil
+                return now.left == 1 ? now.then : nil
             }
             ended?()
             return try await answers.reverseGeocode(coordinate, in: language)

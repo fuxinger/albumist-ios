@@ -232,13 +232,15 @@ struct TownKeysDecisionTests {
         _ = lib.daily(from: weeks[3].0, to: weeks[3].1, at: Runs.changi, perDay: 9, hour: 10)
         await run.reader.set(assets: lib.assets)
         let id = PlaceAlbums.id(ofPlace: PlaceKey(level: .locality, path: central))
-        analyzer.state.withLock { $0 = (true, {
-            do {
-                if rejects { try await Self.reject(central, run) } else {
-                    try await run.store.setValue([id: ProposalDecision.createNew(title: nil, folderPath: nil)], forKey: AnalysisPipeline.Key.decisions)
-                }
-            } catch { Issue.record(error) }
-        }) }
+        analyzer.state.withLock {
+            $0 = .init(armed: true) {
+                do {
+                    if rejects { try await Self.reject(central, run) } else {
+                        try await run.store.setValue([id: ProposalDecision.createNew(title: nil, folderPath: nil)], forKey: AnalysisPipeline.Key.decisions)
+                    }
+                } catch { Issue.record(error) }
+            }
+        }
         #expect(try await run.pipeline.run().isComplete)
         #expect(!analyzer.state.withLock { $0.armed })
         #expect(try await Runs.towns(run, "SG") == [central])

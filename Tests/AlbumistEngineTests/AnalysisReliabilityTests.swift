@@ -20,15 +20,15 @@ struct AnalysisReliabilityTests {
     /// runs on the same pipeline would interleave if nothing kept them apart.
     final class ScriptedAnalyzer: ContentAnalyzing, @unchecked Sendable {
         enum Answer { case labels, unreadable, analyzerError }
-        let contentAnswer = Locked<@Sendable (AssetSnapshot) -> Answer>({ _ in .labels })
-        let textAnswer = Locked<@Sendable (AssetSnapshot) -> Answer>({ _ in .labels })
+        let contentAnswer = Hook<@Sendable (AssetSnapshot) -> Answer>({ _ in .labels })
+        let textAnswer = Hook<@Sendable (AssetSnapshot) -> Answer>({ _ in .labels })
         let contentCalls = Locked<[AssetID]>([])
         let textCalls = Locked<[AssetID]>([])
 
         func analyzeContent(_ asset: AssetSnapshot, request: ContentAnalysisRequest) async throws -> ContentAnalysis {
             contentCalls.withLock { $0.append(asset.id) }
             await Task.yield()
-            switch contentAnswer.withLock({ $0 })(asset) {
+            switch contentAnswer.now(asset) {
             case .labels: return ContentAnalysis(labels: [LabelScore("food", 0.7)], source: .localPreview)
             case .unreadable: throw AnalysisError.unreadable
             case .analyzerError: throw Failure()
@@ -38,7 +38,7 @@ struct AnalysisReliabilityTests {
         func recognizeText(_ asset: AssetSnapshot, allowNetwork: Bool) async throws -> TextAnalysis {
             textCalls.withLock { $0.append(asset.id) }
             await Task.yield()
-            switch textAnswer.withLock({ $0 })(asset) {
+            switch textAnswer.now(asset) {
             case .labels: return TextAnalysis(text: "Ihre Bestellung Lieferung", source: .original)
             case .unreadable: throw AnalysisError.unreadable
             case .analyzerError: throw Failure()
@@ -126,12 +126,10 @@ struct AnalysisReliabilityTests {
     @Test func controlPausesTheRunInProgress() async throws {
         let s = try setup(photos: 30)
         let control = AnalysisRunControl()
-        s.analyzer.contentAnswer.withLock { answer in
-            answer = { asset in
-                // The user taps Pause while the fifth photo is looked at.
-                if asset.id == AssetID("asset-000026") { control.pause() }
-                return .labels
-            }
+        s.analyzer.contentAnswer.set { asset in
+            // The user taps Pause while the fifth photo is looked at.
+            if asset.id == AssetID("asset-000026") { control.pause() }
+            return .labels
         }
         let report = try await s.pipeline.run(control: control)
         #expect(report.pausedBecause == .userPaused)
@@ -148,7 +146,7 @@ struct AnalysisReliabilityTests {
     @Test func quickCatchUpRunsDoNotGiveUpAPhoto() async throws {
         let s = try setup()
         let broken = s.photos[4]
-        s.analyzer.contentAnswer.withLock { answer in answer = { $0.id == broken ? .unreadable : .labels } }
+        s.analyzer.contentAnswer.set { $0.id == broken ? .unreadable : .labels }
         // While iCloud syncs, every change in Photos starts a run a few seconds later.
         for _ in 0..<5 {
             _ = try await s.pipeline.run()
@@ -160,7 +158,7 @@ struct AnalysisReliabilityTests {
         #expect(try await s.store.countNeedingAnalysis(version: AnalysisPipeline.contentVersion) == 1)
 
         // An hour later its preview has arrived: read like any other photo.
-        s.analyzer.contentAnswer.withLock { answer in answer = { _ in .labels } }
+        s.analyzer.contentAnswer.set { _ in .labels }
         s.clock.advance(ContentAnalysis.retrySpacing)
         let later = try await s.pipeline.run()
         #expect(later.contentAnalyzed == 1)
@@ -170,7 +168,7 @@ struct AnalysisReliabilityTests {
     @Test func failingAnalyzerEndsTheRunWithoutMarkingPhotos() async throws {
         let s = try setup(photos: 20)
         // Vision fails for every photo (e.g. no graphics hardware in the background).
-        s.analyzer.contentAnswer.withLock { answer in answer = { _ in .analyzerError } }
+        s.analyzer.contentAnswer.set { _ in .analyzerError }
         let report = try await s.pipeline.run()
         #expect(report.pausedBecause == .timeBudget)
         #expect(report.analyzerUnavailable)
@@ -182,7 +180,7 @@ struct AnalysisReliabilityTests {
         #expect(try await s.store.countNeedingAnalysis(version: AnalysisPipeline.contentVersion) == s.photos.count)
 
         // Back in the app, Vision works again: every photo is read, none is "unreadable".
-        s.analyzer.contentAnswer.withLock { answer in answer = { _ in .labels } }
+        s.analyzer.contentAnswer.set { _ in .labels }
         let next = try await s.pipeline.run()
         #expect(next.isComplete)
         #expect(next.contentAnalyzed == s.photos.count)
@@ -193,7 +191,7 @@ struct AnalysisReliabilityTests {
     @Test func analyzerErrorOnOnePhotoCountsAgainstThatPhoto() async throws {
         let s = try setup()
         let odd = s.photos[6]
-        s.analyzer.contentAnswer.withLock { answer in answer = { $0.id == odd ? .analyzerError : .labels } }
+        s.analyzer.contentAnswer.set { $0.id == odd ? .analyzerError : .labels }
         let report = try await s.pipeline.run()
         #expect(report.isComplete)
         #expect(!report.analyzerUnavailable)
@@ -232,14 +230,14 @@ struct AnalysisReliabilityTests {
 
     @Test func failingTextRecognitionKeepsItsRetries() async throws {
         let s = try setup(photos: 0, screenshots: 12)
-        s.analyzer.textAnswer.withLock { answer in answer = { _ in .analyzerError } }
+        s.analyzer.textAnswer.set { _ in .analyzerError }
         let report = try await s.pipeline.run()
         #expect(report.analyzerUnavailable)
         #expect(report.pausedBecause == .timeBudget)
         #expect(s.analyzer.textCalls.withLock { $0 }.count < AnalysisPipeline.analyzerFailureLimit + 2)
         // No try was used up: the texts are read at the next run, not an hour later.
         #expect(try await s.store.results(TextResult.self, kind: "text").isEmpty)
-        s.analyzer.textAnswer.withLock { answer in answer = { _ in .labels } }
+        s.analyzer.textAnswer.set { _ in .labels }
         let next = try await s.pipeline.run()
         #expect(next.isComplete)
         #expect(next.textRecognized == s.screenshots.count)

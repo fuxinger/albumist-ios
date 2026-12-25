@@ -16,7 +16,7 @@ enum SecondLook {
         let good: ContentAnalysis, sign: ContentAnalysis, lake: ContentAnalysis
         let read = Locked<[AssetID]>([]), looked = Locked<[AssetID]>([])
         /// What a look at the preview ends with, before the usual answer.
-        let onLook = Locked<@Sendable (AssetID) async throws -> Void>({ _ in })
+        let onLook = Hook<@Sendable (AssetID) async throws -> Void>({ _ in })
         /// The original was only readable as a preview (retried later).
         let onlyPreviews = Locked(false)
 
@@ -51,7 +51,7 @@ enum SecondLook {
 
         func previewShowsNoText(_ asset: AssetSnapshot) async throws -> Bool {
             looked.withLock { $0.append(asset.id) }
-            try await onLook.withLock { $0 }(asset.id)
+            try await onLook.now(asset.id)
             return !["id", "early", "pin", "letter", "code"].contains(Self.kind(asset.id))
         }
 
@@ -61,7 +61,7 @@ enum SecondLook {
 
     struct World {
         let store: AlbumistStore, reader: InMemoryLibraryReader, eyes: Eyes, pipeline: AnalysisPipeline, all: [AssetID]
-        let clock = Locked(Fixture.date("2026-07-01 12:00"))
+        let clock = HeldClock(Fixture.date("2026-07-01 12:00"))
 
         /// `count`: how many photos of each kind. `old`: analysed by the build before E30-149.
         init(_ count: [String: Int], old: Bool = true, settings: OrganizationSettings = AlbumRuleLibrary.german) async throws {
@@ -74,7 +74,7 @@ enum SecondLook {
             pipeline = AnalysisPipeline(
                 store: store, reader: reader, analyzer: eyes, geocoder: FakeGeocoder(), map: AnalysisReliabilityTests.map,
                 conditions: FakeConditions(), settings: settings, calendar: Fixture.calendar, time: ManualTime().source,
-                now: { [clock] in clock.withLock { $0 } })
+                now: { [clock] in clock.now.withLock { $0 } })
             #expect(try await pipeline.run().isComplete)
             #expect(eyes.looked.withLock { $0.isEmpty })
             if old { try await makeOld() }

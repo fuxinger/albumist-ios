@@ -11,11 +11,20 @@ say "simulator $UDID"
 limit() { python3 -c 'import subprocess, sys
 try: sys.exit(subprocess.run(sys.argv[2:], timeout=int(sys.argv[1])).returncode)
 except subprocess.TimeoutExpired: print("timeout", sys.argv[2:6]); sys.exit(124)' "$@"; }
+# The iPhone speaks German, so iOS asks its questions in German too: written into the switched-off simulator.
+PREFS="$HOME/Library/Developer/CoreSimulator/Devices/$UDID/data/Library/Preferences"
+german() {
+  mkdir -p "$PREFS"
+  defaults write "$PREFS/.GlobalPreferences" AppleLanguages -array de-DE de
+  defaults write "$PREFS/.GlobalPreferences" AppleLocale -string de_DE
+}
+german
 xcrun simctl boot "$UDID"; limit 600 xcrun simctl bootstatus "$UDID" -b > /dev/null; say "booted"
-# The iPhone speaks German, so iOS asks its questions in German too; it holds after a restart.
-limit 60 xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array de-DE de
-limit 60 xcrun simctl spawn "$UDID" defaults write -g AppleLocale -string de_DE
-limit 90 xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID"; limit 600 xcrun simctl bootstatus "$UDID" -b > /dev/null; say "booted in German"
+if ! defaults read "$PREFS/.GlobalPreferences" AppleLanguages | grep -q 'de-DE'; then
+  limit 90 xcrun simctl shutdown "$UDID"; german; xcrun simctl boot "$UDID"
+  limit 600 xcrun simctl bootstatus "$UDID" -b > /dev/null; say "booted again in German"
+fi
+defaults read "$PREFS/.GlobalPreferences" AppleLanguages | tr -d '\n'; echo
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
 xcrun simctl ui "$UDID" appearance light
 limit 60 xcrun simctl launch "$UDID" com.apple.mobileslideshow; sleep 15; limit 60 xcrun simctl terminate "$UDID" com.apple.mobileslideshow

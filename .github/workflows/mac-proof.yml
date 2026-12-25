@@ -82,12 +82,20 @@ jobs:
       - name: Install XcodeGen
         if: ${{ inputs.products_run == '' }}
         run: python3 .github/scripts/toolchain.py xcodegen
+      - name: The walk's test compiles
+        if: ${{ inputs.products_run == '' }}
+        run: |
+          PLATFORM=$(xcrun --sdk iphonesimulator --show-sdk-platform-path)
+          xcrun --sdk iphonesimulator swiftc -typecheck -swift-version 6 -strict-concurrency=complete \
+            -enable-upcoming-feature ExistentialAny -target arm64-apple-ios26.0-simulator \
+            -F "$PLATFORM/Developer/Library/Frameworks" -I "$PLATFORM/Developer/usr/lib" \
+            App/AlbumistUITests/ReviewTourUITests.swift
       - name: Build
         if: ${{ inputs.products_run == '' }}
         run: |
           (cd App && xcodegen generate)
           set +e
-          xcodebuild build-for-testing -project App/Albumist.xcodeproj -scheme Albumist \
+          xcodebuild build-for-testing -project App/Albumist.xcodeproj -scheme AlbumistUI \
             -destination "generic/platform=iOS Simulator" -derivedDataPath DD ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
             SWIFT_COMPILATION_MODE=wholemodule SWIFT_OPTIMIZATION_LEVEL=-O \
             COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO > build-log.txt 2>&1

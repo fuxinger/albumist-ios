@@ -39,6 +39,11 @@ for try in 1 2; do
 done
 say "library added"; sleep 20
 XCTESTRUN=$(ls DD/Build/Products/*.xctestrun | head -1)
+if [ "$PART" = film ]; then
+  # This walk is about the film and the first run, not about iOS's question: in run 51802613946 Xcode answered it with no by itself.
+  limit 180 xcrun simctl install "$UDID" "$(ls -d DD/Build/Products/*-iphonesimulator/Albumist.app | head -1)"; say "installed $?"
+  limit 60 xcrun simctl privacy "$UDID" grant photos app.albumist.ios; say "photos allowed $?"
+fi
 LEFT=$([ "$PART" = se ] && echo 3300 || { [ "$PART" = film ] && echo 3700 || echo 5400; }); BEGAN=$(date +%s); SCRIPT="$PWD/.github/tour/$PART.txt"
 # A question the app does not answer ends the test: the walk goes on with the next scene, up to six times.
 for try in 1 2 3 4 5 6; do

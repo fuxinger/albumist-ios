@@ -160,8 +160,9 @@ extension AlbumistStore {
         return (value as? NSNumber).map { number($0.doubleValue) } ?? "\(value)"
     }
 
-    /// Twelve digits, a place to less than a hundredth of a millimetre: sine and cosine differ on a Mac and on Linux in the sixteenth.
-    private static func number(_ value: Double) -> String { String(format: "%.12g", value) }
+    /// Six decimals: ten centimetres of a place, a millionth of a second. Sine and cosine differ on a Mac and on Linux in the last digit,
+    /// so the 33 m radius of the home is 1.1 millionths of a millimetre smaller there (nightly.yml 51758017752, 25.12.2026).
+    private static func number(_ value: Double) -> String { "\((value * 1e6).rounded() / 1e6)" }
 }
 
 extension [String: String] {

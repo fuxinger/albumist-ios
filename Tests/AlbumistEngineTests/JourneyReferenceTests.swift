@@ -35,10 +35,10 @@ struct JourneyReferenceTests {
     /// learned album rule (E30-149). Row by row only the motif suggestions differ from before (of the bare labels `JourneyAnalyzer`
     /// makes up, "Berge" and "Gerichte" in the place of "Meer"); every photo, result, text and place is stored as it was. And a third
     /// time for `TextResult.nothingOnIt`: with that one line of `recognizeText` left out, all eight numbers were those of before. On
-    /// 25.12.2026 the comparison went from all digits to twelve (`number`), for the Mac: all 28,390 rows of before, rounded, are these.
+    /// 25.12.2026 the comparison went from all digits to six decimals (`number`), for the Mac: all 28,390 rows of before, rounded, are these.
     static let expected: [Case: String] = [
-        .whole: "59b3dc7461302a28", .paused: "59b3dc7461302a28", .labelsLater: "35d562569ff45fb0", .oneYear: "9d354d77afe1d721",
-        .later: "8da0c5087ae012a7", .young: "1ef4bb6b23518b33", .atHome: "b10115cd30c71089", .empty: "e0317ab3e28464e0",
+        .whole: "64bda9cc4819cfdb", .paused: "64bda9cc4819cfdb", .labelsLater: "b797d4e3d503ab0b", .oneYear: "38a96c05622ac728",
+        .later: "2bf8830b9013160e", .young: "5b6f88e9db10d65e", .atHome: "49a8750855f50e29", .empty: "39d92e7275d60112",
     ]
 
     @Test(arguments: Case.allCases)

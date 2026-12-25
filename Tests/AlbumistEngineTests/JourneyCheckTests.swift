@@ -7,8 +7,7 @@ import AlbumistTestSupport
 
 /// What the independent check of A195 found (24.12.2026), each as it was shown there.
 ///
-/// The time limits only end a run that hangs: with the whole suite beside them these tests take minutes on GitHub's machines, 580 s on a
-/// Mac (nightly.yml 51746908886, 25.12.2026) and 50 s with eight tests at once.
+/// The time limits only end a run that hangs: with the whole suite beside them these tests take minutes on GitHub's machines.
 @Suite("A195: findings of the check")
 struct JourneyCheckTests {
     typealias World = JourneyReferenceTests.World

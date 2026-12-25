@@ -23,21 +23,36 @@ struct BytesAsideTests {
     }
 
     #if os(Linux)
-    /// What the process itself holds, without what it reads from files (`RssAnon`), megabytes.
-    private static func held() throws -> Int {
-        let status = try String(contentsOfFile: "/proc/self/status", encoding: .utf8)
-        let line = try #require(status.split(separator: "\n").first { $0.hasPrefix("RssAnon") })
-        return (Int(line.filter(\.isNumber)) ?? 0) / 1_024
+    /// What lies at each of `many`, from its first to its last byte: the file it is read from, or nil for memory of the process itself.
+    private static func files(of many: [Data]) throws -> [String?] {
+        // To its end by a file handle: `String(contentsOfFile:)` stops after the first page of it (100 of them: 37 seen).
+        let handle = try FileHandle(forReadingFrom: URL(filePath: "/proc/self/maps"))
+        defer { try? handle.close() }
+        let text = try #require(String(bytes: handle.readToEnd() ?? Data(), encoding: .utf8))
+        let maps = text.split(separator: "\n").compactMap { line in
+            // "7f12a000-7f32a000 r--p 00000000 fd:00 1234  /tmp/aside-… (deleted)"; without a name for the process's own memory.
+            let parts = line.split(separator: " ", maxSplits: 5, omittingEmptySubsequences: true)
+            let ends = (parts.first ?? "").split(separator: "-").compactMap { UInt($0, radix: 16) }
+            return ends.count == 2 && parts.count == 6 ? (from: ends[0], until: ends[1], name: String(parts[5])) : nil
+        }
+        return many.map { data in
+            data.withUnsafeBytes { bytes in
+                let first = UInt(bitPattern: bytes.baseAddress)
+                return maps.first { $0.from <= first && first + UInt(bytes.count) <= $0.until }?.name
+            }
+        }
     }
 
+    /// Read where they lie, not how much more the process holds afterwards: every other test runs in the same process beside this one, and on a
+    /// busy machine they alone took 148 MB meanwhile (CI, 25.12.2026, Z585).
     @Test("They take no memory of the app's own: 200 MB of them, as the pictures of a long trip")
     func takesNoMemory() throws {
-        let before = try Self.held()
         let aside = (0..<100).compactMap { index in BytesAside.put(Data(repeating: UInt8(index), count: 2 * 1_048_576)) }
-        let after = try Self.held()
         #expect(aside.count == 100 && aside[99][7] == 99)
-        // Other tests run beside this one.
-        #expect(after - before < 100, "\(after - before) MB more")
+        let files = try Self.files(of: aside)
+        #expect(files.allSatisfy { $0?.contains("/aside-") == true }, "\(files.filter { $0 == nil }.count) in the app's own memory")
+        // The same bytes held as usual lie in no file.
+        #expect(try Self.files(of: [Data(repeating: 7, count: 2 * 1_048_576)]) == [nil])
     }
     #endif
 

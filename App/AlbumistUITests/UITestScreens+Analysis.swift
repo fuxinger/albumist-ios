@@ -192,6 +192,25 @@ extension UITestScreens {
 
         private static func number(_ text: Substring) -> Int { Int(text.filter(\.isNumber)) ?? 0 }
 
+        /// The line `counts` reads: the start page's marker, in a Release build the same words in the settings (`readsSettings`),
+        /// which stay open until `closeAfterReading`; nil when neither shows within `wait`.
+        private static func lineToRead(_ app: XCUIApplication, wait: TimeInterval) -> XCUIElement? {
+            guard readsSettings else {
+                let marker = line(app)
+                return marker.waitUntilExists(timeout: wait) ? marker : nil
+            }
+            guard openSettings(app) else { return nil }
+            let row = app.buttons["analysis.summary"]
+            if row.waitUntilExists(timeout: wait) { return row }
+            closeSheet(app)
+            return nil
+        }
+
+        /// The settings `lineToRead` opened in a Release build; nothing to close elsewhere.
+        private static func closeAfterReading(_ app: XCUIApplication) {
+            if readsSettings { closeSheet(app) }
+        }
+
         /// The counts once nothing runs, or nil when the start page shows no line (`line`) within
         /// `wait` (or it went while it was read: a run started; none without a photo, D-19). "Alle N
         /// Fotos analysiert" is read from the line (nothing follows later then); "58 von 246 Fotos
@@ -200,11 +219,8 @@ extension UITestScreens {
         /// many photos could not be read; it is opened and closed again. A line or a sheet that
         /// cannot be read is `readFailed`, never complete (it was, while `try?` gave nil).
         static func counts(_ app: XCUIApplication, wait: TimeInterval = 3) -> Counts? {
-            // A Release build: the same words in the settings, open until the counts are read (`readsSettings`).
-            if readsSettings { guard openSettings(app) else { return nil } }
-            defer { if readsSettings { closeSheet(app) } }
-            let row = readsSettings ? app.buttons["analysis.summary"] : line(app)
-            guard row.waitUntilExists(timeout: wait) else { return nil }
+            guard let row = lineToRead(app, wait: wait) else { return nil }
+            defer { closeAfterReading(app) }
             let read = snapshot(of: row)
             if read.gone { return nil }
             guard let shot = read.shot else {

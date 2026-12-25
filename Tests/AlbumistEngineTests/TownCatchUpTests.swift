@@ -27,13 +27,13 @@ struct TownCatchUpTests {
                     }
                 })
         }
-        let onCall = Locked<@Sendable (Int) async throws -> Void>({ _ in })
+        let onCall = Hook<@Sendable (Int) async throws -> Void>({ _ in })
         let times = Locked<[Duration]>([])
         let time = Locked<ManualTime?>(nil)
 
         func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
             if let time = time.withLock({ $0 }) { times.withLock { $0.append(time.now.withLock { $0 }) } }
-            let call = onCall.withLock { $0 }
+            let call = onCall.now
             try await call(answers.calls.count + 1)
             return try await answers.reverseGeocode(coordinate, in: language)
         }
@@ -104,7 +104,7 @@ struct TownCatchUpTests {
         let (s, towns) = try await afterTheFirstRun()
         s.time.now.withLock { $0 += .seconds(60) }
         let control = AnalysisRunControl()
-        towns.onCall.withLock { $0 = { if $0 == 50 { control.pause() } } }
+        towns.onCall.set { if $0 == 50 { control.pause() } }
         let untold = await TownCatchUp(s.pipeline).run(control: control) { Issue.record("told while stopping"); return true }
         #expect(untold)
         #expect(towns.cells.count == 50)
@@ -126,12 +126,10 @@ struct TownCatchUpTests {
         s.time.now.withLock { $0 += .seconds(60) }
         let control = AnalysisRunControl(), pipeline = s.pipeline
         let run = Locked<Task<AnalysisPipeline.Report, any Error>?>(nil)
-        towns.onCall.withLock { call in
-            call = { n in
-                guard n == 45 else { return }
-                control.pause()
-                run.withLock { $0 = Task { try await pipeline.run() } }
-            }
+        towns.onCall.set { n in
+            guard n == 45 else { return }
+            control.pause()
+            run.withLock { $0 = Task { try await pipeline.run() } }
         }
         _ = await TownCatchUp(pipeline).run(control: control) { true }
         #expect(try await #require(run.withLock { $0 }).value.isComplete)
@@ -145,7 +143,7 @@ struct TownCatchUpTests {
         off.titleLanguage = .german
         off.privacy.allowOnlineGeocoding = false
         let settings = off, pipeline = s.pipeline
-        towns.onCall.withLock { call in call = { n in if n == 45 { _ = await pipeline.update(settings: settings) } } }
+        towns.onCall.set { n in if n == 45 { _ = await pipeline.update(settings: settings) } }
         #expect(await !TownCatchUp(pipeline).run(control: AnalysisRunControl()) { true })
         #expect(towns.cells.count == 45)
         // Off from the start: nothing at all is sent.
@@ -160,13 +158,11 @@ struct TownCatchUpTests {
         let (s, towns) = try await afterTheFirstRun()
         s.time.now.withLock { $0 += .seconds(60) }
         let start = s.time.now.withLock { $0 }, tried = Locked<[Duration]>([]), time = s.time
-        towns.onCall.withLock { call in
-            call = { _ in
-                let since = time.now.withLock { $0 } - start
-                guard since < .seconds(200) else { return }
-                tried.withLock { $0.append(since) }
-                throw error
-            }
+        towns.onCall.set { _ in
+            let since = time.now.withLock { $0 } - start
+            guard since < .seconds(200) else { return }
+            tried.withLock { $0.append(since) }
+            throw error
         }
         #expect(await !TownCatchUp(s.pipeline).run(control: AnalysisRunControl()) { true })
         #expect(try await open(s) == 0)

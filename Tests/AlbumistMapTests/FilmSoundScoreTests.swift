@@ -123,7 +123,7 @@ struct FilmSoundScoreTests {
         }
         #expect(cues(0).count == 1 && cues(0).first?.source == .own(stop: 0) && cues(0).first?.level == FilmSoundScore.ownLevel)
         let second = cues(1), recording = try #require(second.first { $0.source == .own(stop: 1) })
-        #expect(second.count >= 2 && (recording.end ?? 0) - recording.start == 3)
+        #expect(second.count >= 2 && abs((recording.end ?? 0) - recording.start - 3) < 1e-9)
         let typical = try #require(FilmSoundScore.atmospheres(Self.stops(flight))[1].beds.first?.level)
         #expect(second.contains { $0.source != .own(stop: 1) && $0.level == typical - 6 })
         #expect(!Self.score(flight, own: [0: 0.8]).cues.contains { $0.source == .own(stop: 0) })

@@ -34,10 +34,11 @@ struct JourneyReferenceTests {
     /// Made with the analysis of 2bdcd7b9 (main 9ad5191 with the start page of #245), 24.12.2026; on the same day once more with the
     /// learned album rule (E30-149). Row by row only the motif suggestions differ from before (of the bare labels `JourneyAnalyzer`
     /// makes up, "Berge" and "Gerichte" in the place of "Meer"); every photo, result, text and place is stored as it was. And a third
-    /// time for `TextResult.nothingOnIt`: with that one line of `recognizeText` left out, all eight numbers were those of before.
+    /// time for `TextResult.nothingOnIt`: with that one line of `recognizeText` left out, all eight numbers were those of before. On
+    /// 25.12.2026 the comparison went from all digits to twelve (`number`), for the Mac: all 28,390 rows of before, rounded, are these.
     static let expected: [Case: String] = [
-        .whole: "a74df0f0e929051f", .paused: "a74df0f0e929051f", .labelsLater: "76114c2869328961", .oneYear: "80e077fe802df4d2",
-        .later: "a128838609d5c68f", .young: "128996372dc809a8", .atHome: "ee0a1f5bddae7534", .empty: "39d92e7275d60112",
+        .whole: "59b3dc7461302a28", .paused: "59b3dc7461302a28", .labelsLater: "35d562569ff45fb0", .oneYear: "9d354d77afe1d721",
+        .later: "8da0c5087ae012a7", .young: "1ef4bb6b23518b33", .atHome: "b10115cd30c71089", .empty: "e0317ab3e28464e0",
     ]
 
     @Test(arguments: Case.allCases)
@@ -48,7 +49,7 @@ struct JourneyReferenceTests {
             let text = stored.sorted { $0.key < $1.key }.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n")
             try text.write(toFile: "\(folder)/\(which.rawValue).txt", atomically: true, encoding: .utf8)
         }
-        #expect(stored.fingerprint == Self.expected[which], "\(which): \(stored.count) rows")
+        #expect(stored.fingerprint == Self.expected[which], "\(which): \(stored.count) rows\n\(stored.parts)")
     }
 
     /// One analysis with everything held still: its clock, the iPhone's state, the town lookup.

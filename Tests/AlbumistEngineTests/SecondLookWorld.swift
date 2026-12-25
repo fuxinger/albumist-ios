@@ -16,7 +16,7 @@ enum SecondLook {
         let good: ContentAnalysis, sign: ContentAnalysis, lake: ContentAnalysis
         let read = Locked<[AssetID]>([]), looked = Locked<[AssetID]>([])
         /// What a look at the preview ends with, before the usual answer.
-        let onLook = Locked<@Sendable (AssetID) async throws -> Void>({ _ in })
+        let onLook = Hook<@Sendable (AssetID) async throws -> Void>({ _ in })
         /// The original was only readable as a preview (retried later).
         let onlyPreviews = Locked(false)
 
@@ -51,7 +51,7 @@ enum SecondLook {
 
         func previewShowsNoText(_ asset: AssetSnapshot) async throws -> Bool {
             looked.withLock { $0.append(asset.id) }
-            try await onLook.withLock { $0 }(asset.id)
+            try await onLook.now(asset.id)
             return !["id", "early", "pin", "letter", "code"].contains(Self.kind(asset.id))
         }
 

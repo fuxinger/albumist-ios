@@ -137,7 +137,7 @@ extension AlbumistStore {
         switch value {
         case .null: "-"
         case .integer(let v): "\(v)"
-        case .real(let v): "\(v)"
+        case .real(let v): number(v)
         case .text(let v): v
         case .blob(let v): canonical(v, sorted: sorted)
         }
@@ -157,14 +157,30 @@ extension AlbumistStore {
             return "{" + map.map { "\($0.key):\(canonical($0.value, sorted: sorted))" }.sorted().joined(separator: ",") + "}"
         }
         // A truth value reads as 1 on every platform.
-        return (value as? NSNumber).map { "\($0.doubleValue)" } ?? "\(value)"
+        return (value as? NSNumber).map { number($0.doubleValue) } ?? "\(value)"
     }
+
+    /// Twelve digits, a place to less than a hundredth of a millimetre: sine and cosine differ on a Mac and on Linux in the sixteenth.
+    private static func number(_ value: Double) -> String { String(format: "%.12g", value) }
 }
 
 extension [String: String] {
     /// The rows as one number (the platform-stable hash of the ids).
     var fingerprint: String {
         String(StableHash.fnv1a64(sorted { $0.key < $1.key }.map { "\($0.key)\t\($0.value)" }.joined(separator: "\n")), radix: 16)
+    }
+
+    /// The number of each table and the settings themselves, a long one as its number: says where another platform stored another value.
+    var parts: String {
+        let tables = [String: [Element]](grouping: self) { String($0.key.prefix { $0 != " " }) }
+        return tables.sorted { $0.key < $1.key }.map { table, rows in
+            guard table == "settings" else {
+                return "\(table) \([String: String](uniqueKeysWithValues: rows.map { ($0.key, $0.value) }).fingerprint)"
+            }
+            return rows.sorted { $0.key < $1.key }.map { row in
+                row.value.count > 300 ? "\(row.key) \([row.key: row.value].fingerprint)" : row.value
+            }.joined(separator: "\n")
+        }.joined(separator: "\n")
     }
 
     /// The first rows that differ, shortened.

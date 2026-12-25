@@ -22,13 +22,17 @@ struct AnalysisCoverageTests {
         let textCalls = Locked<[AssetID]>([])
         let unreadable = Locked<Set<AssetID>>([])
         let blocked = Locked(false)
-        let hook = Locked<(@Sendable (Int) async -> Void)?>(nil)
+        let hook = Hook<(@Sendable (Int) async -> Void)?>(nil)
+        /// The photos looked at just now, and the most at once.
+        let atOnce = Locked((now: 0, most: 0))
 
         init(delay: Duration = .zero) { self.delay = delay }
 
         func analyzeContent(_ asset: AssetSnapshot, request: ContentAnalysisRequest) async throws -> ContentAnalysis {
             let count = contentCalls.withLock { $0.append(asset.id); return $0.count }
-            if let hook = hook.withLock({ $0 }) { await hook(count) }
+            atOnce.withLock { $0 = ($0.now + 1, max($0.most, $0.now + 1)) }
+            defer { atOnce.withLock { $0.now -= 1 } }
+            if let hook = hook.now { await hook(count) }
             if delay > .zero { try await Task.sleep(for: delay) } else { await Task.yield() }
             if blocked.withLock({ $0 }) || unreadable.withLock({ $0.contains(asset.id) }) { throw AnalysisError.unreadable }
             let n = Int(asset.id.rawValue.suffix(2)) ?? 0
@@ -141,12 +145,12 @@ struct AnalysisCoverageTests {
         let p = Self.pipeline(store: store, reader: reader, analyzer: analyzer)
         // In Settings the user takes the access away while the 15th photo is read: PhotoKit
         // cannot load any image from then on.
-        analyzer.hook.withLock { $0 = { count in
+        analyzer.hook.set { count in
             if count == 15 {
                 await reader.set(access: .denied)
                 analyzer.blocked.withLock { $0 = true }
             }
-        } }
+        }
         let first = try await p.run()
         #expect(first.pausedBecause == .accessRevoked)
         #expect(!first.isComplete)
@@ -158,7 +162,7 @@ struct AnalysisCoverageTests {
         #expect(done > 0 && done < assets.count)
 
         // Still no access: the next run says so at once and reads nothing.
-        analyzer.hook.withLock { $0 = nil }
+        analyzer.hook.set(nil)
         let calls = analyzer.contentCalls.withLock { $0.count }
         let refused = try await p.run()
         #expect(refused.pausedBecause == .accessRevoked)
@@ -184,17 +188,17 @@ struct AnalysisCoverageTests {
         let p = Self.pipeline(store: store, reader: reader, analyzer: analyzer)
         let selection = Array(assets.prefix(5))
         // "Ausgewählte Fotos": photos outside the selection cannot be loaded any more.
-        analyzer.hook.withLock { $0 = { count in
+        analyzer.hook.set { count in
             if count == 12 {
                 await reader.set(access: .limited)
                 analyzer.unreadable.withLock { $0 = Set(assets.dropFirst(5).map(\.id)) }
             }
-        } }
+        }
         let first = try await p.run()
         #expect(first.pausedBecause == .accessRevoked)
         #expect(try await store.results(ContentAnalysis.self, kind: "content").values.allSatisfy { $0.failedAttempts == nil })
         // The next run reads the library as it is now: only the selection.
-        analyzer.hook.withLock { $0 = nil }
+        analyzer.hook.set(nil)
         await reader.set(assets: selection)
         let next = try await p.run()
         #expect(next.isComplete)
@@ -220,17 +224,17 @@ struct AnalysisCoverageTests {
             AssetSnapshot(id: AssetID("new-\(i)"), kind: .image, creationDate: Fixture.date("2026-09-01 10:00").addingTimeInterval(Double(i) * 60),
                           location: Fixture.Places.munichHome, pixelWidth: 4032, pixelHeight: 3024)
         }
-        analyzer.hook.withLock { $0 = { count in
+        analyzer.hook.set { count in
             if count == 10 {
                 await reader.set(assets: assets.filter { !deleted.contains($0.id) } + added)
                 analyzer.unreadable.withLock { $0 = deleted }
             }
-        } }
+        }
         let first = try await p.run()
         #expect(first.isComplete)
         #expect(first.contentAnalyzed == assets.count - deleted.count)
         // The catch-up run: deleted photos vanish with their results, new ones are analysed.
-        analyzer.hook.withLock { $0 = nil }
+        analyzer.hook.set(nil)
         let catchUp = try await p.run()
         #expect(catchUp.isComplete)
         #expect(catchUp.removed == deleted.count)
@@ -284,9 +288,9 @@ struct AnalysisCoverageTests {
 
         // First process: iOS ends it while the 25th photo is analysed (it never returns).
         let killed = Analyzer()
-        killed.hook.withLock { $0 = { count in
+        killed.hook.set { count in
             if count >= 25 { try? await Task.sleep(for: .seconds(3_600)) }
-        } }
+        }
         let firstStore = try AlbumistStore(url: url)
         let first = Self.pipeline(store: firstStore, reader: InMemoryLibraryReader(assets: assets), analyzer: killed, batchSize: batch)
         let progress = Locked<[AnalysisPipeline.Progress]>([])
@@ -411,11 +415,14 @@ struct AnalysisCoverageTests {
         #expect(calls.count == Set(calls).count)
     }
 
-    @Test func sideBySideIsFaster() async throws {
-        let (_, sequential, _) = try await runOnce(lanes: (1, 1), delay: .milliseconds(10))
-        let (_, concurrent, _) = try await runOnce(lanes: (4, 2), delay: .milliseconds(10))
+    /// Counts the photos looked at at once. Two times beside other tests compare the neighbours: 3.7 s one by one and 5.3 s side by
+    /// side with eight tests at once, 350 and 42 s with 1,278 (25.12.2026). Alone: `twoThousandPhotosOneByOneAndSideBySide`.
+    @Test func sideBySideLooksAtSeveralAtOnce() async throws {
+        let (_, sequential, one) = try await runOnce(lanes: (1, 1), delay: .milliseconds(10))
+        let (_, concurrent, several) = try await runOnce(lanes: (4, 2), delay: .milliseconds(10))
         print("LANES_TIMING 104 photos at 10 ms: one by one \(sequential), side by side \(concurrent)")
-        #expect(concurrent < sequential * 0.6)
+        #expect(one.atOnce.withLock { $0.most } == 1)
+        #expect((2...4).contains(several.atOnce.withLock { $0.most }))
     }
 
     /// 2,000 photos at 20 ms per image (Vision-like waiting), measured one by one and side by

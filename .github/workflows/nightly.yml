@@ -152,6 +152,10 @@ jobs:
         # 100 s in the merge gate's hard job with 16 seeds (never red there), 78 s here without it (proof 48943420363).
         # The time limits stay hard; none is measured next to the stress test any more (as the load tests below).
         # Like every test step after it, also after a red step before it, but only with a built core (BEFUNDE Z288).
+        # Eight tests at once, not all: else 1,278 begin together and each takes as long as the whole, 580 s of a limit of
+        # 600 (51746908886, 25.12.2026). The engine's tests on Linux: 9.5 min instead of 11.8.
+        env:
+          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "8"
         if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
         run: |
           set -o pipefail

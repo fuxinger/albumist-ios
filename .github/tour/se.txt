@@ -19,12 +19,13 @@ end
 if onboarding.start
 tap onboarding.start
 end
-shots se-analyse 15 3
-# Without the access there is nothing to walk through.
-unless onboarding.start|onboarding.letsGo|access.settings|access.continue
-host stop
+shots se-zeitreise 60 2
 if journey.leave
-waitGone journey 240
+shots se-zeitreise-weiter 60 3
+end
+host stop
+unless journey|startPage.hero|startPage.trips|analysis.pause
+dump se-kein-zugriff
 end
 waitFor startPage.trips|startPage.hero 600
 waitGone analysis.pause 900
@@ -44,35 +45,44 @@ if passport.moment.done
 tap passport.moment.done
 end
 waitGone analysis.pause 600
-scene 02 Hauptbildschirme
+scene 02 Startseite und Reise (klein)
 launch
 waitFor startPage.trips|startPage.hero 60
-wait 5
-host rec se-02-rundgang
+wait 4
+host rec se-rundgang
 pages se-startseite 6
-swipe down 5
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
 tap startPage.all.trips
 wait 3
 shot se-alle-reisen
 tapNth photoCard.body 0
 wait 4
-pages se-reise 3
-swipe down 3
 tap proposal.more
 wait 2
 shot se-reise-menue
 tapAt 0.1 0.9
 wait 1
+pages se-reise 3
 back
 wait 2
-back
-wait 2
-swipe down 4
+host stop
+scene 03 Film (klein)
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+host rec se-film
 tap startPage.hero.play
-shots se-film 10 5
+shots se-film 14 5
 tap worldmap.film.close
 wait 3
-reach startPage.map 8
+host stop
+scene 04 Weltkugel und Karte (klein)
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+reach startPage.map 12
 tap startPage.map
 wait 9
 shot se-weltkugel
@@ -84,13 +94,13 @@ wait 1
 tap world.map
 wait 6
 shot se-karte
-tap worldmap.close
-wait 1
-tap world.close
-wait 2
-reach startPage.passport 8
+scene 05 Reisepass (klein)
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+reach startPage.passport 12
 tap startPage.passport
-wait 7
+wait 8
 shot se-pass
 drag 0.85 0.5 0.15 0.5
 wait 2
@@ -98,11 +108,11 @@ shot se-pass-seite-2
 tap passport.share
 wait 4
 shot se-pass-teilen
-tap passport.sheet.close
-wait 1
-tap passport.close
-wait 2
-reach starterSet.create 8
+scene 06 Alben, Suche, Einstellungen (klein)
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+reach starterSet.create 12
 tap starterSet.create
 wait 4
 pages se-vorschau 2
@@ -122,45 +132,82 @@ wait 2
 tap overview.settings
 wait 3
 pages se-einstellungen 2
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+tap overview.settings
+wait 3
 tap unlock.open
 wait 4
-shot se-kauf
-host stop
-scene 03 Groesste Schrift
+pages se-kauf 2
+scene 07 Startseite und Reise (groesste Schrift)
 host size accessibility-extra-extra-extra-large
 launch
 waitFor startPage.trips|startPage.hero 60
-wait 5
+wait 4
+host rec se-gross-rundgang
 pages se-gross-startseite 6
-swipe down 5
-reach startPage.all.trips 8
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
 tap startPage.all.trips
 wait 3
 shot se-gross-alle-reisen
 tapNth photoCard.body 0
 wait 4
+tap proposal.more
+wait 2
+shot se-gross-reise-menue
+tapAt 0.1 0.9
+wait 1
 pages se-gross-reise 3
 back
 wait 2
-back
-wait 2
-swipe down 5
+host stop
+scene 08 Film (groesste Schrift)
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+host rec se-gross-film
 tap startPage.hero.play
-shots se-gross-film 5 5
+shots se-gross-film 8 5
 tap worldmap.film.close
 wait 3
+host stop
+scene 09 Weltkugel und Karte (groesste Schrift)
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
 reach startPage.map 12
 tap startPage.map
 wait 9
 shot se-gross-weltkugel
-tap world.close
-wait 2
+tap world.trip
+wait 3
+shot se-gross-weltkugel-karte
+tap world.sheet.close
+wait 1
+tap world.map
+wait 6
+shot se-gross-karte
+scene 10 Reisepass (groesste Schrift)
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
 reach startPage.passport 12
 tap startPage.passport
-wait 7
+wait 8
 shot se-gross-pass
-tap passport.close
+drag 0.85 0.5 0.15 0.5
 wait 2
+shot se-gross-pass-seite-2
+tap passport.share
+wait 4
+shot se-gross-pass-teilen
+scene 11 Alben, Suche, Einstellungen (groesste Schrift)
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
 reach starterSet.create 12
 tap starterSet.create
 wait 4
@@ -170,16 +217,23 @@ wait 2
 tab Alben
 wait 3
 shot se-gross-alben
+tab Unsortiert
+wait 3
+shot se-gross-unsortiert
 tab Suchen
 wait 3
 shot se-gross-suche
 tab Reisen
-wait 1
+wait 2
 tap overview.settings
 wait 3
-shot se-gross-einstellungen
+pages se-gross-einstellungen 2
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+tap overview.settings
+wait 3
 tap unlock.open
 wait 4
 pages se-gross-kauf 2
 host size large
-end

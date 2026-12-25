@@ -20,10 +20,12 @@ german() {
 }
 german
 xcrun simctl boot "$UDID"; limit 600 xcrun simctl bootstatus "$UDID" -b > /dev/null; say "booted"
-# The first start of a new simulator still asks in English (run 51717596266); after a second one it speaks German.
-limit 90 xcrun simctl shutdown "$UDID"; german; xcrun simctl boot "$UDID"
-limit 600 xcrun simctl bootstatus "$UDID" -b > /dev/null; say "booted again in German"
-defaults read "$PREFS/.GlobalPreferences" AppleLanguages | tr -d '\n'; echo
+# Written from outside alone, iOS still asks in English (runs 51717596266 and 51728987881): once more from inside, then a new start.
+limit 150 xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLanguages -array de-DE de; say "written inside $?"
+limit 60 xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLocale -string de_DE
+limit 90 xcrun simctl shutdown "$UDID"; xcrun simctl boot "$UDID"
+limit 600 xcrun simctl bootstatus "$UDID" -b > /dev/null; say "booted again"
+limit 60 xcrun simctl spawn "$UDID" defaults read "Apple Global Domain" AppleLanguages | tr -d '\n'; echo
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
 xcrun simctl ui "$UDID" appearance light
 limit 60 xcrun simctl launch "$UDID" com.apple.mobileslideshow; sleep 15; limit 60 xcrun simctl terminate "$UDID" com.apple.mobileslideshow
@@ -33,18 +35,26 @@ for try in 1 2; do
 done
 say "library added"; sleep 20
 XCTESTRUN=$(ls DD/Build/Products/*.xctestrun | head -1)
-python3 .github/scripts/tour_host.py "$UDID" "$OUT" > "$OUT-host.txt" 2>&1 &
-HOST=$!
-TEST_RUNNER_TOUR_SCRIPT="$PWD/.github/tour/$PART.txt" TEST_RUNNER_TOUR_OUT="$OUT" limit "$([ "$PART" = se ] && echo 2700 || echo 5400)" \
-  xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$UDID" -parallel-testing-enabled NO \
-  -only-testing:AlbumistUITests/ReviewTourUITests/testTour > "$OUT-test.txt" 2>&1
-say "walk ended $?"
-touch "$OUT/tour-over"; wait "$HOST"
-grep -E "TOUR|error:|Restarting|crash|\*\* TEST" "$OUT-test.txt" | cut -c1-220 | tail -n 700
-cat "$OUT-host.txt" | cut -c1-200
-cp "$OUT-host.txt" "$OUT/host.txt"; grep -vE "PREVIEW_JPEG" "$OUT-test.txt" | tail -c 3000000 > "$OUT/test.txt"
+LEFT=$([ "$PART" = se ] && echo 3300 || echo 5400); BEGAN=$(date +%s); SCRIPT="$PWD/.github/tour/$PART.txt"
+# A question the app does not answer ends the test: the walk goes on with the next scene, up to six times.
+for try in 1 2 3 4 5 6; do
+  HERE="$OUT/teil-$try"; mkdir -p "$HERE"
+  python3 .github/scripts/tour_host.py "$UDID" "$HERE" > "$HERE/host.txt" 2>&1 &
+  HOST=$!
+  TEST_RUNNER_TOUR_SCRIPT="$SCRIPT" TEST_RUNNER_TOUR_OUT="$HERE" limit "$(( LEFT - $(date +%s) + BEGAN ))" \
+    xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$UDID" -parallel-testing-enabled NO \
+    -only-testing:AlbumistUITests/ReviewTourUITests/testTour > "$HERE/test-all.txt" 2>&1
+  say "part $try ended $?"
+  touch "$HERE/tour-over"; wait "$HOST"
+  grep -E "TOUR|error:|Restarting|crash|\*\* TEST" "$HERE/test-all.txt" | cut -c1-200 | tail -n 400
+  cut -c1-200 "$HERE/host.txt"
+  grep -v PREVIEW_JPEG "$HERE/test-all.txt" | tail -c 2000000 > "$HERE/test.txt"; rm "$HERE/test-all.txt"
+  python3 .github/scripts/tour_rest.py "$SCRIPT" "$HERE/log.txt" "$RUNNER_TEMP/rest-$PART-$try.txt" || break
+  SCRIPT="$RUNNER_TEMP/rest-$PART-$try.txt"
+  [ $(( LEFT - $(date +%s) + BEGAN )) -gt 240 ] || break
+done
 find ~/Library/Logs/DiagnosticReports -name 'Albumist*' -mmin -90 -exec cp {} "$OUT/" \; 2>/dev/null
-ls "$OUT" | wc -l
+find "$OUT" -type f | wc -l
 # The recordings show Apple's map (film decision 12, 4.12.2026): everything leaves the Mac only encrypted.
 KEY=$(openssl rand -hex 32); IV=$(openssl rand -hex 16)
 tar -C "$OUT" -cf - . | openssl enc -aes-256-cbc -K "$KEY" -iv "$IV" -out "$SEALED/walk.enc"

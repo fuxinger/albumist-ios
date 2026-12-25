@@ -64,9 +64,29 @@ def answer(request):
 
 os.makedirs(folder, exist_ok=True)
 number = 1
+looked, samples = time.time(), 0
+
+
+def watch():
+    """The walk stands still for 50 s: what does the app do? (`sample` of its process, four times at most.)"""
+    global looked, samples
+    if samples >= 4 or time.time() - looked < 10:
+        return
+    looked = time.time()
+    log = os.path.join(folder, "log.txt")
+    if not os.path.exists(log) or time.time() - os.path.getmtime(log) < 50:
+        return
+    pid = subprocess.run(["pgrep", "-x", "Albumist"], capture_output=True, text=True).stdout.split()
+    if pid:
+        samples += 1
+        print("HOST still for 50 s, sample", sh("sample", pid[-1], "3", "-file", os.path.join(folder, f"sample-{samples}.txt")), flush=True)
+        looked = time.time() + 40
+
+
 while not os.path.exists(os.path.join(folder, "tour-over")):
     path = os.path.join(folder, f"request-{number}.txt")
     if not os.path.exists(path):
+        watch()
         time.sleep(0.1)
         continue
     text = answer(open(path).read())

@@ -362,7 +362,7 @@ struct VisionAnalyzer: ContentAnalyzing {
                 let again = CalculateImageAestheticsScoresRequest()
                 do { _ = try await again.perform(on: image.cgImage, orientation: image.orientation) } catch { failure = "\(error)" }
             }
-            let name = PHAsset.fetchAssets(withLocalIdentifiers: [asset.id], options: nil).firstObject
+            let name = PHAsset.fetchAssets(withLocalIdentifiers: [asset.id.rawValue], options: nil).firstObject
                 .flatMap { PHAssetResource.assetResources(for: $0).first?.originalFilename }
             if let looked = TourLooks.analysis(name, simulator: labels, beauty: aesthetics.map { Double($0.overallScore) }, failure: failure) { return looked }
         }

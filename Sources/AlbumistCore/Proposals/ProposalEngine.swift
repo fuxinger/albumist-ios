@@ -760,7 +760,7 @@ public struct ProposalEngine: Sendable {
         let towns = rankedTowns(places)
         let top = towns.prefix(3)
         if !top.isEmpty, Double(top.reduce(0) { $0 + $1.count }) >= Double(places.count) * 0.8 {
-            let names = top.map(\.name)
+            let names = saidOnce(top.map(\.name))
             let title = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " & " + names[names.count - 1]
             return (title, top.count == 1 ? top.first?.key : nil, country?.0)
         }
@@ -783,6 +783,12 @@ public struct ProposalEngine: Sendable {
             .sorted { ($0.count, -$0.first) > ($1.count, -$1.first) }
     }
 
+    /// Every name once, where it first stands: a trip through two towns of one name is no „Victoria & Victoria“ (Z535).
+    static func saidOnce(_ names: [String]) -> [String] {
+        var said = Set<String>()
+        return names.filter { said.insert(AlbumTitle.normalized($0)).inserted }
+    }
+
     /// The towns a trip went to, for its reason: "Split, Hvar und Dubrovnik". Up to four, in the
     /// order they were visited; nil when the towns are not known yet.
     static func visitedTowns(_ places: [PlaceComponents], labels: Labels) -> String? {
@@ -790,7 +796,7 @@ public struct ProposalEngine: Sendable {
         guard !towns.isEmpty else { return nil }
         // Towns with only a photo or two (a stop on the motorway) are left out.
         let minimum = max(1, places.count / 20)
-        let shown = towns.filter { $0.count >= minimum }.prefix(4).sorted { $0.first < $1.first }.map(\.name)
+        let shown = saidOnce(towns.filter { $0.count >= minimum }.prefix(4).sorted { $0.first < $1.first }.map(\.name))
         return shown.isEmpty ? nil : labels.list(shown)
     }
 

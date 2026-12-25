@@ -19694,12 +19694,12 @@
         }
       }
     },
-    "Spielt den Film deiner Reise in ein Land. Warst du dort mehrmals, fragt Siri, welche Reise du meinst." : {
+    "Spielt den Film deiner Reise in ein Land. Warst du dort mehrmals, wählst du die Reise aus." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Plays the movie of your trip to a country. If you’ve been there more than once, Siri asks which trip you mean."
+            "value" : "Plays the movie of your trip to a country. If you’ve been there more than once, you choose the trip."
           }
         }
       }
@@ -19754,12 +19754,12 @@
         }
       }
     },
-    "Zeigt deine Reise in ein Land. Warst du dort mehrmals, fragt Siri, welche Reise du meinst." : {
+    "Zeigt deine Reise in ein Land. Warst du dort mehrmals, wählst du die Reise aus." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows your trip to a country. If you’ve been there more than once, Siri asks which trip you mean."
+            "value" : "Shows your trip to a country. If you’ve been there more than once, you choose the trip."
           }
         }
       }

@@ -12,7 +12,7 @@ import AlbumistMap
 /// "Spiel meinen Film aus Italien".
 struct PlayCountryFilmIntent: AppIntent {
     static let title: LocalizedStringResource = "Film aus einem Land abspielen"
-    static let description = IntentDescription("Spielt den Film deiner Reise in ein Land. Warst du dort mehrmals, fragt Siri, welche Reise du meinst.")
+    static let description = IntentDescription("Spielt den Film deiner Reise in ein Land. Warst du dort mehrmals, wählst du die Reise aus.")
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
@@ -68,7 +68,7 @@ struct PlayLatestFilmIntent: AppIntent {
 /// "Zeig meine Reise nach Italien".
 struct ShowCountryTripIntent: AppIntent {
     static let title: LocalizedStringResource = "Reise in ein Land zeigen"
-    static let description = IntentDescription("Zeigt deine Reise in ein Land. Warst du dort mehrmals, fragt Siri, welche Reise du meinst.")
+    static let description = IntentDescription("Zeigt deine Reise in ein Land. Warst du dort mehrmals, wählst du die Reise aus.")
     static let supportedModes: IntentModes = [.background, .foreground(.dynamic)]
     static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 

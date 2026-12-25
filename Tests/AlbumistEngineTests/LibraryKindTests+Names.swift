@@ -80,7 +80,9 @@ extension LibraryKindTests {
                 codes.formUnion(spots.filter { GeoMath.distance($0.place, spot.place) <= 10_000 }.compactMap { $0.name?.isoCountryCode })
             }
             for code in codes { possible[code, default: 0] += 1 }
-            if codes.count == 1, let code = codes.first { sure[code, default: 0] += 1 }
+            // Before the night a photo near a border or on the coast may have no country yet: it speaks for its own and against none
+            // (Z578: 4 of 13 in Basel waited, and 11 in Maastricht gave the folder until then).
+            if codes.count == 1, night || spot.mapIsCertain, let code = codes.first { sure[code, default: 0] += 1 }
         }
         return Set(possible.filter { country in
             country.value + spots.count / 20 >= sure.filter { $0.key != country.key }.values.max() ?? 0
@@ -124,6 +126,24 @@ extension LibraryKindTests {
         let trips = try? JSONDecoder().decode([ReferenceTrip].self, from: fixture("TripPlaces/trips-v1"))
         return trips ?? []
     }()
+
+    /// Eleven photos in Maastricht and thirteen in Basel, some of them so near the border that the app has no country for them before the
+    /// night (Z578, route 6612): until then either country may give the folder, after it only Switzerland; and with all of them clearly in
+    /// Basel only Switzerland from the start.
+    @Test func aPhotoWaitingForItsCountrySpeaksAgainstNone() throws {
+        let maastricht = Spot(GeoCoordinate(latitude: 50.848, longitude: 5.689))
+        // From the south of the town towards the border: the first the map is not certain of.
+        let basel = stride(from: 47.530, through: 47.600, by: 0.002).map { Spot(GeoCoordinate(latitude: $0, longitude: 7.590)) }
+        let clear = try #require(basel.first), waiting = try #require(basel.first { !$0.mapIsCertain })
+        try #require(maastricht.mapIsCertain && clear.mapIsCertain)
+        try #require([clear, waiting].allSatisfy { $0.name?.isoCountryCode == "CH" && $0.map?.isoCountryCode == "CH" })
+        func trip(_ certain: Int) -> [Spot] {
+            Array(repeating: maastricht, count: 11) + Array(repeating: clear, count: certain) + Array(repeating: waiting, count: 13 - certain)
+        }
+        #expect(Self.countriesWithMost(trip(9), night: false) == ["CH", "NL"])
+        #expect(Self.countriesWithMost(trip(9), night: true) == ["CH"])
+        #expect(Self.countriesWithMost(trip(13), night: false) == ["CH"])
+    }
 
     @Test func theReferenceTripsAreThere() {
         #expect(Self.referenceTrips.count == 60)

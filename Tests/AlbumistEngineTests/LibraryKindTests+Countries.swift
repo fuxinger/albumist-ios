@@ -50,8 +50,11 @@ extension LibraryKindTests {
                 guard let spot = result.places[id].map(Spot.init) else { continue }
                 let codes = Set([spot.name?.isoCountryCode, spot.map?.isoCountryCode].compactMap { $0 })
                 for code in codes { possible[code, default: 0] += 1 }
-                if Airports.airport(at: spot.place) == nil { notAtAnAirport.formUnion(codes) }
-                if Airports.airport(at: spot.place, within: 1_500) == nil { notAtTheBuilding.formUnion(codes) }
+                // One that may be taken in flight is at no airport, and says nothing of the stay (route 6185, Z578).
+                if !hurried.contains(id) {
+                    if Airports.airport(at: spot.place) == nil { notAtAnAirport.formUnion(codes) }
+                    if Airports.airport(at: spot.place, within: 1_500) == nil { notAtTheBuilding.formUnion(codes) }
+                }
                 for code in codes {
                     guard let date = result.dates[id] else { continue }
                     times[code] = times[code].map { min($0.lowerBound, date)...max($0.upperBound, date) } ?? date...date

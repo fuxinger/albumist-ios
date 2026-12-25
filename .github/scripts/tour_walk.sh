@@ -53,6 +53,8 @@ for try in 1 2 3 4 5 6; do
   grep -E "TOUR|error:|Restarting|crash|\*\* TEST" "$HERE/test-all.txt" | cut -c1-200 | tail -n 400
   cut -c1-200 "$HERE/host.txt"
   grep -v PREVIEW_JPEG "$HERE/test-all.txt" | tail -c 2000000 > "$HERE/test.txt"; rm "$HERE/test-all.txt"
+  # Xcode's own test runner fell over before the first scene (run 51793295552): the same walk once more.
+  [ -s "$HERE/log.txt" ] || { say "no scene at all"; [ "$try" -lt 4 ] && continue; break; }
   python3 .github/scripts/tour_rest.py "$SCRIPT" "$HERE/log.txt" "$RUNNER_TEMP/rest-$PART-$try.txt" || break
   SCRIPT="$RUNNER_TEMP/rest-$PART-$try.txt"
   [ $(( LEFT - $(date +%s) + BEGAN )) -gt 240 ] || break

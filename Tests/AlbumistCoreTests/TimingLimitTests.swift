@@ -34,4 +34,9 @@ struct TimingLimitTests {
         #expect(!TimingLimit.reportsOnly(in: ["ALBUMIST_TIMING": "Report"]))
         #expect(TimingLimit.reportsOnly(in: ["ALBUMIST_TIMING": "report"]))
     }
+
+    @Test func theSanitizersOptionsSayThatItRuns() {
+        #expect(!TimingLimit.isSanitized(in: ["ALBUMIST_TIMING": "report"]))
+        #expect(TimingLimit.isSanitized(in: ["TSAN_OPTIONS": "history_size=7"]))
+    }
 }

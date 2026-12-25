@@ -140,6 +140,29 @@ struct ManagedAlbumCheckTests {
         #expect(try await store.managedAlbums() == states)
     }
 
+    /// Z584 (review A219, 25.12.2026): the start of a fresh install read the album list, and iOS put its photo question over
+    /// the welcome page two seconds after the launch, unasked and before the page that explains it. Photos is not touched
+    /// until there is access; with it, the list is read as before.
+    @Test(arguments: [LibraryAccess.notDetermined, .denied, .restricted])
+    func withoutAccessPhotosIsNotTouched(_ access: LibraryAccess) async throws {
+        let store = try AlbumistStore(url: nil)
+        let library = InMemoryPhotoLibrary(assets: photos(0..<50))
+        #expect(try await ManagedAlbumCheck(store: store, library: library, pause: .zero).run(access: access).inventory.albums.isEmpty)
+        #expect(await library.inventoryReads == 0, "a fresh install")
+
+        _ = try await parisAndRomeRecorded(store, library)
+        let states = try await store.managedAlbums()
+        let before = await library.inventoryReads
+        let outcome = try await ManagedAlbumCheck(store: store, library: library, pause: .zero).run(access: access)
+        #expect(await library.inventoryReads == before, "access taken away, or not given again after a new install")
+        #expect(!outcome.foundChanges && outcome.managedAlbums == states)
+        #expect(try await store.overrides().isEmpty)
+
+        let again = try await ManagedAlbumCheck(store: store, library: library, pause: .zero).run(access: .limited)
+        #expect(await library.inventoryReads == before + 1)
+        #expect(!again.inventory.albums.isEmpty)
+    }
+
     /// The album list lacks "Rom" (iCloud still syncing after a restore), Photos still has it:
     /// it is looked up on its own, nothing is recorded, and the list planning works with has it.
     @Test func albumOnlyTheListLacksIsLookedUpOnItsOwn() async throws {

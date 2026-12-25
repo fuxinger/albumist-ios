@@ -1257,6 +1257,10 @@ final class DeviceConditionUITests: XCTestCase {
         XCTAssertTrue(screen, "Resetting photo access did not bring the \"Kein Zugriff\" screen")
         // Watched for a second, as XCTest's own wait gave it before A100 1c (second review of 1a-1c, M1).
         UITestWait.never("the introduction does not start again after access was taken away", for: 1) { button("Los geht").exists }
+        // Z584 (review A219, 25.12.2026): the start read the album list without access, and iOS asked at once, over the
+        // welcome page of a fresh install as over this screen (the same start, `AppModel.load`). Here XCTest's own handler
+        // then answered "Don't Allow" at the tap below, which looked like a simulator that denies without a question.
+        UITestWait.never("iOS asks for the photos only after a tap", for: 5) { springboard.alerts.firstMatch.exists || toSettings.exists }
         if screen {
             // The screen's explanation, for the screenshot (asserted after the denial below).
             _ = UITestWait.holds(timeout: 5) { anything("Kein Zugriff auf deine Fotos").exists }

@@ -15,7 +15,7 @@ actor FilmSwingMaker {
     #if DEBUG
     /// Off in the app's tests: built without optimization, one photo would keep a processor busy for minutes. The Mac proof's
     /// recording, built with it, turns it on.
-    @MainActor static var isOn = false
+    @MainActor static var isOn = ProcessInfo.processInfo.environment["TOUR_LOOKS"] != nil // A219, only on the review's branch
     #else
     @MainActor static let isOn = true
     #endif

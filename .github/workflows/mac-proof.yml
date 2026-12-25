@@ -135,6 +135,18 @@ jobs:
           path: ${{ runner.temp }}/sealed/pro
           retention-days: 5
           compression-level: 0
+      - name: Short walk with the Mac's looks at the photos (film, first start)
+        if: ${{ !cancelled() && contains(inputs.parts, 'film') }}
+        timeout-minutes: 75
+        run: bash .github/scripts/tour_walk.sh film
+      - name: Keep the short walk (encrypted)
+        if: ${{ always() && contains(inputs.parts, 'film') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walk-film
+          path: ${{ runner.temp }}/sealed/film
+          retention-days: 5
+          compression-level: 0
       - name: Walk with the iPhone SE
         if: ${{ !cancelled() && contains(inputs.parts, 'se') }}
         timeout-minutes: 75

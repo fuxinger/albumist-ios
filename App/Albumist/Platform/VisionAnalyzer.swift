@@ -356,6 +356,16 @@ struct VisionAnalyzer: ContentAnalyzing {
         try Task.checkCancellation()
         #if DEBUG && targetEnvironment(simulator)
         if aesthetics == nil { NSLog("UITEST_UTILITY_CHECK_FAILED") } // Does it fail on the simulators of the UI runs too? (Z211)
+        if TourLooks.isOn {
+            var failure: String?
+            if aesthetics == nil {
+                let again = CalculateImageAestheticsScoresRequest()
+                do { _ = try await again.perform(on: image.cgImage, orientation: image.orientation) } catch { failure = "\(error)" }
+            }
+            let name = PHAsset.fetchAssets(withLocalIdentifiers: [asset.id], options: nil).firstObject
+                .flatMap { PHAssetResource.assetResources(for: $0).first?.originalFilename }
+            if let looked = TourLooks.analysis(name, simulator: labels, beauty: aesthetics.map { Double($0.overallScore) }, failure: failure) { return looked }
+        }
         #endif
         // Individual faces and pets need identity embeddings; they are produced only after
         // the user opted in (GDPR Art. 9). The grouping UI ships in a later iteration.

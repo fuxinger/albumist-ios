@@ -1,0 +1,298 @@
+# The short walk with the Mac's looks at the photos (A219): what the first walk showed without them.
+scene 01 erster Start
+host rec 01-erster-start
+launch
+waitFor onboarding.letsGo 60
+wait 1
+shot willkommen
+alert Full|alle Fotos|Vollen|Vollzugriff
+wait 2
+shot willkommen-nach-frage
+tap onboarding.letsGo
+wait 2
+shot zugriff
+tap onboarding.start|access.continue
+unless journey|analysis.progress|startPage.hero|startPage.trips
+alert Full|alle Fotos|Vollen|Vollzugriff
+end
+if onboarding.start
+tap onboarding.start
+end
+shots zeitreise 60 2
+if journey.leave
+shots zeitreise-weiter 60 3
+end
+if journey.leave
+shots zeitreise-spaet 60 4
+end
+host stop
+unless journey|startPage.hero|startPage.trips|analysis.pause
+dump kein-zugriff
+end
+if analysis.pause
+host rec 01b-verlassen
+shot analyse-laeuft
+tap analysis.details
+wait 3
+shot analyse-einzelheiten
+dump analyse-einzelheiten
+tapAt 0.5 0.06
+wait 2
+if analysis.pause
+home
+wait 8
+shot home-bildschirm
+activate
+wait 1
+shots analyse-nach-rueckkehr 5 2
+tap analysis.pause
+wait 2
+shot analyse-pause
+dump analyse-pause
+tap analysis.resume
+wait 2
+shot analyse-geht-weiter
+end
+host stop
+end
+waitFor startPage.trips|startPage.hero 600
+waitGone analysis.pause 900
+wait 5
+shot startseite-erste
+scene 02 Fragen der Startseite
+if homeQuestion.confirm
+reach homeQuestion.confirm 8
+shot zuhause-frage
+host rec 02-zuhause-frage
+tap homeQuestion.confirm
+shots nach-zuhause 8 2
+dump nach-zuhause
+host stop
+end
+if homeQuestion.oftenHere.no
+shot oft-hier-frage
+tap homeQuestion.oftenHere.no
+wait 4
+end
+if passport.moment.skip
+shots reisepass-moment 8 1
+waitGone passport.moment.skip 60
+end
+if passport.moment.done
+shot reisepass-moment-ende
+tap passport.moment.done
+end
+waitGone analysis.pause 600
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+shots startseite-zweiter-start 2 2
+if reminders.yes
+reach reminders.card 8
+shot erinnerungs-frage
+end
+scene 04 Reise und Foto ansehen
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+host rec 04-reise-foto
+tap startPage.all.trips
+wait 3
+tapNth photoCard.body 0
+wait 4
+tap proposal.more
+wait 2
+shot reise-menue
+dump reise-menue
+tapAt 0.1 0.9
+wait 1
+drag 0.96 0.75 0.96 0.35
+wait 2
+tapNth proposalPhotos.photo 4
+wait 3
+shot foto
+dump foto
+swipe left
+wait 2
+shot foto-naechstes
+tap viewer.info
+wait 2
+shot foto-info
+dump foto-info
+tap detail.close
+wait 2
+tap viewer.share
+wait 4
+shot foto-teilen
+tapAt 0.5 0.06
+wait 2
+tap viewer.close
+wait 2
+shot nach-dem-foto
+back
+wait 2
+back
+wait 2
+shot zurueck-auf-startseite
+host stop
+scene 07 Der Film
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+shot vor-dem-film
+host rec 07-film
+tap startPage.hero.play
+shots film 20 4
+dump film
+shots film-weiter 40 4
+waitFor worldmap.film.end|worldmap.film.again|worldmap.film.done 240
+wait 3
+shot film-ende
+dump film-ende
+wait 6
+shot film-ende-2
+host stop
+tap worldmap.film.done|worldmap.film.close
+wait 3
+shot nach-dem-film
+scene 08 Film abbrechen und wiederfinden
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+if startPage.trip.play
+host rec 08-film-abbrechen
+reach startPage.trip.play 6
+tap startPage.trip.play
+wait 14
+shot film-mittendrin
+tap worldmap.film.pause
+wait 1
+shot film-pause
+tap worldmap.film.close
+wait 3
+shot nach-dem-abbruch
+host stop
+end
+scene 16 Suche
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+host rec 16-suche
+tab Suchen
+wait 3
+pages suche 2
+dump suche
+search Wasserfall
+wait 5
+shot suche-wasserfall
+dump suche-wasserfall
+launch
+waitFor startPage.trips|startPage.hero 60
+tab Suchen
+wait 2
+search Berge am See im September
+wait 6
+shot suche-satz
+launch
+waitFor startPage.trips|startPage.hero 60
+tab Suchen
+wait 2
+search Elefant
+wait 5
+shot suche-leer
+host stop
+scene 12 Alben anlegen
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+host rec 12-alben-anlegen
+reach starterSet.create 10
+shot erste-alben
+tap starterSet.create
+wait 4
+pages vorschau 3
+dump vorschau
+unless plan.apply
+shot vorschau-kauf
+tapText jetzt kostenlos
+wait 2
+end
+tap plan.apply
+shots anlegen 12 1
+waitFor result.receipt 240
+wait 3
+shot ergebnis
+dump ergebnis
+tapText Fotos-App
+wait 6
+shot fotos-app
+app com.apple.mobileslideshow
+dump fotos-app
+swipe up 2
+wait 2
+shot fotos-app-unten
+app
+activate
+wait 2
+shot zurueck-aus-fotos
+tap result.receipt
+wait 3
+pages aenderungen 3
+dump aenderungen
+host stop
+scene 13 Zuruecknehmen
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+host rec 13-zuruecknehmen
+tab Alben
+wait 3
+shot alben-reiter
+dump alben-reiter
+tapNth album.tile 0
+wait 3
+shot album-seite
+back
+wait 2
+tap albums.history
+wait 3
+shot verlauf
+tapNth history.row 0
+wait 3
+reach receipt.undo 12
+shot rueckgaengig-knopf
+tap receipt.undo
+wait 2
+shot rueckgaengig-frage
+alert Löschen|Delete
+wait 6
+shot rueckgaengig-fertig
+dump rueckgaengig-fertig
+back
+wait 1
+back
+wait 2
+shot alben-nach-rueckgaengig
+host stop
+scene 15 Unsortiert
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+tab Unsortiert
+wait 4
+pages unsortiert 2
+dump unsortiert
+tapText Auswählen
+wait 1
+tapAt 0.17 0.45
+tapAt 0.5 0.45
+wait 1
+shot unsortiert-auswahl
+tapText Zu Album
+wait 3
+shot zu-album
+dump zu-album
+tapAt 0.08 0.11
+wait 2
+tapText Abbrechen
+wait 1

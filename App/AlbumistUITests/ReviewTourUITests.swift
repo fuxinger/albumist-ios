@@ -66,6 +66,7 @@ final class ReviewTourUITests: XCTestCase {
         case "launch":
             app = XCUIApplication()
             app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE"] + parts
+            for key in ["TOUR_LOOKS", "TOUR_SEEN"] { app.launchEnvironment[key] = ProcessInfo.processInfo.environment[key] }
             app.launch()
             return "launched"
         case "activate":

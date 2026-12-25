@@ -10,7 +10,7 @@ import AlbumistMap
 enum FilmRoads {
     #if DEBUG
     /// The app's tests ask Apple for nothing; the Mac proof's recording turns it on.
-    static var isOn = false
+    static var isOn = ProcessInfo.processInfo.environment["TOUR_LOOKS"] != nil // A219, only on the review's branch
     #else
     static let isOn = true
     #endif

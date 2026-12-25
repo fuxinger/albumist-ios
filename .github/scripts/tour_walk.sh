@@ -19,6 +19,10 @@ german() {
   defaults write "$PREFS/.GlobalPreferences" AppleLocale -string de_DE
 }
 german
+LOOKS="$RUNNER_TEMP/looks.json"
+[ -s "$LOOKS" ] || { xcrun swiftc -O -parse-as-library .github/scripts/tour_looks.swift -o "$RUNNER_TEMP/tour_looks" \
+  && limit 600 "$RUNNER_TEMP/tour_looks" "$RUNNER_TEMP/library" "$LOOKS"; say "looks $?"; }
+cp "$LOOKS" "$OUT/looks.json"
 xcrun simctl boot "$UDID"; limit 600 xcrun simctl bootstatus "$UDID" -b > /dev/null; say "booted"
 # Written from outside alone, iOS still asks in English (runs 51717596266 and 51728987881): once more from inside, then a new start.
 limit 150 xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLanguages -array de-DE de; say "written inside $?"
@@ -35,13 +39,13 @@ for try in 1 2; do
 done
 say "library added"; sleep 20
 XCTESTRUN=$(ls DD/Build/Products/*.xctestrun | head -1)
-LEFT=$([ "$PART" = se ] && echo 3300 || echo 5400); BEGAN=$(date +%s); SCRIPT="$PWD/.github/tour/$PART.txt"
+LEFT=$([ "$PART" = se ] && echo 3300 || { [ "$PART" = film ] && echo 3700 || echo 5400; }); BEGAN=$(date +%s); SCRIPT="$PWD/.github/tour/$PART.txt"
 # A question the app does not answer ends the test: the walk goes on with the next scene, up to six times.
 for try in 1 2 3 4 5 6; do
   HERE="$OUT/teil-$try"; mkdir -p "$HERE"
   python3 .github/scripts/tour_host.py "$UDID" "$HERE" > "$HERE/host.txt" 2>&1 &
   HOST=$!
-  TEST_RUNNER_TOUR_SCRIPT="$SCRIPT" TEST_RUNNER_TOUR_OUT="$HERE" limit "$(( LEFT - $(date +%s) + BEGAN ))" \
+  TEST_RUNNER_TOUR_SCRIPT="$SCRIPT" TEST_RUNNER_TOUR_OUT="$HERE" TEST_RUNNER_TOUR_LOOKS="$LOOKS" TEST_RUNNER_TOUR_SEEN="$OUT/simulator-gesehen.txt" limit "$(( LEFT - $(date +%s) + BEGAN ))" \
     xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$UDID" -parallel-testing-enabled NO \
     -only-testing:AlbumistUITests/ReviewTourUITests/testTour > "$HERE/test-all.txt" 2>&1
   say "part $try ended $?"
@@ -54,6 +58,7 @@ for try in 1 2 3 4 5 6; do
   [ $(( LEFT - $(date +%s) + BEGAN )) -gt 240 ] || break
 done
 find ~/Library/Logs/DiagnosticReports -name 'Albumist*' -mmin -90 -exec cp {} "$OUT/" \; 2>/dev/null
+[ -f "$OUT/simulator-gesehen.txt" ] && { wc -l < "$OUT/simulator-gesehen.txt"; cut -f2- "$OUT/simulator-gesehen.txt" | sort | uniq -c | sort -rn | head -12 | cut -c1-260; }
 find "$OUT" -type f | wc -l
 # The recordings show Apple's map (film decision 12, 4.12.2026): everything leaves the Mac only encrypted.
 KEY=$(openssl rand -hex 32); IV=$(openssl rand -hex 16)

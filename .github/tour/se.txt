@@ -3,23 +3,31 @@ scene 01 erster Start
 host rec se-01-erster-start
 launch
 waitFor onboarding.letsGo 60
-wait 2
+wait 1
 shot se-willkommen
+alert Full|alle Fotos|Vollen|Vollzugriff
+wait 2
+shot se-willkommen-nach-frage
 tap onboarding.letsGo
 wait 2
-pages se-zugriff 2
+shot se-zugriff
+pages se-zugriff-seite 2
 tap onboarding.start|access.continue
+unless journey|analysis.progress|startPage.hero|startPage.trips
 alert Full|alle Fotos|Vollen|Vollzugriff
-wait 1
+end
 if onboarding.start
 tap onboarding.start
 end
 shots se-analyse 15 3
+# Without the access there is nothing to walk through.
+unless onboarding.start|onboarding.letsGo|access.settings|access.continue
 host stop
 if journey.leave
 waitGone journey 240
 end
-waitFor analysis.atRest 1500
+waitFor startPage.trips|startPage.hero 600
+waitGone analysis.pause 900
 wait 5
 shot se-startseite-erste
 if homeQuestion.confirm
@@ -35,7 +43,7 @@ end
 if passport.moment.done
 tap passport.moment.done
 end
-waitFor analysis.atRest 600
+waitGone analysis.pause 600
 scene 02 Hauptbildschirme
 launch
 waitFor startPage.trips|startPage.hero 60
@@ -174,3 +182,4 @@ tap unlock.open
 wait 4
 pages se-gross-kauf 2
 host size large
+end

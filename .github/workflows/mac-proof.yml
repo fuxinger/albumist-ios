@@ -65,7 +65,7 @@ jobs:
     needs: [places, library]
     if: ${{ !cancelled() && needs.library.result == 'success' }}
     runs-on: xcode-27
-    timeout-minutes: 120
+    timeout-minutes: 200
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -125,7 +125,7 @@ jobs:
         run: mkdir -p DD/Build/Products && tar -C DD/Build/Products -xzf products/products.tgz
       - name: Walk with the iPhone 18 Pro
         if: ${{ !cancelled() && contains(inputs.parts, 'pro') }}
-        timeout-minutes: 75
+        timeout-minutes: 105
         run: bash .github/scripts/tour_walk.sh pro
       - name: Keep the first walk (encrypted)
         if: ${{ always() && contains(inputs.parts, 'pro') }}
@@ -137,7 +137,7 @@ jobs:
           compression-level: 0
       - name: Walk with the iPhone SE
         if: ${{ !cancelled() && contains(inputs.parts, 'se') }}
-        timeout-minutes: 45
+        timeout-minutes: 60
         run: bash .github/scripts/tour_walk.sh se
       - name: Keep the second walk (encrypted)
         if: ${{ always() && contains(inputs.parts, 'se') }}

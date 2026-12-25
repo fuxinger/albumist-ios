@@ -20,10 +20,9 @@ german() {
 }
 german
 xcrun simctl boot "$UDID"; limit 600 xcrun simctl bootstatus "$UDID" -b > /dev/null; say "booted"
-if ! defaults read "$PREFS/.GlobalPreferences" AppleLanguages | grep -q 'de-DE'; then
-  limit 90 xcrun simctl shutdown "$UDID"; german; xcrun simctl boot "$UDID"
-  limit 600 xcrun simctl bootstatus "$UDID" -b > /dev/null; say "booted again in German"
-fi
+# The first start of a new simulator still asks in English (run 51717596266); after a second one it speaks German.
+limit 90 xcrun simctl shutdown "$UDID"; german; xcrun simctl boot "$UDID"
+limit 600 xcrun simctl bootstatus "$UDID" -b > /dev/null; say "booted again in German"
 defaults read "$PREFS/.GlobalPreferences" AppleLanguages | tr -d '\n'; echo
 xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
 xcrun simctl ui "$UDID" appearance light
@@ -36,7 +35,7 @@ say "library added"; sleep 20
 XCTESTRUN=$(ls DD/Build/Products/*.xctestrun | head -1)
 python3 .github/scripts/tour_host.py "$UDID" "$OUT" > "$OUT-host.txt" 2>&1 &
 HOST=$!
-TEST_RUNNER_TOUR_SCRIPT="$PWD/.github/tour/$PART.txt" TEST_RUNNER_TOUR_OUT="$OUT" limit "$([ "$PART" = se ] && echo 2100 || echo 3900)" \
+TEST_RUNNER_TOUR_SCRIPT="$PWD/.github/tour/$PART.txt" TEST_RUNNER_TOUR_OUT="$OUT" limit "$([ "$PART" = se ] && echo 2700 || echo 5400)" \
   xcodebuild test-without-building -xctestrun "$XCTESTRUN" -destination "id=$UDID" -parallel-testing-enabled NO \
   -only-testing:AlbumistUITests/ReviewTourUITests/testTour > "$OUT-test.txt" 2>&1
 say "walk ended $?"

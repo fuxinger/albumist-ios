@@ -1,0 +1,176 @@
+# The walk on the iPhone SE: first start, main screens, then the largest text (A219).
+scene 01 erster Start
+host rec se-01-erster-start
+launch
+waitFor onboarding.letsGo 60
+wait 2
+shot se-willkommen
+tap onboarding.letsGo
+wait 2
+pages se-zugriff 2
+tap onboarding.start|access.continue
+alert Full|alle Fotos|Vollen|Vollzugriff
+wait 1
+if onboarding.start
+tap onboarding.start
+end
+shots se-analyse 15 3
+host stop
+if journey.leave
+waitGone journey 240
+end
+waitFor analysis.atRest 1500
+wait 5
+shot se-startseite-erste
+if homeQuestion.confirm
+reach homeQuestion.confirm 8
+shot se-zuhause-frage
+tap homeQuestion.confirm
+shots se-nach-zuhause 6 2
+end
+if passport.moment.skip
+shots se-reisepass-moment 5 2
+waitGone passport.moment.skip 60
+end
+if passport.moment.done
+tap passport.moment.done
+end
+waitFor analysis.atRest 600
+scene 02 Hauptbildschirme
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 5
+host rec se-02-rundgang
+pages se-startseite 6
+swipe down 5
+tap startPage.all.trips
+wait 3
+shot se-alle-reisen
+tapNth photoCard.body 0
+wait 4
+pages se-reise 3
+swipe down 3
+tap proposal.more
+wait 2
+shot se-reise-menue
+tapAt 0.1 0.9
+wait 1
+back
+wait 2
+back
+wait 2
+swipe down 4
+tap startPage.hero.play
+shots se-film 10 5
+tap worldmap.film.close
+wait 3
+reach startPage.map 8
+tap startPage.map
+wait 9
+shot se-weltkugel
+tap world.trip
+wait 3
+shot se-weltkugel-karte
+tap world.sheet.close
+wait 1
+tap world.map
+wait 6
+shot se-karte
+tap worldmap.close
+wait 1
+tap world.close
+wait 2
+reach startPage.passport 8
+tap startPage.passport
+wait 7
+shot se-pass
+drag 0.85 0.5 0.15 0.5
+wait 2
+shot se-pass-seite-2
+tap passport.share
+wait 4
+shot se-pass-teilen
+tap passport.sheet.close
+wait 1
+tap passport.close
+wait 2
+reach starterSet.create 8
+tap starterSet.create
+wait 4
+pages se-vorschau 2
+back
+wait 2
+tab Alben
+wait 3
+shot se-alben
+tab Unsortiert
+wait 3
+shot se-unsortiert
+tab Suchen
+wait 3
+shot se-suche
+tab Reisen
+wait 2
+tap overview.settings
+wait 3
+pages se-einstellungen 2
+tap unlock.open
+wait 4
+shot se-kauf
+host stop
+scene 03 Groesste Schrift
+host size accessibility-extra-extra-extra-large
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 5
+pages se-gross-startseite 6
+swipe down 5
+reach startPage.all.trips 8
+tap startPage.all.trips
+wait 3
+shot se-gross-alle-reisen
+tapNth photoCard.body 0
+wait 4
+pages se-gross-reise 3
+back
+wait 2
+back
+wait 2
+swipe down 5
+tap startPage.hero.play
+shots se-gross-film 5 5
+tap worldmap.film.close
+wait 3
+reach startPage.map 12
+tap startPage.map
+wait 9
+shot se-gross-weltkugel
+tap world.close
+wait 2
+reach startPage.passport 12
+tap startPage.passport
+wait 7
+shot se-gross-pass
+tap passport.close
+wait 2
+reach starterSet.create 12
+tap starterSet.create
+wait 4
+pages se-gross-vorschau 2
+back
+wait 2
+tab Alben
+wait 3
+shot se-gross-alben
+tab Suchen
+wait 3
+shot se-gross-suche
+tab Reisen
+wait 1
+tap overview.settings
+wait 3
+shot se-gross-einstellungen
+tap unlock.open
+wait 4
+pages se-gross-kauf 2
+host size large

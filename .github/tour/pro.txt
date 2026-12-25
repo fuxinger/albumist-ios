@@ -1,0 +1,529 @@
+# The walk on the iPhone 18 Pro, light then dark (A219).
+scene 01 erster Start
+host rec 01-erster-start
+launch
+waitFor onboarding.letsGo 40
+wait 2
+shot willkommen
+dump willkommen
+tap onboarding.letsGo
+wait 2
+shot zugriff
+dump zugriff
+reach onboarding.start 4
+shot zugriff-unten
+tap onboarding.start|access.continue
+alert Full|alle Fotos|Vollen|Vollzugriff
+wait 1
+if onboarding.start
+tap onboarding.start
+end
+shots analyse 20 2
+dump analyse
+home
+wait 6
+shot home-bildschirm
+activate
+wait 1
+shots analyse-nach-rueckkehr 8 2
+host stop
+host rec 01b-analyse
+shots analyse-weiter 20 5
+host stop
+if journey.leave
+waitGone journey 240
+end
+shots nach-der-zeitreise 6 3
+waitFor analysis.atRest 1500
+wait 5
+host rec 01c-erste-startseite
+shot startseite-erste
+dump startseite-erste
+pages startseite-erste-seiten 6
+host stop
+scene 02 Fragen der Startseite
+if homeQuestion.confirm
+reach homeQuestion.confirm 8
+shot zuhause-frage
+host rec 02-zuhause-frage
+tap homeQuestion.confirm
+shots nach-zuhause 8 2
+dump nach-zuhause
+host stop
+end
+if homeQuestion.oftenHere.no
+shot oft-hier-frage
+tap homeQuestion.oftenHere.no
+wait 4
+end
+if passport.moment.skip
+shots reisepass-moment 8 1
+waitGone passport.moment.skip 60
+end
+if passport.moment.done
+shot reisepass-moment-ende
+tap passport.moment.done
+end
+waitFor analysis.atRest 600
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 6
+shots startseite-zweiter-start 3 2
+if reminders.yes
+reach reminders.card 8
+shot erinnerungs-frage
+end
+scene 03 Startseite
+host rec 03-startseite
+wait 2
+pages startseite 6
+dump startseite
+swipe down 4
+host stop
+scene 04 Reise ansehen
+host rec 04-reise
+tap startPage.all.trips
+wait 3
+pages alle-reisen 3
+dump alle-reisen
+swipe down 3
+tapNth photoCard.body 0
+wait 4
+pages reise-seite 5
+dump reise-seite
+swipe down 4
+tap proposal.more
+wait 2
+shot reise-menue
+dump reise-menue
+tapAt 0.1 0.9
+wait 1
+host stop
+scene 05 Reise richtigstellen
+host rec 05-richtigstellen
+tap proposal.more
+wait 1
+tapText Anpassen
+wait 3
+shot anpassen
+dump anpassen
+retitle adjust.titleField Dolomiten mit Oma
+wait 1
+shot anpassen-name
+tap adjust.done
+wait 3
+shot reise-umbenannt
+tap proposal.more
+wait 1
+tapText aufteilen
+wait 3
+pages aufteilen 2
+dump aufteilen
+back
+wait 2
+shot nach-aufteilen
+host stop
+scene 06 Foto ansehen
+host rec 06-foto
+reach proposalPhotos.photo 5
+tapNth proposalPhotos.photo 1
+wait 3
+shot foto
+swipe left
+wait 2
+shot foto-naechstes
+tap viewer.info
+wait 2
+shot foto-info
+dump foto-info
+tap detail.close
+wait 2
+tap viewer.share
+wait 4
+shot foto-teilen
+tapAt 0.5 0.06
+wait 2
+tap viewer.close
+wait 2
+host stop
+back
+wait 2
+back
+wait 2
+shot zurueck-auf-startseite
+scene 07 Der Film
+tab Reisen
+swipe down 3
+wait 2
+shot vor-dem-film
+host rec 07-film
+tap startPage.hero.play
+shots film 20 4
+dump film
+shots film-weiter 40 4
+waitFor worldmap.film.end|worldmap.film.again|worldmap.film.done 240
+wait 3
+shot film-ende
+dump film-ende
+wait 6
+shot film-ende-2
+host stop
+tap worldmap.film.done|worldmap.film.close
+wait 3
+shot nach-dem-film
+scene 08 Film abbrechen und wiederfinden
+if startPage.trip.play
+host rec 08-film-abbrechen
+reach startPage.trip.play 6
+tap startPage.trip.play
+wait 14
+shot film-mittendrin
+tap worldmap.film.pause
+wait 1
+shot film-pause
+tap worldmap.film.close
+wait 3
+shot nach-dem-abbruch
+host stop
+end
+scene 09 Weltkugel
+swipe down 3
+host rec 09-weltkugel
+reach startPage.map 8
+tap startPage.map
+shots weltkugel-oeffnet 5 1
+wait 6
+shot weltkugel
+dump weltkugel
+tap world.story
+shots weltkugel-geschichte 12 2
+if world.skip
+tap world.skip
+end
+wait 2
+drag 0.35 0.42 0.8 0.45
+wait 2
+shot weltkugel-gedreht
+pinch 3 3
+wait 3
+shot weltkugel-nah
+if world.whole
+tap world.whole
+end
+wait 2
+tap world.trip
+wait 2
+unless world.sheet.title
+tap world.trip
+end
+wait 2
+shot weltkugel-karte
+drag 0.5 0.9 0.5 0.2
+wait 2
+shot weltkugel-karte-voll
+dump weltkugel-karte
+tap world.sheet.close
+wait 2
+host stop
+host rec 10-karte
+tap world.map
+wait 6
+shot karte
+dump karte
+tap worldmap.trip
+wait 4
+shot karte-reise
+tap worldmap.sheet.close
+wait 1
+tap worldmap.close
+wait 2
+tap world.close
+wait 2
+host stop
+scene 11 Reisepass
+host rec 11-reisepass
+reach startPage.passport 8
+tap startPage.passport
+shots pass-oeffnet 6 1
+wait 3
+shot pass
+dump pass
+drag 0.85 0.5 0.15 0.5
+wait 2
+shot pass-seite-2
+drag 0.85 0.5 0.15 0.5
+wait 2
+shot pass-seite-3
+drag 0.85 0.5 0.15 0.5
+wait 2
+shot pass-seite-4
+drag 0.85 0.5 0.15 0.5
+wait 2
+shot pass-seite-5
+drag 0.85 0.5 0.15 0.5
+wait 2
+shot pass-seite-6
+tap passport.countries
+wait 3
+shot pass-laender
+dump pass-laender
+tapNth passport.country 1
+wait 3
+shot pass-land
+dump pass-land
+tap passport.share
+wait 4
+shot pass-teilen
+dump pass-teilen
+tap passport.share.go
+wait 5
+shot pass-teilen-blatt
+drag 0.5 0.3 0.5 0.98
+wait 2
+tapAt 0.5 0.06
+wait 2
+tap passport.sheet.close
+wait 1
+tap passport.close
+wait 2
+host stop
+scene 12 Alben anlegen
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+host rec 12-alben-anlegen
+reach starterSet.create 10
+shot erste-alben
+tap starterSet.create
+wait 4
+pages vorschau 3
+dump vorschau
+unless plan.apply
+shot vorschau-kauf
+tapText jetzt kostenlos
+wait 2
+end
+tap plan.apply
+shots anlegen 12 1
+waitFor result.receipt 240
+wait 3
+shot ergebnis
+dump ergebnis
+tapText Fotos-App
+wait 6
+shot fotos-app
+app com.apple.mobileslideshow
+dump fotos-app
+swipe up 2
+wait 2
+shot fotos-app-unten
+app
+activate
+wait 2
+shot zurueck-aus-fotos
+tap result.receipt
+wait 3
+pages aenderungen 3
+dump aenderungen
+host stop
+scene 13 Zuruecknehmen
+host rec 13-zuruecknehmen
+back
+wait 2
+if result.receipt
+back
+wait 2
+end
+tab Alben
+wait 3
+shot alben-reiter
+dump alben-reiter
+tapNth album.tile 0
+wait 3
+shot album-seite
+back
+wait 2
+tap albums.history
+wait 3
+shot verlauf
+tapNth history.row 0
+wait 3
+reach receipt.undo 12
+shot rueckgaengig-knopf
+tap receipt.undo
+wait 2
+shot rueckgaengig-frage
+alert Löschen|Delete
+wait 6
+shot rueckgaengig-fertig
+dump rueckgaengig-fertig
+back
+wait 1
+back
+wait 2
+shot alben-nach-rueckgaengig
+host stop
+scene 14 Ein Album von der Karte
+host rec 14-ein-album
+tab Reisen
+wait 2
+swipe down 3
+tap startPage.all.trips
+wait 3
+tapNth proposal.create 1
+unless quickCreate.banner
+tapNth suggestion.row 1
+end
+wait 3
+shot ein-album-angelegt
+tap quickCreate.undo
+wait 1
+alert Löschen|Delete
+wait 3
+shot ein-album-zurueck
+back
+wait 1
+host stop
+scene 15 Unsortiert
+tab Unsortiert
+wait 4
+pages unsortiert 2
+dump unsortiert
+tapText Auswählen
+wait 1
+tapAt 0.17 0.45
+tapAt 0.5 0.45
+wait 1
+shot unsortiert-auswahl
+tapText Zu Album
+wait 3
+shot zu-album
+dump zu-album
+tapAt 0.08 0.11
+wait 2
+tapText Abbrechen
+wait 1
+scene 16 Suche
+host rec 16-suche
+tab Suchen
+wait 3
+pages suche 2
+dump suche
+search Wasserfall
+wait 5
+shot suche-wasserfall
+dump suche-wasserfall
+launch
+waitFor startPage.trips|startPage.hero 60
+tab Suchen
+wait 2
+search Berge am See im September
+wait 6
+shot suche-satz
+launch
+waitFor startPage.trips|startPage.hero 60
+tab Suchen
+wait 2
+search Elefant
+wait 5
+shot suche-leer
+host stop
+scene 17 Einstellungen und Kauf
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 2
+tap overview.settings
+wait 3
+pages einstellungen 5
+dump einstellungen
+swipe down 5
+tap unlock.open
+wait 5
+shot kaufangebot
+dump kaufangebot
+tap unlock.close
+wait 2
+tap settings.home
+wait 3
+shot einstellungen-zuhause
+back
+wait 1
+reach settings.selfCheck 10
+tap settings.selfCheck
+wait 3
+shot selbsttest
+dump selbsttest
+back
+wait 1
+tap settings.done
+wait 1
+scene 20 Dunkel
+host appearance dark
+launch
+waitFor startPage.trips|startPage.hero 60
+wait 4
+host rec 20-dunkel
+pages dunkel-startseite 5
+swipe down 4
+tap startPage.all.trips
+wait 3
+shot dunkel-alle-reisen
+tapNth photoCard.body 1
+wait 4
+pages dunkel-reise 3
+back
+wait 2
+back
+wait 2
+swipe down 3
+tap startPage.hero.play
+shots dunkel-film 6 5
+tap worldmap.film.close
+wait 3
+reach startPage.map 8
+tap startPage.map
+wait 8
+shot dunkel-weltkugel
+tap world.trip
+wait 3
+shot dunkel-weltkugel-karte
+tap world.sheet.close
+wait 1
+tap world.map
+wait 6
+shot dunkel-karte
+tap worldmap.close
+wait 1
+tap world.close
+wait 2
+reach startPage.passport 8
+tap startPage.passport
+wait 7
+shot dunkel-pass
+tap passport.close
+wait 2
+host stop
+reach starterSet.create 8
+tap starterSet.create
+wait 4
+shot dunkel-vorschau
+back
+wait 2
+tab Alben
+wait 3
+shot dunkel-alben
+tab Unsortiert
+wait 3
+shot dunkel-unsortiert
+tab Suchen
+wait 3
+shot dunkel-suche
+tab Reisen
+wait 2
+tap overview.settings
+wait 3
+shot dunkel-einstellungen
+tap unlock.open
+wait 4
+shot dunkel-kauf
+host appearance light

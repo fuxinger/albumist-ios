@@ -1,99 +1,21 @@
 name: Mac proof
-# Which proof this is, the same inputs as the concurrency group: a proof without a Mac is restarted unless a newer run of
-# the same proof has replaced it (requeue_no_runner.py, rule 4; E30-113).
-run-name: >-
-  Mac proof ${{ inputs.mode || 'unit' }} ${{ inputs.only_testing }} stall=${{ inputs.stall_proof }} times=${{ inputs.iterations }}
-  ${{ inputs.role }} ${{ inputs.lane }}
-
-# The Mac proof of a new test approach (rule of 30.11.2026, CLAUDE.md "Prüfen nach Risiko",
-# BEFUNDE Z21): before a new kind of test or test machinery is built out, one screen or one case
-# of it runs here on a Mac and shows that the approach works at all. S4 and S5 were built out
-# and reviewed on Linux only, and their first Mac run showed what Linux could not (Z19, Z20).
-# Lean on purpose (Fuchs 30.11.: "mit bester Performance"): one Mac, the app and its unit tests
-# built, one test class run on the simulator as it comes (no erase, no core tests, no UI tests),
-# no artifact. Each step's minutes go to the job summary, and so do the lines the test prints
-# with the marker (without Apple's camera values). It never gates a merge and is no part of the UI or CI verdicts.
-# Mode film (the trip film's probes, App/AlbumistTests/FilmProof, which run nowhere else): the same with the
-# simulator's screen recorded; the recording and the marks leave the Mac only encrypted, as a short-lived attachment
-# of the run (Fuchs 4.12.2026, decision 12 of the film review: never in the branch).
+# ONLY ON THIS BRANCH, never in main (A219, the big review): one Mac builds the app with the review's walk and records it.
+run-name: "Mac proof review walk ${{ inputs.parts }} products=${{ inputs.products_run }}"
 on:
-  # A proof branch: a push runs it, nothing else runs there (no pull request).
-  push:
-    branches: ['claude/mac-proof-**']
   workflow_dispatch:
     inputs:
-      only_testing:
-        description: The test class to run (-only-testing)
-        default: AlbumistTests/ScreenImageTests
-      marker:
-        description: The log lines of the proof (grep -E)
-        default: SCREEN_
-      german:
-        description: Also run the class in German (-testLanguage de), as ui.yml's second pass (mode film runs in German only)
-        default: 'true'
-      mode:
-        description: >-
-          unit: one test class of the app (above). ui: a UI group's machinery on a fresh simulator, the tests of only_testing as
-          one pass (Class/test, space-separated). film: as unit, in German, the screen recorded (encrypted attachment, 5 days).
-          filmbox: only the trip film in a small app of its own (film_box.py), the whole film recorded once.
-          keychain: whether an app's keychain items outlive the app on this iOS (keychain_proof.py, A173).
-          archive: the Release archive of `commit` without a signature and without a team, handed out for Linux (A221 b)
-        default: unit
-      commit:
-        description: "mode archive: the app's commit (40 characters), one that is on main"
-        default: ''
+      parts:
+        description: "The walks: pro se (space-separated, files in .github/tour)"
+        default: pro se
       products_run:
-        description: "mode ui: the UI run whose build products (artifact ui-products, kept 3 days) are tested"
+        description: "A run of this branch whose build is used again (artifact tour-products)"
         default: ''
-      control:
-        description: "mode ui: afterwards erase the simulator, boot it again and watch the same minutes (a second sample)"
-        default: 'false'
-      iterations:
-        description: "mode ui: run the tests this often in one pass (-test-iterations; a rare red, Z145)"
-        default: '1'
-      stall_proof:
-        description: "mode ui: the app stalls its main thread 12 s once per launch, and its start 12 s off the main thread (Z12); its watch reads every thread in both (Z158)"
-        default: 'false'
-      project_diff:
-        description: "mode unit: also show how the generated Xcode project differs from main's (a branch that changes App/project.yml)"
-        default: 'false'
-      lane:
-        description: "mode film: two recordings of the same tests at once, each in its own lane (a, b)"
-        default: 'a'
-      role:
-        description: >-
-          modes unit, film and filmbox: the simulator, by its role in .github/toolchain.json (default = iPhone 17e, pro = iPhone 18 Pro,
-          small = a new iPhone SE)
-        default: 'default'
-      optimized:
-        description: >-
-          mode film: the app built with Swift's optimization, as the iPhone has it; without it a photo's depth takes minutes (A220)
-        default: 'false'
-      waits:
-        description: >-
-          mode filmbox: the Mac is taken now and boots its simulator, then waits up to 15 minutes for a commit on this branch
-          whose message has "Film bereit", and records that one
-        default: 'false'
-
 permissions:
   contents: read
-
+  actions: read
 concurrency:
-  # A new dispatch of the same proof replaces the old one; another proof of the same branch runs beside it
-  # (9.12.2026: the stall proof cancelled the ten-times proof of #114, run 48411914604), and so do the film's recordings
-  # on another simulator or in the other lane (two recordings at once, film review 4.12.2026).
-  group: mac-proof-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.only_testing }}-${{ inputs.stall_proof }}-${{ inputs.iterations }}-${{ inputs.role }}-${{ inputs.lane }}
-  cancel-in-progress: true
-
-env:
-  HOMEBREW_NO_AUTO_UPDATE: 1
-  ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/ScreenImageTests' }}
-  MARKER: ${{ inputs.marker || 'SCREEN_' }}
-  GERMAN: ${{ inputs.german || 'true' }}
-  # Film review 4.12.2026: recordings for Fuchs on the iPhone 18 Pro and the iPhone SE (CLAUDE.md, „Zielgeräte und
-  # iOS“, E30-39).
-  ROLE: ${{ inputs.role || 'default' }}
-
+  group: mac-proof-${{ github.ref }}-walk
+  cancel-in-progress: false
 jobs:
   places:
     # A211 (24.12.2026, BEFUNDE Z528): a request that waits takes one of the account's five Mac places too, and a short proof
@@ -116,738 +38,104 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/mac_places.py wait
 
-  proof:
-    name: Mac proof (one test class)
-    needs: places
-    if: ${{ !cancelled() && (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' && inputs.mode != 'archive' }}
-    runs-on: xcode-27
-    # The app build of CI's iOS job took 6-12 min; the test itself seconds. Mode film records films and compresses the
-    # recording: six films took 32 min to record and 31 min to compress on 3.12.2026 (run 47211920293) and over 43 min
-    # on a slower Mac the night after (run 47227838491, cut off at 75 min).
-    # All screen images need 17 min in English alone; with the German pass after it the run was cut off at 25 min (runs
-    # 50982318635 and 50988489640, 22.12.2026).
-    timeout-minutes: ${{ inputs.mode == 'film' && 120 || inputs.german == 'false' && 25 || 40 }}
-    env:
-      # The trip film's probes (App/AlbumistTests/FilmProof) skip themselves without it: they run only here, as
-      # only_testing names them, never in CI, the UI runs, the night or TestFlight (FilmProofGate in the tests).
-      TEST_RUNNER_ALBUMIST_FILM_PROOF: '1'
+  library:
+    name: Library of public-domain photos (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Select pinned Xcode
+      - name: Photos with dates and places
         run: |
-          echo "START=$(date +%s)" >> "$GITHUB_ENV"
-          python3 .github/scripts/toolchain.py xcode --runtime
-      - name: Install XcodeGen
-        # Its own step: toolchain.py puts it on the PATH of the later steps only.
-        run: python3 .github/scripts/toolchain.py xcodegen
-      - name: Generate Xcode project
-        run: cd App && xcodegen generate
-      - name: Generated project against main
-        # A branch that changes App/project.yml (a new Xcode version; Aktualität 4.12.2026) shows what changes in the
-        # project XcodeGen writes: main's tree generated the same way, then compared file by file. Also the Swift of
-        # the pinned Xcode (xcode.swift in .github/toolchain.json; the Linux jobs build with the same). Seconds, only
-        # on request; never stops the proof.
-        if: ${{ inputs.project_diff == 'true' }}
-        continue-on-error: true
-        run: |
-          xcrun swift --version 2>&1 | head -2 | sed 's/^/SWIFT_VERSION /'
-          git fetch --quiet --depth 1 origin main
-          # In a folder of the same name: XcodeGen names the package folder after it (the first proof, 47343442842,
-          # showed "main-tree" against "albumist-ios" as a difference).
-          MAIN="../main-tree/$(basename "$PWD")"
-          git worktree add --quiet --detach "$MAIN" FETCH_HEAD
-          (cd "$MAIN/App" && xcodegen generate --quiet)
-          diff -ru "$MAIN/App/Albumist.xcodeproj" App/Albumist.xcodeproj > project-diff.txt || true
-          echo "PROJECT_DIFF $(wc -l < project-diff.txt) lines, main $(git rev-parse --short FETCH_HEAD) to this branch"
-          sed 's/^/PROJECT_DIFF /' project-diff.txt | head -300
-          {
-            echo "## Generated project: main to this branch"
-            echo '```diff'
-            head -150 project-diff.txt
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-      - name: Pick simulator
-        id: sim
-        run: |
-          if [ "$ROLE" = small ]; then
-            # Film review 4.12.2026: the small iPhone (SE, 375 points), created as the accessibility tests create it.
-            UDID=$(python3 .github/scripts/ui_tests.py pick --device se)
-          else
-            UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
-          fi
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          echo "SETUP_END=$(date +%s)" >> "$GITHUB_ENV"
-      - name: Build and run the proof
-        if: ${{ inputs.mode != 'film' }}
-        env:
-          JOB_MINUTES: ${{ inputs.german == 'false' && 25 || 40 }}
-        run: |
-          set +e
-          # It ends itself four minutes before the job does: a cancelled step prints nothing of what the tests drew and said
-          # (run 51011674284, 22.12.2026: 40 Mac minutes without a picture).
-          within() {
-            python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[2:], timeout=max(60, int(sys.argv[1]))).returncode)' \
-              "$(( START + (JOB_MINUTES - 4) * 60 - $(date +%s) ))" "$@"
-          }
-          cd App
-          within xcodebuild test \
-            -project Albumist.xcodeproj \
-            -scheme Albumist \
-            -destination "id=${{ steps.sim.outputs.udid }}" \
-            -only-testing:"$ONLY_TESTING" \
-            COMPILER_INDEX_STORE_ENABLE=NO \
-            CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
-          status=$?
-          # The German pass of ui.yml (step "Screen images in German"): the image tests' German
-          # variants are only drawn there (second review of S5: the proof showed 2 of 7 variants).
-          if [ "$status" = 0 ] && [ "$GERMAN" = true ]; then
-            TEST_RUNNER_ALBUMIST_SCREEN_LANGUAGE=de within xcodebuild test-without-building \
-              -project Albumist.xcodeproj \
-              -scheme Albumist \
-              -destination "id=${{ steps.sim.outputs.udid }}" \
-              -only-testing:"$ONLY_TESTING" \
-              -testLanguage de -testRegion DE \
-              COMPILER_INDEX_STORE_ENABLE=NO \
-              CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1
-            status=$?
-          fi
-          cd ..
-          # The log is public: Apple's camera values stay in the encrypted marks of mode film only (decision 12, 4.12.2026).
-          grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" \
-            | sed -E 's/ apple=[^ ]*//g' | head -3000
-          if [ "$status" != 0 ]; then
-            # A test host that crashed or hung reports no ✘ line of its own: what it said last.
-            grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \
-              | grep -v "/SourcePackages/" | sed -E 's/ apple=[^ ]*//g' | head -60
-            # The 40 lines before each restart of the test host (what it did last).
-            grep -n "Restarting after unexpected exit" proof-log.txt | cut -d: -f1 | while read -r n; do
-              sed -n "$(( n > 40 ? n - 40 : 1 )),${n}p" proof-log.txt | grep -v "PREVIEW_JPEG" | sed -E 's/ apple=[^ ]*//g' | cut -c1-400
-            done
-            # The newest crash report of the test host: exception and the crashed thread.
-            REPORT=$(find ~/Library/Logs/DiagnosticReports -name 'Albumist*' -mmin -30 -print0 2>/dev/null | xargs -0 -r ls -t 2>/dev/null | head -1)
-            if [ -n "$REPORT" ]; then
-              echo "CRASH_REPORT $REPORT"
-              CODE='import sys; sys.path.insert(0, ".github/scripts"); import ui_tests'
-              CODE="$CODE; print(chr(10).join(ui_tests.crash_lines(open(sys.argv[1]).read())))"
-              python3 -c "$CODE" "$REPORT" || head -c 6000 "$REPORT"
-            else
-              echo "CRASH_REPORT none in ~/Library/Logs/DiagnosticReports"
-            fi
-            tail -40 proof-log.txt | sed -E 's/ apple=[^ ]*//g'
-          fi
-          exit $status
-      - name: Build, record and run the proof
-        # Mode film (Karte, 2.12.2026: the trip film in the app, Fuchs: „Am besten dann gleich in die App“; the film
-        # review of 4.12.2026): the simulator's screen is recorded while the tests of only_testing run, in German; the
-        # recording leaves the Mac only encrypted (steps below), because it shows Apple's map (DPLA Attachment 6, 2.3
-        # and 2.5).
-        if: ${{ inputs.mode == 'film' }}
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-          OPTIMIZED: ${{ inputs.optimized }}
-        run: |
-          set +e
-          cd App
-          SETTINGS=(COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO)
-          if [ "$OPTIMIZED" = true ]; then SETTINGS+=(SWIFT_COMPILATION_MODE=wholemodule SWIFT_OPTIMIZATION_LEVEL=-O); fi
-          xcodebuild build-for-testing \
-            -project Albumist.xcodeproj \
-            -scheme Albumist \
-            -destination "id=$UDID" \
-            -derivedDataPath ../DD \
-            "${SETTINGS[@]}" > ../proof-log.txt 2>&1
-          status=$?
-          echo "STATION_BUILD status=$status seconds=$(( $(date +%s) - SETUP_END ))" >> ../proof-log.txt
-          if [ "$status" = 0 ]; then
-            xcrun simctl boot "$UDID" >> ../proof-log.txt 2>&1
-            xcrun simctl bootstatus "$UDID" -b >> ../proof-log.txt 2>&1
-            # Second recording: iOS asked for photo access over the first one. The app is installed
-            # and given the access before the test starts it (as ui_tests.py does, tried twice).
-            xcrun simctl install "$UDID" ../DD/Build/Products/Debug-iphonesimulator/Albumist.app >> ../proof-log.txt 2>&1
-            echo "STATION_INSTALL status=$?" >> ../proof-log.txt
-            for attempt in 1 2; do
-              python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=90).returncode)' \
-                xcrun simctl privacy "$UDID" grant photos app.albumist.ios >> ../proof-log.txt 2>&1
-              grant=$?
-              echo "STATION_GRANT attempt=$attempt status=$grant" >> ../proof-log.txt
-              [ "$grant" = 0 ] && break
-            done
-            # Fifth recording, second try (2.12.2026): in the first try the simulator's home screen was still loading for 3 min
-            # and xcodebuild could not start the app ("did not return a process handle", run 46879681186). As ui_tests.py's
-            # preflight: a system app is started and ended first, again after 30 s, at most 3 times.
-            for attempt in 1 2 3; do
-              warm=$(python3 -c 'import subprocess, sys; r = subprocess.run(sys.argv[1:], timeout=90, capture_output=True, text=True)
-          print(r.returncode, (r.stdout + r.stderr).strip()[-160:])' xcrun simctl launch --terminate-running-process "$UDID" com.apple.Preferences 2>&1)
-              echo "STATION_WARM attempt=$attempt $(echo "$warm" | tr '\n' ' ' | cut -c1-200)" >> ../proof-log.txt
-              case "$warm" in "0 "*) break;; esac
-              sleep 30
-            done
-            xcrun simctl terminate "$UDID" com.apple.Preferences >> ../proof-log.txt 2>&1
-            sleep 5
-            xcrun simctl io "$UDID" recordVideo --codec=h264 --force ../station.mov > ../rec-log.txt 2>&1 &
-            REC=$!
-            for _ in $(seq 1 40); do grep -q "Recording started" ../rec-log.txt && break; sleep 0.25; done
-            echo "STATION_REC_START unix_ms=$(python3 -c 'import time; print(int(time.time() * 1000))')" >> ../proof-log.txt
-            ONLY_ARGS=()
-            for test in $ONLY_TESTING; do ONLY_ARGS+=("-only-testing:$test"); done
-            xcodebuild test-without-building \
-              -project Albumist.xcodeproj \
-              -scheme Albumist \
-              -destination "id=$UDID" \
-              -derivedDataPath ../DD \
-              -parallel-testing-enabled NO \
-              "${ONLY_ARGS[@]}" \
-              -testLanguage de -testRegion DE \
-              COMPILER_INDEX_STORE_ENABLE=NO \
-              CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1
-            status=$?
-            echo "STATION_REC_STOP status=$status unix_ms=$(python3 -c 'import time; print(int(time.time() * 1000))')" >> ../proof-log.txt
-            kill -INT "$REC"
-            wait "$REC"
-            echo "STATION_REC_LOG $(tr '\n' ' ' < ../rec-log.txt | cut -c1-300)" >> ../proof-log.txt
-            echo "STATION_REC_FILE bytes=$(stat -f %z ../station.mov 2>/dev/null || echo 0)" >> ../proof-log.txt
-          fi
-          cd ..
-          # The log is public: Apple's camera values stay in the encrypted marks only (decision 12, 4.12.2026).
-          grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" \
-            | sed -E 's/ apple=[^ ]*//g' | head -400
-          if [ "$status" != 0 ]; then
-            # A test host that crashed or hung reports no ✘ line of its own: what it said last.
-            grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \
-              | grep -v "/SourcePackages/" | sed -E 's/ apple=[^ ]*//g' | head -60
-            tail -60 proof-log.txt | sed -E 's/ apple=[^ ]*//g'
-          fi
-          exit $status
-      - name: Keep Apple's camera values out of the log
-        # Decision 12 (4.12.2026): the film's marks hold Apple's camera values (" apple=…"); they leave the Mac only
-        # encrypted (mode film, below). A red proof's Kurzbefund keeps a copy of the log without them, also when the
-        # proof was cut off.
-        if: always()
-        run: |
-          [ -f proof-log.txt ] || exit 0
-          sed -E 's/ apple=[^ ]*//g' proof-log.txt > proof-log-public.txt
-      - name: Upload Kurzbefund (only when red)
-        # BAU-LISTE B2 #10: a red proof explains itself in one annotation and the artifact kurzbefund-mac-proof (its
-        # own Mac proof, 9.12.2026). Only in a red job, never changes its result ("Upload ": machinery).
-        if: failure() || cancelled()
-        continue-on-error: true
-        timeout-minutes: 3
-        uses: ./.github/actions/kurzbefund
-        with:
-          title: Mac proof (one test class)
-          name: mac-proof
-          logs: proof-log-public.txt
-          status: ${{ job.status }}
-          steps: ${{ toJSON(steps) }}
-      - name: Minutes and result
-        if: always()
-        run: |
-          END=$(date +%s)
-          SETUP_END=${SETUP_END:-$END}
-          {
-            echo "## Mac proof: $ONLY_TESTING"
-            echo "Setup $(( (SETUP_END - START) / 60 )) min, build and test $(( (END - SETUP_END) / 60 )) min, whole job $(( (END - START) / 60 )) min."
-            echo "MAC_PROOF_SECONDS setup $((SETUP_END - START)) build_and_test $((END - SETUP_END)) total $((END - START))"
-            echo '```'
-            grep -E "$MARKER" proof-log.txt 2>/dev/null | sed -E 's/ apple=[^ ]*//g' | head -50
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          grep -E "MAC_PROOF_SECONDS" "$GITHUB_STEP_SUMMARY" || true
-      - name: Trim and compress the recording
-        if: ${{ always() && inputs.mode == 'film' }}
-        run: |
-          [ -s station.mov ] || { echo "STATION_NO_VIDEO"; exit 0; }
-          # Made smaller where it is watched, not on the Mac: installing ffmpeg (3 min) and encoding (6 min) took 9 of
-          # 25 Mac minutes (run 50904982543, 21.12.2026). Only a recording too large to pass on is encoded here.
-          BYTES=$(stat -f %z station.mov)
-          if [ "$BYTES" -le 1500000000 ]; then
-            mv station.mov station.mp4
-            echo "STATION_RAW bytes=$BYTES"
-            exit 0
-          fi
-          command -v ffmpeg > /dev/null || brew install --quiet ffmpeg > brew-log.txt 2>&1 || tail -20 brew-log.txt
-          # Not trimmed by the clock: the first recording began about 7 s later than its start mark,
-          # so the parts are cut at the black slates the test shows between them (Karte container).
-          ffprobe -v error -show_entries format=duration,start_time:stream=start_time,nb_frames,avg_frame_rate \
-            -of compact station.mov | sed 's/^/STATION_MOV /' | tee -a proof-log.txt
-          ffmpeg -y -loglevel error -i station.mov -vf "scale='min(1080,iw)':-2" -r 30 \
-            -c:v libx264 -preset veryfast -crf 20 -maxrate 6M -bufsize 12M -pix_fmt yuv420p -movflags +faststart -an station.mp4
-          echo "STATION_SMALL bytes=$(stat -f %z station.mp4 2>/dev/null || echo 0)"
-      - name: Encrypt the recording and the marks
-        # Only the public key (.github/station-proof-key.pem) is here; the private key never left the Karte strand's
-        # container, so the files are useless to anyone else. The marks too (decision 12: they hold Apple's camera
-        # values), each file with its own key.
-        if: ${{ always() && inputs.mode == 'film' }}
-        run: |
-          OUT="$RUNNER_TEMP/proof-out"
-          rm -rf "$OUT"; mkdir -p "$OUT"
-          seal() {
-            KEY=$(openssl rand -hex 32)
-            IV=$(openssl rand -hex 16)
-            openssl enc -aes-256-cbc -K "$KEY" -iv "$IV" -in "$1" -out "$OUT/$2.enc"
-            printf '%s %s' "$KEY" "$IV" | openssl pkeyutl -encrypt -pubin -inkey .github/station-proof-key.pem -out "$OUT/$2.key.enc"
-          }
-          grep -E "$MARKER" proof-log.txt > marks.txt || true
-          if [ -s marks.txt ]; then seal marks.txt marks.txt; fi
-          if [ -s station.mp4 ]; then
-            seal station.mp4 station.mp4
-            split -b 90m "$OUT/station.mp4.enc" "$OUT/station.mp4.enc.part"
-            rm -f "$OUT/station.mp4.enc"
-            mv "$OUT/station.mp4.key.enc" "$OUT/station.key.enc"
-          else
-            echo "STATION_NO_SMALL_VIDEO"
-          fi
-          rm -f station.mov station.mp4 marks.txt
-          ls -la "$OUT"
-      - name: Keep them as a short-lived attachment of this run
-        # Fuchs 4.12.2026, decision 12 of the film review: „verschlüsselte, kurzlebige Anhänge“ instead of a push into
-        # the branch; GitHub deletes them after five days.
-        if: ${{ always() && inputs.mode == 'film' }}
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: proof-out-${{ github.run_id }}
-          path: ${{ runner.temp }}/proof-out
-          retention-days: 5
-          if-no-files-found: ignore
-
-  film-box:
-    # The fast lane for recordings of the trip film (A164; Fuchs 22.12.2026: „Kann man für den Reise Film eine Ultra schnelle
-    # Strecke bauen?“, „Ich brauch die nur um wenigstens die Aufnahme zu sehen“, and always the whole film). Mode film took
-    # 14.7 min to build and record 4.9 min of video (run 50904982543): here only the film is built (film_box.py), each
-    # module at once, and nothing is encoded on the Mac. The simulator boots before the build or after it, never beside: that
-    # took 7.5 min for the build instead of 1.6 (run 50961707574; 50937209256 before). No gate. The recording and the marks leave the
-    # Mac only encrypted, as in mode film. Each step's time is in the run's own list of steps.
-    name: Film recording (film box)
-    needs: places
-    if: ${{ !cancelled() && inputs.mode == 'filmbox' }}
-    runs-on: xcode-27
-    timeout-minutes: ${{ inputs.waits == 'true' && 45 || 30 }}
-    env:
-      # simctl hands these to the app it starts, without the prefix (FilmProofGate).
-      SIMCTL_CHILD_ALBUMIST_FILM_PROOF: '1'
-      # Which probe the box plays: `look` takes pictures of Apple's map (FilmBoxLook.swift), anything else the whole film.
-      SIMCTL_CHILD_FILM_BOX_PROBE: ${{ inputs.only_testing }}
-      BOX: ${{ github.workspace }}/FilmBox
-      BUNDLE: app.albumist.filmbox
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Select pinned Xcode
-        run: python3 .github/scripts/toolchain.py xcode --runtime
-      - name: Choose the simulator
-        run: |
-          if [ "$ROLE" = small ]; then
-            # The image has no small iPhone, so a new one as in the mode film (run 51519692826 ended here, 24.12.2026).
-            UDID=$(python3 .github/scripts/ui_tests.py pick --device se)
-          else
-            UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
-          fi
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-      # A new simulator sets itself up at its first start (4.6 min, run 50951578459), later it starts in seconds. It is shut
-      # down again: even booted before, it slowed the build beside it (run 50990025634).
-      - name: Set the simulator up while there is nothing to build yet
-        if: ${{ inputs.waits == 'true' }}
-        timeout-minutes: 8
-        run: |
-          xcrun simctl bootstatus "$UDID" -b > /dev/null
-          xcrun simctl shutdown "$UDID"
-      # Fuchs 22.12.2026: „Kann man den Mac schon vor reservieren?“ The commit before waited 17 minutes for a Mac.
-      - name: Wait for the finished commit
-        if: ${{ inputs.waits == 'true' }}
-        timeout-minutes: 16
-        run: |
-          for _ in $(seq 1 180); do
-            if git fetch --quiet --depth 1 origin "$GITHUB_REF" && git log -1 --format=%B FETCH_HEAD | grep -q "Film bereit"; then
-              git checkout --quiet FETCH_HEAD
-              echo "BOX_COMMIT $(git rev-parse HEAD)" | tee -a "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            sleep 5
+          git fetch --quiet --depth 1 origin claude/project-thread-wgnig0
+          git lfs fetch origin FETCH_HEAD -I "design/store-photos/photos/*.jpg"
+          mkdir -p "$RUNNER_TEMP/src"
+          for file in $(git ls-tree -r --name-only FETCH_HEAD design/store-photos/photos | grep 'jpg$'); do
+            git show "FETCH_HEAD:$file" | git lfs smudge > "$RUNNER_TEMP/src/$(basename "$file")"
           done
-          echo "::error title=Film box::no commit with \"Film bereit\" came within 15 minutes"
-          exit 1
-      - name: Make the film box
-        run: |
-          python3 .github/scripts/toolchain.py xcodegen
-          PATH="$(tail -1 "$GITHUB_PATH"):$PATH"
-          python3 .github/scripts/film_box.py "$BOX"
-          cd "$BOX" && xcodegen generate --quiet
-      - name: Build the film box
-        run: |
-          # -O, as on the iPhone: taking a photo apart for its swing (FilmSwingLayers) takes some fifty times as long without it.
-          # Each line with its second: where the time goes.
-          set +e
-          xcodebuild build -project "$BOX/FilmBox.xcodeproj" -scheme FilmBox -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath "$BOX/DD" -showBuildTimingSummary ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO \
-            SWIFT_COMPILATION_MODE=wholemodule SWIFT_OPTIMIZATION_LEVEL=-O 2>&1 | perl -ne 'BEGIN { $| = 1; $s = time } printf "%4d %s", time - $s, $_' > build-log.txt
-          status=${PIPESTATUS[0]}
-          set -e
-          grep -E "^ *[0-9]+ (SwiftDriver|SwiftEmitModule|SwiftCompile|Ld) " build-log.txt | cut -c1-90 | sort -u -k1,2 | head -40 || true
-          grep -E "error:|BUILD SUCCEEDED|BUILD FAILED" build-log.txt | sort -u | head -80
-          sed -n '/Build Timing Summary/,$p' build-log.txt | head -30
-          [ "$status" = 0 ] || tail -30 build-log.txt
-          exit $status
-      # The film's depth effect needs its subject cut out as the iPhone does it, and Apple's request does not run in the simulator:
-      # the Mac does it once for the sample photos (CC0, FOTOS.md). A recording without it only lacks the effect.
-      - name: Cut out the sample photos' subjects
-        continue-on-error: true
-        timeout-minutes: 3
-        run: |
-          xcrun --sdk macosx swiftc -O .github/film-box/Freisteller.swift -o "$RUNNER_TEMP/freisteller"
-          "$RUNNER_TEMP/freisteller" App/AlbumistTests/FilmProof/masken App/AlbumistTests/FilmProof/*.jpg
-      - name: Start the simulator and install it
-        timeout-minutes: 8
-        run: |
-          xcrun simctl bootstatus "$UDID" -b > /dev/null
-          xcrun simctl install "$UDID" "$BOX/DD/Build/Products/Debug-iphonesimulator/FilmBox.app"
-          # The home screen can still be loading (run 46879681186): a system app is started and ended first, as in mode film.
-          for attempt in 1 2 3; do
-            if python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=60).returncode)' \
-              xcrun simctl launch --terminate-running-process "$UDID" com.apple.Preferences; then break; fi
-            echo "BOX_WARM attempt=$attempt failed"
-            sleep 10
-          done
-          xcrun simctl terminate "$UDID" com.apple.Preferences || true
-      - name: Record the whole film once
-        timeout-minutes: 12
-        run: |
-          xcrun simctl io "$UDID" recordVideo --codec=h264 --force station.mov > rec-log.txt 2>&1 &
-          REC=$!
-          for _ in $(seq 1 40); do grep -q "Recording started" rec-log.txt && break; sleep 0.25; done
-          # It waits until the film's app ends by itself, 11 minutes at most (recording 51087547003 took 7.6 minutes; the ground taken
-          # larger, `FilmSnapshotGround.larger`, takes longer).
-          python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=660).returncode)' \
-            xcrun simctl launch --console-pty "$UDID" "$BUNDLE" -AppleLanguages "(de)" -AppleLocale de_DE > film-log.txt 2>&1 || true
-          kill -INT "$REC"
-          wait "$REC" || true
-          echo "BOX_VIDEO bytes=$(stat -f %z station.mov 2>/dev/null || echo 0)"
-          # The log is public: Apple's camera values stay in the encrypted marks only (decision 12, 4.12.2026).
-          grep -E "STATION_PROOF|FILM_|error" film-log.txt | grep -v "STATION_PROOF state" | sed -E 's/ apple=[^ ]*//g' | head -300
-          grep -q "FILM_BOX end failures=0" film-log.txt || { tail -40 film-log.txt | sed -E 's/ apple=[^ ]*//g'; exit 1; }
-      # The way back from the album to the start page, picture by picture (A204): nothing may jump back once the page lies there. It
-      # fails too when a picture cannot be read or a way is missing.
-      - name: Compare the pictures of the way back
-        if: ${{ !cancelled() && inputs.only_testing == 'stage' }}
-        timeout-minutes: 6
-        run: |
-          xcrun --sdk macosx swiftc -O .github/film-box/Einzelbilder.swift -o "$RUNNER_TEMP/einzelbilder"
-          "$RUNNER_TEMP/einzelbilder" station.mov > frames.txt
-          python3 .github/scripts/stage_frames.py frames.txt
-      - name: Encrypt the recording and the marks
-        if: always()
-        run: |
-          OUT="$RUNNER_TEMP/proof-out"
-          rm -rf "$OUT"; mkdir -p "$OUT"
-          seal() {
-            KEY=$(openssl rand -hex 32)
-            IV=$(openssl rand -hex 16)
-            openssl enc -aes-256-cbc -K "$KEY" -iv "$IV" -in "$1" -out "$OUT/$2.enc"
-            printf '%s %s' "$KEY" "$IV" | openssl pkeyutl -encrypt -pubin -inkey .github/station-proof-key.pem -out "$OUT/$2.key.enc"
-          }
-          grep -E "STATION_PROOF|FILM_" film-log.txt > marks.txt || true
-          if [ -s marks.txt ]; then seal marks.txt marks.txt; fi
-          if [ -d App/AlbumistTests/FilmProof/masken ]; then
-            tar -cf masken.tar -C App/AlbumistTests/FilmProof masken
-            seal masken.tar masken.tar
-          fi
-          if [ -s station.mov ]; then
-            seal station.mov station.mp4
-            split -b 90m "$OUT/station.mp4.enc" "$OUT/station.mp4.enc.part"
-            rm -f "$OUT/station.mp4.enc"
-            mv "$OUT/station.mp4.key.enc" "$OUT/station.key.enc"
-          fi
-          rm -f station.mov marks.txt
-          ls -la "$OUT"
-      - name: Keep them as a short-lived attachment of this run
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: proof-out-${{ github.run_id }}
-          path: ${{ runner.temp }}/proof-out
-          retention-days: 5
-          compression-level: 0
-          if-no-files-found: ignore
-
-  keychain:
-    # Albumist remembers its own albums in the keychain (A173, E30-108): after the app was deleted and installed again, the
-    # history and undo are there. Apple never promised that keychain items outlive an app, so each new iOS shows it here, with a
-    # small app of its own (keychain_proof.py), signed for this Mac only: without a signature an app has no keychain. No gate.
-    name: Mac proof (keychain outlives the app)
-    needs: places
-    if: ${{ !cancelled() && inputs.mode == 'keychain' }}
-    runs-on: xcode-27
-    timeout-minutes: 20
-    env:
-      BOX: ${{ github.workspace }}/KeychainProof
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: Select pinned Xcode
-        run: python3 .github/scripts/toolchain.py xcode --runtime
-      - name: Build the small app
-        run: |
-          python3 .github/scripts/toolchain.py xcodegen
-          PATH="$(tail -1 "$GITHUB_PATH"):$PATH"
-          python3 .github/scripts/keychain_proof.py make "$BOX"
-          cd "$BOX" && xcodegen generate --quiet
-          set +e
-          xcodebuild build -project KeychainProof.xcodeproj -scheme KeychainProof -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath DD ARCHS=arm64 COMPILER_INDEX_STORE_ENABLE=NO > build-log.txt 2>&1
-          status=$?
-          grep -E "error:|BUILD SUCCEEDED|BUILD FAILED" build-log.txt | sort -u | head -40
-          [ "$status" = 0 ] || tail -30 build-log.txt
-          exit $status
-      - name: Start the simulator
-        timeout-minutes: 8
-        run: |
-          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl bootstatus "$UDID" -b > /dev/null
-      - name: Fill, delete the app, install it again, read
-        timeout-minutes: 8
-        run: |
-          set -o pipefail
-          python3 .github/scripts/keychain_proof.py run "$UDID" "$BOX/DD/Build/Products/Debug-iphonesimulator/KeychainProof.app" | tee proof.txt
-      - name: Summary
-        if: always()
-        run: grep -hE "KEYCHAIN_" proof.txt | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
-
-  archive:
-    # A221 b (E30-156, 24.12.2026): can a Mac build the archive without a signature and without the team, and Linux sign and
-    # upload it later? This job answers the Mac's half: minutes, size and SHA-256 of every file, and Apple's symbol files, which
-    # only `xcrun symbols` writes. Build number and commit stay placeholders; Linux writes them. No secret, no signature, no gate.
-    name: Mac proof (archive without a signature)
-    needs: places
-    if: ${{ !cancelled() && inputs.mode == 'archive' }}
-    runs-on: xcode-27
-    timeout-minutes: 45
-    env:
-      COMMIT: ${{ inputs.commit }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - name: The app's commit
-        run: |
-          echo "START=$(date +%s)" >> "$GITHUB_ENV"
-          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::mode archive needs commit, 40 characters"; exit 1; }
-          git fetch --quiet --depth 1 origin "$COMMIT"
-          git worktree add --quiet --detach ../app-tree "$COMMIT"
-          echo "ARCHIVE_COMMIT $(git -C ../app-tree rev-parse HEAD)"
-      - name: Select pinned Xcode
-        run: python3 ../app-tree/.github/scripts/toolchain.py xcode
-      - name: Install XcodeGen
-        run: python3 ../app-tree/.github/scripts/toolchain.py xcodegen
-      - name: Generate Xcode project
-        run: cd ../app-tree/App && xcodegen generate
-      - name: Archive (unsigned, no team)
-        # testflight.yml's own command without DEVELOPMENT_TEAM, with placeholders for the number and the commit.
-        run: |
-          cd ../app-tree/App
-          begun=$(date +%s)
-          set +e
-          xcodebuild archive \
-            -project Albumist.xcodeproj \
-            -scheme Albumist \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/Albumist.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            ALBUMIST_COMMIT=unsigned \
-            CURRENT_PROJECT_VERSION=1 > "$RUNNER_TEMP/archive-log.txt" 2>&1
-          status=$?
-          grep -E "error:|\*\* ARCHIVE" "$RUNNER_TEMP/archive-log.txt" | head -40
-          echo "ARCHIVE_SECONDS $(( $(date +%s) - begun ))"
-          exit $status
-      - name: Symbols and what is in the archive
-        run: |
-          cd "$RUNNER_TEMP/Albumist.xcarchive"
-          APP=Products/Applications/Albumist.app
-          mkdir -p "$RUNNER_TEMP/Symbols"
-          # As Xcode's export does with uploadSymbols: one <UUID>.symbols per architecture, for the folder Symbols of the ipa.
-          xcrun symbols -noTextInSOD -noDaemon -arch all -symbolsPackageDir "$RUNNER_TEMP/Symbols" "$APP/Albumist" dSYMs/*.dSYM \
-            > "$RUNNER_TEMP/symbols-log.txt" 2>&1 || { tail -5 "$RUNNER_TEMP/symbols-log.txt"; echo "::warning::symbols failed"; }
-          ls -l "$RUNNER_TEMP/Symbols" | sed 's/^/ARCHIVE_SYMBOLS /'
-          xcrun dwarfdump --uuid "$APP/Albumist" dSYMs/*.dSYM | sed 's/^/ARCHIVE_UUID /'
-          du -sk . "$APP" dSYMs | sed 's/^/ARCHIVE_KB /'
-          find "$APP" \( -name '*.bundle' -o -name '*.framework' -o -name '*.appex' -o -name '*.dylib' -o -name _CodeSignature \) | sed 's/^/ARCHIVE_NESTED /'
-          codesign -dv "$APP/Albumist" 2>&1 | sed 's/^/ARCHIVE_SIGNATURE /' || true
-          plutil -convert xml1 -o - "$APP/Info.plist" | sed 's/^/ARCHIVE_APP_PLIST /'
-          plutil -convert xml1 -o - Info.plist | sed 's/^/ARCHIVE_PLIST /'
-      - name: Signing tool for Linux
-        # Which file its author publishes for the version Linux would sign with, by its SHA-256. Seconds; never stops the proof.
-        continue-on-error: true
-        run: |
-          url='https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0'
-          name=apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$name" "$url/$name"
-          shasum -a 256 "$RUNNER_TEMP/$name" | cut -c1-64 | sed 's/^/SIGNER_SHA256 /'
-          curl -fsSL --retry 3 "$url/$name.sha256" | sed 's/^/SIGNER_PUBLISHED /'
-      - name: Hand over to Linux
-        run: |
-          begun=$(date +%s)
-          python3 .github/scripts/unsigned_archive.py pack "$RUNNER_TEMP/Albumist.xcarchive" "$RUNNER_TEMP/handover" \
-            --commit "$(git -C ../app-tree rev-parse HEAD)" --symbols "$RUNNER_TEMP/Symbols"
-          echo "ARCHIVE_PACK_SECONDS $(( $(date +%s) - begun )), job so far $(( ($(date +%s) - START) / 60 )) min"
+          pip install --quiet pillow
+          python3 .github/scripts/tour_library.py "$RUNNER_TEMP/src" "$RUNNER_TEMP/library"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: unsigned-app
-          path: ${{ runner.temp }}/handover
-          if-no-files-found: error
+          name: tour-library
+          path: ${{ runner.temp }}/library
           retention-days: 3
 
-  ui-proof:
-    # Test machinery that only a UI group runs, measured on a Mac (A100 plan, 2.12.2026): boot
-    # as ui.yml does, watch the fresh
-    # simulator for a few minutes (SIM_WATCH), then the tests of only_testing as one UI pass with
-    # the build products of an earlier run (no build here: a build would load the Mac while it is
-    # watched). With control: the same simulator erased, booted again and watched the same minutes
-    # (a second sample: an erased simulator booted faster but granted photo access slower in
-    # proofs 46876102389 and 46883350024). Never gates a merge, as the proof above.
-    name: Mac proof (UI machinery)
-    needs: places
-    if: ${{ !cancelled() && inputs.mode == 'ui' }}
+  walk:
+    name: Mac proof (the review's walk)
+    needs: [places, library]
+    if: ${{ !cancelled() && needs.library.result == 'success' }}
     runs-on: xcode-27
-    # Boot 3-7 min and 4 min watched, the tests, and with control boot and watch once more
-    # (up to 13 min, CONTROL_MINUTES): the tests end JOB_MINUTES - 12 - CONTROL_MINUTES after the
-    # start (review K6, 2.12.2026).
-    timeout-minutes: ${{ inputs.control == 'true' && 60 || 45 }}
-    permissions:
-      contents: read
-      # The build products of another run (download-artifact with run-id).
-      actions: read
-    # bash -eo pipefail: a boot or watch that fails in front of tee fails its step (review M1).
-    defaults:
-      run:
-        shell: bash
-    env:
-      ONLY: ${{ inputs.only_testing }}
-      PRODUCTS_RUN: ${{ inputs.products_run }}
-      JOB_MINUTES: ${{ inputs.control == 'true' && 60 || 45 }}
-      CONTROL_MINUTES: ${{ inputs.control == 'true' && 13 || 0 }}
-      WATCH_SECONDS: 240
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Select pinned Xcode
         run: |
-          # First, so that "Minutes and result" counts from here even when a check below fails.
           echo "START=$(date +%s)" >> "$GITHUB_ENV"
-          echo "UI_JOB_START=$(date +%s)" >> "$GITHUB_ENV"
-          [ -n "$PRODUCTS_RUN" ] || { echo "::error::mode ui needs products_run (a UI run of the last 3 days)"; exit 1; }
-          # UI tests as Class/test without their target (ui_tests.py adds AlbumistUITests/): the
-          # default of only_testing is a unit test class of mode unit (review K5).
-          [ -n "${ONLY// /}" ] || { echo "::error::mode ui needs only_testing: UI tests as Class/test, space-separated"; exit 1; }
-          case " $ONLY" in
-            *" AlbumistTests/"* | *" AlbumistUITests/"*)
-              echo "::error::mode ui runs UI tests: only_testing as Class/test without the target, not $ONLY"; exit 1 ;;
-          esac
           python3 .github/scripts/toolchain.py xcode --runtime
-      - name: Boot simulator (in the background)
-        id: sim
-        run: |
-          UDID=$(python3 .github/scripts/ui_tests.py pick --device pro)
-          [ -n "$UDID" ] || { echo "no simulator"; exit 1; }
-          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
-          nohup python3 .github/scripts/ui_tests.py boot --udid "$UDID" --ready-file sim-ready > sim-boot.log 2>&1 &
-      - name: Download build products
-        id: products
+      - name: Library
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: ui-products
-          path: products-download
+          name: tour-library
+          path: ${{ runner.temp }}/library
+      - name: Install XcodeGen
+        if: ${{ inputs.products_run == '' }}
+        run: python3 .github/scripts/toolchain.py xcodegen
+      - name: Build
+        if: ${{ inputs.products_run == '' }}
+        run: |
+          (cd App && xcodegen generate)
+          set +e
+          xcodebuild build-for-testing -project App/Albumist.xcodeproj -scheme Albumist \
+            -destination "generic/platform=iOS Simulator" -derivedDataPath DD ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            SWIFT_COMPILATION_MODE=wholemodule SWIFT_OPTIMIZATION_LEVEL=-O \
+            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO > build-log.txt 2>&1
+          status=$?
+          grep -E "error:|\*\* TEST BUILD|\*\* BUILD" build-log.txt | head -40
+          echo "TOUR_BUILD status=$status seconds=$(( $(date +%s) - START ))"
+          [ "$status" = 0 ] || { tail -30 build-log.txt; exit "$status"; }
+          mkdir -p products && tar -C DD/Build/Products -czf products/products.tgz .
+      - name: Keep the build for another walk
+        if: ${{ inputs.products_run == '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tour-products
+          path: products
+          retention-days: 3
+          compression-level: 0
+      - name: The build of an earlier run
+        if: ${{ inputs.products_run != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tour-products
+          path: products
           run-id: ${{ inputs.products_run }}
           github-token: ${{ github.token }}
-      - name: Unpack build products
-        run: |
-          mkdir -p products
-          tar -xzf products-download/ui-products.tgz -C products
-          ls products
-      - name: Wait for the simulator
-        id: ready
-        run: |
-          for _ in $(seq 1 380); do [ -f sim-ready ] && break; sleep 5; done
-          cat sim-boot.log
-          [ "$(cat sim-ready 2>/dev/null)" = ok ] || { echo "simulator did not boot"; exit 1; }
-      - name: Watch the fresh simulator
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-        run: |
-          # Its launchd jobs (label and pid) beside the busiest processes: which job keeps it busy.
-          xcrun simctl spawn "$UDID" launchctl list > sim-jobs.txt 2>&1 || true
-          echo "SIM_JOBS $(grep -c . sim-jobs.txt) lines"
-          # pipefail (defaults above): a grep without a match or a head that ends a pipe early is no error here.
-          grep -iE "chronod|poster|apsd|shortcut|widget|mobileasset|diagnostic|MTLCompiler|amsengagement|springboard" sim-jobs.txt \
-            | sed 's/^/SIM_JOB /' | head -80 | tee sim-job-lines.txt || true
-          ps -Ao pid=,pcpu=,comm= -r | head -12 | sed -E 's#^ *([0-9]+) +([0-9.]+) +.*/([^/]+)$#SIM_TOP_PID \1 \2 \3#' || true
-          ps -Ao pid=,args= | grep -E "log (stream|show)" | grep -v grep | cut -c1-200 | sed 's/^/LOG_CLIENT /' || true
-          python3 .github/scripts/ui_tests.py watch --udid "$UDID" --seconds "$WATCH_SECONDS" --label first | tee watch-first.txt
-      - name: Run the UI tests
-        # Also when the watch above failed: the tests are the other half of the proof.
-        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-          ITERATIONS: ${{ inputs.iterations || '1' }}
-          # Z158: the app's deliberate stall (MainThreadStallProbe); its watch then reads every thread.
-          TEST_RUNNER_ALBUMIST_STALL_PROOF: ${{ inputs.stall_proof == 'true' && '1' || '' }}
-          # A176: what the app does while XCTest waits for it to come to rest (standstill.py).
-          UI_STANDSTILL: '1'
-        run: |
-          set +e
-          XCTESTRUN=$(find products -maxdepth 1 -name '*.xctestrun' | sort | head -1)
-          mkdir -p build
-          PYTHONUNBUFFERED=1 python3 .github/scripts/ui_tests.py run --udid "$UDID" --name proof --xctestrun "$XCTESTRUN" \
-            --only "$ONLY" --iterations "$ITERATIONS" \
-            --deadline "$((UI_JOB_START + (JOB_MINUTES - 12 - CONTROL_MINUTES) * 60))" 2>&1 | tee build/ui-tests-out.txt
-          exit "${PIPESTATUS[0]}"
-      - name: Upload Kurzbefund (only when red)
-        # BAU-LISTE B2 #10: as in a UI group, but with its annotation (no verdict reads this job's log).
-        if: failure() || cancelled()
-        continue-on-error: true
-        timeout-minutes: 3
-        uses: ./.github/actions/kurzbefund
+      - name: Unpack it
+        if: ${{ inputs.products_run != '' }}
+        run: mkdir -p DD/Build/Products && tar -C DD/Build/Products -xzf products/products.tgz
+      - name: Walk with the iPhone 18 Pro
+        if: ${{ !cancelled() && contains(inputs.parts, 'pro') }}
+        timeout-minutes: 75
+        run: bash .github/scripts/tour_walk.sh pro
+      - name: Keep the first walk (encrypted)
+        if: ${{ always() && contains(inputs.parts, 'pro') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          title: Mac proof (UI machinery)
-          name: mac-proof-ui
-          logs: build/ui-tests-out.txt
-          no-result: build/no-test-result
-          status: ${{ job.status }}
-          steps: ${{ toJSON(steps) }}
-      - name: Second sample (erased, booted again, watched)
-        # Not without the build products: the first sample is missing then.
-        if: ${{ !cancelled() && inputs.control == 'true' && steps.sim.outputs.udid != '' && steps.products.outcome == 'success' }}
-        timeout-minutes: 20
-        env:
-          UDID: ${{ steps.sim.outputs.udid }}
-        run: |
-          xcrun simctl shutdown "$UDID" > /dev/null 2>&1 || true
-          xcrun simctl erase "$UDID"
-          # A sample of a simulator that did not boot would say nothing: the step fails, said in the summary.
-          python3 .github/scripts/ui_tests.py boot --udid "$UDID" --out build/control | tee control-boot.log \
-            || { echo "SIM_CONTROL the erased simulator did not boot: no second sample" | tee -a control-boot.log; exit 1; }
-          xcrun simctl spawn "$UDID" launchctl list > sim-jobs-control.txt 2>&1 || true
-          grep -iE "chronod|poster|apsd|shortcut" sim-jobs-control.txt | sed 's/^/SIM_JOB erased /' | head -40 | tee -a sim-job-lines.txt || true
-          python3 .github/scripts/ui_tests.py watch --udid "$UDID" --seconds "$WATCH_SECONDS" --label erased | tee watch-erased.txt
-      - name: Minutes and result
-        if: always()
-        run: |
-          END=$(date +%s)
-          {
-            echo "## Mac proof (UI machinery): $ONLY"
-            echo "Whole job $(( (END - START) / 60 )) min."
-            echo "MAC_PROOF_SECONDS total $((END - START))"
-            echo '```'
-            keep="HOST_QUIET|SIM_CONTROL|SIM_JOB|SIM_WATCH_SUMMARY|UI_BOOT_TIMING|UI_MTC_PREFLIGHT|UI_PASS_TIME|UI_RESULT"
-            grep -hE "$keep|Test Case .*(passed|failed)|UI_STALL_THREAD|app saw 'grid drag" \
-              sim-boot.log sim-job-lines.txt watch-first.txt build/ui-tests-out.txt control-boot.log watch-erased.txt 2>/dev/null \
-              | cut -c1-220 | head -100 || true
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
-          grep -E "MAC_PROOF_SECONDS" "$GITHUB_STEP_SUMMARY" || true
+          name: walk-pro
+          path: ${{ runner.temp }}/sealed/pro
+          retention-days: 5
+          compression-level: 0
+      - name: Walk with the iPhone SE
+        if: ${{ !cancelled() && contains(inputs.parts, 'se') }}
+        timeout-minutes: 45
+        run: bash .github/scripts/tour_walk.sh se
+      - name: Keep the second walk (encrypted)
+        if: ${{ always() && contains(inputs.parts, 'se') }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: walk-se
+          path: ${{ runner.temp }}/sealed/se
+          retention-days: 5
+          compression-level: 0

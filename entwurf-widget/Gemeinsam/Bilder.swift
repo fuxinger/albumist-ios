@@ -12,6 +12,8 @@ struct Lage: Codable, Hashable {
     var dark = 0.0
     /// No sky, nothing in front of it: the name stands at the lower left, over the small line.
     var unten: Bool?
+    /// How dark the ground under the small line is: white on it at least 4.5 to 1.
+    var fuss: Double?
 }
 
 struct Bild: Codable, Hashable, Identifiable {
@@ -60,15 +62,46 @@ struct Probe: Codable {
 }
 
 enum Foto {
-    static func bild(_ name: String, wide: CGFloat) -> UIImage {
+    private nonisolated(unsafe) static let kept = NSCache<NSString, UIImage>()
+
+    private static func lies(_ name: String) -> UIImage? {
         for ending in ["webp", "png", "jpg"] {
             for path in [Probe.ordner + "Fotos/\(name).\(ending)", Bundle.main.path(forResource: name, ofType: ending, inDirectory: "Fotos") ?? ""] {
-                guard let image = UIImage(contentsOfFile: path) else { continue }
-                let pixels = min(wide, image.size.width * image.scale), high = pixels * image.size.height / image.size.width
-                return image.preparingThumbnail(of: CGSize(width: pixels, height: high)) ?? image
+                if let image = UIImage(contentsOfFile: path) { return image }
             }
         }
-        return UIImage()
+        return nil
+    }
+
+    static func bild(_ name: String, wide: CGFloat) -> UIImage {
+        guard let image = lies(name) else { return UIImage() }
+        let pixels = min(wide, image.size.width * image.scale), high = pixels * image.size.height / image.size.width
+        return image.preparingThumbnail(of: CGSize(width: pixels, height: high)) ?? image
+    }
+
+    /// Only the part a widget shows, at three pixels per point: `photo` and `part` in the widget's points. A whole photo is over
+    /// WidgetKit's limit for a picture's area.
+    static func teil(_ name: String, photo: CGRect, part: CGRect) -> UIImage {
+        let key = "\(name) \(photo) \(part)" as NSString
+        if let old = kept.object(forKey: key) { return old }
+        guard let image = lies(name), part.width > 0, part.height > 0 else { return UIImage() }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 3
+        format.opaque = false
+        let made = UIGraphicsImageRenderer(size: part.size, format: format).image { context in
+            context.cgContext.interpolationQuality = .high
+            image.draw(in: photo.offsetBy(dx: -part.minX, dy: -part.minY))
+        }
+        kept.setObject(made, forKey: key)
+        return made
+    }
+}
+
+extension Lage {
+    /// Where the whole photo lies when it fills `box`.
+    func photo(_ form: Double, in box: CGRect) -> CGRect {
+        let high = max(box.width / CGFloat(form), box.height) * CGFloat(k), wide = high * CGFloat(form)
+        return CGRect(x: box.minX - (wide - box.width) * CGFloat(x), y: box.minY - (high - box.height) * CGFloat(y), width: wide, height: high)
     }
 }
 

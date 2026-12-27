@@ -110,16 +110,18 @@ struct Ansicht: View {
 struct Voll: View {
     let bild: Bild
     let family: String
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         GeometryReader { space in
             let lage = bild.lage[family] ?? Lage(), box = space.size, small = family == "s"
-            let share = lage.k * max(box.width / bild.form, box.height), photo = CGSize(width: share * bild.form, height: share)
-            let at = CGPoint(x: -(photo.width - box.width) * lage.x, y: -(photo.height - box.height) * lage.y)
-            let foot = lage.ny * box.height
+            let whole = CGRect(origin: .zero, size: box), photo = lage.photo(bild.form, in: whole)
+            let foot = CGFloat(lage.ny) * box.height
+            // More contrast in the settings: seven to one.
+            let fuss = contrast == .increased ? 1 - (1 - (lage.fuss ?? 0.4)) * 0.76 : lage.fuss ?? 0.4
             ZStack(alignment: .topLeading) {
                 Color.clear
-                schicht("", photo, at)
+                schicht("", photo, whole)
                 if lage.dark > 0 {
                     LinearGradient(stops: [.init(color: .black.opacity(lage.dark), location: 0), .init(color: .black.opacity(lage.dark), location: 0.72),
                                            .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
@@ -133,11 +135,13 @@ struct Voll: View {
                         .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
                         .alignmentGuide(.top) { $0[.firstTextBaseline] - foot }
                         .alignmentGuide(.leading) { $0.width / 2 - box.width * lage.nx }
-                    if bild.vorn { schicht("-vorn", photo, at) }
+                    if bild.vorn { schicht("-vorn", photo, whole) }
                 }
                 VStack(spacing: 0) {
                     Spacer(minLength: 0)
-                    LinearGradient(colors: [.clear, .black.opacity(0.5)], startPoint: .top, endPoint: .bottom).frame(height: (small ? 56 : 72) + (lage.unten == true ? lage.size * 1.5 : 0))
+                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(fuss), location: 0.6),
+                                           .init(color: .black.opacity(fuss), location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: (small ? 58 : 76) + (lage.unten == true ? lage.size * 1.5 : 0))
                 }
                 .transition(.opacity).id("fuss-" + bild.id)
                 VStack(alignment: .leading, spacing: small ? 0 : 1) {
@@ -155,11 +159,10 @@ struct Voll: View {
         }
     }
 
-    private func schicht(_ part: String, _ photo: CGSize, _ at: CGPoint) -> some View {
-        Image(uiImage: Foto.bild(bild.id + part, wide: photo.width * 3))
+    private func schicht(_ part: String, _ photo: CGRect, _ whole: CGRect) -> some View {
+        Image(uiImage: Foto.teil(bild.id + part, photo: photo, part: whole))
             .resizable()
-            .frame(width: photo.width, height: photo.height)
-            .offset(x: at.x, y: at.y)
+            .frame(width: whole.width, height: whole.height)
             .transition(.opacity)
             .id(bild.id + part)
     }
@@ -188,27 +191,21 @@ struct Abzug: View {
         GeometryReader { space in
             let lage = bild.abzug?[family] ?? bild.lage[family] ?? Lage(), box = space.size, small = family == "s", wide = family == "m"
             let side: CGFloat = small ? 12 : 14, foot: CGFloat = small ? 30 : wide ? 14 : 38, round: CGFloat = small ? 12 : 14
-            let top = lage.ny * box.height, left = wide ? box.width * 0.45 : side
-            let card = CGRect(x: left, y: top, width: box.width - left - side, height: box.height - top - foot)
-            let share = lage.k * max(card.width / bild.form, card.height), photo = CGSize(width: share * bild.form, height: share)
-            let at = CGPoint(x: card.minX - (photo.width - card.width) * lage.x, y: card.minY - (photo.height - card.height) * lage.y)
+            let top = CGFloat(lage.ny) * box.height, left = wide ? box.width * 0.45 : side
+            let card = CGRect(x: left, y: top, width: box.width - left - side, height: box.height - top - foot), photo = lage.photo(bild.form, in: card)
+            let over = CGRect(x: card.minX, y: 0, width: card.width, height: card.maxY)
             ZStack(alignment: .topLeading) {
                 Color.clear
-                schicht("", photo, at)
-                    .mask(alignment: .topLeading) {
-                        RoundedRectangle(cornerRadius: round, style: .continuous).frame(width: card.width, height: card.height).offset(x: card.minX, y: card.minY)
-                    }
+                schicht("", photo, card).clipShape(RoundedRectangle(cornerRadius: round, style: .continuous)).offset(x: card.minX, y: card.minY)
                 Text(verbatim: bild.name)
                     .filmName(lage.size)
                     .widgetAccentable()
                     .alignmentGuide(.top) { $0[.firstTextBaseline] - top - lage.size * 0.16 }
                     .alignmentGuide(.leading) { wide ? -side - 2 : $0.width / 2 - box.width * lage.nx }
-                if bild.vorn {
-                    schicht("-vorn", photo, at)
-                        .mask(alignment: .topLeading) {
-                            UnevenRoundedRectangle(bottomLeadingRadius: round, bottomTrailingRadius: round, style: .continuous)
-                                .frame(width: card.width, height: card.height + top).offset(x: card.minX, y: 0)
-                        }
+                if bild.vorn, lage.unten != true {
+                    schicht("-vorn", photo, over)
+                        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: round, bottomTrailingRadius: round, style: .continuous))
+                        .offset(x: over.minX)
                 }
                 if wide {
                     VStack(alignment: .leading, spacing: 2) {
@@ -228,12 +225,11 @@ struct Abzug: View {
         }
     }
 
-    private func schicht(_ part: String, _ photo: CGSize, _ at: CGPoint) -> some View {
-        Image(uiImage: Foto.bild(bild.id + part, wide: photo.width * 3))
+    private func schicht(_ part: String, _ photo: CGRect, _ rect: CGRect) -> some View {
+        Image(uiImage: Foto.teil(bild.id + part, photo: photo, part: rect))
             .resizable()
             .widgetAccentedRenderingMode(.fullColor)
-            .frame(width: photo.width, height: photo.height)
-            .offset(x: at.x, y: at.y)
+            .frame(width: rect.width, height: rect.height)
     }
 }
 

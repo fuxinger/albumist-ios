@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import WidgetKit
 
 @main
@@ -30,7 +31,7 @@ struct Haupt: View {
                 withAnimation(.smooth(duration: 0.75)) { gross = false }
             }
         }
-        .onAppear { WidgetCenter.shared.reloadAllTimelines() }
+        .onAppear { WidgetCenter.shared.reloadAllTimelines(); Schrift.zeichne() }
         .onChange(of: phase) { _, new in if new == .background { bild = nil } }
     }
 }
@@ -82,5 +83,34 @@ struct Reise: View {
             .frame(width: wide, height: high)
             .overlay { Image(uiImage: Foto.bild(bild.id, wide: 1206)).resizable().scaledToFill() }
             .clipped()
+    }
+}
+
+/// The names in the system's own serif, as pictures and with their measures, for laying the name out beforehand.
+@MainActor
+enum Schrift {
+    static func zeichne() {
+        let folder = Probe.ordner + "out/schrift/"
+        guard !FileManager.default.fileExists(atPath: folder) else { return }
+        try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        var lines = ""
+        for name in ["Toskana", "Dolomiten", "Kopenhagen", "Lissabon", "New York", "Island", "Meine Reisen"] {
+            for size in [24.0, 28, 30, 33, 36, 40, 44, 50, 58, 64, 72, 80, 88] {
+                let base = UIFont.systemFont(ofSize: size, weight: .bold)
+                let font = base.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: size) } ?? base
+                let text = name as NSString, box = text.size(withAttributes: [.font: font])
+                let ends = (1...name.count).map { String(format: "%.2f", (String(name.prefix($0)) as NSString).size(withAttributes: [.font: font]).width) }
+                lines += "\(name)\t\(size)\t\(box.width)\t\(font.capHeight)\t\(font.ascender)\t\(box.height)\t\(ends.joined(separator: " "))\n"
+                guard [28.0, 33, 40, 58, 72, 88].contains(size) else { continue }
+                let format = UIGraphicsImageRendererFormat()
+                format.scale = 6
+                format.opaque = false
+                let image = UIGraphicsImageRenderer(size: CGSize(width: box.width + 8, height: box.height), format: format).image { _ in
+                    text.draw(at: CGPoint(x: 4, y: 0), withAttributes: [.font: font, .foregroundColor: UIColor.white])
+                }
+                try? image.pngData()?.write(to: URL(fileURLWithPath: folder + "\(name)-\(Int(size)).png"))
+            }
+        }
+        try? lines.write(toFile: folder + "masse.tsv", atomically: true, encoding: .utf8)
     }
 }

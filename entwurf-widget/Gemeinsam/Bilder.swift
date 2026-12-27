@@ -10,6 +10,8 @@ struct Lage: Codable, Hashable {
     var nx = 0.5, ny = 0.3, size = 40.0
     /// How much darker the sky is behind it.
     var dark = 0.0
+    /// No sky, nothing in front of it: the name stands at the lower left, over the small line.
+    var unten: Bool?
 }
 
 struct Bild: Codable, Hashable, Identifiable {
@@ -25,6 +27,12 @@ struct Bild: Codable, Hashable, Identifiable {
     var lage: [String: Lage]
     /// The print of the tinted and the clear look.
     var abzug: [String: Lage]?
+
+    /// The small line, shorter and shorter where the user's text size leaves no room.
+    var zeilen: [String] {
+        let jahr = String(wann.suffix(4)), monat = String(wann.dropLast(5)), kurz = monat.count > 4 ? monat.prefix(monat == "September" ? 4 : 3) + "." : monat[...]
+        return ["\(wann) · \(uhr) Uhr", "\(kurz) \(jahr) · \(uhr)", "\(jahr) · \(uhr)", jahr]
+    }
 }
 
 struct Probe: Codable {

@@ -27,6 +27,7 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Albumist
+        NSPhotoLibraryUsageDescription: Damit das Widget deine Reisefotos zeigen kann.
         CFBundleLocalizations: [de]
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
@@ -42,6 +43,7 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: Albumist
+        NSPhotoLibraryUsageDescription: Damit das Widget deine Reisefotos zeigen kann.
         CFBundleLocalizations: [de]
         NSExtension: { NSExtensionPointIdentifier: com.apple.widgetkit-extension }
   ProbeUITests:

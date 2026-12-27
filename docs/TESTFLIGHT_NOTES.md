@@ -32,12 +32,12 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu, erste Analyse: ein Flug durch deine Jahre, auch unter Einstellungen › „Zeitreise ansehen“. Flüssig?
 - Vorschläge: „Anlegen“ steht nur, wo ein Tipp sofort anlegt. Bleibt „Rückgängig“ danach stehen?
 - Karte: Zieh das Blatt „Deine Welt“ ganz herunter. Holt ein Tipp auf eine Nadel es zurück?
-- Neu, deine Weltkugel: Wächst sie weich aus ihrer Kachel und zurück? Drehe sie mit zwei Fingern, vergrößere bis auf die Straße, tippe unten eine Reise an. Alles flüssig?
+- Neu, deine Weltkugel: Wächst sie weich aus ihrer Kachel und zurück? Drehe sie mit zwei Fingern, vergrößere bis auf die Straße, tippe unten eine Reise an. Flüssig?
 - Neu: Lege ein Album an, lösche Albumist, installiere es neu und erlaube alle Fotos. Sind deine Alben, der Verlauf und „Rückgängig“ ohne Frage wieder da?
 - Neu, dein Reisepass: Er liegt mit deinen Fotos auf dem Tisch und klappt beim Tippen auf. Blättere, tippe Stempel an. Stimmen Länder, Monat und Jahr? Würdest du ihn jemandem zeigen?
 - Karte: Nennt das Blatt so viele Länder wie dein Reisepass?
 - Einstellungen: Oben steht neu, wie viel sortiert ist. Hat der „Selbsttest“ recht?
-- Größte Schrift, neues dunkles Aussehen, VoiceOver, Startseite: Alles lesbar?
+- Größte Schrift, neues dunkles Aussehen, VoiceOver: Alles lesbar?
 - Neu: Einstellungen › Mitteilungen: Erinnert Albumist an eine Reise vor einem Jahr?
 - Ausflüge an denselben Ort: Fährst du dreimal binnen eines Jahres kurz an denselben Ort, kommen diese Besuche ins Album des Ortes statt als eigene Reisen. Stimmt das?
 - Flugreise: Sind auch die Fotos vom Flughafen zu Hause im Album, hin und zurück?
@@ -45,7 +45,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu: „Rückgängig“ geht mit einem Tipp, nur iOS fragt noch, bevor ein Album verschwindet. Klar, was passiert? Liegen eigene Fotos von dir darin, bleibt es: Sagt der Beleg, warum?
 - Neu: Liegen alle Fotos einer Stadt schon in deinen Reisen, bekommt sie kein Album mehr. Dein Album gleichen Namens wird nur ergänzt, wenn schon ein Foto davon darin ist. Fehlt dir eins?
 - Neu: Alben wie „Meer“ finden mehr Fotos, „Architektur“ und „Sehenswürdigkeiten“ viele. Passen sie?
-- Neu: Nimm ein Foto aus einer Reise: Fehlt es auch im Film? Auch, wenn du sie danach teilst („Reise anpassen“)?
+- Neu: Nimm ein Foto aus einer Reise und teile sie: Fehlt es weiter, auch im Film?
 
 Stimmt etwas nicht? Schick den Bericht aus Einstellungen > „Diagnose teilen“ mit ein paar Worten. Er enthält keine Fotos, Namen oder Orte.
 <!-- testflight:end -->

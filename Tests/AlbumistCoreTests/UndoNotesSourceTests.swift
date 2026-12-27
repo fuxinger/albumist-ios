@@ -77,11 +77,16 @@ struct UndoNotesSourceTests {
     /// said, not swallowed: the note says only what was stored (second review of A159 D1, M3).
     @Test func storeErrorsAreSaid() throws {
         let model = try Self.code(Self.model)
-        for function in ["func removeFromProposal(", "func putBack(", "func liftRejection("] {
+        for function in ["func removeFromProposal(", "func liftRejection("] {
             let body = try #require(AppSource.body(of: function, in: model), "\(function)")
             #expect(body.contains("store.changeOverrides("), "\(function) writes in more than one step")
             #expect(!body.contains("try? await store"), "\(function) swallows a store error")
         }
+        // Putting back asks the trips the photos were in since, in the same step of the store (Z594).
+        let pipeline = try Self.code("Sources/AlbumistEngine/AnalysisPipeline+TakenOut.swift")
+        let putBack = try #require(AppSource.body(of: "fileprivate func putBack(", in: pipeline))
+        #expect(putBack.components(separatedBy: "try changeOverrides(").count == 2 && !putBack.contains("await") && !putBack.contains("try?"))
+        #expect(try #require(AppSource.body(of: "func putBack(", in: model)).contains("try await pipeline.putBack("))
         for function in ["func removeFromProposal(", "func putBack(", "func reopenAfterNotNow(", "func restoreRejectedProposals("] {
             let body = try #require(AppSource.body(of: function, in: model), "\(function)")
             #expect(body.contains("message = .failure(error.localizedDescription)"), "\(function) does not say a failure")

@@ -74,6 +74,7 @@ final class Fernsteuerung: XCTestCase {
                 let step = n[0], phase = n[1], now = Date().timeIntervalSince1970
                 let next = (floor((now - phase) / step) + 1) * step + phase
                 Thread.sleep(forTimeInterval: next - now)
+            case "at": Thread.sleep(forTimeInterval: max(n[0] - Date().timeIntervalSince1970, 0)) // a moment of the clock
             case "has": say(find(rest, in: app) == nil ? "NO " + rest : "YES " + rest)
             default: say("unknown " + line)
             }

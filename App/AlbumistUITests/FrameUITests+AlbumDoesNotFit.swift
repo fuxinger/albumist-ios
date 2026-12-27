@@ -64,8 +64,10 @@ extension FrameUITests {
             UITestScreens.Albums.takeBackNewestPlans(app, limit: 3, "test5 before")
             guard planned() else { return false }
         }
+        // Made: the result page with its way to all changes, as every other test waits for it. "receipt.undo" is on the page behind that
+        // way: the album was there after 5 s and the test looked for that button for 300 s (night run 52043578495, Z592).
         guard tap(app.buttons["plan.apply"], "apply \(title)", timeout: 30),
-              UITestWait.appears(app.element(id: "receipt.undo"), "\(title) made", timeout: 300) else { return false }
+              UITestWait.appears(app.buttons["result.receipt"], "\(title) made", timeout: 300) else { return false }
         // The result is a page of this tab: the start page is one tap away, without a new launch.
         return tap(tabButton("Reisen"), "the trips after \(title)")
     }

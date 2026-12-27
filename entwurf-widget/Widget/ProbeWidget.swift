@@ -1,0 +1,231 @@
+import AppIntents
+import SwiftUI
+import WidgetKit
+
+enum ReiseWahl: String, AppEnum {
+    case automatisch, toskana, kopenhagen, lissabon, dolomiten
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Reise"
+    static let caseDisplayRepresentations: [ReiseWahl: DisplayRepresentation] = [
+        .automatisch: "Jeden Tag eine andere", .toskana: "Toskana, September 2026", .kopenhagen: "Kopenhagen, August 2025",
+        .lissabon: "Lissabon, Mai 2023", .dolomiten: "Dolomiten, Juni 2021",
+    ]
+}
+
+struct Wahl: WidgetConfigurationIntent {
+    static var title: LocalizedStringResource { "Reisefoto" }
+    static var description: IntentDescription { "Zeigt ein Foto deiner Reisen." }
+    @Parameter(title: "Reise", default: .automatisch) var reise: ReiseWahl
+}
+
+struct Stand: TimelineEntry {
+    var date: Date
+    var bild: Bild?
+}
+
+struct Geber: AppIntentTimelineProvider {
+    func placeholder(in context: Context) -> Stand { Stand(date: .now, bild: nil) }
+    func snapshot(for configuration: Wahl, in context: Context) async -> Stand {
+        notiere(context)
+        let probe = Probe.lies()
+        return Stand(date: .now, bild: probe.folge.first.flatMap { probe.bilder[$0] })
+    }
+    func timeline(for configuration: Wahl, in context: Context) async -> Timeline<Stand> {
+        notiere(context)
+        let probe = Probe.lies(), now = Date()
+        guard probe.folge.count > 1 else { return Timeline(entries: [Stand(date: now, bild: probe.bild(now))], policy: .never) }
+        let first = (now.timeIntervalSince1970 / probe.schritt).rounded(.down) * probe.schritt
+        let entries = (0..<60).map { n in
+            let date = Date(timeIntervalSince1970: first + Double(n) * probe.schritt)
+            return Stand(date: n == 0 ? now : date, bild: probe.bild(date.addingTimeInterval(0.01)))
+        }
+        return Timeline(entries: entries, policy: .atEnd)
+    }
+    /// The real size of each family on this iPhone.
+    private func notiere(_ context: Context) {
+        let line = "\(context.family) \(context.displaySize.width) x \(context.displaySize.height) vorschau=\(context.isPreview)\n"
+        let path = Probe.ordner + "out/masse.txt"
+        let old = FileManager.default.contents(atPath: path) ?? Data()
+        try? (old + Data(line.utf8)).write(to: URL(fileURLWithPath: path))
+    }
+}
+
+struct ProbeWidget: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "Reisefoto", intent: Wahl.self, provider: Geber()) { entry in
+            Ansicht(stand: entry)
+        }
+        .configurationDisplayName("Reisefoto")
+        .description("Sieh, was du auf Reisen um diese Uhrzeit gesehen hast.")
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .systemExtraLargePortrait])
+        .contentMarginsDisabled()
+    }
+}
+
+@main
+struct ProbeWidgets: WidgetBundle {
+    var body: some Widget { ProbeWidget() }
+}
+
+extension WidgetFamily {
+    var kurz: String {
+        switch self {
+        case .systemSmall: "s"
+        case .systemMedium: "m"
+        case .systemLarge: "l"
+        default: "x"
+        }
+    }
+}
+
+struct Ansicht: View {
+    let stand: Stand
+    @Environment(\.widgetFamily) private var family
+    @Environment(\.widgetRenderingMode) private var mode
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Group {
+            if let bild = stand.bild {
+                if mode == .fullColor { Voll(bild: bild, family: family.kurz) } else { Abzug(bild: bild, family: family.kurz) }
+            } else {
+                Leer()
+            }
+        }
+        .containerBackground(for: .widget) { Color(red: 0.13, green: 0.16, blue: 0.15) }
+        .widgetURL(URL(string: "albumprobe://reise/\(stand.bild?.id ?? "")"))
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: stand.bild.map { "\($0.name), \($0.wann), aufgenommen um \($0.uhr) Uhr" } ?? "Meine Reisen"))
+        .accessibilityHint(Text(verbatim: "Öffnet die Reise in Albumist"))
+    }
+}
+
+/// The photo fills the widget; the name stands behind what stands in front of the sky.
+struct Voll: View {
+    let bild: Bild
+    let family: String
+
+    var body: some View {
+        GeometryReader { space in
+            let lage = bild.lage[family] ?? Lage(), box = space.size, small = family == "s"
+            let share = lage.k * max(box.width / bild.form, box.height), photo = CGSize(width: share * bild.form, height: share)
+            let at = CGPoint(x: -(photo.width - box.width) * lage.x, y: -(photo.height - box.height) * lage.y)
+            let foot = lage.ny * box.height
+            ZStack(alignment: .topLeading) {
+                Color.clear
+                schicht("", photo, at)
+                if lage.dark > 0 {
+                    LinearGradient(stops: [.init(color: .black.opacity(lage.dark), location: 0), .init(color: .black.opacity(lage.dark), location: 0.72),
+                                           .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom)
+                        .frame(height: foot + lage.size)
+                        .transition(.opacity).id("dunkel-" + bild.id)
+                }
+                Text(verbatim: bild.name)
+                    .filmName(lage.size)
+                    .shadow(color: .black.opacity(0.45), radius: 9)
+                    .shadow(color: .black.opacity(0.35), radius: 2, y: 1)
+                    .alignmentGuide(.top) { $0[.firstTextBaseline] - foot }
+                    .alignmentGuide(.leading) { $0.width / 2 - box.width * lage.nx }
+                if bild.vorn { schicht("-vorn", photo, at) }
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    LinearGradient(colors: [.clear, .black.opacity(0.5)], startPoint: .top, endPoint: .bottom).frame(height: small ? 56 : 72)
+                }
+                .transition(.opacity).id("fuss-" + bild.id)
+                VStack(spacing: 0) {
+                    Spacer(minLength: 0)
+                    HStack(spacing: 0) {
+                        Text(verbatim: small ? "\(bild.wann.suffix(4)), \(bild.uhr) Uhr" : "\(bild.wann), \(bild.uhr) Uhr")
+                            .font(.system(size: small ? 12 : family == "m" ? 13 : 15, weight: .semibold))
+                            .foregroundStyle(.white)
+                            .contentTransition(.numericText())
+                            .shadow(color: .black.opacity(0.4), radius: 3)
+                        Spacer(minLength: 0)
+                    }
+                }
+                .padding(small ? 14 : 16)
+            }
+            .frame(width: box.width, height: box.height)
+            .clipped()
+        }
+    }
+
+    private func schicht(_ part: String, _ photo: CGSize, _ at: CGPoint) -> some View {
+        Image(uiImage: Foto.bild(bild.id + part, wide: photo.width * 3))
+            .resizable()
+            .frame(width: photo.width, height: photo.height)
+            .offset(x: at.x, y: at.y)
+            .transition(.opacity)
+            .id(bild.id + part)
+    }
+}
+
+/// Tinted and clear: the photo as a print on the glass, in its own colours; its subject comes out over the print's edge, before the name.
+struct Abzug: View {
+    let bild: Bild
+    let family: String
+
+    var body: some View {
+        GeometryReader { space in
+            let lage = bild.abzug?[family] ?? bild.lage[family] ?? Lage(), box = space.size, small = family == "s", wide = family == "m"
+            let side: CGFloat = small ? 12 : 14, foot: CGFloat = small ? 30 : wide ? 14 : 38, round: CGFloat = small ? 12 : 14
+            let top = lage.ny * box.height, left = wide ? box.width * 0.45 : side
+            let card = CGRect(x: left, y: top, width: box.width - left - side, height: box.height - top - foot)
+            let share = lage.k * max(card.width / bild.form, card.height), photo = CGSize(width: share * bild.form, height: share)
+            let at = CGPoint(x: card.minX - (photo.width - card.width) * lage.x, y: card.minY - (photo.height - card.height) * lage.y)
+            ZStack(alignment: .topLeading) {
+                Color.clear
+                schicht("", photo, at)
+                    .mask(alignment: .topLeading) {
+                        RoundedRectangle(cornerRadius: round, style: .continuous).frame(width: card.width, height: card.height).offset(x: card.minX, y: card.minY)
+                    }
+                Text(verbatim: bild.name)
+                    .filmName(lage.size)
+                    .widgetAccentable()
+                    .alignmentGuide(.top) { $0[.firstTextBaseline] - top - lage.size * 0.16 }
+                    .alignmentGuide(.leading) { wide ? -side - 2 : $0.width / 2 - box.width * lage.nx }
+                if bild.vorn {
+                    schicht("-vorn", photo, at)
+                        .mask(alignment: .topLeading) {
+                            UnevenRoundedRectangle(bottomLeadingRadius: round, bottomTrailingRadius: round, style: .continuous)
+                                .frame(width: card.width, height: card.height + top).offset(x: card.minX, y: 0)
+                        }
+                }
+                if wide {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Spacer(minLength: 0)
+                        Text(verbatim: bild.wann)
+                        Text(verbatim: "\(bild.uhr) Uhr")
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .padding(.leading, side + 2).padding(.bottom, side + 2)
+                } else {
+                    Text(verbatim: small ? "\(bild.wann.suffix(4)), \(bild.uhr) Uhr" : "\(bild.wann), \(bild.uhr) Uhr")
+                        .font(.system(size: small ? 11.5 : 15, weight: .semibold))
+                        .alignmentGuide(.top) { $0[VerticalAlignment.center] - (box.height - foot / 2 - 1) }
+                        .padding(.leading, side + 2)
+                }
+            }
+            .frame(width: box.width, height: box.height)
+        }
+    }
+
+    private func schicht(_ part: String, _ photo: CGSize, _ at: CGPoint) -> some View {
+        Image(uiImage: Foto.bild(bild.id + part, wide: photo.width * 3))
+            .resizable()
+            .widgetAccentedRenderingMode(.fullColor)
+            .frame(width: photo.width, height: photo.height)
+            .offset(x: at.x, y: at.y)
+    }
+}
+
+/// No trip yet, no access, or the iPhone is locked: the closed album.
+struct Leer: View {
+    var body: some View {
+        ZStack {
+            Color(red: 0.16, green: 0.33, blue: 0.29)
+            RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color(red: 0.78, green: 0.64, blue: 0.40), lineWidth: 1).padding(10)
+            RoundedRectangle(cornerRadius: 11, style: .continuous).strokeBorder(Color(red: 0.78, green: 0.64, blue: 0.40), lineWidth: 0.6).padding(13)
+            Text(verbatim: "Meine Reisen").font(.system(size: 19, weight: .semibold, design: .serif)).foregroundStyle(Color(red: 0.86, green: 0.73, blue: 0.50))
+        }
+    }
+}

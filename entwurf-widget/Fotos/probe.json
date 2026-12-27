@@ -419,6 +419,56 @@
      "dark": 0
     }
    }
+  },
+  "gasse": {
+   "id": "gasse",
+   "name": "Toskana",
+   "wann": "September 2026",
+   "uhr": "14:05",
+   "form": 0.71786,
+   "vorn": false,
+   "lage": {
+    "s": {
+     "x": 0.5,
+     "y": 0.55,
+     "k": 1,
+     "nx": 0.5,
+     "ny": 0.7,
+     "size": 28,
+     "dark": 0,
+     "unten": true
+    },
+    "m": {
+     "x": 0.5,
+     "y": 0.5,
+     "k": 1,
+     "nx": 0.5,
+     "ny": 0.7,
+     "size": 36,
+     "dark": 0,
+     "unten": true
+    },
+    "l": {
+     "x": 0.5,
+     "y": 0.5,
+     "k": 1,
+     "nx": 0.5,
+     "ny": 0.8,
+     "size": 44,
+     "dark": 0,
+     "unten": true
+    },
+    "x": {
+     "x": 0.5,
+     "y": 0.5,
+     "k": 1,
+     "nx": 0.5,
+     "ny": 0.85,
+     "size": 50,
+     "dark": 0,
+     "unten": true
+    }
+   }
   }
  },
  "folge": [

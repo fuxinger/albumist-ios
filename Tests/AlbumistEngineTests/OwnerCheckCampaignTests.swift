@@ -1,0 +1,98 @@
+import Foundation
+import Testing
+@testable import AlbumistCore
+@testable import AlbumistEngine
+@testable import AlbumistOwnerCheck
+import AlbumistStore
+import AlbumistTestSupport
+
+/// A228: the big self-test of Fuchs' own builds raises no false alarm. It looks at the trips on all 15 changed copies at once, where
+/// the night's pass of A157 takes three of them. The libraries are those of `SelfCheckCampaignTests`, once as they are and once after
+/// random decisions of the user; the same environment takes more of them. `WorldExportTests+SelfCheck` does it on real timelines.
+@Suite("Big self-test campaign (A228)", .linuxOnEveryPush)
+struct OwnerCheckCampaignTests {
+    typealias Analysis = LibraryPropertyTests.Analysis
+
+    /// The kinds on every push: where the home and the trips that hang on it change most.
+    static let kinds = SelfCheckCampaignTests.kinds.filter { SelfCheckCampaignTests.kinds.count > 4 || $0.kind == .twoHomes }
+
+    @Test(arguments: SelfCheckCampaignTests.seeds)
+    func theBigTestIsQuietOnARandomLibrary(seed: Int) async throws {
+        let library = RandomLibraryTests.library(seed: seed)
+        let analysis = try Analysis(library.assets, albums: library.albums)
+        Self.say("random \(seed)", try await Self.faults(SelfCheckUser(analysis, library.assets, albums: library.albums), seed: seed))
+    }
+
+    @Test(arguments: kinds)
+    func theBigTestIsQuietOnAnyKindOfLibrary(_ test: LibraryKindTests.Case) async throws {
+        let scene = LibraryKindTests.scene(test.kind, seed: test.seed)
+        let analysis = try LibraryKindTests.analysis(scene.library)
+        if let home = LibraryKindTests.answer(scene.library, in: scene) { try await analysis.pipeline.setHomeSettings(home) }
+        Self.say(test.testDescription, try await Self.faults(SelfCheckUser(analysis, scene.library.assets, albums: scene.library.albums), seed: test.seed))
+    }
+
+    static func say(_ name: String, _ faults: [String]) {
+        if SelfCheckCampaignTests.environment["ALBUMIST_SELFCHECK_SEEDS"] != nil || SelfCheckCampaignTests.environment["ALBUMIST_SELFCHECK_KIND_SEEDS"] != nil {
+            print("A228 \(name) faults=\(faults.isEmpty ? "none" : faults.joined(separator: "; "))")
+        }
+        #expect(faults.isEmpty, "\(name): \(faults)")
+    }
+
+    /// What the test says about a library as it is, and after the user's decisions and the analysis that follows them.
+    static func faults(_ start: SelfCheckUser, seed: Int) async throws -> [String] {
+        var faults: [String] = []
+        try await passes(start, seed: seed) { name, checks in
+            faults += (checks.map(alarms) ?? ["the analysis did not finish"]).map { "\(name): \($0)" }
+        }
+        return faults
+    }
+
+    /// The two passes on one library, each with its name; without checks when the analysis before it did not finish.
+    static func passes(_ start: SelfCheckUser, seed: Int, each: (String, [OwnerReport.CheckResult]?) -> Void) async throws {
+        var user = start, chance = RandomLibraryTests.Seeded(state: UInt64(truncatingIfNeeded: seed) &* 0x9E37_79B9_7F4A_7C15 ^ 0xA228)
+        for name in ["owner", "owner after decisions"] {
+            if name != "owner" {
+                for _ in 0..<4 {
+                    if let act = RandomLibraryTests.Seeded.one(of: SelfCheckDecisionTests.acts, &chance) { _ = try await user.decide(act, &chance) }
+                }
+            }
+            let finished = try await user.analysis.pipeline.run().isComplete
+            each(name, finished ? try await pass(on: user) : nil)
+        }
+    }
+
+    /// One pass as the app makes it.
+    static func pass(on user: SelfCheckUser) async throws -> [OwnerReport.CheckResult] {
+        let app = OwnerReport.App(version: "1", commit: "", device: "", system: "", language: "")
+        let surroundings = OwnerCheckWork.Surroundings(app: app, settings: user.settings, managed: try await user.analysis.store.managedAlbums(),
+                                                       scope: user.scope)
+        do {
+            return try await OwnerCheckWork(pipeline: user.analysis.pipeline, store: user.analysis.store).run(surroundings).checks
+        } catch is OwnerCheckWork.NothingToCheck {
+            return []
+        }
+    }
+
+    /// The checks by the first word of their code, „N1“ for every change of the hours: the faults and hints together, and why one was
+    /// not looked at.
+    static func byKind(_ checks: [OwnerReport.CheckResult]) -> (counts: [String: Int], skipped: [String: String]) {
+        var counts: [String: Int] = [:], skipped: [String: String] = [:]
+        for check in checks {
+            let kind = String(check.code.prefix { $0 != " " })
+            if let count = check.count { counts[kind, default: 0] += count }
+            // A reason that is none of the library's goes first.
+            if let why = check.why, skipped[kind].map({ $0 == SelfCheckKind.Skip.notWithThisLibrary.rawValue }) ?? true { skipped[kind] = why }
+        }
+        return (counts, skipped)
+    }
+
+    /// The faults, and the first line (`detectedNow`) with them: right after an analysis both find the same trips.
+    static func alarms(_ checks: [OwnerReport.CheckResult]) -> [String] {
+        checks.compactMap { check in
+            guard check.isFault || check.code == OwnerChecks.detectedNow else { return nil }
+            if let count = check.count { return count > 0 ? "\(check.code): \(count)" : nil }
+            let allowed = [SelfCheckKind.Skip.notWithThisLibrary, .tripsOff].map(\.rawValue)
+            return check.why.map(allowed.contains) == true ? nil : "\(check.code): not checked, \(check.why ?? "no reason")"
+        }
+    }
+}

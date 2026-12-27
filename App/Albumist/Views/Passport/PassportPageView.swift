@@ -37,6 +37,8 @@ struct PassportPageView: View {
     /// The hint how to light the photo up, until it was done once.
     var showsLightHint = false
     var onLight: () -> Void = {}
+    /// The names of the trips on the overview; a shared picture names none (`PassportFact.make`).
+    var tripNames: [AlbumistID: String] = [:]
     var act: (PassportAction) -> Void = { _ in }
 
     var body: some View {
@@ -69,7 +71,7 @@ struct PassportPageView: View {
     private var content: some View {
         switch page {
         case .overview:
-            PassportOverviewPage(passport: passport, year: year, isShared: isShared, isCovered: isCovered, act: act)
+            PassportOverviewPage(passport: passport, year: year, isShared: isShared, isCovered: isCovered, tripNames: tripNames, act: act)
         case .map:
             PassportMapPage(passport: passport, year: year, showsEurope: showsEurope, isShared: isShared, act: act)
         case .stamps(let index):
@@ -136,7 +138,7 @@ private struct PassportMapPage: View {
                                 }
                             })
                             .offset(x: PassportGeography.box.minX, y: PassportGeography.box.minY)
-            if !isShared, showsEurope, far > 0 { farther(far).onPage(x: 17, y: 174, height: 44) }
+            if !isShared, showsEurope, far > 0 { farther(far).onPage(x: 24, y: 174, height: 44) }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(countries.count.formatted()).font(PassportStyle.serif(30)).foregroundStyle(PassportStyle.petrol)
                 Text(verbatim: line(countries, shown)).font(.system(size: 14)).foregroundStyle(PassportStyle.note)
@@ -145,8 +147,8 @@ private struct PassportMapPage: View {
             .accessibilityElement(children: .combine)
             .onPage(x: 24, y: 214, width: 303)
             list(countries)
-                .onPage(x: 17, y: 260, width: 317)
-            if !isShared, year == nil { key(transfers).onPage(x: 17, y: 434, width: 292, height: 44, alignment: .leading) }
+                .onPage(x: 24, y: 260, width: 301)
+            if !isShared, year == nil { key(transfers).onPage(x: 24, y: 434, width: 285, height: 44, alignment: .leading) }
         }
     }
 
@@ -256,7 +258,7 @@ struct PassportChevron: View {
 
 // MARK: - Stamps
 
-/// Up to eight stamps in two loose columns, a little crooked, sometimes touching, and room for the next one.
+/// Up to eight stamps in two loose columns, a little crooked, and room for the next one.
 private struct PassportStampsPage: View {
     var passport: Passport
     var index: Int
@@ -265,30 +267,27 @@ private struct PassportStampsPage: View {
 
     @Environment(\.passportPrinting) private var printing
 
-    /// The middle of each stamp: two columns, four rows, each a little off (draft 3).
-    static let places = [CGPoint(x: 90, y: 108), CGPoint(x: 262, y: 92), CGPoint(x: 96, y: 224), CGPoint(x: 242, y: 208),
-                         CGPoint(x: 104, y: 326), CGPoint(x: 246, y: 312), CGPoint(x: 104, y: 426), CGPoint(x: 246, y: 428)]
-
     var body: some View {
         let stamps = printing?.page ?? passport.stamps(on: index), count = printing?.count ?? passport.countries.count
         ZStack(alignment: .topLeading) {
             PassportPageHead(title: Text("Stempel"), side: stamps.isEmpty || isShared && printing == nil ? nil : Text("\(count) Stempel"))
             ForEach(Array(stamps.enumerated()), id: \.element.id) { place, country in
-                let middle = Self.places[place]
+                let spot = PassportStamp(country: country.code).spot(place), scale = CGFloat(spot.scale)
                 Group {
                     if isShared {
-                        StampView(country: country).modifier(StampLanding(code: country.code))
+                        StampView(country: country, scale: scale).modifier(StampLanding(code: country.code))
                     } else {
-                        Button { act(.country(country.code)) } label: { StampView(country: country).contentShape(Rectangle()) }
+                        Button { act(.country(country.code)) } label: { StampView(country: country, scale: scale).contentShape(Rectangle()) }
                             .buttonStyle(.plain)
                             .accessibilityLabel(PassportWords.stamp(country))
                             .accessibilityHint(Text("Öffnet die Seite des Landes"))
                     }
                 }
-                .position(middle)
+                .position(x: spot.x, y: spot.y)
             }
             if stamps.count < Passport.stampsPerPage, !isShared {
-                next.position(Self.places[stamps.count])
+                let spot = Self.next.spot(stamps.count)
+                next.scaleEffect(spot.scale).position(x: spot.x, y: spot.y)
                 if stamps.isEmpty, index == 0 {
                     Text("Deine erste Reise ins Ausland stempelt hier, mit Monat und Jahr.")
                         .font(.system(size: 15)).lineSpacing(3).multilineTextAlignment(.center).foregroundStyle(PassportStyle.note)
@@ -297,6 +296,9 @@ private struct PassportStampsPage: View {
             }
         }
     }
+
+    /// The dashed ring has the round stamp's size.
+    private static let next = PassportStamp(form: .circle, ink: .petrol, tilt: 0)
 
     private var next: some View {
         ZStack {
@@ -323,7 +325,10 @@ private struct PassportCountryPage: View {
 
     var body: some View {
         let stamp = PassportStamp(country: country.code), ink = PassportStyle.color(stamp.ink), size = stamp.size
-        let x = min(256 - size.width / 2, 331 - size.width), y = 262 - size.height / 2
+        let turn = stamp.tilt + (stamp.tilt > 0 ? -3 : 3)
+        // Over the picture's edge, and with its lower rim above the country's name, however long that is (A229: it lay on the "h" of
+        // "Österreich").
+        let x = min(256 - size.width / 2, 331 - size.width), y = 290 - (stamp.turned(by: turn).height + size.height) / 2
         ZStack(alignment: .topLeading) {
             PassportPageHead(title: Text("Dein \(PassportWords.ordinal(country.number)) Land"),
                              side: country.continent.map { Text(verbatim: PassportStyle.continentName($0)) })
@@ -339,7 +344,6 @@ private struct PassportCountryPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: PassportStyle.countryName(country.code))
                     .font(PassportStyle.serif(34)).foregroundStyle(ink).lineLimit(2).minimumScaleFactor(0.6)
-                    .padding(.trailing, 104)
                     .accessibilityAddTraits(.isHeader)
                 Text(country.isStopover ? "Zwischenstopp: \(month)" : "Erster Besuch: \(month)")
                     .font(.system(size: 15)).foregroundStyle(PassportStyle.note).padding(.top, 6)

@@ -1,0 +1,41 @@
+#if ALBUMIST_OWNER
+import Foundation
+import SwiftUI
+import Testing
+import AlbumistCore
+import AlbumistTestSupport
+@testable import Albumist
+
+/// The page „Großer Selbsttest“ of Fuchs' own builds (A226): before the first pass, while one runs and with a report to hand on, drawn as
+/// every screen (`PREVIEW_JPEG screen-ownercheck-…`). It is German in every language, so only the German pass draws it.
+extension ScreenImageTests {
+    @Test(.enabled(if: ScreenVariant.runLanguage == "de"), arguments: ScreenVariant.forThisRun)
+    func theOwnerCheckInEachState(_ variant: ScreenVariant) async throws {
+        let app = OwnerReport.App(version: "1.0 (131)", commit: "0", device: "iPhone19,1", system: "iOS 27.2", language: "de")
+        let settings = OwnerReport.Settings(OrganizationSettings(), scope: .all)
+        var report = OwnerReport(made: Fixture.date("2026-12-28 07:12"), app: app, library: .init(assets: [], settings: settings),
+                                 decisions: .init(home: .init(mode: "automatic", former: []), answers: [], breaks: [], joins: [], takenOutOfTrips: [],
+                                                  takenOut: [], declined: [], declinedGone: 0, renamed: 0, albums: 0),
+                                 shown: .init(suggestions: [], others: [], numbers: []), checks: [], diagnosis: [])
+        report.checks = (0..<39).map { .init(code: "S\($0)", isFault: true, count: $0 == 4 ? 2 : 0, why: nil, suggestions: [], seconds: 0.1) }
+        var last = OwnerCheckSummary(report, seconds: 74, bytes: 2_140_000)
+        last.photos = 34_120
+        for name in ["first", "running", "done"] {
+            let state = name == "running" ? OwnerCheckStore.State.running(.detection, 0.42) : .resting, summary = name == "done" ? last : nil
+            let expected = switch name {
+            case "running": ["ownerCheck.progress", "ownerCheck.cancel"]
+            case "done": ["ownerCheck.start", "ownerCheck.share"]
+            default: ["ownerCheck.start"]
+            }
+            let store = OwnerCheckStore(folder: FileManager.default.temporaryDirectory.appendingPathComponent("owner-check-pictures"))
+            store.showForTesting(state, last: summary, hasReport: summary != nil)
+            let shown = try await ScreenRendering.render(NavigationRoot { OwnerCheckView(store: store) }, variant, height: 1_500,
+                                                         model: ScreenFixture.model(), expecting: expected)
+            defer { shown.close() }
+            ScreenRendering.emit("screen-ownercheck-\(name)-\(variant.name)", shown)
+            let elements = shown.elements()
+            for id in expected { #expect(elements.contains { $0.identifier == id }, "\(name): \(id) was not read back") }
+        }
+    }
+}
+#endif

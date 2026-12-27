@@ -97,6 +97,9 @@ targets:
         CURRENT_PROJECT_VERSION: 1
         MARKETING_VERSION: 0.1.0
         ALBUMIST_COMMIT: local
+        # The big self-test of Fuchs' own builds (App/Albumist/OwnerCheck, E30-164): without the condition none of its code is in the
+        # app. No build for testers or the App Store may have it (.github/hidden-switches.json; docs/TESTFLIGHT.md).
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) ALBUMIST_OWNER
   AlbumistTests:
     type: bundle.unit-test
     platform: iOS

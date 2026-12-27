@@ -152,13 +152,17 @@ final class TravelBookStage {
     /// The way begins with the album's first picture, which is the photo as it stands on the stage.
     private func begins() -> Bool {
         if let book {
-            guard !book.isOver, book.problem == nil else {
+            switch TravelStageWay.beforeIt(isOver: book.isOver || book.problem != nil, isShown: book.isShown, isHeld: !book.clock.isRunning) {
+            case .waits: return false
+            case .begins: break
+            case .fades:
                 // There is no album after all: the film fades in with its title card.
                 measurement.problem = book.problem ?? "over"
                 way = TravelStageWay(isCalm: true)
-                return start()
+            case .isSkipped:
+                settle()
+                return false
             }
-            guard book.isShown else { return false }
         } else if let still {
             waits += 1
             // Its picture is there with the first one of the film's screen; if not, the film begins without it.

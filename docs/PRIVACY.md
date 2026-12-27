@@ -158,9 +158,11 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
   (Sicherheitsprüfung S-10, 29.11.2026). Gemeint sind Passwörter, Wiederherstellungsschlüssel,
   Backup-Codes und Seed Phrases (auch nur als 12 nummerierte Wörter), PIN, TAN und PUK mit ihrer
   Nummer, Steuer-ID, Sozialversicherungs-, Ausweis-, Pass- und Kontonummern und die BLZ, auf
-  Deutsch und Englisch. Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
+  Deutsch und Englisch; seit dem 28.12.2026 (Z596) auch Schlüssel für WLAN und Netzwerk, Codes für Tür,
+  Safe und Schlüsselkasten, die Kartenprüfnummer und „Passwort“ in vielen anderen Sprachen (Zettel in der
+  Ferienwohnung). Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
   Texte, die eine ältere Version gespeichert hat, werden nach dem Update einmal nachgeprüft,
-  ebenso ihre gelesenen Angaben (Masken-Version 7).
+  ebenso ihre gelesenen Angaben (Masken-Version 8).
   Albumist erkennt sie an festen Wörtern vor dem Wert; was es dabei nicht erkennt (etwa ein
   Passwort ohne Wort davor), steht in `docs/KNOWN_LIMITATIONS.md`.
 - IBANs und gültige Kartennummern (Luhn-Prüfung) werden in allen anderen Texten maskiert.
@@ -185,13 +187,18 @@ Vorschauen einiger Fotos (Apples Vision, ohne Netz). Was es dabei ausrechnet, st
 Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
 - **Sensibel** ist ein Foto, dessen Dokument-Einordnung finanziell, Ausweis oder medizinisch
   sagt; in dessen gespeichertem Text eine Kartennummer oder IBAN maskiert wurde oder ein Wort
-  einer Bankkarte oder eines Kontoauszugs steht („Visa Debit“, „girocard“, „Kontostand“); und
+  einer Bankkarte oder eines Kontoauszugs steht („Visa Debit“, „girocard“, „Kontostand“); dessen Text nach
+  einer Kartennummer, einem Ausweis oder einem Zugang nur **aussieht** (eine verlesene Ziffer, ein Ausweis ohne
+  lesbare Überschrift, „Code: 4711“; Z596, `TextMinimizer.mayShowSecret`): Der Text bleibt dann durchsuchbar; und
   jedes Foto, das die Bildanalyse für ein Dokument hielt, dessen Text es aber nicht als
   harmloses Dokument erklärt (Text noch nicht gelesen, unlesbar, keine Dokumentart erkannt).
   Ob ein Foto ein Dokument ist, sagt seit dem 24.12.2026 eine gelernte Regel (E30-149, `ContentAnalysis.isPaper`); solange sein
-  Text nicht gelesen ist, zählt dazu die alte. Merkmale einer Bankkarte oder eines Reisepasses verbergen ein Foto immer.
-  Ebenso sensibel: jedes Bild, dessen gespeicherter Text leer ist, außer es stand nachweislich gar nichts darauf (E30-149; bei
-  früher gelesenen Fotos sieht Albumist dafür einmal auf der kleinen Vorschau auf dem iPhone nach), auch wenn seine
+  Text nicht gelesen ist, zählt dazu die alte. Merkmale einer Bankkarte oder eines Reisepasses verbergen ein Foto immer, ebenso
+  jede Spur eines Dokuments auf einem Bild, das Apple für nützlich und nicht für sehenswert hält (Z596).
+  Liegt das Original nur in iCloud, liest Albumist höchstens die kleine Vorschau. Was dort nicht zu lesen ist, gilt nie als „es steht
+  nichts darauf“: Ein solches Foto bleibt verborgen, bis das Original gelesen ist (Z595).
+  Ebenso sensibel: jedes Bild, dessen gespeicherter Text leer ist, außer im gelesenen Original stand nachweislich gar nichts darauf
+  (E30-149; bei früher gelesenen Fotos sieht Albumist dafür einmal auf der kleinen Vorschau auf dem iPhone nach), auch wenn seine
   Dokument-Einordnung ein gewöhnliches Dokument sagt: Ein Dokument mit einem Geheimnis behält nur
   seine Einordnung (siehe oben), eine Rechnung mit „Kontonummer“ und „BLZ“ bleibt eine Rechnung
   und erscheint trotzdem wie ein Ausweis nie als Vorschau (Entscheidung Fuchs 9.12.2026, E30-41);

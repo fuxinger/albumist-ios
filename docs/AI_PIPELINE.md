@@ -20,7 +20,8 @@ Kein eigenes Modell, kein Training, kein Netzwerkzugriff für die Analyse.
   „iPhone-Speicher optimieren“ immer auf dem Gerät hat.
 - Texterkennung nur für Screenshots und dokumentähnliche Bilder; dafür wird das Original
   verwendet, aus iCloud nur mit Zustimmung und im WLAN. Videos werden nie geladen.
-- Beim Lesen merkt sich Albumist, ob gar nichts auf dem Bild stand, weder Text noch Code (`TextResult.nothingOnIt`, E30-149). Bei
+- Beim Lesen merkt sich Albumist, ob gar nichts auf dem Bild stand, weder Text noch Code (`TextResult.nothingOnIt`, E30-149), aber nur
+  vom Original: Auf der kleinen Vorschau ist feine Schrift nicht zu lesen, und eine gescheiterte Suche nach Codes sagt nichts (Z595). Bei
   Ergebnissen von vorher fehlt das. Darum sieht der Text-Schritt jedes betroffene Foto **einmal** nach, nur auf der kleinen Vorschau,
   nie im Original und nie aus iCloud (`AnalysisPipeline.lookAgain`). Betroffen sind Fotos mit leerem Text ohne Dokument-Einordnung, die
   die gelernte Regel nicht mehr für ein Papier hält, geschätzt 50 von 1.000 Fotos.
@@ -62,11 +63,15 @@ Bis dahin reichte dafür Visions Kennzeichen für Gebrauchsbilder; so fehlten 60
 Ein Papier ist ein Foto, wenn eins davon gilt:
 - Die Regel (Block `papers` der Tabelle) sagt es. Sie wiegt alle Merkmale, das Kennzeichen und Visions Bewertung der Schönheit.
 - `document`, `receipt`, `printed_page`, `envelope` oder `ticket` ab 0,5, oder `credit_card`, `passport` oder `checkbook` überhaupt.
+- Eins der fünf ersten Merkmale überhaupt (gespeichert ab 0,1) auf einem Bild mit Visions Kennzeichen für Gebrauchsbilder (Z596): eine
+  Bankkarte auf dem Schreibtisch mit `document` 0,15. Gemessen an 2.998 freien Reisefotos: 3 gute Fotos mehr verborgen, 1 von 1.000.
 - Es galt bisher als Dokument (`isDocumentLike`), und sein Text ist noch nicht gelesen.
 - Der Regel fehlt etwas (das Kennzeichen, die Bewertung oder jedes Merkmal): Dann gilt `isDocumentLike` wie bisher.
 
 Welche Fotos gelesen werden, entscheidet weiter `isDocumentLike`; Dokumente-Alben und „Gerade angesehen“ ändern sich nicht. Ein leerer
 Text verbirgt ein Foto nur noch, wenn darauf etwas stand (Ausweis, Passwort) oder niemand weiß, ob etwas darauf stand (`PreviewRank`).
+„Es stand nichts darauf“ sagt nur das gelesene Original: Liegt es allein in iCloud, bleibt das Foto verborgen (`readsOriginal`, Z595).
+Ein Text, der nach einer Karte, einem Ausweis oder einem Zugang nur aussieht, verbirgt das Foto ebenso (`TextMinimizer.mayShowSecret`, Z596).
 Der Diagnosebericht zählt die Papiere jetzt und vorher, die wieder erscheinen, und die, bei denen noch nicht nachgesehen wurde.
 
 Screenshots werden über erkannten Text in Bestellungen, Tickets, Rezepte, Chats usw.

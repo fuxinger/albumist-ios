@@ -45,7 +45,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu: „Rückgängig“ geht mit einem Tipp, nur iOS fragt noch, bevor ein Album verschwindet. Klar, was passiert? Liegen eigene Fotos von dir darin, bleibt es: Sagt der Beleg, warum?
 - Neu: Liegen alle Fotos einer Stadt schon in deinen Reisen, bekommt sie kein Album mehr. Dein Album gleichen Namens wird nur ergänzt, wenn schon ein Foto davon darin ist. Fehlt dir eins?
 - Neu: Alben wie „Meer“ finden mehr Fotos, „Architektur“ und „Sehenswürdigkeiten“ viele. Passen sie?
-- Neu: Nimm ein Foto aus einer Reise: Fehlt es auch im Film?
+- Neu: Nimm ein Foto aus einer Reise: Fehlt es auch im Film? Auch, wenn du sie danach teilst („Reise anpassen“)?
 
 Stimmt etwas nicht? Schick den Bericht aus Einstellungen > „Diagnose teilen“ mit ein paar Worten. Er enthält keine Fotos, Namen oder Orte.
 <!-- testflight:end -->

@@ -106,7 +106,7 @@ struct TownsBesideSourceTests {
         #expect(undo.contains("runs: runs, earlier: current.earlier)") && undo.contains("into: proposal, earlier: current.earlier)"))
         let model = try Self.model()
         #expect(model.contains("liftRejection(of: earlier.union([proposal.id]))"))
-        #expect(model.contains("earlier.union([proposal.id]).flatMap { DerivedLibrary.takenOut(assets, of: $0, in: overrides) }"))
+        #expect(model.contains("pipeline.putBack(assets, into: proposal, earlier: earlier)"))
     }
 
     /// A home chosen by its region is called by its town also when the photos there had it before (check of 23.12.2026, M1).

@@ -464,7 +464,12 @@ final class AppModel {
 
     /// The photos of a suggestion as the user sees them: without removed ones, oldest first.
     func members(of proposal: AlbumProposal) -> [AssetID] {
-        PreviewPicker.chronological(proposal.assetIDs.subtracting(removedFromProposals[proposal.id] ?? []), dates: creationDates)
+        PreviewPicker.chronological(photos(of: proposal), dates: creationDates)
+    }
+
+    /// The same photos in no order.
+    func photos(of proposal: AlbumProposal) -> Set<AssetID> {
+        proposal.assetIDs.subtracting(removedFromProposals[proposal.id] ?? [])
     }
 
     /// The suggestion's own cover, drawn by lot (`SuggestionCovers.own`): only where its card has no photo to try
@@ -508,17 +513,14 @@ final class AppModel {
     /// `earlier`: the IDs the suggestion had since (`ChangeNote.earlier`).
     func putBack(_ assets: Set<AssetID>, into proposal: AlbumProposal, earlier: Set<AlbumistID> = []) async -> Bool {
         guard !assets.isEmpty else { return true }
-        guard let store else { return false }
+        guard let pipeline else { return false }
         do {
-            let overrides = try await store.overrides()
-            let taken = earlier.union([proposal.id]).flatMap { DerivedLibrary.takenOut(assets, of: $0, in: overrides) }
-            try await store.changeOverrides(removing: taken)
+            // Said of the trips the photos were in since as well (Z594): the page of each has them again at once.
+            removedFromProposals = DerivedLibrary.removedFromProposals(try await pipeline.putBack(assets, into: proposal, earlier: earlier))
         } catch {
             message = .failure(error.localizedDescription)
             return false
         }
-        removedFromProposals[proposal.id]?.subtract(assets)
-        if removedFromProposals[proposal.id]?.isEmpty == true { removedFromProposals[proposal.id] = nil }
         saveSafetyBackup()
         if let rematched = try? await pipeline?.rematch() { snapshot = rematched }
         choicesMade += 1

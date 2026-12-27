@@ -105,6 +105,10 @@ struct TravelStageFlightSourceTests {
     func interrupted() throws {
         let host = try Self.code(Self.book + "TravelBookCanvasHost.swift"), flight = try Self.code(Self.flight)
         #expect(host.contains(".onChange(of: scenePhase) { if scenePhase != .active { stage?.settle() } }"))
+        // Nor when it had left the screen before the film came (Z607; the rule is `TravelStageWay.beforeIt`).
+        let begins = try #require(AppSource.body(of: "private func begins() -> Bool", in: try Self.code(Self.book + "TravelBookStage.swift")))
+            .filter { !$0.isWhitespace }
+        #expect(begins.contains("isShown:book.isShown,isHeld:!book.clock.isRunning)") && begins.contains("case.isSkipped:settle()returnfalse"))
         #expect(flight.contains("UIApplication.didReceiveMemoryWarningNotification)) { _ in flight.release() }"))
         #expect(flight.contains("isWanted: isOnPage && scenePhase == .active && flight.stage == nil && film == nil && !isLocked"))
         #expect(flight.contains("guard wanted.isWanted else { return flight.release() }"))

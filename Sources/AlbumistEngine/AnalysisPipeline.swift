@@ -1726,6 +1726,7 @@ public actor AnalysisPipeline {
                                  forKey: Key.tripIdentities)
         try await store.setValue(RecurringPlaceReport(tripAnalysis, trips: trips, answers: answers), forKey: Key.recurringPlaceReport)
         try await store.setValue(trips, forKey: Key.trips)
+        try await keepTakenOutPhotosOut()
         try await store.setValue(frequent, forKey: Key.frequentPlaces)
         if placesOutOfView.isEmpty {
             try await store.removeValue(forKey: Key.frequentPlacesOutOfView)
@@ -2470,14 +2471,14 @@ public actor AnalysisPipeline {
                     // Analysis used the full text; only a minimized copy is kept on disk.
                     var stored = text
                     stored.text = TextMinimizer.storable(text.text)
-                    result.nothingOnIt = text.text.isEmpty && text.barcodePayloads.isEmpty
+                    result.nothingOnIt = Self.nothingStands(on: text)
                     // A text withheld for a secret still tells a messenger screenshot (S-10, review).
                     if stored.text.isEmpty, TextMinimizer.sensitivity(of: text.text) < .identity {
                         result.messengerTerms = MessengerClassifier.uiTermsFound(in: text.text)
                     }
                     // Barcode contents (boarding passes, payment codes with IBAN, tickets with
                     // names) only serve the classification above and are never kept.
-                    stored.barcodePayloads = []
+                    (stored.barcodePayloads, stored.openCode) = ([], nil)
                     result.text = stored
                     // The search index follows the new text; empty or withheld text removes the old one.
                     if stored.text.isEmpty {
@@ -2942,6 +2943,7 @@ public actor AnalysisPipeline {
         let stop = WorkStop(control: control, whenCancelled: abandonable)
         func checkStop() throws { if stop.now { throw CancellationError() } }
         try await followRenamedPlaces()
+        try await keepTakenOutPhotosOut()
         let pending = try await pendingHomeChange()
         // The albums are read again: a plan applied while this run was busy (minutes or hours
         // on a large library) created albums the matching must see, or it would suggest them
@@ -3475,6 +3477,7 @@ public actor AnalysisPipeline {
         albumGeneration += 1
         guard var snapshot = try await latestProposals() else { return nil }
         let inventory = try await store.loadInventory()
+        try await keepTakenOutPhotosOut()
         let overrides = OverrideSet(try await store.overrides())
         let trips = (try await store.value([Trip].self, forKey: Key.trips) ?? []).map { Set($0.allAssetIDs) }
         let unlocated = try await unlocatedInPlaceAlbums(snapshot.proposals + snapshot.unshown, inventory: inventory)

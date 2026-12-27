@@ -7,10 +7,20 @@ import AlbumistStore
 /// once, only on its small preview on the iPhone.
 extension AnalysisPipeline {
     /// Whether the photo waits for its second look: nothing of its text is stored and nothing says why, and only that keeps it from the
-    /// covers. Not one that stays a paper (`ContentAnalysis.isPaper`), nor a screenshot: neither would become a cover.
+    /// covers. Not one that stays a paper (`ContentAnalysis.isPaper`), nor a screenshot: neither would become a cover. Nor one of which
+    /// only the small preview was read (Z595): that is what this look asks, and only the original says more.
     static func needsSecondLook(_ asset: AssetSnapshot, _ content: ContentAnalysis, _ text: TextResult?) -> Bool {
-        guard let text, text.nothingOnIt == nil, text.text?.text.isEmpty == true, text.document == nil, text.messengerTerms == nil else { return false }
+        guard let text, text.nothingOnIt == nil, text.readsOriginal, text.text?.text.isEmpty == true, text.document == nil,
+              text.messengerTerms == nil else { return false }
         return asset.kind == .image && !asset.isScreenshotLike && !content.isPaper(textRead: true)
+    }
+
+    /// Whether nothing at all stands on a photo that was just read. Nil when only its small preview was (Z595), where a note with a PIN
+    /// may be too small to read, and when the look for codes failed: then the second look says it.
+    static func nothingStands(on text: TextAnalysis) -> Bool? {
+        guard text.source == .original else { return nil }
+        guard text.text.isEmpty, text.barcodePayloads.isEmpty, text.openCode != .unread else { return false }
+        return text.openCode == nil ? true : nil
     }
 
     /// Looks at `photos` once more, the last part of the text step, and keeps for each whether nothing stood on it. One try each: a

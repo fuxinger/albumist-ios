@@ -81,6 +81,24 @@ public struct TravelStageWay: Hashable, Sendable {
         enter(.into)
     }
 
+    /// What happens in each picture before the way begins, while the film's screen lies over the page unseen.
+    public enum BeforeIt: Hashable, Sendable {
+        case waits, begins
+        /// There is no album after all: the film fades in.
+        case fades
+        /// The film has the screen at once (`settle`).
+        case isSkipped
+    }
+
+    /// The way begins with the album's first picture (`isShown`). `isHeld`: the album is paused, as the app was not in front when the film
+    /// came. Its first picture comes only once the user lets it go on, with a button on the screen that waited for that picture: the page
+    /// lay there and answered no tap (Z607).
+    public static func beforeIt(isOver: Bool, isShown: Bool, isHeld: Bool) -> BeforeIt {
+        if isOver { return .fades }
+        if isShown { return .begins }
+        return isHeld ? .isSkipped : .waits
+    }
+
     /// Closed while the cover was still shut. `way`: how far the album is on its own way, in the draft's seconds.
     public mutating func turnBack(way: Double) {
         guard phase == .into || phase == .film else { return }

@@ -107,13 +107,16 @@ struct SecondLookTests {
     @Test("The report counts the papers now and before, those that show again, and those that still wait")
     func diagnosticReport() async throws {
         let w = try await World(Self.every)
-        func line() async throws -> String {
+        func lines() async throws -> [String] {
             let facts = try await w.pipeline.currentFacts()
-            return try #require(try await w.pipeline.albumRuleReport(of: facts)?.lines.last)
+            return Array(try #require(try await w.pipeline.albumRuleReport(of: facts)).lines.suffix(2))
         }
         // Papers before: all that were read but the screenshots. Now only the bills, and the signs. The letters show without a second look.
-        #expect(try await line() == "album rule papers now/before 4/18, show again 2, wait for a second look 11")
+        // Beside them every photo with an empty text is hidden, and after the look only those on which something stood (Z595, Z596).
+        #expect(try await lines() == ["album rule papers now/before 4/18, show again 2, wait for a second look 11",
+                                      "album rule hidden beside papers: by its text 0, by an empty text 14"])
         #expect(try await w.pipeline.run().isComplete)
-        #expect(try await line() == "album rule papers now/before 4/18, show again 6, wait for a second look 0")
+        #expect(try await lines() == ["album rule papers now/before 4/18, show again 6, wait for a second look 0",
+                                      "album rule hidden beside papers: by its text 0, by an empty text 10"])
     }
 }

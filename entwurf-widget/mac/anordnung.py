@@ -1,5 +1,5 @@
 """Lays our widgets out on the simulator's Home Screen: writes IconState.plist while the simulator is off.
-anordnung.py UDID SEITEN   SEITEN: pages with ';', widgets of a page with ','; sizes s m l x; an icon count after ':' ("m:16;l:8;s,s:16;x:0")
+anordnung.py UDID SEITEN   SEITEN: pages with ';', widgets of a page with ','; sizes s m l x (s2: the second small one); an icon count after ':' ("m:16;l:8;s,s:16;x:0")
 Takes the entry of a widget from the file itself (one was added by hand before), so its form is always this iOS's own."""
 import copy, json, os, plistlib, sys, uuid
 udid, wish = sys.argv[1], sys.argv[2]
@@ -25,8 +25,10 @@ first = ["com.apple.mobilecal", "com.apple.mobileslideshow", "com.apple.Maps", "
 icons.sort(key=lambda i: first.index(i) if i in first else 50 + ("widgetprobe" in i) * -20)
 pages, left = [], list(icons)
 def widget(size):
-    entry = copy.deepcopy(form)
-    entry["gridSize"] = SIZES[size]
+    entry, kind = copy.deepcopy(form), "Reisefoto" + size[1:]
+    entry["gridSize"] = SIZES[size[0]]
+    for d in walk(entry):
+        if "widgetIdentifier" in d: d["widgetIdentifier"] = kind
     for d in walk(entry):
         for k in ("uniqueIdentifier", "displayIdentifier"):
             if k in d: d[k] = str(uuid.uuid4()).upper()
@@ -34,7 +36,7 @@ def widget(size):
 for page in wish.split(";"):
     names, _, count = page.partition(":")
     sizes = [s for s in names.split(",") if s]
-    room = 24 - sum(CELLS[s] for s in sizes)
+    room = 24 - sum(CELLS[s[0]] for s in sizes)
     n = min(int(count) if count else room, room)
     take, left = left[:n], left[n:]
     pages.append([widget(s) for s in sizes] + take)

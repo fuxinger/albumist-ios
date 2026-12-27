@@ -24,23 +24,26 @@ struct Stand: TimelineEntry {
 }
 
 struct Geber: AppIntentTimelineProvider {
+    /// The second kind, for two small widgets with two trips side by side.
+    var zweite = false
+
     func placeholder(in context: Context) -> Stand { Stand(date: .now, bild: nil) }
     func snapshot(for configuration: Wahl, in context: Context) async -> Stand {
         notiere(context)
-        let probe = Probe.lies()
-        return Stand(date: .now, bild: probe.folge.first.flatMap { probe.bilder[$0] })
+        return Stand(date: .now, bild: Probe.lies().bild(.now, groesse(context)))
     }
     func timeline(for configuration: Wahl, in context: Context) async -> Timeline<Stand> {
         notiere(context)
-        let probe = Probe.lies(), now = Date()
-        guard probe.folge.count > 1 else { return Timeline(entries: [Stand(date: now, bild: probe.bild(now))], policy: .never) }
+        let probe = Probe.lies(), now = Date(), size = groesse(context)
+        guard probe.folge.count > 1 else { return Timeline(entries: [Stand(date: now, bild: probe.bild(now, size))], policy: .never) }
         let first = (now.timeIntervalSince1970 / probe.schritt).rounded(.down) * probe.schritt
         let entries = (0..<60).map { n in
             let date = Date(timeIntervalSince1970: first + Double(n) * probe.schritt)
-            return Stand(date: n == 0 ? now : date, bild: probe.bild(date.addingTimeInterval(0.01)))
+            return Stand(date: n == 0 ? now : date, bild: probe.bild(date.addingTimeInterval(0.01), size))
         }
         return Timeline(entries: entries, policy: .atEnd)
     }
+    private func groesse(_ context: Context) -> String { context.family.kurz + (zweite ? "2" : "") }
     /// The real size of each family on this iPhone.
     private func notiere(_ context: Context) {
         let line = "\(context.family) \(context.displaySize.width) x \(context.displaySize.height) vorschau=\(context.isPreview)\n"
@@ -68,9 +71,24 @@ struct ProbeWidget: Widget {
     }
 }
 
+struct ProbeWidget2: Widget {
+    var body: some WidgetConfiguration {
+        AppIntentConfiguration(kind: "Reisefoto2", intent: Wahl.self, provider: Geber(zweite: true)) { entry in
+            Ansicht(stand: entry)
+        }
+        .configurationDisplayName("Reisefoto, zweites")
+        .description("Nur für die Aufnahme.")
+        .supportedFamilies([.systemSmall])
+        .contentMarginsDisabled()
+    }
+}
+
 @main
 struct ProbeWidgets: WidgetBundle {
-    var body: some Widget { ProbeWidget() }
+    var body: some Widget {
+        ProbeWidget()
+        ProbeWidget2()
+    }
 }
 
 extension WidgetFamily {

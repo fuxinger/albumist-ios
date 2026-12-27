@@ -42,6 +42,8 @@ struct Probe: Codable {
     /// Which photos, one after the other, and for how many seconds each; one alone stays.
     var folge: [String]
     var schritt: Double
+    /// While `folge` holds one photo only: which one each size shows ("s2": the second small widget).
+    var fest: [String: String]?
 
     static let ordner = "/tmp/probe/"
 
@@ -54,8 +56,9 @@ struct Probe: Codable {
     }
 
     /// The photo at a moment: the steps lie on the clock itself, so whoever records knows which one is on.
-    func bild(_ date: Date) -> Bild? {
+    func bild(_ date: Date, _ size: String) -> Bild? {
         guard !folge.isEmpty else { return nil }
+        if folge.count == 1, let id = fest?[size] ?? fest?[String(size.prefix(1))] { return bilder[id] }
         let index = Int((date.timeIntervalSince1970 / schritt).rounded(.down)) % folge.count
         return bilder[folge[index]]
     }

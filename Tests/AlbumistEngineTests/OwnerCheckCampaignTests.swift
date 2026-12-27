@@ -57,7 +57,11 @@ struct OwnerCheckCampaignTests {
                 }
             }
             let finished = try await user.analysis.pipeline.run().isComplete
-            each(name, finished ? try await pass(on: user) : nil)
+            let checks = finished ? try await pass(on: user) : nil
+            // Only a user who has chosen a year or an album hears that a check does not fit a part of the library.
+            let onlyAPart = checks?.contains { $0.why == SelfCheckKind.Skip.partOfTheLibrary.rawValue } ?? false
+            #expect(user.scope != .all || !onlyAPart, "\(name), seed \(seed): the whole library is analysed")
+            each(name, checks)
         }
     }
 
@@ -91,7 +95,7 @@ struct OwnerCheckCampaignTests {
         checks.compactMap { check in
             guard check.isFault || check.code == OwnerChecks.detectedNow else { return nil }
             if let count = check.count { return count > 0 ? "\(check.code): \(count)" : nil }
-            let allowed = [SelfCheckKind.Skip.notWithThisLibrary, .tripsOff].map(\.rawValue)
+            let allowed = [SelfCheckKind.Skip.notWithThisLibrary, .tripsOff, .partOfTheLibrary].map(\.rawValue)
             return check.why.map(allowed.contains) == true ? nil : "\(check.code): not checked, \(check.why ?? "no reason")"
         }
     }

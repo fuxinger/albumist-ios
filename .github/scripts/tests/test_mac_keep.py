@@ -443,7 +443,9 @@ class ResultTests(Case):
                 os.path.isdir(f"left/ui-result-{group}-attempt-1") or self.left("ui-result-GROUP-attempt-1", 0, group=group)
             if os.path.exists("out"):
                 os.remove("out")
-            self.assertEqual(self.quiet(mac_keep.main, ["results", "left"])[0], 0)
+            # Red until every group of the plan has a finished result: then a restart of the failed jobs runs it again (A221 c).
+            code, said = self.quiet(mac_keep.main, ["results", "left"])
+            self.assertEqual((code, "no finished result of" in said), (0, False) if len(groups) == 2 else (1, True))
             with open("out", encoding="utf-8") as f:
                 out = dict(line.rstrip("\n").split("=", 1) for line in f)
             self.assertEqual(out["count"], str(len(groups)))
@@ -454,6 +456,136 @@ class ResultTests(Case):
         self.assertEqual(whole, ["actions/runs/7/attempts/3/jobs?per_page=100"])
         with self.assertRaises(ValueError):
             mac_keep.jobs_of(3, lambda path: {"total_count": 101, "jobs": [path]})
+
+
+class ArchiveTests(Case):
+    """Whether a Mac builds the app's archive after its tests (A221 c, E30-170)."""
+
+    APP = "a" * 64
+    DONE = {"ui-result-full-attempt-1", "ui-result-small-attempt-1"}
+
+    def asked(self, names, other="completed", kept=(), job="mac-1"):
+        jobs = [{"name": "UI Mac 1", "status": "in_progress" if job == "mac-1" else other},
+                {"name": "UI Mac 2", "status": other if job == "mac-1" else "in_progress"}, {"name": "UI plan", "status": "in_progress"}]
+        with mock.patch.dict(os.environ, {"GITHUB_JOB": job}), mock.patch("archive_source.app", lambda: self.APP), \
+                mock.patch("subprocess.run", lambda *a, **k: mock.Mock(stdout="c" * 40 + "\n")):
+            out, self.said = self.quiet(mac_keep.archive, set(names), lambda: jobs, lambda name: name in kept)
+        self.assertEqual(out, {"go": "true", "app": self.APP, "commit": "c" * 40} if out["go"] == "true" else {"go": "false"})
+        return out["go"] == "true"
+
+    def test_the_mac_with_nothing_left_to_test_builds_it(self):
+        for job in mac_keep.MACS:
+            self.assertTrue(self.asked(self.DONE, job=job))
+            # The other Mac still tests the last group: this one is free, and its archive is there earlier.
+            self.assertTrue(self.asked({"ui-result-full-attempt-1", "ui-take-small-attempt-1"}, other="in_progress", job=job))
+        # A result of an earlier attempt counts too (a restart of the red group alone).
+        with mock.patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": "2"}):
+            self.assertTrue(self.asked({"ui-result-full-attempt-1", "ui-result-small-attempt-2"}))
+
+    def test_nothing_that_is_still_to_test_waits_for_it(self):
+        self.assertFalse(self.asked({"ui-result-full-attempt-1"}))
+        self.assertIn("a group is still open", self.said)
+        # Taken, but nobody works on it any more: the run is restarted, and this Mac must not hold that.
+        self.assertFalse(self.asked({"ui-result-full-attempt-1", "ui-take-small-attempt-1"}))
+        self.assertIn("no result of small", self.said)
+
+    def test_one_archive_of_an_app_is_enough(self):
+        for name in ("archive-begun-", "unsigned-app-"):
+            self.assertFalse(self.asked(self.DONE | {name + self.APP}))
+            self.assertIn("another Mac of this run", self.said)
+            self.assertTrue(self.asked(self.DONE | {name + "b" * 64}))
+        self.assertFalse(self.asked(self.DONE, kept={"unsigned-app-" + self.APP}))
+        self.assertIn("there is one of this app", self.said)
+        # One that another run only began: not there yet, and it may never come.
+        self.assertTrue(self.asked(self.DONE, kept={"archive-begun-" + self.APP}))
+
+    def test_the_command_asks_github_for_an_archive_that_is_kept(self):
+        """Without an answer this step is red and nothing is built (continue-on-error in ui.yml)."""
+        seen = []
+        with mock.patch.object(mac_keep, "artifacts", lambda: self.DONE), mock.patch.object(mac_keep, "jobs_of", lambda n: []), \
+                mock.patch("archive_source.app", lambda: self.APP), mock.patch("archive_source.kept", lambda name, get: seen.append(name) or []), \
+                mock.patch("subprocess.run", lambda *a, **k: mock.Mock(stdout="c" * 40 + "\n")):
+            self.assertEqual(self.quiet(mac_keep.main, ["archive"])[0], 0)
+        self.assertEqual(seen, ["unsigned-app-" + self.APP])
+        with open("out", encoding="utf-8") as f:
+            self.assertEqual(f.read(), f"go=true\napp={self.APP}\ncommit={'c' * 40}\n")
+
+
+class SettledTests(Case):
+    """The job that sums the groups waits for their results, not for the Macs (A221 c): one may still build the archive."""
+
+    def wait(self, names, jobs):
+        """`names`, `jobs`: what GitHub says at a time (seconds): lists of (from, answer); an exception is raised."""
+        now = [0.0]
+
+        def at(steps):
+            answer = [value for begins, value in steps if begins <= now[0]][-1]
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+        asked = []
+
+        def read_jobs():
+            asked.append(now[0])
+            return at(jobs)
+
+        def sleep(seconds):
+            now[0] += seconds
+        line, _ = self.quiet(mac_keep.settled, lambda: set(at(names)), read_jobs, sleep=sleep, clock=lambda: now[0])
+        self.jobs_asked = asked
+        return line, now[0]
+
+    BUSY = [{"name": "UI Mac 1", "status": "in_progress"}, {"name": "UI Mac 2", "status": "queued"}, {"name": mac_keep.MORE, "status": "completed"}]
+    ENDED = [dict(job, status="completed") for job in BUSY]
+    BOTH = {"ui-result-full-attempt-1", "ui-result-small-attempt-1"}
+
+    def test_the_moment_the_last_result_is_there(self):
+        line, waited = self.wait([(0, set()), (1500, {"ui-result-full-attempt-1"}), (2400, self.BOTH)], [(0, self.BUSY)])
+        self.assertEqual((line, waited), ("every group has left its result after 40 min", 2400))
+        # A group without a result, or one stopped by its limit, brings nothing more in this attempt either.
+        for name in (mac_keep.NO_RESULT, mac_keep.STOPPED):
+            self.assertEqual(self.wait([(0, {"ui-result-full-attempt-1", f"{name}small-attempt-1-by-mac-2"})], [(0, self.BUSY)])[1], 0)
+            # One of an earlier attempt says nothing about this one.
+            with mock.patch.dict(os.environ, {"GITHUB_RUN_ATTEMPT": "2"}):
+                self.assertIn("no Mac is left", self.wait([(0, {"ui-result-full-attempt-1", f"{name}small-attempt-1-by-mac-2"})], [(0, self.ENDED)])[0])
+
+    def test_no_mac_can_bring_one_any_more(self):
+        line, waited = self.wait([(0, {"ui-result-full-attempt-1"})], [(0, self.BUSY), (600, self.ENDED)])
+        self.assertIn("no Mac is left for small", line)
+        self.assertLessEqual(waited, 600 + mac_keep.SETTLED_POLL * mac_keep.SETTLED_JOBS_EVERY + mac_keep.SETTLED_IDLE + mac_keep.SETTLED_POLL)
+        # The second request may still make its two jobs: the first Macs ended without one, that job has not.
+        waiting = [dict(job, status="queued" if job["name"] == mac_keep.MORE else "completed") for job in self.BUSY]
+        self.assertGreater(self.wait([(0, set()), (3000, self.BOTH)], [(0, waiting)])[1], 2900)
+        # The Macs of that request are jobs inside its job (they carry its name in front): they count as well.
+        again = self.ENDED + [{"name": f"{mac_keep.MORE} / UI Mac 1", "status": "in_progress"}]
+        self.assertIn(mac_keep.base(again[-1]), (*mac_keep.MACS.values(), mac_keep.MORE))
+        self.assertGreater(self.wait([(0, set()), (3000, self.BOTH)], [(0, again)])[1], 2900)
+
+    def test_the_second_request_comes_between_two_looks(self):
+        """Every job listed has ended, and a moment later the next one is there: one look never decides."""
+        later = self.ENDED + [{"name": "UI Mac 1", "status": "queued"}]
+        self.assertEqual(self.wait([(0, set()), (1200, self.BOTH)], [(0, self.ENDED), (30, later)])[1], 1200)
+
+    def test_github_does_not_answer_or_never_ends(self):
+        self.assertEqual(self.wait([(0, OSError("503")), (900, self.BOTH)], [(0, self.BUSY)])[1], 900)
+        self.assertEqual(self.wait([(0, set()), (900, self.BOTH)], [(0, OSError("503"))])[1], 900)
+        self.assertEqual(self.wait([(0, set()), (900, self.BOTH)], [(0, [])])[1], 900)
+        line, waited = self.wait([(0, set())], [(0, self.BUSY)])
+        self.assertEqual((line, waited), ("time limit after 345 min", mac_keep.SETTLED_LIMIT))
+
+    def test_it_asks_seldom(self):
+        """Two questions a minute for the names, one every two minutes for the jobs: GitHub allows 1,000 an hour for a repository."""
+        _, waited = self.wait([(0, set()), (3600, self.BOTH)], [(0, self.BUSY)])
+        self.assertEqual((waited, len(self.jobs_asked)), (3600, 30))
+
+    def test_a_group_without_a_result_is_red_whatever_the_wait_said(self):
+        with mock.patch.object(mac_keep, "settled", lambda *a, **k: "time limit after 345 min"):
+            self.assertEqual(self.quiet(mac_keep.main, ["settled"])[0], 0)
+        os.makedirs("left/ui-result-full-attempt-1")
+        self.assertEqual(mac_keep.missing_results("left"), ["small"])
+        os.makedirs("left/ui-result-small-attempt-2")
+        self.assertEqual(mac_keep.missing_results("left"), [])
+        self.assertEqual(mac_keep.missing_results("nowhere"), ["full", "small"])
 
 
 STAMP = "2026-12-23T03:38:52.1234567Z "
@@ -599,6 +731,8 @@ class PlanTests(unittest.TestCase):
 
 
 MACS = tuple(mac_keep.MACS)
+ARCHIVE_STEPS = ("Archive for the upload (whether this Mac builds it)", "Take the archive", "XcodeGen for the archive",
+                 "Archive for the upload (unsigned, no team)", "Upload the archive")
 OLD_WAY = ("build", "build-started", "ui")
 
 
@@ -668,9 +802,17 @@ class WorkflowTests(unittest.TestCase):
     def test_the_results(self):
         needs = {"mac-results": {"result": "success", "outputs": {"count": "1"}}}
         self.assertTrue(self.starts("kept", needs, cancelled=True))  # a red found before a cancel stays
-        for outputs, result in (({"count": "0"}, "success"), ({"count": ""}, "success"), ({"count": "1"}, "failure"), ({}, "skipped")):
+        for outputs, result in (({"count": "0"}, "success"), ({"count": ""}, "success"), ({"count": "0"}, "failure"), ({"count": ""}, "failure"),
+                                ({"count": "1"}, "cancelled"), ({}, "skipped")):
             self.assertFalse(self.starts("kept", {"mac-results": {"result": result, "outputs": outputs}}))
-        self.assertEqual(self.jobs["mac-results"]["needs"], ["plan", *MACS])
+        # A221 c: red because another group has no result; the one that is there counts all the same.
+        self.assertTrue(self.starts("kept", {"mac-results": {"result": "failure", "outputs": {"count": "1"}}}))
+        # It asks for no Mac: one that builds the archive after its tests would hold the verdict. It waits by itself (settled).
+        self.assertEqual(self.jobs["mac-results"]["needs"], ["plan"])
+        names = list(self.steps["mac-results"])
+        self.assertEqual(names[1:], ["Results of every group there", "Download the results", "Which groups have one"])
+        self.assertGreater(self.jobs["mac-results"]["timeout-minutes"], mac_keep.SETTLED_LIMIT / 60 + 10)
+        self.assertGreaterEqual(mac_keep.SETTLED_LIMIT / 60, self.jobs["mac-1"]["timeout-minutes"])
         self.assertEqual(self.jobs["kept"]["name"], self.jobs["ui"]["name"])
         self.assertEqual(self.jobs["kept"]["strategy"], {"fail-fast": False, "matrix": "${{ fromJSON(needs.mac-results.outputs.matrix) }}"})
         for job in ("verdict", "summary"):
@@ -693,8 +835,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("GH_TOKEN", self.jobs["mac-1"]["env"])
         asks = {name for name, step in self.steps["mac-1"].items() if "GH_TOKEN" in step.get("env", {})}
         self.assertEqual(asks, {name for name, step in self.steps["mac-1"].items()
-                                if re.search(r"mac_keep\.py (ask|products|left)", step.get("run", ""))})
-        self.assertEqual(len(asks), 5)
+                                if re.search(r"mac_keep\.py (ask|products|left|archive)", step.get("run", ""))})
+        self.assertEqual(len(asks), 6)
 
     def test_the_macs_are_alike(self):
         for job, name in mac_keep.MACS.items():
@@ -748,7 +890,7 @@ class WorkflowTests(unittest.TestCase):
             one = one.replace(old, new)
         self.assertEqual(one, two)
         self.assertEqual(names[second + length:], ["No group left that nobody took", "No test result (simulator or XCTest failed in every pass)",
-                                                           "Upload Kurzbefund (only when red)"])
+                                                           "Upload Kurzbefund (only when red)", *ARCHIVE_STEPS])
 
     def test_the_build_is_the_same(self):
         own, here = self.steps["build"], self.steps["mac-1"]
@@ -886,6 +1028,22 @@ class OtherScriptsTests(unittest.TestCase):
             self.assertEqual(decision.requeue, restarts, (name, verdict, decision.reason))
             if not restarts:
                 self.assertIn("the other Mac of this run did everything", decision.reason)
+
+    def test_a_lost_mac_is_restarted_although_the_job_that_sums_up_is_red_too(self):
+        """A221 c: "UI results of the Macs" is red when a group has no result. It only reads what the Macs left."""
+        for state, restarts in (("failure", True), ("cancelled", True)):
+            api = trn.Api(trn.A)
+            api.job(trn.CONTRAST)["name"] = "UI Mac 2"
+            verdict = api.job(requeue_no_runner.VERDICT)
+            verdict["conclusion"] = "failure"
+            api.jobs().append(dict(verdict, id=990, name=requeue_no_runner.MAC_RESULTS, conclusion=state))
+            for number in (990, 991):
+                api.answers[f"check-runs/{number}/annotations"] = api.answers[f"check-runs/{verdict['id']}/annotations"]
+            decision = trn.decide(api)
+            self.assertEqual(decision.requeue, restarts, decision.reason)
+        # Any other red beside it still blocks.
+        api.jobs().append(dict(verdict, id=991, name="Core tests (Linux)", conclusion="failure"))
+        self.assertFalse(trn.decide(api).requeue)
 
     def test_the_second_request_counts_as_a_start(self):
         self.assertTrue(mac_keep.asked_again([{"name": "UI Mac 1 (asked for once more)", "conclusion": "cancelled"}]))

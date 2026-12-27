@@ -91,10 +91,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(names[:4], ["App Store Connect secrets present", "actions/checkout", "Upload taken by this Mac",
                                      "Not uploaded by this run yet"])
         key = names.index("App Store Connect key")
-        self.assertEqual(names[key - 4:key + 4], [
+        self.assertEqual(names[key - 4:], [
             "Archive of the tested commit", "Upload still with this Mac", "Core tests of this app again right before the upload",
             "UI gate again right before the upload", "App Store Connect key", upload_mac.UPLOAD_STEP,
-            'Set "Was testen" for this build', "Remove key"])
+            "Remove key"])
         again = key - 3
         take, still = steps[2], steps[again]
         for step, name in ((take, "take"), (still, "still")):
@@ -151,12 +151,13 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(job["steps"][0]["run"].rstrip().endswith("exit 1"))
         rule = job_field(TEXT, "uploaded", "if")[4:-3].replace("!cancelled()", "true")
 
-        def red(ready="true", gate="success", first=("success", ""), second=("skipped", ""), **others):
-            results = {**dict.fromkeys(("check", "tests", "stress", "release-smoke", "tsan", "release-more"), "success"),
+        def red(ready="true", gate="success", first=("success", ""), second=("skipped", ""), linux="", **others):
+            results = {**dict.fromkeys(("check", "tests", "stress", "release-smoke", "tsan", "release-more", "release-linux"), "success"),
                        "ui-gate": gate, "release": first[0], "release-again": second[0], **others}
             needs = {name: {"result": result, "outputs": {}} for name, result in results.items()}
             needs["check"]["outputs"] = {"ready": ready}
             needs["release"]["outputs"], needs["release-again"]["outputs"] = {"attempt": first[1]}, {"attempt": second[1]}
+            needs["release-linux"]["outputs"] = {"attempt": linux}
             seen = re.sub(r"contains\(needs\.\*\.result, '(\w+)'\)", lambda m: str(m[1] in results.values()).lower(), rule)
             self.assertNotIn("contains", seen)
             return bool(gh_expr(seen, {"needs": needs}))
@@ -170,6 +171,9 @@ class WorkflowTests(unittest.TestCase):
         for first, second in ((("success", "1"), ("skipped", "")), (("success", ""), ("success", "2")), (("cancelled", ""), ("success", "1")),
                               (("success", "1"), ("cancelled", ""))):
             self.assertFalse(red(first=first, second=second))
+        # Uploaded from Linux: no Mac was asked for (A221 c). Red there: the run is red already.
+        self.assertFalse(red(first=("skipped", ""), linux="1", **{"release-more": "skipped"}))
+        self.assertFalse(red(first=("skipped", ""), **{"release-more": "skipped", "release-linux": "failure"}))
         # Red, cancelled or without a Mac: the run is red already, and a restart must find only that job.
         # Without a Mac GitHub says "abandoned" here (Z562; in the job's own answer "cancelled").
         for first, second in ((("failure", ""), ("success", "")), (("cancelled", ""), ("cancelled", "")), (("success", ""), ("failure", "")),
@@ -181,6 +185,210 @@ class WorkflowTests(unittest.TestCase):
         self.assertFalse(red(gate="failure", first=("skipped", "")))
         self.assertFalse(red(gate="skipped", first=("skipped", "")))
         self.assertFalse(red(first=("skipped", ""), tsan="failure"))
+
+
+class LinuxWayTests(unittest.TestCase):
+    """The job release-linux (A221 c, E30-170, 28.12.2026): the build is signed and uploaded on Linux; the Mac way stays as the
+    reserve and goes on only when Apple certainly has nothing of the build and every gate was green."""
+
+    LINUX = JOBS["release-linux"]
+    # Each of these may fail and hand the build to a Mac; what stands between them (gates) or after them stops the build.
+    HANDS_OVER = ("source", "download", "unpack", "tool", "keys", "sign")
+
+    def steps(self):
+        return [(step.get("name") or step["uses"].split("@")[0], step) for step in self.LINUX["steps"]]
+
+    def play(self, red=(), light=True, core="1", secrets=True, found="true", sends="sent=true"):
+        """The job's steps as GitHub runs them: (result, steps that ran, outputs). `red`: ids or names of steps that fail."""
+        steps, ran, failed, outputs = {}, [], False, {}
+        given = {"secrets": {"there": str(secrets).lower()}, "source": {"found": found, "run": "7", "name": "n", "commit": "c"} if found else {},
+                 "send": dict([sends.split("=")]) if sends else {}, "mac": {"mac": "true"}}
+        context = {"steps": steps, "github": {"run_attempt": "2"},
+                   "needs": {"check": {"outputs": {"light": "true" if light else "", "core_green": core}}}}
+        for name, step in self.steps():
+            rule, key = str(step.get("if", "")), step.get("id") or name
+            if rule == "always()":
+                go = True
+            else:
+                self.assertNotRegex(rule, r"always\(|failure\(|cancelled\(|success\(")
+                go = not failed and (not rule or bool(gh_expr(rule.removeprefix("${{ ").removesuffix(" }}"), context)))
+            bad = go and (key in red or name in red)
+            steps[key] = {"outcome": "skipped" if not go else "failure" if bad else "success",
+                          "outputs": given.get(key, {}) if go and not bad else {}}
+            if go:
+                ran.append(key)
+                failed |= bad and not step.get("continue-on-error")
+        for output, value in self.LINUX["outputs"].items():
+            outputs[output] = gh_expr(value[4:-3], dict(context, github={"run_attempt": "2"})) or ""
+        return "failure" if failed else "success", ran, outputs
+
+    def run_after(self, result, outputs, **checks):
+        """Which jobs run once release-linux has ended so."""
+        needs = {job: {"result": "success", "outputs": {}} for job in ("check", "tests", "ui", "ui-gate")}
+        needs.update({job: {"result": "skipped", "outputs": {}} for job in ("ui-fast", "stress", "release-smoke", "tsan", "release-again")})
+        needs["check"]["outputs"] = {"ready": "true", "gate": "small", "light": "true", **checks}
+        needs["release-linux"] = {"result": result, "outputs": outputs}
+        needs["release"] = {"result": "skipped", "outputs": {}}
+
+        def runs(job):
+            rule = job_field(TEXT, job, "if")[4:-3].replace("!cancelled()", "true").replace("always()", "true")
+            results = [need["result"] for name, need in needs.items() if name in JOBS[job]["needs"]]
+            rule = re.sub(r"contains\(needs\.\*\.result, '(\w+)'\)", lambda m: str(m[1] in results).lower(), rule)
+            return bool(gh_expr(rule, {"needs": needs, "inputs": {"way": "auto"}, "vars": {}}))
+        return [job for job in ("release", "release-more", "apple", "tag", "uploaded") if runs(job)]
+
+    def test_the_same_gates_as_the_mac_way(self):
+        mac, linux = job_field(TEXT, "release", "if"), job_field(TEXT, "release-linux", "if")
+        only_mac = "(needs.release-linux.result == 'skipped' || needs.release-linux.outputs.mac == 'true')"
+        only_linux = "needs.check.outputs.gate != 'big' && inputs.way != 'mac' && vars.LINUX_UPLOAD != 'off'"
+        self.assertEqual((mac.count(only_mac), linux.count(only_linux)), (1, 1))
+        self.assertEqual(mac.replace(" && " + only_mac, ""), linux.replace(only_linux + " && ", ""))
+        self.assertEqual(self.LINUX["needs"] + ["release-linux"], JOBS["release"]["needs"])
+        self.assertEqual((self.LINUX["environment"], self.LINUX["permissions"]), (JOBS["release"]["environment"], JOBS["release"]["permissions"]))
+        self.assertEqual(self.LINUX["name"], upload_mac.LINUX)
+        self.assertTrue(self.LINUX["runs-on"].startswith("ubuntu-"))
+        # The checks right before the upload are the Mac way's, step by step.
+        theirs = {step["name"]: step for step in JOBS["release"]["steps"] if "name" in step}
+        own = dict(self.steps())
+        for name in ("Not uploaded by this run yet", "Earlier attempts of this run", "Core tests of this app again right before the upload",
+                     "UI gate again right before the upload"):
+            with self.subTest(name):
+                same = [{k: v for k, v in step.items() if k != "if"} for step in (own[name], theirs[name])]
+                self.assertEqual(*same)
+                self.assertNotIn("continue-on-error", own[name])
+        self.assertEqual(self.LINUX["outputs"]["attempt"], JOBS["release"]["outputs"]["attempt"])
+
+    def test_who_goes_the_mac_way_from_the_start(self):
+        rule = job_field(TEXT, "release-linux", "if")[4:-3].replace("!cancelled()", "true")
+        green = {job: {"result": "success", "outputs": {}} for job in self.LINUX["needs"]}
+
+        def linux(gate="small", way="auto", switch=None, light=""):
+            needs = dict(green, check={"result": "success", "outputs": {"ready": "true", "gate": gate, "light": light}})
+            return bool(gh_expr(rule, {"needs": needs, "inputs": {"way": way}, "vars": {"LINUX_UPLOAD": switch} if switch else {}}))
+        for gate in ("small", "fast", "owner"):
+            self.assertTrue(linux(gate))
+            self.assertFalse(linux(gate, way="mac"))
+            self.assertFalse(linux(gate, switch="off"))
+        # Started by daily-build.yml or the conductor without the input: GitHub fills in its default.
+        way = yaml.safe_load(TEXT)[True]["workflow_dispatch"]["inputs"]["way"]
+        self.assertEqual((way["default"], way["options"]), ("auto", ["auto", "mac"]))
+        # Builds for testers and the App Store: his yes was for his own builds only.
+        self.assertFalse(linux("big"))
+
+    def test_the_way_through(self):
+        result, ran, outputs = self.play()
+        self.assertEqual((result, outputs["attempt"], outputs["mac"], outputs["archive_run"]), ("success", "2", "", "7"))
+        self.assertEqual(ran, ["actions/checkout", "Not uploaded by this run yet", "earlier", "secrets", "source", "download", "unpack", "tool",
+                               "keys", "sign", "Core tests of this app again right before the upload", "UI gate again right before the upload",
+                               "send", "upload", "Remove keys"])
+        self.assertEqual(self.run_after(result, outputs), ["apple", "tag"])
+        # A build that is not light has its core tests in this run: they are not asked for again, as on the Mac.
+        self.assertNotIn("Core tests of this app again right before the upload", self.play(light=False)[1])
+
+    def test_a_mac_takes_over(self):
+        """No archive, no secret, anything broken before the upload, or Apple refused it before the last step."""
+        for case in ({"found": "false"}, {"found": ""}, {"secrets": False}, {"sends": "mac=true"}, *({"red": (step,)} for step in self.HANDS_OVER)):
+            with self.subTest(case):
+                result, ran, outputs = self.play(**case)
+                self.assertEqual((result, outputs["attempt"], outputs["mac"]), ("success", "", "true"))
+                self.assertNotIn("upload", ran)
+                self.assertEqual("send" in ran, case.get("sends") == "mac=true")
+                self.assertEqual(self.run_after(result, outputs), ["release", "release-more"])
+
+    def test_red_is_no_upload_at_all(self):
+        """A gate that is red, an upload Apple refused or whose fate is not known: no Mac may send this number again."""
+        gates = ("Not uploaded by this run yet", "earlier", "Core tests of this app again right before the upload",
+                 "UI gate again right before the upload", "send")
+        for step in gates:
+            with self.subTest(step):
+                result, ran, outputs = self.play(red=(step,))
+                self.assertEqual((result, outputs["attempt"], outputs["mac"]), ("failure", "", ""))
+                self.assertNotIn("upload", ran)
+                self.assertEqual(ran[-1], "Remove keys")
+                self.assertEqual(self.run_after(result, outputs), [])
+        self.assertEqual(self.run_after("cancelled", {"attempt": "", "mac": ""}), [])
+        # The step after the upload has no question in it that could go wrong once the build is at Apple.
+        self.assertEqual(self.play(sends=None)[2]["mac"], "true")  # `send` green without a word: the next test holds that it never is
+        # Skipped although every gate is green (way "mac", big, the switch): the Mac way as before.
+        self.assertEqual(self.run_after("skipped", {}), ["release", "release-more"])
+
+    def test_green_without_a_word_does_not_exist(self):
+        """send() ends green only after it has written sent=true or mac=true: read from its own lines."""
+        with open(os.path.join(ROOT, ".github", "scripts", "linux_upload.py"), encoding="utf-8") as f:
+            send = f.read().split("def send(", 1)[1].split("\ndef ", 1)[0]
+        self.assertEqual(re.findall(r"give\((\w+)=\"true\"\)", send), ["mac", "sent"])
+        self.assertEqual(send.count("return\n"), 1)
+        self.assertRegex(send, r'give\(mac="true"\)\n        return\n')
+
+    def test_which_steps_may_fail_and_how_the_keys_are_held(self):
+        steps = self.steps()
+        self.assertEqual([step["id"] for _, step in steps if step.get("continue-on-error")], list(self.HANDS_OVER))
+        names = [name for name, _ in steps]
+        keys = next(i for i, (_, step) in enumerate(steps) if step.get("id") == "keys")
+        # Nothing foreign is fetched or unpacked once a key is on disk; the last step takes them away again.
+        for name, step in steps[keys:]:
+            self.assertNotIn("uses", step, name)
+            self.assertNotRegex(step["run"], r"curl|tar |download", name)
+        self.assertEqual((names[-1], steps[-1][1]["if"]), ("Remove keys", "always()"))
+        for name in ("keys", "tree", "Albumist.ipa"):
+            self.assertIn(f'"$RUNNER_TEMP/{name}"', steps[-1][1]["run"])
+        # Before the keys the secrets are only asked whether they are there. The signed app names his team: it is no artifact.
+        for name, step in steps[:keys]:
+            for found in re.findall(r"(?<!steps\.)secrets\.\w+\b(?! != '')", json.dumps(step)):
+                self.fail(f"{name}: {found}")
+        self.assertNotIn("upload-artifact", json.dumps(self.LINUX))
+        presence = next(step for _, step in steps if step.get("id") == "secrets")["env"]["PRESENT"]
+        used = set(re.findall(r"(?<!steps\.)secrets\.(\w+)", json.dumps(self.LINUX)))
+        self.assertEqual(set(re.findall(r"secrets\.(\w+) != ''", presence)), used)
+        self.assertEqual(used, {"ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_P8", "APPLE_TEAM_ID", "DISTRIBUTION_KEY"})
+        self.assertRegex(next(step for _, step in steps if step.get("id") == "keys")["run"], r"^umask 077\n")
+
+    def test_the_probe_s_tool_and_the_scripts_own_limits(self):
+        import archive_source
+        import linux_upload
+        probe = yaml.safe_load(read(os.path.join(ROOT, ".github", "workflows", "linux-upload.yml")))["jobs"]["probe"]["steps"]
+        theirs = next(step for step in probe if step.get("name") == "Signing tool")
+        steps = {step.get("id"): step for _, step in self.steps()}
+        self.assertEqual((steps["tool"]["env"], steps["tool"]["run"]), (theirs["env"], theirs["run"]))
+        # A script's own wait ends before GitHub stops its step without an answer.
+        self.assertGreater(steps["source"]["timeout-minutes"], archive_source.WAIT_MINUTES)
+        self.assertGreater(steps["send"]["timeout-minutes"], linux_upload.ARRIVE_MINUTES + 20)
+        apple = JOBS["apple"]
+        self.assertGreater(apple["timeout-minutes"], linux_upload.UPLOAD_MINUTES + linux_upload.BUILD_MINUTES + 25)
+        limits = [step["timeout-minutes"] for _, step in self.steps() if "timeout-minutes" in step]
+        self.assertGreaterEqual(self.LINUX["timeout-minutes"], sum(limits))
+        # What it signs is this run's number and main's commit.
+        self.assertIn('--build "$GITHUB_RUN_NUMBER" --commit "$GITHUB_SHA"', steps["sign"]["run"])
+        self.assertIn('--build "$GITHUB_RUN_NUMBER"', steps["send"]["run"])
+
+    def test_apples_answer_is_read_for_both_ways(self):
+        """Z579: Build 123 had a green upload and never became a build."""
+        job = JOBS["apple"]
+        self.assertEqual([step.get("name") for step in job["steps"][1:]], [
+            "App Store Connect key", "Upload taken by Apple", 'Set "Was testen" for this build', "Upload accepted by Apple", "Remove key"])
+        rules = [job_field(TEXT, name, "if")[4:-3].split(" && ", 1)[1] for name in ("apple", "tag")]
+        self.assertEqual(*rules)  # wherever a build is tagged, Apple is asked
+        reads = [step for step in job["steps"] if "linux_upload.py" in step.get("run", "")]
+        self.assertEqual([re.search(r"linux_upload\.py (\w+)", step["run"])[1] for step in reads], ["arrived", "accepted"])
+        for step in reads:
+            self.assertNotIn("continue-on-error", step)
+        # Only the gate big makes builds that may go to testers outside.
+        self.assertIn('internal=(--internal)\nif [ "$GATE" = big ]; then internal=(); fi\n', reads[1]["run"])
+        # It never signs: the key for that is not here.
+        self.assertNotIn("DISTRIBUTION_KEY", json.dumps(job))
+
+    def test_every_reader_knows_an_upload_from_linux(self):
+        job = {"name": upload_mac.LINUX, "conclusion": "success", "runner_id": 3, "labels": ["ubuntu-24.04"], "steps": [
+            {"name": upload_mac.UPLOAD_STEP, "conclusion": "success"}]}
+        handed = dict(job, steps=[{"name": upload_mac.UPLOAD_STEP, "conclusion": "skipped"}])
+        self.assertTrue(upload_mac.uploaded([job]))
+        self.assertFalse(upload_mac.uploaded([handed]))
+        self.assertFalse(upload_mac.uploaded([dict(job, name="Apple's answer to the build")]))
+        # Its Macs are not asked for: a request that is skipped is no wait.
+        self.assertEqual(mac_queue.queued_macs(upload_mac.needed([job]), release=True), [])
+        # A restart after a red there: its steps that only move files or keys are machinery, its gates have their own rule.
+        for name, _ in self.steps()[:-1]:
+            self.assertTrue(earlier_attempts.is_machinery("Run actions/checkout@v7" if name == "actions/checkout" else name), name)
 
 
 PROBE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "upload-mac", "probe.json")
@@ -413,7 +621,7 @@ class RestartTests(unittest.TestCase):
 
     def test_an_uploaded_build_is_not_uploaded_again(self):
         api = self.run_of("success")
-        self.assertEqual(tr.decide(api).reason, "a Mac of this run uploaded the build (A209)")
+        self.assertEqual(tr.decide(api).reason, "this run uploaded the build (A209)")
         self.assertEqual(self.sent(api), [])
 
     def test_a_green_job_that_uploaded_nothing_is_no_upload(self):

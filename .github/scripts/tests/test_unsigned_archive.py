@@ -5,10 +5,14 @@ import json
 import os
 import plistlib
 import re
+import shlex
+import shutil
+import subprocess
 import sys
 import tarfile
 import tempfile
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import unsigned_archive as hand  # noqa: E402
@@ -137,13 +141,21 @@ class HandOverTests(unittest.TestCase):
 
     def test_the_mac_builds_as_the_upload_does(self):
         # testflight.yml archives without a signature too and signs at the export; only team, commit and number are its own.
-        def command(name):
-            with open(os.path.join(ROOT, ".github", "workflows", name), encoding="utf-8") as f:
-                text = f.read()
-            lines = text.split("xcodebuild archive \\\n", 1)[1].split(" > ", 1)[0].split("\\\n")
-            return [line.strip() for line in lines if not re.search(r"DEVELOPMENT_TEAM|ALBUMIST_COMMIT|CURRENT_PROJECT_VERSION|-archivePath", line)]
-        self.assertEqual(command("mac-proof.yml"), command("testflight.yml"))
-        self.assertEqual(len(command("mac-proof.yml")), 7)
+        with open(os.path.join(ROOT, ".github", "workflows", "testflight.yml"), encoding="utf-8") as f:
+            text = f.read()
+        self.assertEqual(text.count("xcodebuild archive \\\n"), 1)
+        lines = "xcodebuild archive " + text.split("xcodebuild archive \\\n", 1)[1].split(" > ", 1)[0].replace("\\\n", " ")
+        theirs = shlex.split(lines)
+        at = theirs.index("-archivePath")
+        self.assertEqual(theirs.pop(at + 1), "$ARCHIVE")
+        theirs.pop(at)
+        own = {"DEVELOPMENT_TEAM", "ALBUMIST_COMMIT", "CURRENT_PROJECT_VERSION"}
+        self.assertEqual({word.split("=")[0] for word in theirs} & own, own)
+        self.assertEqual([word for word in theirs if word.split("=")[0] not in own], list(hand.ARCHIVE))
+        self.assertEqual(hand.PLACEHOLDERS, ("ALBUMIST_COMMIT=unsigned", "CURRENT_PROJECT_VERSION=1"))
+        # linux_upload.py asks for exactly that placeholder before it writes the real commit.
+        with open(os.path.join(ROOT, ".github", "scripts", "linux_upload.py"), encoding="utf-8") as f:
+            self.assertIn('before.get("AlbumistCommit") != "unsigned"', f.read())
 
     def test_a_refusal_is_red_on_the_command_line(self):
         self.pack()
@@ -153,6 +165,90 @@ class HandOverTests(unittest.TestCase):
         self.assertIn("::error title=Unsigned archive::", out.getvalue())
         with open(os.path.join(self.out, hand.LIST), encoding="utf-8") as f:
             self.assertEqual(len(json.load(f)["files"]), 4)
+
+
+class BuildTests(unittest.TestCase):
+    """`build` (A221 c): the archive on the Mac that has just tested the app, with a stand-in for every program it calls."""
+
+    # The last lines of a real archive (mac-proof.yml, run 51637894518, 24.12.2026) and of a red one (compiler error).
+    GREEN = "note: Building targets in dependency order\nwarning: x\n** ARCHIVE SUCCEEDED **\n"
+    RED = "/x/A.swift:1:1: error: cannot find 'y' in scope\nThe following build commands failed:\n** ARCHIVE FAILED **\n"
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root, self.ran = folder.name, []
+        self.enterContext(unittest.mock.patch.dict(os.environ, {"RUNNER_TEMP": self.root}))
+        self.out = os.path.join(self.root, "handover")
+
+    def program(self, archive=0, symbols=0, leaves=True):
+        def run(command, cwd=None, check=False, **_):
+            self.ran.append((command, cwd))
+            code, text = 0, ""
+            if command[0] == "xcodebuild":
+                code, text = archive, self.RED if archive else self.GREEN
+                if leaves:
+                    at = command[command.index("-archivePath") + 1]
+                    write(os.path.join(at, "Products", "Applications", "Albumist.app", "Albumist"), b"code", 0o755)
+                    write(os.path.join(at, "Info.plist"), plistlib.dumps({"ApplicationProperties": {}}))
+            elif command[:2] == ["xcrun", "symbols"]:
+                code = symbols
+                if not symbols:
+                    write(os.path.join(command[command.index("-symbolsPackageDir") + 1], "ABC.symbols"), b"names")
+            if check and code:
+                raise subprocess.CalledProcessError(code, command)
+            return subprocess.CompletedProcess(command, code, stdout=text)
+        return run
+
+    def build(self, tell=False, **kinds):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            try:
+                hand.build(self.out, COMMIT, tell, run=self.program(**kinds))
+                return "", out.getvalue()
+            except Exception as error:  # noqa: BLE001 - what main() reports
+                return f"{type(error).__name__}: {error}", out.getvalue()
+
+    def test_a_fresh_working_copy_of_the_tested_commit(self):
+        error, said = self.build()
+        self.assertEqual(error, "")
+        tree = os.path.join(self.root, "archive-tree")
+        self.assertEqual(self.ran[0], (["git", "worktree", "add", "--quiet", "--detach", tree, COMMIT], None))
+        self.assertEqual(self.ran[1], (["xcodegen", "generate", "--quiet"], os.path.join(tree, "App")))
+        command, cwd = self.ran[2]
+        self.assertEqual((command[:len(hand.ARCHIVE)], cwd), (list(hand.ARCHIVE), os.path.join(tree, "App")))
+        self.assertNotRegex(" ".join(command), "DEVELOPMENT_TEAM|allowProvisioningUpdates")
+        self.assertIn("** ARCHIVE SUCCEEDED **", said)
+        self.assertRegex(said, r"ARCHIVE_READY after \d+\.\d min")
+        # Linux takes it for exactly this commit.
+        with contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(sorted(hand.unpack(self.out, os.path.join(self.root, "t"), None, COMMIT)),
+                             ["Payload/Albumist.app/Albumist", "Symbols/ABC.symbols"])
+            with self.assertRaisesRegex(hand.Refused, "built from aaa"):
+                hand.unpack(self.out, os.path.join(self.root, "u"), None, "b" * 40)
+
+    def test_a_red_archive_leaves_nothing_to_upload(self):
+        error, said = self.build(archive=65)
+        self.assertEqual(error, "Refused: xcodebuild archive ended with 65")
+        self.assertIn("error: cannot find 'y' in scope", said)
+        self.assertFalse(os.path.exists(self.out))
+
+    def test_green_without_an_app_is_red(self):
+        self.assertTrue(self.build(leaves=False)[0])
+        self.assertFalse(os.path.exists(os.path.join(self.out, hand.LIST)))
+
+    def test_without_symbols_it_says_so_and_goes_on(self):
+        """Linux compares with the last build and then hands over to a Mac (linux_upload.py)."""
+        error, said = self.build(symbols=1)
+        self.assertEqual(error, "")
+        self.assertIn("xcrun symbols failed", said)
+
+    def test_only_the_proof_tells_what_is_in_it(self):
+        self.build()
+        self.assertFalse([command for command, _ in self.ran if "dwarfdump" in command])
+        self.ran.clear()
+        shutil.rmtree(self.out)
+        self.build(tell=True)
+        self.assertTrue([command for command, _ in self.ran if "dwarfdump" in command])
 
 
 if __name__ == "__main__":

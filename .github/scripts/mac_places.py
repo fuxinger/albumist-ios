@@ -85,7 +85,7 @@ def taken(get, need: int = 1, me: int | None = None) -> str:
             waits = mac_queue.queued_macs(upload_mac.needed(jobs), release)
             if waits:
                 return f"{mac_queue.workflow(run)} run {run['id']}: {waits[0]['name']} waits for a Mac"
-        if release and not any(map(upload_mac.has_mac, jobs)):
+        if release and not any(map(upload_mac.has_mac, jobs)) and not upload_mac.uploaded(jobs):
             kept = 1
     if under + kept + need > MACS:
         return f"{under} of {MACS} Macs under way{', one kept for the upload of a build' if kept else ''}"

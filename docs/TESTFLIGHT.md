@@ -1152,6 +1152,8 @@ ihr Abstand ist darum verlässlicher als die einzelne Zahl. Kein Ablauf nutzt da
 
 ### Zweite Anfrage für das Hochladen (A209, Fuchs 24.12.2026, 00:41: „wir müssen den Github mac Runner Algorithmus knacken“)
 
+Seit dem 28.12.2026 ist das die Reserve: Meist signiert und lädt Linux hoch, und niemand fragt einen Mac an („Ein Mac reicht“, unten).
+
 Der Hochlade-Job (`release`) wartete an 18 Builds seit 16.12.2026 im Mittel 11 Minuten auf seinen Mac, bis zu 72. Seitdem fragt der TestFlight-Lauf
 2,5 Minuten nach der ersten Anfrage ein zweites Mal (`release-more`, `upload_mac.py`; `release-again`), wenn die erste noch keinen Mac hat. GitHub sieht so
 alle 2,5 statt alle 5 Minuten nach; gerechnet mit 19 % je Blick sind das nach 15 Minuten 72 statt 47 % (etwas zu günstig, die Blicke hängen zusammen).
@@ -1887,6 +1889,44 @@ signiert und hochgeladen hat? `testflight.yml` ist davon unberührt. Alles start
   Vergleich nach, sobald Apple den Build fertig hat. Ist er nicht nur für interne Tester, wird `check` rot, und der Build muss auf
   Fuchs' Wort in App Store Connect ablaufen.
 
+## Ein Mac reicht: Linux signiert und lädt hoch (A221 c, E30-170, Fuchs 28.12.2026: „Ja mach vorziehen sofort schnell fetig“)
+
+**Warum**: Bisher brauchte ein Build zwei Macs nacheinander, einen für den vollen Lauf und einen für Archiv und Hochladen. Vom Start des vollen Laufs
+bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt rund 60. Nachgemessen wird am ersten echten Build.
+
+**Wie**:
+
+1. **Archiv** (`ui.yml`, letzte Schritte von `mac-1` und `mac-2`; `mac_keep.py archive`): Der Mac, der im vollen Lauf eines Pull Requests nichts mehr zu
+   testen hat, baut aus einer frischen Arbeitskopie das Archiv, ohne Signatur und ohne Team (`unsigned_archive.py build`, dieselben Schalter wie der
+   Mac-Weg). Es liegt 7 Tage als Artefakt `unsigned-app-<Fingerabdruck der App>` bereit. Das Urteil wartet nicht darauf, und ein Fehler dabei färbt
+   nichts rot. Gibt es für diese App schon eins, baut niemand ein zweites.
+2. **Suchen** (`testflight.yml`, Job `release-linux`; `archive_source.py`): Es zählt nur ein Archiv mit genau dem Fingerabdruck der App in `main`, für den
+   das UI-Tor eben grüne Gruppen verlangt hat, aus einem Lauf von `ui.yml` für einen Pull Request dieses Repositorys, und nur, wenn Git bestätigt, dass
+   der getestete Commit genau diese App enthält. Baut ein Mac es noch, wartet der Job höchstens 30 Minuten.
+3. **Signieren und hochladen** (`linux_upload.py sign`, `send`): Nummer des Laufs, Commit von `main` und „nur für interne Tester“ kommen hinein, dann
+   unsere Signatur, ein eigener Leser prüft sie nach und vergleicht mit dem letzten Build, den Apple angenommen hat. Direkt vor dem Hochladen laufen
+   dieselben zwei Tore noch einmal wie auf dem Mac.
+4. **Apples Antwort** (Job `apple`, für beide Wege; `arrived`, `accepted`): Ein grünes Hochladen ist noch kein Build (Build 123, Z579). Der Job wartet, bis
+   Apple die Datei gelesen hat, setzt „Was testen“ und ist rot mit Apples Grund, wenn Apple ablehnt. „Der Build ist da“ heißt: dieser Job ist grün.
+
+| Ausgang von `release-linux` | Was folgt |
+|---|---|
+| hochgeladen | Markierung und Apples Antwort; kein Mac wird angefragt |
+| kein Archiv, ein Geheimnis fehlt, etwas geht vor dem Hochladen schief, oder Apple nimmt die Datei nicht an und hat sicher nichts davon | grün mit gelber Warnung, ein Mac baut und lädt hoch wie bisher (`release`, `release-more`, `release-again`) |
+| ein Tor ist rot, Apple hat den Build abgelehnt, oder es ist offen, ob Apple ihn hat | rot, kein Upload, auch nicht über den Mac: Dieselbe Nummer geht nie zweimal hoch |
+
+- **Immer über den Mac:** das Tor `big` (Builds für Tester und den App Store), denn Fuchs' Ja galt seinen eigenen Builds.
+- **Schalter:** `way: mac` beim Start eines einzelnen Laufs; für alles die Repository-Variable `LINUX_UPLOAD` mit dem Wert `off` (setzt nur Fuchs). Dann
+  baut auch kein Mac mehr ein Archiv vorab.
+- **Neues Xcode, neues iOS oder ein neues Recht der App:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste
+  geht wieder über Linux.
+- **Nach einem Rot:** „Re-run failed jobs“ nur, wenn Apple die Nummer sicher nicht hat; `linux-upload.yml` mit `check` zeigt es. Hat Apple den Build
+  abgelehnt, hilft nur ein neuer Lauf mit behobener Ursache.
+- **Pull Requests aus fremden Konten, Doku-PRs und Dependabot:** Sie gehen im vollen Lauf den alten Weg oder brauchen keinen Mac, also entsteht kein Archiv;
+  ein Build danach geht über den Mac.
+- **Geprüft** von `test_archive_source.py`, `test_mac_keep.py` (`ArchiveTests`, `SettledTests`), `test_unsigned_archive.py`, `test_linux_upload.py`
+  (`BuildTests`) und `test_upload_mac.py` (`LinuxWayTests`: jeder Ausgang jedes Schritts und welche Jobs danach laufen).
+
 ## Zwei Tore: täglicher Build und Build für Tester (Entscheidung Fuchs 18.11.2026, Nr. 10)
 
 Seit 23.12.2026 gilt für alles, was nur Fuchs bekommt, das noch kleinere Tor im Abschnitt „Kleines Tor, solange nur Fuchs testet“ (A184).
@@ -2025,7 +2065,10 @@ am ersten echten Lauf.
   abgebrochenes, in dem schon ein Test gescheitert war; jeder Mac legt seines unter eigenem Namen ab (`…-attempt-<n>-by-<job>`). Ging der Mac
   mitten im Test verloren, zählt, was in seinem Log steht; fehlt es, rot, bis Fuchs die Nummer des Mac-Jobs in
   `.github/ui-evidence-unreadable.json` freigibt (A51). Ohne Ergebnis gibt es keinen Job, und das Urteil ist rot („missing“).
-- **Zwei Läufe mit demselben Stand zugleich**: Der Job einer Gruppe erscheint erst, wenn alle Macs seines Laufs fertig sind. Hat dort ein Mac
+- **Danach das Archiv** (A221 c): Wer nichts mehr zu testen hat, baut das Archiv für den Build („Ein Mac reicht“). Darum wartet der Job
+  `mac-results` selbst auf die Ergebnisse der Gruppen (`mac_keep.py settled`, alle 30 Sekunden) und nicht auf das Ende der Macs. Fehlt am Ende ein
+  Ergebnis, ist er rot, und „Re-run failed jobs“ holt nur diese Gruppe nach.
+- **Zwei Läufe mit demselben Stand zugleich**: Der Job einer Gruppe erscheint erst, wenn jede Gruppe seines Laufs ein Ergebnis hat. Hat dort ein Mac
   eine Gruppe nicht grün beendet, ist das Urteil eines anderen Laufs so lange rot („UI red not settled“); danach dort „Re-run failed jobs“.
 - **Der überzählige Mac hält nichts auf**: Seine Anfragen enden nach höchstens 22 Minuten, früher ist ein Lauf ohnehin nicht fertig. Findet er
   nichts mehr zu tun, endet er sofort. Ein grünes Urteil startet nichts neu (`requeue_no_runner.py`), und der nächste volle Lauf wartet nur auf den

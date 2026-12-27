@@ -175,8 +175,10 @@ class UploadApprovalTests(unittest.TestCase):
         # No other job of any workflow names this environment: no second door to its secrets
         # (pages.yml has its own, github-pages). release-again is the upload job on a second Mac, the same steps behind
         # the same gates (A209; test_upload_mac.py). probe is the one probe Fuchs allowed on 24.12.2026 (A221 b, E30-156):
-        # by hand, on main, for internal testers only (test_linux_upload.py).
-        doors = (("testflight.yml", "release"), ("testflight.yml", "release-again"), ("linux-upload.yml", "probe"))
+        # by hand, on main, for internal testers only (test_linux_upload.py). release-linux is the upload job without a Mac, behind the
+        # same gates, and apple asks Apple what became of the build (A221 c, E30-170; test_upload_mac.py).
+        doors = (("testflight.yml", "release"), ("testflight.yml", "release-again"), ("testflight.yml", "release-linux"),
+                 ("testflight.yml", "apple"), ("linux-upload.yml", "probe"))
         for path in WORKFLOWS:
             for job, block in job_blocks(read(path)).items():
                 if (os.path.basename(path), job) not in doors:
@@ -200,9 +202,13 @@ class UploadApprovalTests(unittest.TestCase):
             users += [(name, job, sorted(set(APPLE_SECRET.findall(block)))) for job, block in blocks.items()
                       if APPLE_SECRET.search(block)]
         self.assertEqual(sorted(users), [("linux-upload.yml", "probe", sorted(APPLE_SECRETS)),
-                                         ("testflight.yml", "release", sorted(APPLE_SECRETS))])
-        # The key that signs without Xcode (A221 b) is named by the probe alone.
-        self.assertEqual([os.path.basename(path) for path in WORKFLOWS if "secrets.DISTRIBUTION_KEY" in read(path)], ["linux-upload.yml"])
+                                         ("testflight.yml", "apple", sorted(APPLE_SECRETS)),
+                                         ("testflight.yml", "release", sorted(APPLE_SECRETS)),
+                                         ("testflight.yml", "release-linux", sorted(APPLE_SECRETS))])
+        # The key that signs without Xcode (A221 b) is named by the probe and by the upload from Linux alone.
+        self.assertEqual([(os.path.basename(path), job) for path in WORKFLOWS for job, block in job_blocks(read(path)).items()
+                          if "secrets.DISTRIBUTION_KEY" in block],
+                         [("linux-upload.yml", "setup"), ("linux-upload.yml", "probe"), ("testflight.yml", "release-linux")])
         # YAML aliases bring steps into a job that its text does not show: the jobs as GitHub reads them. release-again runs
         # the upload job's own steps (A209).
         if yaml is not None:
@@ -210,7 +216,8 @@ class UploadApprovalTests(unittest.TestCase):
                 for job, spec in yaml.safe_load(read(path))["jobs"].items():
                     if APPLE_SECRET.search(json.dumps(spec)):
                         self.assertIn((os.path.basename(path), job), [
-                            ("testflight.yml", "release"), ("testflight.yml", "release-again"), ("linux-upload.yml", "probe")])
+                            ("testflight.yml", "release"), ("testflight.yml", "release-again"), ("testflight.yml", "release-linux"),
+                            ("testflight.yml", "apple"), ("linux-upload.yml", "probe")])
         # The jobs before the upload need none: the first one checks the environment instead.
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         self.assertIn("run: python3 .github/scripts/upload_approval.py check", job_blocks(text)["check"])
@@ -245,7 +252,8 @@ class UploadApprovalTests(unittest.TestCase):
         # upload job alone stops at its start, before the archive (upload_approval.py
         # not-uploaded; the tag build-<run number> exists).
         step = "\n      - name: Not uploaded by this run yet\n"
-        for job, before in (("check", "- name: Choose the gate"), ("release", "- name: Earlier attempts of this run")):
+        for job, before in (("check", "- name: Choose the gate"), ("release", "- name: Earlier attempts of this run"),
+                            ("release-linux", "- name: Earlier attempts of this run")):
             with self.subTest(job=job):
                 block = job_blocks(text)[job]
                 self.assertIn(step, "\n" + block)
@@ -255,9 +263,9 @@ class UploadApprovalTests(unittest.TestCase):
                 self.assertLess(block.index(step.strip("\n")), block.index(before))
         import earlier_attempts
         self.assertIn("Not uploaded by this run yet", earlier_attempts.MACHINERY_STEPS)
-        # "Was testen" is set in the upload job now: no other job sets it with the key.
+        # "Was testen" is set in the job that asks for Apple's answer (A221 c), whoever uploaded: no other job sets it with the key.
         self.assertEqual([job for job, block in job_blocks(text).items() if "testflight_notes.py upload" in block],
-                         ["release"])
+                         ["apple"])
 
 
 class FreshSimulatorTests(unittest.TestCase):
@@ -323,7 +331,7 @@ class TestFlightWiringTests(unittest.TestCase):
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         self.assertIn("python3 .github/scripts/ui_evidence.py gate", text)
         release = text.split("\n  release:\n", 1)[1].split("\n  tag:\n", 1)[0]
-        self.assertIn("needs: [check, tests, ui, ui-fast, stress, release-smoke, ui-gate, tsan]", release)
+        self.assertIn("needs: [check, tests, ui, ui-fast, stress, release-smoke, ui-gate, tsan, release-linux]", release)
         self.assertIn("needs.ui-gate.result == 'success'", release)
 
     def test_upload_needs_the_thread_sanitizer(self):
@@ -431,7 +439,8 @@ class TestFlightWiringTests(unittest.TestCase):
             for gate in ("big", "small", "fast"):
                 for broken, outcome in [(None, "")] + [(j, o) for j in jobs for o in ("failure", "cancelled", "skipped")]:
                     with self.subTest(job=job, gate=gate, red=broken, outcome=outcome):
-                        needs = {"check": {"outputs": {"ready": "true", "gate": gate}}}
+                        # The Mac way; the Linux way has the same gates (test_upload_mac.py).
+                        needs = {"check": {"outputs": {"ready": "true", "gate": gate}}, "release-linux": {"result": "skipped"}}
                         for j in jobs:
                             needs[j] = {"result": outcome if j == broken else "success"}
                         # The jobs a gate does not have are skipped.
@@ -3148,7 +3157,7 @@ class Build53GateTests(unittest.TestCase):
                  "tsan": "Thread Sanitizer", "release-smoke": "Release build smoke test (UI)"}
         needs = {job: {"result": self.result(name)} for job, name in names.items()}
         needs["check"] = {"outputs": {"ready": "true", "gate": "small"}}
-        needs["ui-gate"] = {"result": "success"}
+        needs["ui-gate"], needs["release-linux"] = {"result": "success"}, {"result": "skipped"}
         for job, result in override.items():
             needs[job.replace("_", "-")] = {"result": result}
         return needs
@@ -3158,7 +3167,7 @@ class Build53GateTests(unittest.TestCase):
         return bool(gh_expr(rule[4:-3].replace("!cancelled()", "true"), {"needs": needs}))
 
     def test_the_real_results_of_build_53(self):
-        self.assertEqual({job: n["result"] for job, n in self.needs().items() if job not in ("check", "ui-gate")},
+        self.assertEqual({job: n["result"] for job, n in self.needs().items() if job not in ("check", "ui-gate", "release-linux")},
                          {"tests": "success", "ui": "failure", "ui-fast": "skipped", "stress": "success",
                           "tsan": "success", "release-smoke": "success"})
         # The gate runs (it was skipped) and judges flow-full's red; the upload follows the gate.
@@ -3199,8 +3208,8 @@ class Build53GateTests(unittest.TestCase):
                         self.assertEqual(uploads(changed, gate), (conclusion, "skipped", False))
         # No other job of testflight.yml that uploads or tags runs without that green.
         blocks = job_blocks(self.text)
-        self.assertEqual([job for job, block in blocks.items() if "altool" in block or "testflight_notes.py upload" in block],
-                         ["release"])
+        self.assertEqual([job for job, block in blocks.items() if "altool" in block or "exportArchive" in block
+                          or "linux_upload.py send" in block], ["release-linux", "release"])
 
     def test_a_testflight_run_skips_none_of_its_tests(self):
         """Second check of E30-121 (23.12.2026, medium 1): a skipped job is the one state the upload does not see, the
@@ -3255,7 +3264,7 @@ class Build53GateTests(unittest.TestCase):
     def gate_command(self, **env):
         """The gate step's own shell lines, run with `env`; python3 is a stand-in that prints its arguments."""
         import textwrap
-        step = self.text.split("      - name: UI groups green for this app and test code\n", 1)[1].split("\n  release:", 1)[0]
+        step = re.split(r"\n  [A-Za-z0-9_-]+:\n", self.text.split("      - name: UI groups green for this app and test code\n", 1)[1], maxsplit=1)[0]
         lines = textwrap.dedent(step.split("        run: |\n", 1)[1])
         out = subprocess.run(["bash", "-eo", "pipefail", "-c", "python3() { printf '%s|' \"$@\"; echo; }\n" + lines],
                              env=dict({"GATE": "", "GATE_GROUPS": "", "LIGHT": "", "UI_RESULT": "", "UI_FAST_RESULT": "",
@@ -3342,6 +3351,7 @@ class UploadGateAgainTests(unittest.TestCase):
         gate = {n: r for n, _, r in job_steps(self.text, "ui-gate")}[self.GATE]
         again = {n: r for n, _, r in job_steps(self.text, "release")}[self.AGAIN]
         self.assertEqual(again, gate)
+        self.assertEqual({n: r for n, _, r in job_steps(self.text, "release-linux")}[self.AGAIN], gate)  # A221 c
         self.assertIn("ui_evidence.py gate", again)
         for env in ({"GATE": "small", "GATE_GROUPS": "flow-full contrast", "UI_RESULT": "failure"},
                     {"GATE": "small", "GATE_GROUPS": "flow-full contrast", "UI_RESULT": "success"},
@@ -3356,8 +3366,10 @@ class UploadGateAgainTests(unittest.TestCase):
         if yaml is not None:
             jobs = yaml.safe_load(self.text)["jobs"]
             env_of = {job: next(s for s in jobs[job]["steps"] if s.get("name") == name)["env"]
-                      for job, name in (("ui-gate", self.GATE), ("release", self.AGAIN))}
+                      for job, name in (("ui-gate", self.GATE), ("release", self.AGAIN), ("release-linux", self.AGAIN))}
             self.assertEqual(env_of["release"], env_of["ui-gate"])
+            self.assertEqual(env_of["release-linux"], env_of["ui-gate"])
+            self.assertEqual(jobs["release-linux"]["permissions"], jobs["ui-gate"]["permissions"])
             self.assertEqual(sorted(env_of["release"]), ["GATE", "GATE_GROUPS", "GH_TOKEN", "LIGHT", "OWNER_ACCEPTS",
                                                           "UI_FAST_RESULT", "UI_RESULT"])
             # The upload job reads what the gate reads, and nothing more is written.

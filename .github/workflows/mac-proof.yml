@@ -3,7 +3,7 @@ name: Mac proof
 # the same proof has replaced it (requeue_no_runner.py, rule 4; E30-113).
 run-name: >-
   Mac proof ${{ inputs.mode || 'unit' }} ${{ inputs.only_testing }} stall=${{ inputs.stall_proof }} times=${{ inputs.iterations }}
-  ${{ inputs.role }} ${{ inputs.lane }}
+  ${{ inputs.role }} ${{ inputs.lane }} ${{ inputs.commit }}
 
 # The Mac proof of a new test approach (rule of 30.11.2026, CLAUDE.md "Prüfen nach Risiko",
 # BEFUNDE Z21): before a new kind of test or test machinery is built out, one screen or one case
@@ -37,10 +37,12 @@ on:
           one pass (Class/test, space-separated). film: as unit, in German, the screen recorded (encrypted attachment, 5 days).
           filmbox: only the trip film in a small app of its own (film_box.py), the whole film recorded once.
           keychain: whether an app's keychain items outlive the app on this iOS (keychain_proof.py, A173).
-          archive: the Release archive of `commit` without a signature and without a team, handed out for Linux (A221 b)
+          archive: the Release archive of `commit` without a signature and without a team, handed out for Linux (A221 b).
+          test-archive: the test class of only_testing on a simulator first, then that archive on the same Mac, as a Mac of the full
+          run does it (A221 c)
         default: unit
       commit:
-        description: "mode archive: the app's commit (40 characters), one that is on main"
+        description: "modes archive and test-archive: the app's commit (40 characters), one that is on main"
         default: ''
       products_run:
         description: "mode ui: the UI run whose build products (artifact ui-products, kept 3 days) are tested"
@@ -82,7 +84,7 @@ concurrency:
   # A new dispatch of the same proof replaces the old one; another proof of the same branch runs beside it
   # (9.12.2026: the stall proof cancelled the ten-times proof of #114, run 48411914604), and so do the film's recordings
   # on another simulator or in the other lane (two recordings at once, film review 4.12.2026).
-  group: mac-proof-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.only_testing }}-${{ inputs.stall_proof }}-${{ inputs.iterations }}-${{ inputs.role }}-${{ inputs.lane }}
+  group: mac-proof-${{ github.ref }}-${{ inputs.mode }}-${{ inputs.only_testing }}-${{ inputs.stall_proof }}-${{ inputs.iterations }}-${{ inputs.role }}-${{ inputs.lane }}-${{ inputs.commit }}
   cancel-in-progress: true
 
 env:
@@ -119,7 +121,7 @@ jobs:
   proof:
     name: Mac proof (one test class)
     needs: places
-    if: ${{ !cancelled() && (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' && inputs.mode != 'archive' }}
+    if: ${{ !cancelled() && (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' && inputs.mode != 'archive' && inputs.mode != 'test-archive' }}
     runs-on: xcode-27
     # The app build of CI's iOS job took 6-12 min; the test itself seconds. Mode film records films and compresses the
     # recording: six films took 32 min to record and 31 min to compress on 3.12.2026 (run 47211920293) and over 43 min
@@ -620,11 +622,12 @@ jobs:
     # A221 b (E30-156, 24.12.2026): can a Mac build the archive without a signature and without the team, and Linux sign and
     # upload it later? This job answers the Mac's half: minutes, size and SHA-256 of every file, and Apple's symbol files, which
     # only `xcrun symbols` writes. Build number and commit stay placeholders; Linux writes them. No secret, no signature, no gate.
+    # Mode test-archive (A221 c, E30-170): the same on a Mac that built and tested before, as ui.yml's Macs do it.
     name: Mac proof (archive without a signature)
     needs: places
-    if: ${{ !cancelled() && inputs.mode == 'archive' }}
+    if: ${{ !cancelled() && (inputs.mode == 'archive' || inputs.mode == 'test-archive') }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       COMMIT: ${{ inputs.commit }}
     steps:
@@ -634,67 +637,43 @@ jobs:
       - name: The app's commit
         run: |
           echo "START=$(date +%s)" >> "$GITHUB_ENV"
-          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::mode archive needs commit, 40 characters"; exit 1; }
+          [[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::modes archive and test-archive need commit, 40 characters"; exit 1; }
           git fetch --quiet --depth 1 origin "$COMMIT"
-          git worktree add --quiet --detach ../app-tree "$COMMIT"
-          echo "ARCHIVE_COMMIT $(git -C ../app-tree rev-parse HEAD)"
+          git diff --quiet HEAD "$COMMIT" -- .github/toolchain.json || { echo "::error::that commit pins another Xcode"; exit 1; }
+          echo "ARCHIVE_COMMIT $COMMIT"
       - name: Select pinned Xcode
-        run: python3 ../app-tree/.github/scripts/toolchain.py xcode
+        run: python3 .github/scripts/toolchain.py xcode --runtime
       - name: Install XcodeGen
-        run: python3 ../app-tree/.github/scripts/toolchain.py xcodegen
-      - name: Generate Xcode project
-        run: cd ../app-tree/App && xcodegen generate
-      - name: Archive (unsigned, no team)
-        # testflight.yml's own command without DEVELOPMENT_TEAM, with placeholders for the number and the commit.
+        run: python3 .github/scripts/toolchain.py xcodegen
+      - name: One test class on a simulator first
+        if: ${{ inputs.mode == 'test-archive' }}
+        timeout-minutes: 25
         run: |
-          cd ../app-tree/App
           begun=$(date +%s)
+          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role "$ROLE")
+          cd App
+          xcodegen generate --quiet
           set +e
-          xcodebuild archive \
+          xcodebuild test \
             -project Albumist.xcodeproj \
             -scheme Albumist \
-            -configuration Release \
-            -destination 'generic/platform=iOS' \
-            -archivePath "$RUNNER_TEMP/Albumist.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO \
-            CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY="" \
-            ALBUMIST_COMMIT=unsigned \
-            CURRENT_PROJECT_VERSION=1 > "$RUNNER_TEMP/archive-log.txt" 2>&1
+            -destination "id=$UDID" \
+            -derivedDataPath ../build/dd \
+            -only-testing:"$ONLY_TESTING" \
+            COMPILER_INDEX_STORE_ENABLE=NO \
+            CODE_SIGNING_ALLOWED=NO > ../test-log.txt 2>&1
           status=$?
-          grep -E "error:|\*\* ARCHIVE" "$RUNNER_TEMP/archive-log.txt" | head -40
-          echo "ARCHIVE_SECONDS $(( $(date +%s) - begun ))"
+          grep -E "error:|✘|Test run with|\*\* TEST" ../test-log.txt | grep -v "/SourcePackages/" | head -40
+          echo "ARCHIVE_TESTS_FIRST $(( $(date +%s) - begun )) s"
+          df -k "$RUNNER_TEMP" | tail -1 | sed 's/^/ARCHIVE_DISK /'
           exit $status
-      - name: Symbols and what is in the archive
+      - name: Archive (unsigned, no team)
+        # The step of ui.yml's Macs (unsigned_archive.py build).
         run: |
-          cd "$RUNNER_TEMP/Albumist.xcarchive"
-          APP=Products/Applications/Albumist.app
-          mkdir -p "$RUNNER_TEMP/Symbols"
-          # As Xcode's export does with uploadSymbols: one <UUID>.symbols per architecture, for the folder Symbols of the ipa.
-          xcrun symbols -noTextInSOD -noDaemon -arch all -symbolsPackageDir "$RUNNER_TEMP/Symbols" "$APP/Albumist" dSYMs/*.dSYM \
-            > "$RUNNER_TEMP/symbols-log.txt" 2>&1 || { tail -5 "$RUNNER_TEMP/symbols-log.txt"; echo "::warning::symbols failed"; }
-          ls -l "$RUNNER_TEMP/Symbols" | sed 's/^/ARCHIVE_SYMBOLS /'
-          xcrun dwarfdump --uuid "$APP/Albumist" dSYMs/*.dSYM | sed 's/^/ARCHIVE_UUID /'
-          du -sk . "$APP" dSYMs | sed 's/^/ARCHIVE_KB /'
-          find "$APP" \( -name '*.bundle' -o -name '*.framework' -o -name '*.appex' -o -name '*.dylib' -o -name _CodeSignature \) | sed 's/^/ARCHIVE_NESTED /'
-          codesign -dv "$APP/Albumist" 2>&1 | sed 's/^/ARCHIVE_SIGNATURE /' || true
-          plutil -convert xml1 -o - "$APP/Info.plist" | sed 's/^/ARCHIVE_APP_PLIST /'
-          plutil -convert xml1 -o - Info.plist | sed 's/^/ARCHIVE_PLIST /'
-      - name: Signing tool for Linux
-        # Which file its author publishes for the version Linux would sign with, by its SHA-256. Seconds; never stops the proof.
-        continue-on-error: true
-        run: |
-          url='https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F0.29.0'
-          name=apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz
-          curl -fsSL --retry 3 -o "$RUNNER_TEMP/$name" "$url/$name"
-          shasum -a 256 "$RUNNER_TEMP/$name" | cut -c1-64 | sed 's/^/SIGNER_SHA256 /'
-          curl -fsSL --retry 3 "$url/$name.sha256" | sed 's/^/SIGNER_PUBLISHED /'
-      - name: Hand over to Linux
-        run: |
-          begun=$(date +%s)
-          python3 .github/scripts/unsigned_archive.py pack "$RUNNER_TEMP/Albumist.xcarchive" "$RUNNER_TEMP/handover" \
-            --commit "$(git -C ../app-tree rev-parse HEAD)" --symbols "$RUNNER_TEMP/Symbols"
-          echo "ARCHIVE_PACK_SECONDS $(( $(date +%s) - begun )), job so far $(( ($(date +%s) - START) / 60 )) min"
+          xcrun simctl shutdown all || true
+          python3 .github/scripts/unsigned_archive.py build "$RUNNER_TEMP/handover" --commit "$COMMIT" --facts
+          echo "ARCHIVE_JOB so far $(( ($(date +%s) - START) / 60 )) min"
+          df -k "$RUNNER_TEMP" | tail -1 | sed 's/^/ARCHIVE_DISK /'
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: unsigned-app

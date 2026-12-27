@@ -156,12 +156,15 @@ GITHUB_EXIT = re.compile(r"Process completed with exit code \d+\.")  # GitHub's 
 # the restart of the build; in TestFlight under the names of the two calls of ui.yml.
 BUILD_STARTED = "UI build has a Mac"
 VERDICT = "UI verdict (full)"
+MAC_RESULTS = "UI results of the Macs"
 WATCHED = {
     ".github/workflows/ui.yml": Watched("UI flow", (VERDICT, "UI verdict (quick)", "UI verdict (smoke)",
                                                     "UI verdict (night)", "UI summary (retries and flaky tests)",
                                                     BUILD_STARTED,
                                                     # Z28: it only reads the run's jobs and hands on plan entries.
-                                                    ui_replace.WATCH_JOB)),
+                                                    ui_replace.WATCH_JOB,
+                                                    # A221 c: red when a group has no result; it only reads what the Macs left.
+                                                    MAC_RESULTS)),
     ".github/workflows/ci.yml": Watched("CI", ()),
     ".github/workflows/testflight.yml": Watched("TestFlight", ("Repeats and flaky tests (UI flow and stress pass)",
                                                                TESTFLIGHT_UI_GATE, UPLOAD_MISSING, f"UI flow / {BUILD_STARTED}",
@@ -399,7 +402,7 @@ def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = ""
     begin = None
     if upload_mac.uploaded([job for listed in [jobs, *(job_list(answer) or [] for _, answer in earlier)] for job in listed]):  # A209
         if TESTFLIGHT_TAG not in lost:
-            return no("a Mac of this run uploaded the build (A209)")
+            return no("this run uploaded the build (A209)")
         lost = (TESTFLIGHT_TAG,)
         begin = next(job["id"] for job in jobs if job.get("name") == TESTFLIGHT_TAG)
     elif set(lost) <= set(upload_mac.JOBS):

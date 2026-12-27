@@ -35,7 +35,8 @@ schritte() { # schritte UDID < steps
   cat "$OUT/schritte-log.txt"
   cp "$OUT/schritte-log.txt" "$OUT/schritte-log-$(date +%s).txt"
 }
-bilder() { rm -rf "$P/Fotos"; cp -R "$W/Fotos" "$P/Fotos"; python3 - "$W/Fotos/probe.json" "$P/probe.json" "$@" <<'PY'
+# bilder siena            one photo per size, as `fest` says       bilder morgen,siena,… 6    a day, six seconds each   (WELCHE=-se: the small iPhone)
+bilder() { rm -rf "$P/Fotos"; cp -R "$W/Fotos" "$P/Fotos"; python3 - "$W/Fotos/probe${WELCHE:-}.json" "$P/probe.json" "$@" <<'PY'
 import json, sys
 probe = json.load(open(sys.argv[1]))
 if len(sys.argv) > 3: probe["folge"] = sys.argv[3].split(",")

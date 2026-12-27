@@ -109,6 +109,9 @@ extension AppModel {
         // The new album's name as the user sees it now, before the plan reads the albums in Photos again.
         let said = ProposalOutcome(proposal: proposal, decision: pick, userTitle: userTitles[proposal.id], match: match(for: proposal),
                                    inventory: inventory, overrides: userOverrides).newAlbumName
+        // And the new folders its card named beside it.
+        let folders = ProposalOutcome.newFolders(of: proposal, decision: pick, inventory: inventory, rootFolderTitle: settings.rootFolderTitle,
+                                                 knownFolders: knownFolders)
         state.creating = proposal.id
         state.setAside.begin(proposal, setAside: setAside)
         var created = false
@@ -132,7 +135,7 @@ extension AppModel {
         // The free albums are decided on both counts and the purchase read, as before a plan's
         // run (audit 9.12.2026, N-01, KAUF-02).
         await Purchases.shared.ready()
-        if let held = quickCreateHold(made, for: proposal, said: said) { return held }
+        if let held = quickCreateHold(made, for: proposal, said: said, folders: folders) { return held }
         // A preview open on another tab keeps its own plan (`PlanReviewView`).
         await execute(made)
         let outcome = await finishQuickCreate(made, proposal: proposal, setAside: setAside)
@@ -141,9 +144,10 @@ extension AppModel {
     }
 
     /// What keeps the plan made from a card from running now, after it is shown or said: its
-    /// page, a message or the purchase sheet. Nil when it runs. `said`: the new album's name on the card.
-    private func quickCreateHold(_ made: ChangePlan, for proposal: AlbumProposal, said: String?) -> QuickCreateOutcome? {
-        guard QuickCreate.mayRunWithoutPreview(made, said: said) else {
+    /// page, a message or the purchase sheet. Nil when it runs. `said`: the new album's name on the card, `folders` the new
+    /// folders it named.
+    private func quickCreateHold(_ made: ChangePlan, for proposal: AlbumProposal, said: String?, folders: [String]) -> QuickCreateOutcome? {
+        guard QuickCreate.mayRunWithoutPreview(made, said: said, folders: folders) else {
             route = .suggestion(proposal.id)
             return .needsLook
         }
@@ -316,7 +320,9 @@ extension AppModel {
         // The banner it replaces can no longer be taken back: that card follows its decision.
         state.setAside.bannerShown(for: banner.proposalID)
         #if canImport(UIKit)
-        UIAccessibility.post(notification: .announcement, argument: String(localized: "„\(banner.title)“ angelegt"))
+        let made = String(localized: "„\(banner.title)“ angelegt")
+        UIAccessibility.post(notification: .announcement,
+                             argument: banner.newFolders.isEmpty ? made : "\(made). \(proposalWords.withNew(banner.newFolders))")
         #endif
     }
 

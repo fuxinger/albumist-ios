@@ -13,8 +13,10 @@ struct QuickCreateTests {
     static let kyoto = AlbumProposal(id: AlbumistID("kyoto"), kind: .trip, title: "Kyoto, Oktober 2024", folderPath: ["Reisen"],
                                      assetIDs: ["k1", "k2", "k3"])
 
-    /// With the card saying the plan's own name.
-    static func runsAtOnce(_ plan: ChangePlan) -> Bool { QuickCreate.mayRunWithoutPreview(plan, said: QuickCreate.albumTitle(of: plan)) }
+    /// With the card saying the plan's own name and the folders it makes.
+    static func runsAtOnce(_ plan: ChangePlan) -> Bool {
+        QuickCreate.mayRunWithoutPreview(plan, said: QuickCreate.albumTitle(of: plan), folders: QuickCreate.newFolders(of: plan))
+    }
 
     static func confirmed(_ plan: ChangePlan) -> ChangePlan {
         var p = plan
@@ -139,12 +141,14 @@ struct QuickCreateTests {
         let decision = ProposalDecision.createNew(title: nil, folderPath: nil), before = CollectionInventory()
         let said = ProposalOutcome(proposal: Self.kyoto, decision: decision, userTitle: nil, match: nil, inventory: before).newAlbumName
         #expect(said == "Kyoto, Oktober 2024")
-        #expect(QuickCreate.mayRunWithoutPreview(Self.plan(Self.kyoto, decision, inventory: before), said: said))
+        let folders = ["Albumist", "Reisen"]
+        #expect(QuickCreate.mayRunWithoutPreview(Self.plan(Self.kyoto, decision, inventory: before), said: said, folders: folders))
         let now = CollectionInventory([CollectionSnapshot(id: "new", title: "Kyoto, Oktober 2024", assetIDs: ["x"])])
-        #expect(!QuickCreate.mayRunWithoutPreview(Self.plan(Self.kyoto, decision, inventory: now), said: said))
+        #expect(!QuickCreate.mayRunWithoutPreview(Self.plan(Self.kyoto, decision, inventory: now), said: said, folders: folders))
         // A name of the user's is the name of the album, whatever is there.
         let own = ProposalOutcome(proposal: Self.kyoto, decision: decision, userTitle: " Japan ", match: nil, inventory: now).newAlbumName
-        #expect(QuickCreate.mayRunWithoutPreview(Self.plan(Self.kyoto, .createNew(title: "Japan", folderPath: nil), inventory: now), said: own))
+        #expect(QuickCreate.mayRunWithoutPreview(Self.plan(Self.kyoto, .createNew(title: "Japan", folderPath: nil), inventory: now), said: own,
+                                                 folders: folders))
         #expect(ProposalOutcome(proposal: Self.kyoto, decision: .undecided, userTitle: nil, match: nil, inventory: now).newAlbumName == nil)
     }
 
@@ -281,9 +285,9 @@ struct QuickCreateTests {
             #expect(found == found.sorted(), "asked in another order than \(order)")
         }
         expectOrder(["QuickCreate.mayCreateAtOnce(", "selectForPreview(", "singlePlan(for:",
-                     "if let held = quickCreateHold(made, for: proposal, said: said) { return held }", "execute("], in: create)
+                     "if let held = quickCreateHold(made, for: proposal, said: said, folders: folders) { return held }", "execute("], in: create)
         // The free albums per album (KAUF-03), decided once the purchase is read (`createNow` waits for it, N-01).
-        expectOrder(["QuickCreate.mayRunWithoutPreview(made, said: said)", "PlanGate.refusal(for:", ".decide(made.freeAlbums(applied: false))"], in: hold)
+        expectOrder(["QuickCreate.mayRunWithoutPreview(made, said: said, folders: folders)", "PlanGate.refusal(for:", ".decide(made.freeAlbums(applied: false))"], in: hold)
         #expect(create.contains("endPreview("), "the selection of the suggestion is never given back")
         #expect(hold.contains("purchase ="), "used-up free albums do not open the purchase sheet")
     }

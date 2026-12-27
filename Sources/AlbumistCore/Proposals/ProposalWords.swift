@@ -59,6 +59,18 @@ public struct ProposalWords: Equatable, Sendable {
     // MARK: The card
 
     var newAlbum: String { t("Neues Album", "New album") }
+
+    /// "Album + Ordner „Italien“": the album's folder is not in Photos yet and is made with it. Short, for a narrow card has one line for it.
+    func newAlbum(inNew folders: [String]) -> String {
+        let names = quoted(folder(folders))
+        return folders.count == 1 ? t("Album + Ordner \(names)", "Album + folder \(names)") : t("Album + Ordner \(names)", "Album + folders \(names)")
+    }
+
+    /// "Mit neuem Ordner „Reisen“": the same under "Anlegen" in a card's menu, and in the note after it.
+    public func withNew(_ folders: [String]) -> String {
+        let names = quoted(folder(folders))
+        return folders.count == 1 ? t("Mit neuem Ordner \(names)", "With a new folder \(names)") : t("Mit neuen Ordnern \(names)", "With new folders \(names)")
+    }
     var nameMissing: String { t("Name fehlt", "Name missing") }
     var personal: String { t("Persönlicher Inhalt", "Personal content") }
     var pleaseLook: String { t("Bitte kurz ansehen", "Please take a look") }
@@ -107,10 +119,19 @@ public struct ProposalWords: Equatable, Sendable {
     func folder(_ path: [String]) -> String { path.joined(separator: " › ") }
 
     /// "Kommt als neues Album in „Reisen › 2024“"; at the top of the albums: "Kommt als neues
-    /// Album zu deinen Alben".
-    func newAlbum(in path: [String]) -> String {
-        path.isEmpty ? t("Kommt als neues Album zu deinen Alben", "Becomes a new album among your albums")
-            : t("Kommt als neues Album in \(quoted(folder(path)))", "Becomes a new album in \(quoted(folder(path)))")
+    /// Album zu deinen Alben". `new`: the folders of the way that are made with it: "in den neuen Ordner „Reisen“", or behind the way
+    /// where a part of it is there, "…, Ordner „2024“ ist neu".
+    func newAlbum(in path: [String], new: [String] = []) -> String {
+        if path.isEmpty { return t("Kommt als neues Album zu deinen Alben", "Becomes a new album among your albums") }
+        let place = quoted(folder(path)), isOne = new.count == 1
+        if new.count == path.count {
+            return isOne ? t("Kommt als neues Album in den neuen Ordner \(place)", "Becomes a new album in the new folder \(place)")
+                : t("Kommt als neues Album in die neuen Ordner \(place)", "Becomes a new album in the new folders \(place)")
+        }
+        let whole = t("Kommt als neues Album in \(place)", "Becomes a new album in \(place)")
+        guard !new.isEmpty else { return whole }
+        let names = quoted(folder(new))
+        return whole + ", " + (isOne ? t("Ordner \(names) ist neu", "folder \(names) is new") : t("Ordner \(names) sind neu", "folders \(names) are new"))
     }
 
     var severalAlbums: String { t("Mehrere deiner Alben passen", "Several of your albums fit") }
@@ -132,6 +153,14 @@ public struct ProposalWords: Equatable, Sendable {
 
     /// Over the album's button on a trip's page.
     var noAlbumYet: String { t("Noch kein Album in Fotos", "No album in Photos yet") }
+
+    /// "Noch kein Album in Fotos. Mit dem Album entsteht der Ordner „Reisen“.": what the button makes besides.
+    func noAlbumYet(new folders: [String]) -> String {
+        guard !folders.isEmpty else { return noAlbumYet }
+        let names = quoted(folder(folders))
+        return noAlbumYet + ". " + (folders.count == 1 ? t("Mit dem Album entsteht der Ordner \(names).", "The folder \(names) is made with it.")
+            : t("Mit dem Album entstehen die Ordner \(names).", "The folders \(names) are made with it."))
+    }
 
     /// The sign under the cover: it is a suggestion, nothing of it is in Photos yet (E2).
     var notInPhotosYet: String { t("Vorschlag · noch nicht in Fotos", "Suggestion · not in Photos yet") }

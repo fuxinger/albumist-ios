@@ -15669,6 +15669,22 @@
         }
       }
     },
+    "%lld Tage, %lld mit Fotos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Tage, %2$lld mit Fotos"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld days, %2$lld with photos"
+          }
+        }
+      }
+    },
     "Wählen" : {
       "localizations" : {
         "en" : {

@@ -180,7 +180,7 @@ struct StartPageSourceTests {
     @Test func aTripsPlaceStandsAloneOnOneLine() throws {
         let words = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TripWords.swift"), keepStrings: true)
         #expect(words.contains("title: card.title, ownName: !named && card.title == proposal.title)"), "a name of the user taken apart")
-        #expect(words.contains("count > 1 ? String(localized: \"\\(count) \\(count.formatted()) Orte\") : nil"), "\"1 Ort\" said")
+        #expect(words.contains("count.flatMap { $0 > 1 ? String(localized: \"\\($0) \\($0.formatted()) Orte\") : nil }"), "\"1 Ort\" said")
         #expect(words.contains("[line, Self.line([when, days, photos]), Self.line([when, days]), when]"), "the places go first where it is narrow")
         // The same card on the shelf, in "Schon gefunden" and in the passport, each with the whole name for VoiceOver.
         let shelf = AppSource.code(try Self.startCard()), found = AppSource.code(try Self.startSections())

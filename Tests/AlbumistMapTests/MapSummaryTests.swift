@@ -328,4 +328,17 @@ struct MapTripNameTests {
         #expect(titles[World.passauTrip] == "Vorschlag \(World.passauTrip.rawValue)")
         #expect(titles[World.straubingTrip] == "Vorschlag \(World.straubingTrip.rawValue)")
     }
+
+    /// A trip renamed since the map was made (A229): its new name is on the trip and on its pin without the map being made anew, and
+    /// nothing else of the map changes. Its film still began with the old name.
+    @Test func aNewNameNeedsNoNewMap() throws {
+        let before = MapSummary.build(MapSummaryTests.world.input()), named = before.named([World.iceland: "Mit Oma nach Island"])
+        #expect(named.trip(World.iceland)?.title == "Mit Oma nach Island" && before.trip(World.iceland)?.title != "Mit Oma nach Island")
+        #expect(named.pins.filter { $0.level == .trip && $0.tripID == World.iceland }.allSatisfy { $0.title == "Mit Oma nach Island" })
+        #expect(named.pins.contains { $0.level == .trip && $0.tripID == World.iceland })
+        let others = { (map: MapSummary) in map.trips.filter { $0.id != World.iceland }.map(\.title) }
+        #expect(others(named) == others(before) && named.pins.count == before.pins.count && named.countries == before.countries)
+        let back = named.named([World.iceland: try #require(before.trip(World.iceland)).title])
+        #expect(back.trips == before.trips && before.named([:]) == before)
+    }
 }

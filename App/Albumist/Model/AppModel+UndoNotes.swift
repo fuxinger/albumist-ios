@@ -88,7 +88,7 @@ extension AppModel {
         let before = storedDecision(of: proposal)
         let runs = UndoNote.NotNowRuns(started: analysisGeneration, running: analysis.isRunning)
         setDecision(.reject, for: proposal)
-        let title = userTitles[proposal.id] ?? proposal.title
+        let title = name(of: proposal)
         changeNote = ChangeNote(text: String(localized: "„\(title)“ liegt jetzt unter „Nicht jetzt“"), symbol: "clock",
                                 undo: .notNow(proposal, before: before, runs: runs))
         if says { announce(changeNote) }
@@ -128,7 +128,7 @@ extension AppModel {
     func takeOut(_ assets: Set<AssetID>, of proposal: AlbumProposal) async {
         // Not stored: nothing changed, no note (the app says why).
         guard !assets.isEmpty, await removeFromProposal(assets, proposal: proposal) else { return }
-        let title = userTitles[proposal.id] ?? proposal.title
+        let title = name(of: proposal)
         let count = assets.count
         let text = String(localized: "\(count) \(count.formatted()) Fotos aus „\(title)“ entfernt")
         changeNote = ChangeNote(text: text, symbol: "minus.circle", undo: .takenOut(assets, from: proposal))

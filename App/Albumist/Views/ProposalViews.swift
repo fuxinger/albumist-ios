@@ -2152,7 +2152,9 @@ extension ProposalDetailView {
         return TripPageAlbum(word: runs ?? word, spoken: runs ?? spokenMain(card), named: word,
                              opensPreview: runs == nil && previewFirst(card),
                              enabled: !(busy || model.quickCreating != nil || !canAct(card) || !isCurrent),
-                             state: ProposalDetailText.albumState(of: card.outcome, words: model.proposalWords)) { primaryAction(card) }
+                             state: ProposalDetailText.albumState(of: card.outcome, newFolders: card.newFolders, words: model.proposalWords)) {
+            primaryAction(card)
+        }
     }
 
     private func tripBar(_ card: ProposalCardText) -> some View {

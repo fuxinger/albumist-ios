@@ -71,23 +71,19 @@ public struct MapInput: Sendable {
     }
 
     /// The trips' names on the map are their albums' names ("Kyoto, Oktober 2024"; A43, Fuchs
-    /// approved the draft on 29.11.2026), so a trip reads the same on the map and in Fotos. A trip
-    /// suggestion has its trip's id. For each trip, the first of:
-    /// - the name the user gave the suggestion ("Japan mit Lena"),
-    /// - the user's own album that already holds the trip (complete or to be completed),
-    /// - the suggestion's own name.
-    /// The shown suggestions come before the dismissed ones: a dismissed trip is still on the map.
-    /// (Second review of A43: the map showed the made-up name of a trip the user had renamed.)
-    public static func tripTitles(shown: [AlbumProposal], dismissed: [AlbumProposal] = [],
-                                  userTitles: [AlbumistID: String] = [:], matches: [AlbumistID: MatchResult] = [:]) -> [AlbumistID: String] {
+    /// approved the draft on 29.11.2026), so a trip reads the same on the map and in Fotos, and
+    /// those of its card, the passport and Siri: one rule for all (`TripName`). A trip suggestion
+    /// has its trip's id. The shown suggestions come before the dismissed ones: a dismissed trip is
+    /// still on the map. (Second review of A43: the map showed the made-up name of a trip the user
+    /// had renamed.)
+    public static func tripTitles(shown: [AlbumProposal], dismissed: [AlbumProposal] = [], userTitles: [AlbumistID: String] = [:],
+                                  decisions: [AlbumistID: ProposalDecision] = [:], matches: [AlbumistID: MatchResult] = [:],
+                                  inventory: CollectionInventory = CollectionInventory()) -> [AlbumistID: String] {
         var titles: [AlbumistID: String] = [:]
         for proposal in shown + dismissed where proposal.kind == .trip && titles[proposal.id] == nil {
-            let own = userTitles[proposal.id].flatMap { $0.isEmpty ? nil : $0 }
-            let match = matches[proposal.id]
-            let album = [.alreadyComplete, .extendable].contains(match?.status) ? match?.best?.albumTitle : nil
-            if let title = own ?? album.flatMap({ $0.isEmpty ? nil : $0 }) ?? (proposal.title.isEmpty ? nil : proposal.title) {
-                titles[proposal.id] = title
-            }
+            let id = proposal.id
+            let title = TripName.of(proposal, decision: decisions[id], userTitle: userTitles[id], match: matches[id], inventory: inventory)
+            if !title.isEmpty { titles[id] = title }
         }
         return titles
     }

@@ -364,7 +364,7 @@ extension FilmSwitchSourceTests {
         let data = Self.squeezed(try Self.code("App/Albumist/Map/World/WorldMapData.swift"))
         #expect(data.contains("letfacts=model.facts,takenOut=model.removedFromProposals,homes=model.homesasyncletgrouped"))
         #expect(data.contains("madeWith=(homes,takenOut)loaded=true}"))
-        #expect(data.contains("ifletmadeWith,madeWith.homes==model.homes,madeWith.takenOut==model.removedFromProposals{returnself}"
+        #expect(data.contains("ifletmadeWith,madeWith.homes==model.homes,madeWith.takenOut==model.removedFromProposals{name(as:model.tripNames)returnself}"
                               + "letanew=WorldMapData()awaitanew.load(model)returnanew}"))
     }
 

@@ -63,9 +63,19 @@ final class WorldMapData {
         loaded = true
     }
 
+    /// The trips' names as they are now (`TripName`): a trip renamed since the map was made begins its film with the new one.
+    func name(as names: [AlbumistID: String]) {
+        guard let named = summary?.named(names), named != summary else { return }
+        summary = named
+        pinsByID = Dictionary(named.pins.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    }
+
     /// This map, or one made anew when the home or the photos taken out of trips changed since: only from such a one a film may start.
     func upToDate(_ model: AppModel) async -> WorldMapData {
-        if let madeWith, madeWith.homes == model.homes, madeWith.takenOut == model.removedFromProposals { return self }
+        if let madeWith, madeWith.homes == model.homes, madeWith.takenOut == model.removedFromProposals {
+            name(as: model.tripNames)
+            return self
+        }
         let anew = WorldMapData()
         await anew.load(model)
         return anew

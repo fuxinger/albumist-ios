@@ -71,7 +71,7 @@ struct EarthTripSheetSourceTests {
         #expect(sheet.contains("if let chosen, places.count > 1 { place = places.firstIndex { $0.indices.contains(chosen) } }"))
         #expect(sheet.contains("return model.members(of: proposal)"))
         let words = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TripWords.swift"))
-        #expect(words.contains("let count = places[proposal.id]?.count ?? 0"))
+        #expect(words.contains("let count = places[proposal.id]?.count, photos = card.photoCount"))
         #expect(sheet.contains("title = card?.fullTitle ?? trip.title"), "two trips to one place have two films")
         // Thousands of photos: only what is in sight is loaded, and small.
         #expect(sheet.contains("LazyVStack(") && sheet.contains("LazyVGrid(") && AppSource.calls(of: "AssetThumbnail(", in: sheet) == ["id: id, side: 134"])

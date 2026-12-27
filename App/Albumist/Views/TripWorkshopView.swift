@@ -181,11 +181,13 @@ struct TripWorkshopView: View {
 
     // MARK: Sections
 
-    /// The trip's name, its `count` of days and its photos, and what the sheet is for.
+    /// The trip's name, its days and its photos, and what the sheet is for. `count`: its days with photos, as the list below has them; a trip
+    /// has more where a day passed without one, and says so: every other view counts it from its first day to its last (A229).
     private func header(_ count: Int) -> some View {
         Section {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-                let dayCount = Text("\(count) Tage")
+                let all = model.tripWords(for: proposal, card: model.proposalCard(for: proposal)).dayCount ?? count
+                let dayCount = count < all ? Text("\(all) Tage, \(count) mit Fotos") : Text("\(all) Tage")
                 let photoCount = Text("\(proposal.assetIDs.count) \(proposal.assetIDs.count.formatted()) Fotos mit Ort")
                 Text(title(proposal)).font(.headline)
                 Text("\(dayCount) · \(photoCount)")
@@ -475,7 +477,7 @@ struct TripWorkshopView: View {
     }
 
     private func title(_ proposal: AlbumProposal) -> String {
-        model.userTitles[proposal.id] ?? proposal.title
+        model.name(of: proposal)
     }
 
     private func describe(_ change: TripChange) -> String {

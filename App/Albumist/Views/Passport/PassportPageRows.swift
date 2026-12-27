@@ -8,6 +8,8 @@ struct PassportPageRows: View {
     var page: Passport.Page
     var passport: Passport
     var year: Int?
+    /// `PassportFact.make`
+    var tripNames: [AlbumistID: String]
     var act: (PassportAction) -> Void
 
     var body: some View {
@@ -35,7 +37,7 @@ struct PassportPageRows: View {
             title(Text("\(number) Länder"))
             row(year == nil ? Text("Alle Länder") : Text("Länder \(String(year ?? 0))"), nil, .countries)
         }
-        ForEach(PassportFact.make(passport, year: year)) { fact in row(Text(verbatim: fact.value), fact.name, fact.action) }
+        ForEach(PassportFact.make(passport, year: year, names: tripNames)) { fact in row(Text(verbatim: fact.value), fact.name, fact.action) }
         if year == nil { home }
     }
 

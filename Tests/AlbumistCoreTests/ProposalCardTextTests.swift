@@ -47,8 +47,11 @@ struct ProposalCardTextTests {
         return Matched(proposal: proposal, match: m, inventory: CollectionInventory([album]))
     }
 
+    /// The folder of the trips, as most have it: only the first album makes it (`TripNameTests` for that one).
+    static let withFolder = CollectionInventory([CollectionSnapshot(id: "reisen", title: "Reisen", kind: .folder)])
+
     static func card(_ proposal: AlbumProposal, decision: ProposalDecision? = nil, userTitle: String? = nil,
-                     match: MatchResult? = nil, inventory: CollectionInventory = CollectionInventory(),
+                     match: MatchResult? = nil, inventory: CollectionInventory = withFolder,
                      removed: Set<AssetID> = [], hidesPreview: Bool = false, root: String = "",
                      words: ProposalWords = .german) -> ProposalCardText {
         ProposalCardText(proposal: proposal, decision: decision, userTitle: userTitle, match: match, inventory: inventory,
@@ -159,13 +162,13 @@ struct ProposalCardTextTests {
         let florence = Self.florence()
         let proposal = florence.proposal, m = florence.match, inventory = florence.inventory
         let card = Self.card(proposal, match: m, inventory: inventory)
-        #expect(card.title == "Florenz, Mai 2023")
+        #expect(card.title == "Toskana", "a trip is called like its album, on the map as on its card (A43, A229)")
         #expect(card.subtitle == "Kommt in dein Album „Toskana“ · +12 Fotos")
         #expect(card.action == .add(albumName: "Toskana", newPhotos: 12))
         #expect(card.status == .addsTo(album: "Toskana", newPhotos: 12))
         #expect(!card.needsLook)
         #expect(card.outcome == .addsTo(album: "toskana", title: "Toskana", newPhotos: 12))
-        #expect(card.accessibilityLabel == "Florenz, Mai 2023, Kommt in dein Album „Toskana“, +12 Fotos")
+        #expect(card.accessibilityLabel == "Toskana, Kommt in dein Album „Toskana“, +12 Fotos")
         let english = Self.card(proposal, match: m, inventory: inventory, words: .english)
         #expect(english.subtitle == "Goes into your album “Toskana” · +12 photos")
     }
@@ -217,10 +220,12 @@ struct ProposalCardTextTests {
         let m = Self.match(proposal, .alreadyComplete,
                            best: Self.candidate("island", "Island", proposal: 20, albumCount: 20, shared: 20, relation: .equivalent))
         let card = Self.card(proposal, match: m, inventory: inventory)
-        #expect(card.subtitle == "Schon in deinem Album „Island“")
+        #expect(card.title == "Island" && card.subtitle == "Schon in deinem Album", "its name stands above, once is enough")
         #expect(card.action == .look)
         #expect(!card.needsLook)
-        #expect(Self.card(proposal, match: m, inventory: inventory, words: .english).subtitle == "Already in your album “Island”")
+        #expect(Self.card(proposal, match: m, inventory: inventory, words: .english).subtitle == "Already in your album")
+        let named = Self.card(proposal, userTitle: "Mit Oma nach Island", match: m, inventory: inventory)
+        #expect(named.title == "Mit Oma nach Island" && named.subtitle == "Schon in deinem Album „Island“")
         // "Ergänzen" with nothing missing changes nothing either.
         let extended = Self.card(proposal, decision: .extendExisting("island"), match: m, inventory: inventory)
         #expect(extended.status == .alreadyIn(album: "Island"))

@@ -98,7 +98,7 @@ struct CountryPhotosView: View {
             IconTile(systemName: "rectangle.stack.badge.plus", tint: Theme.accent)
             VStack(alignment: .leading, spacing: 2) {
                 // It opens the suggestion first: "ansehen" (A159 point 20).
-                Text("Vorschlag „\(model.userTitles[proposal.id] ?? proposal.title)“ ansehen").font(.body.weight(.medium))
+                Text("Vorschlag „\(model.name(of: proposal))“ ansehen").font(.body.weight(.medium))
                 Text("Vorschlag mit \(proposal.assetIDs.count) \(proposal.assetIDs.count.formatted()) Fotos").font(.footnote).foregroundStyle(.noteText)
             }
             Spacer(minLength: 0)

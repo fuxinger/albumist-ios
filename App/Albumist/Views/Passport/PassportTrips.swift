@@ -20,14 +20,31 @@ struct PassportTrip: Identifiable {
     /// Its page, where there is one.
     var proposal: AlbumProposal?
 
+    /// The names of `trips` as their cards show them, for the overview's fields.
+    @MainActor
+    static func names(_ trips: [TravelCount.CountedTrip], model: AppModel) -> [AlbumistID: String] {
+        Dictionary(make(trips, model: model).map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+    }
+
+    /// The name of a trip the user dismissed, as its card showed it: it is still on the map and in the count.
+    @MainActor
+    private static func name(of proposal: AlbumProposal, _ trip: TravelCount.CountedTrip, model: AppModel) -> String {
+        let title = model.name(of: proposal), isOwn = model.userTitles[proposal.id] == nil && title == proposal.title
+        return TripTime.apart(from: trip.firstDay, to: trip.lastDay, title: title, ownName: isOwn).name
+    }
+
     @MainActor
     static func make(_ trips: [TravelCount.CountedTrip], model: AppModel) -> [PassportTrip] {
         let proposals = Dictionary(model.proposals.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var aside: [AlbumistID: AlbumProposal]?
         return trips.map { trip in
             guard let proposal = proposals[trip.id] else {
                 let photos = String(localized: "\(trip.photoCount) \(trip.photoCount.formatted()) Fotos")
                 let month = trip.start.formatted(.dateTime.month(.wide).year())
-                let place = trip.mainPlace ?? trip.areaName ?? trip.mainCountry.map(PassportStyle.countryName) ?? String(localized: "Reise")
+                let known = aside ?? Dictionary((model.snapshot?.dismissed ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                aside = known
+                let place = known[trip.id].map { name(of: $0, trip, model: model) } ?? trip.mainPlace ?? trip.areaName
+                    ?? trip.mainCountry.map(PassportStyle.countryName) ?? String(localized: "Reise")
                 let line = Counted.join([month, photos])
                 return PassportTrip(id: trip.id, title: place, line: line, lines: [line, month], fullTitle: place, spoken: Text(verbatim: "\(place), \(line)"),
                                     covers: trip.covers.values.max().map { [$0.id] } ?? [], hidesPreview: false)

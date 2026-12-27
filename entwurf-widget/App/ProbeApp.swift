@@ -9,59 +9,91 @@ struct ProbeApp: App {
     }
 }
 
-/// The trip's page, rebuilt for the recording only; Albumist's own is in the app.
+/// The trip's page, rebuilt for the recording only, with the measures of Albumist's own (screenshots of the real app, 24.12.2026).
 struct Haupt: View {
     @State private var bild: Bild?
+    /// The photo of the widget still fills the screen.
     @State private var gross = false
+    /// The page's own words are there.
+    @State private var da = true
     @Environment(\.scenePhase) private var phase
 
     var body: some View {
-        ZStack {
-            Color(uiColor: .systemBackground).ignoresSafeArea()
-            if let bild { Reise(bild: bild, gross: gross).id(bild.id) }
+        GeometryReader { space in
+            let whole = space.size, top = Self.oben
+            ZStack(alignment: .top) {
+                Color(uiColor: .systemBackground)
+                if let bild {
+                    NavigationStack { Reise(bild: bild).toolbar { knoepfe } }.opacity(da ? 1 : 0)
+                    if gross || !da {
+                        Image(uiImage: Foto.bild(bild.id, wide: 1206)).resizable().scaledToFill()
+                            .frame(width: whole.width, height: gross ? whole.height : Reise.hoch(whole.width)).clipped()
+                            .offset(y: gross ? 0 : top + Reise.leiste)
+                    }
+                }
+            }
+            .frame(width: whole.width, height: whole.height)
         }
+        .ignoresSafeArea()
         .onOpenURL { url in
-            let probe = Probe.lies(), id = url.lastPathComponent
-            guard let found = probe.bilder[id] else { return }
+            let probe = Probe.lies()
+            guard let found = probe.bilder[url.lastPathComponent] else { return }
             var none = Transaction()
             none.disablesAnimations = true
-            withTransaction(none) { bild = found; gross = true }
+            withTransaction(none) { bild = found; gross = true; da = false }
             Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(480))
+                withAnimation(.smooth(duration: 0.7)) { gross = false }
                 try? await Task.sleep(for: .milliseconds(420))
-                withAnimation(.smooth(duration: 0.75)) { gross = false }
+                withAnimation(.easeOut(duration: 0.35)) { da = true }
             }
         }
         .onAppear { WidgetCenter.shared.reloadAllTimelines(); Schrift.zeichne() }
         .onChange(of: phase) { _, new in if new == .background { bild = nil } }
     }
+
+    private static var oben: CGFloat {
+        UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow?.safeAreaInsets.top }.first ?? 62
+    }
+
+    @ToolbarContentBuilder private var knoepfe: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) { Button("Zurück", systemImage: "chevron.left") {} }
+        ToolbarItem(placement: .topBarTrailing) { Button("Auswählen") {} }
+        ToolbarSpacer(.fixed, placement: .topBarTrailing)
+        ToolbarItem(placement: .topBarTrailing) { Button("Mehr", systemImage: "ellipsis") {} }
+    }
 }
 
 struct Reise: View {
+    /// The bar under the clock, and the photo's height below it: five to four, as in the app.
+    static let leiste: CGFloat = 54
+    static func hoch(_ wide: CGFloat) -> CGFloat { wide * 0.8 }
     let bild: Bild
-    let gross: Bool
+    @Environment(\.colorScheme) private var scheme
     private let tage: [(String, [String])] = [("Freitag, 11. September", ["morgen", "strasse", "huegel"]),
-                                               ("Samstag, 12. September", ["siena", "gasse", "dom"]),
-                                               ("Sonntag, 13. September", ["arno", "bruecke", "nacht"])]
+                                              ("Samstag, 12. September", ["siena", "gasse", "dom"]),
+                                              ("Sonntag, 13. September", ["arno", "bruecke", "nacht"])]
 
     var body: some View {
         GeometryReader { space in
-            let whole = CGSize(width: space.size.width, height: space.size.height + space.safeAreaInsets.top + space.safeAreaInsets.bottom)
-            let high = gross ? whole.height : 470.0
+            let wide = space.size.width
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
-                    kopf(whole.width, high)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(verbatim: "\(bild.name)").font(.system(size: 34, weight: .bold))
-                        Text(verbatim: "\(bild.wann) · 9 Tage · 312 Fotos").font(.system(size: 15)).foregroundStyle(.secondary)
+                    Color.clear.frame(width: wide, height: Self.hoch(wide))
+                        .overlay { Image(uiImage: Foto.bild(bild.id, wide: 1206)).resizable().scaledToFill() }
+                        .clipped()
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(verbatim: "\(bild.name) \(bild.wann.suffix(4))").font(.system(size: 28, weight: .bold))
+                        Text(verbatim: "\(bild.wann.dropLast(5)) · 9 Tage · 312 Fotos").font(.system(size: 15)).foregroundStyle(.secondary)
                     }
-                    .padding(.horizontal, 16).padding(.top, 16).padding(.bottom, 18)
+                    .padding(.horizontal, 16).padding(.top, 18).padding(.bottom, 16)
                     ForEach(tage, id: \.0) { tag in
                         HStack {
                             Text(verbatim: tag.0).font(.system(size: 17, weight: .semibold))
                             Spacer()
-                            Text(verbatim: "\(tag.1.count * 11) Fotos").font(.system(size: 14)).foregroundStyle(.secondary)
+                            Text(verbatim: "\(tag.1.count * 11) Fotos").font(.system(size: 15)).foregroundStyle(.secondary)
                         }
-                        .padding(.horizontal, 16).padding(.vertical, 8)
+                        .padding(.horizontal, 16).padding(.vertical, 9)
                         HStack(spacing: 2) {
                             ForEach(tag.1, id: \.self) { name in
                                 Color.clear.aspectRatio(1, contentMode: .fit)
@@ -73,16 +105,14 @@ struct Reise: View {
                     }
                 }
             }
-            .scrollDisabled(gross)
-            .ignoresSafeArea()
+            .background(alignment: .top) {
+                // The photo's own light in the bar and behind the title.
+                Image(uiImage: Foto.bild(bild.id, wide: 60)).resizable().frame(width: wide, height: 640).blur(radius: 60)
+                    .opacity(scheme == .dark ? 0.45 : 0.3)
+                    .mask(LinearGradient(colors: [.black, .black, .clear], startPoint: .top, endPoint: .bottom))
+                    .ignoresSafeArea()
+            }
         }
-    }
-
-    private func kopf(_ wide: CGFloat, _ high: CGFloat) -> some View {
-        Color.clear
-            .frame(width: wide, height: high)
-            .overlay { Image(uiImage: Foto.bild(bild.id, wide: 1206)).resizable().scaledToFill() }
-            .clipped()
     }
 }
 

@@ -87,14 +87,23 @@ struct OwnerStrangersWorkTests {
         #expect(result.libraries[0].looks.count { $0.e == "unreadable" } > 5)
     }
 
-    /// Wherever „Pause“ comes, it is a pause and no failure.
-    @Test(arguments: [0, 30, 60, 100, 160, 250, 400]) func stoppedItEndsSoon(_ after: Int) async throws {
-        let work = try work(), run = Task { try await work.run(made: OwnerCheckWorld.made) }
-        try await Task.sleep(for: .milliseconds(after))
-        let begun = ContinuousClock.now
+    /// Wherever „Pause“ comes, it is a pause and no failure. „Soon“ is told by how far it still goes, not by the clock: beside the other suites
+    /// the task alone waited more than five seconds for its turn (28.12.2026).
+    @Test(arguments: [0, 0.05, 0.2, 0.3, 0.5, 0.7, 0.9]) func stoppedItEndsSoon(_ at: Double) async throws {
+        let told = Locked(0.0), work = try work(), (parts, tell) = AsyncStream.makeStream(of: Double.self)
+        let run = Task {
+            defer { tell.finish() }
+            return try await work.run(made: OwnerCheckWorld.made) { part in
+                told.withLock { $0 = max($0, part) }
+                tell.yield(part)
+            }
+        }
+        if at > 0 { _ = await parts.first { $0 >= at } }
         run.cancel()
+        let stopped = told.withLock { $0 }
         do { _ = try await run.value } catch { #expect(error is CancellationError, "\(error)") }
-        #expect(begun.duration(to: .now) < .seconds(5))
+        let ended = told.withLock { $0 }
+        #expect(ended - stopped < 0.2, "stopped at \(stopped), it went on to \(ended)")
     }
 
     /// Something in it is no number: the result can still be handed on.

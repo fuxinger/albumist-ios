@@ -1209,10 +1209,34 @@ Seit 24.12.2026, 18:20 deutscher Zeit, ist das der normale Weg zu einem Build f�
 geht auf „Ready“. Enthält er die anderen ganz, wird nur er zusammengeführt; die übrigen werden geschlossen, mit dem Beleg, dass ihr Kopf in seinem
 enthalten ist. So kamen #248, #251 und #252 mit #254 in Build 120. Ist „UI verdict (full)“ grün, folgen Zusammenführen und TestFlight-Start in einem
 Zug mit `zug.sh` (Projektlaufwerk, `sortly-review/bau-strecke/tools/`): Es prüft den vollen Kopf-Commit, die fünf Pflichtprüfungen und danach den Baum
-von `main`.
+von `main`. Seit 28.12.2026 hält es auch an, wenn in einem CI-Lauf des Pull Requests eine Zeitgrenze riss (nächster Abschnitt). Auf „Ready“ stellt
+`bereit.sh` (dort): erst, wenn der Rauchtest des letzten Pushs in der Liste der Läufe steht. Sonst entsteht er nach dem vollen Lauf, und GitHub lehnt
+den Merge trotz grünem Urteil ab (Z364: #199 und #276).
 
 Gemessen an 12 Builds bis 24.12.2026: vom Start des vollen Laufs bis hochgeladen im Median 108 Minuten, 9 von 10 unter 152. GitHubs Mac-Vergabe ist nur
 rund ein Viertel davon. Je Testgruppe kostet allein der Start des Simulators rund 6 Minuten (Läufe 51502963510, 51606529012, 51634982571).
+
+### Gerissene Zeitgrenzen vor dem Zusammenführen (Z696, 28.12.2026)
+
+Die Zeitgrenzen des Lasttests sind vor dem Merge nirgends hart (E30-27): CI meldet sie auf einem Pull Request nur, die Prüfung bleibt grün. Bei #277
+rissen vier CI-Läufe dieselbe Grenze, niemand sah es, und Build 128 wurde daran rot (Z695). Der letzte Lauf vor dem Merge hielt sie sogar, mit 8,7 von
+10 s auf einem schnellen Rechner: Nur auf den Kopf zu sehen hätte nicht gereicht. Bei #281 riss sie nur ein Lauf, den ein neuer Push nach seinem
+Lasttest abgebrochen hatte (52229036441, 14,8 s); der Kopf hielt mit 9,8 s, und CI auf `main` wurde nach dem Merge rot (52236586392).
+
+- **Vor dem Merge:** `zug.sh` liest jeden CI-Lauf des Pull Requests, auch abgebrochene und jeden Versuch. Riss in einem davon eine Grenze, nennt es sie
+  und hält an. Weiter geht es nur mit `--grenze="Zahl: Grund"`, nachdem jemand mit früheren Läufen verglichen hat (E30-183). Wer von Hand oder mit
+  GitHubs automatischem Merge zusammenführt, sieht selbst nach: In keinem CI-Lauf des Pull Requests darf der Schritt „Time limit exceeded in this part“
+  gelaufen sein (Jobs „Core tests, … (Linux)“, seit #286; sonst ist er übersprungen).
+- **Auf dem Pull Request:** Die Pflichtprüfung „Core tests (Linux)“ von CI trägt jede gerissene Grenze ihres Laufs als Warnung, und sie steht oben in der
+  Zusammenfassung (`owner_gate.py held`). In einem abgebrochenen Lauf steht sie nur am Teil selbst.
+- **Vor dem Build von Fuchs:** Eine gerissene Grenze in irgendeinem Lauf des Zweigs heißt, dass der Build auf CI von `main` wartet, statt den Lasttest
+  des Pull Requests zu übernehmen (A190); seit #286 auch dann, wenn ein neuer Push den Lauf abgebrochen hat.
+- **Unabhängig vom Rechner:** Der Lasttest vergleicht den längsten Stillstand beim Aufholen mit der Rechnung ohne die Zeile aus Z122, gemessen im selben
+  Lauf (`LoadTests+CatchUp.swift`). Über 45 % gilt wie eine gerissene Zeitgrenze: auf dem Pull Request gemeldet, sonst hart. Gemessen vom 11. bis
+  28.12.2026: ohne den Fehler 28 bis 38 % (142 CI-Läufe und 37 Nachtläufe, Linux und Mac), mit ihm 49 bis 55 %. Die 10 s hielten auch mit dem Fehler
+  manchmal: 8,7 und 9,8 s, auf `main` einmal genau 10,0 s (52240064962).
+- **Wie oft das vorkommt:** In 231 fertigen CI-Läufen von Pull Requests seit dem 17.12.2026 riss neunmal eine Grenze: siebenmal Z695, je einmal knapp
+  „labels later“ (11,0 von 10 s) und `TravelCount.make` (2,02 von 2 s). Dazu Z695 in zwei abgebrochenen.
 
 ## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
 
@@ -2145,7 +2169,7 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
     zusammengeführten Pull Requests. Dort melden die Zeitgrenzen nur; der Schritt „Time limits held on <Merge-Commit>“ läuft nur,
     wenn alles grün war und keine einzige Grenze überschritten wurde, und nur er zählt, zusammen mit dem grünen vollen UI-Lauf desselben
     Kopfes. Es zählt nicht, wenn CI auf diesem Zweig in den letzten drei Tagen irgendwo rot war oder eine Zeitgrenze riss (auch an einem
-    anderen Commit, in einem ersten Versuch oder von Hand gestartet) oder wenn CI für diesen Kopf irgendwo rot war oder noch läuft. Liegt nach dem Merge genau dieser Stand in `main`, wartet der Build auf nichts mehr (Build 108, 23.12.2026: 13 von 31
+    anderen Commit, in einem ersten Versuch, in einem abgebrochenen Lauf oder von Hand gestartet) oder wenn CI für diesen Kopf irgendwo rot war oder noch läuft. Liegt nach dem Merge genau dieser Stand in `main`, wartet der Build auf nichts mehr (Build 108, 23.12.2026: 13 von 31
     Minuten Warten auf den Lasttest, den der Pull Request eine Stunde vorher schon bestanden hatte).
   - Fehlt dieses Grün (etwas davon trifft zu, oder `main` hat inzwischen andere Dateien) und läuft CI auf `main` noch, reicht für den
     Start das Grün des vollen oder nächtlichen UI-Laufs (ohne Lasttest); direkt vor dem Hochladen wartet der Build dann auf CI, höchstens

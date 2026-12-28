@@ -34,6 +34,8 @@ struct Haupt: View {
     @State private var kopf = CGRect(x: 0, y: 116, width: 402, height: 322)
     @State private var start = 316.0
     @State private var uhr = false
+    /// The same window inside the app, to see its movement where nothing holds it back: l, m or x.
+    @State private var schau: String?
     @Environment(\.scenePhase) private var phase
     @Environment(\.colorScheme) private var scheme
 
@@ -42,6 +44,8 @@ struct Haupt: View {
             Color(uiColor: .systemBackground).ignoresSafeArea()
             if uhr {
                 Uhr().ignoresSafeArea()
+            } else if let schau, let bild = Ablage.probe().foto(.now, schau)?.0 {
+                Schau(platz: schau, foto: bild).id(schau + bild.id)
             } else if let foto {
                 NavigationStack { Reise(foto: foto, gross: gross ?? UIImage(), p: p, kopf: $kopf).toolbar { knoepfe } }.modifier(Erscheint(p: p))
             } else {
@@ -61,6 +65,7 @@ struct Haupt: View {
             // Two wishes of the recording: the clock instead of the app, and the widget loaded anew.
             let files = FileManager.default
             uhr = files.fileExists(atPath: Ablage.ordner + "uhr")
+            schau = files.contents(atPath: Ablage.ordner + "schau").map { String(decoding: $0, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines) }
             if files.fileExists(atPath: Ablage.ordner + "neu") {
                 try? files.removeItem(atPath: Ablage.ordner + "neu")
                 WidgetCenter.shared.reloadAllTimelines()
@@ -75,6 +80,7 @@ struct Haupt: View {
         still.disablesAnimations = true
         withTransaction(still) {
             uhr = false
+            schau = nil
             foto = name == "reise" ? probe.fotos[url.lastPathComponent] : nil
             bilder = foto.map { Flugbilder($0.id, dunkel: scheme == .dark) }
             gross = bilder?.foto
@@ -98,6 +104,28 @@ struct Haupt: View {
         ToolbarItem(placement: .topBarTrailing) { Button("Auswählen") {} }
         ToolbarSpacer(.fixed, placement: .topBarTrailing)
         ToolbarItem(placement: .topBarTrailing) { Button("Mehr", systemImage: "ellipsis") {} }
+    }
+}
+
+/// The widget's own view, unchanged, on a plain ground inside the app; a tap moves the shade.
+struct Schau: View {
+    let platz: String
+    let foto: Foto
+    @State private var offen = false
+
+    var body: some View {
+        let box = Masse.von(platz).box
+        ZStack {
+            Color(red: 0.36, green: 0.4, blue: 0.46).ignoresSafeArea()
+            Fenster(foto: foto, nr: 0, offen: offen, groesse: platz)
+                .frame(width: box.width, height: box.height)
+                .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    offen.toggle()
+                    Ablage.notiere("schau \(platz) offen=\(offen)")
+                }
+        }
     }
 }
 

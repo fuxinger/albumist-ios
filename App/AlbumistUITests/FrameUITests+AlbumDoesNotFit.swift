@@ -14,6 +14,7 @@ extension FrameUITests {
             return
         }
         defer {
+            leaveKyoto()
             let back = UITestScreens.Albums.takeBackNewestPlans(app, limit: 1, "test5")
             XCTAssertEqual(back, 1, "The history did not take back the test's album")
         }
@@ -78,6 +79,14 @@ extension FrameUITests {
         UITestScreens.back(app)
         let close = app.navigationBars.buttons["Schließen"].firstMatch // text: the sheet's round ✕ has no identifier
         return tap(close, "close the sheet of the new album") && UITestWait.disappears(close, "the sheet of the new album closed", timeout: 10)
+    }
+
+    /// Back from the trip's page: it hides the tabs (`ProposalViews`), and the way to the history starts at one. Every step of the test was
+    /// green on the Mac, only its album stayed behind because the tab "Alben" was not there (Mac run 52215827790, Z592).
+    private func leaveKyoto() {
+        guard UITestScreens.SuggestionPage.isShown(app) else { return }
+        UITestScreens.back(app)
+        UITestWait.appears(app.tabBars.buttons["Alben"], "the tabs after Kyoto", timeout: 10)
     }
 
     /// The page of the trip to Kyoto, from "Deine Reisen".

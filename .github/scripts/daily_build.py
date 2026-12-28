@@ -51,6 +51,8 @@ import ui_groups  # noqa: E402
 import upload_approval  # noqa: E402
 
 WORKFLOW = "testflight.yml"
+# The event of build-after-merge.yml (test_workflows.py compares the two): somebody waits for that build.
+MERGE_EVENT = "pull_request"
 # The name of testflight.yml's first job (test_workflows.py checks it), and its name in runs of
 # before 19.11.2026, which are still in the list.
 CHECK_JOB = "Upload setup"
@@ -158,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ui_groups.ROOT, capture_output=True,
                           text=True, check=True).stdout.strip()
     app = ui_groups.app_fingerprint(ui_groups.GitTree(head))
-    asked, unread = os.environ.get("GITHUB_EVENT_NAME") == "pull_request_target", False
+    asked, unread = os.environ.get("GITHUB_EVENT_NAME") == MERGE_EVENT, False
     try:
         environment = upload_approval.fetch()
         public = upload_approval.fetch_public()

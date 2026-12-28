@@ -348,8 +348,15 @@ class TestFlightWiringTests(unittest.TestCase):
         # of its commits, and two merges at once could both start the same app.
         path = os.path.join(ROOT, ".github", "workflows")
         text, daily = (read(os.path.join(path, name)) for name in ("build-after-merge.yml", "daily-build.yml"))
-        trigger = text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
-        self.assertEqual(trigger, "  pull_request:\n    types: [closed]\n    branches: [main]")
+        import sys
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import daily_build
+        trigger = text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0].strip("\n")
+        # The script warns after a merge only when it knows this event by its name.
+        self.assertEqual(trigger, f"  {daily_build.MERGE_EVENT}:\n    types: [closed]\n    branches: [main]")
+        rights = [re.findall(r"^( *)permissions:(.*)\n((?:\1  .+\n)*)", "\n".join(map(strip_comment, t.splitlines())), re.M) for t in (text, daily)]
+        self.assertEqual(rights[0], rights[1])
+        self.assertEqual([r[2].split() for r in rights[0]], [["contents:", "read"], ["contents:", "read", "actions:", "write"]])
         self.assertEqual(job_field(text, "start", "if").strip(),
                          "${{ github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'build') }}")
         # One after the other with the daily build; a pull request without the label has a group of its own and replaces nothing.

@@ -163,6 +163,8 @@ final class TravelBookStage {
                 measurement.problem = book.problem ?? "over"
                 way = TravelStageWay(isCalm: true)
             case .isSkipped:
+                // The report says so (finding Z624).
+                measurement.problem = book.problem ?? "held"
                 settle()
                 return false
             }

@@ -222,12 +222,26 @@ jobs:
         timeout-minutes: 20
         run: python3 .github/scripts/core_parts.py build "$PART"
       - name: Build and test
+        id: tests
         # The part "load": 20,000 and 100,000 photos, time and memory limits.
         timeout-minutes: 17
         run: python3 .github/scripts/swift_test_watch.py --minutes 15 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
       - name: Time limits reported
         if: ${{ always() }}
         run: python3 .github/scripts/timing_report.py "core-$PART.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: Whether this part exceeded a time limit
+        # Only when the tests ran: in a job whose container did not start every step fails, and this one would count as a red
+        # core test (run 51490475129; "Time limits reported" is excused by its name in earlier_attempts.py).
+        id: over
+        if: ${{ always() && steps.tests.outcome != 'skipped' }}
+        run: |
+          if grep -qs "TIMING_OVER " "core-$PART.log"; then echo "over=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Time limit exceeded in this part
+        # Says it in the list of the run's jobs, where the owner's gate reads it (owner_gate.py, load_in_pull_request). A push that
+        # stops this job after its tests leaves no log for the job core-linux, and nothing else knew of the limit (Z696: #281, run
+        # 52229036441; the head held with 9.8 of 10 s, and main was red). `always()`: also in a job that is being stopped.
+        if: ${{ always() && steps.over.outputs.over == 'true' }}
+        run: "true"
       - name: Upload the log for the job core-linux
         # A log that did not arrive costs only the shortcut of A190 (the job core-linux below).
         if: ${{ !cancelled() }}
@@ -271,6 +285,7 @@ jobs:
           echo "core-linux-part: $PARTS"
           [ "$PARTS" = success ] || { echo "::error title=Core tests (Linux)::the parts are $PARTS, not green"; exit 1; }
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: scripts
         if: ${{ !cancelled() }}
         with:
           persist-credentials: false
@@ -285,7 +300,10 @@ jobs:
           path: logs
           merge-multiple: true
       - name: Whether all time limits held
+        # Also beside a red part: it names every exceeded limit it can read (Z696). The step after it needs every step green.
+        # Without the checkout there is nothing to read with, and that is no red test.
         id: limits
+        if: ${{ !cancelled() && steps.scripts.outcome == 'success' }}
         run: python3 .github/scripts/owner_gate.py held $(python3 .github/scripts/core_parts.py logs logs)
       - name: Time limits held on ${{ github.sha }}
         # A190 (E30-125, Fuchs 23.12.2026: "Aber das muss trotzdem auf jeden Fall schneller werden"): on a pull request the

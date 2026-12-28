@@ -11,7 +11,7 @@ struct SelfCheckRow: View {
             LabeledContent {
                 if model.selfCheck.isLoaded { Text(SelfCheckText.value(model.selfCheckSummary)) }
             } label: {
-                Label("Selbsttest", systemImage: "checklist")
+                Label("Selbsttest", systemImage: "checklist").symbolAboveRowWords()
             }
         }
         .accessibilityIdentifier("settings.selfCheck")
@@ -41,6 +41,7 @@ struct SelfCheckView: View {
                     } label: {
                         // One tick for all of them only where each has its own.
                         Label { Text(SelfCheckText.rest(summary)) } icon: { SelfCheckSign(mark: summary.everyLineHasItsTick ? .fine : .open(atNight: true)) }
+                            .symbolAboveRowWords()
                     }
                     .accessibilityIdentifier("selfCheck.topics")
                 } footer: {
@@ -163,9 +164,11 @@ private struct SelfCheckTopics: View {
     }
 }
 
-/// The sign of a line: a tick where Albumist looked and found nothing, a warning at a fault, else nothing in its place. For the
-/// eye only: a list leaves the icon of a `Label` out of what VoiceOver says of the row, so the row says it (`SelfCheckText.spoken`).
+/// The sign of a line: a tick where Albumist looked and found nothing, a warning at a fault, else nothing in its place (and no empty line
+/// where it stands above the words, `onPageGround`). For the eye only: a list leaves the icon of a `Label` out of what VoiceOver says of
+/// the row, so the row says it (`SelfCheckText.spoken`).
 private struct SelfCheckSign: View {
+    @Environment(\.dynamicTypeSize) private var typeSize
     var mark: SelfCheckSummary.Mark
 
     var body: some View {
@@ -173,7 +176,7 @@ private struct SelfCheckSign: View {
             switch mark {
             case .fine: Image(systemName: "checkmark").foregroundStyle(Theme.accent)
             case .fault: Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Theme.tint(for: .documents))
-            case .open, .doesNotApply: Image(systemName: "checkmark").hidden()
+            case .open, .doesNotApply: if !typeSize.isAccessibilitySize { Image(systemName: "checkmark").hidden() }
             }
         }
         .accessibilityHidden(true)

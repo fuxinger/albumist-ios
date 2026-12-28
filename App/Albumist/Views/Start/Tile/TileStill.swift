@@ -185,12 +185,15 @@ extension Navigator {
     }
 
     /// The page lies on the start page's tile again and goes. `showBar`: it has the tab bar again first. Coming only with the start page it was
-    /// missing for a picture or two (Mac run 51505465372).
-    func leave(ifStill mark: Mark, showBar: @MainActor () -> Void) async {
-        guard self.mark == mark else { return }
+    /// missing for a picture or two (Mac run 51505465372). False when another page came over it meanwhile (a tap, Siri, Spotlight): this one
+    /// stays below, and has to open again, or whoever comes back to it finds a picture of the start page that takes no tap (finding Z612).
+    func leave(ifStill mark: Mark, showBar: @MainActor () -> Void) async -> Bool {
+        guard self.mark == mark else { return false }
         still { _ in showBar() }
         try? await Task.sleep(for: .milliseconds(50))
+        guard self.mark == mark else { return false }
         still { $0.pop(ifStill: mark) }
+        return true
     }
 
     /// Changes the path without a motion of iOS: the page brings its own.

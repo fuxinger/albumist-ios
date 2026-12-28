@@ -1388,6 +1388,131 @@
         }
       }
     },
+    "Warst du hier?" : {
+      "comment" : "On the pale stamp of a country with a few photos, and over the list of these countries",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Were You Here?"
+          }
+        }
+      }
+    },
+    "%@. Warst du hier?" : {
+      "comment" : "VoiceOver: the pale stamp of a country",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Were you here?"
+          }
+        }
+      }
+    },
+    "Zählt das Land mit" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Counts the country"
+          }
+        }
+      }
+    },
+    "Ja, mitzählen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yes, Count It"
+          }
+        }
+      }
+    },
+    "Nein, nicht mitzählen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No, Don’t Count It"
+          }
+        }
+      }
+    },
+    "Zählen nicht mit" : {
+      "comment" : "Over the countries the user said no to",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not Counted"
+          }
+        }
+      }
+    },
+    "Dieses Land zählt mit, weil du hier warst." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This country counts because you were here."
+          }
+        }
+      }
+    },
+    "Von hier gibt es Fotos, aber das Land zählt noch nicht mit. Warst du hier?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "There are photos from here, but the country doesn’t count yet. Were you here?"
+          }
+        }
+      }
+    },
+    "Diese Fotos sind auf dem Wasser entstanden, deshalb zählt das Land noch nicht mit. Warst du hier?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "These photos were taken on the water, so the country doesn’t count yet. Were you here?"
+          }
+        }
+      }
+    },
+    "Blasser Stempel: Tippen zählt das Land mit. Halten zeigt die Fotos und „Nein“." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pale stamp: tap to count the country. Touch and hold for its photos or to say no."
+          }
+        }
+      }
+    },
+    "zählt mit" : {
+      "comment" : "A country on the globe the user counted by hand",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "counts"
+          }
+        }
+      }
+    },
+    "Warst du hier? Dein Reisepass fragt danach." : {
+      "comment" : "Under a country's name on the globe",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Were you here? Your passport asks about it."
+          }
+        }
+      }
+    },
     "Öffnet den Reisepass" : {
       "localizations" : {
         "en" : {
@@ -19005,6 +19130,16 @@
         }
       }
     },
+    "Albumist versucht es jeden Tag noch einmal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist tries again every day."
+          }
+        }
+      }
+    },
     "Albumist versucht es jede Woche noch einmal." : {
       "localizations" : {
         "en" : {
@@ -19640,12 +19775,23 @@
         }
       }
     },
-    "Für einen Film braucht eine Reise Fotos von mehreren Orten." : {
+    "Für einen Film braucht eine Reise mehrere Fotos von mindestens zwei Orten." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For a movie, a trip needs photos from several places."
+            "value" : "For a movie, a trip needs several photos from at least two places."
+          }
+        }
+      }
+    },
+    "Für einen Film gibt es zu wenige Orte mit genug Fotos, deshalb siehst du sie als Geschichte." : {
+      "comment" : "Weltkarte, unter einer Reise ohne Film, deren Fotos weit auseinander liegen (Z699).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too few places have enough photos for a movie, so you see them as a story."
           }
         }
       }
@@ -19980,22 +20126,22 @@
         }
       }
     },
-    "Von „%@“ gibt es keinen Film. Dafür braucht eine Reise Fotos von mehreren Orten." : {
+    "Von „%@“ gibt es keinen Film. Dafür braucht eine Reise mehrere Fotos von mindestens zwei Orten." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There is no movie of “%@.” For that, a trip needs photos from several places."
+            "value" : "There is no movie of “%@.” For that, a trip needs several photos from at least two places."
           }
         }
       }
     },
-    "Von diesen Reisen gibt es noch keinen Film. Dafür braucht eine Reise Fotos von mehreren Orten." : {
+    "Von diesen Reisen gibt es noch keinen Film. Dafür braucht eine Reise mehrere Fotos von mindestens zwei Orten." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There is no movie of these trips yet. For that, a trip needs photos from several places."
+            "value" : "There is no movie of these trips yet. For that, a trip needs several photos from at least two places."
           }
         }
       }

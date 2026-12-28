@@ -11,6 +11,8 @@ struct OwnerCountries {
         /// The passport shows it, or says so in another way.
         case counted
         case planes = "change of planes"
+        /// „Warst du hier?“ (E30-173), also after a no.
+        case asked = "the passport asks"
         case home
         case disputed = "disputed area"
         /// No photo of it was taken on the ground.
@@ -27,7 +29,7 @@ struct OwnerCountries {
 
         var isMissing: Bool {
             switch self {
-            case .counted, .planes, .home, .disputed, .flight: false
+            case .counted, .planes, .asked, .home, .disputed, .flight: false
             case .few, .fewOnATrip, .maybePlanes, .notSuggested, .noTrip, .unexplained: true
             }
         }
@@ -86,6 +88,7 @@ struct OwnerCountries {
         if photos.isDisputed { return .disputed }
         if code == count.homeCountry || photos.atHome > 0 { return .home }
         if count.transferCountries.contains(code) { return .planes }
+        if count.openCountries.contains(where: { $0.code == code }) { return .asked }
         if photos.onGround == 0 { return .flight }
         let suggested = photos.trips.filter { counted.contains($0.key) }
         if suggested.contains(where: { $0.value >= count.rules.minimumPhotos }) { return .unexplained }

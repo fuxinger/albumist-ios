@@ -26,6 +26,10 @@ import AlbumistCore
 ///   not counted, no day of it, no picture; a trip without any other photo to draw does not count. A country or a town of which none
 ///   is left goes too, and comes back with the first one put back (Fuchs 28.12.2026, E30-168; sortly-review/z599/SOLLWERTE.md). As
 ///   long as one is left, all of them tell whether it was a visit, or only a change of planes: two photos of thirty are one.
+/// - Any other country with a photo on the ground is not counted in silence: with fewer photos than that, on no trip, only next to an
+///   airport, or only from the water off its coast, the passport shows it pale and asks („Warst du hier?“, `OpenCountry`; Fuchs
+///   28.12.2026, E30-173, E30-174). One tap counts it like any other, on every screen (`countedTransfers`); a no takes the question away
+///   (`declined`). It makes no trip, and a country goes with its last photo here too.
 public struct TravelCount: Sendable, Equatable {
     /// Fuchs' answers to the open questions of the rule (sortly-review/a159-sollwerte/OFFENE-FRAGEN.md). Until he
     /// answers, the recommendations: one place in the code each.
@@ -129,9 +133,14 @@ public struct TravelCount: Sendable, Equatable {
         /// Of `countries`, those it only changed planes in too: a tap counts them (`countedTransfers`), and the passport says
         /// so on their page (E30-109).
         public var countedTransfers: Set<String> = []
-        /// The first and last local day (P17-R1) of its photos on the ground in each of `countries`: the month of the
-        /// passport's stamp and the days there (E30-109).
-        public var countryDays: [String: ClosedRange<LocalDay>] = [:]
+        /// The local days (P17-R1) in each of `countries`, for the month of the passport's stamp and the days there (E30-109): those of its
+        /// photos on the ground, and the days without any photo of the trip between two of them. A day with photos only elsewhere parts them:
+        /// Paris, Rome and Paris again are not three days in France.
+        public var countryDays: [String: Set<LocalDay>] = [:]
+        /// The countries it has a photo of and that do not count for it (`OpenCountry`).
+        public var few: [String: Few] = [:]
+        /// Those of `countries` that count on it only because the user says so.
+        public var tapped: Set<String> = []
         /// Its towns (P4-R7), and how many of its photos each has.
         public var towns: [Town: Int]
         /// Its best photo in each of its towns that has one (`Cover`).
@@ -162,12 +171,63 @@ public struct TravelCount: Sendable, Equatable {
         public var photoCount: Int
     }
 
+    /// What a trip has of a country that does not count for it.
+    public struct Few: Sendable, Equatable {
+        public var visit: Visit
+        /// The day of the first.
+        public var firstDay: LocalDay
+        /// None of the photos was taken ashore.
+        public var isOffshore = false
+    }
+
+    /// Why the passport asks.
+    public enum OpenReason: Sendable, Equatable {
+        /// Every trip there only changed planes (`transferCountries`).
+        case planes
+        /// Fewer photos than a visit needs, or none on a trip.
+        case few
+        /// Its photos were taken off its coast, none ashore.
+        case water
+    }
+
+    /// A country with a photo of it that does not count: the passport asks the user (E30-173, E30-174).
+    public struct OpenCountry: Sendable, Equatable, Identifiable {
+        public var code: String
+        public var reason: OpenReason
+        /// Its first photo there, and how many there are.
+        public var first: Visit
+        public var firstDay: LocalDay
+        /// The trips with these photos, by start; none for photos on no trip.
+        public var tripIDs: [AlbumistID]
+        /// The user said no.
+        public var isDeclined = false
+
+        public var id: String { code }
+    }
+
+    /// Photos of a country on no counted trip (`TravelCountInput`): what the passport asks about, and what a yes counts.
+    struct Loose: Sendable, Equatable {
+        var visit: Visit
+        var days: Set<LocalDay>
+        var isOffshore: Bool
+        /// The user counts the country.
+        var isCounted: Bool
+    }
+
     /// The counted trips, by start.
     public var trips: [CountedTrip] = []
     /// The visited countries, by first visit.
     public var countries: [Country] = []
     /// Countries some trip only changed planes in, visited on none and not counted by a tap: the map hatches them.
     public var transferCountries: [String] = []
+    /// Every country with a photo of it that does not count, by its first photo; also those the user said no to.
+    public var openCountries: [OpenCountry] = []
+    /// By country, the photos on no counted trip.
+    var loose: [String: Loose] = [:]
+    /// By country, the photos taken off its coast (`TravelCountInput.offshore`): no place of theirs names it.
+    public var offshore: [String: Set<AssetID>] = [:]
+    /// The countries the user said no to.
+    var declined: Set<String> = []
     /// Today's home country: on the passport's data page, never a visited country (P4-R4).
     public var homeCountry: String?
     /// The town with the most photos of all trips (of two as many the first by country and name), and its best photo
@@ -202,6 +262,9 @@ public struct TravelCount: Sendable, Equatable {
         count.rules = rules
         count.homeCountry = homeCountry
         count.trips = trips.filter { $0.firstPhoto.year == year }
+        count.loose = loose.filter { $0.value.visit.year == year }
+        count.declined = declined
+        count.offshore = offshore
         count.gatherCountries()
         count.pickFavorite()
         return count
@@ -223,8 +286,13 @@ public struct TravelCountInput: Sendable {
     public var countedTrips: Set<AlbumistID>?
     public var homeSettings: HomeSettings
     public var detectedHome: DetectedHome?
-    /// Countries the user counted with a tap although the trip only changed planes there (P4-R5).
+    /// Countries the user counted with a tap although the trip only changed planes there (P4-R5), or although there are too few photos of
+    /// them (E30-173).
     public var countedTransfers: Set<String>
+    /// Countries the user said no to („Warst du hier?“).
+    public var declinedCountries: Set<String>
+    /// The country off whose coast a photo was taken that lies in none (`OfflineWorldMap.countryOffshore`, E30-174).
+    public var offshore: [AssetID: String]
     /// The photos the user took out of each trip („Aus Vorschlag entfernen“; a trip's suggestion has its id).
     public var takenOut: [AlbumistID: Set<AssetID>]
     public var altitudes: [AssetID: Double]
@@ -237,14 +305,16 @@ public struct TravelCountInput: Sendable {
     /// counted, homes (and home today), tapped changes of planes, photos taken out, altitudes, clock and rules.
     public func countsAlike(_ other: TravelCountInput) -> Bool {
         trips == other.trips && countedTrips == other.countedTrips && homeSettings == other.homeSettings && detectedHome == other.detectedHome
-            && countedTransfers == other.countedTransfers && takenOut == other.takenOut && altitudes == other.altitudes
+            && countedTransfers == other.countedTransfers && declinedCountries == other.declinedCountries && offshore == other.offshore
+            && takenOut == other.takenOut && altitudes == other.altitudes
             && deviceTimeZone == other.deviceTimeZone && rules == other.rules && homeSettings.home(at: now) == other.homeSettings.home(at: other.now)
     }
 
     public init(facts: [AssetFacts], trips: [Trip], countedTrips: Set<AlbumistID>? = nil, homeSettings: HomeSettings = HomeSettings(),
                 detectedHome: DetectedHome? = nil, countedTransfers: Set<String> = [], takenOut: [AlbumistID: Set<AssetID>] = [:],
                 altitudes: [AssetID: Double] = [:],
-                deviceTimeZone: TimeZone = .current, now: Date = Date(), rules: TravelCount.Rules = .init()) {
+                deviceTimeZone: TimeZone = .current, now: Date = Date(), rules: TravelCount.Rules = .init(),
+                declinedCountries: Set<String> = [], offshore: [AssetID: String] = [:]) {
         self.facts = facts
         self.trips = trips
         self.countedTrips = countedTrips
@@ -256,5 +326,7 @@ public struct TravelCountInput: Sendable {
         self.deviceTimeZone = deviceTimeZone
         self.now = now
         self.rules = rules
+        self.declinedCountries = declinedCountries
+        self.offshore = offshore
     }
 }

@@ -239,6 +239,18 @@ public struct OfflineWorldMap: Sendable {
             && DisputedAreas.area(outlineContaining: coordinate, mapCountry: nil) == nil
     }
 
+    /// The country off whose coast a place on open water lies (`isOpenWater`), within its territorial sea of 12 nautical miles: a photo from a
+    /// ship is no visit there (E30-106 rule 4), but a reason to ask (E30-174).
+    public func countryOffshore(_ coordinate: GeoCoordinate, coastMeters: Double = 3_000, seaMeters: Double = 22_224) -> Region? {
+        var work = LookupWork()
+        let countries = regions.lazy.filter { $0.level == .country }.map(\.index)
+        guard let nearest = evaluate(coordinate, among: countries, within: seaMeters, work: &work).first, !nearest.inside,
+              nearest.distance > coastMeters, nearest.distance <= seaMeters,
+              DisputedAreas.area(outlineContaining: coordinate, mapCountry: nil) == nil else { return nil }
+        let country = regions[nearest.index]
+        return DisputedAreas.area(mapCountry: country.nameEN, mapRegion: nil) == nil ? country : nil
+    }
+
     /// The country an area with a code of its own belongs to, where no land border lies between them: an answer that names
     /// the area by that country (`FR` in Guadeloupe) is no answer from across a border (BEFUNDE Z349). Hong Kong and Macau
     /// are left out on purpose: there the border to the country is a real one.

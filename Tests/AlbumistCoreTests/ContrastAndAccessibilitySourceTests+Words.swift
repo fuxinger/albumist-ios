@@ -59,6 +59,48 @@ extension ContrastAndAccessibilitySourceTests {
         #expect(words.contains(".multilineTextAlignment(.leading)"), "\(words)")
     }
 
+    /// The rows of every list and form (`onPageGround`, `everyListStandsOnThePagesGround`) have their symbol above the words at the accessibility
+    /// sizes. Beside it 16 texts of the settings and of „Selbsttest“ were cut to a letter and „…“ (BEFUNDE Z701, Mac run 52244255655), which
+    /// no test here can measure: `OwnerScreensTests` reads the pages at the largest size on the Mac. A symbol that only keeps its room free
+    /// is no empty line above the words.
+    @Test func rowsWithASymbolAreNotCutAtTheLargestSizes() throws {
+        let edge = try Self.code("App/Albumist/DesignSystem/CardEdge.swift")
+        #expect(try Self.body(["func onPageGround("], in: edge).contains("symbolAboveRowWords()"))
+        #expect(try Self.body(["func symbolAboveRowWords("], in: edge).contains("labelStyle(WholeWordsLabelStyle(alignment: .leading))"))
+        var hidden = 0
+        for file in Self.appFiles where try Self.code(file).contains(".onPageGround()") {
+            let code = try Self.code(file)
+            for (number, line) in code.split(separator: "\n", omittingEmptySubsequences: false).enumerated()
+            where line.contains(/Image\(systemName: [^\n]*\)\.hidden\(\)/) {
+                hidden += 1
+                #expect(line.contains("if !typeSize.isAccessibilitySize {"), "\(file), line \(number + 1): \(line)")
+            }
+        }
+        #expect(hidden == 2, "\(hidden)")
+    }
+
+    /// The list's label style does not reach the label of a switch, of a row with a value or of one that opens: the system gives it its own
+    /// look again (Mac run 52281241222: 11 texts of the settings were still cut, on „Selbsttest“, whose labels are the rows, none). There
+    /// the `Label` itself says it.
+    @Test func aLabelInARowWithAControlHasItsSymbolAboveItsWords() throws {
+        let holders = /^\s*(Toggle|LabeledContent|DisclosureGroup|Stepper)(\(| \{)/
+        var found: [String] = []
+        for file in Self.appFiles {
+            let lines = try Self.code(file).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            for (number, line) in lines.enumerated() where line.contains(holders) {
+                // The row ends with the first line at its own depth that opens nothing more.
+                let margin = line.prefix { $0 == " " }
+                let row = line.hasSuffix("{")
+                    ? lines[number...].prefix { $0 != margin + "}" && !$0.hasPrefix(margin + "}.") }.joined(separator: "\n") : line
+                let labels = row.matches(of: /\bLabel(\(| \{)/).count
+                guard labels > 0 else { continue }
+                found.append("\(file):\(number + 1)")
+                #expect(row.matches(of: /\.symbolAboveRowWords\(\)/).count == labels, "\(file), line \(number + 1):\n\(row)")
+            }
+        }
+        #expect(found.count == 6, "\(found)")
+    }
+
     // MARK: Menus
 
     /// A menu that looks like a button has its look on its label. With `menuStyle(.button)` and a button style the system put a second button
@@ -67,7 +109,8 @@ extension ContrastAndAccessibilitySourceTests {
         for file in Self.appFiles {
             #expect(!(try Self.code(file)).contains(".menuStyle(.button)"), "\(file)")
         }
-        for (file, years) in [("App/Albumist/Map/Earth/EarthTools.swift", "func year("), ("App/Albumist/Views/Passport/PassportView.swift", "func yearMenu(")] {
+        for (file, years) in [("App/Albumist/Map/Earth/EarthTools.swift", "func year("),
+                              ("App/Albumist/Views/Passport/PassportYearMenu.swift", "var body: some View")] {
             let menu = try Self.body([years], in: Self.code(file, keepStrings: true))
             #expect(menu.contains(".accessibilityLabel(Text(\"Jahr\"))") && !menu.contains(".buttonStyle("), "\(file)")
         }

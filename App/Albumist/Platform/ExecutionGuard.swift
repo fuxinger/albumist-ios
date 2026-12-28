@@ -8,23 +8,19 @@ import UIKit
 @MainActor
 final class ExecutionGuard {
     private let background: BackgroundAssertion
+    private let screen = ScreenHold()
     private var ended = false
-    /// How many are held, and whether the screen stayed on without them: whoever ends first never turns auto-lock on under the others.
-    private static var held = 0, wasDisabled = false
 
     init() {
         background = BackgroundAssertion(name: "Albumist plan")
-        if Self.held == 0 { Self.wasDisabled = UIApplication.shared.isIdleTimerDisabled }
-        Self.held += 1
-        UIApplication.shared.isIdleTimerDisabled = true
+        screen.isOn = true
     }
 
-    /// Gives both back. Auto-lock returns with the last one, and only if it was on before the first one.
+    /// Gives both back. Auto-lock returns unless something else keeps the screen on (`ScreenAwake`).
     func end() {
         guard !ended else { return }
         ended = true
         background.end()
-        Self.held -= 1
-        if Self.held == 0, !Self.wasDisabled { UIApplication.shared.isIdleTimerDisabled = false }
+        screen.isOn = false
     }
 }

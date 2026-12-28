@@ -45,8 +45,8 @@ public struct CountryPhotos: Hashable, Sendable {
     public var assetIDs: Set<AssetID> { Set(years.flatMap { $0.photos.map(\.id) }) }
 
     /// Collects the photos taken in `countryCode`; "disputed-<id>" (`TravelAtlas.countryKey`): those in that area. `calendar`: only its
-    /// time zone counts, for facts made without one.
-    public static func collect(countryCode: String, facts: [AssetFacts], calendar: Calendar = .current) -> CountryPhotos {
+    /// time zone counts, for facts made without one. `offshore`: photos taken off its coast, which no place of theirs says (E30-174).
+    public static func collect(countryCode: String, facts: [AssetFacts], offshore: Set<AssetID> = [], calendar: Calendar = .current) -> CountryPhotos {
         var result = CountryPhotos(countryCode: countryCode)
         var byYear: [Int?: [AssetFacts]] = [:]
         var places: [String: Int] = [:]
@@ -56,14 +56,15 @@ public struct CountryPhotos: Hashable, Sendable {
         // year in Germany (Z392 K5).
         let clock = LocalTime.wallCalendar(Calendar(identifier: .gregorian))
         for f in facts {
-            guard let place = f.place, Self.key(of: place) == key else { continue }
+            let place = f.place
+            guard place.map({ Self.key(of: $0) == key }) ?? false || offshore.contains(f.id) else { continue }
             let photoYear = f.wallClock(or: calendar.timeZone).map { clock.component(.year, from: $0) }
             byYear[photoYear, default: []].append(f)
             if let date = f.asset.creationDate {
                 result.firstVisit = min(result.firstVisit ?? date, date)
                 result.lastVisit = max(result.lastVisit ?? date, date)
             }
-            if let city = place.locality { places[city, default: 0] += 1 }
+            if let city = place?.locality { places[city, default: 0] += 1 }
             // A photo at the airport at home belongs to a trip elsewhere (`Trip.homeAirport`).
             if !f.atHome, let trip = f.tripID { trips.insert(trip) }
         }

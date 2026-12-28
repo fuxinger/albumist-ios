@@ -177,7 +177,22 @@ enum TripGeometryBuilder {
             photoCount: facts.count, dayCounts: dayCounts, dayPlaces: dayPlaces, places: places, route: routePoints,
             legs: legs, destinationIndex: destination.index, destination: destination.coordinate,
             countryPhotos: countryPhotos, mainCountryKey: countryPhotos.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key,
-            airborneCount: read.airborneCount)
+            airborneCount: read.airborneCount, photoSpanMeters: distanceAcross(photos, from: destination.coordinate))
+    }
+
+    /// `TripGeometry.photoSpanMeters`, in two passes over the photos: at least half of the largest distance between any two.
+    private static func distanceAcross(_ photos: [Photo], from destination: GeoCoordinate) -> Double {
+        func farthest(from start: GeoCoordinate) -> GeoCoordinate? {
+            let from = UnitVector(start)
+            var farthest: GeoCoordinate?, longest = -1.0
+            for photo in photos {
+                let far = from.chordSquared(to: UnitVector(photo.coordinate))
+                if far > longest { (farthest, longest) = (photo.coordinate, far) }
+            }
+            return farthest
+        }
+        guard let one = farthest(from: destination), let other = farthest(from: one) else { return 0 }
+        return GeoMath.distance(one, other)
     }
 
     /// Time order, equal times by id: one order, whatever order the facts came in (`build` holds

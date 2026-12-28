@@ -28,6 +28,8 @@ struct SortNewPhotosIntent: AppIntent {
 struct OpenSuggestionsIntent: AppIntent {
     static let title: LocalizedStringResource = "Offene Vorschläge"
     static let description = IntentDescription("Sagt dir, wie viele Albumvorschläge auf dich warten, und gibt sie an Kurzbefehle weiter.")
+    /// It shows what is in the photos: not on a locked iPhone (Z601).
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @MainActor
     func perform() async throws -> some IntentResult & ReturnsValue<[SuggestionEntity]> & ProvidesDialog {
@@ -46,6 +48,8 @@ struct OpenSuggestionsIntent: AppIntent {
 struct OpenSuggestionIntent: OpenIntent {
     static let title: LocalizedStringResource = "Vorschlag öffnen"
     static let description = IntentDescription("Öffnet einen Albumvorschlag in Albumist.")
+    /// It shows what is in the photos: not on a locked iPhone (Z601).
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Vorschlag")
     var target: SuggestionEntity
@@ -62,6 +66,8 @@ struct OpenSuggestionIntent: OpenIntent {
 struct OpenCountryIntent: OpenIntent {
     static let title: LocalizedStringResource = "Fotos aus einem Land zeigen"
     static let description = IntentDescription("Zeigt in Albumist alle Fotos, die in einem Land aufgenommen wurden.")
+    /// It shows what is in the photos: not on a locked iPhone (Z601).
+    static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
     @Parameter(title: "Land")
     var target: CountryEntity

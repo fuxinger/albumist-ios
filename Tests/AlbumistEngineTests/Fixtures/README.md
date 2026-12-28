@@ -66,3 +66,8 @@ Namen und Zeitzonen von dort, die Auswahl und die Reisen sind eigene Zutat. Nur 
 `SeaAndOverseasTests` (E30-106 Punkt 4). Unveränderte Kopie aus dem Research-Repo (`kampagnen/linux/meer-v1.json`,
 Fassung 2; Herleitung und Prüfskript dort in `MEER.md` und `pruefe_meer.py`). Koordinaten von Hand gewählt, keine
 Aufnahmen; Kartenlinks: © OpenStreetMap-Mitwirkende. Nur in den Tests, nicht in der App.
+
+# Namen für Reisen im eigenen Land (`TripNames`)
+
+`reisenamen-v1.json` (40 erfundene Reisen in vier Ländern mit Orten, Fotozahlen und Sollnamen, deutsch und englisch) für `TripNameReferenceTests`
+(E30-171). Gleicher Inhalt wie im Research-Repo (`kampagnen/linux/reisenamen-v1.json`, eine Reise je Zeile; Prüfskript dort: `pruefe_reisenamen.py`).

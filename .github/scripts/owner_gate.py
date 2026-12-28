@@ -52,7 +52,8 @@ the rules of the second review of that evening (E30-36): no red of this app pass
 
   python3 .github/scripts/owner_gate.py held LOG LOG
       CI's job "Core tests (Linux)" (A190): writes held=true to $GITHUB_OUTPUT when both logs are there and none names an
-      exceeded time limit (TIMING_OVER, only reported on a pull request), else held=false. Never red.
+      exceeded time limit (TIMING_OVER, only reported on a pull request), else held=false. Names each exceeded one as a warning of
+      this job and first in its summary (Z696): the check is green and one that must be read before a merge. Never red.
 
 Environment: that of ui_evidence.py (GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_API_URL, GITHUB_OUTPUT,
 GITHUB_STEP_SUMMARY), and GATE, OWNER_WORD, OWNER_ACCEPTS. Not part of the UI harness (ui_groups.py): no UI
@@ -70,6 +71,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
+import timing_report  # noqa: E402
 import ui_evidence  # noqa: E402
 import ui_groups  # noqa: E402
 
@@ -100,6 +102,10 @@ LIGHT_CHECKS_CORE_BEFORE = (("ci", "Tests", ("App rules and strings",)),)
 LOAD_LOOKS = 12
 CI = "ci.yml"
 LIMITS_HELD = "Time limits held on "  # ci.yml, core-linux: this step and the commit it tested (A190)
+LIMIT_OVER = "Time limit exceeded in this part"  # ci.yml, core-linux-part: runs only then, also in a job a newer push stopped (Z696)
+OVER_BEFORE_MERGE = "Time limit exceeded, look before the merge"
+OVER_MEANS = ("Only reported on a pull request, but hard on main and in the build after the merge: compare with earlier runs first "
+              "(docs/TESTFLIGHT.md, \"Gerissene Zeitgrenzen vor dem Zusammenführen\")")
 PULL_REQUEST_DAYS = 3
 TESTS_PASSED = re.compile(r"Test run with \d+ tests? .*passed")
 SOFT_STEP = "Documentation only (no Mac job)"  # ui.yml, job verdict: runs only where the core tests' limits only report
@@ -302,8 +308,8 @@ def load_in_pull_request(call, history: list[tuple[dict, list[dict]]], linux: di
 
     It spares the owner's build the wait for CI on main, a second look at the same tests. So nothing may speak against it: no
     run of CI on that branch in the last PULL_REQUEST_DAYS, whatever its commit or event, and none of the same head, on any
-    branch at any time, was red in this job or exceeded a time limit, and none of that head is still to come (second review of
-    A190, S1, K2, M2)."""
+    branch at any time, was red in this job or exceeded a time limit, also in a part that a newer push stopped after its tests
+    (LIMIT_OVER, Z696), and none of that head is still to come (second review of A190, S1, K2, M2)."""
     tested = [run for run, jobs in history if run["id"] in linux["greens"] and hard_run(jobs) and run.get("head_sha")
               and run.get("head_branch") not in (None, "main") and same(ui_evidence.tested_sha(run) or "")]
     heads, green = {run["head_sha"] for run in tested}, []
@@ -321,7 +327,10 @@ def load_in_pull_request(call, history: list[tuple[dict, list[dict]]], linux: di
             # GitHub lists the job itself only once its parts have ended.
             summed = any(job.get("name") == LINUX_JOB for job in jobs)
             coming = not summed and run.get("status") != "completed" or any(not job.get("conclusion") for job in jobs)
-            if (any(earlier_attempts.red_steps(job) for job in jobs) or any(step.get("conclusion") != "success" for step in limits)
+            # In a job still running a step to come has no conclusion yet, which says nothing; in one that has ended it says nothing good.
+            over = any(step.get("name") == LIMIT_OVER and step.get("conclusion") != "skipped" and (step.get("conclusion") or job.get("conclusion"))
+                       for job in jobs for step in job.get("steps") or [])
+            if (over or any(earlier_attempts.red_steps(job) for job in jobs) or any(step.get("conclusion") != "success" for step in limits)
                     or run.get("head_sha") in heads and coming):
                 return None
             commits = [step["name"][len(LIMITS_HELD):] for step in limits]
@@ -343,6 +352,13 @@ def limits_held(logs: list[str]) -> int:
             texts.append("")
     held = bool(texts) and all(TESTS_PASSED.search(text) and "TIMING_OVER" not in text for text in texts)
     print(f"LIMITS_HELD {'yes' if held else 'no'}: {len(logs)} logs")
+    if exceeded := timing_report.reported(texts):
+        # Z696: on #277 four runs exceeded one, nobody saw it, and Build 128 was red with it after the merge.
+        for limit in exceeded:
+            print(command("warning", OVER_BEFORE_MERGE, f"{limit}. {OVER_MEANS}"))
+        if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(path, "a", encoding="utf-8") as out:
+                out.write("\n".join([f"### ⚠️ {OVER_BEFORE_MERGE}: {len(exceeded)}", "", OVER_MEANS, "", *(f"- {limit}" for limit in exceeded)]) + "\n\n")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
         out.write(f"held={'true' if held else 'false'}\n")
     return 0

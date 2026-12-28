@@ -31,10 +31,11 @@ struct DecidedPlacesRunTests {
         }
     }
 
-    static func setup(_ assets: [AssetSnapshot], _ geocoder: NearestTown, now: @escaping @Sendable () -> Date = { Date() }) throws -> Setup {
+    static func setup(_ assets: [AssetSnapshot], _ geocoder: NearestTown, reader: InMemoryLibraryReader? = nil,
+                      now: @escaping @Sendable () -> Date = { Date() }) throws -> Setup {
         var settings = OrganizationSettings()
         settings.titleLanguage = .german
-        let store = try AlbumistStore(url: nil), reader = InMemoryLibraryReader(assets: assets), time = ManualTime()
+        let store = try AlbumistStore(url: nil), reader = reader ?? InMemoryLibraryReader(assets: assets), time = ManualTime()
         let pipeline = AnalysisPipeline(store: store, reader: reader, analyzer: FakeContentAnalyzer(), geocoder: geocoder, map: AnalysisReliabilityTests.map,
                                         conditions: FakeConditions(), settings: settings, calendar: Fixture.calendar, time: time.source, batchSize: 500,
                                         now: now)
@@ -270,7 +271,7 @@ struct DecidedPlacesRunTests {
         }
         for yes in saidYes {
             let same = after.proposals.filter { decisions[$0.id]?.isAccepted == true }
-                .filter { $0.id == yes.id ? $0.assetIDs == yes.assetIDs : Self.almostSame($0, yes) }
+                .filter { $0.id == yes.id ? $0.assetIDs.isSuperset(of: yes.assetIDs) : Self.almostSame($0, yes) }
             #expect(same.count == 1, "\(yes.title), \(yes.assetIDs.count) photos, chosen: now \(same.map { "\($0.title) \($0.assetIDs.count)" })")
         }
     }

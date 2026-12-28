@@ -27,7 +27,7 @@ public enum SelfCheckRules {
     /// ignored or excluded; day trips only when they are on) is a suggestion of its own, open or turned down, with every
     /// photo of it that has a place, or albums stand for it (`StandIn`: a routine visit in the album of its place) and hold
     /// them all. Photo by photo since Z330: the photos of repeated weekends in a village next to the town were in no album,
-    /// and every trip had one. `kept`: suggestions that stay as the user chose them.
+    /// and every trip had one. `kept`: suggestions that stay as the user chose them, a trip of its own or the album of its place.
     public static func tripsWithoutAlbum(_ snapshot: ProposalSnapshot, trips: [Trip], facts: [AssetFacts], settings: TripSettings,
                                          overrides: OverrideSet = OverrideSet(), kept: Set<AlbumistID> = []) -> [TripGap] {
         let known = Dictionary((snapshot.proposals + snapshot.dismissed).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -53,6 +53,7 @@ public enum SelfCheckRules {
             // The photos at the airport near home are part of a trip's own album only (E30-91 R4), and so are the ones the user
             // ignored or excluded: the album of a place takes none of them (`giveVisitsWhole`).
             let members = Set(counted), albums = standIns[trip.id] ?? []
+            guard !albums.contains(where: { kept.contains($0.suggestion) }) else { return nil }
             let held = albums.reduce(into: Set<AssetID>()) { held, standIn in
                 if let album = known[standIn.suggestion] { held.formUnion(album.assetIDs.intersection(members)) }
             }

@@ -164,7 +164,8 @@ struct OwnerScreensTests {
             print("OWNERSCREENS_PAGE \(stop.page.rawValue) \(begun.duration(to: .now)): \(Self.line(screen)) | \(screen.faults.map(\.rule.rawValue))")
             #expect(opening.shown != nil && opening.ready != nil && readings.count == 2 && readings.allSatisfy { $0.texts > 0 }, "\(stop.page)")
             // Its name waits unseen in the bar, on one line: no fault (`OwnerBarTitle`).
-            if stop.page == .trip { #expect(readings.allSatisfy { $0.cuts.isEmpty }, "\(Self.line(screen))") }
+            // Rows with a symbol keep their words too: 16 texts were one letter and "…" with the largest letters (finding Z701).
+            if [.trip, .settings, .selfTest].contains(stop.page) { #expect(readings.allSatisfy { $0.cuts.isEmpty }, "\(Self.line(screen))") }
         }
         try await wholeScene(model, window)
         #expect(kinds.isSuperset(of: [.start, .suggestions, .trip, .albums, .unsorted, .history, .search, .settings, .passport, .globe]), "\(kinds)")

@@ -14,8 +14,9 @@ final class TownsBeside {
     @ObservationIgnored fileprivate var followed: Set<UUID> = []
     /// Screens on which the user reads a suggestion or a preview: nothing is renamed under them.
     @ObservationIgnored fileprivate var readers = 0
-    /// The suggestions are being made again with the towns: given up when the user opens one or makes an album meanwhile.
-    @ObservationIgnored fileprivate var telling: AnalysisRunControl?
+    /// The suggestions are being made again with the towns, or shown with them: given up when the user opens one or makes an album
+    /// meanwhile. The catch-up and "Dein Zuhause" can be at it at once.
+    @ObservationIgnored fileprivate var telling: [AnalysisRunControl] = []
     /// "Dein Zuhause" or its choice of places asks for the towns it shows, right now.
     fileprivate(set) var asksForThePage = false
     @ObservationIgnored fileprivate var pageControl: AnalysisRunControl?
@@ -59,15 +60,22 @@ extension AppModel {
     private func tellOfTowns() async -> Bool {
         guard towns.readers == 0, canChangeHome, let pipeline else { return false }
         let control = AnalysisRunControl()
-        towns.telling = control
-        defer { towns.telling = nil }
+        towns.telling.append(control)
+        defer { towns.telling.removeAll { $0 === control } }
         guard await remakeSuggestionsWithTheTowns(pipeline, control) else { return false }
         await takeTownsOfHomes()
-        // Opened in the last moment: shown when the user is back.
-        guard !control.isPaused else { return false }
-        await refreshDerived()
+        guard await showTowns(control) else { return false }
         saveSafetyBackup()
         return true
+    }
+
+    /// The new names on screen. Not when a suggestion or the preview was opened in the last moment, also while they were read from the
+    /// store: it said "schon erledigt" under the user's eyes, and the preview left the album out (BEFUNDE Z651). They are shown when
+    /// the user is back.
+    private func showTowns(_ control: AnalysisRunControl) async -> Bool {
+        guard !control.isPaused else { return false }
+        await refreshDerived(unless: control)
+        return !control.isPaused
     }
 
     /// "Bei 12 Fotos fehlt noch der Name der Stadt" goes down with them.
@@ -85,7 +93,7 @@ extension AppModel {
     }
 
     /// An album or a plan is about to be made from the suggestions as they are.
-    func keepSuggestions() { towns.telling?.pause() }
+    func keepSuggestions() { towns.telling.forEach { $0.pause() } }
 
     /// The suggestions on screen are the new ones from this moment. A place's suggestion with its town's name is another one now
     /// (`DecidedPlaces`): what the user decided about it goes on here as it does in the analysis, also what was tapped until now. Was
@@ -104,9 +112,9 @@ extension AppModel {
     // MARK: Dein Zuhause
 
     /// "Dein Zuhause" and the choice of a place ask for the towns they show at once, one lookup each, instead of leaving the
-    /// region there until a later run. Not while a run works: it asks for the home first by itself.
+    /// region there until a later run. Not while a run works, it asks for the home first by itself, nor after "Pause" (Z654).
     func askForTownsOfThePage(_ places: [GeoCoordinate]) {
-        guard !places.isEmpty, !towns.asksForThePage, !analysis.isRunning, runMayStartNow, restoreFailed == nil,
+        guard !places.isEmpty, !towns.asksForThePage, !analysis.isRunning, !analysis.isPausedByUser, runMayStartNow, restoreFailed == nil,
               settings.privacy.allowOnlineGeocoding, let pipeline else { return }
         let control = AnalysisRunControl()
         (towns.asksForThePage, towns.pageControl) = (true, control)
@@ -117,7 +125,12 @@ extension AppModel {
             await takeTownsOfHomes()
             if let asked, asked.answered > 0 {
                 towns.untold = true
-                await refreshDerived()
+                if towns.readers == 0, canChangeHome {
+                    let showing = AnalysisRunControl()
+                    towns.telling.append(showing)
+                    _ = await showTowns(showing)
+                    towns.telling.removeAll { $0 === showing }
+                }
             }
             (towns.asksForThePage, towns.pageControl) = (false, nil)
             askForOpenTowns()

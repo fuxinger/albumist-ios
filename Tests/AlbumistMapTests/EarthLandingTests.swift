@@ -341,3 +341,35 @@ private extension EarthMotion {
         jump(to: .init(middle: aim.middle, radius: radius, heading: aim.heading * frame.turning(radius)))
     }
 }
+
+extension EarthLandingTests {
+    /// The network goes, or the memory runs short, while the earth flies to a place on the map: the flight ends on the globe over that place.
+    /// It went on to the ground, 58 times as near as the globe goes, with nothing to show there (finding Z658).
+    @Test(arguments: screens, [0.05, 0.15, 0.3])
+    func theMapGoesDuringAFlight(_ frame: EarthFrame, _ after: Double) {
+        let there = EarthFrame.Aim(middle: EarthViewTests.lima, radius: frame.street / 4)
+        var flight = Self.motion(EarthViewTests.rome, radius: frame.near, in: frame), follows = flight
+        flight.fly(to: there)
+        follows.follow(there)
+        for _ in 0..<Int(after * 60) { _ = (flight.advance(by: 1.0 / 60), follows.advance(by: 1.0 / 60)) }
+        #expect(flight.isFlying && flight.landing == 0)
+        for var motion in [flight, follows] where motion.landing == 0 {
+            motion.staysOnGlobe()
+            var pictures = 0, before = motion.aim
+            while motion.advance(by: 1.0 / 60), pictures < 600 {
+                pictures += 1
+                #expect(motion.aim.radius <= frame.closest * 1.001 && motion.landing == 0)
+                #expect(max(motion.aim.radius, before.radius) / min(motion.aim.radius, before.radius) < 1.3, "no jump")
+                before = motion.aim
+            }
+            #expect(motion.aim == .init(middle: there.middle, radius: frame.closest) && !motion.isMoving, "\(motion.aim)")
+        }
+        // A flight that ends on the globe anyway goes on as it was.
+        var near = Self.motion(EarthViewTests.rome, radius: frame.near, in: frame)
+        near.fly(to: frame.trip(at: EarthViewTests.auckland))
+        near.advance(by: 0.1)
+        let before = near.goal
+        near.staysOnGlobe()
+        #expect(near.goal == before && near.isFlying)
+    }
+}

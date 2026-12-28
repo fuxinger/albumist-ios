@@ -206,7 +206,7 @@ struct BorderPlacesRunTests {
             }
             (old, new, assets) = (visits[0], visits[1], library.assets)
             let geocoder = FakeGeocoder(answers: answers)
-            s = try AnalysisReliabilityTests().setup(photos: 1, geocoder: geocoder)
+            s = try AnalysisReliabilityTests().setup(photos: 1, geocoder: geocoder, progressEvery: 5)
             await s.reader.set(assets: assets)
             geocoder.failures = [.offline]
             _ = try await s.pipeline.run()
@@ -246,6 +246,23 @@ struct BorderPlacesRunTests {
         #expect(try await phone.countries(of: phone.new) == ["VA"])
         await phone.s.reader.set(selection: nil)
         await phone.s.reader.set(access: .full)
+        _ = try await phone.s.pipeline.run()
+        #expect(try await phone.countries(of: phone.old) == ["VA"])
+    }
+
+    /// The same when the user pauses the read they come back in: for the next run they are back already (BEFUNDE Z673).
+    @Test func photosBackInAPausedReadFollowToo() async throws {
+        let phone = try await TwoVisits(precision: 1_000), nearlyAll = phone.assets.count - 10
+        await phone.s.reader.set(access: .limited)
+        await phone.s.reader.set(selection: Set(phone.assets.map(\.id)).subtracting(phone.old))
+        _ = try await phone.s.pipeline.run()
+        await phone.s.reader.set(selection: nil)
+        await phone.s.reader.set(access: .full)
+        let control = AnalysisRunControl()
+        await phone.s.reader.set(onWholeReadProgress: { if $0 >= nearlyAll { control.pause() } })
+        #expect(try await phone.s.pipeline.run(control: control).pausedBecause == .userPaused)
+        #expect(try await phone.countries(of: phone.old) == ["IT"])
+        await phone.s.reader.set(onWholeReadProgress: nil)
         _ = try await phone.s.pipeline.run()
         #expect(try await phone.countries(of: phone.old) == ["VA"])
     }

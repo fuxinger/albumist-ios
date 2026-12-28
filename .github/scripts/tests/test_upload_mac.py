@@ -12,7 +12,10 @@ import io
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -295,6 +298,31 @@ class LinuxWayTests(unittest.TestCase):
                 self.assertNotIn("upload", ran)
                 self.assertEqual("send" in ran, case.get("sends") == "mac=true")
                 self.assertEqual(self.run_after(result, outputs), ["release", "release-more"])
+
+    def test_no_mac_takes_over_an_app_with_an_extension(self):
+        """E30-181: the hand-over itself is red then, no Mac is asked, and a re-run stays possible. Its own lines, with both projects."""
+        for case in ({"found": "false"}, {"secrets": False}, {"sends": "mac=true"}, *({"red": (step,)} for step in self.HANDS_OVER)):
+            with self.subTest(case):
+                result, ran, outputs = self.play(**{**case, "red": (*case.get("red", ()), "mac")})
+                self.assertEqual((result, outputs["attempt"], outputs["mac"]), ("failure", "", ""))
+                self.assertEqual((ran[-1], self.run_after(result, outputs)), ("Remove keys", []))
+        self.assertTrue(earlier_attempts.is_machinery("Upload handed to a Mac"))
+        step = dict(self.steps())["Upload handed to a Mac"]
+        for kind, code in (("app-extension", 1), ("bundle.unit-test", 0)):
+            with self.subTest(kind), tempfile.TemporaryDirectory() as folder:
+                shutil.copytree(os.path.join(ROOT, ".github", "scripts"), os.path.join(folder, ".github", "scripts"), ignore=lambda *_: ["tests"])
+                shutil.copy(os.path.join(ROOT, ".github", "toolchain.json"), os.path.join(folder, ".github"))
+                os.mkdir(os.path.join(folder, "App"))
+                with open(os.path.join(folder, "App", "project.yml"), "w", encoding="utf-8") as f:
+                    f.write(f"targets:\n  Albumist:\n    type: application\n  More:\n    type: {kind}\n")
+                output = os.path.join(folder, "output")
+                open(output, "w").close()
+                done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]], cwd=folder, capture_output=True, text=True,
+                                      check=False, env={"PATH": os.environ["PATH"], "GITHUB_OUTPUT": output, "STEPS": '{"sign": {"outcome": "failure"}}'})
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                with open(output, encoding="utf-8") as f:
+                    self.assertEqual(f.read(), "" if code else "mac=true\n")
+                self.assertIn("(sign)", done.stdout)
 
     def test_red_is_no_upload_at_all(self):
         """A gate that is red, an upload Apple refused or whose fate is not known: no Mac may send this number again."""

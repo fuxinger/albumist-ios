@@ -125,14 +125,14 @@ struct EarthContentTests {
         #expect(content.land("NO") == .transfer(code: "NO", counted: false) && !content.coloured(year: nil).contains("NO"))
     }
 
-    /// Two photos are no visit (three are): Denmark is unknown, though the trip's card stands there.
+    /// Two photos are no visit (three are): Denmark has no colour, though the trip's card stands there, and the passport asks (E30-173).
     @Test func twoPhotosOfACountryAreNoVisit() {
         let id = AlbumistID("aarhus")
         let (content, passport) = Self.made(id, MapFixture.members(
             MapFixture.burst("dk", count: 2, at: GeoCoordinate(latitude: 56.15, longitude: 10.2), day: "2024-06-01", country: "DK", town: "Aarhus",
                              timeZone: "Europe/Copenhagen"), of: id))
         #expect(passport.countries.isEmpty && content.trips.count == 1)
-        #expect(content.land("DK") == .unknown(code: "DK") && content.coloured(year: nil) == ["DE"])
+        #expect(content.land("DK") == .asked(code: "DK", isDeclined: false) && content.coloured(year: nil) == ["DE"])
     }
 
     /// The new count on the places of before said Portugal's name without its colour or its trip (S1): both come from one moment.
@@ -313,6 +313,11 @@ struct EarthPinsTests {
         #expect(pretty[1]?.cover == AssetID("schön") && pretty[1]?.coordinate == taken["schön"])
         #expect(far[1]?.cover == AssetID("rom") && far[1]?.coordinate == taken["rom"] && none == far)
         #expect(far[0]?.coordinate == taken["florenz"] && far[2]?.coordinate == Self.italy.places[2].coordinate, "Siena's was taken somewhere else")
+        // Known as a document since the map was made (Z653): on no pin, and the place stays.
+        let trip = try #require(content.standing([:], mayShow: { $0 != AssetID("rom") && $0 != AssetID("siena") }, at: { taken[$0] }).trips.first)
+        let left = Dictionary(uniqueKeysWithValues: trip.places.map { ($0.index, $0) })
+        #expect(left[1]?.cover == nil && left[2]?.cover == nil && left[0]?.cover == AssetID("florenz"))
+        #expect(left[1]?.coordinate == Self.italy.places.first { $0.index == 1 }?.coordinate)
     }
 
     /// Two trips to the same place never stand apart: nothing to go nearer for.

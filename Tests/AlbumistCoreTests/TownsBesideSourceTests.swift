@@ -37,11 +37,13 @@ struct TownsBesideSourceTests {
         let towns = try Self.towns()
         let ask = try Self.part(towns, from: "func askForOpenTowns()", to: "let control")
         for condition in ["towns.control == nil", "isOnScreen", "!analysis.isRunning", "!analysis.isPausedByUser", "runMayStartNow",
-                          "restoreFailed == nil", "settings.privacy.allowOnlineGeocoding"] {
+                          "restoreFailed == nil",
+                          "settings.privacy.allowOnlineGeocoding"] {
             #expect(ask.contains(condition), "\(condition)")
         }
         let page = try Self.part(towns, from: "func askForTownsOfThePage", to: "let control")
-        for condition in ["!analysis.isRunning", "runMayStartNow", "restoreFailed == nil", "settings.privacy.allowOnlineGeocoding"] {
+        for condition in ["!analysis.isRunning", "!analysis.isPausedByUser", "runMayStartNow", "restoreFailed == nil",
+                          "settings.privacy.allowOnlineGeocoding"] {
             #expect(page.contains(condition), "\(condition)")
         }
     }
@@ -53,7 +55,15 @@ struct TownsBesideSourceTests {
         let tell = try Self.part(towns, from: "private func tellOfTowns()", to: "return true")
         #expect(tell.contains("towns.readers == 0, canChangeHome"))
         // Also when the user opens one, or makes an album, while they are being made again: given up.
-        #expect(tell.contains("remakeSuggestionsWithTheTowns(pipeline, control)") && tell.contains("guard !control.isPaused else { return false }"))
+        #expect(tell.contains("remakeSuggestionsWithTheTowns(pipeline, control)") && tell.contains("guard await showTowns(control) else { return false }"))
+        // And in the last moment, while what is shown is read: `refreshDerived` asks right before it shows (Z651).
+        let show = try Self.part(towns, from: "private func showTowns(", to: "\n    }")
+        #expect(show.contains("await refreshDerived(unless: control)"))
+        #expect(try Self.model().contains("guard derivedCalls.mayShow(call), scope == analysisScope, held?.isPaused != true else { return }"))
+        // "Dein Zuhause" shows its towns the same way, and nothing else here shows any.
+        let page = try Self.part(towns, from: "func askForTownsOfThePage", to: "askForOpenTowns()")
+        #expect(page.contains("if towns.readers == 0, canChangeHome {") && page.contains("await showTowns(showing)"))
+        #expect(towns.components(separatedBy: "refreshDerived(").count == 2)
         #expect(try Self.part(towns, from: "func readsSuggestion(_ reads: Bool)", to: "\n    }").contains("if reads { keepSuggestions() }"))
         #expect(try Self.model().contains("executionClaimed = true\n        keepSuggestions()"))
         for (file, view) in [("ProposalViews", "struct ProposalDetailView: View"), ("PlanReviewView", "struct PlanReviewView: View")] {

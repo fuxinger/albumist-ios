@@ -68,8 +68,16 @@ extension FrameUITests {
         // way: the album was there after 5 s and the test looked for that button for 300 s (night run 52043578495, Z592).
         guard tap(app.buttons["plan.apply"], "apply \(title)", timeout: 30),
               UITestWait.appears(app.buttons["result.receipt"], "\(title) made", timeout: 300) else { return false }
-        // The result is a page of this tab: the start page is one tap away, without a new launch.
-        return tap(tabButton("Reisen"), "the trips after \(title)")
+        return leaveTheSheetOfTheNewAlbum() && tap(tabButton("Reisen"), "the trips after \(title)")
+    }
+
+    /// The result of an album named by hand is a page of the sheet "Fotos hinzufügen" (`AddToAlbumSheet`), which lies over the tabs: back to
+    /// the sheet's first page, then its ✕. The test tapped the tab under the sheet, which said nothing, and looked for Kyoto on the result
+    /// (Mac run 52184928583, Z592).
+    private func leaveTheSheetOfTheNewAlbum() -> Bool {
+        UITestScreens.back(app)
+        let close = app.navigationBars.buttons["Schließen"].firstMatch // text: the sheet's round ✕ has no identifier
+        return tap(close, "close the sheet of the new album") && UITestWait.disappears(close, "the sheet of the new album closed", timeout: 10)
     }
 
     /// The page of the trip to Kyoto, from "Deine Reisen".

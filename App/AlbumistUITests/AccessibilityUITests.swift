@@ -200,6 +200,80 @@ final class AccessibilityUITests: XCTestCase {
         finish("main screens audited once")
     }
 
+    // PROOF Z626 begin (short Mac proof, removed before the merge)
+    /// Which parts of the map with an open trip have no name: the descriptions' audit alone on the same sheet over another piece of the map,
+    /// with every node of the tree without a name beside it.
+    func test9_ProofNamelessPartsOfTheMap() {
+        continueAfterFailure = true
+        launch()
+        onboardAndSeed(checking: false)
+        let w = Words.german
+        let startTab = tabButton(w.startTab)
+        if startTab.waitUntilExists(timeout: 20) { startTab.tap() }
+        let card = app.descendants(matching: .any)["startPage.map"].firstMatch
+        guard card.waitUntilExists(timeout: 60) else { return XCTFail("no card of the globe") }
+        UITestScreens.Cards.reach(card, in: app)
+        guard tap(card, "proof globe", timeout: 10), opened(app.descendants(matching: .any)["world.trip"].firstMatch, "proof globe") else { return }
+        UITestWait.screenAtRest(app, "proof globe at rest")
+        guard tap(UITestScreens.World.map(app), "proof map", timeout: 10) else { return }
+        let sheetClose = app.buttons["worldmap.sheet.close"].firstMatch
+        let countryList = app.descendants(matching: .any)["worldmap.countryList"].firstMatch
+        if !sheetClose.waitUntilExists(timeout: 10) {
+            tapOverMap(app.descendants(matching: .any)["worldmap.trip"].firstMatch, "proof trip", timeout: 15)
+        }
+        guard UITestWait.appears(sheetClose, "proof trip sheet", timeout: 15) else { return }
+        UITestWait.screenAtRest(app, "proof trip at rest")
+        for round in 1...3 { proofNameless("trip \(round)") }
+        print("PROOF_TREE \(app.debugDescription)")
+        // The same sheet over another piece of the map: only the map changes.
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
+        for (step, move) in [CGVector(dx: 0.3, dy: 0), CGVector(dx: 0.3, dy: 0), CGVector(dx: 0, dy: 0.2), CGVector(dx: 0, dy: 0.2)].enumerated() {
+            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: move.dx * app.frame.width, dy: move.dy * app.frame.height)))
+            UITestWait.screenAtRest(app, "proof moved \(step + 1)")
+            proofNameless("trip moved \(step + 1)")
+        }
+        guard tapOverMap(sheetClose, "proof all trips", timeout: 10), UITestWait.appears(countryList, "proof all trips", timeout: 10) else { return }
+        UITestWait.screenAtRest(app, "proof all trips at rest")
+        proofNameless("all trips")
+        let trips = app.descendants(matching: .any).matching(identifier: "worldmap.trip")
+        for index in 1...2 where trips.element(boundBy: index).exists {
+            tapOverMap(trips.element(boundBy: index), "proof trip number \(index + 1)", timeout: 10)
+            guard UITestWait.appears(sheetClose, "proof sheet of trip number \(index + 1)", timeout: 15) else { return }
+            UITestWait.screenAtRest(app, "proof trip number \(index + 1) at rest")
+            proofNameless("trip number \(index + 1)")
+            tapOverMap(sheetClose, "proof back", timeout: 10)
+            UITestWait.appears(countryList, "proof back to the trips", timeout: 10)
+        }
+    }
+
+    private func proofNameless(_ step: String) {
+        shot("proof-" + slug(step))
+        var found = 0
+        do {
+            try app.performAccessibilityAudit(for: .sufficientElementDescription) { issue in
+                found += 1
+                print("PROOF_FINDING \(step) | element \(issue.element.map { "\($0.elementType.rawValue) '\($0.identifier)' \($0.frame)" } ?? "nil")")
+                return true
+            }
+        } catch {
+            print("PROOF_ERROR \(step) \(error.localizedDescription)")
+        }
+        guard let root = try? app.snapshot() else { return print("PROOF_NO_TREE \(step)") }
+        var stack: [(node: any XCUIElementSnapshot, map: Bool)] = [(root, false)]
+        var lines: [String] = [], count = 0
+        while let (node, map) = stack.popLast() {
+            count += 1
+            let inMap = map || node.elementType == .map
+            if node.label.isEmpty, node.children.isEmpty || node.elementType == .map {
+                lines.append("PROOF_NAMELESS \(step) | type \(node.elementType.rawValue) id '\(node.identifier)' \(node.frame) in map \(inMap)")
+            }
+            stack.append(contentsOf: node.children.map { ($0, inMap) })
+        }
+        print("PROOF_RESULT \(step): \(found) findings, \(count) nodes, \(lines.count) without a name")
+        lines.forEach { print($0) }
+    }
+    // PROOF Z626 end
+
     private func auditSearch(_ tag: String, english: Bool = false) {
         guard tap(searchTabButton(), "\(tag) search tab") else { return }
         UITestWait.appears(app.searchFields.firstMatch, "\(tag) search field shown", timeout: 10)

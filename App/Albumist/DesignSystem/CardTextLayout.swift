@@ -33,10 +33,10 @@ enum CardTextMetrics {
     }
 
     /// The height the subtitle may take within three lines: under a two-line title one line
-    /// (offered half a line more, which a text never fills, so it ends in "…" after one); nil
-    /// under a one-line title, where it keeps its own limit of two.
-    static func subtitleRoom(titleHeight: CGFloat, lines: Lines) -> CGFloat? {
-        guard titleTakesTwoLines(titleHeight, lines) else { return nil }
+    /// (offered half a line more, which a text never fills, so it ends in "…" after one); two
+    /// under a one-line title, which is its own limit too but for a line that has shorter words (`PhotoCard.shorterSubtitles`).
+    static func subtitleRoom(titleHeight: CGFloat, lines: Lines) -> CGFloat {
+        guard titleTakesTwoLines(titleHeight, lines) else { return lines.subtitleTwo + lines.subtitleOne / 2 }
         return (lines.subtitleOne + lines.subtitleTwo) / 2
     }
 
@@ -139,7 +139,8 @@ struct CardTextLayout: Layout {
         if subviews.count > Self.subtitleIndex {
             let subtitle = subviews[Self.subtitleIndex]
             var size = subtitle.sizeThatFits(ProposedViewSize(width: width, height: nil))
-            if limitsLines, let room = CardTextMetrics.subtitleRoom(titleHeight: titleSize.height, lines: lines), size.height > room {
+            let room = CardTextMetrics.subtitleRoom(titleHeight: titleSize.height, lines: lines)
+            if limitsLines, size.height > room {
                 size = subtitle.sizeThatFits(ProposedViewSize(width: width, height: room))
             }
             subtitleSize = size

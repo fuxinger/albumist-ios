@@ -30,7 +30,8 @@ struct ProposalCardTextTests {
         MatchResult(proposalID: proposal.id, status: status, best: best, alternatives: alternatives, sameNameAlbums: [], reasons: [])
     }
 
-    /// "Florenz, Mai 2023" for the user's album "Toskana", which holds 4 of its 16 photos.
+    /// "Florenz, Mai 2023" for the user's album "Toskana", which holds 4 of its 16 photos and one more: mostly the trip's, as the match
+    /// asks of an album it extends (`AlbumMatcher.Thresholds.extendablePurity`), and as an album that names a trip is (`TripName`).
     /// A suggestion, what the match found for it, and the albums it was matched against.
     struct Matched {
         var proposal: AlbumProposal
@@ -41,9 +42,9 @@ struct ProposalCardTextTests {
     static func florence() -> Matched {
         let proposal = AlbumProposal(id: AlbumistID("trip-florenz"), kind: .trip, title: "Florenz, Mai 2023", folderPath: ["Reisen"],
                                      assetIDs: ids("f", 16), reliability: .certain)
-        let inAlbum = Set((0..<4).map { AssetID("f\($0)") }).union(ids("other", 30))
+        let inAlbum = Set((0..<4).map { AssetID("f\($0)") }).union(ids("other", 1))
         let album = CollectionSnapshot(id: "toskana", title: "Toskana", assetIDs: inAlbum)
-        let m = match(proposal, .extendable, best: candidate("toskana", "Toskana", proposal: 16, albumCount: 34, shared: 4))
+        let m = match(proposal, .extendable, best: candidate("toskana", "Toskana", proposal: 16, albumCount: 5, shared: 4))
         return Matched(proposal: proposal, match: m, inventory: CollectionInventory([album]))
     }
 
@@ -204,7 +205,7 @@ struct ProposalCardTextTests {
     @Test func theUsersChoiceOfAnAlbumIsWhatTheCardSays() {
         let florence = Self.florence()
         let proposal = florence.proposal, inventory = florence.inventory
-        let possible = Self.match(proposal, .possibleMatch, best: Self.candidate("toskana", "Toskana", proposal: 16, albumCount: 34, shared: 4))
+        let possible = Self.match(proposal, .possibleMatch, best: Self.candidate("toskana", "Toskana", proposal: 16, albumCount: 5, shared: 4))
         #expect(Self.card(proposal, match: possible, inventory: inventory).action == .look)
         let chosen = Self.card(proposal, decision: .extendExisting("toskana"), match: possible, inventory: inventory)
         #expect(chosen.action == .add(albumName: "Toskana", newPhotos: 12))

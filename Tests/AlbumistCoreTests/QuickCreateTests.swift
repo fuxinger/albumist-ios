@@ -285,9 +285,9 @@ struct QuickCreateTests {
             #expect(found == found.sorted(), "asked in another order than \(order)")
         }
         expectOrder(["QuickCreate.mayCreateAtOnce(", "selectForPreview(", "singlePlan(for:",
-                     "if let held = quickCreateHold(made, for: proposal, said: said, folders: folders) { return held }", "execute("], in: create)
+                     "if let held = quickCreateHold(made, for: proposal, card: card) { return held }", "execute("], in: create)
         // The free albums per album (KAUF-03), decided once the purchase is read (`createNow` waits for it, N-01).
-        expectOrder(["QuickCreate.mayRunWithoutPreview(made, said: said, folders: folders)", "PlanGate.refusal(for:",
+        expectOrder(["QuickCreate.mayRunWithoutPreview(made, said: card.said, folders: card.folders)", "PlanGate.refusal(for:",
                      ".decide(made.freeAlbums(applied: false))"], in: hold)
         #expect(create.contains("endPreview("), "the selection of the suggestion is never given back")
         #expect(hold.contains("purchase ="), "used-up free albums do not open the purchase sheet")

@@ -66,6 +66,15 @@ public struct ProposalWords: Equatable, Sendable {
         return folders.count == 1 ? t("Album + Ordner \(names)", "Album + folder \(names)") : t("Album + Ordner \(names)", "Album + folders \(names)")
     }
 
+    /// The same shorter and shorter, for the one line under a name of two lines: the end of „Reisen › Italien“ is never cut there
+    /// unsaid, for "Anlegen" beneath makes that folder too. The last says only that folders are made; it always fits.
+    func newAlbumShorter(inNew folders: [String]) -> [String] {
+        let names = quoted(folder(folders))
+        return [newAlbum(inNew: folders), t("Neu: \(names)", "New: \(names)"),
+                folders.count == 1 ? t("Album + neuer Ordner", "Album + new folder")
+                    : t("Album + \(folders.count) neue Ordner", "Album + \(folders.count) new folders")]
+    }
+
     /// "Mit neuem Ordner „Reisen“": the same under "Anlegen" in a card's menu, and in the note after it.
     public func withNew(_ folders: [String]) -> String {
         let names = quoted(folder(folders))

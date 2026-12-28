@@ -32,7 +32,7 @@ public enum QuickCreate {
     /// is made that the user has not read before (A229).
     public static func mayRunWithoutPreview(_ plan: ChangePlan, said: String?, folders: [String]) -> Bool {
         guard plan.conflicts.isEmpty, plan.reverts == nil, plan.retries == nil, albumTitle(of: plan) == said,
-              newFolders(of: plan).allSatisfy(folders.contains) else { return false }
+              isNamed(newFolders(of: plan), in: folders) else { return false }
         var albums = 0
         var photos = 0
         for step in plan.steps {
@@ -56,6 +56,10 @@ public enum QuickCreate {
         }
         return titles.count == 1 ? titles[0] : nil
     }
+
+    /// Whether the card named the folders `made`, as often and in that order: one that came into Photos meanwhile is no longer made, so
+    /// they are the end of the way it said. „Reisen“ said once is not „Reisen › Reisen“.
+    private static func isNamed(_ made: [String], in said: [String]) -> Bool { said.suffix(made.count).elementsEqual(made) }
 
     /// The folders the plan makes, in the order of its steps: from the top down.
     public static func newFolders(of plan: ChangePlan) -> [String] {

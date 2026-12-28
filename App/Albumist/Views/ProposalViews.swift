@@ -348,6 +348,7 @@ private struct ProposalListCard: View {
         .selected(selecting && isSelected)
         .menuOffered(SuggestionMenu.isOffered(made: made, working: model.quickCreating == proposal.id, selecting: selecting))
         .menuAccessibilityActions(voiceOverItems)
+        .shorterSubtitles(card.shorterSubtitles)
     }
 
     /// The cover's candidates; none while its photos are hidden (every one a sensitive document).
@@ -590,7 +591,7 @@ struct ProposalDetailView: View {
         guard let title = await SmartAssistant.tripTitle(currentTitle: proposal.title, details: details, language: model.settings.titleLanguage) else { return }
         // The trip's time as its own name says it, its days too when another name would be the same: with the year
         // alone three trips to one place had one name (Fuchs 17.12.2026, A160 F4: „Dreimal das gleiche“).
-        let others = model.proposals.filter { $0.id != proposal.id }.map { model.userTitles[$0.id] ?? $0.title }
+        let others = model.proposals.filter { $0.id != proposal.id }.map { model.name(of: $0) }
         let taken = Set((others + model.inventory.albums.map(\.title)).map(AlbumTitle.normalized))
         let formatter = DateRangeFormatter(language: model.settings.titleLanguage)
         // Said in a note with "Rückgängig", which gives the name before back (A159 point 15).

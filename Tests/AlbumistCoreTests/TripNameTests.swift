@@ -47,6 +47,22 @@ struct TripNameTests {
         ]
     }
 
+    /// An album over several trips names none of them, also where the user put them there: two trips would have one name everywhere. The
+    /// trip that is most of the album has its name.
+    @Test(arguments: [true, false]) func anAlbumOverSeveralTripsNamesNone(_ matched: Bool) {
+        let rome = AlbumProposal(id: AlbumistID("rom"), kind: .trip, title: "Rom, Mai 2023", folderPath: ["Reisen"], assetIDs: Cards.ids("r", 20))
+        let oslo = AlbumProposal(id: AlbumistID("oslo"), kind: .trip, title: "Oslo, August 2024", folderPath: ["Reisen"], assetIDs: Cards.ids("o", 20))
+        func names(_ photos: Set<AssetID>) -> [String] {
+            let inventory = CollectionInventory([CollectionSnapshot(id: "urlaub", title: "Urlaub", assetIDs: photos)])
+            let matches = matched ? AlbumMatcher().match([rome, oslo], against: inventory, assignments: [rome.id: "urlaub", oslo.id: "urlaub"]) : [:]
+            return [rome, oslo].map {
+                TripName.of($0, decision: .extendExisting("urlaub"), userTitle: nil, match: matches[$0.id], inventory: inventory)
+            }
+        }
+        #expect(names(rome.assetIDs.union(oslo.assetIDs)) == ["Rom, Mai 2023", "Oslo, August 2024"])
+        #expect(names(rome.assetIDs.union(oslo.assetIDs.prefix(5))) == ["Urlaub", "Oslo, August 2024"])
+    }
+
     @Test(arguments: cases) func isTheSameByCardAndByDecision(_ c: Case) {
         let card = Cards.card(c.proposal, decision: c.decision, userTitle: c.userTitle, match: c.match, inventory: c.inventory)
         let short = TripName.of(c.proposal, decision: c.decision, userTitle: c.userTitle, match: c.match, inventory: c.inventory)
@@ -103,6 +119,18 @@ struct NewFolderHintTests {
         #expect(Cards.card(Self.italy, inventory: Self.folders([]), words: .english).subtitle == "Album + folders “Reisen › Italien” · 16 photos")
     }
 
+    /// Under a name of two lines the card has one line for them: shorter words there, never the cut end of a folder "Anlegen" makes too.
+    @Test func aNarrowCardSaysThemShorter() {
+        let none = Cards.card(Self.italy, inventory: Self.folders([])), one = Cards.card(Self.italy, inventory: Self.folders(["Reisen"]))
+        #expect(none.shorterSubtitles == ["Album + Ordner „Reisen › Italien“", "Neu: „Reisen › Italien“", "Album + 2 neue Ordner"])
+        #expect(one.shorterSubtitles == ["Album + Ordner „Italien“", "Neu: „Italien“", "Album + neuer Ordner"])
+        #expect(Cards.card(Self.italy, inventory: Self.folders([]), words: .english).shorterSubtitles.dropFirst()
+            == ["New: “Reisen › Italien”", "Album + 2 new folders"])
+        #expect(Cards.card(Self.italy, inventory: Self.folders(["Reisen", "Italien"])).shorterSubtitles.isEmpty)
+        let florence = Cards.florence()
+        #expect(Cards.card(florence.proposal, match: florence.match, inventory: florence.inventory).shorterSubtitles.isEmpty)
+    }
+
     @Test func thePageNamesThemBesideTheButton() {
         let one = Cards.card(Self.italy, inventory: Self.folders(["Reisen"]))
         #expect(ProposalDetailText.albumState(of: one.outcome, newFolders: one.newFolders)
@@ -147,6 +175,18 @@ struct NewFolderHintTests {
         #expect(QuickCreate.mayRunWithoutPreview(less, said: QuickCreate.albumTitle(of: less), folders: ["Italien"]))
     }
 
+    /// One name said once is not two folders of that name: the root folder „Reisen“ was there when the card said „Reisen“ for the one in it.
+    @Test func oneNameSaidOnceIsNotMadeTwice() {
+        let trip = Cards.trip(title: "Rom, Mai 2023", folder: ["Reisen"])
+        let card = Cards.card(trip, inventory: Self.folders(["Reisen"]), root: "Reisen")
+        #expect(card.newFolders == ["Reisen"])
+        let plan = OrganizationPlanner(rootFolderTitle: "Reisen")
+            .makePlan(from: [ConfirmedProposal(proposal: trip, decision: .createNew(title: nil, folderPath: nil))], inventory: CollectionInventory())
+        #expect(QuickCreate.newFolders(of: plan) == ["Reisen", "Reisen"])
+        #expect(!QuickCreate.mayRunWithoutPreview(plan, said: QuickCreate.albumTitle(of: plan), folders: card.newFolders))
+        #expect(QuickCreate.mayRunWithoutPreview(plan, said: QuickCreate.albumTitle(of: plan), folders: ["Reisen", "Reisen"]))
+    }
+
     /// The banner says it too, but only of what Photos confirmed.
     @Test func theBannerNamesWhatWasMade() throws {
         var plan = QuickCreateTests.confirmed(Self.plan(Self.folders([])))
@@ -161,6 +201,7 @@ struct NewFolderHintTests {
         #expect(menu.contains("withNew(card.newFolders)"))
         let page = AppSource.code(try AppSource.read("App/Albumist/Views/ProposalViews.swift"))
         #expect(page.contains("albumState(of: card.outcome, newFolders: card.newFolders, words: model.proposalWords)"))
+        #expect(page.contains(".shorterSubtitles(card.shorterSubtitles)"))
         let banner = AppSource.code(try AppSource.read("App/Albumist/Views/Frame/QuickCreateBar.swift"))
         #expect(banner.contains("withNew(banner.newFolders)"))
     }

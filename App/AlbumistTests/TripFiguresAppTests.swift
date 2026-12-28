@@ -6,7 +6,7 @@ import AlbumistTestSupport
 @testable import Albumist
 
 /// „Dieselbe Zahl ist in allen Ansichten gleich“ in the app itself (A229): the start page's card, the map, the film, the passport and Siri
-/// say the same name, days, places, photos and countries of each of ten rebuilt trips, also right after a trip got another name. The same
+/// say the same name, days, places, photos and countries of each of the rebuilt trips, also right after a trip got another name. The same
 /// on Linux over the packages, with photos taken out: `TripFiguresTests`.
 @MainActor
 @Suite("One trip, the same in every view of the app", .serialized)
@@ -16,7 +16,7 @@ struct TripFiguresAppTests {
         defer { try? FileManager.default.removeItem(at: folder) }
         let model = try PassportFixture.modelOfTrips(in: folder)
         await model.travel.load(model, for: model.startTravelKey)
-        #expect(model.proposals.count == 10)
+        #expect(model.proposals.count == Set(PassportFixture.stays.map(\.trip)).count)
         compare(model, "as found")
 
         // A new name is the name everywhere, at once: the film kept the old one until the next refresh.

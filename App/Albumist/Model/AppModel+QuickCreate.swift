@@ -23,9 +23,16 @@ enum QuickCreateOutcome: Equatable {
 
 /// "Anlegen" found the free albums used up: the purchase sheet, for the suggestion `id`. After
 /// the purchase its album is made as tapped, from the suggestion as the analysis has it then:
-/// the sheet keeps no copy of it.
+/// the sheet keeps no copy of it, only what the card said it makes.
 struct QuickCreatePurchase: Identifiable, Equatable {
     let id: AlbumistID
+    var read: QuickCreateRead?
+}
+
+/// What the card said before the tap: the new album's name and the new folders. Nothing else is made without a look.
+struct QuickCreateRead: Equatable {
+    var said: String?
+    var folders: [String]
 }
 
 /// What one-tap creating keeps between taps: the banner, the suggestion being made, the purchase
@@ -73,9 +80,9 @@ extension AppModel {
 
     /// "Anlegen" on a card: makes the suggestion's album now, with the banner to take it back.
     /// What it cannot make at once opens the suggestion's page, the purchase sheet or a message;
-    /// it never does nothing without a word.
+    /// it never does nothing without a word. `read`: what the card said, where the tap was before the purchase sheet.
     @discardableResult
-    func createNow(_ proposal: AlbumProposal) async -> QuickCreateOutcome {
+    func createNow(_ proposal: AlbumProposal, read: QuickCreateRead? = nil) async -> QuickCreateOutcome {
         // Design W2 H7: current suggestion. Made from the suggestion as the analysis has it now,
         // found by its id, never from the copy a card or its long press's menu was drawn with;
         // one that went meanwhile makes nothing and says so (review C of design wave 2, H1).
@@ -106,12 +113,13 @@ extension AppModel {
             route = .suggestion(proposal.id)
             return .needsLook
         }
-        // The new album's name as the user sees it now, before the plan reads the albums in Photos again.
-        let said = ProposalOutcome(proposal: proposal, decision: pick, userTitle: userTitles[proposal.id], match: match(for: proposal),
-                                   inventory: inventory, overrides: userOverrides).newAlbumName
-        // And the new folders its card named beside it.
-        let folders = ProposalOutcome.newFolders(of: proposal, decision: pick, inventory: inventory, rootFolderTitle: settings.rootFolderTitle,
-                                                 knownFolders: knownFolders)
+        // The new album's name as the user sees it now, before the plan reads the albums in Photos again, and the new folders its card
+        // named beside it. After the purchase sheet: what was read before it (second check of A229, K2).
+        let card = read ?? QuickCreateRead(
+            said: ProposalOutcome(proposal: proposal, decision: pick, userTitle: userTitles[proposal.id], match: match(for: proposal),
+                                  inventory: inventory, overrides: userOverrides).newAlbumName,
+            folders: ProposalOutcome.newFolders(of: proposal, decision: pick, inventory: inventory, rootFolderTitle: settings.rootFolderTitle,
+                                                knownFolders: knownFolders))
         state.creating = proposal.id
         state.setAside.begin(proposal, setAside: setAside)
         var created = false
@@ -135,7 +143,7 @@ extension AppModel {
         // The free albums are decided on both counts and the purchase read, as before a plan's
         // run (audit 9.12.2026, N-01, KAUF-02).
         await Purchases.shared.ready()
-        if let held = quickCreateHold(made, for: proposal, said: said, folders: folders) { return held }
+        if let held = quickCreateHold(made, for: proposal, card: card) { return held }
         // A preview open on another tab keeps its own plan (`PlanReviewView`).
         await execute(made)
         let outcome = await finishQuickCreate(made, proposal: proposal, setAside: setAside)
@@ -144,10 +152,9 @@ extension AppModel {
     }
 
     /// What keeps the plan made from a card from running now, after it is shown or said: its
-    /// page, a message or the purchase sheet. Nil when it runs. `said`: the new album's name on the card, `folders` the new
-    /// folders it named.
-    private func quickCreateHold(_ made: ChangePlan, for proposal: AlbumProposal, said: String?, folders: [String]) -> QuickCreateOutcome? {
-        guard QuickCreate.mayRunWithoutPreview(made, said: said, folders: folders) else {
+    /// page, a message or the purchase sheet. Nil when it runs. `card`: what it said before the tap.
+    private func quickCreateHold(_ made: ChangePlan, for proposal: AlbumProposal, card: QuickCreateRead) -> QuickCreateOutcome? {
+        guard QuickCreate.mayRunWithoutPreview(made, said: card.said, folders: card.folders) else {
             route = .suggestion(proposal.id)
             return .needsLook
         }
@@ -163,7 +170,7 @@ extension AppModel {
         case .runs:
             return nil
         case .unlock:
-            QuickCreateState.shared.purchase = QuickCreatePurchase(id: proposal.id)
+            QuickCreateState.shared.purchase = QuickCreatePurchase(id: proposal.id, read: card)
             return .needsPurchase
         case .waitForPurchase:
             message = .purchaseNotRead
@@ -183,7 +190,7 @@ extension AppModel {
                                      """))
             return
         }
-        await createNow(current)
+        await createNow(current, read: purchase.read)
     }
 
     /// "Rückgängig" in the banner: takes back exactly the plan that made the album, through the

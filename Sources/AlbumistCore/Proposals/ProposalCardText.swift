@@ -52,6 +52,9 @@ public struct ProposalCardText: Equatable, Sendable {
     public let isPersonal: Bool
     /// Every photo is a sensitive document: the card shows "Vorschau ausgeblendet" instead of a cover.
     public let hidesPreview: Bool
+    /// `subtitle` shorter and shorter, for a card with one line left for it: only where its cut end would be a folder nobody has read
+    /// before it is made (`newFolders`), else empty.
+    public let shorterSubtitles: [String]
     /// The parts of `subtitle`, in order: "Name fehlt" is the first part of `.nameMissing`.
     public let subtitleParts: [String]
     /// What VoiceOver says after the name: the status line's parts in words, never a symbol
@@ -92,7 +95,7 @@ public struct ProposalCardText: Equatable, Sendable {
             ?? Self.newAlbum(proposal, chosen: chosen, personal: personal, match: match, count: count)
         let folders = ProposalOutcome.newFolders(of: proposal, decision: effective, inventory: inventory, rootFolderTitle: rootFolderTitle,
                                                  knownFolders: knownFolders)
-        self.title = TripName.of(proposal, outcome: outcome, userTitle: userTitle)
+        self.title = TripName.of(proposal, outcome: outcome, userTitle: userTitle, match: match, inventory: inventory)
         let parts = Self.parts(of: status, title: title, count: count, folders: folders, words: words)
         self.subtitle = parts.joined(separator: " · ")
         self.subtitleParts = parts
@@ -101,6 +104,7 @@ public struct ProposalCardText: Equatable, Sendable {
         self.status = status
         self.outcome = outcome
         self.newFolders = folders
+        self.shorterSubtitles = status == .newAlbum && !folders.isEmpty ? words.newAlbumShorter(inNew: folders) : []
         self.photoCount = count
         self.isPersonal = personal
         self.hidesPreview = hidesPreview

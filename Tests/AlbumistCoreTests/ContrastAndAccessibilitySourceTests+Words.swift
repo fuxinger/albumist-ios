@@ -64,8 +64,9 @@ extension ContrastAndAccessibilitySourceTests {
     /// no test here can measure: `OwnerScreensTests` reads the pages at the largest size on the Mac. A symbol that only keeps its room free
     /// is no empty line above the words.
     @Test func rowsWithASymbolAreNotCutAtTheLargestSizes() throws {
-        let ground = try Self.body(["func onPageGround("], in: try Self.code("App/Albumist/DesignSystem/CardEdge.swift"))
-        #expect(ground.contains("labelStyle(WholeWordsLabelStyle(alignment: .leading))"), "\(ground)")
+        let edge = try Self.code("App/Albumist/DesignSystem/CardEdge.swift")
+        #expect(try Self.body(["func onPageGround("], in: edge).contains("symbolAboveRowWords()"))
+        #expect(try Self.body(["func symbolAboveRowWords("], in: edge).contains("labelStyle(WholeWordsLabelStyle(alignment: .leading))"))
         var hidden = 0
         for file in Self.appFiles where try Self.code(file).contains(".onPageGround()") {
             let code = try Self.code(file)
@@ -76,6 +77,28 @@ extension ContrastAndAccessibilitySourceTests {
             }
         }
         #expect(hidden == 2, "\(hidden)")
+    }
+
+    /// The list's label style does not reach the label of a switch, of a row with a value or of one that opens: the system gives it its own
+    /// look again (Mac run 52281241222: 11 texts of the settings were still cut, on „Selbsttest“, whose labels are the rows, none). There
+    /// the `Label` itself says it.
+    @Test func aLabelInARowWithAControlHasItsSymbolAboveItsWords() throws {
+        let holders = /^\s*(Toggle|LabeledContent|DisclosureGroup|Stepper)(\(| \{)/
+        var found: [String] = []
+        for file in Self.appFiles {
+            let lines = try Self.code(file).split(separator: "\n", omittingEmptySubsequences: false).map(String.init)
+            for (number, line) in lines.enumerated() where line.contains(holders) {
+                // The row ends with the first line at its own depth that opens nothing more.
+                let margin = line.prefix { $0 == " " }
+                let row = line.hasSuffix("{")
+                    ? lines[number...].prefix { $0 != margin + "}" && !$0.hasPrefix(margin + "}.") }.joined(separator: "\n") : line
+                let labels = row.matches(of: /\bLabel(\(| \{)/).count
+                guard labels > 0 else { continue }
+                found.append("\(file):\(number + 1)")
+                #expect(row.matches(of: /\.symbolAboveRowWords\(\)/).count == labels, "\(file), line \(number + 1):\n\(row)")
+            }
+        }
+        #expect(found.count == 6, "\(found)")
     }
 
     // MARK: Menus

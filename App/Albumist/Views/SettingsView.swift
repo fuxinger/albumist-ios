@@ -82,6 +82,7 @@ struct SettingsView: View {
                         } icon: {
                             Image(systemName: area.symbol).foregroundStyle(area.tint)
                         }
+                        .symbolAboveRowWords()
                     }
                     if area == .places && model.settings.enabledAreas.contains(.places) {
                         PlaceAlbumSwitches()
@@ -405,6 +406,7 @@ private struct PlaceAlbumSwitches: View {
             } icon: {
                 spacer
             }
+            .symbolAboveRowWords()
         }
         .disabled(!online)
         Toggle(isOn: $model.settings.places.includesCountries) {
@@ -418,6 +420,7 @@ private struct PlaceAlbumSwitches: View {
             } icon: {
                 spacer
             }
+            .symbolAboveRowWords()
         }
     }
 

@@ -109,7 +109,7 @@ Reise eine stille Mitteilung, höchstens eine pro Woche; sie nennt nie einen Ort
 **Karte („Deine Welt“):** Kartenbilder kommen von Apple, nur für die Gegenden, die Weltkugel, Karte und Film zeigen (den nächsten Ort
 lädt der Film schon, während ein Foto den Bildschirm füllt, und die Weltkugel die Gegend, die sie aus der Nähe zeigt). Vor einem
 Reise-Film fragt die App Apples Kartendienst nach den Straßen zwischen den Orten der Reise und bei einem oder zwei davon nach
-„Umsehen“: Sie schickt Koordinaten von Fotos dieser Orte und der Strecke dazwischen, nie Fotos oder Namen. Ist „Orte online genauer
+Umsehen (Look Around): Sie schickt Koordinaten von Fotos dieser Orte und der Strecke dazwischen, nie Fotos oder Namen. Ist „Orte online genauer
 bestimmen“ aus, gibt es keine Karte und keinen Film, nur den Reisepass mit seiner eingebauten Weltkarte. Mit den Beispielfotos auf den
 Abspielen-Knopf der Reise vom Februar 2025 (drei Stationen in den Dolomiten) tippen.
 
@@ -142,8 +142,8 @@ Karte für alle (30.11., #51): „Deine Welt“ öffnet in jeder Fassung die Kar
 ist weg. Darum keine Marke „[MAP]“ und keine Zählung ohne Karte mehr; das Video zeigt die Karte am
 Ende (70 s).
 
-Weltkugel, Wege und „Umsehen“ (23.12., A191): Die Notiz sagte, es gingen „no photos, album names, or trips“ hinaus. Seit
-der Film nach den Wegen und nach „Umsehen“ fragt, bekommt Apple die Koordinaten der Orte einer Reise; das steht jetzt so
+Weltkugel, Wege und Look Around (23.12., A191): Die Notiz sagte, weder Fotos noch Albumnamen oder Reisen gingen hinaus. Seit
+der Film nach den Wegen und nach Look Around fragt, bekommt Apple die Koordinaten der Orte einer Reise; das steht jetzt so
 da. Dazu heißt die Startseite „Trips“, „Your World“ öffnet die Weltkugel, und der Schalter heißt „Look up places online“.
 
 ## Drehbuch für die Bildschirmaufnahme (ca. 70 Sekunden, echte Mediathek)

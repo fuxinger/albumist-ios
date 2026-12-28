@@ -2,6 +2,12 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 28.12. Englisch, Angaben zu Apple und Store-Texte (A191, S-24): 74 englische Texte sagen jetzt, was die deutschen sagen (Fotozugriff ist
+  kein „Teilen“, „gemeinsame Fotos“ sind keine geteilten, beim Löschen eines Albums geht es nicht um Fotos). Der Schalter für Apples
+  Kartendienst heißt englisch „Look up places online“. Ein iPhone, das weder Deutsch noch Englisch spricht, zeigt Albumist auf Englisch statt
+  auf Deutsch. Auf Deutsch genauer: Beim Fortschritt der Analyse steht, dass Koordinaten an Apple gehen, und bei Ausweisen und
+  medizinischen Dokumenten „die Albumist erkennt“. Die Notiz an Apples Prüfer nennt Wege und Look Around des Reise-Films, die
+  Store-Beschreibung die drei kostenlosen Filme. Im Store und auf der Webseite ist nichts davon veröffentlicht.
 - 28.12. Herausgenommene Fotos bleiben draußen (Z594, Befund der nachgeholten Prüfung): Nahm man ein Foto aus einer Reise und teilte die
   Reise danach, legte sie mit einer anderen zusammen oder machte das rückgängig, war das Foto wieder in Film, Karte und Album. Jetzt gilt
   „herausgenommen“ für jede Reise, in der das Foto danach liegt, auch nach einem Neustart und mehrmals hintereinander, und auch, wenn die

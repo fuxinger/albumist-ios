@@ -65,7 +65,8 @@ struct EnglishMeaningTests {
         let card = try PromiseWordingTests.flat("App/Albumist/Views/AnalysisProgressCard.swift")
         let german = "Die Analyse läuft auf deinem iPhone. Nur für Ortsnamen gehen Koordinaten an Apple, nie ein Foto."
         #expect(card.contains(german))
-        #expect(try Self.english { $0 == german }.map(\.text) == ["The analysis runs on your iPhone. Only coordinates go to Apple, for place names, never a photo."])
+        let english = "The analysis runs on your iPhone. Only coordinates go to Apple, for place names, never a photo."
+        #expect(try Self.english { $0 == german }.map(\.text) == [english])
     }
 
     /// The passport counts countries. "The 195 states" are federal states to an American.

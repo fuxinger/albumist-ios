@@ -65,14 +65,17 @@ final class OwnWorld: NSObject {
         track = OwnWorldTrack(flight, fans: fans)
         measurement = OwnWorldMeasurement(look: asked.look)
         measurement.number = asked.number
-        let ear = OwnWorldEar(), configuration = WKWebViewConfiguration()
+        let ear = OwnWorldEar(), librarian = OwnWorldLibrarian(files: asked.files), configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
-        configuration.setURLSchemeHandler(OwnWorldLibrarian(files: asked.files), forURLScheme: OwnWorldFiles.scheme)
+        configuration.setURLSchemeHandler(librarian, forURLScheme: OwnWorldFiles.scheme)
         configuration.userContentController.add(ear, name: "welt")
         web = WKWebView(frame: CGRect(origin: .zero, size: size), configuration: configuration)
         view = OwnWorldView(web: web, size: size)
         super.init()
         ear.world = self
+        #if DEBUG
+        librarian.gave = { [weak self] in self?.log?("OWN_WORLD gives \($0)") }
+        #endif
         web.navigationDelegate = self
         measurement.memory.before = FilmMemory.megabytes()
         measurement.lowPower = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -102,6 +105,9 @@ final class OwnWorld: NSObject {
     private func open() async {
         guard await shutOff() else { return fail(.network) }
         guard let start = URL(string: OwnWorldFiles.start), stage == .loads else { return }
+        #if DEBUG
+        log?("OWN_WORLD the network is shut off, the page is asked for")
+        #endif
         web.load(URLRequest(url: start))
     }
 
@@ -305,6 +311,10 @@ private final class OwnWorldEar: NSObject, WKScriptMessageHandler {
 private final class OwnWorldLibrarian: NSObject, WKURLSchemeHandler {
     private let files: OwnWorldFiles
     private var running: Set<ObjectIdentifier> = []
+    #if DEBUG
+    /// The Mac proof sees by it how far a page came that is late.
+    var gave: (@MainActor (String) -> Void)?
+    #endif
 
     init(files: OwnWorldFiles) { self.files = files }
 
@@ -325,6 +335,9 @@ private final class OwnWorldLibrarian: NSObject, WKURLSchemeHandler {
             task.didReceive(response)
             task.didReceive(data)
             task.didFinish()
+            #if DEBUG
+            gave?(answer.file.lastPathComponent)
+            #endif
         }
     }
 

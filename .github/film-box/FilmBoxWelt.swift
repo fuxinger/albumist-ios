@@ -172,6 +172,7 @@ enum FilmBoxWelt {
         window?.rootViewController = UIHostingController(rootView: view.environment(\.scenePhase, .active).id(request.id))
         front?.isClosing = false
         try await until("the film is made", 60) { FilmPlayer.watched != nil }
+        note("the film is made")
         return try XCTUnwrap(FilmPlayer.watched)
     }
 

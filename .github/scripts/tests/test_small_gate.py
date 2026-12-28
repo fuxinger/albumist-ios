@@ -1010,10 +1010,51 @@ class OwnerGateTests(tog.FilesTestCase):
         self.assertEqual(names[at - 2:at], ["Download the logs of the parts", "Whether all time limits held"])
         self.assertEqual(steps[at - 1][2].strip(),
                          "python3 .github/scripts/owner_gate.py held $(python3 .github/scripts/core_parts.py logs logs)")
-        self.assertFalse(steps[at - 1][1])
+        self.assertEqual(steps[at - 1][1], "${{ !cancelled() }}")  # red parts: names what it can read, says held=false
         text = tw.read(os.path.join(tw.ROOT, ".github", "workflows", "ci.yml"))
-        self.assertIn("      - name: Whether all time limits held\n        id: limits\n", text)
+        self.assertIn("        id: limits\n        if: ${{ !cancelled() }}\n        run: python3 .github/scripts/owner_gate.py held", text)
         self.assertEqual(text.count("name: " + owner_gate.LIMITS_HELD), 1)
+
+    def test_a_limit_exceeded_in_a_part_that_a_push_stopped_counts(self):
+        """#281, 28.12.2026: run 52229036441 was stopped after its load test had exceeded a limit (14.8 of 10 s); its parts and their sum
+        were "cancelled", which says nothing, the head held with 9.8 s, and CI on main was red after the merge (52236586392)."""
+        def stopped(*steps):
+            run, jobs = self.pull_request_ci(29, linux="cancelled", failed="", head="f" * 40)
+            return run, [dict(jobs[0], steps=[{"name": "Build and test", "conclusion": "cancelled"}, *steps])]
+
+        running = self.main_ci(linux=None)
+        for conclusion, handed in (("skipped", "core_green=30\n"), ("success", ""), ("cancelled", "")):
+            with self.subTest(conclusion):
+                other = stopped({"name": "Time limits reported", "conclusion": "success"}, {"name": owner_gate.LIMIT_OVER, "conclusion": conclusion})
+                self.assertEqual(self.before([self.merged(), self.pull_request_ci(), other])[1], handed)
+                if not handed:  # the upload waits for CI on main
+                    waited = []
+                    self.before([self.merged(), self.pull_request_ci(), other, running], last=True, sleep=waited.append)
+                    self.assertEqual(len(waited), owner_gate.LOAD_LOOKS)
+
+    def test_the_step_that_says_a_limit_was_exceeded(self):
+        steps = tw.job_steps(tw.read(os.path.join(tw.ROOT, ".github", "workflows", "ci.yml")), "core-linux-part")
+        names = [name for name, _, _ in steps]
+        at = names.index(owner_gate.LIMIT_OVER)
+        self.assertEqual(names[at - 2:at], ["Time limits reported", "Whether this part exceeded a time limit"])
+        self.assertEqual(steps[at][1], "${{ always() && steps.over.outputs.over == 'true' }}")
+        self.assertEqual(steps[at - 1][1], "${{ always() }}")
+        real = ("TIMING_OVER longest still while catching up (device): 14.815099265999999 seconds over 10.0 seconds at "
+                "AlbumistEngineTests/LoadTests+CatchUp.swift:38\n")
+        for log, over in ((None, ""), ("LOAD_TIMING first-run 8842 ms\n", ""), ("✔ Test passed\n" + real, "over=true\n")):
+            with self.subTest(log), tempfile.TemporaryDirectory() as folder:
+                if log is not None:
+                    with open(os.path.join(folder, "core-load.log"), "w", encoding="utf-8") as f:
+                        f.write(log)
+                output = os.path.join(folder, "out")
+                done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", steps[at - 1][2]], cwd=folder, check=False,
+                                      env={**os.environ, "PART": "load", "GITHUB_OUTPUT": output})
+                self.assertEqual(done.returncode, 0)
+                said = ""
+                if os.path.exists(output):
+                    with open(output, encoding="utf-8") as f:
+                        said = f.read()
+                self.assertEqual(said, over)
 
     def test_held_only_when_every_log_is_there_and_no_limit_was_exceeded(self):
         # The first text is from a real run (51294771983, 23.12.2026), the second is what TimingLimit.swift prints.
@@ -1034,8 +1075,8 @@ class OwnerGateTests(tog.FilesTestCase):
                     self.assertEqual(out.read(), f"held={'true' if held else 'false'}\n")
 
     def test_an_exceeded_limit_is_named_where_the_merge_looks(self):
-        # Z696: the line of CI on #277 (run 52220596006, 28.12.2026). Every check was green, the title it had in the part's job was cut
-        # off at its comma, and Build 128 was red with the same limit after the merge.
+        # Z696: the line of CI on #277 (run 52220596006, 28.12.2026). The check was green, the title the line had in the part's job was
+        # cut off at its comma, and Build 128 was red with the same limit after the merge.
         green = "LOAD_TIMING first-run 8842 ms | second-run 2784 ms\n✔ Test run with 2 tests in 1 suite passed\n"
         line = ("longest still while catching up (device): 10.2981789 seconds over 10.0 seconds at "
                 "AlbumistEngineTests/LoadTests+CatchUp.swift:38")

@@ -42,8 +42,9 @@ extension LoadTests {
                                   "longest still while catching up (device)"),
                 "the card stood still \(String(format: "%.1f", now.seconds)) s at '\(now.line)'")
         // The same against the line as it was before Z122, from the same reports: a slow or a fast runner changes both alike, so this
-        // finds a step that got slow where the 10 s do not (BEFUNDE Z696). Measured 11.12. to 28.12.2026: 0.28 to 0.38 in 102 runs
-        // on Linux and the Mac, 0.49 to 0.55 in the eleven with Z695, three of which stayed within the 10 s.
+        // finds a step that got slow where the 10 s do not (BEFUNDE Z696). Measured 11.12. to 28.12.2026 on Linux and the Mac: 0.28 to
+        // 0.38 in 179 runs, 0.49 to 0.55 with Z695, which three times stayed within the 10 s. It also goes up when everything
+        // but this step gets much faster: then the share is wrong, not the app.
         #expect(TimingLimit.holds(.seconds(now.seconds), under: .seconds(before.seconds * Self.stillShareOfBefore), orEqual: true,
                                   "longest still while catching up against the line before Z122"),
                 "stood still \(String(format: "%.2f", now.seconds / before.seconds)) of the time of the line before Z122, usual 0.28 to 0.38")

@@ -228,6 +228,17 @@ jobs:
       - name: Time limits reported
         if: ${{ always() }}
         run: python3 .github/scripts/timing_report.py "core-$PART.log" >> "$GITHUB_STEP_SUMMARY"
+      - name: Whether this part exceeded a time limit
+        id: over
+        if: ${{ always() }}
+        run: |
+          if grep -qs "TIMING_OVER " "core-$PART.log"; then echo "over=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Time limit exceeded in this part
+        # Says it in the list of the run's jobs, where the owner's gate reads it (owner_gate.py, load_in_pull_request). A push that
+        # stops this job after its tests leaves no log for the job core-linux, and nothing else knew of the limit (Z696: #281, run
+        # 52229036441; the head held with 9.8 of 10 s, and main was red). `always()`: also in a job that is being stopped.
+        if: ${{ always() && steps.over.outputs.over == 'true' }}
+        run: "true"
       - name: Upload the log for the job core-linux
         # A log that did not arrive costs only the shortcut of A190 (the job core-linux below).
         if: ${{ !cancelled() }}
@@ -285,7 +296,9 @@ jobs:
           path: logs
           merge-multiple: true
       - name: Whether all time limits held
+        # Also beside a red part: it names every exceeded limit it can read (Z696). The step after it needs every step green.
         id: limits
+        if: ${{ !cancelled() }}
         run: python3 .github/scripts/owner_gate.py held $(python3 .github/scripts/core_parts.py logs logs)
       - name: Time limits held on ${{ github.sha }}
         # A190 (E30-125, Fuchs 23.12.2026: "Aber das muss trotzdem auf jeden Fall schneller werden"): on a pull request the

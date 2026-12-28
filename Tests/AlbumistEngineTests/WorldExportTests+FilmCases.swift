@@ -49,6 +49,8 @@ extension WorldExportTests {
         }
         #expect(film["empty"] == 0 && film["near_home"] == 0 && film["unseen"] == 0 && film["back"] == 0, "\(film)")
         #expect(film["seconds"] ?? 0 > 20 && film["shortest"] ?? 0 > 2, "\(film)")
+        // No side place here, so the way without a photo is the way between two landings; its places lie 80 to 232 km apart.
+        #expect(film["passed"] == 0 && film["no_photo"] == film["longest_way"] && (80...240).contains(film["no_photo_km"] ?? 0), "\(film)")
     }
 
     /// Faults of the camera: a picture that stands 3 % of its width beside its neighbours, one that turns, one that tips, one that is nowhere.

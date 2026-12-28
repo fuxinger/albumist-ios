@@ -192,6 +192,13 @@ extension WorldExportTests {
             values["arrives"] = landings.map { $0.open - $0.arrival }.min() ?? 0
             values["look_pace"] = landings.map { Self.pace(flight, flown: flown, from: $0.arrival, to: $0.open) }.max() ?? 0
             values["longest_way"] = zip(landings, landings.dropFirst()).map { $1.open - $0.closed }.max() ?? 0
+            // A side place shows its photo as a postcard while the camera passes, so a long way between two landings is not always an empty one.
+            let shown = flight.visits.map { $0.pass ?? $0.open...$0.closed }
+            let gaps = shown.indices.dropLast().map { shown[$0 + 1].lowerBound - shown[$0].upperBound }
+            values["no_photo"] = max(0, gaps.max() ?? 0)
+            values["no_photo_km"] = gaps.indices.max { gaps[$0] < gaps[$1] }.map {
+                GeoMath.distance(flight.stops[$0].coordinate, flight.stops[$0 + 1].coordinate) / 1_000
+            } ?? 0
         }
     }
 }

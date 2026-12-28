@@ -321,10 +321,7 @@ extension WorldMapSheet {
             }
             .padding(.vertical, Theme.Spacing.xs)
         case .photoStory:
-            Text(TripFilm.isAllInOnePlace(trip.geometry)
-                 ? "Alles an einem Ort, deshalb siehst du die Fotos als Geschichte statt als Film."
-                 : "Für einen Film gibt es zu wenige Orte mit genug Fotos, deshalb siehst du sie als Geschichte.")
-                .font(.subheadline).foregroundStyle(.noteText)
+            whyAStory(trip)
         }
         grid(photos.preview, all: photos.all)
     }

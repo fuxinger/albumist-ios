@@ -273,7 +273,7 @@ extension PassportScreen {
         layout {
             switch settled {
             case .overview where !passport.countries.isEmpty && turner.settled > 0:
-                yearMenu()
+                PassportYearMenu(years: passport.years, year: $year, europe: $europe)
             case .map:
                 if hasEurope {
                     Picker("Kartenausschnitt", selection: Binding(get: { showsEurope }, set: { europe = $0 })) {
@@ -283,7 +283,7 @@ extension PassportScreen {
                     .pickerStyle(.segmented)
                     .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 190)
                 }
-                yearMenu(isBeside: hasEurope && !typeSize.isAccessibilitySize)
+                PassportYearMenu(years: passport.years, year: $year, europe: $europe, isBeside: hasEurope && !typeSize.isAccessibilitySize)
             case .stamps(let index) where !passport.asked(on: index).isEmpty && !typeSize.isAccessibilitySize:
                 PassportHint(text: Text("Blasser Stempel: Tippen zählt das Land mit. Halten zeigt die Fotos und „Nein“."))
             case .stamps where !stampTapped && !passport.countries.isEmpty && !typeSize.isAccessibilitySize:
@@ -299,34 +299,6 @@ extension PassportScreen {
     /// Countries in Europe besides others: only then there is a nearer view.
     private var hasEurope: Bool {
         geography.world?.map.europe(visited: passport.countries(year: year).map(\.code), home: passport.homeCountry) != nil
-    }
-
-    /// The year of the overview, the map and the list of countries: „Mein Reisejahr“. Its look lies on its label, as in `EarthTools.year`.
-    /// `isBeside`: next to „Welt, Europa“ it is as high as that; the finger has 44 points of height there too.
-    private func yearMenu(isBeside: Bool = false) -> some View {
-        Menu {
-            Picker("Jahr", selection: Binding(get: { year }, set: { (year, europe) = ($0, nil) })) {
-                Text("Alle Jahre").tag(Int?.none)
-                ForEach(passport.years, id: \.self) { Text(verbatim: String($0)).tag(Int?.some($0)) }
-            }
-            .pickerStyle(.inline)
-        } label: {
-            HStack(spacing: 8) {
-                year.map { Text(verbatim: String($0)) } ?? Text("Alle Jahre")
-                Image(systemName: "chevron.down").imageScale(.small)
-            }
-            .font(isBeside ? .subheadline : .body)
-            .fontWeight(.medium)
-            .foregroundStyle(PassportStyle.petrol)
-            .padding(.horizontal, isBeside ? 16 : 20)
-            .frame(minHeight: isBeside ? 32 : Theme.buttonHeight)
-            .glassEffect(.regular.interactive(), in: .capsule)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .accessibilityLabel(Text("Jahr"))
-        .accessibilityValue(year.map { Text(verbatim: String($0)) } ?? Text("Alle Jahre"))
-        .accessibilityIdentifier("passport.year")
     }
 
     /// A country's trips and photos; without a country abroad the trips at home.

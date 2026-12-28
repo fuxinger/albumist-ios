@@ -3467,6 +3467,28 @@ class UploadGateAgainTests(unittest.TestCase):
         self.assertIn(self.AGAIN, earlier_attempts.MACHINERY_STEPS)
 
 
+class MacProofUnitTests(unittest.TestCase):
+    """mac-proof.yml, mode unit: several classes run in one test process, in English and in German. Only so it shows what one class does to
+    the next (28.12.2026: a page opened by one test cost the purchase tests after it their test session, Mac proof 52301634833)."""
+
+    def test_every_named_class_is_run_in_both_languages(self):
+        step = read(os.path.join(ROOT, ".github", "workflows", "mac-proof.yml")).split("          within() {", 1)[1].split("\n      - name:", 1)[0]
+        script = step.split("          cd App\n", 1)[1].split("          cd ..\n", 1)[0]
+        script = re.sub(r"\$\{\{.*?\}\}", "ID", script)
+        # The step as it stands, with a `within` that writes down what it was asked to run.
+        with tempfile.TemporaryDirectory() as folder:
+            os.mkdir(os.path.join(folder, "App"))
+            run = subprocess.run(["bash", "-c", 'within() { printf "%s\\n" "$@" "--"; }\n' + script], cwd=os.path.join(folder, "App"),
+                                 env=dict(os.environ, ONLY_TESTING="AlbumistTests/A AlbumistTests/B/c()", GERMAN="true"), capture_output=True, text=True)
+            self.assertEqual((run.returncode, run.stderr), (0, ""))
+            with open(os.path.join(folder, "proof-log.txt")) as log:
+                passes = log.read().split("\n--\n")
+        self.assertEqual(len(passes), 3)
+        for words in passes[:2]:
+            self.assertEqual([w for w in words.splitlines() if w.startswith("-only")], ["-only-testing:AlbumistTests/A", "-only-testing:AlbumistTests/B/c()"])
+        self.assertIn("-testLanguage\nde", passes[1])
+
+
 class MacProofUiTests(unittest.TestCase):
     """mac-proof.yml, mode ui (A100 plan, 2.12.2026): the Mac proof of a UI group's
     machinery. From the review of 2.12. (M1, K5-K7): its pipes fail their step, a wrong

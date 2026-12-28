@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       only_testing:
-        description: The test class to run (-only-testing)
+        description: The test class to run (-only-testing); mode unit takes several, space-separated, in one test process
         default: AlbumistTests/ScreenImageTests
       marker:
         description: The log lines of the proof (grep -E)
@@ -194,11 +194,13 @@ jobs:
               "$(( START + (JOB_MINUTES - 4) * 60 - $(date +%s) ))" "$@"
           }
           cd App
+          ONLY_ARGS=()
+          for test in $ONLY_TESTING; do ONLY_ARGS+=("-only-testing:$test"); done
           within xcodebuild test \
             -project Albumist.xcodeproj \
             -scheme Albumist \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -only-testing:"$ONLY_TESTING" \
+            "${ONLY_ARGS[@]}" \
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
           status=$?
@@ -209,7 +211,7 @@ jobs:
               -project Albumist.xcodeproj \
               -scheme Albumist \
               -destination "id=${{ steps.sim.outputs.udid }}" \
-              -only-testing:"$ONLY_TESTING" \
+              "${ONLY_ARGS[@]}" \
               -testLanguage de -testRegion DE \
               COMPILER_INDEX_STORE_ENABLE=NO \
               CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1

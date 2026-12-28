@@ -201,58 +201,16 @@ final class AccessibilityUITests: XCTestCase {
     }
 
     // PROOF Z626 begin (short Mac proof, removed before the merge)
-    /// Which parts of the map with an open trip have no name: the descriptions' audit alone on the same sheet over another piece of the map,
-    /// with every node of the tree without a name beside it.
-    func test9_ProofNamelessPartsOfTheMap() {
-        continueAfterFailure = true
-        launch()
-        onboardAndSeed(checking: false)
-        guard proofOpensTheMap() else { return }
-        let sheetClose = app.buttons["worldmap.sheet.close"].firstMatch
-        if !sheetClose.waitUntilExists(timeout: 10) {
-            tapOverMap(app.descendants(matching: .any)["worldmap.trip"].firstMatch, "proof trip", timeout: 15)
-        }
-        guard UITestWait.appears(sheetClose, "proof trip sheet", timeout: 15) else { return }
-        UITestWait.screenAtRest(app, "proof trip at rest")
-        for round in 1...3 { proofNameless("trip \(round)") }
-        print("PROOF_TREE \(app.debugDescription)")
-        // The same sheet over another piece of the map: only the map changes.
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.25))
-        for (step, move) in [CGVector(dx: 0.3, dy: 0), CGVector(dx: 0.3, dy: 0), CGVector(dx: 0, dy: 0.2), CGVector(dx: 0, dy: 0.2)].enumerated() {
+    /// Which parts of the map with an open trip have no name: the descriptions' audit alone on the same sheet, three times and then over four
+    /// other pieces of the map, with every node of the tree without a name beside it. Only the map changes between the looks.
+    private func proofNamelessParts(_ tag: String) {
+        for round in 1...3 { proofNameless("\(tag) trip \(round)") }
+        print("PROOF_TREE \(tag) \(app.debugDescription)")
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2))
+        for (step, move) in [CGVector(dx: 0.4, dy: 0), CGVector(dx: 0.4, dy: 0), CGVector(dx: 0, dy: 0.2), CGVector(dx: 0, dy: 0.2)].enumerated() {
             from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: move.dx * app.frame.width, dy: move.dy * app.frame.height)))
             UITestWait.screenAtRest(app, "proof moved \(step + 1)")
-            proofNameless("trip moved \(step + 1)")
-        }
-        proofOtherTrips(sheetClose)
-    }
-
-    private func proofOpensTheMap() -> Bool {
-        let startTab = tabButton(Words.german.startTab)
-        if startTab.waitUntilExists(timeout: 20) { startTab.tap() }
-        let card = app.descendants(matching: .any)["startPage.map"].firstMatch
-        guard card.waitUntilExists(timeout: 60) else {
-            XCTFail("no card of the globe")
-            return false
-        }
-        UITestScreens.Cards.reach(card, in: app)
-        guard tap(card, "proof globe", timeout: 10), opened(app.descendants(matching: .any)["world.trip"].firstMatch, "proof globe") else { return false }
-        UITestWait.screenAtRest(app, "proof globe at rest")
-        return tap(UITestScreens.World.map(app), "proof map", timeout: 10)
-    }
-
-    private func proofOtherTrips(_ sheetClose: XCUIElement) {
-        let countryList = app.descendants(matching: .any)["worldmap.countryList"].firstMatch
-        guard tapOverMap(sheetClose, "proof all trips", timeout: 10), UITestWait.appears(countryList, "proof all trips", timeout: 10) else { return }
-        UITestWait.screenAtRest(app, "proof all trips at rest")
-        proofNameless("all trips")
-        let trips = app.descendants(matching: .any).matching(identifier: "worldmap.trip")
-        for index in 1...2 where trips.element(boundBy: index).exists {
-            tapOverMap(trips.element(boundBy: index), "proof trip number \(index + 1)", timeout: 10)
-            guard UITestWait.appears(sheetClose, "proof sheet of trip number \(index + 1)", timeout: 15) else { return }
-            UITestWait.screenAtRest(app, "proof trip number \(index + 1) at rest")
-            proofNameless("trip number \(index + 1)")
-            tapOverMap(sheetClose, "proof back", timeout: 10)
-            UITestWait.appears(countryList, "proof back to the trips", timeout: 10)
+            proofNameless("\(tag) trip moved \(step + 1)")
         }
     }
 
@@ -1939,6 +1897,7 @@ final class AccessibilityUITests: XCTestCase {
         guard UITestWait.appears(sheetClose, "\(tag) trip sheet", timeout: 10) else { return false }
         UITestWait.screenAtRest(app, "\(tag) trip sheet at rest")
         check("\(tag) map trip", english: english)
+        proofNamelessParts(tag) // PROOF Z626, removed before the merge
         let play = app.buttons["worldmap.play"].firstMatch
         let story = app.buttons["worldmap.story"].firstMatch
         var filmAudited = false

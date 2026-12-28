@@ -86,8 +86,10 @@ public struct ManagedAlbumTracker: Sendable {
     ///   interrupted run or undo). What is missing there may be Albumist's own doing, not the
     ///   user's: such an album is compared again once that plan is settled, so an interrupted
     ///   undo never turns into "deleted by the user" decisions the user did not make.
+    /// - Parameter unseen: photos Photos does not show at all right now, although they may still be there (`ManagedAlbumCheck`): the
+    ///   user did not take those out of an album, so it keeps them until that is certain (BEFUNDE Z632).
     public func reconcile(_ states: [ManagedAlbumState], with inventory: CollectionInventory, changing: Set<CollectionID> = [],
-                          now: Date = Date()) -> Reconciliation {
+                          unseen: Set<AssetID> = [], now: Date = Date()) -> Reconciliation {
         var changes: [ExternalAlbumChange] = []
         var updated: [ManagedAlbumState] = []
         var overrides: [UserOverride] = []
@@ -101,6 +103,9 @@ public struct ManagedAlbumTracker: Sendable {
                 // Deleted on purpose by the user: never silently re-create it (for any of the
                 // suggestions it stood for).
                 changes.append(.deleted(albumID: state.albumID, sourceID: state.sourceID))
+                // An album that never held a photo says nothing about the suggestion: Photos may have carried out Albumist's own request to
+                // delete it only now (`ChangeExecutor.removingLeftEmpty`, Z643).
+                if state.lastKnownMembers.isEmpty, state.addedByAlbumist.isEmpty { continue }
                 for source in state.allSourceIDs.sorted(by: { $0.rawValue < $1.rawValue }) {
                     overrides.append(UserOverride(scope: .source(source), decision: .doNotRecreateAlbum, createdAt: now))
                 }
@@ -114,7 +119,8 @@ public struct ManagedAlbumTracker: Sendable {
                 changes.append(.moved(albumID: album.id, from: state.lastKnownParentID, to: album.parentID))
                 state.lastKnownParentID = album.parentID
             }
-            let removed = state.lastKnownMembers.subtracting(album.assetIDs)
+            let kept = unseen.isEmpty ? [] : state.lastKnownMembers.intersection(unseen).subtracting(album.assetIDs)
+            let removed = state.lastKnownMembers.subtracting(album.assetIDs).subtracting(kept)
             let added = album.assetIDs.subtracting(state.lastKnownMembers)
             if !removed.isEmpty {
                 changes.append(.assetsRemovedByUser(albumID: album.id, assets: removed))
@@ -126,7 +132,7 @@ public struct ManagedAlbumTracker: Sendable {
             if !added.isEmpty {
                 changes.append(.assetsAddedByUser(albumID: album.id, assets: added))
             }
-            state.lastKnownMembers = album.assetIDs
+            state.lastKnownMembers = album.assetIDs.union(kept)
             updated.append(state)
         }
         return Reconciliation(changes: changes, updatedStates: updated, newOverrides: overrides)
@@ -432,6 +438,11 @@ extension ManagedAlbumTracker {
             result.append(state)
         }
         return result.sorted { ($0.lastKnownTitle, $0.albumID.rawValue) < ($1.lastKnownTitle, $1.albumID.rawValue) }
+    }
+
+    /// The albums whose record ends with the finished `plan`: it deleted them, or took out the last photos that were Albumist's.
+    public func ended(by plan: ChangePlan, in states: [ManagedAlbumState], inventory: CollectionInventory) -> Set<CollectionID> {
+        Set(states.map(\.albumID)).subtracting(record(plan, into: states, inventory: inventory).map(\.albumID))
     }
 
     /// Plan that takes back what Albumist did to one album: an album Albumist created is deleted

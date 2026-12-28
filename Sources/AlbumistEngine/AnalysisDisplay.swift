@@ -1,6 +1,7 @@
 import Foundation
 import Synchronization
 import AlbumistCore
+import AlbumistMap
 
 // What the analysis card shows, as pure values (progress display, spec v3 with the five points
 // chosen on 15.11.). The app only renders these; every rule here is tested on Linux
@@ -1248,7 +1249,8 @@ public enum ScanShowRule {
 // MARK: Already done
 
 /// "Schon fertig: 51 Reisen, 38 Orte" (point 3): suggestions of the steps that are done, while
-/// the analysis goes on. Trips and places are known after the places step; before, nothing.
+/// the analysis goes on. Trips and places are known after the places step; before, nothing. Both are those of the one count
+/// (`TravelCount`), as "Deine Welt" on the same page has them: the suggestions told other numbers of the same words (BEFUNDE Z598, B6).
 public struct AlreadyDone: Sendable, Equatable {
     public var trips = 0
     public var places = 0
@@ -1260,17 +1262,9 @@ public struct AlreadyDone: Sendable, Equatable {
     }
 
     /// `step`: the running step; trips and places count from the image step on.
-    public static func counts(proposals: [AlbumProposal], step: AnalysisStep?) -> AlreadyDone {
+    public static func counts(_ count: TravelCount, step: AnalysisStep?) -> AlreadyDone {
         guard let step, step >= .content else { return AlreadyDone() }
-        var done = AlreadyDone()
-        for proposal in proposals {
-            switch proposal.kind {
-            case .trip: done.trips += 1
-            case .placeCollection, .frequentPlace: done.places += 1
-            default: break
-            }
-        }
-        return done
+        return AlreadyDone(trips: count.trips.count, places: count.towns.count)
     }
 }
 

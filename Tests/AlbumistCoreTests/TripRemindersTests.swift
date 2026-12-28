@@ -220,6 +220,28 @@ struct TripRemindersTests {
         #expect(log.days.isEmpty)
     }
 
+    /// BEFUNDE Z621, E3: shown on Sunday in Auckland, then a flight to Honolulu, where it is Saturday, or to Los Angeles, where it is early on
+    /// the same Sunday. The week had its reminder.
+    @Test("Over the date line it does not come again")
+    func overTheDateLine() throws {
+        let sunday = try Self.day(2026, 9, 27), trip = Self.trip("first", try Self.day(2025, 9, 27))
+        var log = TripReminderLog()
+        log.planned(TripReminders.plan([trip], today: sunday - 2, minute: 600), today: sunday - 2, minute: 600)
+        #expect(log.days.first == sunday)
+        let noon = log.spent(today: sunday, minute: 720)
+        log.planned(TripReminders.plan([trip], today: sunday, minute: 720, spent: noon), today: sunday, minute: 720)
+        for (today, minute) in [(sunday - 1, 1_200), (sunday, 390)] {
+            #expect(log.spent(today: today, minute: minute) == [TripReminders.week(of: sunday)])
+        }
+        // What an earlier build wrote is read as it was; what this one writes keeps it.
+        let old = try JSONDecoder().decode(TripReminderLog.self, from: Data(#"{"days":[\#(sunday)]}"#.utf8))
+        #expect(old == TripReminderLog(days: [sunday]) && old.spent(today: sunday - 1, minute: 1_200).isEmpty)
+        #expect(try JSONDecoder().decode(TripReminderLog.self, from: JSONEncoder().encode(log)) == log)
+        // The week after it is forgotten, as ever.
+        log.planned([], today: sunday + 1, minute: 0)
+        #expect(log == TripReminderLog())
+    }
+
     @Test("A plan taken back before its morning was never sent")
     func takenBack() throws {
         let monday = try Self.day(2026, 9, 21)

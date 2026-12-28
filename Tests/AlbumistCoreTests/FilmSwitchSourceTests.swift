@@ -281,7 +281,8 @@ struct FilmSwitchSourceTests {
         #expect(Self.squeezed(travel).contains("iflettrip=MapSummary.trip(of:fact,takenOut:key.takenOut),wanted.contains(trip){favourites"))
         #expect(!travel.contains("fact.tripID"))
         let start = try Self.code("App/Albumist/Model/AppModel+Start.swift")
-        #expect(Self.squeezed(try #require(AppSource.body(of: "var startTravelKey: StartTravel.Key", in: start))).contains("home:homes,takenOut:removedFromProposals)"))
+        #expect(Self.squeezed(try #require(AppSource.body(of: "var startTravelKey: StartTravel.Key", in: start)))
+            .contains("home:homes,takenOut:removedFromProposals,countedWithout:countedWithout)"))
         #expect(Self.squeezed(start).contains("varhomes:StartTravel.Homes{StartTravel.Homes(set:homeSettings,found:detectedHome)}"))
     }
 
@@ -362,10 +363,10 @@ extension FilmSwitchSourceTests {
                                + "guardlettrip=data.trip(id),data.film(trip).kind==.filmelse{selection=.homestopFilm()returnnil}"))
         #expect(AppSource.calls(of: "FilmRequest(", in: map).count == 1)
         let data = Self.squeezed(try Self.code("App/Albumist/Map/World/WorldMapData.swift"))
-        #expect(data.contains("letfacts=model.facts,takenOut=model.removedFromProposals,homes=model.homesasyncletgrouped"))
-        #expect(data.contains("madeWith=(homes,takenOut)loaded=true}"))
-        #expect(data.contains("ifletmadeWith,madeWith.homes==model.homes,madeWith.takenOut==model.removedFromProposals{returnself}"
-                              + "letanew=WorldMapData()awaitanew.load(model)returnanew}"))
+        #expect(data.contains("letfacts=model.facts,takenOut=model.removedFromProposals,now=MadeWith(model)asyncletgrouped"))
+        #expect(data.contains("madeWith=nowloaded=true}"))
+        #expect(data.contains("(homes,takenOut,counted)=(model.homes,model.removedFromProposals,model.countedWithout)"))
+        #expect(data.contains("ifmadeWith==MadeWith(model){returnself}letanew=WorldMapData()awaitanew.load(model)returnanew}"))
     }
 
     /// Both ways a trip's film starts play the new film on the satellite map (E30-94; Fuchs 18.12.2026: Satellit), and

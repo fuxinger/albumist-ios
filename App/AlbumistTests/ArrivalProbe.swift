@@ -64,7 +64,7 @@ private enum ArrivalProbe {
         try #require(await until(15) { object("overview.settings", in: window) != nil }, "\(cover): the start page did not draw")
         try #require(await until(20) { model.travel.map?.summary != nil }, "\(cover): no map of the trips")
         try? await Task.sleep(for: .seconds(1))
-        #expect(CoverStack.shared.open.step(makingAlbums: false) == .goes, "\(cover): something said it was open before anything was")
+        #expect(CoverStack.shared.open.step(makingAlbums: false, buying: false) == .goes, "\(cover): something said it was open before anything was")
         try await lay(cover, model, window)
         try? await Task.sleep(for: .seconds(1))
         let lying = covers(over: window)
@@ -95,7 +95,7 @@ private enum ArrivalProbe {
         print("SCREEN_FACT arrival over \(cover): there \(isThere) after \(Int((CACurrentMediaTime() - began) * 1_000)) ms, "
               + "\(covers(over: window)) over the tabs, \(pages(in: window)) pages, taken \(model.arrival == nil)")
         #expect(isThere, "\(cover): the trip's page did not come")
-        #expect(CoverStack.shared.open.step(makingAlbums: false) == .goes, "\(cover): one still says it is open")
+        #expect(CoverStack.shared.open.step(makingAlbums: false, buying: false) == .goes, "\(cover): one still says it is open")
         try? await Task.sleep(for: .seconds(1))
     }
 
@@ -110,7 +110,7 @@ private enum ArrivalProbe {
         print("SCREEN_FACT film asked for over \(cover): plays \(plays) after \(Int((CACurrentMediaTime() - began) * 1_000)) ms, "
               + "\(covers(over: window)) over the tabs, \(pages(in: window)) pages, message \(model.message?.title ?? "none")")
         #expect(plays && model.message == nil, "\(cover): the film did not come")
-        #expect(CoverStack.shared.open.step(makingAlbums: false) == .closes, "\(cover): nothing says that a film is open")
+        #expect(CoverStack.shared.open.step(makingAlbums: false, buying: false) == .closes, "\(cover): nothing says that a film is open")
         // Its first seconds, for the recording; and it stays.
         try? await Task.sleep(for: .seconds(6))
         #expect(covers(over: window) == 1 && pages(in: window) > 1, "\(cover): the film did not stay")

@@ -127,7 +127,8 @@ struct FinishAnnouncementSourceTests {
         // What the rule rests on: in front, Albumist's notifications show nothing.
         let platform = try Self.code("App/Albumist/Platform/NotificationRouter.swift")
         let present = Self.squeezed(try Self.body(["final class NotificationRouter", "willPresent notification: UNNotification"], in: platform))
-        #expect(present == "{[]}", "notifications show in front of Albumist: \(present)")
+        #expect(present == "{letanswered=Answered{completionHandler([])}Task{@MainActorinanswered.call()}}",
+                "notifications show in front of Albumist: \(present)")
     }
 
     /// Review Q2 of H14's round 3: the cached value is the one iOS gave when Albumist was last

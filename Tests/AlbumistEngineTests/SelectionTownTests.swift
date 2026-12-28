@@ -14,7 +14,7 @@ import AlbumistTestSupport
 @Suite("Towns asked for with a selection, then with all photos (Z455)")
 struct SelectionTownTests {
     /// Two made-up towns 2 km apart in one 5 km cell, both sure to lie in Italy.
-    static let middle = GeoCell(Fixture.Places.rome, sizeMeters: 5_000).center
+    static let middle = GeoCell(Fixture.Places.romeEast, sizeMeters: 5_000).center
     static let west = RandomLibraryTests.offset(middle, km: 1, bearing: 270)
     static let east = RandomLibraryTests.offset(middle, km: 1, bearing: 90)
 

@@ -51,6 +51,15 @@ extension TripCorrections {
     }
 }
 
+extension AlbumProposal {
+    /// A split, a merge or its undo (`before` to `after`) is at this trip: the next suggestions have it otherwise, or not at all.
+    /// Also a trip up to a week away, which may be the other side of an undone split.
+    public func isChanged(from before: TripCorrections, to after: TripCorrections) -> Bool {
+        guard case .trip = kind, let dateRange else { return false }
+        return before.changes(around: dateRange) != after.changes(around: dateRange)
+    }
+}
+
 /// One change the user made to the trips.
 public enum TripChange: Hashable, Sendable {
     /// A new trip starts at this instant.

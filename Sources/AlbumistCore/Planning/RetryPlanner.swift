@@ -3,6 +3,8 @@ import Foundation
 extension StepState {
     /// Reason of the steps the user chose to leave undone ("So lassen" after an interruption).
     public static let leftByUserReason = "left by user"
+    /// Albumist was closed during the step, and nothing of it is in Photos.
+    public static let interruptedReason = "interrupted"
     /// After an interruption it was not clear whether photos were already added; nothing is
     /// added again without a new preview (audit 2, 1.1, 1.2).
     public static let unclearReason = "outcome unclear after interruption"
@@ -170,7 +172,8 @@ public struct RetryPlanner: Sendable {
         // it nowhere (only what Photos confirmed counts), so the retry that fills it counts it,
         // once (KAUF-05, audit 9.12.2026: "So lassen", the album lands, "Fehlendes erneut
         // versuchen" counted it in no plan).
-        plan.albumsFromRetriedPlan = Set(executed.resolvedKeys.values).union(executed.extendedAlbums)
+        // Nor are those the first run left empty (Z643): they count once filled.
+        plan.albumsFromRetriedPlan = Set(executed.resolvedKeys.values).subtracting(executed.leftEmpty).union(executed.extendedAlbums)
         if let guards = executed.deleteGuards {
             let deleting = Set(steps.compactMap { if case .deleteCollection(let cid, _) = $0.operation { return cid }; return nil })
             plan.deleteGuards = guards.filter { deleting.contains($0.key) }

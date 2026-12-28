@@ -31,7 +31,7 @@ struct AppModelRemindersTests {
         let model = ScreenFixture.model(), trip = try Self.rome(model), today = try Self.day(3)
         #expect(model.reminderChoice(for: trip) == .mute)
         model.choose(.mute, for: trip)
-        #expect(model.reminderChoice(for: trip) == .unmute && model.isLeftOut(trip.id))
+        #expect(model.reminderChoice(for: trip) == .unmute && model.isLeftOut(trip))
         #expect(model.startAnniversaries(on: today).isEmpty && model.reminderLine(for: trip, on: today) == nil)
         model.choose(.unmute, for: trip)
         #expect(model.reminderChoice(for: trip) == .mute && model.startAnniversaries(on: today) == [trip.id: 1])

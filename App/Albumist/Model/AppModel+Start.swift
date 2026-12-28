@@ -50,7 +50,7 @@ extension AppModel {
     /// What the trips' facts are loaded for (`StartTravel.load`).
     var startTravelKey: StartTravel.Key {
         StartTravel.Key(suggestions: snapshot?.generatedAt, online: settings.privacy.allowOnlineGeocoding, analysedOnce: analysedOnce,
-                        home: homes, takenOut: removedFromProposals)
+                        home: homes, takenOut: removedFromProposals, countedWithout: countedWithout)
     }
 
     /// The home now, set or found (`StartTravel.film`).
@@ -70,10 +70,25 @@ extension AppModel {
     /// A trip's words on the start page and on its page (`StartTravel.words`), with the days of its photos on their own
     /// clocks for the time before the map is made, and without it (`FactsByID.tripDays`): of those the user did not take out.
     func tripWords(for proposal: AlbumProposal, card: ProposalCardText) -> TripWords {
-        let removed = removedFromProposals[proposal.id] ?? []
-        return travel.words(for: proposal, card: card,
-                            days: removed.isEmpty ? factsByID.tripDays[proposal.id] : factsByID.days(of: proposal.assetIDs.subtracting(removed)),
-                            named: userTitles[proposal.id] != nil)
+        travel.words(for: proposal, card: card, days: days(of: proposal), named: userTitles[proposal.id] != nil)
+    }
+
+    /// The first and the last day of a trip as the user has it, without the photos they took out of it: for its words, its reminders and Siri
+    /// (`FactsByID.days`). Kept for the trips with photos taken out: the start page asks for all of them each time it draws.
+    func days(of trip: AlbumProposal) -> ClosedRange<Int>? {
+        let facts = factsByID, removed = removedFromProposals[trip.id] ?? []
+        guard !removed.isEmpty else { return facts.tripDays[trip.id] }
+        let key = ShortenedTrip(photos: trip.assetIDs, removed: removed)
+        if let known = shortenedTrips[trip.id], known.key == key { return known.days }
+        let days = facts.days(of: trip, leavingOut: removed)
+        shortenedTrips[trip.id] = (key, days)
+        return days
+    }
+
+    /// What the days of a trip with photos taken out were worked out from, besides the photos' facts.
+    struct ShortenedTrip: Equatable {
+        var photos: Set<AssetID>
+        var removed: Set<AssetID>
     }
 
     /// The sections of the start page for this visit, with what the page knows itself (`page`).

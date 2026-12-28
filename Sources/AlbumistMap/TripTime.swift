@@ -40,6 +40,10 @@ public enum TripTime {
         return (ending.name, ending.namesDays ? ending.time : words(from: first, to: last, title: ending.name, locale: locale))
     }
 
+    /// "Oktober 2024": of the day where the trip was, never by the iPhone's clock (BEFUNDE Z598, B9: a trip that began on 1 March in
+    /// Auckland was one of February in the passport).
+    public static func monthAndYear(_ day: LocalDay, locale: Locale = .current) -> String { text(day, withYear: true, locale) }
+
     /// "Oktober".
     static func month(_ day: LocalDay, locale: Locale) -> String { text(day, withYear: false, locale) }
 

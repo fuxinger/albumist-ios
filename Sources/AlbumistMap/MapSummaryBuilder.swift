@@ -95,8 +95,8 @@ public struct MapInput: Sendable {
 
 extension MapSummary {
     /// The visited countries of the count (never the home country, a pure change of planes or a photo from the plane;
-    /// P4-R3 to R6), each with those of its trips the map shows (`trips`): a country stays coloured as in the passport when the
-    /// user took a trip's photos there out of it, but the trip counts on its pin only while it has one there.
+    /// P4-R3 to R6), each with those of its trips the map shows (`trips`). A count made before the user took photos out (until the next
+    /// refresh) still has a country they took all photos of a trip out of: that trip does not count on its pin any more.
     static func countries(of count: TravelCount, trips: [MapTrip], takenOut: [AlbumistID: Set<AssetID>]) -> [MapCountry] {
         let shown = Dictionary(trips.map { ($0.id, $0.geometry.countryPhotos) }, uniquingKeysWith: { first, _ in first })
         return count.countries.map { country in
@@ -111,11 +111,22 @@ extension MapSummary {
         }
     }
 
-    /// The countries a trip's film ends with (P4-R13): those visited on it (`countedTrip`), of a trip with photos `takenOut` those
-    /// it still has enough photos of, for its film shows nothing of the others.
-    static func countries(of countedTrip: TravelCount.CountedTrip, in geometry: TripGeometry, takenOut: Set<AssetID>, minimum: Int) -> [String] {
+    /// The trips of a country's sheet, oldest first: those the one count has there (`MapCountry.tripIDs`), as the passport, the globe and the
+    /// pin say (BEFUNDE Z598, B2: one photo at a rest area, or a change of planes, made „2 Reisen“ of the pin's „1 Reise“). A disputed area
+    /// is no country of the count: the trips with a photo there, or that mostly went there.
+    public func trips(inCountry key: String) -> [MapTrip] {
+        if let country = countries.first(where: { $0.code == key }) {
+            let there = Set(country.tripIDs)
+            return trips.filter { there.contains($0.id) }
+        }
+        return trips.filter { ($0.geometry.countryPhotos[key] ?? 0) > 0 || $0.geometry.mainCountryKey == key }
+    }
+
+    /// The countries a trip's film ends with (P4-R13): those visited on it (`countedTrip`), as the passport has them. A count made before
+    /// the user took photos out may have one the trip has no photo of any more: not that one.
+    static func countries(of countedTrip: TravelCount.CountedTrip, in geometry: TripGeometry, takenOut: Set<AssetID>) -> [String] {
         let visited = countedTrip.countries.keys.sorted()
-        return takenOut.isEmpty ? visited : visited.filter { (geometry.countryPhotos[$0] ?? 0) >= minimum }
+        return takenOut.isEmpty ? visited : visited.filter { (geometry.countryPhotos[$0] ?? 0) > 0 }
     }
 
     /// The photos of every trip (`AssetFacts.tripID`), as the map and its films have them: without those the user took out of
@@ -183,8 +194,7 @@ extension MapSummary {
             let home = homes.atStart[trip.id]
             let title = input.tripTitles[trip.id] ?? geometry.destinationName ?? geometry.mainCountryKey ?? ""
             trips.append(MapTrip(geometry: geometry, title: title, stats: TripStats.compute(geometry, home: home), home: home,
-                                 countries: Self.countries(of: countedTrip, in: geometry, takenOut: input.takenOut[trip.id] ?? [],
-                                                           minimum: count.rules.minimumPhotos),
+                                 countries: Self.countries(of: countedTrip, in: geometry, takenOut: input.takenOut[trip.id] ?? []),
                                  homeAtEnd: homes.atEnd[trip.id]))
         }
 

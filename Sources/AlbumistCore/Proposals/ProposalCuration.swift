@@ -74,7 +74,8 @@ public struct Suggestions: Sendable {
 /// "Tickets" among the screenshots and among the documents; "Deutschland" with most of the
 /// library. A suggestion list is read top to bottom, so every duplicate costs attention and
 /// hides a good suggestion further down. The rules, in order:
-/// 1. Where the user lives is not an album (see `HomeContext`, `LibraryProfile`).
+/// 1. Where the user lives is not an album (see `HomeContext`, `LibraryProfile`), nor is a place most of whose photos
+///    were taken at home (`AssetFacts.atHome`), unless the user has its album already.
 /// 2. A country, region, town or theme seen on one trip only is that trip's album. It comes
 ///    back by itself after a second trip there, unless trips hold all its photos (rule 3).
 ///    Likewise a screenshot album inside a document album.
@@ -111,7 +112,8 @@ extension ProposalEngine {
     ///     `ProposalEngine.suggestEachPlaceOnce`). Such a frequent or recurring place is never
     ///     left out under rule 3 for another place, trip or place album (re-review 18.11.: at
     ///     480 of 500 shared photos the named place went).
-    ///   - facts: for what a suggestion says of itself once it took photos over (`takingOver`).
+    ///   - facts: which photos were taken at home (rule 1), and for what a suggestion says of itself once it took photos over
+    ///     (`takingOver`).
     func curated(_ proposals: [AlbumProposal], home: HomeContext, standIns: inout [StandIn], insideTrips: inout [AlbumProposal],
                  users: Set<AlbumistID> = [], facts: [AssetFacts] = []) -> [AlbumProposal] {
         let tripFolder = labels.folder(for: .trips)
@@ -134,7 +136,14 @@ extension ProposalEngine {
         }
 
         // 1. Everyday places: the home of any time (the one the user chose, or the detected one).
-        var list = proposals.filter { p in !(isPlaceAlbum(p) && p.placeKeys.contains(where: home.isHomeAtSomeTime)) }
+        let atHome = Set(facts.lazy.filter(\.atHome).map(\.id))
+        /// Most of its photos were taken at home. By its share of all everyday photos alone (`LibraryProfile`) a home at a border is none:
+        /// its photos lie in several towns, and after a move in too few of them (BEFUNDE Z731: „Basel“ with 277 photos from home).
+        /// An album the user has already stays.
+        func isMostlyAtHome(_ p: AlbumProposal) -> Bool {
+            !atHome.isEmpty && !users.contains(p.id) && 2 * p.assetIDs.count(where: atHome.contains) > p.assetIDs.count
+        }
+        var list = proposals.filter { p in !(isPlaceAlbum(p) && (p.placeKeys.contains(where: home.isHomeAtSomeTime) || isMostlyAtHome(p))) }
 
         // 2. Places and themes inside a single trip.
         var tripOf: [AssetID: Int] = [:]

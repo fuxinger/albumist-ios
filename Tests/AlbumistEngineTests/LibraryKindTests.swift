@@ -19,7 +19,7 @@ extension Trait where Self == ConditionTrait {
     }
 }
 
-/// Twelve kinds of libraries that `RandomLibraryTests` never builds, through the rules of `LibraryRuleTests` (Fuchs
+/// Thirteen kinds of libraries that `RandomLibraryTests` never builds, through the rules of `LibraryRuleTests` (Fuchs
 /// 21.12.2026, E30-101: „Danach prüfen neue Arten von Mediatheken und strengere Regeln auf echten Verläufen“). Over a
 /// million libraries of the old kind had found nothing new since 400,000 of them; 82 of new kinds found within minutes
 /// that photos of repeated weekends were in no album (BEFUNDE Z330), because every trip there stays at one point.

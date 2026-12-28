@@ -11,6 +11,8 @@ struct OwnerScreenProbe {
     private let window: OwnerScreensWindow
     private let isActive: @MainActor () -> Bool
     private let longest: (empty: Double, loading: Double)
+    /// A cut text was read just now, and still lies there: for the proof on a Mac, which keeps a picture of the made-up page.
+    var onCut: (@MainActor (_ look: OwnerScreen.Look, _ screen: Int) -> Void)?
 
     /// `longest`: the tests' own, which plant a page that stays empty and one that never stops loading.
     init(_ window: OwnerScreensWindow, longest: (empty: Double, loading: Double) = (OwnerScreen.longestEmpty, OwnerScreen.longestLoading),
@@ -104,8 +106,9 @@ struct OwnerScreenProbe {
         defer { OwnerCoverWatch.current = nil }
         window.shows(OwnerReadPage(page: page.view(), watch: texts, time: time), largest: look == .largest)
         guard await isThere(covers, OwnerFrameClock.still()) != nil else { return nil }
-        await reads(time)
         var screens = 1, isWhole = true
+        await reads(time)
+        if !texts.cuts.isEmpty { onCut?(look, screens) }
         if let list = window.page.flatMap(OwnerPageLook.list) {
             while goesOn {
                 let top = -list.adjustedContentInset.top, end = max(list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height, top)
@@ -119,7 +122,9 @@ struct OwnerScreenProbe {
                 let step = max(list.bounds.height - list.adjustedContentInset.top - list.adjustedContentInset.bottom, 100) * 0.9
                 list.setContentOffset(CGPoint(x: list.contentOffset.x, y: min(list.contentOffset.y + step, end)), animated: false)
                 await loads(covers)
+                let before = texts.cuts.count
                 await reads(time)
+                if texts.cuts.count > before { onCut?(look, screens) }
             }
         }
         guard goesOn else { return nil }

@@ -122,13 +122,49 @@ struct OwnerScreensTests {
         var kinds = Set<OwnerScreen.Page>()
         for stop in all where kinds.insert(stop.page).inserted {
             let page = try #require(OwnerPages.page(stop, model)), begun = ContinuousClock.now
-            let (opening, readings) = try #require(await OwnerScreenProbe(window) { true }.measure(page))
+            var probe = OwnerScreenProbe(window) { true }
+            probe.onCut = { look, screen in Self.keepsPicture(of: window.page, "\(stop.page.rawValue) \(look == .largest ? "largest" : "light") \(screen)") }
+            let (opening, readings) = try #require(await probe.measure(page))
             window.empties()
             let screen = OwnerScreen(stop: stop, opened: Date(), build: "1", seconds: 1, opening: opening, readings: readings)
             print("OWNERSCREENS_PAGE \(stop.page.rawValue) \(begun.duration(to: .now)): \(Self.line(screen)) | \(screen.faults.map(\.rule.rawValue))")
             #expect(opening.shown != nil && opening.ready != nil && readings.count == 2 && readings.allSatisfy { $0.texts > 0 }, "\(stop.page)")
         }
+        try await wholeScene(model, window)
         #expect(kinds.isSuperset(of: [.start, .suggestions, .trip, .albums, .unsorted, .history, .search, .settings, .passport, .globe]), "\(kinds)")
+    }
+
+    /// Only in a Mac proof: the pages with cut texts once more with the largest letters for the whole app, as in the settings of iOS, not only
+    /// for the page. Cut there too, it is the page and not how the self-test opens it.
+    private func wholeScene(_ model: AppModel, _ window: OwnerScreensWindow) async throws {
+        guard FilmProofGate.isOn, let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { return }
+        scene.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+        defer { scene.traitOverrides.remove(UITraitPreferredContentSizeCategory.self) }
+        for stop in OwnerPages.all(model) where [.settings, .selfTest].contains(stop.page) {
+            let page = try #require(OwnerPages.page(stop, model))
+            let (opening, readings) = try #require(await OwnerScreenProbe(window) { true }.measure(page))
+            window.empties()
+            let screen = OwnerScreen(stop: stop, opened: Date(), build: "1", seconds: 1, opening: opening, readings: readings)
+            print("OWNERSCREENS_WHOLE \(stop.page.rawValue): \(Self.line(screen))")
+        }
+    }
+
+    /// Only in a Mac proof (`FilmProofGate`): the page with a cut text as a small picture in the log. Everything on it is made up.
+    private static func keepsPicture(of page: UIView?, _ name: String) {
+        guard FilmProofGate.isOn, let page else { return }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        let picture = UIGraphicsImageRenderer(bounds: page.bounds, format: format).jpegData(withCompressionQuality: 0.3) { _ in
+            page.drawHierarchy(in: page.bounds, afterScreenUpdates: false)
+        }
+        let name = name.replacingOccurrences(of: " ", with: "_")
+        var rest = Substring(picture.base64EncodedString()), part = 0
+        while !rest.isEmpty {
+            part += 1
+            print("OWNERPICTURE \(name) \(part) \(rest.prefix(3_000))")
+            rest = rest.dropFirst(3_000)
+        }
+        print("OWNERPICTURE \(name) end \(part)")
     }
 
     /// The whole way: each page is kept as soon as it was read, a stop keeps what is left for the next time, and nothing of a page can be tapped.

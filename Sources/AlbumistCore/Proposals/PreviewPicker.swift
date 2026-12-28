@@ -18,6 +18,9 @@ public enum PreviewRank: Int, Comparable, Sendable {
     /// trip's film and never a cover while there is anything else. It stays in its album, and in a preview it fills only the
     /// tiles left.
     case unfit
+    /// It surely came through a messenger (`AssetFacts.isForwarded`): an album may hold it, but shows it as its cover or in its preview only
+    /// when it has nothing of the user's own (Fuchs 28.12.2026, E30-187: „Ja, aber nur als Beigabe“). Also as a favourite.
+    case forwarded
     /// A screenshot, or a picture the analysis took for a document whose text explains it as a
     /// harmless one (a letter, a ticket, a receipt): shown only when there are too few photos.
     case document
@@ -50,6 +53,7 @@ public enum PreviewRank: Int, Comparable, Sendable {
     /// - document: screenshots, and documents their text explains, but not a photo with a ticket's words and nobody's name or code
     ///   (`isSignAtTheGate`, E30-177), and every ticket with one (`AssetFacts.isPersonalTicket`); and a recipe screenshot
     ///   (`isRecipeScreenshot`), which "Rezept" made a medical paper without stored text.
+    /// - forwarded: no document, and surely from a messenger, whether the image analysis has looked at it or not.
     /// - unknown: not looked at by the image analysis yet.
     /// - unfit: looked at, no document, and rated below `unfitBelow`, unless it is a favourite.
     /// Screen recordings stay hidden (decided, fourth review): videos are never read, so nothing
@@ -69,6 +73,8 @@ public enum PreviewRank: Int, Comparable, Sendable {
             self = .sensitive
         } else if facts.asset.isScreenshotLike || facts.looksLikeDocument || facts.isPersonalTicket || explained && !Self.isSignAtTheGate(facts) {
             self = .document
+        } else if facts.isForwarded {
+            self = .forwarded
         } else if !facts.contentKnown {
             self = .unknown
         } else if let score = facts.aestheticsScore, score < Self.unfitBelow, !facts.asset.isFavorite {
@@ -85,7 +91,7 @@ public enum PreviewRank: Int, Comparable, Sendable {
     }
 
     /// The ranks a preview takes from, best first: sensitive documents never.
-    static let shown: [PreviewRank] = [.photo, .unknown, .unfit, .document]
+    static let shown: [PreviewRank] = [.photo, .unknown, .unfit, .forwarded, .document]
 
     /// Where a rank comes among those shown (`shown`), best first; `nil`: never shown.
     public static func shownOrder(_ rank: PreviewRank) -> Int? {
@@ -190,7 +196,8 @@ public enum PreviewPicker {
     /// 3. only after them, photos the image analysis has not looked at yet (before the first
     ///    analysis is through, every photo), again favourites, then the newest;
     /// 4. unfit photos (`PreviewRank.unfit`, E30-117) only when there is nothing else at all, so that nothing is empty:
-    ///    next to others they are no candidates, also when none of the others is on the device.
+    ///    next to others they are no candidates, also when none of the others is on the device;
+    /// 5. forwarded ones (`PreviewRank.forwarded`, E30-187) the same way, only when all are.
     /// Never a sensitive document, and never a screenshot or another document either: a big
     /// cover is a photo (design rule 9), so a suggestion of only those has no candidates and its
     /// card shows its calm placeholder. At most `count`; stable whatever the order of `ids`
@@ -222,16 +229,17 @@ public enum PreviewPicker {
         }
         // The kind a photo goes with, best first: 0 analysed ordinary photos, 1 those Vision rates
         // poorly (never a favourite: the user's choice outweighs Vision's), 2 photos not analysed
-        // yet, 3 unfit ones; none for a document or a sensitive one.
+        // yet, 3 unfit ones, 4 forwarded ones; none for a document or a sensitive one.
         func kind(of id: AssetID) -> Int? {
             switch ranks[id] ?? .photo {
             case .photo: favorites.contains(id) || !poorlyRated(id) ? 0 : 1
             case .unknown: 2
             case .unfit: 3
+            case .forwarded: 4
             case .document, .sensitive: nil
             }
         }
-        var kinds: [[AssetID]] = [[], [], [], []]
+        var kinds: [[AssetID]] = [[], [], [], [], []]
         for id in ids where id != cover {
             if let k = kind(of: id) { keep(id, in: &kinds[k]) }
         }
@@ -239,8 +247,8 @@ public enum PreviewPicker {
         // analysed yet, before the other photos not analysed yet (after the analysed ones, as
         // `cover` itself only takes it when no analysed ordinary photo is there).
         if let cover, ids.contains(cover), let k = kind(of: cover) { kinds[k].insert(cover, at: 0) }
-        let unfit = kinds.removeLast(), candidates = Array(kinds.joined().prefix(count))
-        return candidates.isEmpty ? Array(unfit.prefix(count)) : candidates
+        for some in [Array(kinds[...2].joined()), kinds[3]] where !some.isEmpty { return Array(some.prefix(count)) }
+        return Array(kinds[4].prefix(count))
     }
 
     /// Vision's aesthetics score (−1…1, `AssetFacts.aestheticsScore`) below which an analysed
@@ -263,7 +271,7 @@ public enum PreviewPicker {
         if !ranks.isEmpty { ordered.removeAll { ranks[$0] == .sensitive } }
         guard count > 0, ordered.count > count else { return ordered }
         if ranks.isEmpty { return spread(ordered, dates: dates, cover: cover, count: count) }
-        // Analysed ordinary photos first; then photos not analysed yet, unfit ones and documents, each
+        // Analysed ordinary photos first; then photos not analysed yet, unfit ones, forwarded ones and documents, each
         // spread over the tiles the better ones left.
         var chosen: [AssetID] = []
         for rank in PreviewRank.shown {
@@ -305,7 +313,7 @@ public enum PreviewPicker {
     }
 
     /// The first `count` of `ids`, in their order, that suit a showcase best: analysed ordinary
-    /// photos, then photos not analysed yet, unfit ones, documents and screenshots when there are too
+    /// photos, then photos not analysed yet, unfit ones, forwarded ones, documents and screenshots when there are too
     /// few; never sensitive documents. For a cover taken from a list (a planned album, a day of
     /// a trip) and the sorting show.
     public static func firstSuited(_ ids: some Sequence<AssetID>, count: Int, ranks: [AssetID: PreviewRank]) -> [AssetID] {
@@ -335,7 +343,7 @@ public enum PreviewPicker {
         let starts = count == 1 ? [items.startIndex]
             : (0..<count).map { items.startIndex + $0 * (n - 1) / (count - 1) }
         // The first ordinary photo among `candidates`, else the first of the best rank there
-        // (not analysed yet, unfit, then documents); never sensitive. At most `stretchLimit` items of
+        // (not analysed yet, unfit, forwarded, then documents); never sensitive. At most `stretchLimit` items of
         // a stretch are looked at: before the image analysis no photo is known, and the mosaic
         // must not go through the whole library on every look.
         func choose(_ candidates: some Sequence<Int>) -> Int? {
@@ -368,7 +376,7 @@ public enum PreviewPicker {
     static let stretchLimit = 256
 
     /// The photos of the best rank among `ids`: analysed ordinary photos when there are any,
-    /// otherwise photos not analysed yet, then unfit ones, documents and screenshots; never sensitive ones.
+    /// otherwise photos not analysed yet, then unfit ones, forwarded ones, documents and screenshots; never sensitive ones.
     static func bestSuited(_ ids: some Collection<AssetID>, ranks: [AssetID: PreviewRank]) -> [AssetID] {
         guard !ranks.isEmpty else { return Array(ids) }
         var best = PreviewRank.sensitive

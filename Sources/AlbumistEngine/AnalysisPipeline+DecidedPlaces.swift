@@ -96,16 +96,18 @@ extension AnalysisPipeline {
     }
 
     /// The new suggestions, with what was said of their old names until this moment, in one step.
-    /// - Parameter known: the overrides they were made with.
+    /// - Parameters:
+    ///   - known: the overrides they were made with.
+    ///   - parts: those that came with them, of trips the user does not want (`otherPartsDeclined`).
     func save(_ values: [String: any Encodable & Sendable], removing: Set<String>, goingOn: DecisionsGoingOn, known: Set<AlbumistID>,
-              madeAt: Date) async throws {
+              madeAt: Date, parts: [TripIdentity.PartDeclined] = []) async throws {
         let new = RenamedPlaces(goingOn.renamed + goingOn.undecided, madeAt: madeAt, setAside: goingOn.setAside, known: known)
         // These were made with all that was known when they were begun (`followRenamedPlaces`).
         var sets = renamedPlaces
         for i in sets.indices { sets[i].isReplaced() }
         // One without a name of its own too, while an earlier one waits: the app shows this set, not that.
         if !sets.isEmpty || !new.places.isEmpty { sets.append(new) }
-        sets = try await store.save(values, removing: removing, goingOn: sets).sets
+        sets = try await store.save(values, removing: removing, goingOn: sets, parts: parts).sets
         guard let last = sets.popLast() else { return }
         take(sets)
         renamedPlaces.append(last)
@@ -137,8 +139,9 @@ extension AnalysisPipeline {
 extension AlbumistStore {
     /// Stores `values`, and with them what the user said of the old names of `sets` as said of the new ones: in one step with
     /// reading it, so nothing the user taps meanwhile is missed or written over, and nothing is stored by half when the app is ended.
-    func save(_ values: [String: any Encodable & Sendable], removing: Set<String> = [],
-              goingOn sets: [RenamedPlaces]) throws -> (sets: [RenamedPlaces], change: RenamedPlaces.Change) {
+    /// - Parameter parts: stored too, each only while the word it comes from is.
+    func save(_ values: [String: any Encodable & Sendable], removing: Set<String> = [], goingOn sets: [RenamedPlaces],
+              parts: [TripIdentity.PartDeclined] = []) throws -> (sets: [RenamedPlaces], change: RenamedPlaces.Change) {
         var (values, sets, change) = (values, sets, RenamedPlaces.Change())
         if !sets.isEmpty {
             var overrides = try overrides()
@@ -150,6 +153,10 @@ extension AlbumistStore {
             for set in sets { set.goOn(decisions: &nextDecisions, titles: &nextTitles) }
             if nextDecisions != decisions { values[AnalysisPipeline.Key.decisions] = nextDecisions }
             if nextTitles != titles { values[AnalysisPipeline.Key.titles] = nextTitles }
+        }
+        if !parts.isEmpty {
+            let there = Set(try overrides().map(\.id))
+            change.adding += parts.filter { there.contains($0.of) }.map(\.override)
         }
         if !values.isEmpty || !removing.isEmpty || !change.adding.isEmpty || !change.removing.isEmpty {
             try setValues(values, removing: removing, adding: change.adding, lifting: change.removing)

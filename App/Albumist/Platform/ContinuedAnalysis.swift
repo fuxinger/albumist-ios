@@ -321,7 +321,7 @@ enum ContinuedAnalysis {
 
     // MARK: Notification
 
-    private static let pausedIdentifier = "analysis.paused"
+    nonisolated private static let pausedIdentifier = "analysis.paused"
 
     /// "Analyse wartet auf dich" goes once it no longer does: the app is on screen again, or the analysis is finished (finding Z640: it
     /// stood beside "Analyse fertig").

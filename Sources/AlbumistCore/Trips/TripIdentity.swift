@@ -66,6 +66,49 @@ public struct TripIdentity: Hashable, Sendable, Codable {
         zip(known, withWhatTheUserDeclined(known, overrides, albums: albums)).contains { current.contains($0.id) && $0.members.count != $1.members.count }
     }
 
+    /// „Nicht jetzt“ for a part of a trip the user did not want, as long as that trip's own word (`of`, its override) stands.
+    public struct PartDeclined: Hashable, Sendable {
+        public var of: AlbumistID
+        public var override: UserOverride
+    }
+
+    /// What the user said of a trip they did not want, for its other parts when it falls apart because of other photos: one taken at
+    /// home on a day between came later from another device (BEFUNDE Z703). One part keeps the id (`carryOver`), and only that one
+    /// stayed away; the others were suggested, though the user had turned down each of their photos. They are „Nicht jetzt“ too, said
+    /// of the photos they have of it, so each part can be taken back by itself.
+    ///
+    /// Only for a trip that is mostly photos the user did not want and saw last in a trip they did not want: what they took back
+    /// since, chose or made an album of stays.
+    /// - Parameters:
+    ///   - trips: as they are found now, with the ids of `carryOver`; not those the user split or merged since: that is another wish,
+    ///     and its parts are suggested as before.
+    ///   - shown: the suggestions the user saw last.
+    public static func otherPartsDeclined(_ trips: [Trip], shown: [AlbumProposal], known: [TripIdentity], _ overrides: [UserOverride],
+                                          albums: Set<AlbumistID>) -> [PartDeclined] {
+        var declined: [AlbumistID: Set<AssetID>] = [:], words: [AlbumistID: UserOverride] = [:]
+        for trip in withWhatTheUserDeclined(known, overrides, albums: albums) { declined[trip.id] = trip.declined.map(Set.init) }
+        guard !declined.isEmpty else { return [] }
+        for word in overrides where word.decision == .rejectProposal || word.decision == .doNotRecreateAlbum {
+            if case .source(let id) = word.scope, words[id] == nil { words[id] = word }
+        }
+        let all = declined.values.reduce(into: Set<AssetID>()) { $0.formUnion($1) }
+        var seenIn: [AssetID: AlbumistID] = [:]
+        for proposal in shown where proposal.kind == .trip && declined[proposal.id] != nil {
+            for photo in proposal.assetIDs where all.contains(photo) { seenIn[photo] = proposal.id }
+        }
+        return trips.compactMap { trip in
+            guard words[trip.id] == nil, !albums.contains(trip.id) else { return nil }
+            var parts: [AlbumistID: Int] = [:]
+            for photo in trip.geotaggedAssetIDs { if let of = seenIn[photo] { parts[of, default: 0] += 1 } }
+            guard parts.values.reduce(0, +) * 2 >= trip.geotaggedAssetIDs.count,
+                  let of = parts.max(by: { $0.value == $1.value ? $1.key.rawValue < $0.key.rawValue : $0.value < $1.value })?.key,
+                  let word = words[of] else { return nil }
+            // „Nicht jetzt“ also where the album was deleted: this part never had one, and can be taken back.
+            return PartDeclined(of: word.id, override: UserOverride(scope: .source(trip.id), decision: .rejectProposal, ruleID: word.ruleID,
+                                                                    createdAt: word.createdAt, photos: trip.allAssetIDs.filter(all.contains).sorted()))
+        }
+    }
+
     private static func declinedPhotos(_ known: [TripIdentity]) -> Set<AssetID> {
         known.reduce(into: []) { $0.formUnion($1.declined ?? []) }
     }

@@ -26,6 +26,27 @@ extension AnalysisPipeline {
         try await store.keepTakenOutPhotosOut(of: trips)
     }
 
+    /// Before suggestions are made of `trips`: a trip the user did not want that falls apart because of other photos stays away as a
+    /// whole (`TripIdentity.otherPartsDeclined`). Stored with the suggestions, for the trips they still do not want then (`save`).
+    /// - Parameter corrections: those `trips` were found with. Others than the suggestions on screen were made with, at a trip: the
+    ///   user split or merged it.
+    func otherPartsDeclined(_ trips: [Trip], corrections: TripCorrections?, _ overrides: [UserOverride]) async throws -> [TripIdentity.PartDeclined] {
+        // Mostly none: then the suggestions on screen are not read.
+        let said = Set(overrides.compactMap { word -> AlbumistID? in
+            guard word.decision == .rejectProposal || word.decision == .doNotRecreateAlbum, case .source(let id) = word.scope else { return nil }
+            return id
+        })
+        guard !said.isEmpty, let known = try await store.value([TripIdentity].self, forKey: Key.tripIdentities),
+              known.contains(where: { said.contains($0.id) }), let shown = try await latestProposals() else { return [] }
+        let now = corrections ?? TripCorrections(), before = try await store.value(TripCorrections.self, forKey: Key.suggestedCorrections) ?? now
+        let found = trips.filter {
+            let span = DateInterval(start: $0.start, end: $0.end)
+            return before.changes(around: span) == now.changes(around: span)
+        }
+        return TripIdentity.otherPartsDeclined(found, shown: shown.proposals + shown.dismissed, known: known, overrides,
+                                               albums: try await store.albumSources())
+    }
+
     /// The trips' photos under their IDs, for the next analysis (`mergedIdentities`).
     func rememberIdentities(_ known: [TripIdentity], _ trips: [Trip], library: Set<AssetID>, setAside: Set<AssetID>) async throws {
         let spokenOf = Set(DerivedLibrary.removedFromProposals(try await store.overrides()).keys)
@@ -62,7 +83,7 @@ extension AlbumistStore {
         })
     }
 
-    private func albumSources() throws -> Set<AlbumistID> {
+    func albumSources() throws -> Set<AlbumistID> {
         try managedAlbums().reduce(into: []) { $0.formUnion($1.allSourceIDs) }
     }
 

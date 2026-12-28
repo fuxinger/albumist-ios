@@ -37,7 +37,8 @@
   „Dein Zuhause“ ein Buchstabe. Dort steht das Symbol jetzt über dem Text, in allen Listen der App.
 - 28.12. „Nicht jetzt“ zu einem kleinen Ausflug versteckt nicht mehr den ganzen Urlaub, dessen übrige Fotos erst später dazukommen (Z648): Es gilt für
   die Fotos, die man gesehen hat, auch wenn Albumist die übrigen gerade erst findet, und bei einem gelöschten Album für die Fotos, die darin
-  waren. Zwei abgelehnte Reisen, die eine werden, bleiben weg. Ein Album, das man in Fotos leert und später löscht, wird nicht wieder vorgeschlagen (Z672). „Dein Zuhause“ nennt
+  waren. Zwei abgelehnte Reisen, die eine werden, bleiben weg, und eine, die durch neue Fotos in zwei zerfällt, bleibt ganz weg (Z703). Ein
+  Album, das man in Fotos leert und später löscht, wird nicht wieder vorgeschlagen (Z672). „Dein Zuhause“ nennt
   nach einem Umzug den Monat, den auch die Frage auf der Startseite nennt, statt zwei Monate früher (Z646). Fotos an einer Grenze, die in einem
   pausierten Lauf zurückkommen, bekommen ihr Land (Z673).
 - 28.12. Englisch, Angaben zu Apple und Store-Texte (A191, S-24): 74 englische Texte sagen jetzt, was die deutschen sagen (Fotozugriff ist
@@ -67,6 +68,9 @@
 - 28.12. Fotos an Grenzen, auf Grenzseen und in Meerengen bekommen das Land, in dem sie entstanden (Z630): Vorher galt dort eine Antwort von Apple
   für 5 km auf beiden Seiten. Schon gespeicherte Orte an einer Grenze fragt der nächste Lauf einmal neu. Bis die Antwort da ist, gilt dort das
   Land der Karte im iPhone, damit im Pass keins fehlt.
+- 28.12. Bilder aus WhatsApp in Themen-Alben wie „Meer“ oder „Essen“ sind nur noch Beigabe (E30-187, Z710): Für ein neues Album zählen nur die
+  eigenen Fotos, mindestens 15 an 5 Tagen. Gibt es das Album, liegen die Bilder mit darin, sind aber nie sein Titelbild. Dasselbe gilt für Telegram
+  und Signal, und in allen anderen Alben sind sie auch kein Titelbild mehr. Ein schon angelegtes Album bleibt, wie es ist, und wird weiter gefüllt.
 - 28.12. Beim Schritt „Orte“ steht der Balken nicht mehr still, während Albumist nach Grenzen sieht (Z695): Es sieht einmal statt zweimal nach und
   zählt dabei mit. Bei 50.000 Fotos im Test höchstens 4,1 statt 10,5 Sekunden ohne Bewegung.
 - 28.12. Eine Zählung für alles (Z598, Z599, Z600, Z621, Z622; E30-168): Nimmt man das letzte Foto aus einem Land heraus, verschwindet das Land aus Pass,

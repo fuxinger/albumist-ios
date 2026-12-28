@@ -466,6 +466,9 @@
   ganzen Urlaub mit versteckt, dessen Fotos erst später kamen, bleibt der versteckt, bis man „Abgelehnte Vorschläge wieder zeigen“ antippt.
   Dasselbe gilt für ein damals gelöschtes Album; das lässt sich nicht zurückholen. Seitdem gelten beide nur für die Fotos, die der
   Vorschlag oder das Album hatte.
+- Eine abgelehnte Reise zerfällt in zwei (Z703, 28.12.2026): Kommen Fotos dazu, die sie teilen, bleiben beide Teile weg und stehen einzeln unter
+  „Nicht jetzt“. Teilt man sie selbst, wird der kleinere Teil vorgeschlagen, wie bisher. Zerfällt sie genau in dem Lauf nach „Analyse neu
+  aufbauen“, wird der kleinere Teil auch vorgeschlagen: Albumist weiß dann nicht mehr, was zuletzt zu sehen war.
 - Albumist neu installiert, ohne Sicherheitskopie (A178): Hat der Nutzer das Album einer Reise umbenannt und hat sich die Reise
   seither deutlich verändert, erkennt Albumist beides nicht mehr als dasselbe und schlägt für die Reise ein neues Album vor.
 - Das Album regelmäßiger Besuche in einer Stadt, die zugleich Bundesland ist (Hamburg, Berlin, Wien; A178): Baut der Nutzer die
@@ -877,6 +880,13 @@ WhatsApp, Telegram oder Signal vergeben, oder das Album „WhatsApp“ oder „T
 - Ein Foto, dessen Dateinamen Fotos noch nicht genannt hat, bleibt angeboten, bis Albumist die Mediathek das nächste Mal ganz
   liest, spätestens nach einer Woche.
 - Gespeicherte Vorschläge ändern sich erst mit der nächsten Analyse.
+
+In Themen-Alben („Meer“, „Essen“) sind dieselben Bilder nur Beigabe: Sie zählen nicht für ein neues Album und sind nie Titelbild (E30-187, Z710).
+Was offen bleibt:
+- Was Albumist nicht sicher erkennt (oben), zählt wie ein eigenes Foto, auch ein Bild, dessen Dateinamen Fotos noch nicht genannt hat.
+- Das Titelbild eines Albums in der Fotos-App wählt Fotos selbst; Albumist bestimmt nur, was in Albumist zu sehen ist.
+- Hat ein eigenes Album genau den Namen eines Themas, das nur mit solchen Bildern groß genug wäre, zählen seine Fotos als sortiert, aber Albumist
+  bietet ihm keine neuen an.
 
 ## Ring und Listen der Mediathek
 - Ring und Liste „Sortiert“ folgen derselben Regel (`OrganizationStatusResolver.ringPart`,

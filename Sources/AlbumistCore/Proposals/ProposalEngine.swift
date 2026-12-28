@@ -1220,6 +1220,11 @@ public struct ProposalEngine: Sendable {
     struct Theme {
         var category: ImageCategory
         var assets: Set<AssetID>
+        /// Its photos without those that surely came through a messenger (`AssetFacts.isForwarded`).
+        var own: Set<AssetID>
+        /// Whether the user's own photos alone are enough. A forwarded one may lie in the album, but never makes one (Fuchs 28.12.2026,
+        /// E30-187, BEFUNDE Z710: fifteen pictures of the sea from WhatsApp became the album "Meer").
+        var isOfOwnPhotos: Bool
         /// The id of its suggestion.
         var id: AlbumistID { ProposalEngine.themeID(category.id) }
     }
@@ -1227,28 +1232,35 @@ public struct ProposalEngine: Sendable {
     /// The id of the suggestion of a motif, whether there is one now or not.
     public static func themeID(_ category: String) -> AlbumistID { .stable("category", category) }
 
-    /// The motifs with enough photos on enough days, the biggest first.
+    /// The motifs with enough photos on enough days, those with the most of the user's own photos first. Also the ones that have enough
+    /// only with forwarded photos (`Theme.isOfOwnPhotos`): an album there is already keeps its photos sorted.
     func themes(in facts: [AssetFacts], profile: LibraryProfile) -> [Theme] {
-        var groups: [String: Set<AssetID>] = [:]
-        // Days on the photos' own clocks (review P1-15).
-        var days: [String: Set<Int>] = [:]
+        /// The photos of a motif and their days on the photos' own clocks (review P1-15).
+        struct Group {
+            var assets = Set<AssetID>(), days = Set<Int>()
+            mutating func add(_ id: AssetID, day: Int?) {
+                assets.insert(id)
+                if let day { days.insert(day) }
+            }
+        }
+        var groups: [String: (all: Group, own: Group)] = [:]
         for f in facts where !f.asset.isScreenshotLike {
             let day = f.wallClock(or: calendar.timeZone).map(LocalTime.day)
             for (id, reliability) in f.categories where reliability >= settings.imageCategories.minimumReliability {
-                groups[id, default: []].insert(f.id)
-                if let day { days[id, default: []].insert(day) }
+                groups[id, default: (Group(), Group())].all.add(f.id, day: day)
+                if !f.isForwarded { groups[id]?.own.add(f.id, day: day) }
             }
         }
         // 15 photos at least, and 2.5 per thousand photos: 125 in a library of 50,000.
         let minimum = LibraryProfile.scaled(settings.imageCategories.minPhotos, perMille: 2.5, of: profile.photoCount)
-        return groups.compactMap { id, assets -> Theme? in
+        func isEnough(_ group: Group) -> Bool { profile.shots(in: group.assets) >= minimum && group.days.count >= Self.minimumThemeDays }
+        return groups.compactMap { id, group -> Theme? in
             guard let category = ImageTaxonomy.byID[id], !settings.imageCategories.disabledCategories.contains(id),
-                  !Self.incidentalThemes.contains(id), profile.shots(in: assets) >= minimum,
-                  (days[id]?.count ?? 0) >= Self.minimumThemeDays else { return nil }
+                  !Self.incidentalThemes.contains(id), isEnough(group.all) else { return nil }
             if settings.imageCategories.leafCategoriesOnly && category.parentID == nil { return nil }
-            return Theme(category: category, assets: assets)
+            return Theme(category: category, assets: group.all.assets, own: group.own.assets, isOfOwnPhotos: isEnough(group.own))
         }
-        .sorted { ($0.assets.count, $1.category.id) > ($1.assets.count, $0.category.id) }
+        .sorted { ($0.own.count, $1.category.id) > ($1.own.count, $0.category.id) }
     }
 
     /// The themes to show, and those with enough photos beyond `maximumThemes`.
@@ -1257,18 +1269,19 @@ public struct ProposalEngine: Sendable {
     /// once others are bigger. So a motif of the user's with enough photos has its place here before the biggest others fill up
     /// to `maximumThemes`. Curation (`curated`) may still leave it out, as every theme that is one trip or another theme's photos.
     /// - Parameter users: suggestions that have their album or that the user chose; not one turned down, or whose album was deleted.
-    /// - Parameter more: gets the others: never shown, but the user's own album of such a motif keeps its photos sorted
-    ///   (`Suggestions.withheld`).
+    ///   Such a one stays however few of its photos are the user's own (E30-187: an album there is already is filled as before).
+    /// - Parameter more: gets the others, also those with enough only by forwarded photos: never shown, but the user's own album of
+    ///   such a motif keeps its photos sorted (`Suggestions.withheld`).
     func themeProposals(_ facts: [AssetFacts], profile: LibraryProfile, users: Set<AlbumistID>, overrides: OverrideSet,
                         more: inout [AlbumProposal]) -> [AlbumProposal] {
         let kept = { (theme: Theme) in
             users.contains(theme.id) && !overrides.isRejected(theme.id) && !overrides.mustNotRecreate(theme.id)
         }
         let enough = themes(in: facts, profile: profile)
-        let own = enough.filter(kept), others = enough.filter { !kept($0) }
+        let own = enough.filter(kept), others = enough.filter { !kept($0) }, new = others.filter(\.isOfOwnPhotos)
         let places = max(0, Self.maximumThemes - own.count)
-        more = others.dropFirst(places).map(proposal)
-        return (own + others.prefix(places)).map(proposal).sorted { $0.id.rawValue < $1.id.rawValue }
+        more = (new.dropFirst(places) + others.filter { !$0.isOfOwnPhotos }).map(proposal)
+        return (own + new.prefix(places)).map(proposal).sorted { $0.id.rawValue < $1.id.rawValue }
     }
 
     /// All in one folder "Themen": with a handful of themes, parent folders ("Natur", "Weitere Bereiche") only put each album one
@@ -1279,7 +1292,8 @@ public struct ProposalEngine: Sendable {
             id: theme.id, kind: .imageCategory(category.id), title: labels.name(category),
             folderPath: [labels.folder(for: .imageCategories)],
             assetIDs: theme.assets, reliability: settings.imageCategories.minimumReliability,
-            reasons: [.recognizedContent(count: theme.assets.count, label: labels.name(category))]
+            reasons: [.recognizedContent(count: theme.assets.count, label: labels.name(category))],
+            coverAssetID: AlbumProposal.cover(for: theme.id, from: theme.own)
         )
     }
 

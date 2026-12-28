@@ -91,8 +91,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(names[:4], ["App Store Connect secrets present", "actions/checkout", "Upload taken by this Mac",
                                      "Not uploaded by this run yet"])
         key = names.index("App Store Connect key")
-        self.assertEqual(names[key - 4:], [
-            "Archive of the tested commit", "Upload still with this Mac", "Core tests of this app again right before the upload",
+        self.assertEqual(names[key - 5:], [
+            "Archive of the tested commit", "Rights of the app into the archive",
+            "Upload still with this Mac", "Core tests of this app again right before the upload",
             "UI gate again right before the upload", "App Store Connect key", upload_mac.UPLOAD_STEP,
             "Remove key"])
         again = key - 3

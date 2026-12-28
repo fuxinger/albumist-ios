@@ -182,7 +182,9 @@ class UploadApprovalTests(unittest.TestCase):
         # by hand, on main, for internal testers only (test_linux_upload.py). release-linux is the upload job without a Mac, behind the
         # same gates, and apple asks Apple what became of the build (A221 c, E30-170; test_upload_mac.py).
         doors = (("testflight.yml", "release"), ("testflight.yml", "release-again"), ("testflight.yml", "release-linux"),
-                 ("testflight.yml", "apple"), ("linux-upload.yml", "probe"))
+                 ("testflight.yml", "apple"), ("linux-upload.yml", "probe"),
+                 # Switches the one right of E30-176 on at Apple, by hand and on main (test_linux_upload.py).
+                 ("linux-upload.yml", "capability"))
         for path in WORKFLOWS:
             for job, block in job_blocks(read(path)).items():
                 if (os.path.basename(path), job) not in doors:
@@ -205,7 +207,8 @@ class UploadApprovalTests(unittest.TestCase):
                 self.assertEqual(sorted(blocks), sorted(yaml.safe_load(text)["jobs"]), name)
             users += [(name, job, sorted(set(APPLE_SECRET.findall(block)))) for job, block in blocks.items()
                       if APPLE_SECRET.search(block)]
-        self.assertEqual(sorted(users), [("linux-upload.yml", "probe", sorted(APPLE_SECRETS)),
+        self.assertEqual(sorted(users), [("linux-upload.yml", "capability", sorted(APPLE_SECRETS)),
+                                         ("linux-upload.yml", "probe", sorted(APPLE_SECRETS)),
                                          ("testflight.yml", "apple", sorted(APPLE_SECRETS)),
                                          ("testflight.yml", "release", sorted(APPLE_SECRETS)),
                                          ("testflight.yml", "release-linux", sorted(APPLE_SECRETS))])
@@ -221,7 +224,7 @@ class UploadApprovalTests(unittest.TestCase):
                     if APPLE_SECRET.search(json.dumps(spec)):
                         self.assertIn((os.path.basename(path), job), [
                             ("testflight.yml", "release"), ("testflight.yml", "release-again"), ("testflight.yml", "release-linux"),
-                            ("testflight.yml", "apple"), ("linux-upload.yml", "probe")])
+                            ("testflight.yml", "apple"), ("linux-upload.yml", "probe"), ("linux-upload.yml", "capability")])
         # The jobs before the upload need none: the first one checks the environment instead.
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         self.assertIn("run: python3 .github/scripts/upload_approval.py check", job_blocks(text)["check"])

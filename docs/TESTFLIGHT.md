@@ -1886,6 +1886,7 @@ signiert und hochgeladen hat? `testflight.yml` ist davon unberührt. Alles start
 |---|---|
 | `check` | liest nur: Zertifikate, neuester Build und seine Rechte, ist `DISTRIBUTION_KEY` da; dazu jede Probe, die schon bei Apple ist, mit Empfängerkreis und Vergleich, und was aus den letzten fünf Uploads wurde, mit Apples Grund (ein abgelehnter Build taucht sonst nirgends auf) |
 | `certificate` | ein Verteilungszertifikat für unseren eigenen Schlüssel und ein Profil dazu; was da ist, wird genommen, nie widerrufen. Liegt ein anderer Schlüssel als beim ersten Mal da, stoppt es, statt ein zweites anzulegen |
+| `capability`, `profile` | schaltet das eine Recht aus E30-176 bei Apple ein und erneuert unser Profil („Der KI-Chip im Hintergrund“, unten) |
 | `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach und vergleicht mit dem, was Apple im neuesten Build aus Xcode gelesen hat: Rechte, Mindest-iOS, SDK, Symbole; dazu das festgelegte Xcode. Lädt nichts hoch |
 | `upload` | dasselbe, lädt danach hoch, wartet auf Apples Urteil und vergleicht, was Apple in beiden Builds liest |
 
@@ -1930,7 +1931,7 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
 - **Schalter:** `way: mac` beim Start eines einzelnen Laufs; für alles die Repository-Variable `LINUX_UPLOAD` mit dem Wert `off` (setzt nur Fuchs). Dann
   baut auch kein Mac mehr ein Archiv vorab.
 - **Neues Xcode, neues iOS oder ein neues Recht der App:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste
-  geht wieder über Linux.
+  geht wieder über Linux. Ein Recht der App muss vorher bei Apple eingeschaltet sein („Der KI-Chip im Hintergrund“, unten).
 - **Nach einem offenen Ausgang** ist „Re-run failed jobs“ erlaubt: `send` fragt Apple zuerst nach der eigenen Nummer. Ist der Build da, geht nichts
   noch einmal hinaus, und Markierung und Apples Antwort folgen; ein liegen gebliebener Upload wird erst entfernt; klappt das nicht sicher, bleibt es rot.
   Ein Mac lädt in so einem Lauf nichts hoch (`upload_mac.py mine`). Hat Apple den Build abgelehnt, hilft nur ein neuer Lauf mit behobener Ursache.
@@ -1938,6 +1939,36 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
   ein Build danach geht über den Mac.
 - **Geprüft** von `test_archive_source.py`, `test_mac_keep.py` (`ArchiveTests`, `SettledTests`), `test_unsigned_archive.py`, `test_linux_upload.py`
   (`BuildTests`) und `test_upload_mac.py` (`LinuxWayTests`: jeder Ausgang jedes Schritts und welche Jobs danach laufen).
+
+## Der KI-Chip im Hintergrund: ein eigenes Recht der App (E30-176, Fuchs 28.12.2026: „Ja, einbauen“; Z670)
+
+**Warum**: Seit iOS 27 darf eine App im Hintergrund nur mit dem Recht `com.apple.developer.background-tasks.continued-processing.inference` auf Apples KI-Chip
+(Neural Engine) rechnen (Versionshinweise zu iOS 27, 174796039 und 179282606). Apple verlangt dafür keinen Antrag. Ein Recht muss an vier Stellen stimmen,
+sonst nimmt Apple den Build nicht oder das Recht fehlt still:
+
+1. **App:** `App/Signing/Albumist.entitlements` (`App/project.yml`, `CODE_SIGN_ENTITLEMENTS`). Ohne die Datei ist alles wie vorher.
+2. **Bei Apple eingeschaltet** für `app.albumist.ios`. Apples Schnittstelle kennt dieses Recht nicht (Liste `CapabilityType`, Version 4.6.1), nur Xcode oder
+   die Webseite können es. Darum exportiert ein Mac einmal eine winzige App mit unserer Kennung und dem Recht (`app_right.py`); Xcode schaltet es dabei ein.
+   Hochgeladen wird nichts, und ein neues Zertifikat verlangt niemand.
+3. **Unser Profil** für das Signieren unter Linux: Das Einschalten macht es bei Apple ungültig. `linux_upload.py profile` legt es unter demselben Namen für
+   dasselbe Zertifikat neu an und liest nach, dass es das Recht gibt. Gelöscht wird nur dieses eine Profil; Builds, die schon bei Apple sind, berührt das nicht.
+4. **Mac-Weg:** Das Archiv trägt keine Signatur, und Xcodes Export gibt der App nur die Rechte, die er darin findet. `app_right.py embed` schreibt sie vorher hinein.
+
+**Ablauf** (von Hand, nur auf `main`, wenn kein TestFlight-Lauf unterwegs ist): „Linux upload (probe)“ mit `step: capability` macht 2 und 3 nacheinander,
+mit einem Mac für wenige Minuten. `step: profile` macht nur 3, falls es dort hängen blieb; `step: check` zeigt den Stand.
+
+| Fall | Was folgt |
+|---|---|
+| App ohne Recht, Profil mit Recht (Reihenfolge egal) | wie bisher über Linux, die App bekommt das Recht nicht |
+| App mit Recht, bei Apple noch nicht eingeschaltet | Linux stoppt vor dem Hochladen, der Mac-Weg baut; Xcode schaltet es dabei ein (danach `step: profile`) oder der Lauf ist rot |
+| erster Build mit Recht | Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut ihn; der nächste geht wieder über Linux |
+| Mac kommt nicht, Export rot | nichts ist geändert oder nur 2; `capability` noch einmal starten |
+| Einschalten klappt mit Xcode nicht | auf Apples Webseite: Identifiers, `app.albumist.ios`, Background Inference anhaken (nur Fuchs), danach `step: profile` |
+| Profil gelöscht, neues noch nicht da | Builds gehen über den Mac-Weg; `step: profile` noch einmal |
+| Recht unterwegs verloren | Job „Apple's answer to the build“ bleibt grün und warnt: „A right is missing“ |
+
+Ein weiteres Recht braucht Fuchs' Wort und eine Zeile in `linux_upload.py`, `SWITCHED_ON`; `test_linux_upload.py` hält sonst an. Geprüft von
+`test_app_right.py` und `test_linux_upload.py` (`ProfileTests`).
 
 ## Zwei Tore: täglicher Build und Build für Tester (Entscheidung Fuchs 18.11.2026, Nr. 10)
 

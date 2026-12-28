@@ -69,7 +69,7 @@ run-name: >-
 # environment "testflight-upload", which only the branch main may use, and the App Store
 # Connect secrets are environment secrets there. Here four jobs can read them: release-linux (signs and
 # uploads on Linux, A221 c), release and its twin release-again (the reserve on a Mac, asked for twice, A209,
-# the same steps) and apple (asks Apple what became of the build); outside only the probe linux-upload.yml
+# the same steps) and apple (asks Apple what became of the build); outside only linux-upload.yml, jobs probe and capability
 # (docs/launch/FREIGABE_EINRICHTEN.md; .github/scripts/tests/test_workflows.py checks it).
 #
 #   1. Upload setup (Linux, a minute): only on main, and only when the environment
@@ -1212,6 +1212,11 @@ jobs:
         run: |
           [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || { echo "::error::checkout is not $GITHUB_SHA"; exit 1; }
           python3 .github/scripts/archive_check.py "$ARCHIVE" --sha "$GITHUB_SHA" --build "${{ github.run_number }}" --pinned-xcode
+      - name: Rights of the app into the archive
+        if: ${{ steps.take.outputs.mine == 'true' }}
+        # E30-176: the export gives the app only the rights it finds in the archive's signature, and this archive has none. So the app
+        # is signed here for nobody, with the rights it asks for; without a file for them nothing is touched (app_right.py).
+        run: python3 .github/scripts/app_right.py embed "$ARCHIVE" App/Signing/Albumist.entitlements
       - name: Upload still with this Mac
         # The same question once more, minutes later and before the last gates and the key: two Macs that began in the same seconds may each have
         # been alone in GitHub's list at first. Now both stand in it, and the order is the same for both.
@@ -1307,7 +1312,8 @@ jobs:
             -authenticationKeyID "$KEY_ID" \
             -authenticationKeyIssuerID "$ISSUER_ID" > upload-log.txt 2>&1
           status=$?
-          grep -E "error:|Upload|EXPORT|\*\* " upload-log.txt | head -80
+          # Its lines about errors and the upload, without the names Apple writes into them.
+          python3 .github/scripts/app_right.py told upload-log.txt
           [ $status -eq 0 ] && echo "TESTFLIGHT_BUILD ${{ github.run_number }} uploaded; it appears in TestFlight after Apple's processing (usually 5 to 30 minutes)."
           [ $status -eq 0 ] && echo "### TestFlight build ${{ github.run_number }} uploaded (${GITHUB_SHA:0:7})" >> "$GITHUB_STEP_SUMMARY"
           exit $status

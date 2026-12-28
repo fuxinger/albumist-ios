@@ -28,7 +28,9 @@ final class OwnerFilms {
     /// Which film of how many plays, of this time.
     private(set) var place = (number: 0, count: 0)
     /// The page is on the screen (`OwnerFilmsStage`).
-    @ObservationIgnored var isActive = true
+    @ObservationIgnored var isActive = true { didSet { if !isActive { timesLeft += 1 } } }
+    /// How often the app was left: nothing runs meanwhile, and the film stands still when it is back.
+    @ObservationIgnored private var timesLeft = 0
 
     @ObservationIgnored private var run: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults
@@ -111,10 +113,11 @@ final class OwnerFilms {
 
     /// true: it played to its end, false: it did not in time, nil: the app was left, or this was stopped.
     private func isOver(_ watch: OwnerFilmWatch, since begun: ContinuousClock.Instant) async -> Bool? {
+        let before = timesLeft
         while watch.measured == nil {
             guard begun.duration(to: .now) < .seconds(OwnerFilm.longest) else { return false }
             try? await Task.sleep(for: .milliseconds(500))
-            guard !Task.isCancelled, isActive else { return nil }
+            guard !Task.isCancelled, isActive, timesLeft == before else { return nil }
         }
         return true
     }

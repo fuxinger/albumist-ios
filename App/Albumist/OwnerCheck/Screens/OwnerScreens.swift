@@ -26,7 +26,9 @@ final class OwnerScreens {
     private(set) var wait: OwnerWait?
     private(set) var isOpen = false
     /// The page of the self-test is on the screen (`OwnerScreensSection`).
-    @ObservationIgnored var isActive = true
+    @ObservationIgnored var isActive = true { didSet { if !isActive { timesLeft += 1 } } }
+    /// How often the app was left: nothing runs meanwhile, so who measures sees only this once it is back.
+    @ObservationIgnored private var timesLeft = 0
 
     @ObservationIgnored private var run: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults
@@ -94,7 +96,7 @@ final class OwnerScreens {
             guard !Task.isCancelled else { return }
             let opened = Date(), begun = ContinuousClock.now
             guard let page = page(stop) else { return }
-            let measured = await OwnerScreenProbe(window) { [weak self] in self?.isActive == true }.measure(page)
+            let measured = await OwnerScreenProbe(window) { [weak self, timesLeft] in self?.isActive == true && self?.timesLeft == timesLeft }.measure(page)
             window.empties()
             guard !Task.isCancelled else { return }
             guard let (opening, readings) = measured else { continue }

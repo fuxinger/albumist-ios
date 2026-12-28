@@ -44,7 +44,12 @@ struct OwnerScreensTests {
         return "shown \(opening.shown ?? -1) ready \(opening.ready ?? -1) stand \(opening.stand) screens \(opening.screens) "
             + "scroll \(scroll.map { "\($0.seconds) s, \($0.pictures) pictures, \($0.hitches) hitches, lost \($0.lost), longest \($0.longest)" } ?? "none") "
             + "covers \(opening.covers.asked)/\(opening.covers.sharp)/\(opening.covers.noneSharp)/\(opening.covers.silent) "
-            + screen.readings.map { "\($0.look.rawValue): \($0.screens) screens \($0.texts) texts \($0.cuts.count) cut" }.joined(separator: ", ")
+            + screen.readings.map { "\($0.look.rawValue): \($0.screens) screens \($0.texts) texts, cut \(cuts($0))" }.joined(separator: ", ")
+    }
+
+    /// Lines, letters that show, size and screen of each.
+    private static func cuts(_ reading: OwnerScreen.Reading) -> String {
+        reading.cuts.isEmpty ? "none" : reading.cuts.map { "\($0.lines)/\($0.letters)/\($0.width)x\($0.lineHeight)@\($0.screen)" }.joined(separator: " ")
     }
 
     // MARK: Planted faults
@@ -53,7 +58,8 @@ struct OwnerScreensTests {
         let screen = try await Self.measured(Self.list { Text(verbatim: "Kurz") })
         #expect(Self.rules(screen, "SOUND").isEmpty)
         #expect(screen.opening.screens > 1.5 && (screen.opening.scroll?.pictures ?? 0) > 20)
-        #expect(screen.readings.map(\.look) == [.light, .largest] && screen.readings.allSatisfy { $0.isWhole && $0.texts >= 40 && $0.screens > 1 })
+        // Rows of the same width are one shape.
+        #expect(screen.readings.map(\.look) == [.light, .largest] && screen.readings.allSatisfy { $0.isWhole && $0.texts >= 8 && $0.screens > 1 })
         #expect((screen.readings.last?.screens ?? 0) > (screen.readings.first?.screens ?? 0), "the largest letters make it longer")
     }
 
@@ -73,6 +79,7 @@ struct OwnerScreensTests {
         let screen = try await Self.measured(Self.list { ProgressView() }, loading: 3)
         #expect(Self.rules(screen, "LOADING").isEmpty, "the row lies far below the screen")
         let spinner = try await Self.measured(OwnerPage { AnyView(NavigationStack { VStack { Text(verbatim: "Einen Moment"); ProgressView() } }) }, loading: 3)
+        // While the page is laid out, its words are "…" for a moment.
         #expect(Self.rules(spinner, "SPINNER") == [.loading])
     }
 
@@ -108,7 +115,9 @@ struct OwnerScreensTests {
 
     /// Every kind of page this library has once: it opens, shows something and is read.
     @Test func everyPageOpens() async throws {
-        let model = ScreenFixture.model(), all = OwnerPages.all(model), window = try #require(OwnerScreensWindow())
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("OwnerScreensTests-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let model = try PassportFixture.modelWithMap(in: folder), all = OwnerPages.all(model), window = try #require(OwnerScreensWindow())
         defer { window.close() }
         var kinds = Set<OwnerScreen.Page>()
         for stop in all where kinds.insert(stop.page).inserted {
@@ -117,7 +126,7 @@ struct OwnerScreensTests {
             window.empties()
             let screen = OwnerScreen(stop: stop, opened: Date(), build: "1", seconds: 1, opening: opening, readings: readings)
             print("OWNERSCREENS_PAGE \(stop.page.rawValue) \(begun.duration(to: .now)): \(Self.line(screen)) | \(screen.faults.map(\.rule.rawValue))")
-            #expect(opening.shown != nil && readings.count == 2 && readings.allSatisfy { $0.texts > 0 }, "\(stop.page)")
+            #expect(opening.shown != nil && opening.ready != nil && readings.count == 2 && readings.allSatisfy { $0.texts > 0 }, "\(stop.page)")
         }
         #expect(kinds.isSuperset(of: [.start, .suggestions, .trip, .albums, .unsorted, .history, .search, .settings, .passport, .globe]), "\(kinds)")
     }

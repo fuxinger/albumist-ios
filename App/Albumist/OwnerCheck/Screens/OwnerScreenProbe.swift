@@ -46,15 +46,15 @@ struct OwnerScreenProbe {
         clock.starts()
         window.shows(page.view(), largest: false)
         guard let (shown, ready) = await isThere(covers, clock) else { return nil }
-        let stood = clock.ends()
+        let stood = await clock.ends()
         var opening = OwnerScreen.Opening(shown: shown, ready: ready, stand: stood.longest, standAt: stood.longestAt, covers: covers.covers, screens: 1)
         if let list = window.page.flatMap(OwnerPageLook.list) {
             opening.screens = OwnerPageLook.screens(list)
             clock.starts()
             await scrolls(list)
-            opening.scroll = clock.ends()
-            guard goesOn else { return nil }
+            opening.scroll = await clock.ends()
         }
+        guard goesOn else { return nil }
         opening.memoryLeft = FilmMemory.left()
         return opening
     }
@@ -99,11 +99,12 @@ struct OwnerScreenProbe {
     // MARK: From top to bottom
 
     private func read(_ page: OwnerPage, as look: OwnerScreen.Look) async -> OwnerScreen.Reading? {
-        let covers = OwnerCoverWatch(), texts = OwnerTextWatch()
+        let covers = OwnerCoverWatch(), texts = OwnerTextWatch(), time = OwnerReadingTime()
         OwnerCoverWatch.current = covers
         defer { OwnerCoverWatch.current = nil }
-        window.shows(page.view().textRenderer(OwnerTextReader(watch: texts)), largest: look == .largest)
+        window.shows(OwnerReadPage(page: page.view(), watch: texts, time: time), largest: look == .largest)
         guard await isThere(covers, OwnerFrameClock.still()) != nil else { return nil }
+        await reads(time)
         var screens = 1, isWhole = true
         if let list = window.page.flatMap(OwnerPageLook.list) {
             while goesOn {
@@ -118,6 +119,7 @@ struct OwnerScreenProbe {
                 let step = max(list.bounds.height - list.adjustedContentInset.top - list.adjustedContentInset.bottom, 100) * 0.9
                 list.setContentOffset(CGPoint(x: list.contentOffset.x, y: min(list.contentOffset.y + step, end)), animated: false)
                 await loads(covers)
+                await reads(time)
             }
         }
         guard goesOn else { return nil }
@@ -129,6 +131,14 @@ struct OwnerScreenProbe {
         for round in 0..<12 where goesOn && (round == 0 || covers.open > 0) { try? await Task.sleep(for: .milliseconds(250)) }
     }
 
+    /// What lies there now is drawn once more and read.
+    private func reads(_ time: OwnerReadingTime) async {
+        time.isNow = true
+        try? await Task.sleep(for: .milliseconds(150))
+        time.isNow = false
+        await OwnerFrameClock.next()
+    }
+
     // MARK: One that plays
 
     private func played(_ page: (view: AnyView, isOver: @MainActor () -> Bool)) async -> OwnerScreen.Opening? {
@@ -137,8 +147,8 @@ struct OwnerScreenProbe {
         window.shows(page.view, largest: false)
         guard let (shown, _) = await isThere(OwnerCoverWatch(), clock) else { return nil }
         while goesOn, !page.isOver(), clock.elapsed < Int(Self.longestPlay * 1_000) { try? await Task.sleep(for: .milliseconds(100)) }
+        let ended = page.isOver() ? clock.elapsed : nil, all = await clock.ends()
         guard goesOn else { return nil }
-        let ended = page.isOver() ? clock.elapsed : nil, all = clock.ends()
         // Its pictures are the film's: what stood while it opened counts there too.
         return .init(shown: shown, ready: ended, stand: 0, standAt: 0, scroll: all, screens: 1, memoryLeft: FilmMemory.left())
     }
@@ -166,7 +176,9 @@ final class OwnerFrameClock: NSObject {
         self.link = link
     }
 
-    func ends() -> OwnerFrames {
+    /// With the next beat: how long the last picture stood shows only there.
+    func ends() async -> OwnerFrames {
+        await Self.next()
         link?.invalidate()
         link = nil
         return OwnerFrames(ticks)

@@ -45,11 +45,12 @@ final class OwnerCoverWord {
     }
 }
 
-/// Counts the texts of a page and those that end in "…". SwiftUI may draw a text off the main thread.
+/// Counts the texts of a page and those that end in "…", each shape once. SwiftUI may draw a text off the main thread.
 final class OwnerTextWatch: Sendable {
     private struct Seen {
         var screen = 1
-        var texts = Set<OwnerScreen.Cut>()
+        var whole = Set<OwnerScreen.Cut>()
+        var cut = Set<OwnerScreen.Cut>()
         var cuts: [OwnerScreen.Cut] = []
     }
 
@@ -60,7 +61,7 @@ final class OwnerTextWatch: Sendable {
         get { seen.value.screen }
         set { seen.update { $0.screen = newValue } }
     }
-    var count: Int { seen.value.texts.count }
+    var count: Int { seen.value.whole.count + seen.value.cut.count }
     var cuts: [OwnerScreen.Cut] { seen.value.cuts }
 
     func saw(_ text: Text.Layout) {
@@ -71,19 +72,39 @@ final class OwnerTextWatch: Sendable {
         seen.update { seen in
             var shape = OwnerScreen.Cut(lines: text.count, letters: letters, width: Int(width.rounded()), lineHeight: Int(height.rounded()), screen: 0)
             // One text is drawn many times: it counts where it was seen first.
-            guard seen.texts.insert(shape).inserted, isCut else { return }
+            guard isCut else {
+                seen.whole.insert(shape)
+                return
+            }
+            guard seen.cut.insert(shape).inserted else { return }
             shape.screen = seen.screen
             seen.cuts.append(shape)
         }
     }
 }
 
-/// Draws a text as SwiftUI does and tells its shape.
-struct OwnerTextReader: TextRenderer {
+/// Whether the texts are read now: a page that is being laid out draws a text as "…" for a moment, so only one that lies still is read.
+@MainActor @Observable
+final class OwnerReadingTime {
+    var isNow = false
+}
+
+/// A page whose texts tell their shape. When the time to read comes, all of them are drawn again.
+struct OwnerReadPage: View {
+    let page: AnyView
     let watch: OwnerTextWatch
+    let time: OwnerReadingTime
+
+    var body: some View { page.textRenderer(OwnerTextReader(watch: watch, isNow: time.isNow)) }
+}
+
+/// Draws a text as SwiftUI does and tells its shape.
+private struct OwnerTextReader: TextRenderer {
+    let watch: OwnerTextWatch
+    let isNow: Bool
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
-        watch.saw(layout)
+        if isNow { watch.saw(layout) }
         for line in layout { context.draw(line) }
     }
 }

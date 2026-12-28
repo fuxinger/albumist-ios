@@ -76,7 +76,7 @@ enum OwnerPictureReader {
     private static let leastFace = 0.08
 
     /// The large faces, and those of them with both eyes closed.
-    private static func eyes(_ picture: CGImage, _ orientation: CGImagePropertyOrientation) -> (faces: Int, closed: Int) {
+    static func eyes(_ picture: CGImage, _ orientation: CGImagePropertyOrientation) -> (faces: Int, closed: Int) {
         let detector = CIDetector(ofType: CIDetectorTypeFace, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])
         let image = CIImage(cgImage: picture).oriented(orientation)
         let faces = (detector?.features(in: image, options: [CIDetectorEyeBlink: true]) ?? []).compactMap { $0 as? CIFaceFeature }

@@ -649,8 +649,9 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Kosten: allein 7,5–9 Minuten (Mac-Beweise 47430968826, 47431488657); seine Dauer steht im Log (`RELEASE_BUILD … s`).
   Der Job darf darum 65 statt 50 Minuten laufen (grüne Jobs vom 10.–12.12.: 33,6–44,5 Minuten ohne ihn); Jobs der
   älteren `ui.yml` ohne den Schritt behalten ihre 50 (`ui_evidence.core_time_limit`, auch für `flaky_history.py`).
-  Seit Z590 (28.12.2026) sind es 95: In der Nacht auf den 27.12. brauchte der Job grün 60 Minuten (Lauf 52043578495, neue Bilder für
-  Zeitreise, Weltkugel und Selbsttest), dazu kommen rund 4 für die dunklen Bilder in normaler Schrift (Z588).
+  Seit Z590 (28.12.2026) sind es 115: In der Nacht auf den 27.12. brauchte der Job grün 60 Minuten (Lauf 52043578495, neue Bilder für
+  Zeitreise, Weltkugel und Selbsttest), dazu kommen rund 8 für die dunklen Bilder in normaler Schrift (Z588, in beiden
+  Sprachen) und rund 10 für die Tests des großen Selbsttests (#279).
   Grenze: Die UI-Tests gehören nicht zum Schlüssel des Jobs; ändert ein PR nur sie, übernimmt der Lauf ein früheres
   Grün, und ihr Release-Bau kommt erst im TestFlight-Lauf (sie haben keinen Code nur für Debug, Stand 13.12.).
 - **GitHub erzwingt es** (seit 30.11.2026, 23:45 Uhr deutscher Zeit; Regelsatz „main schützen“, von Fuchs
@@ -1262,7 +1263,7 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   auf Linux laufen (A176, 22.12.2026): Ändert ein Pull Request nur Kerntests, übernimmt er das Grün dieses Jobs. Hat ein früherer voller Lauf genau diesen Schlüssel grün getestet
   (jeder Testschritt grün, `ui_evidence.CORE_TEST_STEPS`) und gibt es für ihn kein Rot, startet der Job nicht; das
   Urteil prüft dieses Grün noch einmal. Ein Rot wird nie übernommen: dann läuft der Job, und sein eigenes Ergebnis
-  zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Ein Hänger bis zum Zeitlimit des Jobs (95 Minuten seit
+  zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Ein Hänger bis zum Zeitlimit des Jobs (115 Minuten seit
   Z590, 65 seit Z185, vorher 50; `ui_evidence.core_time_limit`) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet
   (Job 141422545063). Was nur die Kerntests lesen (`docs/PRIVACY.md`
   für `PromiseWordingTests`, die Quelltexte der UI-Tests für die Quelltext-Tests), gehört nicht zum Schlüssel: Diese

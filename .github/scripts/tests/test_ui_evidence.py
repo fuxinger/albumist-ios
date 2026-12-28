@@ -1963,29 +1963,29 @@ class CoreReuseTests(CommandTests):
             found["steps"][-1]["conclusion"] = "cancelled"
             return found
         self.assertEqual(ui_evidence.core_time_limit(older("2026-11-19T11:50:00Z")), 50)
-        self.assertEqual(ui_evidence.core_time_limit(core_job()), 95)
+        self.assertEqual(ui_evidence.core_time_limit(core_job()), 115)
         self.assertEqual(ui_evidence.classify_core(older("2026-11-19T11:50:00Z")), "red")
         self.assertEqual(ui_evidence.classify_core(older("2026-11-19T11:40:00Z")), "none")  # a newer push's cancel
         # A job without steps (no runner) has no limit to run into (Runde 2, N2): its wait is no hang.
         self.assertEqual(ui_evidence.classify_core(dict(older("2026-11-19T11:55:00Z"), steps=[])), "none")
 
     def test_a_core_job_stopped_at_the_limit_before_z590_still_hung(self):
-        # 65 minutes until 28.12.2026, 95 since: no step and no field of a job says which. Ended right at 65 it was stopped
+        # 65 minutes until 28.12.2026, 115 since: no step and no field of a job says which. Ended right at 65 it was stopped
         # there, so red; later it can only be a newer push's cancel, until the new limit stops it.
         def cancelled(end):
             found = core_job("cancelled", end=end)
             found["steps"][-1]["conclusion"] = "cancelled"
             return found
-        for end, limit, result in (("2026-11-19T12:03:00Z", 95, "none"), ("2026-11-19T12:04:00Z", 65, "red"),
+        for end, limit, result in (("2026-11-19T12:03:00Z", 115, "none"), ("2026-11-19T12:04:00Z", 65, "red"),
                                    ("2026-11-19T12:05:40Z", 65, "red"), ("2026-11-19T12:07:00Z", 65, "red"),
-                                   ("2026-11-19T12:07:01Z", 95, "none"), ("2026-11-19T12:30:00Z", 95, "none"),
-                                   ("2026-11-19T12:35:00Z", 95, "red"), ("2026-11-19T12:36:00Z", 95, "red")):
+                                   ("2026-11-19T12:07:01Z", 115, "none"), ("2026-11-19T12:50:00Z", 115, "none"),
+                                   ("2026-11-19T12:55:00Z", 115, "red"), ("2026-11-19T12:56:00Z", 115, "red")):
             with self.subTest(end=end):
                 self.assertEqual(ui_evidence.core_time_limit(cancelled(end)), limit)
                 self.assertEqual(ui_evidence.classify_core(cancelled(end)), result)
         # A green job is green however long it took, and a job without times is no hang.
         self.assertEqual(ui_evidence.classify_core(core_job(end="2026-11-19T12:10:00Z")), "green")
-        self.assertEqual(ui_evidence.core_time_limit(dict(cancelled("2026-11-19T12:05:00Z"), completed_at=None)), 95)
+        self.assertEqual(ui_evidence.core_time_limit(dict(cancelled("2026-11-19T12:05:00Z"), completed_at=None)), 115)
 
     def test_results_name_the_core_job_and_read_no_log(self):
         call = fake_api([])

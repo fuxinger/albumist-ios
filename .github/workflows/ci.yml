@@ -390,8 +390,9 @@ jobs:
     # has a limit of its own (at least its longest + 50 %), so a hang stops in its step. Entries "Zeitgrenze
     # gelockert" in docs/IMPROVEMENTS.md; test_workflows.py IosJobTimeLimitTests.
     # 75 -> 130 (Z590, 28.12.2026): since 22.12. no job of this size ran to its end, but its steps did, at night and in
-    # ui.yml. Their usual times add up to about 86 min, + 50 % = 129; their longest to 102.
-    timeout-minutes: 130
+    # ui.yml. Their usual times add up to about 86 min and 10 for the tests of the big self-test, + 50 % = 144; their
+    # longest to 112.
+    timeout-minutes: 145
     steps: &ios-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select pinned Xcode
@@ -564,8 +565,9 @@ jobs:
         # Z261: a limit of its own (longest of the 59 green jobs since 1.12.2026: 11.5 min, + 50 % = 17.3), so a
         # hang stops here and not only at the job's limit. 18 -> 37 (Z590, 28.12.2026): 18.5, 20.3 and 20.6 min in the
         # nights of 25. and 27.12. (runs 52043578495, 51726330202, 51716732493), and the dark pictures at the normal text
-        # size (Z588) add about 4.
-        timeout-minutes: 37
+        # size (Z588) add about 4. 37 -> 50 the same day: the tests of the big self-test (#279) came after those nights and
+        # take about 10 (17 in the Mac proof 52301634833, 7 of them needless).
+        timeout-minutes: 50
         run: |
           echo "LOAD at start: $(sysctl -n vm.loadavg)"
           ps -Ao pcpu=,state=,comm= -r | head -8 | cut -c1-160 | sed 's/^/SIM_TOP at start /'
@@ -726,7 +728,7 @@ jobs:
     needs: lint
     if: ${{ !cancelled() && inputs.release && inputs.mac && needs.lint.result == 'success' }}
     runs-on: xcode-27
-    timeout-minutes: 130  # as ios
+    timeout-minutes: 145  # as ios
     steps: *ios-steps
 
   simulator:

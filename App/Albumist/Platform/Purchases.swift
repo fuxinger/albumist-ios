@@ -479,7 +479,7 @@ final class Purchases {
     /// revocation: StoreKit's latest transaction of the unlock, refunded while the listener
     /// missed it, locks here too.
     func becameActive() async {
-        guard !(Self.hostsUnitTests && self === Purchases.shared) else { return }
+        guard !staysAwayFromStoreKit else { return }
         let refunded = known.saw(latest: await latestEntitlement(), unlockProductID: productID)
         await mergeList(mayLock: refunded)
         if isUnlocked {
@@ -529,8 +529,12 @@ final class Purchases {
         #endif
     }
 
+    /// The unit tests' host: also a page that opens there asks nothing. A test process whose first question went to the App Store gets no
+    /// answer from the test session any more (Mac proof 52301634833: the settings, opened by a test, cost the 15 purchase tests after it).
+    private var staysAwayFromStoreKit: Bool { Self.hostsUnitTests && self === Purchases.shared }
+
     func start() {
-        guard updates == nil, !(Self.hostsUnitTests && self === Purchases.shared) else { return }
+        guard updates == nil, !staysAwayFromStoreKit else { return }
         updates = Task { [weak self] in
             // A purchase approved later (Ask to Buy), made on another device, refunded or no
             // longer shared by the family arrives here and is applied (see `apply(update:)`);
@@ -554,6 +558,7 @@ final class Purchases {
     /// Name and price from StoreKit. Loaded again whenever the unlock is shown or bought, so
     /// a start without network does not leave the button without a price for good.
     func loadProduct() async {
+        guard !staysAwayFromStoreKit else { return }
         do {
             if let loaded = try await Product.products(for: [productID]).first { product = loaded }
         } catch {
@@ -606,6 +611,7 @@ final class Purchases {
     /// apart from a list that lags behind a purchase (`SessionKnowledge.saw(latest:)`).
     /// The list is read first: a paying user is unlocked without waiting for the latest transaction.
     func refreshEntitlements(mayLock: Bool = true) async {
+        guard !staysAwayFromStoreKit else { return }
         guard mayLock else { return await mergeList(mayLock: false) }
         await mergeList(mayLock: false)
         known.saw(latest: await latestEntitlement(), unlockProductID: productID)

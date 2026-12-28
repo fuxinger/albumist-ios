@@ -575,9 +575,10 @@ jobs:
     # 65 since Z185 (13.12.2026): the Release build after the tests took 7.5-9 min alone (testflight.yml's note), and
     # green jobs of 10.-12.12. took 33.6-44.5 min without it; 44.5 + 9 + the steps after = about 56 (50 would stop the
     # slow ones, and ui_evidence.CORE_TIMEOUT_MINUTES reads a stopped job as a hang).
-    # 95 since Z590 (28.12.2026): a green job of the night of 27.12. took 60 min (run 52043578495; the time journey, the globe
-    # and the self-check came with pictures of their own), and the dark pictures of Z588 add about 4; 64 + 50 % = 96.
-    timeout-minutes: 95
+    # 115 since Z590 (28.12.2026): a green job of the night of 27.12. took 60 min (run 52043578495; the time journey, the globe
+    # and the self-check came with pictures of their own); the dark pictures of Z588 add about 4 to both languages and the
+    # tests of the big self-test (#279) about 10 (Mac proof 52301634833): 78 + 50 % = 117.
+    timeout-minutes: 115
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

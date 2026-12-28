@@ -136,9 +136,7 @@ struct Flug: View, Animatable {
                 .offset(x: f.foto.minX, y: f.foto.minY)
                 .frame(width: schirm.width, height: schirm.height, alignment: .topLeading)
                 .mask(alignment: .topLeading) { Rectangle().frame(width: schirm.width, height: max(f.unten - f.oben, 0)).offset(y: f.oben) }
-            Image(systemName: "play.fill").font(.system(size: 25)).foregroundStyle(.white)
-                .frame(width: 64, height: 64).glassEffect(.regular, in: .circle)
-                .position(x: kopf.midX, y: kopf.midY).opacity(Flugstand.teil(p, 0.8, 1))
+            Spielknopf().position(x: kopf.midX, y: kopf.midY).opacity(Flugstand.teil(p, 0.8, 1))
             ZStack(alignment: .topLeading) {
                 ZStack(alignment: .topLeading) {
                     Image(uiImage: bilder.glas).resizable().frame(width: o.width, height: o.height).opacity(f.scheibe)
@@ -168,6 +166,13 @@ struct Flug: View, Animatable {
     }
 }
 
+/// Plays the trip's film; the flight brings it along.
+struct Spielknopf: View {
+    var body: some View {
+        Image(systemName: "play.fill").font(.system(size: 25)).foregroundStyle(.white).frame(width: 64, height: 64).glassEffect(.regular, in: .circle)
+    }
+}
+
 /// The trip's page, rebuilt for the recording only, with the measures of Albumist's own (screenshots of the real app, 24.12.2026).
 struct Reise: View {
     let foto: Foto
@@ -185,6 +190,7 @@ struct Reise: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ganz.frame(width: wide, height: wide * 0.8, alignment: .top).clipped()
+                        .overlay { Spielknopf() }
                         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { if $0.minY > 60 { kopf = $0 } }
                     inhalt.modifier(Rutscht(p: p, weit: max(tief - kopf.maxY, 0)))
                 }
@@ -196,6 +202,7 @@ struct Reise: View {
                     .ignoresSafeArea()
             }
         }
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     /// The whole photo, moved so that the part the trip shows lies on top.

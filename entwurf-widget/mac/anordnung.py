@@ -1,5 +1,5 @@
 """Lays our widgets out on the simulator's Home Screen: writes IconState.plist while the simulator is off.
-anordnung.py UDID SEITEN   SEITEN: pages with ';', widgets of a page with ','; sizes s m l x (s2: the second small one); an icon count after ':' ("m:16;l:8;s,s:16;x:0")
+anordnung.py UDID SEITEN   SEITEN: pages with ';', widgets of a page with ','; sizes m l x (lB: the second kind, the button); an icon count after ':' ("l:8;lB:8;m,mB:8;x:0")
 Takes the entry of a widget from the file itself (one was added by hand before), so its form is always this iOS's own."""
 import copy, json, os, plistlib, sys, uuid
 udid, wish = sys.argv[1], sys.argv[2]
@@ -25,7 +25,7 @@ first = ["com.apple.mobilecal", "com.apple.mobileslideshow", "com.apple.Maps", "
 icons.sort(key=lambda i: first.index(i) if i in first else 50 + ("widgetprobe" in i) * -20)
 pages, left = [], list(icons)
 def widget(size):
-    entry, kind = copy.deepcopy(form), "Reisefoto" + size[1:]
+    entry, kind = copy.deepcopy(form), "Fensterplatz" + ("Knopf" if size.endswith("B") else "")
     entry["gridSize"] = SIZES[size[0]]
     for d in walk(entry):
         if "widgetIdentifier" in d: d["widgetIdentifier"] = kind

@@ -91,5 +91,26 @@ langsam() { # langsam UDID 1|0: the simulator's own slow animations
 }
 ende() { # what the round leaves behind
   local g; g=$(gruppe "$1"); [ -n "$g" ] && [ -f "$g/out/zeiten.txt" ] && cp "$g/out/zeiten.txt" "$OUT/zeiten-gruppe.txt" && rm "$g/out/zeiten.txt"
-  cp "$P/fahrer.log" "$OUT/" 2> /dev/null; tail -40 "$OUT"/zeiten*.txt
+  cp "$P/fahrer.log" "$OUT/" 2> /dev/null; tail -60 "$OUT"/zeiten*.txt
+  xcrun simctl spawn "$1" log show --last "${2:-8m}" --style compact \
+    --predicate 'process == "ProbeWidget" OR ((process == "chronod" OR process == "SpringBoard") AND eventMessage CONTAINS[c] "widgetprobe")' > "$OUT/protokoll.txt" 2>&1
+  grep -iE "error|fail|too large|exceed|limit" "$OUT/protokoll.txt" | cut -c1-300 | tail -15
+}
+tag() { # tag UDID 07:04=dark 11:20=light …: the status bar's clock and the look of every photo, in step with the widget's own day (runs beside a film)
+  python3 - "$@" <<'PY'
+import json, subprocess, sys, time
+udid, probe = sys.argv[1], json.load(open("/tmp/probe/probe.json"))
+for i, word in enumerate(sys.argv[2:]):
+    clock, look = word.split("=")
+    if i: time.sleep(max(probe["beginn"] + (i - 1) * probe["schritt"] - time.time(), 0))
+    subprocess.Popen(["xcrun", "simctl", "ui", udid, "appearance", look])
+    subprocess.Popen(["xcrun", "simctl", "status_bar", udid, "override", "--time", clock])
+    print(f"{time.time():.3f} {clock} {look}", flush=True)
+PY
+}
+beginn() { python3 -c 'import json, sys; print(json.load(open("/tmp/probe/probe.json"))["beginn"] + float(sys.argv[1]))' "${1:-0}"; }
+seiten() { # seiten UDID "l:8;lB:8;m,mB:8;x:0": widgets on pages, by the Home Screen's own file while the simulator is off
+  fahrer_aus; xcrun simctl shutdown "$1"; sleep 2
+  python3 "$W/mac/anordnung.py" "$1" "$2"; local ok=$?
+  xcrun simctl boot "$1"; xcrun simctl bootstatus "$1" -b > /dev/null; leiste "$1" 09:41; return $ok
 }

@@ -1991,8 +1991,13 @@ Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gru
   nur über den Mac, der keine Erweiterung nimmt; und was Linux signiert, ist immer nur für interne Tester. `test_hidden_switches.py` verlangt für jede
   Erweiterung in `App/project.yml` einen Eintrag mit ihrem Startpunkt (`@main`).
 
-**Reihenfolge**: Ein Build mit einem neuen Recht der App (E30-176) oder einem neuen Xcode muss bei Apple gültig sein, bevor das Widget nach `main` kommt,
-denn er braucht den Mac-Weg. Dann ohne Label `build` mergen, `widget-look`, `widget` und erst danach der Build: Ohne Profil stoppt er.
+**Reihenfolge**, damit `main` immer hochladbar bleibt: (1) Ein Build mit einem neuen Recht der App (E30-176) oder einem neuen Xcode ist bei Apple gültig,
+denn er braucht den Mac-Weg. (2) Die Bau-Strecke zur Erweiterung kommt nach `main`, noch ohne die Erweiterung. (3) `widget-look`, dann `widget`: Scheitert
+das, betrifft es keinen Build. (4) Erst mit gültigem Profil kommt die Erweiterung selbst nach `main`, danach der Build.
+
+**Rückweg**, wenn der Build mit ihr scheitert: `App/` und `Package.swift` dieses Pull Requests zurücknehmen, dazu ihre Tests und ihren Eintrag in
+`.github/hidden-switches.json`, die Bau-Strecke bleibt. Die App hat dann wieder genau ihren alten Fingerabdruck, also zählt der grüne volle Lauf davor,
+solange nichts anderes dazwischen kam, und der Mac-Weg steht wieder offen. Kennung und Profil bleiben bei Apple und stören keinen Build.
 
 **Bei Apple anlegen** (von Hand, nur auf `main`, „Linux upload (probe)“): `step: widget-look` liest nur und sagt, was fehlt. `step: widget` legt an, was fehlt:
 die Kennung `app.albumist.ios.widget` und das Profil „Albumist Linux upload widget (A213)“ für unser eines Zertifikat, je ein Versuch, nie neben einem

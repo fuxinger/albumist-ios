@@ -561,10 +561,10 @@ public actor PlaceResolutionService {
             if borrowed || sample?.disputedArea != nil {
                 // The coarse cell's representative lies in another country or in a disputed
                 // area: keep this photo's own country, drop the borrowed town and refine later.
-                result = PlaceComponents(isoCountryCode: country.isoCode, timeZoneIdentifier: online.timeZoneIdentifier)
+                result = PlaceComponents(timeZoneIdentifier: online.timeZoneIdentifier)
                 townIsValid = false
             }
-            result.isoCountryCode = country.isoCode
+            result.isoCountryCode = country.isoCode.isEmpty ? nil : country.isoCode
             result.country = country.name(policy.language)
             if offline.regionIsCertain, let region = offline.region {
                 result.administrativeArea = region.name(policy.language)

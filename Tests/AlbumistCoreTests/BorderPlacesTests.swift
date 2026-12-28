@@ -180,6 +180,28 @@ struct BorderPlacesTests {
         }
     }
 
+    /// BEFUNDE Z737: the map draws Monaco with 30 km² instead of 2 and is sure of it in the French town Cap-d'Ail, more than 3 km from the
+    /// drawn border. On Cyprus it is sure of the British base Dhekelia, which has no code of its own; people there are on Cyprus.
+    @Test(arguments: [(spot(43.7213, 7.4056), "FR", "MC"), (spot(34.9918, 33.7772), "CY", ""), (spot(19.9158, -75.1439), "CU", "")])
+    func whereTheMapDrawsACountryTooLargeTheLookupDecides(_ town: GeoCoordinate, _ country: String, _ drawn: String) async throws {
+        let match = Self.map.lookup(town)
+        try #require(match.countryIsCertain && match.country?.isoCode == drawn && !Self.map.isNearABorder(town, within: 3_000))
+        let requests = (0..<4).map { Request(assetID: AssetID("p\($0)"), coordinate: Fixture.jitter(town, seed: $0, meters: 20)) }
+        let (places, outcome) = try await Self.resolve(requests, Truth { _ in country })
+        #expect(places.count == 4 && places.values.allSatisfy { $0.components.isoCountryCode == country && $0.components.locality != nil })
+        #expect(outcome.pendingOnline.isEmpty)
+        // Without an answer the map's word stays, but never an empty code.
+        let (unanswered, _) = try await Self.resolve(requests, Truth { _ in nil })
+        #expect(unanswered.values.allSatisfy { $0.components.isoCountryCode == (drawn.isEmpty ? nil : drawn) })
+    }
+
+    /// Only the few countries the map draws this small are asked about from farther away; in Andorra or Luxembourg nothing changes.
+    @Test func onlyTinyCountriesAreInDoubtFromFarther() throws {
+        let tiny = ["VA", "MC", "GI", "SM"], larger = ["AD", "LI", "LU", "CH", "SG", "MT"]
+        for code in tiny { #expect(Self.map.isDrawnTiny(try #require(Self.map.country(code: code))), "\(code)") }
+        for code in larger { #expect(!Self.map.isDrawnTiny(try #require(Self.map.country(code: code))), "\(code)") }
+    }
+
     /// Asked for once: the answer of a small cell is kept, and nothing finer is asked for there at night.
     @Test func aSmallCellIsAskedForOnce() async throws {
         let requests = Self.photos("VA", Self.vatican, each: 6), cache = MemoryPlaceCache()

@@ -15,6 +15,9 @@ public struct PlaceRaster: Sendable {
     /// How near a border counts as one. Of the photos the map calls certain, 30 of 211 lie in another country 1.5 to 2 km from its
     /// nearest border, none of 104,000 farther away; at random points of Europe's borders 5 of 100 did up to 3 km, 1 of 100 beyond.
     private static let borderMeters = 3_000.0
+    /// Where the map draws a country as tiny, it may draw it far too large: Monaco with 30 km² instead of 2, the French town Cap-d'Ail in it
+    /// and more than 3 km from the drawn border (BEFUNDE Z737). There a border counts from farther away.
+    private static let tinyCountryBorderMeters = 10_000.0
     /// On water that belongs to no country of the map: how near the land of two has to be. A lake or strait between them is up to 14 km
     /// wide (Lake Constance, Lake Geneva, Gibraltar), the open sea is not meant (E30-106 rule 4).
     private static let sharedWaterMeters = 10_000.0
@@ -33,16 +36,19 @@ public struct PlaceRaster: Sendable {
     public func isAtABorder(_ cell: GeoCell) -> Bool { cell.sizeMeters == borderCellMeters && borderCellMeters < cellMeters }
 
     /// Another country is near, or the map knows none near a coast (its islands and harbours are drawn coarsely) or between two
-    /// countries. Out at sea no border is near, and a ferry's photos would ask for one place after the other. A disputed area stays
-    /// one, whatever is near.
+    /// countries, or it names a base or a buffer zone that is no country (Dhekelia on Cyprus, BEFUNDE Z737). Out at sea no border is
+    /// near, and a ferry's photos would ask for one place after the other. A disputed area stays one, whatever is near.
     public mutating func isAtABorder(_ c: GeoCoordinate) -> Bool {
         let cell = GeoCell(c, sizeMeters: Self.matchMeters)
         if let known = doubts[cell] { return known }
         var isInDoubt = false
         if let map, let match = match(c), match.disputedArea == nil {
-            isInDoubt = match.country == nil
-                ? !map.isOpenWater(cell.center) || map.isNearABorder(cell.center, within: Self.sharedWaterMeters)
-                : !match.countryIsCertain || map.isNearABorder(cell.center, within: Self.borderMeters)
+            if let country = match.country {
+                let meters = map.isDrawnTiny(country) ? Self.tinyCountryBorderMeters : Self.borderMeters
+                isInDoubt = !match.countryIsCertain || country.isoCode.isEmpty || map.isNearABorder(cell.center, within: meters)
+            } else {
+                isInDoubt = !map.isOpenWater(cell.center) || map.isNearABorder(cell.center, within: Self.sharedWaterMeters)
+            }
         }
         doubts[cell] = isInDoubt
         return isInDoubt

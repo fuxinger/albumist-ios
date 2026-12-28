@@ -228,6 +228,13 @@ public struct OfflineWorldMap: Sendable {
         return evaluate(coordinate, among: countries, within: meters, work: &work).count { $0.inside || $0.distance <= meters } > 1
     }
 
+    /// Drawn less than 15 km across: the Vatican, Monaco, Gibraltar, San Marino, Macau, single small islands.
+    func isDrawnTiny(_ country: Region) -> Bool {
+        let south = Double(country.minLat) / scale, north = Double(country.maxLat) / scale
+        let width = (Double(country.maxLon) - Double(country.minLon)) / scale * cos(south * .pi / 180)
+        return max(north - south, width) * GeoMath.metersPerDegreeLatitude < 15_000
+    }
+
     /// Out on open water: no land of the map within `coastMeters`, and no disputed waters. An answer that names no country
     /// is then the last word on the place (E30-106 rule 4, BEFUNDE Z313). Near land it is not, the photo may well lie on
     /// it: the map's coast is simplified, and harbours and beaches of the reference points (research

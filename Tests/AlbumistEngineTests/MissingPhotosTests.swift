@@ -80,6 +80,29 @@ struct MissingPhotosTests {
         #expect(try await Self.state(s) == State(inView: Self.count - 20, stored: Self.count - 20, analysed: Self.count))
     }
 
+    /// The same, and the app ends in the middle of it: the time is written before the photos are set aside. The other way round all of
+    /// them went with yesterday's time at the next read (second check, round 2).
+    @Test func cutOffTheyDoNotGoWithYesterdaysEither() async throws {
+        let s = try await Self.analysed(), gone = Set(s.photos.prefix(20))
+        await s.reader.set(assets: await s.reader.assets.filter { !gone.contains($0.id) })
+        #expect(try await s.pipeline.run().setAside == 20)
+        s.clock.advance(25 * 3_600)
+        await s.reader.set(missingFromWholeRead: Set(s.photos))
+        await s.reader.set(missingFromFetchByID: Set(s.photos))
+        try await s.store.setValue(s.clock.value.withLock { $0 }, forKey: AnalysisPipeline.Key.photosMissingSince)
+        #expect(try await s.pipeline.run().removed == 0)
+        #expect(try await s.store.outOfViewCount() == Self.count)
+
+        let file = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/AlbumistEngine/AnalysisPipeline+MissingPhotos.swift")
+        let parts = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "func setAsideOutsideTheSelection(")
+        #expect(parts.count == 2)
+        for (part, first) in zip(parts, ["store.setValue(keptSince", "store.removeValue(forKey"]) {
+            let time = try #require(part.range(of: first)), aside = try #require(part.range(of: "store.setAside(notIn: seen)"))
+            #expect(time.lowerBound < aside.lowerBound)
+        }
+    }
+
     /// Photos' list fills again bit by bit: none, an hour later three quarters. That few are missing then takes none of them away.
     @Test func aListThatFillsAgainRemovesNothingBeforeADay() async throws {
         let s = try await Self.analysed()

@@ -137,11 +137,11 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
         use.new + held(by: use).filter { albums[$0] == nil }.count
     }
 
-    /// The albums of a plan's own, and for a retry those the retried plan gave back since ("Rückgängig machen" on one album): filled again,
-    /// they count again (Z641).
+    /// The albums of a plan's own, and for a retry those of the retried plan, or of the one that retried, that were given back since
+    /// ("Rückgängig machen" on one album): filled again, they count again (Z641).
     private func held(by use: FreeAlbumUse) -> Set<String> {
-        guard let retried = use.retries else { return use.albums }
-        return use.albums.union(use.fromRetried.filter { letsGo(retried, of: $0) })
+        guard use.retries != nil else { return use.albums }
+        return use.albums.union(use.fromRetried.filter { letGo[$0] != nil && albums[$0] == nil })
     }
 
     /// Whether a plan with this use may run: always once unlocked; without the unlock only while

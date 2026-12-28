@@ -150,8 +150,9 @@
   ihrer Linie haben Fotos kein Land, dahinter an manchen Grenzen das falsche. Antworten von vor diesem Stand fragt
   der nächste Lauf dort einmal neu; der Ort ändert sich dabei nur, wo das Land falsch war. Bis Apple geantwortet hat (spätestens
   über Nacht), gilt dort das Land der Karte ohne Ort: An echten Mediatheken stimmte es an Grenzen bei 448 von 480 Fotos, die nach
-  der ersten Analyse noch warteten. Kurz kann der Pass also ein Land zu viel zeigen. Sind nur Länder gewählt, haben diese Fotos bis
-  zur Antwort keins. Ebenso fragt Albumist auf Wasser
+  der ersten Analyse noch warteten. Kurz kann der Pass also ein Land zu viel zeigen, und ein Länder-Album, das in dieser Zeit angelegt
+  wird, ein Foto von nebenan enthalten; nennt Apple danach ein anderes Land, nimmt Albumist es nicht von
+  selbst aus dem Album. Sind nur Länder gewählt, haben diese Fotos bis zur Antwort keins. Ebenso fragt Albumist auf Wasser
   ohne Land der Karte, wenn zwei Länder höchstens 10 km entfernt sind (Bodensee, Genfersee, Öresund, Gibraltar). Auf offener
   See gilt eine Antwort weiter für 5 km (E30-106, Regel 4).
 - Der Ort eines Feldes (Z455, 23.12.2026): Apple wird je Feld von 5 km (über Nacht 1 km) einmal gefragt, für das Foto in der Mitte

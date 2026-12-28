@@ -49,13 +49,11 @@ extension AnalysisPipeline {
             if try await isKnownToPhotos(aside, includeHidden: includeHidden) { keptSince = now() } else { (kept, keptSince) = ([], nil) }
         }
         report.removed += try await store.removeAssets(missing.subtracting(kept))
+        // The time first: cut off after it, the next read finds the new ones still in view and looks at them anew. The other way round
+        // they would be gone at once, with the time of others.
+        if let keptSince, keptSince != since { try await store.setValue(keptSince, forKey: Key.photosMissingSince) }
         if !kept.isEmpty { report.setAside += try await store.setAside(notIn: seen) }
-        // Cut off before this, the next read finds them without a time and looks at them as at new ones.
-        if let keptSince {
-            if keptSince != since { try await store.setValue(keptSince, forKey: Key.photosMissingSince) }
-        } else if since != nil {
-            try await store.removeValue(forKey: Key.photosMissingSince)
-        }
+        if keptSince == nil, since != nil { try await store.removeValue(forKey: Key.photosMissingSince) }
         return kept.isEmpty
     }
 
@@ -66,7 +64,8 @@ extension AnalysisPipeline {
 
     /// A read of "Ausgewählte Fotos": what is not in it is out of view only for that, however long.
     func setAsideOutsideTheSelection(_ seen: Set<AssetID>, report: inout Report) async throws {
-        report.setAside += try await store.setAside(notIn: seen)
+        // Without a time first: cut off after it, none of these counts as missing since then.
         if try await store.value(Date.self, forKey: Key.photosMissingSince) != nil { try await store.removeValue(forKey: Key.photosMissingSince) }
+        report.setAside += try await store.setAside(notIn: seen)
     }
 }

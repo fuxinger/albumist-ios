@@ -371,17 +371,25 @@ struct NeverDoneTests {
         #expect(with == without, "\(with) places waiting with the photos from Konstanz, \(without) without them")
     }
 
-    /// Online lookup on, but Apple cannot be reached right now: the photos at the border wait for
-    /// it ("offen"), as before; only a lookup that is switched off or has answered "nothing here"
-    /// makes a place impossible.
+    /// Online lookup on, but Apple cannot be reached right now: photos on the water wait for it ("offen"); only a lookup that is switched
+    /// off or has answered "nothing here" makes a place impossible. At a border the map's country counts until Apple's answer is there
+    /// (Z630): those photos wait only for their town, as the photos of a town far from any border do.
     @Test func photosWaitingForAnOnlineLookupStayOpen() async throws {
         var lib = LibraryBuilder()
         _ = lib.daily(from: "2026-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1)
-        let konstanz = GeoCoordinate(latitude: 47.6588, longitude: 9.1750)
-        let border = (0..<3).map { lib.photo(at: Fixture.date("2026-04-0\($0 + 1) 12:00"), konstanz, jitterMeters: 100) }
+        func three(_ month: Int, at place: GeoCoordinate) -> [AssetID] {
+            (0..<3).map { lib.photo(at: Fixture.date("2026-0\(month)-0\($0 + 1) 12:00"), place, jitterMeters: 100) }
+        }
+        let sea = three(3, at: GeoCoordinate(latitude: 43.0, longitude: 15.0)), border = three(4, at: GeoCoordinate(latitude: 47.6588, longitude: 9.1750))
+        let inland = three(5, at: Fixture.Places.florence)
         let w = try Self.world(lib.assets, geocoder: FakeGeocoder(failures: Array(repeating: .offline, count: 50)))
-        _ = try await w.pipeline.run()
+        let report = try await w.pipeline.run()
         let d = try await w.derived()
-        #expect(w.places(d, border) == Array(repeating: AreaStatus.analysisPending.rawValue, count: 3))
+        #expect(w.places(d, sea) == Array(repeating: AreaStatus.analysisPending.rawValue, count: 3))
+        #expect(w.places(d, border) == w.places(d, inland) && !w.places(d, border).contains(AreaStatus.analysisImpossible.rawValue))
+        // Asked for later all the same: home, Florence, the sea and the border.
+        #expect(report.placesPendingOnline >= 4, "\(report.placesPendingOnline)")
+        let facts = Dictionary(uniqueKeysWithValues: try await w.pipeline.currentFacts().map { ($0.id, $0) })
+        #expect(border.allSatisfy { facts[$0]?.gpsPlace?.isoCountryCode == "DE" && facts[$0]?.gpsPlace?.locality == nil })
     }
 }

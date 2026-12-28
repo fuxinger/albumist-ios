@@ -101,6 +101,28 @@ struct FreeAlbumSingleUndoTests {
         #expect(app.ledger.used == 1)
     }
 
+    /// The same after a retry that failed in part too: a retry of that retry fills the album again, and it counts (second check, round 2).
+    @Test func aRetryOfARetryCountsToo() async throws {
+        let library = InMemoryPhotoLibrary(assets: base.allAssets, collections: [CollectionSnapshot(id: "mine", title: "Rom", assetIDs: ids("a", 60..<63))])
+        let app = App(library)
+        var plan = OrganizationPlanner(rootFolderTitle: "", chunkSize: 3)
+            .makePlan(from: [base.extend("r", "mine", ids("a", 0..<9))], inventory: try await library.currentInventory())
+        #expect(plan.steps.count == 3)
+        for step in [1, 2] { plan.steps[step].state = .failed(reason: "error") }
+        let made = try await app.run(plan)
+        var retry = try #require(RetryPlanner().retryPlan(for: made, current: try await library.currentInventory()))
+        #expect(retry.steps.count == 2)
+        retry.steps[1].state = .failed(reason: "error")
+        let second = try await app.run(retry)
+        #expect(app.ledger.used == 1)
+        try await app.run(app.removal(of: "Rom"))
+        #expect(app.ledger.used == 0)
+        let third = try #require(RetryPlanner().retryPlan(for: second, current: try await library.currentInventory()))
+        #expect(app.ledger.cost(of: third.freeAlbums(applied: false)) == 1)
+        try await app.run(third)
+        #expect(app.ledger.used == 1)
+    }
+
     /// Taken back, the album is there again and counts again, once. (No limit stops the taking back: `docs/KNOWN_LIMITATIONS.md`.)
     @Test func takenBackItCountsAgain() async throws {
         let app = App(InMemoryPhotoLibrary(assets: base.allAssets))

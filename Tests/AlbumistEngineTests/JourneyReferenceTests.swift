@@ -39,9 +39,10 @@ struct JourneyReferenceTests {
     /// On 28.12.2026 the masks of the stored texts went up (`TextMinimizer.maskVersion` 8, Z596): of all rows only "analysis.textMaskVersion" differs.
     /// The same day the places at a border got cells of their own (Z630): "analysis.borderCells" is new, and the 72 photos beside the Vatican
     /// have their town from two cells of 100 m instead of one of 5 km, with one lookup more. Every other row is as it was.
+    /// And "analysis.suggestedCorrections" is new (Z642): the splits and merges the suggestions were made with. That is the only row more.
     static let expected: [Case: String] = [
-        .whole: "6ce0d781405652a0", .paused: "6ce0d781405652a0", .labelsLater: "7b8fc5e878c2e010", .oneYear: "4d2ea1818489e3fd",
-        .later: "969e151916a3b2b3", .young: "a3d4e7ba81a18403", .atHome: "118fe39db23d1542", .empty: "202494939c0c20af",
+        .whole: "401fe8458e636952", .paused: "401fe8458e636952", .labelsLater: "3828464229e9e062", .oneYear: "69a7c60635db9151",
+        .later: "30aa6dffdaab387d", .young: "6a8f2c1f71bda995", .atHome: "3687d6026fc18070", .empty: "177521e8ee7d9d33",
     ]
 
     @Test(arguments: Case.allCases)

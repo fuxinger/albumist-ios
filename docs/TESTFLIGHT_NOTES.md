@@ -41,7 +41,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Einstellungen: Oben steht neu, wie viel sortiert ist. Hat der „Selbsttest“ recht?
 - Größte Schrift, dunkles Aussehen, VoiceOver: Alles lesbar?
 - Neu: Einstellungen › Mitteilungen: Erinnert dich Albumist an frühere Reisen?
-- Ausflüge an denselben Ort: Fährst du dreimal binnen eines Jahres kurz an denselben Ort, kommen diese Besuche ins Album des Ortes statt als eigene Reisen. Stimmt das?
+- Ausflüge an denselben Ort: Drei kurze binnen eines Jahres kommen ins Album des Ortes, nicht als eigene Reisen. Stimmt das?
 - Flugreise: Sind auch die Fotos vom Flughafen zu Hause im Album, hin und zurück?
 - Urlaube am selben Ort, viermal kurz hintereinander: Ist jeder eine Reise mit „Bist du hier öfter?“? Bleiben sie nach „Nein, das sind Reisen“ Reisen? Reisen ab 5 Fotos haben ein Album.
 - Neu: „Rückgängig“ geht mit einem Tipp, nur iOS fragt noch, bevor ein Album verschwindet. Klar, was passiert? Liegen eigene Fotos von dir darin, bleibt es: Sagt der Beleg, warum?

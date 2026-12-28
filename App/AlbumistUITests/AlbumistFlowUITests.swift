@@ -2493,6 +2493,22 @@ final class AlbumistFlowUITests: XCTestCase {
     // `SafetyBackup.restoreAtLaunch`, which `AppModel.restoreFromBackupIfNeeded` calls). The
     // switches `-AlbumistUITestBackup` and `-AlbumistUITestRebuildDatabase` stay for runs by hand.
 
+    /// Cut off right after the album was made: it holds nothing, so Albumist asks iOS to remove it (E30-92 T2-F6, Z643). Refused here,
+    /// so the change keeps something to go on with; that an allowed one is gone is checked on Linux. Returns whether iOS asked.
+    private func refuseToRemoveTheEmptyAlbum(until done: () -> Bool) -> Bool {
+        let answers = NSPredicate(format: "label IN %@", ["Don’t Allow", "Don't Allow", "Nicht erlauben"])
+        let deny = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.buttons.matching(answers).firstMatch
+        var asked = false
+        _ = UITestWait.holds(timeout: 20) {
+            guard deny.exists else { return done() }
+            shot("50a-empty-album-question")
+            deny.tap()
+            asked = true
+            return true
+        }
+        return asked
+    }
+
     /// Fifth run: the app is closed while a plan runs. The next start offers to continue,
     /// undo or leave it; "Nur Erledigtes behalten" keeps what was done, the change list says so and
     /// "Fehlendes erneut versuchen" makes a plan with only the missing steps.
@@ -2554,7 +2570,11 @@ final class AlbumistFlowUITests: XCTestCase {
             // pacing: kept, the scroll comes to rest before the tap measures the element's place
             sleep(1)
         }
+        let empty = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "entfernt das noch leere Album")).firstMatch.exists
         guard tap(keep, "leave interrupted plan as it is") else { return }
+        let asked = refuseToRemoveTheEmptyAlbum(until: { !card.exists })
+        print("UI_FACT empty album announced: \(empty), iOS asked: \(asked)")
+        XCTAssertEqual(asked, empty, "iOS asked about the empty album without a word on the card, or the other way round")
         let gone = waitGone(card, timeout: 30)
         print(gone ? "UI_STEP_OK interruption card gone after keep" : "UI_STEP_MISSING interruption card gone after keep")
         XCTAssertTrue(gone, "The interruption card stayed after \"Nur Erledigtes behalten\"")

@@ -147,9 +147,9 @@ final class WorldMapData {
         FreeFilm(trip: filmTrips.trip(trip.id) ?? FilmTrip(id: trip.id, assets: photos(trip).all), trips: filmTrips)
     }
 
-    /// The trips with photos in a country, newest first.
+    /// The trips of a country, newest first: those the pin and the passport count (`MapSummary.trips(inCountry:)`).
     func trips(inCountry key: String) -> [MapTrip] {
-        trips.filter { ($0.geometry.countryPhotos[key] ?? 0) > 0 || $0.geometry.mainCountryKey == key }
+        (summary?.trips(inCountry: key) ?? []).sorted { $0.geometry.start > $1.geometry.start }
     }
 
     /// Where the map's pins of a country or world region stand (to zoom in on them).

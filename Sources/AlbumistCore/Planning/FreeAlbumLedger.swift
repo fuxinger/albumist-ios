@@ -12,6 +12,8 @@ import Foundation
 /// - a completed undo gives that plan's albums back once (audit 2, 6.3), also a plan of the
 ///   older total: what it gave back is kept per plan, so putting the two copies together
 ///   never takes a give-back away or makes one twice;
+/// - an album a change let go of, as "Rückgängig machen" on that album alone does, gives its place back whatever plans held it
+///   (`letGo`, BEFUNDE Z641), and counts again once a change brings it back or adds to it;
 /// - at launch, plans the store shows as taken back are settled again.
 /// The app stores it as one value (Codable), so an app ended between two writes can never
 /// keep half of a change (a plan neither counted nor marked as given back).
@@ -30,6 +32,8 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     /// to it, none given back. An album counts once while a plan holds it; an undo takes out
     /// only its own plan. Never an empty set.
     public var albums: [String: Set<String>]
+    /// Album → the plans that held it when a change let go of it (`letGo(of:by:)`), and that change: they hold it no more.
+    public private(set) var letGo: [String: Set<String>] = [:]
 
     /// What reading this value from a stored copy showed (BEFUNDE Z212): never stored, compared or
     /// carried into `merged`; only `looksDamaged` asks it, for the copies as read.
@@ -159,11 +163,35 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
         guard byPlan[plan.rawValue] == nil, !returned.contains(plan.rawValue) else { return false }
         let keys = use.albums.union((0..<max(0, use.new)).map { "\(plan.rawValue)/new/\($0)" })
         var changed = false
-        for album in keys where albums[album, default: []].insert(plan.rawValue).inserted {
+        for album in keys where letGo[album]?.contains(plan.rawValue) != true && albums[album, default: []].insert(plan.rawValue).inserted {
             changed = true
         }
         return changed
     }
+
+    /// The finished `plan` left nothing of Albumist's in these albums or deleted them (`ManagedAlbumTracker.ended`): no plan
+    /// holds them any more. Doing it again changes nothing, also after a later plan added to one of them.
+    @discardableResult
+    public mutating func letGo(of gone: Set<CollectionID>, by plan: AlbumistID) -> Bool {
+        var changed = false
+        for album in gone.map(\.rawValue) where !letsGo(plan, of: album) {
+            guard let plans = albums.removeValue(forKey: album) else { continue }
+            letGo[album, default: []].formUnion(plans.union([plan.rawValue]))
+            changed = true
+        }
+        return changed
+    }
+
+    /// Whether `plan` gave places back with `letGo(of:by:)`: what its undo brings back takes them again.
+    public func letsGo(_ plan: AlbumistID) -> Bool { letGo.keys.contains { letsGo(plan, of: $0) } }
+
+    /// The finished `undo` took back `original`: where that had let go of albums, those it brought back count for the undo.
+    @discardableResult
+    public mutating func takeAgain(_ undo: ChangePlan, undoing original: AlbumistID) -> Bool {
+        letsGo(original) && record(plan: undo.id, use: undo.freeAlbums(applied: true))
+    }
+
+    private func letsGo(_ plan: AlbumistID, of album: String) -> Bool { letGo[album]?.contains(plan.rawValue) == true }
 
     /// Takes a plan out of every album it held; an album no plan holds any more stops counting.
     private mutating func release(plan: String) -> Bool {
@@ -215,8 +243,12 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
         let legacyReturned = legacyReturned.merging(other.legacyReturned) { max($0, $1) }
             .filter { !countedPerPlan.contains($0.key) }
         let perPlan = Set(byPlan.keys)
-        return FreeAlbumLedger(legacyUsed: max(legacyUsed, other.legacyUsed), byPlan: byPlan, returned: returned,
-                               legacyReturned: legacyReturned, albums: albums.mapValues { $0.subtracting(returned).subtracting(perPlan) })
+        let letGo = letGo.merging(other.letGo) { $0.union($1) }
+        var merged = FreeAlbumLedger(
+            legacyUsed: max(legacyUsed, other.legacyUsed), byPlan: byPlan, returned: returned, legacyReturned: legacyReturned,
+            albums: Dictionary(uniqueKeysWithValues: albums.map { ($0, $1.subtracting(returned).subtracting(perPlan).subtracting(letGo[$0] ?? [])) }))
+        merged.letGo = letGo
+        return merged
     }
 
     /// Plans the store shows as taken back never count, even if the app ended between the
@@ -244,7 +276,7 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     // value without it, which lowers the count (in the user's favour; testers only, an App
     // Store app cannot go back).
     private enum CodingKeys: String, CodingKey {
-        case version, legacyUsed, byPlan, returned, legacyCounted, legacyReturned, albums
+        case version, legacyUsed, byPlan, returned, legacyCounted, legacyReturned, albums, letGo
     }
 
     public init(from decoder: any Decoder) throws {
@@ -253,6 +285,7 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
         guard version <= Self.version else { throw StoredVersionTooNew(version: version) }
         albums = (try c.decodeIfPresent([String: [String]].self, forKey: .albums) ?? [:])
             .mapValues(Set.init).filter { !$0.value.isEmpty }
+        letGo = (try c.decodeIfPresent([String: [String]].self, forKey: .letGo) ?? [:]).mapValues(Set.init)
         byPlan = try c.decode([String: Int].self, forKey: .byPlan)
         returned = try c.decode(Set<String>.self, forKey: .returned)
         if let counted = try c.decodeIfPresent(Int.self, forKey: .legacyCounted) {
@@ -271,6 +304,7 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(Self.version, forKey: .version)
         try c.encode(albums.mapValues { $0.sorted() }, forKey: .albums)
+        if !letGo.isEmpty { try c.encode(letGo.mapValues { $0.sorted() }, forKey: .letGo) }
         try c.encode(legacyLeft, forKey: .legacyUsed)
         try c.encode(byPlan, forKey: .byPlan)
         try c.encode(returned, forKey: .returned)

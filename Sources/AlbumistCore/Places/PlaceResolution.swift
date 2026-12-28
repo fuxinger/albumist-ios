@@ -36,6 +36,8 @@ public struct PlaceResolutionPolicy: Hashable, Sendable {
     public var fineCellMeters: Double = 400
     /// Raster of the overnight refinement pass for town names.
     public var refinedCellMeters: Double = 1_000
+    /// Raster where the map is not sure of the country, in both passes (`PlaceRaster`).
+    public var borderCellMeters: Double = 100
 
     public init(deepestLevel: PlaceLevel, onlineAllowed: Bool, language: TitleLanguage) {
         self.deepestLevel = deepestLevel
@@ -273,7 +275,7 @@ public actor PlaceResolutionService {
         let checkedBefore = requests.filter { $0.hasCountry && !$0.hasTown && policy.deepestLevel >= .locality }
         let toCheck = checkedBefore.isEmpty ? requests : requests.filter { !($0.hasCountry && !$0.hasTown && policy.deepestLevel >= .locality) }
         var needsOnline: [Request] = checkedBefore
-        var offlineCache: [GeoCell: OfflineWorldMap.Match] = [:]
+        var raster = PlaceRaster(map: map, policy: policy, refining: refining)
 
         // Every place saved from the map, so a town found later is not counted a second time
         // (review of d612bc0: 8,500 resolved for 4,500 photos once the map pass came in parts).
@@ -306,8 +308,8 @@ public actor PlaceResolutionService {
                 }
             }
             guard r.coordinate.isPlausible else { continue }
-            let match = offlineMatch(r.coordinate, memo: &offlineCache)
-            if !requiresOnline(match) {
+            let match = raster.match(r.coordinate)
+            if !requiresOnline(match), !raster.isAtABorder(r.coordinate) {
                 if let components = match?.components(language: policy.language) {
                     offlineOnly[r.assetID] = ResolvedPlace(components: components, source: .gpsReverseGeocoded, resolvedAt: now())
                 }
@@ -331,8 +333,7 @@ public actor PlaceResolutionService {
         await checked?(requests.count)
 
         // One online request per raster cell, in the order of `CellRank`.
-        let cellMeters = policy.cellMeters(refining: refining)
-        let groups = Dictionary(grouping: needsOnline + settled) { GeoCell($0.coordinate, sizeMeters: cellMeters) }
+        let groups = Dictionary(grouping: needsOnline + settled) { raster.cell($0.coordinate) }
             .map { (cell: $0.key, members: $0.value, rank: CellRank($0.key, $0.value, first: first)) }
             .sorted { $0.rank < $1.rank }
 
@@ -411,10 +412,11 @@ public actor PlaceResolutionService {
                 continue
             }
             var batch: [AssetID: ResolvedPlace] = [:]
-            let sample = offlineMatch(representative, memo: &offlineCache)
-            for member in outcome.asked.contains(cell) ? members : open {
-                let match = offlineMatch(member.coordinate, memo: &offlineCache)
-                guard let merged = merge(online: online, offline: match, at: member.coordinate, sample: sample) else {
+            let sample = raster.match(representative), isAtABorder = raster.isAtABorder(cell)
+            // At a border those asked anew take an answer stored before, too: theirs came from a larger cell.
+            for member in outcome.asked.contains(cell) || isAtABorder ? members : open {
+                let match = raster.match(member.coordinate)
+                guard let merged = merge(online: online, offline: match, at: member.coordinate, sample: sample, isAtABorder: isAtABorder) else {
                     // An empty answer will not get better by asking again, nor will one that names no land out at sea
                     // ("Nordsee" and its time zone, Z313): kept in the cache, it left the photo open for ever.
                     if member.isAskedAnew { continue }
@@ -434,7 +436,8 @@ public actor PlaceResolutionService {
                     }
                     continue
                 }
-                batch[member.assetID] = ResolvedPlace(components: merged.components, source: .gpsReverseGeocoded, resolvedAt: now(), precisionMeters: merged.townIsValid ? cellMeters : nil)
+                batch[member.assetID] = ResolvedPlace(components: merged.components, source: .gpsReverseGeocoded, resolvedAt: now(),
+                                                      precisionMeters: merged.townIsValid ? cell.sizeMeters : nil)
                 if !merged.townIsValid {
                     outcome.pendingOnline.insert(member.assetID)
                     outcome.askedInVain.insert(member.assetID)
@@ -482,20 +485,6 @@ public actor PlaceResolutionService {
 
     // MARK: Decisions
 
-    /// The map's answer for the 100 m cell of `c`, asked for the cell's middle: one answer for every photo of the cell,
-    /// whichever comes first. Asked for the photo that came first, it changed between runs where the border margin runs
-    /// through the cell (Z229: the first run looks up the photos in their order, a later one, for photos that wait for
-    /// their towns, first the photo nearest the middle of the photos in their online cell; 45 photos of a trip lost
-    /// their region).
-    private func offlineMatch(_ c: GeoCoordinate, memo: inout [GeoCell: OfflineWorldMap.Match]) -> OfflineWorldMap.Match? {
-        guard let map else { return nil }
-        let cell = GeoCell(c, sizeMeters: 100)
-        if let m = memo[cell] { return m }
-        let m = map.lookup(cell.center)
-        memo[cell] = m
-        return m
-    }
-
     /// Online is needed for town-level names, at borders, or when the map knows nothing.
     func requiresOnline(_ match: OfflineWorldMap.Match?) -> Bool {
         guard let match, match.country != nil || match.disputedArea != nil, match.countryIsCertain else { return true }
@@ -506,12 +495,14 @@ public actor PlaceResolutionService {
 
     /// Country and region always come from the offline map when it is certain, so names
     /// stay identical across sources and languages; the town comes from the online cell.
+    /// `isAtABorder`: in a small cell at one (`PlaceRaster`) the map's line may be off, so the online answer, given for a photo within 100 m,
+    /// decides the country.
     ///
     /// `sample`: the map's answer for the point the online answer was asked for (the cell's
     /// representative). Where it lies on the other side of a disputed line than `coordinate`,
     /// the online town is not this photo's (second review of 752ba07).
     func merge(online: PlaceComponents, offline: OfflineWorldMap.Match?, at coordinate: GeoCoordinate,
-               sample: OfflineWorldMap.Match? = nil) -> (components: PlaceComponents, townIsValid: Bool)? {
+               sample: OfflineWorldMap.Match? = nil, isAtABorder: Bool = false) -> (components: PlaceComponents, townIsValid: Bool)? {
         // A Danish postal district is its town (U-03); here, so answers from the cache are
         // named alike.
         var result = TownNames.named(online)
@@ -528,7 +519,7 @@ public actor PlaceResolutionService {
         // An island with a code of its own, named by the country it belongs to (Z349): no answer from across a border, and
         // at the island's coast, where the map is not sure, no reason to doubt the island.
         let namesItsCountry = code != nil && code == offline?.country.flatMap { OfflineWorldMap.motherCountry[$0.isoCode.uppercased()] }
-        if let offline, offline.countryIsCertain || namesItsCountry, let country = offline.country {
+        if let offline, (offline.countryIsCertain && !isAtABorder) || namesItsCountry, let country = offline.country {
             let borrowed = code != nil && code != country.isoCode.uppercased() && !namesItsCountry
             if borrowed || sample?.disputedArea != nil {
                 // The coarse cell's representative lies in another country or in a disputed

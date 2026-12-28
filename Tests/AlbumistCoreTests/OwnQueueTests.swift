@@ -4,7 +4,8 @@ import Testing
 @testable import AlbumistCore
 
 /// Work that holds its thread never holds one of Swift's shared ones (`OwnQueue`, UI run 51527758400).
-@Suite("A queue of its own", .timeLimit(.minutes(1)))
+/// The limit only catches a hang: beside the whole suite milliseconds of work waited 132 s for a thread (run 52203680179, Z663).
+@Suite("A queue of its own", .timeLimit(.minutes(10)))
 struct OwnQueueTests {
     /// What the work did, noted from its queue.
     private final class Notes: Sendable {

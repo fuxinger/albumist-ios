@@ -251,6 +251,11 @@ public actor AlbumistStore: PlanJournal {
         return removed
     }
 
+    /// The stored photos that `seen` lacks, those set aside too.
+    public func storedAssets(notIn seen: Set<AssetID>) throws -> Set<AssetID> {
+        Set(try db.query("SELECT id FROM assets").compactMap { $0["id"]?.string.map { AssetID($0) } }.filter { !seen.contains($0) })
+    }
+
     /// Which of these assets are stored (also those set aside: for reading the library).
     public func storedAssets(among ids: Set<AssetID>) throws -> Set<AssetID> {
         Set(try ids.filter { id in

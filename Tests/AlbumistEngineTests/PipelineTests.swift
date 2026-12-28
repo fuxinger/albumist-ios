@@ -25,7 +25,7 @@ struct PipelineTests {
     func setup(settings configure: (inout OrganizationSettings) -> Void = { _ in }, cloudOnly: Bool = true, pauseAfter: Int? = nil, batchSize: Int = 10) throws -> Setup {
         var lib = LibraryBuilder()
         let home = lib.daily(from: "2026-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1, skipping: [("2026-05-12", "2026-05-19")])
-        let rome = lib.daily(from: "2026-05-12", to: "2026-05-19", at: Fixture.Places.rome, perDay: 4, hour: 10)
+        let rome = lib.daily(from: "2026-05-12", to: "2026-05-19", at: Fixture.Places.romeEast, perDay: 4, hour: 10)
         var screenshots: [AssetID] = []
         for day in 1...5 {
             screenshots.append(lib.photo(at: Fixture.date("2026-06-0\(day) 20:00"), nil, subtypes: .screenshot))

@@ -79,11 +79,11 @@ struct InterruptedPlanUndoTests {
         let undo = try #require(taking.undo)
         #expect(undo.reverts == interrupted.id)
         #expect(undo.status == .confirmed && undo.confirmedAt != nil)
-        // What the app's finalization stores for it: both albums are Albumist's, both count.
+        // What the app's finalization stores for it: both albums are Albumist's. Rome got no photo and costs none (Z643).
         let tracker = ManagedAlbumTracker()
         let states = tracker.record(taking.kept, into: [], inventory: try await library.currentInventory())
         #expect(Set(states.map(\.lastKnownTitle)) == ["Paris", "Rom"])
-        #expect(taking.kept.freeAlbumUse(applied: true) == 2)
+        #expect(taking.kept.freeAlbumUse(applied: true) == 1)
         #expect(PlanReceipt(plan: taking.kept, inventory: try await library.currentInventory()).albumsCreated == 2)
 
         await library.setDeletionBehavior(.declined, times: 1)
@@ -119,7 +119,7 @@ struct InterruptedPlanUndoTests {
 
         var ledger = FreeAlbumLedger(legacyUsed: 3)
         ledger.record(plan: taking.kept.id, albums: taking.kept.freeAlbumUse(applied: true))
-        #expect(ledger.used == 5)
+        #expect(ledger.used == 4)
         let undone = try await executor.execute(undo)
         #expect(undone.status == .completed)
         #expect(taking.cancelsPlan(after: undone))

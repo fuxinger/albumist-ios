@@ -180,7 +180,7 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
                 break
             }
         }
-        return newAlbums + extended.subtracting(albumsFromRetriedPlan ?? []).count
+        return newAlbums - (applied ? leftEmpty.count : 0) + extended.subtracting(albumsFromRetriedPlan ?? []).count
     }
 
     /// The albums this plan uses from the free allowance, per album, as `FreeAlbumLedger` counts
@@ -216,6 +216,7 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
             }
         }
         use.albums.subtract((albumsFromRetriedPlan ?? []).map(\.rawValue))
+        if applied { use.albums.subtract(leftEmpty.map(\.rawValue)) }
         return use
     }
 

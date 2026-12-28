@@ -99,6 +99,7 @@ public struct TripReminderInbox: Hashable, Sendable, Codable {
         for muted in trips where !settings.isMuted(muted.trip, days: muted.days) {
             settings.mute(muted.trip, days: days[muted.trip] ?? muted.days)
         }
+        settings.know(days)
         return settings
     }
 }

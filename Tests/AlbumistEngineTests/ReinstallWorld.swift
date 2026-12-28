@@ -104,8 +104,10 @@ actor ReinstallWorld {
     /// "So lassen" for the change that was cut off, if there is one (`AppModel.keepInterruptedPlanAsIs`).
     func keepInterrupted() async throws {
         guard let interrupted = try await store.openInterruptedPlan() else { return }
-        let settled = try await ChangeExecutor(library: photosApp, store: store).reconcileInterrupted(interrupted, keeping: true)
-        let kept = settled.keptAsIs(current: try await photosApp.currentInventory())
+        let executor = ChangeExecutor(library: photosApp, store: store)
+        let settled = try await executor.reconcileInterrupted(interrupted, keeping: true)
+        var kept = settled.keptAsIs(current: try await photosApp.currentInventory())
+        if kept.reverts == nil { kept = await executor.removingLeftEmpty(of: kept) }
         try await store.save(kept)
         if kept.status != .cancelled { try await finalize(kept) }
         await keeper.sync()

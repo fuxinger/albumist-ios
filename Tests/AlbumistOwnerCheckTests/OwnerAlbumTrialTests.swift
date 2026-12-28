@@ -14,9 +14,7 @@ struct OwnerAlbumTrialTests {
         CollectionSnapshot(id: "mine", title: "Albumist Test 1", parentID: "folder", assetIDs: Set(photos.prefix(12))),
         CollectionSnapshot(id: "other", title: "Hochzeit", assetIDs: Set(photos.suffix(30))),
     ]
-    private static let trips = [40, 700, 8, 120, 60].enumerated().map { index, count in
-        AlbumProposal(id: AlbumistID("trip-\(index)"), kind: .trip, title: "Rom \(index)", assetIDs: Set(photos[(index * 20)..<(index * 20 + count)]))
-    }
+    private static let trips = OwnerAlbumTrialEndsTests.trips([40, 300, 8, 200, 150, 120], of: photos)
 
     private struct World {
         var library: InMemoryPhotoLibrary
@@ -41,8 +39,10 @@ struct OwnerAlbumTrialTests {
         let world = try await World()
         let outcome = await world.trial.run(Self.trips, build: "7")
         #expect(outcome.isSound && outcome.end == .whole && outcome.albums == 3, "\(outcome)")
-        // The smallest, the one in the middle, and of the largest at most as many as one album gets.
-        #expect(OwnerAlbumTrial.chosen(Self.trips).map(\.assetIDs.count) == [8, 60, 600])
+        // A small one, a middle one and one with the rest, no photo twice.
+        let chosen = OwnerAlbumTrial.chosen(Self.trips).map(\.assetIDs)
+        #expect(chosen.map(\.count).prefix(2) == [8, 60] && chosen.count == 3)
+        #expect(chosen.reduce(Set()) { $0.union($1) }.count == chosen.map(\.count).reduce(0, +))
         #expect(outcome.found.count == 5 && outcome.checks.allSatisfy { $0.count == 0 && $0.isFault && $0.how == nil })
         #expect(await world.isAsBefore())
         // It really was in Photos meanwhile.
@@ -78,7 +78,7 @@ struct OwnerAlbumTrialTests {
         let isAsBefore = await world.isAsBefore()
         #expect(outcome.isLeft == !isAsBefore, "\(outcome)")
         if !isAsBefore { #expect(!outcome.isSound && outcome.checks.last?.count == 1) }
-        try await world.trial.tidyUp()
+        await world.trial.tidyUp()
         #expect(await world.isAsBefore(), "\(outcome)")
         #expect(await !world.trial.isLeft())
         #expect(await world.trial.run(Self.trips, build: "7").isSound)
@@ -91,7 +91,7 @@ struct OwnerAlbumTrialTests {
         let outcome = await world.trial.run(Self.trips, build: "7")
         #expect(outcome.end == .stopped && outcome.isLeft && (outcome.found[OwnerAlbumTrial.Rule.gone.rawValue] ?? 0) == 4, "\(outcome)")
         #expect(outcome.found[OwnerAlbumTrial.Rule.others.rawValue] == 0 && outcome.found[OwnerAlbumTrial.Rule.photos.rawValue] == 0)
-        try await world.trial.tidyUp()
+        await world.trial.tidyUp()
         #expect(await world.isAsBefore())
     }
 
@@ -106,7 +106,7 @@ struct OwnerAlbumTrialTests {
             album.assetIDs.insert(extra)
             inventory.upsert(album)
         }
-        try await world.trial.tidyUp()
+        await world.trial.tidyUp()
         let left = await world.library.inventory.albums.filter { $0.title.hasPrefix(OwnerAlbumTrial.folder) && $0.id != "mine" }
         #expect(left.map(\.assetIDs) == [[extra]])
         #expect(await world.trial.isLeft())

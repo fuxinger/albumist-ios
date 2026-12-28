@@ -9,12 +9,12 @@ import AlbumistStore
 ///
 /// Before each of the two changes the plan is read once more: the first may only make new albums and fill them, the second may only remove what
 /// the first one made. Anything else stops the trial before Photos hears of it. What an interruption leaves behind stands in the journal, and
-/// `tidyUp` removes it.
+/// `tidyUp` removes it: a trial is over only once each of its albums was asked for by itself and is gone (`isGone`); not known is not over.
 struct OwnerAlbumTrial: Sendable {
     /// Everything of the trial lies in it.
     static let folder = "Albumist Test"
-    /// So many albums, and at most so many photos in each.
-    static let albums = 3, photos = 600
+    /// At most so many photos in each of its albums.
+    static let sizes = [8, 60, 600]
 
     var library: any PhotoLibraryWriting
     /// A database only for this, never the app's.
@@ -29,6 +29,8 @@ struct OwnerAlbumTrial: Sendable {
         case noAccess = "no access"
         /// There is a folder of this name that is not the trial's.
         case nameTaken = "a folder of that name was there"
+        /// Something of an earlier trial is there and does not go.
+        case leftBehind = "an earlier trial is still there"
         /// The plan would have touched something else: nothing was done.
         case unsafePlan = "the plan touched something else"
         /// Something failed, or iOS was told not to delete: albums of the trial may be left.
@@ -68,7 +70,7 @@ struct OwnerAlbumTrial: Sendable {
             outcome.end = .stopped
         }
         outcome.isLeft = await isLeft()
-        outcome.found[Rule.ended.rawValue] = outcome.end == .stopped || outcome.end == .unsafePlan || outcome.isLeft ? 1 : 0
+        outcome.found[Rule.ended.rawValue] = [.stopped, .unsafePlan, .leftBehind].contains(outcome.end) || outcome.isLeft ? 1 : 0
         outcome.seconds = (begun.duration(to: .now) / .milliseconds(100)).rounded() / 10
         return outcome
     }
@@ -77,7 +79,8 @@ struct OwnerAlbumTrial: Sendable {
         guard !trips.isEmpty else { return .noTrips }
         guard await library.canWrite() else { return .noAccess }
         // What an earlier trial left goes first.
-        try await tidyUp()
+        await tidyUp()
+        guard await !isLeft() else { return .leftBehind }
         let before = try await library.currentInventory()
         guard !before.folders.contains(where: { AlbumTitle.normalized($0.title) == AlbumTitle.normalized(Self.folder) }) else { return .nameTaken }
         let photos = trips.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) }
@@ -88,8 +91,9 @@ struct OwnerAlbumTrial: Sendable {
         }
         let plan = OrganizationPlanner(rootFolderTitle: Self.folder).makePlan(from: wishes, inventory: before, now: now())
         guard Self.onlyMakes(plan) else { return .unsafePlan }
-        let executed = try await execute(plan)
-        let after = try await library.currentInventory(), made = executed.collectionsMade
+        let executed = try await execute(plan), made = executed.collectionsMade
+        guard !made.isEmpty else { return .stopped }
+        let after = try await listed(like: before)
         (outcome.albums, outcome.photos) = (trips.count, there.count)
         outcome.found[Rule.made.rawValue] = Self.wrong(trips, made: made, there: there, in: after)
         outcome.found[Rule.others.rawValue] = Self.changed(before, after, but: made)
@@ -97,35 +101,75 @@ struct OwnerAlbumTrial: Sendable {
         let undo = UndoPlanner().undoPlan(for: executed, current: after, now: now())
         guard Self.onlyRemoves(undo, made) else { return .unsafePlan }
         let undone = try await execute(undo)
-        let end = try await library.currentInventory()
-        outcome.found[Rule.gone.rawValue] = made.count { end[$0] != nil }
+        let end = try await listed(like: before)
+        var left = 0
+        for id in made where try await library.collection(id) != nil { left += 1 }
+        outcome.found[Rule.gone.rawValue] = left
         outcome.found[Rule.others.rawValue, default: 0] += Self.changed(before, end, but: made)
         outcome.found[Rule.photos.rawValue] = there.subtracting(try await library.availableAssets(Array(there))).count
+        await endIfGone(executed)
         return executed.status == .completed && undone.status == .completed ? .whole : .stopped
     }
 
-    /// Whether an album or folder of a trial is in Photos now. Not known counts as yes.
-    func isLeft() async -> Bool {
-        guard let plans = try? await trials() else { return true }
-        guard !plans.isEmpty else { return false }
-        guard let now = try? await library.currentInventory() else { return true }
-        return plans.contains { plan in plan.collectionsMade.contains { now[$0] != nil } }
+    /// The albums of Photos, read once more if some that were there are missing: while iCloud syncs a list may be cut short.
+    private func listed(like before: CollectionInventory) async throws -> CollectionInventory {
+        let now = try await library.currentInventory()
+        return before.collections.keys.allSatisfy { now[$0] != nil } ? now : try await library.currentInventory()
     }
 
-    /// Removes what trials left in Photos; iOS asks before it does. A photo someone put into a test album meanwhile keeps that album.
-    func tidyUp() async throws {
-        for plan in try await trials() {
-            var settled = plan
-            if !plan.steps.allSatisfy(\.state.isFinished) {
-                settled = try await executor.reconcileInterrupted(plan)
-                try await journal.save(settled)
-            }
-            let current = try await library.currentInventory(), made = settled.collectionsMade
-            guard made.contains(where: { current[$0] != nil }) else { continue }
-            let undo = UndoPlanner().undoPlan(for: settled, current: current, now: now())
-            guard Self.onlyRemoves(undo, made) else { continue }
-            _ = try await execute(undo)
+    // MARK: What is left
+
+    /// Whether something of a trial may be in Photos now. Not known counts as yes.
+    func isLeft() async -> Bool {
+        guard let trials = try? await open() else { return true }
+        for trial in trials where await !isGone(trial) { return true }
+        return false
+    }
+
+    /// Removes what trials left in Photos; iOS asks before it does. A photo someone put into a test album meanwhile keeps that album. One trial
+    /// that cannot be settled now, as Photos may still make its album (`ChangeExecutor.lateCreateWait`), does not hold up the others.
+    func tidyUp() async {
+        // With only some photos allowed Photos lists neither the albums nor what else is in them.
+        guard await library.canWrite(), let trials = try? await open() else { return }
+        for trial in trials { try? await tidyUp(trial) }
+    }
+
+    private func tidyUp(_ trial: ChangePlan) async throws {
+        var settled = trial
+        if trial.status != .completed, trial.status != .completedWithErrors {
+            // Cut off: what it really did, read in Photos, and then kept as a plan that can be taken back.
+            settled = try await executor.reconcileInterrupted(trial).keptAsIs(current: library.currentInventory())
+            try await journal.save(settled)
         }
+        let undo = UndoPlanner().undoPlan(for: settled, current: try await library.currentInventory(), now: now())
+        if Self.onlyRemoves(undo, settled.collectionsMade) { _ = try await execute(undo) }
+        await endIfGone(settled)
+    }
+
+    /// Nothing of the trial is in Photos any more, each album and folder asked for by itself: a whole list is no proof, as it may be empty for
+    /// a moment. Also one that only has the trial's name counts, if the app ended before its identifier was written down: it stays, and he
+    /// removes it himself.
+    private func isGone(_ trial: ChangePlan) async -> Bool {
+        guard trial.steps.allSatisfy(\.state.isFinished), await library.canWrite(), await !library.hasUnansweredWrites() else { return false }
+        do {
+            for id in trial.collectionsMade.union(trial.resolvedKeys.values) where try await library.collection(id) != nil { return false }
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// A trial that is gone is over: it is not read again.
+    private func endIfGone(_ trial: ChangePlan) async {
+        guard await isGone(trial) else { return }
+        var ended = trial
+        ended.status = .cancelled
+        try? await journal.save(ended)
+    }
+
+    /// The trials that are not over: finished ones that were not seen to be gone, and those that were cut off.
+    private func open() async throws -> [ChangePlan] {
+        try await (journal.planHistory(limit: 1_000) + journal.unfinishedPlans()).filter { $0.reverts == nil }
     }
 
     private var executor: ChangeExecutor { ChangeExecutor(library: library, store: journal, clock: now) }
@@ -136,18 +180,23 @@ struct OwnerAlbumTrial: Sendable {
         return try await executor.execute(plan)
     }
 
-    private func trials() async throws -> [ChangePlan] { try await journal.planHistory(limit: 50).filter { $0.reverts == nil } }
-
     // MARK: What it may do and what it finds
 
-    /// The smallest trip, the largest and one between, each with at most `photos` of its photos.
+    /// What the test albums hold: a small one, a middle one and a large one, filled from the trips by turns, with at most a fifth of each trip
+    /// and only while three of them have photos left to give. So no trip of the app finds itself in one of them, neither its photos nor most of
+    /// the album's (`AlbumMatcher.Thresholds`), should an analysis read Photos while they are there.
     static func chosen(_ trips: [AlbumProposal]) -> [AlbumProposal] {
-        let sorted = trips.filter { !$0.assetIDs.isEmpty }.sorted { ($0.assetIDs.count, $0.id.rawValue) < ($1.assetIDs.count, $1.id.rawValue) }
-        return Set([0, sorted.count / 2, sorted.count - 1]).sorted().filter(sorted.indices.contains).prefix(albums).map { index in
-            var trip = sorted[index]
-            trip.assetIDs = Set(trip.assetIDs.sorted().prefix(photos))
-            trip.optionalAssetIDs = []
-            return trip
+        var turns = trips.filter { !$0.assetIDs.isEmpty }.sorted { $0.id.rawValue < $1.id.rawValue }
+            .map { Array($0.assetIDs.sorted().prefix(max($0.assetIDs.count / 5, 1)))[...] }
+        var pool: [AssetID] = [], seen = Set<AssetID>()
+        while pool.isEmpty && !turns.isEmpty || turns.count > 2 && pool.count < sizes.reduce(0, +) {
+            for index in turns.indices { if let photo = turns[index].popFirst(), seen.insert(photo).inserted { pool.append(photo) } }
+            turns.removeAll(where: \.isEmpty)
+        }
+        var rest = pool[...]
+        return sizes.enumerated().compactMap { index, size in
+            defer { rest = rest.dropFirst(size) }
+            return rest.isEmpty ? nil : AlbumProposal(id: AlbumistID("test-album-\(index + 1)"), kind: .trip, title: folder, assetIDs: Set(rest.prefix(size)))
         }
     }
 

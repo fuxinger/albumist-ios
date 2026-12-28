@@ -60,7 +60,7 @@ struct OwnerCheckView: View {
             if store.inbox != nil { OwnerSendingSection(store: store) }
             OwnerScreensSection(screens: screens) { store.start(model) }
             OwnerFilmsSection(films: films) { store.start(model) }
-            OwnerAlbumsSection(albums: albums)
+            OwnerAlbumsSection(albums: albums, isBusy: store.isRunning || store.isSending)
             if let last = store.last { results(last) }
             if store.hasReport, let last = store.last { report(last) }
             Section {

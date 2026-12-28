@@ -2,7 +2,6 @@
 import Foundation
 import Testing
 import AlbumistCore
-import AlbumistStore
 import AlbumistTestSupport
 @testable import Albumist
 
@@ -22,10 +21,7 @@ struct OwnerAsksTests {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         }
 
-        @MainActor func albums() -> OwnerAlbums {
-            let journal = folder.appendingPathComponent("journal.sqlite")
-            return OwnerAlbums(defaults: defaults) { try AlbumistStore(url: journal) }
-        }
+        @MainActor func albums() -> OwnerAlbums { OwnerAlbums(defaults: defaults, folder: folder) }
 
         func close() {
             defaults.removePersistentDomain(forName: name)
@@ -43,7 +39,8 @@ struct OwnerAsksTests {
         #expect(albums.last == nil && albums.canStart(model))
         await albums.run(model, on: library)
         let last = try #require(albums.last)
-        #expect(last.isSound && last.albums == 3 && last.photos > 20 && albums.state == .resting, "\(last)")
+        // Of each of the four trips two photos, too few for a second album (`OwnerAlbumTrial.chosen`).
+        #expect(last.isSound && last.albums == 1 && last.photos == 8 && albums.state == .resting, "\(last)")
         #expect(try await library.currentInventory() == before)
         #expect(place.albums().last == last && OwnerAsksText.result(last) == "alles in Ordnung")
 
@@ -53,25 +50,50 @@ struct OwnerAsksTests {
         #expect(albums.last?.isLeft == true && albums.last?.isSound == false)
         #expect(try await library.currentInventory() != before)
         let next = place.albums()
+        await next.look(model, on: library)
         #expect(next.last?.isLeft == true)
         await next.tidyUp(model, on: library)
         #expect(next.last?.isLeft == false && next.state == .resting)
         #expect(try await library.currentInventory() == before)
     }
 
-    /// The app ends in the middle: until it is known how it went, the test albums count as left.
+    /// He removes them himself in Photos: the page asks again when it opens.
+    @Test func whatHeRemovedIsNotLeft() async throws {
+        let place = try Place(), model = ScreenFixture.model(), photos = model.openProposals.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) }
+        defer { place.close() }
+        let library = InMemoryPhotoLibrary(assets: photos), albums = place.albums()
+        await library.setDeletionBehavior(.declined, times: 1)
+        await albums.run(model, on: library)
+        #expect(albums.last?.isLeft == true)
+        for id in try await library.currentInventory().collections.keys { try? await library.deleteCollection(id) }
+        await albums.look(model, on: library)
+        #expect(albums.last?.isLeft == false && place.albums().last?.isLeft == false)
+    }
+
+    /// A journal that cannot be read: nothing is made, and the page says so.
+    @Test func withoutAJournalNothingIsMade() async throws {
+        let place = try Place(), model = ScreenFixture.model(), photos = model.openProposals.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) }
+        defer { place.close() }
+        try Data("no database".utf8).write(to: place.folder.appendingPathComponent("journal.sqlite"))
+        let library = InMemoryPhotoLibrary(assets: photos), albums = place.albums()
+        await albums.run(model, on: library)
+        #expect(albums.isUnreadable && albums.last == nil && albums.state == .resting)
+        #expect(try await library.currentInventory().collections.isEmpty)
+    }
+
+    /// The app ends in the middle: until it is known how it went, the test albums count as left. Meanwhile it is the turn of no other change.
     @Test func cutOffCountsAsLeft() async throws {
         let place = try Place(), model = ScreenFixture.model()
         defer { place.close() }
         let photos = model.openProposals.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) }
         let library = InMemoryPhotoLibrary(assets: photos), albums = place.albums()
         let run = Task { await albums.run(model, on: library) }
-        while albums.state == .resting { await Task.yield() }
-        #expect(!albums.canStart(model), "not twice")
+        while albums.last == nil { await Task.yield() }
+        #expect(!albums.canStart(model) && model.isExecutionClaimed, "not twice, and no plan of the app beside it")
         let other = place.albums()
         #expect(other.last?.isLeft == true && other.last?.isSound == false)
         await run.value
-        #expect(albums.last?.isSound == true && place.albums().last?.isLeft == false)
+        #expect(albums.last?.isSound == true && place.albums().last?.isLeft == false && !model.isExecutionClaimed)
     }
 
     @Test func anAnswerIsKeptAndTheNextQuestionComes() throws {

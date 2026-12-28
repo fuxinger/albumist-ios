@@ -22,7 +22,7 @@ struct OwnerCheckSourceTests {
     /// where the trip's film tells how it went.
     @Test func theAppNamesItOnlyBehindTheCondition() throws {
         var named: [String] = []
-        let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "request.check?", "keptFilm"]
+        let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "OwnerAlbum", "request.check?", "keptFilm"]
         for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) {
             var isInside = false
             for (index, line) in try Self.code(file).components(separatedBy: "\n").enumerated() {
@@ -34,6 +34,10 @@ struct OwnerCheckSourceTests {
         }
         #expect(Set(named) == ["SettingsView.swift: OwnerCheckSection()",
                                "AppModel.swift: if succeeded, next == .nothing, !refinementHeldByPause { await OwnerCheckStore.shared.night(self) }",
+                               "AppModel.swift: func changingPhotos(_ work: () async -> Void) async {",
+                               "AppModel.swift: guard await changesHaveFullAccess(), claimExecution() else { return }",
+                               "AppModel.swift: defer { releaseExecution() }", "AppModel.swift: await work()", "AppModel.swift: }",
+                               "LibraryChangeWatcher.swift: if OwnerAlbums.shared.state != .resting { return false }",
                                "CoverPhoto.swift: let heard = OwnerCoverWatch.current?.asks()", "CoverPhoto.swift: defer { heard?.ends(nil) }",
                                "CoverPhoto.swift: heard?.ends(outcome)",
                                "FilmStart.swift: var check: OwnerFilmWatch?", "FilmStart.swift: var isCheck: Bool { check != nil }",
@@ -99,8 +103,9 @@ struct OwnerCheckSourceTests {
         }
     }
 
-    /// Real albums (E30-164): two files know Photos' writing side, the way to them starts at one button and its question, and what is
-    /// carried out was looked at before: a plan that only makes, or one that only removes what this trial made.
+    /// Real albums (E30-164): two files know Photos' writing side, the way to them starts at one button and its question, nothing else in the
+    /// whole app has them in hand, and they run in the turn of the app's own changes. What is carried out was looked at before: a plan that
+    /// only makes, or one that only removes what this trial made.
     @Test func onlyHisTapMakesAlbums() throws {
         let words = ["PhotoLibraryWriting", "ChangeExecutor", "UndoPlanner", "OwnerAlbumTrial("]
         let writing = try Self.files.filter { file in
@@ -113,6 +118,16 @@ struct OwnerCheckSourceTests {
                 .map { "\(file.components(separatedBy: "/").last ?? file): \($0.trimmingCharacters(in: .whitespaces))" }
         }
         #expect(starts.count == 2 && starts.allSatisfy { $0.hasPrefix("OwnerCheckView+Asks.swift: ") }, "\(starts)")
+        let known = try AppSource.swiftFiles(under: "App/Albumist").filter { !$0.hasSuffix("/OwnerAlbums.swift") }.flatMap { file in
+            try Self.code(file).replacingOccurrences(of: "OwnerAlbumsSection", with: "").components(separatedBy: "\n").filter { $0.contains("OwnerAlbums") }
+                .map { "\(file.components(separatedBy: "/").last ?? file): \($0.trimmingCharacters(in: .whitespaces))" }
+        }
+        #expect(Set(known) == ["LibraryChangeWatcher.swift: if OwnerAlbums.shared.state != .resting { return false }",
+                               "OwnerCheckStore.swift: let albums = OwnerAlbums.shared", "OwnerCheckView+Asks.swift: var albums: OwnerAlbums",
+                               "OwnerCheckView.swift: var albums = OwnerAlbums.shared"], "\(known)")
+        let page = try Self.code("App/Albumist/OwnerCheck/OwnerAlbums.swift")
+        #expect(page.components(separatedBy: "await trial.run(").count == 2 && page.components(separatedBy: "await trial.tidyUp(").count == 2)
+        #expect(page.components(separatedBy: "await alone(").count == 3 && page.contains("await model.changingPhotos {"))
         let trial = try Self.code("App/Albumist/OwnerCheck/Core/OwnerAlbumTrial.swift")
         for wrong in ["deleteAssets", "PHAsset", "model."] { #expect(!trial.contains(wrong), "\(wrong)") }
     }

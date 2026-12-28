@@ -3476,6 +3476,15 @@ final class AppModel {
         return false
     }
 
+    #if ALBUMIST_OWNER
+    /// The big self-test's real albums (`OwnerAlbums`): a change to Photos like any plan's, one at a time and only with full access.
+    func changingPhotos(_ work: () async -> Void) async {
+        guard await changesHaveFullAccess(), claimExecution() else { return }
+        defer { releaseExecution() }
+        await work()
+    }
+    #endif
+
     private func claimExecution() -> Bool {
         // Not while a change in "Dein Zuhause" makes the suggestions again: a plan must not see
         // its suggestions change under it. Said, not silently ignored (apply, undo, resume).

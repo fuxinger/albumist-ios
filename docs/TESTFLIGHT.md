@@ -2228,6 +2228,8 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   Bericht kommen Regel und Nummer, nie Bild oder Text. Nach dem Durchgang stellt die Seite höchstens zehn kurze Fragen (`OwnerQuestions`).
   **Echte Alben** legt er nur nach einem eigenen Tipp und einer Bestätigung an, im Ordner „Albumist Test“, und entfernt sie sofort wieder;
   der Plan wird vor jeder Änderung gelesen und darf nur Neues anlegen oder nur dieses entfernen (`OwnerAlbumTrial`, G101).
+  Sagt die Seite „Testalben sind noch da“, gehören sie weg, bevor ein Build ohne den Selbsttest kommt: Der kennt sie nicht mehr
+  (sonst löscht Fuchs den Ordner „Albumist Test“ selbst in Fotos).
   **Senden (E30-162):** Nach dem ersten Tipp schickt er den verschlüsselten Bericht selbst an ein Postfach bei Oracle, das Dateien
   nur annimmt und nie herausgibt, danach je Build einmal von selbst (nachts am Strom); ein Schalter stellt das ab, „Teilen“ bleibt
   der Ausweg (`OwnerInbox`, `OwnerSending`). Netz-Code steht nur in `OwnerInbox.swift`, und es geht nur eine Datei hinaus, die mit

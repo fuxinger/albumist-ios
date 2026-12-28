@@ -35,6 +35,8 @@ struct OwnerAlbumsSection: View {
     @Environment(AppModel.self) private var model
     @State private var asks = false
     var albums: OwnerAlbums
+    /// A pass or a report on its way: not beside it.
+    var isBusy: Bool
 
     var body: some View {
         if model.analysedOnce {
@@ -50,21 +52,22 @@ struct OwnerAlbumsSection: View {
             } header: {
                 Text(verbatim: "Echte Alben")
             } footer: {
-                Text(verbatim: OwnerAsksText.aboutAlbums)
+                Text(verbatim: OwnerAsksText.aboutAlbums(isLeft: albums.last?.isLeft == true, isUnreadable: albums.isUnreadable))
             }
+            .task { await albums.look(model) }
         }
     }
 
     @ViewBuilder private var buttons: some View {
         if albums.last?.isLeft == true {
             Button { Task { await albums.tidyUp(model) } } label: { Text(verbatim: "Testalben entfernen") }
-                .disabled(!albums.canStart(model))
+                .disabled(isBusy || !albums.canStart(model))
                 .accessibilityIdentifier("ownerCheck.albumsTidyUp")
         }
         Button { asks = true } label: { Text(verbatim: "Mit echten Alben prüfen") }
-            .disabled(!albums.canStart(model))
+            .disabled(isBusy || !albums.canStart(model))
             .accessibilityIdentifier("ownerCheck.albums")
-            .confirmationDialog(Text(verbatim: "Drei Testalben anlegen?"), isPresented: $asks, titleVisibility: .visible) {
+            .confirmationDialog(Text(verbatim: "Testalben anlegen?"), isPresented: $asks, titleVisibility: .visible) {
                 Button { Task { await albums.run(model) } } label: { Text(verbatim: "Anlegen und wieder entfernen") }
                 Button(role: .cancel) {} label: { Text(verbatim: "Abbrechen") }
             } message: {
@@ -88,11 +91,16 @@ enum OwnerAsksText {
         }
     }
 
-    static let aboutAlbums = "Legt in Fotos den Ordner „\(OwnerAlbumTrial.folder)“ mit drei Alben an, prüft sie, entfernt alles wieder und prüft noch einmal. "
-        + "Deine Fotos und deine anderen Alben bleiben, wie sie sind. Läuft nie von selbst."
+    static func aboutAlbums(isLeft: Bool, isUnreadable: Bool) -> String {
+        let byHand = "lösche den Ordner „\(OwnerAlbumTrial.folder)“ in Fotos. Deine Fotos bleiben."
+        if isUnreadable { return "Albumist kann nicht nachsehen, ob noch Testalben da sind. Ist der Ordner da: " + byHand }
+        if isLeft { return "Gehen die Testalben so nicht weg, versuche es in zehn Minuten noch einmal oder " + byHand }
+        return "Legt in Fotos den Ordner „\(OwnerAlbumTrial.folder)“ mit bis zu drei Alben an, prüft sie, entfernt alles wieder und prüft noch einmal. "
+            + "Deine Fotos und deine anderen Alben bleiben, wie sie sind. Läuft nie von selbst."
+    }
 
-    static let beforeAlbums = "Darin liegen Fotos aus drei deiner Reisen, nur als Verweis. Danach fragt iOS, ob Albumist die Testalben löschen darf: "
-        + "Tippe auf „Löschen“. Kein Foto wird gelöscht."
+    static let beforeAlbums = "Darin liegen einige Fotos aus deinen Reisen, nur als Verweis. Danach fragt iOS, ob Albumist die Testalben löschen "
+        + "darf: Tippe auf „Löschen“. Kein Foto wird gelöscht."
 
     static func result(_ last: OwnerAlbumTrial.Outcome) -> String {
         if last.isLeft { return "Testalben sind noch da" }
@@ -100,8 +108,8 @@ enum OwnerAsksText {
         return switch last.end {
         case .noTrips: "keine Reise da"
         case .noAccess: "Fotos erlaubt es nicht"
-        case .nameTaken: "Ordner „\(OwnerAlbumTrial.folder)“ gibt es schon"
-        case .whole, .unsafePlan, .stopped: "Fehler gefunden"
+        case .nameTaken: "Ordner „\(OwnerAlbumTrial.folder)“ gibt es schon, bitte zuerst in Fotos löschen"
+        case .whole, .leftBehind, .unsafePlan, .stopped: "Fehler gefunden"
         }
     }
 }

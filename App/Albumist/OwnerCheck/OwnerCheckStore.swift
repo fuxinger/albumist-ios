@@ -153,7 +153,8 @@ final class OwnerCheckStore {
                 var surroundings = await Self.surroundings(of: model)
                 surroundings.edits = self?.edits(on: model)
                 surroundings.pictures = await self?.pictures(of: model)
-                surroundings.albums = OwnerAlbums.shared.last.flatMap { $0.build == AppInfo.version ? $0 : nil }
+                let albums = OwnerAlbums.shared
+                surroundings.albums = albums.state == .resting ? albums.last.flatMap { $0.build == AppInfo.version ? $0 : nil } : nil
                 surroundings.answers = self?.answers ?? .init()
                 let films = OwnerFilms.shared.kept.items
                 surroundings.films = films.isEmpty ? nil : films

@@ -24,7 +24,8 @@ struct OwnerCheckSourceTests {
         var named: [String] = []
         let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "OwnerAlbum", "OwnerBar",
                      "request.check?", "keptFilm"]
-        for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) {
+        // The test widgets are a program of their own, not a part of the app (OwnerWidgetSourceTests).
+        for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) && !OwnerWidgetSourceTests.files.contains(file) {
             var isInside = false
             for (index, line) in try Self.code(file).components(separatedBy: "\n").enumerated() {
                 let word = line.trimmingCharacters(in: .whitespaces)

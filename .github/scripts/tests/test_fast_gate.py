@@ -56,7 +56,8 @@ class RefusedTests(unittest.TestCase):
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
         with open(os.path.join(root, ".github", "workflows", "testflight.yml"), encoding="utf-8") as f:
             workflow = f.read()
-        step = workflow.split("      - name: Upload to TestFlight\n", 1)[1].split("\n      - ", 1)[0]
+        # The Mac's step; the Linux way writes the same into the app itself (linux_upload.py, write_info; test_linux_upload.py).
+        step = workflow.split("\n  release:\n", 1)[1].split("      - name: Upload to TestFlight\n", 1)[1].split("\n      - ", 1)[0]
         lines = step.split("        run: |\n", 1)[1].split("          set +e\n", 1)[0]
         self.assertEqual(workflow.count("testFlightInternalTestingOnly"), 1)
         for gate, internal in (("fast", True), ("small", True), ("owner", True), ("big", False)):
@@ -67,7 +68,7 @@ class RefusedTests(unittest.TestCase):
                 self.assertEqual("plutil -insert testFlightInternalTestingOnly -bool YES x.plist" in out, internal, out)
                 self.assertIn("plutil -insert method -string app-store-connect x.plist", out)
         # The big gate's UI check also wants an empty report-only list (owner's decision 1.12.2026).
-        gate = workflow.split("      - name: UI groups green for this app and test code\n", 1)[1].split("\n  release:", 1)[0]
+        gate = workflow.split("      - name: UI groups green for this app and test code\n", 1)[1].split("\n  release-linux:", 1)[0]
         # "${red[@]}": --ui-red after a red UI flow (Build 53, test_workflows.py, Build53GateTests).
         # The owner build (his word of 2.12.2026, E30-36): owner_gate.py, on the earlier results of this app
         # (test_owner_gate.py).

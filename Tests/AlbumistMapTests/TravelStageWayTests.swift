@@ -20,6 +20,19 @@ struct TravelStageWayTests {
         return found
     }
 
+    /// Z607: "Film abspielen" and at once the Control Centre or a call. The film came paused, its first picture never did, and its screen lay
+    /// over the page unseen: nothing answered a tap.
+    @Test("Before the way begins: an album that is held shows the film's screen at once")
+    func beforeIt() {
+        for waits in [1, Way.longestWait] { #expect(Way.beforeIt(isOver: false, isShown: false, isHeld: false, waits: waits) == .waits) }
+        #expect(Way.beforeIt(isOver: false, isShown: false, isHeld: true, waits: 1) == .isSkipped)
+        #expect(Way.beforeIt(isOver: false, isShown: false, isHeld: false, waits: Way.longestWait + 1) == .isSkipped, "the page is locked for ever")
+        for held in [false, true] {
+            #expect(Way.beforeIt(isOver: false, isShown: true, isHeld: held, waits: 1_000) == .begins)
+            for shown in [false, true] { #expect(Way.beforeIt(isOver: true, isShown: shown, isHeld: held, waits: 1) == .fades) }
+        }
+    }
+
     @Test("The page makes room in the draft's times, and the film takes the screen over only once the sheet is gone")
     func into() {
         var way = Way(isCalm: false)

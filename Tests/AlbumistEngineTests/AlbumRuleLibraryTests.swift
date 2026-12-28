@@ -152,7 +152,7 @@ struct AlbumRuleLibraryTests {
             let expected = try #require(library.file.existingAlbums[count.category])
             #expect(count.now == expected.suggested && count.before == expected.had && count.both == expected.suggested - expected.added, "\(count.category)")
         }
-        #expect(report.lines.count == 3)
+        #expect(report.lines.count == 4)
         #expect(report.lines[0].hasPrefix("album rule 6614affc, photos 900, motifs over the minimum 17, suggested 8, took "))
         #expect(report.lines[1].contains("nature.sea 43/21/17"))
         #expect(report.papers == facts.count(where: \.looksLikeDocument) && report.waiting == 0)

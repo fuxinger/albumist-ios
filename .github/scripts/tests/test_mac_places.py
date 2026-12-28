@@ -81,6 +81,11 @@ class TakenTests(unittest.TestCase):
                          "4 of 5 Macs under way, one kept for the upload of a build")
         # It has its Mac: nothing is kept any more.
         self.assertEqual(mac_places.taken(GitHub((1, FLIGHT, [job(upload_mac.FIRST)]), (2, PROOF, [job()] * 3))), "")
+        # Uploaded from Linux (A221 c): no Mac will be asked for. Handed over to a Mac: its place stays.
+        linux = dict(job(upload_mac.LINUX, DONE, mac=False), steps=[{"name": upload_mac.UPLOAD_STEP, "conclusion": "success"}])
+        self.assertEqual(mac_places.taken(GitHub((1, FLIGHT, [linux]), (2, PROOF, [job()] * 4))), "")
+        linux["steps"][0]["conclusion"] = "skipped"
+        self.assertIn("one kept for the upload", mac_places.taken(GitHub((1, FLIGHT, [linux]), (2, PROOF, [job()] * 4))))
         # The second request beside it is not needed, but takes its place.
         both = [job(upload_mac.FIRST), job(upload_mac.SECOND, WAITS)]
         self.assertEqual(mac_places.taken(GitHub((1, FLIGHT, both))), "")

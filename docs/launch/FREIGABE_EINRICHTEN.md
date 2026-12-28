@@ -36,8 +36,8 @@ Die Knöpfe bei GitHub sind englisch; sie stehen unten **fett**.
    | `ASC_KEY_P8` | ganzer Inhalt der Datei `AuthKey_….p8`, mit den Zeilen BEGIN und END |
    | `APPLE_TEAM_ID` | Team-ID (https://developer.apple.com/account > Mitgliedschaft) |
 
-   Dort liegt seit dem 24.12.2026 auch `DISTRIBUTION_KEY`, der Signier-Schlüssel für die Probe ohne Mac (A221, E30-156,
-   `docs/TESTFLIGHT.md`, „Probe: Signieren und Hochladen ohne Mac“). Der normale Upload braucht ihn nicht. Er gehört nur hierher,
+   Dort liegt seit dem 24.12.2026 auch `DISTRIBUTION_KEY`, der Signier-Schlüssel für das Hochladen ohne Mac (A221, E30-156, E30-170,
+   `docs/TESTFLIGHT.md`, „Ein Mac reicht“). Fehlt er, baut und signiert ein Mac wie bisher. Er gehört nur hierher,
    nie zu den Repository secrets; der Probe-Ablauf prüft das.
 
 5. https://github.com/fuxinger/albumist-ios/settings/secrets/actions öffnen und unter **Repository

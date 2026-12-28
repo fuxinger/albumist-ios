@@ -316,9 +316,10 @@ class LinuxWayTests(unittest.TestCase):
         """send() ends green only after it has written sent=true or mac=true: read from its own lines."""
         with open(os.path.join(ROOT, ".github", "scripts", "linux_upload.py"), encoding="utf-8") as f:
             send = f.read().split("def send(", 1)[1].split("\ndef ", 1)[0]
-        self.assertEqual(re.findall(r"give\((\w+)=\"true\"\)", send), ["mac", "sent"])
-        self.assertEqual(send.count("return\n"), 1)
-        self.assertRegex(send, r'give\(mac="true"\)\n        return\n')
+        self.assertEqual(re.findall(r"give\((\w+)=\"true\"\)", send), ["sent", "mac", "sent"])
+        self.assertEqual(send.count("return\n"), 2)
+        for way in ("sent", "mac"):
+            self.assertRegex(send, r'give\(%s="true"\)\n        return\n' % way)
 
     def test_which_steps_may_fail_and_how_the_keys_are_held(self):
         steps = self.steps()
@@ -467,6 +468,25 @@ class MineTests(unittest.TestCase):
         up = self.job(upload_mac.FIRST, "2026-12-24T00:11:00Z", "completed", conclusion="success", steps=[(upload_mac.UPLOAD_STEP, "success")])
         self.assertFalse(self.mine([[up, self.job(upload_mac.SECOND, "2026-12-24T00:16:00Z")]], upload_mac.SECOND)[0])
 
+    def test_no_mac_after_an_upload_from_linux_nobody_knows_about(self):
+        """Second review of A221 c, M1: attempt 1 sent it from Linux without an answer; a restart with LINUX_UPLOAD "off" goes the Mac way."""
+        def linux(sends, hands=None, up=None):
+            return self.job(upload_mac.LINUX, "2026-12-28T00:10:30Z", "completed", conclusion="x", steps=(
+                (upload_mac.SENDS, sends), (upload_mac.HANDS_OVER, hands), (upload_mac.UPLOAD_STEP, up)))
+        me = self.job(upload_mac.FIRST, "2026-12-28T00:16:00Z", created="2026-12-28T00:15:00Z")
+        lost, over, before = linux("failure"), linux("success", "success", "skipped"), linux("skipped", "success", "skipped")
+        for attempts in ([[lost], [me]], [[lost], [before, me]], [[over], [lost], [me]], [[linux("cancelled")], [me]], [[lost, me]]):
+            with self.subTest(attempts=len(attempts)), self.assertRaisesRegex(LookupError, "never goes twice"):
+                self.mine(attempts, upload_mac.FIRST)
+        # Apple certainly had nothing the last time it was asked, or nothing was ever sent.
+        for attempts in ([[over, me]], [[before, me]], [[over], [me]], [[lost], [over, me]], [[me]]):
+            self.assertTrue(self.mine(attempts, upload_mac.FIRST)[0])
+        with self.assertRaisesRegex(LookupError, "uploaded the build already"):
+            self.mine([[linux("success", "skipped", "success")], [me]], upload_mac.FIRST)
+        names = [step.get("name") for step in JOBS["release-linux"]["steps"]]
+        self.assertTrue({upload_mac.SENDS, upload_mac.HANDS_OVER} <= set(names))
+        self.assertEqual(JOBS["apple"]["name"], upload_mac.APPLE)
+
     def test_waits_until_github_lists_this_job_and_never_guesses(self):
         waiting, there = [self.job(upload_mac.FIRST, "2026-12-24T00:10:00Z", "queued", 0)], [self.job(upload_mac.FIRST, "2026-12-24T00:11:00Z")]
         self.assertEqual(self.mine([[waiting, [], there]], upload_mac.FIRST, 1)[:2], (True, [10, 10]))
@@ -537,11 +557,29 @@ class ReadersTests(unittest.TestCase):
                     with self.subTest(name=name, runner=runner, jobs=len(jobs)):
                         self.assertEqual(kennzahl.judge([(run, jobs)])["red"], 1)
 
+    def test_a_build_apple_refused_is_no_fault_of_the_machinery(self):
+        run = {"id": 1, "path": ".github/workflows/testflight.yml", "run_attempt": 1, "status": "completed", "conclusion": "failure"}
+        apple = {"name": upload_mac.APPLE, "status": "completed", "conclusion": "failure", "runner_id": 9, "labels": ["ubuntu-24.04"],
+                 "run_attempt": 1, "steps": [{"name": "Upload taken by Apple", "status": "completed", "conclusion": "failure"}]}
+        self.assertEqual(kennzahl.judge([(run, [apple])])["kinds"]["test red"], 1)
+
+    def test_a_group_without_a_mac_stays_without_a_mac(self):
+        """"UI results of the Macs" is red too when a group has no result (A221 c); it only sums up, so it is not counted as a cause."""
+        run = {"id": 1, "path": ".github/workflows/ui.yml", "run_attempt": 1, "status": "completed", "conclusion": "failure"}
+        lost = {"name": "UI Mac 2", "status": "completed", "conclusion": "cancelled", "runner_id": 0, "labels": ["xcode-27"], "run_attempt": 1, "steps": []}
+        sums = {"name": requeue_no_runner.MAC_RESULTS, "status": "completed", "conclusion": "failure", "runner_id": 9, "labels": ["ubuntu-24.04"],
+                "run_attempt": 1, "steps": [{"name": "Which groups have one", "status": "completed", "conclusion": "failure"}]}
+        before, now = (kennzahl.judge([(run, jobs)]) for jobs in ([lost], [lost, sums]))
+        self.assertEqual(now, before)
+
     def test_the_newest_testflight_run_says_so(self):
-        for tags, said in (([{"ref": "refs/tags/build-115"}], "failure (build uploaded)"), ([], "failure")):
+        tag, refused = [{"ref": "refs/tags/build-115"}], [{"name": upload_mac.APPLE, "conclusion": "failure"}]
+        for tags, jobs, said in ((tag, [], "failure (build uploaded)"), ([], [], "failure"), ([], refused, "failure"),
+                                 (tag, [dict(refused[0], conclusion="success")], "failure (build uploaded)"),
+                                 (tag, refused, "failure (Apple has not accepted the build)")):  # Build 123 (Z579)
             api = mock.Mock()
-            api.get = lambda path, tags=tags, **query: tags if "matching-refs/tags/build-115" in path else {"workflow_runs": [
-                {"id": 1, "run_number": 115, "event": "workflow_dispatch", "status": "completed", "conclusion": "failure"}]}
+            api.get = lambda path, tags=tags, jobs=jobs, **query: tags if "matching-refs/tags/build-115" in path else {"workflow_runs": [
+                {"id": 1, "run_number": 115, "event": "workflow_dispatch", "status": "completed", "conclusion": "failure"}], "jobs": jobs}
             rows = {row["workflow"]: row["conclusion"] for row in kennzahl.main_state(api)}
             self.assertEqual(rows["testflight.yml"], said)
             self.assertEqual({v for k, v in rows.items() if k != "testflight.yml"}, {"failure"})

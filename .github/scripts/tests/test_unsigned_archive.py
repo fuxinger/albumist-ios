@@ -89,6 +89,11 @@ class HandOverTests(unittest.TestCase):
         self.pack()
         self.refused("0" * 64, "SHA-256")
 
+    def test_an_empty_checksum_is_no_checksum_given(self):
+        """linux-upload.yml hands on its input as it is; left out by accident it must not switch the check off."""
+        self.pack()
+        self.refused("", "SHA-256")
+
     def test_the_app_of_another_commit_is_refused(self):
         with self.assertRaisesRegex(hand.Refused, "built from aaa"):
             self.unpack(self.pack(), commit="b" * 40)

@@ -73,6 +73,7 @@ MORE = "UI Macs (asked for once more after 6 minutes)"  # ui.yml, job mac-more: 
 # `settled`: a look at the artifacts is one call, so is one at the jobs; the token's calls of an hour are shared (wait_build.py).
 # IDLE: a job that begins after another one is listed some seconds after that one ended. The limit stays below its job's.
 SETTLED_POLL, SETTLED_JOBS_EVERY, SETTLED_IDLE, SETTLED_LIMIT = 30, 4, 60, 345 * 60
+TAKES_ARCHIVE = "Take the archive"  # ui.yml's step after which a Mac tests nothing more (A221 c)
 SIM = "sim.json"  # the simulator this Mac has: {"udid", "key", "used"}
 
 
@@ -162,7 +163,7 @@ def archive(names: set[str], jobs, there) -> dict:
     of this app already. `jobs`: the jobs of this attempt; `there`: whether an artifact of that name is kept (archive_source.py)."""
     import archive_source  # it reads this module
 
-    app = archive_source.app()
+    key = archive_source.key()
     commit = subprocess.run(["git", "rev-parse", "HEAD"], stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
     missing = [e["group"] for e in entries() if not finished(names, e["group"])]
     others = [j for j in jobs() if base(j) in MACS.values() and base(j) != MACS[os.environ["GITHUB_JOB"]]] if missing else []
@@ -170,12 +171,12 @@ def archive(names: set[str], jobs, there) -> dict:
         why = "a group is still open"
     elif missing and not any(j.get("status") == "in_progress" for j in others):
         why = f"no result of {' '.join(missing)}"
-    elif names & {archive_source.BEGUN + app, archive_source.ARCHIVE + app}:
+    elif names & {archive_source.BEGUN + key, archive_source.ARCHIVE + key}:
         why = "another Mac of this run has it"
-    elif there(archive_source.ARCHIVE + app):
+    elif there(archive_source.ARCHIVE + key):
         why = "there is one of this app"
     else:
-        return {"go": "true", "app": app, "commit": commit}
+        return {"go": "true", "key": key, "commit": commit}
     print(f"MAC_KEEP no archive here: {why}", flush=True)
     return {"go": "false"}
 
@@ -184,6 +185,12 @@ def left_a_result(names: set[str], group: str) -> bool:
     """Whether nobody brings another result of the group in this attempt: it is finished, or its tests ended without one."""
     return finished(names, group) or any(
         n.startswith(f"{kind}{group}-attempt-{attempt()}-by-") for n in names for kind in (NO_RESULT, STOPPED))
+
+
+def still_tests(job: dict) -> bool:
+    """Whether a Mac, or the job that asks for one, can still bring a result: not once it has begun with the archive, its last work."""
+    return job.get("status") != "completed" and not any(
+        step.get("name") == TAKES_ARCHIVE and step.get("conclusion") == "success" for step in job.get("steps") or [])
 
 
 def settled(read_names, read_jobs, sleep=time.sleep, clock=time.monotonic) -> str:
@@ -198,8 +205,8 @@ def settled(read_names, read_jobs, sleep=time.sleep, clock=time.monotonic) -> st
             if not waits:
                 return f"every group has left its result after {waited / 60:.0f} min"
             if idle is not None or looks % SETTLED_JOBS_EVERY == 0:
-                listed = {base(j): j.get("status") for j in read_jobs() if base(j) in (*MACS.values(), MORE)}
-                if not listed or any(status != "completed" for status in listed.values()):
+                listed = [j for j in read_jobs() if base(j) in (*MACS.values(), MORE)]
+                if not listed or any(map(still_tests, listed)):
                     idle = None
                 elif idle is None:
                     idle = waited

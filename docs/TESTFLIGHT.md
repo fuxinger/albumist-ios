@@ -1898,11 +1898,12 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
 
 1. **Archiv** (`ui.yml`, letzte Schritte von `mac-1` und `mac-2`; `mac_keep.py archive`): Der Mac, der im vollen Lauf eines Pull Requests nichts mehr zu
    testen hat, baut aus einer frischen Arbeitskopie das Archiv, ohne Signatur und ohne Team (`unsigned_archive.py build`, dieselben Schalter wie der
-   Mac-Weg). Es liegt 7 Tage als Artefakt `unsigned-app-<Fingerabdruck der App>` bereit. Das Urteil wartet nicht darauf, und ein Fehler dabei färbt
+   Mac-Weg). Es liegt 7 Tage als Artefakt `unsigned-app-<Fingerabdruck der App>-<Bau-Skripte>` bereit. Das Urteil wartet nicht darauf, und ein Fehler dabei färbt
    nichts rot. Gibt es für diese App schon eins, baut niemand ein zweites.
 2. **Suchen** (`testflight.yml`, Job `release-linux`; `archive_source.py`): Es zählt nur ein Archiv mit genau dem Fingerabdruck der App in `main`, für den
    das UI-Tor eben grüne Gruppen verlangt hat, aus einem Lauf von `ui.yml` für einen Pull Request dieses Repositorys, und nur, wenn Git bestätigt, dass
-   der getestete Commit genau diese App enthält. Baut ein Mac es noch, wartet der Job höchstens 30 Minuten.
+   der getestete Commit genau diese App enthält und sein Archiv mit denselben Bau-Skripten entstand wie in `main` (`RECIPE`). Baut ein Mac es noch,
+   wartet der Job höchstens 30 Minuten.
 3. **Signieren und hochladen** (`linux_upload.py sign`, `send`): Nummer des Laufs, Commit von `main` und „nur für interne Tester“ kommen hinein, dann
    unsere Signatur, ein eigener Leser prüft sie nach und vergleicht mit dem letzten Build, den Apple angenommen hat. Direkt vor dem Hochladen laufen
    dieselben zwei Tore noch einmal wie auf dem Mac.
@@ -1920,8 +1921,9 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
   baut auch kein Mac mehr ein Archiv vorab.
 - **Neues Xcode, neues iOS oder ein neues Recht der App:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste
   geht wieder über Linux.
-- **Nach einem Rot:** „Re-run failed jobs“ nur, wenn Apple die Nummer sicher nicht hat; `linux-upload.yml` mit `check` zeigt es. Hat Apple den Build
-  abgelehnt, hilft nur ein neuer Lauf mit behobener Ursache.
+- **Nach einem offenen Ausgang** ist „Re-run failed jobs“ erlaubt: `send` fragt Apple zuerst nach der eigenen Nummer. Ist der Build da, geht nichts
+  noch einmal hinaus, und Markierung und Apples Antwort folgen; ein liegen gebliebener Upload wird erst entfernt; klappt das nicht sicher, bleibt es rot.
+  Ein Mac lädt in so einem Lauf nichts hoch (`upload_mac.py mine`). Hat Apple den Build abgelehnt, hilft nur ein neuer Lauf mit behobener Ursache.
 - **Pull Requests aus fremden Konten, Doku-PRs und Dependabot:** Sie gehen im vollen Lauf den alten Weg oder brauchen keinen Mac, also entsteht kein Archiv;
   ein Build danach geht über den Mac.
 - **Geprüft** von `test_archive_source.py`, `test_mac_keep.py` (`ArchiveTests`, `SettledTests`), `test_unsigned_archive.py`, `test_linux_upload.py`

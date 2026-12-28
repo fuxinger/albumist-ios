@@ -461,16 +461,16 @@ class ResultTests(Case):
 class ArchiveTests(Case):
     """Whether a Mac builds the app's archive after its tests (A221 c, E30-170)."""
 
-    APP = "a" * 64
+    APP = "a" * 64 + "-" + "1" * 12
     DONE = {"ui-result-full-attempt-1", "ui-result-small-attempt-1"}
 
     def asked(self, names, other="completed", kept=(), job="mac-1"):
         jobs = [{"name": "UI Mac 1", "status": "in_progress" if job == "mac-1" else other},
                 {"name": "UI Mac 2", "status": other if job == "mac-1" else "in_progress"}, {"name": "UI plan", "status": "in_progress"}]
-        with mock.patch.dict(os.environ, {"GITHUB_JOB": job}), mock.patch("archive_source.app", lambda: self.APP), \
+        with mock.patch.dict(os.environ, {"GITHUB_JOB": job}), mock.patch("archive_source.key", lambda: self.APP), \
                 mock.patch("subprocess.run", lambda *a, **k: mock.Mock(stdout="c" * 40 + "\n")):
             out, self.said = self.quiet(mac_keep.archive, set(names), lambda: jobs, lambda name: name in kept)
-        self.assertEqual(out, {"go": "true", "app": self.APP, "commit": "c" * 40} if out["go"] == "true" else {"go": "false"})
+        self.assertEqual(out, {"go": "true", "key": self.APP, "commit": "c" * 40} if out["go"] == "true" else {"go": "false"})
         return out["go"] == "true"
 
     def test_the_mac_with_nothing_left_to_test_builds_it(self):
@@ -494,6 +494,7 @@ class ArchiveTests(Case):
             self.assertFalse(self.asked(self.DONE | {name + self.APP}))
             self.assertIn("another Mac of this run", self.said)
             self.assertTrue(self.asked(self.DONE | {name + "b" * 64}))
+            self.assertTrue(self.asked(self.DONE | {name + "a" * 64 + "-" + "2" * 12}))  # the same app, built by other scripts
         self.assertFalse(self.asked(self.DONE, kept={"unsigned-app-" + self.APP}))
         self.assertIn("there is one of this app", self.said)
         # One that another run only began: not there yet, and it may never come.
@@ -503,12 +504,12 @@ class ArchiveTests(Case):
         """Without an answer this step is red and nothing is built (continue-on-error in ui.yml)."""
         seen = []
         with mock.patch.object(mac_keep, "artifacts", lambda: self.DONE), mock.patch.object(mac_keep, "jobs_of", lambda n: []), \
-                mock.patch("archive_source.app", lambda: self.APP), mock.patch("archive_source.kept", lambda name, get: seen.append(name) or []), \
+                mock.patch("archive_source.key", lambda: self.APP), mock.patch("archive_source.kept", lambda name, get: seen.append(name) or []), \
                 mock.patch("subprocess.run", lambda *a, **k: mock.Mock(stdout="c" * 40 + "\n")):
             self.assertEqual(self.quiet(mac_keep.main, ["archive"])[0], 0)
         self.assertEqual(seen, ["unsigned-app-" + self.APP])
         with open("out", encoding="utf-8") as f:
-            self.assertEqual(f.read(), f"go=true\napp={self.APP}\ncommit={'c' * 40}\n")
+            self.assertEqual(f.read(), f"go=true\nkey={self.APP}\ncommit={'c' * 40}\n")
 
 
 class SettledTests(Case):
@@ -560,6 +561,18 @@ class SettledTests(Case):
         again = self.ENDED + [{"name": f"{mac_keep.MORE} / UI Mac 1", "status": "in_progress"}]
         self.assertIn(mac_keep.base(again[-1]), (*mac_keep.MACS.values(), mac_keep.MORE))
         self.assertGreater(self.wait([(0, set()), (3000, self.BOTH)], [(0, again)])[1], 2900)
+
+    def test_a_mac_that_builds_the_archive_is_not_waited_for(self):
+        """The other Mac was lost in its group: the verdict says so now, not once the archive is there."""
+        archives = [{"name": "UI Mac 1", "status": "in_progress", "steps": [
+            {"name": "Run UI tests (1)", "conclusion": "success"}, {"name": mac_keep.TAKES_ARCHIVE, "conclusion": "success"}]}, *self.ENDED[1:]]
+        line, waited = self.wait([(0, {"ui-result-full-attempt-1"})], [(0, self.BUSY), (600, archives)])
+        self.assertIn("no Mac is left for small", line)
+        self.assertLess(waited, 900)
+        # One that has not begun with it, or found that another Mac has it, still counts.
+        for conclusion in (None, "skipped"):
+            archives[0]["steps"][1]["conclusion"] = conclusion
+            self.assertEqual(self.wait([(0, set()), (1800, self.BOTH)], [(0, archives)])[1], 1800)
 
     def test_the_second_request_comes_between_two_looks(self):
         """Every job listed has ended, and a moment later the next one is there: one look never decides."""
@@ -813,6 +826,11 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(names[1:], ["Results of every group there", "Download the results", "Which groups have one"])
         self.assertGreater(self.jobs["mac-results"]["timeout-minutes"], mac_keep.SETTLED_LIMIT / 60 + 10)
         self.assertGreaterEqual(mac_keep.SETTLED_LIMIT / 60, self.jobs["mac-1"]["timeout-minutes"])
+        self.assertIn(mac_keep.TAKES_ARCHIVE, self.steps["mac-1"])
+        for name, begins in (("Take the archive", "archive-begun-"), ("Upload the archive", "unsigned-app-")):
+            self.assertEqual(self.steps["mac-1"][name]["with"]["name"], begins + "${{ steps.ask_archive.outputs.key }}")
+        for name in ARCHIVE_STEPS:  # nothing about the archive colours the run
+            self.assertTrue(self.steps["mac-1"][name]["continue-on-error"])
         self.assertEqual(self.jobs["kept"]["name"], self.jobs["ui"]["name"])
         self.assertEqual(self.jobs["kept"]["strategy"], {"fail-fast": False, "matrix": "${{ fromJSON(needs.mac-results.outputs.matrix) }}"})
         for job in ("verdict", "summary"):

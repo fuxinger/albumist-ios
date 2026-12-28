@@ -640,11 +640,25 @@ def give(**values) -> None:
 
 
 def send(ipa: str, number: str) -> None:
+    """The build to Apple. Its number is this run's own, so whatever Apple has of it an earlier attempt of this run sent, from the
+    same commit: a build is not sent again, a refusal is final, and an upload that never got whole is taken away first."""
     app = app_id()
-    at_apple = [u["attributes"]["cfBundleVersion"] for u in uploads(app) if u["attributes"]["state"]["state"] in AT_APPLE]
-    for version in at_apple + [b["version"] for b in builds(app)]:
-        if WHOLE.fullmatch(version) and int(version) >= int(number):
-            raise There(f"Apple has build {version} already, nothing was sent; if this run sent it, re-run only the jobs after this one")
+    listed = [(u["attributes"]["cfBundleVersion"], u["attributes"]["state"]["state"], u["id"]) for u in uploads(app)]
+    at_apple = [version for version, state, _ in listed if state in AT_APPLE] + [b["version"] for b in builds(app)]
+    if number in at_apple:
+        summary(f"::warning title=Upload from Linux::Apple has build {number} from an earlier attempt of this run: not sent again")
+        give(sent="true")
+        return
+    if newer := [version for version in at_apple if WHOLE.fullmatch(version) and int(version) > int(number)]:
+        raise There(f"Apple has build {newer[0]} already, a newer one: nothing was sent")
+    own = [(state, made) for version, state, made in listed if version == number]
+    if any(state == "FAILED" for state, _ in own):
+        raise There(f"Apple refused build {number} in an earlier attempt: nothing was sent; fix the cause and start a new run")
+    for state, made in own:  # an earlier attempt does not know what became of it
+        try:
+            call("DELETE", f"buildUploads/{made}")
+        except Stop as problem:
+            raise Unclear(f"an upload of build {number} is still open at Apple ({state}) and could not be taken away: {problem}") from problem
     try:
         made = deliver(app, ipa, number)
     except Unclear:
@@ -670,8 +684,8 @@ def arrived(number: str) -> None:
     def look() -> dict | None:
         states = {u["attributes"]["state"]["state"]: u["attributes"]["state"] for u in reversed(uploads(app))
                   if u["attributes"]["cfBundleVersion"] == number}
-        # A broken upload of this number says nothing once another one is taken or on its way.
-        if "COMPLETE" in states or "PROCESSING" in states:
+        # A refused upload of this number says nothing once another one is taken or on its way.
+        if set(states) - {"FAILED"}:
             return states.get("COMPLETE")
         if "FAILED" in states:
             return states["FAILED"]

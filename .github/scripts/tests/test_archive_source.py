@@ -5,6 +5,7 @@ import contextlib
 import datetime as dt
 import io
 import os
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -15,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 import archive_source as source  # noqa: E402
 
-APP, OTHER = "a" * 64, "b" * 64
+APP, OTHER, RECIPE = "a" * 64 + "-" + "1" * 12, "b" * 64 + "-" + "1" * 12, "a" * 64 + "-" + "2" * 12
 MERGE, REPO = "c" * 40, "fuxinger/albumist-ios"
 NOW = dt.datetime(2026, 12, 28, 3, 0, tzinfo=dt.timezone.utc)
 
@@ -34,18 +35,18 @@ def ui_run(**change):
             "head_repository": {"full_name": REPO}, **change}
 
 
-class Verifier:
-    def __init__(self, **apps):
-        self.apps = {MERGE: APP, **apps}
+class Commits:
+    def __init__(self):
+        self.keys = {MERGE: APP}
 
-    def app(self, commit):
-        return self.apps.get(commit)
+    def key(self, commit):
+        return self.keys.get(commit)
 
 
 class Case(unittest.TestCase):
     def setUp(self):
         self.artifacts, self.runs, self.asked, self.slept = [], {7: ui_run()}, [], 0
-        self.verifier = Verifier()
+        self.commits = Commits()
         self.assertTrue(source.ui_evidence.MERGE.match(ui_run()["display_title"]), "the title of a full run has changed")
 
     def get(self, path):
@@ -62,7 +63,7 @@ class Case(unittest.TestCase):
 
     def find(self, wanted=APP):
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            found = source.find(wanted, self.get, self.verifier, REPO, self.sleep, lambda: NOW + dt.timedelta(seconds=self.slept))
+            found = source.find(wanted, self.get, self.commits, REPO, self.sleep, lambda: NOW + dt.timedelta(seconds=self.slept))
         self.said = out.getvalue()
         return found
 
@@ -95,17 +96,17 @@ class ArchiveTests(Case):
                 self.assertEqual(self.find(), {"found": "false"})
 
     def test_the_commit_must_hold_exactly_this_app(self):
-        """The name alone is a claim; git says what the tested commit holds."""
+        """The name alone is a claim; git says what the tested commit holds, and with which scripts its archive was built."""
         self.artifacts = [artifact("unsigned-app-" + APP)]
-        for have in (OTHER, None):
-            self.verifier.apps[MERGE] = have
+        for have in (OTHER, RECIPE, None):
+            self.commits.keys[MERGE] = have
             self.assertEqual(self.find(), {"found": "false"})
             self.assertIn("not taken", self.said)
 
     def test_the_newest_one_that_counts(self):
         name = "unsigned-app-" + APP
         self.runs.update({8: ui_run(event="push"), 9: ui_run(display_title=ui_run()["display_title"].replace(MERGE, "f" * 40))})
-        self.verifier.apps["f" * 40] = APP
+        self.commits.keys["f" * 40] = APP
         self.artifacts = [artifact(name, 7, 90), artifact(name, 9, 40), artifact(name, 8, 5)]
         self.assertEqual((self.find()["run"], self.find()["commit"]), (9, "f" * 40))
 
@@ -171,19 +172,30 @@ class CommandTests(unittest.TestCase):
         """GitHub does not answer, git does not know the commit: no archive, and the Mac way builds."""
         def lost(*_):
             raise OSError("GitHub API: 503")
-        code, out, said = self.run_main("find", app=lambda: APP, find=lost)
+        code, out, said = self.run_main("find", key=lambda: APP, find=lost)
         self.assertEqual((code, out), (0, "found=false\n"))
         self.assertIn("::warning title=Unsigned archive::OSError", said)
-        self.assertEqual(self.run_main("find", app=lost)[:2], (0, "found=false\n"))
+        self.assertEqual(self.run_main("find", key=lost)[:2], (0, "found=false\n"))
 
     def test_the_outputs(self):
         found = {"found": "true", "run": 7, "name": "unsigned-app-x", "commit": MERGE}
-        code, out, _ = self.run_main("find", app=lambda: APP, find=lambda *_: found)
+        code, out, _ = self.run_main("find", key=lambda: APP, find=lambda *_: found)
         self.assertEqual((code, out), (0, f"found=true\nrun=7\nname=unsigned-app-x\ncommit={MERGE}\n"))
-        self.assertEqual(self.run_main(app=lambda: APP)[:2], (2, ""))
+        self.assertEqual(self.run_main(key=lambda: APP)[:2], (2, ""))
 
-    def test_the_fingerprint_is_the_gates(self):
-        self.assertEqual(source.app(), source.ui_groups.app_fingerprint(source.ui_groups.GitTree("HEAD")))
+    def test_the_key_is_the_gates_fingerprint_and_the_recipe(self):
+        tree = source.ui_groups.GitTree("HEAD")
+        app, recipe = source.key().split("-")
+        self.assertEqual(app, source.ui_groups.app_fingerprint(tree))
+        commit = subprocess.run(["git", "rev-parse", "HEAD"], cwd=HERE, capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(source.Commits().key(commit), source.key())
+        self.assertIsNone(source.Commits().key(""))
+        # The scripts that build the archive are no part of the app's fingerprint: each one alone changes the recipe.
+        for path in source.RECIPE:
+            self.assertIn(path, tree.files())
+            other = mock.Mock(files=lambda path=path: {**tree.files(), path: "0" * 40})
+            self.assertNotEqual(source.recipe(other), recipe)
+        self.assertEqual(source.recipe(mock.Mock(files=lambda: {**tree.files(), "README.md": "0" * 40})), recipe)
 
 
 if __name__ == "__main__":

@@ -888,7 +888,10 @@ class AppleTests(AppleCase):
 
     def test_it_never_revokes_or_deletes_anything_but_its_own_upload(self):
         with open(linux.__file__, encoding="utf-8") as f:
-            self.assertEqual(re.findall(r'call\("DELETE", (.+?)\)', f.read()), ['f"buildUploads/{made}"'])
+            text = f.read()
+        self.assertEqual(re.findall(r'call\("DELETE", (.+?)\)', text), ['f"buildUploads/{made}"'] * 2)
+        # The one it has just made, and what an earlier attempt of the same run left open under the run's own number.
+        self.assertIn('own = [(state, made) for version, state, made in listed if version == number]\n', text)
 
 
 class BuildTests(AppleCase):
@@ -920,19 +923,39 @@ class BuildTests(AppleCase):
         self.assertNotIn(("DELETE", "buildUploads/up"), self.apple.calls)
 
     def test_a_number_apple_has_already_is_never_sent(self):
-        """Red, not handed over: a Mac would send the same number a second time."""
-        for uploads, builds in (([("121", "PROCESSING")], []), ([("121", "COMPLETE")], []), ([("122", "PROCESSING")], []),
-                                ([], ["121"]), ([], ["122"])):
+        """The number is this run's own. What Apple has of it came from an earlier attempt: tagged and asked after, never sent again."""
+        for uploads, builds, code, said in (
+                ([("121", "PROCESSING")], [], 0, "sent=true\n"), ([("121", "COMPLETE")], [], 0, "sent=true\n"), ([], ["121"], 0, "sent=true\n"),
+                ([("121", "FAILED"), ("121", "COMPLETE")], [], 0, "sent=true\n"),
+                # Red, not handed over: a Mac would send the same app with the same number.
+                ([("121", "FAILED")], [], 1, ""), ([("121", "FAILED"), ("121", "AWAITING_UPLOAD")], [], 1, ""),
+                ([("122", "PROCESSING")], [], 1, ""), ([], ["122"], 1, "")):
             with self.subTest(uploads=uploads, builds=builds):
                 self.apple.uploads = uploads
                 self.apple.builds = [self.apple.build(v) for v in (*builds, "120")]
-                code, wrote, out = self.send()
-                self.assertEqual((code, wrote, self.writes()), (1, "", []))
-                self.assertIn("nothing was sent", out)
-        # A probe (120.1), an upload Apple refused and one that never got whole hold no number.
-        self.apple.uploads = [("121", "FAILED"), ("121", "AWAITING_UPLOAD"), ("120.1", "COMPLETE"), ("999.1", "COMPLETE")]
+                code_, wrote, out = self.send()
+                self.assertEqual((code_, wrote, self.writes()), (code, said, []))
+                self.assertIn("nothing was sent" if code else "not sent again", out)
+        # Probes and other builds' uploads hold no number.
+        self.apple.uploads = [("119", "FAILED"), ("120.1", "COMPLETE"), ("999.1", "COMPLETE"), ("122", "AWAITING_UPLOAD")]
         self.apple.builds = [self.apple.build("120.1"), self.apple.build("120")]
         self.assertEqual(self.send()[:2], (0, "sent=true\n"))
+
+    def test_an_upload_an_earlier_attempt_left_open(self):
+        """Attempt 1 got no answer to its last step. Attempt 2 takes that upload away first, else it is red: nobody may guess."""
+        self.apple.uploads, self.apple.states = [("121", "AWAITING_UPLOAD")], [{"state": "PROCESSING"}]
+        code, wrote, out = self.send()
+        self.assertEqual((code, wrote, self.writes()[:2]), (0, "sent=true\n", [("DELETE", "buildUploads/121"), ("POST", "buildUploads")]), out)
+        # Taken away, and then Apple takes no new one: it certainly has nothing, a Mac may go on.
+        self.apple.refuse = {("POST", "buildUploads"): [409]}
+        self.assertEqual(self.send()[:2], (0, "mac=true\n"))
+        for answer in (409, 500, TimeoutError("lang")):
+            with self.subTest(answer):
+                self.apple.refuse = {("DELETE", "buildUploads"): [answer] * 9}
+                self.apple.calls.clear()
+                code, wrote, out = self.send()
+                self.assertEqual((code, wrote, self.writes()), (1, "", [("DELETE", "buildUploads/121")]))
+                self.assertIn("still open at Apple", out)
 
     def test_only_a_file_for_internal_testers_with_this_number(self):
         for change in ({"CFBundleVersion": "120"}, {"TFInternalTestingOnly": False}, {"TFInternalTestingOnly": "YES"}):
@@ -984,6 +1007,7 @@ class BuildTests(AppleCase):
                 ([], ["121"], 0, "taken by Apple"),  # known as a build, whatever the list of uploads says
                 ([("121", "PROCESSING")], [], 1, "no answer from Apple in 30 minutes"),
                 ([("121", "FAILED"), ("121", "PROCESSING")], [], 1, "no answer from Apple in 30 minutes"),
+                ([("121", "FAILED"), ("121", "AWAITING_UPLOAD")], [], 1, "no answer from Apple in 30 minutes"),
                 ([("120", "COMPLETE"), ("121.1", "COMPLETE")], ["121.1"], 1, "no answer from Apple in 30 minutes"), ([], [], 1, "no answer")):
             with self.subTest(uploads=uploads, builds=builds):
                 self.apple.uploads = uploads

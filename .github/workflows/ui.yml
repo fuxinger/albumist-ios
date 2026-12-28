@@ -1742,7 +1742,7 @@ jobs:
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: archive-begun-${{ steps.ask_archive.outputs.app }}
+          name: archive-begun-${{ steps.ask_archive.outputs.key }}
           path: take.txt
           retention-days: 1
           if-no-files-found: error
@@ -1769,7 +1769,7 @@ jobs:
         timeout-minutes: 10
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: unsigned-app-${{ steps.ask_archive.outputs.app }}
+          name: unsigned-app-${{ steps.ask_archive.outputs.key }}
           path: ${{ runner.temp }}/handover
           retention-days: 7
           if-no-files-found: error

@@ -171,7 +171,7 @@ def unpack(source: str, target: str, name: str | None, commit: str) -> dict[str,
     if os.path.exists(target) and os.listdir(target):
         raise Refused(f"{target} is not empty")
     got = sha256(os.path.join(source, LIST))
-    if name and got != name.lower():
+    if name is not None and got != name.lower():
         raise Refused(f"{LIST} has SHA-256 {got}, not {name}")
     with open(os.path.join(source, LIST), encoding="utf-8") as f:
         told = json.load(f)

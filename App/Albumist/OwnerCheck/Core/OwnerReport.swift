@@ -22,6 +22,7 @@ struct OwnerReport: Codable, Equatable {
     /// Every country there are photos of, and the borders near some of them (`OwnerCountries`).
     var countries: [Country] = []
     var borders: [Border] = []
+    var waters: [Water] = []
     var diagnosis: [String]
 
     struct App: Codable, Equatable {
@@ -203,6 +204,16 @@ struct OwnerReport: Codable, Equatable {
         var photos: Int
         /// For so many of them the map itself names the other one.
         var mapSaysOther: Int
+    }
+
+    /// Photos taken on the water, and what is stored of their place (Fuchs 28.12.2026).
+    struct Water: Codable, Equatable {
+        /// `OwnerCountries.lake`, or how far off the map's coast: "1 to 3 km off the coast".
+        var place: String
+        var photos: Int
+        /// For so many of them a country is stored, and for so many the name of a sea or a lake.
+        var withCountry: Int
+        var withName: Int
     }
 
     static let subjectsKept = 200

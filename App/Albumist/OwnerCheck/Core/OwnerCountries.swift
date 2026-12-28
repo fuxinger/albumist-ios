@@ -35,6 +35,7 @@ struct OwnerCountries {
 
     private(set) var countries: [OwnerReport.Country] = []
     private(set) var borders: [OwnerReport.Border] = []
+    private(set) var waters: [OwnerReport.Water] = []
 
     init() {}
 
@@ -58,7 +59,7 @@ struct OwnerCountries {
             .init(code: code, onGround: photos.onGround, atAirport: photos.atAirport, inFlight: photos.inFlight, atHome: photos.atHome,
                   trips: photos.trips.count, why: Self.why(code, photos, count: count, counted: counted, least: least).rawValue)
         }.sorted { ($1.onGround, $0.code) < ($0.onGround, $1.code) }
-        if let map { borders = Self.borders(facts, map) }
+        if let map { (borders, waters) = (Self.borders(facts, map), Self.waters(facts, map)) }
     }
 
     private struct Photos {
@@ -93,9 +94,7 @@ struct OwnerCountries {
         var pairs: [Pair: (photos: Int, elsewhere: Int)] = [:], known: [GeoCoordinate: OfflineWorldMap.Match] = [:]
         for fact in facts {
             guard let spot = fact.asset.usableLocation, let said = fact.gpsPlace?.isoCountryCode?.uppercased(), !said.isEmpty else { continue }
-            // About eleven metres: many photos of one place are one look.
-            let cell = GeoCoordinate(latitude: (spot.latitude * 10_000).rounded() / 10_000, longitude: (spot.longitude * 10_000).rounded() / 10_000)
-            let match = known[cell] ?? map.lookup(cell)
+            let cell = cell(spot), match = known[cell] ?? map.lookup(cell)
             known[cell] = match
             guard !match.countryIsCertain, match.disputedArea == nil, let first = match.country?.isoCode.uppercased() else { continue }
             // Nearest first: the first other one is the one whose border is near.
@@ -107,6 +106,37 @@ struct OwnerCountries {
         }
         return pairs.map { .init(said: $0.said, near: $0.near, photos: $1.photos, mapSaysOther: $1.elsewhere) }
             .sorted { ($1.photos, $0.said, $0.near) < ($0.photos, $1.said, $1.near) }
+    }
+
+    /// The photos off every coast of the map, by how far, and those with a lake's name on its land: the map has no lakes, and its coast is
+    /// drawn simply, so a photo close to it may well lie on land.
+    private static func waters(_ facts: [AssetFacts], _ map: OfflineWorldMap) -> [OwnerReport.Water] {
+        var rows = steps.map { OwnerReport.Water(place: $0.words, photos: 0, withCountry: 0, withName: 0) }
+        rows.append(.init(place: lake, photos: 0, withCountry: 0, withName: 0))
+        var known: [GeoCoordinate: Int?] = [:]
+        for fact in facts {
+            guard let spot = fact.asset.usableLocation else { continue }
+            let cell = cell(spot), place = fact.gpsPlace, isLake = place?.inlandWater?.isEmpty == false
+            // Step by step from the coast: on land the first look is the last one.
+            let steps = Self.steps, step = known[cell] ?? steps.prefix { map.isOpenWater(cell, coastMeters: $0.metres) }.indices.last
+            known[cell] = .some(step)
+            guard let row = step ?? (isLake ? steps.count : nil) else { continue }
+            rows[row].photos += 1
+            if place?.isoCountryCode?.isEmpty == false { rows[row].withCountry += 1 }
+            if isLake || place?.ocean?.isEmpty == false { rows[row].withName += 1 }
+        }
+        return rows.filter { $0.photos > 0 }
+    }
+
+    static let lake = "a lake by its name"
+    static let steps: [(metres: Double, words: String)] = [
+        (0, "up to 1 km off the coast"), (1_000, "1 to 3 km off the coast"), (3_000, "3 to 10 km off the coast"), (10_000, "10 to 50 km off the coast"),
+        (50_000, "more than 50 km off the coast"),
+    ]
+
+    /// About eleven metres: many photos of one place are one look.
+    private static func cell(_ spot: GeoCoordinate) -> GeoCoordinate {
+        .init(latitude: (spot.latitude * 10_000).rounded() / 10_000, longitude: (spot.longitude * 10_000).rounded() / 10_000)
     }
 
     // MARK: What it says
@@ -130,12 +160,14 @@ struct OwnerCountries {
             + "\(country.inFlight) in flight"
     }
 
-    /// Two lines more for the diagnostic report in the file; the one every user can share has none of them.
+    /// Three lines more for the diagnostic report in the file; the one every user can share has none of them.
     var lines: [String] {
         let left = countries.filter { $0.why != Why.counted.rawValue }.map(Self.words)
         let near = borders.map { "\($0.said) near \($0.near) \($0.photos), map says \($0.near) \($0.mapSaysOther)" }
-        return ["countries not counted: " + (left.isEmpty ? "none" : left.joined(separator: "; ")),
-                "photos near a border: " + (near.isEmpty ? "none" : near.joined(separator: "; "))]
+        let water = waters.map { "\($0.place) \($0.photos), with a country \($0.withCountry), with a water's name \($0.withName)" }
+        return [("countries not counted", left), ("photos near a border", near), ("photos on the water", water)].map { title, found in
+            "\(title): " + (found.isEmpty ? "none" : found.joined(separator: "; "))
+        }
     }
 }
 #endif

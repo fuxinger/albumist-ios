@@ -65,7 +65,8 @@ struct OwnerCountriesTests {
         #expect(Why.allCases.filter(\.isMissing).count == 5)
         #expect(Self.why(Self.photos("NO", 1)) == ["NO": .few], "one photo is enough to be named")
         #expect(Self.look(Self.photos("PT", 8, trip: "a") + Self.photos("DE", 3)).checks.allSatisfy { $0.count == 0 && $0.how == nil })
-        #expect(Self.look([]).checks.map(\.count) == [0, 0] && Self.look([]).lines == ["countries not counted: none", "photos near a border: none"])
+        #expect(Self.look([]).checks.map(\.count) == [0, 0])
+        #expect(Self.look([]).lines == ["countries not counted: none", "photos near a border: none", "photos on the water: none"])
     }
 
     /// Near a border the map and the stored answer name different countries; both are told, and which other country is near.
@@ -83,6 +84,31 @@ struct OwnerCountriesTests {
         #expect(check.code == OwnerCountries.border && !check.isFault && check.count == 6 && check.how == ["said \(other), map \(first): 6"])
     }
 
+    /// On the sea and on lakes: how far off the coast, and whether a country and the water's name are stored; no place.
+    @Test func photosOnTheWaterAreCounted() throws {
+        let map = try WorldMapResource.load()
+        func water(_ latitude: Double, _ longitude: Double, _ place: PlaceComponents?) -> AssetFacts {
+            let spot = GeoCoordinate(latitude: latitude, longitude: longitude)
+            let photo = AssetSnapshot(id: AssetID("\(latitude) \(longitude)"), creationDate: Fixture.date("2025-05-01 12:00"), location: spot)
+            return AssetFacts(asset: photo, place: place, placeSource: place == nil ? .gpsUnresolved : .gpsReverseGeocoded)
+        }
+        // Three in the middle of the Atlantic, one on Lake Garda, one in Munich.
+        let facts = [water(45, -30, PlaceComponents(ocean: "Atlantik")), water(45, -31, nil), water(45, -32, PlaceComponents(isoCountryCode: "PT")),
+                     water(45.6, 10.65, PlaceComponents(isoCountryCode: "IT", inlandWater: "Gardasee")),
+                     water(48.137, 11.575, PlaceComponents(isoCountryCode: "DE"))]
+        let found = OwnerCountries(facts: facts, count: Self.count, counted: [], least: 5, map: map, flights: .init())
+        #expect(found.waters == [.init(place: "more than 50 km off the coast", photos: 3, withCountry: 1, withName: 1),
+                                 .init(place: OwnerCountries.lake, photos: 1, withCountry: 1, withName: 1)])
+        #expect(found.lines.last == "photos on the water: more than 50 km off the coast 3, with a country 1, with a water's name 1; "
+                + "a lake by its name 1, with a country 1, with a water's name 1")
+        // Straight west of a west coast: each step is found once.
+        let west = (0..<400).map { GeoCoordinate(latitude: 40.0, longitude: -8.5 - Double($0) * 0.005) }
+        let coast = try #require(west.first { map.isOpenWater($0, coastMeters: 0) })
+        let off = [0.004, 0.02, 0.06, 0.3, 1.2].map { water(coast.latitude, coast.longitude - $0, nil) }
+        #expect(OwnerCountries(facts: off, count: Self.count, counted: [], least: 5, map: map, flights: .init()).waters.map(\.place)
+                == OwnerCountries.steps.map(\.words))
+    }
+
     /// Through the whole pass: four photos of a country without a trip, and the report says so, with its code and nothing else.
     @Test func aWholePassNamesIt() async throws {
         var assets = OwnerCheckWorld.library()
@@ -96,7 +122,7 @@ struct OwnerCountriesTests {
         let report = try await world.work.run(surroundings, made: OwnerCheckWorld.made)
         let check = try #require(report.checks.first { $0.code == OwnerCountries.missing })
         #expect(check.count == 1 && check.how == ["NO: too few photos for a trip, 4 photos on 0 trips, 0 at an airport, 0 in flight"], "\(check)")
-        #expect(report.diagnosis.suffix(2).first?.hasPrefix("countries not counted: ") == true)
+        #expect(report.diagnosis.suffix(3).first?.hasPrefix("countries not counted: ") == true)
         #expect(report.countries.contains { $0.code == "IT" && $0.why == Why.counted.rawValue })
         #expect(report.checks.filter { $0.isFault && ($0.count ?? 0) > 0 }.map(\.code) == [OwnerCountries.missing])
         #expect(try OwnerReport.decoded(report.encoded()).countries == report.countries)

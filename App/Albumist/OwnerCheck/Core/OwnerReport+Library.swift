@@ -69,7 +69,7 @@ extension OwnerReport {
     init(_ library: OwnerLibrary, numbers: OwnerNumbers, checks: [CheckResult], countries: OwnerCountries, diagnosis: [String], app: App, made: Date) {
         self.init(made: made, app: app, library: Library(library, numbers), decisions: Decisions(library, numbers),
                   shown: Shown(library, numbers), checks: checks + countries.checks, countries: countries.countries, borders: countries.borders,
-                  diagnosis: diagnosis + countries.lines)
+                  waters: countries.waters, diagnosis: diagnosis + countries.lines)
     }
 }
 

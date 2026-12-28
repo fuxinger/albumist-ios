@@ -26,20 +26,29 @@ extension SelfCheckDetection {
     ///
     /// The questions are those of `TripDetector.analyse`: at home, within a day trip, far away; for two photos away from home one
     /// after the other, whether home is on the way (`wentHomeUnseen`) and whether a time away is split between them
-    /// (`HomeReference.movedOn`). After „Kein Zuhause“ the place lived at asks them too, and no photo is said to be at home.
+    /// (`HomeReference.movedOn`). A photo between two trips may be at home on one side only, though it is on neither trip: then
+    /// the next photo away from home goes on from another one there (1 of the 494 real timelines, 28.12.2026). After „Kein
+    /// Zuhause“ the place lived at asks them too, and no photo is said to be at home.
     func photosWithAnotherHome(after change: Change) -> Set<AssetID> {
         let other = changed(by: change), shift: TimeInterval = if case .hoursLater(let hours) = change { TimeInterval(hours) * 3_600 } else { 0 }
         let photos = located, before = homes(photos), after = other.homes(other.located)
         let limits = [configuration.homeRadiusMeters, TripDetector.dayTripReachMeters, configuration.farAwayMeters]
         let detour = 2 * configuration.homeRadiusMeters
-        var found = Set<AssetID>(), lastAway: AssetSnapshot?
+        var found = Set<AssetID>(), lastAway: (before: AssetSnapshot?, after: AssetSnapshot?)
         for photo in photos {
             let date = photo.creationDate!, place = photo.usableLocation!
             let old = before.distanceToHome(place, at: date), new = after.distanceToHome(place, at: date + shift)
             if limits.contains(where: { (old > $0) != (new > $0) }) { found.insert(photo.id) }
             guard old > configuration.homeRadiusMeters || new > configuration.homeRadiusMeters else { continue }
-            defer { lastAway = photo }
-            guard let from = lastAway?.creationDate, let start = lastAway?.usableLocation else { continue }
+            defer {
+                if old > configuration.homeRadiusMeters { lastAway.before = photo }
+                if new > configuration.homeRadiusMeters { lastAway.after = photo }
+            }
+            guard lastAway.before?.id == lastAway.after?.id else {
+                found.insert(photo.id)
+                continue
+            }
+            guard let from = lastAway.before?.creationDate, let start = lastAway.before?.usableLocation else { continue }
             let direct = GeoMath.distance(start, place) + detour
             let isOnTheWay = before.wayViaHome(start, place, at: date) <= direct, isSplit = before.movedOn.contains { $0 > from && $0 <= date }
             if isOnTheWay != (after.wayViaHome(start, place, at: date + shift) <= direct)

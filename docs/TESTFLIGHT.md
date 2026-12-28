@@ -630,11 +630,12 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   alle Messungen der Wanduhr unter Last (2 Zeitgrenzen, 1 Mess-Test). Er läuft in jedem CI-Lauf auf Linux (auf einem
   Pull Request melden seine Zeitgrenzen nur; auf `main` nach dem Merge und im TestFlight-Lauf sind sie hart, seine
   Speichergrenzen immer) und jede Nacht auf Linux und dem Mac (`nightly.yml`; kein Tor fragt den Nachtlauf ab). Nachts
-  laufen seine Tests einzeln nacheinander, und auf dem Mac haben die zwei Wanduhr-Grenzen, die auf Linux-Tempo eingestellt
-  sind (längster Stillstand beim Aufholen, frühe Vorschläge), denselben Spielraum wie dort (`LoadTests.machinePace` 1,5:
-  GitHubs Macs brauchen rund 1,5-mal so lange; BEFUNDE Z287). Auf Linux misst der Test seit 28.12.2026 erst das Tempo des Rechners
+  laufen seine Tests einzeln nacheinander, und auf dem Mac haben die fünf Wanduhr-Grenzen, die auf Linux-Tempo eingestellt
+  sind (längster Stillstand beim Aufholen, frühe Vorschläge, `FactsByID` und zwei der Zählung), denselben Spielraum wie dort (`LoadTests.machinePace` 1,5:
+  GitHubs Macs brauchen rund 1,5-mal so lange; BEFUNDE Z287). Auf Linux misst der Test seit 28.12.2026 einmal das Tempo des Rechners
   an einer festen Rechenaufgabe ohne App-Code (`MachineSpeed`, Zeile `LOAD_MACHINE` im Log): Auch dort ist etwa jeder zweite anderthalbmal
-  so langsam, und am 28.12. stoppte das einen Build (Z739). Vor TestFlight prüft ihn also nur Linux. Seine Zeitgrenzen sind vor dem Merge nirgends mehr hart (Ausnahme von der Regel
+  so langsam (dort gemessen: 51 ms gegen 34), und am 28.12. stoppte das einen Build (Z739). Die 34 ms gelten für dieses Swift im Debug-Bau
+  und werden mit einer neuen Swift-Version neu gemessen. Vor TestFlight prüft ihn also nur Linux. Seine Zeitgrenzen sind vor dem Merge nirgends mehr hart (Ausnahme von der Regel
   26.11., E30-27): Eine Überschreitung zeigt sich erst als Rot auf `main`.
 - **Release-Bau vor dem Merge** (Z185, 13.12.2026): Derselbe Job baut die App und ihre UI-Tests zuletzt noch einmal so,
   wie der Release-Kurztest des TestFlight-Laufs sie baut (Schritt „Build for testing (Release, as in TestFlight)“:

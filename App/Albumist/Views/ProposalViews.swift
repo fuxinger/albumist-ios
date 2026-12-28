@@ -1132,21 +1132,18 @@ struct ProposalDetailView: View {
         let apart = NameSaysWhen.apart(title)
         return VStack(spacing: 0) {
             Text(verbatim: apart?.name ?? title)
-                #if ALBUMIST_OWNER
-                .customAttribute(OwnerBarTitle())
-                #endif
                 .font(.headline)
                 .lineLimit(1)
             if let apart {
                 Text(verbatim: apart.time)
-                    #if ALBUMIST_OWNER
-                    .customAttribute(OwnerBarTitle())
-                    #endif
                     .font(.caption)
                     .foregroundStyle(.noteText)
                     .lineLimit(1)
             }
         }
+        #if ALBUMIST_OWNER
+        .textRenderer(OwnerBarTitle())
+        #endif
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: title))

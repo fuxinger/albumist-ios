@@ -25,7 +25,6 @@ struct OwnerQuestionsSection: View {
             } footer: {
                 Text(verbatim: "Das kann kein Test wissen. Nach der letzten Antwort prüft Albumist kurz, und deine Antworten gehen mit.")
             }
-            .accessibilityIdentifier("ownerCheck.questions")
         }
     }
 }

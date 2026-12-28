@@ -2,7 +2,9 @@
 import Foundation
 import SwiftUI
 import Testing
+import UIKit
 import AlbumistCore
+import AlbumistStore
 import AlbumistTestSupport
 @testable import Albumist
 
@@ -29,6 +31,8 @@ extension OwnerCheckTests {
         let name = "OwnerCheckPictures-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let films = OwnerFilms(defaults: defaults), screens = OwnerScreens(defaults: defaults)
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
         for name in ["first", "running", "done", "sent", "waiting", "asks"] {
             let state = name == "running" ? OwnerCheckStore.State.running(.detection, 0.42) : .resting
             var summary = ["done", "sent", "waiting", "asks"].contains(name) ? last : nil
@@ -36,23 +40,48 @@ extension OwnerCheckTests {
             var sending = OwnerSending(hasBegun: true, checked: last.version, sent: .init(date: last.made, version: last.version, bytes: last.bytes))
             if name == "waiting" { sending.failure = .offline }
             let expected = Self.expected(name)
-            if name == "asks" {
-                let left = OwnerAlbumTrial.Outcome(made: last.made, build: AppInfo.version, end: .stopped, albums: 3, photos: 40, isLeft: true)
-                defaults.set(try JSONEncoder().encode(left), forKey: "ownerCheck.albums")
-            }
-            let folder = FileManager.default.temporaryDirectory.appendingPathComponent("owner-check-pictures")
+            if name == "asks" { try await Self.leavesAlbums(folder, defaults, made: last.made) }
             let store = OwnerCheckStore(folder: folder, defaults: defaults, inbox: ["sent", "waiting"].contains(name) ? inbox : nil)
             store.showForTesting(state, last: summary, hasReport: ["done", "waiting"].contains(name), sending: sending)
-            let page = OwnerCheckView(store: store, films: films, screens: screens, albums: OwnerAlbums(defaults: defaults))
-            // As tall as it takes to the button for the report: a list only makes the rows on the screen.
-            let height: CGFloat = variant.largest ? 5_200 : 2_400
-            let shown = try await ScreenRendering.render(NavigationRoot { page }, variant, height: height,
-                                                         model: ScreenFixture.model(), expecting: expected)
+            let page = OwnerCheckView(store: store, films: films, screens: screens, albums: OwnerAlbums(defaults: defaults, folder: folder))
+            // Tall, for the picture; with the largest letters the list goes on below it.
+            let height: CGFloat = variant.largest ? 5_200 : 2_400, model = ScreenFixture.model()
+            ScreenImageTests.StartState.playAll(model)
+            let shown = try await ScreenRendering.render(NavigationRoot { page }, variant, height: height, model: model, expecting: expected)
             defer { shown.close() }
             ScreenRendering.emit("screen-ownercheck-\(name)-\(variant.name)", shown)
-            let elements = shown.elements()
-            for id in expected { #expect(elements.contains { $0.identifier == id }, "\(name): \(id) was not read back") }
+            let found = await Self.identifiers(shown)
+            for id in expected { #expect(found.contains(id), "\(name): \(id) was not read back, but \(found.filter { $0.hasPrefix("ownerCheck") }.sorted())") }
         }
+    }
+
+    /// A trial with real albums that was cut off before its first step ended: the page asks its journal again, and it still counts as left.
+    private static func leavesAlbums(_ folder: URL, _ defaults: UserDefaults, made: Date) async throws {
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let trips = OwnerAlbumTrial.chosen(ScreenFixture.model().openProposals).map {
+            ConfirmedProposal(proposal: $0, decision: .createNew(title: OwnerAlbumTrial.folder, folderPath: []))
+        }
+        let empty = try await InMemoryPhotoLibrary(assets: Set<AssetID>()).currentInventory()
+        var plan = OrganizationPlanner(rootFolderTitle: OwnerAlbumTrial.folder).makePlan(from: trips, inventory: empty, now: made)
+        plan.status = .confirmed
+        try await AlbumistStore(url: folder.appendingPathComponent("journal.sqlite")).save(plan)
+        let left = OwnerAlbumTrial.Outcome(made: made, build: AppInfo.version, end: .stopped, albums: 3, photos: 40, isLeft: true)
+        defaults.set(try JSONEncoder().encode(left), forKey: "ownerCheck.albums")
+    }
+
+    /// Those of the whole page: a list makes only the rows that are on the screen.
+    private static func identifiers(_ shown: RenderedScreen) async -> Set<String> {
+        var found = Set(shown.elements().map(\.identifier))
+        guard let list = ScreenTree.views(in: shown.window, of: UIScrollView.self).max(by: { $0.contentSize.height < $1.contentSize.height })
+        else { return found }
+        while list.contentOffset.y + list.bounds.height < list.contentSize.height + list.adjustedContentInset.bottom - 1 {
+            let end = list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height
+            list.setContentOffset(CGPoint(x: list.contentOffset.x, y: min(list.contentOffset.y + list.bounds.height * 0.8, end)), animated: false)
+            shown.window.layoutIfNeeded()
+            try? await Task.sleep(for: .milliseconds(300))
+            found.formUnion(shown.elements().map(\.identifier))
+        }
+        return found
     }
 
     /// What each state of the page has to have.

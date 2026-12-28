@@ -33,7 +33,7 @@ struct OwnerCheckSourceTests {
                 #expect(isInside || !words.contains { line.contains($0) }, "\(file):\(index + 1)")
             }
         }
-        #expect(Set(named) == ["SettingsView.swift: OwnerCheckSection()", "ProposalViews.swift: .customAttribute(OwnerBarTitle())",
+        #expect(Set(named) == ["SettingsView.swift: OwnerCheckSection()", "ProposalViews.swift: .textRenderer(OwnerBarTitle())",
                                "AppModel.swift: if succeeded, next == .nothing, !refinementHeldByPause { await OwnerCheckStore.shared.night(self) }",
                                "AppModel.swift: func changingPhotos(_ work: () async -> Void) async {",
                                "AppModel.swift: guard await changesHaveFullAccess(), claimExecution() else { return }",

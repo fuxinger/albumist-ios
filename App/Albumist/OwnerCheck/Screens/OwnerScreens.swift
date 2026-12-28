@@ -73,9 +73,12 @@ final class OwnerScreens {
         screen.isOn = true
         run = Task {
             let seen = OwnerPages.Seen()
+            OwnerMemoryWatch.shared.enters("pages")
+            defer { OwnerMemoryWatch.shared.ends() }
             for stop in stops where !Task.isCancelled {
                 place.number += 1
                 await opens(stop, in: window, page: page)
+                _ = OwnerMemoryWatch.shared.isShort()
                 seen.forget()
             }
             window.close()

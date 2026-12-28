@@ -35,6 +35,7 @@ CROSS, RING = 13 * 3 + 2 * 5 * 3, 4 * 16
 REACH = 19
 LONGEST = 660
 RECORDING = "aufnahme.mov"
+WRITTEN = "geschrieben"
 KINDS = ("still", "weit", "fehler", "lauf")
 # The film clock's squares in points (FilmProofSlate.swift): the first one's left edge, their side, the number's bits.
 LEFT, SIDE, BITS = 30, 6, 18
@@ -250,6 +251,9 @@ class Recording:
                 self.child.wait()
         self.size = os.path.getsize(self.path) if os.path.exists(self.path) else 0
         print(f"OWN_WORLD_PROOF recording bytes={self.size}", flush=True)
+        # The probe waits for it before it wants its page ended: while the Mac writes, it may hear nothing for minutes (run 52369436314).
+        with open(os.path.join(os.path.dirname(self.path), WRITTEN), "w", encoding="utf-8"):
+            pass
 
 
 def run(simulator, bundle, folder):
@@ -275,10 +279,13 @@ def run(simulator, bundle, folder):
             ended = ended or line.startswith("FILM_BOX end failures=0")
             if line == "WELT_RECORDED" and stopping.ident is None:
                 stopping.start()
-            elif line == "WELT_KILL":
-                # The simulator's processes are the Mac's: the page's own, nothing else runs one here.
-                killed = subprocess.run(["pkill", "-f", "com.apple.WebKit.WebContent"], check=False).returncode
-                print(f"OWN_WORLD_PROOF ended the page's process: {'yes' if killed == 0 else 'there was none'}", flush=True)
+            elif re.fullmatch(r"WELT_KILL \d+", line):
+                # The simulator's processes are the Mac's. By its number, never by its name: `pkill -f` took up to 176 s (run 52378722544).
+                try:
+                    os.kill(int(line.split()[1]), signal.SIGKILL)
+                    print("OWN_WORLD_PROOF ended the page's process: yes", flush=True)
+                except OSError as error:
+                    print(f"OWN_WORLD_PROOF ended the page's process: no, {error}", flush=True)
             elif line.startswith("FILM_WELT Apple's map"):
                 clean = False
     finally:

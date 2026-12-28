@@ -4301,6 +4301,9 @@ final class AppModel {
         lines.append("passport asks about \(asked.count) countries: few photos \(number(.few)), change of planes \(number(.planes)), only from the "
                      + "water \(number(.water)); yes \(settings.countedTransfers.count), no \(settings.declinedCountries.count)")
         lines.append(await albumMemoryLine())
+        #if ALBUMIST_OWNER
+        lines += OwnerMemoryWatch.shared.lines
+        #endif
         return lines.joined(separator: "\n")
     }
 

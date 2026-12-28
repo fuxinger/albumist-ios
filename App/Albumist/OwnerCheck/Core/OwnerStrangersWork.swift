@@ -16,6 +16,8 @@ struct OwnerStrangersWork: Sendable {
     var tooHot: @Sendable () -> Bool = { false }
     /// Returns when the next library may begin (`OwnerStrangersWait`).
     var isReady: @Sendable () async throws -> Void = {}
+    /// Told the number of each library as it begins, from 1: never its name.
+    var begins: @Sendable (Int) -> Void = { _ in }
 
     struct Unfinished: Error {}
 
@@ -27,6 +29,7 @@ struct OwnerStrangersWork: Sendable {
         for (index, library) in strangers.libraries.enumerated() {
             try await isReady()
             try Task.checkCancellation()
+            begins(index + 1)
             do { libraries.append(try await worked(library) { progress((Double(index) + $0) / count) }) } catch {
                 // Stopped in the middle, each part of it ends in its own way.
                 try Task.checkCancellation()

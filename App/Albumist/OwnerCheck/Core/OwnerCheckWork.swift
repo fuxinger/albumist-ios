@@ -40,6 +40,8 @@ struct OwnerCheckWork: Sendable {
         /// What the last trial with real albums found; nil: this build made none.
         var albums: OwnerAlbumTrial.Outcome?
         var answers = OwnerAnswers()
+        /// What each step did with the memory, asked at the end (`OwnerMemoryLog`); nil: the report says nothing of it.
+        var memory: (@Sendable () -> [String])?
     }
 
     /// Which edits are tried and how long.
@@ -85,7 +87,7 @@ struct OwnerCheckWork: Sendable {
 
     var pipeline: AnalysisPipeline
     var store: AlbumistStore
-    /// The iPhone got hot: the detections stop, and the report says so.
+    /// The iPhone got hot, or iOS has little memory left for the app: what can stop does, and the report says so.
     var tooHot: @Sendable () -> Bool = { false }
 
     /// `progress`: the stage and how much of it is done, 0 to 1.
@@ -145,10 +147,13 @@ struct OwnerCheckWork: Sendable {
     }
 
     private static func diagnosis(_ surroundings: Surroundings, _ facts: [AssetFacts], _ trips: [Trip]) async throws -> [String] {
-        guard let added = surroundings.added else { return surroundings.diagnosis }
-        do { return surroundings.diagnosis + OwnerArrivals(facts, trips: trips, added: try await added(facts.map(\.id))).lines } catch {
+        // Those of the pass until now, in place of those from its beginning.
+        let diagnosis = surroundings.memory.map { lines in surroundings.diagnosis.filter { !$0.hasPrefix(OwnerMemoryLog.mark) } + lines() }
+            ?? surroundings.diagnosis
+        guard let added = surroundings.added else { return diagnosis }
+        do { return diagnosis + OwnerArrivals(facts, trips: trips, added: try await added(facts.map(\.id))).lines } catch {
             try Task.checkCancellation()
-            return surroundings.diagnosis + ["photos added later than taken: Photos did not say"]
+            return diagnosis + ["photos added later than taken: Photos did not say"]
         }
     }
 

@@ -157,6 +157,7 @@ enum OwnerStrangersText {
         case .selfTest: "Wartet, bis der große Selbsttest fertig ist."
         case .lowPowerMode: "Wartet: Der Stromsparmodus ist an."
         case .warmth: "Wartet, bis dein iPhone abkühlt."
+        case .memory: OwnerCheckText.newStart + " Dann geht es hier weiter."
         case .power: "Wartet auf das Ladegerät."
         case .battery: "Wartet: Der Akku ist zu leer."
         case .wifi: "Wartet auf WLAN."

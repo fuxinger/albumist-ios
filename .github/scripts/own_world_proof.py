@@ -35,6 +35,7 @@ CROSS, RING = 13 * 3 + 2 * 5 * 3, 4 * 16
 REACH = 19
 LONGEST = 660
 RECORDING = "aufnahme.mov"
+WRITTEN = "geschrieben"
 KINDS = ("still", "weit", "fehler", "lauf")
 # The film clock's squares in points (FilmProofSlate.swift): the first one's left edge, their side, the number's bits.
 LEFT, SIDE, BITS = 30, 6, 18
@@ -250,6 +251,9 @@ class Recording:
                 self.child.wait()
         self.size = os.path.getsize(self.path) if os.path.exists(self.path) else 0
         print(f"OWN_WORLD_PROOF recording bytes={self.size}", flush=True)
+        # The probe waits for it before it wants its page ended: while the Mac writes, it may hear nothing for minutes (run 52369436314).
+        with open(os.path.join(os.path.dirname(self.path), WRITTEN), "w", encoding="utf-8"):
+            pass
 
 
 def run(simulator, bundle, folder):

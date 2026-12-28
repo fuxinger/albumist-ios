@@ -93,7 +93,7 @@ enum BackgroundRunLog {
         return "heat \(thermal), low power \(info.isLowPowerModeEnabled), battery \(battery)\(charging ? " charging" : ""), app \(app)"
     }
 
-    /// Two lines for the diagnostic report.
+    /// Lines for the diagnostic report.
     static var summary: [String] {
         let iso = ISO8601DateFormatter()
         let e = entry
@@ -108,6 +108,7 @@ enum BackgroundRunLog {
             "last analysis run \(e.lastRunEnd ?? "-")",
             "last run start \(e.lastRunStart ?? "-")",
             "memory warnings this launch \(MemoryPressure.shared.warnings), last \(e.lastMemoryWarning ?? "-")",
+            "addresses now: \(AddressSpace.now()?.line ?? "?")",
             "device now \(deviceState()), hottest during the last run \(HeatLog.hottest)",
         ]
     }

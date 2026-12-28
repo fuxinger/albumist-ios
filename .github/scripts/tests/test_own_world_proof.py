@@ -204,6 +204,7 @@ class OwnWorldProofTests(unittest.TestCase):
                     mock.patch.object(proof, "Recording", lambda *a: made(*a, patience=patience)):
                 right = proof.run("SIM", "app", os.path.join(folder, "welt"))
             killed = os.path.exists(os.path.join(folder, "killed.txt"))
+            self.written = os.path.exists(os.path.join(folder, "welt", proof.WRITTEN))
             return right, out.getvalue(), os.path.exists(os.path.join(folder, "welt", proof.RECORDING)), killed
 
     def test_the_mac_records_what_the_probe_plays(self):
@@ -211,6 +212,7 @@ class OwnWorldProofTests(unittest.TestCase):
         right, said, kept, killed = self.played(good)
         self.assertTrue(right and kept and killed, said)
         self.assertIn("recording bytes=5", said)
+        self.assertTrue(self.written, "the probe is not told that the recording is written")
         # A recording that takes long to close holds nothing up: the probe wants its page ended soon after.
         slow = "echo 'Recording started'; trap 'sleep 2; echo film > \"$file\"; exit 0' INT; while :; do sleep 0.05; done"
         right, said, kept, _ = self.played(good, slow)
@@ -243,6 +245,11 @@ class OwnWorldProofTests(unittest.TestCase):
         # Nothing with Apple's map behind it is recorded.
         order = [probe.index(f'await part("{name}') for name in ("whole film", "wide", "the page ended", "no page")]
         self.assertTrue(order[1] < probe.index('print("WELT_RECORDED")') < order[2])
+        # While the Mac wrote the recording it heard nothing for 150 s: the film that wants its page ended waits for it (run 52369436314).
+        self.assertTrue(order[1] < probe.index(f'appendingPathComponent("{proof.WRITTEN}")') < order[2])
+        # What the pages leave behind of the app's addresses is read before the first and after each.
+        reads = [probe.index(f'await addresses("{when}"') for when in ("before the first page", *(f"after page {n}" for n in range(1, 5)))]
+        self.assertTrue(reads[0] < order[0] < reads[1] < order[1] < reads[2] < order[2] < reads[3] < order[3] < reads[4] < probe.index(" nothingGrows()\n"))
         # Both cost run 52302971757 its measuring: the first page took longer than the title card stays on an iPhone, and the film's own markers
         # lay over the crosses of their stops (`placeMarks` shows them again as soon as they are hidden, so they are seen through instead).
         self.assertIn("FilmPlayer.longestLoad = patience", probe)

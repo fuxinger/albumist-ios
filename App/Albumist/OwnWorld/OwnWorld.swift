@@ -62,11 +62,20 @@ final class OwnWorld: NSObject {
     /// It says so once a second; after so many without a word it draws no more.
     static let silence = 5.0
 
-    init(_ asked: Asked, flight: TripFlight, fans: Set<Int>, size: CGSize) {
+    /// How many pages this launch of the app has opened so far. After the first the app has gigabytes of addresses less until it is started
+    /// again (`OwnWorldMeasurement.Addresses`): whatever needs much room asks here first.
+    private(set) static var opened = 0
+
+    /// The room for the next page, asked before it is made.
+    static func addresses() -> OwnWorldMeasurement.Addresses { .init(opened: opened + 1, before: AddressSpace.now()) }
+
+    init(_ asked: Asked, flight: TripFlight, fans: Set<Int>, size: CGSize, addresses: OwnWorldMeasurement.Addresses) {
         (self.asked, self.flight) = (asked, flight)
         track = OwnWorldTrack(flight, fans: fans)
         measurement = OwnWorldMeasurement(look: asked.look)
         measurement.number = asked.number
+        measurement.addresses = addresses
+        Self.opened = addresses.opened
         let ear = OwnWorldEar(), librarian = OwnWorldLibrarian(files: asked.files), configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.setURLSchemeHandler(librarian, forURLScheme: OwnWorldFiles.scheme)
@@ -251,7 +260,10 @@ final class OwnWorld: NSObject {
 
     /// Closed with the film: the page and its memory go, and the report gets its lines.
     func close(at time: Double) {
-        if stage == .shows { weigh() }
+        if stage == .shows {
+            weigh()
+            measurement.addresses?.film = AddressSpace.now()
+        }
         letGo()
         let measured = measurement
         WorldMapDiagnostics.store(ownWorld: measured)
@@ -260,6 +272,7 @@ final class OwnWorld: NSObject {
             try? await Task.sleep(for: .seconds(3))
             var measured = measured
             measured.memory.after = FilmMemory.megabytes()
+            measured.addresses?.after = AddressSpace.now()
             WorldMapDiagnostics.store(ownWorld: measured)
         }
     }

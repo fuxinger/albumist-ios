@@ -13,14 +13,15 @@ extension FilmPlayer {
     /// The sample film asks for our own landscape: it loads under the title, beside Apple's map, which stays there for every trouble.
     func goOnOwnWorld(_ request: FilmRequest, fanCounts: [Int]) {
         guard let asked = request.ownWorld else { return }
-        guard flight.edition == .journey, !flight.calm else {
+        let addresses = OwnWorld.addresses(), calm = flight.edition != .journey || flight.calm
+        guard !calm, addresses.hasRoom else {
             var measured = OwnWorldMeasurement(look: asked.look)
-            (measured.number, measured.problem) = (asked.number, .reduceMotion)
+            (measured.number, measured.problem, measured.addresses) = (asked.number, calm ? .reduceMotion : .room, addresses)
             return WorldMapDiagnostics.store(ownWorld: measured)
         }
         // A stop without a photo shows its map like one with a fan (`decideFan`).
         let fans = Set(fanCounts.indices.filter { fanCounts[$0] == 0 || flight.fans($0, photos: fanCounts[$0]) })
-        let own = OwnWorld(asked, flight: flight, fans: fans, size: map.view.bounds.size)
+        let own = OwnWorld(asked, flight: flight, fans: fans, size: map.view.bounds.size, addresses: addresses)
         #if DEBUG
         own.log = log
         if asked.isWatched { Self.watched = self }

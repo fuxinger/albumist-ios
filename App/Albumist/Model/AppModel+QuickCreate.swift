@@ -236,14 +236,18 @@ extension AppModel {
 
     /// How the removal behind one album's undo ended (`undoAlbum`), and what is said about it. Done
     /// once nothing of Albumist's is left in the album: every step was done, or the album stays only
-    /// for photos the user put there meanwhile (Z204). Otherwise it does not count as taken back
+    /// for photos the user put there meanwhile (Z204), or its folder stays. Otherwise it does not count as taken back
     /// ("Nicht erlauben" in the iOS question).
     func albumUndoEnd(_ ended: ExecutionState, of removal: ChangePlan, album: ManagedAlbumState) -> AlbumUndoEnd {
         guard ended.planID == removal.id, let finished = ended.finished, finished.id == removal.id else {
             return albumUndoRefused(ended.planID == removal.id ? ended.failure : nil)
         }
         let receipt = PlanReceipt(plan: finished, inventory: inventory)
-        let isDone = finished.status == .completed && receipt.isSettled
+        // Its folder may stay without it, as something of the user's came into it meanwhile (Z644).
+        let isGone = finished.steps.contains { step in
+            if case .deleteCollection(album.albumID, _) = step.operation, case .succeeded = step.state { true } else { false }
+        }
+        let isDone = isGone || finished.status == .completed && receipt.isSettled
         if isDone && receipt.isComplete {
             #if canImport(UIKit)
             UIAccessibility.post(notification: .announcement, argument: String(localized: "„\(album.lastKnownTitle)“ rückgängig gemacht"))

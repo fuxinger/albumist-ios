@@ -234,9 +234,10 @@ final class FrameUITests: XCTestCase {
             let stays = UITestWait.never("the banner goes after a tap on its own text", for: 2) { !banner.exists }
             XCTAssertTrue(stays, "A tap on the banner's text took the banner away")
         }
-        guard undoTheMadeAlbum(made, banner: banner),
-              makeOnTheStartPage(banner: banner) || makeAgain(made, banner: banner) else { return }
-        checkTheMadePage(banner: banner)
+        guard undoTheMadeAlbum(made, banner: banner) else { return }
+        let trip = makeOnTheStartPage(banner: banner)
+        guard trip != nil || makeAgain(made, banner: banner) else { return }
+        checkTheMadePage(of: trip, banner: banner)
         let back = UITestScreens.Albums.takeBackNewestPlans(app, limit: 1, "test3")
         XCTAssertEqual(back, 1, "The history did not take back the album made a second time")
     }

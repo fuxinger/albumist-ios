@@ -302,11 +302,14 @@ extension WorldMapSheet {
         switch film.kind {
         case .film:
             playButton(trip, locked: purchases.filmBadge(data.freeFilm(trip)).isLocked)
-        case .photoStory:
-            mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
-                openStory(trip, places: Array(trip.geometry.places.indices))
-            }
+        case .photoStory: storyButton(trip, places: Array(trip.geometry.places.indices))
+        case .nothing: EmptyView()
         }
+    }
+
+    /// Not where all is screenshots, documents or signs: the grid below shows them, nothing plays (Z721).
+    private func storyButton(_ trip: MapTrip, places: [Int]) -> some View {
+        mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") { openStory(trip, places: places) }
     }
 
     @ViewBuilder private func tripList(_ trip: MapTrip) -> some View {
@@ -320,8 +323,8 @@ extension WorldMapSheet {
                 }
             }
             .padding(.vertical, Theme.Spacing.xs)
-        case .photoStory:
-            whyAStory(trip)
+        case .photoStory: whyAStory(trip)
+        case .nothing: EmptyView()
         }
         grid(photos.preview, all: photos.all)
     }
@@ -350,9 +353,7 @@ extension WorldMapSheet {
         let subtitle = trip.geometry.nameSaysWhen(name) ? photoCount
             : WorldMapText.rowDetail(title: name, when: WorldMapText.when(trip.geometry), photos: photoCount)
         header(name, subtitle, closable: true)
-        mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
-            openStory(trip, places: [index])
-        }
+        if !photos.story(ofPlaces: [index]).isEmpty { storyButton(trip, places: [index]) }
     }
 
     /// Opens the story once it is known what it leaves out (`WorldMapData.story`, a second at most), unless the user went on meanwhile.

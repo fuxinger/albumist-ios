@@ -80,7 +80,7 @@ Albumist ändert nichts ohne Zustimmung. Vor dem Anlegen zeigt die App jedes Alb
 
 „[ZITAT: ein bis zwei Sätze von Fuchs, warum es Albumist gibt]“, sagt [DEIN NAME].
 
-Neben Reisen legt Albumist auf Wunsch auch Alben an: für Länder und Städte, für Orte, an denen man oft ist, für Screenshots wie Bestellungen, Tickets und Rezepte, für Dokumente wie Rechnungen und Kassenbons sowie für Themen, Monate und Jahre. Die Suche findet Fotos über Stichwörter wie „Hunde Italien 2023“; auf iPhone-Modellen mit Apple Intelligence versteht sie auch Beschreibungen in eigenen Worten wie „Grillen bei Oma letzten Sommer“.
+Neben Reisen legt Albumist auf Wunsch auch Alben an: für Länder und Städte, für Orte, an denen man oft ist, für Screenshots wie Bestellungen, Tickets und Rezepte, für Dokumente wie Rechnungen und Kassenbons sowie für Themen, Monate und Jahre. Die Suche findet Fotos über Stichwörter wie „Hunde Italien 2023“; auf iPhone-Modellen mit Apple Intelligence versteht sie auch Beschreibungen in eigenen Worten wie „Strand in Italien letzten Sommer“.
 
 Ein Höhepunkt ist „Deine Welt“: eine Karte mit allen Orten, an denen man fotografiert hat, mit Ländern, Reisen und Orten als Stecknadeln zum Antippen. „Reise abspielen“ macht aus einer Reise einen ruhigen Film: Er fliegt auf der Karte von Ort zu Ort und zeigt die Fotos dazu.
 
@@ -125,7 +125,7 @@ Albumist doesn’t change anything without the user’s approval. Before anythin
 
 “[QUOTE: English version of Fuchs’ own quote],” says [YOUR NAME].
 
-Beyond trips, Albumist can create albums for countries and cities, places people visit often, screenshots (orders, tickets, recipes), documents such as invoices and receipts, topics, and months and years. Search finds photos by keywords like “dogs Italy 2023”; on iPhone models with Apple Intelligence, it also understands natural-language searches like “barbecue at Grandma’s last summer.”
+Beyond trips, Albumist can create albums for countries and cities, places people visit often, screenshots (orders, tickets, recipes), documents such as invoices and receipts, topics, and months and years. Search finds photos by keywords like “dogs Italy 2023”; on iPhone models with Apple Intelligence, it also understands natural-language searches like “the beach in Italy last summer.”
 
 One highlight is “Your World,” a map of every place where the user has taken photos, with countries, trips, and places as pins to tap. “Play Trip” turns a trip into a calm movie that flies across the map from place to place and shows the photos along the way.
 

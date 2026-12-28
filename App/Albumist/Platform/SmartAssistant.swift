@@ -51,8 +51,8 @@ enum SmartAssistant {
         return false
     }
 
-    /// Turns a sentence like "Fotos vom Grillen bei Oma letzten Sommer" into the keywords
-    /// Albumist's search understands ("Grillen Sommer 2025"). Returns nil when unavailable.
+    /// Turns a sentence like "Fotos vom Strand in Italien letzten Sommer" into the keywords
+    /// Albumist's search understands ("Italien 2025 Strand"). Returns nil when unavailable.
     static func searchKeywords(for sentence: String, now: Date = Date()) async -> String? {
         #if canImport(FoundationModels)
         guard await isAvailable else { return nil }

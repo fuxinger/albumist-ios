@@ -56,9 +56,13 @@ struct OwnerCheckCampaignTests {
         var user = start, chance = RandomLibraryTests.Seeded(state: UInt64(truncatingIfNeeded: seed) &* 0x9E37_79B9_7F4A_7C15 ^ 0xA228)
         for name in ["owner", "owner after decisions"] {
             if name != "owner" {
+                var done: [String] = []
                 for _ in 0..<4 {
-                    if let act = RandomLibraryTests.Seeded.one(of: SelfCheckDecisionTests.acts, &chance) { _ = try await user.decide(act, &chance) }
+                    guard let act = RandomLibraryTests.Seeded.one(of: SelfCheckDecisionTests.acts, &chance) else { continue }
+                    if let did = try await user.decide(act, &chance) { done.append(did) }
                 }
+                // Names titles: only for made-up libraries, never on real timelines (`WorldExportTests`).
+                if SelfCheckCampaignTests.environment["ALBUMIST_SELFCHECK_SEEDS"] != nil { print("A228 decisions \(seed): \(done)") }
             }
             let finished = try await user.analysis.pipeline.run().isComplete
             let checks = finished ? try await pass(on: user, seed: seed) : nil
@@ -106,6 +110,14 @@ struct OwnerCheckCampaignTests {
             if let why = check.why, skipped[kind].map({ $0 == SelfCheckKind.Skip.notWithThisLibrary.rawValue }) ?? true { skipped[kind] = why }
         }
         return (counts, skipped)
+    }
+
+    /// The faults by their whole code: how many, what was tried, and the lines the report has about them. Numbers and fixed words only.
+    static func faultsByCode(_ checks: [OwnerReport.CheckResult]) -> [String: [String]] {
+        let faults = checks.filter { $0.isFault && $0.count ?? 0 > 0 && ($0.code != OwnerCountries.missing || !unexplained($0).isEmpty) }
+        return Dictionary(faults.map { check in
+            (check.code, [[check.count.map(String.init), check.tried].compactMap { $0 }.joined(separator: ", ")] + (check.how ?? []))
+        }) { $0 + $1 }
     }
 
     private static func unexplained(_ missing: OwnerReport.CheckResult) -> [String] {

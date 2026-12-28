@@ -102,9 +102,16 @@ let package = Package(
             path: "App/Albumist/OwnerCheck/Core",
             swiftSettings: strictSettings + [.define("ALBUMIST_OWNER")]
         ),
+        // What the movement test of the window widget remembers and shows (E30-181), built here as well so Linux tests it. The widgets' own
+        // target compiles the same file (`App/project.yml`, AlbumistWidget).
+        .target(
+            name: "AlbumistOwnerWidget",
+            path: "App/Albumist/OwnerWidget/Core",
+            swiftSettings: strictSettings + [.define("ALBUMIST_OWNER")]
+        ),
         .testTarget(
             name: "AlbumistOwnerCheckTests",
-            dependencies: ["AlbumistOwnerCheck", "AlbumistCore", "AlbumistEngine", "AlbumistStore", "AlbumistMap", "AlbumistWorldMap",
+            dependencies: ["AlbumistOwnerCheck", "AlbumistOwnerWidget", "AlbumistCore", "AlbumistEngine", "AlbumistStore", "AlbumistMap", "AlbumistWorldMap",
                            "AlbumistTestSupport"],
             swiftSettings: strictSettings
         ),

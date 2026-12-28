@@ -60,6 +60,7 @@ extension AppModel {
         guard let report = await albumMemory?.report else { return "album memory none" }
         return "album memory entries \(report.entries), bytes \(report.bytes), written \(report.written), removed \(report.removed), "
             + "failed \(report.failed), unreachable \(report.isUnreachable), waiting \(report.waiting), "
-            + "brought back changes \(report.recalledChanges), albums \(report.recalledAlbums)"
+            + "brought back changes \(report.recalledChanges), albums \(report.recalledAlbums), "
+            + "not in Photos \((try? await store?.missingAlbums().count) ?? 0)"
     }
 }

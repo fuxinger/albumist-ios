@@ -85,6 +85,21 @@ public struct TripPhotos: Hashable, Sendable {
                           looks: withLooks ? looks(ofSorted: sorted) : [:])
     }
 
+    /// What a trip that would play as `kind` for its places plays with these photos (Z721). A film shows at least one photo if one it may
+    /// show was taken at a place, for every photo with a location is at one (`byPlace`) and the film lands where it has photos
+    /// (`FilmDirection`); the story also shows those without a location. Ends at the first such photo.
+    static func kind(_ kind: TripFilm.Kind, showing ownFacts: [AssetFacts]) -> TripFilm.Kind {
+        var hasOne = false
+        for fact in ownFacts where !fact.atHome && mayShow(PreviewRank(fact)) {
+            if kind != .film || fact.asset.location?.isPlausible == true { return kind }
+            hasOne = true
+        }
+        return hasOne ? .photoStory : .nothing
+    }
+
+    /// Whether the film and the story may show a photo of this rank by themselves.
+    static func mayShow(_ rank: PreviewRank) -> Bool { filmOrder(rank) != nil || showsUnfitAlone && rank == .unfit }
+
     /// Where each of `ownFacts` was taken, in one linear pass: only photos the map draws (`drawn`), none out of a plane
     /// window and none near today's home. For the new film's exact landings (`FilmJourney.leadCoordinates`) and its line
     /// along coasts and passes (`FilmJourney.routeWaypoints`).

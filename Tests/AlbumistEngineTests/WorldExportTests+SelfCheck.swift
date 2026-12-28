@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import AlbumistEngine
 @testable import AlbumistCore
+@testable import AlbumistOwnerCheck
 import AlbumistStore
 import AlbumistTestSupport
 
@@ -25,13 +26,16 @@ extension WorldExportTests {
         /// By pass (`SelfCheckCampaignTests.passes`), then by the code of the kind.
         var counts: [String: [String: Int]] = [:]
         var skipped: [String: [String: String]] = [:]
+        /// What the big self-test says about its faults, by pass and code: numbers and fixed words (`OwnerReport.CheckResult.how`).
+        var how: [String: [String: [String]]] = [:]
         /// The rules broken after decisions, like „N1 2“; the seed of the case brings them back.
         var afterDecisions: [String] = []
         /// An analysis or a pass that did not come to its end.
         var unfinished: [String] = []
 
         var json: [String: Any] {
-            ["self_check": counts, "self_check_skipped": skipped, "self_check_after_decisions": afterDecisions, "self_check_unfinished": unfinished]
+            ["self_check": counts, "self_check_skipped": skipped, "self_check_how": how, "self_check_after_decisions": afterDecisions,
+             "self_check_unfinished": unfinished]
         }
     }
 
@@ -64,6 +68,7 @@ extension WorldExportTests {
         try await OwnerCheckCampaignTests.passes(start, seed: seed) { name, checks in
             guard let checks else { report.unfinished.append("\(name): did not finish"); return }
             (report.counts[name], report.skipped[name]) = OwnerCheckCampaignTests.byKind(checks)
+            report.how[name] = OwnerCheckCampaignTests.faultsByCode(checks)
         }
     }
 
@@ -122,6 +127,20 @@ extension WorldExportTests {
             #expect(counts.filter { !$0.key.hasPrefix("V") && !$0.key.hasSuffix("h") }.allSatisfy { $0.value == 0 }, "\(pass): \(counts)")
         }
         #expect(report.counts["owner"]?["N1"] == 0 && report.unfinished.isEmpty)
+        #expect(report.how == ["owner": [:], "owner after decisions": [:]], "\(report.how)")
+    }
+
+    /// A fault reaches the file with its whole code and what the test says about it; a hint and a sound check do not.
+    @Test func aFaultOfTheBigSelfTestSaysWhatItIs() {
+        func result(_ code: String, isFault: Bool = true, _ count: Int?, how: [String]? = nil) -> OwnerReport.CheckResult {
+            .init(code: code, isFault: isFault, count: count, why: count == nil ? "stopped" : nil, suggestions: [], seconds: nil, how: how, tried: "3 trips")
+        }
+        let checks = [result("T1 the photos of a trip, map", 2, how: ["3: 2 back, 0 missing", "4: 1 back, 0 missing"]), result("N1 5 h later", 1),
+                      result("Q2 the search for a town finds others", isFault: false, 4, how: ["4 too many, of 9"]), result("E1 taken out stays out", 0),
+                      result("N2 mirrored", nil)]
+        #expect(OwnerCheckCampaignTests.faultsByCode(checks) == [
+            "T1 the photos of a trip, map": ["2, 3 trips", "3: 2 back, 0 missing", "4: 1 back, 0 missing"], "N1 5 h later": ["1, 3 trips"]
+        ])
     }
 
     /// Whatever breaks after decisions reaches the file as its code and number, without the decisions, which name titles.

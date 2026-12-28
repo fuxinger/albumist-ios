@@ -257,7 +257,7 @@ struct FreeAlbumUndoOrderTests {
         var lacking = try await library.currentInventory()
         lacking.remove(rome.albumID)
         let undo = UndoPlanner().undoPlan(for: removal, current: lacking)
-        #expect(undo.steps.contains { $0.operation.restoredAlbum == rome.albumID })
+        #expect(undo.steps.contains { $0.operation.restored == rome.albumID })
         // … but Photos, asked for Rom on its own, still has it: nothing is made twice.
         let result = try await executor.execute(confirmed(undo))
         #expect(result.steps.contains { $0.state == .skipped(reason: StepState.stillThereReason) })

@@ -100,7 +100,9 @@ public actor AlbumMemoryKeeper {
         let kept = current.union(content.untouched).union(content.state.waiting)
         var state = content.state
         for account in stored where !kept.contains(account) {
-            if let only, AlbumMemoryEntry.parts(of: account).map({ !only.contains($0.collection) }) ?? true { continue }
+            let collection = AlbumMemoryEntry.parts(of: account)?.collection
+            if let only, collection.map({ !only.contains($0) }) ?? true { continue }
+            if collection.map(content.missing.contains) == true { continue }
             guard content.answers(for: account) else {
                 state.waiting.insert(account)
                 continue

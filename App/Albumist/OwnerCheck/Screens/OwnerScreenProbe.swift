@@ -12,7 +12,7 @@ struct OwnerScreenProbe {
     private let isActive: @MainActor () -> Bool
     private let longest: (empty: Double, loading: Double)
     /// A cut text was read just now, and still lies there: for the proof on a Mac, which keeps a picture of the made-up page.
-    var onCut: (@MainActor (_ look: OwnerScreen.Look, _ screen: Int) -> Void)?
+    var onCut: (@MainActor (_ look: OwnerScreen.Look, _ screen: Int, _ stays: Bool) -> Void)?
 
     /// `longest`: the tests' own, which plant a page that stays empty and one that never stops loading.
     init(_ window: OwnerScreensWindow, longest: (empty: Double, loading: Double) = (OwnerScreen.longestEmpty, OwnerScreen.longestLoading),
@@ -107,24 +107,19 @@ struct OwnerScreenProbe {
         window.shows(OwnerReadPage(page: page.view(), watch: texts, time: time), largest: look == .largest)
         guard await isThere(covers, OwnerFrameClock.still()) != nil else { return nil }
         var screens = 1, isWhole = true
-        await reads(time)
-        if !texts.cuts.isEmpty { onCut?(look, screens) }
-        if let list = window.page.flatMap(OwnerPageLook.list) {
+        let list = window.page.flatMap(OwnerPageLook.list)
+        await looks(look, texts, time, list, covers)
+        if let list {
             while goesOn {
-                let top = -list.adjustedContentInset.top, end = max(list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height, top)
-                guard list.contentOffset.y < end - 1 else { break }
+                guard Self.next(list) != nil else { break }
                 guard screens < Self.screensRead else {
                     isWhole = false
                     break
                 }
                 screens += 1
                 texts.screen = screens
-                let step = max(list.bounds.height - list.adjustedContentInset.top - list.adjustedContentInset.bottom, 100) * 0.9
-                list.setContentOffset(CGPoint(x: list.contentOffset.x, y: min(list.contentOffset.y + step, end)), animated: false)
-                await loads(covers)
-                let before = texts.cuts.count
-                await reads(time)
-                if texts.cuts.count > before { onCut?(look, screens) }
+                if let next = Self.next(list) { await shows(next, of: list, covers) }
+                await looks(look, texts, time, list, covers)
             }
         }
         guard goesOn else { return nil }
@@ -132,6 +127,34 @@ struct OwnerScreenProbe {
     }
 
     /// A moment to draw, and up to three seconds for its title photos.
+    /// Where the list's next screen begins; nil: it is at its end.
+    private static func next(_ list: UIScrollView) -> CGPoint? {
+        let top = -list.adjustedContentInset.top, end = max(list.contentSize.height + list.adjustedContentInset.bottom - list.bounds.height, top)
+        guard list.contentOffset.y < end - 1 else { return nil }
+        let step = max(list.bounds.height - list.adjustedContentInset.top - list.adjustedContentInset.bottom, 100) * 0.9
+        return CGPoint(x: list.contentOffset.x, y: min(list.contentOffset.y + step, end))
+    }
+
+    private func shows(_ place: CGPoint, of list: UIScrollView, _ covers: OwnerCoverWatch) async {
+        list.setContentOffset(place, animated: false)
+        await loads(covers)
+    }
+
+    /// Reads the screen, and once more if something on it is cut: what lay below it comes onto the screen in between and gets its room
+    /// (`OwnerTextWatch`).
+    private func looks(_ look: OwnerScreen.Look, _ texts: OwnerTextWatch, _ time: OwnerReadingTime, _ list: UIScrollView?,
+                       _ covers: OwnerCoverWatch) async {
+        await reads(time)
+        guard texts.looksAgain() else { return }
+        if let list, let next = Self.next(list) {
+            let here = list.contentOffset
+            await shows(next, of: list, covers)
+            await shows(here, of: list, covers)
+        }
+        await reads(time)
+        onCut?(look, texts.screen, texts.counts())
+    }
+
     private func loads(_ covers: OwnerCoverWatch) async {
         for round in 0..<12 where goesOn && (round == 0 || covers.open > 0) { try? await Task.sleep(for: .milliseconds(250)) }
     }

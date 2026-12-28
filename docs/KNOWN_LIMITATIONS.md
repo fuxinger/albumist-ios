@@ -462,6 +462,9 @@
   der Ort wieder welche hat, die zu keiner Reise gehören. Eine Reise mit „Nicht jetzt“ zählt dabei weiter als Reise: Wer
   sie zurückstellt, bekommt auch kein Album ihrer Stadt. Das gilt auch für einen häufigen Ort ohne Namen, dessen Fotos alle
   in Reisen liegen („Häufiger Ort in Rom“, ein Ferienhaus); hat der Nutzer ihn benannt oder gewählt, bleibt er.
+- Reise geteilt oder zusammengelegt und „Dein Zuhause“ geändert: Wird das Zuhause geändert, bevor die Teilung in den Vorschlägen steht, wendet
+  Albumist zuerst die Teilung an, dann das Zuhause (Z564, 28.12.2026). Umgekehrt bleibt eine Grenze: Eine gewählte Reise, die seit einem neuen
+  Zuhause so gehalten wird, wie sie war, nimmt ein späteres Teilen oder Zusammenlegen nicht an, bis ihr Album angelegt oder sie abgewählt ist (Z573).
 - „Nicht jetzt“ aus einem älteren Build (Z648, 28.12.2026): Es merkte sich nicht, zu welchen Fotos es gesagt wurde. Hat es damals schon einen
   ganzen Urlaub mit versteckt, dessen Fotos erst später kamen, bleibt der versteckt, bis man „Abgelehnte Vorschläge wieder zeigen“ antippt.
   Dasselbe gilt für ein damals gelöschtes Album; das lässt sich nicht zurückholen. Seitdem gelten beide nur für die Fotos, die der
@@ -619,6 +622,11 @@
 - Das Titelbild einer Reise (E30-132) wählt Apples Bewertung der Schönheit, nicht der Bedeutung: Es kann ein schönes Bild ohne
   Bezug zur Reise sein, und ein unpassendes Motiv (etwa eine Verletzung, Befund Z257) ist nur unwahrscheinlicher, nicht
   ausgeschlossen. Ein Favorit geht immer vor. Bevor die Fotos angesehen sind, steht dort das ausgeloste Bild wie bisher.
+- Dasselbe Foto mehrmals geladen (Z711, 28.12.2026) zählt bei „mindestens so viele Aufnahmen“ einmal, wenn Zeit samt Sekundenbruchteil, Ort, Art und
+  Seitenverhältnis gleich sind. Eine zugeschnittene Kopie zählt als eigene Aufnahme. Eine Kopie ohne Ort zählt wie jedes Foto ohne Ort nicht mit
+  und wird nicht mehr als „Vielleicht passend“ neben ihrem Original angeboten. Im Album bleiben alle anderen Kopien.
+  Stehen mehr als 5 gleiche auf derselben vollen Sekunde, zählt jedes einzeln: So sehen eingescannte Fotos aus, denen ein Werkzeug je Tag eine
+  Zeit und einen Ort gab. Bei höchstens 5 je Tag und Ort zählen auch solche Scans als eine Aufnahme.
 - Fast gleiche Fotos (E30-117): Albumist findet etwa die Hälfte und lässt lieber ein doppeltes stehen als ein eigenes Motiv weg.
   Der Vergleich dauert vor dem Film höchstens eine Sekunde; was bis dahin nicht fertig ist, bleibt im Film. Die Karte unter dem
   Film und das Blatt der Reise zeigen weiter alle Fotos.
@@ -928,6 +936,16 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   Dieses Zurückholen hält keine Grenze an: Wer 10 Alben einzeln entfernt, 10 neue anlegt und dann jedes Entfernen zurücknimmt,
   hat 20 Alben ohne Kauf (gezählt 20, das nächste neue kostet den Kauf). Alben, die eine Version vor dem 28.12.2026 nur als Zahl
   zählte, geben beim einzelnen Rückgängig keinen Platz frei, erst beim Rückgängig der ganzen Änderung.
+- Ein Album von Albumist, das Fotos eine Zeit lang nicht zeigt (iCloud-Fotos aus und wieder an), gilt solange als gelöscht, denn beides
+  sieht gleich aus. Kommt es wieder, gehört es wieder Albumist, ohne Frist (Z678, 28.12.2026). Nahm man inzwischen seine Änderung zurück, entfernt
+  Albumist es nicht von selbst: Es steht wieder im Verlauf und lässt sich dort zurücknehmen. Ohne vollen Zugriff wird darüber nichts entschieden.
+- „Rückgängig“ für ein einzelnes Album nimmt seit 28.12.2026 auch die Ordner von Albumist mit, die dadurch leer werden (Z644), nie einen des
+  Nutzers. Ordner, die schon vorher leer standen, bleiben. Fehlt gerade ein anderes Album aus dem Ordner (iCloud lädt), sieht er leer aus und geht
+  mit, wie beim Rückgängig der ganzen Änderung. Ob Fotos das fehlende Album dann noch bringt, ist am Gerät ungeprüft; die Fotos bleiben immer. Nimmt man ein solches Rückgängig zurück, kommt das Album unter einer neuen Kennung
+  wieder: „Rückgängig“ für die ganze Änderung, mit der es entstand, lässt es dann stehen. Man entfernt es einzeln.
+- Ausgeblendete Fotos: Ist das Album „Ausgeblendet“ mit Face ID gesperrt (ab Werk seit iOS 16), nennt iOS sie keiner App. Liegt in einem
+  Album von Albumist ein ausgeblendetes Foto des Nutzers, sieht Albumist es nicht, und „Rückgängig“ entfernt das Album. Das Foto bleibt in der
+  Mediathek und ausgeblendet; am Gerät ungeprüft (Z644).
 - Lehnt der Nutzer nach „Nur Erledigtes behalten“ die Frage von iOS ab, bleibt das noch leere Album in Fotos, kostet aber
   kein Gratis-Album, bis Albumist es füllt (E30-92 T2-F6, Z643). Ein leerer Ordner allein bleibt ebenso stehen.
 - „Erneut versuchen“ nach einer Unterbrechung direkt nach dem Anlegen eines Albums, danach Rückgängig nur für den ersten
@@ -1039,8 +1057,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   Entscheidungen zurück, nicht Alben und Verlauf. Seit PRIV-15 (22.12.2026) entscheidet nicht mehr eine
   einzige Albumliste: Fehlende Alben werden einzeln erfragt, die Liste zweimal gelesen, und was dann noch
   nicht passt, bleibt neben der Sicherung liegen (`AlbumsAside`) und kommt von selbst zurück, sobald
-  mindestens die Hälfte seiner Alben da ist. Grenze: Kommen sie dann erst nach und nach, gelten die noch
-  fehlenden wie sonst als gelöscht. Mit eingeschränktem Fotozugriff wartet die Prüfung, bis Albumist alle
+  mindestens die Hälfte seiner Alben da ist. Kommen sie dann erst nach und nach, gelten die noch fehlenden wie
+  sonst als gelöscht, bis Fotos sie wieder zeigt (Z678). Mit eingeschränktem Fotozugriff wartet die Prüfung, bis Albumist alle
   Fotos sehen darf. Auf echten Geräten (Backup und Wiederherstellen) ist das noch ungetestet.
 - Albumist gelöscht und neu installiert (A173, E30-108): Alben, Verlauf und Rückgängig kommen ohne Frage zurück,
   sobald Albumist alle Fotos sehen darf (`AlbumMemoryKeeper`; Schlüsselbund dieses iPhones). Was nicht zurückkommt:
@@ -1059,7 +1077,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
     dem Simulator mit iOS 27.2 gemessen (500 von 500, Lauf 51075704229). Mit jeder neuen iOS-Version prüft es
     `mac-proof.yml`, Modus `keychain`, und Fuchs einmal am iPhone.
   - Zeigt Fotos ein Album schon, aber noch nicht alle seine Fotos (iCloud lädt), gelten die fehlenden als vom Nutzer
-    herausgenommen, wie ohne Neuinstallation: Rückgängig lässt sie später im Album.
+    herausgenommen: Rückgängig lässt sie später im Album. Ohne Neuinstallation ist das seit 28.12.2026 anders (Z678, Z644):
+    Fehlt ein Foto in der ganzen Mediathek, gehört es wieder Albumist, sobald es im Album zurück ist.
   - Fehlt ein Album von Albumist gerade überall in Fotos und nimmt ein Rückgängig alles andere aus seinem Ordner,
     sieht der Ordner leer aus und geht mit, wie ohne Neuinstallation.
   - Ein Eintrag bleibt, solange sein Album fehlt, auch für immer; in der App gibt es keinen Knopf, der das Merkbuch

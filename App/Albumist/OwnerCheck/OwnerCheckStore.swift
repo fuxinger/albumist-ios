@@ -155,6 +155,7 @@ final class OwnerCheckStore {
                 surroundings.edits = self?.edits(on: model)
                 surroundings.pictures = await self?.pictures(of: model)
                 surroundings.readsPaper = { try await OwnerPictureReader.text(on: $0) }
+                surroundings.added = { try await OwnerArrivalDates.read($0) }
                 let albums = OwnerAlbums.shared
                 surroundings.albums = albums.state == .resting ? albums.last.flatMap { $0.build == AppInfo.version ? $0 : nil } : nil
                 surroundings.answers = self?.answers ?? .init()
@@ -247,7 +248,9 @@ final class OwnerCheckStore {
     /// The charging window of the night, after everything else: the pass a new build owes, or a report that did not arrive yet. It ends
     /// with the window.
     func night(_ model: AppModel) async {
-        if Self.isOffered { await doWhatIsOwed(model) }
+        guard Self.isOffered else { return }
+        await doWhatIsOwed(model)
+        await OwnerStrangersStore.shared.night(model)
     }
 
     /// `night`, which the tests' host never does by itself.
@@ -275,8 +278,11 @@ final class OwnerCheckStore {
         let settings = model.settings, managed = model.managedAlbums, scope = model.analysisScope, renamed = model.userTitles.count
         let diagnosis = await model.diagnosticReport(device: app.device, system: app.system)
         let placeNames = NamedPlace.resolve(titles: model.userTitles, settings: settings.frequentPlaces, suggestions: model.proposals)
+        // Without the map there is no map and no film to ask; the start page may not have been there yet.
+        await model.travel.load(model, for: model.startTravelKey)
         return .init(app: app, diagnosis: diagnosis.components(separatedBy: "\n"), numbers: shown.map { .init(name: "screen " + $0.0, count: $0.1) },
-                     settings: settings, managed: managed, scope: scope, renamed: renamed, placeNames: placeNames, map: model.worldMap)
+                     settings: settings, managed: managed, scope: scope, renamed: renamed, placeNames: placeNames, map: model.worldMap,
+                     views: model.tripFigures())
     }
 
     // MARK: Handing it on

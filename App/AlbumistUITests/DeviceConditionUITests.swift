@@ -591,9 +591,14 @@ final class DeviceConditionUITests: XCTestCase {
         _ = UITestWait.holds(timeout: 10) { app.staticTexts["Zugriff auf deine Fotos"].exists }
         // "Weiter" before the iOS question (plugin review K5; it said "Zugriff erlauben" before).
         var answered = false
+        // When a tap on "Analyse starten" makes sense: at once where the photos could be read before.
+        var startsByHand = Date()
         if askAgain.waitUntilExists(timeout: 5) {
             askAgain.tap()
             answered = answerPhotoQuestion(choice)
+            // After "Weiter" the app goes on by itself; for a moment its button says "Analyse starten" and goes under the
+            // finger (full run 52313033906, `UITestOnboarding.passAccessPage`): tapped only when it still waits after 15 s.
+            startsByHand = Date().addingTimeInterval(15)
         }
         guard choice != .deny else { return false }
         // With access the analysis starts at once and the tabs follow (decision 2A); "Analyse
@@ -612,7 +617,7 @@ final class DeviceConditionUITests: XCTestCase {
                 deniedWithoutQuestion = true
                 return true
             }
-            if startButton.exists && startButton.isHittable { startButton.tap() }
+            if Date() >= startsByHand, startButton.exists, startButton.isHittable { startButton.tap() }
             return false
         }
         if deniedWithoutQuestion {

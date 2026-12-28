@@ -241,9 +241,9 @@ extension AlbumistStore {
     public static let automaticValues: Set<String> = ["user.homeTimeZone", "user.tripIdentities", "user.regionKeys", "user.heldSuggestions",
                                                       "user.placeAlbums", "user.decidedPlaces"]
 
-    /// Whether a value is the user's own: kept in the copy and not one a run stores by itself.
+    /// Whether a value is the user's own: kept in the copy and not one a run or the album check (`missingAlbumPrefix`) stores by itself.
     public static func isDecisionValue(_ key: String) -> Bool {
-        isSafetyValue(key) && !automaticValues.contains(key)
+        isSafetyValue(key) && !automaticValues.contains(key) && !key.hasPrefix(missingAlbumPrefix)
     }
 
     /// Whether the database holds anything of the user's that a backup would restore (then it is

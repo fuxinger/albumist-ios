@@ -1033,6 +1033,34 @@ class OwnerGateTests(tog.FilesTestCase):
                 with open(output, encoding="utf-8") as out:
                     self.assertEqual(out.read(), f"held={'true' if held else 'false'}\n")
 
+    def test_an_exceeded_limit_is_named_where_the_merge_looks(self):
+        # Z696: the line of CI on #277 (run 52220596006, 28.12.2026). Every check was green, the title it had in the part's job was cut
+        # off at its comma, and Build 128 was red with the same limit after the merge.
+        green = "LOAD_TIMING first-run 8842 ms | second-run 2784 ms\n✔ Test run with 2 tests in 1 suite passed\n"
+        line = ("longest still while catching up (device): 10.2981789 seconds over 10.0 seconds at "
+                "AlbumistEngineTests/LoadTests+CatchUp.swift:38")
+        for over in (0, 1, 2):
+            with self.subTest(over=over), tempfile.TemporaryDirectory() as folder:
+                output, summary, log = (os.path.join(folder, name) for name in ("out", "summary", "core-load.log"))
+                with open(log, "w", encoding="utf-8") as f:
+                    f.write(green + f"TIMING_OVER {line}\n" * over)  # twice in the log: one finding
+                said = io.StringIO()
+                with mock.patch.dict(os.environ, {"GITHUB_OUTPUT": output, "GITHUB_STEP_SUMMARY": summary}), contextlib.redirect_stdout(said):
+                    self.assertEqual(owner_gate.main(["held", log]), 0)
+                warnings = [text for text in said.getvalue().splitlines() if text.startswith("::")]
+                if not over:
+                    self.assertEqual((warnings, os.path.exists(summary)), ([], False))
+                    continue
+                self.assertEqual(len(warnings), 1)
+                title, message = warnings[0].removeprefix("::warning title=").split("::", 1)
+                self.assertNotIn(",", title)
+                self.assertTrue(title.startswith("Time limit exceeded"))  # zug.sh looks for this
+                self.assertTrue(message.startswith(line))
+                with open(summary, encoding="utf-8") as f:
+                    text = f.read()
+                self.assertTrue(text.startswith(f"### ⚠️ {owner_gate.OVER_BEFORE_MERGE}: 1\n"))
+                self.assertIn(f"- {line}\n", text)
+
     AGAIN = "Core tests of this app again right before the upload"
 
     def test_the_upload_asks_again_only_when_they_did_not_run(self):

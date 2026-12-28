@@ -1214,6 +1214,24 @@ von `main`.
 Gemessen an 12 Builds bis 24.12.2026: vom Start des vollen Laufs bis hochgeladen im Median 108 Minuten, 9 von 10 unter 152. GitHubs Mac-Vergabe ist nur
 rund ein Viertel davon. Je Testgruppe kostet allein der Start des Simulators rund 6 Minuten (Läufe 51502963510, 51606529012, 51634982571).
 
+### Gerissene Zeitgrenzen vor dem Zusammenführen (Z696, 28.12.2026)
+
+Die Zeitgrenzen des Lasttests sind vor dem Merge nirgends hart (E30-27): CI meldet sie auf einem Pull Request nur, die Prüfung bleibt grün. Bei #277
+rissen vier CI-Läufe dieselbe Grenze, niemand sah es, und Build 128 wurde daran rot (Z695). Der letzte Lauf vor dem Merge hielt sie sogar, mit 8,7 von
+10 s auf einem schnellen Rechner: Nur auf den Kopf zu sehen hätte nicht gereicht.
+
+- **Vor dem Merge:** `zug.sh` liest jeden CI-Lauf des Pull Requests. Riss in einem davon eine Grenze, nennt es sie und hält an. Weiter geht es nur mit
+  `--grenze="Grund"`, nachdem jemand mit früheren Läufen verglichen hat (E30-183). Wer von Hand oder mit GitHubs automatischem Merge zusammenführt, sieht
+  selbst nach: Der Schritt „Time limits held on …“ in „Core tests (Linux)“ muss in jedem CI-Lauf des Pull Requests grün sein, nicht übersprungen.
+- **Auf dem Pull Request:** Die Pflichtprüfung „Core tests (Linux)“ von CI trägt jede gerissene Grenze ihres Laufs als Warnung, und sie steht oben in der
+  Zusammenfassung (`owner_gate.py held`).
+- **Unabhängig vom Rechner:** Der Lasttest vergleicht den längsten Stillstand beim Aufholen mit der Rechnung ohne die Zeile aus Z122, gemessen im selben
+  Lauf (`LoadTests+CatchUp.swift`). Über 45 % gilt wie eine gerissene Zeitgrenze: auf dem Pull Request gemeldet, sonst hart. Gemessen vom 11. bis
+  28.12.2026: ohne den Fehler 28 bis 38 % (67 CI-Läufe und 35 Nachtläufe, Linux und Mac), mit ihm 49 bis 55 % (11 Läufe). Die 10 s hielten in drei
+  dieser elf, einer davon auf `main` (52240064962).
+- **Wie oft das vorkommt:** In 231 fertigen CI-Läufen von Pull Requests seit dem 17.12.2026 riss neunmal eine Grenze: siebenmal Z695, je einmal knapp
+  „labels later“ (11,0 von 10 s) und `TravelCount.make` (2,02 von 2 s).
+
 ## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
 
 Gemessen vom 27.11. bis 1.12.2026 (rund 4 Tage, an den echten Läufen; Skript und Zahlen im Pull Request): Der

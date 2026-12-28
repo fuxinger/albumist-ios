@@ -52,7 +52,8 @@ the rules of the second review of that evening (E30-36): no red of this app pass
 
   python3 .github/scripts/owner_gate.py held LOG LOG
       CI's job "Core tests (Linux)" (A190): writes held=true to $GITHUB_OUTPUT when both logs are there and none names an
-      exceeded time limit (TIMING_OVER, only reported on a pull request), else held=false. Never red.
+      exceeded time limit (TIMING_OVER, only reported on a pull request), else held=false. Names each exceeded one as a warning of
+      this job and first in its summary (Z696): the check is green and one that must be read before a merge. Never red.
 
 Environment: that of ui_evidence.py (GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_API_URL, GITHUB_OUTPUT,
 GITHUB_STEP_SUMMARY), and GATE, OWNER_WORD, OWNER_ACCEPTS. Not part of the UI harness (ui_groups.py): no UI
@@ -70,6 +71,7 @@ from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
+import timing_report  # noqa: E402
 import ui_evidence  # noqa: E402
 import ui_groups  # noqa: E402
 
@@ -100,6 +102,9 @@ LIGHT_CHECKS_CORE_BEFORE = (("ci", "Tests", ("App rules and strings",)),)
 LOAD_LOOKS = 12
 CI = "ci.yml"
 LIMITS_HELD = "Time limits held on "  # ci.yml, core-linux: this step and the commit it tested (A190)
+OVER_BEFORE_MERGE = "Time limit exceeded, look before the merge"
+OVER_MEANS = ("Only reported on a pull request, but hard on main and in the build after the merge: compare with earlier runs first "
+              "(docs/TESTFLIGHT.md, \"Gerissene Zeitgrenzen vor dem Zusammenführen\")")
 PULL_REQUEST_DAYS = 3
 TESTS_PASSED = re.compile(r"Test run with \d+ tests? .*passed")
 SOFT_STEP = "Documentation only (no Mac job)"  # ui.yml, job verdict: runs only where the core tests' limits only report
@@ -343,6 +348,13 @@ def limits_held(logs: list[str]) -> int:
             texts.append("")
     held = bool(texts) and all(TESTS_PASSED.search(text) and "TIMING_OVER" not in text for text in texts)
     print(f"LIMITS_HELD {'yes' if held else 'no'}: {len(logs)} logs")
+    if exceeded := timing_report.reported(texts):
+        # Z696: on #277 four runs exceeded one, every check was green, and Build 128 was red with it after the merge.
+        for limit in exceeded:
+            print(command("warning", OVER_BEFORE_MERGE, f"{limit}. {OVER_MEANS}"))
+        if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(path, "a", encoding="utf-8") as out:
+                out.write("\n".join([f"### ⚠️ {OVER_BEFORE_MERGE}: {len(exceeded)}", "", OVER_MEANS, "", *(f"- {limit}" for limit in exceeded)]) + "\n\n")
     with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
         out.write(f"held={'true' if held else 'false'}\n")
     return 0

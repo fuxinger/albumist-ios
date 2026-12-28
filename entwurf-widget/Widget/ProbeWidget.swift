@@ -140,6 +140,7 @@ struct Flaeche: View {
 /// The measure for everything else: one bar that goes up and a word that comes in, without any picture.
 struct Einfach: View {
     let offen: Bool
+    @Environment(\.isLuminanceReduced) private var gedimmt
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -149,6 +150,7 @@ struct Einfach: View {
                 .animation(.easeInOut(duration: 1.6), value: offen)
             Text(verbatim: "Offen").font(.system(size: 20, weight: .bold)).opacity(offen ? 1 : 0).offset(y: 70)
                 .animation(.easeInOut(duration: 0.5).delay(1), value: offen)
+            Text(verbatim: gedimmt ? "gedimmt" : "hell").font(.system(size: 14)).frame(maxHeight: .infinity, alignment: .bottom)
         }
     }
 }

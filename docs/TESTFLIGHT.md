@@ -586,14 +586,14 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Request melden Zeitgrenzen auf der Wanduhr nur (`TimingLimit`, `TIMING_OVER`, gezählt). Der
   volle Lauf prüft sie hart: seit A176 (22.12.2026) im Job „Core tests (Linux)“ von `ui.yml` (vorher
   dieselben Kerntests auf dem Mac), dazu App-Bau und App-Unit-Tests im Job „Core and app tests hard (macOS)“.
-  „UI verdict (full)“ ist nur grün, wenn beide Jobs grün sind. Nur ein Entwurf (Rauchtest) und ein reiner
-  Doku-Pull-Request melden weiter nur.
+  „UI verdict (full)“ ist nur grün, wenn beide Jobs grün sind. Nur ein reiner Doku-Pull-Request meldet weiter nur;
+  die Kerntests eines Entwurfs laufen in CI, dort nur gemeldet (Z719).
 - **Kerntests nur noch auf Linux** (A176, Fuchs 22.12.2026: „Bau das aus was Linux machen kann“): Der volle Lauf eines
   Pull Requests baut und testet das Paket nicht mehr auf dem Mac. Dieselben Tests laufen im selben Lauf auf Linux, das
   Urteil verlangt sie dort grün, und zwar über alle Versuche des Laufs: Ein roter Linux-Kerntest eines früheren Versuchs
   bleibt rot, auch nach „Re-run failed jobs“ (`earlier_attempts.py --job "Core tests (Linux)"`). Auch ein neuer Lauf auf
   demselben Commit hilft nicht: Das Urteil eines vollen Laufs liest den Job in jedem anderen Lauf und Versuch desselben
-  Commits (`linux_gate.py --other-runs`, ohne Antwort von GitHub rot), und meist endet der Lauf schon beim Planen
+  Commits, seit Z719 auch in denen von CI (`linux_gate.py --other-runs`, ohne Antwort von GitHub rot), und meist endet der Lauf schon beim Planen
   (`linux_gate.py`, seit A176 auch für einen vollen Lauf von Hand und je Lauf gezählt, weil CI auf Pull Requests die
   Zeitgrenzen nur meldet). Hat ihn nur ein neuer Push abgebrochen, zählt er nicht. Fehlte nur ein Download (Container, apt), darf der Job neu laufen. Gemessen: Im Lauf
   51058112858 kosteten Bau und Kerntests 14,6 der 49,9 Mac-Minuten dieses Jobs. Die Grenzen tragen auf Linux: In den 155
@@ -608,8 +608,8 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
 - **Bei einem Entwurf laufen die Kerntests nur in CI** (Z719, seit 28.12.2026): Bis dahin liefen sie für jeden Commit eines Pull Requests zweimal
   zugleich, in `ci.yml` und in `ui.yml`, seit dem 26.12. in 261 von 261 Teilen, und die 20 Linux-Plätze des Kontos waren die Warteschlange. Der
   UI-Lauf eines Entwurfs ist kein Tor, und CI prüft jeden seiner Commits mit denselben Tests und denselben nur gemeldeten Zeitgrenzen. Der volle
-  Lauf nach „Ready“, jeder Lauf von Hand und jeder Push auf einen bereiten Pull Request rechnen sie weiter selbst, mit harten Grenzen; am
-  Merge-Tor ändert sich nichts. Im UI-Lauf eines Entwurfs heißt kein Job mehr „Core tests (Linux)“, denn einen ausgelassenen Job dieses Namens
+  Lauf nach „Ready“, jeder Lauf von Hand und jeder Push auf einen bereiten Pull Request rechnen sie weiter selbst, mit harten Grenzen. Ein Rot des
+  Entwurfs bleibt eines: Das Urteil des vollen Laufs liest darum auch die Läufe von CI an diesem Commit, in jedem Versuch, soweit sie fertig sind. Im UI-Lauf eines Entwurfs heißt kein Job mehr „Core tests (Linux)“, denn einen ausgelassenen Job dieses Namens
   zählte GitHub als bestanden.
 - **Die Kerntests laufen in Teilen nebeneinander** (Z413, Z509, 23.12.2026): Bis dahin baute und prüfte ein einziger Rechner alles; das
   dauerte 17 bis 30 Minuten, und auf einem langsamen Rechner stoppte die Wache Tests, die alle noch liefen (Lauf 51433037777). Jetzt sind
@@ -963,7 +963,7 @@ unbedingt notwendig“. Am 30.11. gingen zwei volle Läufe von PR #53 an ungepr�
   wenn sie beim Planen schon fertig sind; nach einem Push laufen sie meist noch, dann bekommt auch ein Commit mit
   roten Kerntests seinen Lauf. Hat eine Prüfung mehrere Läufe auf dem Commit (CIs und der eigene Kerntest-Job von
   `ui.yml`, ein neu geöffneter Pull Request, ein Neustart), zählt der neueste mit Ergebnis: ein noch laufender
-  neuerer hält nie auf, ein abgebrochener zählt nicht, ein roter Kerntest des Rauchtests hält auch den vollen Lauf
+  neuerer hält nie auf, ein abgebrochener zählt nicht, ein roter Kerntest des Entwurfs (in CI) hält auch den vollen Lauf
   desselben Commits auf (ein roter Test wird in einem neuen Commit behoben, nie wiederholt). War das Rot kein
   Test, sondern Technik (apt in „Install SQLite headers“, ein Download, der Runner; am 19.11. viermal), wird dieser
   Linux-Job einmal neu gestartet; sein neuer Lauf ist dann der neueste und zählt, danach der UI-Lauf (Zweitprüfung
@@ -1033,9 +1033,9 @@ der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut 
   zwei Abfragen. Kommt genau dann ein Push oder ein neuer Lauf dazu (oder zeigt die Liste ihn noch nicht), sieht der
   Wächter ihn nicht; der Neustart könnte dann einen wartenden neueren Lauf derselben Gruppe verdrängen oder in CI einen
   laufenden abbrechen. Bei einem Pull Request schließt die Prüfung seines Kopf-Commits das meiste aus. Regel 9 aus
-  `CLAUDE.md` (kein Mac bei roten Linux-Prüfungen) fragt der Wächter nicht neu: Der eigene Job „Core tests (Linux)“
-  von ui.yml läuft in jedem Lauf außer TestFlight, und ist er rot, gibt es keinen Neustart; nur App-Regeln oder
-  SwiftLint, die beim Planen noch liefen und erst danach rot wurden, sieht er nicht.
+  `CLAUDE.md` (kein Mac bei roten Linux-Prüfungen) fragt der Wächter seit Z719 vor jedem Neustart eines Pull Requests neu
+  (`requeue_no_runner.red_linux`): Ist an diesem Commit eine Linux-Prüfung rot, gibt es keinen Neustart. Bis dahin sah er nur die
+  Kerntests des eigenen Laufs; App-Regeln oder SwiftLint, die erst nach dem Planen rot wurden, sah er nicht.
 
 **Gezählt und sichtbar**: Jeder Neustart schreibt `RUNNER_NOT_ACQUIRED_REQUEUE <Workflow> run <id> attempt <n>: <Jobs>`
 ins Log, in die Zusammenfassung des Wächter-Jobs (bei Nachtläufen: des Taktgebers) und als Warnung. Ohne Neustart steht dort eine Zeile
@@ -1277,7 +1277,7 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   Z590, 65 seit Z185, vorher 50; `ui_evidence.core_time_limit`, seit Z590 nennt der Job seine Grenze selbst als Schritt) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet
   (Job 141422545063). Was nur die Kerntests lesen (`docs/PRIVACY.md`
   für `PromiseWordingTests`, die Quelltexte der UI-Tests für die Quelltext-Tests), gehört nicht zum Schlüssel: Diese
-  Tests laufen in jedem Lauf auch auf Linux („Core tests (Linux)“, jedes Urteil verlangt sie grün), und der
+  Tests laufen für jeden Commit auch auf Linux („Core tests (Linux)“, jedes Urteil am Merge-Tor verlangt sie grün), und der
   TestFlight-Lauf lässt alle Kerntests für den hochgeladenen Commit auf dem Mac laufen. Belegt an der Messung: Zwei
   der 11 Läufe waren in Wirklichkeit rot. Einer an einem Kerntest, der im selben Lauf auch auf Linux rot war (Lauf
   46373823523, das Urteil wäre trotzdem rot), einer an einer Zeitgrenze, die auf dem ausgelasteten Mac wackelte
@@ -2218,7 +2218,8 @@ nach, wie noch fehlen; sind alle da, endet die Kette. Durchgerechnet auf zwei We
 sind neun von zehn Läufen nach 39 statt 43 Minuten fertig, mit der Trefferquote seit 22.12. (24 bis 28 von 100 je Blick) nach 45 bis 48 statt
 57 bis 62, und „gar kein Mac“ fällt von 2 bis 4 auf unter 1 von 100 Läufen. Dafür fragt ein Lauf auf knappen Tagen rund ein Drittel öfter an,
 weiter weniger als vor A186. Nur was fehlt und nicht immer zwei: Das kostet nach derselben Rechnung unter einer Minute und halbiert die Macs,
-die umsonst kommen. Grenze: In den schlechtesten Minuten hält ein voller Lauf alle fünf Plätze des Kontos mit wartenden Anfragen; ein Build, der
+die umsonst kommen. Grenze: Auf knappen Tagen hält etwa jeder vierte volle Lauf eine Zeit lang alle fünf Plätze des
+Kontos, meist einen Mac und vier wartende Anfragen, im Mittel 4 und höchstens 7 Minuten (nachgespielt in der Zweitprüfung); ein Build, der
 genau dann fragt, wartet so lange mit. Der Schalter für alle weiteren Anfragen ist die Repository-Variable `UI_REPLACE_LOST` (`off`).
 
 **Durchgerechnet** mit allen 2.190 Anfragen seit 13.11.2026 (`mac_waits.py`, „Wie GitHub die Macs vergibt“; Bau, Tests und Warten). Nachgemessen wird

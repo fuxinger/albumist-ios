@@ -15,7 +15,7 @@ run-name: >-
 #
 #   1. Core tests (Linux): the core library's tests on a free Linux runner, side by side with
 #      the UI build since 27.11. (waiting for them held the build 9.5 min); the verdict needs
-#      them green.
+#      them green. Not for a draft: CI runs them for its commits (Z719).
 #   2. UI build: builds the app and the UI tests once (build-for-testing) and hands them on.
 #   3. The test groups (.github/ui-groups.json), each on its own runner and freshly booted
 #      simulator (test-without-building), at most four at a time (max-parallel; three when
@@ -520,7 +520,8 @@ jobs:
   core-linux:
     # The one result of the parts, under the name the ruleset of main, the verdict and the owner's build ask for, as in
     # ci.yml: what failed stands in the parts, and every script that looks for a red reads them. For a draft it is left out like
-    # its parts, and then it must not carry that name: GitHub counts a skipped required job as passed.
+    # its parts, and then it must not carry that name: GitHub counts a skipped required job as passed. (It lists such a job by the
+    # raw expression below.)
     name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && 'Core tests for a draft run in CI' || 'Core tests (Linux)' }}
     needs: [plan, core-linux-part]
     # Also after a red part, for the same reason.

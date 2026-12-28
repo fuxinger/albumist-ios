@@ -260,6 +260,18 @@ class ProductsTests(Case):
         status, line, waited = self.wait([{self.TAKEN}], ended)
         self.assertEqual((status, waited), (1, 0))
         self.assertIn("without its products", line)
+        # Two Macs that wait do not take each other for the one that builds (second check of A248): its build is red, or it was lost.
+        waits = {"status": "in_progress", "steps": [{"name": "Set up job", "conclusion": "success"}, {"name": mac_keep.BUILD_STEP, "conclusion": "skipped"},
+                                                    {"name": "Wait for the UI build", "conclusion": None}]}
+        both = [dict(waits, name="UI Mac 1"), dict(waits, name="UI Mac 2 (asked for once more)")]
+        for state in ({"status": "completed"}, {"status": "in_progress", "steps": [{"name": mac_keep.BUILD_STEP, "conclusion": "failure"}]}):
+            status, line, waited = self.wait([{self.TAKEN}], [*both, dict(state, name="UI Mac 2")])
+            self.assertEqual((status, waited), (1, 0), state)
+        # The build goes on, is done and its products are on their way, or the Mac has only just come: the wait goes on.
+        for conclusion in (None, "success"):
+            works = {"name": "UI Mac 2", "status": "in_progress", "steps": [{"name": mac_keep.BUILD_STEP, "conclusion": conclusion}]}
+            self.assertEqual(self.wait([{self.TAKEN}, {self.TAKEN}, there], [*both, works])[0], 0)
+        self.assertEqual(self.wait([{self.TAKEN}, {self.TAKEN}, there], [*both, {"name": "UI Mac 2", "status": "in_progress"}])[0], 0)
         # Its products came in the same moment as its end.
         self.assertEqual(self.wait([{self.TAKEN}, there], ended)[0], 0)
         # Nobody has the build (both uploads refused): two minutes, never for ever.
@@ -896,6 +908,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertGreater(self.jobs["mac-results"]["timeout-minutes"], mac_keep.SETTLED_LIMIT / 60 + 10)
         self.assertGreaterEqual(mac_keep.SETTLED_LIMIT / 60, self.jobs["mac-1"]["timeout-minutes"])
         self.assertIn(mac_keep.TAKES_ARCHIVE, self.steps["mac-1"])
+        self.assertIn(mac_keep.BUILD_STEP, self.steps["mac-1"])
         for name, begins in (("Take the archive", "archive-begun-"), ("Upload the archive", "unsigned-app-")):
             self.assertEqual(self.steps["mac-1"][name]["with"]["name"], begins + "${{ steps.ask_archive.outputs.key }}")
         for name in ARCHIVE_STEPS:  # nothing about the archive colours the run

@@ -96,6 +96,9 @@ class Api:
     def __init__(self, name, as_read=False, folder=FIXTURES):
         self.answers = fixture(name, folder)["answers"]
         self.run = next(v for k, v in self.answers.items() if re.fullmatch(r"actions/runs/\d+", k))
+        # The checks of its commit (since 29.12.2026, not in the fixtures): none is red.
+        self.checks = f"commits/{self.run['head_sha']}/check-runs"
+        self.answers.setdefault(self.checks, {"total_count": 0, "check_runs": []})
         self.as_read = as_read
         self.calls = []
 
@@ -132,7 +135,7 @@ class RealRunTests(unittest.TestCase):
         self.assertEqual(decide(api), requeue_no_runner.Decision(True, "UI flow", REQUEUED, (CONTRAST,)))
         self.assertEqual(api.paths(), ["actions/runs/46487845723", "actions/runs/46487845723/attempts/1/jobs",
                                        "check-runs/142121823960/annotations", "check-runs/142131468496/annotations",
-                                       "pulls/53", "actions/workflows/417922234/runs"])
+                                       "pulls/53", api.checks, "actions/workflows/417922234/runs"])
         self.assertEqual(api.calls[1][1], {"per_page": 100})
         self.assertEqual(api.calls[-1][1], {"per_page": 20, "branch": "claude/project-thread-h6mv71"})
 
@@ -193,7 +196,7 @@ class RealRunTests(unittest.TestCase):
         # PR #55: "iOS build and tests (macOS)" waited 16:43-17:12 UTC; the only red job, the run ends "failure".
         api = Api(CI)
         self.assertEqual(decide(api), requeue_no_runner.Decision(True, "CI", REQUEUED, ("iOS build and tests (macOS)",)))
-        self.assertEqual(api.paths()[-2:], ["pulls/55", "actions/workflows/417799180/runs"])
+        self.assertEqual(api.paths()[-3:], ["pulls/55", api.checks, "actions/workflows/417799180/runs"])
         self.assertEqual(api.calls[-1][1], {"per_page": 20, "branch": "claude/project-thread-24cm1r"})
 
     def test_c_the_daily_testflight_build_is_not_restarted(self):
@@ -520,6 +523,45 @@ class RuleTests(unittest.TestCase):
         return decision
 
     JOBS_A = "actions/runs/46487845723/attempts/{}/jobs"
+
+    @staticmethod
+    def check(name, conclusion, number=1, suite=9, status="completed"):
+        return {"id": number, "name": name, "status": status, "conclusion": conclusion, "check_suite": {"id": suite}}
+
+    def test_no_mac_for_a_commit_with_a_red_linux_check(self):
+        # Z719: a draft's UI run has no core tests of its own any more, so its jobs do not show that CI's are red.
+        def look(*checks, **more):
+            api = Api(A)
+            api.answers[api.checks] = dict({"total_count": len(checks), "check_runs": list(checks)}, **more)
+            for check in checks:
+                api.answers.setdefault(f"check-runs/{check['id']}/annotations", [{"message": "Process completed with exit code 1."}])
+            return api
+        engine = "Core tests, engine (Linux)"
+        for name in (engine, "SwiftLint", "App rules and strings"):
+            self.assertNo(look(self.check(name, "failure")), f"{name} is red on this commit: no Mac for it (A71)")
+        for checks in ([self.check(engine, "success")], [self.check(engine, None, status="in_progress")], [self.check(engine, "cancelled")],
+                       [self.check("SwiftLint", "failure"), self.check("SwiftLint", "success", 2)],  # its newest result counts
+                       [self.check("UI verdict (full)", "failure")]):
+            self.assertTrue(decide(look(*checks)).requeue, checks)
+        # A part GitHub gave no runner is not red: that run is restarted for it.
+        api = look(self.check(engine, "failure"))
+        api.answers["check-runs/1/annotations"] = [{"annotation_level": "failure", "message": NightTests.NOTE}]
+        self.assertTrue(decide(api).requeue)
+        # Fail closed: no answer, or more checks than are read.
+        with self.assertRaises(ValueError):
+            decide(look(self.check(engine, "success"), total_count=301))
+        api = look()
+        del api.answers[api.checks]
+        with self.assertRaises(ui_evidence.ApiError):
+            decide(api)
+
+    def test_a_red_job_that_only_asks_for_macs_does_not_block(self):
+        api = Api(A)
+        for number, (_, name) in enumerate(requeue_no_runner.mac_keep.ROUNDS.values(), 700):
+            api.jobs().append(dict(api.job(CONTRAST), id=number, name=name, conclusion="failure", steps=[
+                {"name": "Run actions/checkout", "status": "completed", "conclusion": "failure", "started_at": "2026-12-29T00:00:00Z"}]))
+            api.answers[f"check-runs/{number}/annotations"] = [{"message": "Process completed with exit code 128."}]
+        self.assertEqual(decide(api).jobs, (CONTRAST,))
 
     def attempt_2(self, name=A, first=None):
         """Derived: the run of `name` in attempt 2, which lost the same jobs as attempt 1 (its jobs

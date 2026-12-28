@@ -61,6 +61,7 @@ MACS = {f"mac-{n}{job}": f"UI Mac {n}{words}" for job, words in (
 FIRST_ASKED = ("mac-1", "mac-2")
 TAKE, RESULT, NO_RESULT, STOPPED = "ui-take-", "ui-result-", "ui-noresult-", "ui-stopped-"
 PRODUCTS = "ui-products"
+BUILD_STEP = "Build for testing"  # ui.yml, on every Mac: left out on one that did not take the build
 RUN_STEP = "Run UI tests"  # on the Mac with the place behind it: "Run UI tests (1)"
 OUT, STATUS, INFRA = "ui-tests-out.txt", "ui-status", "no-test-result"  # the last: ui_tests.py, with the exit code below
 NO_TEST_RESULT = 75  # ui_tests.py: every pass failed on the simulator or XCTest alone
@@ -266,6 +267,13 @@ def more(read_jobs, job: str, sleep=time.sleep, now=time.time) -> dict:
     return {key: "true" if n in again_for else "false" for n, key in zip(FIRST_ASKED, ("first", "second"))}
 
 
+def may_build(job: dict) -> bool:
+    """Whether this Mac can still bring the products: it works, and its build was neither left out (another Mac took it) nor red.
+    Two Macs that waited took each other for the one that builds, for 40 minutes after a red build (second check of A248)."""
+    return job.get("status") == "in_progress" and not any(
+        step.get("name") == BUILD_STEP and step.get("conclusion") not in (None, "success") for step in job.get("steps") or [])
+
+
 def products(read_names, read_jobs, limit=PRODUCTS_LIMIT, sleep=time.sleep, clock=time.monotonic) -> tuple[int, str]:
     """Waits for the build products: (exit status, line). Red once the Mac that took the build has ended without them, or
     nobody has it."""
@@ -283,8 +291,8 @@ def products(read_names, read_jobs, limit=PRODUCTS_LIMIT, sleep=time.sleep, cloc
             else:
                 untaken = None
                 others = [j for j in read_jobs() if base(j) in MACS.values() and base(j) != MACS[os.environ["GITHUB_JOB"]]]
-                if not any(j.get("status") == "in_progress" for j in others) and PRODUCTS not in read_names():
-                    return 1, "UI_BUILD_WAIT red: the Mac that took the build has ended without its products"
+                if not any(map(may_build, others)) and PRODUCTS not in read_names():
+                    return 1, "UI_BUILD_WAIT red: the Mac that took the build has ended, or its build is red, without its products"
         except Exception as error:  # noqa: BLE001 - read again until the limit, then fail closed
             print(f"UI_BUILD_WAIT unreadable ({error})", flush=True)
         if waited >= limit:

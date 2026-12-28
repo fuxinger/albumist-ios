@@ -605,9 +605,13 @@ jobs:
   welt-measured:
     # A244: how far the line and the markers lie from their places on the film's own ground, measured in the Mac's recording. Again
     # without a Mac: download the attachment `welt-<run>` and call own_world_proof.py measure <folder>. No gate.
+    # Only after a Mac that ran: red beside a request GitHub gave no Mac, it would keep that one from its restart
+    # (requeue_no_runner.py, rule 2; run 52299069219, 28.12.2026). GitHub calls such a request "abandoned" here (Z562).
     name: Film on its own ground, measured
     needs: film-box
-    if: ${{ !cancelled() && inputs.mode == 'filmbox' && inputs.only_testing == 'welt' }}
+    if: >-
+      ${{ !cancelled() && inputs.mode == 'filmbox' && inputs.only_testing == 'welt'
+      && (needs.film-box.result == 'success' || needs.film-box.result == 'failure') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

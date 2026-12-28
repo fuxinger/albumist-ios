@@ -156,6 +156,8 @@ class ProofWorkflowTests(unittest.TestCase):
         # One job measures a Mac's recording on Linux, after it (A244).
         self.assertEqual(macs, set(jobs) - {"places", "welt-measured"})
         self.assertEqual(jobs["welt-measured"]["needs"], "film-box")
+        # Red beside a request without a Mac, it would keep that one from its restart (run 52299069219).
+        self.assertIn("(needs.film-box.result == 'success' || needs.film-box.result == 'failure')", jobs["welt-measured"]["if"])
         for name in macs:
             self.assertEqual(jobs[name]["needs"], "places")
             self.assertTrue(jobs[name]["if"].startswith("${{ !cancelled() && "))

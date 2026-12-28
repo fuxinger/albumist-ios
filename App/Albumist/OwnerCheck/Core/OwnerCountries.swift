@@ -18,6 +18,9 @@ struct OwnerCountries {
         /// There are photos on the ground, and nothing on any screen says so.
         case few = "too few photos for a trip"
         case fewOnATrip = "too few on a larger trip"
+        /// The same, but all within a few hours and one at an airport: the app does not call it a change of planes when a place is a few
+        /// kilometres off (the first report of Build 127, Z689).
+        case maybePlanes = "too few, perhaps a change of planes"
         case notSuggested = "its trip is not suggested"
         case noTrip = "enough photos, no trip"
         case unexplained
@@ -25,7 +28,7 @@ struct OwnerCountries {
         var isMissing: Bool {
             switch self {
             case .counted, .planes, .home, .disputed, .flight: false
-            case .few, .fewOnATrip, .notSuggested, .noTrip, .unexplained: true
+            case .few, .fewOnATrip, .maybePlanes, .notSuggested, .noTrip, .unexplained: true
             }
         }
     }
@@ -44,12 +47,14 @@ struct OwnerCountries {
     init(facts: [AssetFacts], count: TravelCount, counted: Set<AlbumistID>, least: Int, map: OfflineWorldMap?, flights given: FlightJudgement? = nil) {
         var all: [String: Photos] = [:]
         let flights = given ?? AirborneFilter.judge(facts.map(\.asset))
-        for fact in facts where fact.asset.creationDate != nil && !fact.asset.isScreenshotLike {
-            guard let place = fact.gpsPlace, let code = Self.code(place) else { continue }
+        for fact in facts where !fact.asset.isScreenshotLike {
+            guard let place = fact.gpsPlace, let code = Self.code(place), let date = fact.asset.creationDate else { continue }
             let trip = fact.tripID, isOnGround = flights.isOnTheGround(fact.id)
             var photos = all[code] ?? .init(isDisputed: place.isoCountryCode == nil)
             if fact.atHome { photos.atHome += 1 } else if !isOnGround { photos.inFlight += 1 } else {
                 photos.onGround += 1
+                photos.first = min(photos.first ?? date, date)
+                photos.last = max(photos.last ?? date, date)
                 if let trip { photos.trips[trip, default: 0] += 1 }
                 if let spot = fact.asset.usableLocation, Airports.airport(at: spot) != nil { photos.atAirport += 1 }
             }
@@ -67,6 +72,12 @@ struct OwnerCountries {
         var onGround = 0, atAirport = 0, inFlight = 0, atHome = 0
         /// On the ground, by trip.
         var trips: [AlbumistID: Int] = [:]
+        var first: Date?, last: Date?
+
+        var isLikeAChangeOfPlanes: Bool {
+            guard atAirport > 0, let first, let last else { return false }
+            return last.timeIntervalSince(first) <= 6 * 3_600
+        }
     }
 
     private static func why(_ code: String, _ photos: Photos, count: TravelCount, counted: Set<AlbumistID>, least: Int) -> Why {
@@ -77,6 +88,7 @@ struct OwnerCountries {
         if photos.onGround == 0 { return .flight }
         let suggested = photos.trips.filter { counted.contains($0.key) }
         if suggested.contains(where: { $0.value >= count.rules.minimumPhotos }) { return .unexplained }
+        if photos.isLikeAChangeOfPlanes, photos.onGround < least { return .maybePlanes }
         if !suggested.isEmpty { return .fewOnATrip }
         if !photos.trips.isEmpty { return .notSuggested }
         return photos.onGround < least ? .few : .noTrip

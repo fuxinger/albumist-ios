@@ -60,9 +60,24 @@ struct OwnerCountriesTests {
         #expect(found.lines[0].hasPrefix("countries not counted: ") && !found.lines[0].contains("PT:") && found.lines[1] == "photos near a border: none")
     }
 
+    /// Two photos within seconds, one at the airport and the other a few kilometres off as its place is not exact: the app calls that no change
+    /// of planes, and it is named as one that may be (Z689). Two at the same place half a year apart are none, nor are five.
+    @Test func whatMayBeAChangeOfPlanesIsCalledSo() {
+        let airport = GeoCoordinate(latitude: 63.985, longitude: -22.6056), beside = GeoCoordinate(latitude: 63.985, longitude: -22.49)
+        func why(_ number: Int, trip: String?, apart seconds: Double) -> Why? {
+            var facts = Self.photos("FO", 1, trip: trip, at: airport) + Self.photos("FO", number, trip: trip, at: beside).dropFirst()
+            for index in facts.indices { facts[index].asset.creationDate = Fixture.date("2025-05-01 12:00") + Double(index) * seconds }
+            return Self.why(facts)["FO"]
+        }
+        #expect(why(2, trip: "a", apart: 3) == .maybePlanes && why(2, trip: nil, apart: 3) == .maybePlanes)
+        #expect(why(2, trip: "a", apart: 86_400 * 180) == .fewOnATrip && why(2, trip: nil, apart: 86_400 * 180) == .few)
+        #expect(why(5, trip: nil, apart: 3) == .noTrip)
+        #expect(Self.why(Self.photos("FO", 2, trip: "a", at: beside)) == ["FO": .fewOnATrip], "no airport")
+    }
+
     /// Every country with a photo on the ground is counted, a change of planes, home, or named as missing.
     @Test func noCountryIsMissingWithoutAWord() {
-        #expect(Why.allCases.filter(\.isMissing).count == 5)
+        #expect(Why.allCases.filter(\.isMissing).count == 6)
         #expect(Self.why(Self.photos("NO", 1)) == ["NO": .few], "one photo is enough to be named")
         #expect(Self.look(Self.photos("PT", 8, trip: "a") + Self.photos("DE", 3)).checks.allSatisfy { $0.count == 0 && $0.how == nil })
         #expect(Self.look([]).checks.map(\.count) == [0, 0])

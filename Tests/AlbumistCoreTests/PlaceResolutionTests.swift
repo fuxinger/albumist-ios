@@ -27,7 +27,7 @@ struct PlaceResolutionTests {
         let geocoder = FakeGeocoder()
         let collector = ResultCollector()
         let outcome = try await service(level: .country, geocoder: geocoder)
-            .resolve(requests(Fixture.Places.munichHome, count: 30, prefix: "m") + requests(Fixture.Places.rome, count: 20, prefix: "r")) { await collector.add($0) }
+            .resolve(requests(Fixture.Places.munichHome, count: 30, prefix: "m") + requests(Fixture.Places.romeEast, count: 20, prefix: "r")) { await collector.add($0) }
         #expect(geocoder.calls.isEmpty)
         #expect(outcome.resolved == 50)
         let places = await collector.places
@@ -40,7 +40,7 @@ struct PlaceResolutionTests {
         let geocoder = FakeGeocoder()
         let collector = ResultCollector()
         let outcome = try await service(level: .locality, geocoder: geocoder)
-            .resolve(requests(Fixture.Places.munichHome, count: 30, prefix: "m") + requests(Fixture.Places.rome, count: 20, prefix: "r")) { await collector.add($0) }
+            .resolve(requests(Fixture.Places.munichHome, count: 30, prefix: "m") + requests(Fixture.Places.romeEast, count: 20, prefix: "r")) { await collector.add($0) }
         #expect(outcome.onlineRequests <= 4) // jitter may straddle a 5 km cell edge
         #expect(outcome.pendingOnline.isEmpty)
         let munich = await collector.places[AssetID("m-3")]
@@ -63,7 +63,7 @@ struct PlaceResolutionTests {
         }
         let log = Log()
         let n = 2 * PlaceResolutionService.offlineChunk + 500
-        let all = requests(Fixture.Places.rome, count: n, prefix: "r")
+        let all = requests(Fixture.Places.romeEast, count: n, prefix: "r")
         let outcome = try await service(level: .country, geocoder: FakeGeocoder())
             .resolve(all, progress: { await log.count($0) }) { await log.save($0.count) }
         #expect(outcome.resolved == n)
@@ -83,7 +83,7 @@ struct PlaceResolutionTests {
         let saved = Saved()
         let flag = Locked(false)
         let n = 3 * PlaceResolutionService.offlineChunk
-        let all = requests(Fixture.Places.rome, count: n, prefix: "r")
+        let all = requests(Fixture.Places.romeEast, count: n, prefix: "r")
         let outcome = try await service(level: .country, geocoder: FakeGeocoder())
             .resolve(all, checked: { _ in flag.withLock { $0 = true } }, paused: { flag.withLock { $0 } }) { await saved.add($0) }
         let ids = await saved.ids
@@ -97,10 +97,10 @@ struct PlaceResolutionTests {
     /// a town never gets anything coarser.
     @Test func refinementNeverSavesACountryOverATown() async throws {
         let collector = ResultCollector()
-        let towns = requests(Fixture.Places.rome, count: 20, prefix: "t").map {
+        let towns = requests(Fixture.Places.romeEast, count: 20, prefix: "t").map {
             PlaceResolutionService.Request(assetID: $0.assetID, coordinate: $0.coordinate, hasTown: true)
         }
-        let fresh = requests(Fixture.Places.rome, count: 5, prefix: "f")
+        let fresh = requests(Fixture.Places.romeEast, count: 5, prefix: "f")
         _ = try await service(level: .locality, geocoder: FakeGeocoder(failures: [.offline]))
             .resolve(towns + fresh, refining: true) { await collector.add($0) }
         let places = await collector.places
@@ -114,7 +114,7 @@ struct PlaceResolutionTests {
     @Test func checkedCountGoesOnAfterAPause() async throws {
         actor Log { var counts: [Int] = []; func add(_ n: Int) { counts.append(n) } }
         let n = 3 * PlaceResolutionService.offlineChunk
-        let all = requests(Fixture.Places.rome, count: n, prefix: "r")
+        let all = requests(Fixture.Places.romeEast, count: n, prefix: "r")
         // First run: paused after the second part.
         let first = Log()
         let parts = Locked(0)
@@ -137,9 +137,9 @@ struct PlaceResolutionTests {
     @Test func cachedCellsAreNotRequestedAgain() async throws {
         let cache = MemoryPlaceCache()
         let first = FakeGeocoder()
-        _ = try await service(level: .locality, geocoder: first, cache: cache).resolve(requests(Fixture.Places.rome, count: 10, prefix: "r")) { _ in }
+        _ = try await service(level: .locality, geocoder: first, cache: cache).resolve(requests(Fixture.Places.romeEast, count: 10, prefix: "r")) { _ in }
         let second = FakeGeocoder()
-        let outcome = try await service(level: .locality, geocoder: second, cache: cache).resolve(requests(Fixture.Places.rome, count: 10, prefix: "x")) { _ in }
+        let outcome = try await service(level: .locality, geocoder: second, cache: cache).resolve(requests(Fixture.Places.romeEast, count: 10, prefix: "x")) { _ in }
         #expect(second.calls.isEmpty)
         #expect(outcome.cacheHits >= 1)
     }
@@ -149,7 +149,7 @@ struct PlaceResolutionTests {
         let first = FakeGeocoder(answers: []) // e.g. a lake: the geocoder knows no town there
         let collector = ResultCollector()
         let outcome = try await service(level: .locality, geocoder: first, cache: cache)
-            .resolve(requests(Fixture.Places.rome, count: 10, prefix: "r")) { await collector.add($0) }
+            .resolve(requests(Fixture.Places.romeEast, count: 10, prefix: "r")) { await collector.add($0) }
         #expect(!first.calls.isEmpty)
         #expect(outcome.pendingOnline.isEmpty)
         let rome = await collector.places[AssetID("r-0")]
@@ -157,7 +157,7 @@ struct PlaceResolutionTests {
         #expect(rome?.components.locality == nil)
         let second = FakeGeocoder(answers: [])
         _ = try await service(level: .locality, geocoder: second, cache: cache)
-            .resolve(requests(Fixture.Places.rome, count: 10, prefix: "x")) { _ in }
+            .resolve(requests(Fixture.Places.romeEast, count: 10, prefix: "x")) { _ in }
         #expect(second.calls.isEmpty)
     }
 
@@ -176,7 +176,7 @@ struct PlaceResolutionTests {
         let geocoder = FakeGeocoder(failures: [.offline])
         let collector = ResultCollector()
         let outcome = try await service(level: .locality, geocoder: geocoder)
-            .resolve(requests(Fixture.Places.munichHome, count: 5, prefix: "m") + requests(Fixture.Places.rome, count: 5, prefix: "r")) { await collector.add($0) }
+            .resolve(requests(Fixture.Places.munichHome, count: 5, prefix: "m") + requests(Fixture.Places.romeEast, count: 5, prefix: "r")) { await collector.add($0) }
         #expect(outcome.stoppedBecauseOffline)
         #expect(geocoder.calls.count == 1)
         #expect(outcome.pendingOnline.count == 10)
@@ -187,7 +187,7 @@ struct PlaceResolutionTests {
 
     @Test func onlineDisabledByPrivacySetting() async throws {
         let geocoder = FakeGeocoder()
-        let outcome = try await service(level: .locality, geocoder: geocoder, online: false).resolve(requests(Fixture.Places.rome, count: 5, prefix: "r")) { _ in }
+        let outcome = try await service(level: .locality, geocoder: geocoder, online: false).resolve(requests(Fixture.Places.romeEast, count: 5, prefix: "r")) { _ in }
         #expect(geocoder.calls.isEmpty)
         #expect(outcome.pendingOnline.count == 5)
     }
@@ -195,7 +195,7 @@ struct PlaceResolutionTests {
     /// Audit 2, 5.2: consent is read again before every online lookup.
     @Test func consentIsCheckedBeforeEveryLookup() async throws {
         let geocoder = FakeGeocoder()
-        let places = [Fixture.Places.munichHome, Fixture.Places.rome, Fixture.Places.florence, Fixture.Places.naples, Fixture.Places.gardaLake]
+        let places = [Fixture.Places.munichHome, Fixture.Places.romeEast, Fixture.Places.florence, Fixture.Places.naples, Fixture.Places.gardaLake]
         let reqs = places.enumerated().map { PlaceResolutionService.Request(assetID: AssetID("p\($0.offset)"), coordinate: $0.element) }
         let outcome = try await service(level: .locality, geocoder: geocoder)
             .resolve(reqs, onlineAllowed: { geocoder.calls.count < 2 }) { _ in }
@@ -206,7 +206,7 @@ struct PlaceResolutionTests {
     @Test func throttleSpacesRequests() async throws {
         let time = ManualTime()
         let geocoder = FakeGeocoder()
-        let places = [Fixture.Places.munichHome, Fixture.Places.rome, Fixture.Places.florence, Fixture.Places.naples, Fixture.Places.gardaLake]
+        let places = [Fixture.Places.munichHome, Fixture.Places.romeEast, Fixture.Places.florence, Fixture.Places.naples, Fixture.Places.gardaLake]
         let reqs = places.enumerated().map { PlaceResolutionService.Request(assetID: AssetID("p\($0.offset)"), coordinate: $0.element) }
         _ = try await service(level: .locality, geocoder: geocoder, throttle: RequestThrottle(maxRequests: 2, window: .seconds(60)), time: time.source).resolve(reqs) { _ in }
         #expect(geocoder.calls.count == 5)
@@ -220,7 +220,7 @@ struct PlaceResolutionTests {
         let sleeps = Locked(0)
         let counting = TimeSource(elapsed: time.source.elapsed, sleep: { d in sleeps.withLock { $0 += 1 }; try await time.source.sleep(d) })
         let geocoder = FakeGeocoder()
-        let places = [Fixture.Places.munichHome, Fixture.Places.rome, Fixture.Places.florence, Fixture.Places.naples, Fixture.Places.gardaLake]
+        let places = [Fixture.Places.munichHome, Fixture.Places.romeEast, Fixture.Places.florence, Fixture.Places.naples, Fixture.Places.gardaLake]
         let reqs = places.enumerated().map { PlaceResolutionService.Request(assetID: AssetID("p\($0.offset)"), coordinate: $0.element) }
         let collector = ResultCollector()
         let outcome = try await service(level: .locality, geocoder: geocoder, throttle: RequestThrottle(maxRequests: 2, window: .seconds(60)), time: counting)
@@ -251,7 +251,7 @@ struct PlaceResolutionTests {
                                    throttle: throttle, time: time.source, requestLog: log)
         }
         let first = try await service().resolve([.init(assetID: "a", coordinate: Fixture.Places.munichHome),
-                                                 .init(assetID: "b", coordinate: Fixture.Places.rome)], mayWait: false) { _ in }
+                                                 .init(assetID: "b", coordinate: Fixture.Places.romeEast)], mayWait: false) { _ in }
         #expect(first.onlineRequests == 2)
         #expect(log.count(at: time.now.withLock { $0 }, throttle) == 2)
         let places = [Fixture.Places.florence, Fixture.Places.naples, Fixture.Places.gardaLake]
@@ -271,7 +271,7 @@ struct PlaceResolutionTests {
     @Test func aCallThatMayNotWaitStopsAtTheFirstRefusal() async throws {
         let time = ManualTime()
         let geocoder = FakeGeocoder(failures: [.rateLimited(retryAfter: 0)])
-        let places = [Fixture.Places.munichHome, Fixture.Places.rome, Fixture.Places.florence]
+        let places = [Fixture.Places.munichHome, Fixture.Places.romeEast, Fixture.Places.florence]
         let reqs = places.enumerated().map { PlaceResolutionService.Request(assetID: AssetID("p\($0.offset)"), coordinate: $0.element) }
         let outcome = try await service(level: .locality, geocoder: geocoder, time: time.source)
             .resolve(reqs, mayWait: false) { _ in }
@@ -291,7 +291,7 @@ struct PlaceResolutionTests {
         let slow = TimeSource(elapsed: { clock.withLock { $0 += .seconds(25); return $0 } },
                               sleep: { d in clock.withLock { $0 += d } })
         let geocoder = FakeGeocoder()
-        let places = [Fixture.Places.munichHome, Fixture.Places.rome, Fixture.Places.florence, Fixture.Places.naples, Fixture.Places.gardaLake]
+        let places = [Fixture.Places.munichHome, Fixture.Places.romeEast, Fixture.Places.florence, Fixture.Places.naples, Fixture.Places.gardaLake]
         let reqs = places.enumerated().map { PlaceResolutionService.Request(assetID: AssetID("p\($0.offset)"), coordinate: $0.element) }
         let outcome = try await service(level: .locality, geocoder: geocoder, throttle: RequestThrottle(maxRequests: 2, window: .seconds(60)), time: slow)
             .resolve(reqs, mayWait: false) { _ in }
@@ -321,7 +321,7 @@ struct PlaceResolutionTests {
         let service = PlaceResolutionService(map: Self.map, geocoder: geocoder, cache: MemoryPlaceCache(),
                                              policy: PlaceResolutionPolicy(deepestLevel: .locality, onlineAllowed: true, language: .german),
                                              throttle: throttle, time: time, requestLog: log)
-        _ = try await service.resolve([.init(assetID: "a", coordinate: Fixture.Places.rome)]) { _ in }
+        _ = try await service.resolve([.init(assetID: "a", coordinate: Fixture.Places.romeEast)]) { _ in }
         #expect(geocoder.calls.count == 1)
         #expect(tookFreedSlot.withLock { $0 })
         // Waited for the next slot, a minute after the one the other caller took.
@@ -334,7 +334,7 @@ struct PlaceResolutionTests {
         let geocoder = FakeGeocoder(failures: [.rateLimited(retryAfter: 42)])
         let collector = ResultCollector()
         let outcome = try await service(level: .locality, geocoder: geocoder, time: time.source)
-            .resolve([.init(assetID: "r", coordinate: Fixture.Places.rome)]) { await collector.add($0) }
+            .resolve([.init(assetID: "r", coordinate: Fixture.Places.romeEast)]) { await collector.add($0) }
         #expect(geocoder.calls.count == 2)
         #expect(outcome.pendingOnline.isEmpty)
         #expect(time.now.withLock { $0 } >= .seconds(42))
@@ -343,17 +343,17 @@ struct PlaceResolutionTests {
 
     @Test func highPriorityCellsGoFirstAndBudgetIsRespected() async throws {
         let geocoder = FakeGeocoder()
-        let reqs = requests(Fixture.Places.munichHome, count: 50, prefix: "home") + requests(Fixture.Places.rome, count: 3, prefix: "trip", priority: 10)
+        let reqs = requests(Fixture.Places.munichHome, count: 50, prefix: "home") + requests(Fixture.Places.romeEast, count: 3, prefix: "trip", priority: 10)
         let outcome = try await service(level: .locality, geocoder: geocoder).resolve(reqs, maxOnlineRequests: 1) { _ in }
         #expect(geocoder.calls.count == 1)
-        #expect(GeoMath.distance(geocoder.calls[0], Fixture.Places.rome) < 2_000)
+        #expect(GeoMath.distance(geocoder.calls[0], Fixture.Places.romeEast) < 2_000)
         #expect(outcome.pendingOnline.contains(AssetID("home-0")))
     }
 
     @Test func pauseStopsOnlineLookupsButCountriesStillResolve() async throws {
         let geocoder = FakeGeocoder()
         let collector = ResultCollector()
-        let reqs = requests(Fixture.Places.munichHome, count: 10, prefix: "home") + requests(Fixture.Places.rome, count: 10, prefix: "trip", priority: 10)
+        let reqs = requests(Fixture.Places.munichHome, count: 10, prefix: "home") + requests(Fixture.Places.romeEast, count: 10, prefix: "trip", priority: 10)
         let outcome = try await service(level: .locality, geocoder: geocoder)
             .resolve(reqs, shouldStop: { true }) { await collector.add($0) }
         #expect(geocoder.calls.isEmpty)

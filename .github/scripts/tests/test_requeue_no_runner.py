@@ -1151,7 +1151,7 @@ class PostTests(unittest.TestCase):
 class WorkflowTests(unittest.TestCase):
     """The workflow that calls the script (.github/workflows/ui-requeue.yml)."""
 
-    LEFT_OUT = ("daily-build.yml", "sanitize.yml")
+    LEFT_OUT = ("daily-build.yml", "linux-upload.yml", "sanitize.yml")
 
     def setUp(self):
         self.text = read(".github/workflows/ui-requeue.yml")

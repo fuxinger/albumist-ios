@@ -319,6 +319,9 @@ final class AlbumistFlowUITests: XCTestCase {
         app.swipeDown(); app.swipeDown(); app.swipeDown()
     }
 
+    /// Apple's audit of a screen `AccessibilityUITests` does not open; its findings are only printed. Welcome, start page,
+    /// suggestions, a suggestion and the plan had one here too, 146 of the 1,201 s of flow-full (run 52196043434,
+    /// 28.12.2026): `AccessibilityUITests/test6` audits them hard, every night and before each build for testers.
     private func audit(_ screen: String) {
         UITestOnboarding.clock("audit start \(screen)")
         defer { UITestOnboarding.clock("audit end \(screen)") }
@@ -777,7 +780,7 @@ final class AlbumistFlowUITests: XCTestCase {
             // one after the other (`WelcomePage`, about 1.2 s; no frame shows the end): at least
             // 2 s for the screenshot (UI run 45567033486 showed an empty page above the button).
             UITestWait.atLeast(2, since: welcomeAt)
-            shot("01-welcome"); audit("welcome")
+            shot("01-welcome")
             tap(letsGo, "welcome")
             shot("03-access")
             // Design review W13: the access page has the system way back to the welcome.
@@ -862,7 +865,7 @@ final class AlbumistFlowUITests: XCTestCase {
             print("UI_FACT Deine Welt \(teaser.label)")
             XCTAssertGreaterThanOrEqual(trips, 8, "Too few trips detected in the demo library: \(teaser.label)")
         }
-        shot("06-overview"); audit("overview")
+        shot("06-overview")
         app.swipeUp()
         // pacing: kept, the scroll comes to rest before the screenshot (only the picture needs
         // it; a wait for a still screen would also fail on content that changes, review).
@@ -906,7 +909,7 @@ final class AlbumistFlowUITests: XCTestCase {
             let openedAt = Date()
             // The push moves no frame at its end: at least the old second for the screenshot.
             UITestWait.atLeast(1, since: openedAt)
-            shot("07-suggestions"); audit("suggestions")
+            shot("07-suggestions")
             let first = suggestionRow()
             if UITestScreens.Cards.open(first, in: app, "open first suggestion") {
                 // Up to the second of the old pause, then the five below, as before.
@@ -914,7 +917,7 @@ final class AlbumistFlowUITests: XCTestCase {
                 let opened = UITestWait.holds(timeout: 5) { UITestScreens.SuggestionPage.isShown(app) }
                 print(opened ? "UI_STEP_OK suggestion detail opened" : "UI_STEP_MISSING suggestion detail opened")
                 XCTAssertTrue(opened, "Tapping a suggestion did not open its detail")
-                shot("08-suggestion-detail"); audit("suggestion detail")
+                shot("08-suggestion-detail")
                 checkTwoActionsAndMenu("suggestion")
                 // The page's one filled button ("Album anlegen", "N Fotos ergänzen", …). Not
                 // tapped: for a new album it makes the album at once since wave 1 (7B).
@@ -978,7 +981,7 @@ final class AlbumistFlowUITests: XCTestCase {
             }
             UITestWait.atLeast(3, since: shownAt)
             expectPlanStartInReach("plan")
-            shot("10-plan"); audit("plan")
+            shot("10-plan")
             print(list.waitUntilExists(timeout: 5) ? "UI_STEP_OK plan lists albums" : "UI_STEP_MISSING plan lists albums")
             if list.exists {
                 app.swipeUp()
@@ -2296,10 +2299,14 @@ final class AlbumistFlowUITests: XCTestCase {
                 reached += 1
                 if depth == 0 && useCells { reached += sweep("\(screen) › \(label)", depth: 1) }
                 back()
-                // pacing: kept, the pop ends before the next row is looked for (the title swaps
-                // when the pop starts, while the rows still move in).
-                sleep(1)
-                if screenTitle != start {
+                // Back once the title says so, then the rows at rest (the title swaps when a pop starts, while they still move
+                // in). The passport's book closes and flies into its tile for about a second first: after a fixed second the
+                // title was not there yet, 0.1 s later it was (night run 52043578495, Z592; the old look came 1.6 s after the tap).
+                let left = Date()
+                let isBack = UITestWait.holds(timeout: 5, interval: 0.25) { screenTitle == start }
+                print("UI_TIMING back on \(screen) after \(String(format: "%.1f", Date().timeIntervalSince(left))) s")
+                UITestWait.screenAtRest(app, "\(screen) after \(label)")
+                if !isBack {
                     print("UI_SWEEP_BACK_FAILED \(screen) › \(label) (still \(screenTitle))")
                     XCTFail("Back did not return to \(screen) after \(label)")
                     back()
@@ -2493,6 +2500,22 @@ final class AlbumistFlowUITests: XCTestCase {
     // `SafetyBackup.restoreAtLaunch`, which `AppModel.restoreFromBackupIfNeeded` calls). The
     // switches `-AlbumistUITestBackup` and `-AlbumistUITestRebuildDatabase` stay for runs by hand.
 
+    /// Cut off right after the album was made: it holds nothing, so Albumist asks iOS to remove it (E30-92 T2-F6, Z643). Refused here,
+    /// so the change keeps something to go on with; that an allowed one is gone is checked on Linux. Returns whether iOS asked.
+    private func refuseToRemoveTheEmptyAlbum(until done: () -> Bool) -> Bool {
+        let answers = NSPredicate(format: "label IN %@", ["Don’t Allow", "Don't Allow", "Nicht erlauben"])
+        let deny = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch.buttons.matching(answers).firstMatch
+        var asked = false
+        _ = UITestWait.holds(timeout: 20) {
+            guard deny.exists else { return done() }
+            shot("50a-empty-album-question")
+            deny.tap()
+            asked = true
+            return true
+        }
+        return asked
+    }
+
     /// Fifth run: the app is closed while a plan runs. The next start offers to continue,
     /// undo or leave it; "Nur Erledigtes behalten" keeps what was done, the change list says so and
     /// "Fehlendes erneut versuchen" makes a plan with only the missing steps.
@@ -2554,7 +2577,11 @@ final class AlbumistFlowUITests: XCTestCase {
             // pacing: kept, the scroll comes to rest before the tap measures the element's place
             sleep(1)
         }
+        let empty = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "entfernt das noch leere Album")).firstMatch.exists
         guard tap(keep, "leave interrupted plan as it is") else { return }
+        let asked = refuseToRemoveTheEmptyAlbum(until: { !card.exists })
+        print("UI_FACT empty album announced: \(empty), iOS asked: \(asked)")
+        XCTAssertEqual(asked, empty, "iOS asked about the empty album without a word on the card, or the other way round")
         let gone = waitGone(card, timeout: 30)
         print(gone ? "UI_STEP_OK interruption card gone after keep" : "UI_STEP_MISSING interruption card gone after keep")
         XCTAssertTrue(gone, "The interruption card stayed after \"Nur Erledigtes behalten\"")

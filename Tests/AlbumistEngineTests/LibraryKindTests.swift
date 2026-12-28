@@ -193,13 +193,17 @@ struct LibraryKindTests {
     /// One of three stays of up to three days at one place that begin within a year (a day more, the app counts the days on
     /// the photos' clocks). A day with a flight there and back is one, and so are photos somebody sent from there, whose trip
     /// they were only the user knows, and an hour there on a trip to the next town (first campaign on 10,080 libraries,
-    /// 23.12.2026: bursts 4835, foreign 4620, weekends 5183).
+    /// 23.12.2026: bursts 4835, foreign 4620, weekends 5183). „There“ is within five kilometres of the town or of a photo this trip
+    /// took there, as the app joins the days of the visits (`ProposalEngine.destinationRadius`): evenings at the airport of San José in
+    /// California, 5.6 km from its middle, were the other visits of two libraries (bursts 7602, Z587; backToBack 9426, Z593).
     static func isRoutineVisit(_ trip: RandomLibraryTests.PlannedTrip, _ result: Result, in scene: Scene) -> Bool {
         guard trip.days <= 3 else { return false }
         let year: TimeInterval = 366 * 86_400
-        func isThere(_ id: AssetID) -> Bool { result.places[id].map { GeoMath.distance($0, trip.destination) <= 5_000 } ?? false }
+        let spots = [trip.destination] + trip.photos.compactMap { result.places[$0] }.filter { GeoMath.distance($0, trip.destination) <= 5_000 }
+        func isNear(_ place: GeoCoordinate) -> Bool { spots.contains { GeoMath.distance($0, place) <= 5_000 } }
+        func isThere(_ id: AssetID) -> Bool { result.places[id].map(isNear) ?? false }
         let planned = result.library.trips.filter { other in
-            other.days <= 3 && (GeoMath.distance(other.destination, trip.destination) <= 5_000 || other.photos.contains(where: isThere))
+            other.days <= 3 && (isNear(other.destination) || other.photos.contains(where: isThere))
         }.map(\.start)
         let others = (scene.airportDays.filter(\.inTown).map(\.there) + scene.foreign).compactMap { photos -> Date? in
             let dates = photos.compactMap { result.dates[$0] }

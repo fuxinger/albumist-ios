@@ -152,9 +152,10 @@ Actions > **TestFlight feedback** > Run workflow.
   eine UI-Gruppe und der Härtetest, deren Rot das UI-Tor für diese App und diesen Testcode behält). Der tägliche
   Build startet keinen neuen Lauf auf einem Commit, der schon in einem TestFlight-Lauf war (oder
   nur Doku dazu bringt); von Hand erst die Ursache beheben. **Ungeprüft bis zum ersten Lauf auf einem Mac.**
-- Kein Push und kein Merge in `main` startet einen Build (16.11.: das Zusammenführen der
-  Webseite startete sonst einen Build mit altem App-Stand). Von selbst startet nur der tägliche
-  Build mit kleinem Tor (`daily-build.yml`, Abschnitt „Zwei Tore“); er lädt seit 19.11.2026 ohne
+- Kein Push in `main` startet einen Build (16.11.: das Zusammenführen der Webseite startete sonst einen Build mit altem
+  App-Stand), ein Merge nur, wenn sein Pull Request das Label `build` hat (seit 28.12.2026, Abschnitt „Von selbst
+  zusammenführen und bauen“). Sonst startet von selbst nur der tägliche Build mit kleinem Tor (`daily-build.yml`, Abschnitt
+  „Zwei Tore“); er lädt seit 19.11.2026 ohne
   Klick hoch, wenn alles grün ist, als internen Build nur für dich. Läufe auf anderen Zweigen als `main` tun nichts (der erste Job läuft nur
   auf `main`, die Umgebung lässt nur `main` zu). Der alte Release-Zweig `claude/sortly-app` lädt
   nichts mehr hoch (Beschluss Fuchs 18.11., Zweig bleibt bestehen): seit 1358f7f lässt sich seine
@@ -606,8 +607,8 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   und hält an (Wort `core-linux`, „Viertes Tor“).
 - **Die Kerntests laufen in Teilen nebeneinander** (Z413, Z509, 23.12.2026): Bis dahin baute und prüfte ein einziger Rechner alles; das
   dauerte 17 bis 30 Minuten, und auf einem langsamen Rechner stoppte die Wache Tests, die alle noch liefen (Lauf 51433037777). Jetzt sind
-  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 10 Minuten
-  Wache wie vor Z413. „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
+  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 15 Minuten
+  Wache (bis 28.12.2026: 10; auf einem langsamen Rechner reichten sie der Analyse nicht mehr). „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
   das Urteil. **Rot kommt aus den Teilen, grün nur aus der Summe**: `linux_gate.py`, `owner_gate.py` und `earlier_attempts.py` lesen beides,
   auch über frühere Versuche und Läufe. Jeder Test läuft in genau einem Teil, und ein Teil, in dem kein Test lief, ist rot
   (`test_core_parts.py`). Eine neue Testreihe der Analyse läuft von selbst im Teil „engine“, ein neues Testprogramm braucht einen Eintrag in
@@ -859,6 +860,9 @@ Aus der Gegenprüfung A103 (Härtungspaket, Nr. 7). Jede Regel ist an echten Mac
 - **Diagnose für Funde ohne Element (Z106):** Meldet Apples Barrierefreiheits-Prüfung einen Fund ohne Element, schreibt
   `AccessibilityUITests` eine Zeile `A11Y_NOELEMENT <Bildschirm> | <Art> | <Innenleben>` mit Prozess, Elementklasse und
   Kennung (`UITestFindingDump`), damit sich ein neuer Fund dieser Art zuordnen lässt. Die Prüfung bleibt hart.
+  Seit Z626 (28.12.2026) nennt sie bei „Element has no description“ dazu jeden Teil des Bildschirms ohne Namen mit Art, Lage und ob er
+  in Apples Karte liegt (`A11Y_UNNAMED`) und fragt die Beschreibungen einmal allein nach. Anlass: zwei solche Funde auf der Karte mit
+  offener Reise (Lauf 52184928583), beim nächsten Lauf mit demselben Bild keiner (52206504549).
 
 ## Umbau-Stufe S7 (30.11.2026): Merge-Tor immer da, Reihenfolge, Testpläne
 
@@ -1543,6 +1547,15 @@ Mac, während der frühere 46748528487 auch noch wartete.
   App mit genau den Schlüsselbund-Aufrufen von Albumist (`AlbumMemoryItems.swift`) schreibt 500 Einträge, wird gelöscht und
   neu installiert und liest sie wieder; rund 7 Minuten auf einem Mac. Apple verspricht es nicht, darum mit jeder neuen
   iOS-Version einmal (A173).
+- **Grün ohne einen einzigen Test gibt es nicht** (`tests_ran.py`, Befund Z631, 28.12.2026): `xcodebuild` meldet „TEST
+  SUCCEEDED“ auch dann, wenn die genannte Testklasse gar nicht existiert (Mac-Beweis 52189543838). Jeder Schritt, der
+  App-Tests startet (`mac-proof.yml`, `ui.yml`, `ci.yml`, `nightly.yml`, `sanitize.yml`), wird deshalb rot, wenn weder „Test
+  run with 1 …“ noch „Executed 1 …“ oder mehr im Log steht. Die Bedienungstests prüfen das schon in `ui_tests.py`.
+- **Versucht und verworfen: Kopien eines vorbereiteten Simulators** (A221, 28.12.2026, Mac-Beweis 52201028205, ein Mac): Bis die Tests
+  beginnen können, braucht ein frischer Simulator 268 s, ein gelöschter 264 s, eine Kopie (`simctl clone`, 6 bis 8 s) 100 bis 113 s.
+  Kopieren lässt sich aber nur ein ausgeschaltetes Gerät: Die erste Gruppe müsste noch einmal starten (rund 100 s mehr). Gewonnen wären
+  höchstens 50 s, und nur, wenn ein Mac beide Gruppen macht. Das eingepackte Gerät (733 MB) für andere Macs bereitzulegen, brächte rund
+  1,5 Minuten je Mac, legte aber Apples Simulator-Dateien öffentlich ab. Das Messprogramm steht in 52d8e50.
 - **Versucht und verworfen: Dienste im Simulator abschalten** (Widgets über `com.apple.chronod`, Push über
   `com.apple.apsd`, Sperrbildschirm-Motive über `com.apple.PosterBoard`, die nach dem Start zu den fleißigsten Prozessen
   gehören). Von innen nach dem Start antwortete `launchctl list` über `simctl spawn` nicht binnen 30 s (Mac-Beweis
@@ -1876,6 +1889,7 @@ signiert und hochgeladen hat? `testflight.yml` ist davon unberührt. Alles start
 |---|---|
 | `check` | liest nur: Zertifikate, neuester Build und seine Rechte, ist `DISTRIBUTION_KEY` da; dazu jede Probe, die schon bei Apple ist, mit Empfängerkreis und Vergleich, und was aus den letzten fünf Uploads wurde, mit Apples Grund (ein abgelehnter Build taucht sonst nirgends auf) |
 | `certificate` | ein Verteilungszertifikat für unseren eigenen Schlüssel und ein Profil dazu; was da ist, wird genommen, nie widerrufen. Liegt ein anderer Schlüssel als beim ersten Mal da, stoppt es, statt ein zweites anzulegen |
+| `capability`, `profile` | schaltet das eine Recht aus E30-176 bei Apple ein und erneuert unser Profil („Der KI-Chip im Hintergrund“, unten) |
 | `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach und vergleicht mit dem, was Apple im neuesten Build aus Xcode gelesen hat: Rechte, Mindest-iOS, SDK, Symbole; dazu das festgelegte Xcode. Lädt nichts hoch |
 | `upload` | dasselbe, lädt danach hoch, wartet auf Apples Urteil und vergleicht, was Apple in beiden Builds liest |
 
@@ -1920,7 +1934,7 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
 - **Schalter:** `way: mac` beim Start eines einzelnen Laufs; für alles die Repository-Variable `LINUX_UPLOAD` mit dem Wert `off` (setzt nur Fuchs). Dann
   baut auch kein Mac mehr ein Archiv vorab.
 - **Neues Xcode, neues iOS oder ein neues Recht der App:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste
-  geht wieder über Linux.
+  geht wieder über Linux. Ein Recht der App muss vorher bei Apple eingeschaltet sein („Der KI-Chip im Hintergrund“, unten).
 - **Nach einem offenen Ausgang** ist „Re-run failed jobs“ erlaubt: `send` fragt Apple zuerst nach der eigenen Nummer. Ist der Build da, geht nichts
   noch einmal hinaus, und Markierung und Apples Antwort folgen; ein liegen gebliebener Upload wird erst entfernt; klappt das nicht sicher, bleibt es rot.
   Ein Mac lädt in so einem Lauf nichts hoch (`upload_mac.py mine`). Hat Apple den Build abgelehnt, hilft nur ein neuer Lauf mit behobener Ursache.
@@ -1929,6 +1943,36 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
 - **Geprüft** von `test_archive_source.py`, `test_mac_keep.py` (`ArchiveTests`, `SettledTests`), `test_unsigned_archive.py`, `test_linux_upload.py`
   (`BuildTests`) und `test_upload_mac.py` (`LinuxWayTests`: jeder Ausgang jedes Schritts und welche Jobs danach laufen).
 
+## Der KI-Chip im Hintergrund: ein eigenes Recht der App (E30-176, Fuchs 28.12.2026: „Ja, einbauen“; Z670)
+
+**Warum**: Seit iOS 27 darf eine App im Hintergrund nur mit dem Recht `com.apple.developer.background-tasks.continued-processing.inference` auf Apples KI-Chip
+(Neural Engine) rechnen (Versionshinweise zu iOS 27, 174796039 und 179282606). Apple verlangt dafür keinen Antrag. Ein Recht muss an vier Stellen stimmen,
+sonst nimmt Apple den Build nicht oder das Recht fehlt still:
+
+1. **App:** `App/Signing/Albumist.entitlements` (`App/project.yml`, `CODE_SIGN_ENTITLEMENTS`). Ohne die Datei ist alles wie vorher.
+2. **Bei Apple eingeschaltet** für `app.albumist.ios`. Apples Schnittstelle kennt dieses Recht nicht (Liste `CapabilityType`, Version 4.6.1), nur Xcode oder
+   die Webseite können es. Darum exportiert ein Mac einmal eine winzige App mit unserer Kennung und dem Recht (`app_right.py`); Xcode schaltet es dabei ein.
+   Hochgeladen wird nichts, und ein neues Zertifikat verlangt niemand.
+3. **Unser Profil** für das Signieren unter Linux: Das Einschalten macht es bei Apple ungültig. `linux_upload.py profile` legt es unter demselben Namen für
+   dasselbe Zertifikat neu an und liest nach, dass es das Recht gibt. Gelöscht wird nur dieses eine Profil; Builds, die schon bei Apple sind, berührt das nicht.
+4. **Mac-Weg:** Das Archiv trägt keine Signatur, und Xcodes Export gibt der App nur die Rechte, die er darin findet. `app_right.py embed` schreibt sie vorher hinein.
+
+**Ablauf** (von Hand, nur auf `main`, wenn kein TestFlight-Lauf unterwegs ist): „Linux upload (probe)“ mit `step: capability` macht 2 und 3 nacheinander,
+mit einem Mac für wenige Minuten. `step: profile` macht nur 3, falls es dort hängen blieb; `step: check` zeigt den Stand.
+
+| Fall | Was folgt |
+|---|---|
+| App ohne Recht, Profil mit Recht (Reihenfolge egal) | wie bisher über Linux, die App bekommt das Recht nicht |
+| App mit Recht, bei Apple noch nicht eingeschaltet | Linux stoppt vor dem Hochladen, der Mac-Weg baut; Xcode schaltet es dabei ein (danach `step: profile`) oder der Lauf ist rot |
+| erster Build mit Recht | Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut ihn; der nächste geht wieder über Linux |
+| Mac kommt nicht, Export rot | nichts ist geändert oder nur 2; `capability` noch einmal starten |
+| Einschalten klappt mit Xcode nicht | auf Apples Webseite: Identifiers, `app.albumist.ios`, Background Inference anhaken (nur Fuchs), danach `step: profile` |
+| Profil gelöscht, neues noch nicht da | Builds gehen über den Mac-Weg; `step: profile` noch einmal |
+| Recht unterwegs verloren | Job „Apple's answer to the build“ bleibt grün und warnt: „A right is missing“ |
+
+Ein weiteres Recht braucht Fuchs' Wort und eine Zeile in `linux_upload.py`, `SWITCHED_ON`; `test_linux_upload.py` hält sonst an. Geprüft von
+`test_app_right.py` und `test_linux_upload.py` (`ProfileTests`).
+
 ## Zwei Tore: täglicher Build und Build für Tester (Entscheidung Fuchs 18.11.2026, Nr. 10)
 
 Seit 23.12.2026 gilt für alles, was nur Fuchs bekommt, das noch kleinere Tor im Abschnitt „Kleines Tor, solange nur Fuchs testet“ (A184).
@@ -1936,7 +1980,7 @@ Die Spalte „Kleines Tor“ dieser Tabelle gilt wieder, wenn der Schalter dort 
 
 | | Kleines Tor: täglicher Build, nur für dich | Großes Tor: Tester und App Store |
 |---|---|---|
-| Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
+| Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; nach dem Merge eines Pull Requests mit dem Label `build` (Abschnitt „Von selbst zusammenführen und bauen“); von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
 | UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d; seit A176 auch die Karte mit Film und Reisepass, rund 8,5, dafür ohne die Leistungsmessungen, 6,5) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander, nach CI; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
 | UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür (ein Rot, das `.github/ui-report-only.json` ganz erklärt, zählt als „reported only“, seit 2.12.2026 auch hier) | alle Gruppen, gleiche Regeln; dazu sind `.github/ui-report-only.json` und die angenommenen Hänger (`known` in `.github/hang-gate.json`, Z395) leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
@@ -1946,6 +1990,27 @@ Die Spalte „Kleines Tor“ dieser Tabelle gilt wieder, wenn der Schalter dort 
 | Hochladen | von selbst, wenn alles grün ist (seit 19.11.2026; jeden Tag, an dem sich die App geändert hat) | von selbst, wenn alles grün ist (seit 19.11.2026) |
 | Erkennbar an | Laufname „TestFlight daily build (small gate, only for the owner)“, Nachricht des Tags, letzte Zeile von „Was testen“ | Laufname „TestFlight“ |
 | Für wen | nur dich (interne Tests); App Store Connect sperrt ihn für externe Tester und die Einreichung (seit 1.12.2026, A85) | Tester und App Store |
+
+### Von selbst zusammenführen und bauen (A221, E30-170, 28.12.2026)
+
+Zwischen dem grünen Urteil und dem Start des Builds lagen im Mittel 8 Minuten Handgriffe, bei Build 121 waren es 18. Beides geht
+jetzt ohne einen Strang, der gerade hinsieht, aber nur für einen Pull Request, den sein Strang vorher ausdrücklich anmeldet:
+
+1. **Zusammenführen:** Nach „Ready“, wenn nichts mehr nachkommt und die nötige Zweitprüfung bestanden ist, schaltet der Strang
+   GitHubs eigenes automatisches Zusammenführen ein: `gh api -X PUT repos/fuxinger/albumist-ios/pulls/<n>/ccr/auto_merge -f
+   merge_method=squash`. GitHub führt zusammen, sobald alle Pflichtprüfungen des Rulesets „main schützen“ auf dem Kopf-Commit grün
+   sind, und nie vorher. Das Merge-Tor ist dasselbe wie von Hand; ein neuer Commit muss wieder grün werden.
+2. **Bauen:** Hat der Pull Request beim Merge das Label `build`, startet `build-after-merge.yml` danach TestFlight mit dem kleinen
+   Tor, nach denselben Regeln wie morgens (`daily_build.py`: kein zweiter Lauf neben einem laufenden, kein zweiter Build derselben
+   App). Zwei solche Merges und der Morgenlauf gehen nacheinander (eine Gruppe, `daily-build`), beurteilt wird immer das neueste
+   `main`. Startet nichts (zum Beispiel, weil der Build davor noch läuft), steht der Grund als Warnung am Lauf „Build after
+   a merge“; antwortet GitHub nicht, ist er rot. Der Strang sieht nach dem Merge darum einmal dort nach. Ohne das Label startet ein
+   Merge nichts. Der Auslöser ist `pull_request` (geschlossen), nicht `push`: Eine Squash-Nachricht enthält alle Commit-Texte, und ein
+   `[skip ci]` darin hält jeden Push-Ablauf auf (so bei #253, #257 und #263); hier zählt nur der Kopf-Commit. Fehlt der Lauf
+   nach dem Merge ganz, trug der Kopf-Commit `[skip ci]`: Build von Hand starten. `pull_request_target`
+   geht nicht: GitHub blockiert es seit 2.12.2026 in öffentlichen Repositories, der Lauf endet rot ohne einen Job (28.12.2026, nach #277).
+
+Ein Strang ohne Zweitprüfung, die CLAUDE.md verlangt, meldet nichts an: GitHub prüft das nicht. Das große Tor startet immer von Hand.
 
 **Tagesbuild übernimmt ein Grün** (E30-33 (1), P1, Fuchs 2.12.2026 „Ja, alle drei“): Bis dahin liefen `flow-full` und
 `contrast` in jedem Tagesbuild neu, auch wenn genau dieser Stand im vollen Lauf seines Pull Requests schon grün war
@@ -1996,6 +2061,10 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   hat die Demo-Mediathek keine zwei unsortierten Fotos mehr, die `undo` für seine Pläne braucht. Sie laufen nebeneinander, die längere
   bestimmt die Zeit (erwartet rund 28 und 19 Minuten je Job, gemessen wird im ersten Lauf). Welche Tests hinein müssen, hält
   `test_ui_tests.py` mit Namen fest.
+- **Kein Bildschirm wird doppelt geprüft** (28.12.2026): `test1_FullFlow` rief Apples Barrierefreiheits-Prüfung auch auf fünf Bildschirmen
+  auf, die `AccessibilityUITests/test6` (Gruppe `contrast`) hart prüft: Willkommen, Startseite, Vorschläge, ein Vorschlag, Plan. Im
+  Hauptablauf standen ihre Funde nur im Log. Das waren 146 der 1.201 Sekunden von `flow-full` (Lauf 52196043434); sie entfallen dort.
+  Die zehn Prüfungen auf Bildschirmen, die `test6` nicht öffnet, bleiben.
 - **Die Nacht wird nie von selbst grün**: „UI verdict (night)“ ist rot, wenn eine Gruppe oder „Core and app tests hard (macOS)“ rot,
   abgebrochen oder ohne Mac ist. Kommt der ganze Lauf nicht oder bricht er ab, sagt es der Taktgeber (`CONDUCTOR_MISSED`,
   `CONDUCTOR_YIELD`). Ein Rot der Nacht ist ein Befund für die Liste und bleibt es bei gleichem Stand auch in der nächsten Nacht, seit dem
@@ -2008,6 +2077,13 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   #227, die sich nicht übersetzen ließen, kamen so nach `main`. Bekannte Grenze: Sind alle Gruppen für diese App schon grün und kommt nur
   aus `main` ein neuer App-Test dazu, der nicht zu ihr passt, läuft kein Bau, und erst die Nacht zeigt es. Sonst kostete jede Notiz nach
   dem vollen Lauf noch einmal einen Mac.
+- **Hinweis am Pull Request, welche Nacht-Gruppen er trifft** (Befund Z592, 27.12.2026): Die Nächte ab dem 24.12.2026 waren rot, weil
+  Startseite, Weltkugel, Reisepass und Ergebnisseite sich geändert hatten und die Tests der Nacht noch die alten Bildschirme kannten;
+  am Pull Request sagte das niemand. Der Schritt „Night-only UI tests this change may touch“ in „App rules and strings“
+  (`night_hint.py`) nennt jetzt die Gruppen, deren Tests eine Kennung neben den geänderten Zeilen benutzen, die kein Test des Pull
+  Requests benutzt (Zeilen `NIGHT_HINT`, ein Hinweis an den Prüfungen, ein Absatz in der Zusammenfassung). Er ist nie rot. Dann vor dem
+  Zusammenführen die genannten Testdateien ansehen und im Zweifel nur diese Gruppen auf dem Zweig starten (`ui.yml`, Feld `groups`).
+  Grenze: Eine Änderung ohne Kennung in der Nähe (zum Beispiel eine Regel, welche Reise oben steht) sieht er nicht.
 - **Zurück auf das volle Tor** (vor dem ersten Build für Tester): `"merge_gate": "full"` in einem eigenen PR. Sein voller Lauf holt alle
   Gruppen nach, die für diesen Stand kein Grün haben. Der Schalter ändert keinen Fingerabdruck: Was nachts grün war, gilt weiter, was rot
   war, sperrt dann wieder. Das große Tor verlangt auch ohne diesen PR alles, und ein stehendes Rot von „Core and app tests hard (macOS)“ für
@@ -2206,6 +2282,14 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   die Prüfung ihn erkennt). Ein späterer Schalter braucht nur einen Eintrag; ohne Schalter steht dort `"switches": []`.
   Der dritte, „Entwurf (Test)“ vom 17.12.2026 (E30-84), ging mit Fuchs' Wahl am 21.12.2026: „Es wird Entwurf A“
   (E30-100).
+- **Großer Selbsttest** (seit 28.12.2026, E30-161, E30-162, E30-164): ganz unten in den Einstellungen prüft ein Knopf alles,
+  was Albumist aus Fuchs' Mediathek gemacht hat, und packt Ergebnis, Diagnose und je Foto Zeit, Ort und Art in eine
+  verschlüsselte Datei, die er selbst teilt; nie Bilder, erkannten Text, Personen, Dateinamen oder Namen von Alben. Der
+  ganze Code (`App/Albumist/OwnerCheck`) steckt nur mit der Bau-Bedingung `ALBUMIST_OWNER` in der App (`App/project.yml`);
+  geprüft von `OwnerCheckSourceTests` und `OwnerReportTests` (Linux) und `OwnerCheckTests` (Mac). Er nennt auch jedes Land
+  mit Fotos, das nicht zählt, mit Grund, und wo Karte und gespeicherte Antwort nahe einer Grenze verschiedene Länder nennen
+  (Z629, Z630), dazu die Zahl der Fotos auf See und auf Seen. Die Länder stehen nur in der verschlüsselten Datei.
+  Kurzbeweis auf dem Mac am 28.12.2026 (Lauf 52204470320): 6 Tests in 22 s, davon ein ganzer Durchgang in 1 s, 703 s mit dem Bau.
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

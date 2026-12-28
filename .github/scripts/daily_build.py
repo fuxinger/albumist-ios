@@ -29,6 +29,8 @@ reaches TestFlight without a click. For daily-build.yml: Linux, no secret.
            down) tested nothing and does not count, nor does an owner build (its run name says so):
            it runs no test (second review of 2.12.2026, M2).
       Started by hand, testflight.yml can still build any commit with either gate.
+      After the merge of a pull request with the label "build" (build-after-merge.yml, A221) somebody waits for this build:
+      the reason why there is none is a warning on the run, and an API that does not answer makes it red.
 
 The workflow then starts testflight.yml on main with the input gate=small (gh workflow run, the
 run's own token with actions: write; GitHub lets that token start workflow_dispatch runs).
@@ -49,6 +51,8 @@ import ui_groups  # noqa: E402
 import upload_approval  # noqa: E402
 
 WORKFLOW = "testflight.yml"
+# The event of build-after-merge.yml (test_workflows.py compares the two): somebody waits for that build.
+MERGE_EVENT = "pull_request"
 # The name of testflight.yml's first job (test_workflows.py checks it), and its name in runs of
 # before 19.11.2026, which are still in the list.
 CHECK_JOB = "Upload setup"
@@ -156,6 +160,7 @@ def main(argv: list[str] | None = None) -> int:
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ui_groups.ROOT, capture_output=True,
                           text=True, check=True).stdout.strip()
     app = ui_groups.app_fingerprint(ui_groups.GitTree(head))
+    asked, unread = os.environ.get("GITHUB_EVENT_NAME") == MERGE_EVENT, False
     try:
         environment = upload_approval.fetch()
         public = upload_approval.fetch_public()
@@ -163,7 +168,7 @@ def main(argv: list[str] | None = None) -> int:
         call = ui_evidence.api
         runs = runs_of(call)
     except (upload_approval.ApiError, ui_evidence.ApiError) as error:
-        start, why = False, f"GitHub API did not answer ({error}); no daily build today, or start it by hand"
+        start, why, unread = False, f"GitHub API did not answer ({error}); no daily build today, or start it by hand", True
     else:
         verifier = ui_evidence.Verifier()
         try:
@@ -173,13 +178,15 @@ def main(argv: list[str] | None = None) -> int:
                                 lambda run: got_past_the_check(call, run), lambda sha: docs_only_since(sha, head),
                                 owner_built=owner_tags())
         except ui_evidence.ApiError as error:
-            start, why = False, f"GitHub API did not answer ({error}); no daily build today, or start it by hand"
+            start, why, unread = False, f"GitHub API did not answer ({error}); no daily build today, or start it by hand", True
     print(f"DAILY_BUILD {'start' if start else 'no build'}: {why}")
+    if asked and not start:
+        print(f"::{'error' if unread else 'warning'} title=No build after this merge::{why}")
     with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a", encoding="utf-8") as out:
         out.write(f"### Daily build: {'started (small gate)' if start else 'not started'}\n\n{why}\n")
     with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as out:
         out.write(f"start={'true' if start else 'false'}\n")
-    return 0
+    return 1 if asked and unread else 0
 
 
 if __name__ == "__main__":

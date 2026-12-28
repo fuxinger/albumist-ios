@@ -35,7 +35,9 @@ extension LibraryKindTests {
         let place: GeoCoordinate
         let name: PlaceComponents?
         let map: PlaceComponents?
-        /// Whether the app's map is certain of the country; near a border it is not, and the photo waits for the place search.
+        /// Whether the app's map is certain of the country; near a border it is not, and the photo waits for the place search. The app
+        /// asks it for the middle of the photo's square of 100 m (Z229): beside Genf the map was certain of the photo and not of the
+        /// middle, so one of three French photos waited, and France did not count before the night (years 7451 and 7532, Z587).
         let mapIsCertain: Bool
         /// The town, when every other one is at least five kilometres farther.
         let clearTown: String?
@@ -46,7 +48,7 @@ extension LibraryKindTests {
             let answer = TownGeocoder.answer(near, map: match)
             name = answer
             map = match.components(language: .german)
-            mapIsCertain = match.countryIsCertain
+            mapIsCertain = match.countryIsCertain && DecisionLifecycleTests.map.lookup(GeoCell(place, sizeMeters: 100).center).countryIsCertain
             let isClear = near.count == 1 || near.count > 1 && near[1].distance - near[0].distance >= 5_000
             clearTown = near.first.flatMap { $0.distance <= 20_000 && isClear && $0.town.name == answer?.locality ? $0.town.name : nil }
         }
@@ -143,6 +145,14 @@ extension LibraryKindTests {
         #expect(Self.countriesWithMost(trip(9), night: false) == ["CH", "NL"])
         #expect(Self.countriesWithMost(trip(9), night: true) == ["CH"])
         #expect(Self.countriesWithMost(trip(13), night: false) == ["CH"])
+    }
+
+    /// The photo of 19.12.2023 in years 7451 (Z587): the map is certain of France where it was taken, but not in the middle of its square.
+    @Test func thePhotoWaitsWhenTheMiddleOfItsSquareIsNearABorder() throws {
+        let annemasse = GeoCoordinate(latitude: 46.1967211174991, longitude: 6.2376721358092455)
+        try #require(DecisionLifecycleTests.map.lookup(annemasse).countryIsCertain)
+        #expect(!Spot(annemasse).mapIsCertain)
+        #expect(Spot(GeoCoordinate(latitude: 46.20801410707869, longitude: 6.14465166283895)).mapIsCertain)
     }
 
     @Test func theReferenceTripsAreThere() {

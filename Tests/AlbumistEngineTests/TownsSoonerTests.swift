@@ -11,7 +11,7 @@ import AlbumistTestSupport
 @Suite("Z508: the towns come sooner")
 struct TownsSoonerTests {
     typealias Setup = AnalysisReliabilityTests.Setup
-    static let home = Fixture.Places.rome
+    static let home = Fixture.Places.romeEast
 
     /// Trips of four days in two places each, more places than two runs in the app may ask for.
     static func trip(_ n: Int, _ part: Int) -> GeoCoordinate {

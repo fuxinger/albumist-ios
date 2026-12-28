@@ -201,7 +201,9 @@ struct MainTabs: View {
             // A suggestion that exists opens like one from a list (`ProposalScreen`: it stays
             // when the analysis drops it while its preview is open). The same target twice in a
             // row, or a suggestion already on top, opens once (`Navigator.push`).
-            if case .suggestion(let id) = target, let found = model.proposals.first(where: { $0.id == id }) {
+            // A trip set aside with "Nicht jetzt" that the analysis suggests no more opens too: Siri was asked for it (Z598, B8).
+            if case .suggestion(let id) = target,
+               let found = model.proposals.first(where: { $0.id == id }) ?? model.tripsWithThoseSetAside.first(where: { $0.id == id }) {
                 suggestionsNavigator.push(.proposal(ProposalRef(found)))
             } else {
                 suggestionsNavigator.push(.route(target))

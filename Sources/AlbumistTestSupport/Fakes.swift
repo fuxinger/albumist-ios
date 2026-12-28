@@ -114,6 +114,9 @@ public actor InMemoryLibraryReader: PhotoLibraryReading {
     /// reader that gets it wrong): only the count says so.
     private var missingFromFetchByID: Set<AssetID> = []
     public func set(missingFromFetchByID ids: Set<AssetID>) { missingFromFetchByID = ids }
+    /// Photos a whole read does not name although they are in the library (while iOS updates it, BEFUNDE Z632).
+    private var missingFromWholeRead: Set<AssetID> = []
+    public func set(missingFromWholeRead ids: Set<AssetID>) { missingFromWholeRead = ids }
     /// Added to the library while the next whole read reads (after it took its list).
     private var arrivingDuringWholeRead: [AssetSnapshot] = []
     public func set(arrivingDuringWholeRead new: [AssetSnapshot]) { arrivingDuringWholeRead = new }
@@ -193,7 +196,7 @@ public actor InMemoryLibraryReader: PhotoLibraryReading {
             accessLevel = switched
             accessDuringWholeRead = nil
         }
-        let visible = assets.filter { readable($0, includeHidden: includeHidden) }
+        let visible = assets.filter { readable($0, includeHidden: includeHidden) && !missingFromWholeRead.contains($0.id) }
         if !arrivingDuringWholeRead.isEmpty {
             set(assets: assets + arrivingDuringWholeRead)
             arrivingDuringWholeRead = []

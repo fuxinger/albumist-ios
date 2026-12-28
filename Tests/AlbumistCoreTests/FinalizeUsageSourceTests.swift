@@ -28,6 +28,9 @@ struct FinalizeUsageSourceTests {
         // Counted per album (audit 9.12.2026, KAUF-03): adding photos to an album counted already costs nothing.
         #expect(settle.contains("freeAlbums.recordUsage(plan: result.id, use: result.freeAlbums(applied: true))"))
         #expect(settle.contains("freeAlbums.returnUsage(plan: executed.id, albums: executed.freeAlbumUse(applied: true))"))
+        // "Rückgängig machen" on one album (BEFUNDE Z641): the album gives its place back, and takes it again once it is back.
+        #expect(settle.contains("if let original = result.reverts { freeAlbums.takeAgain(result, undoing: original) }"))
+        #expect(settle.contains("freeAlbums.letGo(of: ManagedAlbumTracker().ended(by: result, in: states, inventory: inventory), by: result.id)"))
         #expect(source.contains("var freeAlbums: Purchases = .shared"), "the app counts in another purchase state than Purchases.shared")
     }
 }

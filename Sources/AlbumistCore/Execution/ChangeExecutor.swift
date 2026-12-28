@@ -197,7 +197,7 @@ public struct PlanValidator: Sendable {
 ///   user added or removed by hand;
 /// - an album is deleted only while it holds nothing but the media its guard allows.
 public actor ChangeExecutor {
-    private let library: any PhotoLibraryWriting
+    let library: any PhotoLibraryWriting
     private let store: any ChangePlanStoring
     private let clock: @Sendable () -> Date
 
@@ -355,7 +355,7 @@ public actor ChangeExecutor {
         for index in plan.steps.indices {
             guard case .running = plan.steps[index].state else { continue }
             let step = plan.steps[index]
-            var state: StepState = .failed(reason: "interrupted")
+            var state: StepState = .failed(reason: StepState.interruptedReason)
             switch step.operation {
             case .createFolder(let key, let title, let parentRef), .createAlbum(let key, let title, let parentRef):
                 let isFolder: Bool = if case .createFolder = step.operation { true } else { false }

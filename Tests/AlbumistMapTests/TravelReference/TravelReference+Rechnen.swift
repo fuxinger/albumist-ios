@@ -36,7 +36,7 @@ extension TravelReference {
         let vorbereitung = Vorbereitung(eingabe, nachIPhoneZeit: true)
         var werte = flach(Ergebnis(kern: kern(vorbereitung, antworten), tage: tage(vorbereitung, antworten)))
         for reise in eingabe.reisen {
-            let zeiten = reise.fotoIds.compactMap { vorbereitung.fotos[$0] }.filter { antworten.f10 == .a || !$0.imFlugzeug }
+            let zeiten = reise.uebrig.compactMap { vorbereitung.fotos[$0] }.filter { antworten.f10 == .a || !$0.imFlugzeug }
                 .map(\.zeitUTC)
             guard let erste = zeiten.min(), let letzte = zeiten.max() else { continue }
             werte["\(reise.id).dauer24h"] = "\(Int(letzte.timeIntervalSince(erste) / 86_400) + 1)"
@@ -95,7 +95,7 @@ extension TravelReference {
 
         /// P17-R3: häufigste Zone unter den Fotos der Reise mit Zone; Gleichstand: Zone des zeitlich ersten (A6).
         static func zielZone(_ reise: Reise, _ fotos: [String: Foto]) -> String? {
-            let mitZone = reise.fotoIds.compactMap { fotos[$0] }.filter { $0.zone != nil }.sorted(by: frueher)
+            let mitZone = reise.uebrig.compactMap { fotos[$0] }.filter { $0.zone != nil }.sorted(by: frueher)
             var anzahl: [String: Int] = [:]
             for foto in mitZone { anzahl[foto.zone ?? "", default: 0] += 1 }
             let meiste = anzahl.values.max() ?? 0
@@ -113,9 +113,12 @@ extension TravelReference {
     static func kern(_ vorbereitung: Vorbereitung, _ antworten: Antworten) -> KernTeil {
         let eingabe = vorbereitung.eingabe
         let regel = Laenderregel(vorbereitung, antworten)
-        // P4-R2: „Nein“ (a) und „Keine Reise“ (b) zählen nie; F1 b: nur Reisen in „Deine Reisen“.
-        let zaehlend = eingabe.reisen.filter {
-            !$0.keineReise && $0.warstDuDabei != .nein && (antworten.f1 == .a || $0.inDeineReisen)
+        // P4-R2: „Nein“ (a) und „Keine Reise“ (b) zählen nie; F1 b: nur Reisen in „Deine Reisen“. E30-168 (L7): Ohne ein übriges Foto,
+        // das man zeichnen kann, ist es keine Reise mehr.
+        let zaehlend = eingabe.reisen.filter { reise in
+            !reise.keineReise && reise.warstDuDabei != .nein && (antworten.f1 == .a || reise.inDeineReisen)
+                && (reise.herausgenommen.isEmpty || reise.uebrig.compactMap { vorbereitung.fotos[$0] }
+                    .contains { $0.hatOrt && !$0.zuHause && !$0.imFlugzeug })
         }
         var jeReise: [String: ReiseLaender] = [:]
         for reise in eingabe.reisen { jeReise[reise.id] = regel.auswerten(reise) }
@@ -157,7 +160,7 @@ extension TravelReference {
 
     /// P4-R10: Jahr (Ortsdatum) des frühesten Reisefotos einer zählenden Reise, nie ein Foto von zu Hause.
     static func unterwegsSeit(_ vorbereitung: Vorbereitung, _ zaehlend: [Reise], _ ungemessen: inout Set<String>) -> Int? {
-        let reisefotos = zaehlend.flatMap(\.fotoIds).compactMap { vorbereitung.fotos[$0] }.filter { !$0.zuHause }
+        let reisefotos = zaehlend.flatMap(\.uebrig).compactMap { vorbereitung.fotos[$0] }.filter { !$0.zuHause }
         guard let erstes = reisefotos.min(by: frueher) else { return nil }
         if let ortsdatum = vorbereitung.datum[erstes.id] { return ortsdatum.jahr }
         ungemessen.insert("seit")

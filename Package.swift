@@ -70,7 +70,8 @@ let package = Package(
             name: "AlbumistUITestLogic",
             path: "App/AlbumistUITests",
             sources: ["PauseCountCheck.swift", "UITestLaunchRecord.swift", "SideShelfCheck.swift", "UITestLifecycle.swift", "UITestMotion.swift",
-                      "UITestPolling.swift", "ReachPlan.swift", "PictureContrast.swift"],
+                      "UITestPolling.swift", "ReachPlan.swift", "PictureContrast.swift",
+                      "PictureWords.swift"],
             swiftSettings: strictSettings
         ),
         .testTarget(
@@ -93,6 +94,20 @@ let package = Package(
             dependencies: ["AlbumistDemoPlan", "AlbumistCore"],
             swiftSettings: strictSettings
         ),
+        // The big self-test of Fuchs' own builds (A226, A228): what it checks and what its report holds, built here as well so Linux
+        // tests it. The app compiles the same files itself, and only with the condition `ALBUMIST_OWNER` (`App/project.yml`).
+        .target(
+            name: "AlbumistOwnerCheck",
+            dependencies: ["AlbumistCore", "AlbumistEngine", "AlbumistStore", "AlbumistMap"],
+            path: "App/Albumist/OwnerCheck/Core",
+            swiftSettings: strictSettings + [.define("ALBUMIST_OWNER")]
+        ),
+        .testTarget(
+            name: "AlbumistOwnerCheckTests",
+            dependencies: ["AlbumistOwnerCheck", "AlbumistCore", "AlbumistEngine", "AlbumistStore", "AlbumistMap", "AlbumistWorldMap",
+                           "AlbumistTestSupport"],
+            swiftSettings: strictSettings
+        ),
         .testTarget(
             name: "AlbumistCoreTests",
             dependencies: ["AlbumistCore", "AlbumistWorldMap", "AlbumistTestSupport"],
@@ -111,7 +126,7 @@ let package = Package(
         .testTarget(
             name: "AlbumistEngineTests",
             dependencies: ["AlbumistEngine", "AlbumistStore", "AlbumistCore", "AlbumistWorldMap", "AlbumistTestSupport", "AlbumistDemoPlan",
-                           "AlbumistMap"],
+                           "AlbumistMap", "AlbumistOwnerCheck"],
             // Files written by earlier TestFlight builds (`UpdateFromEarlierBuildsTests`, README there).
             resources: [.copy("Fixtures")],
             swiftSettings: strictSettings

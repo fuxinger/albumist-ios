@@ -48,7 +48,7 @@ extension UITestScreens {
         /// "Fertig" shows, by its identifier, in any language (test6 opens it in its English largest-text walk; the German
         /// headline did not match there, second review of S5). False when there is no line: it goes as soon as a run begins,
         /// and a tap on it then was a hard failure (UI night 47596792864, 6.12., test11, Z121); `Cards.tapVisible` taps it
-        /// only while it is there, XCTest's own tap a line that is there but not yet where a tap lands after `reach`.
+        /// only while it is there, XCTest's own tap a line that is there but not yet where a tap lands (`tapLine`).
         @discardableResult
         static func openSheet(_ app: XCUIApplication, timeout: TimeInterval = 10) -> Bool {
             let done = app.buttons["analysis.summary.done"]
@@ -93,20 +93,24 @@ extension UITestScreens {
             return opened
         }
 
-        /// Taps the analysis line where it can be seen; false with nothing tapped when the line is gone.
+        /// Taps the analysis line where it can be seen; false with nothing tapped when the line is gone. As it stands first: it is in the
+        /// settings' first section. At the largest text on the small iPhone it reaches under the bar at the bottom, and the quick swipe of
+        /// `Cards.reach` threw it out of the list, which drops rows far off the screen: "went away before the tap", then 120 s of waiting
+        /// for it (night run 52043578495, Z592). Out of reach it comes by slow drags, which stop where it is (`Cards.bring`).
         private static func tapLine(_ row: XCUIElement, in app: XCUIApplication) -> Bool {
-            Cards.reach(row, in: app)
             if Cards.tapVisible(row, in: app) != nil { return true }
-            // There, but not in the band after the swipes of `reach` (PR #105, UI run 48256239952: the English walk
-            // at the largest text on the small iPhone, where the start page is long and the line far down). XCTest's
-            // own tap scrolls to it, as before 9.12.; only while the line is there (Z121). The fact says where it was.
+            Cards.bring(row, in: app)
+            if Cards.tapVisible(row, in: app) != nil { return true }
+            // There, but not in the band after the drags (PR #105, UI run 48256239952: the English walk at the largest
+            // text on the small iPhone, when the line was far down the start page). XCTest's own tap scrolls to it, as
+            // before 9.12.; only while the line is there (Z121). The fact says where it was.
             guard let frame = Cards.frameIfThere(row) else {
                 print("UI_FACT the analysis line went away before the tap: no sheet \"Analyse\"")
                 return false
             }
             let band = Cards.visibleBand(app)
             print("UI_FACT the analysis line at y \(Int(frame.minY)) to \(Int(frame.maxY)), not between \(Int(band.top)) and "
-                  + "\(Int(band.bottom)) after the swipes: XCTest's own tap")
+                  + "\(Int(band.bottom)) after the drags: XCTest's own tap")
             row.tap()
             return true
         }

@@ -210,7 +210,12 @@ class OwnWorldProofTests(unittest.TestCase):
         good = ["FILM_WELT begins", "WELT_SHOT still-001", "WELT_RECORDED", "WELT_KILL", "FILM_BOX end failures=0"]
         right, said, kept, killed = self.played(good)
         self.assertTrue(right and kept and killed, said)
-        self.assertLess(said.index("recording bytes=5"), said.index("ended the page's process: yes"))
+        self.assertIn("recording bytes=5", said)
+        # A recording that takes long to close holds nothing up: the probe wants its page ended soon after.
+        slow = "echo 'Recording started'; trap 'sleep 2; echo film > \"$file\"; exit 0' INT; while :; do sleep 0.05; done"
+        right, said, kept, _ = self.played(good, slow)
+        self.assertTrue(right and kept, said)
+        self.assertLess(said.index("ended the page's process: yes"), said.index("recording bytes=5"))
         # The probe found something, or ended before its last picture: the recording is kept all the same.
         for lines in (good[:-1] + ["FILM_BOX end failures=1"], good[:2]):
             right, said, kept, _ = self.played(lines)

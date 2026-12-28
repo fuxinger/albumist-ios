@@ -233,7 +233,7 @@ class Recording:
         with open(words, "w", encoding="utf-8") as log:
             self.child = subprocess.Popen(["xcrun", "simctl", "io", simulator, "recordVideo", "--codec=h264", "--force", self.path],
                                           stdout=log, stderr=subprocess.STDOUT)
-        self.runs = False
+        self.runs, self.size = False, 0
         while not self.runs and self.child.poll() is None and time.time() - begun < patience:
             time.sleep(0.1)
             with open(words, encoding="utf-8", errors="replace") as log:
@@ -248,9 +248,8 @@ class Recording:
             except subprocess.TimeoutExpired:
                 self.child.kill()
                 self.child.wait()
-        size = os.path.getsize(self.path) if os.path.exists(self.path) else 0
-        print(f"OWN_WORLD_PROOF recording bytes={size}", flush=True)
-        return size > 0
+        self.size = os.path.getsize(self.path) if os.path.exists(self.path) else 0
+        print(f"OWN_WORLD_PROOF recording bytes={self.size}", flush=True)
 
 
 def run(simulator, bundle, folder):
@@ -261,7 +260,9 @@ def run(simulator, bundle, folder):
     if not recording.runs:
         recording.stop(5)
         return False
-    started, ended, recorded, clean = time.time(), False, None, True
+    started, ended, clean = time.time(), False, True
+    # Beside the probe, which plays on and soon wants its page ended.
+    stopping = threading.Thread(target=recording.stop)
     child = subprocess.Popen(["xcrun", "simctl", "launch", "--console-pty", simulator, bundle, "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"],
                              env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     guard = threading.Timer(LONGEST, child.kill)
@@ -272,8 +273,8 @@ def run(simulator, bundle, folder):
             if re.match(r"(FILM_|WELT_)|.*(rror:|atal)", line):
                 print(f"{time.time() - started:6.1f} {line[:400]}", flush=True)
             ended = ended or line.startswith("FILM_BOX end failures=0")
-            if line == "WELT_RECORDED" and recorded is None:
-                recorded = recording.stop()
+            if line == "WELT_RECORDED" and stopping.ident is None:
+                stopping.start()
             elif line == "WELT_KILL":
                 # The simulator's processes are the Mac's: the page's own, nothing else runs one here.
                 killed = subprocess.run(["pkill", "-f", "com.apple.WebKit.WebContent"], check=False).returncode
@@ -285,15 +286,16 @@ def run(simulator, bundle, folder):
         child.kill()
         child.wait()
         child.stdout.close()
-        if recorded is None:
-            recorded = recording.stop()
+        if stopping.ident is None:
+            stopping.start()
+        stopping.join()
     if not clean:
         # The run's attachments are public, and Apple's map is in none of them.
         os.remove(recording.path)
         print("OWN_WORLD_PROOF Apple's map was on the screen: the recording is not kept")
     if not ended:
         print("OWN_WORLD_PROOF the probe did not end well")
-    return recorded and clean and ended
+    return recording.size > 0 and clean and ended
 
 
 if __name__ == "__main__":

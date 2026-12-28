@@ -42,7 +42,7 @@ PIECES = [
      ["    nonisolated static func placement(imageSize: CGSize, focus: UnitPoint, filling size: CGSize) -> CGRect {"]),
     (APP + "Views/ThumbnailRequest.swift", "enum ThumbnailRequest",
      ["    static let sharpShare: CGFloat = 0.7", "    nonisolated static func isSharp(_ image: UIImage, for target: CGSize) -> Bool {"]),
-    (APP + "Views/ThumbnailCache+Covers.swift", None, ["enum CoverFetch {"]),
+    (APP + "Views/ThumbnailCache+Covers.swift", None, ["enum CoverFetch {", "extension UIImage {"]),
     (APP + "Map/World/WorldMapData.swift", "enum WorldMapText",
      ["    static func when(_ geometry: TripGeometry) -> String {", "    static func placeName(_ trip: MapTrip, _ index: Int) -> String {"]),
 ]

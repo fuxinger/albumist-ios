@@ -372,6 +372,8 @@ public actor AnalysisPipeline {
         static let selectionCells = "analysis.selectionCells"
         /// The small raster cells at a border whose photos have their place from a larger one (`Set<GeoCell>`, `borderCellsToAsk`).
         static let borderCells = "analysis.borderCells"
+        /// The splits and merges the stored suggestions were made with (`TripCorrections`, `outdatedTrips(in:)`).
+        static let suggestedCorrections = "analysis.suggestedCorrections"
         /// Since when a large part of the photos is missing from Photos' list (`Date`, `removeMissing`).
         static let photosMissingSince = "analysis.photosMissingSince"
         /// When the image step last looked for photos given up as unreadable that are due for
@@ -824,6 +826,8 @@ public actor AnalysisPipeline {
     /// The clocks of the photos' places the last detection counted the days of frequent places
     /// by (`detectPatterns`, P1-15), and the state of the places they came from.
     private var zonesOfPatterns: (revision: Int, zones: [AssetID: TimeZone])?
+    /// The splits and merges the trips were last detected with.
+    private var correctionsOfPatterns: TripCorrections?
 
     /// The photos the image step of a trial run over one year looks at (second review of P1-15):
     /// those of the year on their own clock, as their facts read it (`PhotoClocks`, with the
@@ -1130,7 +1134,9 @@ public actor AnalysisPipeline {
                     onProgress(Progress(stage: .inventory, completed: min(read, total), total: total))
                     return !control.isPaused
                 }
+                let outOfView = try await store.outOfViewCount()
                 report.newOrChanged += try await store.upsertAssets(assets).count
+                if outOfView > 0, try await store.outOfViewCount() < outOfView { try await lookForBordersAgain() }
                 // A photo missing from a read of "Ausgewählte Fotos" is only out of view: it is
                 // set aside with its analysis, place and text, not deleted. Only full access
                 // shows that a photo is gone (review P1-07: back on "Alle Fotos" every photo
@@ -1143,7 +1149,7 @@ public actor AnalysisPipeline {
                 if readWithFullAccess {
                     isCertain = try await removeMissing(from: seen, includeHidden: includeHidden, hidden: sawHidden && !includeHidden, report: &report)
                 } else {
-                    report.setAside += try await store.setAside(notIn: seen)
+                    try await setAsideOutsideTheSelection(seen, report: &report)
                 }
                 inventory = try await reader.currentInventory()
                 try await store.saveInventory(inventory)
@@ -1676,7 +1682,7 @@ public actor AnalysisPipeline {
             stopPointProbe?(point)
             if paused() { throw CancellationError() }
         }
-        let corrections = try await store.value(TripCorrections.self, forKey: Key.tripCorrections, defaults: TripCorrections()) ?? TripCorrections()
+        let corrections = try await tripCorrections()
         let answers = try await recurringPlaceAnswers()
         var home = calendar
         let clock = try await patternsClock(all: all, corrections: corrections, answers: answers, progress: progress, stoppingWhen: paused)
@@ -1747,6 +1753,7 @@ public actor AnalysisPipeline {
             try await store.removeValue(forKey: Key.detectedHome)
         }
         zonesOfPatterns = (zonesRevision, zones)
+        correctionsOfPatterns = corrections
         return (trips, frequent)
     }
 
@@ -1971,7 +1978,7 @@ public actor AnalysisPipeline {
         var raster = PlaceRaster(map: map, policy: policy, refining: refining)
         let anew = try await cellsToAskAnew(policy, raster: &raster)
         let borders = try await borderCellsToAsk(existing, raster: &raster)
-        let atBorders = borders.isEmpty ? [] : all.filter { isPlacedTooCoarsely($0, existing[$0.id], in: borders) }
+        let atBorders = borders.isEmpty ? [] : try await store.allAssets().filter { isPlacedTooCoarsely($0, existing[$0.id], in: borders) }
         let onlyForTheCountry = refining ? [] : Set(atBorders.map(\.id))
         let askedAnew = Set(anew.photos.map(\.id)).union(atBorders.map(\.id))
         // With all photos of those cells, also from the years a trial leaves out.
@@ -3082,6 +3089,7 @@ public actor AnalysisPipeline {
         var values: [String: any Encodable & Sendable] = [
             Key.proposals: snapshot, Key.heldSuggestions: held, Key.suggestionsLanguage: engine.settings.titleLanguage,
         ]
+        values[Key.suggestedCorrections] = correctionsOfPatterns.map { $0 as any Encodable & Sendable }
         var removing: Set<String> = []
         if goingOn.places.isEmpty { removing.insert(Key.decidedPlaces) } else { values[Key.decidedPlaces] = goingOn.places }
         if let pending {
@@ -3166,7 +3174,20 @@ public actor AnalysisPipeline {
     }
 
     public func setTripCorrections(_ corrections: TripCorrections) async throws {
-        try await store.setValue(corrections, forKey: Key.tripCorrections)
+        var values: [String: any Encodable & Sendable] = [Key.tripCorrections: corrections]
+        // Suggestions from before Albumist noted it were made with the ones until now.
+        if try await store.value(TripCorrections.self, forKey: Key.suggestedCorrections) == nil {
+            values[Key.suggestedCorrections] = try await tripCorrections()
+        }
+        try await store.setValues(values)
+    }
+
+    /// The trips of these suggestions that were split or merged since they were made: no album is made of them, also not after a new
+    /// start, until the next suggestions show (BEFUNDE Z642).
+    func outdatedTrips(in snapshot: ProposalSnapshot?) async throws -> Set<AlbumistID> {
+        guard let snapshot, let made = try await store.value(TripCorrections.self, forKey: Key.suggestedCorrections) else { return [] }
+        let current = try await tripCorrections()
+        return made == current ? [] : Set(snapshot.proposals.filter { $0.isChanged(from: made, to: current) }.map(\.id))
     }
 
     /// The user's answers to "Bist du hier öfter?". Kept by position, so they hold for every

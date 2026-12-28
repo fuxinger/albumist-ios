@@ -134,7 +134,14 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     /// Free albums a plan would use now: its new albums and the albums it adds to that are not
     /// counted yet. Extending a counted album costs nothing; a folder never counts.
     public func cost(of use: FreeAlbumUse) -> Int {
-        use.new + use.albums.filter { albums[$0] == nil }.count
+        use.new + held(by: use).filter { albums[$0] == nil }.count
+    }
+
+    /// The albums of a plan's own, and for a retry those the retried plan gave back since ("Rückgängig machen" on one album): filled again,
+    /// they count again (Z641).
+    private func held(by use: FreeAlbumUse) -> Set<String> {
+        guard let retried = use.retries else { return use.albums }
+        return use.albums.union(use.fromRetried.filter { letsGo(retried, of: $0) })
     }
 
     /// Whether a plan with this use may run: always once unlocked; without the unlock only while
@@ -161,7 +168,7 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
     @discardableResult
     public mutating func record(plan: AlbumistID, use: FreeAlbumUse) -> Bool {
         guard byPlan[plan.rawValue] == nil, !returned.contains(plan.rawValue) else { return false }
-        let keys = use.albums.union((0..<max(0, use.new)).map { "\(plan.rawValue)/new/\($0)" })
+        let keys = held(by: use).union((0..<max(0, use.new)).map { "\(plan.rawValue)/new/\($0)" })
         var changed = false
         for album in keys where letGo[album]?.contains(plan.rawValue) != true && albums[album, default: []].insert(plan.rawValue).inserted {
             changed = true
@@ -217,7 +224,8 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
         guard returned.insert(plan.rawValue).inserted else { return false }
         let perPlan = byPlan.removeValue(forKey: plan.rawValue) != nil
         let perAlbum = release(plan: plan.rawValue)
-        if !perPlan, !perAlbum {
+        // Its albums gave their places back one by one (`letGo`): nothing of it is in the older total.
+        if !perPlan, !perAlbum, !letsGo(plan) {
             let fromOlderTotal = min(albums, legacyLeft)
             if fromOlderTotal > 0 { legacyReturned[plan.rawValue] = fromOlderTotal }
         }
@@ -238,7 +246,7 @@ public struct FreeAlbumLedger: Hashable, Sendable, Codable {
         let albums = albums.merging(other.albums) { $0.union($1) }
         // A plan either copy counted per plan or per album was never part of the older total, so
         // its give-back is that one only (second review 18.11.: never twice).
-        let countedPerPlan = Set(byPlan.keys).union(albums.values.joined())
+        let countedPerPlan = Set(byPlan.keys).union(albums.values.joined()).union(letGo.values.joined()).union(other.letGo.values.joined())
         for plan in returned { byPlan[plan] = nil }
         let legacyReturned = legacyReturned.merging(other.legacyReturned) { max($0, $1) }
             .filter { !countedPerPlan.contains($0.key) }
@@ -337,6 +345,8 @@ public struct FreeAlbumUse: Hashable, Sendable {
     public var albums: Set<String>
     /// New albums of a plan that has not run yet: they have no id in Photos yet.
     public var new: Int
+    /// For a retry: the plan it goes on with, and the albums it fills that count with that one.
+    var retries: AlbumistID?, fromRetried: Set<String> = []
 
     public init(albums: Set<String> = [], new: Int = 0) {
         self.albums = albums
@@ -345,6 +355,13 @@ public struct FreeAlbumUse: Hashable, Sendable {
 
     /// Albums it touches, counted or not.
     public var count: Int { albums.count + new }
+
+    /// Those of the plan it goes on with count with that one.
+    mutating func leaveOut(_ retried: Set<String>, countedWith plan: AlbumistID?) {
+        let its = albums.intersection(retried)
+        if let plan, !its.isEmpty { (retries, fromRetried) = (plan, its) }
+        albums.subtract(retried)
+    }
 }
 
 /// What reading a stored value showed, outside its equality, hash and stored form (`FreeAlbumLedger.readMark`): two

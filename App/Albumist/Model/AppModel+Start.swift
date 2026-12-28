@@ -50,7 +50,7 @@ extension AppModel {
     /// What the trips' facts are loaded for (`StartTravel.load`).
     var startTravelKey: StartTravel.Key {
         StartTravel.Key(suggestions: snapshot?.generatedAt, online: settings.privacy.allowOnlineGeocoding, analysedOnce: analysedOnce,
-                        home: homes, takenOut: removedFromProposals)
+                        home: homes, takenOut: removedFromProposals, countedWithout: countedWithout)
     }
 
     /// The home now, set or found (`StartTravel.film`).

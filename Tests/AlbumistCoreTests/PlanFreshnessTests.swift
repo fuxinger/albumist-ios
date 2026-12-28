@@ -88,7 +88,7 @@ struct PlanFreshnessAppTests {
         #expect(model.contains("private(set) var choicesMade = 0"))
         for declaration in ["func setDecision(_ decision: ProposalDecision", "func setUserTitle(",
                             "func removeFromProposal(", "func rejectMatch(", "private func reopenAfterRecheck(",
-                            "private func changeTrips(", "private func writeIgnore(", "private func countNewSuggestions()"] {
+                            "private func changeTrips(", "private func writeIgnore(", "private func countNewSuggestions("] {
             let body = try Self.body(declaration, in: Self.model)
             #expect(body.contains("choicesMade += 1"), "\(declaration) changes what a plan holds without saying so")
         }
@@ -109,9 +109,12 @@ struct PlanFreshnessAppTests {
         }
         let refresh = try Self.body("func refreshDerived(", in: Self.model)
         let shown = try #require(refresh.range(of: "tripChangeLedger.refreshShown(call)"))
-        #expect(refresh[shown.upperBound...].contains("countNewSuggestions()"))
-        let new = try Self.body("private func countNewSuggestions()", in: Self.model)
-        #expect(new.contains("tripChangeState == .applied"))
+        #expect(refresh[shown.upperBound...].contains("countNewSuggestions(refreshed.outdatedTrips)"))
+        let new = try Self.body("private func countNewSuggestions(", in: Self.model)
+        #expect(new.contains("tripChangeState == .applied ? outdated : outdatedTrips.union(outdated)"))
+        // A plan on its way when the change came makes no album of the trip before either; one that goes on after an interruption does.
+        let run = try Self.body("private func run(_ plan: ChangePlan", in: Self.model)
+        #expect(run.contains("if isCutOff || !resume && plan.fills(outdatedTrips) {"))
         #expect(try Self.body("private var isStale: Bool", in: Self.preview).contains("dropped == .nothingLeft"))
     }
 

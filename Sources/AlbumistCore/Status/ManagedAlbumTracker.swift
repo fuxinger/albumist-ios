@@ -103,6 +103,9 @@ public struct ManagedAlbumTracker: Sendable {
                 // Deleted on purpose by the user: never silently re-create it (for any of the
                 // suggestions it stood for).
                 changes.append(.deleted(albumID: state.albumID, sourceID: state.sourceID))
+                // An album that never held a photo says nothing about the suggestion: Photos may have carried out Albumist's own request to
+                // delete it only now (`ChangeExecutor.removingLeftEmpty`, Z643).
+                if state.lastKnownMembers.isEmpty, state.addedByAlbumist.isEmpty { continue }
                 for source in state.allSourceIDs.sorted(by: { $0.rawValue < $1.rawValue }) {
                     overrides.append(UserOverride(scope: .source(source), decision: .doNotRecreateAlbum, createdAt: now))
                 }

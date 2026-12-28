@@ -6,20 +6,26 @@ import Foundation
 extension ChangePlan {
     /// The albums this kept change made whose photos the user left out before any arrived: they use no free album, also where they
     /// stay ("Nicht erlauben"). Filled later, by another change or "Fehlendes erneut versuchen", they count with that one. A step cut off
-    /// in the middle, of which no photo arrived (`ChangeExecutor.reconcileInterrupted`), left it empty too.
+    /// in the middle, of which no photo arrived (`ChangeExecutor.reconcileInterrupted`), left it empty too, and in such a change one that
+    /// Photos had refused before.
     public var leftEmpty: Set<CollectionID> {
+        let ends: [StepState] = [.skipped(reason: StepState.leftByUserReason), .failed(reason: StepState.interruptedReason)]
+        guard steps.contains(where: { ends.contains($0.state) }) else { return [] }
         var fills: [String: [PlanStep]] = [:]
         for step in steps {
             if case .addAssets(.planned(let key), _) = step.operation { fills[key, default: []].append(step) }
         }
         return Set(fills.compactMap { key, steps in
             guard let album = resolvedKeys[key], createdVerifiably(album) else { return nil }
-            let nothingCame = steps.allSatisfy { step in
-                let ends: [StepState] = [.skipped(reason: StepState.leftByUserReason), .failed(reason: StepState.interruptedReason)]
-                return ends.contains(step.state) && (record?.media[step.id] ?? []).isEmpty
-            }
+            let nothingCame = steps.allSatisfy { ends.contains($0.state) && (record?.media[$0.id] ?? []).isEmpty || wasRefused($0) }
             return nothingCame ? album : nil
         })
+    }
+
+    /// Photos took none of this step's photos. A change of a version without a journal does not say: its album may hold some.
+    private func wasRefused(_ step: PlanStep) -> Bool {
+        guard let record else { return false }
+        return step.state.isFailed && (record.media[step.id] ?? []).isEmpty
     }
 
     /// Going on with "Nur Erledigtes behalten" leaves an album without a photo, so iOS asks whether it may go: said with the button,
@@ -30,7 +36,10 @@ extension ChangePlan {
             guard case .createAlbum(let key, _, _) = step.operation, (resolvedKeys[key] ?? record?.maybeCreated[key]) != nil,
                   record?.adoptedKeys.contains(key) != true else { return false }
             let fills = steps.filter { if case .addAssets(.planned(key), _) = $0.operation { true } else { false } }
-            return !fills.isEmpty && fills.allSatisfy { !$0.state.isFinished && confirmedMedia(of: $0).isEmpty }
+            let nothingCame = fills.allSatisfy { step in
+                step.state.isFailed ? wasRefused(step) : !step.state.isFinished && confirmedMedia(of: step).isEmpty
+            }
+            return !fills.isEmpty && nothingCame
         }
     }
 

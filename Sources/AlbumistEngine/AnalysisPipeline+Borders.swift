@@ -25,6 +25,9 @@ extension AnalysisPipeline {
         return settings.privacy.allowOnlineGeocoding ? cells : []
     }
 
+    /// Photos came back that were out of view during that look: it is done once more.
+    func lookForBordersAgain() async throws { try await store.removeValue(forKey: Key.borderCells) }
+
     func isPlacedTooCoarsely(_ asset: AssetSnapshot, _ place: ResolvedPlace?, in borders: Set<GeoCell>) -> Bool {
         guard let at = asset.usableLocation, let size = place?.precisionMeters, let border = borders.first?.sizeMeters else { return false }
         return size > border && borders.contains(GeoCell(at, sizeMeters: border))

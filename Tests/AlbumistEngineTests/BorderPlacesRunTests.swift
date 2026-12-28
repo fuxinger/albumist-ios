@@ -166,4 +166,63 @@ struct BorderPlacesRunTests {
         }
         #expect(lowest.withLock { $0 } == total)
     }
+
+    /// Two visits to the square, in 2024 and in 2025, both stored as Italy by the version before.
+    struct TwoVisits {
+        let s: Setup, assets: [AssetSnapshot], old: Set<AssetID>, new: Set<AssetID>
+
+        init(precision: Double) async throws {
+            var library = LibraryBuilder()
+            library.daily(from: "2024-01-01", to: "2025-06-30", at: Fixture.Places.munichHome, perDay: 1, hour: 18,
+                          skipping: [("2024-04-10", "2024-04-13"), ("2025-04-10", "2025-04-13")])
+            var visits: [Set<AssetID>] = []
+            for year in [2024, 2025] {
+                library.daily(from: "\(year)-04-10", to: "\(year)-04-13", at: colosseum, perDay: 4, hour: 9)
+                visits.append(Set(library.daily(from: "\(year)-04-12", to: "\(year)-04-12", at: square, perDay: 5, hour: 14)))
+            }
+            (old, new, assets) = (visits[0], visits[1], library.assets)
+            let geocoder = FakeGeocoder(answers: answers)
+            s = try AnalysisReliabilityTests().setup(photos: 1, geocoder: geocoder)
+            await s.reader.set(assets: assets)
+            geocoder.failures = [.offline]
+            _ = try await s.pipeline.run()
+            geocoder.failures = []
+            let home = PlaceComponents(isoCountryCode: "DE", country: "Deutschland", locality: "München")
+            try await s.store.setPlaces(Dictionary(uniqueKeysWithValues: assets.compactMap { asset in
+                asset.usableLocation.map { at in
+                    (asset.id, ResolvedPlace(components: GeoMath.distance(at, Fixture.Places.munichHome) < 50_000 ? home : rome,
+                                             source: .gpsReverseGeocoded, resolvedAt: Fixture.date("2025-07-01"), precisionMeters: precision))
+                }
+            }))
+            try await s.store.removeValue(forKey: AnalysisPipeline.Key.borderCells)
+        }
+
+        func countries(of photos: Set<AssetID>) async throws -> Set<String> {
+            let places = try await s.store.places()
+            return Set(photos.map { places[$0]?.components.isoCountryCode ?? "-" })
+        }
+    }
+
+    /// The first run after the update looks at one year only ("Jahr ausprobieren"): the photos of the other years at the same place follow
+    /// with it or with the next run, and do not keep the wrong country for good.
+    @Test(arguments: [1_000.0, 5_000.0]) func aTrialYearFirstLeavesNoOtherYearWrong(_ precision: Double) async throws {
+        let phone = try await TwoVisits(precision: precision)
+        _ = try await phone.s.pipeline.run(scope: .year(2025))
+        #expect(try await phone.countries(of: phone.new) == ["VA"])
+        _ = try await phone.s.pipeline.run(scope: .all)
+        #expect(try await phone.countries(of: phone.old) == ["VA"])
+    }
+
+    /// At the first run after the update Albumist sees only a selection; then all photos again.
+    @Test(arguments: [1_000.0, 5_000.0]) func photosOutsideTheSelectionFollowWhenTheyAreBack(_ precision: Double) async throws {
+        let phone = try await TwoVisits(precision: precision)
+        await phone.s.reader.set(access: .limited)
+        await phone.s.reader.set(selection: Set(phone.assets.map(\.id)).subtracting(phone.old))
+        _ = try await phone.s.pipeline.run()
+        #expect(try await phone.countries(of: phone.new) == ["VA"])
+        await phone.s.reader.set(selection: nil)
+        await phone.s.reader.set(access: .full)
+        _ = try await phone.s.pipeline.run()
+        #expect(try await phone.countries(of: phone.old) == ["VA"])
+    }
 }

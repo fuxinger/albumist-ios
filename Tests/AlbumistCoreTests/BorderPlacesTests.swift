@@ -210,6 +210,43 @@ struct BorderPlacesTests {
         #expect(outcome.pendingOnline.isEmpty && outcome.withoutCountry.isEmpty)
     }
 
+    /// Until the answer is there, the map's own country counts, without a town: the passport misses no country for a night. The answer
+    /// replaces it, also where it names the other side.
+    @Test func untilTheAnswerTheMapsCountryCounts() async throws {
+        let requests = Self.photos("IT", [Self.spot(41.9031, 12.4663), Self.spot(41.9075, 12.4600)], each: 3), cache = MemoryPlaceCache()
+        let (early, waiting) = try await Self.resolve(requests, FakeGeocoder(failures: [.offline]), cache: cache)
+        #expect(waiting.pendingOnline == Set(requests.map(\.assetID)))
+        for request in requests {
+            let place = try #require(early[request.assetID])
+            #expect(place.components.isoCountryCode == Self.map.lookup(request.coordinate).country?.isoCode)
+            #expect(place.components.locality == nil && place.precisionMeters == nil)
+        }
+        // The next run asks: a country without a town does not count as an answer.
+        let again = requests.map { Request(assetID: $0.assetID, coordinate: $0.coordinate, hasCountry: true) }
+        let (places, outcome) = try await Self.resolve(again, Truth { _ in "VA" }, cache: cache)
+        #expect(outcome.pendingOnline.isEmpty)
+        #expect(places.count == requests.count && places.values.allSatisfy { $0.components.isoCountryCode == "VA" && $0.precisionMeters == 100 })
+        // With only countries wanted a photo with a country is not asked for again, so it gets none before the answer.
+        let (countries, _) = try await Self.resolve(requests, FakeGeocoder(failures: [.offline]), level: .country)
+        #expect(countries.isEmpty)
+    }
+
+    /// Near a border, where the map is sure of the country, an answer that names none (only a lake, or nothing) takes it from nobody.
+    @Test(arguments: [PlaceComponents(inlandWater: "Bodensee"), PlaceComponents(timeZoneIdentifier: "Europe/Zurich")])
+    func anAnswerWithoutACountryLeavesTheMaps(_ answer: PlaceComponents) async throws {
+        var raster = PlaceRaster(map: Self.map, policy: PlaceResolutionPolicy(deepestLevel: .locality, onlineAllowed: true, language: .german), refining: false)
+        let spots = (0..<200).map { Self.spot(47.55 + Double($0 % 20) * 0.008, 9.0 + Double($0 / 20) * 0.05) }.filter { spot in
+            let match = Self.map.lookup(GeoCell(spot, sizeMeters: 100).center)
+            return raster.isAtABorder(spot) && match.countryIsCertain && match.country != nil
+        }
+        #expect(spots.count > 3)
+        let requests = spots.enumerated().map { Request(assetID: AssetID("p\($0.offset)"), coordinate: $0.element) }
+        let (places, _) = try await Self.resolve(requests, FakeGeocoder(answers: spots.map { ($0, answer) }))
+        for request in requests {
+            #expect(places[request.assetID]?.components.isoCountryCode == Self.map.lookup(request.coordinate).country?.isoCode)
+        }
+    }
+
     /// Only countries asked for: the same at a border.
     @Test func countriesAloneAreRightAtABorderToo() async throws {
         let requests = Self.photos("VA", Self.vatican, each: 3) + Self.photos("IT", Self.rome, each: 6)

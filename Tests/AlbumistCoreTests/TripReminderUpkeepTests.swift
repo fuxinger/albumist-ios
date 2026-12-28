@@ -172,7 +172,7 @@ struct TripReminderUpkeepTests {
         covers.opened(2, .closes)
         #expect(covers.step(makingAlbums: false, buying: false) == .closes)
         #expect(covers.step(makingAlbums: true, buying: false) == .waits)
-        #expect(covers.step(makingAlbums: false, buying: true) == .waits, "the settings buy too (Z621, E1)")
+        #expect(covers.step(makingAlbums: false, buying: true) == .waits, "the settings buy too (Z622)")
         covers.opened(3, .stays)
         #expect(covers.step(makingAlbums: false, buying: false) == .waits)
         covers.closed(3)

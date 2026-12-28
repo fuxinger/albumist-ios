@@ -3,7 +3,7 @@
 ///
 /// These stay, and the page waits for their end: the purchase sheet (a purchase may be on its way), „Deine Zeitreise“ of the first
 /// analysis (it comes only once), and whatever is open while albums are being made in Photos or something is bought: the settings have the
-/// purchase, "Kauf wiederherstellen" and the code too, and say what came of it (BEFUNDE Z621, E1).
+/// purchase, "Kauf wiederherstellen" and the code too, and say what came of it (BEFUNDE Z622).
 public struct OpenCovers<ID: Hashable & Sendable>: Equatable, Sendable {
     public enum Kind: Equatable, Sendable {
         case closes

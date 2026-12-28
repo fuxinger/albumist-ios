@@ -148,7 +148,10 @@
   bestimmen. Die Linie der Karte liegt an manchen Grenzen über 3 km daneben (gemessen an europäischen Landgrenzen: 1 von 100
   Stellen); dort bekommen Fotos das falsche Land. Ohne „Orte online genauer bestimmen“ gilt die Karte allein: bis 1,5 km neben
   ihrer Linie haben Fotos kein Land, dahinter an manchen Grenzen das falsche. Antworten von vor diesem Stand fragt
-  der nächste Lauf dort einmal neu; der Ort ändert sich dabei nur, wo das Land falsch war. Ebenso fragt Albumist auf Wasser
+  der nächste Lauf dort einmal neu; der Ort ändert sich dabei nur, wo das Land falsch war. Bis Apple geantwortet hat (spätestens
+  über Nacht), gilt dort das Land der Karte ohne Ort: An echten Mediatheken stimmte es an Grenzen bei 448 von 480 Fotos, die nach
+  der ersten Analyse noch warteten. Kurz kann der Pass also ein Land zu viel zeigen. Sind nur Länder gewählt, haben diese Fotos bis
+  zur Antwort keins. Ebenso fragt Albumist auf Wasser
   ohne Land der Karte, wenn zwei Länder höchstens 10 km entfernt sind (Bodensee, Genfersee, Öresund, Gibraltar). Auf offener
   See gilt eine Antwort weiter für 5 km (E30-106, Regel 4).
 - Der Ort eines Feldes (Z455, 23.12.2026): Apple wird je Feld von 5 km (über Nacht 1 km) einmal gefragt, für das Foto in der Mitte
@@ -883,6 +886,9 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
 - Ein Album, das in Fotos eine neue Kennung bekommt, zählt beim nächsten Füllen als neues Album: etwa auf einem neuen
   iPhone, falls die Kennungen dort abweichen (am Gerät ungeprüft; Fable K8). Nach „Album entfernen“ oder „Rückgängig“ für
   ein einzelnes Album ist sein Platz wieder frei; holt das Rückgängig davon es zurück, zählt es wieder, einmal (Z641).
+  Dieses Zurückholen hält keine Grenze an: Wer 10 Alben einzeln entfernt, 10 neue anlegt und dann jedes Entfernen zurücknimmt,
+  hat 20 Alben ohne Kauf (gezählt 20, das nächste neue kostet den Kauf). Alben, die eine Version vor dem 28.12.2026 nur als Zahl
+  zählte, geben beim einzelnen Rückgängig keinen Platz frei, erst beim Rückgängig der ganzen Änderung.
 - Lehnt der Nutzer nach „Nur Erledigtes behalten“ die Frage von iOS ab, bleibt das noch leere Album in Fotos, kostet aber
   kein Gratis-Album, bis Albumist es füllt (E30-92 T2-F6, Z643). Ein leerer Ordner allein bleibt ebenso stehen.
 - „Erneut versuchen“ nach einer Unterbrechung direkt nach dem Anlegen eines Albums, danach Rückgängig nur für den ersten

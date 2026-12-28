@@ -21,6 +21,21 @@ struct OneCountSourceTests {
         #expect(try Self.code("Map/World/WorldMapData.swift").contains("summary?.trips(inCountry: key)"))
     }
 
+    /// Photos taken out of a trip and put back: the count is made again at once (E30-168: a country whose last photo went is gone), and the
+    /// maps made with the one before are made anew when it is there.
+    @Test func takingPhotosOutCountsAgain() throws {
+        for change in ["func removeFromProposal(", "func putBack("] {
+            let body = try Self.body([change], in: "Model/AppModel.swift")
+            let made = try #require(body.range(of: "choicesMade += 1"), "\(change)")
+            #expect(body[made.upperBound...].contains("Task { await refreshDerived() }"), "\(change)")
+        }
+        let refresh = try Self.body(["func refreshDerived("], in: "Model/AppModel.swift")
+        #expect(refresh.contains("countedWithout = derived.removed"))
+        #expect(try Self.code("Model/AppModel+Start.swift").contains("countedWithout: countedWithout"))
+        let map = try Self.code("Map/World/WorldMapData.swift")
+        #expect(map.contains("(model.homes, model.removedFromProposals, model.countedWithout)") && map.contains("if madeWith == MadeWith(model)"))
+    }
+
     /// The card of an update says the count, not the open suggestions.
     @Test func theCardOfAnUpdateSaysTheCount() throws {
         #expect(try Self.code("Views/AnalysisProgressCard.swift").contains("AlreadyDone.counts(model.travelCount, step:"))

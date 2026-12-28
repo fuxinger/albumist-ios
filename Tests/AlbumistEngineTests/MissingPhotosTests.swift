@@ -59,6 +59,69 @@ struct MissingPhotosTests {
         #expect(try await s.store.value(Date.self, forKey: AnalysisPipeline.Key.photosMissingSince) == nil)
     }
 
+    /// A third was really deleted yesterday, and now Photos names none for a moment: only yesterday's go, and not before the others are back.
+    @Test func thoseMissingSinceNowDoNotGoWithYesterdays() async throws {
+        let s = try await Self.analysed(), gone = Set(s.photos.prefix(20))
+        await s.reader.set(assets: await s.reader.assets.filter { !gone.contains($0.id) })
+        #expect(try await s.pipeline.run().setAside == 20)
+        s.clock.advance(25 * 3_600)
+        await s.reader.set(missingFromWholeRead: Set(s.photos))
+        await s.reader.set(missingFromFetchByID: Set(s.photos))
+        #expect(try await s.pipeline.run().removed <= 20)
+        await s.reader.set(missingFromWholeRead: [])
+        await s.reader.set(missingFromFetchByID: [])
+        s.clock.advance(3_600)
+        _ = try await s.pipeline.run()
+        #expect(try await Self.state(s).analysed == Self.count, "looked at again")
+        // A day after that they are gone.
+        s.clock.advance(25 * 3_600)
+        await s.reader.expireHistory()
+        _ = try await s.pipeline.run()
+        #expect(try await Self.state(s) == State(inView: Self.count - 20, stored: Self.count - 20, analysed: Self.count))
+    }
+
+    /// Photos' list fills again bit by bit: none, an hour later three quarters. That few are missing then takes none of them away.
+    @Test func aListThatFillsAgainRemovesNothingBeforeADay() async throws {
+        let s = try await Self.analysed()
+        await s.reader.set(missingFromWholeRead: Set(s.photos))
+        await s.reader.set(missingFromFetchByID: Set(s.photos))
+        #expect(try await s.pipeline.run().setAside == Self.count)
+        s.clock.advance(3_600)
+        let still = Set(s.photos.prefix(14))
+        await s.reader.set(missingFromWholeRead: still)
+        await s.reader.set(missingFromFetchByID: still)
+        #expect(try await s.pipeline.run().removed == 0)
+        #expect(try await Self.state(s) == State(inView: Self.count - 14, stored: Self.count, analysed: Self.count))
+        await s.reader.set(missingFromWholeRead: [])
+        await s.reader.set(missingFromFetchByID: [])
+        s.clock.advance(3_600)
+        await s.reader.expireHistory()
+        #expect(try await s.pipeline.run().isComplete)
+        #expect(try await Self.state(s) == State(inView: Self.count, stored: Self.count, analysed: Self.count), "looked at again")
+        #expect(try await s.store.value(Date.self, forKey: AnalysisPipeline.Key.photosMissingSince) == nil)
+    }
+
+    /// A day later still not in the list, but Photos knows them by name again: none of them is removed.
+    @Test func whatPhotosKnowsByNameIsNotRemovedAfterADay() async throws {
+        let s = try await Self.analysed(), away = Set(s.photos.prefix(30))
+        await s.reader.set(missingFromWholeRead: away)
+        await s.reader.set(missingFromFetchByID: away)
+        #expect(try await s.pipeline.run().setAside == 30)
+        await s.reader.set(missingFromFetchByID: [])
+        s.clock.advance(25 * 3_600)
+        await s.reader.expireHistory()
+        #expect(try await s.pipeline.run().removed == 0)
+        #expect(try await Self.state(s).stored == Self.count)
+    }
+
+    /// The photos asked for by name are spread over all of them, however many are missing.
+    @Test(arguments: [1, 3, 199, 200, 299, 5_000]) func theSampleReachesTheEnd(_ count: Int) {
+        let photos = (0..<count).map { AssetID(String(format: "%05d", $0)) }, sample = MissingPhotos.sample(of: Set(photos)).sorted()
+        #expect(sample.count == min(count, MissingPhotos.sample) && sample.first == photos.first)
+        let gaps = zip(sample.compactMap(photos.firstIndex(of:)), sample.dropFirst().compactMap(photos.firstIndex(of:))).map { $1 - $0 }
+        #expect((gaps.max() ?? 0) <= count / MissingPhotos.sample + 1)
+    }
+
     /// Really deleted: gone from view at once, and from the store once another read a day later says the same.
     @Test func manyDeletedPhotosAreRemovedADayLater() async throws {
         let s = try await Self.analysed(), kept = Array(s.photos.suffix(20))

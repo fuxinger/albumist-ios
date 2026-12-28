@@ -416,7 +416,10 @@ struct PhotoKitLibrary: PhotoLibraryReading, PhotoLibraryWriting {
         return try await Self.read("collection") { _ -> CollectionSnapshot? in
             let found: PHCollection? = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [raw], options: nil).firstObject
                 ?? PHCollectionList.fetchCollectionLists(withLocalIdentifiers: [raw], options: nil).firstObject
-            guard let found else { return nil }
+            guard let found else {
+                try Self.requireAvailable("collection")
+                return nil
+            }
             let parent = PHCollectionList.fetchCollectionListsContaining(found, options: nil).firstObject.map { CollectionID($0.localIdentifier) }
             return InventoryCollector.snapshot(of: found, parent: parent)
         }

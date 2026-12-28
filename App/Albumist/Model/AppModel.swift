@@ -358,6 +358,9 @@ final class AppModel {
     /// The stored trips `travelCount` was made from (`DerivedLibrary.trips`): the map draws them with it, so its trips
     /// and countries come from one state (Fable B1-W1). Nil until the first refresh.
     @ObservationIgnored private(set) var tripsOfCount: [Trip]?
+    /// The photos taken out of each trip that `travelCount` leaves out: after "Aus Vorschlag entfernen" it follows `removedFromProposals` with
+    /// the next refresh, and the maps made with the count before are made anew.
+    private(set) var countedWithout: [AlbumistID: Set<AssetID>] = [:]
 
     /// A screen asked for something made only on demand from the facts (the places of "Dein
     /// Zuhause", the name of the detected home), and it is made or being made: a refresh whose
@@ -508,6 +511,8 @@ final class AppModel {
         // A trip split or merged just then is another one, and the photos are out of that one (Z594).
         if let stored = try? await store.overrides() { removedFromProposals = DerivedLibrary.removed(removedFromProposals, with: assets, as: stored) }
         choicesMade += 1
+        // The passport, the map and Siri count anew: a country whose last photo went is gone at once (E30-168).
+        Task { await refreshDerived() }
         return true
     }
 
@@ -529,6 +534,7 @@ final class AppModel {
         saveSafetyBackup()
         if let rematched = try? await pipeline.rematch() { snapshot = rematched }
         choicesMade += 1
+        Task { await refreshDerived() } // the count, as in `removeFromProposal`
         return true
     }
 
@@ -2640,6 +2646,7 @@ final class AppModel {
                 countryCache = [:]
             }
             tripsOfCount = derived.trips
+            if derived.removed != countedWithout { countedWithout = derived.removed }
             self.inventory = derived.inventory
             mergeSuggestions = derived.merges
             historyHasMore = refreshed.historyHasMore
@@ -2649,7 +2656,7 @@ final class AppModel {
             userOverrides = derived.overrides
             MainThreadWatch.shared.section("refresh: status") { assignDerived(derived.status, snapshot: snapshot, call: call) }
             tripChangeLedger.refreshShown(call)
-            countNewSuggestions()
+            countNewSuggestions(refreshed.outdatedTrips)
             selfCheck.overviewShown(derived, snapshot: snapshot, settings: settings)
         } catch {
             // An older call that fails says nothing: a newer one shows its result or its error.
@@ -2991,9 +2998,12 @@ final class AppModel {
     }
 
     /// The suggestions a change of the user's asked for show now: a preview open since before makes its plan of them.
-    private func countNewSuggestions() {
-        guard suggestionsRemade || (!outdatedTrips.isEmpty && tripChangeState == .applied) else { return }
-        if tripChangeState == .applied { outdatedTrips = [] }
+    /// - Parameter outdated: the trips among them that a change is at which they were not made with, also from before this launch.
+    private func countNewSuggestions(_ outdated: Set<AlbumistID>) {
+        let waited = !outdatedTrips.isEmpty
+        // Until the change is in the suggestions on screen (`TripChangeLedger`), a refresh that read before it may know nothing of it.
+        outdatedTrips = tripChangeState == .applied ? outdated : outdatedTrips.union(outdated)
+        guard suggestionsRemade || waited && outdatedTrips.isEmpty else { return }
         suggestionsRemade = false
         choicesMade += 1
     }
@@ -3579,9 +3589,11 @@ final class AppModel {
     private func run(_ plan: ChangePlan, resume: Bool = false) async {
         guard let store else { return }
         // One plan at a time, also when one was cut off: that one is settled first (plugin
-        // review K2). Its continuation and its undo are the ways out and always run.
-        if PlanGate.refusal(for: plan, interrupted: interruptedPlan) != nil {
-            execution = ExecutionState(planID: plan.id, failure: interruptedPlanFirst)
+        // review K2). Its continuation and its undo are the ways out and always run. And a trip split or merged
+        // while its plan waited for the tap: the plan would make the one before (Z642).
+        let isCutOff = PlanGate.refusal(for: plan, interrupted: interruptedPlan) != nil
+        if isCutOff || !resume && plan.fills(outdatedTrips) {
+            execution = ExecutionState(planID: plan.id, failure: isCutOff ? interruptedPlanFirst : tripIsOutdated.text)
             return
         }
         // The free albums are checked here too, not only on the review screen.

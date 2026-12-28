@@ -62,7 +62,46 @@ struct FreeAlbumSingleUndoTests {
         #expect(app.ledger.used == 0)
     }
 
-    /// Taken back, the album is there again and counts again: nobody gets albums for nothing that way.
+    /// Counted before Albumist knew the albums (5) and one since. That one removed, then its change taken back over the history: 5, not 4.
+    @Test func theOlderTotalGivesNothingBackForIt() async throws {
+        let app = App(InMemoryPhotoLibrary(assets: base.allAssets))
+        app.ledger = FreeAlbumLedger(legacyUsed: 5)
+        let made = try await app.make([base.newAlbum("r", "Rom", ids("a", 0..<10))])
+        #expect(app.ledger.used == 6)
+        try await app.run(app.removal(of: "Rom"))
+        #expect(app.ledger.used == 5)
+        try await app.run(app.world.undoPlan(made))
+        #expect(app.ledger.used == 5)
+        // The same in a copy that knows the taking back only as a number of albums, whichever comes first.
+        var one = FreeAlbumLedger(legacyUsed: 5), other = one
+        one.record(plan: AlbumistID("p"), use: FreeAlbumUse(albums: ["A", "B"]))
+        one.letGo(of: ["A", "B"], by: AlbumistID("u"))
+        other.giveBack(plan: AlbumistID("p"), albums: 2)
+        #expect(one.merged(with: other).used == 5 && other.merged(with: one).used == 5)
+    }
+
+    /// The user's own album filled in part, taken out of it again, then "Fehlendes erneut versuchen": it holds new photos and counts.
+    @Test func aRetryAfterItWasTakenOutCounts() async throws {
+        let library = InMemoryPhotoLibrary(assets: base.allAssets, collections: [CollectionSnapshot(id: "mine", title: "Rom", assetIDs: ids("a", 60..<63))])
+        let app = App(library)
+        var plan = OrganizationPlanner(rootFolderTitle: "", chunkSize: 5)
+            .makePlan(from: [base.extend("r", "mine", ids("a", 0..<10))], inventory: try await library.currentInventory())
+        #expect(plan.steps.count == 2)
+        plan.steps[1].state = .failed(reason: "error")
+        plan.status = .confirmed
+        plan.confirmedAt = Date()
+        let made = try await app.run(plan)
+        #expect(app.ledger.used == 1)
+        try await app.run(app.removal(of: "Rom"))
+        #expect(app.ledger.used == 0)
+        let retry = try #require(RetryPlanner().retryPlan(for: made, current: try await library.currentInventory()))
+        #expect(app.ledger.cost(of: retry.freeAlbums(applied: false)) == 1)
+        try await app.run(retry)
+        #expect(try await app.world.members("mine")?.count == 8)
+        #expect(app.ledger.used == 1)
+    }
+
+    /// Taken back, the album is there again and counts again, once. (No limit stops the taking back: `docs/KNOWN_LIMITATIONS.md`.)
     @Test func takenBackItCountsAgain() async throws {
         let app = App(InMemoryPhotoLibrary(assets: base.allAssets))
         _ = try await app.make([base.newAlbum("r", "Rom", ids("a", 0..<10))])

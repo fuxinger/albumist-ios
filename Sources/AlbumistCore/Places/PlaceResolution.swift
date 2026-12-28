@@ -316,8 +316,11 @@ public actor PlaceResolutionService {
             } else {
                 needsOnline.append(r)
                 // Country/region are useful right away, even before the town is known (but never
-                // over a town the photo has already).
-                if !r.hasTown, let match, match.countryIsCertain, let c = match.components(language: policy.language) {
+                // over a town the photo has already). At a border the map's own answer counts only until the lookup's is there, a night
+                // later at most: without it a country was missing in the passport for that long (measured on 57 real libraries, Z630).
+                // Only with towns wanted: without them, a photo with a country is not asked for again.
+                let isAskedForLater = policy.onlineAllowed && policy.deepestLevel >= .locality && raster.isAtABorder(r.coordinate)
+                if !r.hasTown, let match, match.countryIsCertain || isAskedForLater, let c = match.components(language: policy.language) {
                     offlineOnly[r.assetID] = ResolvedPlace(components: c, source: .gpsReverseGeocoded, resolvedAt: now())
                 }
             }
@@ -519,7 +522,8 @@ public actor PlaceResolutionService {
         // An island with a code of its own, named by the country it belongs to (Z349): no answer from across a border, and
         // at the island's coast, where the map is not sure, no reason to doubt the island.
         let namesItsCountry = code != nil && code == offline?.country.flatMap { OfflineWorldMap.motherCountry[$0.isoCode.uppercased()] }
-        if let offline, (offline.countryIsCertain && !isAtABorder) || namesItsCountry, let country = offline.country {
+        // An answer without a country (a lake's name and its time zone) decides nothing at a border either.
+        if let offline, (offline.countryIsCertain && (!isAtABorder || code == nil)) || namesItsCountry, let country = offline.country {
             let borrowed = code != nil && code != country.isoCode.uppercased() && !namesItsCountry
             if borrowed || sample?.disputedArea != nil {
                 // The coarse cell's representative lies in another country or in a disputed

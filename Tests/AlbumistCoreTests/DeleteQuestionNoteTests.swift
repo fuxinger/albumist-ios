@@ -568,6 +568,9 @@ struct DeleteQuestionNoteTests {
         }
         #expect(cutOff(.pending).keepingLeavesAnEmptyAlbum)
         #expect(cutOff(.pending, noted: true).keepingLeavesAnEmptyAlbum)
+        // Photos had refused its photos before the change was cut off at a later one.
+        #expect(cutOff(.failed(reason: "Error Domain=PHPhotosErrorDomain Code=3300")).keepingLeavesAnEmptyAlbum)
+        #expect(!cutOff(.failed(reason: "added media could not be verified"), media: ["x"]).keepingLeavesAnEmptyAlbum)
         #expect(!cutOff(Self.done).keepingLeavesAnEmptyAlbum)
         #expect(!cutOff(.running(startedAt: Date()), media: ["x"]).keepingLeavesAnEmptyAlbum)
         #expect(!cutOff(.pending, adopted: ["A"]).keepingLeavesAnEmptyAlbum)

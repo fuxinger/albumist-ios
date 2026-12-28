@@ -42,6 +42,8 @@ public enum StepState: Hashable, Sendable, Codable {
         }
     }
 
+    var isFailed: Bool { if case .failed = self { true } else { false } }
+
     var isFailedOrSkipped: Bool {
         switch self {
         case .failed, .skipped: true
@@ -160,6 +162,17 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
 
     public var summary: PlanSummary { PlanSummary(self) }
 
+    /// Whether it makes or fills an album of one of these suggestions. An undo never does.
+    public func fills(_ suggestions: Set<AlbumistID>) -> Bool {
+        reverts == nil && !suggestions.isEmpty && steps.contains { step in
+            guard let source = step.sourceID, suggestions.contains(source) else { return false }
+            return switch step.operation {
+            case .createAlbum, .addAssets: true
+            default: false
+            }
+        }
+    }
+
     /// Albums this plan uses from the free allowance: new albums and extended existing ones,
     /// except albums an earlier run of the same changes created (counted with that run).
     /// `applied` counts what really happened, otherwise what is planned. An album Photos made
@@ -215,7 +228,7 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
                 break
             }
         }
-        use.albums.subtract((albumsFromRetriedPlan ?? []).map(\.rawValue))
+        use.leaveOut(Set((albumsFromRetriedPlan ?? []).map(\.rawValue)), countedWith: retries)
         if applied { use.albums.subtract(leftEmpty.map(\.rawValue)) }
         return use
     }

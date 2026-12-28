@@ -87,6 +87,16 @@ struct OwnerEditsTests {
         #expect(try await OwnerCopy(of: world.store, in: place.copies, setting: setting).aPart(&dice) == nil)
     }
 
+    /// Without room beside the copies none is made, and the look for it leaves nothing behind.
+    @Test func theRoomIsLookedForFirst() throws {
+        let place = try Place()
+        try FileManager.default.createDirectory(at: place.copies, withIntermediateDirectories: true)
+        #expect(OwnerCopy.fits(5_000_000, in: place.copies))
+        #expect(!OwnerCopy.fits(Int(Int64.max / 4), in: place.copies))
+        #expect(!OwnerCopy.fits(1, in: place.copies.appendingPathComponent("nowhere")))
+        #expect(try FileManager.default.contentsOfDirectory(atPath: place.copies.path).isEmpty)
+    }
+
     /// Every kind of edit comes about, and none of them reaches the app's own database.
     @Test func theAppsDatabaseStaysAsItIs() async throws {
         let place = try Place(), world = try await place.world()

@@ -40,10 +40,29 @@ struct OwnerCopy: Sendable {
         (self.folder, self.setting) = (folder, setting)
         dated = try await store.allAssets().compactMap { photo in photo.creationDate.map { ($0, photo.id) } }.sorted { $0 < $1 }.map(\.1)
         remove()
-        let free = try? FileManager.default.attributesOfFileSystem(forPath: folder.deletingLastPathComponent().path)[.systemFreeSize] as? NSNumber
-        if let free, free.intValue < Self.spaceLeft { throw NoSpace() }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        guard Self.fits(Self.spaceLeft, in: folder) else {
+            remove()
+            throw NoSpace()
+        }
         try await store.copy(to: original)
+    }
+
+    /// Whether so many bytes more fit on the iPhone: they are taken for a moment and given back. To read how much is free, the app would have
+    /// to give a reason in its privacy manifest, also in the builds that have nothing of this.
+    static func fits(_ bytes: Int, in folder: URL) -> Bool {
+        let path = folder.appendingPathComponent("room").path, file = open(path, O_CREAT | O_WRONLY, 0o600)
+        guard file >= 0 else { return false }
+        defer {
+            close(file)
+            unlink(path)
+        }
+        #if canImport(Darwin)
+        var room = fstore_t(fst_flags: UInt32(F_ALLOCATEALL), fst_posmode: F_PEOFPOSMODE, fst_offset: 0, fst_length: off_t(bytes), fst_bytesalloc: 0)
+        return fcntl(file, F_PREALLOCATE, &room) != -1
+        #else
+        return posix_fallocate(file, 0, off_t(bytes)) == 0
+        #endif
     }
 
     /// Deletes both copies.

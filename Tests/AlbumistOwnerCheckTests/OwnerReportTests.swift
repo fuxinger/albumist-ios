@@ -59,7 +59,8 @@ struct OwnerReportTests {
         .decisions.taken_out_of_trips .decisions.taken_out_of_trips[] .decisions.taken_out .decisions.taken_out[].suggestion
         .decisions.taken_out[].photos[] .decisions.declined .decisions.declined[] .decisions.declined_gone .decisions.renamed .decisions.albums
         .countries .countries[].code .countries[].on_ground .countries[].at_airport .countries[].in_flight .countries[].at_home .countries[].trips
-        .countries[].why .waters .borders .borders[].said .borders[].near .borders[].photos .borders[].map_says_other .checks[].how[]
+        .countries[].why .waters .borders .borders[].said .borders[].near .borders[].photos .borders[].map_says_other .borders[].from_afar
+        .borders[].map_doubts .checks[].how[]
         .shown.suggestions .shown.suggestions[].number .shown.suggestions[].kind .shown.suggestions[].state .shown.suggestions[].match
         .shown.suggestions[].photos .shown.suggestions[].photos[] .shown.suggestions[].maybe .shown.suggestions[].maybe[]
         .shown.suggestions[].cover .shown.suggestions[].start .shown.suggestions[].end
@@ -77,7 +78,7 @@ struct OwnerReportTests {
             ".decisions.breaks[]", ".decisions.joins[].start", ".decisions.joins[].end", ".decisions.taken_out_of_trips[]", ".decisions.taken_out",
             ".decisions.declined", ".shown.suggestions", ".shown.suggestions[].photos", ".shown.suggestions[].maybe[]", ".shown.others",
             ".checks[].why", ".checks[].suggestions[]", ".checks[].how[]", ".countries",
-            ".borders[].said", ".borders[].near", ".borders[].photos", ".borders[].map_says_other",
+            ".borders[].said", ".borders[].near", ".borders[].photos", ".borders[].map_says_other", ".borders[].from_afar", ".borders[].map_doubts",
         ]), "\(never.sorted())")
     }
 

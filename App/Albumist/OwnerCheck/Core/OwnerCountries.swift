@@ -33,7 +33,7 @@ struct OwnerCountries {
         }
     }
 
-    /// Two countries whose border the iPhone's own map is not sure about at some photos: the one they are said to be in and one near.
+    /// Two countries at whose border photos were taken: the one they are said to be in, and one near.
     struct Pair: Hashable { var said: String, near: String }
 
     private(set) var countries: [OwnerReport.Country] = []
@@ -43,8 +43,9 @@ struct OwnerCountries {
     init() {}
 
     /// `least`: the photos a trip needs (`TripDetector.Configuration.minPhotos`). `counted`: the trips the app suggests as trips. `flights`:
-    /// the tests' own.
-    init(facts: [AssetFacts], count: TravelCount, counted: Set<AlbumistID>, least: Int, map: OfflineWorldMap?, flights given: FlightJudgement? = nil) {
+    /// the tests' own. `precision`: how large a cell each photo's place was asked for, metres (`ResolvedPlace.precisionMeters`).
+    init(facts: [AssetFacts], count: TravelCount, counted: Set<AlbumistID>, least: Int, map: OfflineWorldMap?, precision: [AssetID: Double] = [:],
+         flights given: FlightJudgement? = nil) {
         var all: [String: Photos] = [:]
         let flights = given ?? AirborneFilter.judge(facts.map(\.asset))
         for fact in facts where !fact.asset.isScreenshotLike {
@@ -64,7 +65,7 @@ struct OwnerCountries {
             .init(code: code, onGround: photos.onGround, atAirport: photos.atAirport, inFlight: photos.inFlight, atHome: photos.atHome,
                   trips: photos.trips.count, why: Self.why(code, photos, count: count, counted: counted, least: least).rawValue)
         }.sorted { ($1.onGround, $0.code) < ($0.onGround, $1.code) }
-        if let map { (borders, waters) = (Self.borders(facts, map), Self.waters(facts, map)) }
+        if let map { (borders, waters) = (Self.borders(facts, map, precision), Self.waters(facts, map)) }
     }
 
     private struct Photos {
@@ -100,24 +101,31 @@ struct OwnerCountries {
         return place.disputedArea.flatMap { $0.isEmpty ? nil : "disputed-\($0)" }
     }
 
-    /// The photos nearer to a border than the map is sure (`OfflineWorldMap.borderMarginMeters`), by the country they are said to be in
-    /// and the other one: how many, and for how many of them the map names the other one itself.
-    private static func borders(_ facts: [AssetFacts], _ map: OfflineWorldMap) -> [OwnerReport.Border] {
-        var pairs: [Pair: (photos: Int, elsewhere: Int)] = [:], known: [GeoCoordinate: OfflineWorldMap.Match] = [:]
+    /// The photos at a border as the app sees one (`PlaceRaster.isAtABorder`), by the country they are said to be in and the other one: how
+    /// many, for how many of them the map names the other one itself, and how many have their country from an answer for a large cell. The
+    /// map is drawn simply: against exact borders the photos it doubted were right, and those that an answer from another place had put into
+    /// the wrong country were not among them (Z688). An answer for the photo's own small cell counts more than the map.
+    private static func borders(_ facts: [AssetFacts], _ map: OfflineWorldMap, _ precision: [AssetID: Double]) -> [OwnerReport.Border] {
+        let policy = PlaceResolutionPolicy(deepestLevel: .locality, onlineAllowed: true, language: .german)
+        var raster = PlaceRaster(map: map, policy: policy, refining: true), pairs: [Pair: OwnerReport.Border] = [:]
+        var known: [GeoCoordinate: OfflineWorldMap.Match] = [:]
         for fact in facts {
             guard let spot = fact.asset.usableLocation, let said = fact.gpsPlace?.isoCountryCode?.uppercased(), !said.isEmpty else { continue }
+            guard raster.isAtABorder(spot) else { continue }
             let cell = cell(spot), match = known[cell] ?? map.lookup(cell)
             known[cell] = match
-            guard !match.countryIsCertain, match.disputedArea == nil, let first = match.country?.isoCode.uppercased() else { continue }
-            // Nearest first: the first other one is the one whose border is near.
-            guard let near = match.countryCandidates.lazy.map({ $0.isoCode.uppercased() }).first(where: { $0 != said && !$0.isEmpty }) else { continue }
-            var pair = pairs[Pair(said: said, near: near)] ?? (0, 0)
+            // Nearest first: the first other one is the one whose border is near. None: it is a little farther than the map looks.
+            let near = match.countryCandidates.lazy.map { $0.isoCode.uppercased() }.first { $0 != said && !$0.isEmpty } ?? "-"
+            var pair = pairs[Pair(said: said, near: near)] ?? .init(said: said, near: near, photos: 0, mapSaysOther: 0, fromAfar: 0, mapDoubts: 0)
+            let isOther = match.country.map { $0.isoCode.uppercased() != said } ?? false
+            let isFromAfar = precision[fact.id].map { $0 > raster.borderCellMeters } ?? true
             pair.photos += 1
-            if first != said { pair.elsewhere += 1 }
+            if isOther { pair.mapSaysOther += 1 }
+            if isFromAfar { pair.fromAfar += 1 }
+            if isOther, isFromAfar { pair.mapDoubts += 1 }
             pairs[Pair(said: said, near: near)] = pair
         }
-        return pairs.map { .init(said: $0.said, near: $0.near, photos: $1.photos, mapSaysOther: $1.elsewhere) }
-            .sorted { ($1.photos, $0.said, $0.near) < ($0.photos, $1.said, $1.near) }
+        return pairs.values.sorted { ($1.photos, $0.said, $0.near) < ($0.photos, $1.said, $1.near) }
     }
 
     /// The photos off every coast of the map, by how far, and those with a lake's name on its land: the map has no lakes, and its coast is
@@ -153,17 +161,20 @@ struct OwnerCountries {
 
     // MARK: What it says
 
-    static let missing = "L1 a country is missing", border = "L2 the map names another country"
+    static let missing = "L1 a country is missing", border = "L2 the map names another country", afar = "L3 a country from an answer for a place farther off"
 
     /// A country with a photo on the ground is counted, a change of planes or an open question on some screen: else it is a fault. The
-    /// other line is only worth a look: near a border one of both is right.
+    /// other lines are only worth a look: such a photo is asked for again, at night at the latest, and until then it may be wrong.
     var checks: [OwnerReport.CheckResult] {
-        let gone = countries.filter { Why(rawValue: $0.why)?.isMissing ?? true }, other = borders.filter { $0.mapSaysOther > 0 }
+        let gone = countries.filter { Why(rawValue: $0.why)?.isMissing ?? true }
+        let other = borders.filter { $0.mapDoubts > 0 }, afar = borders.filter { $0.fromAfar > 0 }
         return [
             .init(code: Self.missing, isFault: true, count: gone.count, why: nil, suggestions: [], seconds: nil,
                   how: gone.isEmpty ? nil : gone.map(Self.words)),
-            .init(code: Self.border, isFault: false, count: other.reduce(0) { $0 + $1.mapSaysOther }, why: nil, suggestions: [], seconds: nil,
-                  how: other.isEmpty ? nil : other.map { "said \($0.said), map \($0.near): \($0.mapSaysOther)" }),
+            .init(code: Self.border, isFault: false, count: other.reduce(0) { $0 + $1.mapDoubts }, why: nil, suggestions: [], seconds: nil,
+                  how: other.isEmpty ? nil : other.map { "said \($0.said), map \($0.near): \($0.mapDoubts)" }),
+            .init(code: Self.afar, isFault: false, count: afar.reduce(0) { $0 + $1.fromAfar }, why: nil, suggestions: [], seconds: nil,
+                  how: afar.isEmpty ? nil : afar.map { "said \($0.said), near \($0.near): \($0.fromAfar) of \($0.photos)" }),
         ]
     }
 
@@ -175,7 +186,7 @@ struct OwnerCountries {
     /// Three lines more for the diagnostic report in the file; the one every user can share has none of them.
     var lines: [String] {
         let left = countries.filter { $0.why != Why.counted.rawValue }.map(Self.words)
-        let near = borders.map { "\($0.said) near \($0.near) \($0.photos), map says \($0.near) \($0.mapSaysOther)" }
+        let near = borders.map { "\($0.said) near \($0.near) \($0.photos), map says other \($0.mapSaysOther), from afar \($0.fromAfar)" }
         let water = waters.map { "\($0.place) \($0.photos), with a country \($0.withCountry), with a water's name \($0.withName)" }
         return [("countries not counted", left), ("photos near a border", near), ("photos on the water", water)].map { title, found in
             "\(title): " + (found.isEmpty ? "none" : found.joined(separator: "; "))

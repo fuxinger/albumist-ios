@@ -129,7 +129,7 @@ struct OwnerCheckWork: Sendable {
             progress(.report, 0)
             let counted = MapInput.countedTrips(shown: snapshot.proposals, dismissed: snapshot.dismissed)
             let countries = OwnerCountries(facts: owned.facts, count: count, counted: counted, least: owned.settings.trips.advanced.minPhotos,
-                                           map: surroundings.map)
+                                           map: surroundings.map, precision: try await store.places().compactMapValues(\.precisionMeters))
             let films = surroundings.films ?? [], screens = surroundings.screens ?? []
             checks += OwnerFilm.checks(films, numbers: numbers) + OwnerScreen.checks(screens, numbers: numbers)
             checks += (surroundings.albums?.checks ?? []) + [surroundings.answers.check(numbers)].compactMap { $0 }

@@ -204,14 +204,18 @@ struct OwnerReport: Codable, Equatable {
         var why: String
     }
 
-    /// Photos so near a border that the iPhone's own map is not sure.
+    /// Photos at a border (`PlaceRaster.isAtABorder`).
     struct Border: Codable, Equatable {
-        /// The country the photos are said to be in, and the other one.
+        /// The country the photos are said to be in, and the other one; "-": none that the map sees from there.
         var said: String
         var near: String
         var photos: Int
         /// For so many of them the map itself names the other one.
         var mapSaysOther: Int
+        /// So many have their country from an answer for a cell of 400 m or more, which can lie across the border (Z630); and for so many of
+        /// these the map names the other one.
+        var fromAfar: Int
+        var mapDoubts: Int
     }
 
     /// Photos taken on the water, and what is stored of their place (Fuchs 28.12.2026).

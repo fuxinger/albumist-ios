@@ -453,16 +453,20 @@ jobs:
           echo "::notice::UI flow for Dependabot runs by hand before the merge (Run workflow on this branch)."
 
   core-linux-part:
-    # Same tests as CI's "Core tests (Linux)" without the load test (CI runs them for this commit too, but a manual
-    # UI run on a branch has no CI run to wait for), in the same parts side by side (core_parts.py). Not in a
-    # TestFlight run: there CI's own "Core tests (Linux)" of the same commit just passed (the
-    # UI flow starts only after CI), so this would only add minutes before the UI build.
+    # Same tests as CI's "Core tests (Linux)" without the load test, but with the hard time limits of the merge gate, in the
+    # same parts side by side (core_parts.py). Not in a TestFlight run: there CI's own "Core tests (Linux)" of the same commit
+    # just passed (the UI flow starts only after CI), so this would only add minutes before the UI build. Not for a draft
+    # either (Z719, 28.12.2026): CI runs them for each of its pushes at the same moment and also only reports the time limits,
+    # and the smoke test is no gate. 261 of 261 parts since 26.12. ran twice, three of four of them for a draft, and the
+    # account's 20 Linux places were the queue. A run by hand, a ready pull request and the full run after "Ready" have no such twin.
     name: Core tests, ${{ matrix.part }} (Linux)
     needs: plan
     # Also when no group has to run (27.11., second check): the UI build no longer waits for
     # this job, so groups of a commit with red core tests can be green and reused later; the
     # verdict of every run therefore needs this job green itself.
-    if: ${{ needs.plan.result == 'success' && !inputs.release }}
+    if: >-
+      ${{ needs.plan.result == 'success' && !inputs.release
+      && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     container: swift:6.4-noble
     strategy:
@@ -473,12 +477,12 @@ jobs:
     env:
       PART: ${{ matrix.part }}
       # Since A176 (Fuchs 22.12.2026: "Bau das aus was Linux machen kann") the merge gate's hard time limits are here and
-      # no longer in core-macos: hard in the full run of a ready pull request, as in every run by hand; only reported in a
-      # draft's smoke run and for a pull request with documentation only (no code of it could have changed a time).
+      # no longer in core-macos: hard in the full run of a ready pull request, as in every run by hand; only reported
+      # for a pull request with documentation only (no code of it could have changed a time).
       # Measured before: no limit was exceeded in 155 of these jobs since 14.12. (143 of them only reported). A red here
       # is never re-run to green: from attempt 2 on the verdict reads the job's earlier attempts, and that of a full run
       # reads the other runs of the same commit too (linux_gate.py --other-runs; its plan stops at a red it sees).
-      ALBUMIST_TIMING: ${{ (github.event_name == 'pull_request' && (github.event.pull_request.draft || needs.plan.outputs.docs_only == 'true')) && 'report' || 'hard' }}
+      ALBUMIST_TIMING: ${{ (github.event_name == 'pull_request' && needs.plan.outputs.docs_only == 'true') && 'report' || 'hard' }}
     # Hang limits as in CI's job of this name.
     timeout-minutes: 45
     defaults:
@@ -515,11 +519,14 @@ jobs:
 
   core-linux:
     # The one result of the parts, under the name the ruleset of main, the verdict and the owner's build ask for, as in
-    # ci.yml: what failed stands in the parts, and every script that looks for a red reads them.
-    name: Core tests (Linux)
+    # ci.yml: what failed stands in the parts, and every script that looks for a red reads them. For a draft it is left out like
+    # its parts, and then it must not carry that name: GitHub counts a skipped required job as passed.
+    name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && 'Core tests for a draft run in CI' || 'Core tests (Linux)' }}
     needs: [plan, core-linux-part]
-    # Also after a red part: GitHub counts a skipped required job as passed.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && !inputs.release }}
+    # Also after a red part, for the same reason.
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && !inputs.release
+      && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -2097,13 +2104,15 @@ jobs:
           NO_MAC: ${{ needs.plan.outputs.no_mac }}
         run: |
           if [ -n "$NO_MAC" ]; then
-            echo "::notice title=No Mac for this draft::$NO_MAC; no smoke test ran, only the Linux core tests count here."
+            echo "::notice title=No Mac for this draft::$NO_MAC; no smoke test ran, only the Linux checks of CI count."
           else
             echo "::notice title=Documentation only::no app or test code changed; no Mac job ran, only the Linux core tests count."
           fi
       - name: Core tests (Linux) green
         id: core_linux
-        # The UI build no longer waits for them (27.11.); every verdict does, also when no group
+        # Not a draft's (Z719, 28.12.2026): CI runs them for each of its pushes, and its smoke test is no gate.
+        if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        # The UI build no longer waits for them (27.11.); every other verdict does, also when no group
         # had to run (greens of a commit with red core tests must not make a later run green).
         # Since A176 (22.12.2026) the core tests of the merge gate run here only, with the hard time limits. So, as for
         # core-macos above, "Re-run failed jobs" never turns a red test there green: from attempt 2 on every earlier

@@ -1416,10 +1416,17 @@ class ReadyPullRequestTests(unittest.TestCase):
         self.assertIn("/attempts/$n/jobs?per_page=100", verdict)
 
 
+def linux_name(name):
+    """Whether the scripts that look for a red take a job of this name for the core tests on Linux."""
+    sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+    import earlier_attempts
+    return earlier_attempts.of_core_linux(name)
+
+
 class HardTimeLimitTests(unittest.TestCase):
     """A176 (Fuchs 22.12.2026, 18:12Z: "Bau das aus was Linux machen kann"): the core tests of the merge gate run on Linux
-    only (ui.yml core-linux), so its time limits are hard there, its job is never left out of a run, and a red in an
-    earlier attempt stays red. The Mac keeps the same tests at night and before every upload."""
+    only (ui.yml core-linux), so its time limits are hard there, its job is never left out of a run that can be the merge gate, and a
+    red in an earlier attempt stays red. The Mac keeps the same tests at night and before every upload."""
 
     LINUX, STEP = "Core tests (Linux)", "Core tests (Linux) green"
     FIXTURES = os.path.join(ROOT, ".github", "scripts", "tests", "fixtures")
@@ -1436,34 +1443,55 @@ class HardTimeLimitTests(unittest.TestCase):
 
     def test_the_limits_are_hard_wherever_the_mac_job_ran_them(self):
         core = ReadyPullRequestTests.condition(self.ui, "core-macos")
-        contexts = {"ready": pr_context(), "draft": pr_context(draft=True),
-                    "hand": dispatch_context("refs/heads/claude/x"), "main": dispatch_context("refs/heads/main"),
+        contexts = {"ready": pr_context(), "hand": dispatch_context("refs/heads/claude/x"), "main": dispatch_context("refs/heads/main"),
                     "quick": dict(dispatch_context("refs/heads/claude/x"), inputs={"quick": True}),
                     "schedule": dispatch_context("refs/heads/main", event="schedule")}
-        hard = {"ready", "hand", "main", "quick", "schedule"}
         for kind, context in contexts.items():
             for docs_only in ("false", "true"):
                 with self.subTest(kind=kind, docs_only=docs_only):
                     needs = {"plan": {"result": "success", "outputs": {"docs_only": docs_only}}}
-                    expected = "hard" if kind in hard and not (kind == "ready" and docs_only == "true") else "report"
+                    expected = "report" if kind == "ready" and docs_only == "true" else "hard"
                     self.assertEqual(self.timing(context, docs_only), expected)
                     if gh_expr(core, dict(context, needs=needs)):
                         self.assertEqual(self.timing(context, docs_only), "hard")
         # A plan that wrote no answer leaves them hard (TimingLimit: only "report" loosens).
         self.assertEqual(self.timing(pr_context(), docs_only=None), "hard")
 
-    def test_the_job_runs_in_every_run_with_a_verdict(self):
-        # GitHub counts a skipped required job as passed; the verdict takes only "success" of core-linux.
+    def test_the_job_runs_in_every_run_but_a_drafts(self):
+        # GitHub counts a skipped required job as passed; the verdict takes only "success" of core-linux. A draft's run leaves it out
+        # (Z719, 28.12.2026: 261 of 261 parts ran twice), and then nothing is called "Core tests (Linux)" there but CI's own.
+        step = self.verdict[self.STEP][0]
+        contexts = {"ready": pr_context(), "hand": dispatch_context("refs/heads/claude/x"), "main": dispatch_context("refs/heads/main"),
+                    "quick": dict(dispatch_context("refs/heads/claude/x"), inputs={"quick": True}),
+                    "night": dispatch_context("refs/heads/main", event="schedule")}
+        verdict = job_field(self.ui, "verdict", "name")
+        for kind, context in dict(contexts, draft=pr_context(draft=True)).items():
+            with self.subTest(kind=kind):
+                own = gh_expr(re.fullmatch(r"\$\{\{ (.*) \}\}", job_field(self.ui, "core-linux", "name")).group(1), context)
+                full = gh_expr(re.fullmatch(r"UI verdict \(\$\{\{ (.*) \}\}\)", verdict).group(1), context)
+                self.assertEqual(own == self.LINUX, kind != "draft")
+                self.assertEqual(bool(gh_expr(step.strip()[3:-2], context)), kind != "draft")
+                self.assertEqual(full == "smoke", kind == "draft")  # never the merge gate's verdict
+        # Left out, GitHub shows a job under its plain name.
+        self.assertFalse(linux_name(job_field(self.ui, "core-linux", "name")))
         for job in ("core-linux-part", "core-linux"):
             rule = ReadyPullRequestTests.condition(self.ui, job)
+            self.assertFalse(gh_expr(rule, dict(pr_context(draft=True), needs={"plan": {"result": "success"}, "core-linux-part": {"result": "success"}})))
             for docs_only in ("false", "true"):
-                for kind, context in {"ready": pr_context(), "draft": pr_context(draft=True),
-                                      "hand": dispatch_context("refs/heads/claude/x")}.items():
+                for kind, context in contexts.items():
                     with self.subTest(job=job, kind=kind, docs_only=docs_only):
                         needs = {"plan": {"result": "success", "outputs": {"docs_only": docs_only, "core": "reuse"}},
                                  "core-linux-part": {"result": "failure"}}
                         self.assertTrue(gh_expr(rule, dict(context, needs=needs)))
-        self.assertEqual(self.verdict[self.STEP][0], "")  # no condition: checked in every verdict
+
+    def test_ci_runs_them_for_every_push_of_a_draft(self):
+        # What the draft's UI run leaves out (Z719): no filter by kind of event, branch or path, no condition on a draft, every part.
+        ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        self.assertIn("\n  pull_request:\n  workflow_dispatch:\n", ci)
+        self.assertTrue(gh_expr(job_field(ci, "core-linux-part", "if")[3:-2].strip(), pr_context(draft=True)))
+        parts = [set(re.search(r"\n        part: \[(.*)\]\n", job_blocks(text)["core-linux-part"]).group(1).split(", ")) for text in (ci, self.ui)]
+        self.assertEqual(parts[0] - parts[1], {"load"})
+        self.assertEqual(parts[1] - parts[0], set())
 
     def test_the_merge_gate_reads_the_other_runs_of_its_commit(self):
         # Second review of A176, round 2 (A): a new run of the same commit must not hide a red of the hard limits.
@@ -2061,7 +2089,7 @@ class DocsOnlyPullRequestTests(unittest.TestCase):
         steps = job_steps(self.ui, "verdict")
         by_name = {name: rule for name, rule, _ in steps}
         self.assertIn("needs.plan.outputs.docs_only == 'true'", by_name["Documentation only (no Mac job)"])
-        self.assertEqual(by_name["Core tests (Linux) green"], "")  # always, documentation or not
+        self.assertNotIn("docs_only", by_name["Core tests (Linux) green"])  # documentation or not
         for name in ("macOS core tests with hard time limits", "Smoke test green (draft)",
                      "Test output kept by the groups", "UI groups green for this app and test code"):
             with self.subTest(step=name):
@@ -2518,7 +2546,8 @@ class LinuxGateWiringTests(unittest.TestCase):
         self.assertEqual(sorted(linux_gate.LINUX), sorted(names.values()))
         self.assertEqual(sorted(linux_gate.QUICK), sorted([names["lint"], names["swiftlint"]]))
         # ui.yml's own core tests carry the same name: their newest run counts too (linux_gate.newest).
-        self.assertEqual(job_field(self.ui, "core-linux", "name"), names["core-linux"])
+        name = re.fullmatch(r"\$\{\{ (.*) \}\}", job_field(self.ui, "core-linux", "name")).group(1)
+        self.assertEqual(gh_expr(name, pr_context()), names["core-linux"])
 
     def test_the_verdict_says_why_the_plan_failed(self):
         run = dict((name, run) for name, _, run in job_steps(self.ui, "verdict"))["Plan ran"]

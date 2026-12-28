@@ -605,6 +605,12 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   zeigt sich in der Nacht oder im TestFlight-Lauf, nicht mehr vor dem Merge. Ein Owner-Build, bei dem Fuchs `ci`
   annimmt, hat für seine App keine Kerntests auf dem Mac mehr, nur die auf Linux; ein Rot dort nennt das Tor seit A176
   und hält an (Wort `core-linux`, „Viertes Tor“).
+- **Bei einem Entwurf laufen die Kerntests nur in CI** (Z719, seit 28.12.2026): Bis dahin liefen sie für jeden Commit eines Pull Requests zweimal
+  zugleich, in `ci.yml` und in `ui.yml`, seit dem 26.12. in 261 von 261 Teilen, und die 20 Linux-Plätze des Kontos waren die Warteschlange. Der
+  UI-Lauf eines Entwurfs ist kein Tor, und CI prüft jeden seiner Commits mit denselben Tests und denselben nur gemeldeten Zeitgrenzen. Der volle
+  Lauf nach „Ready“, jeder Lauf von Hand und jeder Push auf einen bereiten Pull Request rechnen sie weiter selbst, mit harten Grenzen; am
+  Merge-Tor ändert sich nichts. Im UI-Lauf eines Entwurfs heißt kein Job mehr „Core tests (Linux)“, denn einen ausgelassenen Job dieses Namens
+  zählte GitHub als bestanden.
 - **Die Kerntests laufen in Teilen nebeneinander** (Z413, Z509, 23.12.2026): Bis dahin baute und prüfte ein einziger Rechner alles; das
   dauerte 17 bis 30 Minuten, und auf einem langsamen Rechner stoppte die Wache Tests, die alle noch liefen (Lauf 51433037777). Jetzt sind
   es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 20 Minuten

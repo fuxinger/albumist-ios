@@ -152,9 +152,10 @@ Actions > **TestFlight feedback** > Run workflow.
   eine UI-Gruppe und der Härtetest, deren Rot das UI-Tor für diese App und diesen Testcode behält). Der tägliche
   Build startet keinen neuen Lauf auf einem Commit, der schon in einem TestFlight-Lauf war (oder
   nur Doku dazu bringt); von Hand erst die Ursache beheben. **Ungeprüft bis zum ersten Lauf auf einem Mac.**
-- Kein Push und kein Merge in `main` startet einen Build (16.11.: das Zusammenführen der
-  Webseite startete sonst einen Build mit altem App-Stand). Von selbst startet nur der tägliche
-  Build mit kleinem Tor (`daily-build.yml`, Abschnitt „Zwei Tore“); er lädt seit 19.11.2026 ohne
+- Kein Push in `main` startet einen Build (16.11.: das Zusammenführen der Webseite startete sonst einen Build mit altem
+  App-Stand), ein Merge nur, wenn sein Pull Request das Label `build` hat (seit 28.12.2026, Abschnitt „Von selbst
+  zusammenführen und bauen“). Sonst startet von selbst nur der tägliche Build mit kleinem Tor (`daily-build.yml`, Abschnitt
+  „Zwei Tore“); er lädt seit 19.11.2026 ohne
   Klick hoch, wenn alles grün ist, als internen Build nur für dich. Läufe auf anderen Zweigen als `main` tun nichts (der erste Job läuft nur
   auf `main`, die Umgebung lässt nur `main` zu). Der alte Release-Zweig `claude/sortly-app` lädt
   nichts mehr hoch (Beschluss Fuchs 18.11., Zweig bleibt bestehen): seit 1358f7f lässt sich seine
@@ -606,8 +607,8 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   und hält an (Wort `core-linux`, „Viertes Tor“).
 - **Die Kerntests laufen in Teilen nebeneinander** (Z413, Z509, 23.12.2026): Bis dahin baute und prüfte ein einziger Rechner alles; das
   dauerte 17 bis 30 Minuten, und auf einem langsamen Rechner stoppte die Wache Tests, die alle noch liefen (Lauf 51433037777). Jetzt sind
-  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 10 Minuten
-  Wache wie vor Z413. „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
+  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 15 Minuten
+  Wache (bis 28.12.2026: 10; auf einem langsamen Rechner reichten sie der Analyse nicht mehr). „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
   das Urteil. **Rot kommt aus den Teilen, grün nur aus der Summe**: `linux_gate.py`, `owner_gate.py` und `earlier_attempts.py` lesen beides,
   auch über frühere Versuche und Läufe. Jeder Test läuft in genau einem Teil, und ein Teil, in dem kein Test lief, ist rot
   (`test_core_parts.py`). Eine neue Testreihe der Analyse läuft von selbst im Teil „engine“, ein neues Testprogramm braucht einen Eintrag in
@@ -1543,6 +1544,15 @@ Mac, während der frühere 46748528487 auch noch wartete.
   App mit genau den Schlüsselbund-Aufrufen von Albumist (`AlbumMemoryItems.swift`) schreibt 500 Einträge, wird gelöscht und
   neu installiert und liest sie wieder; rund 7 Minuten auf einem Mac. Apple verspricht es nicht, darum mit jeder neuen
   iOS-Version einmal (A173).
+- **Grün ohne einen einzigen Test gibt es nicht** (`tests_ran.py`, Befund Z631, 28.12.2026): `xcodebuild` meldet „TEST
+  SUCCEEDED“ auch dann, wenn die genannte Testklasse gar nicht existiert (Mac-Beweis 52189543838). Jeder Schritt, der
+  App-Tests startet (`mac-proof.yml`, `ui.yml`, `ci.yml`, `nightly.yml`, `sanitize.yml`), wird deshalb rot, wenn weder „Test
+  run with 1 …“ noch „Executed 1 …“ oder mehr im Log steht. Die Bedienungstests prüfen das schon in `ui_tests.py`.
+- **Versucht und verworfen: Kopien eines vorbereiteten Simulators** (A221, 28.12.2026, Mac-Beweis 52201028205, ein Mac): Bis die Tests
+  beginnen können, braucht ein frischer Simulator 268 s, ein gelöschter 264 s, eine Kopie (`simctl clone`, 6 bis 8 s) 100 bis 113 s.
+  Kopieren lässt sich aber nur ein ausgeschaltetes Gerät: Die erste Gruppe müsste noch einmal starten (rund 100 s mehr). Gewonnen wären
+  höchstens 50 s, und nur, wenn ein Mac beide Gruppen macht. Das eingepackte Gerät (733 MB) für andere Macs bereitzulegen, brächte rund
+  1,5 Minuten je Mac, legte aber Apples Simulator-Dateien öffentlich ab. Das Messprogramm steht in 52d8e50.
 - **Versucht und verworfen: Dienste im Simulator abschalten** (Widgets über `com.apple.chronod`, Push über
   `com.apple.apsd`, Sperrbildschirm-Motive über `com.apple.PosterBoard`, die nach dem Start zu den fleißigsten Prozessen
   gehören). Von innen nach dem Start antwortete `launchctl list` über `simctl spawn` nicht binnen 30 s (Mac-Beweis
@@ -1936,7 +1946,7 @@ Die Spalte „Kleines Tor“ dieser Tabelle gilt wieder, wenn der Schalter dort 
 
 | | Kleines Tor: täglicher Build, nur für dich | Großes Tor: Tester und App Store |
 |---|---|---|
-| Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
+| Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; nach dem Merge eines Pull Requests mit dem Label `build` (Abschnitt „Von selbst zusammenführen und bauen“); von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
 | UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d; seit A176 auch die Karte mit Film und Reisepass, rund 8,5, dafür ohne die Leistungsmessungen, 6,5) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander, nach CI; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
 | UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür (ein Rot, das `.github/ui-report-only.json` ganz erklärt, zählt als „reported only“, seit 2.12.2026 auch hier) | alle Gruppen, gleiche Regeln; dazu sind `.github/ui-report-only.json` und die angenommenen Hänger (`known` in `.github/hang-gate.json`, Z395) leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
@@ -1946,6 +1956,25 @@ Die Spalte „Kleines Tor“ dieser Tabelle gilt wieder, wenn der Schalter dort 
 | Hochladen | von selbst, wenn alles grün ist (seit 19.11.2026; jeden Tag, an dem sich die App geändert hat) | von selbst, wenn alles grün ist (seit 19.11.2026) |
 | Erkennbar an | Laufname „TestFlight daily build (small gate, only for the owner)“, Nachricht des Tags, letzte Zeile von „Was testen“ | Laufname „TestFlight“ |
 | Für wen | nur dich (interne Tests); App Store Connect sperrt ihn für externe Tester und die Einreichung (seit 1.12.2026, A85) | Tester und App Store |
+
+### Von selbst zusammenführen und bauen (A221, E30-170, 28.12.2026)
+
+Zwischen dem grünen Urteil und dem Start des Builds lagen im Mittel 8 Minuten Handgriffe, bei Build 121 waren es 18. Beides geht
+jetzt ohne einen Strang, der gerade hinsieht, aber nur für einen Pull Request, den sein Strang vorher ausdrücklich anmeldet:
+
+1. **Zusammenführen:** Nach „Ready“, wenn nichts mehr nachkommt und die nötige Zweitprüfung bestanden ist, schaltet der Strang
+   GitHubs eigenes automatisches Zusammenführen ein: `gh api -X PUT repos/fuxinger/albumist-ios/pulls/<n>/ccr/auto_merge -f
+   merge_method=squash`. GitHub führt zusammen, sobald alle Pflichtprüfungen des Rulesets „main schützen“ auf dem Kopf-Commit grün
+   sind, und nie vorher. Das Merge-Tor ist dasselbe wie von Hand; ein neuer Commit muss wieder grün werden.
+2. **Bauen:** Hat der Pull Request beim Merge das Label `build`, startet `build-after-merge.yml` danach TestFlight mit dem kleinen
+   Tor, nach denselben Regeln wie morgens (`daily_build.py`: kein zweiter Lauf neben einem laufenden, kein zweiter Build derselben
+   App). Zwei solche Merges und der Morgenlauf gehen nacheinander (eine Gruppe, `daily-build`), beurteilt wird immer das neueste
+   `main`. Startet nichts (zum Beispiel, weil der Build davor noch läuft), steht der Grund als Warnung am Lauf „Build after
+   a merge“; antwortet GitHub nicht, ist er rot. Der Strang sieht nach dem Merge darum einmal dort nach. Ohne das Label startet ein
+   Merge nichts. Der Auslöser ist `pull_request_target`, nicht `push`: Eine Squash-Nachricht enthält alle Commit-Texte, und ein
+   `[skip ci]` darin hält jeden Push-Ablauf auf (so bei #253, #257 und #263).
+
+Ein Strang ohne Zweitprüfung, die CLAUDE.md verlangt, meldet nichts an: GitHub prüft das nicht. Das große Tor startet immer von Hand.
 
 **Tagesbuild übernimmt ein Grün** (E30-33 (1), P1, Fuchs 2.12.2026 „Ja, alle drei“): Bis dahin liefen `flow-full` und
 `contrast` in jedem Tagesbuild neu, auch wenn genau dieser Stand im vollen Lauf seines Pull Requests schon grün war
@@ -1996,6 +2025,10 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   hat die Demo-Mediathek keine zwei unsortierten Fotos mehr, die `undo` für seine Pläne braucht. Sie laufen nebeneinander, die längere
   bestimmt die Zeit (erwartet rund 28 und 19 Minuten je Job, gemessen wird im ersten Lauf). Welche Tests hinein müssen, hält
   `test_ui_tests.py` mit Namen fest.
+- **Kein Bildschirm wird doppelt geprüft** (28.12.2026): `test1_FullFlow` rief Apples Barrierefreiheits-Prüfung auch auf fünf Bildschirmen
+  auf, die `AccessibilityUITests/test6` (Gruppe `contrast`) hart prüft: Willkommen, Startseite, Vorschläge, ein Vorschlag, Plan. Im
+  Hauptablauf standen ihre Funde nur im Log. Das waren 146 der 1.201 Sekunden von `flow-full` (Lauf 52196043434); sie entfallen dort.
+  Die zehn Prüfungen auf Bildschirmen, die `test6` nicht öffnet, bleiben.
 - **Die Nacht wird nie von selbst grün**: „UI verdict (night)“ ist rot, wenn eine Gruppe oder „Core and app tests hard (macOS)“ rot,
   abgebrochen oder ohne Mac ist. Kommt der ganze Lauf nicht oder bricht er ab, sagt es der Taktgeber (`CONDUCTOR_MISSED`,
   `CONDUCTOR_YIELD`). Ein Rot der Nacht ist ein Befund für die Liste und bleibt es bei gleichem Stand auch in der nächsten Nacht, seit dem

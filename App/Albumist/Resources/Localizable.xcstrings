@@ -16439,6 +16439,16 @@
         }
       }
     },
+    "„Nur Erledigtes behalten“ entfernt das noch leere Album." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Keep only what’s done” removes the album that is still empty."
+          }
+        }
+      }
+    },
     "„Rückgängig“ entfernt nur dieses Album. Deine Fotos bleiben." : {
       "localizations" : {
         "en" : {

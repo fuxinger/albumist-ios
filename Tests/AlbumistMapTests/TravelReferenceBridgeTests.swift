@@ -34,6 +34,12 @@ struct TravelReferenceBridgeTests {
 
     static func at(_ latitude: Double, _ longitude: Double) -> GeoCoordinate { GeoCoordinate(latitude: latitude, longitude: longitude) }
 
+    /// The airport of the reference's table nearest to a spot that is only near one („nur Umkreis“).
+    static func airport(near spot: TravelReference.Punkt) -> TravelReference.Punkt? {
+        TravelReference.orte.values.filter { $0.flughafen && !$0.nurUmkreis }.map(\.punkt)
+            .min { TravelReference.entfernung($0, spot) < TravelReference.entfernung($1, spot) }
+    }
+
     static let now = TravelReference.zeit("2026-12-17T12:00Z")
 
     /// The case's input as the app has it: each photo with its place (a disputed area by its name) and a spot on the map
@@ -50,8 +56,8 @@ struct TravelReferenceBridgeTests {
             let key = "\(foto.land ?? foto.gebiet ?? "?")/\(foto.ort ?? "?")"
             let spot = foto.punkt.map { at($0.breite, $0.laenge) } ?? (foto.flughafen ? airports[key] : spots[key])
             if foto.hatOrt { try #require(spot != nil, "no spot for \(key)") }
-            // The one town next to its airport in the cases is Salzburg.
-            let airport = foto.nurUmkreis ? TravelReference.ortAus("SZG").punkt : nil
+            // A town next to its airport in the cases: Salzburg, George Town, Cozumel.
+            let airport = foto.nurUmkreis ? foto.punkt.flatMap(Self.airport(near:)) : nil
             if foto.flughafen, let spot = airport.map({ at($0.breite, $0.laenge) }) ?? spot { airportSpots.append(spot) }
             let place = foto.hatOrt
                 ? PlaceComponents(isoCountryCode: foto.land, country: foto.land ?? foto.gebiet, locality: foto.ort,
@@ -69,6 +75,7 @@ struct TravelReferenceBridgeTests {
             MapFixture.trip(AlbumistID(reise.id), facts.filter { tripOf[$0.id.rawValue] == AlbumistID(reise.id) })
         }
         let suggested = Set(eingabe.reisen.filter { $0.inDeineReisen && $0.warstDuDabei != .nein && !$0.keineReise }.map { AlbumistID($0.id) })
+        let takenOut = Dictionary(uniqueKeysWithValues: eingabe.reisen.map { (AlbumistID($0.id), Set($0.herausgenommen.map { AssetID($0) })) })
         var rules = TravelCount.Rules()
         rules.airports = airportSpots
         rules.flightOnBothSides = flightOnBothSides
@@ -78,7 +85,7 @@ struct TravelReferenceBridgeTests {
             try #require(rules.isAtAirport(spot, alone: true) == (foto.flughafen && !foto.nurUmkreis), "\(foto.id): „nur Umkreis“ \(foto.nurUmkreis)")
         }
         return TravelCountInput(facts: facts, trips: trips, countedTrips: suggested, homeSettings: try homeSettings(eingabe.zuhause),
-                                countedTransfers: eingabe.angetippteUmstiege, altitudes: altitudes,
+                                countedTransfers: eingabe.angetippteUmstiege, takenOut: takenOut, altitudes: altitudes,
                                 deviceTimeZone: TimeZone(identifier: eingabe.iPhoneZone) ?? .current, now: now, rules: rules)
     }
 

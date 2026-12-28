@@ -370,6 +370,12 @@ public actor AnalysisPipeline {
         /// The raster cells whose town was first asked for while Albumist saw only "Ausgewählte Fotos" (`Set<GeoCell>`):
         /// with all photos they are asked anew, once (`cellsToAskAnew`, Z455).
         static let selectionCells = "analysis.selectionCells"
+        /// The small raster cells at a border whose photos have their place from a larger one (`Set<GeoCell>`, `borderCellsToAsk`).
+        static let borderCells = "analysis.borderCells"
+        /// The splits and merges the stored suggestions were made with (`TripCorrections`, `outdatedTrips(in:)`).
+        static let suggestedCorrections = "analysis.suggestedCorrections"
+        /// Since when a large part of the photos is missing from Photos' list (`Date`, `removeMissing`).
+        static let photosMissingSince = "analysis.photosMissingSince"
         /// When the image step last looked for photos given up as unreadable that are due for
         /// another read (`reopenGivenUpPhotos`).
         static let givenUpChecked = "analysis.givenUpChecked"
@@ -820,6 +826,8 @@ public actor AnalysisPipeline {
     /// The clocks of the photos' places the last detection counted the days of frequent places
     /// by (`detectPatterns`, P1-15), and the state of the places they came from.
     private var zonesOfPatterns: (revision: Int, zones: [AssetID: TimeZone])?
+    /// The splits and merges the trips were last detected with.
+    private var correctionsOfPatterns: TripCorrections?
 
     /// The photos the image step of a trial run over one year looks at (second review of P1-15):
     /// those of the year on their own clock, as their facts read it (`PhotoClocks`, with the
@@ -1117,6 +1125,7 @@ public actor AnalysisPipeline {
             } else {
                 // A whole read starts without a mark: one paused or failed half way never
                 // leaves a mark that the partial read would be taken for.
+                let sawHidden = await storedLibraryMark()?.includeHidden ?? false
                 try await store.removeValue(forKey: Key.libraryMark)
                 // Taken before the read: a change made while it reads is read next time.
                 let mark = runAccess == .full ? await reader.changeMark() : nil
@@ -1125,7 +1134,9 @@ public actor AnalysisPipeline {
                     onProgress(Progress(stage: .inventory, completed: min(read, total), total: total))
                     return !control.isPaused
                 }
+                let outOfView = try await store.outOfViewCount()
                 report.newOrChanged += try await store.upsertAssets(assets).count
+                if outOfView > 0, try await store.outOfViewCount() < outOfView { try await lookForBordersAgain() }
                 // A photo missing from a read of "Ausgewählte Fotos" is only out of view: it is
                 // set aside with its analysis, place and text, not deleted. Only full access
                 // shows that a photo is gone (review P1-07: back on "Alle Fotos" every photo
@@ -1133,17 +1144,19 @@ public actor AnalysisPipeline {
                 // Asked again after the read: switched to "Ausgewählte Fotos" while it read, it may
                 // have read only the selection (second review of P1-07).
                 let readWithFullAccess = runAccess == .full ? await reader.access() == .full : false
+                let seen = Set(assets.map(\.id))
+                var isCertain = false
                 if readWithFullAccess {
-                    report.removed += try await store.removeAssets(notIn: Set(assets.map(\.id)))
+                    isCertain = try await removeMissing(from: seen, includeHidden: includeHidden, hidden: sawHidden && !includeHidden, report: &report)
                 } else {
-                    report.setAside += try await store.setAside(notIn: Set(assets.map(\.id)))
+                    try await setAsideOutsideTheSelection(seen, report: &report)
                 }
                 inventory = try await reader.currentInventory()
                 try await store.saveInventory(inventory)
                 libraryCount = assets.count
                 // Only after a read with full access: one that set photos aside (access switched
-                // while it read) leaves no mark, so the next run reads the whole library again.
-                if let mark, readWithFullAccess {
+                // while it read, or most photos were missing) leaves no mark, so the next run reads the whole library again.
+                if let mark, isCertain {
                     try await store.setValue(LibraryReadMark(mark: mark, includeHidden: includeHidden, wholeReadAt: now()),
                                              forKey: Key.libraryMark)
                 }
@@ -1669,7 +1682,7 @@ public actor AnalysisPipeline {
             stopPointProbe?(point)
             if paused() { throw CancellationError() }
         }
-        let corrections = try await store.value(TripCorrections.self, forKey: Key.tripCorrections, defaults: TripCorrections()) ?? TripCorrections()
+        let corrections = try await tripCorrections()
         let answers = try await recurringPlaceAnswers()
         var home = calendar
         let clock = try await patternsClock(all: all, corrections: corrections, answers: answers, progress: progress, stoppingWhen: paused)
@@ -1740,6 +1753,7 @@ public actor AnalysisPipeline {
             try await store.removeValue(forKey: Key.detectedHome)
         }
         zonesOfPatterns = (zonesRevision, zones)
+        correctionsOfPatterns = corrections
         return (trips, frequent)
     }
 
@@ -1961,10 +1975,14 @@ public actor AnalysisPipeline {
         let existing = try await store.places()
         let tripMembers = Set(trips.flatMap(\.geotaggedAssetIDs))
         let frequentMembers = Set(frequent.flatMap(\.assetIDs))
-        let anew = try await cellsToAskAnew(policy, refining: refining)
-        let askedAnew = Set(anew.photos.map(\.id))
+        var raster = PlaceRaster(map: map, policy: policy, refining: refining)
+        let anew = try await cellsToAskAnew(policy, raster: &raster)
+        let borders = try await borderCellsToAsk(existing, raster: &raster)
+        let atBorders = borders.isEmpty ? [] : try await store.allAssets().filter { isPlacedTooCoarsely($0, existing[$0.id], in: borders) }
+        let onlyForTheCountry = refining ? [] : Set(atBorders.map(\.id))
+        let askedAnew = Set(anew.photos.map(\.id)).union(atBorders.map(\.id))
         // With all photos of those cells, also from the years a trial leaves out.
-        let found: [PlaceResolutionService.Request] = (all.filter { !askedAnew.contains($0.id) } + anew.photos).compactMap { asset in
+        let found: [PlaceResolutionService.Request] = (all.filter { !askedAnew.contains($0.id) } + anew.photos + atBorders).compactMap { asset in
             guard let coordinate = asset.usableLocation else { return nil }
             if let place = existing[asset.id], !askedAnew.contains(asset.id) {
                 let pendingTown = policy.deepestLevel >= .locality && place.precisionMeters == nil
@@ -1978,11 +1996,9 @@ public actor AnalysisPipeline {
         }
         // By the photos still without a town: the next look asks for the rest around the home, not for a cell it knows.
         let homes = try await homeCells(of: all.filter { existing[$0.id]?.precisionMeters == nil }, near: asking.places,
-                                        cellMeters: policy.cellMeters(refining: refining))
+                                        raster: &raster)
         // One screen asks for its places only.
-        let requests = asking.places == nil ? found : found.filter {
-            homes.contains(GeoCell($0.coordinate, sizeMeters: policy.cellMeters(refining: refining)))
-        }
+        let requests = asking.places == nil ? found : found.filter { homes.contains(raster.cell($0.coordinate)) }
         guard !requests.isEmpty else {
             if asking.places == nil {
                 try await saveWithoutCountry(.init())
@@ -1992,7 +2008,7 @@ public actor AnalysisPipeline {
             try await nameTheHomes(from: all)
             return .init()
         }
-        try await noteCellsOfTheSelection(requests, cellMeters: policy.cellMeters(refining: refining))
+        try await noteCellsOfTheSelection(Set(requests.map { raster.cell($0.coordinate) }))
         let service = PlaceResolutionService(map: map, geocoder: geocoder, cache: store, policy: policy, time: time,
                                              requestLog: geocoderRequests)
         let store = self.store
@@ -2024,7 +2040,12 @@ public actor AnalysisPipeline {
                                          paused: { control?.isPaused ?? false },
                                          waiting: { left in
                                              onProgress(Progress(stage: .places, completed: shown.withLock { $0 }, total: total, waitLeft: left))
-                                         }) { [weak self] batch in
+                                         }) { [weak self] answers in
+            // Asked anew for the country (`borderCellsToAsk`): with the right one already, the town stays until the night asks for finer
+            // ones, so no trip and no album changes its name for nothing.
+            let batch = onlyForTheCountry.isEmpty ? answers : answers.filter { id, place in
+                !onlyForTheCountry.contains(id) || existing[id]?.components.isoCountryCode != place.components.isoCountryCode
+            }
             // Country and region in the language of album names: where the map is not sure of the region, its name is the lookup's.
             var renamed: [PlaceComponents: PlaceComponents] = [:]
             let named = names.map { names in
@@ -2042,6 +2063,7 @@ public actor AnalysisPipeline {
         }
         // Last: stopped before, the next run asks once more.
         if !anew.cells.isEmpty { try await note(anew.cells.subtracting(outcome.asked), insteadOf: anew.cells) }
+        try await noteBorders(borders, after: outcome)
         // Only a refusal, a used-up lookup limit (the budget, or the throttle's free slots: a run
         // in the app does not wait for them) or a Pause in the middle of asking starts the hour.
         // A one-off error, being offline or towns that stay open after an answer (a border cell)
@@ -2065,11 +2087,11 @@ public actor AnalysisPipeline {
 
     /// Notes the raster cells this run asks for first while Albumist sees only "Ausgewählte Fotos" (`Key.selectionCells`). A
     /// cell with an answer already keeps it: it was asked with all photos, or is noted.
-    private func noteCellsOfTheSelection(_ requests: [PlaceResolutionService.Request], cellMeters: Double) async throws {
+    private func noteCellsOfTheSelection(_ cells: Set<GeoCell>) async throws {
         guard try await seesOnlyASelection() else { return }
         let before = try await notedCells()
         var noted = before
-        for cell in Set(requests.map({ GeoCell($0.coordinate, sizeMeters: cellMeters) })) where !noted.contains(cell) {
+        for cell in cells where !noted.contains(cell) {
             if try await store.cachedPlace(cell: cell) == nil { noted.insert(cell) }
         }
         try await note(noted, insteadOf: before)
@@ -2085,21 +2107,21 @@ public actor AnalysisPipeline {
     ///
     /// Not where the user knows the town as an album or its suggestion (`keepTownsTheUserKnows`). A library that grows with full
     /// access keeps its answers as before, so the names of its trips stay.
-    private func cellsToAskAnew(_ policy: PlaceResolutionPolicy, refining: Bool) async throws -> (cells: Set<GeoCell>, photos: [AssetSnapshot]) {
+    private func cellsToAskAnew(_ policy: PlaceResolutionPolicy, raster: inout PlaceRaster) async throws -> (cells: Set<GeoCell>, photos: [AssetSnapshot]) {
         // With the lookup switched off nothing could answer.
         guard settings.privacy.allowOnlineGeocoding, policy.deepestLevel >= .locality else { return ([], []) }
         try await keepTownsTheUserKnows()
-        let noted = try await notedCells(), size = policy.cellMeters(refining: refining)
+        let noted = try await notedCells(), sizes = [raster.cellMeters, raster.borderCellMeters]
         guard !noted.isEmpty, try await !seesOnlyASelection() else { return ([], []) }
         // The finer cells of the refinement overnight are asked for there. One whose photos are all refined is needed only for
         // photos that wait for their town in it now.
         let photos = try await photosByCell(), places = try await store.places()
         let waiting = Set(try await store.allAssets().compactMap { asset in
-            places[asset.id]?.precisionMeters == nil ? asset.usableLocation.map { GeoCell($0, sizeMeters: size) } : nil
+            places[asset.id]?.precisionMeters == nil ? asset.usableLocation.map { raster.cell($0) } : nil
         })
         let cells = noted.filter { photos[$0] != nil || waiting.contains($0) }
         try await note(cells, insteadOf: noted)
-        return (cells, cells.filter { $0.sizeMeters == size }.flatMap { photos[$0] ?? [] })
+        return (cells, cells.filter { sizes.contains($0.sizeMeters) }.flatMap { photos[$0] ?? [] })
     }
 
     /// The noted cells with photos of a town the user knows as an album or its suggestion (`photosOfTowns`) keep their answer: they
@@ -3067,6 +3089,7 @@ public actor AnalysisPipeline {
         var values: [String: any Encodable & Sendable] = [
             Key.proposals: snapshot, Key.heldSuggestions: held, Key.suggestionsLanguage: engine.settings.titleLanguage,
         ]
+        values[Key.suggestedCorrections] = correctionsOfPatterns.map { $0 as any Encodable & Sendable }
         var removing: Set<String> = []
         if goingOn.places.isEmpty { removing.insert(Key.decidedPlaces) } else { values[Key.decidedPlaces] = goingOn.places }
         if let pending {
@@ -3151,7 +3174,20 @@ public actor AnalysisPipeline {
     }
 
     public func setTripCorrections(_ corrections: TripCorrections) async throws {
-        try await store.setValue(corrections, forKey: Key.tripCorrections)
+        var values: [String: any Encodable & Sendable] = [Key.tripCorrections: corrections]
+        // Suggestions from before Albumist noted it were made with the ones until now.
+        if try await store.value(TripCorrections.self, forKey: Key.suggestedCorrections) == nil {
+            values[Key.suggestedCorrections] = try await tripCorrections()
+        }
+        try await store.setValues(values)
+    }
+
+    /// The trips of these suggestions that were split or merged since they were made: no album is made of them, also not after a new
+    /// start, until the next suggestions show (BEFUNDE Z642).
+    func outdatedTrips(in snapshot: ProposalSnapshot?) async throws -> Set<AlbumistID> {
+        guard let snapshot, let made = try await store.value(TripCorrections.self, forKey: Key.suggestedCorrections) else { return [] }
+        let current = try await tripCorrections()
+        return made == current ? [] : Set(snapshot.proposals.filter { $0.isChanged(from: made, to: current) }.map(\.id))
     }
 
     /// The user's answers to "Bist du hier öfter?". Kept by position, so they hold for every

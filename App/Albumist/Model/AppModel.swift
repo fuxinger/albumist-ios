@@ -316,7 +316,7 @@ final class AppModel {
     var snapshot: ProposalSnapshot?
     var decisions: [AlbumistID: ProposalDecision] = [:]
     var userTitles: [AlbumistID: String] = [:]
-    var facts: [AssetFacts] = [] { didSet { libraryInputsChanged(); countryCache = [:]; townCountsCache = nil; datesCache = nil; previewRanksCache = nil; factsIndex = nil; homeCandidatesCache = nil; homeCandidatesTask = nil; factsVersion &+= 1; detectedHomePlaceCache = nil; detectedHomeNameTask?.cancel(); detectedHomeNameTask = nil; resetSearchIndex() } }
+    var facts: [AssetFacts] = [] { didSet { libraryInputsChanged(); countryCache = [:]; townCountsCache = nil; shortenedTrips = [:]; datesCache = nil; previewRanksCache = nil; factsIndex = nil; homeCandidatesCache = nil; homeCandidatesTask = nil; factsVersion &+= 1; detectedHomePlaceCache = nil; detectedHomeNameTask?.cancel(); detectedHomeNameTask = nil; resetSearchIndex() } }
     var states: [AssetID: AssetOrganizationState] = [:] { didSet { libraryInputsChanged() } }
     /// The photos the user ignored, and the state of each once it is no longer ignored, from
     /// the last count with the taps since laid over it (`IgnoreChange`): "Ignorieren" and
@@ -358,6 +358,9 @@ final class AppModel {
     /// The stored trips `travelCount` was made from (`DerivedLibrary.trips`): the map draws them with it, so its trips
     /// and countries come from one state (Fable B1-W1). Nil until the first refresh.
     @ObservationIgnored private(set) var tripsOfCount: [Trip]?
+    /// The photos taken out of each trip that `travelCount` leaves out: after "Aus Vorschlag entfernen" it follows `removedFromProposals` with
+    /// the next refresh, and the maps made with the count before are made anew.
+    private(set) var countedWithout: [AlbumistID: Set<AssetID>] = [:]
 
     /// A screen asked for something made only on demand from the facts (the places of "Dein
     /// Zuhause", the name of the detected home), and it is made or being made: a refresh whose
@@ -369,6 +372,8 @@ final class AppModel {
 
     @ObservationIgnored private var countryCache: [String: CountryPhotos] = [:]
     @ObservationIgnored private var townCountsCache: [String: [String: Int]]?
+    /// The days of the trips the user took photos out of (`days(of:)`).
+    @ObservationIgnored var shortenedTrips: [AlbumistID: (key: ShortenedTrip, days: ClosedRange<Int>?)] = [:]
     @ObservationIgnored private var datesCache: [AssetID: Date]?
     @ObservationIgnored private var previewRanksCache: [AssetID: PreviewRank]?
     @ObservationIgnored private var factsIndex: FactsByID?
@@ -506,6 +511,8 @@ final class AppModel {
         // A trip split or merged just then is another one, and the photos are out of that one (Z594).
         if let stored = try? await store.overrides() { removedFromProposals = DerivedLibrary.removed(removedFromProposals, with: assets, as: stored) }
         choicesMade += 1
+        // The passport, the map and Siri count anew: a country whose last photo went is gone at once (E30-168).
+        Task { await refreshDerived() }
         return true
     }
 
@@ -527,6 +534,7 @@ final class AppModel {
         saveSafetyBackup()
         if let rematched = try? await pipeline.rematch() { snapshot = rematched }
         choicesMade += 1
+        Task { await refreshDerived() } // the count, as in `removeFromProposal`
         return true
     }
 
@@ -698,10 +706,16 @@ final class AppModel {
     private(set) var runsEnded = 0
     /// The choices made since launch that change what a plan holds: a decision ("Nicht jetzt",
     /// another album under "Anpassen"), a name, photos taken out of a suggestion, an album that
-    /// does not fit, decisions set back by a recheck. A preview open meanwhile makes its plan
+    /// does not fit, decisions set back by a recheck, a photo ignored, trips split or merged, a change in "Dein Zuhause"
+    /// or the settings (BEFUNDE Z642; once more when the suggestions made for it show). A preview open meanwhile makes its plan
     /// again (`PlanFreshness`; review B of design wave 1, finding 2: a suggestion set aside on
     /// another tab was made anyway by the preview left open).
     private(set) var choicesMade = 0
+    /// The trips a split, a merge or its undo changed, until those on screen include it: no album is made of one that is
+    /// none any more (Z642: the preview left open and "Album anlegen" made the trip as it was before).
+    private var outdatedTrips: Set<AlbumistID> = []
+    /// Suggestions were made again for a change in "Dein Zuhause" or the settings, and do not show yet.
+    private var suggestionsRemade = false
     /// A constant: views observe its properties, not the model (see `ExecutionProgress`).
     let executionProgress = ExecutionProgress()
     var message: AppMessage?
@@ -1517,6 +1531,7 @@ final class AppModel {
         do {
             try await store?.setValue(storedDecisions(decisions), forKey: Key.decisions)
             _ = try await pipeline.resuggest(always: true)
+            suggestionsRemade = true
         } catch {
             message = .failure(error.localizedDescription)
         }
@@ -2634,6 +2649,7 @@ final class AppModel {
                 countryCache = [:]
             }
             tripsOfCount = derived.trips
+            if derived.removed != countedWithout { countedWithout = derived.removed }
             self.inventory = derived.inventory
             mergeSuggestions = derived.merges
             historyHasMore = refreshed.historyHasMore
@@ -2643,6 +2659,7 @@ final class AppModel {
             userOverrides = derived.overrides
             MainThreadWatch.shared.section("refresh: status") { assignDerived(derived.status, snapshot: snapshot, call: call) }
             tripChangeLedger.refreshShown(call)
+            countNewSuggestions(refreshed.outdatedTrips)
             selfCheck.overviewShown(derived, snapshot: snapshot, settings: settings)
         } catch {
             // An older call that fails says nothing: a newer one shows its result or its error.
@@ -2968,10 +2985,12 @@ final class AppModel {
     private func changeTrips(_ change: (TripCorrections) -> TripCorrections) async -> Bool {
         guard let pipeline, tripChangeWait == nil else { return false }
         do {
-            let updated = change(try await pipeline.tripCorrections())
+            let before = try await pipeline.tripCorrections(), updated = change(before)
             try await pipeline.setTripCorrections(updated)
             tripCorrections = updated
             tripChangeLedger.changeStored()
+            outdatedTrips.formUnion(proposals.filter { $0.isChanged(from: before, to: updated) }.map(\.id))
+            choicesMade += 1
             saveSafetyBackup()
             startAnalysis(cause: .userChange)
             return true
@@ -2979,6 +2998,27 @@ final class AppModel {
             message = .failure(error.localizedDescription)
             return false
         }
+    }
+
+    /// The suggestions a change of the user's asked for show now: a preview open since before makes its plan of them.
+    /// - Parameter outdated: the trips among them that a change is at which they were not made with, also from before this launch.
+    private func countNewSuggestions(_ outdated: Set<AlbumistID>) {
+        let waited = !outdatedTrips.isEmpty
+        // Until the change is in the suggestions on screen (`TripChangeLedger`), a refresh that read before it may know nothing of it.
+        outdatedTrips = tripChangeState == .applied ? outdated : outdatedTrips.union(outdated)
+        guard suggestionsRemade || waited && outdatedTrips.isEmpty else { return }
+        suggestionsRemade = false
+        choicesMade += 1
+    }
+
+    /// Why no album is made of this trip now: it was just split or merged, and the trips on screen are the ones before.
+    private var tripIsOutdated: AppMessage {
+        let text = switch tripChangeWait {
+        case .tripsAgain?: String(localized: "Albumist rechnet die Reisen gerade neu. Gleich wieder möglich.")
+        case .analysis?: String(localized: "Albumist analysiert gerade deine Fotos. Danach wieder möglich.")
+        case .creatingAlbums?, nil: AppMessage.busy.text
+        }
+        return AppMessage(title: AppMessage.busy.title, text: text)
     }
 
     // MARK: Places the user is often at
@@ -3275,6 +3315,7 @@ final class AppModel {
             recurringPlaces = updatedPlaces
             saveSafetyBackup()
             _ = try await pipeline.resuggest()
+            suggestionsRemade = true
             await refreshDerived()
             saveSafetyBackup()
             return true
@@ -3411,7 +3452,7 @@ final class AppModel {
             let overrides = try await planningOverrides(store)
             let planned = previewPicks.planned(in: selection, shown: decisions)
             let confirmed = proposals.compactMap { proposal -> ConfirmedProposal? in
-                guard var decision = planned[proposal.id] else { return nil }
+                guard var decision = planned[proposal.id], !outdatedTrips.contains(proposal.id) else { return nil }
                 if case .createNew(nil, let path) = decision, let title = userTitles[proposal.id], !title.isEmpty {
                     decision = .createNew(title: title, folderPath: path)
                 }
@@ -3430,6 +3471,10 @@ final class AppModel {
     /// (still through the normal preview, with undo).
     func singlePlan(for proposal: AlbumProposal) async -> ChangePlan? {
         guard let store else { return nil }
+        guard !outdatedTrips.contains(proposal.id) else {
+            message = tripIsOutdated
+            return nil
+        }
         guard let current = await reconcileManagedAlbums() else { return nil }
         do {
             let overrides = try await planningOverrides(store)
@@ -3556,9 +3601,11 @@ final class AppModel {
     private func run(_ plan: ChangePlan, resume: Bool = false) async {
         guard let store else { return }
         // One plan at a time, also when one was cut off: that one is settled first (plugin
-        // review K2). Its continuation and its undo are the ways out and always run.
-        if PlanGate.refusal(for: plan, interrupted: interruptedPlan) != nil {
-            execution = ExecutionState(planID: plan.id, failure: interruptedPlanFirst)
+        // review K2). Its continuation and its undo are the ways out and always run. And a trip split or merged
+        // while its plan waited for the tap: the plan would make the one before (Z642).
+        let isCutOff = PlanGate.refusal(for: plan, interrupted: interruptedPlan) != nil
+        if isCutOff || !resume && plan.fills(outdatedTrips) {
+            execution = ExecutionState(planID: plan.id, failure: isCutOff ? interruptedPlanFirst : tripIsOutdated.text)
             return
         }
         // The free albums are checked here too, not only on the review screen.
@@ -3752,11 +3799,17 @@ final class AppModel {
     /// completed undo, given back for the plan it took back (audit 2, 6.3). Part of the
     /// recoverable finalization: idempotent per plan id (`FreeAlbumLedger`), so running it
     /// again after a crash, at launch or from `finalize` changes nothing.
+    /// "Rückgängig machen" on one album (`undoAlbum`) takes back no plan: the album it let go of gives its place back
+    /// itself (BEFUNDE Z641), before its record goes with the results. Taken back in turn, the album counts again.
     private func settleFreeAlbums(_ result: ChangePlan) async throws {
         if result.reverts == nil {
             freeAlbums.recordUsage(plan: result.id, use: result.freeAlbums(applied: true))
         } else if let original = result.reverts, result.status == .completed, let executed = try await store?.plan(original) {
             freeAlbums.returnUsage(plan: executed.id, albums: executed.freeAlbumUse(applied: true))
+        }
+        if let original = result.reverts { freeAlbums.takeAgain(result, undoing: original) }
+        if let states = try await store?.managedAlbums() {
+            freeAlbums.letGo(of: ManagedAlbumTracker().ended(by: result, in: states, inventory: inventory), by: result.id)
         }
     }
 
@@ -4021,8 +4074,8 @@ final class AppModel {
     // MARK: Guided repair (I16)
 
     /// "So lassen" for an interrupted plan: what already happened stays and is recorded like
-    /// a finished plan (Albumist's albums, history, undo later); the rest is dropped. If
-    /// nothing happened yet, the plan simply goes away.
+    /// a finished plan (Albumist's albums, history, undo later); the rest is dropped. An album
+    /// without a photo yet is removed. If nothing happened yet, the plan simply goes away.
     func keepInterruptedPlanAsIs() async {
         guard let store, let interrupted = interruptedPlan, claimExecution() else { return }
         defer { releaseExecution() }
@@ -4030,9 +4083,15 @@ final class AppModel {
             // Steps the interruption left open are checked against the library first. An album
             // that may still land is not waited for: "So lassen" makes nothing, and its id stays
             // recorded, so the album records and undo take it as Albumist's (round-3 review, L1).
-            let settled = try await ChangeExecutor(library: library, store: store).reconcileInterrupted(interrupted, keeping: true)
+            let executor = ChangeExecutor(library: library, store: store)
+            let settled = try await executor.reconcileInterrupted(interrupted, keeping: true)
             // Also an album Photos made before its check failed is recorded (plugin review K1).
-            let kept = settled.keptAsIs(current: try await library.currentInventory())
+            var kept = settled.keptAsIs(current: try await library.currentInventory())
+            // An album it made and never filled goes again, which iOS asks about (E30-92 T2-F6, BEFUNDE Z643). Not with only
+            // "Ausgewählte Fotos": the user's own photos in it would not show.
+            if kept.reverts == nil, await library.access() == .full || UITestSupport.isRunning {
+                kept = await executor.removingLeftEmpty(of: kept)
+            }
             try await store.save(kept)
             if kept.status == .cancelled {
                 try? await setPendingFinalization(removing: [interrupted.id])
@@ -4542,6 +4601,7 @@ final class AppModel {
                 do {
                     try await write(store)
                     self.ignoreChanges.stored(step, nextCall: self.derivedCalls.newest + 1)
+                    self.choicesMade += 1 // no plan takes an ignored photo (Z642)
                     self.saveSafetyBackup()
                 } catch {
                     failure = error

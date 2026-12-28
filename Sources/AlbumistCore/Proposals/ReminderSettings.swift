@@ -19,6 +19,14 @@ public struct ReminderSettings: Hashable, Sendable, Codable {
 
     public mutating func mute(_ trip: AlbumistID, days: ClosedRange<Int>) { muted[trip] = days }
 
+    /// The days of the trips now. One left out on its notification while Albumist was not running is known by its first day only
+    /// (`TripReminderInbox`): with all its days, both parts of it stay left out when it is split later (BEFUNDE Z621, E2).
+    public mutating func know(_ days: [AlbumistID: ClosedRange<Int>]) {
+        for (trip, kept) in muted where kept.count == 1 {
+            if let now = days[trip], now.count > 1 { muted[trip] = now }
+        }
+    }
+
     /// "Wieder an diese Reise erinnern".
     public mutating func unmute(_ trip: AlbumistID, days: ClosedRange<Int>) {
         muted = muted.filter { $0.key != trip && !Self.areOne($0.value, days) }

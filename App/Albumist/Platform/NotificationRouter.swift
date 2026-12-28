@@ -55,9 +55,10 @@ final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, Send
     }
 
     /// While Albumist is open nothing is shown (the card says it); `notifyFinished` posts only
-    /// outside the app anyway.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async
-        -> UNNotificationPresentationOptions {
-        []
+    /// outside the app anyway. Answered on the main thread too, as a tap is (Z665).
+    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                            withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        let answered = Answered { completionHandler([]) }
+        Task { @MainActor in answered.call() }
     }
 }

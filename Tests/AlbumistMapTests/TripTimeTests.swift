@@ -88,6 +88,15 @@ struct TripTimeTests {
         #expect(LocalDay(wallDay: LocalTime.day(Date(timeIntervalSince1970: 1_767_225_599))) == LocalDay(year: 2025, month: 12, day: 31))
     }
 
+    /// Z598, B9: a trip that began on 1 March at 8:00 in Auckland, still the evening of the 29th of February in Germany, is one of March.
+    @Test func theMonthIsTheOneOfThePlace() throws {
+        let auckland = try #require(TimeZone(identifier: "Pacific/Auckland"))
+        let day = LocalDay(Date(timeIntervalSince1970: 1_709_233_200), timeZone: auckland)
+        #expect(day == LocalDay(year: 2024, month: 3, day: 1))
+        #expect(TripTime.monthAndYear(day, locale: Locale(identifier: "de_DE")) == "März 2024")
+        #expect(TripTime.monthAndYear(day, locale: Locale(identifier: "en_US")) == "March 2024")
+    }
+
     /// Photos without a trip, a date or facts give no days; one trip's days do not touch another's.
     @Test func onlyDatedPhotosOfTheTripCount() {
         let zone = TimeZone(secondsFromGMT: 0)!, day = Date(timeIntervalSinceReferenceDate: 86_400 * 100)
@@ -101,6 +110,10 @@ struct TripTimeTests {
         #expect(FactsByID().tripDays.isEmpty)
         // Without the photos the user took out of the trip (Z350): those left, each day once more on its own clock.
         #expect(index.days(of: ["a", "d"], zone: zone) == 100...103 && index.days(of: ["d", "b"], zone: zone) == 103...103)
+        // The same of the trip itself (Z598, B5): the start page, the reminders and Siri ask this one.
+        let trip = AlbumProposal(id: AlbumistID("one"), kind: .trip, title: "Rom", assetIDs: ["a", "b", "d"])
+        #expect(index.days(of: trip, leavingOut: [], zone: zone) == 100...103 && index.days(of: trip, leavingOut: ["a"], zone: zone) == 103...103)
+        #expect(index.days(of: trip, leavingOut: ["a", "d"], zone: zone) == nil && index.days(of: trip, leavingOut: ["e"], zone: zone) == 100...103)
         #expect(index.days(of: ["b"], zone: zone) == nil && index.days(of: ["gone"], zone: zone) == nil && index.days(of: [], zone: zone) == nil)
     }
 

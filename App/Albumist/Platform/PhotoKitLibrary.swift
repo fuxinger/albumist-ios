@@ -195,7 +195,14 @@ struct PhotoKitLibrary: PhotoLibraryReading, PhotoLibraryWriting {
         _ = progress(snapshots.count, total)
         try Task.checkCancellation()
         if isStopped() { throw CancellationError() }
+        try requireAvailable("fetchAssets")
         return snapshots
+    }
+
+    /// Photos can be out of reach for a while (iOS updates the library, say). Its fetches return nothing then instead of an error, and
+    /// that looked like a library without photos and albums (BEFUNDE Z632). Asked after a read, so an answer from such a moment never counts.
+    private static func requireAvailable(_ what: String) throws {
+        guard PHPhotoLibrary.shared().unavailabilityReason == nil else { throw PhotosNotResponding(lane: .read, what: what, notSent: false) }
     }
 
     /// The photos a whole read returns: the user's own library (and synced from a computer),
@@ -398,6 +405,7 @@ struct PhotoKitLibrary: PhotoLibraryReading, PhotoLibraryWriting {
         try await Self.read("currentInventory") { beat -> CollectionInventory in
             let collector = InventoryCollector(beat: beat)
             collector.walk(PHCollectionList.fetchTopLevelUserCollections(with: nil), parent: nil)
+            try Self.requireAvailable("currentInventory")
             return CollectionInventory(collector.snapshots)
         }
     }
@@ -408,7 +416,10 @@ struct PhotoKitLibrary: PhotoLibraryReading, PhotoLibraryWriting {
         return try await Self.read("collection") { _ -> CollectionSnapshot? in
             let found: PHCollection? = PHAssetCollection.fetchAssetCollections(withLocalIdentifiers: [raw], options: nil).firstObject
                 ?? PHCollectionList.fetchCollectionLists(withLocalIdentifiers: [raw], options: nil).firstObject
-            guard let found else { return nil }
+            guard let found else {
+                try Self.requireAvailable("collection")
+                return nil
+            }
             let parent = PHCollectionList.fetchCollectionListsContaining(found, options: nil).firstObject.map { CollectionID($0.localIdentifier) }
             return InventoryCollector.snapshot(of: found, parent: parent)
         }
@@ -424,6 +435,7 @@ struct PhotoKitLibrary: PhotoLibraryReading, PhotoLibraryWriting {
                 result.enumerateObjects { asset, _, _ in found.insert(AssetID(asset.localIdentifier)) }
                 beat.beat()
             }
+            try Self.requireAvailable("availableAssets")
             return found
         }
     }

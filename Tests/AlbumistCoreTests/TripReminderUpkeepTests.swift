@@ -131,6 +131,26 @@ struct TripReminderUpkeepTests {
         #expect(inbox.trips.isEmpty)
     }
 
+    /// BEFUNDE Z621, E2: at the start the trips are not known yet, and the choice is stored with the first day only. Split later, the second
+    /// part has another id: it stays left out, as after the same choice in the trip's menu.
+    @Test("Left out while Albumist was not running, then split")
+    func leftOutThenSplit() {
+        var inbox = TripReminderInbox()
+        inbox.add(TripReminderTarget(trip: id("a"), firstDay: 100))
+        let atTheStart = inbox.added(to: ReminderSettings(isOn: true))
+        let known = inbox.added(to: atTheStart, days: [id("a"): 100...114])
+        #expect(known.muted == [id("a"): 100...114])
+        #expect(known.isMuted(id("a"), days: 100...106) && known.isMuted(id("second"), days: 107...114))
+        // Stored before the trips were known: the next look at them makes up for it, though the inbox is empty by then.
+        inbox.isStored(in: atTheStart)
+        #expect(inbox.trips.isEmpty && inbox.added(to: atTheStart, days: [id("a"): 100...114]) == known)
+        // The days of a choice made in the menu stay as they were: put together and split again, the other part was never left out.
+        var menu = ReminderSettings()
+        menu.mute(id("a"), days: 100...106)
+        menu.know([id("a"): 100...114])
+        #expect(menu.muted == [id("a"): 100...106])
+    }
+
     @Test("Wanted again meanwhile, it is not left out by the old choice")
     func inboxAndUnmute() {
         var inbox = TripReminderInbox()
@@ -146,20 +166,21 @@ struct TripReminderUpkeepTests {
     @Test("What lies over the tabs closes first, but not a purchase or while albums are made")
     func covers() {
         var covers = OpenCovers<Int>()
-        #expect(covers.step(makingAlbums: false) == .goes)
-        #expect(covers.step(makingAlbums: true) == .goes, "the preview is a page, not a cover")
+        #expect(covers.step(makingAlbums: false, buying: false) == .goes)
+        #expect(covers.step(makingAlbums: true, buying: false) == .goes, "the preview is a page, not a cover")
         covers.opened(1, .closes)
         covers.opened(2, .closes)
-        #expect(covers.step(makingAlbums: false) == .closes)
-        #expect(covers.step(makingAlbums: true) == .waits)
+        #expect(covers.step(makingAlbums: false, buying: false) == .closes)
+        #expect(covers.step(makingAlbums: true, buying: false) == .waits)
+        #expect(covers.step(makingAlbums: false, buying: true) == .waits, "the settings buy too (Z622)")
         covers.opened(3, .stays)
-        #expect(covers.step(makingAlbums: false) == .waits)
+        #expect(covers.step(makingAlbums: false, buying: false) == .waits)
         covers.closed(3)
         covers.closed(1)
         covers.closed(1)
-        #expect(covers.step(makingAlbums: false) == .closes)
+        #expect(covers.step(makingAlbums: false, buying: false) == .closes)
         covers.closed(2)
-        #expect(covers.step(makingAlbums: false) == .goes)
+        #expect(covers.step(makingAlbums: false, buying: false) == .goes)
     }
 
     // MARK: - The menus and the big photo

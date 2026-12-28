@@ -670,6 +670,10 @@ struct InterruptedHistoryRow: View {
                 DeleteQuestionNote.text(albums: plan.albumsThatMayGo(in: model.inventory))
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
+            } else if plan.keepingLeavesAnEmptyAlbum {
+                DeleteQuestionNote.emptyAlbum
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .confirmationDialog("Alles rückgängig machen?", isPresented: $confirmUndo, titleVisibility: .visible) {

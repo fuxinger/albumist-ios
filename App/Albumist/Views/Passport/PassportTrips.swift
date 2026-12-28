@@ -26,7 +26,7 @@ struct PassportTrip: Identifiable {
         return trips.map { trip in
             guard let proposal = proposals[trip.id] else {
                 let photos = String(localized: "\(trip.photoCount) \(trip.photoCount.formatted()) Fotos")
-                let month = trip.start.formatted(.dateTime.month(.wide).year())
+                let month = TripTime.monthAndYear(trip.firstDay)
                 let place = trip.mainPlace ?? trip.areaName ?? trip.mainCountry.map(PassportStyle.countryName) ?? String(localized: "Reise")
                 let line = Counted.join([month, photos])
                 return PassportTrip(id: trip.id, title: place, line: line, lines: [line, month], fullTitle: place, spoken: Text(verbatim: "\(place), \(line)"),

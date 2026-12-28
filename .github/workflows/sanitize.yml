@@ -203,7 +203,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > ../build/tsan-app.log 2>&1
           status=$?
           grep -aE "error:|Executed|\*\* |ThreadSanitizer:" ../build/tsan-app.log | grep -v "/SourcePackages/" | head -200
-          exit $status
+          # A green without a single test is none (Z631).
+          python3 ../.github/scripts/tests_ran.py ../build/tsan-app.log --status "$status"
+          exit $?
       - name: Thread Sanitizer reports
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
         env:

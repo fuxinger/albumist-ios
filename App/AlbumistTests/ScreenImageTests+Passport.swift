@@ -11,7 +11,7 @@ import AlbumistTestSupport
 /// change of planes, a country's places and the start page's two tiles, drawn and checked as every main screen is.
 extension ScreenImageTests {
     enum PassportState: String, CaseIterable, Sendable {
-        case start, overview, map, stamps, country, transferCountry, next, onlyHome, empty
+        case start, overview, map, stamps, asked, country, transferCountry, next, onlyHome, empty
         case countries, continents, places, trips, home, transfer, share, place
         /// „Dein Reisepass ist da“ while it stamps itself and at its words; „Neues Land!“ at its words.
         case momentStamps, momentFirst, momentNew
@@ -30,6 +30,7 @@ extension ScreenImageTests {
             case .start: ["startPage.passport"]
             case .empty: ["Noch keine Reise", "No Trip Yet"]
             case .place: ["passport.place"]
+            case .asked: ["passport.asked"]
             case .overview, .map, .stamps, .country, .transferCountry, .next, .onlyHome: ["passport.close"]
             case .countries, .continents, .places, .trips, .home, .transfer, .share: ["passport.sheet.close"]
             case .momentStamps: ["passport.moment.skip"]
@@ -52,6 +53,8 @@ extension ScreenImageTests {
             switch self {
             case .map: .map
             case .stamps: .stamps(0)
+            // The ninth country, and pale beside it the one with a change of planes only: „Warst du hier?“
+            case .asked: .stamps(1)
             case .country, .share: .country("IT")
             case .transferCountry: .country("QA")
             case .next: .next

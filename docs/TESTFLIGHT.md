@@ -1890,6 +1890,7 @@ signiert und hochgeladen hat? `testflight.yml` ist davon unberührt. Alles start
 | `check` | liest nur: Zertifikate, neuester Build und seine Rechte, ist `DISTRIBUTION_KEY` da; dazu jede Probe, die schon bei Apple ist, mit Empfängerkreis und Vergleich, und was aus den letzten fünf Uploads wurde, mit Apples Grund (ein abgelehnter Build taucht sonst nirgends auf) |
 | `certificate` | ein Verteilungszertifikat für unseren eigenen Schlüssel und ein Profil dazu; was da ist, wird genommen, nie widerrufen. Liegt ein anderer Schlüssel als beim ersten Mal da, stoppt es, statt ein zweites anzulegen |
 | `capability`, `profile` | schaltet das eine Recht aus E30-176 bei Apple ein und erneuert unser Profil („Der KI-Chip im Hintergrund“, unten) |
+| `widget-look`, `widget` | was die eine Erweiterung bei Apple braucht („Eine Erweiterung in der App“, unten): erst nur nachsehen, dann nur anlegen, was fehlt |
 | `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach und vergleicht mit dem, was Apple im neuesten Build aus Xcode gelesen hat: Rechte, Mindest-iOS, SDK, Symbole; dazu das festgelegte Xcode. Lädt nichts hoch |
 | `upload` | dasselbe, lädt danach hoch, wartet auf Apples Urteil und vergleicht, was Apple in beiden Builds liest |
 
@@ -1931,6 +1932,7 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
 | ein Tor ist rot, Apple hat den Build abgelehnt, oder es ist offen, ob Apple ihn hat | rot, kein Upload, auch nicht über den Mac: Dieselbe Nummer geht nie zweimal hoch |
 
 - **Immer über den Mac:** das Tor `big` (Builds für Tester und den App Store), denn Fuchs' Ja galt seinen eigenen Builds.
+- **Nie über den Mac:** eine App mit einer Erweiterung („Eine Erweiterung in der App“, unten). Solange eine in `main` ist, gibt es diese Reserve nicht.
 - **Schalter:** `way: mac` beim Start eines einzelnen Laufs; für alles die Repository-Variable `LINUX_UPLOAD` mit dem Wert `off` (setzt nur Fuchs). Dann
   baut auch kein Mac mehr ein Archiv vorab.
 - **Neues Xcode, neues iOS oder ein neues Recht der App:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste
@@ -1972,6 +1974,39 @@ mit einem Mac für wenige Minuten. `step: profile` macht nur 3, falls es dort h�
 
 Ein weiteres Recht braucht Fuchs' Wort und eine Zeile in `linux_upload.py`, `SWITCHED_ON`; `test_linux_upload.py` hält sonst an. Geprüft von
 `test_app_right.py` und `test_linux_upload.py` (`ProfileTests`).
+
+## Eine Erweiterung in der App: das Fenster-Widget im Test (A213, E30-181, Fuchs 28.12.2026: „Ja, dann Test auf meinem iPhone“)
+
+**Warum**: Ein Widget ist ein eigenes Programm in der App (`PlugIns/AlbumistWidget.appex`, Ziel `AlbumistWidget` in `App/project.yml`, Quelltext in
+`App/Albumist/OwnerWidget`). Es braucht bei Apple eine eigene Kennung und ein eigenes Profil und wird für sich signiert. Fuchs' Ja gilt dieser einen
+Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gruppe, das Profil der App bleibt, wie es ist.
+
+- **Linux nimmt genau diese eine** (`linux_upload.py`, `EXTENSION`): zuerst wird sie signiert, dann die App, danach liest unser eigener Prüfer beide
+  Signaturen nach. Vor dem Signieren stoppt jede andere: eine zweite Erweiterung, auch eine leere, ein Framework, eine App für die Uhr, eine
+  andere Kennung oder Art, eine andere Version oder Nummer als die App, kein eigenes Profil oder das der App. Eine App ohne Erweiterung geht wie bisher.
+- **Der Mac-Weg nimmt keine** (`app_right.py embed`): Xcodes Export legte sonst Kennung und Profil von selbst bei Apple an. Geht der Linux-Weg nicht
+  (kein passendes Archiv, neues Xcode, neues Recht der App), endet der Lauf dort rot mit dem Grund, es wird kein Mac angefragt und nichts hochgeladen
+  („Upload handed to a Mac“, `app_right.py no-extension`). „Re-run failed jobs“ ist danach erlaubt.
+- **Nie zu Testern, auch nicht leer**, aus drei Gründen: `.github/hidden-switches.json` nennt sie, also stoppt das große Tor vor jedem Mac; das große Tor geht
+  nur über den Mac, der keine Erweiterung nimmt; und was Linux signiert, ist immer nur für interne Tester. `test_hidden_switches.py` verlangt für jede
+  Erweiterung in `App/project.yml` einen Eintrag mit ihrem Startpunkt (`@main`).
+
+**Reihenfolge**: Ein Build mit einem neuen Recht der App (E30-176) oder einem neuen Xcode muss bei Apple gültig sein, bevor das Widget nach `main` kommt,
+denn er braucht den Mac-Weg. Dann ohne Label `build` mergen, `widget-look`, `widget` und erst danach der Build: Ohne Profil stoppt er.
+
+**Bei Apple anlegen** (von Hand, nur auf `main`, „Linux upload (probe)“): `step: widget-look` liest nur und sagt, was fehlt. `step: widget` legt an, was fehlt:
+die Kennung `app.albumist.ios.widget` und das Profil „Albumist Linux upload widget (A213)“ für unser eines Zertifikat, je ein Versuch, nie neben einem
+TestFlight-Lauf, auch nicht bei „Re-run failed jobs“. Geändert oder gelöscht wird nie etwas. Das Profil der App muss vorher gültig und nachher dasselbe sein.
+
+| Fall | Was folgt |
+|---|---|
+| Kennung oder Profil ist schon da und stimmt | es bleibt, nur das andere wird angelegt |
+| etwas ist da und stimmt nicht (andere Art, anderes Team, anderes Zertifikat, ungültig) | rot, nichts wurde geändert |
+| Apple lehnt ab oder antwortet nicht | rot, kein zweiter Versuch; `widget-look` sagt, was bei Apple steht |
+| Build mit Widget, aber noch kein Profil | Linux stoppt vor dem Hochladen, kein Mac wird angefragt: rot, nichts hochgeladen |
+
+**Geht wieder raus**, sobald die Frage beantwortet ist, spätestens vor dem ersten Build für Tester; was dazugehört, steht im Eintrag der Liste. Geprüft von
+`test_widget_upload.py`, `test_app_right.py`, `test_unsigned_archive.py`, `test_hidden_switches.py` (`ExtensionTests`) und `OwnerWidgetSourceTests` (Linux).
 
 ## Zwei Tore: täglicher Build und Build für Tester (Entscheidung Fuchs 18.11.2026, Nr. 10)
 
@@ -2290,6 +2325,9 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   mit Fotos, das nicht zählt, mit Grund, und wo Karte und gespeicherte Antwort nahe einer Grenze verschiedene Länder nennen
   (Z629, Z630), dazu die Zahl der Fotos auf See und auf Seen. Die Länder stehen nur in der verschlüsselten Datei.
   Kurzbeweis auf dem Mac am 28.12.2026 (Lauf 52204470320): 6 Tests in 22 s, davon ein ganzer Durchgang in 1 s, 703 s mit dem Bau.
+- **Fenster-Widget (Test)** (seit 28.12.2026, E30-181): zwei Widgets für den Home-Bildschirm, „Fenster (Test)“ und „Vier Balken (Test)“, die auf Fuchs'
+  iPhone zeigen, ob iOS das Rollo bewegt oder springen lässt. Ein freies Beispielfoto, nichts aus der Mediathek. Sie sind ein eigenes Programm in der
+  App; warum auch ein leeres nie zu Testern kommt, steht in „Eine Erweiterung in der App“.
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

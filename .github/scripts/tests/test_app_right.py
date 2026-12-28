@@ -130,6 +130,42 @@ class RightTests(unittest.TestCase):
                 self.assertEqual((code, self.mac.calls), (1, []))
                 self.assertIn("which nobody allowed to switch on at Apple", out)
 
+    def test_a_second_program_never_goes_the_mac_way(self):
+        """E30-181: Xcode's export would make an identifier and a profile for it by itself, and a build for testers, which only this way
+        makes, must not hold the widget of Fuchs' builds. Also an empty one, whatever the app asks for."""
+        for name in ("PlugIns/AlbumistWidget.appex", "PlugIns/Other.appex", "Extensions/Other.appex", "Watch/Albumist.app", "AppClips/Clip.APP"):
+            for rights in (os.path.join(self.folder, "none"), self.rights()):
+                with self.subTest(name, rights=rights):
+                    archive = self.archive()
+                    inside = os.path.join(right.find_app(archive), name)
+                    os.makedirs(inside)
+                    code, out = self.main("embed", archive, rights)
+                    self.assertEqual((code, self.mac.calls), (1, []))
+                    self.assertIn(f"::error title=Right of the app::{name} is in the app: an app with an extension goes up from Linux only", out)
+                    os.removedirs(inside)
+
+    def test_no_mac_is_asked_for_an_app_with_an_extension(self):
+        """The hand-over from Linux (second check of A213, M3): red at once instead of an archive that `embed` refuses."""
+        import yaml
+        path = os.path.join(ROOT, "App", "project.yml")
+        with open(path, encoding="utf-8") as f:
+            text = f.read()
+        kinds = {name: target["type"] for name, target in yaml.safe_load(text)["targets"].items()}
+        found = right.extensions(text)
+        self.assertEqual(found, [name for name, kind in kinds.items() if kind != "application" and not kind.startswith("bundle.")])
+        code, out = self.main("no-extension", path, "sign")
+        self.assertEqual(code, 1 if found else 0)
+        for kind, red in (("app-extension", 1), ("extensionkit-extension", 1), ("application.on-demand-install-capable", 1), ("bundle.unit-test", 0)):
+            with self.subTest(kind):
+                other = os.path.join(self.folder, "project.yml")
+                with open(other, "w", encoding="utf-8") as f:
+                    f.write(f"targets:\n  Albumist:\n    type: application\n    platform: iOS\n  More:\n    type: {kind}\n")
+                code, out = self.main("no-extension", other, "sign, keys")
+                self.assertEqual(code, red)
+                if red:
+                    self.assertIn("Linux did not upload this build (sign, keys), and no Mac may: the app holds the extension More.", out)
+        self.assertEqual(self.mac.calls, [])
+
     def test_every_tool_says_why_it_failed(self):
         """Only Xcode writes "error:" before its reasons (second check, M1)."""
         for reason in ("/tmp/Albumist.app: resource fork, Finder information, or similar detritus not allowed",

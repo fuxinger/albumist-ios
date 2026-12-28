@@ -135,6 +135,10 @@ class HandOverTests(unittest.TestCase):
             "names a Team": lambda: write(os.path.join(self.archive, "Info.plist"),
                                           plistlib.dumps({"ApplicationProperties": {"Team": "ABCDE12345"}})),
             "embedded.mobileprovision": lambda: write(os.path.join(self.app, "embedded.mobileprovision")),
+            "PlugIns/AlbumistWidget.appex/embedded.mobileprovision": lambda: write(
+                os.path.join(self.app, "PlugIns", "AlbumistWidget.appex", "embedded.mobileprovision")),
+            "PlugIns/AlbumistWidget.appex/_CodeSignature": lambda: write(
+                os.path.join(self.app, "PlugIns", "AlbumistWidget.appex", "_CodeSignature", "CodeResources")),
             "is a link": lambda: os.symlink("/etc/passwd", os.path.join(self.app, "link")),
         }
         for words, spoil in cases.items():

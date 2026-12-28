@@ -37,6 +37,8 @@ final class OwnWorld: NSObject {
     var gone: (@MainActor () -> Void)?
     /// The film's last picture as the page draws it, for the album that closes the film.
     private(set) var lastPicture: CGImage?
+    /// The page has been asked for it and has not answered yet.
+    private(set) var awaitsPicture = false
 
     private let flight: TripFlight
     private let asked: Asked
@@ -212,11 +214,16 @@ final class OwnWorld: NSObject {
     /// The film stands still before its album closes: the page's picture for it. Asked once.
     func keepPicture() {
         guard stage == .shows, !hasAskedPicture else { return }
-        hasAskedPicture = true
+        (hasAskedPicture, awaitsPicture) = (true, true)
+        let asked = CACurrentMediaTime()
         Task { [weak self] in
-            guard let answer = await self?.ask(OwnWorldWord.picture, [:]) as? String, let comma = answer.firstIndex(of: ","),
+            let answer = await self?.ask(OwnWorldWord.picture, [:]) as? String
+            guard let self else { return }
+            awaitsPicture = false
+            guard let answer, let comma = answer.firstIndex(of: ","),
                   let data = Data(base64Encoded: String(answer[answer.index(after: comma)...])) else { return }
-            self?.lastPicture = UIImage(data: data)?.cgImage
+            lastPicture = UIImage(data: data)?.cgImage
+            measurement.picture = Int((CACurrentMediaTime() - asked) * 1_000)
         }
     }
 

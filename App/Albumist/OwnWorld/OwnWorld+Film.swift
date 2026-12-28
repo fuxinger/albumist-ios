@@ -65,7 +65,12 @@ extension FilmPlayer {
             // The camera stands still from `FilmPlanner`'s last run on, 0.6 s before the album comes.
             if playback.time > ends - 0.55 { own.keepPicture() }
             if isInAlbum, playback.time > ends + 1 { own.rest() }
-            if farewell.lastPicture == nil, let picture = own.lastPicture, !isInAlbum { farewell.lastPicture = picture }
+            if farewell.lastPicture == nil, let picture = own.lastPicture, !isInAlbum {
+                farewell.lastPicture = picture
+                own.measurement.hasLastPicture = true
+            }
+            // Without it Apple's map would lie in the album: on the Mac the picture came too late (run 52320656916).
+            playback.stand(before: own.awaitsPicture && own.state == .shows ? ends : nil)
         }
     }
 
@@ -76,7 +81,7 @@ extension FilmPlayer {
     /// The film closes: the page goes with it.
     func closeOwnWorld() {
         guard let own else { return }
-        if farewell != nil, isInAlbum { own.measurement.hasLastPicture = own.lastPicture != nil }
+        if farewell != nil, isInAlbum, own.measurement.hasLastPicture == nil { own.measurement.hasLastPicture = false }
         if own.measurement.problem != nil, own.measurement.from != nil, own.measurement.until == nil { own.measurement.until = playback.time }
         own.close(at: playback.time)
     }

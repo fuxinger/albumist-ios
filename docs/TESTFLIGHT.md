@@ -1543,6 +1543,10 @@ Mac, während der frühere 46748528487 auch noch wartete.
   App mit genau den Schlüsselbund-Aufrufen von Albumist (`AlbumMemoryItems.swift`) schreibt 500 Einträge, wird gelöscht und
   neu installiert und liest sie wieder; rund 7 Minuten auf einem Mac. Apple verspricht es nicht, darum mit jeder neuen
   iOS-Version einmal (A173).
+- **Ist die Kopie eines Simulators schneller bereit als ein frischer?** (`mac-proof.yml`, Modus `sim-copy`;
+  `sim_copy_proof.py`, A221): Jede Testgruppe wartet 5 bis 6,5 Minuten, bis ihr frischer Simulator sich eingerichtet hat
+  (gemessen 24.12.2026). Der Beweis startet einen frischen, zwei Kopien davon und den gelöschten nacheinander und packt das
+  Gerät ein; ein zweiter Lauf mit `products_run` startet das eingepackte Gerät auf einem anderen Mac. Nur messen, kein Tor.
 - **Versucht und verworfen: Dienste im Simulator abschalten** (Widgets über `com.apple.chronod`, Push über
   `com.apple.apsd`, Sperrbildschirm-Motive über `com.apple.PosterBoard`, die nach dem Start zu den fleißigsten Prozessen
   gehören). Von innen nach dem Start antwortete `launchctl list` über `simctl spawn` nicht binnen 30 s (Mac-Beweis

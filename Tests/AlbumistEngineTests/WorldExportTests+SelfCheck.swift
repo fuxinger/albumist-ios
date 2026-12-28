@@ -8,7 +8,12 @@ import AlbumistTestSupport
 /// The self-check of the app (A157) on libraries written outside the app, above all on the real photo timelines of A140: what
 /// each of its passes counts there, and what it says after random decisions of the user (`SelfCheckDecisionTests`). Numbers,
 /// codes and fixed words only, never a title, a place or a day.
+///
+/// `ALBUMIST_WORLDS_OWNER=1`: the big self-test of Fuchs' own builds (A228) as well, as the passes „owner“ and „owner after
+/// decisions“. It takes far longer than the others, so only an order that asks for it has it.
 extension WorldExportTests {
+    static let owner = environment["ALBUMIST_WORLDS_OWNER"] == "1"
+
     struct SelfCheckReport {
         /// By pass (`SelfCheckCampaignTests.passes`), then by the code of the kind.
         var counts: [String: [String: Int]] = [:]
@@ -24,7 +29,8 @@ extension WorldExportTests {
     }
 
     /// On an analysis of its own, so that its runs change nothing the rules look at.
-    static func selfCheck(_ library: Library, assets: [AssetSnapshot], home: HomeSettings?, clock: Date, seed: Int) async throws -> SelfCheckReport {
+    static func selfCheck(_ library: Library, assets: [AssetSnapshot], home: HomeSettings?, clock: Date, seed: Int,
+                          owner: Bool = owner) async throws -> SelfCheckReport {
         let first = try await ownAnalysis(library, assets: assets, home: home, clock: clock)
         let (passes, unfinished) = try await SelfCheckCampaignTests.passes(on: first, night: seed)
         var report = SelfCheckReport()
@@ -37,10 +43,21 @@ extension WorldExportTests {
             }) { count, _ in count }
             report.skipped[pass.name] = Dictionary(entries.compactMap { code, entry in entry.skipped.map { (code, $0.rawValue) } }) { why, _ in why }
         }
+        if owner {
+            let third = try await ownAnalysis(library, assets: assets, home: home, clock: clock)
+            try await noteOwnerCheck(SelfCheckUser(third, assets, albums: try albums(library)), seed: seed, in: &report)
+        }
         let second = try await ownAnalysis(library, assets: assets, home: home, clock: clock)
         let user = SelfCheckUser(second, assets, albums: try albums(library))
         report.afterDecisions = try await SelfCheckDecisionTests.faults(user, seed: seed).map(\.what)
         return report
+    }
+
+    private static func noteOwnerCheck(_ start: SelfCheckUser, seed: Int, in report: inout SelfCheckReport) async throws {
+        try await OwnerCheckCampaignTests.passes(start, seed: seed) { name, checks in
+            guard let checks else { report.unfinished.append("\(name): did not finish"); return }
+            (report.counts[name], report.skipped[name]) = OwnerCheckCampaignTests.byKind(checks)
+        }
     }
 
     private static func ownAnalysis(_ library: Library, assets: [AssetSnapshot], home: HomeSettings?, clock: Date) async throws
@@ -73,6 +90,20 @@ extension WorldExportTests {
         }
         #expect(counts["run 3"]?["S6"] == 0 && counts["the night's pass"]?["N1"] == 0)
         #expect((rules["self_check_after_decisions"] as? [String])?.isEmpty == true && (rules["self_check_unfinished"] as? [String])?.isEmpty == true)
+    }
+
+    /// The big self-test reaches the file only where the order asks for it, by kind, and a small library breaks none of it.
+    @Test func theBigSelfTestReachesTheFile() async throws {
+        let library = try Self.library(named: true), assets = try Self.assets(library)
+        let without = try await Self.selfCheck(library, assets: assets, home: nil, clock: Self.defaultClock, seed: 1, owner: false)
+        #expect(!without.counts.keys.contains { $0.hasPrefix("owner") })
+        let report = try await Self.selfCheck(library, assets: assets, home: nil, clock: Self.defaultClock, seed: 1, owner: true)
+        for pass in ["owner", "owner after decisions"] {
+            let counts = try #require(report.counts[pass]), skipped = try #require(report.skipped[pass])
+            #expect(Set(counts.keys).union(skipped.keys).isSuperset(of: ["S1a", "D1", "N1", "N2a"]), "\(pass): \(counts) \(skipped)")
+            #expect(counts.filter { !$0.key.hasPrefix("V") }.allSatisfy { $0.value == 0 }, "\(pass): \(counts)")
+        }
+        #expect(report.counts["owner"]?["N1"] == 0 && report.unfinished.isEmpty)
     }
 
     /// Whatever breaks after decisions reaches the file as its code and number, without the decisions, which name titles.

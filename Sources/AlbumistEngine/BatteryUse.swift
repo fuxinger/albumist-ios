@@ -423,6 +423,9 @@ public struct BatteryUse: Sendable, Equatable {
         var line = "battery stretches \(recorded.count)\(earlier > 0 ? " (\(earlier) earlier)" : ""), counted \(all.stretches) (foreground \(foreground.stretches), "
             + "background \(background.stretches)), not counted: \(reasons.isEmpty ? "none" : reasons.joined(separator: ", "))"
         line += ", steps \(coarseSteps ? "5 points" : "1 point")"
+        // With the minutes a rough pace of both places, also for what was measured before `ImageStepPace`
+        // (the minutes of every step, not only the images').
+        line += ", photos counted foreground \(foreground.photos), background \(background.photos)"
         line += ", minutes counted foreground \(DiagnosticNumbers.whole(foreground.seconds / 60)), "
             + "background \(DiagnosticNumbers.whole(background.seconds / 60))"
         let last = recorded.suffix(3).map(Self.describe)

@@ -1,8 +1,20 @@
 #!/usr/bin/env python3
-"""Signs the app of an unsigned archive on Linux and uploads it to App Store Connect (A221 b, E30-156).
+"""Signs the app of an unsigned archive on Linux and uploads it to App Store Connect (A221 b, E30-156; every build since A221 c,
+E30-170, 28.12.2026: "Ja mach vorziehen").
+
+testflight.yml, jobs release-linux and apple, for the builds only the owner gets (never the gate big):
+
+  sign TREE IPA              TREE is unsigned_archive.py's (Payload/, Symbols/): number, commit and "internal testers only" into
+                             the Info.plist, profile in, signed with rcodesign, read again by ios_signature.py, compared with
+                             what Apple read in the newest build it accepted
+  send IPA                   to App Store Connect. sent=true once Apple says that it has the file; mac=true when Apple certainly has
+                             nothing of it, so that the Mac way may build; red when that is not known, or when Apple refused it
+  arrived                    waits until Apple has taken the upload of this number, from Linux or from Xcode; red with Apple's
+                             reasons when it refused it (Build 123, 25.12.2026: a green upload job, and no build, Z579)
+  accepted                   waits until the build is VALID; with --internal it must be for internal testers only
 
 The probe Fuchs allowed on 24.12.2026 ("Ja, testen"): one distribution certificate with its profile and one internal build.
-linux-upload.yml runs it, by hand and on main only. Each command does what the ones before it do not:
+linux-upload.yml runs it, by hand and on main only. Each command does what the ones before it do not, then `sign` as above and:
 
   source                     for the job without secrets: the commit of the build the probe repeats, whether the archive comes from
                              mac-proof.yml on main, and that no run of testflight.yml is under way (GitHub only)
@@ -10,17 +22,14 @@ linux-upload.yml runs it, by hand and on main only. Each command does what the o
                              every probe there is, compared with its build from Xcode; what became of the last five uploads,
                              with Apple's reasons (a build Apple refuses never shows up among the builds)
   certificate                the distribution certificate for our own private key and a profile with it; what exists is taken
-  sign TREE IPA              TREE is unsigned_archive.py's (Payload/, Symbols/): number, commit and "internal testers only" into
-                             the Info.plist, profile in, signed with rcodesign, read again by ios_signature.py, compared with
-                             what Apple read in the newest build from Xcode
   upload IPA                 to App Store Connect, waits for Apple's answer, compares the build with the newest one from Xcode
 
-Never here: revoking or deleting a certificate or a profile. The number of a probe is <newest build>.<n>: a run of
-testflight.yml has a whole number, so the two never meet, and the next real build is always newer. One probe is all there is:
-once Apple has taken one, `upload` stops.
+Never here: revoking or deleting a certificate or a profile. The number of a build is the run number of testflight.yml, a whole
+number. The number of a probe is <newest build>.<n>, so the two never meet, and the next real build is always newer. One probe is
+all there is: once Apple has taken one, `upload` stops.
 
 Nothing private is printed: the team, the names in the certificate and the ids are taken out of every line (`say`).
-Environment: KEY_ID, ISSUER_ID, KEY_PATH (App Store Connect), DISTRIBUTION_KEY_PATH (our private key, PEM), RCODESIGN.
+Environment: KEY_ID, ISSUER_ID, KEY_PATH (App Store Connect), DISTRIBUTION_KEY_PATH (our private key, PEM), RCODESIGN, GITHUB_OUTPUT.
 """
 from __future__ import annotations
 
@@ -51,7 +60,8 @@ from testflight_notes import token  # noqa: E402
 API = "https://api.appstoreconnect.apple.com/v1"
 BUNDLE = "app.albumist.ios"
 PROFILE = "Albumist Linux upload (A221)"
-NUMBER = re.compile(r"([1-9]\d*)\.([1-9]\d*)")
+NUMBER = re.compile(r"([1-9]\d*)\.([1-9]\d*)")  # a probe
+WHOLE = re.compile(r"[1-9]\d*")  # a build of testflight.yml
 COMMIT = re.compile(r"[0-9a-f]{40}")
 APPLE_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "apple-root-ca.pem")
 # What Xcode gives an App Store build of an app without rights of its own (App/project.yml has no entitlements file).
@@ -59,6 +69,8 @@ RIGHTS = ("application-identifier", "com.apple.developer.team-identifier", "get-
 MACHO = (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf")  # 64 and 32 bit, universal
 INTERNAL_KEY = "TFInternalTestingOnly"
 UPLOAD_MINUTES, BUILD_MINUTES, POLL = 30, 30, 20
+ARRIVE_MINUTES = 10  # after the last step of an upload: until Apple says that it has the file
+AT_APPLE = ("PROCESSING", "COMPLETE")  # the states of an upload Apple has; before them AWAITING_UPLOAD, and FAILED
 # No answer, half an answer, or one that is no JSON: whatever was asked may have happened.
 NO_ANSWER = (OSError, http.client.HTTPException, ValueError)
 _private: dict[str, str] = {}
@@ -66,6 +78,10 @@ _private: dict[str, str] = {}
 
 class Stop(Exception):
     """Something is not as it must be; nothing was sent after it."""
+
+
+class There(Stop):
+    """Apple has a build of this number or a newer one: nothing may be sent any more, on any way."""
 
 
 class Unclear(Stop):
@@ -161,9 +177,10 @@ def builds(app: str, **more) -> list[dict]:
         if r["id"] in bundles]} for b in found["data"]]
 
 
-def newest(app: str) -> dict:
-    """The newest build of testflight.yml: a whole number."""
-    whole = [b for b in builds(app) if re.fullmatch(r"\d+", b["version"])]
+def newest(app: str, valid: bool = False) -> dict:
+    """The newest build of testflight.yml: a whole number. `valid`: the newest one Apple accepted (a refused one, or one still being
+    read, says nothing that could be compared)."""
+    whole = [b for b in builds(app) if WHOLE.fullmatch(b["version"]) and (not valid or b["processingState"] == "VALID")]
     if not whole:
         raise Stop("no build from testflight.yml among the last 20")
     return max(whole, key=lambda b: int(b["version"]))
@@ -442,7 +459,7 @@ def sign(tree: str, ipa: str, number: str, commit: str) -> None:
     if len(apps) != 1:
         raise Stop(f"{len(apps)} apps in Payload")
     app = os.path.join(tree, "Payload", apps[0])
-    last = newest(app_id())
+    last = newest(app_id(), valid=bool(WHOLE.fullmatch(number)))
     begun = time.monotonic()
     version = write_info(app, number, commit)
     sign_app(app, key, read_certificate(mine)[0], base64.b64decode(profile["attributes"]["profileContent"]), APPLE_ROOT)
@@ -520,22 +537,12 @@ def wait(what: str, minutes: float, look) -> dict:
         time.sleep(POLL)
 
 
-def upload(ipa: str, number: str) -> None:
-    app = app_id()
-    last = newest(app)
-    if int(NUMBER.fullmatch(number)[1]) != int(last["version"]):
-        raise Stop(f"the newest build is {last['version']}; a probe is numbered {last['version']}.n and made from it")
-    for sent in uploads(app):
-        version, state = sent["attributes"]["cfBundleVersion"], sent["attributes"]["state"]["state"]
-        if state in ("PROCESSING", "COMPLETE") and re.fullmatch(r"\d+", version) and int(version) > int(last["version"]):
-            raise Stop(f"build {version} is on its way: the probe would be older than the newest build")
-        if state in ("PROCESSING", "COMPLETE") and NUMBER.fullmatch(version):
-            raise Stop(f"the probe {version} was sent already, and one is all there is; the step check shows it")
-    if there := [b["version"] for b in probes(app) if b["processingState"] not in ("FAILED", "INVALID") or b["version"] == number]:
-        raise Stop(f"the probe {there[0]} is there already, and one is all there is; the step check shows it")
+def deliver(app: str, ipa: str, number: str) -> str:
+    """The file to Apple, up to the last step; returns the id of the upload. Stop: Apple has nothing of it and its number is free
+    again. Unclear: neither is known."""
     info = info_of(ipa)
     if info["CFBundleVersion"] != number or info.get(INTERNAL_KEY) is not True:
-        raise Stop("this file is not the probe")
+        raise Stop(f"this file is not build {number} for internal testers only")
     begun, size = time.monotonic(), os.path.getsize(ipa)
     made = call("POST", "buildUploads", {"data": {"type": "buildUploads", "attributes": {
         "cfBundleShortVersionString": info["CFBundleShortVersionString"], "cfBundleVersion": number, "platform": "IOS"},
@@ -553,40 +560,147 @@ def upload(ipa: str, number: str) -> None:
         committed = True  # from here on only a clear refusal says that Apple does not have it
         try:
             commit(file["id"], ipa)
-        except Unclear as problem:  # the upload's own state below says whether it arrived
+        except Unclear as problem:  # the upload's own state, asked for next, says whether it arrived
             say(f"::warning::no clear answer to the last step of the upload: {problem}")
         except Stop:
             committed = False
             raise
-    finally:
-        if not committed:  # an upload Apple never got whole; its number is free again
-            try:
-                call("DELETE", f"buildUploads/{made}")
-            except Stop as problem:
-                say(f"::warning::the unfinished upload stays at Apple: {problem}")
+    except BaseException as trouble:
+        if committed:
+            raise
+        try:  # an upload Apple never got whole; its number is free again
+            call("DELETE", f"buildUploads/{made}")
+        except Stop as problem:
+            say(f"::warning::the unfinished upload stays at Apple: {problem}")
+            raise Unclear(f"{trouble}; the unfinished upload stays at Apple") from trouble
+        if isinstance(trouble, Unclear):  # whatever that was, it is gone with its upload
+            raise Stop(str(trouble)) from trouble
+        raise
     summary(f"- sent {size / 1e6:.1f} MB in {len(operations)} parts, {time.monotonic() - begun:.0f} s")
+    return made
+
+
+def upload_state(made: str) -> dict:
+    return call("GET", f"buildUploads/{made}")["data"]["attributes"]["state"]
+
+
+def taken(state: dict) -> None:
+    """Apple's last word on an upload: its notes, and red when it refused the build."""
+    say_details(state)
+    if state["state"] == "FAILED":
+        raise Stop("Apple refused the build")
+
+
+def upload(ipa: str, number: str) -> None:
+    """The probe, from its file to a build Apple has accepted."""
+    app = app_id()
+    last = newest(app)
+    if int(NUMBER.fullmatch(number)[1]) != int(last["version"]):
+        raise Stop(f"the newest build is {last['version']}; a probe is numbered {last['version']}.n and made from it")
+    for sent in uploads(app):
+        version, state = sent["attributes"]["cfBundleVersion"], sent["attributes"]["state"]["state"]
+        if state in AT_APPLE and WHOLE.fullmatch(version) and int(version) > int(last["version"]):
+            raise Stop(f"build {version} is on its way: the probe would be older than the newest build")
+        if state in AT_APPLE and NUMBER.fullmatch(version):
+            raise Stop(f"the probe {version} was sent already, and one is all there is; the step check shows it")
+    if there := [b["version"] for b in probes(app) if b["processingState"] not in ("FAILED", "INVALID") or b["version"] == number]:
+        raise Stop(f"the probe {there[0]} is there already, and one is all there is; the step check shows it")
+    made = deliver(app, ipa, number)
     begun = time.monotonic()
 
     def state() -> dict | None:
-        now = call("GET", f"buildUploads/{made}")["data"]["attributes"]["state"]
+        now = upload_state(made)
         return now if now["state"] in ("COMPLETE", "FAILED") else None
 
-    result = wait("upload", UPLOAD_MINUTES, state)
-    say_details(result)
-    if result["state"] == "FAILED":
-        raise Stop("Apple refused the build")
+    taken(wait("upload", UPLOAD_MINUTES, state))
+    build = processed(app, number, begun)
+    compare(facts(last), facts(build), last["version"], number)
+    say_what_to_test(build["id"], number, last["version"])
 
-    def processed() -> dict | None:
+
+def processed(app: str, number: str, begun: float) -> dict:
+    """The build once Apple has read it, VALID."""
+    def look() -> dict | None:
         now = builds(app, **{"filter[version]": number})
         return now[0] if now and now[0]["processingState"] != "PROCESSING" else None
 
-    build = wait("build", BUILD_MINUTES, processed)
+    build = wait("build", BUILD_MINUTES, look)
     summary(f"- build {number}: {build['processingState']} after {(time.monotonic() - begun) / 60:.0f} min, audience "
             f"{build.get('buildAudienceType')}")
     if build["processingState"] != "VALID":
         raise Stop("Apple did not accept the build")
-    compare(facts(last), facts(build), last["version"], number)
-    say_what_to_test(build["id"], number, last["version"])
+    return build
+
+
+# The builds of testflight.yml
+
+def give(**values) -> None:
+    with open(os.environ.get("GITHUB_OUTPUT") or os.devnull, "a", encoding="utf-8") as out:
+        out.write("".join(f"{key}={value}\n" for key, value in values.items()))
+
+
+def send(ipa: str, number: str) -> None:
+    """The build to Apple. Its number is this run's own, so whatever Apple has of it an earlier attempt of this run sent, from the
+    same commit: a build is not sent again, a refusal is final, and an upload that never got whole is taken away first."""
+    app = app_id()
+    listed = [(u["attributes"]["cfBundleVersion"], u["attributes"]["state"]["state"], u["id"]) for u in uploads(app)]
+    at_apple = [version for version, state, _ in listed if state in AT_APPLE] + [b["version"] for b in builds(app)]
+    if number in at_apple:
+        summary(f"::warning title=Upload from Linux::Apple has build {number} from an earlier attempt of this run: not sent again")
+        give(sent="true")
+        return
+    if newer := [version for version in at_apple if WHOLE.fullmatch(version) and int(version) > int(number)]:
+        raise There(f"Apple has build {newer[0]} already, a newer one: nothing was sent")
+    own = [(state, made) for version, state, made in listed if version == number]
+    if any(state == "FAILED" for state, _ in own):
+        raise There(f"Apple refused build {number} in an earlier attempt: nothing was sent; fix the cause and start a new run")
+    for state, made in own:  # an earlier attempt does not know what became of it
+        try:
+            call("DELETE", f"buildUploads/{made}")
+        except Stop as problem:
+            raise Unclear(f"an upload of build {number} is still open at Apple ({state}) and could not be taken away: {problem}") from problem
+    try:
+        made = deliver(app, ipa, number)
+    except Unclear:
+        raise
+    except Stop as problem:  # certainly nothing at Apple: the Mac way may build this number
+        summary(f"::warning title=Upload from Linux::Apple has nothing of build {number} ({problem}); a Mac builds and uploads it")
+        give(mac="true")
+        return
+
+    def arrived_there() -> dict | None:
+        now = upload_state(made)
+        return now if now["state"] in (*AT_APPLE, "FAILED") else None
+
+    taken(wait("upload", ARRIVE_MINUTES, arrived_there))
+    give(sent="true")
+    summary(f"- build {number} is at Apple")
+
+
+def arrived(number: str) -> None:
+    """Apple's answer to the upload of this number, whoever sent it (Xcode's uploads stand in the same list)."""
+    app, begun = app_id(), time.monotonic()
+
+    def look() -> dict | None:
+        states = {u["attributes"]["state"]["state"]: u["attributes"]["state"] for u in reversed(uploads(app))
+                  if u["attributes"]["cfBundleVersion"] == number}
+        # A refused upload of this number says nothing once another one is taken or on its way.
+        if set(states) - {"FAILED"}:
+            return states.get("COMPLETE")
+        if "FAILED" in states:
+            return states["FAILED"]
+        return {"state": "COMPLETE"} if builds(app, **{"filter[version]": number}) else None
+
+    taken(wait("upload", UPLOAD_MINUTES, look))
+    summary(f"- upload of build {number}: taken by Apple after {(time.monotonic() - begun) / 60:.0f} min")
+
+
+def accepted(number: str, internal: bool) -> None:
+    app = app_id()
+    build = processed(app, number, time.monotonic())
+    if internal and build.get("buildAudienceType") != "INTERNAL_ONLY":
+        raise Stop(f"build {number} is not for internal testers only ({build.get('buildAudienceType')}): nobody outside may get it, so "
+                   "it must expire in App Store Connect (Fuchs' word)")
 
 
 def compare(xcode: dict, linux: dict, old: str, new: str) -> None:
@@ -665,11 +779,22 @@ def main(argv: list[str] | None = None) -> int:
     two = commands.add_parser("upload")
     two.add_argument("ipa")
     two.add_argument("--build", required=True)
+    three = commands.add_parser("send")
+    three.add_argument("ipa")
+    three.add_argument("--build", required=True)
+    commands.add_parser("arrived").add_argument("--build", required=True)
+    four = commands.add_parser("accepted")
+    four.add_argument("--build", required=True)
+    four.add_argument("--internal", action="store_true")
     args = parser.parse_args(argv)
     hide(os.environ.get("APPLE_TEAM_ID"), "team")
     try:
-        if "build" in args and not NUMBER.fullmatch(args.build):
+        if args.command in ("source", "upload") and not NUMBER.fullmatch(args.build):
             raise Stop("a probe is numbered <newest build>.<n>")
+        if args.command in ("send", "arrived", "accepted") and not WHOLE.fullmatch(args.build):
+            raise Stop("a build has the number of its run, a whole number")
+        if args.command == "sign" and not (NUMBER.fullmatch(args.build) or WHOLE.fullmatch(args.build)):
+            raise Stop("neither the number of a build nor of a probe")
         if args.command == "sign" and not COMMIT.fullmatch(args.commit):
             raise Stop("the commit has 40 characters")
         if args.command == "source":
@@ -691,6 +816,12 @@ def main(argv: list[str] | None = None) -> int:
             make_certificate()
         elif args.command == "sign":
             sign(args.tree, args.ipa, args.build, args.commit)
+        elif args.command == "send":
+            send(args.ipa, args.build)
+        elif args.command == "arrived":
+            arrived(args.build)
+        elif args.command == "accepted":
+            accepted(args.build, args.internal)
         else:
             upload(args.ipa, args.build)
     except (Stop, upload_approval.ApiError) as problem:

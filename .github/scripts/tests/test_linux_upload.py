@@ -422,8 +422,8 @@ class Apple:
         return {"data": {"id": "up", "attributes": {"state": state}}}
 
 
-class AppleTests(Folder):
-    """Every question to Apple, with every answer that is not the hoped-for one."""
+class AppleCase(Folder):
+    """What the tests with questions to Apple share: the fake Apple, keys and certificates."""
 
     @classmethod
     def setUpClass(cls):
@@ -493,6 +493,22 @@ class AppleTests(Folder):
 
     def writes(self):
         return [call for call in self.apple.calls if call[0] != "GET"]
+
+    def ipa(self, **change):
+        app = os.path.join(self.folder, "ipa", "Payload", "Albumist.app")
+        os.makedirs(app, exist_ok=True)
+        info = {"CFBundleVersion": "120.1", "CFBundleShortVersionString": "0.1.0", "TFInternalTestingOnly": True, **change}
+        with open(os.path.join(app, "Info.plist"), "wb") as f:
+            plistlib.dump(info, f)
+        path = os.path.join(self.folder, "probe.ipa")
+        if os.path.exists(path):
+            os.remove(path)
+        subprocess.run(["zip", "-q", "-r", path, "Payload"], cwd=os.path.join(self.folder, "ipa"), check=True)
+        return path
+
+
+class AppleTests(AppleCase):
+    """Every question to Apple, with every answer that is not the hoped-for one."""
 
     # check
 
@@ -703,18 +719,6 @@ class AppleTests(Folder):
 
     # upload
 
-    def ipa(self, **change):
-        app = os.path.join(self.folder, "ipa", "Payload", "Albumist.app")
-        os.makedirs(app, exist_ok=True)
-        info = {"CFBundleVersion": "120.1", "CFBundleShortVersionString": "0.1.0", "TFInternalTestingOnly": True, **change}
-        with open(os.path.join(app, "Info.plist"), "wb") as f:
-            plistlib.dump(info, f)
-        path = os.path.join(self.folder, "probe.ipa")
-        if os.path.exists(path):
-            os.remove(path)
-        subprocess.run(["zip", "-q", "-r", path, "Payload"], cwd=os.path.join(self.folder, "ipa"), check=True)
-        return path
-
     def upload(self, **change):
         return self.run_it("upload", self.ipa(**change), "--build", "120.1")
 
@@ -741,9 +745,9 @@ class AppleTests(Folder):
         for builds, change, words in ((newer, {}, "the newest build is 121"), (there, {}, "the probe 120.1 is there already"),
                                       ([self.apple.build("119.1")] + self.apple.builds, {}, "the probe 119.1 is there already"),
                                       ([self.apple.build("120.1", state="INVALID")] + self.apple.builds, {}, "120.1 is there already"),
-                                      ([], {}, "no build from testflight.yml"), (None, {"CFBundleVersion": "120.2"}, "not the probe"),
-                                      (None, {"TFInternalTestingOnly": False}, "not the probe"),
-                                      (None, {"TFInternalTestingOnly": "YES"}, "not the probe")):
+                                      ([], {}, "no build from testflight.yml"), (None, {"CFBundleVersion": "120.2"}, "this file is not build"),
+                                      (None, {"TFInternalTestingOnly": False}, "this file is not build"),
+                                      (None, {"TFInternalTestingOnly": "YES"}, "this file is not build")):
             with self.subTest(words, change=change):
                 kept = self.apple.builds
                 self.apple.builds = kept if builds is None else builds
@@ -884,7 +888,149 @@ class AppleTests(Folder):
 
     def test_it_never_revokes_or_deletes_anything_but_its_own_upload(self):
         with open(linux.__file__, encoding="utf-8") as f:
-            self.assertEqual(re.findall(r'call\("DELETE", (.+?)\)', f.read()), ['f"buildUploads/{made}"'])
+            text = f.read()
+        self.assertEqual(re.findall(r'call\("DELETE", (.+?)\)', text), ['f"buildUploads/{made}"'] * 2)
+        # The one it has just made, and what an earlier attempt of the same run left open under the run's own number.
+        self.assertIn('own = [(state, made) for version, state, made in listed if version == number]\n', text)
+
+
+class BuildTests(AppleCase):
+    """`send`, `arrived` and `accepted` (A221 c): the builds of testflight.yml, from a file to a build Apple has accepted."""
+
+    def setUp(self):
+        super().setUp()
+        self.out = os.path.join(self.folder, "outputs")
+        self.enterContext(mock.patch.dict(os.environ, {"GITHUB_OUTPUT": self.out}))
+        self.apple.next_build = self.apple.build("121")
+
+    def outputs(self):
+        if not os.path.exists(self.out):
+            return ""
+        with open(self.out, encoding="utf-8") as f:
+            text = f.read()
+        os.remove(self.out)
+        return text
+
+    def send(self, number="121", **change):
+        code, out = self.run_it("send", self.ipa(**{"CFBundleVersion": number, **change}), "--build", number)
+        return code, self.outputs(), out
+
+    def test_a_build_goes_up_and_apple_has_it(self):
+        self.apple.states = [{"state": "AWAITING_UPLOAD"}, {"state": "PROCESSING"}]
+        code, wrote, out = self.send()
+        self.assertEqual((code, wrote), (0, "sent=true\n"), out)
+        self.assertEqual(self.apple.asked["cfBundleVersion"], "121")
+        self.assertNotIn(("DELETE", "buildUploads/up"), self.apple.calls)
+
+    def test_a_number_apple_has_already_is_never_sent(self):
+        """The number is this run's own. What Apple has of it came from an earlier attempt: tagged and asked after, never sent again."""
+        for uploads, builds, code, said in (
+                ([("121", "PROCESSING")], [], 0, "sent=true\n"), ([("121", "COMPLETE")], [], 0, "sent=true\n"), ([], ["121"], 0, "sent=true\n"),
+                ([("121", "FAILED"), ("121", "COMPLETE")], [], 0, "sent=true\n"),
+                # Red, not handed over: a Mac would send the same app with the same number.
+                ([("121", "FAILED")], [], 1, ""), ([("121", "FAILED"), ("121", "AWAITING_UPLOAD")], [], 1, ""),
+                ([("122", "PROCESSING")], [], 1, ""), ([], ["122"], 1, "")):
+            with self.subTest(uploads=uploads, builds=builds):
+                self.apple.uploads = uploads
+                self.apple.builds = [self.apple.build(v) for v in (*builds, "120")]
+                code_, wrote, out = self.send()
+                self.assertEqual((code_, wrote, self.writes()), (code, said, []))
+                self.assertIn("nothing was sent" if code else "not sent again", out)
+        # Probes and other builds' uploads hold no number.
+        self.apple.uploads = [("119", "FAILED"), ("120.1", "COMPLETE"), ("999.1", "COMPLETE"), ("122", "AWAITING_UPLOAD")]
+        self.apple.builds = [self.apple.build("120.1"), self.apple.build("120")]
+        self.assertEqual(self.send()[:2], (0, "sent=true\n"))
+
+    def test_an_upload_an_earlier_attempt_left_open(self):
+        """Attempt 1 got no answer to its last step. Attempt 2 takes that upload away first, else it is red: nobody may guess."""
+        self.apple.uploads, self.apple.states = [("121", "AWAITING_UPLOAD")], [{"state": "PROCESSING"}]
+        code, wrote, out = self.send()
+        self.assertEqual((code, wrote, self.writes()[:2]), (0, "sent=true\n", [("DELETE", "buildUploads/121"), ("POST", "buildUploads")]), out)
+        # Taken away, and then Apple takes no new one: it certainly has nothing, a Mac may go on.
+        self.apple.refuse = {("POST", "buildUploads"): [409]}
+        self.assertEqual(self.send()[:2], (0, "mac=true\n"))
+        for answer in (409, 500, TimeoutError("lang")):
+            with self.subTest(answer):
+                self.apple.refuse = {("DELETE", "buildUploads"): [answer] * 9}
+                self.apple.calls.clear()
+                code, wrote, out = self.send()
+                self.assertEqual((code, wrote, self.writes()), (1, "", [("DELETE", "buildUploads/121")]))
+                self.assertIn("still open at Apple", out)
+
+    def test_only_a_file_for_internal_testers_with_this_number(self):
+        for change in ({"CFBundleVersion": "120"}, {"TFInternalTestingOnly": False}, {"TFInternalTestingOnly": "YES"}):
+            with self.subTest(change):
+                code, wrote, out = self.send(**change)
+                self.assertEqual((code, wrote, self.writes()), (0, "mac=true\n", []))
+                self.assertIn("this file is not build 121", out)
+        for number in ("121.1", "0", "", "abc"):
+            self.assertEqual(self.run_it("send", self.ipa(), "--build", number)[0], 1)
+
+    def test_a_mac_takes_over_only_when_apple_has_nothing(self):
+        """Before the last step of the upload: refused, broken off, without an answer; the upload is deleted, its number is free."""
+        for method, kind, answers in (("POST", "buildUploads", [409]), ("POST", "buildUploadFiles", [409]), ("POST", "buildUploadFiles", [502]),
+                                      ("PUT", "", [TimeoutError("lang")] * 9), ("PATCH", "buildUploadFiles", [409, 409])):
+            with self.subTest(method=method, kind=kind):
+                self.apple.refuse, self.apple.states = {(method, kind): list(answers)}, [{"state": "PROCESSING"}]
+                self.apple.calls.clear()
+                code, wrote, out = self.send()
+                self.assertEqual((code, wrote), (0, "mac=true\n"), out)
+                self.assertIn("a Mac builds and uploads it", out)
+                if kind != "buildUploads":
+                    self.assertEqual(self.writes()[-1], ("DELETE", "buildUploads/up"))
+
+    def test_unclear_is_red_and_no_mac_takes_over(self):
+        # Not known whether Apple made an upload of this number at all.
+        self.apple.refuse = {("POST", "buildUploads"): [502]}
+        self.assertEqual(self.send()[:2], (1, ""))
+        # The unfinished upload could not be deleted.
+        self.apple.refuse = {("POST", "buildUploadFiles"): [409], ("DELETE", "buildUploads"): [500] * 9}
+        self.assertEqual(self.send()[:2], (1, ""))
+        # The last step had no clear answer, and Apple never says that it has the file.
+        self.apple.refuse, self.apple.states = {("PATCH", "buildUploadFiles"): [TimeoutError("lang")]}, [{"state": "AWAITING_UPLOAD"}]
+        code, wrote, out = self.send()
+        self.assertEqual((code, wrote), (1, ""))
+        self.assertIn("upload: no answer from Apple in 10 minutes", out)
+        # Apple refused the file at once: the Mac would send the same app.
+        self.apple.states = [{"state": "FAILED", "errors": [{"code": "90626", "description": f"Siri ({PERSON}, {TEAM})"}]}]
+        code, wrote, out = self.send()
+        self.assertEqual((code, wrote), (1, ""))
+        self.assertIn("Apple, errors: 90626: Siri (", out)
+        # And with the last step unclear, but the file there: sent.
+        self.apple.refuse, self.apple.states = {("PATCH", "buildUploadFiles"): [502]}, [{"state": "PROCESSING"}]
+        self.assertEqual(self.send()[:2], (0, "sent=true\n"))
+
+    def test_apples_answer_to_an_upload(self):
+        for uploads, builds, code, words in (
+                ([("121", "COMPLETE")], [], 0, "taken by Apple"), ([("121", "FAILED"), ("121", "COMPLETE")], [], 0, "taken by Apple"),
+                ([("121", "FAILED")], [], 1, "Apple refused the build"),  # Build 123 (Z579)
+                ([], ["121"], 0, "taken by Apple"),  # known as a build, whatever the list of uploads says
+                ([("121", "PROCESSING")], [], 1, "no answer from Apple in 30 minutes"),
+                ([("121", "FAILED"), ("121", "PROCESSING")], [], 1, "no answer from Apple in 30 minutes"),
+                ([("121", "FAILED"), ("121", "AWAITING_UPLOAD")], [], 1, "no answer from Apple in 30 minutes"),
+                ([("120", "COMPLETE"), ("121.1", "COMPLETE")], ["121.1"], 1, "no answer from Apple in 30 minutes"), ([], [], 1, "no answer")):
+            with self.subTest(uploads=uploads, builds=builds):
+                self.apple.uploads = uploads
+                self.apple.builds = [self.apple.build(v) for v in (*builds, "120")]
+                got, out = self.run_it("arrived", "--build", "121")
+                self.assertEqual((got, self.writes()), (code, []), out)
+                self.assertIn(words, out)
+        self.apple.uploads = [("121", "FAILED")]
+        self.assertIn("Apple, errors: 90626: Invalid Siri Support (", self.run_it("arrived", "--build", "121")[1])
+
+    def test_the_build_is_there_only_when_apple_says_valid(self):
+        for build, internal, code, words in (
+                (self.apple.build("121"), True, 0, "build 121: VALID"), (self.apple.build("121", state="INVALID"), True, 1, "did not accept"),
+                (self.apple.build("121", state="FAILED"), False, 1, "did not accept"),
+                (self.apple.build("121", state="PROCESSING"), True, 1, "build: no answer from Apple in 30 minutes"),
+                (self.apple.build("121", audience="APP_STORE_ELIGIBLE"), True, 1, "is not for internal testers only"),
+                (self.apple.build("121", audience="APP_STORE_ELIGIBLE"), False, 0, "build 121: VALID"),  # the gate big
+                (self.apple.build("121.1"), True, 1, "no answer from Apple")):
+            with self.subTest(build["version"], state=build["processingState"], internal=internal):
+                self.apple.builds = [build, self.apple.build("120")]
+                got, out = self.run_it("accepted", "--build", "121", *(["--internal"] if internal else []))
+                self.assertEqual((got, self.writes()), (code, []), out)
+                self.assertIn(words, out)
 
 
 class SourceTests(Folder):
@@ -1004,8 +1150,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(unpack.endswith('--sha256 "$SHA256" --commit "$COMMIT"'))
         with open(os.path.join(ROOT, ".github", "workflows", "mac-proof.yml"), encoding="utf-8") as f:
             mac = f.read()
-        self.assertIn('git worktree add --quiet --detach ../app-tree "$COMMIT"\n', mac)
-        self.assertIn('--commit "$(git -C ../app-tree rev-parse HEAD)"', mac)
+        # The Mac builds that commit from a fresh working copy (unsigned_archive.py build; test_unsigned_archive.py).
+        self.assertIn('unsigned_archive.py build "$RUNNER_TEMP/handover" --commit "$COMMIT" --facts\n', mac)
 
     def test_the_keys_and_the_commands_word_for_word(self):
         # Every way a key could reach the log or a red could turn green is a change of these lines.

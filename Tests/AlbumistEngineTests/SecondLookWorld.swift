@@ -19,6 +19,10 @@ enum SecondLook {
         let onLook = Hook<@Sendable (AssetID) async throws -> Void>({ _ in })
         /// The original was only readable as a preview (retried later).
         let onlyPreviews = Locked(false)
+        /// Every original is only in iCloud, and the preview too small to read anything on it (Z595).
+        let onlyInCloud = Locked(false)
+        /// What the look for codes leaves open on every photo.
+        let openCode = Locked<TextAnalysis.OpenCode?>(nil)
 
         init() throws {
             good = try #require(try PaperCoverTests.photos(today: true, new: false).first).content
@@ -39,6 +43,7 @@ enum SecondLook {
 
         func recognizeText(_ asset: AssetSnapshot, allowNetwork: Bool) async throws -> TextAnalysis {
             read.withLock { $0.append(asset.id) }
+            if onlyInCloud.withLock({ $0 }), !allowNetwork { return TextAnalysis(text: "", source: .localPreview) }
             let text = switch Self.kind(asset.id) {
             case "id", "early": PaperCoverTests.passport
             case "pin": "Ihre PIN: 4711"
@@ -46,7 +51,7 @@ enum SecondLook {
             default: ""
             }
             return TextAnalysis(text: text, barcodePayloads: Self.kind(asset.id) == "code" ? ["https://example.org"] : [],
-                                source: onlyPreviews.withLock { $0 } ? .localPreview : .original)
+                                openCode: openCode.withLock { $0 }, source: onlyPreviews.withLock { $0 } ? .localPreview : .original)
         }
 
         func previewShowsNoText(_ asset: AssetSnapshot) async throws -> Bool {
@@ -63,14 +68,15 @@ enum SecondLook {
         let store: AlbumistStore, reader: InMemoryLibraryReader, eyes: Eyes, pipeline: AnalysisPipeline, all: [AssetID]
         let clock = HeldClock(Fixture.date("2026-07-01 12:00"))
 
-        /// `count`: how many photos of each kind. `old`: analysed by the build before E30-149.
-        init(_ count: [String: Int], old: Bool = true, settings: OrganizationSettings = AlbumRuleLibrary.german) async throws {
+        /// `count`: how many photos of each kind. `old`: analysed by the build before E30-149. `inCloud`: their originals only there.
+        init(_ count: [String: Int], old: Bool = true, inCloud: Bool = false, settings: OrganizationSettings = AlbumRuleLibrary.german) async throws {
             let start = Fixture.date("2026-06-01 12:00")
             let names = count.sorted { $0.key < $1.key }.flatMap { kind, count in (0..<count).map { "\(kind)-\($0)" } }
             let assets = names.enumerated().map { index, name in
                 AssetSnapshot(id: AssetID(name), subtypes: name.hasPrefix("shot") ? .screenshot : [], creationDate: start + Double(index) * 60)
             }
             (store, reader, eyes, all) = (try AlbumistStore(url: nil), InMemoryLibraryReader(assets: assets), try Eyes(), assets.map(\.id))
+            eyes.onlyInCloud.withLock { $0 = inCloud }
             pipeline = AnalysisPipeline(
                 store: store, reader: reader, analyzer: eyes, geocoder: FakeGeocoder(), map: AnalysisReliabilityTests.map,
                 conditions: FakeConditions(), settings: settings, calendar: Fixture.calendar, time: ManualTime().source,

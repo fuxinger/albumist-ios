@@ -290,13 +290,16 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
 
     /// Covers, previews and the film pass it over as a receipt, a document or a sign (`AssetFacts.looksLikeDocument`, E30-149).
     /// `isDocumentLike` said so of 60 in 1,000 good travel photos, most of them for Vision's utility flag alone. The learned rule
-    /// weighs that flag with the labels and the aesthetics score: 24 in 1,000. It only takes a photo from the papers once its text is
-    /// read (`textRead`), never one with a label of a document or a card. Without one of Vision's two answers, or without any label
+    /// weighs that flag with the labels and the aesthetics score: 24 in 1,000. It only takes a photo from the papers once the text of its
+    /// original is read (`textRead`), never one with a label of a document or a card. Without one of Vision's two answers, or without any label
     /// (not asked for while "Themen" and "Dokumente" are off), the rule has too little to go by, and `isDocumentLike` counts.
     public func isPaper(textRead: Bool) -> Bool {
         if looksLikeDocument || !textRead && isDocumentLike { return true }
         guard let isUtility, let aestheticsScore, aestheticsScore.isFinite, !labels.isEmpty else { return isDocumentLike }
-        return labels.contains { Self.cardLabels.contains($0.identifier) || Self.documentLabels.contains($0.identifier) && $0.confidence >= 0.5 }
+        // A picture Vision calls useful rather than memorable and that may be a document at all is one, whatever the rule makes of the table
+        // it lies on (Z596): a card on a desk with `document` 0.15 beside the furniture. 3 in 2,998 free travel photos.
+        let enough = isUtility ? 0 : 0.5
+        return labels.contains { Self.cardLabels.contains($0.identifier) || Self.documentLabels.contains($0.identifier) && $0.confidence >= enough }
             || AlbumRule.learned.isPaper(labels.map { ($0.identifier, $0.confidence) }, isUtility: isUtility, aestheticsScore: aestheticsScore)
     }
 }
@@ -337,13 +340,25 @@ public struct ContentAnalysisRequest: Hashable, Sendable {
 
 /// Recognized text of a screenshot or document.
 public struct TextAnalysis: Hashable, Sendable, Codable {
+    /// A code stands on the picture that nobody can read, or the look for codes failed.
+    public enum OpenCode: String, Hashable, Sendable, Codable { case unread, checkFailed }
+
     public var text: String
     public var barcodePayloads: [String]
+    /// What the look for codes left open (Z595). Only for the analysis of the moment, like the payloads: `nil` in every stored result.
+    public var openCode: OpenCode?
     public var source: AnalysisImageSource
-    public init(text: String, barcodePayloads: [String] = [], source: AnalysisImageSource) {
+    public init(text: String, barcodePayloads: [String] = [], openCode: OpenCode? = nil, source: AnalysisImageSource) {
         self.text = text
         self.barcodePayloads = barcodePayloads
+        self.openCode = openCode
         self.source = source
+    }
+
+    /// `codes`: what each code on the picture says, `nil` for one nobody can read; `nil` when the look for codes failed.
+    public init(text: String, codes: [String?]?, source: AnalysisImageSource) {
+        let openCode: OpenCode? = if let codes { codes.contains(nil) ? .unread : nil } else { .checkFailed }
+        self.init(text: text, barcodePayloads: (codes ?? []).compactMap(\.self), openCode: openCode, source: source)
     }
 }
 

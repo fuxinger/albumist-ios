@@ -38,7 +38,10 @@ public enum TextMinimizer {
     /// What counts (`secretPattern`; case, line breaks and runs of spaces do not count, nor a
     /// word OCR broke with a hyphen at the end of a line):
     /// - passwords, recovery keys and seed phrases by their words alone ("Passwort", "WLAN-Kennwort",
-    ///   "Recovery Key", "Wiederherstellungsschlüssel", "Backup-Codes", "Seed Phrase", "Private Key");
+    ///   "Recovery Key", "Wiederherstellungsschlüssel", "Backup-Codes", "Seed Phrase", "Private Key"),
+    ///   the key of a WLAN ("WLAN-Netzwerkschlüssel", "WPA2: …"), and a password in the languages of
+    ///   travel ("Contraseña", "Mot de passe", Z596: a guest's note says it in the host's);
+    /// - the code of a door, a safe or a key box with its number ("Türcode 4711#", "Safe Code 4711");
     /// - a PIN, TAN or PUK only with a number of 4 to 8 digits right after it ("PIN: 4711",
     ///   "Ihre TAN lautet 123 456", "PIN-Code 0000"; with only a space in capitals, "PIN 4711"):
     ///   "PIN-Eingabe" on a receipt, "Pinsel", "Tango", "Pin 80331 München" or "PIN 2024" stay;
@@ -83,12 +86,12 @@ public enum TextMinimizer {
     /// Whether a stored text (`storable`) shows that the picture is a bank card, a statement, a
     /// banking app or another sensitive paper: a masked card number or IBAN, a financial,
     /// identity or medical word, or a card word ("Visa Debit", "girocard"; `DocumentAnalyzer.
-    /// paymentCardKeywords`). Worked out once where the facts are assembled
+    /// paymentCardKeywords`), or something that may be one (`mayShowSecret`, Z596). Worked out once where the facts are assembled
     /// (`AssetFacts.textLooksSensitive`), off the main thread, in one pass over the text's bytes:
     /// a library has thousands of stored texts. Such a picture is never a preview.
     public static func looksSensitive(_ storedText: String) -> Bool {
         guard !storedText.isEmpty else { return false }
-        return SensitiveWords.all.occurs(in: storedText)
+        return SensitiveWords.all.occurs(in: storedText) || mayShowSecret(storedText)
     }
 
     /// Whether lower-cased `text` has a card word (`DocumentAnalyzer.paymentCardKeywords`).
@@ -108,16 +111,16 @@ public enum TextMinimizer {
     /// security review S-10, 29.11.2026) and lab values (`DocumentAnalyzer.sensitivityKeywords`).
     /// 7: an ID, a medical document or a text naming a secret keeps only its classification, not
     /// the date, sender, numbers, amount and words read from it (`DocumentInfo.classificationOnly`,
-    /// audit 9.12.2026, PRIV-01).
-    public static let maskVersion = 7
+    /// audit 9.12.2026, PRIV-01). 8: the keys of a WLAN, codes of doors and safes, passwords in the languages of travel (Z596).
+    public static let maskVersion = 8
 
     /// The last mask version that changed what a text keeps, in the database or in the search
-    /// index: 6, the secrets of security review S-10. Version 7 changed only the facts of
+    /// index: 8, more secrets (Z596). Version 7 changed only the facts of
     /// documents (audit 9.12.2026, PRIV-01). A database at this version or later has its texts
     /// masked as now, so the one-time pass of a newer version reads only the rows with document
     /// facts (`AnalysisPipeline.remaskStoredTexts`). Raise it to `maskVersion` whenever a mask of
     /// the text itself changes.
-    public static let textMasksVersion = 6
+    public static let textMasksVersion = 8
 
     /// IBAN shape in any letter case. Between groups: up to four spaces of any kind, a line
     /// break (OCR splits long lines), nothing, or one dot, hyphen, slash or underscore with a
@@ -157,7 +160,8 @@ public enum TextMinimizer {
     /// and groups of four by a slash ("4111/1111/…"; a phone number such as "04321/12345678",
     /// which passes the Luhn check, is no card).
     /// Every passing run of whole groups is masked, so a date or amount right after the number
-    /// does not hide it.
+    /// does not hide it. Four years in a row are none ("1963 1981 1993 1999" on a list of winners passes the check): no card
+    /// starts with 1000 to 2100 (Z596).
     static func maskCardNumbers(_ text: String) -> String {
         let ns = text as NSString
         let groups = digitGroupPattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).map(\.range)
@@ -173,6 +177,7 @@ public enum TextMinimizer {
             return mark == "." && a.length >= 3 && b.length >= 3
         }
         func digits(_ r: NSRange) -> [Int] { ns.substring(with: r).compactMap(\.wholeNumberValue) }
+        func isYear(_ r: NSRange) -> Bool { r.length == 4 && Int(ns.substring(with: r)).map { 1000...2100 ~= $0 } == true }
         var masked: [NSRange] = []
         for first in groups.indices {
             var run: [Int] = []
@@ -181,7 +186,7 @@ public enum TextMinimizer {
                 if last > first, !separated(groups[last - 1], groups[last]) { break }
                 run += digits(groups[last])
                 if run.count > 19 { break }
-                if run.count >= 13, luhnValid(run) {
+                if run.count >= 13, luhnValid(run), !(first...last).allSatisfy({ isYear(groups[$0]) }) {
                     let start = groups[first].location
                     masked.append(NSRange(location: start, length: groups[last].location + groups[last].length - start))
                 }
@@ -255,7 +260,7 @@ struct SensitiveWords: Sendable {
     }
 
     /// Masked numbers, every sensitivity word of `DocumentAnalyzer` and the card words.
-    static let all = SensitiveWords(DocumentAnalyzer.plainSensitivityWords + DocumentAnalyzer.paymentCardKeywords,
+    static let all = SensitiveWords(DocumentAnalyzer.plainSensitivityWords + DocumentAnalyzer.paymentCardKeywords + DocumentAnalyzer.idCardKeywords,
                                     exact: [TextMinimizer.cardMask, TextMinimizer.ibanMask])
     static let cards = SensitiveWords(DocumentAnalyzer.paymentCardKeywords)
 

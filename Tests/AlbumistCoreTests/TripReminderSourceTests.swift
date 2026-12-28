@@ -10,7 +10,7 @@ struct TripReminderSourceTests {
     static let card = "App/Albumist/Views/Start/TripReminderCard.swift"
     static let model = "App/Albumist/Model/AppModel+Reminders.swift"
     static let app = "App/Albumist/Model/AppModel.swift"
-    static let router = "App/Albumist/Platform/ContinuedAnalysis.swift"
+    static let router = "App/Albumist/Platform/NotificationRouter.swift"
 
     static func code(_ path: String) throws -> String { AppSource.code(try AppSource.read(path), keepStrings: true) }
 
@@ -66,6 +66,21 @@ struct TripReminderSourceTests {
         #expect(tapped.contains("AppModel.shared.leaveOut(target)"))
         #expect(try Self.code(Self.router).contains("AppModel.shared.arrival = .page(.proposals)"))
         #expect(try Self.body(["struct MainTabs"], in: "App/Albumist/Views/RootView.swift").contains(".opensArrivals {"))
+    }
+
+    /// Z606: with the `async` form of the delegate's method Swift calls iOS's completion handler on a thread of its pool, and UIKit may end
+    /// the app there ("Call must be made on main thread"). So nowhere in the App, and here every way through a tap ends on the main thread.
+    @Test func iOSHearsOfATapOnTheMainThread() throws {
+        for path in AppSource.swiftFiles(under: "App/Albumist") {
+            let flat = try Self.code(path).filter { !$0.isWhitespace }
+            #expect(!flat.contains("didReceiveresponse:UNNotificationResponse)async"), "\(path)")
+        }
+        let tap = try Self.body(["withCompletionHandler completionHandler: @escaping () -> Void)"], in: Self.router)
+        let task = try #require(tap.range(of: "Task { @MainActor in"))
+        #expect(tap.components(separatedBy: "completionHandler").count == 2 && tap[..<task.lowerBound].contains("Answered(call: completionHandler)"))
+        #expect(!tap.contains("return") && !tap.contains("guard"), "a way out without an answer")
+        #expect(tap[task.upperBound...].components(separatedBy: "answered.call()").count == 2)
+        #expect(tap.filter { !$0.isWhitespace }.hasSuffix("answered.call()}}"), "\(tap)")
     }
 
     /// Everything the app lays over the tabs closes when a tap leads elsewhere: every sheet by its size, every full screen in its own view.

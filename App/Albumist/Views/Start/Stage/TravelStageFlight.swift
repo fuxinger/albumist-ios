@@ -153,6 +153,8 @@ final class TravelStageFlight {
             let since = CACurrentMediaTime()
             while !isAtRest, CACurrentMediaTime() - since < Self.longestRest { try? await Task.sleep(for: .milliseconds(16)) }
             if book != nil, !isAtRest || !slot.fillsScreen || self.photo != photo { (book, measured.problem) = (nil, "place") }
+            // Closed while the page came to rest (little memory, the app not in front, a new map): there is none (Z614).
+            if book?.isOver == true { (book, measured.problem) = (nil, "over") }
         }
         // Never waited for: without motion it lies there only if it was ready.
         let still = book == nil && isUseful && measured.problem == obstacle && ready?.photo == photo && ready?.book.preparedIn != nil ? ready?.book : nil

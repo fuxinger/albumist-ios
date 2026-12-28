@@ -36,9 +36,10 @@ struct JourneyReferenceTests {
     /// makes up, "Berge" and "Gerichte" in the place of "Meer"); every photo, result, text and place is stored as it was. And a third
     /// time for `TextResult.nothingOnIt`: with that one line of `recognizeText` left out, all eight numbers were those of before. On
     /// 25.12.2026 the comparison went from all digits to six decimals (`number`), for the Mac: all 28,390 rows of before, rounded, are these.
+    /// On 28.12.2026 the masks of the stored texts went up (`TextMinimizer.maskVersion` 8, Z596): of all rows only "analysis.textMaskVersion" differs.
     static let expected: [Case: String] = [
-        .whole: "64bda9cc4819cfdb", .paused: "64bda9cc4819cfdb", .labelsLater: "b797d4e3d503ab0b", .oneYear: "38a96c05622ac728",
-        .later: "2bf8830b9013160e", .young: "5b6f88e9db10d65e", .atHome: "49a8750855f50e29", .empty: "39d92e7275d60112",
+        .whole: "fc606fa17788309e", .paused: "fc606fa17788309e", .labelsLater: "259328f7645109ce", .oneYear: "464d5519381ca489",
+        .later: "152097b3b7fab719", .young: "8fc264c493fe0e7", .atHome: "f27c7784efb754f8", .empty: "38cc758b31b7cd43",
     ]
 
     @Test(arguments: Case.allCases)

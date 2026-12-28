@@ -155,6 +155,17 @@ public struct DocumentAnalyzer: Sendable {
         "kartennr", "cvc", "cvv", "v pay", "unionpay", "diners",
     ]
 
+    /// Papers of a person that `sensitivityKeywords` does not name: health cards, and IDs and driving licences as other countries call
+    /// them (Z596). They only keep a picture out of previews (`TextMinimizer.looksSensitive`).
+    static let idCardKeywords = [
+        "gesundheitskarte", "versichertenkarte", "health card", "insurance card", "carte vitale", "tarjeta sanitaria", "tessera sanitaria",
+        "dienstausweis", "schwerbehindertenausweis", "studentenausweis", "schülerausweis", "truppenausweis",
+        "driver license", "driver's license", "drivers license", "driving license", "permis de conduire", "patente di guida",
+        "permiso de conducir", "permiso de conducción", "carta de condução", "rijbewijs", "carte nationale d", "carta d'identit", "carta di identit",
+        "documento nacional de identidad", "identiteitskaart", "carte de séjour", "residence permit", "date de naissance", "data di nascita",
+        "fecha de nacimiento", "data de nascimento", "geboortedatum",
+    ]
+
     static let knownMerchants = [
         "amazon", "ikea", "mediamarkt", "media markt", "saturn", "zalando", "otto", "lidl", "aldi", "rewe", "edeka", "dm", "rossmann",
         "obi", "bauhaus", "hornbach", "apple", "deutsche bahn", "db fernverkehr", "lufthansa", "ryanair", "easyjet", "booking.com",

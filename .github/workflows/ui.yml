@@ -1720,6 +1720,59 @@ jobs:
           logs: build-log.txt build-tests-log.txt
           status: ${{ job.status }}
           steps: ${{ toJSON(steps) }}
+      - name: Archive for the upload (whether this Mac builds it)
+        # A221 c (E30-170, 28.12.2026: "Ja mach vorziehen"): a build needs no second Mac. The Mac that has nothing left to test
+        # builds the app's Release archive without a signature and without a team, and testflight.yml signs and uploads it on
+        # Linux once this app is in main (release-linux). No verdict waits for these steps (mac-results), and nothing here can
+        # colour the run: without an archive the build is made on a Mac as before. Only after green groups of its own; none for
+        # an app that has one (mac_keep.py, archive). The switch for all of it: the repository variable LINUX_UPLOAD, "off".
+        id: ask_archive
+        if: ${{ vars.LINUX_UPLOAD != 'off' && (steps.run_1.outputs.status || '0') == '0' && (steps.run_2.outputs.status || '0') == '0' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/mac_keep.py archive
+      - name: Take the archive
+        # Tells the other Mac, and a build that starts meanwhile and then waits for it (archive_source.py). With the name taken
+        # already the other Mac has it.
+        id: take_archive
+        if: ${{ steps.ask_archive.outputs.go == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: archive-begun-${{ steps.ask_archive.outputs.key }}
+          path: take.txt
+          retention-days: 1
+          if-no-files-found: error
+      - name: XcodeGen for the archive
+        # The Mac that made the UI build has it.
+        id: xcodegen_archive
+        if: ${{ steps.take_archive.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        run: command -v xcodegen || python3 .github/scripts/toolchain.py xcodegen
+      - name: Archive for the upload (unsigned, no team)
+        id: archive
+        if: ${{ steps.xcodegen_archive.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 30
+        env:
+          COMMIT: ${{ steps.ask_archive.outputs.commit }}
+        run: |
+          xcrun simctl shutdown all || true
+          python3 .github/scripts/unsigned_archive.py build "$RUNNER_TEMP/handover" --commit "$COMMIT"
+      - name: Upload the archive
+        if: ${{ steps.archive.outcome == 'success' }}
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-app-${{ steps.ask_archive.outputs.key }}
+          path: ${{ runner.temp }}/handover
+          retention-days: 7
+          if-no-files-found: error
 
   mac-2:
     # The second Mac, only when two groups run: the same steps, and whatever the first has not taken yet.
@@ -1789,12 +1842,15 @@ jobs:
 
   mac-results:
     # Which groups the Macs of this run left a result for (mac_keep.py results). Also after a cancel: a red found before
-    # it stays one. Never red itself: a group without a result has no job, and the verdict says so.
+    # it stays one. It asks for no Mac in `needs` (A221 c): a Mac that builds the archive after its tests would hold the verdict 7
+    # to 14 minutes. It waits by itself until every group has left its result or no Mac can bring one any more (mac_keep.py
+    # settled). Red when a group has no finished result: a restart of the failed jobs then runs it again with the Macs
+    # (requeue_no_runner.py, WATCHED). The group itself has no job then, and the verdict says so.
     name: UI results of the Macs
-    needs: [plan, mac-1, mac-2, mac-1-again, mac-2-again]
+    needs: [plan]
     if: ${{ always() && needs.plan.result == 'success' && needs.plan.outputs.keep == 'true' && needs.plan.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 358
     permissions:
       contents: read
       actions: read
@@ -1806,6 +1862,11 @@ jobs:
         with:
           sparse-checkout: .github
           persist-credentials: false
+      - name: Results of every group there
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN_MATRIX: ${{ needs.plan.outputs.matrix }}
+        run: python3 .github/scripts/mac_keep.py settled
       - name: Download the results
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -1823,7 +1884,10 @@ jobs:
     # groups' own jobs: "Run UI tests" prints the Mac's output and ends as the tests did there. No Mac.
     name: UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]
     needs: [plan, mac-results]
-    if: ${{ always() && needs.mac-results.result == 'success' && needs.mac-results.outputs.count != '' && needs.mac-results.outputs.count != '0' }}
+    # Also when mac-results is red because another group has no result: what is there counts (a red one above all).
+    if: >-
+      ${{ always() && (needs.mac-results.result == 'success' || needs.mac-results.result == 'failure')
+      && needs.mac-results.outputs.count != '' && needs.mac-results.outputs.count != '0' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     # actions: read for the log of a Mac that was lost (mac_keep.py replay).

@@ -3,11 +3,12 @@ run-name: Linux upload probe ${{ inputs.step }} ${{ inputs.build }}
 
 # A221 b (E30-156). Fuchs on 24.12.2026 to "Soll ich an einem Probe-Build testen, ob das Hochladen ohne Mac klappt?": "Ja, testen".
 # One probe: the archive a Mac built without a signature (mac-proof.yml, mode archive) is signed on Linux and uploaded through
-# App Store Connect's own interface (linux_upload.py). It answers whether Apple takes such a build. It is no way to ship: by hand
-# only, on main only, always for internal testers only, and only an app that testflight.yml has uploaded already (its tag
+# App Store Connect's own interface (linux_upload.py). It answered whether Apple takes such a build (124.1, 25.12.2026: yes); since
+# A221 c testflight.yml goes the same way by itself (job release-linux), and `check` here still reads what Apple knows. It is no
+# way to ship: by hand only, on main only, always for internal testers only, and only an app that testflight.yml has uploaded already (its tag
 # build-<n>), so every gate has seen this app. It changes no gate, no build number of testflight.yml (a probe is <n>.1) and no tag.
 #
-# The job `probe` is the second one that names the environment testflight-upload (testflight.yml's upload job is the first): the
+# The job `probe` names the environment testflight-upload, as the upload jobs of testflight.yml do: the
 # App Store Connect key makes the certificate and takes the upload, DISTRIBUTION_KEY signs. Neither is in a step that runs a tool
 # from outside before that tool's SHA-256 is checked. A signed app names Fuchs and his team, so it never leaves as an artifact.
 on:

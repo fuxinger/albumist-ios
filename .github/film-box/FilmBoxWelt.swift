@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WebKit
 import AlbumistCore
 import AlbumistMap
 
@@ -63,7 +64,7 @@ enum FilmBoxWelt {
         front?.end()
         print("WELT_RECORDED")
         fflush(nil)
-        // While the Mac wrote the recording it heard nothing for 150 s, and ended the page only after the film was over (run 52369436314).
+        // While the Mac wrote the recording it heard nothing for 150 s, and the next film was over before (run 52369436314).
         await part("the recording is written") {
             try await until("the recording is written", 240) { FileManager.default.fileExists(atPath: folder.appendingPathComponent("geschrieben").path) }
         }
@@ -152,9 +153,8 @@ enum FilmBoxWelt {
     private static func endedPage(_ island: URL) async throws {
         let player = try await film(OwnWorldFiles(all: island), look: .own), own = try XCTUnwrap(player.own)
         try await until("the second film's ground shows", longest) { own.state == .shows && player.playback.time > 2 }
-        print("WELT_KILL")
-        // A busy Mac took 13 s to end it (run 52346474450); the film's own time counts from then on.
-        try await until("the page's process ends", 120) { own.measurement.problem != nil }
+        try end(own)
+        try await until("the page's process ends", 20) { own.measurement.problem != nil }
         try await until("Apple's map comes back", 12) { own.state == nil && !player.map.isOwn && !player.map.view.isHidden }
         let before = player.playback.time
         XCTAssertEqual(own.measurement.problem, .ended)
@@ -162,6 +162,18 @@ enum FilmBoxWelt {
         XCTAssertEqual(player.playback.time > before + 1, true, "the film stands still without its page")
         XCTAssertEqual(player.map.hold?.ground == nil, true, "the markers still lie on the page's ground")
         try await close(player)
+    }
+
+    /// iOS ends a page's process where memory is short; here the probe does it by the process's number. Asked for it, the Mac took 2 to 176 s
+    /// (runs 52320656916 to 52378722544): `pkill -f` first reads how every single process there was started.
+    private static func end(_ own: OwnWorld) throws {
+        let web = try XCTUnwrap(own.view.subviews.compactMap { $0 as? WKWebView }.first), number = "_webProcessIdentifier"
+        guard web.responds(to: NSSelectorFromString(number)), let process = web.value(forKey: number) as? Int32, process > 0 else {
+            throw XCTSkip("the page's process has no number")
+        }
+        let isAllowed = kill(process, SIGKILL) == 0
+        note("ends the page's process: \(isAllowed ? "done" : "refused, the Mac is asked")")
+        if !isAllowed { print("WELT_KILL \(process)") }
     }
 
     /// No page at all: the film plays over Apple's map, as without the own world.

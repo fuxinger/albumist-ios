@@ -1,4 +1,5 @@
 import Foundation
+import AlbumistCore
 import AlbumistMap
 
 /// The map's part of the diagnostic report (concept 2.0 §9: "Der Diagnosebericht schreibt mit"):

@@ -739,7 +739,9 @@ class ConstantsTests(unittest.TestCase):
         self.assertLess(mac_queue.RESERVE, flaky_history.RESERVE)
         macs = sorted(os.path.basename(path) for path in glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml"))
                       if re.search(r"runs-on: *(xcode|macos)", self.read(os.path.basename(path))))
-        self.assertEqual(sorted(mac_queue.MAC_WORKFLOWS), macs)
+        # linux-upload.yml has a Mac for one step by hand, a few minutes, while no build is under way (E30-176): the queue does not
+        # count it. mac_queue.py belongs to every UI group's fingerprint, and that step is not worth all groups anew.
+        self.assertEqual(sorted((*mac_queue.MAC_WORKFLOWS, "linux-upload.yml")), macs)
         ui, testflight, stress = self.read("ui.yml"), self.read("testflight.yml"), self.read("ui-stress.yml")
         self.assertIn(f"name: {mac_queue.PLAN_JOBS[0]}\n", ui)
         self.assertIn(f"name: {mac_queue.PLAN_JOBS[1]}\n", testflight)

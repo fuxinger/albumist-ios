@@ -11,13 +11,17 @@ run-name: Linux upload probe ${{ inputs.step }} ${{ inputs.build }}
 # The job `probe` names the environment testflight-upload, as the upload jobs of testflight.yml do: the
 # App Store Connect key makes the certificate and takes the upload, DISTRIBUTION_KEY signs. Neither is in a step that runs a tool
 # from outside before that tool's SHA-256 is checked. A signed app names Fuchs and his team, so it never leaves as an artifact.
+#
+# The step `capability` (E30-176, finding Z670; Fuchs on 28.12.2026 to "Darf Albumist den KI-Chip auch im Hintergrund nutzen?": "Ja,
+# einbauen") switches that one right on for Albumist's identifier at Apple, on a Mac, because only Xcode can (app_right.py), and then
+# renews our one profile, which Apple makes invalid with it. `profile` does the second half alone. Neither makes a certificate.
 on:
   workflow_dispatch:
     inputs:
       step:
-        description: "check only reads; certificate makes certificate and profile once; sign tries the signature; upload signs and uploads"
+        description: "check only reads; certificate: once; capability: the right of E30-176, then our profile; profile; sign tries; upload"
         type: choice
-        options: [check, certificate, sign, upload]
+        options: [check, certificate, capability, profile, sign, upload]
         default: check
       build:
         description: "sign, upload: the probe's number, <newest build>.<n>, e.g. 120.1"
@@ -72,11 +76,70 @@ jobs:
           BUILD: ${{ inputs.build }}
           ARCHIVE_RUN: ${{ inputs.archive_run }}
         run: python3 .github/scripts/linux_upload.py source --build "$BUILD" --archive-run "$ARCHIVE_RUN"
+      - name: No build under way
+        # Between the two halves our profile is invalid: a build signed then would have to ask for a Mac.
+        if: ${{ inputs.step == 'capability' || inputs.step == 'profile' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/linux_upload.py quiet
+
+  capability:
+    name: The right at Apple (Mac)
+    needs: setup
+    if: github.ref == 'refs/heads/main' && inputs.step == 'capability'
+    environment: testflight-upload
+    runs-on: xcode-27
+    # A small app: archive and export take a few minutes, each stops after ten.
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      # Whether a build is under way.
+      actions: read
+    env:
+      SMALL: ${{ github.workspace }}/small
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github
+          persist-credentials: false
+      - name: Select pinned Xcode
+        run: python3 .github/scripts/toolchain.py xcode
+      - name: Install XcodeGen
+        run: python3 .github/scripts/toolchain.py xcodegen
+      - name: A small app that asks for the right
+        # No key is on disk yet.
+        env:
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: python3 .github/scripts/app_right.py archive "$SMALL"
+      - name: Still no build under way
+        # The wait for a Mac may have been long, and a job started again skips the first question.
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/linux_upload.py quiet
+      - name: Key
+        env:
+          KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          umask 077
+          mkdir "$RUNNER_TEMP/keys"
+          printf '%s\n' "$KEY_P8" > "$RUNNER_TEMP/keys/AuthKey.p8"
+      - name: Switched on by Xcode's export
+        env:
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: KEY_PATH="$RUNNER_TEMP/keys/AuthKey.p8" python3 .github/scripts/app_right.py export "$SMALL"
+      - name: Remove key and app
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys" "$SMALL"
 
   probe:
     name: Sign and upload on Linux (probe)
-    needs: setup
-    if: github.ref == 'refs/heads/main'
+    needs: [setup, capability]
+    # After the Mac's half only when that was green; without it as before.
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main' && needs.setup.result == 'success'
+      && needs.capability.result == (inputs.step == 'capability' && 'success' || 'skipped') }}
     environment: testflight-upload
     runs-on: ubuntu-24.04
     # Signing and sending take minutes; Apple may take 30 for the upload and 30 for the build.
@@ -92,7 +155,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: .github
+          # App/Signing: the rights the app asks for (linux_upload.py, own_rights).
+          sparse-checkout: |
+            .github
+            App/Signing
           persist-credentials: false
       - name: The unsigned app
         if: ${{ inputs.step == 'sign' || inputs.step == 'upload' }}
@@ -139,7 +205,8 @@ jobs:
           export RCODESIGN="$RUNNER_TEMP/rcodesign/rcodesign"
           upload() { python3 .github/scripts/linux_upload.py "$@"; }
           case "$STEP" in
-            check | certificate) upload "$STEP" ;;
+            check | certificate | profile) upload "$STEP" ;;
+            capability) upload profile ;;
             sign) upload sign "$RUNNER_TEMP/tree" "$RUNNER_TEMP/Albumist.ipa" --build "$BUILD" --commit "$COMMIT" ;;
             upload)
               upload sign "$RUNNER_TEMP/tree" "$RUNNER_TEMP/Albumist.ipa" --build "$BUILD" --commit "$COMMIT"

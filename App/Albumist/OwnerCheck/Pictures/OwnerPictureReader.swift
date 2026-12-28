@@ -58,6 +58,7 @@ enum OwnerPictureReader {
             context.fill(CGRect(origin: .zero, size: size))
             context.cgContext.translateBy(x: size.width / 2, y: size.height / 2)
             context.cgContext.rotate(by: paper.pose.degrees * .pi / 180)
+            context.cgContext.scaleBy(x: paper.pose.squeeze, y: 1)
             context.cgContext.translateBy(x: -paper.width / 2, y: -paper.height / 2)
             UIColor.white.setFill()
             context.fill(CGRect(x: 0, y: 0, width: paper.width, height: paper.height))

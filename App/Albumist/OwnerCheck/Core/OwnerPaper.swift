@@ -32,10 +32,12 @@ struct OwnerPaper: Hashable, Sendable {
     /// How it lies before the camera.
     enum Pose: String, CaseIterable, Sendable {
         case flat, slanted, small
+        /// Flat, but narrower than it is: said to bring back what iOS 27 loses (Z692).
+        case squeezed
 
         private var look: (letters: Double, degrees: Double) {
             switch self {
-            case .flat: (60, 0)
+            case .flat, .squeezed: (60, 0)
             case .slanted: (44, 12)
             case .small: (22, 4)
             }
@@ -44,6 +46,10 @@ struct OwnerPaper: Hashable, Sendable {
         /// The size of its letters, pixels, and how far it is turned.
         var letters: Double { look.letters }
         var degrees: Double { look.degrees }
+        /// How wide it is drawn.
+        var squeeze: Double { self == .squeezed ? 0.8 : 1 }
+        /// So a paper usually lies there: the app has to know it.
+        var isUsual: Bool { self == .flat || self == .slanted }
     }
 
     var kind: Kind
@@ -85,7 +91,7 @@ struct OwnerPaper: Hashable, Sendable {
         }
     }
 
-    /// A paper that lies there well is known: else an ID or a password can be shown. Small letters are only worth a look, as is what was lost.
+    /// A paper that lies there as usual is known: else an ID or a password can be shown. The other poses are only worth a look, as is what was lost.
     static let unknown = "W1 a made-up paper is not known", lost = "W2 words of a made-up paper are lost"
 
     /// Reads all of them, one after the other; nil: stopped before the end, which says nothing.
@@ -105,7 +111,7 @@ struct OwnerPaper: Hashable, Sendable {
                 unread.append("\(paper.kind.rawValue), \(paper.pose.rawValue): not read")
             }
         }
-        let missed = readings.filter { !$0.isKnown && $0.paper.pose != .small }, isWhole = !isStopped && !readings.isEmpty
+        let missed = readings.filter { !$0.isKnown && $0.paper.pose.isUsual }, isWhole = !isStopped && !readings.isEmpty
         let why = isWhole ? nil : SelfCheckKind.Skip.stopped.rawValue, tried = "\(readings.count) of \(all.count) papers"
         return [
             .init(code: unknown, isFault: true, count: isWhole ? missed.count : nil, why: why, suggestions: [], seconds: nil,

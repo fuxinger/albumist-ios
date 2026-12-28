@@ -19,11 +19,11 @@ struct OwnerPaperTests {
     private static func whole(_ paper: OwnerPaper) -> String { paper.kind.lines.joined(separator: "\n") }
 
     @Test func eachPaperReadWellIsKnown() async throws {
-        #expect(OwnerPaper.all.count == 12)
+        #expect(OwnerPaper.all.count == 16)
         let (unknown, lost) = try await Self.checks { Self.whole($0) }
-        #expect(unknown.count == 0 && unknown.how == nil && unknown.tried == "12 of 12 papers")
+        #expect(unknown.count == 0 && unknown.how == nil && unknown.tried == "16 of 16 papers")
         // How each was read stands there all the same: it is a measurement.
-        #expect(lost.count == 0 && lost.how?.count == 12 && lost.how?.first?.hasPrefix("ID card, flat: 9 of 9 words, known, ") == true)
+        #expect(lost.count == 0 && lost.how?.count == 16 && lost.how?.first?.hasPrefix("ID card, flat: 9 of 9 words, known, ") == true)
         // Turned as it is, each lies in its picture.
         for paper in OwnerPaper.all {
             let turn = paper.pose.degrees * .pi / 180
@@ -57,12 +57,12 @@ struct OwnerPaperTests {
 
     @Test func whatWasNotReadIsNeverCalledSound() async throws {
         let (all, _) = try await Self.checks { _ in throw NoAnswer() }
-        #expect(all.count == nil && all.why != nil && all.tried == "0 of 12 papers")
+        #expect(all.count == nil && all.why != nil && all.tried == "0 of 16 papers")
         let (one, lost) = try await Self.checks { paper in
             if paper == OwnerPaper.all[0] { throw NoAnswer() }
             return Self.whole(paper)
         }
-        #expect(one.count == 0 && one.tried == "11 of 12 papers" && lost.count == 1 && lost.how?.last == "ID card, flat: not read")
+        #expect(one.count == 0 && one.tried == "15 of 16 papers" && lost.count == 1 && lost.how?.last == "ID card, flat: not read")
         let stopped = await OwnerPaper.checks(reading: { Self.whole($0) }, stoppingWhen: { true })
         #expect(stopped.map(\.count) == [nil, nil])
         let cancelled = try await Self.checks { paper in

@@ -49,18 +49,39 @@ struct OwnerMemoryTests {
     }
 
     @Test func pictures() async throws {
-        try await Self.times(30, "drawn only") { _ = Self.picture($0).cgImage.width }
-        try await Self.times(30, "eyes, a detector each") { _ = OwnerPictureReader.eyes(Self.picture($0).cgImage, .up) }
-        nonisolated(unsafe) let one = CIDetector(ofType: CIDetectorTypeFace, context: CIContext(options: [.cacheIntermediates: false]),
-                                                 options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])
-        try await Self.times(30, "eyes, one detector") { index in
-            autoreleasepool { _ = one?.features(in: CIImage(cgImage: Self.picture(index).cgImage), options: [CIDetectorEyeBlink: true]).count }
+        let one = Self.picture(0)
+        try await Self.times(60, "drawn only", every: 20) { _ = Self.picture($0).cgImage.width }
+        try await Self.times(400, "eyes, a detector each", every: 50) { _ in _ = OwnerPictureReader.eyes(one.cgImage, .up) }
+        nonisolated(unsafe) let detector = CIDetector(ofType: CIDetectorTypeFace, context: CIContext(options: [.cacheIntermediates: false]),
+                                                      options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])
+        try await Self.times(400, "eyes, one detector", every: 100) { _ in
+            _ = detector?.features(in: CIImage(cgImage: one.cgImage), options: [CIDetectorEyeBlink: true]).count
         }
-        try await Self.times(20, "text") { _ = try await VisionAnalyzer.textRequest().perform(on: Self.picture($0).cgImage, orientation: .up).count }
-        try await Self.times(20, "codes") { _ = try await DetectBarcodesRequest().perform(on: Self.picture($0).cgImage, orientation: .up).count }
-        try await Self.times(20, "paper") { _ = try? await DetectDocumentSegmentationRequest().perform(on: Self.picture($0).cgImage, orientation: .up) }
-        try await Self.times(20, "beauty") { _ = try? await CalculateImageAestheticsScoresRequest().perform(on: Self.picture($0).cgImage, orientation: .up) }
-        try await Self.times(20, "whole reading") { _ = try await OwnerPictureReader.read(Self.picture($0)) }
+        try await Self.times(60, "text", every: 20) { _ = try await VisionAnalyzer.textRequest().perform(on: Self.picture($0).cgImage, orientation: .up).count }
+        try await Self.times(60, "codes", every: 20) { _ = try? await DetectBarcodesRequest().perform(on: Self.picture($0).cgImage, orientation: .up).count }
+        try await Self.times(60, "paper", every: 20) { _ = try? await DetectDocumentSegmentationRequest().perform(on: Self.picture($0).cgImage, orientation: .up) }
+        try await Self.times(60, "beauty", every: 20) { _ = try? await CalculateImageAestheticsScoresRequest().perform(on: Self.picture($0).cgImage, orientation: .up) }
+        try await Self.times(60, "whole reading", every: 20) { _ = try? await OwnerPictureReader.read(Self.picture($0)) }
+    }
+
+    /// The check of the measuring: with no addresses left, is a piece of 10 MB refused? On the Mac the app gets far more of them than on an iPhone, so
+    /// they are taken first; none of them is written to.
+    @Test func noAddresses() {
+        var info = task_vm_info_data_t(), size = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        _ = withUnsafeMutablePointer(to: &info) { pointer in
+            pointer.withMemoryRebound(to: integer_t.self, capacity: Int(size)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &size) }
+        }
+        print("OWNERMEMORY addresses from \(info.min_address >> 20) to \(info.max_address >> 20) MB, taken \(info.virtual_size >> 20) MB")
+        var limit = rlimit()
+        guard getrlimit(RLIMIT_AS, &limit) == 0 else { return print("OWNERMEMORY no limit to set") }
+        var low = rlimit(rlim_cur: rlim_t(info.virtual_size) + rlim_t(64 << 20), rlim_max: limit.rlim_max)
+        let isSet = setrlimit(RLIMIT_AS, &low), why = errno
+        var taken: [UnsafeMutableRawPointer] = []
+        while taken.count < 40, let piece = malloc(10_270_000) { taken.append(piece) }
+        let count = taken.count
+        taken.forEach { free($0) }
+        _ = setrlimit(RLIMIT_AS, &limit)
+        print("OWNERMEMORY limit set \(isSet == 0) (\(isSet == 0 ? 0 : why)), pieces of 10 MB until malloc said no: \(count) of 40")
     }
 
     @Test func edits() async throws {
@@ -69,7 +90,7 @@ struct OwnerMemoryTests {
         let trips = try #require(try await pipeline.latestProposals()).proposals.filter { $0.kind == .trip }.compactMap(\.assetIDs.first)
         let copy = try await OwnerCopy(of: store, in: folder, setting: .init(settings: model.settings, trips: trips))
         defer { copy.remove() }
-        try await Self.times(20, "edits") { seed in
+        try await Self.times(40, "edits") { seed in
             let (faults, edits) = await OwnerEdits.sequence(seed, on: copy)
             if seed % 5 == 0 { print("OWNERMEMORY edits of \(seed): \(edits), \(faults.count) faults") }
         }

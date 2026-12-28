@@ -301,13 +301,16 @@ public struct TripDetector: Sendable {
         // A trip the user split stays split into all its parts, however small a part is, as
         // long as the whole trip was big enough to be found (audit 2, 2.1): the workshop
         // promised exactly these parts.
-        var keep = segments.map { $0.count >= configuration.minPhotos }
+        // A picture that was loaded again is no second photo (Z711).
+        let copies = SameShot.copies(in: geotagged)
+        let photosTaken = segments.map { copies.isEmpty ? $0.count : $0.count { copies[$0.id] == nil } }
+        var keep = photosTaken.map { $0 >= configuration.minPhotos }
         var groupStart = 0
         for index in segments.indices {
             let endsGroup = index + 1 == segments.count || !splitBefore[index + 1]
             guard endsGroup else { continue }
             let group = groupStart...index
-            if group.count > 1, group.reduce(0, { $0 + segments[$1].count }) >= configuration.minPhotos {
+            if group.count > 1, group.reduce(0, { $0 + photosTaken[$1] }) >= configuration.minPhotos {
                 for member in group { keep[member] = true }
             }
             groupStart = index + 1

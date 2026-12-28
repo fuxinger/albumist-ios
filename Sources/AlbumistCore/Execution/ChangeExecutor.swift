@@ -413,7 +413,7 @@ public actor ChangeExecutor {
                 if inventory[id] == nil {
                     state = .succeeded(createdID: nil, verifiedAt: now)
                 } else {
-                    plan.record?.deletedAlbums[id] = nil
+                    plan.record?.stays(id)
                 }
             }
             plan.steps[index].state = state
@@ -478,6 +478,7 @@ public actor ChangeExecutor {
         switch step.operation {
         case .createFolder(let key, let title, let parentRef), .createAlbum(let key, let title, let parentRef):
             let isFolder: Bool = if case .createFolder = step.operation { true } else { false }
+            if !reconcile, !plan.fills(key, with: available) { return .skipped(reason: StepState.photosGoneReason) }
             guard let parent = resolve(parentRef, plan) else {
                 return .skipped(reason: "parent folder was not created")
             }
@@ -536,8 +537,13 @@ public actor ChangeExecutor {
             // An album an undo brings back: only if the old one is really gone. Its deletion
             // may not have been verified (plugin review N6), and the album list the undo was
             // planned with can lack albums for a moment (W3); asked on its own, Photos knows.
-            if !isFolder, let original = step.operation.restoredAlbum, try await library.collection(original) != nil {
+            if !isFolder, let original = step.operation.restored, try await library.collection(original) != nil {
                 return .skipped(reason: StepState.stillThereReason)
+            }
+            // Its folder likewise: no second one beside it.
+            if isFolder, let original = step.operation.restored, try await library.collection(original) != nil {
+                plan.resolvedKeys[key] = original
+                return .succeeded(createdID: nil, verifiedAt: now)
             }
             // The folder may have been deleted meanwhile (e.g. on another device): never fall
             // back to the top level of the library.
@@ -596,7 +602,9 @@ public actor ChangeExecutor {
             return .succeeded(createdID: id, verifiedAt: now)
 
         case .addAssets(let albumRef, let assets):
-            guard let albumID = resolve(albumRef, plan) else { return .skipped(reason: "target album was not created") }
+            guard let albumID = resolve(albumRef, plan) else {
+                return .skipped(reason: available.isDisjoint(with: assets) ? StepState.photosGoneReason : "target album was not created")
+            }
             guard let album = try await library.collection(albumID) else { return .failed(reason: "album no longer exists") }
             if reconcile, plan.record?.unverified.contains(step.id) == true, let intent = plan.record?.media[step.id] {
                 // After an interruption the library alone cannot tell whether the request went
@@ -781,8 +789,7 @@ public actor ChangeExecutor {
             }
             // What goes is written down first, so the deletion can be taken back later.
             for id in allowed {
-                guard let c = before[id], c.kind != .folder else { continue }
-                plan.record?.deletedAlbums[id] = DeletedAlbumRecord(title: c.title, parentID: c.parentID, members: c.assetIDs.sorted())
+                if let c = before[id] { plan.record?.goes(c) }
             }
             for (i, k) in kept {
                 // An interrupted earlier attempt may already have taken some of them out.
@@ -848,7 +855,7 @@ public actor ChangeExecutor {
                 let ours = now.assetIDs.intersection(plan.deleteGuards?[id] ?? []).sorted()
                 kept[i] = (id, ours)
                 keptByTheChange.insert(id)
-                plan.record?.deletedAlbums[id] = nil
+                plan.record?.stays(id)
                 plan.record?.begin(plan.steps[i].id, ours)
                 guard !ours.isEmpty else { continue }
                 do {
@@ -880,7 +887,7 @@ public actor ChangeExecutor {
                 } else if after[id] == nil {
                     states[i] = .succeeded(createdID: nil, verifiedAt: now)
                 } else {
-                    plan.record?.deletedAlbums[id] = nil
+                    plan.record?.stays(id)
                     if states[i] == nil {
                         states[i] = stay.kept.contains(id) ? .skipped(reason: "folder is not empty")
                             : .failed(reason: !allowed.contains(id) || stay.holdingOther.contains(id) ? "folder is not empty" : notGone)
@@ -894,11 +901,11 @@ public actor ChangeExecutor {
         // outcome the album list could not show (plugin review N6: the album may well be gone,
         // and without the entry an undo could never bring it back). An undo restores such an
         // album only once Photos, asked for that album on its own, says it is gone (see
-        // `perform`, `restoredAlbum`). Every other album still there loses the entry.
+        // `perform`, `restored`). Every other album still there loses the entry.
         for (i, id) in targets {
             if case .succeeded = plan.steps[i].state { continue }
             if case .failed(let reason) = plan.steps[i].state, reason == StepState.deletionUnverifiedReason { continue }
-            plan.record?.deletedAlbums[id] = nil
+            plan.record?.stays(id)
         }
         try await store.save(plan)
         for i in indices { onEvent(.stepFinished(index: i, state: plan.steps[i].state)) }
@@ -968,10 +975,32 @@ public actor ChangeExecutor {
     }
 }
 
+extension ChangePlan {
+    /// Whether something comes into the album or folder this plan makes for `key`: not once none of the photos for it is `available`.
+    /// One the plan has nothing for is made all the same.
+    func fills(_ key: String, with available: Set<AssetID>) -> Bool {
+        var isPlannedEmpty = true
+        for step in steps {
+            switch step.operation {
+            case .addAssets(.planned(key), let assets):
+                if !available.isDisjoint(with: assets) { return true }
+            case .createAlbum(let inner, _, .planned(key)), .createFolder(let inner, _, .planned(key)):
+                if fills(inner, with: available) { return true }
+            case .moveCollection(_, _, .planned(key)):
+                return true
+            default:
+                continue
+            }
+            isPlannedEmpty = false
+        }
+        return isPlannedEmpty
+    }
+}
+
 extension PlannedOperation {
-    /// The album an undo's "restore-…" step brings back (see `UndoPlanner`, step 4).
-    var restoredAlbum: CollectionID? {
-        guard case .createAlbum(let key, _, _) = self, key.hasPrefix(Self.restorePrefix) else { return nil }
+    /// The album or folder an undo's "restore-…" step brings back (see `UndoPlanner`, step 4).
+    var restored: CollectionID? {
+        guard let key = plannedKey, key.hasPrefix(Self.restorePrefix) else { return nil }
         return CollectionID(String(key.dropFirst(Self.restorePrefix.count)))
     }
 
@@ -1331,7 +1360,7 @@ public struct UndoPlanner: Sendable {
             for earlier in earlierUndos where earlier.reverts == executed.id {
                 for step in earlier.steps {
                     switch step.operation {
-                    case .createAlbum(let key, _, _) where key.hasPrefix(PlannedOperation.restorePrefix):
+                    case .createAlbum(let key, _, _) where step.operation.restored != nil, .createFolder(let key, _, _) where step.operation.restored != nil:
                         // Photos returned an id: the album was made (or found after an
                         // interruption), whatever its check said afterwards.
                         if let made = earlier.resolvedKeys[key], restoredBefore[key] == nil { restoredBefore[key] = made }
@@ -1362,6 +1391,25 @@ public struct UndoPlanner: Sendable {
                 let back = removed.filter { !album.assetIDs.contains($0) && !(putBackBefore[albumID]?.contains($0) ?? false) }
                 if !back.isEmpty { append(.addAssets(album: .existing(albumID), assets: back), source: step.sourceID) }
             }
+            /// The folder an album goes back into. One this plan deleted with it comes back too (Z644), unless one of its name is there.
+            var foldersBack: [CollectionID: FolderRef] = [:]
+            func folderBack(_ id: CollectionID?, source: AlbumistID?) -> FolderRef {
+                guard let id else { return .topLevel }
+                if current[id] != nil { return .existing(id) }
+                if let back = foldersBack[id] { return back }
+                guard let gone = record?.deletedFolders[id] else { return .topLevel }
+                let key = PlannedOperation.restorePrefix + id.rawValue, back: FolderRef
+                if let restored = restoredBefore[key], current[restored] != nil {
+                    back = .existing(restored)
+                } else {
+                    let parent = folderBack(gone.parentID, source: source)
+                    let same = current.folders.first { $0.title == gone.title && ($0.parentID.map { .existing($0) } ?? .topLevel) == parent }?.id
+                    if same == nil { append(.createFolder(key: key, title: gone.title, parent: parent), source: source) }
+                    back = same.map { .existing($0) } ?? .planned(key)
+                }
+                foldersBack[id] = back
+                return back
+            }
             for step in executed.steps {
                 guard case .deleteCollection(let cid, _) = step.operation, step.state.deletionMayHaveHappened,
                       let gone = record?.deletedAlbums[cid], current[cid] == nil else { continue }
@@ -1375,7 +1423,7 @@ public struct UndoPlanner: Sendable {
                     if !missing.isEmpty { append(.addAssets(album: .existing(restored), assets: missing), source: step.sourceID) }
                     continue
                 }
-                let parent: FolderRef = gone.parentID.flatMap { current[$0] != nil ? FolderRef.existing($0) : nil } ?? .topLevel
+                let parent = folderBack(gone.parentID, source: step.sourceID)
                 append(.createAlbum(key: key, title: gone.title, parent: parent), source: step.sourceID)
                 if !gone.members.isEmpty { append(.addAssets(album: .planned(key), assets: gone.members), source: step.sourceID) }
             }

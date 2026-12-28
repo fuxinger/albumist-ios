@@ -28,6 +28,8 @@ extension AlbumistStore {
         /// The changes this database holds, and the albums it speaks for without one (`AlbumMemory.spokenFor`).
         var changes: Set<AlbumistID> = []
         var albums: Set<CollectionID> = []
+        /// Albums Photos does not show (`MissingAlbum`): also the entry of a change that was taken back meanwhile is still needed for one.
+        public var missing: Set<CollectionID> = []
         public var state = MemoryState()
 
         /// Whether this database knows better than the entry stored at `account`: only then is it its to remove.
@@ -43,6 +45,7 @@ extension AlbumistStore {
         var records: [ManagedAlbumState]
         var undone: Set<AlbumistID>
         var awaiting: Set<AlbumistID>
+        var missing: Set<CollectionID>
         var state: MemoryState
 
         /// - Parameters:
@@ -56,7 +59,7 @@ extension AlbumistStore {
                 awaiting.insert(running.id)
             }
             let memory = AlbumMemory(plans: plans, records: records, undone: undone, awaiting: awaiting)
-            var content = MemoryContent(changes: Set(plans.map(\.id)), albums: memory.spokenFor, state: state)
+            var content = MemoryContent(changes: Set(plans.map(\.id)), albums: memory.spokenFor, missing: missing, state: state)
             for plan in plans {
                 let part = memory.part(of: plan, only: only)
                 content.entries += part.entries
@@ -70,7 +73,7 @@ extension AlbumistStore {
     public func memorySource() throws -> MemorySource {
         MemorySource(plans: try db.query("SELECT payload FROM plans ORDER BY created_at").compactMap { try loadPlan($0["payload"]) },
                      records: try managedAlbums(), undone: try undoneTargets(), awaiting: Set(try plansAwaitingFinalization().map(\.id)),
-                     state: try memoryState())
+                     missing: try missingAlbums(), state: try memoryState())
     }
 
     public func memoryContent() throws -> MemoryContent { try memorySource().content() }

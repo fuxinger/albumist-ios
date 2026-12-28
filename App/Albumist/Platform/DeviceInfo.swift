@@ -41,6 +41,8 @@ enum StepProblemText {
             String(localized: "Du hast den Rest so gelassen.")
         case StepState.unclearReason:
             String(localized: "Nach der Unterbrechung war nicht sicher, ob Fotos schon einsortiert waren. Albumist fügt sie nicht von selbst hinzu.")
+        case StepState.photosGoneReason:
+            String(localized: "Die Fotos dafür sind nicht mehr in deiner Mediathek. Ein leeres Album legt Albumist nicht an.")
         case StepState.deletedByUserReason:
             String(localized: "Ein Album hattest du inzwischen gelöscht. Albumist legt es nicht wieder an.")
         case StepState.deletionDeclinedReason:

@@ -107,7 +107,7 @@ DEINE WELT
 Eine Karte mit allen Orten, an denen du fotografiert hast: Länder, Reisen und Orte als Stecknadeln, jede zum Antippen. „Reise abspielen“ macht aus einer Reise einen ruhigen Film: Er fliegt auf der Karte von Ort zu Ort und zeigt deine Fotos. Dazu dein Reisepass zum Blättern: ein Stempel für jedes Land, in dem du auf Reisen fotografiert hast, auch als Bild zum Teilen.
 
 AUS SUCHTREFFERN WERDEN ALBEN
-Gib „Hunde Italien 2023“ ein, und Albumist zeigt dir die passenden Fotos. Auf iPhone-Modellen mit Apple Intelligence versteht die Suche auch Beschreibungen in eigenen Worten wie „Grillen bei Oma letzten Sommer“. Aus den Treffern legst du auf Wunsch gleich ein Album an.
+Gib „Hunde Italien 2023“ ein, und Albumist zeigt dir die passenden Fotos. Auf iPhone-Modellen mit Apple Intelligence versteht die Suche auch Beschreibungen in eigenen Worten wie „Strand in Italien letzten Sommer“. Aus den Treffern legst du auf Wunsch gleich ein Album an.
 
 EIN ORDNER FÜR JEDES LAND
 In Fotos liegen deine Reisen im Ordner ihres Landes. Städte, in denen du mehrmals warst, bekommen ein eigenes Album, auf Wunsch auch ganze Länder. Dazu schlägt Albumist Orte vor, an denen du oft bist. Die Namen vergibst du selbst.
@@ -210,7 +210,7 @@ Prüfvermerke (vor dem Einreichen abhaken):
 - [ ] Familienfreigabe ist heute **aus** (`App/StoreKit/Albumist.storekit`: `"familyShareable":
       false`). Wird sie eingeschaltet (in App Store Connect danach nicht mehr ausschaltbar), unter
       EINMAL ZAHLEN ergänzen: „Mit der Familienfreigabe für alle in deiner Familie.“
-- [ ] „Hunde Italien 2023“ und „Grillen bei Oma letzten Sommer“ sind die Beispiele der App
+- [ ] „Hunde Italien 2023“ und „Strand in Italien letzten Sommer“ sind die Beispiele der App
       selbst (`SearchView.swift`), „Als Album anlegen“ der Knopf bei den Treffern. Vor dem
       Einreichen mit der Demo-Mediathek ausprobieren, die eigenen Worte auf einem iPhone mit
       Apple Intelligence.

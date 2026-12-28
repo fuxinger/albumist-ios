@@ -306,6 +306,9 @@ extension WorldMapSheet {
             mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
                 openStory(trip, places: Array(trip.geometry.places.indices))
             }
+        case .nothing:
+            // Only screenshots, documents or signs: the grid below shows them, nothing plays (Z721).
+            EmptyView()
         }
     }
 
@@ -322,6 +325,8 @@ extension WorldMapSheet {
             .padding(.vertical, Theme.Spacing.xs)
         case .photoStory:
             whyAStory(trip)
+        case .nothing:
+            EmptyView()
         }
         grid(photos.preview, all: photos.all)
     }
@@ -350,8 +355,11 @@ extension WorldMapSheet {
         let subtitle = trip.geometry.nameSaysWhen(name) ? photoCount
             : WorldMapText.rowDetail(title: name, when: WorldMapText.when(trip.geometry), photos: photoCount)
         header(name, subtitle, closable: true)
-        mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
-            openStory(trip, places: [index])
+        // A place with nothing but papers has no story either (Z721).
+        if !photos.story(ofPlaces: [index]).isEmpty {
+            mainButton("Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.story") {
+                openStory(trip, places: [index])
+            }
         }
     }
 

@@ -93,6 +93,7 @@ struct TownCatchUpTests {
         // The report says how, and since when none is open.
         let line = try await pipeline.townLookups().reportLine
         #expect(line.hasPrefix("town lookups: run 40, quiet \(Self.all - 40), night 0, page 0, none open since "), "\(line)")
+        #expect(line.hasSuffix(", border cells open 0, asked 0"), "\(line)")
         // The next run has nothing left to ask.
         let calls = towns.cells.count
         #expect(try await pipeline.run().placesPendingOnline == 0)

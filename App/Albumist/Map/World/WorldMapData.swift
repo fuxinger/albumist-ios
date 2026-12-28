@@ -58,10 +58,10 @@ final class WorldMapData {
              FilmTrips.analysed(facts, name: PhotoFileName.read))
         }.value
         let made = await model.mapSummary()
-        if let made { WorldMapDiagnostics.store(summary: made.work.summary, buildMilliseconds: made.milliseconds) }
         // Each trip with the photo it has on every other screen (`SuggestionCovers`).
         covers = await model.proposalCovers()
         (factsByTrip, filmTrips) = await grouped
+        if let made { WorldMapDiagnostics.store(summary: made.work.summary, factsByTrip: factsByTrip, buildMilliseconds: made.milliseconds) }
         count = made?.count
         summary = made?.work.summary.showing(covers)
         drawn = made?.work.drawn
@@ -97,7 +97,7 @@ final class WorldMapData {
 
     func film(_ trip: MapTrip) -> TripFilm {
         if let film = films[trip.id] { return film }
-        let film = TripFilm(geometry: trip.geometry)
+        let film = TripFilm(geometry: trip.geometry, ownFacts: factsByTrip[trip.id] ?? [])
         films[trip.id] = film
         return film
     }

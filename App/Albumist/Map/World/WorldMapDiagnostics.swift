@@ -55,8 +55,8 @@ enum WorldMapDiagnostics {
 
     /// The summary of the user's own trips as the report has it (`MapDiagnostics`: counts and
     /// the build time).
-    static func store(summary: MapSummary, buildMilliseconds: Int) {
-        save(MapDiagnostics.lines(for: summary, buildMilliseconds: buildMilliseconds), summaryKey)
+    static func store(summary: MapSummary, factsByTrip: [AlbumistID: [AssetFacts]], buildMilliseconds: Int) {
+        save(MapDiagnostics.lines(for: summary, factsByTrip: factsByTrip, buildMilliseconds: buildMilliseconds), summaryKey)
     }
 
     private static func load<T: Decodable>(_ type: T.Type, _ key: String) -> T? {

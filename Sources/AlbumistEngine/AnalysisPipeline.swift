@@ -2033,7 +2033,7 @@ public actor AnalysisPipeline {
         guard !requests.isEmpty else {
             if asking.places == nil {
                 try await saveWithoutCountry(.init())
-                try await noteLookups(.init(), by: refining ? .night : asking)
+                try await noteLookups(.init(), by: refining ? .night : asking, borders: 0)
             }
             // Chosen by its region while the photos there had their town already.
             try await nameTheHomes(from: all)
@@ -2107,7 +2107,7 @@ public actor AnalysisPipeline {
            outcome.stoppedBecauseThrottled || outcome.stoppedAtRequestLimit || outcome.stoppedAsking {
             lastForegroundOnlineLookup = now()
         }
-        try await noteLookups(outcome, by: refining ? .night : asking)
+        try await noteLookups(outcome, by: refining ? .night : asking, borders: borders.intersection(outcome.asked).count)
         try await nameTheHomes(from: all)
         if asking.places == nil { try await saveWithoutCountry(outcome) }
         return outcome
@@ -3277,6 +3277,7 @@ public actor AnalysisPipeline {
     /// (`places`), with a `PendingHomeChange` when it changes what the suggestions are made
     /// from, all in one transaction. `resuggest()` applies it; if a run gets there first, or the
     /// app is ended before, that run applies it the same way.
+    /// Trips split or merged before it are shown first (`showTripCorrections`).
     public func setHomeChange(home: HomeSettings? = nil, places: RecurringPlaceAnswers? = nil) async throws {
         var values: [String: any Encodable & Sendable] = [:]
         var changes = false
@@ -3293,6 +3294,7 @@ public actor AnalysisPipeline {
             changes = changes || old.oftenHere != places.oftenHere
         }
         guard !values.isEmpty else { return }
+        if changes { try await showTripCorrections() }
         // From the check for a pending change to the bump after the write, suggestions that
         // finish keep the mark (see makeProposals): the check, the write and the bump act as one.
         if changes { homeChangesBeingStored += 1 }
@@ -3306,6 +3308,16 @@ public actor AnalysisPipeline {
         // das sind Reisen" changes nothing): suggestions made from what was read before stay
         // pending (see makeProposals).
         if changes { homeGeneration += 1 }
+    }
+
+    /// A trip split or merged since the last suggestions (its run was paused before it made new ones) is split or merged in them first,
+    /// with the home as it was: the change of home holds what the user chose as the suggestions before it show it, and the trip they
+    /// had split came back whole, with its other half in two trips (BEFUNDE Z564). Not beside a run, which makes them itself.
+    private func showTripCorrections() async throws {
+        guard !runInProgress, try await pendingHomeChange() == nil,
+              let made = try await store.value(TripCorrections.self, forKey: Key.suggestedCorrections),
+              made != (try await tripCorrections()) else { return }
+        _ = try await resuggest(always: true)
     }
 
     /// The change in "Dein Zuhause" that no suggestions were made for yet.

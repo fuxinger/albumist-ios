@@ -17,14 +17,17 @@ public struct ManagedAlbumState: Hashable, Sendable, Codable {
     public var otherSourceIDs: Set<AlbumistID> = []
     /// The user took the last photo out of it in Photos: it is empty, but not because Albumist never filled it (Z672).
     public var emptiedByUser: Bool?
+    /// Photos Albumist added that the user deleted from the library, not out of the album: Albumist's again once they are back in it
+    /// ("Zuletzt gelöscht", BEFUNDE Z644).
+    public var deletedPhotos: Set<AssetID>?
 
-    var wasNeverFilled: Bool { lastKnownMembers.isEmpty && addedByAlbumist.isEmpty && emptiedByUser != true }
+    var wasNeverFilled: Bool { lastKnownMembers.isEmpty && addedByAlbumist.isEmpty && emptiedByUser != true && deletedPhotos == nil }
 
     /// Every suggestion this album stands for.
     public var allSourceIDs: Set<AlbumistID> { otherSourceIDs.union([sourceID]) }
 
     enum CodingKeys: String, CodingKey {
-        case albumID, sourceID, lastKnownTitle, lastKnownParentID, lastKnownMembers, otherSourceIDs, emptiedByUser
+        case albumID, sourceID, lastKnownTitle, lastKnownParentID, lastKnownMembers, otherSourceIDs, emptiedByUser, deletedPhotos
         // Stored keys (database and safety backup) keep the old working name: records on devices
         // carry them.
         case addedByAlbumist = "addedBySortly"
@@ -63,6 +66,7 @@ extension ManagedAlbumState {
         createdByAlbumist = try c.decode(Bool.self, forKey: .createdByAlbumist)
         otherSourceIDs = try c.decodeIfPresent(Set<AlbumistID>.self, forKey: .otherSourceIDs) ?? []
         emptiedByUser = try c.decodeIfPresent(Bool.self, forKey: .emptiedByUser)
+        deletedPhotos = try c.decodeIfPresent(Set<AssetID>.self, forKey: .deletedPhotos)
     }
 }
 
@@ -72,6 +76,10 @@ public enum ExternalAlbumChange: Hashable, Sendable, Codable {
     case moved(albumID: CollectionID, from: CollectionID?, to: CollectionID?)
     case assetsAddedByUser(albumID: CollectionID, assets: Set<AssetID>)
     case assetsRemovedByUser(albumID: CollectionID, assets: Set<AssetID>)
+    /// They are not in the library any more: deleted there, not taken out of the album.
+    case assetsDeletedByUser(albumID: CollectionID, assets: Set<AssetID>)
+    /// Photos of `ManagedAlbumState.deletedPhotos` are in the library again, in the album or not.
+    case assetsBroughtBack(albumID: CollectionID, assets: Set<AssetID>)
     case deleted(albumID: CollectionID, sourceID: AlbumistID)
 }
 
@@ -85,6 +93,8 @@ public struct ManagedAlbumTracker: Sendable {
         public var updatedStates: [ManagedAlbumState]
         /// Overrides derived from the user's manual actions.
         public var newOverrides: [UserOverride]
+        /// The deleted albums as they were, should they only be missing for a while (Z678).
+        public var missing: [MissingAlbum] = []
 
         /// The deleted albums of trips with the photos the user did not want: what the album held, and what they took out of it before.
         /// Only for `trips`: a trip can grow into another one, and an album of thousands of photos of a theme need not be noted.
@@ -107,11 +117,15 @@ public struct ManagedAlbumTracker: Sendable {
     ///   undo never turns into "deleted by the user" decisions the user did not make.
     /// - Parameter unseen: photos Photos does not show at all right now, although they may still be there (`ManagedAlbumCheck`): the
     ///   user did not take those out of an album, so it keeps them until that is certain (BEFUNDE Z632).
+    /// - Parameter gone: photos that certainly are in the library no more: the user deleted them, and says nothing about the album with it.
+    /// - Parameter broughtBack: `deletedPhotos` that are in the library again (BEFUNDE Z644).
     public func reconcile(_ states: [ManagedAlbumState], with inventory: CollectionInventory, changing: Set<CollectionID> = [],
-                          unseen: Set<AssetID> = [], now: Date = Date()) -> Reconciliation {
+                          unseen: Set<AssetID> = [], gone: Set<AssetID> = [], broughtBack: Set<AssetID> = [],
+                          now: Date = Date()) -> Reconciliation {
         var changes: [ExternalAlbumChange] = []
         var updated: [ManagedAlbumState] = []
         var overrides: [UserOverride] = []
+        var missing: [MissingAlbum] = []
 
         for var state in states {
             if changing.contains(state.albumID) {
@@ -122,11 +136,14 @@ public struct ManagedAlbumTracker: Sendable {
                 // Deleted on purpose by the user: never silently re-create it (for any of the
                 // suggestions it stood for).
                 changes.append(.deleted(albumID: state.albumID, sourceID: state.sourceID))
+                missing.append(MissingAlbum(state: state))
                 // An album that never held a photo, not one the user emptied, says nothing about the suggestion: Photos may have carried
                 // out Albumist's own request to delete it only now (`ChangeExecutor.removingLeftEmpty`, Z643).
                 if state.wasNeverFilled { continue }
                 for source in state.allSourceIDs.sorted(by: { $0.rawValue < $1.rawValue }) {
-                    overrides.append(UserOverride(scope: .source(source), decision: .doNotRecreateAlbum, createdAt: now))
+                    let note = UserOverride(scope: .source(source), decision: .doNotRecreateAlbum, createdAt: now)
+                    overrides.append(note)
+                    missing[missing.count - 1].notes.insert(note.id)
                 }
                 continue
             }
@@ -139,8 +156,19 @@ public struct ManagedAlbumTracker: Sendable {
                 state.lastKnownParentID = album.parentID
             }
             let kept = unseen.isEmpty ? [] : state.lastKnownMembers.intersection(unseen).subtracting(album.assetIDs)
-            let removed = state.lastKnownMembers.subtracting(album.assetIDs).subtracting(kept)
-            let added = album.assetIDs.subtracting(state.lastKnownMembers)
+            let left = state.lastKnownMembers.subtracting(album.assetIDs).subtracting(kept)
+            let deleted = left.intersection(gone), removed = left.subtracting(deleted)
+            let back = (state.deletedPhotos ?? []).intersection(broughtBack.union(album.assetIDs))
+            let added = album.assetIDs.subtracting(state.lastKnownMembers).subtracting(back)
+            if !deleted.isEmpty || !back.isEmpty {
+                let waiting = (state.deletedPhotos ?? []).subtracting(back).union(deleted.intersection(state.addedByAlbumist))
+                state.deletedPhotos = waiting.isEmpty ? nil : waiting
+                state.addedByAlbumist.subtract(deleted)
+                // Back in the library, but not in the album: a photo like any other.
+                state.addedByAlbumist.formUnion(back.intersection(album.assetIDs))
+                if !deleted.isEmpty { changes.append(.assetsDeletedByUser(albumID: album.id, assets: deleted)) }
+                if !back.isEmpty { changes.append(.assetsBroughtBack(albumID: album.id, assets: back)) }
+            }
             if !removed.isEmpty {
                 changes.append(.assetsRemovedByUser(albumID: album.id, assets: removed))
                 for asset in removed {
@@ -155,7 +183,7 @@ public struct ManagedAlbumTracker: Sendable {
             state.lastKnownMembers = album.assetIDs.union(kept)
             updated.append(state)
         }
-        return Reconciliation(changes: changes, updatedStates: updated, newOverrides: overrides)
+        return Reconciliation(changes: changes, updatedStates: updated, newOverrides: overrides, missing: missing)
     }
 
     /// Albums Albumist asked for whose request got no answer, and which have landed since
@@ -283,13 +311,10 @@ public struct UserOverride: Hashable, Sendable, Codable, Identifiable {
     /// goes with it. A part taken back by itself is no longer among the photos the word for the whole trip names: they want them again.
     /// - Returns: the words that name other photos now, under their `id`, and the ids of those that go.
     public static func takingBackNotNow(_ sources: Set<AlbumistID>?, in overrides: [UserOverride]) -> (changed: [UserOverride], removed: Set<AlbumistID>) {
-        var removed = Set(overrides.filter { word in
+        let removed = withWhatFollowed(from: Set(overrides.filter { word in
             guard word.decision == .rejectProposal, case .source(let id) = word.scope else { return false }
             return sources?.contains(id) ?? true
-        }.map(\.id))
-        while case let more = overrides.filter({ word in !removed.contains(word.id) && word.partOf.map(removed.contains) == true }), !more.isEmpty {
-            removed.formUnion(more.map(\.id))
-        }
+        }.map(\.id)), in: overrides)
         let words = Dictionary(overrides.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var changed: [AlbumistID: UserOverride] = [:]
         for word in overrides where removed.contains(word.id) {
@@ -516,7 +541,11 @@ extension ManagedAlbumTracker {
     /// Plan that takes back what Albumist did to one album: an album Albumist created is deleted
     /// if it only holds media Albumist added, otherwise only Albumist's additions leave the album.
     /// Media the user added by hand always stay. Originals are never touched.
-    public func removalPlan(for state: ManagedAlbumState, current: CollectionInventory, id: AlbumistID = AlbumistID(), now: Date = Date()) -> ChangePlan {
+    /// - Parameter foldersByAlbumist: as for `UndoPlanner.undoPlan`: those the deleted album leaves empty go with it, each one above
+    ///   too (E30-23, BEFUNDE Z644).
+    /// - Parameter madeIn: the folder Albumist made the album in; it goes like that also when the user moved the album out of it.
+    public func removalPlan(for state: ManagedAlbumState, current: CollectionInventory, foldersByAlbumist: Set<CollectionID> = [],
+                            madeIn: CollectionID? = nil, id: AlbumistID = AlbumistID(), now: Date = Date()) -> ChangePlan {
         var steps: [PlanStep] = []
         var notes: [PlanNote] = []
         func append(_ op: PlannedOperation) {
@@ -526,6 +555,16 @@ extension ManagedAlbumTracker {
             let ours = album.assetIDs.intersection(state.addedByAlbumist)
             if state.createdByAlbumist && album.assetIDs.isSubset(of: state.addedByAlbumist) {
                 append(.deleteCollection(album.id, title: album.title))
+                var going: Set<CollectionID> = [album.id]
+                for start in [album.parentID, madeIn] {
+                    var next = start
+                    while let id = next, !going.contains(id), foldersByAlbumist.contains(id), let folder = current[id], folder.kind == .folder,
+                          current.collections.values.allSatisfy({ $0.parentID != id || going.contains($0.id) }) {
+                        append(.deleteCollection(id, title: folder.title))
+                        going.insert(id)
+                        next = folder.parentID
+                    }
+                }
             } else if !ours.isEmpty {
                 append(.removeAssets(album: album.id, assets: ours.sorted()))
                 let manual = album.assetIDs.subtracting(ours).count

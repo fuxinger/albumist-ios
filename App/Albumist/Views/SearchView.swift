@@ -50,7 +50,7 @@ struct SearchView: View {
     /// The field's prompt, wherever the field sits: an example the search understands, a whole
     /// sentence when Apple Intelligence can turn it into terms (`SmartAssistant`).
     static var prompt: Text {
-        SmartAssistant.isAvailable ? Text("z. B. Grillen bei Oma letzten Sommer") : Text("z. B. Hunde Italien 2023")
+        SmartAssistant.isAvailable ? Text("z. B. Strand in Italien letzten Sommer") : Text("z. B. Hunde Italien 2023")
     }
 
     var body: some View {

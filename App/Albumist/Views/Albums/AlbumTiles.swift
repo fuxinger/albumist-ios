@@ -141,7 +141,7 @@ struct AlbumTile: View {
 
 /// "Rückgängig machen" for one of Albumist's albums in a menu (the long press on its tile, "…" in
 /// the album), with the line that says what it does (draft E4, right): an album Albumist created
-/// that holds nothing else goes; from any other album only Albumist's photos come out. Worked
+/// that holds nothing else goes, with the folders of Albumist's that are empty then; from any other album only Albumist's photos come out. Worked
 /// out when the menu shows it, from the album as the list holds it (`AlbumTabSections.undoEffect`);
 /// no removal is built for it. The tap runs it, without another question (`albumUndo`, E30-118).
 struct AlbumUndoMenuItem: View {
@@ -157,7 +157,8 @@ struct AlbumUndoMenuItem: View {
             Label("Rückgängig machen", systemImage: "arrow.uturn.backward")
             // A second Text in the label is the item's second line, as in the suggestion's menu.
             if deletes {
-                Text("Entfernt nur dieses Album. Deine Fotos bleiben.")
+                album?.parentID == nil ? Text("Entfernt nur dieses Album. Deine Fotos bleiben.")
+                    : Text("Entfernt nur dieses Album und leere Ordner von Albumist. Deine Fotos bleiben.")
             } else {
                 Text("Nimmt nur Albumists Fotos heraus. Das Album bleibt.")
             }

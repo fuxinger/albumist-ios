@@ -39,6 +39,24 @@ struct SearchExampleTests {
         }
     }
 
+    /// The examples in the empty field: each word of them says something to the search, also without Apple Intelligence. A name of a
+    /// person or "bei Oma" says nothing to it unless the user has named one (BEFUNDE Z712).
+    static let prompts: [(german: String, english: String)] = [
+        ("Strand in Italien letzten Sommer", "the beach in Italy last summer"),
+        ("Hunde Italien 2023", "dogs Italy 2023"),
+    ]
+
+    @Test func theFieldPromisesWhatTheSearchCanDo() throws {
+        let view = try AppSource.read("App/Albumist/Views/SearchView.swift"), catalog = try AppSource.read("App/Albumist/Resources/Localizable.xcstrings")
+        for (german, english) in Self.prompts {
+            #expect(view.contains("Text(\"z. B. \(german)\")") && catalog.contains("\"value\" : \"e.g. \(english)\""), "\(german)")
+            let found = [german, english].map { Self.index.search($0, now: SearchLab.now, statuses: Self.lab.statuses) }
+            for result in found { #expect(!result.tokens.contains { $0.kind == .ignored }, "\(result.tokens.map(\.label))") }
+            #expect(Set(found[0].ids) == Set(found[1].ids), "\(german)")
+        }
+        #expect(view.components(separatedBy: "Text(\"z. B. ").count == Self.prompts.count + 1)
+    }
+
     /// The list above is the one the app shows: read from `SearchView.swift` and the string
     /// catalog, so a changed example cannot slip past these tests.
     @Test func listMatchesTheAppAndItsCatalog() throws {

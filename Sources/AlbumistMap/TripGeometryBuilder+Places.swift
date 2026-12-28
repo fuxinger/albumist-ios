@@ -20,7 +20,7 @@ extension TripGeometryBuilder {
     /// The day places, oldest first (by their first photo): per local day, the day's photos in
     /// time order, each joining the nearest group of that day whose running centre is within
     /// `TripGeometry.placeRadiusMeters`, else starting one; the groups with at least
-    /// `TripGeometry.minimumPhotosPerPlace` photos. The running centre is the spherical mean of
+    /// `TripGeometry.minimumPhotosPerPlace` photos, each picture counted once however often it was loaded. The running centre is the spherical mean of
     /// the group's photos so far, so a town walked across from one end to the other stays one
     /// place, and a group across the antimeridian or near a pole is no different.
     /// A day place's point is `GeoMath.dayPoint` of its photos in time order: a real photo
@@ -55,7 +55,7 @@ extension TripGeometryBuilder {
                     centres.append(point)
                 }
             }
-            for group in members where group.count >= TripGeometry.minimumPhotosPerPlace {
+            for group in members where group.count(where: { !photos[$0].isCopy }) >= TripGeometry.minimumPhotosPerPlace {
                 let points = group.map { photos[$0].coordinate }
                 groups.append(DayGroup(day: photos[group[0]].day, members: group, coordinate: GeoMath.dayPoint(points) ?? points[0]))
             }
@@ -209,7 +209,7 @@ extension TripGeometryBuilder {
 
         return TripPlace(coordinate: coordinate, name: name, countryKey: countryKeys.top?.name, photoCount: members.count, days: days,
                          coverCandidates: covers.ids,
-                         altitude: altitudes.isEmpty ? nil : altitude(of: members.map { sources[photos[$0].source].id }, altitudes: altitudes))
+                         altitude: altitudes.isEmpty ? nil : altitude(of: members.compactMap { photos[$0].isCopy ? nil : sources[photos[$0].source].id }, altitudes: altitudes))
     }
 
     /// The place's height (`TripPlace.altitude`): the mean of its highest photos that agree, those

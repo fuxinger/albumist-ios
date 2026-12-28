@@ -42,6 +42,9 @@ public actor InMemoryPhotoLibrary: PhotoLibraryWriting {
         }
     }
 
+    /// The user takes photos out of "Zuletzt gelöscht": they are in the library again (`userEdit` puts them into albums).
+    public func userBringsBack(_ photos: Set<AssetID>) { assets.formUnion(photos) }
+
     private var pendingCrash = false
 
     private func countWrite() throws {

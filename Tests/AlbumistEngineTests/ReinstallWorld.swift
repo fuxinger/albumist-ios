@@ -18,7 +18,7 @@ actor ReinstallWorld {
         }
     }
 
-    struct Row: Sendable {
+    struct Row: Hashable, Sendable {
         let change: AlbumistID
         let albums: [String]
         let photos: Int
@@ -149,7 +149,9 @@ actor ReinstallWorld {
         let album = try await find(path)
         let checked = try await checkAlbums()
         guard let record = checked.managedAlbums.first(where: { $0.albumID == album }) else { return nil }
-        let plan = ManagedAlbumTracker().removalPlan(for: record, current: checked.inventory, now: now)
+        let folders = try await store.folders(around: album)
+        let plan = ManagedAlbumTracker().removalPlan(for: record, current: checked.inventory, foldersByAlbumist: folders.byAlbumist,
+                                                     madeIn: folders.madeIn, now: now)
         return plan.steps.isEmpty ? nil : plan
     }
 
@@ -257,6 +259,12 @@ actor ReinstallWorld {
 
     func userDeletesPhotos(_ photos: [Int]) async throws {
         await library.userDeletesAssets(Set(photos.map(Self.photo)))
+    }
+
+    /// From "Zuletzt gelöscht", also into the album they were in.
+    func userBringsBack(_ photos: [Int], to path: String? = nil) async throws {
+        await library.userBringsBack(Set(photos.map(Self.photo)))
+        if let path { try await userAdds(photos, to: path) }
     }
 
     func photosHides(_ path: String, _ hidden: Bool) async throws {

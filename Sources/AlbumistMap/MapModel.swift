@@ -220,7 +220,7 @@ public struct RouteLeg: Hashable, Sendable, Codable {
 /// place its arc points to. Built from the trip's own photos only (`TripGeometry.build`).
 public struct TripGeometry: Hashable, Sendable, Codable, Identifiable {
     /// A place needs this many photos of one day (concept §5: also the rule for records, so a
-    /// single wrong or received photo makes no place, no record and no country).
+    /// single wrong or received photo makes no place, no record and no country). A picture loaded again is the same one (`SameShot`).
     public static let minimumPhotosPerPlace = 3
     /// Photos of one day this close count as one place; places of different days this close are
     /// one place of the trip.
@@ -269,7 +269,7 @@ public struct TripGeometry: Hashable, Sendable, Codable, Identifiable {
     public var destinationIndex: Int?
     public var destination: GeoCoordinate
     /// Photos on the map per country key (ISO code or "disputed-<id>"): none in flight or maybe in
-    /// flight, at home or without a location.
+    /// flight, at home or without a location; a picture loaded again counts once.
     public var countryPhotos: [String: Int]
     /// The country key with the most photos (ties: the smaller key).
     public var mainCountryKey: String?

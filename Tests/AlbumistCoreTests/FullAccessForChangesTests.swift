@@ -16,7 +16,9 @@ struct FullAccessForChangesTests {
                          // (second look: the review goes by `access` as last seen).
                          "func execute(_ plan: ChangePlan)",
                          // One album's undo, without a review since E30-118.
-                         "func undoAlbum("]
+                         "func undoAlbum(",
+                         // "So lassen" and "Nur Erledigtes behalten" read from the albums what happened (Z644).
+                         "func keepInterruptedPlanAsIs()"]
 
     @Test func everyChangeWithoutAReviewAsksForFullAccessFirst() throws {
         let model = try AppSource.read("App/Albumist/Model/AppModel.swift")

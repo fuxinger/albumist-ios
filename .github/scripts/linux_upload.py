@@ -31,7 +31,13 @@ linux-upload.yml runs it, by hand and on main only. Each command does what the o
   profile                    our one profile anew, for the same certificate, when it does not give the right of E30-176 (Fuchs 28.12.2026:
                              "Ja, einbauen"). A capability switched on at Apple makes the profiles of the identifier invalid, and
                              a profile is never changed, only made again under its name
+  widget [--make]            what the one extension needs at Apple (E30-181; Fuchs 28.12.2026: "Ja, dann Test auf meinem iPhone"): its
+                             identifier and one profile for it. Without --make it only reads and says what is missing. With it, what is
+                             missing is made, one attempt each; anything there that is not as it must be stops, nothing is changed
   upload IPA                 to App Store Connect, waits for Apple's answer, compares the build with the newest one from Xcode
+
+Signed is the app, with the one extension of EXTENSION or without it. Any other program inside stops it: at Apple each would be one more
+identifier. The file is always for internal testers only, so no extension gets to testers this way (the Mac way takes none: app_right.py).
 
 Never here: revoking or deleting a certificate, or any profile but our own one in the step profile. The number of a build is the run
 number of testflight.yml, a whole number. The number of a probe is <newest build>.<n>, so the two never meet, and the next real build
@@ -70,6 +76,13 @@ from testflight_notes import token  # noqa: E402
 API = "https://api.appstoreconnect.apple.com/v1"
 BUNDLE = "app.albumist.ios"
 PROFILE = "Albumist Linux upload (A221)"
+# The one extension there may be (E30-181: the movement test of the window widget, only in Fuchs' builds): where it lies in the app, its
+# identifier with the name Apple shows for it (letters, digits and spaces), and its own profile. App/project.yml, target AlbumistWidget.
+EXTENSION = "PlugIns/AlbumistWidget.appex"
+EXTENSION_POINT = "com.apple.widgetkit-extension"
+WIDGET, WIDGET_NAME = "app.albumist.ios.widget", "Albumist Widget"
+WIDGET_PROFILE = "Albumist Linux upload widget (A213)"
+PROGRAMS = (".app", ".appex", ".xpc", ".framework", ".dylib")  # a folder or a file of this name is a program of its own, also an empty one
 NUMBER = re.compile(r"([1-9]\d*)\.([1-9]\d*)")  # a probe
 WHOLE = re.compile(r"[1-9]\d*")  # a build of testflight.yml
 COMMIT = re.compile(r"[0-9a-f]{40}")
@@ -280,13 +293,15 @@ def say_details(state: dict) -> None:
 
 
 def facts(build: dict) -> dict:
-    """What must be the same in a build from Xcode and in ours. Rights without the names of the program in them."""
+    """What must be the same in a build from Xcode and in ours. Rights without the names of the program in them. Apple lists them by program,
+    and an extension may stand beside the app there: only the app's own count, whichever comes last."""
     main = [b for b in build["bundles"] if b.get("bundleId") == BUNDLE]
     if len(main) != 1:
         return {}
     rights = {}
     for given in (main[0].get("entitlements") or {}).values():
-        rights.update(given)
+        if str(given.get("application-identifier")).endswith(f".{BUNDLE}"):
+            rights.update(given)
     rest = {k: sorted(v) if isinstance(v, list) else v for k, v in main[0].items() if k not in ("bundleId", "entitlements")}
     return {"rights": plain(rights), **rest, "audience": build.get("buildAudienceType")}
 
@@ -366,37 +381,45 @@ def ours(public: bytes, listed: list[dict]) -> dict | None:
     return None
 
 
-def bundle_id() -> str:
-    found = pages("bundleIds", **{"filter[identifier]": BUNDLE, "fields[bundleIds]": "identifier,platform,seedId"})
-    exact = [b for b in found if b["attributes"]["identifier"] == BUNDLE]
+def identifiers(bundle: str) -> list[dict]:
+    """What Apple has under exactly this identifier: one entry, or none. The filter also finds longer ones."""
+    found = pages("bundleIds", **{"filter[identifier]": bundle, "fields[bundleIds]": "identifier,platform,seedId"})
+    exact = [b for b in found if b["attributes"]["identifier"] == bundle]
+    for entry in exact:
+        hide(entry["attributes"].get("seedId"), "team")
+    return exact
+
+
+def apps_identifier() -> dict:
+    exact = identifiers(BUNDLE)
     if len(exact) != 1:
         raise Stop(f"{len(exact)} identifiers {BUNDLE}")
-    hide(exact[0]["attributes"].get("seedId"), "team")
-    return exact[0]["id"]
+    return exact[0]
 
 
-def own_profiles() -> list[dict]:
-    return [p for p in pages("profiles", **{"filter[name]": PROFILE, "include": "certificates"}) if p["attributes"]["name"] == PROFILE]
+def own_profiles(name: str = PROFILE) -> list[dict]:
+    return [p for p in pages("profiles", **{"filter[name]": name, "include": "certificates"}) if p["attributes"]["name"] == name]
 
 
-def own_profile(certificate: str) -> dict | None:
+def own_profile(certificate: str, name: str = PROFILE) -> dict | None:
     """Our profile: by its name, for our certificate alone, active."""
-    found = own_profiles()
+    found = own_profiles(name)
     for profile in found:
         held = [c["id"] for c in profile["relationships"]["certificates"].get("data") or []]
         if (profile["attributes"]["profileState"] == "ACTIVE" and profile["attributes"]["profileType"] == "IOS_APP_STORE"
                 and held == [certificate]):
             return profile
     if found:
-        raise Stop(f"a profile named {PROFILE!r} is there, but not one for this certificate")
+        raise Stop(f"a profile named {name!r} is there, but not one for this certificate")
     return None
 
 
-def make_profile(certificate: str) -> None:
-    call("POST", "profiles", {"data": {"type": "profiles", "attributes": {"name": PROFILE, "profileType": "IOS_APP_STORE"},
+def make_profile(certificate: str, name: str = PROFILE, identifier: str | None = None) -> dict:
+    """Apple's answer: the new profile. `identifier`: Apple's id of what it is for, the app without it."""
+    return call("POST", "profiles", {"data": {"type": "profiles", "attributes": {"name": name, "profileType": "IOS_APP_STORE"},
                                        "relationships": {
-                                           "bundleId": {"data": {"type": "bundleIds", "id": bundle_id()}},
-                                           "certificates": {"data": [{"type": "certificates", "id": certificate}]}}}})
+                                           "bundleId": {"data": {"type": "bundleIds", "id": identifier or apps_identifier()["id"]}},
+                                           "certificates": {"data": [{"type": "certificates", "id": certificate}]}}}})["data"]
 
 
 def contents(profile: bytes) -> dict:
@@ -463,6 +486,60 @@ def make_certificate() -> None:
     summary("- profile: made")
 
 
+def widget_at_apple(make: bool) -> None:
+    """The extension's identifier and its one profile, E30-181. What is there already must be right and stays as it is: nothing here changes
+    or deletes, and no right is switched on, so the extension gets only what every App Store build has. All that can stop it is asked before
+    anything is made. A question without a clear answer counts as not done: the next look says what Apple has."""
+    _, public = own_key()
+    mine = ours(public, certificates())
+    if mine is None:
+        raise Stop("no certificate for this key: a profile would be of no use")
+    team, before = apps_identifier()["attributes"].get("seedId"), apps_profiles()
+    if not team or [state for _, state in before] != ["ACTIVE"]:
+        raise Stop(f"the app's own profile is {', '.join(state for _, state in before) or 'missing'} and its team {'known' if team else 'unknown'}: "
+                   "that comes first (step check), nothing was made")
+    if len(own_profiles(WIDGET_PROFILE)) > 1:
+        raise Stop(f"more than one profile named {WIDGET_PROFILE!r}: nothing was made")
+    there, profile = identifiers(WIDGET), own_profile(mine["id"], WIDGET_PROFILE)
+    if len(there) > 1 or (profile and not there):
+        raise Stop(f"{len(there)} identifiers {WIDGET} and {'a' if profile else 'no'} profile for it: nothing was made")
+    for entry in there:
+        right_identifier(entry, team)
+    if profile:
+        right_profile(profile)
+    summary(f"- identifier {WIDGET}: " + ("there already" if there else f"missing; to be made as {WIDGET_NAME!r}, for iOS, no right switched on"))
+    summary(f"- profile {WIDGET_PROFILE!r}: " + ("there already" if profile else "missing; to be made for this identifier and our one certificate"))
+    if not make:
+        summary("- only looked: nothing was made or changed" + ("" if profile else "; the step widget makes what is missing"))
+        return
+    if not there:
+        there = [call("POST", "bundleIds", {"data": {"type": "bundleIds", "attributes": {
+            "identifier": WIDGET, "name": WIDGET_NAME, "platform": "IOS"}}})["data"]]
+        right_identifier(there[0], team)
+        summary("- identifier: made")
+    if not profile:
+        right_profile(make_profile(mine["id"], WIDGET_PROFILE, there[0]["id"]))
+        summary("- profile: made, and it gives exactly the rights of an App Store build")
+    if apps_profiles() != before:
+        raise Stop("the app's own profile is not as it was before this step: look at it before the next build")
+    summary("- the app's own profile: as before")
+
+
+def apps_profiles() -> list[tuple[str, str]]:
+    return sorted((p["id"], p["attributes"]["profileState"]) for p in own_profiles())
+
+
+def right_identifier(entry: dict, team: str | None) -> None:
+    """Of the app's own team, and for iOS ("UNIVERSAL" is what Apple says of an identifier for every platform)."""
+    attributes = entry["attributes"]
+    if attributes["identifier"] != WIDGET or attributes.get("platform") not in ("IOS", "UNIVERSAL") or attributes.get("seedId") != team:
+        raise Stop(f"the identifier {WIDGET} at Apple is not for iOS and the app's own team: look at it before anything else")
+
+
+def right_profile(profile: dict) -> None:
+    rights_of(contents(base64.b64decode(profile["attributes"]["profileContent"])), WIDGET)
+
+
 def check() -> None:
     app = app_id()
     kinds: dict[str, int] = {}
@@ -471,7 +548,7 @@ def check() -> None:
         read_certificate(entry)
         kinds[entry["attributes"]["certificateType"]] = kinds.get(entry["attributes"]["certificateType"], 0) + 1
     summary("- certificates at Apple: " + (", ".join(f"{n} {kind}" for kind, n in sorted(kinds.items())) or "none"))
-    bundle_id()
+    apps_identifier()
     last = newest(app)
     summary(f"- newest build {last['version']}: {last['processingState']}, " + told(facts(last)))
     try:
@@ -490,6 +567,8 @@ def check() -> None:
             continue
         lost = lacks(profile, SWITCHED_ON)
         summary(f"- our profile: {state}, " + (f"without {lost[0]}" if lost else "with the right of E30-176"))
+    summary(f"- extension: {len(identifiers(WIDGET))} identifiers {WIDGET}, its profile "
+            + (", ".join(p["attributes"]["profileState"] for p in own_profiles(WIDGET_PROFILE)) or "missing"))
     for sent in uploads(app)[:5]:
         state = sent["attributes"]["state"]
         summary(f"- upload of build {sent['attributes']['cfBundleVersion']}: {state['state']}")
@@ -504,15 +583,16 @@ def check() -> None:
 
 # Signing
 
-def rights_of(profile: bytes) -> dict:
-    """The rights our app gets, out of the profile: Xcode's four and the ones the app asks for, nothing it does not use."""
-    allowed, wanted = profile["Entitlements"], own_rights()
+def rights_of(profile: dict, bundle: str = BUNDLE) -> dict:
+    """The rights our app gets, out of the profile: Xcode's four and the ones the app asks for, nothing it does not use. Its extension
+    asks for none of its own."""
+    allowed, wanted = profile["Entitlements"], own_rights() if bundle == BUNDLE else {}
     team = profile["TeamIdentifier"][0]
     hide(team, "team")
     if lost := [key for key, value in wanted.items() if allowed.get(key) != value]:
         raise Stop(f"the profile does not give {lost[0]}, which the app asks for (linux-upload.yml, step capability)")
     rights = {key: allowed[key] for key in (*RIGHTS, *wanted) if key in allowed}
-    expected = {"application-identifier": f"{profile['ApplicationIdentifierPrefix'][0]}.{BUNDLE}",
+    expected = {"application-identifier": f"{profile['ApplicationIdentifierPrefix'][0]}.{bundle}",
                 "com.apple.developer.team-identifier": team, "get-task-allow": False, "beta-reports-active": True, **wanted}
     if rights != expected:
         raise Stop("the profile does not give exactly the rights of an App Store build")
@@ -521,14 +601,52 @@ def rights_of(profile: bytes) -> dict:
 
 def write_info(app: str, number: str, commit: str) -> str:
     """Number, commit and the lock for outside testers into the Info.plist; everything else stays. Returns the version."""
-    path = os.path.join(app, "Info.plist")
-    before = plistlib.loads(ios_signature.read(path))
+    before = info_in(app)
     if before["CFBundleIdentifier"] != BUNDLE or before.get("AlbumistCommit") != "unsigned" or INTERNAL_KEY in before:
         raise Stop("this is not the app of an unsigned archive")
-    after = {**before, "CFBundleVersion": number, "AlbumistCommit": commit, INTERNAL_KEY: True}
-    with open(path, "wb") as f:
-        plistlib.dump(after, f, fmt=plistlib.FMT_BINARY, sort_keys=False)
+    # The extension bears the app's number, or Apple refuses the build. Until here both have the archive's placeholder.
+    inside = extension_of(app)
+    write_plist(app, {**before, "CFBundleVersion": number, "AlbumistCommit": commit, INTERNAL_KEY: True})
+    if inside:
+        write_plist(inside, {**info_in(inside), "CFBundleVersion": number})
     return before["CFBundleShortVersionString"]
+
+
+def info_in(program: str) -> dict:
+    return plistlib.loads(ios_signature.read(os.path.join(program, "Info.plist")))
+
+
+def write_plist(program: str, info: dict) -> None:
+    with open(os.path.join(program, "Info.plist"), "wb") as f:
+        plistlib.dump(info, f, fmt=plistlib.FMT_BINARY, sort_keys=False)
+
+
+def extension_of(app: str) -> str | None:
+    """The folder of the one extension an app may hold, None in an app that is one program. Whatever else is a program of its own stops
+    here, by its content or by its name, also an empty one; so does this extension when it is not the one of App/project.yml."""
+    folder = os.path.join(app, EXTENSION)
+    there = os.path.isdir(folder)
+    try:
+        info = info_in(folder) if there else {}
+        own = [f"{EXTENSION}/{info['CFBundleExecutable']}"] if there else []
+        point = info["NSExtension"]["NSExtensionPointIdentifier"] if there else None
+    except (OSError, ValueError, KeyError, TypeError) as problem:
+        raise Stop(f"{EXTENSION} is no extension: {type(problem).__name__}") from None
+    code = nested_code(app)
+    named = [os.path.relpath(os.path.join(at, name), app) for at, folders, names in os.walk(app) for name in folders + names
+             if name.lower().endswith(PROGRAMS)]
+    if odd := sorted(set(code) - set(own)) + sorted(set(named) - {EXTENSION}):
+        raise Stop(f"{odd[0]} would need a signature of its own; only the app and its one extension {EXTENSION} are signed here")
+    if not there:
+        return None
+    if own != code:
+        raise Stop(f"{EXTENSION} holds no program")
+    apps = info_in(app)
+    for what, found, wanted in (("identifier", info.get("CFBundleIdentifier"), WIDGET), ("kind", point, EXTENSION_POINT),
+                                *((key, info.get(key), apps[key]) for key in ("CFBundleShortVersionString", "CFBundleVersion"))):
+        if found != wanted:
+            raise Stop(f"{EXTENSION}: its {what} is {found}, not {wanted}")
+    return folder
 
 
 def own_build(app: str) -> None:
@@ -543,7 +661,7 @@ def own_build(app: str) -> None:
 
 def nested_code(app: str) -> list[str]:
     """Programs beside the app's own: extensions, frameworks, libraries. Each would need its own signature, some a profile."""
-    executable = plistlib.loads(ios_signature.read(os.path.join(app, "Info.plist")))["CFBundleExecutable"]
+    executable = info_in(app)["CFBundleExecutable"]
     found = []
     for folder, _, names in os.walk(app):
         for name in names:
@@ -554,33 +672,41 @@ def nested_code(app: str) -> list[str]:
     return sorted(found)
 
 
-def sign_app(app: str, key: str, certificate: bytes, profile: bytes, root: str, chain: bytes = b"") -> None:
-    """Profile in, signed, and read again by our own reader against `root`. rcodesign knows Apple's certificates between the two
-    by itself; `chain` (PEM) names others (the tests' own)."""
-    if nested := nested_code(app):
-        raise Stop(f"{nested[0]} would need a signature of its own; only an app that is one program is signed here")
-    rights = rights_of(contents(profile))
-    with open(os.path.join(app, "embedded.mobileprovision"), "wb") as f:
-        f.write(profile)
+def sign_app(app: str, key: str, certificate: bytes, profile: bytes, root: str, chain: bytes = b"", widget: bytes | None = None) -> None:
+    """Profile in, signed, and read again by our own reader against `root`. The extension comes first, with its own profile (`widget`): the
+    app's signature seals it file by file. rcodesign knows Apple's certificates between the two by itself; `chain` (PEM) names others (the
+    tests' own)."""
+    inside = extension_of(app)
+    if inside and not widget:
+        raise Stop(f"{EXTENSION} is in the app and needs a profile of its own (linux-upload.yml, step widget)")
+    programs = ([(inside, widget, rights_of(contents(widget), WIDGET))] if inside else []) + [(app, profile, rights_of(contents(profile), BUNDLE))]
+    teams = {rights["com.apple.developer.team-identifier"] for _, _, rights in programs}
+    if len(teams) != 1:
+        raise Stop("the two profiles are of two teams")
+    for program, its_profile, _ in programs:
+        with open(os.path.join(program, "embedded.mobileprovision"), "wb") as f:
+            f.write(its_profile)
     with tempfile.TemporaryDirectory() as folder:
         # Key and certificate in one PEM file: with the certificate apart rcodesign 0.29 leaves it out of the signature.
         both, wanted = os.path.join(folder, "both.pem"), os.path.join(folder, "rights.plist")
         with open(os.open(both, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "wb") as f:
             f.write(openssl("pkcs8", "-topk8", "-nocrypt", "-in", key) + openssl("x509", "-inform", "DER", data=certificate) + chain)
-        with open(wanted, "wb") as f:
-            plistlib.dump(rights, f)
-        # --shallow, as Xcode's export: a package's resource bundle stays plain data, sealed file by file with the app.
-        done = subprocess.run([os.environ["RCODESIGN"], "sign", "--shallow", "--pem-file", both, "--entitlements-xml-file", wanted,
-                               "--team-name", rights["com.apple.developer.team-identifier"], "--timestamp-url", "none", app],
-                              capture_output=True, text=True, check=False, env={"PATH": os.environ.get("PATH", os.defpath)})
-    if done.returncode:
-        raise Stop("rcodesign: " + (done.stderr.strip().splitlines() or ["no reason given"])[-1])
-    if problems := ios_signature.problems(app, root):
-        raise Stop(f"the signature does not hold: {'; '.join(problems[:5])}")
-    executable = plistlib.loads(ios_signature.read(os.path.join(app, "Info.plist")))["CFBundleExecutable"]
-    signature = ios_signature.Signature(ios_signature.read(os.path.join(app, executable)))
-    if signature.entitlements != rights or signature.team != rights["com.apple.developer.team-identifier"]:
-        raise Stop("the signature gives other rights than the profile")
+        for program, _, rights in programs:
+            with open(wanted, "wb") as f:
+                plistlib.dump(rights, f)
+            # --shallow, as Xcode's export: a package's resource bundle stays plain data, sealed file by file with the app.
+            done = subprocess.run([os.environ["RCODESIGN"], "sign", "--shallow", "--pem-file", both, "--entitlements-xml-file", wanted,
+                                   "--team-name", rights["com.apple.developer.team-identifier"], "--timestamp-url", "none", program],
+                                  capture_output=True, text=True, check=False, env={"PATH": os.environ.get("PATH", os.defpath)})
+            if done.returncode:
+                raise Stop("rcodesign: " + (done.stderr.strip().splitlines() or ["no reason given"])[-1])
+    for program, _, rights in programs:
+        name = "" if program == app else f" of {EXTENSION}"
+        if problems := ios_signature.problems(program, root):
+            raise Stop(f"the signature{name} does not hold: {'; '.join(problems[:5])}")
+        signature = ios_signature.Signature(ios_signature.read(os.path.join(program, info_in(program)["CFBundleExecutable"])))
+        if signature.entitlements != rights or signature.team != rights["com.apple.developer.team-identifier"]:
+            raise Stop(f"the signature{name} gives other rights than the profile")
 
 
 def sign(tree: str, ipa: str, number: str, commit: str) -> None:
@@ -593,18 +719,20 @@ def sign(tree: str, ipa: str, number: str, commit: str) -> None:
     if len(apps) != 1:
         raise Stop(f"{len(apps)} apps in Payload")
     app = os.path.join(tree, "Payload", apps[0])
+    widget = own_profile(mine["id"], WIDGET_PROFILE) if extension_of(app) else None
     last = newest(app_id(), valid=bool(WHOLE.fullmatch(number)))
     begun = time.monotonic()
     version = write_info(app, number, commit)
     own_build(app)
-    sign_app(app, key, read_certificate(mine)[0], base64.b64decode(profile["attributes"]["profileContent"]), APPLE_ROOT)
+    sign_app(app, key, read_certificate(mine)[0], base64.b64decode(profile["attributes"]["profileContent"]), APPLE_ROOT,
+             widget=base64.b64decode(widget["attributes"]["profileContent"]) if widget else None)
     folder = os.path.join(tree, "Symbols")
     symbols = os.path.isdir(folder) and any(name.endswith(".symbols") for name in os.listdir(folder))
     like_xcode(app, symbols, last)
     parts = ["Payload"] + (["Symbols"] if symbols else [])
     ipa = os.path.abspath(ipa)
     subprocess.run(["zip", "-q", "-r", "-X", ipa, *parts], cwd=tree, check=True)
-    summary(f"- signed {version} ({number}) in {time.monotonic() - begun:.0f} s: {os.path.getsize(ipa) / 1e6:.1f} MB, "
+    summary(f"- signed {version} ({number}){' with ' + EXTENSION if widget else ''} in {time.monotonic() - begun:.0f} s: {os.path.getsize(ipa) / 1e6:.1f} MB, "
             f"parts {' and '.join(parts)}, read again without a fault")
 
 
@@ -916,6 +1044,7 @@ def main(argv: list[str] | None = None) -> int:
     first.add_argument("--archive-run", required=True)
     for name in ("quiet", "check", "certificate", "profile"):
         commands.add_parser(name)
+    commands.add_parser("widget").add_argument("--make", action="store_true", help="without it nothing is written")
     one = commands.add_parser("sign")
     one.add_argument("tree")
     one.add_argument("ipa")
@@ -970,6 +1099,8 @@ def main(argv: list[str] | None = None) -> int:
             make_certificate()
         elif args.command == "profile":
             renew_profile()
+        elif args.command == "widget":
+            widget_at_apple(args.make)
         elif args.command == "sign":
             sign(args.tree, args.ipa, args.build, args.commit)
         elif args.command == "send":

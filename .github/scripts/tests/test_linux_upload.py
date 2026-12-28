@@ -330,7 +330,7 @@ class SigningTests(Folder):
     def test_a_signature_with_other_rights_than_the_profile_stops(self):
         linux.write_info(self.app, "120.1", COMMIT)
         other = {"application-identifier": f"{TEAM}.{linux.BUNDLE}"}
-        with mock.patch.object(linux, "rights_of", lambda profile: {**other, "com.apple.developer.team-identifier": TEAM}):
+        with mock.patch.object(linux, "rights_of", lambda profile, bundle: {**other, "com.apple.developer.team-identifier": TEAM}):
             self.assertIn("the signature gives other rights than the profile", str(self.sign()[0]))
 
     def test_a_tool_that_fails_stops_and_leaves_no_key(self):
@@ -633,6 +633,16 @@ class AppleTests(AppleCase):
                       "- upload of build 120: COMPLETE\n", out)
         self.assertIn("build 117", out)
         self.assertNotIn("build 116", out)
+
+    def test_only_the_apps_own_rights_are_compared(self):
+        """Apple lists the rights by program. With an extension beside the app in the same entry the last one won, and the build after the
+        first one with the widget would have found "other rights" (second check of A213, M1)."""
+        theirs = {"application-identifier": f"{TEAM}.{linux.BUNDLE}.widget", "beta-reports-active": "true", "aps-environment": "production"}
+        own = self.apple.build("120")["rights"]
+        for programs in ([("a", own)], [("a", own), ("b", theirs)], [("b", theirs), ("a", own)]):
+            build = {"bundles": [{"bundleId": linux.BUNDLE, "entitlements": dict(programs)}, {"bundleId": linux.WIDGET, "entitlements": {"b": theirs}}]}
+            self.assertEqual(linux.facts(build)["rights"], linux.plain(own))
+        self.assertEqual(linux.facts({"bundles": [{"bundleId": linux.BUNDLE, "entitlements": {"b": theirs}}]})["rights"], {})
 
     def test_a_missing_secret_is_said(self):
         for name, words in (("KEY_ID", "gives no KEY_ID"), ("ISSUER_ID", "gives no ISSUER_ID"), ("APPLE_TEAM_ID", "gives no APPLE_TEAM_ID"),
@@ -1402,7 +1412,8 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_first_choice_only_reads(self):
         step = self.flow[True]["workflow_dispatch"]["inputs"]["step"]
-        self.assertEqual((step["default"], step["options"]), ("check", ["check", "certificate", "capability", "profile", "sign", "upload"]))
+        self.assertEqual((step["default"], step["options"]), ("check", ["check", "certificate", "capability", "profile", "widget-look", "widget",
+                                                                      "sign", "upload"]))
 
     def test_the_mac_has_the_key_only_for_the_export(self):
         steps = self.jobs["capability"]["steps"]
@@ -1419,18 +1430,27 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_profile_changes_only_while_no_build_is_under_way(self):
         look = self.jobs["setup"]["steps"][-1]
-        self.assertEqual((look["if"], look["run"]), ("${{ inputs.step == 'capability' || inputs.step == 'profile' }}",
-                                                     "python3 .github/scripts/linux_upload.py quiet"))
+        self.assertEqual((look["if"], look["run"]), (
+            "${{ inputs.step == 'capability' || inputs.step == 'profile' || inputs.step == 'widget' }}",
+            "python3 .github/scripts/linux_upload.py quiet"))
         run = self.steps[self.step("Keys") + 1]["run"]
-        for asked, command in (("capability", "profile"), ("profile", "profile"), ("certificate", "certificate"), ("check", "check")):
+        for asked, command in (("capability", "profile"), ("profile", "profile"), ("certificate", "certificate"), ("check", "check"),
+                               ("widget-look", "widget"), ("widget", "widget --make")):
             with tempfile.TemporaryDirectory() as folder:
                 with open(os.path.join(folder, "python3"), "w", encoding="utf-8") as f:
-                    f.write(f'#!/bin/sh\necho "$2" >> {folder}/calls\n')
+                    f.write(f'#!/bin/sh\nshift\necho "$@" >> {folder}/calls\n')
                 os.chmod(os.path.join(folder, "python3"), 0o755)
                 subprocess.run(["bash", "-e", "-c", run], check=True, env={"PATH": f"{folder}:{os.environ['PATH']}", "STEP": asked,
                                                                            "RUNNER_TEMP": folder, "BUILD": "", "COMMIT": ""})
                 with open(os.path.join(folder, "calls"), encoding="utf-8") as f:
-                    self.assertEqual(f.read().split(), [command])
+                    self.assertEqual(f.read().splitlines(), [command])
+
+    def test_a_job_started_again_asks_once_more_for_a_build_under_way(self):
+        """"Re-run failed jobs" does not run the job setup again (second check of A213, M2)."""
+        first, again = self.jobs["setup"]["steps"][-1], self.steps[self.step("Keys") - 1]
+        self.assertEqual(again["name"], "Still no build under way")
+        self.assertEqual([again[key] for key in ("if", "run", "env")], [first[key] for key in ("if", "run", "env")])
+        self.assertEqual(self.jobs["probe"]["permissions"]["actions"], "read")
 
     def test_the_rights_of_the_app_are_there_where_it_is_signed(self):
         self.assertEqual(self.steps[0]["with"]["sparse-checkout"].split(), [".github", "App/Signing"])

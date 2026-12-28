@@ -1046,13 +1046,15 @@ jobs:
           echo "TESTFLIGHT_BUILD $GITHUB_RUN_NUMBER uploaded from Linux (archive of run $ARCHIVE_RUN); Apple's answer: the job after this one."
           echo "### TestFlight build $GITHUB_RUN_NUMBER uploaded (${GITHUB_SHA:0:7}), from Linux, archive of run $ARCHIVE_RUN" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload handed to a Mac
-        # Only when no step above was red: every gate holds, and Apple has nothing of this build.
+        # Only when no step above was red: every gate holds, and Apple has nothing of this build. An app with an extension goes up from
+        # Linux only (E30-181): then it ends here, red and with the cause above, instead of a Mac that builds it and refuses it.
         id: mac
         if: ${{ steps.upload.outcome != 'success' }}
         env:
           STEPS: ${{ toJSON(steps) }}
         run: |
           failed=$(jq -r '[to_entries[] | select(.value.outcome == "failure") | .key] | join(", ")' <<< "$STEPS")
+          python3 .github/scripts/app_right.py no-extension App/project.yml "${failed:-no archive or no secret, see above}"
           echo "::warning title=Upload from Linux::not this time (${failed:-no archive or no secret, see above}): a Mac builds and uploads this build"
           echo "mac=true" >> "$GITHUB_OUTPUT"
       - name: Remove keys

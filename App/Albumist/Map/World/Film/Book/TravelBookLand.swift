@@ -63,9 +63,17 @@ enum TravelBookLand {
         let height: Double
     }
 
+    #if DEBUG
+    /// A drawn ground instead of Apple's map, whose picture never leaves the Mac (`TravelBookPictureTests`).
+    @MainActor static var drawnForTesting: ((Part) -> CGImage?)?
+    #endif
+
     /// The part from straight above.
     @MainActor
     static func picture(_ sheet: TravelBookSheet, _ part: Part, pixels: CGSize) async -> CGImage? {
+        #if DEBUG
+        if let drawnForTesting { return drawnForTesting(part) }
+        #endif
         let piece = sheet.piece(x: part.x, z: part.z, width: part.width, height: part.height), world = MKMapRect.world.size.width
         let options = MKMapSnapshotter.Options()
         options.mapRect = MKMapRect(x: piece.x * world, y: piece.y * world, width: piece.width * world, height: piece.height * world)

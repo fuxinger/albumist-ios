@@ -217,6 +217,10 @@ public actor PlaceResolutionService {
         self.now = now
     }
 
+    /// Where the count of `checked` begins: behind the photos checked before, as a Pause left it. With hardly a new one there was no Pause
+    /// in between, and the count would stand while the cells of all others are found: it begins anew.
+    public static func checkedAtStart(before: Int, new: Int) -> Int { new < 10 ? 0 : before }
+
     /// Resolves all requests. Results are handed to `sink` in batches as they arrive, so a
     /// paused or killed run keeps everything finished so far. Cancellation stops early and
     /// reports the rest as pending.
@@ -242,9 +246,12 @@ public actor PlaceResolutionService {
     ///
     /// `first`: raster cells asked for before all others, in this order, while photos in them wait for a town: where the user
     /// lives (Z508). One lookup there names most of the photos, "Dein Zuhause" and the question about it.
+    ///
+    /// `raster`: of this map, policy and pass, with the looks at the map the caller has made already.
     public func resolve(
         _ requests: [Request],
         refining: Bool = false,
+        raster known: PlaceRaster? = nil,
         first: [GeoCell] = [],
         askingAnew anew: Set<GeoCell> = [],
         maxOnlineRequests: Int? = nil,
@@ -275,18 +282,37 @@ public actor PlaceResolutionService {
         let checkedBefore = requests.filter { $0.hasCountry && !$0.hasTown && policy.deepestLevel >= .locality }
         let toCheck = checkedBefore.isEmpty ? requests : requests.filter { !($0.hasCountry && !$0.hasTown && policy.deepestLevel >= .locality) }
         var needsOnline: [Request] = checkedBefore
-        var raster = PlaceRaster(map: map, policy: policy, refining: refining)
+        var raster = known ?? PlaceRaster(map: map, policy: policy, refining: refining)
 
         // Every place saved from the map, so a town found later is not counted a second time
         // (review of d612bc0: 8,500 resolved for 4,500 photos once the map pass came in parts).
         var savedFromMap = Set<AssetID>()
+        // Of those checked before only the cell is still to find: whether a border is near takes a look at the map for each place, seconds
+        // for 50,000 photos. Done here, where it is counted and a Pause ends it, not unsaid with the groups below (BEFUNDE Z695): beside
+        // the others, so the count goes on from there, or by themselves (`checkedAtStart`).
+        let start = Self.checkedAtStart(before: checkedBefore.count, new: toCheck.count)
+        var looked = 0
+        while start == 0, looked < checkedBefore.count {
+            if looked > 0, looked.isMultiple(of: Self.offlineChunk) {
+                await checked?(looked)
+                if paused?() == true || Task.isCancelled {
+                    outcome.pendingOnline.formUnion(requests.map(\.assetID))
+                    outcome.reachedAll = false
+                    return outcome
+                }
+            }
+            _ = raster.cell(checkedBefore[looked].coordinate)
+            looked += 1
+        }
+        if !checkedBefore.isEmpty { await checked?(checkedBefore.count) }
+        var looks = 0
         // In parts of `offlineChunk`: saved, then counted, then said (`checked`), and Pause is
         // looked at. 50,000 photos at once stood at "0 von 50.233 Orten" for a minute
         // (stress run 43833158673); with towns on (the default) none of them is final before
         // its lookup, so `checked` is the honest sign of life of this pass.
-        if !checkedBefore.isEmpty { await checked?(checkedBefore.count) }
         for (index, r) in toCheck.enumerated() {
-            if index > 0, index % Self.offlineChunk == 0 {
+            if looks >= Self.offlineChunk {
+                looks = 0
                 if !offlineOnly.isEmpty {
                     try await sink(offlineOnly)
                     outcome.resolved += offlineOnly.count
@@ -307,6 +333,12 @@ public actor PlaceResolutionService {
                     return outcome
                 }
             }
+            looks += 1
+            while looked < checkedBefore.count * (index + 1) / toCheck.count {
+                _ = raster.cell(checkedBefore[looked].coordinate)
+                looked += 1
+                looks += 1
+            }
             guard r.coordinate.isPlausible else { continue }
             let match = raster.match(r.coordinate)
             if !requiresOnline(match), !raster.isAtABorder(r.coordinate) {
@@ -315,11 +347,12 @@ public actor PlaceResolutionService {
                 }
             } else {
                 needsOnline.append(r)
+                let isAtABorder = raster.isAtABorder(r.coordinate)
                 // Country/region are useful right away, even before the town is known (but never
                 // over a town the photo has already). At a border the map's own answer counts only until the lookup's is there, a night
                 // later at most: without it a country was missing in the passport for that long (measured on 57 real libraries, Z630).
                 // Only with towns wanted: without them, a photo with a country is not asked for again.
-                let isAskedForLater = policy.onlineAllowed && policy.deepestLevel >= .locality && raster.isAtABorder(r.coordinate)
+                let isAskedForLater = policy.onlineAllowed && policy.deepestLevel >= .locality && isAtABorder
                 if !r.hasTown, let match, match.countryIsCertain || isAskedForLater, let c = match.components(language: policy.language) {
                     offlineOnly[r.assetID] = ResolvedPlace(components: c, source: .gpsReverseGeocoded, resolvedAt: now())
                 }

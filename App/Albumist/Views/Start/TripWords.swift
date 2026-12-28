@@ -18,6 +18,10 @@ struct TripWords: Equatable {
     var days: String
     var places: String
     var photos: String
+    /// The numbers in them, nil where there are none: "Reise anpassen" says the same days, and `TripFigures` compares them.
+    var dayCount: Int?
+    var placeCount: Int?
+    var photoCount: Int?
 
     /// "3 Tage · 2 Orte · 14 Fotos".
     var rest: String { Self.line([days, places, photos]) }
@@ -57,14 +61,15 @@ extension StartTravel {
             nil
         }
         let apart = span.map { TripTime.apart(from: $0.first, to: $0.last, title: card.title, ownName: !named && card.title == proposal.title) }
-        let count = places[proposal.id]?.count ?? 0, photos = card.photoCount
+        let count = places[proposal.id]?.count, photos = card.photoCount, length = span.map { $0.first.days(to: $0.last) + 1 }
         // No line breaks inside "3 Tage".
         func whole(_ words: String?) -> String { (words ?? "").replacingOccurrences(of: " ", with: "\u{00A0}") }
         return TripWords(name: apart?.name ?? card.title, when: apart?.when ?? "",
                          whenBesideTitle: span.map { TripTime.words(from: $0.first, to: $0.last, title: card.title) } ?? "",
-                         days: whole(span.map { String(localized: "\($0.first.days(to: $0.last) + 1) Tage") }),
-                         places: whole(count > 1 ? String(localized: "\(count) \(count.formatted()) Orte") : nil),
-                         photos: whole(photos > 0 ? String(localized: "\(photos) \(photos.formatted()) Fotos") : nil))
+                         days: whole(length.map { String(localized: "\($0) Tage") }),
+                         places: whole(count.flatMap { $0 > 1 ? String(localized: "\($0) \($0.formatted()) Orte") : nil }),
+                         photos: whole(photos > 0 ? String(localized: "\(photos) \(photos.formatted()) Fotos") : nil),
+                         dayCount: length, placeCount: count, photoCount: photos)
     }
 }
 

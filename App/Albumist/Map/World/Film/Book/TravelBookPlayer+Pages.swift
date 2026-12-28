@@ -19,7 +19,9 @@ extension TravelBookPlayer {
         guard !Task.isCancelled else { return }
         let trip = ([request.trip] + request.others).first { $0.id == plan.trip }
         let when = plan.trip == request.trip.id ? request.when : trip?.start.formatted(.dateTime.month(.wide).year()) ?? ""
-        let page = await printer.page(TravelBookPrinter.Page(plan: plan, title: trip?.title ?? "", when: when, photos: photos))
+        // The time once, as on the film's own title (A229: "Italien, September 2026" stood over "September 2026").
+        let title = FilmTitleText.parts(title: trip?.title ?? "", when: when)
+        let page = await printer.page(TravelBookPrinter.Page(plan: plan, title: title.name, when: title.when ?? "", photos: photos))
         renderer?.pictures[back ? .back(index) : .front(index)] = page
         for (number, print) in plan.prints.enumerated() where print.lives {
             guard let photo = photos[print.photo] else { continue }

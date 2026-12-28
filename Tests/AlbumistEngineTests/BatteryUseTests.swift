@@ -386,7 +386,7 @@ struct BatteryUseTests {
         ])
         let line = use.detail
         #expect(line.hasPrefix("battery stretches 3, counted 2 (foreground 1, background 1), not counted: charging 1"))
-        #expect(line.contains("steps 1 point"))
+        #expect(line.contains("steps 1 point, photos counted foreground 2000, background 2500, minutes counted foreground 20, background 30; last: "))
         #expect(line.contains("fg 90→86 % 2000 photos 20 min"))
         #expect(line.contains("bg 80→77 % 2500 photos 30 min"))
         #expect(BatteryUse([]).detail == "battery stretches 0")

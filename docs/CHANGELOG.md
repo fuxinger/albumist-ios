@@ -2,6 +2,23 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 28.12. Englisch, Angaben zu Apple und Store-Texte (A191, S-24): 74 englische Texte sagen jetzt, was die deutschen sagen (Fotozugriff ist
+  kein „Teilen“, „gemeinsame Fotos“ sind keine geteilten, beim Löschen eines Albums geht es nicht um Fotos). Der Schalter für Apples
+  Kartendienst heißt englisch „Look up places online“. Ein iPhone, das weder Deutsch noch Englisch spricht, zeigt Albumist auf Englisch statt
+  auf Deutsch. Auf Deutsch genauer: Beim Fortschritt der Analyse steht, dass Koordinaten an Apple gehen, und bei Ausweisen und
+  medizinischen Dokumenten „die Albumist erkennt“. Die Notiz an Apples Prüfer nennt Wege und Look Around des Reise-Films, die
+  Store-Beschreibung die drei kostenlosen Filme. Im Store und auf der Webseite ist nichts davon veröffentlicht.
+- 28.12. Eine Reise heißt überall gleich und zeigt überall dieselben Zahlen (A229, E30-167, Fuchs: „Los“): Karte, Reiseseite, Weltkugel,
+  Reisepass, Film, Album, Siri und Suche nehmen den Namen jetzt aus einer Regel; ein selbst gegebener Name gilt sofort überall, auch im Film
+  und auf der Weltkugel. „Reise anpassen“ sagt „5 Tage, 4 mit Fotos“, wo ein Tag ohne Foto dazwischenliegt. Auf der Weltkugel hat dein
+  Zuhause eine eigene, ruhige Farbe und zählt sichtbar nicht zu den besuchten Ländern. Legt ein Tipp auch neue Ordner an, steht das vorher
+  da („Neu: Ordner „Italien““), und ohne diesen Hinweis legt Albumist nichts ohne Vorschau an. Ein Test vergleicht Name und Zahlen jeder
+  Reise über alle Ansichten.
+- 28.12. Schönheitsfehler aus der großen Prüfung (A229): Stempel im Reisepass überlappen nicht mehr und lassen Seitenzahl und Ländernamen
+  frei, die Listen dort halten die Ränder ein; im Fotoalbum des Films steht das Datum nur einmal, die Fotos haben einen sauberen Rand, und
+  der Name der Reise ist auch auf heller Landschaft gut zu lesen; lange Titel von Reisen und Alben stehen in der Leiste auf zwei Zeilen
+  statt mit „Septe…“; „Alle 244 Fotos analysiert“ steht auf einer Linie mit den übrigen Einstellungen; ein einzelner Suchtreffer ist rundum
+  gerundet.
 - 28.12. Alben und Vorschau stimmen mit Fotos überein (Z641 bis Z643, Befunde der nachgeholten Prüfung): „Rückgängig“ an einem einzelnen Album gibt
   dessen Gratis-Platz zurück, genau einmal. Teilt man eine Reise, legt zwei zusammen oder sagt „Keine Reise“, während eine Vorschau offen ist, rechnet
   Albumist sie neu, statt den alten Stand anzulegen, auch wenn die App dazwischen neu startet. Und „Nur Erledigtes behalten“ lässt kein leeres Album

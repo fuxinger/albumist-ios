@@ -70,7 +70,7 @@ extension ProposalCardTextTests {
         let decision = ProposalDecision.moveExisting("sommer", folderPath: ["Zuhause"], extend: false)
         let card = Self.card(proposal, decision: decision, inventory: inventory)
         #expect(card.outcome == .moves(album: "sommer", title: "Sommer", folderPath: ["Zuhause"]))
-        #expect(card.title == "Gardasee, Juli 2024")
+        #expect(card.title == "Sommer", "it lies in that album, so it is called like it (A229)")
         #expect(card.subtitle == "Verschiebt dein Album „Sommer“")
         #expect(card.status == .moves(album: "Sommer"))
         #expect(card.action == .look)

@@ -16,6 +16,7 @@ import AlbumistEngine
 enum BatteryLog {
     private static let recordKey = "diagnostics.batteryRecord"
     private static let trackerKey = "diagnostics.batteryTracker"
+    private static let paceKey = "diagnostics.imageStepPace"
     /// Stretches kept in detail (weeks of use); those that leave the list stay in the totals
     /// (`BatteryRecord`), so the figure never loses what counted.
     static let kept = 200
@@ -24,6 +25,9 @@ enum BatteryLog {
     private static let saveEvery: TimeInterval = 30
 
     private static var tracker: BatteryStretchTracker = load(trackerKey) ?? BatteryStretchTracker()
+    /// Photos per minute on screen and in the background, per build (E30-176), from the same readings.
+    private static var pace: ImageStepPace = load(paceKey) ?? ImageStepPace()
+    private static let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
     private static var lastSaved = Date.distantPast
     /// Progress alone is read at most every two seconds (it changes several times a second);
     /// a start, an end, a new step or a scene change always (the tracker settles a count only on
@@ -61,13 +65,15 @@ enum BatteryLog {
     static func backgroundTimeEnded() {
         if let ended = tracker.close() { append([ended]) }
         save(tracker, trackerKey)
+        pace.pause()
+        save(pace, paceKey)
     }
 
-    /// Two lines for the diagnostic report: the number in the user's language, the details for
-    /// support in English.
+    /// Three lines for the diagnostic report: the number in the user's language, the details for
+    /// support in English, and how fast the image step was.
     static var summary: [String] {
         let use = BatteryUse(record)
-        return [line(use, locale: .current), use.detail]
+        return [line(use, locale: .current), use.detail, pace.line]
     }
 
     static func line(_ use: BatteryUse, locale: Locale) -> String {
@@ -95,11 +101,14 @@ enum BatteryLog {
         if let observedState, observedState == state, now.timeIntervalSince(lastObserved) < 2 { return }
         observedState = state
         lastObserved = now
-        let ended = tracker.observe(.init(now: now, analysing: analysing, onScreen: onScreen, stage: stage,
-                                          completed: completed, device: device()))
+        let seen = BatteryStretchTracker.Observation(now: now, analysing: analysing, onScreen: onScreen, stage: stage,
+                                                     completed: completed, device: device())
+        let ended = tracker.observe(seen)
+        pace.observe(seen, build: build)
         if !ended.isEmpty { append(ended) }
         if !ended.isEmpty || tracker.open == nil || now.timeIntervalSince(lastSaved) >= saveEvery {
             save(tracker, trackerKey)
+            save(pace, paceKey)
             lastSaved = now
         }
     }

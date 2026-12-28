@@ -143,6 +143,22 @@ struct AppModelUndoNoteTests {
         #expect(model.userTitles[rom.id] == "Unser Rom", "the undo took away a name given by hand since")
     }
 
+    /// A name kept with the choice ("Anpassen") goes before the user's: the suggested one takes its place, so the note says the name every
+    /// view and the album have, and "Rückgängig" gives the first back.
+    @Test func aSuggestedNameTakesThePlaceOfTheChosenOne() async throws {
+        let dir = temporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let (model, _) = try makeModel(in: dir)
+        let rom = suggestion("rom")
+        model.setDecision(.createNew(title: "Rom mit Oma", folderPath: ["Reisen"]), for: rom)
+        #expect(model.name(of: rom) == "Rom mit Oma")
+        model.suggestedName("Rom im Frühling", for: rom)
+        #expect(model.name(of: rom) == "Rom im Frühling")
+        #expect(model.decisions[rom.id] == .createNew(title: nil, folderPath: ["Reisen"]))
+        await model.undoChangeNote(try #require(model.changeNote))
+        #expect(model.name(of: rom) == "Rom mit Oma")
+    }
+
     /// "Keine Reise, hier bin ich öfter" on a place without an answer, then "Rückgängig": the place has no answer again,
     /// so its stays are trips and its question can come again; never a "Nein" the user did not give.
     @Test func undoAfterKeineReiseLeavesThePlaceWithoutAnAnswer() async throws {

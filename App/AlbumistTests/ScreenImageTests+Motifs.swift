@@ -45,8 +45,8 @@ extension ScreenImageTests {
         let report = await model.diagnosticReport(device: "test", system: "test")
         let lines = report.split(separator: "\n").filter { $0.hasPrefix("album rule") }
         for line in lines { print("SCREEN_FACT motifs \(line)") }
-        #expect(lines.count == 3 && lines.first?.contains("photos 60, motifs over the minimum 3, suggested 3") == true)
-        #expect(lines.last?.contains("papers now/before 0/0") == true)
+        #expect(lines.count == 4 && lines.first?.contains("photos 60, motifs over the minimum 3, suggested 3") == true)
+        #expect(lines.contains { $0.contains("papers now/before 0/0") } && lines.last?.contains("hidden beside papers: by its text 0") == true)
 
         let view = ScreenTabs(selected: 0) { ProposalListView(area: nil) }
         let shown = try await ScreenRendering.render(view, variant, model: model, expecting: ["suggestion.row"])

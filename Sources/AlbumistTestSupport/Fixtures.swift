@@ -48,7 +48,7 @@ public enum Fixture {
 
 /// Builds realistic synthetic libraries: daily life at home plus trips.
 public struct LibraryBuilder {
-    public private(set) var assets: [AssetSnapshot] = []
+    public var assets: [AssetSnapshot] = []
     private var counter = 0
 
     public init() {}

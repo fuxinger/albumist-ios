@@ -44,7 +44,7 @@ PARTS = {
     "engine": ((ENGINE, (*AT_ONCE, "--skip", OF_LIBRARIES)),),
     "map": (("AlbumistMapTests", AT_ONCE),),
     "core": (("AlbumistCoreTests", AT_ONCE), ("AlbumistStoreTests", AT_ONCE), ("AlbumistDemoPlanTests", AT_ONCE),
-             ("AlbumistUITestLogicTests", AT_ONCE), ("AlbumistOwnerCheckTests", AT_ONCE)),
+             ("AlbumistUITestLogicTests", AT_ONCE), ("AlbumistOwnerCheckTests", AT_ONCE), ("AlbumistOwnWorldTests", AT_ONCE)),
     "load": ((ENGINE, ("--filter", LOAD_TESTS)), ("AlbumistMapTests", ("--filter", LOAD_TESTS)),
              ("AlbumistOwnerCheckTests", ("--filter", LOAD_TESTS))),
 }

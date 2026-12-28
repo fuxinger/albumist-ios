@@ -32,6 +32,10 @@ public struct TownLookups: Hashable, Sendable, Codable {
     public var open = 0
     /// When the last open one came.
     public var noneOpenSince: Date?
+    /// Small cells at a border that still wait for an answer of their own, and how many have had theirs (Z713): photos in the first keep a
+    /// country that can be the neighbour's (Z630). Nil: not looked for yet.
+    public var bordersOpen: Int?
+    public var bordersAsked: Int?
 
     public init() {}
 
@@ -54,7 +58,9 @@ public struct TownLookups: Hashable, Sendable, Codable {
     public var reportLine: String {
         func say(_ name: String, _ way: Way) -> String { "\(name) \(way.asked)" + (way.refused > 0 ? " (refused \(way.refused))" : "") }
         let end = noneOpenSince.map { "none open since \($0.formatted(.iso8601))" } ?? "photos waiting \(open)"
-        return "town lookups: " + [say("run", run), say("quiet", quiet), say("night", night), say("page", page)].joined(separator: ", ") + ", \(end)"
+        let borders = "border cells open \(bordersOpen.map(String.init) ?? "not looked for"), asked \(bordersAsked ?? 0)"
+        return "town lookups: "
+            + [say("run", run), say("quiet", quiet), say("night", night), say("page", page), end, borders].joined(separator: ", ")
     }
 }
 
@@ -198,10 +204,13 @@ extension AnalysisPipeline {
         if named != settings { try await store.replaceValue(settings, with: named, forKey: Key.homeSettings, defaults: HomeSettings()) }
     }
 
-    func noteLookups(_ outcome: PlaceResolutionService.Outcome, by way: TownAsking) async throws {
+    /// - Parameter answered: how many cells at a border had their answer.
+    func noteLookups(_ outcome: PlaceResolutionService.Outcome, by way: TownAsking, borders answered: Int) async throws {
         let before = try await townLookups()
         var lookups = before
         lookups.note(outcome, by: way, at: now())
+        lookups.bordersOpen = try await store.value(Set<GeoCell>.self, forKey: Key.borderCells)?.count
+        if answered > 0 { lookups.bordersAsked = (lookups.bordersAsked ?? 0) + answered }
         if lookups != before { try await store.setValue(lookups, forKey: Key.townLookups) }
     }
 

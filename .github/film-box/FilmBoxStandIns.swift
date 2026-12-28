@@ -61,6 +61,27 @@ final class FilmOfferStore {
     func filmPlayed() {}
 }
 
+/// The box has no globe that would hold memory under the film.
+@MainActor
+enum EarthRenderer {
+    static let megabytes = 0
+    static func makeRoom() {}
+}
+
+/// Nor a report of what the app did as iOS ended it.
+@MainActor
+final class AppStateReporter {
+    static let shared = AppStateReporter()
+
+    func film(appears: Bool) {}
+}
+
+/// Nor the self-test that plays every film (`OwnerFilms`): no film of the box has one watching.
+@MainActor
+final class OwnerFilmWatch {
+    func ended(_ film: FilmMeasurement) {}
+}
+
 @MainActor
 enum GeometryCycleWatch {
     static func note(_ site: StaticString, _ value: some Equatable) {}

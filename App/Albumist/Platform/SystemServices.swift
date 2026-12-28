@@ -9,18 +9,35 @@ final class NetworkStatus: @unchecked Sendable {
     static let shared = NetworkStatus()
 
     private let monitor = NWPathMonitor()
-    private let state = LockedBox<(online: Bool, wifi: Bool)>((true, false))
+    private struct State {
+        var online = true
+        var wifi = false
+        /// iOS has said it once; before that, right after the app's start, „no Wi-Fi“ only means not asked yet.
+        var known = false
+    }
+
+    private let state = LockedBox(State())
 
     private init() {
         monitor.pathUpdateHandler = { [state] path in
             let wifi = (path.usesInterfaceType(.wifi) || path.usesInterfaceType(.wiredEthernet)) && !path.isExpensive
-            state.value = (path.status == .satisfied, wifi)
+            state.value = State(online: path.status == .satisfied, wifi: wifi, known: true)
         }
         monitor.start(queue: DispatchQueue(label: "app.albumist.network"))
     }
 
     var isOnline: Bool { state.value.online }
     var isOnWiFi: Bool { state.value.wifi }
+
+    /// Returns once iOS has said what the network is, usually within milliseconds, or after `limit`.
+    func settled(within limit: Duration = .seconds(3)) async {
+        let end = ContinuousClock.now + limit
+        while !state.value.known, !Task.isCancelled {
+            // It says nothing at all: nobody waits for it a second time.
+            guard ContinuousClock.now < end else { return state.update { $0.known = true } }
+            try? await Task.sleep(for: .milliseconds(20))
+        }
+    }
 }
 
 /// Reverse geocoding with Apple's geocoder. Results are cached per raster cell by the
@@ -107,5 +124,9 @@ final class DeviceConditions: AnalysisConditions, @unchecked Sendable {
 
     private let batteryCache = LockedBox<(read: Date, level: Float, charging: Bool)?>(nil)
 
-    func isOnWiFi() async -> Bool { NetworkStatus.shared.isOnWiFi }
+    /// A night begins with the app's start: its first question waits for iOS' first word.
+    func isOnWiFi() async -> Bool {
+        await NetworkStatus.shared.settled()
+        return NetworkStatus.shared.isOnWiFi
+    }
 }

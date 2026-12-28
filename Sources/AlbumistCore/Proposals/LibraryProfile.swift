@@ -17,9 +17,9 @@ public struct LibraryProfile: Sendable, Hashable {
     /// Photos and videos that are not screenshots or screen recordings.
     public var photoCount: Int
     public var screenshotCount: Int
-    /// Burst of each photo that belongs to one. A burst is one moment: 30 frames of the same
-    /// jump make no trip and no theme (`shots(in:)`).
-    public var burstOf: [AssetID: String]
+    /// Shot of each photo that shares one with others: its burst, 30 frames of the same jump make no trip and no theme, or the
+    /// same picture loaded again (`SameShot`, Z711). See `shots(in:)`.
+    public var shotOf: [AssetID: String]
 
     /// A place holding at least this share of the photos taken outside trips is "where the user
     /// lives". A quarter, so somebody living near a border (or who moved) has two.
@@ -28,11 +28,11 @@ public struct LibraryProfile: Sendable, Hashable {
     /// purpose: twelve photos taken at home make "Deutschland" no better an album.
     static let minimumEverydayPhotos = 5
 
-    public init(everydayPlaces: Set<PlaceKey> = [], photoCount: Int = 0, screenshotCount: Int = 0, burstOf: [AssetID: String] = [:]) {
+    public init(everydayPlaces: Set<PlaceKey> = [], photoCount: Int = 0, screenshotCount: Int = 0, shotOf: [AssetID: String] = [:]) {
         self.everydayPlaces = everydayPlaces
         self.photoCount = photoCount
         self.screenshotCount = screenshotCount
-        self.burstOf = burstOf
+        self.shotOf = shotOf
     }
 
     /// - Parameters:
@@ -45,12 +45,10 @@ public struct LibraryProfile: Sendable, Hashable {
         var counts: [PlaceKey: Int] = [:]
         var everyday = 0
         var photos = 0, screenshots = 0
-        var bursts: [AssetID: String] = [:]
         // Keys once per distinct place: working them out normalizes names, slow per photo.
         var placeCounts: [PlaceComponents: Int] = [:]
         for f in facts {
             if f.asset.isScreenshotLike { screenshots += 1 } else { photos += 1 }
-            if let burst = f.asset.burstIdentifier { bursts[f.id] = burst }
             guard !onTrip.contains(f.id), let place = f.gpsPlace else { continue }
             everyday += 1
             placeCounts[place, default: 0] += 1
@@ -65,21 +63,36 @@ public struct LibraryProfile: Sendable, Hashable {
             everydayPlaces: everyday >= Self.minimumEverydayPhotos ? Set(counts.filter { Double($0.value) >= needed }.keys) : [],
             photoCount: photos,
             screenshotCount: screenshots,
-            burstOf: bursts
+            shotOf: Self.sharedShots(of: facts)
         )
     }
 
     public func isEveryday(_ key: PlaceKey) -> Bool { everydayPlaces.contains(key) }
 
-    /// How many photos `ids` are for minimum sizes: every burst counts once.
-    public func shots(in ids: some Collection<AssetID>) -> Int {
-        guard !burstOf.isEmpty else { return ids.count }
-        var bursts = Set<String>()
+    /// How many photos `ids` are for minimum sizes: every burst counts once, and so does a picture that was loaded again.
+    public func shots(in ids: some Collection<AssetID>) -> Int { Self.shots(in: ids, sharing: shotOf) }
+
+    public static func shots(in ids: some Collection<AssetID>, sharing shotOf: [AssetID: String]) -> Int {
+        guard !shotOf.isEmpty else { return ids.count }
+        var shared = Set<String>()
         var single = 0
         for id in ids {
-            if let burst = burstOf[id] { bursts.insert(burst) } else { single += 1 }
+            if let shot = shotOf[id] { shared.insert(shot) } else { single += 1 }
         }
-        return single + bursts.count
+        return single + shared.count
+    }
+
+    /// `shotOf` for `facts`. A copy of a photo from a burst belongs to that burst.
+    public static func sharedShots(of facts: [AssetFacts]) -> [AssetID: String] {
+        var shots: [AssetID: String] = [:]
+        for f in facts {
+            if let burst = f.asset.burstIdentifier { shots[f.id] = burst }
+        }
+        for (copy, original) in SameShot.copies(in: facts.lazy.map(\.asset)).sorted(by: { $0.key < $1.key }) {
+            let shot = shots[original] ?? shots[copy] ?? original.rawValue
+            (shots[original], shots[copy]) = (shot, shot)
+        }
+        return shots
     }
 
     /// `base`, or `perMille` of `count` when that is more.

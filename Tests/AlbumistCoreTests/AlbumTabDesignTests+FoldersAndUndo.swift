@@ -129,8 +129,9 @@ extension AlbumTabDesignTests {
         #expect(photos.contains("undoLine(album)"))
         let line = try #require(AppSource.body(of: "func undoLine(", in: code))
         #expect(line.contains("let state = undoable") && line.contains("AlbumTabSections.undoEffect(state, album: album)"), "\(line)")
-        #expect(line.contains("if effect.doesSomething {") && line.contains("effect.deletesAlbum ?"), "\(line)")
+        #expect(line.contains("if effect.doesSomething {") && line.contains("!effect.deletesAlbum ?") && line.contains("album.parentID == nil ?"), "\(line)")
         #expect(line.contains("„Rückgängig“ entfernt nur dieses Album. Deine Fotos bleiben."), "\(line)")
+        #expect(line.contains("„Rückgängig“ entfernt nur dieses Album und leere Ordner von Albumist. Deine Fotos bleiben."), "\(line)")
         #expect(line.contains("„Rückgängig“ nimmt nur Albumists Fotos heraus. Das Album bleibt."), "\(line)")
     }
 }

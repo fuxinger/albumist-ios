@@ -12,6 +12,9 @@ public struct QueryParser: Sendable {
     public let index: SearchIndex
     public let now: Date
 
+    /// Four digits that are a year and not any other number.
+    public static let years = 1900...2100
+
     public init(index: SearchIndex, now: Date = Date()) {
         self.index = index
         self.now = now
@@ -555,7 +558,7 @@ extension QueryParser {
                 }
             }
             // A year.
-            if k.count == 4, let y = Int(k), (1900...2100).contains(y) {
+            if k.count == 4, let y = Int(k), Self.years.contains(y) {
                 drafts.append(Draft(alternatives: [.year(y)], kind: .year, german: k, english: k, dimension: "year", importance: 4,
                                     position: i, language: .neutral, end: i))
                 consumed[i] = true

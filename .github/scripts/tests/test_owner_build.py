@@ -143,6 +143,11 @@ class OwnerBuildTests(unittest.TestCase):
             text = f.read()
         project = yaml.safe_load(text)
         targets = {name: target["settings"] for name, target in project["targets"].items() if "ALBUMIST_OWN" in str(target)}
+        # The test widgets are a program of their own (E30-181): no build for testers may hold it, not even empty, and the list of hidden
+        # switches, not this condition, keeps it out (test_hidden_switches.py, ExtensionTests). It goes with the widgets.
+        widget = targets.pop("AlbumistWidget", None)
+        if widget:
+            self.assertEqual(widget["base"]["SWIFT_ACTIVE_COMPILATION_CONDITIONS"], "$(inherited) ALBUMIST_OWNER")
         self.assertEqual(sorted(targets), ["Albumist", "AlbumistTests"])
         for name, settings in targets.items():
             self.assertEqual(settings["base"]["SWIFT_ACTIVE_COMPILATION_CONDITIONS"], "$(inherited) $(ALBUMIST_OWN_BUILD)", name)

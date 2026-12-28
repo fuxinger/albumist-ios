@@ -56,10 +56,12 @@ public struct FilmPlayback: Sendable {
     /// flights' pictures of the ground are taken; the film waits for them all under its title, so none is taken while it plays
     /// (it stuttered in its first second and a half while the last six came, recording 50961707574), but no longer than
     /// `FilmTimeline.longestLoad`: where an iPhone needs more, the later flights' come while it plays.
-    /// `isHeld`: the album still hides the map (`FilmTimeline`).
+    /// `isHeld`: the album still hides the map (`FilmTimeline`). `ownGround`: a ground of the film's own instead of Apple's map
+    /// (`FilmWorldGround`): while it is awaited the hidden map visits nothing, and once it shows there is nothing left to load.
     public mutating func frame(at now: Double, drawn: Bool, ready: Bool = true, openAt: Int? = nil, grounds: Bool = true,
-                               isHeld: Bool = false) -> FilmFrame {
-        let isLoaded = drawn && !preloader.isBusy && (grounds || !timeline.isUnderTitle)
+                               isHeld: Bool = false, ownGround: FilmOwnGround? = nil) -> FilmFrame {
+        if ownGround == .awaited { timeline.load(for: FilmOwnGround.longestLoad) }
+        let isLoaded = ownGround.map { $0 == .shows } ?? (drawn && !preloader.isBusy && (grounds || !timeline.isUnderTitle))
         let time = timeline.advance(to: now, mapDrawn: openAt != nil || isLoaded, ready: ready, isHeld: isHeld)
         var frame = flight.frame(at: time)
         if let openAt {
@@ -67,7 +69,7 @@ public struct FilmPlayback: Sendable {
             frame.mapDim = 0
         }
         if let openStop, let view = flight.openCamera(after: openStop, at: time) { frame.camera = view }
-        if openAt != nil {
+        if openAt != nil || ownGround != nil {
             isVisiting = false
         } else if timeline.isWarm,
            let view = preloader.camera(at: time, now: now, drawn: drawn, left: timeline.waitLeft(at: now), hold: heldView) {
@@ -84,9 +86,9 @@ public struct FilmPlayback: Sendable {
         // waited the longest, 4 s, under the veil. The map's readings still tell the correction where Apple aims there,
         // and it moves on as the map shows.
         let veiled = frame.veil >= 0.999 && frame.cover < 0.999 && frame.mapDim < 0.999
-        if isVisiting || (!frame.mapShows && !veiled) || flight.calm {
+        if isVisiting || (!frame.mapShows && !veiled) || flight.calm || ownGround == .shows {
             follow.hide()
-            appleCamera = aim.apple(frame.camera)
+            appleCamera = ownGround == .shows ? frame.camera : aim.apple(frame.camera)
         } else {
             // What the hidden map measured at the stops (`FilmAim`), and beyond it what the map draws now.
             if !follow.isFollowing { follow.begin() }
@@ -137,10 +139,17 @@ public struct FilmPlayback: Sendable {
     /// Whether the map is there, so the album's clouds may open (`FilmOpening.album`).
     public var isLoaded: Bool { timeline.isLoaded }
 
+    /// From the next frame on the film goes no further than right before `moment`, until it is called with nil or `FilmTimeline.longestStand`
+    /// is over: the album that closes it still waits for the film's last picture (`OwnWorld.keepPicture`). The camera stands still there.
+    public mutating func stand(before moment: Double?) { timeline.barrier = moment }
+
     /// Runs on to the film's end while the album closes; before that a tap does nothing here.
     public mutating func hurry() {
         if let farewell = flight.farewell, time >= farewell { timeline.hurry() }
     }
+
+    /// How fast the film's time runs now against the screen's.
+    public var rate: Double { timeline.rate }
 
     /// Whether the film stands under the title card waiting for the hidden map, and for how long at `now`.
     public func waitsUnderTitle(at now: Double) -> Double {

@@ -112,6 +112,28 @@ struct SparseTimelineTests {
         #expect(try !detection.difference(after: .hoursLater(1), from: before).isEmpty)
     }
 
+    /// One of the 494 real timelines (28.12.2026), made again with made-up places: someone who moves house, one evening abroad, a
+    /// photo back home, days on the way to the next home. Five hours later the photo in between is not at home, so the evening is
+    /// the first photo of the days on the way. It is on no trip itself, and every photo of the trip is away from home on both sides.
+    @Test func aPhotoBetweenTwoTripsIsAtHomeOnOneSideOnly() throws {
+        var builder = LibraryBuilder()
+        let old = GeoCoordinate(latitude: -1.1, longitude: -71.3), next = GeoCoordinate(latitude: -14.1, longitude: -60.2)
+        let onTheWay = GeoCoordinate(latitude: -16, longitude: -58)
+        builder.photo(at: Fixture.date("2012-10-27 12:00"), GeoCoordinate(latitude: -1.1, longitude: -71.2), jitterMeters: 0)
+        builder.photo(at: Fixture.date("2012-11-20 12:00"), old, jitterMeters: 0)
+        let evening = builder.photo(at: Fixture.date("2012-11-20 20:00"), GeoCoordinate(latitude: -38, longitude: -35), jitterMeters: 0)
+        let between = builder.photo(at: Fixture.date("2012-11-21 00:00"), old, jitterMeters: 0)
+        for date in ["2012-11-24 00:00", "2012-11-24 12:00", "2012-11-26 12:00", "2012-11-29 00:00"] {
+            builder.photo(at: Fixture.date(date), onTheWay, jitterMeters: 0)
+        }
+        for date in ["2012-12-13 12:00", "2012-12-21 00:00", "2013-01-11 12:00"] { builder.photo(at: Fixture.date(date), next, jitterMeters: 0) }
+        let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar), before = try detection.baseline()
+        let plain = try detection.difference(after: .hoursLater(5), from: before), trips = plain.gone.union(plain.new)
+        #expect(trips.contains { $0.contains(evening) } && !trips.contains { $0.contains(between) }, "\(plain)")
+        let found = try detection.difference(after: .hoursLater(5), from: before, homeMayChange: true)
+        #expect(found.isEmpty && found.byHome > 0, "\(found)")
+    }
+
     private static let berlinCalendar: Calendar = {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "Europe/Berlin") ?? .gmt

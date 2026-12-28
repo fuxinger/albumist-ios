@@ -229,7 +229,7 @@ public enum ProposalOutcome: Equatable, Sendable {
                                 members: proposal.assetIDs.subtracting(removed), overrides: overrides, source: proposal.id,
                                 root: root, knownFolders: knownFolders)
 
-        switch decision {
+        switch decision.withoutBlankName {
         case .undecided, .reject:
             self = proposal.requiresUserName && name == nil ? .needsName(folderPath: folder(nil)) : .chooseAlbum
         case .createNew(let title, let path):

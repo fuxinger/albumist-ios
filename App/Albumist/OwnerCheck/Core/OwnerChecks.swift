@@ -49,9 +49,9 @@ enum OwnerChecks {
     static func detection(_ detection: SelfCheckDetection, stored: SelfCheckDetection.Trips, stoppingWhen stop: () -> Bool = { false },
                           progress: (Int) -> Void = { _ in }) -> [OwnerReport.CheckResult] {
         var results: [OwnerReport.CheckResult] = []
-        func note(_ code: String, _ count: Int?, isFault: Bool = true, why: String? = nil, since: ContinuousClock.Instant) {
+        func note(_ code: String, _ count: Int?, isFault: Bool = true, why: String? = nil, how: [String]? = nil, since: ContinuousClock.Instant) {
             let seconds = count == nil ? nil : Double((since.duration(to: .now) / .milliseconds(1)).rounded()) / 1_000
-            results.append(.init(code: code, isFault: isFault, count: count, why: why, suggestions: [], seconds: seconds))
+            results.append(.init(code: code, isFault: isFault, count: count, why: why, suggestions: [], seconds: seconds, how: how))
         }
         let begun = ContinuousClock.now
         guard let baseline = try? detection.baseline(stoppingWhen: stop) else { return noDetection(because: .stopped) }
@@ -62,7 +62,7 @@ enum OwnerChecks {
             let started = ContinuousClock.now
             do {
                 let difference = try detection.difference(after: change, from: baseline, homeMayChange: true, stoppingWhen: stop)
-                note(code(of: change), difference.count, since: started)
+                note(code(of: change), difference.count, how: difference.isEmpty ? nil : story(of: difference, in: detection, after: change), since: started)
                 if difference.byHome > 0 {
                     note("\(SelfCheckKind.tripsDependOnTheHome.rawValue) \(code(of: change))", difference.byHome, isFault: false, since: started)
                 }
@@ -75,5 +75,15 @@ enum OwnerChecks {
         }
         return results
     }
+
+    /// The trips there are on one side only, a few of them, in numbers: how to make the case again.
+    static func story(of difference: SelfCheckDetection.Difference, in detection: SelfCheckDetection, after change: SelfCheckDetection.Change) -> [String] {
+        func lines(_ side: String, _ trips: SelfCheckDetection.Trips, _ library: SelfCheckDetection) -> [String] {
+            trips.compactMap { library.shape(of: $0)?.description }.sorted().prefix(tripsTold).map { "\(side): \($0)" }
+        }
+        return lines("gone", difference.gone, detection) + lines("new", difference.new, detection.changed(by: change))
+    }
+
+    private static let tripsTold = 3
 }
 #endif

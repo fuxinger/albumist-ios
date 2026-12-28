@@ -32,13 +32,13 @@ struct OwnerReportFile: Sendable {
     }
 
     /// The report as a ZIP archive named after its time, in a folder that `removeCopies` clears.
-    func archive(made: Date) throws -> URL {
+    func archive(made: Date, named kind: String = "albumist-selbsttest") throws -> URL {
         removeCopies()
         // First, so that without a report no empty folder stays.
         let sealed = try read(), time = DateFormatter()
         time.locale = Locale(identifier: "en_US_POSIX")
         time.dateFormat = "yyyy-MM-dd-HHmm"
-        let name = "albumist-selbsttest-\(time.string(from: made))"
+        let name = "\(kind)-\(time.string(from: made))"
         try FileManager.default.createDirectory(at: copies, withIntermediateDirectories: true)
         let archive = copies.appendingPathComponent(name + ".zip")
         try ZipArchive.holding(sealed, named: name + ".albumist").write(to: archive, options: .atomic)

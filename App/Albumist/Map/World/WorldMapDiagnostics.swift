@@ -1,4 +1,5 @@
 import Foundation
+import AlbumistCore
 import AlbumistMap
 
 /// The map's part of the diagnostic report (concept 2.0 §9: "Der Diagnosebericht schreibt mit"):
@@ -16,12 +17,22 @@ enum WorldMapDiagnostics {
     private static let alikeKey = "map.film.alike"
     private static let stageKey = "map.film.stage"
     private static let tiltKey = "start.photoTilt"
+    #if ALBUMIST_OWNER
+    private static let ownWorldKey = "map.film.ownWorld"
+
+    /// How our own landscape did under the last sample film that had it (A244).
+    static func store(ownWorld: OwnWorldMeasurement) { save(ownWorld, ownWorldKey) }
+
+    private static var ownWorld: [String] { load(OwnWorldMeasurement.self, ownWorldKey)?.lines ?? [] }
+    #else
+    private static let ownWorld: [String] = []
+    #endif
 
     /// The lines for `AppModel.diagnosticReport`: the summary, then how the last trip film played (`FilmMeasurement`).
     static func lines() -> [String] {
         (load([String].self, summaryKey) ?? []) + (load(FilmMeasurement.self, filmKey)?.lines ?? [])
             + (load([String].self, alikeKey) ?? []) + (load(TravelStageMeasurement.self, stageKey).map { [$0.line] } ?? [])
-            + (load(PhotoTiltMeasurement.self, tiltKey).map { [$0.line("start page")] } ?? [])
+            + (load(PhotoTiltMeasurement.self, tiltKey).map { [$0.line("start page")] } ?? []) + ownWorld
     }
 
     /// How the trip film played this time (frames, waits for the map, photos), for the next report.
@@ -55,8 +66,8 @@ enum WorldMapDiagnostics {
 
     /// The summary of the user's own trips as the report has it (`MapDiagnostics`: counts and
     /// the build time).
-    static func store(summary: MapSummary, buildMilliseconds: Int) {
-        save(MapDiagnostics.lines(for: summary, buildMilliseconds: buildMilliseconds), summaryKey)
+    static func store(summary: MapSummary, factsByTrip: [AlbumistID: [AssetFacts]], buildMilliseconds: Int) {
+        save(MapDiagnostics.lines(for: summary, factsByTrip: factsByTrip, buildMilliseconds: buildMilliseconds), summaryKey)
     }
 
     private static func load<T: Decodable>(_ type: T.Type, _ key: String) -> T? {

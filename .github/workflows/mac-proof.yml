@@ -439,7 +439,8 @@ jobs:
     env:
       # simctl hands these to the app it starts, without the prefix (FilmProofGate).
       SIMCTL_CHILD_ALBUMIST_FILM_PROOF: '1'
-      # Which probe the box plays: `look` takes pictures of Apple's map (FilmBoxLook.swift), anything else the whole film.
+      # Which probe the box plays: `look` takes pictures of Apple's map (FilmBoxLook.swift), `welt` measures the film on
+      # its own ground (FilmBoxWelt.swift), anything else the whole film.
       SIMCTL_CHILD_FILM_BOX_PROBE: ${{ inputs.only_testing }}
       BOX: ${{ github.workspace }}/FilmBox
       BUNDLE: app.albumist.filmbox
@@ -523,7 +524,29 @@ jobs:
             sleep 10
           done
           xcrun simctl terminate "$UDID" com.apple.Preferences || true
+      # A244: the line and the markers on a ground of the film's own. The Mac only records (as everywhere here: `simctl io screenshot` hung at
+      # its first picture, run 52287130663); the job `welt-measured` measures on Linux. The invented island and the sample photos (CC0)
+      # are in this repository, and the probe lays black over everything while Apple's map could be seen: this recording stays readable.
+      - name: Record the film on its own ground
+        if: ${{ inputs.only_testing == 'welt' }}
+        timeout-minutes: 14
+        run: |
+          set -o pipefail
+          python3 .github/scripts/own_world_proof.py run "$UDID" "$BUNDLE" "$RUNNER_TEMP/welt" 2>&1 | tee welt.txt
+      - name: Keep the recording
+        if: ${{ always() && inputs.only_testing == 'welt' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: welt-${{ github.run_id }}
+          path: ${{ runner.temp }}/welt
+          retention-days: 5
+          compression-level: 0
+          if-no-files-found: ignore
+      - name: Say what the probe found
+        if: ${{ always() && inputs.only_testing == 'welt' }}
+        run: grep -hE "OWN_WORLD_PROOF|FILM_WELT|FILM_BOX" welt.txt | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
       - name: Record the whole film once
+        if: ${{ inputs.only_testing != 'welt' }}
         timeout-minutes: 12
         run: |
           xcrun simctl io "$UDID" recordVideo --codec=h264 --force station.mov > rec-log.txt 2>&1 &
@@ -549,7 +572,7 @@ jobs:
           "$RUNNER_TEMP/einzelbilder" station.mov > frames.txt
           python3 .github/scripts/stage_frames.py frames.txt
       - name: Encrypt the recording and the marks
-        if: always()
+        if: ${{ always() && inputs.only_testing != 'welt' }}
         run: |
           OUT="$RUNNER_TEMP/proof-out"
           rm -rf "$OUT"; mkdir -p "$OUT"
@@ -582,6 +605,39 @@ jobs:
           retention-days: 5
           compression-level: 0
           if-no-files-found: ignore
+
+  welt-measured:
+    # A244: how far the line and the markers lie from their places on the film's own ground, measured in the Mac's recording. Again
+    # without a Mac: download the attachment `welt-<run>` and call own_world_proof.py measure <folder>. No gate.
+    # Only after a Mac that ran: red beside a request GitHub gave no Mac, it would keep that one from its restart
+    # (requeue_no_runner.py, rule 2; run 52299069219, 28.12.2026). GitHub calls such a request "abandoned" here (Z562).
+    name: Film on its own ground, measured
+    needs: film-box
+    if: >-
+      ${{ !cancelled() && inputs.mode == 'filmbox' && inputs.only_testing == 'welt'
+      && (needs.film-box.result == 'success' || needs.film-box.result == 'failure') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: welt-${{ github.run_id }}
+          path: welt
+      - name: Fetch ffmpeg
+        run: sudo bash .github/scripts/apt_install.sh ffmpeg
+      # Its tests with a real recording need ffmpeg, which the other jobs do not have.
+      - name: Does the measuring see what it should?
+        run: python3 -m unittest discover -s .github/scripts/tests -p test_own_world_proof.py
+      - name: Measure
+        run: |
+          set -o pipefail
+          python3 .github/scripts/own_world_proof.py measure welt 2>&1 | tee measured.txt
+      - name: Say what was measured
+        if: always()
+        run: grep -hE "OWN_WORLD_PROOF" measured.txt | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
 
   keychain:
     # Albumist remembers its own albums in the keychain (A173, E30-108): after the app was deleted and installed again, the

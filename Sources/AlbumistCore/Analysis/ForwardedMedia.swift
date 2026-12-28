@@ -124,7 +124,7 @@ extension ForwardedMedia {
             if fact.isForwarded {
                 if hasMessengerName(name) { byName += 1 } else { byAlbum += 1 }
             } else if !offered.contains(fact.id) {
-                // The user ignores or excluded it.
+                // The user ignores or excluded it, or its original is in the album (Z711).
                 continue
             } else if name.isEmpty {
                 unread += 1

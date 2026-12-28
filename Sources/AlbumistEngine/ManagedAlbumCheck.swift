@@ -10,7 +10,7 @@ import AlbumistStore
 /// unfinished or whose results are not stored yet (plugin review W2; the check then gives the
 /// same answer before and after those results are stored, so the order at launch does not
 /// matter, review of 6c6ef79), and an album only the album list lacks (looked up on its own
-/// first, W3).
+/// first, W3). An album that was missing for a while is Albumist's again once Photos shows it (`MissingAlbum`, Z678).
 public struct ManagedAlbumCheck: Sendable {
     public struct Outcome: Sendable {
         /// Albumist's albums as they are recorded now.
@@ -18,8 +18,10 @@ public struct ManagedAlbumCheck: Sendable {
         /// The album list planning works with: exactly what was compared (audit 2, 1.5), with
         /// the albums found on their own.
         public var inventory: CollectionInventory
-        /// Something was stored: what the user changed, or an album that landed late.
+        /// Something was stored: what the user changed, or an album that landed late or is there again.
         public var foundChanges: Bool
+        /// Words "deleted by the user" went because their album is there again: the suggestions were made with them.
+        public var tookWordsBack = false
     }
 
     let store: AlbumistStore
@@ -49,25 +51,49 @@ public struct ManagedAlbumCheck: Sendable {
     /// Albumist's records changed while the check ran, twice in a row.
     public struct Overtaken: Error {}
 
-    /// What looks deleted or taken out only because Photos does not show the photos at all right now, although nothing says yet that
-    /// they are gone: Albumist still has them stored (`AnalysisPipeline.removeMissing` removes them once that is certain). An album all of
-    /// whose photos are like that is not taken for deleted: the suggestion would never come back, and "Rückgängig" would leave the
-    /// album there (BEFUNDE Z632).
-    private func doubt(about changes: [ExternalAlbumChange], of stored: [ManagedAlbumState]) async throws -> (albums: Set<CollectionID>, photos: Set<AssetID>) {
+    /// What looks like the user's doing on an album and is none.
+    private struct Doubt {
+        /// Photos does not show the photos at all right now, although nothing says yet that they are gone: Albumist still has them stored
+        /// (`AnalysisPipeline.removeMissing` removes them once that is certain). An album all of whose photos are like that is not
+        /// taken for deleted: the suggestion would never come back, and "Rückgängig" would leave the album there (BEFUNDE Z632).
+        var albums: Set<CollectionID> = [], unseen: Set<AssetID> = []
+        /// Deleted from the library, not taken out of the album, and such photos that are there again (Z644).
+        var gone: Set<AssetID> = [], broughtBack: Set<AssetID> = []
+        var isEmpty: Bool { albums.isEmpty && unseen.isEmpty && gone.isEmpty && broughtBack.isEmpty }
+    }
+
+    private func doubt(about changes: [ExternalAlbumChange], of stored: [ManagedAlbumState]) async throws -> Doubt {
         var members: [CollectionID: Set<AssetID>] = [:], removed = Set<AssetID>()
         for change in changes {
             switch change {
             case .deleted(let album, _): members[album] = stored.first { $0.albumID == album }?.lastKnownMembers ?? []
             case .assetsRemovedByUser(_, let assets): removed.formUnion(assets)
-            case .renamed, .moved, .assetsAddedByUser: break
+            case .renamed, .moved, .assetsAddedByUser, .assetsDeletedByUser, .assetsBroughtBack: break
             }
         }
+        let deleted = stored.reduce(into: Set<AssetID>()) { $0.formUnion($1.deletedPhotos ?? []) }
         let known = try await store.storedAssets(among: members.values.reduce(removed) { $0.union($1) })
-        guard !known.isEmpty else { return ([], []) }
-        let unseen = known.subtracting(try await library.availableAssets(known.sorted()))
-        guard !unseen.isEmpty else { return ([], []) }
-        return (Set(members.filter { !$0.value.isDisjoint(with: known) && $0.value.intersection(known).isSubset(of: unseen) }.keys),
-                removed.intersection(unseen))
+        let asked = known.union(removed).union(deleted)
+        guard !asked.isEmpty else { return Doubt() }
+        let there = try await library.availableAssets(asked.sorted()), unseen = known.subtracting(there)
+        return Doubt(albums: Set(members.filter { !$0.value.isDisjoint(with: known) && $0.value.intersection(known).isSubset(of: unseen) }.keys),
+                     unseen: removed.intersection(unseen), gone: removed.subtracting(known).subtracting(there),
+                     broughtBack: deleted.intersection(there))
+    }
+
+    /// The albums as Photos shows them against `known`: those recorded, and those that are there again.
+    private func compared(_ known: [ManagedAlbumState], recorded: Set<CollectionID>, listed: CollectionInventory, changing: Set<CollectionID>,
+                          now: Date) async throws -> (reconciliation: ManagedAlbumTracker.Reconciliation, inventory: CollectionInventory) {
+        var checked = try await ManagedAlbumTracker().reconcile(known, listed: listed, in: library, changing: changing, pause: pause, now: now)
+        let doubt = try await doubt(about: checked.reconciliation.changes, of: known)
+        // One that is gone again already, before it was recorded, stays noted as it is.
+        let goneAgain = Set(checked.reconciliation.missing.map(\.state.albumID)).subtracting(recorded)
+        if !doubt.isEmpty || !goneAgain.isEmpty {
+            checked.reconciliation = ManagedAlbumTracker().reconcile(known.filter { !goneAgain.contains($0.albumID) }, with: checked.inventory,
+                                                                     changing: changing.union(doubt.albums), unseen: doubt.unseen,
+                                                                     gone: doubt.gone, broughtBack: doubt.broughtBack, now: now)
+        }
+        return checked
     }
 
     /// Nil when the records changed while it ran.
@@ -81,18 +107,19 @@ public struct ManagedAlbumCheck: Sendable {
         let listed = try await library.currentInventory()
         // Albums of a create Photos did not answer that may have landed since (L3).
         let late = try await store.lateCreates()
-        guard !stored.isEmpty || !late.plans.isEmpty || !late.takenBack.isEmpty, access == .full else {
+        let missing = try await store.missingAlbums()
+        guard !stored.isEmpty || !late.plans.isEmpty || !late.takenBack.isEmpty || !missing.isEmpty, access == .full else {
             return Outcome(managedAlbums: stored, inventory: listed, foundChanges: false)
         }
         let changing = try await store.collectionsInFlight()
-        let checked = try await ManagedAlbumTracker().reconcile(stored, listed: listed, in: library, changing: changing, pause: pause, now: now)
+        // Those that are there again are compared like all others, with what they were when Photos last showed them.
+        let back = try await store.missingAlbums(missing.filter { listed[$0]?.kind == .userAlbum && !changing.contains($0) })
+        let recorded = Set(stored.map(\.albumID))
+        let known = stored + back.map(\.state).filter { !recorded.contains($0.albumID) }
+        let checked = try await compared(known, recorded: recorded, listed: listed, changing: changing, now: now)
         var result = checked.reconciliation
-        let doubt = try await doubt(about: result.changes, of: stored)
-        if !doubt.albums.isEmpty || !doubt.photos.isEmpty {
-            result = ManagedAlbumTracker().reconcile(stored, with: checked.inventory, changing: changing.union(doubt.albums), unseen: doubt.photos, now: now)
-        }
         if result.newOverrides.contains(where: { $0.decision == .doNotRecreateAlbum }) {
-            result.notePhotos(ofDeleted: stored, trips: try await store.tripsEver(), before: OverrideSet(try await store.overrides()))
+            result.notePhotos(ofDeleted: known, trips: try await store.tripsEver(), before: OverrideSet(try await store.overrides()))
         }
         var withLate = ManagedAlbumTracker().recordingLateAlbums(result.updatedStates, lateCreates: late.plans, inventory: checked.inventory,
                                                                  changing: changing)
@@ -104,12 +131,23 @@ public struct ManagedAlbumCheck: Sendable {
         }
         let lateFound = withLate.count != result.updatedStates.count
         result.updatedStates = withLate
-        let foundChanges = !result.changes.isEmpty || lateFound || !landed.isEmpty
+        // The change of one that is there again may have been taken back meanwhile; the album then stands in one of its own.
+        let there = back.filter { album in result.updatedStates.contains { $0.albumID == album.state.albumID } }
+        if let left = try await store.leftOver(there, in: checked.inventory, records: result.updatedStates) {
+            result.updatedStates = left.records
+            landed += left.plans
+        }
+        if !result.missing.isEmpty {
+            let changes = try await store.changesStanding(for: Set(result.missing.map(\.state.albumID)))
+            for index in result.missing.indices { result.missing[index].changes = changes[result.missing[index].state.albumID] ?? [] }
+        }
+        let foundChanges = !result.changes.isEmpty || lateFound || !landed.isEmpty || !there.isEmpty
         if foundChanges {
             // Overrides and the new last-known state in one transaction: a manual change is
             // never marked as seen without its override. Refused when the records changed since.
             guard try await store.applyReconciliation(overrides: result.newOverrides, managedAlbums: result.updatedStates, plans: landed,
-                                                      expected: stored) else {
+                                                      missing: result.missing, found: Set(there.map(\.state.albumID)),
+                                                      lifting: there.reduce(into: []) { $0.formUnion($1.notes) }, expected: stored) else {
                 return nil
             }
         } else if try await store.managedAlbums() != stored {
@@ -117,6 +155,7 @@ public struct ManagedAlbumCheck: Sendable {
             // planning would be from before it.
             return nil
         }
-        return Outcome(managedAlbums: result.updatedStates, inventory: checked.inventory, foundChanges: foundChanges)
+        return Outcome(managedAlbums: result.updatedStates, inventory: checked.inventory, foundChanges: foundChanges,
+                       tookWordsBack: there.contains { !$0.notes.isEmpty })
     }
 }

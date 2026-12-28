@@ -50,6 +50,7 @@ final class OwnerCoverWord {
 /// A text that ends in "…" only counts once it does so in two looks at the same screen, with the page moved on in between
 /// (`OwnerScreenProbe.looks`): a list lays out what comes below the screen before anyone sees it, in the room it guesses, and gives it its
 /// own once it is there (Mac proofs of 28.12.2026: on a trip's page the title of a day that was not on the screen yet, "Sonntag, 3. A…").
+/// The page moves on by one screen, so a text farther down that gets its room only once it is seen would be told; the app has none.
 final class OwnerTextWatch: Sendable {
     private struct Seen {
         var screen = 1

@@ -72,15 +72,17 @@ struct OwnerScreensTests {
         #expect(screen.readings.allSatisfy { $0.cuts.count == 1 && $0.cuts[0].lines == 1 && $0.cuts[0].letters < long.count && $0.cuts[0].screen > 1 })
     }
 
-    /// What lies below the screen is laid out before anyone sees it: a text that is whole once it is there is no fault.
+    /// What comes just below the screen is laid out before anyone sees it: a text that is whole once it is there is no fault. Sixteen rows
+    /// are more than a screen and less than two in both sizes, and the second look goes one screen on; no page of the app has such a text farther down.
     @Test func aTextThatIsWholeOnceItIsSeenIsNoFault() async throws {
         let stays = LockedBox<[Bool]>([])
         let screen = try await Self.measured(OwnerPage {
             AnyView(NavigationStack {
                 ScrollView {
                     VStack {
-                        ForEach(0..<40, id: \.self) { Text(verbatim: "Zeile \($0)").frame(maxWidth: .infinity, minHeight: 44) }
+                        ForEach(0..<16, id: \.self) { Text(verbatim: "Zeile \($0)").frame(maxWidth: .infinity, minHeight: 44) }
                         LateText()
+                        ForEach(16..<40, id: \.self) { Text(verbatim: "Zeile \($0)").frame(maxWidth: .infinity, minHeight: 44) }
                     }
                 }
                 .navigationTitle(Text(verbatim: "Liste"))

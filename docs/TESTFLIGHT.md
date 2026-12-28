@@ -1547,6 +1547,10 @@ Mac, während der frühere 46748528487 auch noch wartete.
   `sim_copy_proof.py`, A221): Jede Testgruppe wartet 5 bis 6,5 Minuten, bis ihr frischer Simulator sich eingerichtet hat
   (gemessen 24.12.2026). Der Beweis startet einen frischen, zwei Kopien davon und den gelöschten nacheinander und packt das
   Gerät ein; ein zweiter Lauf mit `products_run` startet das eingepackte Gerät auf einem anderen Mac. Nur messen, kein Tor.
+- **Grün ohne einen einzigen Test gibt es nicht** (`tests_ran.py`, Befund Z631, 28.12.2026): `xcodebuild` meldet „TEST
+  SUCCEEDED“ auch dann, wenn die genannte Testklasse gar nicht existiert (Mac-Beweis 52189543838). Jeder Schritt, der
+  App-Tests startet (`mac-proof.yml`, `ui.yml`, `ci.yml`, `nightly.yml`, `sanitize.yml`), wird deshalb rot, wenn weder „Test
+  run with 1 …“ noch „Executed 1 …“ oder mehr im Log steht. Die Bedienungstests prüfen das schon in `ui_tests.py`.
 - **Versucht und verworfen: Dienste im Simulator abschalten** (Widgets über `com.apple.chronod`, Push über
   `com.apple.apsd`, Sperrbildschirm-Motive über `com.apple.PosterBoard`, die nach dem Start zu den fleißigsten Prozessen
   gehören). Von innen nach dem Start antwortete `launchctl list` über `simctl spawn` nicht binnen 30 s (Mac-Beweis

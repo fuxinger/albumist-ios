@@ -106,8 +106,12 @@ struct SafetyBackupWiringTests {
         #expect(access.contains("await restoreWaitingLibraryState()"))
         let active = try #require(AppSource.body(of: "func sceneBecameActive()", in: code))
         #expect(Self.order(active, "if libraryRestoreWaits { Task { await refreshAccess() } }", "analysis.isRunning"))
-        let rebuild = try #require(AppSource.body(of: "func rebuildAfterFailure()", in: code))
-        #expect(Self.order(rebuild, "restoreChecked = false", "phase = .loading"))
+        // "Erneut versuchen" too (finding Z636).
+        let over = try #require(AppSource.body(of: "private func startOver()", in: code))
+        #expect(Self.order(over, "restoreChecked = false", "phase = .loading"))
+        for way in ["func rebuildAfterFailure()", "func startAgain()"] {
+            #expect(try #require(AppSource.body(of: way, in: code)).contains("await startOver()"), "\(way)")
+        }
         let restore = try #require(AppSource.body(of: "private func restoreFromBackupIfNeeded(", in: code))
         #expect(restore.contains("let date = outcome.copyDate ?? restoredFromBackup?.date ?? Date()"))
     }

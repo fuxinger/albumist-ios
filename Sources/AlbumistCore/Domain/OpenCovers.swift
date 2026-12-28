@@ -24,6 +24,9 @@ public struct OpenCovers<ID: Hashable & Sendable>: Equatable, Sendable {
 
     public init() {}
 
+    /// Whether the page under them is the one on the screen.
+    public var isEmpty: Bool { covers.isEmpty }
+
     public mutating func opened(_ id: ID, _ kind: Kind) { covers[id] = kind }
     public mutating func closed(_ id: ID) { covers[id] = nil }
 

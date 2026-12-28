@@ -75,6 +75,20 @@ public struct EarthMotion: Hashable, Sendable {
         (self.aim, way) = (aim, .still)
     }
 
+    /// No map comes over the earth any more: offline, or the memory ran short. What was on its way to the ground ends on the globe, over the
+    /// same place: it flew on 58 times as near as the globe goes and showed nothing but mush (finding Z658).
+    public mutating func staysOnGlobe() {
+        lands = false
+        switch way {
+        case .flight(let flight) where flight.to.radius > nearest:
+            fly(to: .init(middle: flight.to.middle, radius: nearest, heading: flight.to.heading))
+        case .following(var goal) where goal.radius > nearest:
+            goal.radius = nearest
+            way = .following(goal)
+        default: break
+        }
+    }
+
     /// Turns to `target`; `seconds` nil: as long as the way asks for.
     public mutating func fly(to target: Aim, seconds: Double? = nil, rise: Double = EarthView.rise) {
         guard target != aim else { return way = .still }

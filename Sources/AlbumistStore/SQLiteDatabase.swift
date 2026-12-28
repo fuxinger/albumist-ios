@@ -37,6 +37,8 @@ public struct SQLiteError: Error, CustomStringConvertible {
     public let code: Int32
     public let message: String
     public var description: String { "SQLite error \(code): \(message)" }
+    /// The file itself is broken (`SQLITE_CORRUPT`, `SQLITE_NOTADB`), not only out of reach now (a full disk, a locked file).
+    public var isDamaged: Bool { [SQLITE_CORRUPT, SQLITE_NOTADB].contains(code & 0xff) }
 
     /// Public for the app's tests of the words a full disk gets (AlbumistTests `StorageFullMessageTests`).
     public init(code: Int32, message: String) {

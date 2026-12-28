@@ -35,6 +35,8 @@ struct PhotoLightTexture: @unchecked Sendable {
             CIContext(options: [.workingFormat: CIFormat.RGBAh, .workingColorSpace: linear, .cacheIntermediates: false])
                 .render(small, toBitmap: base, rowBytes: width * 8, bounds: CGRect(x: 0, y: 0, width: width, height: height), format: .RGBAh, colorSpace: space)
         }
+        // The user left the app meanwhile: mostly black.
+        guard PhotoLight.chipHasDrawn else { return nil }
         let form = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: width, height: height, mipmapped: true)
         form.usage = [.shaderRead]
         guard !Task.isCancelled, let empty = device.makeTexture(descriptor: form), let queue = FilmDepthMetalPipeline.shared?.commandQueue else { return nil }
@@ -62,6 +64,10 @@ extension PhotoLightTexture? {
 }
 
 extension PhotoLight {
+    /// Whether the graphics chip worked for the app until now: asked right after Core Image drew with it. In the background it does not,
+    /// and Core Image does not say so (`MTLCommandQueue.isAnswering`). Waits for the chip: off the main thread.
+    nonisolated static var chipHasDrawn: Bool { FilmDepthMetalPipeline.shared?.commandQueue.isAnswering ?? true }
+
     var layerRange: CALayer.DynamicRange {
         switch self {
         case .standard: .standard

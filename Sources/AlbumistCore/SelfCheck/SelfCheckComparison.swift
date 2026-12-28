@@ -29,7 +29,9 @@ public struct SelfCheckComparison: Equatable, Sendable {
     /// Nil when nothing about the trip is suspicious any more.
     ///
     /// - Parameter fallback: the home time zone, for photos whose facts tell none.
-    public init?(of trip: Trip, in suspicions: SelfCheckSuspicions, facts: FactsByID, fallback: TimeZone, words: ProposalWords = .german) {
+    /// - Parameter takenOut: the photos the user took out of the trip: they are on no side any more (Z654).
+    public init?(of trip: Trip, in suspicions: SelfCheckSuspicions, facts: FactsByID, fallback: TimeZone, words: ProposalWords = .german,
+                 takenOut: Set<AssetID> = []) {
         let kinds = suspicions.kinds(of: trip), home = suspicions.photosAtHome(during: trip)
         guard let reason = SelfCheckSummary.reasons.first(where: kinds.contains) else { return nil }
         func wall(_ id: AssetID) -> Date? { facts[id]?.wallClock(or: fallback) }
@@ -38,7 +40,7 @@ public struct SelfCheckComparison: Equatable, Sendable {
             guard let first = taken.first, let last = taken.last else { return nil }
             return Side(photos: taken.map(\.id), countText: words.photos(taken.count), first: first.wall, last: last.wall)
         }
-        let ofTrip = Dictionary(grouping: trip.albumAssetIDs) { wall($0).map(LocalTime.day) }
+        let ofTrip = Dictionary(grouping: trip.albumAssetIDs.filter { !takenOut.contains($0) }) { wall($0).map(LocalTime.day) }
         let days = PhotoDays.group(home, facts: facts, fallback: fallback, words: words).compactMap { day -> Day? in
             guard let number = day.day, let atHome = side(day.ids) else { return nil }
             return Day(id: number, title: day.title, trip: side(ofTrip[number] ?? []), home: atHome)

@@ -195,12 +195,15 @@ struct RunEndSettlingTests {
         #expect(rule.count == 1, "\(rule)")
         let arguments = OverviewNumbersTests.labelled(rule.first ?? "")
         #expect(arguments["shown"] == "analysisCard" && arguments["endPending"] == "analysisSettling", "\(arguments)")
-        #expect(arguments["endedForAReason"] == "analysis.lastReport?.pausedBecause != nil", "\(arguments)")
+        #expect(arguments["endedForAReason"] == "analysisEnded", "\(arguments)")
+        // One test for the card, the overview's row and the start page (Z657).
+        let ended = try code("var analysisEnded: Bool", in: AppSource.read("App/Albumist/Model/AppModel+Start.swift"), file: "AppModel+Start.swift")
+        #expect(ended.contains("analysis.lastReport?.pausedBecause != nil && !analysis.onlyNightWorkLeft"))
         #expect(update.contains("analysisCardHeld = held"), "the held card is not told to the view")
         // The overview shows the reason row by the same test, where it would show the line.
         let overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
         let card = try code("private var analysisCard: some View", in: overview, file: "OverviewView.swift")
-        #expect(card.contains("else if let reason = model.analysis.lastReport?.pausedBecause"), "the reason row has another test")
+        #expect(card.contains("else if model.analysisEnded, let reason = model.analysis.lastReport?.pausedBecause"), "the reason row has another test")
 
         // Every Pause on the card is dimmed while the card is held.
         let progress = AppSource.code(try AppSource.read("App/Albumist/Views/AnalysisProgressCard.swift"))
@@ -208,7 +211,13 @@ struct RunEndSettlingTests {
         let dimmed = progress.components(separatedBy: ".disabled(model.analysisCardHeld)").count - 1
         #expect(pauses >= 2 && pauses == dimmed, "\(pauses) Pause buttons, \(dimmed) dimmed while held")
         #expect(progress.contains("@Environment(\\.isEnabled) private var isEnabled"), "a dimmed Pause looks the same")
+    }
 
+    @Test func theAppReadsTheAnalysisAsRunningUntilThen() throws {
+        let model = try AppSource.read("App/Albumist/Model/AppModel.swift"), overview = try AppSource.read("App/Albumist/Views/OverviewView.swift")
+        func code(_ declaration: String, in source: String, file: String) throws -> String {
+            AppSource.code(try #require(AppSource.body(of: declaration, in: source), "\(file): no \(declaration)"))
+        }
         // The sorted count and the empty library read the analysis as running until then
         // (`OverviewNumbersTests.theOverviewShowsTheCardDecidedHere`: both alike).
         // The card's facts, in one place for the card and the analysis line below it (D-19).

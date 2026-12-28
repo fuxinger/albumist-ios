@@ -25,7 +25,7 @@ struct HomeSettingsRow: View {
                     Text(HomeText.summary(model.homeSettings, detected: automatic ? model.detectedHomePlace : nil))
                 }
             } label: {
-                Label("Dein Zuhause", systemImage: "house")
+                Label("Dein Zuhause", systemImage: "house").symbolAboveRowWords()
             }
         }
         .accessibilityIdentifier("settings.home")
@@ -238,7 +238,7 @@ struct HomeSettingsView: View {
     }
 
     private var detectedDetail: Text {
-        if let since = model.detectedHome?.since {
+        if let home = model.detectedHome, let since = home.movedIn ?? home.since {
             let month = since.formatted(.dateTime.month(.wide).year())
             return Text("Von Albumist erkannt, seit \(month)")
         }

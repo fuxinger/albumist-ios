@@ -109,7 +109,7 @@ struct PassportTests {
         #expect(passport.homeTrips.map(\.id) == [AlbumistID("munich")])
         #expect(passport.trips().map(\.start) == passport.trips().map(\.start).sorted(by: >))
         #expect(passport.trip(AlbumistID("rome"))?.mainPlace == "Rom" && passport.trip(AlbumistID("none")) == nil)
-        #expect(passport.countriesFarFromEurope() == 0 && passport.trips(transferringIn: "PT").isEmpty)
+        #expect(passport.countriesFarFromEurope() == 0 && passport.trips(askedIn: "PT").isEmpty)
     }
 
     /// 30 countries: eight stamps a page, every country on exactly one, and every page is found again.
@@ -121,7 +121,7 @@ struct PassportTests {
             let day = LocalDay(year: 1990 + index, month: 7, day: 1 + index % 28)
             let visit = TravelCount.Visit(date: Date(timeIntervalSince1970: Double(index) * 31_000_000 + 640_000_000), year: day.year, photos: 9)
             count.trips.append(TravelCount.CountedTrip(
-                id: AlbumistID("trip-\(code)"), start: visit.date, countries: [code: visit], transfers: [], countryDays: [code: day...day],
+                id: AlbumistID("trip-\(code)"), start: visit.date, countries: [code: visit], transfers: [], countryDays: [code: [day]],
                 towns: [TravelCount.Town(country: code, name: "Ort \(code)"): 9], firstDay: day, lastDay: day, firstPhoto: visit, mainCountry: code,
                 mainPlace: "Ort \(code)", areaName: nil, photoCount: 9))
         }

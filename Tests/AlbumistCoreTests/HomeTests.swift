@@ -337,19 +337,20 @@ struct HomeNamingTests {
     }
 
     /// The same through the suggestions (`tripProposals`): each trip is judged by the home at
-    /// its start. A weekend in Nuremberg and Regensburg while living in Hamburg is "Bayern";
-    /// the same weekend after the move to Munich is named after its towns.
+    /// its start. A weekend in Nuremberg and Regensburg while living in Vienna is "Bayern";
+    /// the same weekend after the move to Munich is in the home country and named after its towns (E30-171).
     @Test func tripSuggestionsAreNamedWithTheHomeAtTheirStart() throws {
         let nuremberg = GeoCoordinate(latitude: 49.4521, longitude: 11.0767)
         let regensburg = GeoCoordinate(latitude: 49.0134, longitude: 12.1016)
+        let vienna = GeoCoordinate(latitude: 48.2082, longitude: 16.3738)
         let table: [(GeoCoordinate, PlaceComponents)] = [
-            (HomeAtDateTests.hamburg, PlaceComponents(isoCountryCode: "DE", country: "Deutschland", administrativeArea: "Hamburg", locality: "Hamburg")),
+            (vienna, PlaceComponents(isoCountryCode: "AT", country: "Österreich", administrativeArea: "Wien", locality: "Wien")),
             (Fixture.Places.munichHome, place("Bayern", "München")),
             (nuremberg, place("Bayern", "Nürnberg")),
             (regensburg, place("Bayern", "Regensburg")),
         ]
         var lib = LibraryBuilder()
-        lib.daily(from: "2017-01-01", to: "2018-12-31", at: HomeAtDateTests.hamburg, perDay: 2, hour: 19, skipping: [("2018-06-08", "2018-06-10")])
+        lib.daily(from: "2017-01-01", to: "2018-12-31", at: vienna, perDay: 2, hour: 19, skipping: [("2018-06-08", "2018-06-10")])
         lib.daily(from: "2019-01-01", to: "2020-12-31", at: Fixture.Places.munichHome, perDay: 2, hour: 19, skipping: [("2020-06-12", "2020-06-14")])
         for (start, end) in [("2018-06-08", "2018-06-09"), ("2020-06-12", "2020-06-13")] {
             lib.daily(from: start, to: start, at: nuremberg, perDay: 8, hour: 10)
@@ -362,7 +363,7 @@ struct HomeNamingTests {
         }
         let home = HomeSettings()
             .choosing(HomePlace(center: Fixture.Places.munichHome, components: nil), from: nil, date: now)
-            .addingFormer(FormerHome(place: HomePlace(center: HomeAtDateTests.hamburg, components: nil), until: Fixture.date("2019-01-01")), date: now)
+            .addingFormer(FormerHome(place: HomePlace(center: vienna, components: nil), until: Fixture.date("2019-01-01")), date: now)
         let trips = TripDetector(calendar: Fixture.calendar).detect(in: lib.assets, home: home)
         #expect(trips.count == 2)
         var settings = OrganizationSettings()

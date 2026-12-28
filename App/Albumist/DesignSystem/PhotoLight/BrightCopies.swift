@@ -69,6 +69,7 @@ final class BrightCopies {
         case .leftOut: known.found(nothingFor: version, sawFile: false)
         case .ordinary: known.found(nothingFor: version, sawFile: true)
         case .unsure: break
+        case .refused: tally.refused(kind)
         }
         tally.loaded(kind, bright: found != nil, fromFile: answer.isFromFile, milliseconds: milliseconds, bytes: found?.bytesInMemory ?? 0)
         return found
@@ -104,6 +105,8 @@ final class BrightCopies {
         case ordinary
         /// Nothing is known: Photos has only a small preview (the photo is in iCloud), or did not answer.
         case unsure
+        /// Drawn while the user left the app (`PhotoFileLight.Found.refused`): asked for again the next time it shows.
+        case refused
 
         var isFromFile: Bool { if case .bright(_, true) = self { true } else { false } }
     }
@@ -120,6 +123,7 @@ final class BrightCopies {
         case .picture(let picture): return picture.isHighDynamicRange ? .bright(picture, fromFile: true) : .ordinary
         case .ordinary: return .ordinary
         case .unread: return .unsure
+        case .refused: return .refused
         }
     }
 
@@ -147,6 +151,7 @@ final class BrightCopies {
             answer.cancel()
         }
         guard let loaded, !Task.isCancelled, case .bright(let picture, _) = loaded else { return loaded ?? .unsure }
+        if PhotoLight.isTooLarge(PixelSize(of: picture), at: wish.target, fills: !wish.fits) { return .leftOut }
         return .bright(await picture.byPreparingForDisplay() ?? picture)
     }
 

@@ -15,12 +15,16 @@ public struct ManagedAlbumState: Hashable, Sendable, Codable {
     public var createdByAlbumist: Bool
     /// Further suggestions that were applied to this album (two suggestions put into one album).
     public var otherSourceIDs: Set<AlbumistID> = []
+    /// The user took the last photo out of it in Photos: it is empty, but not because Albumist never filled it (Z672).
+    public var emptiedByUser: Bool?
+
+    var wasNeverFilled: Bool { lastKnownMembers.isEmpty && addedByAlbumist.isEmpty && emptiedByUser != true }
 
     /// Every suggestion this album stands for.
     public var allSourceIDs: Set<AlbumistID> { otherSourceIDs.union([sourceID]) }
 
     enum CodingKeys: String, CodingKey {
-        case albumID, sourceID, lastKnownTitle, lastKnownParentID, lastKnownMembers, otherSourceIDs
+        case albumID, sourceID, lastKnownTitle, lastKnownParentID, lastKnownMembers, otherSourceIDs, emptiedByUser
         // Stored keys (database and safety backup) keep the old working name: records on devices
         // carry them.
         case addedByAlbumist = "addedBySortly"
@@ -58,6 +62,7 @@ extension ManagedAlbumState {
         addedByAlbumist = try c.decode(Set<AssetID>.self, forKey: .addedByAlbumist)
         createdByAlbumist = try c.decode(Bool.self, forKey: .createdByAlbumist)
         otherSourceIDs = try c.decodeIfPresent(Set<AlbumistID>.self, forKey: .otherSourceIDs) ?? []
+        emptiedByUser = try c.decodeIfPresent(Bool.self, forKey: .emptiedByUser)
     }
 }
 
@@ -80,6 +85,20 @@ public struct ManagedAlbumTracker: Sendable {
         public var updatedStates: [ManagedAlbumState]
         /// Overrides derived from the user's manual actions.
         public var newOverrides: [UserOverride]
+
+        /// The deleted albums of trips with the photos the user did not want: what the album held, and what they took out of it before.
+        /// Only for `trips`: a trip can grow into another one, and an album of thousands of photos of a theme need not be noted.
+        public mutating func notePhotos(ofDeleted states: [ManagedAlbumState], trips: Set<AlbumistID>, before overrides: OverrideSet) {
+            var held: [AlbumistID: Set<AssetID>] = [:]
+            for case .deleted(let album, _) in changes {
+                for state in states where state.albumID == album {
+                    for source in state.allSourceIDs where trips.contains(source) { held[source, default: []].formUnion(state.declined(with: overrides)) }
+                }
+            }
+            for index in newOverrides.indices where newOverrides[index].decision == .doNotRecreateAlbum {
+                if case .source(let source) = newOverrides[index].scope { newOverrides[index].photos = held[source]?.sorted() }
+            }
+        }
     }
 
     /// - Parameter changing: albums an unfinished plan of Albumist is still changing (an
@@ -103,9 +122,9 @@ public struct ManagedAlbumTracker: Sendable {
                 // Deleted on purpose by the user: never silently re-create it (for any of the
                 // suggestions it stood for).
                 changes.append(.deleted(albumID: state.albumID, sourceID: state.sourceID))
-                // An album that never held a photo says nothing about the suggestion: Photos may have carried out Albumist's own request to
-                // delete it only now (`ChangeExecutor.removingLeftEmpty`, Z643).
-                if state.lastKnownMembers.isEmpty, state.addedByAlbumist.isEmpty { continue }
+                // An album that never held a photo, not one the user emptied, says nothing about the suggestion: Photos may have carried
+                // out Albumist's own request to delete it only now (`ChangeExecutor.removingLeftEmpty`, Z643).
+                if state.wasNeverFilled { continue }
                 for source in state.allSourceIDs.sorted(by: { $0.rawValue < $1.rawValue }) {
                     overrides.append(UserOverride(scope: .source(source), decision: .doNotRecreateAlbum, createdAt: now))
                 }
@@ -128,6 +147,7 @@ public struct ManagedAlbumTracker: Sendable {
                     overrides.append(UserOverride(scope: .assetInAlbum(asset, album.id), decision: .neverAdd, createdAt: now))
                 }
                 state.addedByAlbumist.subtract(removed)
+                state.emptiedByUser = album.assetIDs.isEmpty ? true : nil
             }
             if !added.isEmpty {
                 changes.append(.assetsAddedByUser(albumID: album.id, assets: added))
@@ -235,13 +255,56 @@ public struct UserOverride: Hashable, Sendable, Codable, Identifiable {
     public var decision: Decision
     public var ruleID: AlbumistID?
     public var createdAt: Date
+    /// The photos of the trip the user did not want, as they saw it: those of the suggestion („Nicht jetzt“) or of the album they
+    /// deleted. The trip may have others by now, and those they did not turn down (`TripIdentity`, BEFUNDE Z648). Nil: said of no
+    /// trip, or by an older build.
+    public var photos: [AssetID]?
+    /// Not said by the user but following from what they said (its `id`): of the trip this one was a part of
+    /// (`TripIdentity.otherPartsDeclined`, BEFUNDE Z703).
+    public var partOf: AlbumistID?
 
-    public init(id: AlbumistID = AlbumistID(), scope: Scope, decision: Decision, ruleID: AlbumistID? = nil, createdAt: Date = Date()) {
+    public init(id: AlbumistID = AlbumistID(), scope: Scope, decision: Decision, ruleID: AlbumistID? = nil, createdAt: Date = Date(),
+                photos: [AssetID]? = nil, partOf: AlbumistID? = nil) {
         self.id = id
         self.scope = scope
         self.decision = decision
         self.ruleID = ruleID
         self.createdAt = createdAt
+        self.photos = photos
+        self.partOf = partOf
+    }
+
+    /// „Nicht jetzt“ to a suggestion as it is shown.
+    public static func notNow(_ proposal: AlbumProposal) -> UserOverride {
+        UserOverride(scope: .source(proposal.id), decision: .rejectProposal, photos: proposal.kind == .trip ? proposal.assetIDs.sorted() : nil)
+    }
+
+    /// The user takes „Nicht jetzt“ back, of the suggestions in `sources` (nil: of all). What followed from it for other parts of the trip
+    /// goes with it. A part taken back by itself is no longer among the photos the word for the whole trip names: they want them again.
+    /// - Returns: the words that name other photos now, under their `id`, and the ids of those that go.
+    public static func takingBackNotNow(_ sources: Set<AlbumistID>?, in overrides: [UserOverride]) -> (changed: [UserOverride], removed: Set<AlbumistID>) {
+        var removed = Set(overrides.filter { word in
+            guard word.decision == .rejectProposal, case .source(let id) = word.scope else { return false }
+            return sources?.contains(id) ?? true
+        }.map(\.id))
+        while case let more = overrides.filter({ word in !removed.contains(word.id) && word.partOf.map(removed.contains) == true }), !more.isEmpty {
+            removed.formUnion(more.map(\.id))
+        }
+        let words = Dictionary(overrides.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var changed: [AlbumistID: UserOverride] = [:]
+        for word in overrides where removed.contains(word.id) {
+            guard let photos = word.photos.map(Set.init) else { continue }
+            var whole = word.partOf, seen: Set<AlbumistID> = [word.id]
+            while let id = whole, seen.insert(id).inserted, let before = changed[id] ?? words[id] {
+                if !removed.contains(id), before.photos != nil {
+                    var now = before
+                    now.photos?.removeAll(where: photos.contains)
+                    changed[id] = now
+                }
+                whole = before.partOf
+            }
+        }
+        return (changed.values.sorted { $0.id.rawValue < $1.id.rawValue }, removed)
     }
 }
 
@@ -251,6 +314,11 @@ extension UserOverride {
         if case .asset(let id) = scope, decision == .ignoreAsset { return id }
         return nil
     }
+}
+
+extension ManagedAlbumState {
+    /// The photos the user does not want as this album when it goes: those it held, and those they took out of it before.
+    public func declined(with overrides: OverrideSet) -> Set<AssetID> { lastKnownMembers.union(overrides.takenOut(of: albumID)) }
 }
 
 /// Fast lookup over all overrides.

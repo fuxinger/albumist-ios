@@ -75,6 +75,19 @@ struct TripVoiceSourceTests {
         }
     }
 
+    /// Nor are the suggestions' names and a country's photos (Z601): every intent of the app but the one that only starts the analysis, and
+    /// that opens the app, so iOS asks for the code itself.
+    @Test func everyOtherIntentNeedsItToo() throws {
+        let intents = try Self.code(Self.shortcuts).components(separatedBy: "\nstruct ").dropFirst().filter { $0.contains("Intent {") }
+        #expect(intents.count == 4)
+        for intent in intents {
+            let name = String(intent.prefix { $0 != ":" })
+            let needsIt = intent.contains("static let authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication")
+            #expect(needsIt != (name == "SortNewPhotosIntent"), "\(name)")
+            if name == "SortNewPhotosIntent" { #expect(intent.contains("static var openAppWhenRun: Bool { true }")) }
+        }
+    }
+
     // MARK: The free films
 
     /// Siri asks before a free film is taken, and the film itself is still decided by the one gate on the trip's page: nothing here plays or
@@ -86,8 +99,9 @@ struct TripVoiceSourceTests {
         let opens = try #require(after.range(of: "AppModel.shared.arrival = film ? .film(target) : .trip(target)"))
         #expect(asks.upperBound < opens.lowerBound, "it opens before she asks")
         let ask = try Self.body(["enum TripVoiceRun", "func askForFreeFilm("], in: Self.intents)
-        #expect(ask.contains("await purchases.ready()"))
-        #expect(ask.contains("TripVoice.step(beforeFilm: decision, left: purchases.remainingFreeFilms)"))
+        let starts = try #require(ask.range(of: "purchases.start()"), "with Albumist closed nobody has asked the App Store (Z597)")
+        #expect(try starts.upperBound < #require(ask.range(of: "await purchases.ready()")).lowerBound)
+        #expect(ask.contains("knowsPurchase: purchases.purchaseState != .unknown, left: purchases.remainingFreeFilms)"))
         #expect(ask.contains("try await intent.requestConfirmation("), "a \"no\" has to end it")
         let code = try Self.code(Self.intents)
         for wrong in ["claimFilm", "FilmRequest", "FilmStarter", "try? await intent"] { #expect(!code.contains(wrong), "\(wrong)") }

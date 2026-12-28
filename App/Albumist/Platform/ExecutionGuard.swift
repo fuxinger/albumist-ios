@@ -8,20 +8,19 @@ import UIKit
 @MainActor
 final class ExecutionGuard {
     private let background: BackgroundAssertion
-    private let idleTimerWasDisabled: Bool
+    private let screen = ScreenHold()
     private var ended = false
 
     init() {
         background = BackgroundAssertion(name: "Albumist plan")
-        idleTimerWasDisabled = UIApplication.shared.isIdleTimerDisabled
-        UIApplication.shared.isIdleTimerDisabled = true
+        screen.isOn = true
     }
 
-    /// Gives both back. Auto-lock returns only if it was on before the plan started.
+    /// Gives both back. Auto-lock returns unless something else keeps the screen on (`ScreenAwake`).
     func end() {
         guard !ended else { return }
         ended = true
         background.end()
-        if !idleTimerWasDisabled { UIApplication.shared.isIdleTimerDisabled = false }
+        screen.isOn = false
     }
 }

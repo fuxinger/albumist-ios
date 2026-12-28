@@ -95,7 +95,7 @@ struct PassportTripRow: View {
 
     var body: some View {
         HStack(spacing: Theme.Spacing.m) {
-            PassportThumbnail(id: trip.covers.first, symbol: OrganizationArea.trips.symbol)
+            PassportThumbnail(id: CoverLoader.choices.shown(of: trip.covers), symbol: OrganizationArea.trips.symbol)
             VStack(alignment: .leading, spacing: 2) {
                 Text(verbatim: trip.title).font(.headline)
                 Text(verbatim: trip.line)

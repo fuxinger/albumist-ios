@@ -126,7 +126,7 @@ final class EarthModel {
     var front: String? { showsPhotos && telling == nil ? trip(current)?.mainCountry : nil }
     var tappedCode: String? {
         switch tapped {
-        case .known(let code, _, _), .transfer(let code, _), .unknown(let code): code
+        case .known(let code, _, _), .transfer(let code, _), .asked(let code, _), .unknown(let code): code
         case .disputed, nil: nil
         }
     }
@@ -193,7 +193,13 @@ final class EarthModel {
         bloom()
     }
 
-    func failed(_ message: String) {
+    /// `begun`: `BackOnScreen.times` when the loading began; nil for what another try cannot change.
+    func failed(_ message: String, begun: Int? = nil) {
+        if let begun, !BackOnScreen.shared.stayed(since: begun) {
+            // Refused while the app was away: once it is back it loads again (`EarthScreen`, `EarthRenderer.loadAgain`).
+            if BackOnScreen.shared.isOnScreen { needsPicture() }
+            return
+        }
         problem = message
         arrive()
         place()
@@ -245,7 +251,7 @@ final class EarthModel {
         guard isThere != hasMap || atOnce else { return }
         hasMap = isThere
         if atOnce, !isThere, motion.lands {
-            motion.lands = false
+            motion.staysOnGlobe()
             motion.comeBack(calm: true)
             grip = nil
         }
@@ -264,7 +270,7 @@ final class EarthModel {
                 north()
             }
         } else if !hasMap, motion.lands, motion.landing == 0 {
-            motion.lands = false
+            motion.staysOnGlobe()
         }
     }
 

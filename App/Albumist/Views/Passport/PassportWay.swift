@@ -8,6 +8,8 @@ final class PassportWay {
     let still: TileStill?
     /// The passport lies open on the desk, with everything around it.
     private(set) var isOpen: Bool
+    /// X was tapped: from here on the page takes no tap, also while it still scrolls up (finding Z612).
+    var isClosing = false
     /// 0 on the table, 1 on the desk.
     private(set) var part: Double
     /// Where the book is laid out, and in it the closed cover, on the screen; only while it is on its way.
@@ -63,7 +65,10 @@ final class PassportWay {
 
     /// Back onto the table; `done` when it lies there.
     func goBack(_ turner: PassportTurner, done: @escaping @MainActor () -> Void) async {
-        guard isOpen, still != nil, let place else { return done() }
+        guard isOpen, still != nil, let place else {
+            isClosing = false
+            return done()
+        }
         self.done = done
         lying = place
         turner.lid = -180
@@ -81,8 +86,13 @@ final class PassportWay {
             self.done = {}
             return done()
         }
-        (part, lying, isFlying, turner.lid) = (1, nil, false, nil)
-        isOpen = true
+        open(turner)
+    }
+
+    /// The page lies open: at the end of the way, or again when another page came over it on the way back (`Navigator.leave`).
+    func open(_ turner: PassportTurner) {
+        (done, part, lying, isFlying, turner.lid) = (nil, 1, nil, false, nil)
+        (isOpen, isClosing) = (true, false)
     }
 }
 

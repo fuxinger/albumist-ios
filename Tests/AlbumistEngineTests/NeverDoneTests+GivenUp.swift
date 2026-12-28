@@ -47,6 +47,20 @@ extension NeverDoneTests {
         #expect(try await w.derived().givenUp.first?.onlyInCloud == false)
     }
 
+    /// A new iPhone loads its previews over days: given up while they were in iCloud, the photos are looked for every day, not after a week
+    /// (finding Z659); a file that cannot be read once a week as before.
+    @Test func whatIsOnlyInCloudIsTriedEveryDay() {
+        let last = Fixture.date("2026-05-01 10:00")
+        for (inCloud, days) in [(true, 1.0), (false, 7)] {
+            var content = ContentAnalysis()
+            (content.failedAttempts, content.lastAttempt, content.failedInCloud) = (ContentAnalysis.maxFailedAttempts, last, inCloud)
+            #expect(!content.isGivenUpAndDueAgain(now: last.addingTimeInterval(days * 86_400 - 60)), "in iCloud \(inCloud)")
+            #expect(content.isGivenUpAndDueAgain(now: last.addingTimeInterval(days * 86_400)), "in iCloud \(inCloud)")
+            content.failedAttempts = 2
+            #expect(!content.isGivenUpAndDueAgain(now: last.addingTimeInterval(30 * 86_400)))
+        }
+    }
+
     /// The same for photos whose picture is only in iCloud, newest first, and only those of the chosen year.
     @Test func photosOnlyInCloudAreNamedNewestFirst() async throws {
         var lib = LibraryBuilder()

@@ -330,6 +330,8 @@ public struct ProposalEngine: Sendable {
         struct Draft {
             var trip: Trip
             var name: String
+            /// The name of `key`, for the album of the place: other than `name` for a trip through the home country.
+            var place: String
             var key: PlaceKey?
             var country: String?
             var places: [PlaceComponents]
@@ -355,8 +357,10 @@ public struct ProposalEngine: Sendable {
             if held.contains(trip.id) { continue }
             let located = trip.geotaggedAssetIDs.compactMap { id in byID[id].flatMap { f in f.gpsPlace.map { ($0, f.asset.usableLocation) } } }
             let places = located.map(\.0)
-            let (name, key, country) = Self.primaryPlaceName(places, coordinates: located.map(\.1), kind: trip.kind, labels: labels,
-                                                             isHome: { home.isHome($0, at: trip.start) })
+            let isHome = { home.isHome($0, at: trip.start) }
+            let (place, key, country) = Self.primaryPlaceName(places, coordinates: located.map(\.1), kind: trip.kind, labels: labels, isHome: isHome)
+            // At home its towns name it (E30-171). The place it is of stays, with the album beside it.
+            let name = Self.primaryPlaceName(places, coordinates: located.map(\.1), kind: trip.kind, labels: labels, atHomeByTowns: true, isHome: isHome).0
             // The first day where the first photo was taken, the last day where the last one was
             // (the photos are in time order): Munich – New York – Tokyo ends on Tokyo's date. The
             // zones the places tell: online their own, offline their country's (review P1-15).
@@ -366,7 +370,8 @@ public struct ProposalEngine: Sendable {
             // One folder per country, the trips in it (E30-23; the year folders before).
             let path = tripFolder(places)
             let placeLabel = name ?? labels.unknownPlace
-            drafts.append(Draft(trip: trip, name: placeLabel, key: key, country: country, places: places, formatter: formatter, path: path,
+            drafts.append(Draft(trip: trip, name: placeLabel, place: place ?? placeLabel, key: key, country: country, places: places,
+                                formatter: formatter, path: path,
                                 title: renderTripTitle(placeLabel, country: country, places: places, trip: trip, formatter: formatter, precise: false),
                                 shots: profile.shots(in: trip.geotaggedAssetIDs)))
         }
@@ -417,7 +422,7 @@ public struct ProposalEngine: Sendable {
             let id = PlaceAlbums.id(ofVisitsTo: key)
             guard made.insert(id).inserted else { continue }
             let members = repeated.flatMap(\.trip.geotaggedAssetIDs)
-            result.append(collection(id: id, name: repeated[0].name, key: key, members: members, facts: byID))
+            result.append(collection(id: id, name: repeated[0].place, key: key, members: members, facts: byID))
         }
         return result.sorted(by: Self.byStart)
     }
@@ -701,6 +706,7 @@ public struct ProposalEngine: Sendable {
     /// 6. the countries, the one with the most photos first ("Portugal & Spanien"): it is also
     ///    the trip's folder (`countriesByPhotos`, E30-23; before 2.12.2026 in visiting order).
     /// Regions and countries (3, 4) only name a trip that stayed (almost) in one country.
+    /// A trip through the home country is named after its one or two towns before all that but the lake (`homeTowns`, E30-171).
     static func primaryPlaceName(_ places: [PlaceComponents], kind: TripKind, labels: Labels,
                                  profile: LibraryProfile = LibraryProfile()) -> (String?, PlaceKey?, String?) {
         primaryPlaceName(places, kind: kind, labels: labels, isHome: profile.isEveryday)
@@ -709,8 +715,9 @@ public struct ProposalEngine: Sendable {
     /// - Parameter isHome: whether a country or region is home at the trip's time
     ///   (`HomeContext.isHome(_:at:)`).
     /// - Parameter coordinates: where each of `places` was taken (same order), if known.
+    /// - Parameter atHomeByTowns: only the name is asked for, and `places` are those of a trip, not of one spot the user is often at.
     static func primaryPlaceName(_ places: [PlaceComponents], coordinates: [GeoCoordinate?]? = nil, kind: TripKind, labels: Labels,
-                                 isHome: (PlaceKey) -> Bool) -> (String?, PlaceKey?, String?) {
+                                 atHomeByTowns: Bool = false, isHome: (PlaceKey) -> Bool) -> (String?, PlaceKey?, String?) {
         guard !places.isEmpty else { return (nil, nil, nil) }
         /// Nearly all photos lie near the town with this key (`townShare`, `townRadiusMeters`).
         func nearlyAllNear(_ town: PlaceKey) -> Bool {
@@ -738,17 +745,18 @@ public struct ProposalEngine: Sendable {
            Double(places.filter { $0.inlandWater == area }.count) / Double(places.count) >= 0.6 {
             return (area, places.first { $0.inlandWater == area }?.key(at: .pointOfInterest), country?.0)
         }
-        let town = kind != .roadTrip ? dominant(.locality) : nil
-        if let town, nearlyAllNear(town.1) { return (town.0, town.1, country?.0) }
-        // A town too far from the rest names nothing; then a region only with nearly all photos
-        // in it (second review 30.11.2026: "Sevilla, Madrid, Barcelona" became "Andalusien").
-        let regionShare = town != nil ? Self.townShare : 0.6
         // A region or a country names a trip that stayed there: a tour from Lisbon to Granada is
         // neither an "Andalusien-Roadtrip" nor a "Spanien-Roadtrip" because most photos were
         // taken in Spain.
         let oneCountry = country.map { c in
             Double(places.filter { $0.key(at: .country) == c.1 }.count) >= Double(places.count) * Self.oneCountryShare
         } ?? true
+        if atHomeByTowns, atHome, oneCountry, let towns = homeTowns(places) { return (towns, nil, country?.0) }
+        let town = kind != .roadTrip ? dominant(.locality) : nil
+        if let town, nearlyAllNear(town.1) { return (town.0, town.1, country?.0) }
+        // A town too far from the rest names nothing; then a region only with nearly all photos
+        // in it (second review 30.11.2026: "Sevilla, Madrid, Barcelona" became "Andalusien").
+        let regionShare = town != nil ? Self.townShare : 0.6
         if oneCountry, let region = dominant(.administrativeArea, share: regionShare), !isHome(region.1),
            country == nil || atHome || !region.0.contains("-") {
             return (kind == .roadTrip ? labels.roadTrip(region.0) : region.0, region.1, country?.0)
@@ -1212,6 +1220,11 @@ public struct ProposalEngine: Sendable {
     struct Theme {
         var category: ImageCategory
         var assets: Set<AssetID>
+        /// Its photos without those that surely came through a messenger (`AssetFacts.isForwarded`).
+        var own: Set<AssetID>
+        /// Whether the user's own photos alone are enough. A forwarded one may lie in the album, but never makes one (Fuchs 28.12.2026,
+        /// E30-187, BEFUNDE Z710: fifteen pictures of the sea from WhatsApp became the album "Meer").
+        var isOfOwnPhotos: Bool
         /// The id of its suggestion.
         var id: AlbumistID { ProposalEngine.themeID(category.id) }
     }
@@ -1219,28 +1232,35 @@ public struct ProposalEngine: Sendable {
     /// The id of the suggestion of a motif, whether there is one now or not.
     public static func themeID(_ category: String) -> AlbumistID { .stable("category", category) }
 
-    /// The motifs with enough photos on enough days, the biggest first.
+    /// The motifs with enough photos on enough days, those with the most of the user's own photos first. Also the ones that have enough
+    /// only with forwarded photos (`Theme.isOfOwnPhotos`): an album there is already keeps its photos sorted.
     func themes(in facts: [AssetFacts], profile: LibraryProfile) -> [Theme] {
-        var groups: [String: Set<AssetID>] = [:]
-        // Days on the photos' own clocks (review P1-15).
-        var days: [String: Set<Int>] = [:]
+        /// The photos of a motif and their days on the photos' own clocks (review P1-15).
+        struct Group {
+            var assets = Set<AssetID>(), days = Set<Int>()
+            mutating func add(_ id: AssetID, day: Int?) {
+                assets.insert(id)
+                if let day { days.insert(day) }
+            }
+        }
+        var groups: [String: (all: Group, own: Group)] = [:]
         for f in facts where !f.asset.isScreenshotLike {
             let day = f.wallClock(or: calendar.timeZone).map(LocalTime.day)
             for (id, reliability) in f.categories where reliability >= settings.imageCategories.minimumReliability {
-                groups[id, default: []].insert(f.id)
-                if let day { days[id, default: []].insert(day) }
+                groups[id, default: (Group(), Group())].all.add(f.id, day: day)
+                if !f.isForwarded { groups[id]?.own.add(f.id, day: day) }
             }
         }
         // 15 photos at least, and 2.5 per thousand photos: 125 in a library of 50,000.
         let minimum = LibraryProfile.scaled(settings.imageCategories.minPhotos, perMille: 2.5, of: profile.photoCount)
-        return groups.compactMap { id, assets -> Theme? in
+        func isEnough(_ group: Group) -> Bool { profile.shots(in: group.assets) >= minimum && group.days.count >= Self.minimumThemeDays }
+        return groups.compactMap { id, group -> Theme? in
             guard let category = ImageTaxonomy.byID[id], !settings.imageCategories.disabledCategories.contains(id),
-                  !Self.incidentalThemes.contains(id), profile.shots(in: assets) >= minimum,
-                  (days[id]?.count ?? 0) >= Self.minimumThemeDays else { return nil }
+                  !Self.incidentalThemes.contains(id), isEnough(group.all) else { return nil }
             if settings.imageCategories.leafCategoriesOnly && category.parentID == nil { return nil }
-            return Theme(category: category, assets: assets)
+            return Theme(category: category, assets: group.all.assets, own: group.own.assets, isOfOwnPhotos: isEnough(group.own))
         }
-        .sorted { ($0.assets.count, $1.category.id) > ($1.assets.count, $0.category.id) }
+        .sorted { ($0.own.count, $1.category.id) > ($1.own.count, $0.category.id) }
     }
 
     /// The themes to show, and those with enough photos beyond `maximumThemes`.
@@ -1249,18 +1269,19 @@ public struct ProposalEngine: Sendable {
     /// once others are bigger. So a motif of the user's with enough photos has its place here before the biggest others fill up
     /// to `maximumThemes`. Curation (`curated`) may still leave it out, as every theme that is one trip or another theme's photos.
     /// - Parameter users: suggestions that have their album or that the user chose; not one turned down, or whose album was deleted.
-    /// - Parameter more: gets the others: never shown, but the user's own album of such a motif keeps its photos sorted
-    ///   (`Suggestions.withheld`).
+    ///   Such a one stays however few of its photos are the user's own (E30-187: an album there is already is filled as before).
+    /// - Parameter more: gets the others, also those with enough only by forwarded photos: never shown, but the user's own album of
+    ///   such a motif keeps its photos sorted (`Suggestions.withheld`).
     func themeProposals(_ facts: [AssetFacts], profile: LibraryProfile, users: Set<AlbumistID>, overrides: OverrideSet,
                         more: inout [AlbumProposal]) -> [AlbumProposal] {
         let kept = { (theme: Theme) in
             users.contains(theme.id) && !overrides.isRejected(theme.id) && !overrides.mustNotRecreate(theme.id)
         }
         let enough = themes(in: facts, profile: profile)
-        let own = enough.filter(kept), others = enough.filter { !kept($0) }
+        let own = enough.filter(kept), others = enough.filter { !kept($0) }, new = others.filter(\.isOfOwnPhotos)
         let places = max(0, Self.maximumThemes - own.count)
-        more = others.dropFirst(places).map(proposal)
-        return (own + others.prefix(places)).map(proposal).sorted { $0.id.rawValue < $1.id.rawValue }
+        more = (new.dropFirst(places) + others.filter { !$0.isOfOwnPhotos }).map(proposal)
+        return (own + new.prefix(places)).map(proposal).sorted { $0.id.rawValue < $1.id.rawValue }
     }
 
     /// All in one folder "Themen": with a handful of themes, parent folders ("Natur", "Weitere Bereiche") only put each album one
@@ -1271,7 +1292,8 @@ public struct ProposalEngine: Sendable {
             id: theme.id, kind: .imageCategory(category.id), title: labels.name(category),
             folderPath: [labels.folder(for: .imageCategories)],
             assetIDs: theme.assets, reliability: settings.imageCategories.minimumReliability,
-            reasons: [.recognizedContent(count: theme.assets.count, label: labels.name(category))]
+            reasons: [.recognizedContent(count: theme.assets.count, label: labels.name(category))],
+            coverAssetID: AlbumProposal.cover(for: theme.id, from: theme.own)
         )
     }
 

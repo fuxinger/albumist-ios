@@ -115,10 +115,11 @@ struct TextMinimizerTests {
         // 7: such documents keep only their classification (audit 9.12.2026, PRIV-01,
         // `SensitiveFactsStorageTests`).
         // 8: keys of a WLAN, codes of doors, passwords in other languages (Z596, `TextMinimizerDoubtTests`).
-        #expect(TextMinimizer.maskVersion == 8)
-        // The masks of the text itself last changed with 8: a newer version reads only the rows
+        // 9: recovery codes, WLAN keys and PINs in other languages (Z596, `TileTextReferenceTests`).
+        #expect(TextMinimizer.maskVersion == 9)
+        // The masks of the text itself last changed with 9: a newer version reads only the rows
         // with document facts again. A change to a mask of the text raises both.
-        #expect(TextMinimizer.textMasksVersion == 8)
+        #expect(TextMinimizer.textMasksVersion == 9)
     }
 
     /// Second review of P2-04: a space or underscore after the country code and underscores

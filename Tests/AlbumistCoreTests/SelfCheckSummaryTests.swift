@@ -294,6 +294,9 @@ struct SelfCheckSummaryTests {
         #expect(shown.days[0].trip?.photos == [t1, t2] && shown.days[0].home.photos == [h1] && shown.days[0].home.countText == "1 Foto")
         #expect(shown.days[0].trip?.first == Fixture.date("2025-06-10 10:00") && shown.days[0].trip?.last == Fixture.date("2025-06-10 14:30"))
         #expect(shown.days[1].trip == nil && shown.days[1].home.photos == [h3, h2])
+        // Taken out of the trip by the user: not on its side any more (Z654).
+        let left = try #require(SelfCheckComparison(of: trip, in: suspicions, facts: FactsByID(facts), fallback: Fixture.utc, takenOut: [t1]))
+        #expect(left.days[0].trip?.photos == [t2] && left.days[0].home.photos == [h1])
 
         // Nothing at home any more: no reason, nothing to show.
         let rest = facts.filter { !$0.atHome }

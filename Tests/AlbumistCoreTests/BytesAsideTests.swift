@@ -51,8 +51,8 @@ struct BytesAsideTests {
         #expect(aside.count == 100 && aside[99][7] == 99)
         let files = try Self.files(of: aside)
         #expect(files.allSatisfy { $0?.contains("/aside-") == true }, "\(files.filter { $0 == nil }.count) in the app's own memory")
-        // The same bytes held as usual lie in no file.
-        #expect(try Self.files(of: [Data(repeating: 7, count: 2 * 1_048_576)]) == [nil])
+        // The same bytes held as usual lie in no file. Linux names its own ground for them too, now and then: "[heap]" (28.12.2026).
+        #expect(try Self.files(of: [Data(repeating: 7, count: 2 * 1_048_576)]).allSatisfy { $0?.hasPrefix("/") != true })
     }
     #endif
 

@@ -179,7 +179,9 @@ struct TripReminderUpkeepTests {
         covers.closed(1)
         covers.closed(1)
         #expect(covers.step(makingAlbums: false, buying: false) == .closes)
+        #expect(!covers.isEmpty)
         covers.closed(2)
+        #expect(covers.isEmpty)
         #expect(covers.step(makingAlbums: false, buying: false) == .goes)
     }
 

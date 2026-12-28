@@ -262,6 +262,9 @@ public struct DetectedHome: Hashable, Sendable, Codable {
     public var since: Date?
     /// Days with photos there.
     public var photoDays: Int
+    /// The day the settings name: the first with photos there, as „Dein Zuhause?“ proposes it (`HomeCandidates.stayStart`). `since` is
+    /// up to two months before the move, from when on the place holds a quarter of the days around (BEFUNDE Z646).
+    public var movedIn: Date?
 
     public init(center: GeoCoordinate, since: Date?, photoDays: Int) {
         self.center = center

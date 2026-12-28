@@ -11,8 +11,15 @@ import AlbumistTestSupport
 ///
 /// `ALBUMIST_WORLDS_OWNER=1`: the big self-test of Fuchs' own builds (A228) as well, as the passes „owner“ and „owner after
 /// decisions“. It takes far longer than the others, so only an order that asks for it has it.
+///
+/// `ALBUMIST_WORLDS_SELF_CHECK_EVERY=10`: the self-check on every tenth case only, by the number in its name. It takes more
+/// time than everything else on a case together (28.12.2026: 1,401 instead of 640 s on the same 500 timelines); the rules
+/// still look at every case.
 extension WorldExportTests {
     static let owner = environment["ALBUMIST_WORLDS_OWNER"] == "1"
+    static let selfCheckEvery = max(1, Int(environment["ALBUMIST_WORLDS_SELF_CHECK_EVERY"] ?? "") ?? 1)
+
+    static func isSelfChecked(_ seed: Int, every: Int = selfCheckEvery) -> Bool { seed % every == 0 }
 
     struct SelfCheckReport {
         /// By pass (`SelfCheckCampaignTests.passes`), then by the code of the kind.
@@ -91,6 +98,15 @@ extension WorldExportTests {
         }
         #expect(counts["run 3"]?["S6"] == 0 && counts["the night's pass"]?["N1"] == 0)
         #expect((rules["self_check_after_decisions"] as? [String])?.isEmpty == true && (rules["self_check_unfinished"] as? [String])?.isEmpty == true)
+    }
+
+    /// An order may ask for the self-check on every tenth case only; without a word it is on every one.
+    @Test func theSelfCheckMayLookAtEveryTenthCase() async throws {
+        #expect((1...30).filter { Self.isSelfChecked($0, every: 10) } == [10, 20, 30])
+        #expect((1...30).allSatisfy { Self.isSelfChecked($0, every: 1) })
+        let observed = try await Self.observe(try Self.library(named: true), home: nil, night: true, rules: true, selfChecked: false)
+        let report = try #require(observed.rules)
+        #expect(report.selfCheck.counts.isEmpty && report.checked.contains("F1n") && report.checked.contains("A157n"))
     }
 
     /// The big self-test reaches the file only where the order asks for it, by kind, and a small library breaks none of it.

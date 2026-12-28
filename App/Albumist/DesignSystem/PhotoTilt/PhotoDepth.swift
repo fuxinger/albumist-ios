@@ -32,7 +32,9 @@ struct PhotoDepth: @unchecked Sendable {
     nonisolated static func make(_ photo: UIImage, window: PhotoPair.Rect, width: Double) async -> Answer {
         let clock = ContinuousClock(), start = clock.now
         guard photo.imageOrientation == .up, photo.cgImage != nil, let pipeline = FilmSwingPipeline.shared else { return .flat(why: "cannot be drawn") }
-        guard let faces = await TravelStageFaces.found(in: photo), !Task.isCancelled else { return .cancelled }
+        // Without an answer there may be one: such a photo stays flat (E30-155, finding Z624).
+        let perhaps = FilmNormalizedRect(x: 0, y: 0, width: 1, height: 1)
+        guard let faces = await TravelStageFaces.found(in: photo, unknown: [perhaps]), !Task.isCancelled else { return .cancelled }
         guard faces.isEmpty else { return .flat(why: "faces") }
         guard let (small, raw) = await FilmSwingMaker.shared.depth(of: photo) else { return Task.isCancelled ? .cancelled : .flat(why: "no depth") }
         let near = FilmDepthWindows.stretched(raw)

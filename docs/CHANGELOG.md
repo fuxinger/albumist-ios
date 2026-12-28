@@ -1075,8 +1075,10 @@
 ### Korrigiert
 - 28.12. Nach einem Umzug schlägt Albumist die neue Heimatstadt nicht mehr als Album vor (Z731). Als Zuhause galt dort nur eine Stadt mit einem
   Viertel aller Alltagsfotos; das fehlte monatelang, und an einer Landesgrenze teilten sich mehrere Städte die Fotos („Basel“ mit 277 Alltagsfotos).
-  Jetzt zählt, ob die meisten Fotos eines Ortes zu Hause entstanden sind. Ein Album, das man schon hat, bleibt. Dieselbe Lücke in der Suche:
-  „Ausland“ zeigt nach einem Umzug in ein anderes Land keine Fotos mehr, die zu Hause entstanden sind (Z732).
+  Jetzt erkennt Albumist den Umzug (`NewHome`): Wer seit mindestens acht Wochen an einem anderen Ort zu Hause ist und seither höchstens an einem von
+  zehn Tagen in der Nähe des alten war, wohnt dort. Wer nur oft irgendwo ist, bei den Eltern oder beim Partner, behält dessen Album. Ein Album, das
+  man schon hat oder gewählt hat, bleibt. Dieselbe Lücke in der Suche: „Ausland“ zeigt nach einem Umzug in ein anderes Land keine Fotos mehr aus
+  dem neuen Heimatland (Z732).
 - 25.12. Zwei Beschreibungen von Kurzbefehlen nennen Siri nicht mehr (Z580): „Warst du dort mehrmals, wählst du die Reise aus.“ Apple nimmt
   keinen Build an, in dem die Beschreibung einer Aktion „Siri“ oder „Apple“ sagt. Build 123 war hochgeladen und erschien nie in TestFlight.
 - 24.12. Zwei Städte mit gleichem Namen stehen im Namen einer Reise nur noch einmal: „Victoria & Seattle“ statt „Victoria, Victoria &

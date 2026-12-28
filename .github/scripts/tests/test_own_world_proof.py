@@ -248,6 +248,10 @@ class OwnWorldProofTests(unittest.TestCase):
         self.assertIn("FilmPlayer.longestLoad = patience", probe)
         self.assertGreaterEqual(float(re.search(r"patience = ([\d.]+)", probe).group(1)), 60)
         self.assertIn("player.map.marks.alpha = 0", probe.split("func inFront(", 1)[1].split("try await measure()", 1)[0])
+        # What run 52346474450 showed: Apple's picture on the closing album's page, and a Mac that took longer to end the page than the film was given.
+        self.assertLess(probe.index("TravelBookLand.drawnForTesting = "), order[0])
+        ended = probe.split('print("WELT_KILL")', 1)[1]
+        self.assertLess(ended.index('until("the page\'s process ends", 120)'), ended.index('until("Apple\'s map comes back", 12)'))
         with open(os.path.join(ROOT, "App", "AlbumistTests", "FilmProof", "FilmProofSlate.swift"), encoding="utf-8") as f:
             clock = f.read()
         for word in (f"side: CGFloat = {proof.SIDE}", f"left: CGFloat = {proof.LEFT}", f"bits = {proof.BITS}", "[true, false] + data +"):

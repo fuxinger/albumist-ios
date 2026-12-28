@@ -455,8 +455,8 @@ class DailyBuildTests(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         output, summary = os.path.join(folder.name, "out"), os.path.join(folder.name, "summary")
-        saved = {k: os.environ.get(k) for k in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY")}
-        os.environ.update(GITHUB_OUTPUT=output, GITHUB_STEP_SUMMARY=summary)
+        saved = {k: os.environ.get(k) for k in ("GITHUB_OUTPUT", "GITHUB_STEP_SUMMARY", "GITHUB_EVENT_NAME")}
+        os.environ.update(GITHUB_OUTPUT=output, GITHUB_STEP_SUMMARY=summary, GITHUB_EVENT_NAME="workflow_dispatch")
         self.addCleanup(lambda: [os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
                                  for k, v in saved.items()])
         originals = (upload_approval.fetch, ui_evidence.api, upload_approval.fetch_public, upload_approval.fetch_branches)
@@ -478,7 +478,7 @@ class DailyBuildTests(unittest.TestCase):
         with open(output, encoding="utf-8") as f:
             self.assertEqual(f.read(), "start=false\n")
         # After a merge that asked for a build (A221, build-after-merge.yml) somebody waits: the reason is a warning.
-        merged = mock.patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request_target")
+        merged = mock.patch.dict(os.environ, GITHUB_EVENT_NAME=daily_build.MERGE_EVENT)
         with merged, contextlib.redirect_stdout(io.StringIO()) as log:
             self.assertEqual(daily_build.main(["decide"]), 0)
         self.assertIn("::warning title=No build after this merge::TestFlight run 50", log.getvalue())

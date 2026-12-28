@@ -53,6 +53,8 @@ enum FilmBoxWelt {
         // As in the film's other recordings: the simulator reckons the page's pictures without a graphics chip, and the very first page after
         // the app's start took longer than the title card stays on an iPhone (run 52302971757: more than 15 s, the film's later pages 6 to 8).
         FilmPlayer.longestLoad = patience
+        // The album's own page has Apple's picture of the country from above, also in this film: it lay there once ours had faded (run 52346474450).
+        TravelBookLand.drawnForTesting = { $0.width == TravelBookSheet.width ? sheet : nil }
         await part("whole film") { try await wholeFilm(island) }
         await part("wide, closed early") { try await wideAndClosedEarly(island) }
         front?.end()
@@ -105,6 +107,8 @@ enum FilmBoxWelt {
         let player = try await film(OwnWorldFiles(all: island), look: .own), own = try XCTUnwrap(player.own)
         try await until("the second film's ground shows", longest) { own.state == .shows && player.playback.time > 2 }
         print("WELT_KILL")
+        // A busy Mac, still writing the recording, took 13 s to end it (run 52346474450); the film's own time counts from then on.
+        try await until("the page's process ends", 120) { own.measurement.problem != nil }
         try await until("Apple's map comes back", 12) { own.state == nil && !player.map.isOwn && !player.map.view.isHidden }
         let before = player.playback.time
         XCTAssertEqual(own.measurement.problem, .ended)
@@ -156,6 +160,18 @@ enum FilmBoxWelt {
         }
         return trip
     }
+
+    /// The album's page from above, drawn: the invented island in its sea.
+    private static let sheet: CGImage? = {
+        let size = CGSize(width: 1_240, height: 900), format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor(red: 0.13, green: 0.26, blue: 0.31, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            UIColor(red: 0.25, green: 0.31, blue: 0.20, alpha: 1).setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 270, y: 100, width: 700, height: 700))
+        }.cgImage
+    }()
 
     private static func film(_ files: OwnWorldFiles, look: OwnWorldLook, album: Bool = false) async throws -> FilmPlayer {
         let names = [["lissabon-morgen", "lissabon-gasse"], ["montalcino", "pienza"], ["lissabon-abend", "lissabon-tram"], ["san-quirico", "siena"]]

@@ -2003,9 +2003,7 @@ Ein weiteres Recht braucht Fuchs' Wort und eine Zeile in `linux_upload.py`, `SWI
 
 **Warum**: Ein Widget ist ein eigenes Programm in der App (`PlugIns/AlbumistWidget.appex`, Ziel `AlbumistWidget` in `App/project.yml`, Quelltext in
 `App/Albumist/OwnerWidget`). Es braucht bei Apple eine eigene Kennung und ein eigenes Profil und wird für sich signiert. Fuchs' Ja gilt dieser einen
-Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gruppe, das Profil der App bleibt, wie es ist. **Die Erweiterung selbst
-kommt erst mit Schritt 4 der Reihenfolge unten**: ihr Ziel, ihr Quelltext, ihr Eintrag in `hidden-switches.json` und ihre eigenen Tests. Bis dahin steht
-hier, was das Hochladen schon kann.
+Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gruppe, das Profil der App bleibt, wie es ist.
 
 - **Linux nimmt genau diese eine** (`linux_upload.py`, `EXTENSION`): zuerst wird sie signiert, dann die App, danach liest unser eigener Prüfer beide
   Signaturen nach. Vor dem Signieren stoppt jede andere: eine zweite Erweiterung, auch eine leere, ein Framework, eine App für die Uhr, eine
@@ -2397,6 +2395,9 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   Der Mac nimmt nur auf, der Job „Film on its own ground, measured“ misst danach auf Linux. Der Anhang `welt-<Lauf>` lässt sich 5 Tage
   lang ohne Mac neu messen: `python3 .github/scripts/own_world_proof.py measure <ordner>` (braucht ffmpeg). Apples Karte ist darin nie
   zu sehen: Darüber liegt Schwarz, und nimmt sie im Film doch einmal das Bild, wird die Aufnahme gelöscht.
+- **Fenster-Widget (Test)** (seit 28.12.2026, E30-181): zwei Widgets für den Home-Bildschirm, „Fenster (Test)“ und „Vier Balken (Test)“, die auf Fuchs'
+  iPhone zeigen, ob iOS das Rollo bewegt oder springen lässt. Ein freies Beispielfoto, nichts aus der Mediathek. Sie sind ein eigenes Programm in der
+  App; warum auch ein leeres nie zu Testern kommt, steht in „Eine Erweiterung in der App“.
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

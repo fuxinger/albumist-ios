@@ -20,7 +20,7 @@ Buildnummer und der Commit werden automatisch angehängt.
   meldet, nennt es auch in dessen 5-Minuten-Prüfliste (`docs/TESTFLIGHT.md`, „Prüfliste vor einem Build“). Einen Notfall-Build ohne Tests gibt es nicht mehr (Beschluss 17.11.).
 
 <!-- testflight:start -->
-Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als Film und die ersten 10 Alben sind kostenlos, danach schaltet ein einmaliger Kauf alles frei, ohne Abo. Dazu die Startseite „Reisen“. Bitte achte besonders auf:
+Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als Film und die ersten 10 Alben sind kostenlos, danach schaltet ein einmaliger Kauf alles frei, ohne Abo. Bitte achte auf:
 
 - Filme: Unter der großen Reise steht, wie viele Reisen du noch kostenlos als Film abspielen kannst. Ein Film zählt erst nach etwa 10 Sekunden, das Album davor nicht; schließt du ihn vorher, zählt er nicht. Eine Reise, die du einmal abgespielt hast, spielt immer wieder, Beispielreisen zählen nie. Stimmt die Zahl danach?
 - Nach drei Reisen zeigt „Film abspielen“ ein Schloss, ein Tipp öffnet das Kauf-Blatt. Kaufen kostet in TestFlight nichts, geht aber erst, wenn Apple den Kauf freigibt; bis dahin sagt der Knopf „Gerade nicht verfügbar“.
@@ -37,10 +37,11 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu: Lege ein Album an, lösche Albumist, installiere es neu und erlaube alle Fotos. Sind Alben, Verlauf und „Rückgängig“ ohne Frage wieder da?
 - Neu, dein Reisepass: Er liegt mit deinen Fotos auf dem Tisch und klappt beim Tippen auf. Blättere, tippe Stempel an, auch blasse. Stimmen Länder und Monate? Würdest du ihn jemandem zeigen?
 - Neu: Sind Name und Zahlen jeder Reise überall gleich?
+- Versuch, Widget „Fenster“: Fährt das Rollo weich?
 - Einstellungen: Oben steht neu, wie viel sortiert ist. Hat der „Selbsttest“ recht?
 - Größte Schrift, dunkles Aussehen, VoiceOver: Alles lesbar?
 - Neu: Einstellungen › Mitteilungen: Erinnert dich Albumist an frühere Reisen?
-- Ausflüge an denselben Ort: Fährst du dreimal binnen eines Jahres kurz an denselben Ort, kommen diese Besuche ins Album des Ortes statt als eigene Reisen. Stimmt das?
+- Ausflüge an denselben Ort: Drei kurze binnen eines Jahres kommen ins Album des Ortes, nicht als eigene Reisen. Stimmt das?
 - Flugreise: Sind auch die Fotos vom Flughafen zu Hause im Album, hin und zurück?
 - Urlaube am selben Ort, viermal kurz hintereinander: Ist jeder eine Reise mit „Bist du hier öfter?“? Bleiben sie nach „Nein, das sind Reisen“ Reisen? Reisen ab 5 Fotos haben ein Album.
 - Neu: „Rückgängig“ geht mit einem Tipp, nur iOS fragt noch, bevor ein Album verschwindet. Klar, was passiert? Liegen eigene Fotos von dir darin, bleibt es: Sagt der Beleg, warum?

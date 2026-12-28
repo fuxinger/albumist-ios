@@ -42,4 +42,49 @@ struct UITestTapSourceTests {
         let start = try #require(AppSource.body(of: "private func backToStartPage()", in: flow))
         #expect(start.contains("timeout: 2") && start.contains("steps < 4") && start.contains("back()"), "\(start)")
     }
+
+    /// Full run 52313033906: after "Weiter" the app starts the analysis by itself, and its button says "Analyse starten" until the start page
+    /// is drawn. test1c found it in that moment, tapped, and the button was gone ("no matches found"). After "Weiter" the tabs come first.
+    @Test func afterWeiterNoTestTapsAnalyseStartenBeforeTheTabs() throws {
+        let app = try AppSource.read("App/Albumist/Views/OnboardingView.swift")
+        let asks = try #require(AppSource.body(of: "private func askForAccess()", in: app))
+        #expect(asks.contains("if model.access.canRead { start() }"), "the app no longer goes on by itself after \"Weiter\": \(asks)")
+
+        let onboarding = try AppSource.read("App/AlbumistUITests/UITestOnboarding.swift")
+        let passes = try #require(AppSource.body(of: "static func passAccessPage(_ app: XCUIApplication)", in: onboarding))
+        let weiter = try #require(passes.firstRange(of: "ask.tap()"), "\(passes)")
+        let tabs = try #require(passes.firstRange(of: "if tabs.waitUntilExists(timeout: 30) { return true }"), "\(passes)")
+        let starts = try #require(passes.firstRange(of: "start.tap()"), "\(passes)")
+        #expect(weiter.lowerBound < tabs.lowerBound && tabs.lowerBound < starts.lowerBound, "\(passes)")
+        #expect(passes.components(separatedBy: "start.tap()").count == 2, "a tap beside the checked one: \(passes)")
+
+        let device = try AppSource.read("App/AlbumistUITests/DeviceConditionUITests.swift")
+        let walks = try #require(AppSource.body(of: "private func onboarding(_ choice: PhotoChoice)", in: device))
+        let later = try #require(walks.firstRange(of: "startsByHand = Date().addingTimeInterval(15)"), "\(walks)")
+        let checks = "if Date() >= startsByHand, startButton.exists, startButton.isHittable { startButton.tap() }"
+        let checked = try #require(walks.firstRange(of: checks), "\(walks)")
+        #expect(later.lowerBound < checked.lowerBound, "\(walks)")
+        #expect(walks.components(separatedBy: "startButton.tap()").count == 2, "a tap beside the checked one: \(walks)")
+
+        // Every other test goes through `passAccessPage`: a tap of its own on the button would bring the race back.
+        for file in AppSource.swiftFiles(under: "App/AlbumistUITests") {
+            #expect(!(try AppSource.read(file).contains("buttons[\"onboarding.start\"].tap()")), "\(file)")
+        }
+    }
+
+    /// The same run: test1c stopped after its plan and left its albums, so two trips of the start page said "Angelegt", and test3 failed over
+    /// "Multiple matching elements found". It opens the card of the trip it made itself.
+    @Test func theMadeCardIsFoundByItsTrip() throws {
+        for file in AppSource.swiftFiles(under: "App/AlbumistUITests") {
+            #expect(!(try AppSource.read(file).contains("[\"suggestion.card.made\"]")), "\(file): any card \"Angelegt\", also one of a test before")
+        }
+        let page = try AppSource.read("App/AlbumistUITests/FrameUITests+MadePage.swift")
+        let checks = try #require(AppSource.body(of: "func checkTheMadePage(of trip: String?", in: page))
+        let itsCard = /"suggestion\.card\.made"\)\)\s*\.containing\(NSPredicate\(format: "label BEGINSWITH %@", title\)\)\.firstMatch/
+        #expect(checks.contains(itsCard), "\(checks)")
+        let makes = try #require(AppSource.body(of: "func makeOnTheStartPage(banner: XCUIElement)", in: page))
+        #expect(makes.contains("return name"), "\(makes)")
+        let card = try AppSource.read("App/Albumist/Views/Start/StartTripCard.swift")
+        #expect(card.contains("\"suggestion.card.\\(made ? \"made\" : text.action.kind)\""), "the card of a made trip has another name now")
+    }
 }

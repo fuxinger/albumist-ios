@@ -70,6 +70,7 @@ NOT_FILLED = {
     "PressReportingButtonStyle": "plain; it says when the card is held",
     "TravelStageButtonStyle": "the label alone, a little smaller while held: white on the stage's photo, no accent",
     "TravelStagePhotoStyle": "the label alone, the photo that opens the trip; it says when it is held",
+    "QuietButtonStyle": "the clear button over a test widget on the Home Screen (App/Albumist/OwnerWidget, E30-181)",
     ".plain": "the label alone",
     "PlainButtonStyle": "the label alone",
     ".borderless": "the label in the accent colour",

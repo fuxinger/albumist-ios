@@ -232,10 +232,14 @@ enum UITestOnboarding {
         if ask.exists && !start.exists {
             ask.tap()
             allowPhotosIfAsked(app)
+            // With access the app goes on by itself, and its button says "Analyse starten" for the moment until the start
+            // page is drawn. Full run 52313033906 (28.12.2026, load 508): test1c found it in that moment, tapped, and the
+            // button was gone. So after "Weiter" the tabs come first.
+            if tabs.waitUntilExists(timeout: 30) { return true }
+            print("UI_FACT onboarding: no tabs 30 s after \"Weiter\", \"Analyse starten\" \(start.exists)")
         }
-        // With access the app goes on by itself; "Analyse starten" stays only where the photos
-        // could be read before the question (or iOS gave limited access).
-        if !tabs.exists && start.waitUntilExists(timeout: 3) { start.tap() }
+        // "Analyse starten" waits for a tap only where the photos could be read before the question.
+        if !tabs.exists && start.waitUntilExists(timeout: 3) && start.isEnabled { start.tap() }
         return tabs.waitUntilExists(timeout: 30)
     }
 

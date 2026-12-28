@@ -16,6 +16,9 @@
 - 28.12. Drei Fehler, gefunden beim Bau des großen Selbsttests: Ein Foto mit kaputtem Datum (Jahr 32768 oder später) beendet die App nicht mehr, wenn
   die Suche ihr Verzeichnis baut (Z718). Direkt nach einem Kaltstart wartet Albumist kurz, bis iOS sagt, ob WLAN da ist, statt es als „nicht da“ zu
   nehmen (Z715). Und arbeitet zweierlei zugleich, sperrt sich das iPhone erst wieder von selbst, wenn beides fertig ist (Z716).
+- 28.12. Nur in Fuchs' eigenen Builds, ein Versuch vor dem richtigen Widget (A213, E30-181): zwei Widgets für den Home-Bildschirm. Ein Tipp auf
+  das Fenster öffnet das Rollo, der nächste schließt es; „Vier Balken“ zeigt vier Arten der Bewegung mit Messwerten. Beide zeigen kein Foto des
+  Nutzers, nur ein freies Beispielfoto. Ein Build für Tester oder den App Store enthält sie nicht.
 - 28.12. Weltkarte: „Alles an einem Ort“ steht unter einer Reise ohne Film nur noch, wenn ihre Fotos wirklich beieinander liegen (höchstens rund
   25 km); sonst steht dort, dass es zu wenige Orte mit genug Fotos gibt. Auch Siri und die Startseite nennen jetzt den genauen Grund: Ein Film braucht
   mehrere Fotos von mindestens zwei Orten (Z699).

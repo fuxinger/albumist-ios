@@ -234,6 +234,8 @@ struct ProgressRing: View {
                 .minimumScaleFactor(0.4)
                 .padding(lineWidth)
         }
+        // The line lies inside the frame, so the ring stands on the edge of the words under it (A229).
+        .padding(lineWidth / 2)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text("Sortiert"))
         .accessibilityValue(Text(shown, format: .percent.precision(.fractionLength(0))))

@@ -27,6 +27,8 @@ public enum Fixture {
         public static let munichHome = GeoCoordinate(latitude: 48.1371, longitude: 11.5754)
         public static let munichWork = GeoCoordinate(latitude: 48.1500, longitude: 11.5600)
         public static let rome = GeoCoordinate(latitude: 41.8986, longitude: 12.4769)
+        /// In Rome too, but 8 km from the Vatican: `rome` lies at a border, where each 100 m asks for its own answer (Z630).
+        public static let romeEast = GeoCoordinate(latitude: 41.8856, longitude: 12.5532)
         public static let florence = GeoCoordinate(latitude: 43.7696, longitude: 11.2558)
         public static let naples = GeoCoordinate(latitude: 40.8518, longitude: 14.2681)
         public static let gardaLake = GeoCoordinate(latitude: 45.6389, longitude: 10.7203)

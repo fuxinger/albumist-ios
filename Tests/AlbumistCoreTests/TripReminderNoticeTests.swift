@@ -85,6 +85,8 @@ struct TripReminderNoticeTests {
         #expect(target.found(among: [id("y"): 100...104, id("x"): 90...101]) == id("y"), "another id on a new iPhone")
         #expect(target.found(among: [id("y"): 120...130, id("x"): 80...99]) == nil)
         #expect(target.found(among: [:]) == nil)
+        // The one before ended on the day this one began: this one is gone (Z621, E4).
+        #expect(target.found(among: [id("x"): 90...100]) == nil)
     }
 
     @Test("What is no reminder leads nowhere")

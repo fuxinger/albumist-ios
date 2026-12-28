@@ -1,5 +1,6 @@
 import Foundation
 import AlbumistCore
+import AlbumistMap
 
 /// What a suggestion's card and its open page show, from the model's state (design wave 1: E1,
 /// E2, E6): the card's words (`ProposalCardText`, the same album name and folder the plan and the
@@ -21,6 +22,17 @@ extension AppModel {
                          inventory: inventory, removed: removedFromProposals[proposal.id] ?? [], overrides: userOverrides,
                          hidesPreview: previewHidden(for: proposal),
                          rootFolderTitle: settings.rootFolderTitle, knownFolders: knownFolders, words: proposalWords)
+    }
+
+    /// The name of `proposal` as its card has it, for what says it without a card: Siri, the iPhone's search, a note (`TripName`).
+    func name(of proposal: AlbumProposal) -> String {
+        TripName.of(proposal, decision: decisions[proposal.id], userTitle: userTitles[proposal.id], match: match(for: proposal), inventory: inventory)
+    }
+
+    /// The names of the trips, those set aside too, for the map, the globe and the films: the same (`TripName`).
+    var tripNames: [AlbumistID: String] {
+        MapInput.tripTitles(shown: proposals, dismissed: snapshot?.dismissed ?? [], userTitles: userTitles, decisions: decisions,
+                            matches: snapshot?.matches ?? [:], inventory: inventory)
     }
 
     /// Albumist made or extended the album of `proposal`, and it holds every photo: nothing is left

@@ -131,7 +131,7 @@ struct GroundPhoto {
     var countryName: String?
     /// The photo for a share picture, when it can be one (`TravelCount.Cover`) and has a town.
     var cover: TravelCount.Cover?
-    /// The user took it out of the trip (`TravelCountInput.takenOut`): it only tells where the trip was.
+    /// The user took it out of the trip (`TravelCountInput.takenOut`): it only tells where the trip was, and whether that was a visit.
     var isTakenOut = false
 
     static func isOnTheGround(_ fact: AssetFacts, homes: TravelCount.Homes, fromToday: Bool, flights: FlightJudgement) -> Bool {
@@ -238,8 +238,10 @@ struct TripReading {
         var transfers: [String] = []
         var countedTransfers: Set<String> = []
         var countryDays: [String: ClosedRange<LocalDay>] = [:]
-        for (key, indices) in byKey where !key.hasPrefix(MapCountries.disputedPrefix) && !home.contains(key) {
-            guard indices.count >= rules.minimumPhotos else { continue }
+        for (key, there) in byKey where !key.hasPrefix(MapCountries.disputedPrefix) && !home.contains(key) {
+            // All its photos there tell whether it was a visit; the ones the user left in the trip are the visit (E30-168).
+            let indices = there.filter { !ground[$0].isTakenOut }
+            guard there.count >= rules.minimumPhotos, !indices.isEmpty else { continue }
             if isTransfer(key, trip: trip.id, homes: homes, rules: rules) {
                 guard input.countedTransfers.contains(key) else {
                     transfers.append(key)
@@ -301,10 +303,11 @@ struct TripReading {
         let first = stops[stay.lowerBound], last = stops[stay.upperBound]
         let before = stay.lowerBound > 0 ? stops[stay.lowerBound - 1] : nil
         let after = stay.upperBound + 1 < stops.count ? stops[stay.upperBound + 1] : nil
-        let flownThere = isFlown(first, neighbour: before, later: false, home: before == nil ? homes.place(at: first.date, trip: trip) : nil,
-                                 rules: rules)
-        let flownAway = isFlown(last, neighbour: after, later: true, home: after == nil ? homes.place(at: last.date, trip: trip) : nil,
-                                rules: rules)
+        var rules = rules
+        // After only a few hours at the airport the way was flown, however long it took: no port of call (Z600).
+        if isAFewHours(stay, rules: rules) { rules.shipMetersPerSecond = 0 }
+        let flownThere = isFlown(first, neighbour: before, later: false, home: before == nil ? homes.place(at: first.date, trip: trip) : nil, rules: rules)
+        let flownAway = isFlown(last, neighbour: after, later: true, home: after == nil ? homes.place(at: last.date, trip: trip) : nil, rules: rules)
         return rules.flightOnBothSides ? flownThere && flownAway : flownThere || flownAway
     }
 
@@ -336,8 +339,8 @@ struct TripReading {
     /// Whether the way between `stop` (a stay's first photo, or with `later` its last) and the photo next to it on that
     /// side (`neighbour`; else `home`, the home of that day) was flown (P4-R5 S1 to S4): a photo taken in flight between
     /// them (S1; with no photo next to it: any before or after), quicker than the fastest way by land (S2), farther than
-    /// `Rules.flightMeters` (S4), or home farther than `Rules.homeFlightMeters` (S3). With no home known, only a photo in
-    /// flight tells.
+    /// `Rules.flightMeters` (S4) and quicker than a ship (Z600), or home farther than `Rules.homeFlightMeters` (S3). With no home
+    /// known, only a photo in flight tells.
     private func isFlown(_ stop: Stop, neighbour: Stop?, later: Bool, home: GeoCoordinate?, rules: TravelCount.Rules) -> Bool {
         let here = (stop.date, stop.id)
         let there = neighbour.map { ($0.date, $0.id) }
@@ -349,18 +352,23 @@ struct TripReading {
         if let neighbour {
             let meters = GeoMath.distance(neighbour.coordinate, stop.coordinate)
             let seconds = abs(stop.date.timeIntervalSince(neighbour.date))
-            return seconds * rules.landMetersPerSecond < meters || meters > rules.flightMeters
+            if seconds * rules.landMetersPerSecond < meters { return true }
+            return meters > rules.flightMeters && seconds * rules.shipMetersPerSecond < meters
         }
         guard let home else { return false }
         return GeoMath.distance(home, stop.coordinate) > rules.homeFlightMeters
     }
 
-    /// The towns with at least `minimum` of the trip's photos on the ground, not in a country it only changed planes in.
+    /// The towns with at least `minimum` of the trip's photos on the ground, not in a country it only changed planes in, and how many
+    /// of them the user left in the trip; none of which they took all out (E30-168).
     func towns(leavingOut transfers: Set<String>, minimum: Int) -> [TravelCount.Town: Int] {
-        var towns: [TravelCount.Town: Int] = [:]
+        var towns: [TravelCount.Town: (all: Int, left: Int)] = [:]
         for photo in ground where !transfers.contains(photo.key) {
-            if let name = photo.town { towns[TravelCount.Town(country: photo.key, name: name), default: 0] += 1 }
+            guard let name = photo.town else { continue }
+            let town = TravelCount.Town(country: photo.key, name: name)
+            towns[town, default: (0, 0)].all += 1
+            if !photo.isTakenOut { towns[town, default: (0, 0)].left += 1 }
         }
-        return towns.filter { $0.value >= minimum }
+        return towns.filter { $0.value.all >= minimum && $0.value.left > 0 }.mapValues(\.left)
     }
 }

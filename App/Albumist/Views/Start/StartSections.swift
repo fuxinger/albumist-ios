@@ -160,7 +160,7 @@ struct StartSections<Note: View, Top: View, Foot: View>: View {
         .onChange(of: model.undonePlans) { _, plans in visit.undone(plans) }
         // "Nicht an diese Reise erinnern", on the big photo itself or elsewhere: another trip takes its place at once.
         .onChange(of: model.settings.reminders) {
-            if let hero, model.isLeftOut(hero.trip.id) { visit.remindsNoMore(of: hero.trip.id) }
+            if let hero, model.isLeftOut(hero.trip) { visit.remindsNoMore(of: hero.trip.id) }
         }
         // The banner "„Name“ angelegt" for a card tapped here says "Angelegt" on it, also when
         // the album was made only after the purchase sheet (`continueQuickCreate`).

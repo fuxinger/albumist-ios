@@ -30,13 +30,22 @@ struct RingCardSeparator: View {
     }
 }
 
+extension EnvironmentValues {
+    /// One of the ring card's rows shows the ring (`StatusRows.hasRing`): the symbols of the others stand under its middle.
+    @Entry var ringCardHasRing = false
+}
+
 /// One row of the ring card: a column for the ring or a symbol, the row's words (one bold line,
 /// one or two lines below in the note grey), and a chevron when the row opens a sheet. At the
 /// accessibility text sizes the column moves above the words, which get the whole width.
 struct RingCardRow<Lead: View, Detail: View>: View {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.ringCardHasRing) private var hasRing
     /// The ring's column: 54 pt in the draft, growing with the text up to twice that.
-    @ScaledMetric(relativeTo: .title3) private var column: CGFloat = 54
+    @ScaledMetric(relativeTo: .title3) private var ringColumn: CGFloat = 54
+    /// A symbol's, where no row of the card has the ring: the words stand where those of a form's rows with a symbol do (A229: in the
+    /// ring's column a small check mark and its words stood indented, over nothing).
+    @ScaledMetric(relativeTo: .title3) private var symbolColumn: CGFloat = 30
     private let lead: Lead
     private let title: Text
     private let titleFont: Font
@@ -53,7 +62,7 @@ struct RingCardRow<Lead: View, Detail: View>: View {
     }
 
     var body: some View {
-        let side = min(column, 108)
+        let side = hasRing ? min(ringColumn, 108) : min(symbolColumn, 60)
         let words = VStack(alignment: .leading, spacing: 2) {
             title
                 .font(titleFont)

@@ -20,6 +20,8 @@ final class StartTravel {
         /// The photos taken out of each trip (`AppModel.removedFromProposals`): the map and the films have them no more, and again
         /// after „Rückgängig“ (Z350).
         var takenOut: [AlbumistID: Set<AssetID>] = [:]
+        /// The same as the one count knows it (`AppModel.countedWithout`): a moment later, the countries of the map follow.
+        var countedWithout: [AlbumistID: Set<AssetID>] = [:]
     }
 
     /// The home a map is drawn for: near it the map draws no photo, and no film lands (`film`). While none is set in "Dein
@@ -138,6 +140,7 @@ final class StartTravel {
     /// film leaves out is looked for first (`WorldMapData.leaveOutAlike`).
     func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest? {
         if loadedFor?.home != model.homes || loadedFor?.takenOut != model.removedFromProposals { await load(model, for: model.startTravelKey) }
+        map?.name(as: model.tripNames)
         if let map, let trip = map.trip(id), map.film(trip).kind == .film { await map.leaveOutAlike(trip) }
         return film(id, home: model.homes)
     }

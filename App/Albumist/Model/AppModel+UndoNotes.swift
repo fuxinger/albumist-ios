@@ -88,7 +88,7 @@ extension AppModel {
         let before = storedDecision(of: proposal)
         let runs = UndoNote.NotNowRuns(started: analysisGeneration, running: analysis.isRunning)
         setDecision(.reject, for: proposal)
-        let title = userTitles[proposal.id] ?? proposal.title
+        let title = name(of: proposal)
         changeNote = ChangeNote(text: String(localized: "„\(title)“ liegt jetzt unter „Nicht jetzt“"), symbol: "clock",
                                 undo: .notNow(proposal, before: before, runs: runs))
         if says { announce(changeNote) }
@@ -96,7 +96,13 @@ extension AppModel {
 
     /// "Namen vorschlagen" gave the suggestion `title`: the note names it, and "Rückgängig" gives back the name before.
     func suggestedName(_ title: String, for proposal: AlbumProposal) {
-        let before = userTitles[proposal.id] ?? ""
+        var before = userTitles[proposal.id] ?? ""
+        // A name kept with the choice ("Anpassen") goes before this one: it steps back, or the note would say a name that no view and no
+        // album gets (second check of A229, K4). "Rückgängig" gives it back.
+        if case .createNew(let own?, let path) = storedDecision(of: proposal) {
+            before = own
+            setDecision(.createNew(title: nil, folderPath: path), for: proposal)
+        }
         setUserTitle(title, for: proposal)
         changeNote = ChangeNote(text: String(localized: "Neuer Name: „\(title)“"), symbol: "apple.intelligence",
                                 undo: .name(proposal, before: before, given: userTitles[proposal.id]))
@@ -128,7 +134,7 @@ extension AppModel {
     func takeOut(_ assets: Set<AssetID>, of proposal: AlbumProposal) async {
         // Not stored: nothing changed, no note (the app says why).
         guard !assets.isEmpty, await removeFromProposal(assets, proposal: proposal) else { return }
-        let title = userTitles[proposal.id] ?? proposal.title
+        let title = name(of: proposal)
         let count = assets.count
         let text = String(localized: "\(count) \(count.formatted()) Fotos aus „\(title)“ entfernt")
         changeNote = ChangeNote(text: text, symbol: "minus.circle", undo: .takenOut(assets, from: proposal))

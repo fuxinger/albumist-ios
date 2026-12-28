@@ -77,7 +77,18 @@ public actor InMemoryPhotoLibrary: PhotoLibraryWriting {
             blankReads -= 1
             return CollectionInventory()
         }
-        return inventory
+        guard !unseenAlbums.isEmpty || !unseenPhotos.isEmpty else { return inventory }
+        return CollectionInventory(inventory.collections.values.compactMap(seen))
+    }
+    /// Photos shows neither these photos nor these albums right now, also not by name: they are still there (BEFUNDE Z632).
+    public func setUnseen(photos: Set<AssetID>, albums: Set<CollectionID> = []) { (unseenPhotos, unseenAlbums) = (photos, albums) }
+    private var unseenPhotos: Set<AssetID> = []
+    private var unseenAlbums: Set<CollectionID> = []
+    private func seen(_ collection: CollectionSnapshot) -> CollectionSnapshot? {
+        guard !unseenAlbums.contains(collection.id) else { return nil }
+        var collection = collection
+        collection.assetIDs.subtract(unseenPhotos)
+        return collection
     }
     /// Simulates Photos handing out an empty album list for a moment: after `skipping` normal
     /// reads, the next `n` reads of the whole list come back empty.
@@ -96,9 +107,9 @@ public actor InMemoryPhotoLibrary: PhotoLibraryWriting {
             failingCollectionReads -= 1
             throw ReadFailure()
         }
-        return inventory[id]
+        return inventory[id].flatMap(seen)
     }
-    public func availableAssets(_ ids: [AssetID]) async throws -> Set<AssetID> { Set(ids).intersection(assets) }
+    public func availableAssets(_ ids: [AssetID]) async throws -> Set<AssetID> { Set(ids).intersection(assets).subtracting(unseenPhotos) }
 
     public func createFolder(title: String, parent: CollectionID?) async throws -> CollectionID {
         try await createFolder(title: title, parent: parent, noted: { _ in })

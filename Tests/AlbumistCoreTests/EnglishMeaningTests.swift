@@ -48,6 +48,23 @@ struct EnglishMeaningTests {
         #expect(notes.contains("“\(name)”") && !notes.contains("Refine places online"))
     }
 
+    /// A text that names a button writes it as it stands on the button: “Keep Only What’s Done”, not “Keep only what’s done”
+    /// (package #277 brought one, 28.12.2026). German has no such trap, English buttons are in title case.
+    @Test func namedButtonsAreWrittenAsOnTheButton() throws {
+        let texts = try Self.english { _ in true }
+        let known = Set(texts.map(\.text))
+        let written = Dictionary(texts.map { ($0.text.lowercased(), $0.text) }) { first, _ in first }
+        var named = 0
+        for (key, text) in texts {
+            for match in text.matches(of: /“([^”%]+)”/) {
+                let name = String(match.1)
+                if known.contains(name) { named += 1; continue }
+                #expect(written[name.lowercased()] == nil, "\(key): “\(name)” is “\(written[name.lowercased()] ?? "")” on the button")
+            }
+        }
+        #expect(named >= 20, "the names of buttons are not found: \(named)")
+    }
+
     /// Text of documents is left out only where the analysis knows them (docs/KNOWN_LIMITATIONS.md), so no "never"; and
     /// „Ausweise“ are passports too, which "ID cards" leaves out.
     @Test func sensitiveDocumentsPromiseNoMoreThanTheGerman() throws {

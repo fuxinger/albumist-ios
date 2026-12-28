@@ -143,6 +143,19 @@
   Sicherheitskopie zurück). Die Tabelle zählt wie die Reise-Kennungen (`user.tripIdentities`) als Inhalt der Sicherheitskopie,
   auch wenn der Nutzer noch nichts entschieden hat. Offen: Eine Region, die die Offline-Karte nicht kennt (Apple nennt sie anders
   als die Karte), behält ihren Namen als Schlüssel; bei ihr entsteht nach Sprachwechsel und Neuaufbau eine neue Kennung.
+- Fotos an einer Grenze (Z630, 28.12.2026): Bis 3 km neben der Grenzlinie der Karte im iPhone fragt Albumist Apple je Feld von 100 m
+  statt 5 km, und Apples Antwort bestimmt das Land. Im selben Feld von 100 m kann weiter ein Foto von der anderen Seite das Land
+  bestimmen. Die Linie der Karte liegt an manchen Grenzen über 3 km daneben (gemessen an europäischen Landgrenzen: 1 von 100
+  Stellen); dort bekommen Fotos das falsche Land. Ohne „Orte online genauer bestimmen“ gilt die Karte allein: bis 1,5 km neben
+  ihrer Linie haben Fotos kein Land, dahinter an manchen Grenzen das falsche. Antworten von vor diesem Stand fragt
+  der nächste Lauf dort einmal neu; der Ort ändert sich dabei nur, wo das Land falsch war. Bis Apple geantwortet hat (spätestens
+  über Nacht), gilt dort das Land der Karte ohne Ort: An echten Mediatheken stimmte es an Grenzen bei 448 von 480 Fotos, die nach
+  der ersten Analyse noch warteten. Kurz kann der Pass also ein Land zu viel zeigen, und ein Länder-Album, das in dieser Zeit angelegt
+  wird, ein Foto von nebenan enthalten; nennt Apple danach ein anderes Land, nimmt Albumist es nicht von
+  selbst aus dem Album. Wer die Online-Bestimmung vor der Antwort ausschaltet, behält das Land der Karte (Z675). Sind nur Länder
+  gewählt, haben diese Fotos bis zur Antwort keins. Ebenso fragt Albumist auf Wasser
+  ohne Land der Karte, wenn zwei Länder höchstens 10 km entfernt sind (Bodensee, Genfersee, Öresund, Gibraltar). Auf offener
+  See gilt eine Antwort weiter für 5 km (E30-106, Regel 4).
 - Der Ort eines Feldes (Z455, 23.12.2026): Apple wird je Feld von 5 km (über Nacht 1 km) einmal gefragt, für das Foto in der Mitte
   der Fotos, die gerade nachgeschlagen werden; später dazugekommene Fotos bekommen dieselbe Antwort. Liegen zwei Orte in einem
   Feld, kann die Reise darum nach dem Nachbarort heißen (höchstens rund 7 km weit), bis die Verfeinerung über Nacht genauer fragt.
@@ -290,7 +303,11 @@
   Heimatland oder an Flughäfen war. Wer für wenige Stunden in eine Stadt fliegt, die noch näher an ihrem Flughafen liegt
   (Gibraltar), tippt das Land im Reisepass an. War die Reise auch in einem dritten Land, gilt der Halt als Umstieg, wenn
   alle Fotos dort höchstens 4 km vom Flughafen und innerhalb eines Tages entstanden: Auch ein Tag in Salzburgs Altstadt
-  zwischen zwei Flügen zählt dann erst nach einem Tipp. Ab fünf Fotos schlägt Albumist den Tag am Flughafen weiter als
+  zwischen zwei Flügen zählt dann erst nach einem Tipp. Auf einer Kreuzfahrt ist ein Tag in einem Hafen neben dem Flughafen
+  ein Besuch, auch wenn der nächste Hafen weit weg ist (Befund Z600): Über 300 km gelten nur als geflogen, wenn es schneller
+  ging als mit dem schnellsten Kreuzfahrtschiff (50 km/h) oder der Halt nur ein paar Stunden am Flughafen dauerte. Der Preis:
+  Ein Tag in einer Stadt an ihrem Flughafen zwischen zwei Flügen zählt als Besuch, wenn die nächsten Fotos davor oder danach
+  erst Tage später entstanden. Ab fünf Fotos schlägt Albumist den Tag am Flughafen weiter als
   eigene Reise vor, auch wenn bis zur Hälfte seiner Fotos im Heimatland abseits eines Flughafens entstand. Mit weniger Fotos
   ist er keine Reise, und die Fotos zählen für das Album ihres Orts wie andere. Wer auf einer längeren Reise umsteigt, kann
   für die Stadt am Flughafen selten noch ein Stadtalbum bekommen.
@@ -868,9 +885,14 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
 - Sieht Albumist von einer frei gespielten Reise weder einen ihrer bis zu 8 Anker noch ihr erstes Foto (eingeschränkter
   Zugriff, iCloud offline), gilt der sichtbare Teil als eigene Reise und kann einen zweiten freien Film nehmen
   (Fable-Zweitprüfung 2.12.2026, Testlücke 10).
-- Ein Album, das in Fotos eine neue Kennung bekommt, zählt beim nächsten Füllen als neues Album: etwa nach
-  „Album entfernen“ und dessen Rückgängig (Fotos legt es neu an) oder auf einem neuen iPhone, falls die Kennungen dort
-  abweichen (am Gerät ungeprüft; Fable K8).
+- Ein Album, das in Fotos eine neue Kennung bekommt, zählt beim nächsten Füllen als neues Album: etwa auf einem neuen
+  iPhone, falls die Kennungen dort abweichen (am Gerät ungeprüft; Fable K8). Nach „Album entfernen“ oder „Rückgängig“ für
+  ein einzelnes Album ist sein Platz wieder frei; holt das Rückgängig davon es zurück, zählt es wieder, einmal (Z641).
+  Dieses Zurückholen hält keine Grenze an: Wer 10 Alben einzeln entfernt, 10 neue anlegt und dann jedes Entfernen zurücknimmt,
+  hat 20 Alben ohne Kauf (gezählt 20, das nächste neue kostet den Kauf). Alben, die eine Version vor dem 28.12.2026 nur als Zahl
+  zählte, geben beim einzelnen Rückgängig keinen Platz frei, erst beim Rückgängig der ganzen Änderung.
+- Lehnt der Nutzer nach „Nur Erledigtes behalten“ die Frage von iOS ab, bleibt das noch leere Album in Fotos, kostet aber
+  kein Gratis-Album, bis Albumist es füllt (E30-92 T2-F6, Z643). Ein leerer Ordner allein bleibt ebenso stehen.
 - „Erneut versuchen“ nach einer Unterbrechung direkt nach dem Anlegen eines Albums, danach Rückgängig nur für den ersten
   Lauf: Das Album bleibt mit den Fotos der Wiederholung stehen und zählt nicht mehr (zugunsten des Nutzers; das
   Rückgängig der Wiederholung entfernt es; Fable N1, Test `anUndoOfAFirstRunThatOnlyMadeTheAlbumLeavesItUncounted`).
@@ -1031,3 +1053,10 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   an einem Flughafen, dass ohne die Fotos dort kein Zuhause mehr zu erkennen ist, kann er nachts nicht immer sagen, ob eine
   gedrehte Welt dieselben Reisen gäbe; dann steht in der Diagnose „cannot be told with this library“ statt einer Zahl. Dasselbe
   gilt für die gedrehte Welt, wenn jemand „Kein Zuhause“ gewählt hat (23.12.2026).
+- Nimmt man das letzte Foto eines Landes heraus, während die Weltkarte offen ist, steht das Land dort noch, bis man sie schließt
+  (Z674, 28.12.2026); Pass, Zahlen und Siri rechnen sofort neu.
+- Fehlen in der Liste der Fotos-App auf einmal alle oder mindestens ein Viertel (und zwanzig) der Fotos, die Albumist kennt (Z632,
+  28.12.2026), fragt Albumist einige davon einzeln nach. Kennt Fotos sie, war die Liste unvollständig: Der Lauf endet und kommt von
+  selbst wieder. Kennt Fotos sie nicht, verschwinden sie aus Albumist, ihre Analyse bleibt aber einen Tag aufgehoben. Wer wirklich so
+  viele Fotos löscht, merkt davon nichts, außer dass bis dahin jeder Lauf die ganze Mediathek liest. Ob iOS wirklich je eine leere
+  Liste nennt, ist nicht belegt.

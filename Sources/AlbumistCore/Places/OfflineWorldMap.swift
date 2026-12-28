@@ -220,6 +220,14 @@ public struct OfflineWorldMap: Sendable {
         return match
     }
 
+    /// More than one country lies within `meters`. The map's borders are simplified: at some of them a place 2 km inside a country
+    /// is drawn in its neighbour, so a lookup's `countryIsCertain` is a good guess there, not the last word (BEFUNDE Z630).
+    public func isNearABorder(_ coordinate: GeoCoordinate, within meters: Double) -> Bool {
+        var work = LookupWork()
+        let countries = regions.lazy.filter { $0.level == .country }.map(\.index)
+        return evaluate(coordinate, among: countries, within: meters, work: &work).count { $0.inside || $0.distance <= meters } > 1
+    }
+
     /// Out on open water: no land of the map within `coastMeters`, and no disputed waters. An answer that names no country
     /// is then the last word on the place (E30-106 rule 4, BEFUNDE Z313). Near land it is not, the photo may well lie on
     /// it: the map's coast is simplified, and harbours and beaches of the reference points (research

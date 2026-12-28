@@ -23,9 +23,9 @@ import AlbumistCore
 /// - The days are the local days where the photos were taken (rule P17-R1), as the map counts them
 ///   (`TripGeometry.days`).
 /// - A photo the user took out of a trip („Aus Vorschlag entfernen“, `TravelCountInput.takenOut`) is none of its photos any more:
-///   not counted, no day of it, no picture; a trip without any other photo to draw does not count. It still tells where the trip
-///   was: a country or a town does not go from the passport because its photos are not to be in the album (BEFUNDE Z350,
-///   sortly-review/bau-z350/REGEL.md).
+///   not counted, no day of it, no picture; a trip without any other photo to draw does not count. A country or a town of which none
+///   is left goes too, and comes back with the first one put back (Fuchs 28.12.2026, E30-168; sortly-review/z599/SOLLWERTE.md). As
+///   long as one is left, all of them tell whether it was a visit, or only a change of planes: two photos of thirty are one.
 public struct TravelCount: Sendable, Equatable {
     /// Fuchs' answers to the open questions of the rule (sortly-review/a159-sollwerte/OFFENE-FRAGEN.md). Until he
     /// answers, the recommendations: one place in the code each.
@@ -48,8 +48,12 @@ public struct TravelCount: Sendable, Equatable {
         /// flight is quicker than the fastest way by land (2250/13 km), so the way from or to home was flown.
         public var homeFlightMeters = AirportStay.homeFlightMeters
         /// P4-R5 S4 (A13; DEC Z67 „über 300 km“): farther than this from the photo next to a stay, the way was flown, even
-        /// with a night between them.
+        /// with a night between them, unless a ship could have gone it (`shipMetersPerSecond`).
         public var flightMeters = 300_000.0
+        /// BEFUNDE Z600: the fastest cruise, 50 km/h (27 knots). A day ashore in a port next to its airport (George Town, Cozumel)
+        /// is a visit however far the next port is (E30-110 rule 3), but a few hours at the airport itself (`aloneMeters`,
+        /// `aloneSeconds`) stay a change of planes though the next photo comes days later.
+        public var shipMetersPerSecond = 50_000.0 / 3_600
         /// T1-F11 (P4-R5 U4, „zwischen zwei Flügen“): both ways to and from a change of planes were flown (a: the reading
         /// of Fuchs' „reines Umsteigen“, E30-92 note of 17.12.2026); false: one is enough (b).
         public var flightOnBothSides = true

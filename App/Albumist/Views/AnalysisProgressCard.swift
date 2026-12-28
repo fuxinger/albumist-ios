@@ -449,7 +449,7 @@ struct AnalysisProgressCard: View {
     /// "Schon fertig: 51 Reisen, 38 Orte" with "Ansehen" (point 3), while the analysis goes on.
     @ViewBuilder
     private var alreadyDone: some View {
-        let done = AlreadyDone.counts(proposals: model.proposals, step: position?.step)
+        let done = AlreadyDone.counts(model.travelCount, step: position?.step)
         if !done.isEmpty, !isPaused {
             let row = HStack(spacing: Theme.Spacing.s) {
                 Text("Schon fertig: \(Text(AnalysisText.alreadyDone(done)).foregroundStyle(Color.primary))")

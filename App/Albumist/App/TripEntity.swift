@@ -71,16 +71,17 @@ extension IntentData {
     /// The trips there are now, those set aside too (`SpokenTrip.isSetAside`): with the user's names, and without the photos taken out of them.
     static func trips(_ model: AppModel) -> [SpokenTrip] {
         let counted = Dictionary(model.travelCount.trips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return model.proposals.compactMap { trip in
-            guard trip.kind.area == .trips, let days = model.factsByID.tripDays[trip.id] else { return nil }
+        let open = Set(model.proposals.map(\.id))
+        return model.tripsWithThoseSetAside.compactMap { trip in
+            guard let days = model.days(of: trip) else { return nil }
             let count = counted[trip.id], countries = Set(count.map { Array($0.countries.keys) } ?? [])
             let went = countries.union(count?.mainCountry.map { [$0] } ?? [])
-            let photos = trip.assetIDs.subtracting(model.removedFromProposals[trip.id] ?? []).count
+            let photos = model.photos(of: trip).count
             guard photos > 0 else { return nil }
-            return SpokenTrip(id: trip.id, title: model.userTitles[trip.id] ?? trip.title, days: days, photos: photos,
+            return SpokenTrip(id: trip.id, title: model.name(of: trip), days: days, photos: photos,
                               mainCountry: count?.mainCountry, countries: countries,
                               places: went.map(AtlasStyle.countryName) + (count?.towns.keys.map(\.name) ?? []),
-                              isSetAside: model.decisions[trip.id] == .reject)
+                              isSetAside: model.decisions[trip.id] == .reject || !open.contains(trip.id))
         }
     }
 }

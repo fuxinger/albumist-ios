@@ -19,6 +19,10 @@ extension TravelReference {
     static let landwegKmh = 250.0
     /// A13: „weit weg“ (km)
     static let weitWeg = 300.0
+    /// Z600 (28.12.2026): schnellste Kreuzfahrt (km/h, 27 Knoten). „Weit weg“ allein heißt nur dann geflogen, wenn es schneller ging als mit
+    /// dem Schiff oder der Aufenthalt nur „ein paar Stunden am Flughafen“ war: Ein Tag in einer Hafenstadt neben ihrem Flughafen ist ein
+    /// Besuch (E30-110 Regel 3; „ein fehlendes Land ist schlimmer“).
+    static let schiffKmh = 50.0
     /// A15: „an einem Ort“ (km)
     static let einOrt = 5.0
     /// Regel 5 aus E30-106: „ein paar Stunden“ am Flughafen
@@ -213,8 +217,11 @@ extension TravelReference {
             let flugDanach = flug.contains { flugfoto in
                 frueher(letztes.foto, flugfoto) && (nachher.map { frueher(flugfoto, $0.foto) } ?? true)
             }
-            let davor = seite(erstes, nachbar: vorher, flugzeug: flugDavor)
-            let danach = seite(letztes, nachbar: nachher, flugzeug: flugDanach)
+            let amGebaeude = fotos.allSatisfy { $0.foto.flughafen && !$0.foto.nurUmkreis }
+            let spanne = letztes.foto.zeitUTC.timeIntervalSince(erstes.foto.zeitUTC)
+            let einPaarStunden = amGebaeude && spanne <= TravelReference.einPaarStunden
+            let davor = seite(erstes, nachbar: vorher, flugzeug: flugDavor, einPaarStunden: einPaarStunden)
+            let danach = seite(letztes, nachbar: nachher, flugzeug: flugDanach, einPaarStunden: einPaarStunden)
             var abstand = 0.0
             for (index, foto) in fotos.enumerated() {
                 for anderes in fotos.dropFirst(index + 1) { abstand = Swift.max(abstand, entfernung(foto.punkt, anderes.punkt)) }
@@ -226,15 +233,14 @@ extension TravelReference {
             let daten = fotos.map { datum[$0.foto.id] }
             return Aufenthalt(
                 land: land, fotoIds: fotos.map(\.foto.id), amFlughafen: fotos.allSatisfy(\.foto.flughafen),
-                amGebaeude: fotos.allSatisfy { $0.foto.flughafen && !$0.foto.nurUmkreis }, abstand: abstand,
-                spanne: letztes.foto.zeitUTC.timeIntervalSince(erstes.foto.zeitUTC),
+                amGebaeude: amGebaeude, abstand: abstand, spanne: spanne,
                 ortsdaten: daten.contains(nil) ? nil : Set(daten.compactMap { $0 }).count, davor: davor, danach: danach,
                 weiter: weiter)
         }
 
         /// Die Seite vor `hier` (erstes Foto) oder nach `hier` (letztes Foto): S2 und S4 bei einem Foto als Nachbarn, S3 beim
-        /// Zuhause (A10–A13); `flugzeug` ist S1.
-        func seite(_ hier: Bodenfoto, nachbar: Bodenfoto?, flugzeug: Bool) -> Seite {
+        /// Zuhause (A10–A13); `flugzeug` ist S1. S4 nur schneller als ein Schiff oder nach ein paar Stunden am Flughafen (Z600).
+        func seite(_ hier: Bodenfoto, nachbar: Bodenfoto?, flugzeug: Bool, einPaarStunden: Bool) -> Seite {
             var seite = Seite(gruende: flugzeug ? ["S1"] : [])
             if let nachbar {
                 let abstand = entfernung(nachbar.punkt, hier.punkt)
@@ -244,7 +250,7 @@ extension TravelReference {
                 seite.abstand = abstand
                 seite.zeit = zeit
                 if zeit / 3600 < abstand / landwegKmh { seite.gruende.append("S2") }
-                if abstand > weitWeg { seite.gruende.append("S4") }
+                if abstand > weitWeg, einPaarStunden || zeit / 3600 < abstand / schiffKmh { seite.gruende.append("S4") }
             } else if let daheim = geltendesZuhause(zuhause, am: datum[hier.foto.id]) {
                 let abstand = entfernung(daheim.punkt, hier.punkt)
                 seite.nachbar = "Zuhause"

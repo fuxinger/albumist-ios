@@ -3,7 +3,7 @@ import Foundation
 // A159 T1, Bausteine der Fälle zu P4-R5 (neu): die Tabelle „Orte“ aus P4-R5-NEU.md Abschnitt 5 und Hilfen für die Fälle C4,
 // C4c, C5, C8 und C27–C51 (`TravelReference+CasesUmstieg.swift`, `TravelReference+CasesUmstiegGrenzen.swift`). Jedes Foto
 // dieser Fälle liegt an einem Ort der Tabelle; Land, Zone, `ort`, Koordinaten und „Flughafen“ kommen von dort. Die letzten
-// fünf Orte gehören zu C52–C62 (`TravelReference+CasesNurFlughafen.swift`).
+// zehn Orte gehören zu C52–C62 (`TravelReference+CasesNurFlughafen.swift`) und K1–K4 (`TravelReference+CasesSchiff.swift`).
 
 extension TravelReference {
     /// Ein Ort der Tabelle „Orte“.
@@ -58,6 +58,11 @@ extension TravelReference {
         MUC-F | Oberding       | DE | Europe/Berlin    | 48.3537, 11.7751     | ja
         OSL   | Gardermoen     | NO | Europe/Oslo      | 60.1939, 11.1004     | ja
         SZG-A | Salzburg       | AT | Europe/Vienna    | 47.7981, 13.0467     | Umkreis
+        MIA   | Miami          | US | America/New_York | 25.7743, -80.1937    | nein
+        GCM   | George Town    | KY | America/Cayman   | 19.2928, -81.3577    | ja
+        GCM-A | George Town    | KY | America/Cayman   | 19.2869, -81.3812    | Umkreis
+        CZM   | Cozumel        | MX | America/Cancun   | 20.5224, -86.9256    | ja
+        CZM-A | Cozumel        | MX | America/Cancun   | 20.5100, -86.9490    | Umkreis
         """)
 
     /// Liest die Tabelle „Orte“; eine fehlerhafte Zeile hält das Programm an.

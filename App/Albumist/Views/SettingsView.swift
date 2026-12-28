@@ -256,6 +256,9 @@ struct SettingsView: View {
                 Text("Die Diagnose enthält nur Zustände, Zahlen und erfundene Beispiele, keine Fotos, Albumnamen oder Orte. Du siehst den Text vor dem Senden.")
             }
 
+            #if ALBUMIST_OWNER
+            OwnerCheckSection()
+            #endif
             // Hidden (E30-86): the test unlock of Fuchs' own builds; the film's switch went with E30-94, the drafts' with E30-100.
             TestUnlockSection()
         }
@@ -330,6 +333,8 @@ extension SettingsView {
                 }
                 .accessibilityIdentifier("settings.freeAlbums")
                 UnlockButton() // without a price: "Preis wird geladen …", not tappable (W7)
+                    // The line under it began at the words beside the spinner and stayed there once the price had come (A229).
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 Button("Kauf wiederherstellen") { Task { await purchases.restore() } }
                     .disabled(purchases.isPurchasing)
                 Button("Code einlösen") { redeeming = true }
@@ -665,6 +670,10 @@ struct InterruptedHistoryRow: View {
             // asks right after the button (P3-07).
             if plan.deletesCollections {
                 DeleteQuestionNote.text(albums: plan.albumsThatMayGo(in: model.inventory))
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if plan.keepingLeavesAnEmptyAlbum {
+                DeleteQuestionNote.emptyAlbum
                     .font(.subheadline)
                     .fixedSize(horizontal: false, vertical: true)
             }

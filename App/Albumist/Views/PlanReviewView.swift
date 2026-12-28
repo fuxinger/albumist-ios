@@ -231,9 +231,10 @@ struct PlanReviewView: View {
         model.runsEnded + model.choicesMade
     }
 
-    /// A plan is on screen that was made before another change (`PlanFreshness`).
+    /// A plan is on screen that was made before another change (`PlanFreshness`), or the words that none is left: a trip split
+    /// meanwhile is one again once its new suggestions show (Z642).
     private var isStale: Bool {
-        plan != nil && freshness.isStale(changes: changes)
+        (plan != nil || dropped == .nothingLeft) && freshness.isStale(changes: changes)
     }
 
     /// The preview opened while a run was on and has made no plan yet; the run's end makes it
@@ -292,6 +293,7 @@ struct PlanReviewView: View {
             dropped = .nothingLeft
         } else {
             plan = made
+            dropped = nil
         }
     }
 

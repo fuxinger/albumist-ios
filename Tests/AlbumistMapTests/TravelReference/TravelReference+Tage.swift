@@ -13,7 +13,7 @@ extension TravelReference {
 
     /// P17-R4: die verschiedenen Ortsdaten, aufsteigend; je Tag die Fotos nach Aufnahmezeitpunkt (UTC). F10 b: ohne Flugzeug.
     static func tageDerReise(_ vorbereitung: Vorbereitung, _ reise: Reise, _ f10: FrageF10) -> ReiseTage {
-        let fotos = reise.fotoIds.compactMap { vorbereitung.fotos[$0] }.filter { f10 == .a || !$0.imFlugzeug }.sorted(by: frueher)
+        let fotos = reise.uebrig.compactMap { vorbereitung.fotos[$0] }.filter { f10 == .a || !$0.imFlugzeug }.sorted(by: frueher)
         var jeTag: [Ortsdatum: [String]] = [:]
         var vollstaendig = true
         for foto in fotos {

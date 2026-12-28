@@ -295,9 +295,9 @@ struct FilmGateSourceTests {
     /// sheet only for a purchase read and not bought (KAUF-02), a message while it is not read.
     @Test func quickCreateCountsPerAlbumAfterTheRead() throws {
         let quick = try AppSource.read("App/Albumist/Model/AppModel+QuickCreate.swift")
-        let create = AppSource.code(try #require(AppSource.body(of: "func createNow(_ proposal: AlbumProposal)", in: quick)))
+        let create = AppSource.code(try #require(AppSource.body(of: "func createNow(_ proposal: AlbumProposal, read: QuickCreateRead? = nil)", in: quick)))
         let ready = try #require(create.range(of: "await Purchases.shared.ready()"))
-        let hold = try #require(create.range(of: "if let held = quickCreateHold(made, for: proposal, said: said) { return held }"))
+        let hold = try #require(create.range(of: "if let held = quickCreateHold(made, for: proposal, card: card) { return held }"))
         #expect(ready.upperBound <= hold.lowerBound)
         let gate = AppSource.code(try #require(AppSource.body(of: "private func quickCreateHold(", in: quick)))
         #expect(gate.contains("switch Purchases.shared.decide(made.freeAlbums(applied: false)) {"))

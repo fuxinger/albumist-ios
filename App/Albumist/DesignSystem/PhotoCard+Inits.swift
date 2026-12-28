@@ -35,11 +35,39 @@ extension PhotoCard {
         return card
     }
 
+    /// The line under the name in shorter words, for the one line that a name of two lines leaves it: the first of `lines` that fits whole
+    /// is shown instead of a cut one. Empty: the line is cut as every other.
+    func shorterSubtitles(_ lines: [String]) -> Self {
+        var card = self
+        card.shorterSubtitles = lines
+        return card
+    }
+
     /// The passport's stamp on the cover's upper leading corner (`TripStamp`), a button of its own like `coverAccessory`. Only for
     /// a card without a badge, which stands there.
     func coverStamp(_ stamp: AnyView?) -> Self {
         var card = self
         card.coverStamp = stamp
         return card
+    }
+}
+
+/// The line under a card's name, cut where it is longer than its room (`CardTextMetrics.subtitleRoom`); with `shorter` words for it the
+/// first that is there whole. By the height alone: a line too long wraps, and is then too high.
+struct CardSubtitle: View {
+    var whole: Text
+    var shorter: [String]
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        if shorter.isEmpty || typeSize.isAccessibilitySize {
+            whole.compactLineLimit(2)
+        } else {
+            ViewThatFits(in: .vertical) {
+                whole
+                ForEach(shorter.dropLast(), id: \.self) { line in Text(verbatim: line) }
+                Text(verbatim: shorter.last ?? "").lineLimit(1).minimumScaleFactor(CardTextMetrics.smallestSingleLine)
+            }
+        }
     }
 }

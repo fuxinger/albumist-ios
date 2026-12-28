@@ -87,10 +87,35 @@ struct PlanFreshnessAppTests {
         let model = AppSource.code(try AppSource.read(Self.model))
         #expect(model.contains("private(set) var choicesMade = 0"))
         for declaration in ["func setDecision(_ decision: ProposalDecision", "func setUserTitle(",
-                            "func removeFromProposal(", "func rejectMatch(", "private func reopenAfterRecheck("] {
+                            "func removeFromProposal(", "func rejectMatch(", "private func reopenAfterRecheck(",
+                            "private func changeTrips(", "private func writeIgnore(", "private func countNewSuggestions("] {
             let body = try Self.body(declaration, in: Self.model)
             #expect(body.contains("choicesMade += 1"), "\(declaration) changes what a plan holds without saying so")
         }
+    }
+
+    /// BEFUNDE Z642: a trip split or merged, "Keine Reise" and a photo ignored left an open preview as it was, and "Jetzt anlegen" made
+    /// the trip from before. The plan is made again at the change and once more when its suggestions show; until then no plan holds the trip.
+    @Test func aChangedTripIsPlannedOnlyOnceItsNewSuggestionsShow() throws {
+        for declaration in ["func buildPlan(for", "func singlePlan(for"] {
+            #expect(try Self.body(declaration, in: Self.model).contains("!outdatedTrips.contains(proposal.id)"), "\(declaration)")
+        }
+        let change = try Self.body("private func changeTrips(", in: Self.model)
+        #expect(change.contains("outdatedTrips.formUnion(proposals.filter { $0.isChanged(from: before, to: updated) }.map(\\.id))"))
+        for declaration in ["private func changeHome(", "private func remakeSuggestions("] {
+            let body = try Self.body(declaration, in: Self.model)
+            let made = try #require(body.range(of: "pipeline.resuggest("), "\(declaration)")
+            #expect(body[made.upperBound...].contains("suggestionsRemade = true"), "\(declaration)")
+        }
+        let refresh = try Self.body("func refreshDerived(", in: Self.model)
+        let shown = try #require(refresh.range(of: "tripChangeLedger.refreshShown(call)"))
+        #expect(refresh[shown.upperBound...].contains("countNewSuggestions(refreshed.outdatedTrips)"))
+        let new = try Self.body("private func countNewSuggestions(", in: Self.model)
+        #expect(new.contains("tripChangeState == .applied ? outdated : outdatedTrips.union(outdated)"))
+        // A plan on its way when the change came makes no album of the trip before either; one that goes on after an interruption does.
+        let run = try Self.body("private func run(_ plan: ChangePlan", in: Self.model)
+        #expect(run.contains("if isCutOff || !resume && plan.fills(outdatedTrips) {"))
+        #expect(try Self.body("private var isStale: Bool", in: Self.preview).contains("dropped == .nothingLeft"))
     }
 
     @Test func thePreviewMakesItsPlanAgainOrDropsIt() throws {

@@ -7,7 +7,7 @@ public enum PlanDiagnostics {
     /// Reason codes written by `ChangeExecutor`; anything else (a system error text) is
     /// reduced to its error domain and code.
     static let knownReasons: Set<String> = StepState.dependencyReasons.union([
-        "interrupted", "a collection with this title appeared meanwhile", "parent folder no longer exists",
+        StepState.interruptedReason, "a collection with this title appeared meanwhile", "parent folder no longer exists",
         "created collection could not be verified", "album no longer exists", "added media could not be verified",
         "rename could not be verified", "move could not be verified", "removal could not be verified",
         "deletion could not be verified", "folder is not empty", StepState.leftByUserReason,

@@ -252,7 +252,9 @@ public extension TravelBookShader {
         return float4(kept(mix(float3(0.93, 0.90, 0.84), colour, isIn)) * part.z, farAway(kit, world));
     }
 
-    // A photo that has come alive: over its place on the page, a little larger while it lives (`how.w`: how much it is there).
+    // A photo that has come alive: over its place on the page, a little larger while it lives (`how.w`: how much it is there). It lies there
+    // whole almost at once, while it still has the size of the one under it, and only grows and throws its shadow on the way: half seen
+    // through, its edges stood grey on the white rim of the one under it (A229).
     // `near`: how far aside the photo is looked at, and from how near.
     float4 living(WITH, float3 world, float3 normalGiven, float2 uv, float3 near, float4 how, float4 part) {
         float2 at = (float2(how.z > 0.5 ? 1.0 - uv.x : uv.x, uv.y) - part.xy) * float2(1240.0, 1800.0);
@@ -261,15 +263,15 @@ public extension TravelBookShader {
         float2 half_ = part.zw * float2(620.0, 900.0), out_ = abs(on) - half_;
         float rim = max(out_.x, out_.y) - 24.0;
         float2 under = max(abs(on - float2(0.0, 14.0 * how.w)) - half_ - 24.0, 0.0);
-        float shadow = 0.40 * exp(-dot(under, under) / 260.0);
+        float shadow = 0.40 * exp(-dot(under, under) / 260.0) * how.w, edge = max(out_.x, out_.y), fine = max(fwidth(edge), 0.01);
         Face face;
-        face.colour = max(out_.x, out_.y) > 0.0 ? float3(0.965, 0.935, 0.875) : HOLD(picture, on / (2.0 * half_ * near.z) + 0.5 + near.xy).xyz;
+        face.colour = mix(HOLD(picture, on / (2.0 * half_ * near.z) + 0.5 + near.xy).xyz, float3(0.965, 0.935, 0.875), smoothstep(-fine, fine, edge));
         face.normal = how.z > 0.5 ? -normalize(normalGiven) : normalize(normalGiven);
         face.rough = 0.6; face.metal = 0.0;
         float soft = max(fwidth(rim), 0.01), inside = smoothstep(soft, -soft, rim), alpha = inside + (1.0 - inside) * shadow;
         if (alpha < 0.004) { DROP; }
         float3 light = lit(kit, face, world) * (1.0 + 0.10 * how.w);
-        return float4(light * inside, alpha) * how.w;
+        return float4(light * inside, alpha) * smoothstep(0.0, 0.12, how.w);
     }
 
     // Light behind the evening photo while it comes, and the photos that come back, with round corners and a soft shadow under them.

@@ -21,11 +21,19 @@ extension AppModel {
 
     // MARK: The trips
 
-    /// The days of the trips there are now, on the clocks of their photos.
+    /// The days of the trips there are now, on the clocks of their photos, without those the user took out of them (Z598, B5: the start page
+    /// said September, the reminder came on 30 August).
     private var daysOfTrips: [AlbumistID: ClosedRange<Int>] {
         var days: [AlbumistID: ClosedRange<Int>] = [:]
-        for trip in proposals where trip.kind.area == .trips { days[trip.id] = factsByID.tripDays[trip.id] }
+        for trip in proposals where trip.kind.area == .trips { days[trip.id] = self.days(of: trip) }
         return days
+    }
+
+    /// The trips there are, those set aside with "Nicht jetzt" too: the analysis suggests them no more (`AnalysisSnapshot.dismissed`), but the
+    /// passport, the map and Siri still have them (E30-92, T1-F1; Z598, B8).
+    var tripsWithThoseSetAside: [AlbumProposal] {
+        var seen = Set<AlbumistID>()
+        return (proposals.filter { $0.kind.area == .trips } + (snapshot?.dismissed ?? []).filter { $0.kind == .trip }).filter { seen.insert($0.id).inserted }
     }
 
     /// The trips are those of the photos now: made, and not being made anew.
@@ -33,7 +41,7 @@ extension AppModel {
 
     /// A trip the reminders and the start page's day of a trip may bring up: not set aside with "Nicht jetzt", not left out.
     private func mayRemind(of trip: AlbumProposal, days: ClosedRange<Int>) -> Bool {
-        decisions[trip.id] != .reject && settings.reminders.choice(for: trip.id, days: days, photos: trip.assetIDs.count) == .mute
+        decisions[trip.id] != .reject && settings.reminders.choice(for: trip.id, days: days, photos: photos(of: trip).count) == .mute
     }
 
     /// The trips to remind of, with how many of their photos are favourites (a walk over all their photos: off the main thread).
@@ -42,12 +50,12 @@ extension AppModel {
         let trips = proposals.filter { trip in days[trip.id].map { mayRemind(of: trip, days: $0) } ?? false }
         // Albumist's sample photos make a trip to try the app with, none to remember.
         let samples = SamplePhotos.shared.arePresent ? facts : []
+        let photos = Dictionary(trips.map { ($0.id, self.photos(of: $0)) }, uniquingKeysWith: { first, _ in first })
         return await Task.detached(priority: .utility) {
             let films = FilmTrips.analysed(samples)
             return trips.compactMap { trip in
-                guard let days = days[trip.id], films.trip(trip.id)?.isSample != true else { return nil }
-                return TripReminders.Trip(id: trip.id, days: days, photos: trip.assetIDs.count,
-                                          favorites: trip.assetIDs.count { favorites.contains($0) })
+                guard let days = days[trip.id], let photos = photos[trip.id], films.trip(trip.id)?.isSample != true else { return nil }
+                return TripReminders.Trip(id: trip.id, days: days, photos: photos.count, favorites: photos.count { favorites.contains($0) })
             }
         }.value
     }
@@ -58,14 +66,14 @@ extension AppModel {
         let today = LocalTime.day(LocalTime.wallClock(date, in: zone))
         let days = daysOfTrips
         let trips = proposals.filter { trip in days[trip.id].map { mayRemind(of: trip, days: $0) } ?? false }
-        let began = trips.filter { trip in days[trip.id].flatMap { TripAnniversary.years(of: $0, photos: trip.assetIDs.count, today: today) } != nil }
+        let began = trips.filter { trip in days[trip.id].flatMap { TripAnniversary.years(of: $0, photos: photos(of: trip).count, today: today) } != nil }
         guard !began.isEmpty else { return [:] }
         // The favourites decide only between several, a day in years: then all trips are asked, whose turn it is hangs on them.
         let favorites = factsByID.favorites
         let asked = (began.count > 1 ? trips : began).compactMap { trip in
-            days[trip.id].map {
-                TripReminders.Trip(id: trip.id, days: $0, photos: trip.assetIDs.count,
-                                   favorites: began.count > 1 ? trip.assetIDs.count { favorites.contains($0) } : 0)
+            let photos = photos(of: trip)
+            return days[trip.id].map {
+                TripReminders.Trip(id: trip.id, days: $0, photos: photos.count, favorites: began.count > 1 ? photos.count { favorites.contains($0) } : 0)
             }
         }
         return TripReminders.ofToday(asked, today: today).map { [$0.trip: $0.years] } ?? [:]
@@ -73,7 +81,7 @@ extension AppModel {
 
     /// "Heute vor einem Jahr ging es los" on the trip's page: on the day and the days after it, for a trip the user wants to be reminded of.
     func reminderLine(for trip: AlbumProposal, on date: Date = .now) -> String? {
-        guard trip.kind.area == .trips, let days = factsByID.tripDays[trip.id], mayRemind(of: trip, days: days),
+        guard trip.kind.area == .trips, let days = days(of: trip), mayRemind(of: trip, days: days),
               let since = TripAnniversary.recent(since: days.lowerBound, today: LocalTime.day(LocalTime.wallClock(date, in: .current))) else { return nil }
         return TripReminderWords.line(years: since.years, isToday: since.isToday)
     }
@@ -83,19 +91,21 @@ extension AppModel {
     /// What the trip's menus offer: "Nicht an diese Reise erinnern", or "Wieder an diese Reise erinnern"; nil for a trip that is never
     /// reminded of.
     func reminderChoice(for trip: AlbumProposal) -> TripReminderChoice? {
-        guard trip.kind.area == .trips, let days = factsByID.tripDays[trip.id] else { return nil }
-        return settings.reminders.choice(for: trip.id, days: days, photos: trip.assetIDs.count)
+        guard trip.kind.area == .trips, let days = days(of: trip) else { return nil }
+        return settings.reminders.choice(for: trip.id, days: days, photos: photos(of: trip).count)
     }
 
-    func isLeftOut(_ trip: AlbumistID) -> Bool {
-        factsByID.tripDays[trip].map { settings.reminders.isMuted(trip, days: $0) } ?? false
+    func isLeftOut(_ trip: AlbumProposal) -> Bool {
+        days(of: trip).map { settings.reminders.isMuted(trip.id, days: $0) } ?? false
     }
 
     func choose(_ choice: TripReminderChoice, for trip: AlbumProposal) {
-        guard let days = factsByID.tripDays[trip.id] else { return }
+        guard let days = days(of: trip) else { return }
         switch choice {
         case .mute:
             settings.reminders.mute(trip.id, days: days)
+            // At once, not with the next plan two seconds later: the user may leave Albumist before that (Z621, E5).
+            Task { await TripReminderNotifications.remove(of: trip.id) }
         case .unmute:
             settings.reminders.unmute(trip.id, days: days)
             TripReminderStore.shared.wantedAgain(trip.id, days: days)
@@ -197,8 +207,14 @@ extension AppModel {
 
     // MARK: The way into the app
 
-    /// The trip a reminder is of, as it is now.
-    func trip(of target: TripReminderTarget) -> AlbumistID? { target.found(among: daysOfTrips) }
+    /// The trip a reminder, a shortcut or a search result is of, as it is now. One made before the user took its first days out of it is found
+    /// by all its photos.
+    func trip(of target: TripReminderTarget) -> AlbumistID? {
+        let trips = tripsWithThoseSetAside, whole = factsByID.tripDays
+        var days: [AlbumistID: ClosedRange<Int>] = [:]
+        for trip in trips { days[trip.id] = self.days(of: trip) }
+        return target.found(among: days) ?? target.found(among: whole.filter { days[$0.key] != nil })
+    }
 }
 
 extension AppMessage {

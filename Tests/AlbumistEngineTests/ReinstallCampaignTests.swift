@@ -186,6 +186,17 @@ struct ReinstallCampaignTests {
         return ends.count == 2 && ends[0] <= ends[1] ? ends[0]...ends[1] : 0...59
     }()
 
+    /// "Nur Erledigtes behalten" removes an album that got no photo, with a folder made for it (Z643). After a new installation nobody was asked,
+    /// so it stays there until the undo or the user removes it: here the user does. False when an album with photos went.
+    static func tidies(_ stays: ReinstallWorld, asIn goes: ReinstallWorld) async throws -> Bool {
+        let left = try await stays.albums(), folders = try await stays.folders()
+        try await stays.keepInterrupted()
+        let kept = try await stays.albums(), foldersKept = try await stays.folders()
+        for (path, photos) in left.sorted(by: { $0.key < $1.key }) where photos.isEmpty && kept[path] == nil { try await goes.userDeletes(path) }
+        for path in folders.subtracting(foldersKept).sorted(by: >) { try await goes.userDeletes(path) }
+        return left.allSatisfy { $0.value.isEmpty || kept[$0.key] != nil }
+    }
+
     @Test func undoDoesTheSameWhetherTheAppWasDeletedOrNot() async throws {
         var reinstalled = 0, compared = 0, allowed = 0
         for seed in Self.seeds {
@@ -211,7 +222,7 @@ struct ReinstallCampaignTests {
                     try await goes.deleteApp()
                     try await goes.installAgain()
                     try await stays.open()
-                    try await stays.keepInterrupted()
+                    #expect(try await Self.tidies(stays, asIn: goes), "seed \(seed), step \(step): an album with photos went")
                 }
                 let expected = try await Self.undoes(stays, staying), found = try await Self.undoes(goes, going)
                 compared += expected.count

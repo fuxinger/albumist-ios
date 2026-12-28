@@ -34,6 +34,21 @@
           "\"Vollversion (Test)\""
         ]
       }
+    },
+    {
+      "name": "Großer Selbsttest",
+      "decision": "E30-164",
+      "date": "2026-12-27",
+      "what": "Settings, row „Großer Selbsttest“ at the end: one button checks everything Albumist made of the library and packs what it found, the diagnostic report and one line for each photo (time, place, kind) into an encrypted file, which Fuchs hands on with the share sheet (E30-161, E30-162). It only reads. App/Albumist/OwnerCheck, compiled only with the condition ALBUMIST_OWNER.",
+      "remove": "At the latest before the first build for testers: delete App/Albumist/OwnerCheck with its lines in SettingsView.swift, App/project.yml, Package.swift and .github/scripts/core_parts.py, its tests and its rows in docs/TEST_PLAN.md and docs/TEST_COVERAGE_MAP.txt.",
+      "marks": {
+        "App/Albumist/Views/SettingsView.swift": [
+          "OwnerCheckSection()"
+        ],
+        "App/Albumist/OwnerCheck/OwnerCheckStore.swift": [
+          "final class OwnerCheckStore"
+        ]
+      }
     }
   ]
 }

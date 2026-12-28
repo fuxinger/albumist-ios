@@ -304,11 +304,13 @@ struct DisputedAreaTests {
 
     // MARK: With Apple's lookup
 
-    func service(level: PlaceLevel, geocoder: FakeGeocoder) -> PlaceResolutionService {
-        PlaceResolutionService(
-            map: Self.map, geocoder: geocoder, cache: MemoryPlaceCache(),
-            policy: PlaceResolutionPolicy(deepestLevel: level, onlineAllowed: true, language: .german),
-            throttle: .apple, time: ManualTime().source
+    /// `borderCellMeters`: 5 km as before Z630, when photos on both sides of a border shared one answer. The answers of then are
+    /// still kept.
+    func service(level: PlaceLevel, geocoder: FakeGeocoder, borderCellMeters: Double? = nil) -> PlaceResolutionService {
+        var policy = PlaceResolutionPolicy(deepestLevel: level, onlineAllowed: true, language: .german)
+        if let borderCellMeters { policy.borderCellMeters = borderCellMeters }
+        return PlaceResolutionService(
+            map: Self.map, geocoder: geocoder, cache: MemoryPlaceCache(), policy: policy, throttle: .apple, time: ManualTime().source
         )
     }
 
@@ -374,7 +376,7 @@ struct DisputedAreaTests {
         #expect(GeoCell(kosovo, sizeMeters: 5_000) == GeoCell(serbia2, sizeMeters: 5_000))
         let geocoder = FakeGeocoder(answers: [(serbia1, PlaceComponents(isoCountryCode: "RS", country: "Serbien", locality: "Kuršumlija"))])
         let collector = ResultCollector()
-        _ = try await service(level: .locality, geocoder: geocoder).resolve([
+        _ = try await service(level: .locality, geocoder: geocoder, borderCellMeters: 5_000).resolve([
             .init(assetID: AssetID("k"), coordinate: kosovo), .init(assetID: AssetID("s1"), coordinate: serbia1),
             .init(assetID: AssetID("s2"), coordinate: serbia2),
         ]) { await collector.add($0) }
@@ -392,7 +394,7 @@ struct DisputedAreaTests {
         let serbia = GeoCoordinate(latitude: 43.124, longitude: 20.984)
         let geocoder = FakeGeocoder(answers: [(kosovo2, PlaceComponents(isoCountryCode: "RS", country: "Serbien", locality: "Podujevo"))])
         let collector = ResultCollector()
-        _ = try await service(level: .locality, geocoder: geocoder).resolve([
+        _ = try await service(level: .locality, geocoder: geocoder, borderCellMeters: 5_000).resolve([
             .init(assetID: AssetID("k1"), coordinate: kosovo1), .init(assetID: AssetID("k2"), coordinate: kosovo2),
             .init(assetID: AssetID("s"), coordinate: serbia),
         ]) { await collector.add($0) }
@@ -401,6 +403,22 @@ struct DisputedAreaTests {
         #expect(s.isoCountryCode == "RS")
         #expect(s.locality == nil, "Podujevo is in Kosovo")
         #expect(await collector.places[AssetID("k1")]?.components.locality == "Podujevo")
+    }
+
+    /// Since Z630 each side is asked for by itself, so each photo has its own town.
+    @Test func eachSideOfTheLineIsAskedForByItself() async throws {
+        let kosovo = GeoCoordinate(latitude: 43.120, longitude: 20.932), serbia = GeoCoordinate(latitude: 43.124, longitude: 20.984)
+        let geocoder = FakeGeocoder(answers: [
+            (kosovo, PlaceComponents(isoCountryCode: "XK", country: "Kosovo", locality: "Podujevo")),
+            (serbia, PlaceComponents(isoCountryCode: "RS", country: "Serbien", locality: "Kuršumlija")),
+        ])
+        let collector = ResultCollector()
+        _ = try await service(level: .locality, geocoder: geocoder)
+            .resolve([.init(assetID: AssetID("k"), coordinate: kosovo), .init(assetID: AssetID("s"), coordinate: serbia)]) { await collector.add($0) }
+        #expect(geocoder.calls.count == 2)
+        let k = try #require(await collector.places[AssetID("k")]?.components), s = try #require(await collector.places[AssetID("s")]?.components)
+        #expect(k.disputedArea == "kosovo" && k.locality == "Podujevo")
+        #expect(s.isoCountryCode == "RS" && s.locality == "Kuršumlija")
     }
 
     /// A Kosovo photo near the Serbian border: the map sees both countries within its margin,

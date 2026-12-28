@@ -15669,6 +15669,22 @@
         }
       }
     },
+    "%lld Tage, %lld mit Fotos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Tage, %2$lld mit Fotos"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld days, %2$lld with photos"
+          }
+        }
+      }
+    },
     "Wählen" : {
       "localizations" : {
         "en" : {
@@ -16435,6 +16451,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "iOS will only ask about removing the albums, not your photos."
+          }
+        }
+      }
+    },
+    "„Nur Erledigtes behalten“ entfernt das noch leere Album." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Keep Only What’s Done” removes the album that is still empty."
           }
         }
       }

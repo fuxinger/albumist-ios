@@ -86,6 +86,23 @@ extension TakenOutOfTripsTests {
         #expect(forgotten.map(\.description) == (left == 0 ? [] : ["count of \(trip.id.rawValue): 0 back, 7 missing"]))
     }
 
+    /// The user deleted the trip's album in Photos, so Albumist makes none for it until they ask for it again. That is no photo of the trip
+    /// missing (4 of the 494 real timelines, 28.12.2026: „0 back“, all photos of one trip „missing“); a photo taken out stays out of it.
+    @Test(arguments: [UserOverride.Decision.rejectProposal, .doNotRecreateAlbum]) func theAlbumIsNotWanted(_ word: UserOverride.Decision) async throws {
+        var user = try await Self.user(Self.twoTrips)
+        let trip = try await user.trips()[1], out = Self.last(3, of: trip, user)
+        try await user.takeOut(out, of: trip)
+        try await user.analysis.store.addOverride(UserOverride(scope: .source(trip.id), decision: word))
+        _ = try await user.analysis.pipeline.rematch()
+        #expect(try await user.differences() == [])
+        // Forgotten that they were taken out: told still.
+        var derived = try await user.derived()
+        derived.removed = [:]
+        let found = TakenOutCheck.differences(out: out, in: derived, try await user.snapshot(), with: .init(
+            albums: CollectionInventory(), home: Fixture.Places.munichHome, calendar: Fixture.calendar))
+        #expect(found.filter { $0.place == .album }.map(\.description) == ["album of \(trip.id.rawValue): 3 back, 0 missing"])
+    }
+
     static func plan(for trip: AlbumProposal) -> ChangePlan {
         let new = ConfirmedProposal(proposal: trip, decision: .createNew(title: nil, folderPath: nil))
         return OrganizationPlanner().makePlan(from: [new], inventory: CollectionInventory(), overrides: OverrideSet())

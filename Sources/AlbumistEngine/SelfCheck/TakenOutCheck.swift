@@ -46,8 +46,10 @@ public enum TakenOutCheck {
         }
         for trip in snapshot.proposals + snapshot.dismissed + snapshot.withheld where trip.kind == .trip {
             compare(.page, trip.id, trip.assetIDs.subtracting(derived.removed[trip.id] ?? []), of: trip.assetIDs)
-            // „Nicht jetzt“ makes no album until it is taken back: then it is this one. An ignored photo is in none.
-            let decided = !derived.overrides.isRejected(trip.id) ? derived.overrides
+            // „Nicht jetzt“, or its album deleted in Photos, makes no album until the user takes that back: then it is this one. An ignored
+            // photo is in none.
+            let isWanted = !derived.overrides.isRejected(trip.id) && !derived.overrides.mustNotRecreate(trip.id)
+            let decided = isWanted ? derived.overrides
                 : OverrideSet((derived.removed[trip.id] ?? []).map { UserOverride(scope: .assetInSource($0, trip.id), decision: .neverAdd) })
             let new = ConfirmedProposal(proposal: trip, decision: .createNew(title: nil, folderPath: nil))
             let plan = OrganizationPlanner().makePlan(from: [new], inventory: surroundings.albums, overrides: decided)

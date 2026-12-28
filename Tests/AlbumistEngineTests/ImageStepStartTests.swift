@@ -71,11 +71,26 @@ struct ImageStepStartTests {
         var countedWhileHeld: Int?
     }
 
+    /// Holds the work until `done`, and lets go once nothing has moved for `patience` looks of its own. Looks, not seconds: they wait for
+    /// the same threads as the photos, so a slow or full machine takes longer without being taken for a standstill. Until 28.12.2026 the
+    /// clock decided, and after 30 s the count was at 21, 25 or 29 of 30 and still moving (BEFUNDE Z698, Z663; night run 52200842434).
+    /// 30,000 looks are about 40 s on a free machine. Returns whether it was let go.
+    @discardableResult
+    static func hold(until done: @Sendable () -> Bool, moving count: @Sendable () -> Int = { 0 }, patience: Int = 30_000) async -> Bool {
+        var last = count(), still = 0
+        while !done() {
+            guard still < patience else { return true }
+            try? await Task.sleep(for: .milliseconds(1))
+            let now = count()
+            still = now == last ? still + 1 : 0
+            last = now
+        }
+        return false
+    }
+
     /// The early suggestions' work that grows with the library is held until the image step
     /// has counted 30 photos. Made before the photos, or on the pipeline's actor, it would hold
-    /// the count instead: the probe then lets go after ten minutes with the count where it was. Only
-    /// that case waits for it. 30 s were too few beside the 1,293 tests of the whole suite: a machine
-    /// of GitHub had not counted 30 photos by then (28.12.2026; alone the test takes half a second).
+    /// the count instead: the probe then lets go with the count where it was.
     @Test func photosAreCountedWhileTheEarlySuggestionsAreMade() async throws {
         let s = try setup()
         let seen = Locked(Seen())
@@ -86,8 +101,7 @@ struct ImageStepStartTests {
                 return true
             }
             guard first else { return }
-            let deadline = Date().addingTimeInterval(600)
-            while seen.withLock({ $0.counted }) < 30, Date() < deadline { try? await Task.sleep(for: .milliseconds(1)) }
+            await Self.hold(until: { seen.withLock { $0.counted } >= 30 }, moving: { seen.withLock { $0.counted } })
             seen.withLock { $0.countedWhileHeld = $0.counted }
         }
         let report = try await s.pipeline.run { progress in
@@ -154,7 +168,7 @@ struct ImageStepStartTests {
     /// dropped unsaved, and the next run makes them again (there are still no suggestions).
     /// What the user sees: Pause at once, "Schon fertig" stays empty until Fortsetzen.
     /// Here the early suggestions are held until the run has returned, so a run that waited
-    /// for them would only end at the probe's deadline. (The second itself is measured in the
+    /// for them would only end when the probe lets go. (The second itself is measured in the
     /// load test: in the parallel suite the machine's load decides the time.)
     @Test func pauseDoesNotWaitForSlowEarlySuggestions() async throws {
         let s = try setup()
@@ -162,9 +176,7 @@ struct ImageStepStartTests {
         let letGo = Locked(false)
         await s.pipeline.setOffActorProbe {
             guard !letGo.withLock({ $0 }) else { return }
-            let deadline = Date().addingTimeInterval(600)
-            while !release.withLock({ $0 }), Date() < deadline { try? await Task.sleep(for: .milliseconds(1)) }
-            if !release.withLock({ $0 }) { letGo.withLock { $0 = true } }
+            if await Self.hold(until: { release.withLock { $0 } }) { letGo.withLock { $0 = true } }
         }
         let control = AnalysisRunControl()
         let saidEarly = Locked(false)
@@ -197,13 +209,15 @@ struct ImageStepStartTests {
         // First run: the early suggestions are held until the run paused (they are dropped),
         // after 100 photos with every dog among them (newest first).
         let release = Locked(false)
+        let counted = Locked(0)
         await s.pipeline.setOffActorProbe {
-            let deadline = Date().addingTimeInterval(600)
-            while !release.withLock({ $0 }), Date() < deadline { try? await Task.sleep(for: .milliseconds(1)) }
+            await Self.hold(until: { release.withLock { $0 } }, moving: { counted.withLock { $0 } })
         }
         let control = AnalysisRunControl()
         let first = try await s.pipeline.run(control: control) { progress in
-            if progress.stage == .content, progress.completed >= 100 { control.pause() }
+            guard progress.stage == .content else { return }
+            counted.withLock { $0 = progress.completed }
+            if progress.completed >= 100 { control.pause() }
         }
         release.withLock { $0 = true }
         await s.pipeline.waitForEarlyLeftBehind()

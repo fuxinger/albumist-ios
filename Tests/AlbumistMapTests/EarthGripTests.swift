@@ -86,6 +86,82 @@ struct EarthGripTests {
         }
     }
 
+    /// How far the picture turns between two aims, in degrees: with north up a camera going east turns by as much, close to a pole too.
+    static func turn(_ a: EarthFrame.Aim, _ b: EarthFrame.Aim) -> Double {
+        hypot(a.middle.latitude - b.middle.latitude, EarthView.wrapped(a.middle.longitude - b.middle.longitude))
+    }
+
+    /// Places close to the edge of the whole earth over Europe, and well inside.
+    static let atTheRim: [(Double, Double)] = [(35.7, 139.7), (39.9, 116.4), (37.6, 127), (13.8, 100.5), (49.3, -123.1), (34, -118.2), (61.2, -149.9),
+                                               (23.1, -82.4), (28.6, 77.2), (-33.9, 18.4), (64.1, -21.9), (78.2, 15.6), (-23, -43.2)]
+
+    /// The whole earth, two fingers on Japan, apart: it slid over the North Pole and stayed there, or jumped by 85 to 158 degrees within one
+    /// picture (BEFUNDE Z656). Now it turns there evenly, and the place ends up between the fingers; back again as evenly.
+    @Test(arguments: EarthFrameTests.screens, [(36.0, 10.0), (47, 10), (20, 0), (-10, 60)])
+    func aPlaceAtTheEdgeOfTheWholeEarthComesWithoutAJump(_ frame: EarthFrame, _ over: (Double, Double)) throws {
+        let whole = Self.motion(.init(latitude: over.0, longitude: over.1), radius: frame.whole, in: frame)
+        var tried = 0, between = 0
+        for (latitude, longitude) in Self.atTheRim {
+            let place = GeoCoordinate(latitude: latitude, longitude: longitude), seen = whole.view.point(of: place)
+            guard seen.front > 0.03 else { continue }
+            for way in [Point(x: 0, y: 0), Point(x: 60, y: 0), Point(x: -60, y: 0), Point(x: 0, y: 70), Point(x: 0, y: -40)] {
+                for turning in [0.0, 50, -120] {
+                    var motion = whole, grip = EarthGrip(motion, at: seen.point), scale = 1.0, pictures = 0
+                    let held = try #require(grip.place), last = frame.start * 1.3 / frame.whole
+                    func step(_ to: Double) {
+                        let t = min(1, log(to) / log(last)), finger = Point(x: seen.point.x + way.x * t, y: seen.point.y + way.y * t), before = motion.aim
+                        grip.move(scale: to, rotation: Self.radians(turning * t), on: motion)
+                        motion.hold(grip, at: finger)
+                        // Fingers that turn by 120 degrees in these forty pictures turn the earth faster close to a pole, never at once.
+                        #expect(Self.turn(before, motion.aim) < 30, "\(place) \(way) \(turning): \(before) \(motion.aim)")
+                        guard motion.aim.radius >= frame.start, abs(motion.aim.middle.latitude) < 79.9 else { return }
+                        // Close to a pole a place cannot stand as far to the side as the fingers may be: its circle round the pole is smaller.
+                        guard let under = motion.view.place(at: finger) else { return }
+                        let side = cos(under.latitude * .pi / 180) * sin((under.longitude - motion.aim.middle.longitude) * .pi / 180)
+                        guard abs(side) < cos(held.latitude * .pi / 180) - 0.01 else { return }
+                        between += 1
+                        let now = motion.view.point(of: held)
+                        #expect(now.front > 0 && now.point.distance(to: finger) < 1, "\(place) \(way) \(turning) at \(motion.aim.radius)")
+                    }
+                    while scale < last { scale *= 1.018; pictures += 1; step(scale) }
+                    // And together again: the earth is whole as before.
+                    while scale > 1 { scale /= 1.018; step(max(1, scale)) }
+                    #expect(Self.turn(whole.aim, motion.aim) < 1 && pictures > 20)
+                    tried += 1
+                }
+            }
+        }
+        #expect(tried > 60 && between > tried * 10)
+    }
+
+    /// Fingers that go to and fro anywhere on the earth, taken hold of at any size: never a jump.
+    @Test func theEarthNeverJumpsUnderTwoFingers() throws {
+        var rng = SplitMix64(seed: 656), worst = 0.0, holds = 0
+        for _ in 0..<400 {
+            let frame = EarthFrameTests.screens.randomElement(using: &rng)!
+            let middle = GeoCoordinate(latitude: .random(in: -70...75, using: &rng), longitude: .random(in: -180...180, using: &rng))
+            var motion = Self.motion(middle, radius: frame.whole * .random(in: 0.95...3, using: &rng), in: frame)
+            var finger = Point(x: .random(in: 20...frame.width - 20, using: &rng), y: .random(in: frame.top + 30...frame.bottom, using: &rng))
+            guard motion.view.place(at: finger) != nil else { continue }
+            var grip = EarthGrip(motion, at: finger), scale = 1.0
+            holds += 1
+            for _ in 0..<4 {
+                let speed = Double.random(in: 0.98...1.02, using: &rng), way = Point(x: .random(in: -2...2, using: &rng), y: .random(in: -2...2, using: &rng))
+                for _ in 0..<40 {
+                    scale = min(4, max(0.5, scale * speed))
+                    finger = Point(x: min(frame.width, max(0, finger.x + way.x)), y: min(frame.bottom, max(frame.top, finger.y + way.y)))
+                    let before = motion.aim
+                    grip.move(scale: scale, rotation: 0, on: motion)
+                    motion.hold(grip, at: finger)
+                    // Closer to a pole the ground under a finger is many degrees of longitude wide.
+                    let wide = abs(before.middle.latitude) > 60 ? cos(Self.radians(before.middle.latitude)) : 1
+                    worst = max(worst, Self.turn(before, motion.aim) * wide)
+                }
+            }
+        }
+        #expect(worst < 20 && holds > 200, "worst \(worst) in \(holds)")
+    }
+
     /// Fingers that turn clockwise turn the earth clockwise: north goes to the right.
     @Test func theEarthTurnsWithTheFingers() {
         var motion = Self.motion(EarthViewTests.rome, radius: Self.frame.near), grip = EarthGrip(motion, at: .init(x: 201, y: 364))

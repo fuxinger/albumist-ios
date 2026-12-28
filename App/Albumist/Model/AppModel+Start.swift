@@ -127,8 +127,9 @@ extension AppModel {
             recounted: recountNote != nil)
     }
 
-    /// The last run was ended by the device, iOS or the photo access: the start page shows the reason and "Fortsetzen".
-    var analysisEnded: Bool { analysis.lastReport?.pausedBecause != nil }
+    /// The last run was ended by the device, iOS or the photo access: the start page shows the reason and "Fortsetzen". Not a night's
+    /// after everything was analysed (Z657).
+    var analysisEnded: Bool { analysis.lastReport?.pausedBecause != nil && !analysis.onlyNightWorkLeft }
 
     /// Where the analysis shows now.
     var analysisPlace: AnalysisPlace {

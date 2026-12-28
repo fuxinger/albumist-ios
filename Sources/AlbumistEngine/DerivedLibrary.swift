@@ -159,7 +159,8 @@ extension AnalysisPipeline {
         let counted = MapInput.countedTrips(shown: snapshot?.proposals ?? [], dismissed: snapshot?.dismissed ?? [])
         let removed = DerivedLibrary.removedFromProposals(stored)
         let countInput = TravelCountInput(facts: facts, trips: trips, countedTrips: counted, homeSettings: try await homeSettings(),
-                                          detectedHome: try await detectedHome(), countedTransfers: settings.countedTransfers, takenOut: removed)
+                                          detectedHome: try await detectedHome(), countedTransfers: settings.countedTransfers, takenOut: removed,
+                                          declinedCountries: settings.declinedCountries, offshore: countriesOffshore(facts))
         // Side by side, with the priorities they had in the app: what the overview shows at once
         // user-initiated, the albums that overlap (only the "Alben" tab) as utility work until
         // they are awaited last (awaiting a task raises its priority to the waiting one's).

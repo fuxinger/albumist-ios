@@ -12,6 +12,8 @@ public struct PhotoLightTally: Sendable, Equatable {
         var milliseconds = 0
         var slowest = 0
         var bytes = 0
+        /// Thrown away: drawn while the user left the app, when iOS lets the graphics chip draw nothing (BEFUNDE Z661).
+        var refused = 0
     }
 
     public enum Kind: String, CaseIterable, Sendable {
@@ -41,6 +43,11 @@ public struct PhotoLightTally: Sendable, Equatable {
         loads[kind] = sum
     }
 
+    /// A picture was drawn while the user left the app, and is not shown.
+    public mutating func refused(_ kind: Kind) {
+        loads[kind, default: Loads()].refused += 1
+    }
+
     /// The light the app allows changed (the low power mode, heat): how often each level came.
     public mutating func turned(to level: PhotoLight) {
         levels[level, default: 0] += 1
@@ -54,7 +61,8 @@ public struct PhotoLightTally: Sendable, Equatable {
         for kind in Kind.allCases {
             guard let sum = loads[kind], sum.asked > 0 else { continue }
             lines.append("photo light \(kind.rawValue): \(sum.asked) loaded, \(sum.bright) HDR (\(sum.fromFile) from the file), "
-                         + "\(sum.milliseconds / sum.asked) ms each, slowest \(sum.slowest) ms, \(sum.bytes / max(sum.bright, 1) / 1024) kB each HDR")
+                         + "\(sum.milliseconds / sum.asked) ms each, slowest \(sum.slowest) ms, \(sum.bytes / max(sum.bright, 1) / 1024) kB each HDR"
+                         + (sum.refused > 0 ? ", \(sum.refused) thrown away in the background" : ""))
         }
         return lines
     }

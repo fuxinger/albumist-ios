@@ -73,4 +73,18 @@ struct MissingPhotosChainTests {
         _ = try await cut.app.check()
         #expect(try await cut.app.store.overrides().isEmpty)
     }
+
+    /// An album the user emptied in Photos and deletes later was filled once: it is not suggested again (BEFUNDE Z672).
+    @Test func anAlbumTheUserEmptiedAndDeletedIsADecision() async throws {
+        let phone = try await Phone(), album = phone.album
+        await phone.library.userEdit { inventory in
+            guard var emptied = inventory[album] else { return }
+            emptied.assetIDs = []
+            inventory.upsert(emptied)
+        }
+        #expect(try await phone.check.run(access: .full).managedAlbums.map(\.lastKnownMembers) == [[]])
+        await phone.library.userEdit { $0.remove(album) }
+        #expect(try await phone.check.run(access: .full).managedAlbums.isEmpty)
+        #expect(try await phone.analysis.store.overrides().contains { $0.decision == .doNotRecreateAlbum })
+    }
 }

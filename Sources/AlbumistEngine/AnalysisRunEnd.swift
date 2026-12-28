@@ -48,6 +48,8 @@ public struct AnalysisRunEnd: Sendable, Equatable {
     /// stopped it (an error, the heat, Photos not answering): the Pause stays all the same, and
     /// nothing goes on by itself (review of the Pause fix, a).
     public var pauseHeld = false
+    /// A change of the user's came while the run was going.
+    private let changeRequested: Bool
 
     /// `report`: the run's report, `nil` when it threw or was stopped on purpose. `settings`: as
     /// they are now. `pauseTapped`: Pause was tapped during the run (it may have come too late
@@ -59,6 +61,7 @@ public struct AnalysisRunEnd: Sendable, Equatable {
     public init(report: AnalysisPipeline.Report?, settings: OrganizationSettings, pauseTapped: Bool,
                 catchUpRequested: Bool, mayStart: Bool, background: Bool = false, changeRequested: Bool = false) {
         self.report = report
+        self.changeRequested = changeRequested
         let later: Next = pauseTapped ? .nothing : (catchUpRequested ? .catchUp : (background ? .nothing : .retry))
         pauseHeld = pauseTapped
         guard let report else {
@@ -113,6 +116,22 @@ public struct AnalysisRunEnd: Sendable, Equatable {
     public func needsResume(afterRefinement before: Bool) -> Bool {
         if isFinished || keepsPause { return false }
         return report?.isComplete == true ? true : before
+    }
+
+    /// The overnight refinement was stopped by the device after everything had been analysed (`nothingOpen`): the next night goes on, and
+    /// the user has nothing to do. The start page said "Pausiert, weil das Gerät warm ist" with "Fortsetzen" in the morning, until a tap or
+    /// a new photo (finding Z657, against E30-134).
+    public func leavesOnlyNightWork(nothingOpen: Bool) -> Bool {
+        guard !changeRequested, let reason = report?.pausedBecause, reason != .userPaused, reason != .accessRevoked else { return false }
+        return nothingOpen && !isFinished && !keepsPause && !needsResume(afterRefinement: false)
+    }
+
+    /// The overnight refinement ended unfinished (cut off by iOS, stopped by the heat or a low battery) while the app wanted a run of its
+    /// own that it held back (`startHeld`: the app was opened during it, `changeRequested`): the app goes on by itself, as the analysis in
+    /// the app never ends because of the device (DECISIONS row 20; finding Z634: it stood still in front of the user until the app was
+    /// closed). Not after a Pause; a change it missed gets its pass in the same window (`followUp`).
+    public func goesOnInApp(startHeld: Bool) -> Bool {
+        !isFinished && !keepsPause && next != .followUp && (startHeld || changeRequested)
     }
 
     /// What is left once the end of the run has waited for the overview to refresh (`AppModel`):

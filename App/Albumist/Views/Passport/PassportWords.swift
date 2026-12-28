@@ -13,9 +13,19 @@ enum PassportWords {
     /// „2 Reisen · 16 Tage · 5 Orte“.
     static func facts(_ country: Passport.Country) -> String {
         if country.isStopover { return String(localized: "Du hast es mitgezählt, obwohl du nur umgestiegen bist.") }
-        let towns = country.towns.count
-        return [String(localized: "\(country.tripIDs.count) Reisen"), String(localized: "\(country.days) Tage"),
+        let towns = country.towns.count, trips = country.tripIDs.count
+        // Counted by the user's yes though no trip led there: its days alone.
+        return [trips == 0 ? nil : String(localized: "\(trips) Reisen"), String(localized: "\(country.days) Tage"),
                 towns == 0 ? nil : String(localized: "\(towns) \(towns.formatted()) Orte")].compactMap { $0 }.joined(separator: " · ")
+    }
+
+    /// Why the passport asks about a country instead of counting it.
+    static func why(_ country: TravelCount.OpenCountry) -> Text {
+        switch country.reason {
+        case .planes: Text("Hier bist du nur umgestiegen. Das zählt nicht als bereistes Land, außer du möchtest es.")
+        case .few: Text("Von hier gibt es Fotos, aber das Land zählt noch nicht mit. Warst du hier?")
+        case .water: Text("Diese Fotos sind auf dem Wasser entstanden, deshalb zählt das Land noch nicht mit. Warst du hier?")
+        }
     }
 
     /// Under the big number, which stands there on its own: one word, as in the draft, so what follows keeps its place (with "im Pass" the

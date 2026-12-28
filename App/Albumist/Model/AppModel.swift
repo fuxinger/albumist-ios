@@ -30,7 +30,8 @@ final class AppModel {
         /// review W4): a screen of its own leads to Settings instead of the introduction.
         case noAccess
         case ready
-        case failed(String)
+        /// The start failed. `isDamaged`: the database itself is broken, so trying again cannot help (`SQLiteError.isDamaged`).
+        case failed(String, isDamaged: Bool)
     }
 
     struct AnalysisState: Equatable {
@@ -94,6 +95,8 @@ final class AppModel {
         /// own, no quick check, the bar from the refinement's own start. It has no `kind` of its
         /// own and keeps the last run's (`TripWorkshop.shortCheck`).
         var refining = false
+        /// The last run was the overnight refinement, stopped with everything analysed (`AnalysisRunEnd.leavesOnlyNightWork`).
+        var onlyNightWorkLeft = false
 
         /// The step the card shows (six steps; the pipeline's groups belong to the last one).
         var step: AnalysisStep? { stage.map(AnalysisStep.init) }
@@ -545,7 +548,7 @@ final class AppModel {
         access(keyPath: \.travelCount)
         if let cached = countryCache[code] { return cached }
         var photos = MainThreadWatch.shared.section("country photos") {
-            CountryPhotos.collect(countryCode: code, facts: facts)
+            CountryPhotos.collect(countryCode: code, facts: facts, offshore: travelCount.offshore[code.uppercased()] ?? [])
         }
         let counted = travelCount.countries.first { $0.code == code.uppercased() }
         photos.tripCount = counted?.tripIDs.count ?? 0
@@ -640,6 +643,8 @@ final class AppModel {
     /// run may have read the old state, so its end starts one more (`AnalysisStartCause
     /// .asksForARunAfter`, `AnalysisRunEnd` `changeRequested`; re-review of 7e8aba3).
     @ObservationIgnored private var changeAfterRun = false
+    /// A start that the overnight refinement held back: the app was opened during it, or something asked for a run (finding Z634).
+    @ObservationIgnored private var startHeldByRefinement = false
     /// Reads and clears the request in one step, so no end of a run can forget the clear (an
     /// uncleared request would start a follow-up after every later run; third review of d7da886).
     private func takeChangeRequest() -> Bool {
@@ -869,6 +874,8 @@ final class AppModel {
             let url = UITestSupport.databaseURL(real)
             let store = try await Task.detached(priority: .userInitiated) { try AlbumistStore(url: url) }.value
             self.store = store
+            // One set aside after a start error is there for support, not for good (finding Z602).
+            Task.detached(priority: .background) { AlbumistStore.forgetQuarantined(at: real, olderThan: AlbumistStore.quarantineStays) }
             albumMemory = UITestSupport.albumMemory.map { AlbumMemoryKeeper(store: store, library: library, memory: $0) }
             step("store")
             // Where the analysis got to (UserDefaults, restored by a device backup) belongs to
@@ -959,7 +966,7 @@ final class AppModel {
             await nameSuggestionsInTheirLanguage()
         } catch {
             step("failed")
-            phase = .failed(error.localizedDescription)
+            phase = .failed(error.localizedDescription, isDamaged: (error as? SQLiteError)?.isDamaged == true)
         }
     }
 
@@ -991,16 +998,29 @@ final class AppModel {
         try? await store.setValue(settings, forKey: Key.settings)
     }
 
+    /// The run that goes on from where the marker says the one before stopped.
+    private static func resumed(from point: AnalysisMarker.Point) -> ResumedRun {
+        ResumedRun(stage: point.stage, completed: point.completed, shown: point.overall, left: point.left, photos: point.photos,
+                   seconds: point.secondsLeft, updated: point.version.map { $0 != AnalysisPipeline.analysisVersion } ?? false,
+                   newWork: ResumedRun.NewWork.fromMarker(point.newWork, flag: point.newAreas), caughtUp: point.caughtUp)
+    }
+
     /// Paused by the user before this launch: the paused card where the analysis stood, with
     /// "Fortsetzen"; no run starts by itself (`AnalysisState.pausedByUser`).
     private func restorePause() {
         guard AnalysisMarker.pausedByUser else { return }
         analysis.pausedByUser = true
         analysis.needsResume = false
-        if let point = AnalysisMarker.unfinished, let completed = point.completed, let total = point.total,
-           AnalysisPipeline.Stage.allCases.indices.contains(point.stage - 1) {
-            analysis.stoppedAt = AnalysisCardState.Position(step: AnalysisStep(AnalysisPipeline.Stage.allCases[point.stage - 1]),
-                                                            completed: completed, total: total)
+        if let point = AnalysisMarker.unfinished {
+            // The bar and every number as they stood at the Pause (finding Z637: the bar was empty, "Details" said 0 % and VoiceOver
+            // another number, worked out with the widths of a library not known yet).
+            analysis.widths = point.widths ?? .standard
+            analysis.resumed = Self.resumed(from: point)
+            if let completed = point.completed, let total = point.total, AnalysisPipeline.Stage.allCases.indices.contains(point.stage - 1) {
+                analysis.stoppedAt = AnalysisCardState.Position(step: AnalysisStep(AnalysisPipeline.Stage.allCases[point.stage - 1]),
+                                                                completed: completed, total: total)
+            }
+            analysisBar = analysis.shownOverall
         }
         updateCard()
     }
@@ -1014,13 +1034,25 @@ final class AppModel {
         }
         // The new database starts from nothing: no "Macht da weiter … 64 %" over an empty one.
         AnalysisMarker.reset()
+        await startOver()
+    }
+
+    /// "Erneut versuchen" on the start error screen, and by itself each time the app comes back (finding Z636): the start once more on the
+    /// same database. With room on a full iPhone again, or a file that can be read again, everything is there as before; until then
+    /// "Neu aufbauen" was the only way, and hours of analysis were gone.
+    func startAgain() async {
+        guard case .failed = phase else { return }
+        await startOver()
+    }
+
+    private func startOver() async {
         bootstrapTask = nil
         // The check of the failed start no longer counts: from here until the new start checked the
         // copy, nothing writes it, also not the database set aside (second review of PRIV-14, K5).
         restoreChecked = false
         phase = .loading
         await bootstrap()
-        // The new database is empty: the analysis starts right away, as at a normal launch.
+        // The analysis starts right away, as at a normal launch.
         if phase == .ready && access.canRead && !UITestSupport.isRunning {
             LibraryChangeWatcher.shared.start()
             startAnalysis()
@@ -1613,6 +1645,8 @@ final class AppModel {
             holdUntilRestored(scope: scope, mode: mode, cause: cause)
             return
         }
+        // The overnight refinement runs: what it does not finish goes on in the app (finding Z634, `AnalysisRunEnd.goesOnInApp`).
+        if analysis.refining, cause.startsRun(pausedByUser: analysis.pausedByUser) { startHeldByRefinement = true }
         guard !analysis.isRunning, !analysisResetting, let pipeline else { return }
         // Paused by the user (`AnalysisStartCause`): a tap goes on ("Fortsetzen", "Analyse neu
         // aufbauen", another part of the library), and so does a change of the user's that needs
@@ -1651,11 +1685,7 @@ final class AppModel {
         analysis.appleWaitLeft = nil
         analysis.stoppedAt = nil
         analysis.resumeFrom = AnalysisMarker.unfinished
-        analysis.resumed = analysis.resumeFrom.map {
-            ResumedRun(stage: $0.stage, completed: $0.completed, shown: $0.overall, left: $0.left, photos: $0.photos,
-                       seconds: $0.secondsLeft, updated: $0.version.map { $0 != AnalysisPipeline.analysisVersion } ?? false,
-                       newWork: ResumedRun.NewWork.fromMarker($0.newWork, flag: $0.newAreas), caughtUp: $0.caughtUp)
-        }
+        analysis.resumed = analysis.resumeFrom.map(Self.resumed)
         analysis.workload = nil
         analysis.libraryPhotos = nil
         analysis.outcome.started()
@@ -1689,6 +1719,9 @@ final class AppModel {
         analysisControl = control
         let journey = journeyForRun(scope: scope, mode: mode)
         startTicks(run: generation)
+        // The night is asked for from the start on (finding Z633): the first analysis of a large library rarely ends before iOS closes the
+        // app, and asked for only at the end, no night ever came for the very run that needs it.
+        BackgroundWork.scheduleRefinement()
         analysisTask = Task {
             if let scope {
                 try? await pipeline.setScope(scope)
@@ -1739,6 +1772,7 @@ final class AppModel {
             // the heat, Photos) stays (`AnalysisRunEnd.pauseHeld`).
             setPausedByUser(end.keepsPause)
             if let report = end.report { analysis.lastReport = report }
+            analysis.onlyNightWorkLeft = false
             // This run's own outcome (nil when it threw): the 100 % follows only a finished analysis.
             analysis.outcome.ended(with: end.isFinished ? end.report : nil)
             BackgroundRunLog.runEnded(paused: finished?.pausedBecause?.rawValue,
@@ -1938,7 +1972,8 @@ final class AppModel {
         // Before the run is back where the run before stopped, the marker keeps that position
         // (the furthest the analysis got) with the value shown now, so a run cut off meanwhile
         // goes on from here without counting work done before the stop again.
-        do {
+        // Not for a short look for new photos (finding Z638): cut off, it left a finished analysis "bei 5 %" at the next launch.
+        if analysis.kind != .check || runShowedBar || !isQuickCheck {
             let held = analysis.isHolding ? analysis.resumeFrom : nil
             let carried = analysis.workload == nil ? analysis.resumeFrom : nil
             AnalysisMarker.unfinished = .init(
@@ -2219,7 +2254,7 @@ final class AppModel {
         // While the end of a run refreshes the overview, the card the run showed last, in place
         // of the line with the counts from before the run (Z181).
         let state = AnalysisCardState.settling(resolved, shown: analysisCard, endPending: analysisSettling,
-                                               endedForAReason: analysis.lastReport?.pausedBecause != nil)
+                                               endedForAReason: analysisEnded)
         let held = state != resolved
         if held != analysisCardHeld { analysisCardHeld = held }
         if analysis.isRunning, let state, state != .quickCheck(showsPause: true), state != .quickCheck(showsPause: false) {
@@ -2303,6 +2338,10 @@ final class AppModel {
         // A call into Photos that waited while the app was suspended gets its limit again from
         // now: Photos could not answer it meanwhile (second review of the PhotoKit limits, 3).
         PhotoKitLibrary.deadline.cameBack()
+        if case .failed(_, isDamaged: false) = phase {
+            Task { await startAgain() }
+            return
+        }
         // Back from the Settings app on the "Kein Zugriff" screen: the access may be back (W4).
         // What of the copy did not come back is tried again at each return to the app (PRIV-14),
         // from there too; the run it holds starts once everything is in.
@@ -2321,6 +2360,7 @@ final class AppModel {
         // anew, they follow once it allows (S3).
         if libraryRestoreWaits { Task { await refreshAccess() } }
         if analysis.isRunning {
+            if analysis.refining { startHeldByRefinement = true }
             keepRunningInBackgroundIfLong()
             return
         }
@@ -2470,10 +2510,16 @@ final class AppModel {
         let end = AnalysisRunEnd(report: report, settings: settings, pauseTapped: control.isPaused,
                                  catchUpRequested: catchUpAfterRun, mayStart: runMayStartNow, background: true,
                                  changeRequested: takeChangeRequest())
+        let goesOn = end.goesOnInApp(startHeld: startHeldByRefinement)
+        startHeldByRefinement = false
         catchUpAfterRun = false
         setPausedByUser(end.keepsPause)
+        // An analysis the user waits for, finished while the iPhone lay on the charger: said without a sound (finding Z639).
+        let finishedAway = end.isFinished && (AnalysisMarker.unfinished != nil || !AnalysisMarker.completedOnce)
         if let ended = end.report {
+            let nothingOpen = AnalysisMarker.unfinished == nil && AnalysisMarker.completedOnce && !analysis.needsResume && !goesOn
             analysis.lastReport = ended
+            analysis.onlyNightWorkLeft = end.leavesOnlyNightWork(nothingOpen: nothingOpen)
             NightRunStore.pass(ended)
             if end.isFinished, analysis.outcome.refined(with: ended) {
                 // Complete now: nothing to go on with (review of c772325: the card read 100 %
@@ -2487,7 +2533,7 @@ final class AppModel {
         // Finished: nothing to go on with; paused by the user: the Pause stays; a change of the
         // settings it missed: not done (the next pass, or the app when opened); cut off or
         // stopped by the device: as it was.
-        analysis.needsResume = end.needsResume(afterRefinement: analysis.needsResume)
+        analysis.needsResume = goesOn || end.needsResume(afterRefinement: analysis.needsResume)
         // The card's tick for this refinement ends with it, also when it was cut off or stopped
         // (a newer run's tick is left alone).
         if analysisGeneration == generation {
@@ -2515,6 +2561,7 @@ final class AppModel {
         await makeOwedSuggestions()
         guard let ran = report else {
             tripChangeLedger.runSettled(generation)
+            if goesOn { goOnAfterRefinement(generation) }
             return (false, end.next, generation)
         }
         selfCheck.runEnds(finished: end.isFinished)
@@ -2522,7 +2569,16 @@ final class AppModel {
         selfCheck.look(afterRun: end.report, isNewest: analysisGeneration == generation, pipeline: pipeline)
         tripChangeLedger.runSettled(generation)
         saveSafetyBackup(immediately: true)
+        if finishedAway { ContinuedAnalysis.notifyFinished(openSuggestions: openProposals.count, quietly: true) }
+        if goesOn { goOnAfterRefinement(generation) }
         return (ran.pausedBecause == nil, end.next, generation)
+    }
+
+    /// The refinement ended unfinished and the app is on screen: the analysis goes on there at once, as the user sees it. Off the screen it
+    /// waits for the app to come back (`needsResume`).
+    private func goOnAfterRefinement(_ generation: Int) {
+        guard UIApplication.shared.applicationState == .active, analysisGeneration == generation, runMayStartNow else { return }
+        startAnalysis()
     }
 
     /// The analysis stands paused by the user, in this launch or before it (iOS often starts
@@ -2554,7 +2610,8 @@ final class AppModel {
     }
 
     /// `afterFailure`: the one more refresh after a failed one (`TripChangeLedger.refreshFailed`).
-    func refreshDerived(afterFailure: Bool = false) async {
+    /// `unless`: it is paused when the user opens a suggestion or makes an album; nothing is shown then (`showTowns`).
+    func refreshDerived(afterFailure: Bool = false, unless held: AnalysisRunControl? = nil) async {
         guard store != nil, let pipeline else {
             // A refresh asked for after a failure must not leave the trip controls waiting.
             tripChangeLedger.refreshCouldNotStart()
@@ -2607,7 +2664,7 @@ final class AppModel {
             // A newer call showed its result meanwhile, or the part of the library changed: this
             // result is older than what is shown (review of 9f0bc40). Noted at once, so an older
             // call that ends later sees it.
-            guard derivedCalls.mayShow(call), scope == analysisScope else { return }
+            guard derivedCalls.mayShow(call), scope == analysisScope, held?.isPaused != true else { return }
             derivedCalls.shown(call)
             // Equal to facts on screen that an older call replaced meanwhile (it showed in
             // between): the package lacks what only the facts make (`factsOnScreen`). Nothing of
@@ -2820,7 +2877,7 @@ final class AppModel {
         choicesMade += 1
         persistDecisions()
         if decision == .reject {
-            let override = UserOverride(scope: .source(proposal.id), decision: .rejectProposal)
+            let override = UserOverride.notNow(proposal)
             Task {
                 try? await store?.addOverride(override)
                 saveSafetyBackup()
@@ -2836,24 +2893,19 @@ final class AppModel {
         try? await liftRejection(of: sources)
     }
 
-    /// The same in one write (`changeOverrides`): throws when the store failed, and then every rejection stays.
+    /// The same in one write (`takeBackNotNow`): throws when the store failed, and then every rejection stays.
     func liftRejection(of sources: Set<AlbumistID>?) async throws {
         guard let store else { return }
-        let lifted = try await store.overrides().compactMap { o -> AlbumistID? in
-            guard o.decision == .rejectProposal, case .source(let s) = o.scope, sources?.contains(s) ?? true else { return nil }
-            return o.id
-        }
-        try await store.changeOverrides(removing: lifted)
+        try await store.takeBackNotNow(sources)
         saveSafetyBackup()
     }
 
-    /// Number of suggestions the user put aside with "Nicht jetzt".
+    /// Number of suggestions the user put aside with "Nicht jetzt", as the list has them: a place that got its town's name since is
+    /// noted under both, and was counted twice (BEFUNDE Z654).
     func rejectedProposalCount() async -> Int {
         guard let all = try? await store?.overrides() else { return 0 }
-        return all.filter { o in
-            if o.decision == .rejectProposal, case .source = o.scope { return true }
-            return false
-        }.count
+        let said = OverrideSet(all)
+        return snapshot?.dismissed.count { said.isRejected($0.id) } ?? 0
     }
 
     /// "Rückgängig" after "Nicht jetzt" (A159 point 15): the suggestion is open again as it was stored before, its stored
@@ -3759,11 +3811,7 @@ final class AppModel {
                 // A completed undo (its free albums came back above, audit 2, 6.3).
                 // A removal that is taken back lets its suggestions come back as well.
                 let sources = executed.removalSources
-                if !sources.isEmpty {
-                    for o in try await store.overrides() where o.decision == .rejectProposal {
-                        if case .source(let s) = o.scope, sources.contains(s) { try await store.removeOverride(o.id) }
-                    }
-                }
+                if !sources.isEmpty { try await store.takeBackNotNow(sources) }
                 undone = original
             }
             // "So lassen" for an album this undo deleted leaves nothing to keep: the suggestion is
@@ -3920,9 +3968,10 @@ final class AppModel {
         }
     }
 
-    /// After a removal the suggestion behind the album is not offered again.
-    func forgetProposal(_ source: AlbumistID) async {
-        try? await store?.addOverride(UserOverride(scope: .source(source), decision: .rejectProposal))
+    /// After a removal the suggestions behind the album are not offered again.
+    func forgetProposals(_ sources: Set<AlbumistID>, of album: ManagedAlbumState) async {
+        guard !sources.isEmpty else { return }
+        try? await store?.forget(sources, of: album)
         saveSafetyBackup()
         await refreshDerived()
     }
@@ -4227,8 +4276,13 @@ final class AppModel {
         lines += BatteryLog.summary + EnergyMetricsSubscriber.summary
         lines += WorldMapDiagnostics.lines() + EarthDiagnostics.lines()
         // The passport (E30-109): how many, never which.
-        lines.append("passport countries \(travelCount.countries.count), trips \(travelCount.trips.count), towns \(travelCount.towns.count), changes of "
-                     + "planes counted \(settings.countedTransfers.count), countries seen stamped \(PassportMomentStore.shared.seen)")
+        lines.append("passport countries \(travelCount.countries.count), trips \(travelCount.trips.count), towns \(travelCount.towns.count), "
+                     + "countries seen stamped \(PassportMomentStore.shared.seen)")
+        // „Warst du hier?“ (E30-173): how many it asks about and why, and how many got a yes or a no.
+        let asked = travelCount.openCountries.filter { !$0.isDeclined }
+        func number(_ reason: TravelCount.OpenReason) -> Int { asked.count { $0.reason == reason } }
+        lines.append("passport asks about \(asked.count) countries: few photos \(number(.few)), change of planes \(number(.planes)), only from the "
+                     + "water \(number(.water)); yes \(settings.countedTransfers.count), no \(settings.declinedCountries.count)")
         lines.append(await albumMemoryLine())
         return lines.joined(separator: "\n")
     }
@@ -4763,6 +4817,8 @@ final class AppModel {
         } catch {
             message = .failure(error.localizedDescription)
         }
+        // A database set aside after a start error holds the old places and texts too (finding Z602).
+        await Task.detached(priority: .utility) { if let url = try? Self.databaseURL() { AlbumistStore.forgetQuarantined(at: url) } }.value
         MainThreadWatch.shared.section("rebuild: clear snapshot and Spotlight") {
             snapshot = nil
             SpotlightIndex.clear()

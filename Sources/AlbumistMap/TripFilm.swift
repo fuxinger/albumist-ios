@@ -71,6 +71,11 @@ public struct TripFilm: Hashable, Sendable {
         viewWidthMeters = max(Self.minimumViewMeters, 2 * spread * Self.viewMargin)
     }
 
+    /// Why a trip is a photo story (Z699): true, all its photos on the map lie together, a town and its surroundings (within the
+    /// largest station radius); false, they lie farther apart, but fewer than two places have enough photos for a stop
+    /// (`TripGeometry.minimumPhotosPerPlace` of one day), as on a round trip with two photos in each town.
+    public static func isAllInOnePlace(_ geometry: TripGeometry) -> Bool { geometry.photoSpanMeters <= stationRadiusMeters }
+
     // MARK: Stations
 
     /// The trip's places for the new film (`FilmDirection`, E30-42): its stations at the trip's own radius, never merged

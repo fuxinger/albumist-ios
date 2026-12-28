@@ -202,7 +202,7 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
     /// gap, three of them gave a photo up for good before its preview had even arrived.
     public static let retrySpacing: TimeInterval = 3600
 
-    /// Given up as unreadable (`maxFailedAttempts`): nothing more is read for it but one try a week.
+    /// Given up as unreadable (`maxFailedAttempts`): nothing more is read for it but one try a week, a day while it is only in iCloud.
     public var isGivenUp: Bool { (failedAttempts ?? 0) >= Self.maxFailedAttempts }
 
     /// Whether a photo that could not be read is due for another try.
@@ -216,13 +216,16 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
     /// often becomes readable days later (review P1-08). One read each time; still unreadable,
     /// it is given up again at once.
     public static let givenUpRetrySpacing: TimeInterval = 7 * 86_400
+    /// One whose preview is only in iCloud: a new iPhone loads them over days, and most of a library stood a week unread after it had come
+    /// (finding Z659). Such a look costs next to nothing: Photos says at once that it is not there.
+    public static let inCloudRetrySpacing: TimeInterval = 86_400
 
-    /// A photo given up as unreadable whose last try is `givenUpRetrySpacing` ago (or unknown). One given up before the reason
+    /// A photo given up as unreadable whose last try is `givenUpRetrySpacing` ago (`inCloudRetrySpacing` in iCloud; or unknown). One given up before the reason
     /// was kept is due at the next look (once a day), a single time: the sheet "Analyse" says why it could not be read (Z490).
     public func isGivenUpAndDueAgain(now: Date) -> Bool {
         guard isGivenUp else { return false }
-        guard let lastAttempt, failedInCloud != nil else { return true }
-        return now.timeIntervalSince(lastAttempt) >= Self.givenUpRetrySpacing
+        guard let lastAttempt, let failedInCloud else { return true }
+        return now.timeIntervalSince(lastAttempt) >= (failedInCloud ? Self.inCloudRetrySpacing : Self.givenUpRetrySpacing)
     }
 
     public init(

@@ -9,6 +9,9 @@ enum BackgroundWork {
     /// Must be called before the app finishes launching.
     static func register() {
         BGTaskScheduler.shared.register(forTaskWithIdentifier: AppInfo.refinementTaskID, using: nil) { task in
+            // The next night first, as in Apple's example (finding Z633): this one used up its request, and iOS may end the app in the
+            // middle of it. Asked for again at the end, which only moves its time.
+            submitRefinement()
             let box = TaskBox(task: task)
             let work = Task { @MainActor in
                 let success = await AppModel.shared.runBackgroundRefinement()

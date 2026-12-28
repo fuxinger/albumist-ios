@@ -156,11 +156,14 @@ public enum TripVoice {
         case leaveToTheApp
     }
 
-    /// - Parameter decision: `FilmGate.decide` for the trip; nil: not known yet, the page decides as after a tap.
-    public static func step(beforeFilm decision: FilmDecision?, left: Int) -> FilmStep {
+    /// - Parameters:
+    ///   - decision: `FilmGate.decide` for the trip; nil: not known yet, the page decides as after a tap.
+    ///   - knowsPurchase: the App Store has said whether the unlock is bought. Before, nobody is asked for a free film: a buyer would
+    ///     be (BEFUNDE Z597), and the trip's page finds out by itself.
+    public static func step(beforeFilm decision: FilmDecision?, knowsPurchase: Bool, left: Int) -> FilmStep {
         switch decision {
         case .play(claims: false): .play
-        case .play(claims: true): .ask(left: left)
+        case .play(claims: true): knowsPurchase ? .ask(left: left) : .leaveToTheApp
         case .unlock, .waitForPurchase, nil: .leaveToTheApp
         }
     }

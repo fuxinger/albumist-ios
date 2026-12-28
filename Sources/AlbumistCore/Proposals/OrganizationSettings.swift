@@ -31,6 +31,9 @@ public struct OrganizationSettings: Hashable, Sendable, Codable {
     /// Countries the user only changed planes in and counts all the same, by a tap in the passport, as codes in capitals (rule
     /// P4-R5, Fuchs 17.12.2026; `TravelCount`). Only the count reads it: no album, no suggestion and no run follows.
     public var countedTransfers: Set<String>
+    /// Countries the user said no to where the passport asks „Warst du hier?“ (E30-173), as `countedTransfers` never in both. Only the
+    /// question goes.
+    public var declinedCountries: Set<String>
     /// "An deine Reisen erinnern" (A158, E30-126): no album, no suggestion and no run follows.
     public var reminders: ReminderSettings
 
@@ -57,10 +60,18 @@ public struct OrganizationSettings: Hashable, Sendable, Codable {
         people = PeopleSettings()
         privacy = PrivacySettings()
         countedTransfers = []
+        declinedCountries = []
         reminders = ReminderSettings()
     }
 
     public static let `default` = OrganizationSettings()
+
+    /// What the user says to „Warst du hier?“ (E30-173): yes counts the country, no takes the question away, nil asks again.
+    public mutating func answer(_ code: String, wasThere: Bool?) {
+        let code = code.uppercased()
+        if wasThere == true { countedTransfers.insert(code) } else { countedTransfers.remove(code) }
+        if wasThere == false { declinedCountries.insert(code) } else { declinedCountries.remove(code) }
+    }
 
     /// The language as Settings shows and sets it. The iPhone's own language picked there follows the iPhone again.
     public var pickedTitleLanguage: TitleLanguage {

@@ -37,16 +37,20 @@ freigegeben sind. Gelöscht wird das erst, wenn Albumist
 wieder alle Fotos sieht und ein Foto dann fehlt, oder mit „Analyse neu aufbauen“ (Ergebnisse,
 Orte und Text aller Fotos).
 
+Startet Albumist nicht und du tippst „Neu aufbauen“, legt es die alte Datenbank beiseite (Ordner `Quarantine` daneben, höchstens zwei,
+gleicher Dateischutz, kein Backup), damit sich der Fehler noch untersuchen lässt. Nach 30 Tagen löscht Albumist sie beim nächsten Start, mit
+„Analyse neu aufbauen“ sofort (seit 28.12.2026, Z602).
+
 Eine kleine Kopie nur der Entscheidungen liegt in *Application Support/Albumist Backup*
 (`decisions.json`, gleicher Dateischutz) und ist Teil des Geräte-Backups: Ausnahmen, Regeln,
-Einstellungen (auch Länder, in denen du nur umgestiegen bist und die für dich trotzdem zählen, und Reisen, an die Albumist
+Einstellungen (auch Länder, die nur zählen, weil du im Reisepass Ja gesagt hast, oder zu denen du Nein gesagt hast, und Reisen, an die Albumist
 dich nicht erinnern soll, als Kennung mit ihren Tagen), eigene
 Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
 (Album- und Foto-Kennungen, Albumtitel), dazu die Regionen, aus denen die Fotos stammen
 (`user.regionKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
 (`user.heldSuggestions`), die Namen der Orte, für die Albumist ein Album angelegt hat
 (`user.placeAlbums`), die Foto-Kennungen der Orts-Vorschläge, zu denen du etwas entschieden hast
-(`user.decidedPlaces`), die Titel im Hinweis nach einem Wechsel des Zuhauses
+(`user.decidedPlaces`), und der Reisen, die du nicht wolltest (in den Ausnahmen), die Titel im Hinweis nach einem Wechsel des Zuhauses
 (`user.homeChangeNotice`) und deine Antworten „Stimmt“ im Selbsttest (Kennungen der Reisen und der Fotos
 mit Datum in der Zukunft, `user.selfCheckConfirmed`). Die Datei selbst ist nur komprimiert, nicht eigens verschlüsselt:
 geschützt ist sie wie das Backup (verschlüsselt in iCloud-Backups und verschlüsselten
@@ -161,9 +165,9 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
   Nummer, Steuer-ID, Sozialversicherungs-, Ausweis-, Pass- und Kontonummern und die BLZ, auf
   Deutsch und Englisch; seit dem 28.12.2026 (Z596) auch Schlüssel für WLAN und Netzwerk, Codes für Tür,
   Safe und Schlüsselkasten, die Kartenprüfnummer und „Passwort“ in vielen anderen Sprachen (Zettel in der
-  Ferienwohnung). Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
+  Ferienwohnung), dazu WLAN-Schlüssel, Wiederherstellungscodes und Geheimzahlen in den Sprachen der Reiseländer. Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
   Texte, die eine ältere Version gespeichert hat, werden nach dem Update einmal nachgeprüft,
-  ebenso ihre gelesenen Angaben (Masken-Version 8).
+  ebenso ihre gelesenen Angaben (Masken-Version 9).
   Albumist erkennt sie an festen Wörtern vor dem Wert; was es dabei nicht erkennt (etwa ein
   Passwort ohne Wort davor), steht in `docs/KNOWN_LIMITATIONS.md`.
 - IBANs und gültige Kartennummern (Luhn-Prüfung) werden in allen anderen Texten maskiert.

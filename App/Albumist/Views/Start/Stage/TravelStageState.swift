@@ -84,6 +84,8 @@ final class TravelStageState {
     @ObservationIgnored private var deepening: Task<Void, Never>?
 
     var title: TravelStagePhoto? { photos.first }
+    /// The trip has photos, and none was sharp on this iPhone at the last look.
+    var hasOnlyColours: Bool { photos.isEmpty && made == nil && ground != nil }
 
     /// How wide the screen is, also before the page was laid out for the first time.
     var width: Double { Double(screen.width > 0 ? screen.width : Self.firstWidth) }
@@ -126,7 +128,12 @@ final class TravelStageState {
                 takes([photo] + more, ground: nil, for: wanted)
                 if moves { begin(comesIn: false) }
                 return
-            case .none(let colors): return takes([], ground: colors, for: wanted)
+            case .none(let colors):
+                takes([], ground: colors, for: wanted)
+                // None is sharp on this iPhone now. In iCloud at the first look and here an hour later, the colours stayed until the next launch
+                // (finding Z615): asked again whenever the page shows.
+                made = nil
+                return
             case .silent:
                 guard let wait else { return }
                 try? await Task.sleep(for: wait)

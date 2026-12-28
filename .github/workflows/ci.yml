@@ -115,6 +115,10 @@ jobs:
         # there needs a row with "SwiftLint gelockert" and the file's name in docs/IMPROVEMENTS.md, a
         # change to .github/swiftlint.yml a line naming it, in the same pull request or push.
         run: python3 .github/scripts/swiftlint_rule.py --base auto
+      - name: Night-only UI tests this change may touch (a hint, never red)
+        # BEFUNDE Z592: with the small gate a pull request runs two UI groups; the nights were red because
+        # the screens had changed and nobody saw which tests of the night open them. One notice, exit 0 always.
+        run: python3 .github/scripts/night_hint.py --base auto
       - name: Test-plan map names real tests
         # Warnings only: a stale name in docs/TEST_COVERAGE_MAP.txt makes a case look untested
         # in the job summary, it does not make the app worse.

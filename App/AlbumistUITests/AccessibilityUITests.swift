@@ -1,5 +1,6 @@
 import XCTest
 import UIKit
+import Vision
 
 /// Accessibility run on its own small iPhone (UI group "contrast", iPhone SE size, Reduce
 /// Motion on; see `.github/ui-groups.json`). Unlike the UI flow, which only prints what the
@@ -59,7 +60,8 @@ import UIKit
 ///   few points on screen (`SideShelfCheck`, UI run 44852630315)
 /// - `.textClipped` at standard text sizes and on text that already wraps: the audit also
 ///   reports text that only clips once it grows, and wrapped text whose every line is shown
-///   (checked in the screenshots); the run at the largest size is the real test
+///   (checked in the screenshots); the run at the largest size is the real test. There a text on
+///   one line passes only when the picture of the screen shows all its letters (`PictureWords`, Z592)
 /// - findings on emoji only (country flags are pictures, not text) and inside a labelled
 ///   picture (the scaled-down share image preview, read out as one image)
 /// - "Contrast failed" that does not repeat in a second contrast audit two seconds later
@@ -98,6 +100,8 @@ final class AccessibilityUITests: XCTestCase {
     private var ownBarElements: [(label: String, frame: CGRect)] = []
     /// "Contrast failed" findings waiting for the second contrast audit.
     private var pendingContrast: [PendingContrast] = []
+    /// Findings "Element has no description" without an element on this screen (`logPartsWithoutAName`).
+    private var namelessWithoutElement = 0
     /// A "contrast failed" finding: the element's label, the report line and the audit's detail.
     private struct PendingContrast {
         let label: String
@@ -399,6 +403,8 @@ final class AccessibilityUITests: XCTestCase {
             tap(app.buttons["passport.close"], "\(tag) close the passport", timeout: 5)
             XCTAssertTrue(UITestScreens.World.leave(app), "\(tag): the globe under the passport did not close")
             backOnStartPage(w, "\(tag) passport")
+        } else {
+            leaveTheWorld(tag)
         }
 
         // Tabs
@@ -616,6 +622,7 @@ final class AccessibilityUITests: XCTestCase {
 
     private func audit(_ screen: String, chrome: [CGRect]) {
         let bounds = app.frame
+        namelessWithoutElement = 0
         // A screen with a bar over scrolling content (see the class comment).
         let barOverContent = app.tabBars.firstMatch.exists || app.toolbars.firstMatch.exists || app.searchFields.firstMatch.exists
         // An element that changes while the audit reads the screen makes XCTest record
@@ -642,6 +649,7 @@ final class AccessibilityUITests: XCTestCase {
             let took = Date().timeIntervalSince(started)
             print("A11Y_AUDIT_TIME \(screen) attempt \(attempt) \(String(format: "%.1f", took)) s \(finished ? "completed" : "timed out")")
             if attempt == 1 { logTextsUnderBars(screen, chrome: chrome) }
+            if namelessWithoutElement > 0 { logPartsWithoutAName(screen) }
             if finished {
                 if took > 5 { UITestScreenProbe.logPixels(app, screen: screen) }
                 confirmContrast(screen)
@@ -1146,7 +1154,7 @@ final class AccessibilityUITests: XCTestCase {
                 reason = "in a card peeking in from the side of a shelf (measured on the part on screen)"
             } else if type == .contrast && SideShelfCheck.isBeside(frame, rows: rows, screen: bounds) {
                 reason = "wholly beside the screen (the next card of a row)"
-            } else if type == .textClipped, let clipped = clippedReason(frame) {
+            } else if type == .textClipped, let clipped = clippedReason(frame, label: label) {
                 reason = clipped
             } else if frame.minX >= bounds.minX - 1 && frame.maxX <= bounds.maxX + 1
                         && (frame.minY < bounds.minY || frame.maxY > bounds.maxY) {
@@ -1180,19 +1188,73 @@ final class AccessibilityUITests: XCTestCase {
     }
 
     /// Why "Text clipped" on this frame is no failure; nil: it is one.
-    private func clippedReason(_ frame: CGRect) -> String? {
+    private func clippedReason(_ frame: CGRect, label: String) -> String? {
         if !accessibilitySize { return "text clipped at a standard size (the audit enlarges text; the largest-size run decides)" }
         if passportPages.contains(where: { $0.contains(frame) }) {
             return "print in the passport's book, scaled with the whole page (at the largest text its words are rows under it: passportStates)"
         }
-        return frame.height > Self.wrappedHeight ? "text clipped on wrapped text (every line shown in the screenshot)" : nil
+        if frame.height > Self.wrappedHeight { return "text clipped on wrapped text (every line shown in the screenshot)" }
+        let lines = linesInPicture(frame), isWhole = PictureWords.showsAll(of: label, in: lines)
+        print("UI_FACT text clipped '\(label)': the picture shows '\(lines.joined(separator: " / "))', \(isWhole ? "whole" : "not the whole text")")
+        return isWhole ? "one line whose every letter the picture shows (nothing grows beyond the largest size, Z592)" : nil
+    }
+
+    /// The lines of text the picture of the screen shows within `frame`, read by Vision and without a dictionary, which could complete a
+    /// word that is cut; from the top, none when `frame` is not wholly on the screen or nothing could be read.
+    private func linesInPicture(_ frame: CGRect) -> [String] {
+        let bounds = app.frame
+        guard bounds.contains(frame), let picture = app.screenshot().image.cgImage else { return [] }
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.usesLanguageCorrection = false
+        request.recognitionLanguages = ["de-DE", "en-US"]
+        do {
+            try VNImageRequestHandler(cgImage: picture).perform([request])
+        } catch {
+            print("UI_FACT the picture of the screen could not be read: \(error.localizedDescription)")
+            return []
+        }
+        // Vision's boxes are parts of the picture, from its lower left corner.
+        let lines = (request.results ?? []).filter { line in
+            let box = line.boundingBox
+            return frame.contains(CGPoint(x: bounds.minX + box.midX * bounds.width, y: bounds.minY + (1 - box.midY) * bounds.height))
+        }
+        return lines.sorted { $0.boundingBox.midY > $1.boundingBox.midY }.compactMap { $0.topCandidates(1).first?.string }
     }
 
     /// What XCTest keeps of a finding without an element (start page of the daily build,
     /// 2.12.2026, Z106): which element it was, where and in which process (`UITestFindingDump`).
     private func printInternals(of issue: XCUIAccessibilityAuditIssue, screen: String) {
         guard issue.element == nil else { return }
+        if issue.auditType == .sufficientElementDescription { namelessWithoutElement += 1 }
         print("A11Y_NOELEMENT \(screen) | \(Self.name(of: issue.auditType)) | \(UITestFindingDump.describe(issue))")
+    }
+
+    /// Evidence for the next "Element has no description" without an element, which stays red (Z626): Apple says neither what nor where. On the
+    /// map with a trip open it came once, twice at a time (Mac run 52184928583), and not again on the same picture (run 52206504549). So the
+    /// parts of the tree without a name are listed with their kind, place and whether they lie in Apple's map, and the descriptions are
+    /// looked at once more alone: still there, or only in that moment.
+    private func logPartsWithoutAName(_ screen: String) {
+        namelessWithoutElement = 0
+        guard let root = try? app.snapshot() else { return print("A11Y_UNNAMED \(screen) | no snapshot") }
+        var stack: [(node: any XCUIElementSnapshot, inMap: Bool)] = [(root, false)]
+        var lines: [String] = []
+        while let (node, above) = stack.popLast() {
+            let inMap = above || node.elementType == .map
+            if node.label.isEmpty, node.children.isEmpty, !node.frame.isEmpty, node.frame.intersects(root.frame) {
+                let frame = node.frame
+                lines.append("type \(node.elementType.rawValue) id '\(node.identifier)' value '\((node.value as? String ?? "").prefix(40))' | "
+                    + "\(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))x\(Int(frame.height))\(inMap ? " in Apple's map" : "")")
+            }
+            stack.append(contentsOf: node.children.map { ($0, inMap) })
+        }
+        lines.prefix(60).forEach { print("A11Y_UNNAMED \(screen) | \($0)") }
+        var again = 0
+        try? app.performAccessibilityAudit(for: .sufficientElementDescription) { _ in
+            again += 1
+            return true
+        }
+        print("A11Y_UNNAMED \(screen) | \(lines.count) parts without a name, the descriptions alone once more: \(again) finding(s)")
     }
 
     /// Why a finding without an element is only a warning, if it is.
@@ -1761,6 +1823,19 @@ final class AccessibilityUITests: XCTestCase {
         print("UI_FACT \(step): the drags \(moved ? "moved the page" : "moved nothing either")")
     }
 
+    /// A step on the globe or the map failed (the test is red already): closes what is still open there, from the top, so the walk looks
+    /// at the screens after it as well instead of missing each of them.
+    private func leaveTheWorld(_ tag: String) {
+        for name in ["worldmap.film.close", "worldmap.story.close", "passport.sheet.close", "passport.close", "worldmap.close",
+                     "world.sheet.close", "world.close"] {
+            let close = app.buttons[name].firstMatch
+            guard close.exists, close.isHittable else { continue }
+            close.tap()
+            _ = UITestWait.holds(timeout: 5) { !close.exists }
+            print("UI_FACT \(tag): left the globe's screens by \(name)")
+        }
+    }
+
     /// The globe (E30-111) with its trips and its words, then its map button: Apple's audit and the tree checks of `check`.
     private func auditGlobe(_ tag: String, english: Bool) -> Bool {
         guard opened(app.descendants(matching: .any)["world.trip"].firstMatch, "\(tag) globe") else { return false }
@@ -1786,6 +1861,9 @@ final class AccessibilityUITests: XCTestCase {
     /// and V-02 (the map's "Schließen" stays reachable while the sheet is open). Returns whether the trips are shown
     /// again, for the way on to the list of countries. Every query takes its first match: the trips are several "worldmap.trip"
     /// rows (contrast run 46717633414: "Multiple matching elements found" ended the test).
+    /// The globe stands near the trip whose card was unfolded and opens the map there, with that trip's sheet (E30-133,
+    /// `EarthScreen.openMap`): back to all trips first, so the list and a trip's sheet are both looked at. The walk looked for the list
+    /// at once and missed it in both languages, and with the map still open every tab after it (night run 52043578495, Z592).
     private func auditMap(_ tag: String, english: Bool) -> Bool {
         // The map's close button shows it opened: its "Alle Reisen" comes only once a trip is chosen (Z246).
         let close = app.descendants(matching: .any)["worldmap.close"].firstMatch
@@ -1794,12 +1872,18 @@ final class AccessibilityUITests: XCTestCase {
         let pin = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "worldmap.pin.")).firstMatch
         if !pin.waitUntilExists(timeout: 10) { print("UI_FACT \(tag) map: no pin within 10 s, audited as it is") }
         UITestWait.screenAtRest(app, "\(tag) map at rest")
+        let sheetClose = app.buttons["worldmap.sheet.close"].firstMatch
+        if sheetClose.exists {
+            print("UI_FACT \(tag) map: opened at the trip the globe stood at, now all trips")
+            guard tapOverMap(sheetClose, "\(tag) all trips from the globe's trip", timeout: 5),
+                  UITestWait.appears(app.descendants(matching: .any)["worldmap.countryList"].firstMatch, "\(tag) all trips", timeout: 10) else { return false }
+            UITestWait.screenAtRest(app, "\(tag) map with all trips at rest")
+        }
         XCTAssertTrue(app.buttons["worldmap.close"].firstMatch.isHittable, "\(tag) map: \"Schließen\" not reachable with the sheet open (V-02)")
         check("\(tag) map", english: english)
         let trip = app.descendants(matching: .any)["worldmap.trip"].firstMatch
         reach(trip, "\(tag) map trip", timeout: 15)
         guard tapOverMap(trip, "\(tag) map trip", timeout: 15) else { return false }
-        let sheetClose = app.buttons["worldmap.sheet.close"].firstMatch
         guard UITestWait.appears(sheetClose, "\(tag) trip sheet", timeout: 10) else { return false }
         UITestWait.screenAtRest(app, "\(tag) trip sheet at rest")
         check("\(tag) map trip", english: english)

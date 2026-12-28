@@ -860,6 +860,9 @@ Aus der Gegenprüfung A103 (Härtungspaket, Nr. 7). Jede Regel ist an echten Mac
 - **Diagnose für Funde ohne Element (Z106):** Meldet Apples Barrierefreiheits-Prüfung einen Fund ohne Element, schreibt
   `AccessibilityUITests` eine Zeile `A11Y_NOELEMENT <Bildschirm> | <Art> | <Innenleben>` mit Prozess, Elementklasse und
   Kennung (`UITestFindingDump`), damit sich ein neuer Fund dieser Art zuordnen lässt. Die Prüfung bleibt hart.
+  Seit Z626 (28.12.2026) nennt sie bei „Element has no description“ dazu jeden Teil des Bildschirms ohne Namen mit Art, Lage und ob er
+  in Apples Karte liegt (`A11Y_UNNAMED`) und fragt die Beschreibungen einmal allein nach. Anlass: zwei solche Funde auf der Karte mit
+  offener Reise (Lauf 52184928583), beim nächsten Lauf mit demselben Bild keiner (52206504549).
 
 ## Umbau-Stufe S7 (30.11.2026): Merge-Tor immer da, Reihenfolge, Testpläne
 
@@ -2074,6 +2077,13 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   #227, die sich nicht übersetzen ließen, kamen so nach `main`. Bekannte Grenze: Sind alle Gruppen für diese App schon grün und kommt nur
   aus `main` ein neuer App-Test dazu, der nicht zu ihr passt, läuft kein Bau, und erst die Nacht zeigt es. Sonst kostete jede Notiz nach
   dem vollen Lauf noch einmal einen Mac.
+- **Hinweis am Pull Request, welche Nacht-Gruppen er trifft** (Befund Z592, 27.12.2026): Die Nächte ab dem 24.12.2026 waren rot, weil
+  Startseite, Weltkugel, Reisepass und Ergebnisseite sich geändert hatten und die Tests der Nacht noch die alten Bildschirme kannten;
+  am Pull Request sagte das niemand. Der Schritt „Night-only UI tests this change may touch“ in „App rules and strings“
+  (`night_hint.py`) nennt jetzt die Gruppen, deren Tests eine Kennung neben den geänderten Zeilen benutzen, die kein Test des Pull
+  Requests benutzt (Zeilen `NIGHT_HINT`, ein Hinweis an den Prüfungen, ein Absatz in der Zusammenfassung). Er ist nie rot. Dann vor dem
+  Zusammenführen die genannten Testdateien ansehen und im Zweifel nur diese Gruppen auf dem Zweig starten (`ui.yml`, Feld `groups`).
+  Grenze: Eine Änderung ohne Kennung in der Nähe (zum Beispiel eine Regel, welche Reise oben steht) sieht er nicht.
 - **Zurück auf das volle Tor** (vor dem ersten Build für Tester): `"merge_gate": "full"` in einem eigenen PR. Sein voller Lauf holt alle
   Gruppen nach, die für diesen Stand kein Grün haben. Der Schalter ändert keinen Fingerabdruck: Was nachts grün war, gilt weiter, was rot
   war, sperrt dann wieder. Das große Tor verlangt auch ohne diesen PR alles, und ein stehendes Rot von „Core and app tests hard (macOS)“ für

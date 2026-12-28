@@ -2299,10 +2299,14 @@ final class AlbumistFlowUITests: XCTestCase {
                 reached += 1
                 if depth == 0 && useCells { reached += sweep("\(screen) › \(label)", depth: 1) }
                 back()
-                // pacing: kept, the pop ends before the next row is looked for (the title swaps
-                // when the pop starts, while the rows still move in).
-                sleep(1)
-                if screenTitle != start {
+                // Back once the title says so, then the rows at rest (the title swaps when a pop starts, while they still move
+                // in). The passport's book closes and flies into its tile for about a second first: after a fixed second the
+                // title was not there yet, 0.1 s later it was (night run 52043578495, Z592; the old look came 1.6 s after the tap).
+                let left = Date()
+                let isBack = UITestWait.holds(timeout: 5, interval: 0.25) { screenTitle == start }
+                print("UI_TIMING back on \(screen) after \(String(format: "%.1f", Date().timeIntervalSince(left))) s")
+                UITestWait.screenAtRest(app, "\(screen) after \(label)")
+                if !isBack {
                     print("UI_SWEEP_BACK_FAILED \(screen) › \(label) (still \(screenTitle))")
                     XCTFail("Back did not return to \(screen) after \(label)")
                     back()

@@ -58,7 +58,8 @@ extension WorldMapUITests {
             UITestWait.disappears(page("world.whole"), "the whole earth", timeout: 10)
         }
 
-        unfoldedCard(cards.firstMatch)
+        // After the earth was pulled the row stands at the trip next to its middle, not at the first one.
+        if let card = UITestScreens.World.middleCard(app) { unfoldedCard(card) } else { XCTFail("The globe shows no trip's card") }
         XCTAssertTrue(UITestScreens.World.leave(app, timeout: 15), "The globe did not close")
         UITestWait.appears(page("startPage.map"), "start page after the globe", timeout: 15)
     }

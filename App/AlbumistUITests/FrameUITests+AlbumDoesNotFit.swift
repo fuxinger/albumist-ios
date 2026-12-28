@@ -14,6 +14,7 @@ extension FrameUITests {
             return
         }
         defer {
+            leaveKyoto()
             let back = UITestScreens.Albums.takeBackNewestPlans(app, limit: 1, "test5")
             XCTAssertEqual(back, 1, "The history did not take back the test's album")
         }
@@ -64,10 +65,28 @@ extension FrameUITests {
             UITestScreens.Albums.takeBackNewestPlans(app, limit: 3, "test5 before")
             guard planned() else { return false }
         }
+        // Made: the result page with its way to all changes, as every other test waits for it. "receipt.undo" is on the page behind that
+        // way: the album was there after 5 s and the test looked for that button for 300 s (night run 52043578495, Z592).
         guard tap(app.buttons["plan.apply"], "apply \(title)", timeout: 30),
-              UITestWait.appears(app.element(id: "receipt.undo"), "\(title) made", timeout: 300) else { return false }
-        // The result is a page of this tab: the start page is one tap away, without a new launch.
-        return tap(tabButton("Reisen"), "the trips after \(title)")
+              UITestWait.appears(app.buttons["result.receipt"], "\(title) made", timeout: 300) else { return false }
+        return leaveTheSheetOfTheNewAlbum() && tap(tabButton("Reisen"), "the trips after \(title)")
+    }
+
+    /// The result of an album named by hand is a page of the sheet "Fotos hinzufügen" (`AddToAlbumSheet`), which lies over the tabs: back to
+    /// the sheet's first page, then its ✕. The test tapped the tab under the sheet, which said nothing, and looked for Kyoto on the result
+    /// (Mac run 52184928583, Z592).
+    private func leaveTheSheetOfTheNewAlbum() -> Bool {
+        UITestScreens.back(app)
+        let close = app.navigationBars.buttons["Schließen"].firstMatch // text: the sheet's round ✕ has no identifier
+        return tap(close, "close the sheet of the new album") && UITestWait.disappears(close, "the sheet of the new album closed", timeout: 10)
+    }
+
+    /// Back from the trip's page: it hides the tabs (`ProposalViews`), and the way to the history starts at one. Every step of the test was
+    /// green on the Mac, only its album stayed behind because the tab "Alben" was not there (Mac run 52215827790, Z592).
+    private func leaveKyoto() {
+        guard UITestScreens.SuggestionPage.isShown(app) else { return }
+        UITestScreens.back(app)
+        UITestWait.until("back from Kyoto", timeout: 10) { !UITestScreens.SuggestionPage.isShown(app) }
     }
 
     /// The page of the trip to Kyoto, from "Deine Reisen".

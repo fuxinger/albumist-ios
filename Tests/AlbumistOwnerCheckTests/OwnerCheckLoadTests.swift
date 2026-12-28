@@ -47,6 +47,24 @@ struct OwnerCheckLoadTests {
         if let more { #expect(more < 600) }
     }
 
+    /// How big the copy is, how long it takes and how many edits fit into half a minute (A228, part 2).
+    @Test func editsWithFiftyThousandPhotos() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("owner-load-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let world = try await OwnerCheckWorld(Self.library(), storeURL: folder.appendingPathComponent("app.sqlite"))
+        let clock = ContinuousClock(), started = clock.now
+        let copy = try await OwnerCopy(of: world.store, in: folder.appendingPathComponent("copy"), setting: .init(
+            settings: world.settings, calendar: Fixture.calendar, now: { Fixture.date("2026-01-05 14:00") },
+            trips: try await world.trips().compactMap(\.assetIDs.first)))
+        let copied = started.duration(to: clock.now), size = try FileManager.default.attributesOfItem(atPath: copy.folder.path + "/original.sqlite")
+        let outcome = await OwnerEdits.tried(on: copy, firstSeed: 1, seconds: 30, stoppingWhen: { false })
+        let took = started.duration(to: clock.now) - copied
+        print("LOAD_OWNEREDITS copy \(copied), \((size[.size] as? NSNumber)?.intValue ?? 0) bytes | \(outcome.sequences) sequences, "
+              + "\(outcome.edits) edits in \(took)")
+        #expect(outcome.faults == [] && outcome.why == nil && outcome.sequences > 0)
+    }
+
     /// A line of `/proc/self/status` in MB; nil where there is none.
     private static func memoryMB(_ name: String) -> Int? {
         guard let status = try? String(contentsOfFile: "/proc/self/status", encoding: .utf8),

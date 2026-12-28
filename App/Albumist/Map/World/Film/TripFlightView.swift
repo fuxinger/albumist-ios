@@ -102,7 +102,7 @@ struct TripFlightView: View {
         .task(id: watching) { await watch(watching) }
         // The next time the trip's film begins with the short album, unless this one was closed before it was over.
         .onChange(of: album.hasPlayed) { _, begins in
-            if begins, !closing, let trip = request.tripID { TravelBookSeen.insert(trip) }
+            if begins, !closing, !request.isCheck, let trip = request.tripID { TravelBookSeen.insert(trip) }
         }
         .onChange(of: titlesTop) { _, top in
             player?.lineup.liveTitlesTop = top.map { Double($0 - screenTop) }
@@ -114,7 +114,7 @@ struct TripFlightView: View {
             if scenePhase != .active, player == nil, pausedEarly == nil, edition == .journey { pauseEarly() }
         }
         // The first film played, whichever trip and wherever, ends the start page's film offer (A92).
-        .onAppear { FilmOfferStore.shared.filmPlayed() }
+        .onAppear { if !request.isCheck { FilmOfferStore.shared.filmPlayed() } }
         .onAppear { sound.begin(request, album: album) { standStill() } }
         .onDisappear { sound.end() }
         .onAppear { AppStateReporter.shared.film(appears: true) }
@@ -122,9 +122,17 @@ struct TripFlightView: View {
         .onDisappear {
             player?.stop()
             album.close()
+            #if ALBUMIST_OWNER
+            if let player { request.check?.ended(player.measurement) }
+            #endif
             // Closed by a notification, Siri or VoiceOver's gesture, not by the X: up to 240 MB of the ground stayed (finding Z618).
             if !playsAgain { letGo() }
         }
+        #if ALBUMIST_OWNER
+        .onChange(of: player?.isFinished) {
+            if let player, player.isFinished { request.check?.ended(player.measurement) }
+        }
+        #endif
     }
 
     private var showsBook: Bool { album.isShown(before: player == nil, of: request, calm: reduceMotion) }
@@ -292,7 +300,9 @@ struct TripFlightView: View {
             album.isPaused = true
         }
     }
+}
 
+extension TripFlightView {
     /// The whole film once more, as at the first time, with the whole album (E30-147).
     private func again() {
         if let trip = request.tripID { TravelBookSeen.forget(trip) }
@@ -309,9 +319,7 @@ struct TripFlightView: View {
         FilmWarmMapPool.shared.purge()
         if film == FilmSnapshotGround.shared.film { FilmSnapshotGround.shared.rest() }
     }
-}
 
-extension TripFlightView {
     /// A call, or headphones pulled out: the film waits until the user lets it go on.
     private func standStill() {
         if let player { player.pause() } else if pausedEarly == nil { pauseEarly() }

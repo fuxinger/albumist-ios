@@ -2402,6 +2402,9 @@ final class AppModel {
         NightRunStore.end(succeeded: succeeded, heldByPause: refinementHeldByPause)
         // With nothing left to do in this window: whether the trips stay when nothing that matters changes (A157).
         if succeeded, next == .nothing, !refinementHeldByPause, let pipeline { await selfCheck.lookAtNight(pipeline) }
+        #if ALBUMIST_OWNER
+        if succeeded, next == .nothing, !refinementHeldByPause { await OwnerCheckStore.shared.night(self) }
+        #endif
         // What the end of the refinement asked for, once it has ended (`analysis.isRunning` is
         // false again): changes in Photos meanwhile get their pass. Before, only runs in the app
         // took that request, and a change during the refinement waited for some later run
@@ -3569,6 +3572,15 @@ final class AppModel {
                              text: String(localized: "Dafür braucht Albumist Zugriff auf alle Fotos. Gerade sind nur ausgewählte Fotos freigegeben, und Albumist sieht nicht, was sonst in deinen Alben liegt. Ändern kannst du das unter Einstellungen › Apps › Albumist › Fotos › Voller Zugriff."))
         return false
     }
+
+    #if ALBUMIST_OWNER
+    /// The big self-test's real albums (`OwnerAlbums`): a change to Photos like any plan's, one at a time and only with full access.
+    func changingPhotos(_ work: () async -> Void) async {
+        guard await changesHaveFullAccess(), claimExecution() else { return }
+        defer { releaseExecution() }
+        await work()
+    }
+    #endif
 
     private func claimExecution() -> Bool {
         // Not while a change in "Dein Zuhause" makes the suggestions again: a plan must not see

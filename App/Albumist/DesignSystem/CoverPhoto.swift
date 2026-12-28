@@ -107,6 +107,10 @@ struct CoverPhoto: View {
                     return
                 }
                 let started = ContinuousClock.now
+                #if ALBUMIST_OWNER
+                let heard = OwnerCoverWatch.current?.asks()
+                defer { heard?.ends(nil) }
+                #endif
                 var waits = CoverLoader.retryDelays[...]
                 while true {
                     let result = await CoverLoader.load(request)
@@ -114,6 +118,9 @@ struct CoverPhoto: View {
                     show(result, since: started)
                     if let counted = result.counted, let outcome = result.outcome {
                         CoverStats.note(counted, for: request)
+                        #if ALBUMIST_OWNER
+                        heard?.ends(outcome)
+                        #endif
                         tell(outcome, for: request.ids)
                         return
                     }

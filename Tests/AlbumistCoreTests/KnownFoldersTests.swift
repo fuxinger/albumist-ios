@@ -216,8 +216,9 @@ struct KnownFoldersTests {
     // MARK: The app
 
     /// Every plan and every card of the app knows the folders: one place makes the planner, and the albums and the map reach it.
+    /// Only the test albums of Fuchs' own builds go into a folder of their own, whatever folders there are (`OwnerAlbumTrial`).
     @Test func theAppKnowsTheFoldersForEveryPlanAndCard() throws {
-        for path in AppSource.swiftFiles(under: "App/Albumist") {
+        for path in AppSource.swiftFiles(under: "App/Albumist") where !path.hasSuffix("/OwnerCheck/Core/OwnerAlbumTrial.swift") {
             let source = try AppSource.read(path)
             for function in ["OrganizationPlanner(", "ProposalCardText("] {
                 for call in AppSource.calls(of: function, in: source) { #expect(call.contains("knownFolders: knownFolders"), "\(path): \(function)\(call)") }

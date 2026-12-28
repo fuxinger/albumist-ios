@@ -61,7 +61,8 @@ struct WorldMapReleaseSourceTests {
         let pushed = try AppSource.swiftFiles(under: Self.appFolder).filter {
             AppSource.code(try AppSource.read($0), keepStrings: true).contains(".world(WorldEntry(")
         }
-        #expect(pushed == ["App/Albumist/Views/Start/StartWorldTile.swift"])
+        // The self-test of Fuchs' own builds opens the globe too, which keeps the same guard.
+        #expect(pushed == ["App/Albumist/OwnerCheck/Screens/OwnerPages.swift", "App/Albumist/Views/Start/StartWorldTile.swift"])
 
         let source = try AppSource.read("App/Albumist/Map/Earth/EarthScreen.swift"), code = AppSource.code(source, keepStrings: true)
         let show = try #require(AppSource.body(of: "private func show(_ start: WorldMapView.Start)", in: source))

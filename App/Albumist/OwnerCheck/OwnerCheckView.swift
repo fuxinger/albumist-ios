@@ -23,10 +23,13 @@ struct OwnerCheckSection: View {
     }
 }
 
-/// One button, what the last pass found, and the report to hand on.
+/// One button for everything, one for the short pass, what the last one found, and the report to hand on.
 struct OwnerCheckView: View {
     @Environment(AppModel.self) private var model
     var store: OwnerCheckStore
+    var films = OwnerFilms.shared
+    var screens = OwnerScreens.shared
+    var albums = OwnerAlbums.shared
 
     var body: some View {
         List {
@@ -37,8 +40,13 @@ struct OwnerCheckView: View {
                     Button { store.cancel() } label: { Text(verbatim: "Abbrechen") }
                         .accessibilityIdentifier("ownerCheck.cancel")
                 } else {
-                    Button { store.start(model) } label: { Text(verbatim: "Jetzt alles prüfen") }
-                        .disabled(model.analysis.isRunning)
+                    Button { store.everything(model, screens: screens, films: films) } label: {
+                        Text(verbatim: OwnerCheckText.everything(sends: store.inbox != nil)).fontWeight(.semibold)
+                    }
+                    .disabled(isBusy || screens.plan == nil || films.trips == nil)
+                    .accessibilityIdentifier("ownerCheck.everything")
+                    Button { store.start(model) } label: { Text(verbatim: "Nur kurz prüfen, ohne Bildschirme und Filme") }
+                        .disabled(isBusy)
                         .accessibilityIdentifier("ownerCheck.start")
                     if case .failed(let problem) = store.state {
                         Text(verbatim: OwnerCheckText.failed(problem)).foregroundStyle(.noteText)
@@ -46,8 +54,13 @@ struct OwnerCheckView: View {
                 }
             } footer: {
                 Text(verbatim: model.analysis.isRunning ? "Geht erst, wenn die Analyse fertig ist."
-                     : "Schaut nur nach. An deinen Fotos und Alben ändert sich nichts.")
+                     : OwnerCheckText.about(seconds: screens.secondsLeft + films.secondsLeft + OwnerCheckText.shortPass))
             }
+            if let last = store.last, !isBusy { OwnerQuestionsSection(store: store, build: last.version) }
+            if store.inbox != nil { OwnerSendingSection(store: store) }
+            OwnerScreensSection(screens: screens) { store.start(model) }
+            OwnerFilmsSection(films: films) { store.start(model) }
+            OwnerAlbumsSection(albums: albums, isBusy: store.isRunning || store.isSending)
             if let last = store.last { results(last) }
             if store.hasReport, let last = store.last { report(last) }
             Section {
@@ -55,7 +68,10 @@ struct OwnerCheckView: View {
                 Text(verbatim: "Jedes Land mit Fotos, das nicht zählt, mit Grund")
                 Text(verbatim: "Die Diagnose")
                 Text(verbatim: "Zeit, Ort und Art jedes Fotos")
+                Text(verbatim: "Wie die Bildschirme geöffnet haben und die Filme gelaufen sind")
+                Text(verbatim: "Welches Titelbild oder Filmfoto nicht passt, nur als Nummer")
                 Text(verbatim: "Dein Zuhause und was du an Reisen geändert hast")
+                Text(verbatim: "Deine Antworten und wie die Testalben geklappt haben")
             } header: {
                 Text(verbatim: "Das steht im Bericht")
             } footer: {
@@ -67,7 +83,11 @@ struct OwnerCheckView: View {
         .navigationTitle(Text(verbatim: "Großer Selbsttest"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("ownerCheck.page")
+        .knowsOwnerScreens(screens, model)
+        .playsOwnerFilms(films, model)
     }
+
+    private var isBusy: Bool { model.analysis.isRunning || store.isRunning || store.isSending || albums.state != .resting }
 
     private func results(_ last: OwnerCheckSummary) -> some View {
         Section {
@@ -90,18 +110,95 @@ struct OwnerCheckView: View {
             }
             .accessibilityIdentifier("ownerCheck.share")
         } footer: {
-            Text(verbatim: "Verschlüsselt, \(last.bytes.formatted(.byteCount(style: .file))). Nach dem Teilen löscht Albumist ihn vom iPhone.")
+            Text(verbatim: "Verschlüsselt, \(last.bytes.formatted(.byteCount(style: .file))). Nach dem "
+                 + (store.inbox == nil ? "Teilen" : "Senden oder Teilen") + " löscht Albumist ihn vom iPhone.")
+        }
+    }
+}
+
+/// Only in a build that knows the inbox: the switch, when a report arrived last, and what became of the one that waits.
+struct OwnerSendingSection: View {
+    var store: OwnerCheckStore
+    @Environment(\.scenePhase) private var phase
+    @State private var refresh = UIApplication.shared.backgroundRefreshStatus
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding { store.sending.isOn } set: { store.sendsByItself($0) }) { Text(verbatim: "Von selbst senden") }
+                .accessibilityIdentifier("ownerCheck.byItself")
+                // Changed in the settings of iOS, with this page open behind them.
+                .onChange(of: phase) { refresh = UIApplication.shared.backgroundRefreshStatus }
+            if store.sending.isOn, let why = OwnerCheckText.noNights(refresh) {
+                Text(verbatim: why).foregroundStyle(.noteText)
+                    .accessibilityIdentifier("ownerCheck.noNights")
+            }
+            LabeledContent {
+                Text(verbatim: store.sending.sent.map { $0.date.formatted(date: .abbreviated, time: .shortened) } ?? "noch nie")
+            } label: {
+                Text(verbatim: "Zuletzt gesendet")
+            }
+            if store.isSending {
+                Text(verbatim: "Der Bericht wird gesendet …")
+            } else if store.hasReport {
+                if let failure = store.sending.failure {
+                    Text(verbatim: OwnerCheckText.notSent(failure, again: store.sending.goesByItself)).foregroundStyle(.noteText)
+                }
+                Button { Task { await store.send() } } label: { Text(verbatim: "Bericht jetzt senden") }
+                    .disabled(store.isRunning)
+                    .accessibilityIdentifier("ownerCheck.send")
+            }
+        } header: {
+            Text(verbatim: "Senden")
+        } footer: {
+            Text(verbatim: OwnerCheckText.whenItSends(store.sending))
         }
     }
 }
 
 /// The words of the page.
 enum OwnerCheckText {
+    static func everything(sends: Bool) -> String { sends ? "Alles prüfen und senden" : "Alles prüfen" }
+
+    /// A pass without pages and films, seconds: a guess until it was measured on his iPhone.
+    static let shortPass = 480.0
+
+    static func about(seconds: Double) -> String {
+        "Öffnet jeden Bildschirm, spielt jeden Film und prüft dann alles, zusammen etwa \(OwnerFilmsText.length(seconds)). Leg das iPhone dafür ans "
+            + "Ladegerät und lass Albumist offen. Du kannst jederzeit aufhören: Was bis dahin geprüft ist, zählt, und beim nächsten Mal geht es dort weiter. "
+            + "An deinen Fotos und Alben ändert sich nichts."
+    }
+
+    static func whenItSends(_ sending: OwnerSending) -> String {
+        guard sending.isOn else { return "Aus: Gesendet wird nur, wenn du auf „\(everything(sends: true))“ oder „Bericht jetzt senden“ tippst." }
+        return (sending.hasBegun ? "Jeder neue Build prüft" : "Sobald du einmal auf „\(everything(sends: true))“ getippt hast: Jeder neue Build prüft")
+            + " und sendet einmal von selbst, nachts am Strom, und auch jede andere Prüfung schickt ihren Bericht."
+    }
+
+    /// iOS runs nothing at night while this is off, and the check would wait without a word (the first report of Build 127, Z691).
+    static func noNights(_ refresh: UIBackgroundRefreshStatus) -> String? {
+        switch refresh {
+        case .available: nil
+        default: "Nachts läuft gerade nichts, weil „Hintergrundaktualisierung“ aus ist. Einschalten: Einstellungen → Allgemein → "
+            + "Hintergrundaktualisierung, dort auch bei Albumist."
+        }
+    }
+
+    static func notSent(_ failure: OwnerInbox.Failure, again: Bool) -> String {
+        let why = switch failure {
+        case .offline: "Der Bericht kam nicht an, wahrscheinlich ohne Internet."
+        case .refused(let status): "Die Ablage hat den Bericht nicht angenommen (\(status))."
+        case .notEncrypted: "Der Bericht ist beschädigt und wurde nicht gesendet. Prüfe noch einmal."
+        }
+        return failure == .notEncrypted ? why : why + " Er liegt weiter verschlüsselt hier" + (again ? ", heute Nacht kommt der nächste Versuch." : ".")
+    }
+
     static func step(_ stage: OwnerCheckWork.Stage) -> String {
         switch stage {
         case .reading: "Mediathek wird gelesen"
         case .rules: "Regeln werden geprüft"
         case .detection: "Reisen werden noch einmal gesucht"
+        case .pictures: "Titelbilder und Filmfotos werden groß nachgesehen"
+        case .edits: "Bearbeiten wird an einer Kopie geprobt"
         case .report: "Bericht wird gepackt"
         }
     }

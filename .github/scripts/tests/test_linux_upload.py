@@ -31,6 +31,7 @@ FIXTURE = os.path.join(HERE, "fixtures", "linux_upload")
 sys.path.insert(0, os.path.dirname(HERE))
 import ios_signature  # noqa: E402
 import linux_upload as linux  # noqa: E402
+import owner_build  # noqa: E402
 
 APPS_RIGHTS = linux.RIGHTS_FILE  # the app's own file; every other test says itself what the app asks for (Folder.setUp)
 
@@ -278,6 +279,32 @@ class SigningTests(Folder):
         with self.assertRaisesRegex(linux.Stop, "not the app of an unsigned archive"):
             linux.write_info(self.app, "120.2", COMMIT)
 
+    def test_his_build_holds_the_self_test_and_its_inbox(self):
+        inbox = "https://objectstorage.eu-frankfurt-1.oraclecloud.com/p/made-up_SECRET/n/space/b/inbox/o/"
+        linux.write_info(self.app, "120.1", COMMIT)
+        before = self.info()
+        with mock.patch.dict(os.environ, {"OWNER_INBOX": inbox}):
+            problem, _ = self.quietly(linux.own_build, self.app)
+            self.assertIn("big self-test: the app holds no self-test", str(problem))
+            with open(os.path.join(self.app, "Albumist"), "ab") as f:
+                f.write(owner_build.MARK)
+            problem, said = self.quietly(linux.own_build, self.app)
+        self.assertIsNone(problem)
+        self.assertEqual(self.info(), {**before, owner_build.KEY: inbox})
+        self.assertIn("sends its report", said)
+        self.assertNotIn("SECRET", said)
+
+    def test_his_build_without_an_inbox_only_shares(self):
+        with open(os.path.join(self.app, "Albumist"), "ab") as f:
+            f.write(owner_build.MARK)
+        before = self.info()
+        for address in ("", "https://example.org/SECRET"):
+            with mock.patch.dict(os.environ, {"OWNER_INBOX": address}):
+                problem, said = self.quietly(linux.own_build, self.app)
+            self.assertEqual((problem, self.info()), (None, before))
+            self.assertIn("only shares its report", said)
+            self.assertNotIn("SECRET", said)
+
     def test_signed_and_read_again(self):
         linux.write_info(self.app, "120.1", COMMIT)
         result, _ = self.sign()
@@ -303,7 +330,7 @@ class SigningTests(Folder):
     def test_a_signature_with_other_rights_than_the_profile_stops(self):
         linux.write_info(self.app, "120.1", COMMIT)
         other = {"application-identifier": f"{TEAM}.{linux.BUNDLE}"}
-        with mock.patch.object(linux, "rights_of", lambda profile: {**other, "com.apple.developer.team-identifier": TEAM}):
+        with mock.patch.object(linux, "rights_of", lambda profile, bundle: {**other, "com.apple.developer.team-identifier": TEAM}):
             self.assertIn("the signature gives other rights than the profile", str(self.sign()[0]))
 
     def test_a_tool_that_fails_stops_and_leaves_no_key(self):
@@ -355,6 +382,14 @@ class Apple:
         self.parts, self.put, self.notes = [(0, 6), (6, None)], b"", None
         self.signer = None
         self.switched = {}  # rights switched on for the identifier
+        self.groups = {"ich": (True, ["1"]), "tester": (False, ["7", "8", "9"])}
+
+    def GET_betaGroups(self, path, parameters, body):
+        if path != "betaGroups":
+            return {"data": [{"type": "betaTesters", "id": t} for t in self.groups[path.split("/")[1]][1]]}
+        assert parameters["filter[app]"] == "app"
+        return {"data": [{"id": name, "attributes": {"isInternalGroup": group[0], "hasAccessToAllBuilds": (*group, None)[2]}}
+                         for name, group in self.groups.items()]}
 
     @staticmethod
     def build(version, audience="INTERNAL_ONLY", state="VALID", symbols=True, rights=None, **more):
@@ -563,8 +598,15 @@ class AppleTests(AppleCase):
         self.assertEqual((code, self.writes()), (0, []))
         self.assertIn("1 DEVELOPMENT, 1 DISTRIBUTION", out)
         self.assertIn("newest build 120: VALID", out)
+        self.assertIn("- internal testers: 1\n", out)
         self.assertIn('"application-identifier": "<team>.app.albumist.ios"', out)
         self.assertIn("distribution key: there, no certificate for it yet", out)
+
+    def test_check_says_that_the_key_may_not_read_the_testers(self):
+        self.apple.refuse = {("GET", "betaGroups"): [403]}
+        code, out = self.run_it("check")
+        self.assertEqual(code, 0, out)
+        self.assertIn("- internal testers: GET betaGroups: HTTP 403", out)
 
     def test_check_shows_a_probe_and_whether_it_is_right(self):
         self.apple.builds.insert(0, self.apple.build("120.1"))
@@ -591,6 +633,16 @@ class AppleTests(AppleCase):
                       "- upload of build 120: COMPLETE\n", out)
         self.assertIn("build 117", out)
         self.assertNotIn("build 116", out)
+
+    def test_only_the_apps_own_rights_are_compared(self):
+        """Apple lists the rights by program. With an extension beside the app in the same entry the last one won, and the build after the
+        first one with the widget would have found "other rights" (second check of A213, M1)."""
+        theirs = {"application-identifier": f"{TEAM}.{linux.BUNDLE}.widget", "beta-reports-active": "true", "aps-environment": "production"}
+        own = self.apple.build("120")["rights"]
+        for programs in ([("a", own)], [("a", own), ("b", theirs)], [("b", theirs), ("a", own)]):
+            build = {"bundles": [{"bundleId": linux.BUNDLE, "entitlements": dict(programs)}, {"bundleId": linux.WIDGET, "entitlements": {"b": theirs}}]}
+            self.assertEqual(linux.facts(build)["rights"], linux.plain(own))
+        self.assertEqual(linux.facts({"bundles": [{"bundleId": linux.BUNDLE, "entitlements": {"b": theirs}}]})["rights"], {})
 
     def test_a_missing_secret_is_said(self):
         for name, words in (("KEY_ID", "gives no KEY_ID"), ("ISSUER_ID", "gives no ISSUER_ID"), ("APPLE_TEAM_ID", "gives no APPLE_TEAM_ID"),
@@ -713,10 +765,13 @@ class AppleTests(AppleCase):
         # The pinned Xcode moves on; the fixture says 27B52 for good.
         if linux.pins is REAL_PINS:
             self.enterContext(mock.patch.object(linux, "pins", lambda: {"xcode": {"version": "27.2", "build": "27B52"}}))
-        with mock.patch.object(linux, "write_info", lambda app, number, commit: "0.1.0"), \
-                mock.patch.object(linux, "sign_app") as signed:
+        steps = mock.Mock()
+        steps.write_info.return_value = "0.1.0"
+        with mock.patch.multiple(linux, write_info=steps.write_info, own_build=steps.own_build, sign_app=steps.sign_app):
             code, out = self.run_it("sign", os.path.join(self.folder, "tree"), ipa, "--build", "120.1", "--commit", COMMIT)
-        self.assertEqual(signed.call_args.args[4], linux.APPLE_ROOT)
+        # The self-test and the address of its inbox before the signature seals the app.
+        self.assertEqual([call[0] for call in steps.method_calls], ["write_info", "own_build", "sign_app"])
+        self.assertEqual(steps.sign_app.call_args.args[4], linux.APPLE_ROOT)
         return code, out, ipa
 
     def test_a_probe_unlike_the_newest_build_stops_before_anything_is_sent(self):
@@ -783,6 +838,12 @@ class AppleTests(AppleCase):
         self.assertIn("dieselbe App wie Build 120", self.apple.notes)
         self.apple.calls.clear()
         self.assertEqual((self.upload()[0], self.writes()), (1, []))  # one is all there is
+
+    def test_a_probe_that_sends_goes_to_one_tester_only_too(self):
+        self.apple.groups = {"ich": (True, ["1", "2"])}
+        code, out = self.run_it("upload", self.ipa(**{owner_build.KEY: "x"}), "--build", "120.1")
+        self.assertEqual((code, self.writes()), (1, []), out)
+        self.assertIn("there are 2: nothing was sent", out)
 
     def test_nothing_is_sent_when_the_probe_does_not_fit(self):
         newer = [self.apple.build("121")] + self.apple.builds
@@ -1112,6 +1173,83 @@ class BuildTests(AppleCase):
                 if kind != "buildUploads":
                     self.assertEqual(self.writes()[-1], ("DELETE", "buildUploads/up"))
 
+    # An app that sends its report (E30-162) goes to Fuchs alone: whether it may go, by the groups Apple shows or its answer.
+    TESTERS = (
+        ({"ich": (True, ["1"]), "tester": (False, ["7", "8"])}, {}, True),
+        ({"ich": (True, ["1"]), "mehr": (True, ["1"]), "leer": (True, [])}, {}, True),  # one person in two groups is one
+        ({"ich": (True, ["1"]), "mehr": (True, ["2"])}, {}, False),
+        ({"ich": (True, ["1", "2"])}, {}, False),
+        ({"ich": (True, [])}, {}, False),
+        ({"tester": (False, ["7"])}, {}, False),
+        ({}, {}, False),
+        ({"ich": (True, ["1"]), "unklar": (None, ["2"])}, {}, False),  # not known to be for testers outside: it counts
+        ({"ich": (True, ["1"]), "alle Builds": (False, ["2"], True)}, {}, False),  # gets every build by itself: it counts too
+        ({"ich": (True, ["1"]), "tester": (False, ["2"], False)}, {}, True),
+        ({"ich": (True, ["1"])}, {("GET", "betaGroups"): [403]}, False),
+        ({"ich": (True, ["1"])}, {("GET", "betaGroups"): [None, 403]}, False),
+        ({"ich": (True, ["1"])}, {("GET", "betaGroups"): [500] * 9}, False),
+        ({"ich": (True, ["1"])}, {("GET", "betaGroups"): [TimeoutError("lang")] * 9}, False))
+
+    def test_an_app_that_sends_its_report_goes_to_one_tester_only(self):
+        for groups, refuse, goes in self.TESTERS:
+            with self.subTest(groups=groups, refuse=refuse):
+                self.apple.groups, self.apple.refuse = groups, {k: list(v) for k, v in refuse.items()}
+                self.apple.states = [{"state": "PROCESSING"}]
+                self.apple.calls.clear()
+                code, wrote, out = self.send(**{owner_build.KEY: "https://x.oraclecloud.com/p/GEHEIM/n/a/b/c/o/"})
+                self.assertNotIn("GEHEIM", out)
+                if goes:
+                    self.assertEqual((code, wrote), (0, "sent=true\n"), out)
+                    self.assertIn("exactly one internal tester", out)
+                    # Their ids and nothing else: no name, no address of a tester is ever in an answer.
+                    self.assertTrue({path for _, path in self.apple.calls if "etaTesters" in path} <= {
+                        f"betaGroups/{group}/relationships/betaTesters" for group in groups})
+                else:  # and no Mac takes over: it would send the same app
+                    self.assertEqual((code, wrote, self.writes()), (1, "", []), out)
+                    self.assertIn("nothing was sent", out)
+
+    @staticmethod
+    def groups_then(testers):
+        """One internal group, and this answer for who is in it."""
+        return lambda path: testers if "/" in path else {"data": [{"id": "ich", "attributes": {"isInternalGroup": True}}]}
+
+    def test_an_answer_nobody_can_read_sends_nothing(self):
+        for answer in ({}, {"data": None}, {"data": [{"id": "ich"}]}, {"data": [{"id": "ich", "attributes": None}]}, [],
+                       {"data": [{"id": "ich", "attributes": {"isInternalGroup": True}}], "links": {"next": "mehr"}},
+                       # One tester, as it seems: without an id, or not all there are.
+                       self.groups_then({"data": [{"id": None}, {"id": None}]}), self.groups_then({"data": [{"id": ""}]}),
+                       self.groups_then({"data": [{"id": "1"}], "meta": {"paging": {"total": 3}}}),
+                       self.groups_then({"data": [{"id": "1"}], "links": {"next": "mehr"}})):
+            with self.subTest(answer=answer), mock.patch.object(
+                    self.apple, "GET_betaGroups", lambda path, *_, a=answer: a(path) if callable(a) else a):
+                self.apple.calls.clear()
+                code, wrote, out = self.send(**{owner_build.KEY: ""})
+                self.assertEqual((code, wrote, self.writes()), (1, "", []), out)
+
+    def test_an_app_that_only_shares_does_not_ask_for_testers(self):
+        self.apple.groups, self.apple.states = {"ich": (True, ["1", "2"])}, [{"state": "PROCESSING"}]
+        self.assertEqual(self.send()[:2], (0, "sent=true\n"))
+        self.assertNotIn(("GET", "betaGroups"), self.apple.calls)
+
+    def test_the_mac_way_asks_the_same_before_the_export(self):
+        self.ipa(**{owner_build.KEY: "x"})
+        app = os.path.join(self.folder, "ipa", "Payload", "Albumist.app")
+        for groups, refuse, goes in self.TESTERS:
+            with self.subTest(groups=groups, refuse=refuse):
+                self.apple.groups, self.apple.refuse = groups, {k: list(v) for k, v in refuse.items()}
+                code, out = self.run_it("testers", app)
+                self.assertEqual((code, self.writes()), (0 if goes else 1, []), out)
+        # It needs neither a certificate nor the signing key, which are not on a Mac.
+        self.assertNotIn(("GET", "certificates"), self.apple.calls)
+        self.apple.calls.clear()
+        self.ipa()
+        self.assertEqual((self.run_it("testers", app)[0], self.apple.calls), (0, []))
+        os.remove(os.path.join(app, "Info.plist"))
+        self.assertEqual(self.run_it("testers", app)[0], 1)
+        with open(os.path.join(app, "Info.plist"), "wb") as f:
+            f.write(b"kaputt")
+        self.assertEqual(self.run_it("testers", app)[0], 1)
+
     def test_unclear_is_red_and_no_mac_takes_over(self):
         # Not known whether Apple made an upload of this number at all.
         self.apple.refuse = {("POST", "buildUploads"): [502]}
@@ -1274,7 +1412,8 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_first_choice_only_reads(self):
         step = self.flow[True]["workflow_dispatch"]["inputs"]["step"]
-        self.assertEqual((step["default"], step["options"]), ("check", ["check", "certificate", "capability", "profile", "sign", "upload"]))
+        self.assertEqual((step["default"], step["options"]), ("check", ["check", "certificate", "capability", "profile", "widget-look", "widget",
+                                                                      "sign", "upload"]))
 
     def test_the_mac_has_the_key_only_for_the_export(self):
         steps = self.jobs["capability"]["steps"]
@@ -1291,18 +1430,27 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_profile_changes_only_while_no_build_is_under_way(self):
         look = self.jobs["setup"]["steps"][-1]
-        self.assertEqual((look["if"], look["run"]), ("${{ inputs.step == 'capability' || inputs.step == 'profile' }}",
-                                                     "python3 .github/scripts/linux_upload.py quiet"))
+        self.assertEqual((look["if"], look["run"]), (
+            "${{ inputs.step == 'capability' || inputs.step == 'profile' || inputs.step == 'widget' }}",
+            "python3 .github/scripts/linux_upload.py quiet"))
         run = self.steps[self.step("Keys") + 1]["run"]
-        for asked, command in (("capability", "profile"), ("profile", "profile"), ("certificate", "certificate"), ("check", "check")):
+        for asked, command in (("capability", "profile"), ("profile", "profile"), ("certificate", "certificate"), ("check", "check"),
+                               ("widget-look", "widget"), ("widget", "widget --make")):
             with tempfile.TemporaryDirectory() as folder:
                 with open(os.path.join(folder, "python3"), "w", encoding="utf-8") as f:
-                    f.write(f'#!/bin/sh\necho "$2" >> {folder}/calls\n')
+                    f.write(f'#!/bin/sh\nshift\necho "$@" >> {folder}/calls\n')
                 os.chmod(os.path.join(folder, "python3"), 0o755)
                 subprocess.run(["bash", "-e", "-c", run], check=True, env={"PATH": f"{folder}:{os.environ['PATH']}", "STEP": asked,
                                                                            "RUNNER_TEMP": folder, "BUILD": "", "COMMIT": ""})
                 with open(os.path.join(folder, "calls"), encoding="utf-8") as f:
-                    self.assertEqual(f.read().split(), [command])
+                    self.assertEqual(f.read().splitlines(), [command])
+
+    def test_a_job_started_again_asks_once_more_for_a_build_under_way(self):
+        """"Re-run failed jobs" does not run the job setup again (second check of A213, M2)."""
+        first, again = self.jobs["setup"]["steps"][-1], self.steps[self.step("Keys") - 1]
+        self.assertEqual(again["name"], "Still no build under way")
+        self.assertEqual([again[key] for key in ("if", "run", "env")], [first[key] for key in ("if", "run", "env")])
+        self.assertEqual(self.jobs["probe"]["permissions"]["actions"], "read")
 
     def test_the_rights_of_the_app_are_there_where_it_is_signed(self):
         self.assertEqual(self.steps[0]["with"]["sparse-checkout"].split(), [".github", "App/Signing"])

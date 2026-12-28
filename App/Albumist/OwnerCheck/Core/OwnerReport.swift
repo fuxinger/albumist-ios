@@ -23,6 +23,12 @@ struct OwnerReport: Codable, Equatable {
     var countries: [Country] = []
     var borders: [Border] = []
     var waters: [Water] = []
+    /// How the trips' films played on this iPhone (`OwnerFilm`); nil: none did.
+    var films: [Film]?
+    /// How the pages of the app opened on this iPhone (`OwnerScreen`); nil: none was.
+    var screens: [Screen]?
+    /// The covers and film photos with something wrong (`OwnerPicture`); nil: none was looked at, or none is wrong.
+    var pictures: [Picture]?
     var diagnosis: [String]
 
     struct App: Codable, Equatable {
@@ -180,6 +186,8 @@ struct OwnerReport: Codable, Equatable {
         var seconds: Double?
         /// More about what was found: fixed words, numbers and codes of countries, no name, place or date.
         var how: [String]?
+        /// Which edits were tried and how many: "seeds 1 to 40, 380 edits".
+        var tried: String?
     }
 
     struct Country: Codable, Equatable {
@@ -196,14 +204,18 @@ struct OwnerReport: Codable, Equatable {
         var why: String
     }
 
-    /// Photos so near a border that the iPhone's own map is not sure.
+    /// Photos at a border (`PlaceRaster.isAtABorder`).
     struct Border: Codable, Equatable {
-        /// The country the photos are said to be in, and the other one.
+        /// The country the photos are said to be in, and the other one; "-": none that the map sees from there.
         var said: String
         var near: String
         var photos: Int
         /// For so many of them the map itself names the other one.
         var mapSaysOther: Int
+        /// So many have their country from an answer for a cell of 400 m or more, which can lie across the border (Z630); and for so many of
+        /// these the map names the other one.
+        var fromAfar: Int
+        var mapDoubts: Int
     }
 
     /// Photos taken on the water, and what is stored of their place (Fuchs 28.12.2026).

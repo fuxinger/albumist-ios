@@ -8,6 +8,7 @@ import io
 import json
 import os
 import re
+import signal
 import shutil
 import struct
 import subprocess
@@ -194,45 +195,47 @@ class OwnWorldProofTests(unittest.TestCase):
             words = os.path.join(folder, "words.txt")
             with open(words, "w", encoding="utf-8") as f:
                 f.write("\n".join(lines) + "\n")
-            for name, text in (("xcrun", f'if [ "$2" = io ]; then for file; do :; done; {recorder}; else cat "{words}"; fi'),
-                               ("pkill", f'echo "$@" >> "{folder}/killed.txt"')):
-                with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
-                    f.write("#!/bin/bash\n" + text + "\n")
-                os.chmod(os.path.join(folder, name), 0o755)
+            with open(os.path.join(folder, "xcrun"), "w", encoding="utf-8") as f:
+                f.write(f'#!/bin/bash\nif [ "$2" = io ]; then for file; do :; done; {recorder}; else cat "{words}"; fi\n')
+            os.chmod(os.path.join(folder, "xcrun"), 0o755)
             made = proof.Recording
             with mock.patch.dict(os.environ, PATH=folder + os.pathsep + os.environ["PATH"]), \
                     mock.patch.object(proof, "Recording", lambda *a: made(*a, patience=patience)):
                 right = proof.run("SIM", "app", os.path.join(folder, "welt"))
-            killed = os.path.exists(os.path.join(folder, "killed.txt"))
             self.written = os.path.exists(os.path.join(folder, "welt", proof.WRITTEN))
-            return right, out.getvalue(), os.path.exists(os.path.join(folder, "welt", proof.RECORDING)), killed
+            return right, out.getvalue(), os.path.exists(os.path.join(folder, "welt", proof.RECORDING))
 
     def test_the_mac_records_what_the_probe_plays(self):
-        good = ["FILM_WELT begins", "WELT_SHOT still-001", "WELT_RECORDED", "WELT_KILL", "FILM_BOX end failures=0"]
-        right, said, kept, killed = self.played(good)
-        self.assertTrue(right and kept and killed, said)
+        page = subprocess.Popen(["sleep", "60"])
+        self.addCleanup(page.kill)
+        good = ["FILM_WELT begins", "WELT_SHOT still-001", "WELT_RECORDED", f"WELT_KILL {page.pid}", "FILM_BOX end failures=0"]
+        right, said, kept = self.played(good)
+        self.assertTrue(right and kept, said)
+        self.assertIn("ended the page's process: yes", said)
+        self.assertEqual(page.wait(10), -signal.SIGKILL)
         self.assertIn("recording bytes=5", said)
         self.assertTrue(self.written, "the probe is not told that the recording is written")
         # A recording that takes long to close holds nothing up: the probe wants its page ended soon after.
         slow = "echo 'Recording started'; trap 'sleep 2; echo film > \"$file\"; exit 0' INT; while :; do sleep 0.05; done"
-        right, said, kept, _ = self.played(good, slow)
+        right, said, kept = self.played(good, slow)
         self.assertTrue(right and kept, said)
-        self.assertLess(said.index("ended the page's process: yes"), said.index("recording bytes=5"))
+        # The page is gone already: said, and no reason to stop.
+        self.assertLess(said.index("ended the page's process: no"), said.index("recording bytes=5"))
         # The probe found something, or ended before its last picture: the recording is kept all the same.
         for lines in (good[:-1] + ["FILM_BOX end failures=1"], good[:2]):
-            right, said, kept, _ = self.played(lines)
+            right, said, kept = self.played(lines)
             self.assertFalse(right)
             self.assertTrue(kept)
             self.assertIn("did not end well", said)
         # Apple's map in a public attachment: never.
-        right, said, kept, _ = self.played(good[:2] + ["FILM_WELT Apple's map took over"] + good[2:])
+        right, said, kept = self.played(good[:2] + ["FILM_WELT Apple's map took over"] + good[2:])
         self.assertFalse(right or kept)
         self.assertIn("is not kept", said)
 
     def test_a_recording_that_does_not_begin_ends_the_run_at_once(self):
         for recorder in ("sleep 30", "echo 'no such device'; exit 1"):
             with self.subTest(recorder=recorder):
-                right, said, _, _ = self.played(["FILM_BOX end failures=0"], "exec " + recorder if "exit" not in recorder else recorder, patience=1)
+                right, said, _ = self.played(["FILM_BOX end failures=0"], "exec " + recorder if "exit" not in recorder else recorder, patience=1)
                 self.assertFalse(right)
                 self.assertIn("did NOT begin", said)
                 self.assertNotIn("FILM_BOX", said)
@@ -240,7 +243,7 @@ class OwnWorldProofTests(unittest.TestCase):
     def test_probe_and_script_speak_the_same_words(self):
         with open(os.path.join(ROOT, ".github", "film-box", "FilmBoxWelt.swift"), encoding="utf-8") as f:
             probe = f.read()
-        for word in ('print("WELT_RECORDED")', 'print("WELT_KILL")', '"FILM_BOX_FOLDER"', '".json"', "Apple's map took over", '"FILM_WELT \\(line)"'):
+        for word in ('print("WELT_RECORDED")', 'print("WELT_KILL \\(process)")', '"FILM_BOX_FOLDER"', '".json"', "Apple's map took over", '"FILM_WELT \\(line)"'):
             self.assertIn(word, probe)
         # Nothing with Apple's map behind it is recorded.
         order = [probe.index(f'await part("{name}') for name in ("whole film", "wide", "the page ended", "no page")]
@@ -255,10 +258,13 @@ class OwnWorldProofTests(unittest.TestCase):
         self.assertIn("FilmPlayer.longestLoad = patience", probe)
         self.assertGreaterEqual(float(re.search(r"patience = ([\d.]+)", probe).group(1)), 60)
         self.assertIn("player.map.marks.alpha = 0", probe.split("func inFront(", 1)[1].split("try await measure()", 1)[0])
-        # What run 52346474450 showed: Apple's picture on the closing album's page, and a Mac that took longer to end the page than the film was given.
+        # What run 52346474450 showed: Apple's picture on the closing album's page.
         self.assertLess(probe.index("TravelBookLand.drawnForTesting = "), order[0])
-        ended = probe.split('print("WELT_KILL")', 1)[1]
-        self.assertLess(ended.index('until("the page\'s process ends", 120)'), ended.index('until("Apple\'s map comes back", 12)'))
+        # The page ends in the film by its process's number; the Mac, which took up to 176 s for it (run 52378722544), is asked only if that is refused.
+        ended = probe.split("func endedPage(", 1)[1]
+        steps = [ended.index(step) for step in ("try end(own)", 'until("the page\'s process ends", 20)', 'until("Apple\'s map comes back", 12)',
+                                                "kill(process, SIGKILL) == 0", "if !isAllowed { print(")]
+        self.assertEqual(steps, sorted(steps))
         with open(os.path.join(ROOT, "App", "AlbumistTests", "FilmProof", "FilmProofSlate.swift"), encoding="utf-8") as f:
             clock = f.read()
         for word in (f"side: CGFloat = {proof.SIDE}", f"left: CGFloat = {proof.LEFT}", f"bits = {proof.BITS}", "[true, false] + data +"):

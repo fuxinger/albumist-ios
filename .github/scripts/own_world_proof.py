@@ -279,10 +279,13 @@ def run(simulator, bundle, folder):
             ended = ended or line.startswith("FILM_BOX end failures=0")
             if line == "WELT_RECORDED" and stopping.ident is None:
                 stopping.start()
-            elif line == "WELT_KILL":
-                # The simulator's processes are the Mac's: the page's own, nothing else runs one here.
-                killed = subprocess.run(["pkill", "-f", "com.apple.WebKit.WebContent"], check=False).returncode
-                print(f"OWN_WORLD_PROOF ended the page's process: {'yes' if killed == 0 else 'there was none'}", flush=True)
+            elif re.fullmatch(r"WELT_KILL \d+", line):
+                # The simulator's processes are the Mac's. By its number, never by its name: `pkill -f` took up to 176 s (run 52378722544).
+                try:
+                    os.kill(int(line.split()[1]), signal.SIGKILL)
+                    print("OWN_WORLD_PROOF ended the page's process: yes", flush=True)
+                except OSError as error:
+                    print(f"OWN_WORLD_PROOF ended the page's process: no, {error}", flush=True)
             elif line.startswith("FILM_WELT Apple's map"):
                 clean = False
     finally:

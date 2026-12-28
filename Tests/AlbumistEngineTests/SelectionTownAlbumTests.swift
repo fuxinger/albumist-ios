@@ -193,6 +193,28 @@ struct SelectionTownAlbumTests {
         #expect(try await phone.store.value(Set<GeoCell>.self, forKey: AnalysisPipeline.Key.selectionCells) == nil)
     }
 
+    /// BEFUNDE Z695: before a run asks for towns it looks at the map for each photo without one, 5 s for 50,000. The card counts them, never
+    /// back, also where the cells of "Ausgewählte Fotos" are noted before.
+    @Test(arguments: [LibraryAccess.full, .limited]) func theLookAtTheMapIsCounted(_ access: LibraryAccess) async throws {
+        var library = LibraryBuilder()
+        library.daily(from: "2025-01-01", to: "2025-06-30", at: RandomLibraryTests.homes[1], perDay: 12, hour: 8)
+        let phone = try Phone(), all = library.assets.count, counts = Locked<[Int]>([])
+        #expect((2_001..<3_000).contains(all))
+        try await phone.run(access, library.assets, offline: true)
+        #expect(try await phone.names() == ["- 0"])
+        phone.analysis.later(by: 7_200)
+        _ = try await phone.analysis.pipeline.run { step in
+            guard let pass = step.mapPass else { return }
+            #expect(pass.of == all)
+            counts.withLock { $0.append(pass.checked) }
+        }
+        let seen = counts.withLock { $0 }
+        #expect(Set(seen).isSuperset(of: [1_000, 2_000, all]) && seen == seen.sorted(), "\(seen)")
+        #expect(try await phone.names().contains("- 0") == false)
+        let noted = try await phone.store.value(Set<GeoCell>.self, forKey: AnalysisPipeline.Key.selectionCells)
+        #expect((noted == nil) == (access == .full))
+    }
+
     /// Without internet the photos that came with full access get the answer there is, and the next run asks.
     @Test func withoutInternetTheAnswerThereIsCounts() async throws {
         let phone = try Phone(), (all, western) = Towns.library()

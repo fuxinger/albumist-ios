@@ -4,12 +4,12 @@ import Testing
 @testable import AlbumistEngine
 import AlbumistTestSupport
 
-/// A157: the self-check raises no false alarm. Random libraries and the thirteen kinds of E30-101 through the use the app
+/// A157: the self-check raises no false alarm. Random libraries and the twelve kinds of E30-101 through the use the app
 /// makes of them: an analysis with the pass after it, two more that must suggest the same (S6), the night's refinement and
 /// the night's pass, and one more analysis. No rule may be broken on any of them; every number would send a tester looking for a fault there is
 /// not. How often the suspicious cases (V) come is printed, not judged.
 ///
-/// One random library and four of the kinds on every push, all kinds at night (the rules S1 to S5 run on each kind in
+/// One random library and four of the kinds on every push, all twelve kinds at night (the rules S1 to S5 run on each kind in
 /// `LibraryRuleTests` and `LibraryKindTests` anyway); a campaign takes more: `ALBUMIST_SELFCHECK_SEEDS=5000
 /// ALBUMIST_SELFCHECK_FIRST_SEED=1`, by kind `ALBUMIST_SELFCHECK_KIND_SEEDS=100`.
 @Suite("Self-check campaign (A157)", .linuxOnEveryPush)

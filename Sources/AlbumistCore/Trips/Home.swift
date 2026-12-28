@@ -325,13 +325,6 @@ public struct HomeContext: Sendable {
         if settings.chosenPlaces.contains(where: { keys(of: $0).contains(key) }) { return true }
         return settings.usesDetection && profile.isEveryday(key)
     }
-
-    /// Whether the user, who has moved, lives at `key` since then (`LibraryProfile.newHome`). `date` nil: now.
-    public func isNewHome(_ key: PlaceKey, at date: Date? = nil) -> Bool {
-        guard let home = profile.newHome, home.places.contains(key), date.map({ $0 >= home.since }) ?? true else { return false }
-        if case .detected = settings.home(at: date ?? home.since) { return true }
-        return false
-    }
 }
 
 /// The country, region, district and town keys of the photos' places, worked out once per

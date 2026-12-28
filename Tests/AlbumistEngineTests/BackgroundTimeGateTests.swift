@@ -132,7 +132,8 @@ struct BackgroundTimeGateTests {
         let requests = AppSource.swiftFiles(under: "App").filter { path in
             (try? AppSource.code(AppSource.read(path)).contains("BGContinuedProcessingTaskRequest(")) == true
         }
-        #expect(requests == ["App/Albumist/Platform/ContinuedAnalysis.swift"], "background time is asked elsewhere: \(requests)")
+        // The second one is only in Fuchs' own builds (A243) and keeps the same rule: `theOwnersCheckAsksOnlyAfterATap`.
+        #expect(Set(requests) == ["App/Albumist/Platform/ContinuedAnalysis.swift", Self.ownersTask], "background time is asked elsewhere: \(requests)")
         #expect(AppSource.code(continued).components(separatedBy: "BGContinuedProcessingTaskRequest(").count == 2)
         // The task shows only its own run; the end of a run ends the right to ask.
         #expect(AppSource.code(continued).components(separatedBy: "BackgroundTimeGate.taskShows(run: taskRun").count == 3)
@@ -141,5 +142,30 @@ struct BackgroundTimeGateTests {
         // The diagnostic report carries the last run's start.
         let log = try AppSource.read("App/Albumist/Platform/BackgroundRunLog.swift")
         #expect(AppSource.code(log, keepStrings: true).contains("last run start"))
+    }
+
+    private static let ownersTask = "App/Albumist/OwnerCheck/Strangers/OwnerStrangersTask.swift"
+
+    /// „Fremde Mediathek prüfen“ (A243) asks for a check begun by a tap, and again when the app comes back while that one runs; never for
+    /// one the night began. No other build holds any of it.
+    @Test func theOwnersCheckAsksOnlyAfterATap() throws {
+        let folder = "App/Albumist/OwnerCheck/Strangers/"
+        let task = try AppSource.read(Self.ownersTask), store = try AppSource.read(folder + "OwnerStrangersStore.swift")
+        let lines = task.split(separator: "\n")
+        #expect(lines.first == "#if ALBUMIST_OWNER" && lines.last == "#endif" && lines.count { $0.hasPrefix("#") } == 2)
+        #expect(AppSource.code(task).components(separatedBy: "BGContinuedProcessingTaskRequest(").count == 2)
+        let asking = AppSource.swiftFiles(under: "App/Albumist").filter { path in
+            (try? AppSource.code(AppSource.read(path)).contains("OwnerStrangersTask.asks()")) == true
+        }
+        #expect(asking == [folder + "OwnerStrangersStore.swift"])
+        // Twice: by the button, and back on the screen while what the button began still runs.
+        let code = AppSource.code(store), start = AppSource.code(try #require(AppSource.body(of: "func start(", in: store)))
+        let back = AppSource.code(try #require(AppSource.body(of: "func cameBack(", in: store)))
+        #expect(code.components(separatedBy: "goesOnBehind()").count == 3 && start.contains("goesOnBehind()") && back.contains("goesOnBehind()"))
+        #expect(back.contains("guard run != nil, !isNight else { return }"))
+        // What runs was begun by the button or by the night, and only the button's page has the button.
+        #expect(code.components(separatedBy: " begins(model").count == 3)
+        let view = AppSource.code(try AppSource.read(folder + "OwnerStrangersView.swift"))
+        #expect(view.contains("Button { store.start(model) }") && view.components(separatedBy: "store.start(").count == 2)
     }
 }

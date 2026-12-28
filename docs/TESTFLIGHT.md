@@ -2368,8 +2368,9 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   leere Seiten, Titelbilder und abgeschnittene Texte (`OwnerScreens`, `OwnerScreen`, `OwnerScreenTests`, `OwnerScreensTests`).
   In den Bericht kommen nur die Art des Bildschirms und seine Nummer.
   Jeder Durchgang sucht außerdem jedes Land, jeden Ort, Monat und jedes Jahr (`OwnerSearches`), vergleicht die Fotos jeder Reise an
-  allen Stellen (`OwnerSameNumbers`) und liest Titelbilder und Filmfotos noch einmal groß (`OwnerPicture`, `OwnerPictureReader`): In den
-  Bericht kommen Regel und Nummer, nie Bild oder Text. Nach dem Durchgang stellt die Seite höchstens zehn kurze Fragen (`OwnerQuestions`).
+  allen Stellen (`OwnerSameNumbers`), dazu Name und Zahlen auf Karte, Weltkarte, im Film, im Pass und bei Siri (`TripFigures`), und liest
+  Titelbilder und Filmfotos noch einmal groß (`OwnerPicture`, `OwnerPictureReader`): In den Bericht kommen Regel und Nummer, nie Bild, Text
+  oder Name. Nach dem Durchgang stellt die Seite höchstens zehn kurze Fragen (`OwnerQuestions`).
   **Echte Alben** legt er nur nach einem eigenen Tipp und einer Bestätigung an, im Ordner „Albumist Test“, und entfernt sie sofort wieder;
   der Plan wird vor jeder Änderung gelesen und darf nur Neues anlegen oder nur dieses entfernen (`OwnerAlbumTrial`, G101).
   Sagt die Seite „Testalben sind noch da“, gehören sie weg, bevor ein Build ohne den Selbsttest kommt: Der kennt sie nicht mehr

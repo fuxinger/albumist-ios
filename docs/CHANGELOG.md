@@ -13,6 +13,9 @@
 - 28.12. Teilt man eine gewählte Reise und ändert gleich danach „Dein Zuhause“, bleibt sie geteilt (Z564). Vorher kam sie ganz zurück, und die Hälfte
   ihrer Fotos stand doppelt.
 - 28.12. Das Beispiel im Suchfeld findet auch etwas (Z712), und der Diagnosebericht zählt die Orte an Grenzen, die noch auf ihr Land warten (Z713).
+- 28.12. Drei Fehler, gefunden beim Bau des großen Selbsttests: Ein Foto mit kaputtem Datum (Jahr 32768 oder später) beendet die App nicht mehr, wenn
+  die Suche ihr Verzeichnis baut (Z718). Direkt nach einem Kaltstart wartet Albumist kurz, bis iOS sagt, ob WLAN da ist, statt es als „nicht da“ zu
+  nehmen (Z715). Und arbeitet zweierlei zugleich, sperrt sich das iPhone erst wieder von selbst, wenn beides fertig ist (Z716).
 - 28.12. Weltkarte: „Alles an einem Ort“ steht unter einer Reise ohne Film nur noch, wenn ihre Fotos wirklich beieinander liegen (höchstens rund
   25 km); sonst steht dort, dass es zu wenige Orte mit genug Fotos gibt. Auch Siri und die Startseite nennen jetzt den genauen Grund: Ein Film braucht
   mehrere Fotos von mindestens zwei Orten (Z699).

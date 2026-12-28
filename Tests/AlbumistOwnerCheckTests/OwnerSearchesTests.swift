@@ -2,6 +2,7 @@ import Foundation
 import Testing
 import AlbumistCore
 @testable import AlbumistEngine
+import AlbumistMap
 @testable import AlbumistOwnerCheck
 import AlbumistTestSupport
 
@@ -43,6 +44,27 @@ struct OwnerSearchesTests {
         #expect(!OwnerSearches(facts, calendar: .albumistDefault).searches.contains { words.contains($0.words) })
     }
 
+    /// A scan dated 1880, a clock that was never set: nobody can type that year, so that the search does not find it is no fault. The last
+    /// year it knows counts still.
+    @Test func aYearNobodyCanTypeIsNoFault() async throws {
+        let facts = try await Self.facts(), calendar = Calendar.albumistDefault
+        func dated(_ years: [Int]) -> [AssetFacts] {
+            var facts = facts
+            for (index, year) in years.enumerated() {
+                facts[index].asset.creationDate = calendar.date(from: DateComponents(year: year, month: 6, day: 15, hour: 12))
+            }
+            return facts
+        }
+        for (years, left) in [([1880, 1, 2101], 3), ([1900, 2100, 1899], 1)] {
+            let facts = dated(years), searches = OwnerSearches(facts, calendar: calendar)
+            let checks = searches.checks(in: SearchIndex(facts: facts))
+            #expect(checks.allSatisfy { $0.count == 0 }, "\(years): \(checks)")
+            #expect(searches.left == [.month: left, .year: left] && searches.searches.count { $0.kind == .year } == 1 + 3 - left, "\(years)")
+            let lines = checks.filter { $0.tried?.hasSuffix(", \(left) not a year the search knows") == true }.map(\.code)
+            #expect(lines.count == 4 && lines.allSatisfy { $0.hasPrefix("Q3") || $0.hasPrefix("Q4") }, "\(checks)")
+        }
+    }
+
     @Test func whatWasNotSearchedForSaysSo() async throws {
         let facts = try await Self.facts(), index = SearchIndex(facts: facts), searches = OwnerSearches(facts, calendar: .albumistDefault)
         let never = searches.checks(in: index, stoppingWhen: { true })
@@ -75,5 +97,32 @@ struct OwnerSameNumbersTests {
         #expect(checks.count { $0.count != 0 } == 1 && wrong.code.hasSuffix("count") && wrong.count == 1)
         #expect(wrong.suggestions == [try #require(numbers.number(of: library.travelCount.trips[0].id))])
         #expect(wrong.how == ["\(wrong.suggestions[0]): 0 back, 1 missing"])
+    }
+
+    /// Two views say different things of a trip: only that line says so, with the trip's number and never with its name.
+    @Test func aTripCalledDifferentlyInTwoViewsIsFound() async throws {
+        let world = try await OwnerChecksTests.sound.value, snapshot = try #require(try await world.pipeline.latestProposals())
+        let numbers = OwnerNumbers(OwnerLibrary(facts: [], snapshot: snapshot))
+        let trips = snapshot.proposals.filter { $0.kind == .trip }.map(\.id)
+        func said(_ trip: AlbumistID, siri: Int = 5, map: String = "GEHEIM, Mai 2024") -> [TripFigures] {
+            [TripFigures(.card, name: "GEHEIM, Mai 2024", days: 5, places: 3, photos: 40), TripFigures(.map, name: map, days: 5, photos: 40),
+             TripFigures(.siri, name: "GEHEIM, Mai 2024", days: siri, photos: 40)]
+        }
+        try #require(trips.count > 1)
+        var views = Dictionary(uniqueKeysWithValues: trips.map { ($0, said($0)) })
+        let sound = OwnerSameNumbers.views(views, numbers: numbers)
+        #expect(sound.count == 5 && sound.allSatisfy { $0.count == 0 && $0.isFault && $0.how == nil }, "\(sound)")
+        #expect(sound[0].tried == "\(trips.count) trips: card \(trips.count), map \(trips.count), film 0, passport 0, siri \(trips.count)")
+
+        views[trips[0]] = said(trips[0], siri: 4, map: "GEHEIM")
+        let wrong = OwnerSameNumbers.views(views, numbers: numbers).filter { $0.count != 0 }, number = try #require(numbers.number(of: trips[0]))
+        #expect(wrong.map(\.code) == ["T2 a trip in two views, name", "T2 a trip in two views, days"])
+        #expect(wrong.map(\.how) == [["\(number): name: card, siri | map"], ["\(number): days: card, map 5 | siri 4"]])
+        #expect(wrong.allSatisfy { $0.suggestions == [number] } && !"\(wrong)".contains("GEHEIM"))
+
+        // Only the cards are there: nothing was compared, and that is said.
+        let alone = OwnerSameNumbers.views([trips[0]: [said(trips[0])[0]]], numbers: numbers)
+        #expect(alone.allSatisfy { $0.count == nil && $0.why != nil } && OwnerSameNumbers.views(nil, numbers: numbers).isEmpty)
+        #expect(OwnerSameNumbers.views([:], numbers: numbers).allSatisfy { $0.count == 0 })
     }
 }

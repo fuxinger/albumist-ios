@@ -3,8 +3,9 @@ import Testing
 import AlbumistTestSupport
 
 /// The big self-test is only in Fuchs' own builds (promised to him on 27.12.2026, E30-162, E30-164), read in the app's source, as the app
-/// is not built on Linux: every line of it stands behind `ALBUMIST_OWNER`, nothing of it changes the library or Albumist's database, and
-/// one file of it has network code, which sends only encrypted reports. That the gate big refuses a build with it is `test_hidden_switches.py`.
+/// is not built on Linux: every line of it stands behind `ALBUMIST_OWNER`, nothing of it changes the library or Albumist's database, one file
+/// of it sends, and only encrypted reports, and one loads free photos of strangers (E30-185), which stay apart from everything of the app's.
+/// That the gate big refuses a build with it is `test_hidden_switches.py`.
 struct OwnerCheckSourceTests {
     static let files = AppSource.swiftFiles(under: "App/Albumist/OwnerCheck")
 
@@ -22,7 +23,7 @@ struct OwnerCheckSourceTests {
     /// where the trip's film tells how it went, and the title in a bar that may end in "…".
     @Test func theAppNamesItOnlyBehindTheCondition() throws {
         var named: [String] = []
-        let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "OwnerAlbum", "OwnerBar",
+        let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "OwnerAlbum", "OwnerBar", "OwnerStrangers",
                      "request.check?", "keptFilm"]
         for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) {
             var isInside = false
@@ -41,6 +42,7 @@ struct OwnerCheckSourceTests {
                                "LibraryChangeWatcher.swift: if OwnerAlbums.shared.state != .resting { return false }",
                                "CoverPhoto.swift: let heard = OwnerCoverWatch.current?.asks()", "CoverPhoto.swift: defer { heard?.ends(nil) }",
                                "CoverPhoto.swift: heard?.ends(outcome)",
+                               "AlbumistApp.swift: OwnerStrangersStore.removeWhatIsOver()",
                                "FilmStart.swift: var check: OwnerFilmWatch?", "FilmStart.swift: var isCheck: Bool { check != nil }",
                                "TripFlightView.swift: if let player { request.check?.ended(player.measurement) }",
                                "TripFlightView.swift: .onChange(of: player?.isFinished) {",
@@ -93,13 +95,14 @@ struct OwnerCheckSourceTests {
 
     /// It only looks: no call that changes Photos, and none that writes into Albumist's database. Only the hand that edits the copy
     /// writes, and it knows no other database than the copy's (`onlyTheCopyIsEdited`); only the trial he taps for makes albums
-    /// (`onlyHisTapMakesAlbums`).
+    /// (`onlyHisTapMakesAlbums`), and the strangers' photos lie in a database in memory (`strangersStayApart`).
     @Test func itOnlyLooks() throws {
         let never = ["PHPhotoLibrary", "PHAssetChangeRequest", "PHAssetCollectionChangeRequest", "performChanges", "InMemoryPhotoLibrary",
                      "OrganizationPlanner"]
         for file in Self.files {
             let code = try Self.code(file)
-            let mayWrite = file.hasSuffix("/OwnerEditor.swift") ? Self.writing : file.hasSuffix("/OwnerAlbumTrial.swift") ? ["OrganizationPlanner"] : []
+            let mayWrite = file.hasSuffix("/OwnerEditor.swift") ? Self.writing : file.hasSuffix("/OwnerAlbumTrial.swift") ? ["OrganizationPlanner"]
+                : file.hasSuffix("/OwnerStrangersWork.swift") ? [".addOverride("] : []
             for word in never + Self.writing where !mayWrite.contains(word) { #expect(!code.contains(word), "\(file): \(word)") }
         }
     }
@@ -125,7 +128,9 @@ struct OwnerCheckSourceTests {
         }
         #expect(Set(known) == ["LibraryChangeWatcher.swift: if OwnerAlbums.shared.state != .resting { return false }",
                                "OwnerCheckStore.swift: let albums = OwnerAlbums.shared", "OwnerCheckView+Asks.swift: var albums: OwnerAlbums",
-                               "OwnerCheckView.swift: var albums = OwnerAlbums.shared"], "\(known)")
+                               "OwnerCheckView.swift: var albums = OwnerAlbums.shared",
+                               "OwnerStrangersState.swift: let isChecked = OwnerCheckStore.shared.isRunning || OwnerFilms.shared.isOpen || "
+                                   + "OwnerScreens.shared.isOpen || OwnerAlbums.shared.state != .resting"], "\(known)")
         let page = try Self.code("App/Albumist/OwnerCheck/OwnerAlbums.swift")
         #expect(page.components(separatedBy: "await trial.run(").count == 2 && page.components(separatedBy: "await trial.tidyUp(").count == 2)
         #expect(page.components(separatedBy: "await alone(").count == 3 && page.contains("await model.changingPhotos {"))
@@ -151,19 +156,54 @@ struct OwnerCheckSourceTests {
         }
     }
 
-    /// One file talks to the network, and what it sends began with the envelope's mark: `send` is the only way to its carrier.
+    /// One file sends, and what it sends began with the envelope's mark: `send` is the only way to its carrier. The strangers' two only ask for
+    /// pieces of the archive his list names: no body, no name, no cookie, nothing of the iPhone's.
     @Test func onlyTheInboxSends() throws {
         let network = ["URLSession", "NWConnection", "CFNetwork", "URLRequest", "http"]
         let speaking = try Self.files.filter { file in
             let code = try Self.code(file)
             return network.contains { code.contains($0) }
         }
-        #expect(speaking == ["App/Albumist/OwnerCheck/Core/OwnerInbox.swift"], "\(speaking)")
+        #expect(speaking == ["OwnerInbox", "OwnerStrangers", "OwnerStrangersAsk"].map { "App/Albumist/OwnerCheck/Core/\($0).swift" }, "\(speaking)")
+        let asks = try speaking.dropFirst().map(Self.code).joined()
+        for word in ["httpBody", "httpMethod", "upload", "addValue", "URLCredential", "http://", "https://", "HTTPCookieStorage.shared", "URLSession.shared"] {
+            #expect(!asks.contains(word), "\(word)")
+        }
+        #expect(asks.components(separatedBy: "URLRequest(").count == 2 && asks.components(separatedBy: "allHTTPHeaderFields").count == 2)
         let inbox = try Self.code("App/Albumist/OwnerCheck/Core/OwnerInbox.swift")
         #expect(inbox.components(separatedBy: "carry(").count == 2)
         #expect(inbox.contains("starts(with: Data(OwnerEnvelope.mark.utf8)) else { throw .notEncrypted }"))
         // The address is never in the public code.
         for file in Self.files { #expect(try !Self.code(file).contains("/p/"), "\(file)") }
+    }
+
+    /// The strangers' photos (A243, E30-185) never come near his library: their database is in memory and their settings are their own, everything
+    /// of them lies in one folder, and the app gives them only the map of the countries and whether his own photos are being analysed.
+    @Test func strangersStayApart() throws {
+        let files = Self.files.filter { $0.contains("/OwnerStrangers") }
+        #expect(files.count == 12, "\(files)")
+        let work = try Self.code("App/Albumist/OwnerCheck/Core/OwnerStrangersWork.swift")
+        #expect(work.components(separatedBy: "AlbumistStore(").count == 2 && work.contains("AlbumistStore(url: nil)"))
+        let never = ["import Photos", "PHAsset", "PhotoKitLibrary", "AlbumistStore.shared", ".pipeline", "UserNotifications", "WidgetCenter", "AppIntent",
+                     "PassportStore", "Navigator", "ImageLoader", "Image(uiImage", "UIImage("]
+        var given: Set<String> = []
+        for file in files {
+            let code = try Self.code(file)
+            for word in never { #expect(!code.contains(word), "\(file): \(word)") }
+            for part in code.replacingOccurrences(of: "DeviceInfo.model", with: "").components(separatedBy: "model.").dropFirst() {
+                given.insert(String(part.prefix { $0.isLetter || $0 == "." }))
+            }
+        }
+        #expect(given == ["worldMap", "analysis.isRunning"], "\(given)")
+        // And nothing else of the app has them in hand: the page shows them, the night goes on with them.
+        let known = try AppSource.swiftFiles(under: "App/Albumist").filter { !files.contains($0) }.flatMap { file in
+            try Self.code(file).components(separatedBy: "\n").filter { $0.contains("OwnerStrangers") }
+                .map { "\(file.components(separatedBy: "/").last ?? file): \($0.trimmingCharacters(in: .whitespaces))" }
+        }
+        #expect(Set(known) == ["AlbumistApp.swift: OwnerStrangersStore.removeWhatIsOver()",
+                               "OwnerCheckStore.swift: await OwnerStrangersStore.shared.night(model)",
+                               "OwnerCheckView.swift: var strangers = OwnerStrangersStore.shared",
+                               "OwnerCheckView.swift: OwnerStrangersSection(store: strangers)"], "\(known)")
     }
 
     /// Neither a UI run nor the unit tests' host shows it.

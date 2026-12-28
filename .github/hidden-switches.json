@@ -49,6 +49,21 @@
           "final class OwnerCheckStore"
         ]
       }
+    },
+    {
+      "name": "Fremde Mediathek prüfen",
+      "decision": "E30-185",
+      "date": "2026-12-28",
+      "what": "Settings, page „Großer Selbsttest“, section „Fremde Mediathek“: Fuchs opens a list the project gives him, the app loads the freely licensed photos of strangers it names piece by piece into memory, asks this iPhone about each one as the analysis does, works the libraries out in a database in memory and hands on one encrypted result. It asks the internet only for those photos and sends nothing with it; nothing of it goes near his library, his database or the app's pages, no picture is shown or kept, what it has of them until the result is worked out, the words read on pictures among it, lies sealed with a key of the iPhone's keychain, and everything is removed once the result has arrived, by „Wegräumen“ or when the list's time is over (looked at with each start of the app). App/Albumist/OwnerCheck/Strangers and Core/OwnerStrangers*.swift, compiled only with the condition ALBUMIST_OWNER.",
+      "remove": "With „Großer Selbsttest“, at the latest before the first build for testers, or once the results are in: delete App/Albumist/OwnerCheck/Strangers and App/Albumist/OwnerCheck/Core/OwnerStrangers*.swift with their lines in OwnerCheckView.swift, OwnerCheckStore.swift and AlbumistApp.swift, and their tests; if a check may be left unfinished on his iPhone, the build without the part once deletes the folder „Albumist Strangers“ (OwnerStrangersStore.usualFolder) and the keychain item of the service app.albumist.owner.strangers.",
+      "marks": {
+        "App/Albumist/OwnerCheck/OwnerCheckView.swift": [
+          "OwnerStrangersSection(store: strangers)"
+        ],
+        "App/Albumist/OwnerCheck/Strangers/OwnerStrangersStore.swift": [
+          "final class OwnerStrangersStore"
+        ]
+      }
     }
   ]
 }

@@ -19,6 +19,20 @@ struct SearchDateRangeTests {
     static func from(_ date: String) -> Set<AssetID> { lab.between(date, "2100-01-01") }
     static func before(_ date: String) -> Set<AssetID> { lab.between("1900-01-01", date) }
 
+    /// A camera without a clock may have written any date (found by the check of A243): the index is made, and the other photos are found as before.
+    @Test func aPhotoFromAnImpossibleYearEndsNoSearch() {
+        let far = [32_768, 99_999, 5_000_000, -40_000].enumerated().map { number, year in
+            var facts = Self.lab.facts[number]
+            facts.asset.id = AssetID("far-\(year)")
+            facts.asset.creationDate = Date(timeIntervalSince1970: Double(year - 1_970) * 31_556_952)
+            return facts
+        }
+        let index = SearchIndex(facts: Self.lab.facts + far, calendar: SearchLab.calendar), others = Set(far.map(\.id))
+        #expect(Set(index.search("2024", now: SearchLab.now).ids) == Self.hits("2024") && !Self.hits("2024").isEmpty)
+        #expect(Set(index.search("seit 2024", now: SearchLab.now).ids).subtracting(others) == Self.hits("seit 2024"))
+        #expect(Set(index.search("vor 2024", now: SearchLab.now).ids).subtracting(others) == Self.hits("vor 2024"))
+    }
+
     @Test func aWordBeforeAYearMakesItAPeriod() {
         let lab = Self.lab
         // The library must have photos on both sides of the years asked about.

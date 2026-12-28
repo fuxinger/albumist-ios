@@ -86,7 +86,10 @@ struct CountAndAnalysisLineTests {
         #expect(AnalysisDoneLine.make(photos: 14_776, analyzed: 14_775, givenUp: 1, later: 0, wentThrough: false)
             == .partly(analyzed: 14_775, photos: 14_776))
         #expect(AnalysisDoneLine.make(photos: 300, analyzed: 297, givenUp: 2, later: 0, wentThrough: true) == .partly(analyzed: 297, photos: 300))
-        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 0, givenUp: 300, later: 0, wentThrough: true) == .unreadable(photos: 300))
+        // Done only with a few of them: on a new iPhone most photos are still in iCloud (Z659).
+        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 297, givenUp: 3, later: 0, wentThrough: true) == .unreadable(photos: 3))
+        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 296, givenUp: 4, later: 0, wentThrough: true) == .partly(analyzed: 296, photos: 300))
+        #expect(AnalysisDoneLine.make(photos: 300, analyzed: 0, givenUp: 300, later: 0, wentThrough: true) == .partly(analyzed: 0, photos: 300))
         #expect(AnalysisDoneLine.unreadable(photos: 1).isDone && !AnalysisDoneLine.unreadable(photos: 1).restFollows)
         // "Ended on an error" before the first analysis went through, no suggestion yet: the count card waits.
         let ended = SortedCountCard.Input(progress: .init(), settings: OverviewNumbersTests.germanSettings(), hasSuggestions: false,

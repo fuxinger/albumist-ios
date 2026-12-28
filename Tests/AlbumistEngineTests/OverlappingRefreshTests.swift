@@ -50,7 +50,7 @@ struct OverlappingRefreshTests {
     @Test func refreshDerivedAssignsOnlyAfterItsGuard() throws {
         let model = try AppSource.read("App/Albumist/Model/AppModel.swift")
         let body = AppSource.code(try #require(AppSource.body(of: "func refreshDerived(", in: model)))
-        let guardLine = "guard derivedCalls.mayShow(call), scope == analysisScope else { return }"
+        let guardLine = "guard derivedCalls.mayShow(call), scope == analysisScope, held?.isPaused != true else { return }"
         let parts = body.components(separatedBy: guardLine)
         #expect(parts.count == 2, "refreshDerived has no single guard that lets a call show only over an older result")
         guard parts.count == 2 else { return }

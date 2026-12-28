@@ -108,11 +108,19 @@ extension PhotoLight {
         let shortest = min(bright.width, bright.height, ordinary.width, ordinary.height)
         let shapes = bright.width * ordinary.height / (bright.height * ordinary.width)
         guard abs(shapes - 1) <= max(0.02, 2 / shortest) else { return false }
-        func stretched(_ picture: PixelSize) -> Double {
-            let across = target.width / picture.width, down = target.height / picture.height
-            return fills ? max(across, down) : min(across, down)
-        }
-        return stretched(bright) <= max(1, stretched(ordinary)) * 1.15
+        return stretched(bright, to: target, fills: fills) <= max(1, stretched(ordinary, to: target, fills: fills)) * 1.15
+    }
+
+    /// More than twice as large as it is drawn, both ways: Photos may hand out the original where it has no smaller one, and two dozen tiles of
+    /// a grid would each hold 12 million pixels (finding Z662). Such a photo stays ordinary there.
+    public static func isTooLarge(_ bright: PixelSize, at target: PixelSize, fills: Bool) -> Bool {
+        !bright.isEmpty && !target.isEmpty && stretched(bright, to: target, fills: fills) < 0.45
+    }
+
+    /// How much larger than it is `picture` is drawn.
+    private static func stretched(_ picture: PixelSize, to target: PixelSize, fills: Bool) -> Double {
+        let across = target.width / picture.width, down = target.height / picture.height
+        return fills ? max(across, down) : min(across, down)
     }
 }
 

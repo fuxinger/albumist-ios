@@ -120,7 +120,7 @@ struct SuggestionCoversTests {
             // The self-test of Fuchs' own builds asks for each of the three what it shows.
             if !path.contains("/OwnerCheck/") { asked += shown }
         }
-        #expect(asked == 3, "the trip's row, the map and the start page's tile")
+        #expect(asked == 5, "the trip's row, the map, the start page's tile, the passport's trips and the globe (Z653)")
     }
 
     /// The library's favourites once, for every suggestion.

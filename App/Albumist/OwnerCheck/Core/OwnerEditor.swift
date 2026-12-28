@@ -256,7 +256,7 @@ struct OwnerEditor {
             return Did(what: "\(new.count) photos of trip \(index) ignored")
         }
         guard trips.count > 2 else { return nil }
-        try await app.store.addOverride(UserOverride(scope: .source(trips[index].id), decision: .rejectProposal))
+        try await app.store.addOverride(.notNow(trips[index]))
         aside.append(trips[index].id)
         try await analyse()
         return Did(what: "not now: trip \(index)")
@@ -275,11 +275,8 @@ struct OwnerEditor {
     /// Everything done here undone, the way the app offers it.
     mutating func takeAllBack() async throws {
         _ = try await app.store.unignoreAssets(ignored)
-        let lifted = try await app.store.overrides().filter { override in
-            guard override.decision == .rejectProposal, case .source(let source) = override.scope else { return false }
-            return aside.contains(source)
-        }
-        try await app.store.changeOverrides(removing: lifted.map(\.id))
+        // With what followed from it for other parts of the trip (Z703).
+        try await app.store.takeBackNotNow(Set(aside))
         try await app.pipeline.setTripCorrections(ownCorrections)
         try await analyse()
         try await putBack(out.subtracting(ownOut), into: trips())

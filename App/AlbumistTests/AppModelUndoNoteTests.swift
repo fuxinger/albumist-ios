@@ -73,6 +73,7 @@ struct AppModelUndoNoteTests {
         model.notNow(rom, says: false)
         #expect(model.decisions[rom.id] == .reject)
         try await eventually("the stored rejection") { try await rejections(store).contains(rom.id) }
+        #expect(try await store.overrides().first?.photos == rom.assetIDs.sorted(), "said of the photos of the suggestion (Z648)")
         let note = try #require(model.changeNote)
         await model.undoChangeNote(note)
         #expect(model.decisions[rom.id] == before, "the suggestion did not come back as it was")

@@ -77,15 +77,18 @@ struct UndoNotesSourceTests {
     /// said, not swallowed: the note says only what was stored (second review of A159 D1, M3).
     @Test func storeErrorsAreSaid() throws {
         let model = try Self.code(Self.model)
-        for function in ["func removeFromProposal(", "func liftRejection("] {
+        for (function, write) in [("func removeFromProposal(", "store.changeOverrides("), ("func liftRejection(", "try await store.takeBackNotNow(")] {
             let body = try #require(AppSource.body(of: function, in: model), "\(function)")
-            #expect(body.contains("store.changeOverrides("), "\(function) writes in more than one step")
+            #expect(body.components(separatedBy: write).count == 2 && !body.contains("store.removeOverride("), "\(function) writes in more than one step")
             // Reading the stored choices again after the write swallows none: what was written is stored, and shown as before.
             let writes = body.replacingOccurrences(of: "try? await store.overrides()", with: "")
             #expect(!writes.contains("try? await store"), "\(function) swallows a store error")
         }
-        // Putting back asks the trips the photos were in since, in the same step of the store (Z594).
+        // Taking back also what followed from it reads and writes in one step of the store (Z703).
         let pipeline = try Self.code("Sources/AlbumistEngine/AnalysisPipeline+TakenOut.swift")
+        let takeBack = try #require(AppSource.body(of: "func takeBackNotNow(", in: pipeline))
+        #expect(takeBack.components(separatedBy: "try changeOverrides(").count == 2 && !takeBack.contains("await") && !takeBack.contains("try?"))
+        // Putting back asks the trips the photos were in since, in the same step of the store (Z594).
         let putBack = try #require(AppSource.body(of: "fileprivate func putBack(", in: pipeline))
         #expect(putBack.components(separatedBy: "try changeOverrides(").count == 2 && !putBack.contains("await") && !putBack.contains("try?"))
         #expect(try #require(AppSource.body(of: "func putBack(", in: model)).contains("try await pipeline.putBack("))

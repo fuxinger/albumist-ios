@@ -276,10 +276,13 @@ public struct TripGeometry: Hashable, Sendable, Codable, Identifiable {
     /// Photos of the trip left out as taken in flight (`AirborneFilter`). Those maybe taken in
     /// flight (`FlightJudgement`) are left out as well, without being counted here.
     public var airborneCount: Int
+    /// About how far apart its photos on the map lie: from the one farthest from the destination to the one farthest from
+    /// that. Also photos at no place count, such as two in each town of a round trip (Z699). 0 without a photo on the map.
+    public var photoSpanMeters: Double
 
     public init(id: AlbumistID, start: Date, end: Date, timeZoneIdentifier: String?, firstDay: LocalDay, lastDay: LocalDay, photoCount: Int,
                 dayCounts: [TripDay] = [], dayPlaces: [DayPlace], places: [TripPlace], route: [RoutePoint], legs: [RouteLeg], destinationIndex: Int?,
-                destination: GeoCoordinate, countryPhotos: [String: Int], mainCountryKey: String?, airborneCount: Int) {
+                destination: GeoCoordinate, countryPhotos: [String: Int], mainCountryKey: String?, airborneCount: Int, photoSpanMeters: Double = 0) {
         self.id = id
         self.start = start
         self.end = end
@@ -297,6 +300,7 @@ public struct TripGeometry: Hashable, Sendable, Codable, Identifiable {
         self.countryPhotos = countryPhotos
         self.mainCountryKey = mainCountryKey
         self.airborneCount = airborneCount
+        self.photoSpanMeters = photoSpanMeters
     }
 
     /// Calendar days from the first to the last local day, both included.

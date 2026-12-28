@@ -24,11 +24,13 @@ struct OwnerCountriesTests {
         }
     }
 
-    /// The app counts Portugal, knows a change of planes in Iceland, and is at home in Germany.
+    /// The app counts Portugal, knows a change of planes in Iceland, asks about Belgium, and is at home in Germany.
     static let count: TravelCount = {
         var count = TravelCount()
         count.countries = [.init(code: "PT", firstVisit: .init(date: Fixture.date("2025-05-01 12:00"), year: 2025), tripIDs: [AlbumistID("a")], photoCount: 8)]
         (count.transferCountries, count.homeCountry) = (["IS"], "DE")
+        count.openCountries = [.init(code: "BE", reason: .few, first: .init(date: Fixture.date("2025-05-01 12:00"), year: 2025),
+                                     firstDay: LocalDay(year: 2025, month: 5, day: 1), tripIDs: [])]
         return count
     }()
 
@@ -44,13 +46,13 @@ struct OwnerCountriesTests {
         let inTheAir = Self.photos("PL", 3, trip: "a")
         let facts = Self.photos("PT", 8, trip: "a") + Self.photos("DE", 40, atHome: true) + Self.photos("DE", 9) + Self.photos("AT", 1, atHome: true)
             + Self.photos("AT", 4) + Self.photos("IS", 3, trip: "a", at: .init(latitude: 63.985, longitude: -22.6056)) + Self.photos("NO", 4)
-            + Self.photos("SE", 5)
+            + Self.photos("SE", 5) + Self.photos("BE", 2)
             + Self.photos("DK", 2, trip: "a") + Self.photos("DK", 2, trip: "c") + Self.photos("FI", 8, trip: "b") + Self.photos("GR", 3, trip: "c")
             + Self.photos("XX", 6, area: "area") + inTheAir + Self.photos("ZA", 9, screenshots: true)
         let found = Self.look(facts, flights: .init(airborne: Set(inTheAir.prefix(2).map(\.id)), maybeInFlight: Set(inTheAir.suffix(1).map(\.id))))
         let why = Dictionary(uniqueKeysWithValues: found.countries.map { ($0.code, Why(rawValue: $0.why)) })
         #expect(why == ["PT": .counted, "DE": .home, "AT": .home, "IS": .planes, "NO": .few, "SE": .noTrip, "DK": .fewOnATrip, "FI": .notSuggested,
-                        "GR": .unexplained, "disputed-area": .disputed, "PL": .flight])
+                        "GR": .unexplained, "disputed-area": .disputed, "PL": .flight, "BE": .asked])
         let iceland = found.countries.first { $0.code == "IS" }, poland = found.countries.first { $0.code == "PL" }
         #expect(iceland?.atAirport == 3 && iceland?.onGround == 3 && poland?.inFlight == 3 && poland?.onGround == 0)
 
@@ -75,7 +77,7 @@ struct OwnerCountriesTests {
         #expect(Self.why(Self.photos("FO", 2, trip: "a", at: beside)) == ["FO": .fewOnATrip], "no airport")
     }
 
-    /// Every country with a photo on the ground is counted, a change of planes, home, or named as missing.
+    /// Every country with a photo on the ground is counted, a change of planes, asked about, home, or named as missing.
     @Test func noCountryIsMissingWithoutAWord() {
         #expect(Why.allCases.filter(\.isMissing).count == 6)
         #expect(Self.why(Self.photos("NO", 1)) == ["NO": .few], "one photo is enough to be named")
@@ -145,8 +147,9 @@ struct OwnerCountriesTests {
                 == OwnerCountries.steps.map(\.words))
     }
 
-    /// Through the whole pass: four photos of a country without a trip, and the report says so, with its code and nothing else.
-    @Test func aWholePassNamesIt() async throws {
+    /// Through the whole pass: about four photos of a country without a trip the passport asks (E30-173), so nothing is missing, and the
+    /// report says why the country does not count, with its code and nothing else.
+    @Test func aWholePassFindsItAskedAbout() async throws {
         var assets = OwnerCheckWorld.library()
         for index in 0..<4 {
             assets.append(AssetSnapshot(id: AssetID("asset-oslo-\(index)"), creationDate: Fixture.date("2025-10-01 12:00") + Double(index) * 600,
@@ -157,10 +160,12 @@ struct OwnerCountriesTests {
         surroundings.map = try WorldMapResource.load()
         let report = try await world.work.run(surroundings, made: OwnerCheckWorld.made)
         let check = try #require(report.checks.first { $0.code == OwnerCountries.missing })
-        #expect(check.count == 1 && check.how == ["NO: too few photos for a trip, 4 photos on 0 trips, 0 at an airport, 0 in flight"], "\(check)")
-        #expect(report.diagnosis.suffix(3).first?.hasPrefix("countries not counted: ") == true)
+        #expect(check.count == 0 && check.how == nil, "\(check)")
+        let left = report.diagnosis.suffix(3).first ?? ""
+        #expect(left.hasPrefix("countries not counted: "), "\(left)")
+        #expect(left.contains("NO: the passport asks, 4 photos on 0 trips, 0 at an airport, 0 in flight"), "\(left)")
         #expect(report.countries.contains { $0.code == "IT" && $0.why == Why.counted.rawValue })
-        #expect(report.checks.filter { $0.isFault && ($0.count ?? 0) > 0 }.map(\.code) == [OwnerCountries.missing])
+        #expect(report.checks.filter { $0.isFault && ($0.count ?? 0) > 0 }.isEmpty)
         #expect(try OwnerReport.decoded(report.encoded()).countries == report.countries)
     }
 }

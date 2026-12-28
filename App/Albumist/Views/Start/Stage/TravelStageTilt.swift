@@ -83,7 +83,8 @@ extension TravelStagePhoto {
 }
 
 /// When the title photo answers: on the page in front, at its top, once the moving seconds are over; not while the page is scrolled or on the
-/// way into the film, and not in the low power mode, on a hot iPhone, with Reduce Motion or at the largest text sizes.
+/// way into the film, and not in the low power mode, on a hot iPhone, with Reduce Motion or at the largest text sizes. Nor under a sheet, a
+/// film or the photo viewer: the page stays "in front" below them, and the sensors ran on unseen (finding Z603).
 struct TravelStageTilts: ViewModifier {
     let stage: TravelStageState
     let flight: TravelStageFlight
@@ -98,7 +99,8 @@ struct TravelStageTilts: ViewModifier {
 
     func body(content: Content) -> some View {
         let now = PhotoLightNow.shared, rests = stage.run == nil && !flight.isPressed && !flight.isBusy
-        let isOn = mayMove && stage.isAtTop && stage.run == nil && !now.lowPower && !now.hot && PhotoTiltReader.isAllowed
+        let isOn = mayMove && stage.isAtTop && stage.run == nil && CoverStack.shared.open.isEmpty && !now.lowPower && !now.hot
+            && PhotoTiltReader.isAllowed
         let wanted = Wanted(photo: isOn ? stage.title : nil, width: stage.width)
         content
             .task(id: wanted) { await stage.tilt.follow(wanted.photo, width: wanted.width) }

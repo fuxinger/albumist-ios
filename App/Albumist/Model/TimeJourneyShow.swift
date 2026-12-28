@@ -82,8 +82,9 @@ final class TimeJourneyShow: Identifiable {
     @ObservationIgnored private var counting = 0.0
     @ObservationIgnored private(set) var pace = JourneyPace()
 
+    @ObservationIgnored private let screen = ScreenHold()
     @ObservationIgnored private var keepsAwake = false {
-        didSet { if keepsAwake != oldValue { UIApplication.shared.isIdleTimerDisabled = keepsAwake } }
+        didSet { screen.isOn = keepsAwake }
     }
 
     /// The number comes in for so long at least, however quickly the library is read.

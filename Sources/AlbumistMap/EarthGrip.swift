@@ -67,15 +67,52 @@ public struct EarthGrip: Hashable, Sendable {
             return free
         }
         // The whole earth is a ball that grows round its middle; near, the place stays between the fingers.
-        let near = EarthView.smooth(frame.whole, frame.start, free.radius)
-        let own = frame.view(of: free.middle, radius: free.radius, heading: free.heading).point(of: place).point
-        let target = EarthView.Point(x: (own.x + way.x) * (1 - near) + finger.x * near, y: (own.y + way.y) * (1 - near) + finger.y * near)
-        free.middle = last.middle
-        return frame.aim(free, holding: place, at: target)
+        let isNear = start.radius >= frame.start, isOver = isNear && abs(EarthView.wrapped(place.longitude - start.middle.longitude)) > 90
+        // From here on the place is held. Taken hold of just below `start` it comes there a little later, not at once.
+        let holds = isNear ? frame.start : max(frame.start, start.radius * 1.25)
+        guard free.radius < holds else {
+            free.middle = last.middle
+            if free.radius <= frame.near || last.radius < holds {
+                let end = frame.stand(of: place, at: finger, on: free, overThePole: isOver)
+                free.middle = GeoCoordinate(latitude: end.latitude, longitude: EarthView.wrapped(place.longitude - end.west))
+            }
+            return free.radius <= frame.near ? free : frame.aim(free, holding: place, at: finger)
+        }
+        // Between the two it goes evenly from its own middle to there. Held there all the way, a place at the edge of the whole earth took it
+        // over the North Pole, or it jumped round to the place within one picture (finding Z656). Latitude and longitude for themselves,
+        // so it never spins close to a pole.
+        let near = EarthView.smooth(isNear ? frame.whole : max(frame.whole, start.radius), holds, free.radius)
+        let own = EarthView(middle: free.middle, radius: free.radius, heading: free.heading).turned(byX: way.x, y: way.y).middle
+        var there = free
+        there.radius = max(free.radius, frame.start)
+        let end = frame.stand(of: place, at: finger, on: there, overThePole: isOver)
+        // Both counted from where it stood at the start: a place seen over the pole is nearly half a round away and must not change sides.
+        let round = EarthView.wrapped(place.longitude - start.middle.longitude), pulled = EarthView.wrapped(own.longitude - start.middle.longitude)
+        let east = round - pulled - end.west
+        free.middle = GeoCoordinate(latitude: own.latitude + (end.latitude - own.latitude) * near, longitude: EarthView.wrapped(own.longitude + east * near))
+        return free
     }
 }
 
 extension EarthFrame {
+    /// Where the globe looks when `place` stands at `finger`: its latitude, never over a pole, and how far `west` of the place it is.
+    /// `overThePole`: the place is seen on the other side of the pole. One answer for each, and it moves on evenly with the finger; where a
+    /// place close to a pole cannot stand so far to the side, as near to it as it goes.
+    func stand(of place: GeoCoordinate, at finger: EarthView.Point, on aim: Aim, overThePole: Bool) -> (latitude: Double, west: Double) {
+        let view = view(of: aim.middle, radius: aim.radius, heading: aim.heading), centre = view.centre
+        // Beside the earth its edge counts.
+        let out = max(1, finger.distance(to: centre) / (view.radius * 0.9995))
+        let point = EarthView.Point(x: centre.x + (finger.x - centre.x) / out, y: centre.y + (finger.y - centre.y) / out)
+        guard let under = view.place(at: point) else { return (aim.middle.latitude, EarthView.wrapped(place.longitude - aim.middle.longitude)) }
+        // The point under the finger as the globe's middle sees it: how far east, north and in front.
+        let seen = GlobeVector(under), axes = EarthView(middle: aim.middle, radius: 1).axes
+        let east = seen.dot(axes.right), north = seen.dot(axes.up), front = seen.dot(axes.back)
+        let up = place.latitude * .pi / 180, high = asin(min(1, max(-1, sin(up) / max(hypot(north, front), 1e-9))))
+        let west = asin(min(1, max(-1, east / max(cos(up), 1e-9)))), half = up < 0 ? -Double.pi : Double.pi
+        let latitude = (overThePole ? half - high : high) - atan2(north, front)
+        return (min(80, max(-80, latitude * 180 / .pi)), (overThePole ? half - west : west) * 180 / .pi)
+    }
+
     /// `aim` moved until `place` stands at `point`, or as near to it as the earth lets it: never over a pole, never round the edge.
     func aim(_ aim: Aim, holding place: GeoCoordinate, at point: EarthView.Point) -> Aim {
         func away(_ middle: GeoCoordinate) -> EarthView.Point? {

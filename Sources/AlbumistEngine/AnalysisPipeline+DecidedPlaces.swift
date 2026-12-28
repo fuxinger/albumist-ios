@@ -67,14 +67,15 @@ extension AnalysisPipeline {
     /// The suggestions held as the user chose them, with those that `new` would change: since a change in "Dein Zuhause", and since
     /// the towns came (a suggestion of an area switched off meanwhile goes all the same).
     /// - Parameter onlyTowns: nothing else came. In a run a chosen place is held when it is gone and one of its photos was given
-    ///   its town since `previous`: with new photos it grows as it always did.
-    func toBeHeld(_ goingOn: DecisionsGoingOn, since pending: PendingHomeChange?, onlyTowns: Bool, since previous: ProposalSnapshot?,
-                  new: Suggestions) async throws -> [AlbumProposal] {
+    ///   its town since the last ones: with new photos it grows as it always did.
+    /// - Parameter mayLeave: photos no suggestion can have any more (`HeldSuggestions.adding`).
+    func toBeHeld(_ goingOn: DecisionsGoingOn, since last: (home: PendingHomeChange?, shown: ProposalSnapshot?), onlyTowns: Bool, new: Suggestions,
+                  mayLeave: (AssetID) -> Bool) async throws -> [AlbumProposal] {
         var held = try await heldSuggestions().filter { !goingOn.isRenamed($0.id) }
-        if let pending {
+        if let pending = last.home {
             held = HeldSuggestions.adding(goingOn.chosenAsTheyWere(pending.before.proposals), to: held, decisions: goingOn.decisions, new: new)
         }
-        guard let previous else { return held }
+        guard let previous = last.shown else { return held }
         var shown = goingOn.chosenAsTheyWere(previous.proposals).filter { settings.enabledAreas.contains($0.kind.area) }
         if !onlyTowns {
             // One kept back for its only town is gone too.
@@ -84,7 +85,7 @@ extension AnalysisPipeline {
             let places = try await store.places(includingOutOfView: true)
             shown.removeAll { !$0.assetIDs.contains { places[$0].map { $0.resolvedAt > previous.generatedAt } ?? false } }
         }
-        return HeldSuggestions.adding(shown, to: held, decisions: goingOn.decisions, new: new, onlyTowns: true)
+        return HeldSuggestions.adding(shown, to: held, decisions: goingOn.decisions, new: new, onlyTowns: true, mayLeave: mayLeave)
     }
 
     /// What the user said since the last suggestions of one that is another in them, while the app still showed the old ones: before
@@ -95,16 +96,18 @@ extension AnalysisPipeline {
     }
 
     /// The new suggestions, with what was said of their old names until this moment, in one step.
-    /// - Parameter known: the overrides they were made with.
+    /// - Parameters:
+    ///   - known: the overrides they were made with.
+    ///   - parts: those that came with them, of trips the user does not want (`otherPartsDeclined`).
     func save(_ values: [String: any Encodable & Sendable], removing: Set<String>, goingOn: DecisionsGoingOn, known: Set<AlbumistID>,
-              madeAt: Date) async throws {
+              madeAt: Date, parts: [UserOverride] = []) async throws {
         let new = RenamedPlaces(goingOn.renamed + goingOn.undecided, madeAt: madeAt, setAside: goingOn.setAside, known: known)
         // These were made with all that was known when they were begun (`followRenamedPlaces`).
         var sets = renamedPlaces
         for i in sets.indices { sets[i].isReplaced() }
         // One without a name of its own too, while an earlier one waits: the app shows this set, not that.
         if !sets.isEmpty || !new.places.isEmpty { sets.append(new) }
-        sets = try await store.save(values, removing: removing, goingOn: sets).sets
+        sets = try await store.save(values, removing: removing, goingOn: sets, parts: parts).sets
         guard let last = sets.popLast() else { return }
         take(sets)
         renamedPlaces.append(last)
@@ -136,8 +139,9 @@ extension AnalysisPipeline {
 extension AlbumistStore {
     /// Stores `values`, and with them what the user said of the old names of `sets` as said of the new ones: in one step with
     /// reading it, so nothing the user taps meanwhile is missed or written over, and nothing is stored by half when the app is ended.
-    func save(_ values: [String: any Encodable & Sendable], removing: Set<String> = [],
-              goingOn sets: [RenamedPlaces]) throws -> (sets: [RenamedPlaces], change: RenamedPlaces.Change) {
+    /// - Parameter parts: stored too, each only while the word it comes from is.
+    func save(_ values: [String: any Encodable & Sendable], removing: Set<String> = [], goingOn sets: [RenamedPlaces],
+              parts: [UserOverride] = []) throws -> (sets: [RenamedPlaces], change: RenamedPlaces.Change) {
         var (values, sets, change) = (values, sets, RenamedPlaces.Change())
         if !sets.isEmpty {
             var overrides = try overrides()
@@ -149,6 +153,10 @@ extension AlbumistStore {
             for set in sets { set.goOn(decisions: &nextDecisions, titles: &nextTitles) }
             if nextDecisions != decisions { values[AnalysisPipeline.Key.decisions] = nextDecisions }
             if nextTitles != titles { values[AnalysisPipeline.Key.titles] = nextTitles }
+        }
+        if !parts.isEmpty {
+            let there = Set(try overrides().map(\.id))
+            change.adding += parts.filter { there.contains($0.partOf ?? $0.id) }
         }
         if !values.isEmpty || !removing.isEmpty || !change.adding.isEmpty || !change.removing.isEmpty {
             try setValues(values, removing: removing, adding: change.adding, lifting: change.removing)

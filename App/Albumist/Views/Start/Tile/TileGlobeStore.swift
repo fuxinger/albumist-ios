@@ -54,6 +54,16 @@ final class TileGlobeStore {
     private(set) var next: Shown?
     private(set) var turning: Turn?
 
+    /// Counts up when the globe is to be drawn once more (`StartGlobe.wanted`): it could not be while the app was away.
+    private(set) var tries = 0
+    @ObservationIgnored private var isMissed = false
+
+    func cameBack() {
+        guard isMissed else { return }
+        isMissed = false
+        tries += 1
+    }
+
     /// The picture kept from before, when it was made for the same trips and countries: shown while the places are not known yet.
     func showKept(for mark: String, isDark: Bool) async {
         guard !isThere(mark, isDark: isDark) else { return }
@@ -68,7 +78,7 @@ final class TileGlobeStore {
     /// Shows this globe, drawn now when no picture of it is kept. `turns`: from the one before, when its trip is new.
     func show(_ globe: TileGlobe, of trip: AlbumistID?, for mark: String, _ order: EarthStill.Order, turns: Bool) async {
         if let last = next ?? shown, last.mark == mark, last.trip == trip, last.globe == globe, last.order == order { return }
-        let file = await Self.read(isDark: order.isDark)
+        let begun = BackOnScreen.shared.times, file = await Self.read(isDark: order.isDark)
         guard !Task.isCancelled else { return }
         var new = Kept(mark: mark, trip: trip, globe: globe, order: order, picture: Data()), isNew = false
         if let kept = [file?.next, file?.shown].compactMap({ $0 }).first(where: { $0.order == order }) {
@@ -78,7 +88,10 @@ final class TileGlobeStore {
             case .success(let picture): (new.picture, isNew) = (picture, true)
             case .failure(let error):
                 // The sea alone stays. A drawing that was only broken off is no problem.
-                if !Task.isCancelled { EarthDiagnostics.store(tileProblem: error.message) }
+                guard !Task.isCancelled else { return }
+                if BackOnScreen.shared.stayed(since: begun) { return EarthDiagnostics.store(tileProblem: error.message) }
+                isMissed = true
+                if BackOnScreen.shared.isOnScreen { cameBack() }
                 return
             }
         }

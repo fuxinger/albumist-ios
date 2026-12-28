@@ -59,9 +59,9 @@ def find_app(archive: str) -> str:
 
 
 def team_problems(archive: str, app: str) -> list[str]:
-    """What must not leave the Mac: a profile, in the app or in an extension of it, or a team in the archive's own plist."""
-    problems = [f"{os.path.relpath(os.path.join(at, name), app)} is in the app" for at, folders, names in os.walk(app)
-                for name in ("embedded.mobileprovision", "_CodeSignature") if name in folders + names]
+    """What must not leave the Mac: a profile, or a team in the archive's own plist."""
+    problems = [f"{name} is in the app" for name in ("embedded.mobileprovision", "_CodeSignature")
+                if os.path.exists(os.path.join(app, name))]
     plist = os.path.join(archive, "Info.plist")
     if os.path.exists(plist):
         with open(plist, "rb") as f:

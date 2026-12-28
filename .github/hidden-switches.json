@@ -49,21 +49,6 @@
           "final class OwnerCheckStore"
         ]
       }
-    },
-    {
-      "name": "Fenster-Widget (Test)",
-      "decision": "E30-181",
-      "date": "2026-12-28",
-      "what": "Two widgets for the Home Screen, „Fenster (Test)“ and „Vier Balken (Test)“, a program of its own inside the app (App/Albumist/OwnerWidget, target AlbumistWidget): they show on Fuchs' iPhone whether iOS moves the shade of the window widget (E30-178) or lets it jump, as the simulator does. A free sample photo, nothing of the library; their numbers stay in the widgets' own folder.",
-      "remove": "Once the movement is answered, at the latest before the first build for testers: delete App/Albumist/OwnerWidget, the target AlbumistWidget and its line among the app's dependencies and excludes in App/project.yml, AlbumistOwnerWidget in Package.swift, its tests and its rows in docs/TEST_PLAN.md and docs/TEST_COVERAGE_MAP.txt. An empty extension left in the app would reach testers all the same.",
-      "marks": {
-        "App/Albumist/OwnerWidget/MovementTestWidgets.swift": [
-          "struct MovementTestWidgets: WidgetBundle"
-        ],
-        "App/Albumist/OwnerWidget/WindowTestView.swift": [
-          "struct WindowTestView: View"
-        ]
-      }
     }
   ]
 }

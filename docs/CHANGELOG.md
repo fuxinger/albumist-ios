@@ -2,9 +2,6 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
-- 28.12. Nur in Fuchs' eigenen Builds, ein Versuch vor dem richtigen Widget (A213, E30-181): zwei Widgets für den Home-Bildschirm. Ein Tipp auf
-  das Fenster öffnet das Rollo, der nächste schließt es; „Vier Balken“ zeigt vier Arten der Bewegung mit Messwerten. Beide zeigen kein Foto des
-  Nutzers, nur ein freies Beispielfoto. Ein Build für Tester oder den App Store enthält sie nicht.
 - 28.12. Englisch, Angaben zu Apple und Store-Texte (A191, S-24): 74 englische Texte sagen jetzt, was die deutschen sagen (Fotozugriff ist
   kein „Teilen“, „gemeinsame Fotos“ sind keine geteilten, beim Löschen eines Albums geht es nicht um Fotos). Der Schalter für Apples
   Kartendienst heißt englisch „Look up places online“. Ein iPhone, das weder Deutsch noch Englisch spricht, zeigt Albumist auf Englisch statt

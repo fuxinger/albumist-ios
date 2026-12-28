@@ -91,6 +91,9 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
 
 1. Zuerst `docs/CODEMAP.md` lesen, dann gezielt die betroffenen Dateien.
 2. Ursache mit Beleg (Log, Diagnosebericht, nachgestellter Test), nie raten. Prüfen, wo derselbe Fehler noch steckt.
+   Wichtiges erst vergleichen, dann beurteilen (Fuchs 28.12.2026, E30-183): Bei roten Läufen, App-Fehlern, Zahlen und
+   Empfehlungen, nach denen Fuchs entscheidet, und Unumkehrbarem zuerst mit früheren Läufen oder Messungen vergleichen;
+   bis dahin heißt es „Vermutung“. Kleinkram bekommt diese Runde nicht.
 3. Jeder Fehler und jeder neue Fall bekommt einen Test auf der schnellsten Ebene, die ihn sicher fängt:
    Linux-Kerntest vor App-Test auf dem Mac, Bedienungstest nur für das, was nur die Oberfläche zeigt.
    Fand Fuchs oder ein Tester den Fehler, wird auch die Testlücke benannt und geschlossen.

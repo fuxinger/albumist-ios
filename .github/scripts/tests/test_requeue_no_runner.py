@@ -1014,7 +1014,7 @@ class MacProofTests(unittest.TestCase):
         name = re.search(r"\nrun-name: >-\n((?:  .*\n)+)", code).group(1)
         group = re.search(r"\n  group: (.*)\n", code).group(1)
         inputs = re.findall(r"inputs\.([a-z_]+)", group)
-        self.assertEqual(len(inputs), 6)
+        self.assertEqual(len(inputs), 7)
         self.assertEqual(re.findall(r"inputs\.([a-z_]+)", name), inputs)
 
 

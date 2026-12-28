@@ -70,7 +70,7 @@ KINDS = ("test red", "verdict only", "no result", "machinery", "cancelled")
 # refused): never the cause of a red attempt. Names as GitHub shows them (after " / " for a job of
 # a called workflow).
 SUMMING = ("UI verdict", "UI stress verdict", "UI known red", "UI summary", "UI groups without a Mac", "UI gate",
-           "Repeats and flaky tests", "Tag the TestFlight build", "Dependabot")
+           "Repeats and flaky tests", "Tag the TestFlight build", "Dependabot", "UI results of the Macs")
 
 
 def parse(text: str | None) -> datetime.datetime | None:
@@ -111,9 +111,16 @@ def state(run: dict, attempt: int, jobs: list[dict]) -> str | None:
     return "cancelled" if any(job.get("conclusion") == "cancelled" for job in jobs) else "success"
 
 
+def apple_red(jobs: list[dict]) -> bool:
+    """Whether Apple has not accepted the build these jobs uploaded (testflight.yml, job apple)."""
+    return any(job.get("name") == upload_mac.APPLE and job.get("conclusion") not in (None, "success", "skipped") for job in jobs)
+
+
 def kind(jobs: list[dict]) -> str:
     """Why a red attempt was red, from the outcome of its own jobs (not the verdicts): the first of
     KINDS that one of them has; "verdict only" when none is red."""
+    if apple_red(jobs):
+        return "test red"  # refused by Apple (Build 123, Z579) or no answer: never the machinery's by itself, someone has to look
     found = {flaky_history.outcome(job) for job in jobs if not summing(job)}
     return next((k for k in KINDS if k in found), "verdict only")
 
@@ -206,7 +213,8 @@ def main_state(api) -> list[dict]:
             if workflow == "testflight.yml" and said == "failure":  # A209: red for the request that was not needed, or for real?
                 tag = f"build-{r.get('run_number')}"
                 if any(ref.get("ref") == f"refs/tags/{tag}" for ref in api.get(f"git/matching-refs/tags/{tag}") or []):
-                    said = "failure (build uploaded)"
+                    jobs = api.get(f"actions/runs/{r['id']}/jobs", per_page=100).get("jobs") or []
+                    said = "failure (Apple has not accepted the build)" if apple_red(jobs) else "failure (build uploaded)"
             rows.append({"workflow": workflow, "run": r["id"], "created": r.get("created_at"), "event": r.get("event"),
                          "status": r.get("status"), "conclusion": said, "sha": (r.get("head_sha") or "")[:8]})
         else:

@@ -368,8 +368,9 @@ class TestFlightTests(unittest.TestCase):
         return dict(named, ready="true")
 
     def simulate(self, outputs, **ended):
-        """Every job's result: `ended` (job -> result) for those that run, else success; the conditions decide."""
-        needs = {"check": {"result": "success", "outputs": outputs}}
+        """Every job's result: `ended` (job -> result) for those that run, else success; the conditions decide. The upload here is
+        the Mac's (A221 c: the input way "mac"); test_upload_mac.py has the Linux way."""
+        needs = {"check": {"result": "success", "outputs": outputs}, "release-linux": {"result": "skipped", "outputs": {}}}
         for job in (*self.TESTS, "ui-gate", "release"):
             spec = tog.FLOW["jobs"][job]
             rule = str(spec.get("if", ""))
@@ -377,7 +378,7 @@ class TestFlightTests(unittest.TestCase):
             if "!cancelled()" not in rule and "always()" not in rule:
                 starts = starts and all(needs[n]["result"] == "success" for n in tog.needs_of(spec))
             needs[job] = {"result": ended.get(job.replace("-", "_"), "success") if starts else "skipped"}
-        return {job: need["result"] for job, need in needs.items()}
+        return {job: need["result"] for job, need in needs.items() if job != "release-linux"}
 
     def mac_job(self, outputs):
         """Whether CI's Mac job runs in this TestFlight run (testflight.yml hands `mac`, ci.yml decides)."""
@@ -444,7 +445,7 @@ class TestFlightTests(unittest.TestCase):
             for light, result in itertools.product(("true", "", "false"), ("success", "failure", "cancelled", "skipped")):
                 with self.subTest(job=job, asks=field, light=light, result=result):
                     needs = {j: {"result": "success"} for j in (*self.TESTS, "ui-gate")}
-                    needs.update({"ui-fast": {"result": "skipped"}, job: {"result": result},
+                    needs.update({"ui-fast": {"result": "skipped"}, job: {"result": result}, "release-linux": {"result": "skipped"},
                                   "check": {"result": "success", "outputs": dict(out, light=light)}})
                     self.assertEqual(tog.holds(rule, {"needs": needs}),
                                      result == "success" or (result == "skipped" and light == "true"))

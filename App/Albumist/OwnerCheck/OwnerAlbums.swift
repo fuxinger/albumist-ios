@@ -6,7 +6,7 @@ import AlbumistStore
 
 /// The trial with real albums on Fuchs' iPhone (`OwnerAlbumTrial`): only after his tap and his yes, never by itself. iOS asks once more before
 /// the test albums go. While it runs it holds the turn of the app's own changes to Photos (`AppModel.changingPhotos`): no album is made or
-/// taken back meanwhile, and no analysis reads the test albums.
+/// taken back meanwhile, and no analysis starts because of the test albums; one check follows them.
 @MainActor @Observable
 final class OwnerAlbums {
     static let shared = OwnerAlbums()
@@ -21,6 +21,7 @@ final class OwnerAlbums {
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let folder: URL
     private static let key = "ownerCheck.albums"
+    private var journal: URL { folder.appendingPathComponent("journal.sqlite") }
 
     /// `folder`: where the journal of the trials lies, beside the app's database, never in it; the tests have their own.
     init(defaults: UserDefaults = .standard, folder: URL? = nil) {
@@ -43,8 +44,7 @@ final class OwnerAlbums {
             return trip
         }
         await alone(.running, model, on: library) { trial in
-            // Cut off before it is known how it went, the test albums count as left.
-            self.keep(.init(made: Date(), build: AppInfo.version, end: .stopped, found: [OwnerAlbumTrial.Rule.ended.rawValue: 1], isLeft: true))
+            self.keepAsCutOff()
             self.keep(await trial.run(trips, build: AppInfo.version))
         }
     }
@@ -59,9 +59,14 @@ final class OwnerAlbums {
 
     /// Whether something is left, asked of Photos again: he may have removed it himself, or the app ended in the middle.
     func look(_ model: AppModel, on library: (any PhotoLibraryWriting)? = nil) async {
-        guard state == .resting, let before = last, let trial = trial(on: library ?? model.library) else { return }
+        let before = last
+        // Without a word of an earlier trial the journal alone tells; none of either: he never tapped, and no file is made.
+        guard state == .resting, before != nil || FileManager.default.fileExists(atPath: journal.path),
+              let trial = trial(on: library ?? model.library) else { return }
         let isLeft = await trial.isLeft()
-        if state == .resting, last == before { keep(isLeft: isLeft) }
+        guard state == .resting, last == before else { return }
+        if before == nil, isLeft { return keepAsCutOff() }
+        keep(isLeft: isLeft)
     }
 
     /// The work, with nothing else at Photos' albums; the screen stays on, and a little time is left to finish a step if he leaves the app.
@@ -81,13 +86,18 @@ final class OwnerAlbums {
     private func trial(on library: any PhotoLibraryWriting) -> OwnerAlbumTrial? {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-            let journal = try AlbumistStore(url: folder.appendingPathComponent("journal.sqlite"))
+            let journal = try AlbumistStore(url: journal)
             isUnreadable = false
             return OwnerAlbumTrial(library: library, journal: journal)
         } catch {
             isUnreadable = true
             return nil
         }
+    }
+
+    /// Before it is known how a trial went, its test albums count as left.
+    private func keepAsCutOff() {
+        keep(.init(made: Date(), build: AppInfo.version, end: .stopped, found: [OwnerAlbumTrial.Rule.ended.rawValue: 1], isLeft: true))
     }
 
     private func keep(isLeft: Bool) {

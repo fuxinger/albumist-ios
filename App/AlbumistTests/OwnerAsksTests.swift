@@ -57,7 +57,7 @@ struct OwnerAsksTests {
         #expect(try await library.currentInventory() == before)
     }
 
-    /// He removes them himself in Photos: the page asks again when it opens.
+    /// He removes them himself in Photos: the page asks again when it opens. What is left it also says when only the journal knows of it.
     @Test func whatHeRemovedIsNotLeft() async throws {
         let place = try Place(), model = ScreenFixture.model(), photos = model.openProposals.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) }
         defer { place.close() }
@@ -65,6 +65,11 @@ struct OwnerAsksTests {
         await library.setDeletionBehavior(.declined, times: 1)
         await albums.run(model, on: library)
         #expect(albums.last?.isLeft == true)
+        place.defaults.removePersistentDomain(forName: place.name)
+        let next = place.albums()
+        #expect(next.last == nil)
+        await next.look(model, on: library)
+        #expect(next.last?.isLeft == true && next.last?.isSound == false)
         for id in try await library.currentInventory().collections.keys { try? await library.deleteCollection(id) }
         await albums.look(model, on: library)
         #expect(albums.last?.isLeft == false && place.albums().last?.isLeft == false)

@@ -92,7 +92,7 @@ enum OwnerAsksText {
     }
 
     static func aboutAlbums(isLeft: Bool, isUnreadable: Bool) -> String {
-        let byHand = "lösche den Ordner „\(OwnerAlbumTrial.folder)“ in Fotos. Deine Fotos bleiben."
+        let byHand = "lösche den Ordner „\(OwnerAlbumTrial.folder)“ in Fotos. Nimm vorher heraus, was du selbst hineingelegt hast. Deine Fotos bleiben."
         if isUnreadable { return "Albumist kann nicht nachsehen, ob noch Testalben da sind. Ist der Ordner da: " + byHand }
         if isLeft { return "Gehen die Testalben so nicht weg, versuche es in zehn Minuten noch einmal oder " + byHand }
         return "Legt in Fotos den Ordner „\(OwnerAlbumTrial.folder)“ mit bis zu drei Alben an, prüft sie, entfernt alles wieder und prüft noch einmal. "
@@ -108,7 +108,7 @@ enum OwnerAsksText {
         return switch last.end {
         case .noTrips: "keine Reise da"
         case .noAccess: "Fotos erlaubt es nicht"
-        case .nameTaken: "Ordner „\(OwnerAlbumTrial.folder)“ gibt es schon, bitte zuerst in Fotos löschen"
+        case .nameTaken: "Ordner „\(OwnerAlbumTrial.folder)“ gibt es schon, bitte zuerst in Fotos umbenennen oder löschen"
         case .whole, .leftBehind, .unsafePlan, .stopped: "Fehler gefunden"
         }
     }

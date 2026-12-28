@@ -1,3 +1,4 @@
+import AlbumistCore
 import Foundation
 
 /// The trip's numbers on the film's title card and under its closing titles (Fuchs 2.12.2026: "Evtl mit ein paar
@@ -90,12 +91,17 @@ public struct FilmFacts: Hashable, Sendable {
 
 /// The trip's name and time on the film's title card and closing titles, the time once (as in the map's list, I-14:
 /// "Musterort, September 2026" stood over "September 2026"): a name that ends in the time loses it, and the time stands
-/// under it; a name that says the time anywhere else keeps it, and nothing stands under it.
+/// under it; a name that says the time anywhere else keeps it, and nothing stands under it. The time as Albumist writes it in a name is
+/// found in other words too, as on the cards (`NameSaysWhen.ending`, `TripTime.apart`): "Japan, Juli–August 2025" stood over "Juli – August
+/// 2025", and "Kyoto, 3.–5. Mai 2025" lost its month alone and was "Kyoto, 3.–5." (A229).
 public enum FilmTitleText {
     public static func parts(title: String, when: String) -> (name: String, when: String?) {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         let time = when.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !time.isEmpty else { return (name, nil) }
+        if let ending = NameSaysWhen.ending(of: name), ending.time.contains(where: \.isLetter), ending.years.allSatisfy({ time.contains(String($0)) }) {
+            return (ending.name, ending.namesDays ? ending.time : time)
+        }
         let loose: String.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
         for separator in [", ", " · ", " – ", " - ", " "] {
             guard let range = name.range(of: separator + time, options: loose.union([.anchored, .backwards])) else { continue }

@@ -98,8 +98,9 @@ struct CountryPhotosView: View {
             IconTile(systemName: "rectangle.stack.badge.plus", tint: Theme.accent)
             VStack(alignment: .leading, spacing: 2) {
                 // It opens the suggestion first: "ansehen" (A159 point 20).
-                Text("Vorschlag „\(model.userTitles[proposal.id] ?? proposal.title)“ ansehen").font(.body.weight(.medium))
-                Text("Vorschlag mit \(proposal.assetIDs.count) \(proposal.assetIDs.count.formatted()) Fotos").font(.footnote).foregroundStyle(.noteText)
+                Text("Vorschlag „\(model.name(of: proposal))“ ansehen").font(.body.weight(.medium))
+                let count = model.photos(of: proposal).count
+                Text("Vorschlag mit \(count) \(count.formatted()) Fotos").font(.footnote).foregroundStyle(.noteText)
             }
             Spacer(minLength: 0)
             Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.tertiary)
@@ -111,7 +112,7 @@ struct CountryPhotosView: View {
     }
 
     private func grid(_ photos: [AssetFacts], all: [AssetID]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 3)], spacing: 3) {
+        PhotoTileGrid(count: photos.count) {
             ForEach(photos, id: \.id) { facts in
                 Button {
                     viewing = PhotoViewer.Start(id: facts.id, ids: all)
@@ -125,6 +126,5 @@ struct CountryPhotosView: View {
                 .accessibilityLabel(Text(AssetThumbnail.spokenDate(facts.asset.creationDate, facts: facts)))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
     }
 }

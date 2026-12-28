@@ -11,8 +11,9 @@ struct PassportFact: Identifiable {
     var action: PassportAction?
     var hint = Text(verbatim: "")
 
-    /// All years, or one: „Mein Reisejahr“. On a shared picture no trip is named, a trip's name can be a place.
-    static func make(_ passport: Passport, year: Int?, isShared: Bool = false) -> [PassportFact] {
+    /// All years, or one: „Mein Reisejahr“. On a shared picture no trip is named, a trip's name can be a place. `names`: the trips' names as
+    /// their cards show them (`PassportTrip.names`), never the town with the most photos, which named no trip anywhere else (A229).
+    static func make(_ passport: Passport, year: Int?, isShared: Bool = false, names: [AlbumistID: String] = [:]) -> [PassportFact] {
         let shown = passport.overview(year: year)
         let trips = PassportFact(id: 0, name: Text("Reisen"), value: shown.tripCount.formatted(), action: .trips, hint: Text("Zeigt die Reisen"))
         let places = PassportFact(id: 1, name: Text("Orte"), value: shown.townCount.formatted(), action: .places, hint: Text("Zeigt die Orte"))
@@ -41,13 +42,14 @@ struct PassportFact: Identifiable {
                 fields.append(PassportFact(id: 7 + fields.count, name: name, value: when))
             }
         } else {
+            func named(_ trip: Passport.NamedTrip) -> String { names[trip.id] ?? trip.place }
             if let trip = shown.longestTrip {
-                fields.append(PassportFact(id: 7, name: Text("Längste Reise"), value: "\(trip.place) · " + String(localized: "\(trip.days) Tage"),
+                fields.append(PassportFact(id: 7, name: Text("Längste Reise"), value: "\(named(trip)) · " + String(localized: "\(trip.days) Tage"),
                                     action: .trip(trip.id), hint: Text("Öffnet die Reise")))
             }
             if let trip = shown.mostPhotographedTrip {
                 fields.append(PassportFact(id: 8, name: Text("Fotoreichste Reise"),
-                                    value: "\(trip.place) · " + String(localized: "\(trip.photos) \(trip.photos.formatted()) Fotos"),
+                                    value: "\(named(trip)) · " + String(localized: "\(trip.photos) \(trip.photos.formatted()) Fotos"),
                                     action: .trip(trip.id), hint: Text("Öffnet die Reise")))
             }
         }

@@ -231,7 +231,10 @@ struct QuickCreateSafeguardTests {
         #expect(!after.contains("purchase.proposal"), "made from the sheet's copy")
         let gone = try Self.between("guard let current = proposals.first(where: { $0.id == purchase.id }) else {", "return", in: after)
         #expect(gone.contains("message = "), "a gone suggestion is not said")
-        #expect(after.contains("await createNow(current)"))
+        // With what the card said before the sheet: a folder that went from Photos meanwhile is looked at first (A229).
+        #expect(after.contains("await createNow(current, read: purchase.read)"))
+        let hold = try Self.body("func quickCreateHold(", in: Self.model)
+        #expect(hold.contains("QuickCreatePurchase(id: proposal.id, read: card)"))
         let request = try Self.body("struct QuickCreatePurchase", in: Self.model)
         #expect(!request.contains("AlbumProposal"), "the purchase sheet keeps a copy of the suggestion")
     }

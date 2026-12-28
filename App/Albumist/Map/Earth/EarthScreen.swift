@@ -147,6 +147,8 @@ struct EarthScreen: View {
         }
         .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
         .task(id: Moment(count: model.travelCount, map: model.travel.map.map(ObjectIdentifier.init))) { await load() }
+        // A trip renamed on its page, which opens from its card: the card behind it has the new name.
+        .onChange(of: model.userTitles) { cards = PassportTrip.make(model.travelCount.trips.reversed(), model: model) }
     }
 
     /// What the globe shows: again for every new count, and once the map made for it is there, with which the cards say their days and

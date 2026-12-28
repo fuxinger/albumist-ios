@@ -96,6 +96,8 @@ struct SuggestionMenuItems: View {
     private var actionItem: some View {
         Button(action: act) {
             Label(card.action.title, systemImage: card.action.menuSymbol)
+            // The trip's card on the start page has no status line: the item says itself what it makes besides the album (A229).
+            if card.action == .create, !card.newFolders.isEmpty { Text(verbatim: model.proposalWords.withNew(card.newFolders)) }
         }
         .accessibilityIdentifier("suggestionMenu.action")
     }

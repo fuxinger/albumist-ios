@@ -148,8 +148,8 @@
   Sicherheitskopie zurück). Die Tabelle zählt wie die Reise-Kennungen (`user.tripIdentities`) als Inhalt der Sicherheitskopie,
   auch wenn der Nutzer noch nichts entschieden hat. Offen: Eine Region, die die Offline-Karte nicht kennt (Apple nennt sie anders
   als die Karte), behält ihren Namen als Schlüssel; bei ihr entsteht nach Sprachwechsel und Neuaufbau eine neue Kennung.
-- Fotos an einer Grenze (Z630, 28.12.2026): Bis 3 km neben der Grenzlinie der Karte im iPhone fragt Albumist Apple je Feld von 100 m
-  statt 5 km, und Apples Antwort bestimmt das Land. Im selben Feld von 100 m kann weiter ein Foto von der anderen Seite das Land
+- Fotos an einer Grenze (Z630, 28.12.2026): Bis 3 km neben der Grenzlinie der Karte im iPhone, in winzigen Ländern wie Monaco bis 10 km
+  und in Gebieten ohne eigenes Länderkürzel immer (Z737), fragt Albumist Apple je Feld von 100 m statt 5 km, und Apples Antwort bestimmt das Land. Im selben Feld von 100 m kann weiter ein Foto von der anderen Seite das Land
   bestimmen. Die Linie der Karte liegt an manchen Grenzen über 3 km daneben (gemessen an europäischen Landgrenzen: 1 von 100
   Stellen); dort bekommen Fotos das falsche Land. Ohne „Orte online genauer bestimmen“ gilt die Karte allein: bis 1,5 km neben
   ihrer Linie haben Fotos kein Land, dahinter an manchen Grenzen das falsche. Antworten von vor diesem Stand fragt

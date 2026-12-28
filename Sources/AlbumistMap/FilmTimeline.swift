@@ -56,7 +56,7 @@ public struct FilmTimeline: Sendable {
     /// The film loads its whole way at the start: at most `loads` from its first frame, not `longestTitle`.
     public let loadsAhead: Bool
     /// `longestLoad`; longer only where a recording shall show the film as it plays with everything loaded.
-    private let loads: Double
+    private var loads: Double
     /// The film's time now.
     public private(set) var time: Double
     /// How fast the film's time runs now against the screen's: 1, or slower in `slowWindow` while the map loads.
@@ -131,6 +131,9 @@ public struct FilmTimeline: Sendable {
 
     /// How long the film has stood at the current reveal, at `now`.
     public func waited(at now: Double) -> Double { waitingSince.map { max(now - $0, 0) } ?? 0 }
+
+    /// The title card stays for up to `seconds` instead, never shorter than before.
+    mutating func load(for seconds: Double) { loads = max(loads, seconds) }
 
     /// The most the title card still stays: the rest of `longestTitle`, or of `longestLoad`.
     private var titleLeft: Double {

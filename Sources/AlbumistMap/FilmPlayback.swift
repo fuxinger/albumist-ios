@@ -60,6 +60,7 @@ public struct FilmPlayback: Sendable {
     /// (`FilmWorldGround`): while it is awaited the hidden map visits nothing, and once it shows there is nothing left to load.
     public mutating func frame(at now: Double, drawn: Bool, ready: Bool = true, openAt: Int? = nil, grounds: Bool = true,
                                isHeld: Bool = false, ownGround: FilmOwnGround? = nil) -> FilmFrame {
+        if ownGround == .awaited { timeline.load(for: FilmOwnGround.longestLoad) }
         let isLoaded = ownGround.map { $0 == .shows } ?? (drawn && !preloader.isBusy && (grounds || !timeline.isUnderTitle))
         let time = timeline.advance(to: now, mapDrawn: openAt != nil || isLoaded, ready: ready, isHeld: isHeld)
         var frame = flight.frame(at: time)

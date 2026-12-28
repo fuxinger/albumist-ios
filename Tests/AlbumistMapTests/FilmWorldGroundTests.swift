@@ -152,10 +152,10 @@ struct FilmWorldGroundTests {
         let quick = starts(0), later = (quick.at ?? 0) + 2, slow = starts(later), never = starts(.infinity)
         #expect(quick.visits + slow.visits + never.visits == 0)
         #expect((1...11).contains(quick.at ?? 0) && (later...(later + 1.5)).contains(slow.at ?? 0), "\(quick) \(slow)")
-        #expect((15...17).contains(never.at ?? 0), "\(never)")
-        // The Mac's simulator needed longer for its first page (run 52302971757): its recording waits longer (`FilmPlayer.longestLoad`).
-        let late = starts(28), waited = starts(28, longestLoad: 60)
-        #expect((15...17).contains(late.at ?? 0) && (28...29.5).contains(waited.at ?? 0), "\(late) \(waited)")
+        #expect((40...42).contains(never.at ?? 0), "\(never)")
+        // The first page after the app's start took more than the 15 s Apple's map has (run 52302971757): Apple's map played the film.
+        let late = starts(28), slowest = starts(55, longestLoad: 60)
+        #expect((28...29.5).contains(late.at ?? 0) && (55...56.5).contains(slowest.at ?? 0), "\(late) \(slowest)")
     }
 
     @Test("While it shows, the camera is the film's own in every frame")

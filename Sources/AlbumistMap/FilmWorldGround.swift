@@ -3,9 +3,14 @@ import AlbumistCore
 
 /// A ground the film draws itself instead of Apple's map, as far as its clock minds it (`FilmPlayback.frame`).
 public enum FilmOwnGround: Sendable {
-    /// It still loads: the film waits for it, as long as it would wait for Apple's map (`FilmTimeline.longestLoad`).
+    /// It still loads: the film waits for it (`longestLoad`).
     case awaited
     case shows
+
+    /// At most so long, from the film's first frame (seconds): longer than for Apple's map (`FilmTimeline.longestLoad`), which plays the film
+    /// where the ground does not come. On an iPhone 18 Pro the page was there after 7.5 s; it takes longer where the iPhone is warm or
+    /// WebKit starts for the first time, and who asks for the film's own ground wants to see it.
+    static let longestLoad = 40.0
 }
 
 /// How high a ground lies that the film draws itself in place of Apple's map (A244, Fuchs 28.12.2026, E30-186: „Ich kann den Film auch

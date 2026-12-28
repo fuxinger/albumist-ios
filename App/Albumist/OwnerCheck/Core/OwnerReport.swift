@@ -19,6 +19,9 @@ struct OwnerReport: Codable, Equatable {
     var decisions: Decisions
     var shown: Shown
     var checks: [CheckResult]
+    /// Every country there are photos of, and the borders near some of them (`OwnerCountries`).
+    var countries: [Country] = []
+    var borders: [Border] = []
     var diagnosis: [String]
 
     struct App: Codable, Equatable {
@@ -174,6 +177,32 @@ struct OwnerReport: Codable, Equatable {
         var suggestions: [Int]
         /// How long the part it belongs to took.
         var seconds: Double?
+        /// More about what was found: fixed words, numbers and codes of countries, no name, place or date.
+        var how: [String]?
+    }
+
+    struct Country: Codable, Equatable {
+        /// Its code, "disputed-" and the area where no country has one.
+        var code: String
+        /// Its photos away from home and on the ground, those of them at an airport, those in flight and those at home.
+        var onGround: Int
+        var atAirport: Int
+        var inFlight: Int
+        var atHome: Int
+        /// The trips with a photo on the ground there.
+        var trips: Int
+        /// `OwnerCountries.Why`.
+        var why: String
+    }
+
+    /// Photos so near a border that the iPhone's own map is not sure.
+    struct Border: Codable, Equatable {
+        /// The country the photos are said to be in, and the other one.
+        var said: String
+        var near: String
+        var photos: Int
+        /// For so many of them the map itself names the other one.
+        var mapSaysOther: Int
     }
 
     static let subjectsKept = 200

@@ -52,6 +52,8 @@ struct OwnerReportTests {
         .decisions.breaks .decisions.breaks[] .decisions.joins .decisions.joins[].start .decisions.joins[].end
         .decisions.taken_out_of_trips .decisions.taken_out_of_trips[] .decisions.taken_out .decisions.taken_out[].suggestion
         .decisions.taken_out[].photos[] .decisions.declined .decisions.declined[] .decisions.declined_gone .decisions.renamed .decisions.albums
+        .countries .countries[].code .countries[].on_ground .countries[].at_airport .countries[].in_flight .countries[].at_home .countries[].trips
+        .countries[].why .borders .borders[].said .borders[].near .borders[].photos .borders[].map_says_other .checks[].how[]
         .shown.suggestions .shown.suggestions[].number .shown.suggestions[].kind .shown.suggestions[].state .shown.suggestions[].match
         .shown.suggestions[].photos .shown.suggestions[].photos[] .shown.suggestions[].maybe .shown.suggestions[].maybe[]
         .shown.suggestions[].cover .shown.suggestions[].start .shown.suggestions[].end
@@ -67,7 +69,8 @@ struct OwnerReportTests {
             ".decisions.home.former[].place.lon", ".decisions.home.former[].from", ".decisions.home.former[].until", ".decisions.answers",
             ".decisions.breaks[]", ".decisions.joins[].start", ".decisions.joins[].end", ".decisions.taken_out_of_trips[]", ".decisions.taken_out",
             ".decisions.declined", ".shown.suggestions", ".shown.suggestions[].photos", ".shown.suggestions[].maybe[]", ".shown.others",
-            ".checks[].why", ".checks[].suggestions[]",
+            ".checks[].why", ".checks[].suggestions[]", ".checks[].how[]", ".countries",
+            ".borders[].said", ".borders[].near", ".borders[].photos", ".borders[].map_says_other",
         ]), "\(never.sorted())")
     }
 
@@ -144,16 +147,19 @@ struct OwnerReportTests {
         let snapshot = try #require(try await world.pipeline.latestProposals())
         let facts = try await world.pipeline.derivedLibrary(snapshot: snapshot, settings: world.settings, managed: [], scope: .all, ownAlbums: []).facts
         var library = OwnerLibrary(facts: facts, snapshot: snapshot)
-        let first = OwnerReport(library, numbers: OwnerNumbers(library), checks: [], diagnosis: [], app: OwnerCheckWorld.app, made: OwnerCheckWorld.made)
+        let first = OwnerReport(library, numbers: OwnerNumbers(library), checks: [], countries: .init(), diagnosis: [], app: OwnerCheckWorld.app,
+                                made: OwnerCheckWorld.made)
         library.facts = facts.reversed()
         library.snapshot?.proposals.reverse()
-        let second = OwnerReport(library, numbers: OwnerNumbers(library), checks: [], diagnosis: [], app: OwnerCheckWorld.app, made: OwnerCheckWorld.made)
+        let second = OwnerReport(library, numbers: OwnerNumbers(library), checks: [], countries: .init(), diagnosis: [], app: OwnerCheckWorld.app,
+                                made: OwnerCheckWorld.made)
         #expect(first == second && first.library.assets.count == world.assets.count)
     }
 
     @Test func itIsReadBackAsItWas() async throws {
         let report = try await Self.report.value
         #expect(try OwnerReport.decoded(report.encoded()) == report)
-        #expect(report.schema == "albumist-owner-report/1" && report.library.schema == "a137-library/1" && report.diagnosis == ["one line", "and another"])
+        #expect(report.schema == "albumist-owner-report/1" && report.library.schema == "a137-library/1"
+                && report.diagnosis.prefix(2) == ["one line", "and another"])
     }
 }

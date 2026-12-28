@@ -66,9 +66,10 @@ struct OwnerNumbers {
 
 extension OwnerReport {
     /// `checks` and `diagnosis` as the caller made them; their suggestions already are numbers (`OwnerNumbers`).
-    init(_ library: OwnerLibrary, numbers: OwnerNumbers, checks: [CheckResult], diagnosis: [String], app: App, made: Date) {
+    init(_ library: OwnerLibrary, numbers: OwnerNumbers, checks: [CheckResult], countries: OwnerCountries, diagnosis: [String], app: App, made: Date) {
         self.init(made: made, app: app, library: Library(library, numbers), decisions: Decisions(library, numbers),
-                  shown: Shown(library, numbers), checks: checks, diagnosis: diagnosis)
+                  shown: Shown(library, numbers), checks: checks + countries.checks, countries: countries.countries, borders: countries.borders,
+                  diagnosis: diagnosis + countries.lines)
     }
 }
 

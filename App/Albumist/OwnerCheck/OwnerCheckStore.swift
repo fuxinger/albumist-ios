@@ -139,7 +139,7 @@ final class OwnerCheckStore {
         let settings = model.settings, managed = model.managedAlbums, scope = model.analysisScope, renamed = model.userTitles.count
         let diagnosis = await model.diagnosticReport(device: app.device, system: app.system)
         return .init(app: app, diagnosis: diagnosis.components(separatedBy: "\n"), numbers: shown.map { .init(name: "screen " + $0.0, count: $0.1) },
-                     settings: settings, managed: managed, scope: scope, renamed: renamed)
+                     settings: settings, managed: managed, scope: scope, renamed: renamed, map: model.worldMap)
     }
 
     // MARK: Handing it on

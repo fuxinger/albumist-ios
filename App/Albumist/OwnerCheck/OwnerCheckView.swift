@@ -52,6 +52,7 @@ struct OwnerCheckView: View {
             if store.hasReport, let last = store.last { report(last) }
             Section {
                 Text(verbatim: "Was die Prüfungen gefunden haben")
+                Text(verbatim: "Jedes Land mit Fotos, das nicht zählt, mit Grund")
                 Text(verbatim: "Die Diagnose")
                 Text(verbatim: "Zeit, Ort und Art jedes Fotos")
                 Text(verbatim: "Dein Zuhause und was du an Reisen geändert hast")

@@ -2,6 +2,7 @@
 import Foundation
 import AlbumistCore
 import AlbumistEngine
+import AlbumistMap
 import AlbumistStore
 
 /// One pass of the big self-test: reads the library as the app does, looks at it with the rules and makes the report. It writes
@@ -18,6 +19,8 @@ struct OwnerCheckWork: Sendable {
         var managed: [ManagedAlbumState] = []
         var scope: OrganizationScope = .all
         var renamed = 0
+        /// The iPhone's own map of the countries.
+        var map: OfflineWorldMap?
     }
 
     enum Stage: String, Sendable, CaseIterable {
@@ -73,7 +76,7 @@ struct OwnerCheckWork: Sendable {
         try Task.checkCancellation()
         let input = SelfCheckInput(library, snapshot: snapshot, settings: surroundings.settings, kept: Self.kept(snapshot, trips: library.trips),
                                    calendar: calendar)
-        let trips = library.trips, tooHot = tooHot
+        let trips = library.trips, tooHot = tooHot, count = library.travelCount
         let work = Task.detached(priority: .utility) { () throws -> OwnerReport in
             let numbers = OwnerNumbers(owned)
             progress(.rules, 0)
@@ -89,7 +92,11 @@ struct OwnerCheckWork: Sendable {
             }
             try Task.checkCancellation()
             progress(.report, 0)
-            return OwnerReport(owned, numbers: numbers, checks: checks, diagnosis: surroundings.diagnosis, app: surroundings.app, made: made)
+            let counted = MapInput.countedTrips(shown: snapshot.proposals, dismissed: snapshot.dismissed)
+            let countries = OwnerCountries(facts: owned.facts, count: count, counted: counted, least: owned.settings.trips.advanced.minPhotos,
+                                           map: surroundings.map)
+            return OwnerReport(owned, numbers: numbers, checks: checks, countries: countries, diagnosis: surroundings.diagnosis, app: surroundings.app,
+                               made: made)
         }
         return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
     }

@@ -69,7 +69,7 @@ struct OwnerCheckCampaignTests {
     static func pass(on user: SelfCheckUser) async throws -> [OwnerReport.CheckResult] {
         let app = OwnerReport.App(version: "1", commit: "", device: "", system: "", language: "")
         let surroundings = OwnerCheckWork.Surroundings(app: app, settings: user.settings, managed: try await user.analysis.store.managedAlbums(),
-                                                       scope: user.scope)
+                                                       scope: user.scope, map: NeverDoneTests.map)
         do {
             return try await OwnerCheckWork(pipeline: user.analysis.pipeline, store: user.analysis.store).run(surroundings).checks
         } catch is OwnerCheckWork.NothingToCheck {
@@ -94,6 +94,12 @@ struct OwnerCheckCampaignTests {
     static func alarms(_ checks: [OwnerReport.CheckResult]) -> [String] {
         checks.compactMap { check in
             guard check.isFault || check.code == OwnerChecks.detectedNow else { return nil }
+            // Countries with too few photos for a trip are not asked about yet (Z629, E30-173): of a missing country only one that nobody
+            // can explain is an alarm.
+            if check.code == OwnerCountries.missing {
+                let odd = check.how?.filter { $0.contains(": \(OwnerCountries.Why.unexplained.rawValue),") } ?? []
+                return odd.isEmpty ? nil : "\(check.code): \(odd)"
+            }
             if let count = check.count { return count > 0 ? "\(check.code): \(count)" : nil }
             let allowed = [SelfCheckKind.Skip.notWithThisLibrary, .tripsOff, .partOfTheLibrary].map(\.rawValue)
             return check.why.map(allowed.contains) == true ? nil : "\(check.code): not checked, \(check.why ?? "no reason")"

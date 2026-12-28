@@ -103,7 +103,8 @@ let package = Package(
         ),
         .testTarget(
             name: "AlbumistOwnerCheckTests",
-            dependencies: ["AlbumistOwnerCheck", "AlbumistCore", "AlbumistEngine", "AlbumistStore", "AlbumistWorldMap", "AlbumistTestSupport"],
+            dependencies: ["AlbumistOwnerCheck", "AlbumistCore", "AlbumistEngine", "AlbumistStore", "AlbumistMap", "AlbumistWorldMap",
+                           "AlbumistTestSupport"],
             swiftSettings: strictSettings
         ),
         .testTarget(

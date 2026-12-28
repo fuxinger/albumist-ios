@@ -1,0 +1,141 @@
+#if ALBUMIST_OWNER
+import Foundation
+import AlbumistCore
+import AlbumistMap
+
+/// The countries there are photos of (Fuchs 28.12.2026: „Das darf natürlich nicht sein!!!“, findings Z629 and Z630): the one count of
+/// the app (`TravelCount`) says which are visited, and this says of every other one why it is not. It goes through the photos on its own
+/// way, not through the count's, so that a mistake there does not hide here too.
+struct OwnerCountries {
+    enum Why: String, CaseIterable {
+        /// The passport shows it, or says so in another way.
+        case counted
+        case planes = "change of planes"
+        case home
+        case disputed = "disputed area"
+        /// No photo of it was taken on the ground.
+        case flight = "only in flight"
+        /// There are photos on the ground, and nothing on any screen says so.
+        case few = "too few photos for a trip"
+        case fewOnATrip = "too few on a larger trip"
+        case notSuggested = "its trip is not suggested"
+        case noTrip = "enough photos, no trip"
+        case unexplained
+
+        var isMissing: Bool {
+            switch self {
+            case .counted, .planes, .home, .disputed, .flight: false
+            case .few, .fewOnATrip, .notSuggested, .noTrip, .unexplained: true
+            }
+        }
+    }
+
+    /// Two countries whose border the iPhone's own map is not sure about at some photos: the one they are said to be in and one near.
+    struct Pair: Hashable { var said: String, near: String }
+
+    private(set) var countries: [OwnerReport.Country] = []
+    private(set) var borders: [OwnerReport.Border] = []
+
+    init() {}
+
+    /// `least`: the photos a trip needs (`TripDetector.Configuration.minPhotos`). `counted`: the trips the app suggests as trips. `flights`:
+    /// the tests' own.
+    init(facts: [AssetFacts], count: TravelCount, counted: Set<AlbumistID>, least: Int, map: OfflineWorldMap?, flights given: FlightJudgement? = nil) {
+        var all: [String: Photos] = [:]
+        let flights = given ?? AirborneFilter.judge(facts.map(\.asset))
+        for fact in facts where fact.asset.creationDate != nil && !fact.asset.isScreenshotLike {
+            guard let place = fact.gpsPlace, let code = Self.code(place) else { continue }
+            let trip = fact.tripID, isOnGround = flights.isOnTheGround(fact.id)
+            var photos = all[code] ?? .init(isDisputed: place.isoCountryCode == nil)
+            if fact.atHome { photos.atHome += 1 } else if !isOnGround { photos.inFlight += 1 } else {
+                photos.onGround += 1
+                if let trip { photos.trips[trip, default: 0] += 1 }
+                if let spot = fact.asset.usableLocation, Airports.airport(at: spot) != nil { photos.atAirport += 1 }
+            }
+            all[code] = photos
+        }
+        countries = all.map { code, photos in
+            .init(code: code, onGround: photos.onGround, atAirport: photos.atAirport, inFlight: photos.inFlight, atHome: photos.atHome,
+                  trips: photos.trips.count, why: Self.why(code, photos, count: count, counted: counted, least: least).rawValue)
+        }.sorted { ($1.onGround, $0.code) < ($0.onGround, $1.code) }
+        if let map { borders = Self.borders(facts, map) }
+    }
+
+    private struct Photos {
+        var isDisputed: Bool
+        var onGround = 0, atAirport = 0, inFlight = 0, atHome = 0
+        /// On the ground, by trip.
+        var trips: [AlbumistID: Int] = [:]
+    }
+
+    private static func why(_ code: String, _ photos: Photos, count: TravelCount, counted: Set<AlbumistID>, least: Int) -> Why {
+        if count.countryCodes.contains(code) { return .counted }
+        if photos.isDisputed { return .disputed }
+        if code == count.homeCountry || photos.atHome > 0 { return .home }
+        if count.transferCountries.contains(code) { return .planes }
+        if photos.onGround == 0 { return .flight }
+        let suggested = photos.trips.filter { counted.contains($0.key) }
+        if suggested.contains(where: { $0.value >= count.rules.minimumPhotos }) { return .unexplained }
+        if !suggested.isEmpty { return .fewOnATrip }
+        if !photos.trips.isEmpty { return .notSuggested }
+        return photos.onGround < least ? .few : .noTrip
+    }
+
+    /// The country's code, or the disputed area's name with "disputed-" before it.
+    private static func code(_ place: PlaceComponents) -> String? {
+        if let code = place.isoCountryCode, !code.isEmpty { return code.uppercased() }
+        return place.disputedArea.flatMap { $0.isEmpty ? nil : "disputed-\($0)" }
+    }
+
+    /// The photos nearer to a border than the map is sure (`OfflineWorldMap.borderMarginMeters`), by the country they are said to be in
+    /// and the other one: how many, and for how many of them the map names the other one itself.
+    private static func borders(_ facts: [AssetFacts], _ map: OfflineWorldMap) -> [OwnerReport.Border] {
+        var pairs: [Pair: (photos: Int, elsewhere: Int)] = [:], known: [GeoCoordinate: OfflineWorldMap.Match] = [:]
+        for fact in facts {
+            guard let spot = fact.asset.usableLocation, let said = fact.gpsPlace?.isoCountryCode?.uppercased(), !said.isEmpty else { continue }
+            // About eleven metres: many photos of one place are one look.
+            let cell = GeoCoordinate(latitude: (spot.latitude * 10_000).rounded() / 10_000, longitude: (spot.longitude * 10_000).rounded() / 10_000)
+            let match = known[cell] ?? map.lookup(cell)
+            known[cell] = match
+            guard !match.countryIsCertain, match.disputedArea == nil, let first = match.country?.isoCode.uppercased() else { continue }
+            // Nearest first: the first other one is the one whose border is near.
+            guard let near = match.countryCandidates.lazy.map({ $0.isoCode.uppercased() }).first(where: { $0 != said && !$0.isEmpty }) else { continue }
+            var pair = pairs[Pair(said: said, near: near)] ?? (0, 0)
+            pair.photos += 1
+            if first != said { pair.elsewhere += 1 }
+            pairs[Pair(said: said, near: near)] = pair
+        }
+        return pairs.map { .init(said: $0.said, near: $0.near, photos: $1.photos, mapSaysOther: $1.elsewhere) }
+            .sorted { ($1.photos, $0.said, $0.near) < ($0.photos, $1.said, $1.near) }
+    }
+
+    // MARK: What it says
+
+    static let missing = "L1 a country is missing", border = "L2 the map names another country"
+
+    /// A country with a photo on the ground is counted, a change of planes or an open question on some screen: else it is a fault. The
+    /// other line is only worth a look: near a border one of both is right.
+    var checks: [OwnerReport.CheckResult] {
+        let gone = countries.filter { Why(rawValue: $0.why)?.isMissing ?? true }, other = borders.filter { $0.mapSaysOther > 0 }
+        return [
+            .init(code: Self.missing, isFault: true, count: gone.count, why: nil, suggestions: [], seconds: nil,
+                  how: gone.isEmpty ? nil : gone.map(Self.words)),
+            .init(code: Self.border, isFault: false, count: other.reduce(0) { $0 + $1.mapSaysOther }, why: nil, suggestions: [], seconds: nil,
+                  how: other.isEmpty ? nil : other.map { "said \($0.said), map \($0.near): \($0.mapSaysOther)" }),
+        ]
+    }
+
+    private static func words(_ country: OwnerReport.Country) -> String {
+        "\(country.code): \(country.why), \(country.onGround) photos on \(country.trips) trips, \(country.atAirport) at an airport, "
+            + "\(country.inFlight) in flight"
+    }
+
+    /// Two lines more for the diagnostic report in the file; the one every user can share has none of them.
+    var lines: [String] {
+        let left = countries.filter { $0.why != Why.counted.rawValue }.map(Self.words)
+        let near = borders.map { "\($0.said) near \($0.near) \($0.photos), map says \($0.near) \($0.mapSaysOther)" }
+        return ["countries not counted: " + (left.isEmpty ? "none" : left.joined(separator: "; ")),
+                "photos near a border: " + (near.isEmpty ? "none" : near.joined(separator: "; "))]
+    }
+}
+#endif

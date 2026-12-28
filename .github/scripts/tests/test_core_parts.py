@@ -174,7 +174,7 @@ class PartsTests(unittest.TestCase):
         self.assertIn("BACKTRACE thread 0", logged)
 
     def test_the_build_stops_at_the_first_red_program(self):
-        for part, answers, code, built in (("load", [0, 0], 0, 2), ("core", [0, 1], 1, 2), ("libraries", [0], 0, 1)):
+        for part, answers, code, built in (("load", [0, 0, 0], 0, 3), ("core", [0, 1], 1, 2), ("libraries", [0], 0, 1)):
             commands = []
             self.assertEqual(core_parts.build(part, lambda command: (commands.append(command), answers[len(commands) - 1])[1]), code)
             self.assertEqual(len(commands), built)

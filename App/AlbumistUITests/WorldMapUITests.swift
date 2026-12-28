@@ -259,8 +259,7 @@ final class WorldMapUITests: XCTestCase {
         } else if page("worldmap.story").exists {
             tap(page("worldmap.story"), "photo story")
             UITestWait.appears(page("worldmap.story.close"), "photo story open", timeout: 10)
-            shot("w3-story")
-            tap(page("worldmap.story.close"), "close photo story")
+            closeTheStory()
         } else {
             XCTFail("The trip has no main button")
         }

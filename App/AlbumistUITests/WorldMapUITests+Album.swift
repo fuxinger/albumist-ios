@@ -28,4 +28,21 @@ extension WorldMapUITests {
         tapOffTheSymbol(page("worldmap.film.close"), "close the film after the album")
         UITestWait.appears(page("worldmap.trip"), "trip list after the album", timeout: 15)
     }
+
+    /// The photo story closed with its ✕, or by itself after its last photo when it has only a few: each stays 3.5 s, and a tap on a ✕ that
+    /// goes at that moment is no finding. In the simulator Vision gives every picture the same print (Z543), so photos of one moment count as
+    /// the same and only the best is shown: of the sixteen of Kyoto one was left when the prints came in time, all of them when they came late
+    /// (Mac run 52184928583, Z627).
+    func closeTheStory() {
+        let photo = page("worldmap.story.photo"), close = page("worldmap.story.close")
+        let value = photo.exists ? photo.value as? String ?? "" : ""
+        shot("w3-story")
+        let photos = value.split(separator: " ").last.flatMap { Int($0) }
+        print("UI_FACT photo story: '\(value)'")
+        if let photos, photos <= 4 {
+            UITestWait.disappears(close, "the story of \(photos) photo(s) closed after its last one", timeout: Double(photos) * 3.5 + 15)
+        } else {
+            tap(close, "close photo story")
+        }
+    }
 }

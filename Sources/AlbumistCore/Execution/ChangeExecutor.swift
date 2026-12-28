@@ -533,6 +533,8 @@ public actor ChangeExecutor {
                 if !same.isEmpty {
                     return .failed(reason: "a collection with this title appeared meanwhile")
                 }
+                // Not made before the app stopped, and by now without a photo.
+                if !plan.fills(key, with: available) { return .skipped(reason: StepState.photosGoneReason) }
             }
             // An album an undo brings back: only if the old one is really gone. Its deletion
             // may not have been verified (plugin review N6), and the album list the undo was

@@ -87,6 +87,19 @@ struct HomeAfterSplitTests {
         if case .split = change { #expect(results.0.photos.allSatisfy { $0.count < 40 } && results.0.chosen.filter(\.self).count == 2) }
     }
 
+    /// The suggestions that would show the split cannot be made (here: a stored value this build cannot read).
+    @Test func theChoiceOfHomeIsStoredEvenIfTheSplitCannotBeShown() async throws {
+        var lib = LibraryBuilder()
+        _ = lib.daily(from: "2026-01-01", to: "2026-03-31", at: Fixture.Places.munichHome, perDay: 1)
+        let world = try SelectedPhotosTests.world(lib.assets)
+        #expect(try await world.pipeline.run().isComplete)
+        try await world.store.setValue("unreadable", forKey: AnalysisPipeline.Key.suggestedCorrections)
+        let chosen = HomeSettings().choosing(HomePlace(center: Fixture.Places.rome, components: nil), from: Fixture.date("2026-02-01"),
+                                             date: Fixture.date("2026-07-01 12:00"))
+        try await world.pipeline.setHomeSettings(chosen)
+        #expect(try await world.pipeline.homeSettings() == chosen)
+    }
+
     @Test("Any order of changes: as with a run before the change of home", arguments: 1...24)
     func anyOrder(seed: Int) async throws {
         var random = RandomLibraryTests.Seeded(state: UInt64(seed * 131))

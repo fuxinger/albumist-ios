@@ -46,6 +46,16 @@ struct NoNameNoPhotosTests {
             == [.addAssets(album: .existing("album"), assets: ["b"])])
     }
 
+    @Test("3.40, 3.42: photos put by hand into a new album without a name, whose suggestion has none either: nothing is made", arguments: blank)
+    func anAlbumByHandWithoutAName(typed: String) {
+        let byHand = AlbumProposal(id: AlbumistID("hand"), kind: .rule, title: typed, assetIDs: ["a", "b"], reliability: .certain)
+        for decision: ProposalDecision in [.createNew(title: typed, folderPath: nil), .createNew(title: nil, folderPath: nil),
+                                           .merge(target: nil, sources: [], title: typed, folderPath: nil)] {
+            #expect(Self.plan([ConfirmedProposal(proposal: byHand, decision: decision)]).steps.isEmpty)
+        }
+        #expect(Self.plan([ConfirmedProposal(proposal: byHand, decision: .createNew(title: "Fest", folderPath: []))]).summary.newAlbums == 1)
+    }
+
     @Test("3.43: the name is taken by an album, so it gets its days like any suggestion's")
     func aTakenName() {
         let trip = Self.trip(), there = CollectionInventory([CollectionSnapshot(id: "other", title: "Rom, Mai 2024", assetIDs: ["z"])])
@@ -97,5 +107,27 @@ struct NoNameNoPhotosTests {
         #expect(!receipt.isComplete && receipt.problems == [StepState.photosGoneReason])
         // Nothing to make again: the photos are gone.
         #expect(RetryPlanner().retryPlan(for: done, current: inventory) == nil)
+    }
+
+    @Test("3.52: the app stopped while it made the folder or the album, and the photos have left the library since", arguments: [0, 1, 2])
+    func photosGoneWhileCutOff(at cut: Int) async throws {
+        for someStay in [false, true] {
+            let library = InMemoryPhotoLibrary(assets: someStay ? ["a"] : [])
+            var plan = Self.plan([ConfirmedProposal(proposal: Self.trip(), decision: .createNew(title: nil, folderPath: nil))])
+            plan.status = .running
+            var parent: CollectionID?
+            for index in 0..<cut {
+                guard case .createFolder(let key, let title, _) = plan.steps[index].operation else { Issue.record("no folder"); return }
+                parent = try await library.createFolder(title: title, parent: parent, noted: { _ in })
+                plan.resolvedKeys[key] = parent
+                plan.steps[index].state = .succeeded(createdID: parent, verifiedAt: Date())
+            }
+            plan.steps[cut].state = .running(startedAt: Date())
+            _ = try await ChangeExecutor(library: library, store: InMemoryPlanStore()).execute(plan)
+            let inventory = try await library.currentInventory()
+            #expect(inventory.albums.map(\.title) == (someStay ? ["Rom, Mai 2024"] : []))
+            // What was made before the app stopped is there; nothing new without a photo.
+            #expect(inventory.folders.count == (someStay ? 2 : cut))
+        }
     }
 }

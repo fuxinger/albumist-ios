@@ -3294,7 +3294,8 @@ public actor AnalysisPipeline {
             changes = changes || old.oftenHere != places.oftenHere
         }
         guard !values.isEmpty else { return }
-        if changes { try await showTripCorrections() }
+        // Should that fail, the choice is stored all the same.
+        if changes { try? await showTripCorrections() }
         // From the check for a pending change to the bump after the write, suggestions that
         // finish keep the mark (see makeProposals): the check, the write and the bump act as one.
         if changes { homeChangesBeingStored += 1 }

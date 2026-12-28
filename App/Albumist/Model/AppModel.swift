@@ -3933,7 +3933,7 @@ final class AppModel {
         guard let current = await reconcileManagedAlbums() else { return nil }
         do {
             let title = newTitle ?? target.flatMap { current[$0]?.title } ?? ""
-            guard !title.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+            guard !title.trimmingCharacters(in: .whitespaces).isEmpty, target != nil || UserTitle.stored(title) != nil else { return nil }
             let proposal = AlbumProposal(id: AlbumistID(), kind: .rule, title: title, assetIDs: Set(assets), reliability: .certain)
             let decision: ProposalDecision = target.map { .extendExisting($0) } ?? .createNew(title: title, folderPath: nil)
             let overrides = OverrideSet(try await store.overrides())

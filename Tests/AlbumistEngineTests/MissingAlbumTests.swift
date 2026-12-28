@@ -102,6 +102,23 @@ struct MissingAlbumTests {
         try await reference.checkPhotos(world, albums: ["Wien": Set(20..<30)], folders: [], "both taken back")
     }
 
+    @Test("1.7, 1.28: taken back whole while one is missing, opened, and installed again")
+    func takenBackThenInstalledAgain() async throws {
+        let world = try await ReinstallWorld()
+        let trips = try await world.make([NewAlbum("Rom", photos(0..<10)), NewAlbum("Bern", photos(30..<35))])
+        try await world.photosHides("Rom", true)
+        try await world.open()
+        try await world.undo(trips)
+        try await world.open()
+        try await reference.reinstall(world)
+        try await world.photosHides("Rom", false)
+        try await world.open()
+        #expect(try await world.ownAlbums() == ["Rom"])
+        let line = try #require(try await world.history().first)
+        try await world.undo(line.change)
+        try await reference.checkClean(world, "taken back")
+    }
+
     @Test("1.11: another change meanwhile")
     func anotherChangeMeanwhile() async throws {
         let world = try await ReinstallWorld()

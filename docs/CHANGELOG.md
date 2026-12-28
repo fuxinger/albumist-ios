@@ -7,7 +7,7 @@
   mehrmals oder nach einer Neuinstallation. Was der Nutzer inzwischen darin geändert hat, bleibt seins.
 - 28.12. „Rückgängig“ für ein einzelnes Album nimmt den Ordner mit, wenn er dadurch leer ist und von Albumist stammt (Z644); nimmt man es zurück, kommen beide
   wieder. Dazu vier kleine Punkte: Holt man ein Foto aus „Zuletzt gelöscht“ zurück, gehört es wieder zum Album von Albumist. Ein Name nur aus
-  Strichen gilt als keiner. Ein Vorschlag ohne Fotos legt weder Album noch Ordner an. „So lassen“ fragt nach vollem Zugriff, wie „Rückgängig“.
+  Strichen gilt als keiner, auch beim Album von Hand. Ein Vorschlag ohne Fotos legt weder Album noch Ordner an. „So lassen“ fragt nach vollem Zugriff, wie „Rückgängig“.
 - 28.12. Dasselbe Foto mehrmals in der Mediathek zählt als eine Aufnahme (Z711): Drei Aufnahmen, je zweimal geladen, machten eine Reise. Das Album behält alle Kopien.
 - 28.12. Kein Film mehr für eine Reise, von der er kein einziges Foto zeigen dürfte, etwa nur Fotos von Unterlagen (Z721). Die Seite sagt warum.
 - 28.12. Teilt man eine gewählte Reise und ändert gleich danach „Dein Zuhause“, bleibt sie geteilt (Z564). Vorher kam sie ganz zurück, und die Hälfte

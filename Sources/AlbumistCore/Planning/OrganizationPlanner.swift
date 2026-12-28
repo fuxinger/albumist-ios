@@ -92,10 +92,15 @@ public struct OrganizationPlanner: Sendable {
 
         var items = items
         for index in items.indices { items[index].decision = items[index].decision.withoutBlankName }
-        // One whose photos are all taken out by now makes no album and no folder (BEFUNDE Z644).
+        // One whose photos are all taken out by now makes no album and no folder, nor does one without any name (BEFUNDE Z644).
         items.removeAll { item in
-            guard case .createNew = item.decision else { return false }
-            return Self.photos(of: item, overrides: overrides).isEmpty
+            switch item.decision {
+            case .createNew(let title, _):
+                UserTitle.stored(title ?? item.proposal.title) == nil || Self.photos(of: item, overrides: overrides).isEmpty
+            case .merge(nil, _, let title, _):
+                UserTitle.stored(title ?? item.proposal.title) == nil
+            default: false
+            }
         }
         let named = Self.newAlbumTitles(items, inventory: inventory)
         // Detect duplicate titles among new albums before building.

@@ -625,6 +625,8 @@
 - Dasselbe Foto mehrmals geladen (Z711, 28.12.2026) zählt bei „mindestens so viele Aufnahmen“ einmal, wenn Zeit samt Sekundenbruchteil, Ort, Art und
   Seitenverhältnis gleich sind. Eine zugeschnittene Kopie zählt als eigene Aufnahme. Eine Kopie ohne Ort zählt wie jedes Foto ohne Ort nicht mit
   und wird nicht mehr als „Vielleicht passend“ neben ihrem Original angeboten. Im Album bleiben alle anderen Kopien.
+  Stehen mehr als 5 gleiche auf derselben vollen Sekunde, zählt jedes einzeln: So sehen eingescannte Fotos aus, denen ein Werkzeug je Tag eine
+  Zeit und einen Ort gab. Bei höchstens 5 je Tag und Ort zählen auch solche Scans als eine Aufnahme.
 - Fast gleiche Fotos (E30-117): Albumist findet etwa die Hälfte und lässt lieber ein doppeltes stehen als ein eigenes Motiv weg.
   Der Vergleich dauert vor dem Film höchstens eine Sekunde; was bis dahin nicht fertig ist, bleibt im Film. Die Karte unter dem
   Film und das Blatt der Reise zeigen weiter alle Fotos.
@@ -938,7 +940,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   sieht gleich aus. Kommt es wieder, gehört es wieder Albumist, ohne Frist (Z678, 28.12.2026). Nahm man inzwischen seine Änderung zurück, entfernt
   Albumist es nicht von selbst: Es steht wieder im Verlauf und lässt sich dort zurücknehmen. Ohne vollen Zugriff wird darüber nichts entschieden.
 - „Rückgängig“ für ein einzelnes Album nimmt seit 28.12.2026 auch die Ordner von Albumist mit, die dadurch leer werden (Z644), nie einen des
-  Nutzers. Ordner, die schon vorher leer standen, bleiben. Nimmt man ein solches Rückgängig zurück, kommt das Album unter einer neuen Kennung
+  Nutzers. Ordner, die schon vorher leer standen, bleiben. Fehlt gerade ein anderes Album aus dem Ordner (iCloud lädt), sieht er leer aus und geht
+  mit, wie beim Rückgängig der ganzen Änderung. Ob Fotos das fehlende Album dann noch bringt, ist am Gerät ungeprüft; die Fotos bleiben immer. Nimmt man ein solches Rückgängig zurück, kommt das Album unter einer neuen Kennung
   wieder: „Rückgängig“ für die ganze Änderung, mit der es entstand, lässt es dann stehen. Man entfernt es einzeln.
 - Ausgeblendete Fotos: Ist das Album „Ausgeblendet“ mit Face ID gesperrt (ab Werk seit iOS 16), nennt iOS sie keiner App. Liegt in einem
   Album von Albumist ein ausgeblendetes Foto des Nutzers, sieht Albumist es nicht, und „Rückgängig“ entfernt das Album. Das Foto bleibt in der

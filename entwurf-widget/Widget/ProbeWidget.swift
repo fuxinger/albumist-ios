@@ -9,6 +9,7 @@ struct Stand: TimelineEntry {
     var offen = false
     /// l, m, x; with a "B" behind it in the second widget
     var platz = "l"
+    var art = "voll"
     /// the widget's real size on this iPhone
     var size = CGSize(width: 344, height: 366)
     var groesse: String { String(platz.prefix(1)) }
@@ -21,7 +22,7 @@ struct Geber: TimelineProvider {
     func placeholder(in context: Context) -> Stand { Stand(date: .now, foto: nil, size: context.displaySize) }
     func getSnapshot(in context: Context, completion: @escaping (Stand) -> Void) {
         let now = Date(), platz = context.family.kurz + (knopf ? "B" : ""), found = Ablage.probe().foto(now, context.family.kurz)
-        completion(Stand(date: now, foto: found?.0, nr: found?.1 ?? 0, offen: context.isPreview || Ablage.offen(platz), platz: platz, size: context.displaySize))
+        completion(Stand(date: now, foto: found?.0, nr: found?.1 ?? 0, offen: context.isPreview || Ablage.offen(platz), platz: platz, art: Ablage.probe().art?[platz] ?? "voll", size: context.displaySize))
     }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Stand>) -> Void) {
         let probe = Ablage.probe(), now = Date(), kurz = context.family.kurz, platz = kurz + (knopf ? "B" : ""), offen = Ablage.offen(platz)
@@ -29,7 +30,7 @@ struct Geber: TimelineProvider {
         let moments = [now] + (kurz == "l" ? probe.wechsel(nach: now) : [])
         let entries = moments.map { date in
             let found = probe.foto(date.addingTimeInterval(0.01), kurz)
-            return Stand(date: date, foto: found?.0, nr: found?.1 ?? 0, offen: offen, platz: platz, size: context.displaySize)
+            return Stand(date: date, foto: found?.0, nr: found?.1 ?? 0, offen: offen, platz: platz, art: probe.art?[platz] ?? "voll", size: context.displaySize)
         }
         completion(Timeline(entries: entries, policy: .never))
         Ablage.notiere("timeline \(platz) fertig, \(entries.count) Bilder")
@@ -107,9 +108,11 @@ struct Flaeche: View {
     var body: some View {
         let box = Masse.von(stand.groesse).box
         Group {
-            if let foto = stand.foto {
+            if stand.art == "einfach" {
+                Einfach(offen: offen)
+            } else if let foto = stand.foto {
                 if mode == .fullColor {
-                    Fenster(foto: foto, nr: stand.nr, offen: offen, groesse: stand.groesse)
+                    Fenster(foto: foto, nr: stand.nr, offen: offen, groesse: stand.groesse, art: stand.art)
                 } else if stand.groesse == "l" {
                     FensterGlas(foto: foto, offen: offen)
                 } else {
@@ -122,5 +125,21 @@ struct Flaeche: View {
         .frame(width: box.width, height: box.height)
         .scaleEffect(x: stand.size.width / box.width, y: stand.size.height / box.height)
         .frame(width: stand.size.width, height: stand.size.height)
+    }
+}
+
+/// The measure for everything else: one bar that goes up and a word that comes in, without any picture.
+struct Einfach: View {
+    let offen: Bool
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            Color(red: 0.86, green: 0.84, blue: 0.8)
+            RoundedRectangle(cornerRadius: 12).fill(Color(red: 0.2, green: 0.35, blue: 0.6)).frame(width: 220, height: 40)
+                .offset(y: offen ? 20 : 100)
+                .animation(.easeInOut(duration: 1.6), value: offen)
+            Text(verbatim: "Offen").font(.system(size: 20, weight: .bold)).opacity(offen ? 1 : 0).offset(y: 70)
+                .animation(.easeInOut(duration: 0.5).delay(1), value: offen)
+        }
     }
 }

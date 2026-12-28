@@ -48,6 +48,7 @@ for word in sys.argv[4:]:
     key, _, value = word.partition("=")
     if key == "folge": probe[key] = value.split(",")
     elif key.startswith("fest."): probe["fest"][key[5:]] = value
+    elif key.startswith("art."): probe.setdefault("art", {})[key[4:]] = value
     else: probe[key] = time.time() + float(value) if value.startswith("+") else float(value)
 for f in places: json.dump(probe, open(f + "/probe.json", "w"))
 print({k: v for k, v in probe.items() if k != "fotos"})

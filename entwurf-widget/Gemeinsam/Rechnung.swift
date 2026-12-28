@@ -29,6 +29,9 @@ struct Probe: Codable {
     var warte: Double?
     var dauer: Double?
     var start: Double?
+    /// How each widget is built, to find out what iOS moves: "voll", "ruhig" (no layer of its own identity), "eine" (one movement for all),
+    /// "einfach" (a bar and a word, no pictures).
+    var art: [String: String]?
 
     private func nummer(_ date: Date) -> Int {
         let t = date.timeIntervalSince1970

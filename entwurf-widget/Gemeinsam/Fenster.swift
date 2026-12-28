@@ -26,12 +26,17 @@ struct Fenster: View {
     let nr: Int
     let offen: Bool
     let groesse: String
+    var art = "voll"
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
+        if art == "ruhig" || art == "eine" { Ruhig(foto: foto, offen: offen, groesse: groesse, eine: art == "eine") } else { voll }
+    }
+
+    private var voll: some View {
         let masse = Masse.von(groesse), vor = groesse == "l" ? "s" : groesse == "m" ? "t" : "u", dunkel = scheme == .dark
         let n = "\(vor)-\(foto.id)", k = "\(n)-\(dunkel ? "d" : "h")"
-        ZStack(alignment: .topLeading) {
+        return ZStack(alignment: .topLeading) {
             ZStack(alignment: .topLeading) {
                 ZStack { Lage(name: n).blendet(n, nr) }
                     .scaleEffect(offen ? 1 : 1.06)
@@ -66,6 +71,39 @@ struct Fenster: View {
     /// A hand pushes the shade up and it stops softly (damping 6.2, frequency 4.6); down it simply slides.
     static func rollo(_ auf: Bool) -> Animation {
         auf ? .interpolatingSpring(mass: 1, stiffness: 6.2 * 6.2 + 4.6 * 4.6, damping: 12.4, initialVelocity: 0) : .easeInOut(duration: 0.62)
+    }
+}
+
+/// The same window without the change from photo to photo: every layer simply lies there. "eine": one movement for all of them.
+struct Ruhig: View {
+    let foto: Foto
+    let offen: Bool
+    let groesse: String
+    let eine: Bool
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let masse = Masse.von(groesse), vor = groesse == "l" ? "s" : groesse == "m" ? "t" : "u", dunkel = scheme == .dark
+        let n = "\(vor)-\(foto.id)", k = "\(n)-\(dunkel ? "d" : "h")"
+        ZStack(alignment: .topLeading) {
+            ZStack(alignment: .topLeading) {
+                Lage(name: n)
+                Lage(name: n + "-hell").opacity(offen ? 0 : 1).animation(eine ? nil : .easeInOut(duration: 1.6), value: offen)
+                ForEach(Array(masse.rollos.enumerated()), id: \.offset) { i, r in
+                    Lage(name: "\(k)-rollo\(i)").frame(width: r.width, height: r.height).offset(x: r.minX, y: r.minY - (offen ? masse.weg : 0))
+                        .animation(eine ? nil : .easeInOut(duration: 1.2), value: offen)
+                }
+            }
+            .frame(width: masse.oeffnung.width, height: masse.oeffnung.height, alignment: .topLeading)
+            .clipped()
+            .offset(x: masse.oeffnung.minX, y: masse.oeffnung.minY)
+            Lage(name: k + "-wand")
+            Lage(name: k + "-zu").opacity(offen ? 0 : 1).animation(eine ? nil : .easeInOut(duration: 0.7), value: offen)
+            Worte(name: foto.name, wann: foto.wann, offen: offen, groesse: groesse, dunkel: dunkel)
+        }
+        .frame(width: masse.box.width, height: masse.box.height, alignment: .topLeading)
+        .clipped()
+        .animation(eine ? .easeInOut(duration: 1.6) : nil, value: offen)
     }
 }
 

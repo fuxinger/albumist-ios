@@ -54,7 +54,7 @@ struct Haupt: View {
             }
         }
         .onOpenURL(perform: oeffne)
-        .onAppear { Ablage.notiere("app da") }
+        .onAppear { Ablage.notiere("app da, weniger bewegung \(UIAccessibility.isReduceMotionEnabled), stromsparen \(ProcessInfo.processInfo.isLowPowerModeEnabled)") }
         .onChange(of: phase) { _, new in
             Ablage.notiere("app \(new)")
             guard new == .active else { return }

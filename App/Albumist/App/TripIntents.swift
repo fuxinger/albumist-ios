@@ -211,8 +211,8 @@ struct TripVoiceRefusal: Error, CustomLocalizedStringResourceConvertible {
         case .noTrips: "Albumist hat in deinen Fotos noch keine Reise gefunden."
         case .noTripTo(let country): "Albumist findet keine Reise mit dem Ziel \(AtlasStyle.countryName(country))."
         case .tripIsGone: "Diese Reise ist nicht mehr in deinen Fotos."
-        case .noFilm(let title): "Von „\(title)“ gibt es keinen Film. Dafür braucht eine Reise Fotos von mehreren Orten."
-        case .noFilms: "Von diesen Reisen gibt es noch keinen Film. Dafür braucht eine Reise Fotos von mehreren Orten."
+        case .noFilm(let title): "Von „\(title)“ gibt es keinen Film. Dafür braucht eine Reise mehrere Fotos von mindestens zwei Orten."
+        case .noFilms: "Von diesen Reisen gibt es noch keinen Film. Dafür braucht eine Reise mehrere Fotos von mindestens zwei Orten."
         }
     }
 }

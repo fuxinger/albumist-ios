@@ -32,6 +32,6 @@ extension AppMessage {
     /// Siri asked for the film before it was known that there is none.
     static var noFilm: AppMessage {
         AppMessage(title: String(localized: "Kein Film zu dieser Reise"),
-                   text: String(localized: "Für einen Film braucht eine Reise Fotos von mehreren Orten."))
+                   text: String(localized: "Für einen Film braucht eine Reise mehrere Fotos von mindestens zwei Orten."))
     }
 }

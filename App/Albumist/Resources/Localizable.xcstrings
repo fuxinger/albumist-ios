@@ -19759,12 +19759,23 @@
         }
       }
     },
-    "Für einen Film braucht eine Reise Fotos von mehreren Orten." : {
+    "Für einen Film braucht eine Reise mehrere Fotos von mindestens zwei Orten." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For a movie, a trip needs photos from several places."
+            "value" : "For a movie, a trip needs several photos from at least two places."
+          }
+        }
+      }
+    },
+    "Für einen Film gibt es zu wenige Orte mit genug Fotos, deshalb siehst du sie als Geschichte." : {
+      "comment" : "Weltkarte, unter einer Reise ohne Film, deren Fotos weit auseinander liegen (Z699).",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Too few places have enough photos for a movie, so you see them as a story."
           }
         }
       }
@@ -20099,22 +20110,22 @@
         }
       }
     },
-    "Von „%@“ gibt es keinen Film. Dafür braucht eine Reise Fotos von mehreren Orten." : {
+    "Von „%@“ gibt es keinen Film. Dafür braucht eine Reise mehrere Fotos von mindestens zwei Orten." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There is no movie of “%@.” For that, a trip needs photos from several places."
+            "value" : "There is no movie of “%@.” For that, a trip needs several photos from at least two places."
           }
         }
       }
     },
-    "Von diesen Reisen gibt es noch keinen Film. Dafür braucht eine Reise Fotos von mehreren Orten." : {
+    "Von diesen Reisen gibt es noch keinen Film. Dafür braucht eine Reise mehrere Fotos von mindestens zwei Orten." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There is no movie of these trips yet. For that, a trip needs photos from several places."
+            "value" : "There is no movie of these trips yet. For that, a trip needs several photos from at least two places."
           }
         }
       }

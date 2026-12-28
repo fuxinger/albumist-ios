@@ -418,6 +418,9 @@ class WidgetAtAppleTests(base.AppleCase):
                     tar.extractall(os.path.join(tree, "Payload"), filter="data")
                 os.makedirs(os.path.join(tree, "Symbols"))
                 open(os.path.join(tree, "Symbols", "A.symbols"), "w").close()
+                # The big self-test, which every build for Fuchs alone holds (owner_build.py asks for its mark before the signature).
+                with open(os.path.join(tree, "Payload", "Albumist.app", "Selbsttest"), "wb") as f:
+                    f.write(b"albumist-owner-report-envelope/1")
                 ipa = os.path.join(self.folder, "a.ipa")
                 if made:
                     self.assertEqual(self.run_it("widget", "--make")[0], 0)

@@ -5,7 +5,8 @@ xcodebuild says "** TEST SUCCEEDED **" and ends with 0 when -only-testing names 
 green after 12 minutes without a single test. So a green needs the count of a test library: Swift Testing's "Test run with 5
 tests in 1 suite passed" or XCTest's "Executed 5 tests, with 0 failures". Both print a line for a run without tests too
 ("0 tests"), and a run of both libraries has one line of each: one count above 0 is enough. Tests that were all skipped
-("Executed 34 tests, with 34 tests skipped") ran nothing either. A red stays red.
+ran nothing either: XCTest says it in its count ("Executed 34 tests, with 34 tests skipped"), Swift Testing counts them among
+its tests and only names each ("Test x() skipped."). A red stays red.
 
 Usage: tests_ran.py <xcodebuild output> --status <exit status of xcodebuild> [--runs <n>]
   --runs: how many runs of xcodebuild wrote this output, one after the other; each needs its own tests (default 1).
@@ -15,16 +16,24 @@ import argparse
 import re
 import sys
 
-COUNT = re.compile(r"(?:Test run with|Executed) (\d+) tests?\b(?:, with (\d+) tests? skipped)?")
+XCTEST = re.compile(r"Executed (\d+) tests?\b(?:, with (\d+) tests? skipped)?")
+SWIFT = re.compile(r"Test run with (\d+) tests?\b")
+SWIFT_SKIPPED = re.compile(r"^\S+ Test (?:\"(?:[^\"\\]|\\.)*\"|\S+) skipped(?:\.$|: )", re.M)
 # The last line of each run of xcodebuild.
 END = re.compile(r"^\*\* TEST (?:EXECUTE )?SUCCEEDED \*\*", re.M)
 
 
+def ran(part):
+    """How many tests of one run of xcodebuild really ran. XCTest repeats its count for every suite around the tests."""
+    xctest = [int(n) - int(skipped or 0) for n, skipped in XCTEST.findall(part)]
+    swift = sum(map(int, SWIFT.findall(part))) - len(SWIFT_SKIPPED.findall(part))
+    return max(xctest + [swift, 0])
+
+
 def counts(text):
-    """The largest count of each finished run: XCTest repeats its count for every suite around the tests."""
+    """The tests of each finished run."""
     ends = [match.end() for match in END.finditer(text)]
-    return [max((int(n) - int(skipped or 0) for n, skipped in COUNT.findall(text[start:end])), default=0)
-            for start, end in zip([0] + ends, ends)]
+    return [ran(text[start:end]) for start, end in zip([0] + ends, ends)]
 
 
 def verdict(text, status, runs=1):

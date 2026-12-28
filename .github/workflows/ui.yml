@@ -1322,9 +1322,6 @@ jobs:
       PLAN_MATRIX: ${{ needs.plan.outputs.matrix }}
       # As in the job ui; a pull request's run is never a quick one.
       TEST_RUNNER_ALBUMIST_UI_QUICK: ''
-      # The audits of the flow tests that only print their findings run at night (UITestOnboarding.auditsThatOnlyPrint):
-      # no result depends on them, so a group green here is the same group green.
-      TEST_RUNNER_ALBUMIST_PRINTED_AUDITS: night
     steps: &mac-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

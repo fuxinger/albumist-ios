@@ -29,11 +29,8 @@ reaches TestFlight without a click. For daily-build.yml: Linux, no secret.
            down) tested nothing and does not count, nor does an owner build (its run name says so):
            it runs no test (second review of 2.12.2026, M2).
       Started by hand, testflight.yml can still build any commit with either gate.
-  python3 .github/scripts/daily_build.py asked --sha <commit>
-      After a push to main (A221, E30-170: 8 minutes of handwork lay between a green verdict and the build): writes
-      asked=true|false. true only when the pull request whose merge made exactly this commit had the label "build"
-      (LABEL): a strand sets it beforehand, for this one pull request. The rules of `decide` hold all the same. An answer that
-      cannot be read is an error, so an expected build is not missed in silence.
+      After the merge of a pull request with the label "build" (build-after-merge.yml, A221) somebody waits for this build:
+      the reason why there is none is a warning on the run, and an API that does not answer makes it red.
 
 The workflow then starts testflight.yml on main with the input gate=small (gh workflow run, the
 run's own token with actions: write; GitHub lets that token start workflow_dispatch runs).
@@ -47,7 +44,6 @@ import os
 import re
 import subprocess
 import sys
-import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ui_evidence  # noqa: E402
@@ -55,10 +51,6 @@ import ui_groups  # noqa: E402
 import upload_approval  # noqa: E402
 
 WORKFLOW = "testflight.yml"
-# On a pull request: its merge starts the build for the owner by itself (`asked`).
-LABEL = "build"
-# GitHub names the pull request of a new commit after a few seconds.
-ASK_TIMES, ASK_PAUSE_S = 6, 10
 # The name of testflight.yml's first job (test_workflows.py checks it), and its name in runs of
 # before 19.11.2026, which are still in the list.
 CHECK_JOB = "Upload setup"
@@ -115,21 +107,6 @@ def runs_of(call) -> list[dict]:
     return call(f"actions/workflows/{WORKFLOW}/runs", per_page=100).get("workflow_runs", [])
 
 
-def asked(call, sha: str, sleep=time.sleep) -> tuple[bool, str]:
-    """(wanted, why): whether the pull request merged as `sha` asks for the owner's build (LABEL). A commit without a
-    pull request asks for nothing."""
-    for attempt in range(ASK_TIMES):
-        if attempt:
-            sleep(ASK_PAUSE_S)
-        for pull in call(f"commits/{sha}/pulls", per_page=100):
-            if pull.get("merged_at") and pull.get("merge_commit_sha") == sha and (pull.get("base") or {}).get("ref") == "main":
-                # The list may name the pull request as it was a moment ago; its own page has today's labels.
-                labels = [label.get("name") for label in call(f"pulls/{pull['number']}").get("labels", [])]
-                said = f"#{pull['number']} {'has' if LABEL in labels else 'does not have'} the label \"{LABEL}\""
-                return LABEL in labels, said
-    return False, f"no pull request was merged as {sha[:7]}"
-
-
 def got_past_the_check(call, run: dict) -> bool:
     """Whether a run's first job ("Upload setup", earlier "Upload approval") passed, so that the
     run went on to test."""
@@ -176,23 +153,12 @@ def decide(head: str, app: str, runs: list[dict], tags: dict[str, str], setup: t
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    parser.add_argument("command", choices=["decide", "asked"])
-    parser.add_argument("--sha", default="")
-    args = parser.parse_args(argv)
-    if args.command == "asked":
-        try:
-            wanted, why = asked(ui_evidence.api, args.sha)
-        except ui_evidence.ApiError as error:
-            print(f"::error title=Build after a merge::GitHub API did not answer ({error}): if this pull request asked for a "
-                  "build, start Daily build by hand")
-            return 1
-        print(f"BUILD_ASKED {'yes' if wanted else 'no'}: {why}")
-        with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as out:
-            out.write(f"asked={'true' if wanted else 'false'}\n")
-        return 0
+    parser.add_argument("command", choices=["decide"])
+    parser.parse_args(argv)
     head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=ui_groups.ROOT, capture_output=True,
                           text=True, check=True).stdout.strip()
     app = ui_groups.app_fingerprint(ui_groups.GitTree(head))
+    asked, unread = os.environ.get("GITHUB_EVENT_NAME") == "pull_request_target", False
     try:
         environment = upload_approval.fetch()
         public = upload_approval.fetch_public()
@@ -200,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
         call = ui_evidence.api
         runs = runs_of(call)
     except (upload_approval.ApiError, ui_evidence.ApiError) as error:
-        start, why = False, f"GitHub API did not answer ({error}); no daily build today, or start it by hand"
+        start, why, unread = False, f"GitHub API did not answer ({error}); no daily build today, or start it by hand", True
     else:
         verifier = ui_evidence.Verifier()
         try:
@@ -210,16 +176,15 @@ def main(argv: list[str] | None = None) -> int:
                                 lambda run: got_past_the_check(call, run), lambda sha: docs_only_since(sha, head),
                                 owner_built=owner_tags())
         except ui_evidence.ApiError as error:
-            start, why = False, f"GitHub API did not answer ({error}); no daily build today, or start it by hand"
+            start, why, unread = False, f"GitHub API did not answer ({error}); no daily build today, or start it by hand", True
     print(f"DAILY_BUILD {'start' if start else 'no build'}: {why}")
-    if not start and os.environ.get("GITHUB_EVENT_NAME") == "push":
-        # Somebody asked for this build and waits for it.
-        print(f"::warning title=No build after this merge::{why}")
+    if asked and not start:
+        print(f"::{'error' if unread else 'warning'} title=No build after this merge::{why}")
     with open(os.environ.get("GITHUB_STEP_SUMMARY", os.devnull), "a", encoding="utf-8") as out:
         out.write(f"### Daily build: {'started (small gate)' if start else 'not started'}\n\n{why}\n")
     with open(os.environ.get("GITHUB_OUTPUT", os.devnull), "a", encoding="utf-8") as out:
         out.write(f"start={'true' if start else 'false'}\n")
-    return 0
+    return 1 if asked and unread else 0
 
 
 if __name__ == "__main__":

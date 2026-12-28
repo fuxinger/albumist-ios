@@ -48,6 +48,18 @@ class TestsRanTests(unittest.TestCase):
         self.assertEqual(self.status("Executed 34 tests, with 34 tests skipped and 0 failures\n** TEST SUCCEEDED **\n"), 1)
         self.assertEqual(self.status("Executed 34 tests, with 33 tests skipped and 0 failures\n** TEST SUCCEEDED **\n"), 0)
 
+    def test_skipped_tests_of_swift_testing_ran_nothing(self):
+        # Swift 6.4.3 counts them ("with 5 tests") and names each; a skipped suite names its tests too. The second check's K1: a
+        # proof whose environment is missing skips everything.
+        skipped = ("➜ Suite Two skipped.\n◇ Suite One started.\n➜ Test q(_:) skipped.\n➜ Test p() skipped.\n"
+                   "➜ Test x() skipped.\n➜ Test y() skipped: \"why, with 1 test\"\n")
+        ran = "◇ Test \"A name skipped: twice\" started.\n✔ Test \"A name skipped: twice\" passed after 0.001 seconds.\n"
+        end = "✔ Test run with {} tests in 2 suites passed after 0.001 seconds.\n** TEST SUCCEEDED **\n"
+        self.assertEqual(tests_ran.counts(skipped + end.format(4)), [0])
+        self.assertEqual(self.status(skipped + end.format(4)), 1)
+        self.assertEqual(tests_ran.counts(skipped + ran + end.format(5)), [1])
+        self.assertEqual(self.status(skipped + ran + end.format(5)), 0)
+
     def test_each_run_in_one_log_needs_its_own_tests(self):
         built = "** TEST BUILD SUCCEEDED **\n"
         self.assertEqual(self.status(built + SWIFT + SWIFT.replace("TEST ", "TEST EXECUTE "), runs=2), 0)

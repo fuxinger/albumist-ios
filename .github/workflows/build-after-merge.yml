@@ -1,0 +1,57 @@
+name: Build after a merge
+
+# Between a green verdict and the start of the owner's build lay 8 minutes of handwork (A221, E30-170, Fuchs 28.12.2026: "Ja
+# als prio"). The merge of a pull request with the label "build" now starts it, by the same rules as the daily build
+# (daily_build.py decide: no second run beside a running one, no second build of the same app). Without the label a merge starts
+# nothing. The label is set beforehand, for this one pull request, by the strand that merges (docs/TESTFLIGHT.md, "Von selbst
+# zusammenführen und bauen").
+#
+# pull_request_target, not push: a squash carries the messages of all its commits, and one "[skip ci]" of a saved state among
+# them kept every push workflow of main from starting (#253, #257, #263). It runs the file of main, and this job checks out main
+# only: nothing of the pull request is run.
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  start:
+    name: Build for the merged pull request
+    if: ${{ github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'build') }}
+    # The daily build's group: one looks after the other, never both at once. A waiting one is replaced by the next, which
+    # builds the newest main and so both changes. On the job, so that a pull request without the label replaces nothing.
+    concurrency:
+      group: daily-build
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # actions: write to list the TestFlight runs and their jobs and to start one, as in daily-build.yml.
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # What is judged is what is built: main as it is when this job has its turn.
+          ref: main
+          fetch-depth: 0
+          filter: blob:limit=1m
+          persist-credentials: false
+      # From here as in daily-build.yml; test_workflows.py compares the two.
+      - name: Something new for TestFlight
+        id: decide
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # As in testflight.yml's "Upload setup checked" (upload_approval.py PLAN_VARIABLE).
+          UPLOAD_PRIVATE_PLAN_OK: ${{ vars.UPLOAD_PRIVATE_PLAN_OK }}
+        run: python3 .github/scripts/daily_build.py decide
+      - name: Start TestFlight with the small gate
+        if: steps.decide.outputs.start == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run testflight.yml --repo "$GITHUB_REPOSITORY" --ref main -f gate=small
+          echo "Started: Actions > TestFlight, the run \"TestFlight daily build (small gate, only for the owner)\"; it uploads by itself when every gate is green." >> "$GITHUB_STEP_SUMMARY"

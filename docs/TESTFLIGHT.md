@@ -152,9 +152,10 @@ Actions > **TestFlight feedback** > Run workflow.
   eine UI-Gruppe und der Härtetest, deren Rot das UI-Tor für diese App und diesen Testcode behält). Der tägliche
   Build startet keinen neuen Lauf auf einem Commit, der schon in einem TestFlight-Lauf war (oder
   nur Doku dazu bringt); von Hand erst die Ursache beheben. **Ungeprüft bis zum ersten Lauf auf einem Mac.**
-- Kein Push und kein Merge in `main` startet einen Build (16.11.: das Zusammenführen der
-  Webseite startete sonst einen Build mit altem App-Stand). Von selbst startet nur der tägliche
-  Build mit kleinem Tor (`daily-build.yml`, Abschnitt „Zwei Tore“); er lädt seit 19.11.2026 ohne
+- Kein Push in `main` startet einen Build (16.11.: das Zusammenführen der Webseite startete sonst einen Build mit altem
+  App-Stand), ein Merge nur, wenn sein Pull Request das Label `build` hat (seit 28.12.2026, Abschnitt „Von selbst
+  zusammenführen und bauen“). Sonst startet von selbst nur der tägliche Build mit kleinem Tor (`daily-build.yml`, Abschnitt
+  „Zwei Tore“); er lädt seit 19.11.2026 ohne
   Klick hoch, wenn alles grün ist, als internen Build nur für dich. Läufe auf anderen Zweigen als `main` tun nichts (der erste Job läuft nur
   auf `main`, die Umgebung lässt nur `main` zu). Der alte Release-Zweig `claude/sortly-app` lädt
   nichts mehr hoch (Beschluss Fuchs 18.11., Zweig bleibt bestehen): seit 1358f7f lässt sich seine
@@ -1964,9 +1965,12 @@ jetzt ohne einen Strang, der gerade hinsieht, aber nur für einen Pull Request, 
    GitHubs eigenes automatisches Zusammenführen ein: `gh api -X PUT repos/fuxinger/albumist-ios/pulls/<n>/ccr/auto_merge -f
    merge_method=squash`. GitHub führt zusammen, sobald alle Pflichtprüfungen des Rulesets „main schützen“ auf dem Kopf-Commit grün
    sind, und nie vorher. Das Merge-Tor ist dasselbe wie von Hand; ein neuer Commit muss wieder grün werden.
-2. **Bauen:** Hat der Pull Request beim Merge das Label `build`, startet `daily-build.yml` danach TestFlight mit dem kleinen Tor,
-   nach denselben Regeln wie morgens (`daily_build.py`: kein zweiter Lauf neben einem laufenden, kein zweiter Build derselben
-   App). Startet nichts, steht der Grund als Warnung am Lauf. Ohne das Label startet ein Merge nichts.
+2. **Bauen:** Hat der Pull Request beim Merge das Label `build`, startet `build-after-merge.yml` danach TestFlight mit dem kleinen
+   Tor, nach denselben Regeln wie morgens (`daily_build.py`: kein zweiter Lauf neben einem laufenden, kein zweiter Build derselben
+   App). Zwei solche Merges und der Morgenlauf gehen nacheinander (eine Gruppe, `daily-build`), beurteilt wird immer das neueste
+   `main`. Startet nichts, steht der Grund als Warnung am Lauf; antwortet GitHub nicht, ist er rot. Ohne das Label startet ein
+   Merge nichts. Der Auslöser ist `pull_request_target`, nicht `push`: Eine Squash-Nachricht enthält alle Commit-Texte, und ein
+   `[skip ci]` darin hält jeden Push-Ablauf auf (so bei #253, #257 und #263).
 
 Ein Strang ohne Zweitprüfung, die CLAUDE.md verlangt, meldet nichts an: GitHub prüft das nicht. Das große Tor startet immer von Hand.
 
@@ -2019,12 +2023,10 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   hat die Demo-Mediathek keine zwei unsortierten Fotos mehr, die `undo` für seine Pläne braucht. Sie laufen nebeneinander, die längere
   bestimmt die Zeit (erwartet rund 28 und 19 Minuten je Job, gemessen wird im ersten Lauf). Welche Tests hinein müssen, hält
   `test_ui_tests.py` mit Namen fest.
-- **Prüfungen, die nur drucken, laufen nachts** (28.12.2026): Die Abläufe riefen auf 14 Bildschirmen Apples Barrierefreiheits-Prüfung auf,
-  deren Funde nur im Log stehen (`A11Y_ISSUE`) und nie rot machen; hart prüft `AccessibilityUITests`, nachts. Im vollen Lauf 52196043434
-  waren das 279 der 1.201 Sekunden von `flow-full` (269 ohne die eine, die bleibt). Auf den Macs eines Pull Requests (`mac-env` in `ui.yml`,
-  `ALBUMIST_PRINTED_AUDITS=night`) entfallen sie bis auf eine: Der Hinweis nach „Ignorieren“ muss so lange stehen bleiben, wie die Prüfung
-  dauert. Jeder andere Lauf hat sie alle. Das Ergebnis einer Gruppe hängt nicht an ihnen; ein Grün ohne sie gilt
-  darum wie bisher.
+- **Kein Bildschirm wird doppelt geprüft** (28.12.2026): `test1_FullFlow` rief Apples Barrierefreiheits-Prüfung auch auf fünf Bildschirmen
+  auf, die `AccessibilityUITests/test6` (Gruppe `contrast`) hart prüft: Willkommen, Startseite, Vorschläge, ein Vorschlag, Plan. Im
+  Hauptablauf standen ihre Funde nur im Log. Das waren 146 der 1.201 Sekunden von `flow-full` (Lauf 52196043434); sie entfallen dort.
+  Die zehn Prüfungen auf Bildschirmen, die `test6` nicht öffnet, bleiben.
 - **Die Nacht wird nie von selbst grün**: „UI verdict (night)“ ist rot, wenn eine Gruppe oder „Core and app tests hard (macOS)“ rot,
   abgebrochen oder ohne Mac ist. Kommt der ganze Lauf nicht oder bricht er ab, sagt es der Taktgeber (`CONDUCTOR_MISSED`,
   `CONDUCTOR_YIELD`). Ein Rot der Nacht ist ein Befund für die Liste und bleibt es bei gleichem Stand auch in der nächsten Nacht, seit dem

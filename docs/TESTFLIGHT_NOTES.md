@@ -9,8 +9,9 @@ Buildnummer und der Commit werden automatisch angehängt.
 - Markdown wird zu einfachem Text: Überschriften werden zu Zeilen, `-` zu `•`.
 - Text vor dem nächsten Build anpassen, der etwas Neues zum Testen hat. Der alte Text wandert
   darunter nach „Frühere Builds“.
-- Ein Push startet keinen Build. TestFlight-Läufe startet man von Hand auf `main`, dazu kommt
-  morgens der tägliche Build mit kleinem Tor (`docs/TESTFLIGHT.md`). Hochgeladen wird seit
+- Ein Push startet keinen Build. TestFlight-Läufe startet man von Hand auf `main`, dazu kommen
+  morgens der tägliche Build mit kleinem Tor und der Merge eines Pull Requests mit dem Label `build`
+  (`docs/TESTFLIGHT.md`). Hochgeladen wird seit
   19.11. ohne Klick, nur von `main` und nur mit allen Toren grün. Der alte Zweig
   `claude/sortly-app` lädt seit 18.11. nichts mehr hoch.
 - Jeder Build hat seine Tests bestanden, außer einem Rot, das die Liste „nur melden, gezählt“

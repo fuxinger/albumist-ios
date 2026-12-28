@@ -372,11 +372,6 @@ enum UITestOnboarding {
         if took >= 5 { print("UI_FACT slow query: a check took \(Int(took)) s, from \(clockText(asked)) UTC") }
     }
 
-    /// Whether the audits that only print their findings run. Not on the Macs of a pull request's run with the small gate
-    /// (ui.yml, mac-env): there they took 269 of the 1,201 s of flow-full (run 52196043434, 28.12.2026), and contrast,
-    /// largest text and rare flows run once a night (E30-123). Every other run has them.
-    static let auditsThatOnlyPrint = ProcessInfo.processInfo.environment["ALBUMIST_PRINTED_AUDITS"] != "night"
-
     /// `UI_FACT clock 18:31:05.2 <event>`: the time of a test step in UTC, on the clock the app's
     /// `UI_MAIN_STALL` lines use (`MainThreadWatch.clock`), so a stall can be put next to the
     /// step, the tap or the accessibility audit that ran then.

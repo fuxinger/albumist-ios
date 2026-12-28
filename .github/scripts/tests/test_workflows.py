@@ -149,6 +149,10 @@ class CacheTests(unittest.TestCase):
             for step in re.split(r"\n\s+- ", read(path)):
                 if "actions/checkout@" in step:
                     with self.subTest(workflow=os.path.basename(path)):
+                        if os.path.basename(path) == "build-after-merge.yml":
+                            # It judges what testflight.yml builds, main as it is then, and tests nothing (A221).
+                            self.assertRegex(step, r"\n\s+ref: main\n(?:.*\n)*\s+persist-credentials: false\n")
+                            continue
                         self.assertNotRegex(step, r"\n\s+ref:")
 
 
@@ -304,21 +308,16 @@ class TestFlightWiringTests(unittest.TestCase):
             code = "\n".join(strip_comment(line) for line in read(path).splitlines())
             if re.search(r"testflight\.yml(?:/dispatches)?\b", code) and re.search(r"workflow run|/dispatches", code):
                 starters[os.path.basename(path)] = code
-        self.assertEqual(sorted(starters), ["daily-build.yml"])
-        daily = starters["daily-build.yml"]
-        self.assertIn("gh workflow run testflight.yml --repo \"$GITHUB_REPOSITORY\" --ref main -f gate=small\n", daily)
-        self.assertEqual(len(re.findall(r"workflow run", daily)), 1)
-        self.assertIn("if: github.ref == 'refs/heads/main'", daily)
-        self.assertNotRegex(daily, r"secrets[.\[]|secrets:\s*inherit")
+        self.assertEqual(sorted(starters), ["build-after-merge.yml", "daily-build.yml"])
+        for name, code in starters.items():
+            with self.subTest(workflow=name):
+                self.assertIn("gh workflow run testflight.yml --repo \"$GITHUB_REPOSITORY\" --ref main -f gate=small\n", code)
+                self.assertEqual(len(re.findall(r"workflow run", code)), 1)
+                self.assertNotRegex(code, r"secrets[.\[]|secrets:\s*inherit")
+        self.assertIn("if: github.ref == 'refs/heads/main'", starters["daily-build.yml"])
         trigger = read(os.path.join(ROOT, ".github", "workflows", "daily-build.yml")).split("\non:\n", 1)[1].split("\n\n", 1)[0]
         # A72 step 2 (1.12.2026): no schedule any more; conductor.yml starts it on time (ConductorTests).
-        # A push to main starts it only for a pull request with the label "build" (A221, 28.12.2026): the step that decides and,
-        # through its output, the one that starts wait for that answer.
-        self.assertEqual(re.findall(r"^  ([a-z_]+):", trigger, re.M), ["push", "workflow_dispatch"])
-        self.assertIn("  push:\n    branches: [main]\n", trigger)
-        steps = {name: step for name, step in re.findall(r"\n      - name: ([^\n]+)\n(.*?)(?=\n      - |\Z)", daily, re.S)}
-        self.assertIn("if: github.event_name != 'push' || steps.asked.outputs.asked == 'true'\n", steps["Something new for TestFlight"])
-        self.assertIn("if: steps.decide.outputs.start == 'true'\n", steps["Start TestFlight with the small gate"])
+        self.assertEqual(re.findall(r"^  ([a-z_]+):", trigger, re.M), ["workflow_dispatch"])
         for path in WORKFLOWS:
             text = read(path)
             if "secrets.ASC_" not in text and not re.search(r"secrets:\s*inherit", text):
@@ -332,6 +331,28 @@ class TestFlightWiringTests(unittest.TestCase):
                     self.assertNotIn("push", events)
                     self.assertNotIn("pull_request", events)
                     self.assertNotIn("pull_request_target", events)
+
+    def test_only_the_merge_of_a_pull_request_with_the_label_starts_the_owners_build(self):
+        # A221 (28.12.2026). Second check of the first version: a push trigger never came when a squash carried "[skip ci]" of one
+        # of its commits, and two merges at once could both start the same app.
+        path = os.path.join(ROOT, ".github", "workflows")
+        text, daily = (read(os.path.join(path, name)) for name in ("build-after-merge.yml", "daily-build.yml"))
+        trigger = text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
+        self.assertEqual(trigger, "  pull_request_target:\n    types: [closed]\n    branches: [main]")
+        self.assertEqual(job_field(text, "start", "if").strip(),
+                         "${{ github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'build') }}")
+        # One after the other with the daily build, and the group on the job: a skipped one replaces nothing.
+        self.assertIn("concurrency:\n  group: daily-build\n  cancel-in-progress: false\n", daily)
+        self.assertNotIn("\nconcurrency:", text)
+        self.assertIn("    concurrency:\n      group: daily-build\n      cancel-in-progress: false\n", text)
+        # Nothing of the pull request is checked out or run, and none of its words reach a command.
+        job = "\n".join(strip_comment(line) for line in text.split("\njobs:\n", 1)[1].splitlines())
+        self.assertEqual(re.findall(r"^ +ref: (.+)$", job, re.M), ["main"])
+        self.assertEqual(len(re.findall(r"github\.event\b", job)), 2)
+        self.assertNotIn("head", job)
+        # The same question and the same start as the daily build.
+        steps = "      - name: Something new for TestFlight\n"
+        self.assertEqual(text.split(steps, 1)[1].strip(), daily.split(steps, 1)[1].strip())
 
     def test_upload_needs_the_ui_gate(self):
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
@@ -558,11 +579,6 @@ class TestFlightWiringTests(unittest.TestCase):
         self.assertIn("      ALBUMIST_TIMING: hard\n", core)
         self.assertIn("    types: [opened, synchronize, reopened, ready_for_review]\n", text)
         self.assertIn("TEST_RUNNER_ALBUMIST_UI_QUICK: ${{ matrix.quick && '1' || '' }}", text)
-        # The audits that only print are left out on the Macs of a pull request's run with the small gate and nowhere else
-        # (28.12.2026): the night, a run by hand and TestFlight have them.
-        self.assertEqual(text.count("TEST_RUNNER_ALBUMIST_PRINTED_AUDITS"), 1)
-        kept = text.split("    env: &mac-env\n", 1)[1].split("    steps: &mac-steps\n", 1)[0]
-        self.assertIn("      TEST_RUNNER_ALBUMIST_PRINTED_AUDITS: night\n", kept)
         testflight = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         # Full, never --quick; the stress pass of 10,000 photos too (decision 20.11.2026, 17:20). The big gate
         # builds for testers and the App Store, so report-only entries need the owner's release (E30-15).

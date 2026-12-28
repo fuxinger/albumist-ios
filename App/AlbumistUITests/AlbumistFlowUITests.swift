@@ -319,13 +319,10 @@ final class AlbumistFlowUITests: XCTestCase {
         app.swipeDown(); app.swipeDown(); app.swipeDown()
     }
 
-    /// Apple's audit of a screen, whose findings are only printed (`A11Y_ISSUE`): nothing here turns red by them; what may
-    /// not be there is `AccessibilityUITests`' to find. `everyRun`: the check after it needs the time the audit takes.
-    private func audit(_ screen: String, everyRun: Bool = false) {
-        guard everyRun || UITestOnboarding.auditsThatOnlyPrint else {
-            print("UI_FACT audit of '\(screen)' left to the night run")
-            return
-        }
+    /// Apple's audit of a screen `AccessibilityUITests` does not open; its findings are only printed. Welcome, start page,
+    /// suggestions, a suggestion and the plan had one here too, 146 of the 1,201 s of flow-full (run 52196043434,
+    /// 28.12.2026): `AccessibilityUITests/test6` audits them hard, every night and before each build for testers.
+    private func audit(_ screen: String) {
         UITestOnboarding.clock("audit start \(screen)")
         defer { UITestOnboarding.clock("audit end \(screen)") }
         // The screen first comes to rest (a ring or count still moving after an analysis):
@@ -783,7 +780,7 @@ final class AlbumistFlowUITests: XCTestCase {
             // one after the other (`WelcomePage`, about 1.2 s; no frame shows the end): at least
             // 2 s for the screenshot (UI run 45567033486 showed an empty page above the button).
             UITestWait.atLeast(2, since: welcomeAt)
-            shot("01-welcome"); audit("welcome")
+            shot("01-welcome")
             tap(letsGo, "welcome")
             shot("03-access")
             // Design review W13: the access page has the system way back to the welcome.
@@ -868,7 +865,7 @@ final class AlbumistFlowUITests: XCTestCase {
             print("UI_FACT Deine Welt \(teaser.label)")
             XCTAssertGreaterThanOrEqual(trips, 8, "Too few trips detected in the demo library: \(teaser.label)")
         }
-        shot("06-overview"); audit("overview")
+        shot("06-overview")
         app.swipeUp()
         // pacing: kept, the scroll comes to rest before the screenshot (only the picture needs
         // it; a wait for a still screen would also fail on content that changes, review).
@@ -912,7 +909,7 @@ final class AlbumistFlowUITests: XCTestCase {
             let openedAt = Date()
             // The push moves no frame at its end: at least the old second for the screenshot.
             UITestWait.atLeast(1, since: openedAt)
-            shot("07-suggestions"); audit("suggestions")
+            shot("07-suggestions")
             let first = suggestionRow()
             if UITestScreens.Cards.open(first, in: app, "open first suggestion") {
                 // Up to the second of the old pause, then the five below, as before.
@@ -920,7 +917,7 @@ final class AlbumistFlowUITests: XCTestCase {
                 let opened = UITestWait.holds(timeout: 5) { UITestScreens.SuggestionPage.isShown(app) }
                 print(opened ? "UI_STEP_OK suggestion detail opened" : "UI_STEP_MISSING suggestion detail opened")
                 XCTAssertTrue(opened, "Tapping a suggestion did not open its detail")
-                shot("08-suggestion-detail"); audit("suggestion detail")
+                shot("08-suggestion-detail")
                 checkTwoActionsAndMenu("suggestion")
                 // The page's one filled button ("Album anlegen", "N Fotos ergänzen", …). Not
                 // tapped: for a new album it makes the album at once since wave 1 (7B).
@@ -984,7 +981,7 @@ final class AlbumistFlowUITests: XCTestCase {
             }
             UITestWait.atLeast(3, since: shownAt)
             expectPlanStartInReach("plan")
-            shot("10-plan"); audit("plan")
+            shot("10-plan")
             print(list.waitUntilExists(timeout: 5) ? "UI_STEP_OK plan lists albums" : "UI_STEP_MISSING plan lists albums")
             if list.exists {
                 app.swipeUp()
@@ -1728,7 +1725,7 @@ final class AlbumistFlowUITests: XCTestCase {
             XCTAssertTrue(shown, "No \"2 Fotos ignoriert\" note after ignoring again")
             if shown {
                 shot("16a-ignore-note")
-                audit("ignore note", everyRun: true)
+                audit("ignore note")
                 let stays = note.exists
                 print(stays ? "UI_STEP_OK ignore note stays after the audit" : "UI_STEP_MISSING ignore note stays after the audit")
                 XCTAssertTrue(stays, "The ignore note went away by itself")

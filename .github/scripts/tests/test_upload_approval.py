@@ -15,7 +15,6 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import daily_build  # noqa: E402
-import ui_evidence  # noqa: E402
 import upload_approval  # noqa: E402
 
 OWNER = {"type": "User", "reviewer": {"login": "owner", "id": 1}}
@@ -350,64 +349,6 @@ def run(number, sha, status="completed", conclusion="success"):
             "html_url": f"https://example/run/{number}"}
 
 
-class BuildAfterMergeTests(unittest.TestCase):
-    """A221 (28.12.2026): the merge of a pull request with the label "build" starts the owner's build."""
-
-    def ask(self, *answers, labels=("build",), number=272):
-        """daily_build.asked when GitHub's list of the commit's pull requests goes through `answers`."""
-        lists, naps = list(answers), []
-
-        def call(path, **params):
-            if path == f"commits/{HEAD}/pulls":
-                return lists.pop(0) if len(lists) > 1 else lists[0]
-            self.assertEqual(path, f"pulls/{number}")
-            return {"labels": [{"name": name} for name in labels]}
-        return daily_build.asked(call, HEAD, sleep=naps.append)[0], naps
-
-    @staticmethod
-    def pull(**changed):
-        return {"number": 272, "merged_at": "2026-12-28T02:00:00Z", "merge_commit_sha": HEAD, "base": {"ref": "main"}, **changed}
-
-    def test_only_the_label_of_the_merged_pull_request_asks(self):
-        self.assertEqual(self.ask([self.pull()]), (True, []))
-        self.assertEqual(self.ask([self.pull()], labels=()), (False, []))
-        self.assertEqual(self.ask([self.pull()], labels=("Build", "build-later", "enhancement")), (False, []))
-
-    def test_no_other_pull_request_asks_for_it(self):
-        # Still open, merged as another commit, or into another branch: a commit can be in several pull requests.
-        for other in (self.pull(merged_at=None), self.pull(merge_commit_sha=OLD), self.pull(base={"ref": "x"})):
-            with self.subTest(pull=other):
-                self.assertFalse(self.ask([other])[0])
-        self.assertTrue(self.ask([self.pull(merge_commit_sha=OLD, number=1), self.pull()])[0])
-
-    def test_waits_until_github_names_the_pull_request(self):
-        self.assertEqual(self.ask([], [self.pull(merged_at=None)], [self.pull()]), (True, [daily_build.ASK_PAUSE_S] * 2))
-        # A push without a pull request: no build, after a minute at most.
-        wanted, naps = self.ask([])
-        self.assertEqual((wanted, len(naps)), (False, daily_build.ASK_TIMES - 1))
-        self.assertLessEqual(sum(naps), 60)
-
-    def run_main(self, call):
-        with tempfile.TemporaryDirectory() as folder:
-            output = os.path.join(folder, "out")
-            with mock.patch.dict(os.environ, GITHUB_OUTPUT=output), mock.patch.object(ui_evidence, "api", call), \
-                    contextlib.redirect_stdout(io.StringIO()) as log:
-                code = daily_build.main(["asked", "--sha", HEAD])
-            if not os.path.exists(output):
-                return code, "", log.getvalue()
-            with open(output, encoding="utf-8") as f:
-                return code, f.read(), log.getvalue()
-
-    def test_an_answer_that_cannot_be_read_is_red_and_starts_nothing(self):
-        def down(path, **params):
-            raise ui_evidence.ApiError("down")
-        code, output, log = self.run_main(down)
-        self.assertEqual((code, output), (1, ""))
-        self.assertIn("start Daily build by hand", log)
-        code, output, log = self.run_main(lambda path, **params: [self.pull()] if "commits" in path else {"labels": [{"name": "build"}]})
-        self.assertEqual((code, output), (0, "asked=true\n"))
-
-
 class DailyBuildTests(unittest.TestCase):
     def decide(self, runs=(), tags=None, approval=APPROVED, passed=lambda r: True, docs_only=lambda sha: False):
         return daily_build.decide(HEAD, APPS[HEAD], list(runs), tags or {}, approval, APPS.get, passed, docs_only)
@@ -533,17 +474,14 @@ class DailyBuildTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()) as log:
             self.assertEqual(daily_build.main(["decide"]), 0)
         self.assertIn("DAILY_BUILD no build: TestFlight run 50", log.getvalue())
-        self.assertNotIn("::warning", log.getvalue())
-        # Asked for by a merge, somebody waits for the build: why there is none is a warning on the run.
-        with mock.patch.dict(os.environ, GITHUB_EVENT_NAME="push"), contextlib.redirect_stdout(io.StringIO()) as log:
-            self.assertEqual(daily_build.main(["decide"]), 0)
-        self.assertIn("::warning title=No build after this merge::TestFlight run 50", log.getvalue())
-        with open(output, encoding="utf-8") as f:
-            self.assertEqual(f.read(), "start=false\nstart=false\n")
-        with open(output, "w", encoding="utf-8") as f:
-            f.write("start=false\n")
+        self.assertNotIn("::", log.getvalue())
         with open(output, encoding="utf-8") as f:
             self.assertEqual(f.read(), "start=false\n")
+        # After a merge that asked for a build (A221, build-after-merge.yml) somebody waits: the reason is a warning.
+        merged = mock.patch.dict(os.environ, GITHUB_EVENT_NAME="pull_request_target")
+        with merged, contextlib.redirect_stdout(io.StringIO()) as log:
+            self.assertEqual(daily_build.main(["decide"]), 0)
+        self.assertIn("::warning title=No build after this merge::TestFlight run 50", log.getvalue())
 
         # An environment that other branches may use: no daily build either.
         upload_approval.fetch_branches = lambda: [{"name": "*", "type": "branch"}]
@@ -564,6 +502,10 @@ class DailyBuildTests(unittest.TestCase):
         self.assertIn("GitHub API did not answer", log.getvalue())
         with open(output, encoding="utf-8") as f:
             self.assertEqual(f.read(), "start=false\n")
+        # And nobody can say whether that build was due: red.
+        with merged, contextlib.redirect_stdout(io.StringIO()) as log:
+            self.assertEqual(daily_build.main(["decide"]), 1)
+        self.assertIn("::error title=No build after this merge::GitHub API did not answer", log.getvalue())
 
     def test_the_check_job_name_is_read_from_the_jobs_of_the_run(self):
         jobs = {"jobs": [{"name": daily_build.CHECK_JOB, "conclusion": "success"}, {"name": "Tests", "conclusion": "failure"}]}

@@ -39,7 +39,7 @@ on:
           keychain: whether an app's keychain items outlive the app on this iOS (keychain_proof.py, A173).
           archive: the Release archive of `commit` without a signature and without a team, handed out for Linux (A221 b).
           test-archive: the test class of only_testing on a simulator first, then that archive on the same Mac, as a Mac of the full
-          run does it (A221 c)
+          run does it (A221 c). sim-copy: how much sooner a copied simulator is ready than a fresh one (A221)
         default: unit
       commit:
         description: "modes archive and test-archive: the app's commit (40 characters), one that is on main"

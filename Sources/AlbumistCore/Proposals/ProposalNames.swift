@@ -138,7 +138,8 @@ extension ProposalEngine {
         guard let main = towns.first, known * 2 >= places.count else { return nil }
         let two = towns.prefix(2).sorted { $0.first < $1.first }.map(\.name)
         guard main.count * 3 < known * 2, saidOnce(two).count == 2 else { return main.name }
-        for names in [two, two.map(shortTown)] {
+        // Shortened, two towns can be one name: „Neustadt & Neustadt“ says less than the main town.
+        for names in [two, two.map(shortTown)] where saidOnce(names).count == 2 {
             let name = names.joined(separator: " & ")
             if name.count <= homeTownsLength { return name }
         }

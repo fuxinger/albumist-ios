@@ -91,6 +91,9 @@ public struct ManagedAlbumCheck: Sendable {
         if !doubt.albums.isEmpty || !doubt.photos.isEmpty {
             result = ManagedAlbumTracker().reconcile(stored, with: checked.inventory, changing: changing.union(doubt.albums), unseen: doubt.photos, now: now)
         }
+        if result.newOverrides.contains(where: { $0.decision == .doNotRecreateAlbum }) {
+            result.notePhotos(ofDeleted: stored, trips: try await store.tripsEver(), before: OverrideSet(try await store.overrides()))
+        }
         var withLate = ManagedAlbumTracker().recordingLateAlbums(result.updatedStates, lateCreates: late.plans, inventory: checked.inventory,
                                                                  changing: changing)
         // One whose change was taken back or dropped meanwhile gets a change of its own (audit N-02).

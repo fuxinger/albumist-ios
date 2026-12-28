@@ -2874,7 +2874,7 @@ final class AppModel {
         choicesMade += 1
         persistDecisions()
         if decision == .reject {
-            let override = UserOverride(scope: .source(proposal.id), decision: .rejectProposal)
+            let override = UserOverride.notNow(proposal)
             Task {
                 try? await store?.addOverride(override)
                 saveSafetyBackup()
@@ -3964,9 +3964,10 @@ final class AppModel {
         }
     }
 
-    /// After a removal the suggestion behind the album is not offered again.
-    func forgetProposal(_ source: AlbumistID) async {
-        try? await store?.addOverride(UserOverride(scope: .source(source), decision: .rejectProposal))
+    /// After a removal the suggestions behind the album are not offered again.
+    func forgetProposals(_ sources: Set<AlbumistID>, of album: ManagedAlbumState) async {
+        guard !sources.isEmpty else { return }
+        try? await store?.forget(sources, of: album)
         saveSafetyBackup()
         await refreshDerived()
     }

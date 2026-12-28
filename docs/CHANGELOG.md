@@ -33,8 +33,11 @@
   - Siri fragt Käufer nicht mehr nach einem kostenlosen Film und öffnet nichts bei gesperrtem iPhone (Z597, Z601). Eine ausgeblendete Aufnahme
     erscheint auch in „Zeitreise ansehen“ nicht (Z620). Die beiseitegelegte alte Datenbank wird nach einer Frist gelöscht (Z602). Ein Foto, das genau
     beim Verlassen der App aufleuchtet, wird nicht mehr schwarz (Z661).
+- 28.12. Mit der größten Schrift sind in Listen keine Texte mehr abgeschnitten (Z701): In den Einstellungen und auf der Seite „Selbsttest“ blieb von
+  „Dein Zuhause“ ein Buchstabe. Dort steht das Symbol jetzt über dem Text, in allen Listen der App.
 - 28.12. „Nicht jetzt“ zu einem kleinen Ausflug versteckt nicht mehr den ganzen Urlaub, dessen übrige Fotos erst später dazukommen (Z648): Es gilt für
-  die Fotos, die man gesehen hat. Ein Album, das man in Fotos leert und später löscht, wird nicht wieder vorgeschlagen (Z672). „Dein Zuhause“ nennt
+  die Fotos, die man gesehen hat, auch wenn Albumist die übrigen gerade erst findet, und bei einem gelöschten Album für die Fotos, die darin
+  waren. Zwei abgelehnte Reisen, die eine werden, bleiben weg. Ein Album, das man in Fotos leert und später löscht, wird nicht wieder vorgeschlagen (Z672). „Dein Zuhause“ nennt
   nach einem Umzug den Monat, den auch die Frage auf der Startseite nennt, statt zwei Monate früher (Z646). Fotos an einer Grenze, die in einem
   pausierten Lauf zurückkommen, bekommen ihr Land (Z673).
 - 28.12. Englisch, Angaben zu Apple und Store-Texte (A191, S-24): 74 englische Texte sagen jetzt, was die deutschen sagen (Fotozugriff ist

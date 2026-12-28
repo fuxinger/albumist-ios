@@ -69,6 +69,8 @@ struct TripNameReferenceTests {
         #expect(home([("Frankfurt am Main", 5)]) == "Frankfurt am Main")
         // Two towns of one name are said once.
         #expect(home([("Neustadt", 5), ("neustadt", 5)])?.contains("&") == false)
+        // Two that are one only when shortened: the main town, not „Neustadt & Neustadt“.
+        #expect(home([("Neustadt an der Weinstraße", 6), ("Neustadt am Rübenberge", 5)]) == "Neustadt an der Weinstraße")
     }
 
     @Test func photosWithoutATownDoNotCount() {

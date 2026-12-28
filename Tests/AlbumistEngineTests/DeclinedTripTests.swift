@@ -64,6 +64,58 @@ struct DeclinedTripTests {
         #expect(declined.declined == [AssetID("1")] && declined.declined(in: []).declined == nil)
     }
 
+    /// Two trips the user did not want become one, with a photo from between: they saw 40 of its 41 photos (K1 of the second check).
+    /// With as many photos they never saw it is another trip.
+    @Test func twoTripsTheUserDidNotWantThatBecomeOne() {
+        let one = Reference.trip(Array(1..<21)), two = Reference.trip(Array(22..<42)), library = Set((1..<200).map(Reference.photo))
+        let known = AnalysisPipeline.mergedIdentities([], [one, two], library: library).map { $0.declined(in: [one.id, two.id]) }
+        #expect([one.id, two.id].contains(TripIdentity.carryOver([Reference.trip(Array(1..<42))], from: known)[0].id))
+        #expect(![one.id, two.id].contains(TripIdentity.carryOver([Reference.trip(Array(1..<101))], from: known)[0].id))
+    }
+
+    /// 20 photos not wanted, 61 a trip of its own with an album; then the user deletes photos until 40 are left. Album and trip stay
+    /// together (K3 of the second check). Without the album it is again the one they did not want: half of it is.
+    @Test func aTripWithAnAlbumKeepsItsID() {
+        let library = Set((1..<62).map(Reference.photo)), history = [1..<21, 1..<41, 1..<62]
+        var known: [TripIdentity] = [], ids: [AlbumistID] = []
+        for photos in history {
+            let trips = TripIdentity.carryOver([Reference.trip(Array(photos))], from: known)
+            known = AnalysisPipeline.mergedIdentities(known, trips, library: library).map { ids.isEmpty ? $0.declined(in: [$0.id]) : $0 }
+            ids.append(trips[0].id)
+        }
+        #expect(ids[1] == ids[0] && ids[2] != ids[0])
+        let left = Reference.trip(Array(1..<41)), few = Reference.trip(Array(1..<21))
+        for trip in [left, few] {
+            #expect(TripIdentity.carryOver([trip], from: known, albums: [ids[2]])[0].id == ids[2])
+            #expect(TripIdentity.carryOver([trip], from: known)[0].id == ids[0])
+        }
+        // Split by hand: the part with the album's most photos keeps it, the part the user did not want is that one again.
+        let parts = TripIdentity.carryOver([few, Reference.trip(Array(21..<62))], from: known, albums: [ids[2]])
+        #expect(parts.map(\.id) == [ids[0], ids[2]])
+    }
+
+    /// What the word names counts, not what the trip has by now; a trip that grew under that id is cut back to it.
+    @Test func theWordNamesThePhotos() throws {
+        let id = AlbumistID("t"), photos = (1..<41).map(Reference.photo)
+        let known = [TripIdentity(id: id, members: photos)]
+        let word = { (seen: [AssetID]?) in [UserOverride(scope: .source(id), decision: .rejectProposal, photos: seen)] }
+        func after(_ overrides: [UserOverride], albums: Set<AlbumistID> = []) throws -> TripIdentity {
+            try #require(TripIdentity.withWhatTheUserDeclined(known, overrides, albums: albums).first)
+        }
+        #expect(try after(word(Array(photos.prefix(6)))) == TripIdentity(id: id, members: Array(photos.prefix(6))).declined(in: [id]))
+        #expect(try after(word(Array(photos.prefix(20)))).members == photos)
+        #expect(try after(word(nil)) == known[0].declined(in: [id]))
+        #expect(try after(word(Array(photos.prefix(6))), albums: [id]) == known[0])
+        #expect(try after([]) == known[0])
+        let grown = { TripIdentity.isBeyondWhatTheUserDeclined(known, current: $0, word(Array(photos.prefix(6))), albums: []) }
+        #expect(grown([id]) && !grown([]))
+        // An override of a build before has no photos, and one with them is read back.
+        let old = try JSONEncoder().encode(word(nil)[0])
+        #expect(!String(decoding: old, as: UTF8.self).contains("photos"))
+        #expect(try JSONDecoder().decode(UserOverride.self, from: old).photos == nil)
+        #expect(try JSONDecoder().decode(UserOverride.self, from: JSONEncoder().encode(word(photos)[0])).photos == photos)
+    }
+
     // MARK: - From the word to the suggestions
 
     struct World {

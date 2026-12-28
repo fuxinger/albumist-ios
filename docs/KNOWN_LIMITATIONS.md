@@ -462,6 +462,10 @@
   der Ort wieder welche hat, die zu keiner Reise gehören. Eine Reise mit „Nicht jetzt“ zählt dabei weiter als Reise: Wer
   sie zurückstellt, bekommt auch kein Album ihrer Stadt. Das gilt auch für einen häufigen Ort ohne Namen, dessen Fotos alle
   in Reisen liegen („Häufiger Ort in Rom“, ein Ferienhaus); hat der Nutzer ihn benannt oder gewählt, bleibt er.
+- „Nicht jetzt“ aus einem älteren Build (Z648, 28.12.2026): Es merkte sich nicht, zu welchen Fotos es gesagt wurde. Hat es damals schon einen
+  ganzen Urlaub mit versteckt, dessen Fotos erst später kamen, bleibt der versteckt, bis man „Abgelehnte Vorschläge wieder zeigen“ antippt.
+  Dasselbe gilt für ein damals gelöschtes Album; das lässt sich nicht zurückholen. Seitdem gelten beide nur für die Fotos, die der
+  Vorschlag oder das Album hatte.
 - Albumist neu installiert, ohne Sicherheitskopie (A178): Hat der Nutzer das Album einer Reise umbenannt und hat sich die Reise
   seither deutlich verändert, erkennt Albumist beides nicht mehr als dasselbe und schlägt für die Reise ein neues Album vor.
 - Das Album regelmäßiger Besuche in einer Stadt, die zugleich Bundesland ist (Hamburg, Berlin, Wien; A178): Baut der Nutzer die
@@ -772,8 +776,11 @@
   Türkisch, Portugiesisch und Japanisch; andere Sprachen nur, soweit ihre Wörter in der Liste stehen.
 - Bordkarten und Eintrittskarten (E30-177, 28.12.2026) sind nie Kachel, Titelbild oder groß im Film, sobald ein Name oder ein Code darauf zu
   lesen ist. Erkannt werden sie an Wörtern wie „Bordkarte“, „Ticket“, „billete“ oder „搭乗券“ zusammen mit einem Namen hinter seinem Feld
-  („Passagier“, „Name“), in der Form „MUSTER/ERIKA“ oder einem Code. Ein Ticket ohne diese Wörter oder ein Name ohne Feld davor bleibt
-  unerkannt. Gate, Uhrzeit, Preis oder ein Kennzeichen allein stören nicht.
+  („Passagier“, „Name“), in der Form „MUSTER/ERIKA“, einer eigenen Zeile wie „Erika Muster“ oder einem Code. Ohne eines dieser Wörter
+  reichen „Gate“, „Sitzplatz“, „Gleis“ oder „Boarding“ mit einem Namen hinter seinem Feld, in der Form „MUSTER/ERIKA“ oder einem Code. Im
+  Zweifel ist es ein Ticket: „München / Frankfurt“ neben „Ticket“ liest sich wie ein Name, eine solche Tafel ist dann kein Titelbild. Ein
+  Name in einer Zeile mit anderen Wörtern oder in anderer Schrift ohne Feld davor bleibt unerkannt. Gate, Uhrzeit, Preis oder ein
+  Kennzeichen allein stören nicht.
 - Nicht maskiert und nicht versprochen: Telefonnummern, E-Mail-Adressen, die Nummer der
   Gesundheitskarte. Der Text bleibt auf dem Gerät.
 - Vorschauen und Titelbilder lassen sensible Dokumente weg (`PreviewRank`), erkennen sie aber

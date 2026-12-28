@@ -1652,10 +1652,10 @@ public actor AnalysisPipeline {
     /// Step 2: trips, the places the user is often at, frequent places and the home, from time
     /// and GPS alone (no network, seconds even for a large library). Stored as it goes.
     /// Trips and places detected again when "Dein Zuhause" or the places the user is often at
-    /// changed since `generation` (a run that was busy meanwhile follows the change); `nil` when
-    /// nothing changed.
+    /// changed since `generation` (a run that was busy meanwhile follows the change), or the user said „Nicht jetzt“ to a suggestion on
+    /// screen whose trip has grown far beyond it since (Z648); `nil` when nothing changed.
     private func patternsAfterAHomeChange(since generation: inout Int, all: [AssetSnapshot]) async throws -> (trips: [Trip], frequent: [FrequentPlace])? {
-        guard generation != homeGeneration else { return nil }
+        if generation == homeGeneration { guard try await store.aTripIsBeyondWhatTheUserDeclined() else { return nil } }
         generation = homeGeneration
         let (trips, frequent) = try await detectPatterns(all: all)
         return (try await inDestinationTime(trips, all: all), frequent)
@@ -1706,8 +1706,8 @@ public actor AnalysisPipeline {
             // First run with identities: the trips of the last analysis are the starting point.
             known = (try await store.value([Trip].self, forKey: Key.trips) ?? []).map(TripIdentity.init)
         }
-        known = try await store.withWhatTheUserDeclined(known)
-        let trips = TripIdentity.carryOver(detected, from: known)
+        let trips: [Trip]
+        (known, trips) = try await store.carryOver(detected, from: known)
         // Photos set aside under "Ausgewählte Fotos" are not deleted: identities bound to them
         // stay, so trips and places come back with their ids (second review of P1-07).
         let setAside = try await store.outOfViewAssetIDs()

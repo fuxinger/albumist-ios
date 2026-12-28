@@ -37,12 +37,33 @@ extension AnalysisPipeline {
 extension AlbumistStore {
     fileprivate typealias Key = AnalysisPipeline.Key
 
-    /// The remembered trips with the photos of those the user did not want („Nicht jetzt“, or the album deleted in Photos): a trip
-    /// that has grown far beyond them is another one (Z648). Not one whose album is still there: album and trip stay together.
-    func withWhatTheUserDeclined(_ known: [TripIdentity]) throws -> [TripIdentity] {
-        let said = OverrideSet(try overrides()), albums = try managedAlbums().reduce(into: Set()) { $0.formUnion($1.allSourceIDs) }
-        let declined = Set(known.map(\.id).filter { (said.isRejected($0) || said.mustNotRecreate($0)) && !albums.contains($0) })
-        return known.map { $0.declined(in: declined) }
+    /// The detected trips with the ids of the remembered ones (`known`), and those with what the user did not want of them: a trip that
+    /// has grown far beyond it is another one (Z648).
+    func carryOver(_ detected: [Trip], from known: [TripIdentity]) throws -> (known: [TripIdentity], trips: [Trip]) {
+        let albums = try albumSources(), known = TripIdentity.withWhatTheUserDeclined(known, try overrides(), albums: albums)
+        return (known, TripIdentity.carryOver(detected, from: known, albums: albums))
+    }
+
+    /// The user did not want a trip that has grown far beyond what they saw of it, and said so after the trips were stored.
+    func aTripIsBeyondWhatTheUserDeclined() throws -> Bool {
+        let overrides = try overrides()
+        // Mostly none: then the trips are not read.
+        guard overrides.contains(where: { $0.photos != nil }) else { return false }
+        return TripIdentity.isBeyondWhatTheUserDeclined(try value([TripIdentity].self, forKey: Key.tripIdentities) ?? [], current: Set(try trips().map(\.id)),
+                                                        overrides, albums: try albumSources())
+    }
+
+    /// The user removed an album Albumist made: the suggestions it stood for are not offered again, a trip for the photos of the album
+    /// alone (`UserOverride.photos`).
+    public func forget(_ sources: Set<AlbumistID>, of album: ManagedAlbumState) throws {
+        let trips = try tripsEver(), photos = album.declined(with: OverrideSet(try overrides())).sorted()
+        try changeOverrides(adding: sources.map {
+            UserOverride(scope: .source($0), decision: .rejectProposal, photos: trips.contains($0) ? photos : nil)
+        })
+    }
+
+    private func albumSources() throws -> Set<AlbumistID> {
+        try managedAlbums().reduce(into: []) { $0.formUnion($1.allSourceIDs) }
     }
 
     fileprivate func keepTakenOutPhotosOut(of trips: [Trip]?) throws {
@@ -68,7 +89,7 @@ extension AlbumistStore {
     private func trips() throws -> [Trip] { try value([Trip].self, forKey: Key.trips) ?? [] }
 
     /// The IDs of all trips found so far whose photos are still there. One this build cannot read counts as none.
-    private func tripsEver() throws -> Set<AlbumistID> {
+    func tripsEver() throws -> Set<AlbumistID> {
         do { return Set(try value([TripIdentity].self, forKey: Key.tripIdentities)?.map(\.id) ?? []) } catch is DecodingError { return [] }
     }
 }

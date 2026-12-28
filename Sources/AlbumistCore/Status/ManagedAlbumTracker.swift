@@ -85,6 +85,20 @@ public struct ManagedAlbumTracker: Sendable {
         public var updatedStates: [ManagedAlbumState]
         /// Overrides derived from the user's manual actions.
         public var newOverrides: [UserOverride]
+
+        /// The deleted albums of trips with the photos the user did not want: what the album held, and what they took out of it before.
+        /// Only for `trips`: a trip can grow into another one, and an album of thousands of photos of a theme need not be noted.
+        public mutating func notePhotos(ofDeleted states: [ManagedAlbumState], trips: Set<AlbumistID>, before overrides: OverrideSet) {
+            var held: [AlbumistID: Set<AssetID>] = [:]
+            for case .deleted(let album, _) in changes {
+                for state in states where state.albumID == album {
+                    for source in state.allSourceIDs where trips.contains(source) { held[source, default: []].formUnion(state.declined(with: overrides)) }
+                }
+            }
+            for index in newOverrides.indices where newOverrides[index].decision == .doNotRecreateAlbum {
+                if case .source(let source) = newOverrides[index].scope { newOverrides[index].photos = held[source]?.sorted() }
+            }
+        }
     }
 
     /// - Parameter changing: albums an unfinished plan of Albumist is still changing (an
@@ -241,13 +255,24 @@ public struct UserOverride: Hashable, Sendable, Codable, Identifiable {
     public var decision: Decision
     public var ruleID: AlbumistID?
     public var createdAt: Date
+    /// The photos of the trip the user did not want, as they saw it: those of the suggestion („Nicht jetzt“) or of the album they
+    /// deleted. The trip may have others by now, and those they did not turn down (`TripIdentity`, BEFUNDE Z648). Nil: said of no
+    /// trip, or by an older build.
+    public var photos: [AssetID]?
 
-    public init(id: AlbumistID = AlbumistID(), scope: Scope, decision: Decision, ruleID: AlbumistID? = nil, createdAt: Date = Date()) {
+    public init(id: AlbumistID = AlbumistID(), scope: Scope, decision: Decision, ruleID: AlbumistID? = nil, createdAt: Date = Date(),
+                photos: [AssetID]? = nil) {
         self.id = id
         self.scope = scope
         self.decision = decision
         self.ruleID = ruleID
         self.createdAt = createdAt
+        self.photos = photos
+    }
+
+    /// „Nicht jetzt“ to a suggestion as it is shown.
+    public static func notNow(_ proposal: AlbumProposal) -> UserOverride {
+        UserOverride(scope: .source(proposal.id), decision: .rejectProposal, photos: proposal.kind == .trip ? proposal.assetIDs.sorted() : nil)
     }
 }
 
@@ -257,6 +282,11 @@ extension UserOverride {
         if case .asset(let id) = scope, decision == .ignoreAsset { return id }
         return nil
     }
+}
+
+extension ManagedAlbumState {
+    /// The photos the user does not want as this album when it goes: those it held, and those they took out of it before.
+    public func declined(with overrides: OverrideSet) -> Set<AssetID> { lastKnownMembers.union(overrides.takenOut(of: albumID)) }
 }
 
 /// Fast lookup over all overrides.

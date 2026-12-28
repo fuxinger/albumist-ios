@@ -7,7 +7,7 @@ import Foundation
 public struct TripIdentity: Hashable, Sendable, Codable {
     public var id: AlbumistID
     public var members: [AssetID]
-    /// The photos it had when the user did not want it („Nicht jetzt“, or its album deleted in Photos); nil: the user did not say so.
+    /// The photos the user did not want („Nicht jetzt“, or the album deleted in Photos); nil: they did not say so.
     public var declined: [AssetID]?
 
     public init(id: AlbumistID, members: [AssetID]) {
@@ -27,11 +27,54 @@ public struct TripIdentity: Hashable, Sendable, Codable {
         return identity
     }
 
-    /// Whether what the user said of the trip is also said of `trip`: what they did not want is at least half of it. Six photos of an
-    /// excursion do not speak for the holiday of 366 whose other photos came later, which the user never saw (BEFUNDE Z648).
-    private func speaks(for trip: Trip) -> Bool {
-        guard let declined = declined.map(Set.init) else { return true }
-        return trip.geotaggedAssetIDs.count(where: declined.contains) * 2 >= trip.geotaggedAssetIDs.count
+    /// The remembered trips with the photos of those the user did not want („Nicht jetzt“, or the album deleted in Photos). What they
+    /// did not want are the photos the word names (`UserOverride.photos`), those of the suggestion or album they saw, not those the
+    /// trip has by now: a run stores the trips long before their suggestions, and an album does not grow with its trip. A trip that
+    /// grew under that id is cut back to them.
+    /// - Parameter albums: the suggestions whose album is still there: album and trip stay together, whatever was said.
+    public static func withWhatTheUserDeclined(_ known: [TripIdentity], _ overrides: [UserOverride], albums: Set<AlbumistID>) -> [TripIdentity] {
+        var words: [AlbumistID: [UserOverride]] = [:]
+        for override in overrides where override.decision == .rejectProposal || override.decision == .doNotRecreateAlbum {
+            if case .source(let id) = override.scope, !albums.contains(id) { words[id, default: []].append(override) }
+        }
+        guard !words.isEmpty else { return known.map { $0.declined(in: []) } }
+        let said = OverrideSet(overrides)
+        let declined = known.map { trip in
+            guard let words = words[trip.id] else { return trip.declined(in: []) }
+            // The word of an older build names no photos: those the trip had then.
+            guard words.contains(where: { $0.photos != nil }) else { return trip.declined(in: [trip.id]) }
+            var trip = trip
+            var photos = words.reduce(into: Set<AssetID>()) { $0.formUnion($1.photos ?? trip.declined ?? trip.members) }
+            // Taken out of the suggestion before, so not in its album: they did not want those either.
+            photos.formUnion(trip.members.filter { !said.mayAdd($0, toSource: trip.id) })
+            trip.declined = photos.sorted()
+            return trip
+        }
+        let unwanted = declinedPhotos(declined)
+        return declined.map { trip in
+            guard let photos = trip.declined.map(Set.init), !isMostly(unwanted, trip.members) else { return trip }
+            var trip = trip
+            trip.members = trip.members.filter(photos.contains)
+            return trip
+        }
+    }
+
+    /// Whether one of `known` that is a trip now (`current`) has grown far beyond what the user did not want of it: they said so while
+    /// the run that found the other photos still worked. It gets an id of its own when the trips are detected again.
+    public static func isBeyondWhatTheUserDeclined(_ known: [TripIdentity], current: Set<AlbumistID>, _ overrides: [UserOverride],
+                                                   albums: Set<AlbumistID>) -> Bool {
+        zip(known, withWhatTheUserDeclined(known, overrides, albums: albums)).contains { current.contains($0.id) && $0.members.count != $1.members.count }
+    }
+
+    private static func declinedPhotos(_ known: [TripIdentity]) -> Set<AssetID> {
+        known.reduce(into: []) { $0.formUnion($1.declined ?? []) }
+    }
+
+    /// Whether what the user did not want is at least half of a trip. Six photos of an excursion do not speak for the holiday of 366
+    /// whose other photos came later, which the user never saw (BEFUNDE Z648). Measured with all they did not want: two such trips
+    /// that became one are still not wanted.
+    private static func isMostly(_ declined: Set<AssetID>, _ trip: [AssetID]) -> Bool {
+        trip.count(where: declined.contains) * 2 >= trip.count
     }
 
     /// Gives each newly detected trip the id of the remembered trip it mostly is. A pair
@@ -50,14 +93,18 @@ public struct TripIdentity: Hashable, Sendable, Codable {
     ///
     /// One the user did not want (`declined`) gives its id only to a trip that is mostly those photos. Another one is a new
     /// trip, with an id of its own, so it is suggested; what the user said stays with the photos it was said of.
-    public static func carryOver(_ trips: [Trip], from previous: [TripIdentity]) -> [Trip] {
+    /// - Parameter albums: the suggestions with an album. Such a trip keeps its id before one the user did not want takes the photos.
+    public static func carryOver(_ trips: [Trip], from previous: [TripIdentity], albums: Set<AlbumistID> = []) -> [Trip] {
         guard !previous.isEmpty, !trips.isEmpty else { return trips }
         var holders: [AssetID: [Int]] = [:]
         for (index, identity) in previous.enumerated() {
             for asset in Set(identity.members) { holders[asset, default: []].append(index) }
         }
-        struct Pair { var overlap: Int; var current: Int; var previous: Int }
+        /// `late`: with a trip the user did not want, for photos a trip with an album has too.
+        struct Pair { var late = false; var overlap: Int; var current: Int; var previous: Int }
         var pairs: [Pair] = []
+        let declined = declinedPhotos(previous)
+        let isUnwanted = previous.map { $0.declined != nil }, hasAlbum = previous.map { $0.declined == nil && albums.contains($0.id) }
         for (c, trip) in trips.enumerated() {
             let held = trip.geotaggedAssetIDs.compactMap { holders[$0] }
             var shared: [Int: Int] = [:]
@@ -68,16 +115,25 @@ public struct TripIdentity: Hashable, Sendable, Codable {
                 let one = shared[a, default: 0] * all(b), other = shared[b, default: 0] * all(a)
                 return one == other ? a < b : one > other
             }
-            var counts: [Int: Int] = [:]
+            var counts: [Int: Int] = [:], late: [Int: Int] = [:]
             for indices in held {
-                if let p = indices.min(by: isMoreAlike) { counts[p, default: 0] += 1 }
+                guard !declined.isEmpty, indices.contains(where: { hasAlbum[$0] }) else {
+                    if let p = indices.min(by: isMoreAlike) { counts[p, default: 0] += 1 }
+                    continue
+                }
+                if let p = indices.filter({ !isUnwanted[$0] }).min(by: isMoreAlike) { counts[p, default: 0] += 1 }
+                if let p = indices.filter({ isUnwanted[$0] }).min(by: isMoreAlike) { late[p, default: 0] += 1 }
             }
-            for (p, shared) in counts {
-                let smaller = min(trip.geotaggedAssetIDs.count, previous[p].members.count)
-                if shared * 2 >= smaller, previous[p].speaks(for: trip) { pairs.append(Pair(overlap: shared, current: c, previous: p)) }
+            let unwanted = !declined.isEmpty && isMostly(declined, trip.geotaggedAssetIDs)
+            for (counts, late) in [(counts, false), (late, true)] {
+                for (p, shared) in counts where unwanted || !isUnwanted[p] {
+                    let smaller = min(trip.geotaggedAssetIDs.count, previous[p].members.count)
+                    if shared * 2 >= smaller { pairs.append(Pair(late: late, overlap: shared, current: c, previous: p)) }
+                }
             }
         }
         pairs.sort { a, b in
+            if a.late != b.late { return b.late }
             if a.overlap != b.overlap { return a.overlap > b.overlap }
             if a.current != b.current { return a.current < b.current }
             return a.previous < b.previous

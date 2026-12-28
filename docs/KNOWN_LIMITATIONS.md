@@ -5,6 +5,10 @@
 - Hintergrundarbeit ist nicht garantiert; iOS entscheidet über `BGContinuedProcessingTask`
   und `BGProcessingTask`, wie lange Albumist im Hintergrund rechnen darf. Endet die Zeit,
   hält iOS die App an, und die Analyse geht beim nächsten Öffnen an derselben Stelle weiter.
+- Im Hintergrund ist die Analyse langsamer. Seit iOS 27 braucht eine App dort ein eigenes Recht für Apples KI-Chip (Z670); Albumist hat
+  es seit E30-176. Ohne es lief Apples Bilderkennung weiter, nur langsamer: Bericht von Build 119 (iOS 27.3), rund 2.400 Fotos im
+  Hintergrund ohne einen Fehler, grob gerechnet 700 bis 950 Fotos je Minute statt 3.500 bis 4.900. Wie viel das Recht bringt, zeigt die Zeile
+  „photos per minute“ im Diagnosebericht (`ImageStepPace`, je Build).
 - Hintergrundzeit fragt Albumist nur für Analysen an, die du selbst gestartet hast (Apples Regel,
   Entscheidung 30.11.2026, `BackgroundTimeGate`). Läufe, die die App selbst startet (neue Fotos,
   Fortsetzung nach einem Fehler oder Neustart, Kurzbefehl), laufen nur, solange Albumist offen ist;

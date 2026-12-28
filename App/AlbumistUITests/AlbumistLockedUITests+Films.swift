@@ -3,14 +3,16 @@ import XCTest
 /// The free films of a locked run (E30-21, E30-28): `test9` in a file of its own (SwiftLint's file length).
 ///
 /// The first film ends the start page's film offer (`FilmOffer`), and without a free film there is none
-/// (`FilmGate.mayOffer`): the big trip is then the newest trip, which may play no film (`TravelHero`). In the demo
-/// library only the trip with two places plays (UI run 48335285886: after the first film, and started with none left,
-/// the big trip had no "Film abspielen"). So after the first film the test plays the trip from its "▶" on the shelf
-/// "Deine Reisen" and reads the count in Settings › Vollversion. Its helpers stay private: a member of an extension that
-/// other files could name would join their UI groups (`ui_groups.py`, uses by name).
+/// (`FilmGate.mayOffer`). Its trip stays the big trip for the rest of this visit: closing the film leads back to the photo it
+/// began from (A204, 24.12.2026, `TravelHero.choose`), and the big trip is never on the shelf "Deine Reisen" as well. In the next
+/// visit the big trip is the newest, or one that began on this day of a year, and the trip with the film is on the shelf. So the test
+/// plays the trip where it stands (`tripPlay`) and reads the count in Settings › Vollversion. Until A204 the big trip changed at
+/// once; the test looked for the trip on the shelf alone and missed it there in the nights from 26.12.2026 on (run 52043578495, Z592).
+/// Its helpers stay private: a member of an extension that other files could name would join their UI groups (`ui_groups.py`, uses
+/// by name).
 extension AlbumistLockedUITests {
     /// One free film left (E30-21): closed at once a film takes nothing; after about ten seconds of playing it takes the
-    /// last free film (E30-28 (1)), and that trip plays again for good. Started with none left, its "▶" shows the lock and
+    /// last free film (E30-28 (1)), and that trip plays again for good. Started with none left, its film button shows the lock and
     /// opens the purchase sheet for films. The demo library's trips are no sample trips: they count. The rules:
     /// `FilmBadgeTests`, `FreeFilmsTests`, `FilmWatchClockTests` (Linux); the app's count `PurchasesFilmsTests`; the calls
     /// `FilmGateSourceTests`; the line under the big trip in every state `ScreenImageTests.purchaseScreens`.
@@ -35,14 +37,15 @@ extension AlbumistLockedUITests {
         let early = Date().timeIntervalSince(tapped) < 8
         print("UI_FACT locked: film closed after \(String(format: "%.1f", Date().timeIntervalSince(tapped))) s")
         if early { expectFreeFilms("noch 1 von 3", "a film closed at once took nothing (locked)") }
+        XCTAssertTrue(UITestWait.holds(timeout: 10) { isBigTrip(title) }, "The big trip is another one after its film was closed (A204)")
         // Ten seconds of playing take the last free film (a slow first close took it already: then this film plays free).
-        guard let again = shelfPlay(title, "the trip's ▶ on the shelf (locked)") else { return }
+        guard let again = tripPlay(title, "the trip's film button after its film (locked)") else { return }
         guard tap(again, "play the trip's film again (locked)"), UITestWait.appears(close, "film again (locked)", timeout: 15) else { return }
         UITestWait.never("the film ends or the purchase sheet comes before its ten seconds", for: 12) { !close.exists || sheet.exists }
         tap(close, "close the film after its ten seconds (locked)")
         expectFreeFilms("noch 0 von 3", "the last free film counted after its ten seconds (locked)")
         // The trip that took it plays again for good, without the purchase sheet.
-        if let replay = shelfPlay(title, "the ▶ of the trip that took the free film (locked)") {
+        if let replay = tripPlay(title, "the film button of the trip that took the free film (locked)") {
             XCTAssertFalse(replay.label.contains("Vollversion"), "The trip that took the free film shows the lock: '\(replay.label)'")
             if tap(replay, "play the trip that took the free film again (locked)"),
                UITestWait.appears(close, "the trip that took the free film plays again (locked)", timeout: 15) {
@@ -54,14 +57,14 @@ extension AlbumistLockedUITests {
         expectNoFreeFilmLeftOpensThePurchaseSheet(title: title, close: close, sheet: sheet)
     }
 
-    /// `test9` started again with no free film left: the trip's "▶" shows the lock; a tap opens the purchase sheet, never
-    /// the film. The big trip offers no film then (`FilmGate.mayOffer`).
+    /// `test9` started again with no free film left: the trip's film button shows the lock; a tap opens the purchase sheet, never
+    /// the film. The start page offers no film then (`FilmGate.mayOffer`), so the trip is on the shelf.
     private func expectNoFreeFilmLeftOpensThePurchaseSheet(title: String, close: XCUIElement, sheet: XCUIElement) {
         launchLocked(freeAlbumsLeft: 10, freeFilmsLeft: 0)
         waitForIdleStartPage("locked start page with no free film")
-        guard let locked = shelfPlay(title, "the trip's ▶ with none left (locked)") else { return }
+        guard let locked = tripPlay(title, "the trip's film button with none left (locked)") else { return }
         shot("79b-locked-film-none-left")
-        XCTAssertTrue(locked.label.contains("Vollversion"), "The trip's ▶ shows no lock with no free film left: '\(locked.label)'")
+        XCTAssertTrue(locked.label.contains("Vollversion"), "The trip's film button shows no lock with no free film left: '\(locked.label)'")
         guard tap(locked, "play a locked trip's film (locked)") else { return }
         UITestWait.appears(sheet, "purchase sheet for a film (locked)", timeout: 15)
         shot("79c-locked-film-purchase-sheet")
@@ -85,15 +88,25 @@ extension AlbumistLockedUITests {
         tap(close, "close the film from the trip's page (locked)")
         UITestWait.appears(play, "the trip's page after its film (locked)", timeout: 15)
         app.navigationBars.firstMatch.buttons.element(boundBy: 0).tap()
-        UITestWait.appears(app.element(id: "startPage.trips"), "the start page after the trip's page (locked)", timeout: 15)
+        let hero = app.element(id: "startPage.hero"), shelf = app.element(id: "startPage.trips")
+        UITestWait.until("the start page after the trip's page (locked)", timeout: 15) { hero.exists || shelf.exists }
     }
 
-    /// Opens the page of the trip `title` from its card on the shelf, which lies on the screen (its "▶" was just tapped):
-    /// its "Film abspielen". Nil, and a failure, when the card or the button does not show.
+    /// Opens the page of the trip `title` where it stands: from the big trip's photo, else from its card on the shelf, which lies on
+    /// the screen (its "▶" was just tapped). Its "Film abspielen". Nil, and a failure, when the card or the button does not show.
     private func openTripPage(_ title: String, _ what: String) -> XCUIElement? {
-        let named = NSPredicate(format: "label BEGINSWITH %@", title) // text: the trip's name picks its card
-        let card = app.element(id: "startPage.trips").buttons.matching(identifier: "photoCard.body").matching(named).firstMatch
-        guard tap(card, "open the page of \(what) (locked)") else { return nil }
+        if isBigTrip(title) {
+            // The film's photo is back in its place first: while it is on its way a tap opens nothing (`TravelStageFlight.isBusy`).
+            UITestWait.disappears(app.element(id: "worldmap.film.close"), "the film before the page of \(what) (locked)", timeout: 15)
+            UITestWait.screenAtRest(app, "the start page before the page of \(what) (locked)")
+            // The photo is the button, under the words: a point of it above them.
+            app.element(id: "startPage.hero.open").coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.45)).tap()
+            print("UI_STEP_OK open the page of \(what) from the big trip's photo (locked)")
+        } else {
+            let named = NSPredicate(format: "label BEGINSWITH %@", title) // text: the trip's name picks its card
+            let card = app.element(id: "startPage.trips").buttons.matching(identifier: "photoCard.body").matching(named).firstMatch
+            guard tap(card, "open the page of \(what) (locked)") else { return nil }
+        }
         let play = app.element(id: "proposal.play")
         return UITestWait.appears(play, "the page's film of \(what) (locked)", timeout: 15) ? play : nil
     }
@@ -114,6 +127,19 @@ extension AlbumistLockedUITests {
     /// lock "…, mit der Vollversion").
     private static func trip(of label: String) -> String {
         label.components(separatedBy: " als Film abspielen").first ?? label
+    }
+
+    /// The big trip on the start page is `title`, and its photo and its film button are there.
+    private func isBigTrip(_ title: String) -> Bool {
+        let play = app.element(id: "startPage.hero.play")
+        return play.exists && Self.trip(of: play.label) == title && app.element(id: "startPage.hero.open").exists
+    }
+
+    /// The film button of the trip `title` where the trip stands: "Film abspielen" of the big trip, else its "▶" on the shelf.
+    private func tripPlay(_ title: String, _ what: String) -> XCUIElement? {
+        guard isBigTrip(title) else { return shelfPlay(title, what) }
+        print("UI_STEP_OK \(what): on the big trip")
+        return app.element(id: "startPage.hero.play")
     }
 
     /// The "▶" of the trip `title` on the shelf "Deine Reisen", on the screen: the page and the shelf make their cards only

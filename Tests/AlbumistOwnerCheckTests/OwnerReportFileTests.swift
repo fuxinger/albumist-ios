@@ -38,6 +38,7 @@ struct OwnerReportFileTests {
             try file.remove()
             #expect(!file.isThere && Self.names(file).isEmpty)
             #expect(throws: (any Error).self) { try file.archive(made: Date()) }
+            #expect(Self.names(file).isEmpty, "without a report nothing is left behind")
             try file.remove()
         }
     }

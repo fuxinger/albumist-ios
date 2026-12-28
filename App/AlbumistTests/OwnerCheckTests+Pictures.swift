@@ -32,7 +32,9 @@ extension OwnerCheckTests {
             }
             let store = OwnerCheckStore(folder: FileManager.default.temporaryDirectory.appendingPathComponent("owner-check-pictures"))
             store.showForTesting(state, last: summary, hasReport: summary != nil)
-            let shown = try await ScreenRendering.render(NavigationRoot { OwnerCheckView(store: store) }, variant, height: 1_500,
+            // As tall as it takes to the button for the report: a list only makes the rows on the screen.
+            let height: CGFloat = variant.largest ? 2_600 : 1_500
+            let shown = try await ScreenRendering.render(NavigationRoot { OwnerCheckView(store: store) }, variant, height: height,
                                                          model: ScreenFixture.model(), expecting: expected)
             defer { shown.close() }
             ScreenRendering.emit("screen-ownercheck-\(name)-\(variant.name)", shown)

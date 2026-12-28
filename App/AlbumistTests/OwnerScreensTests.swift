@@ -26,10 +26,12 @@ struct OwnerScreensTests {
         }
     }
 
-    static func measured(_ page: OwnerPage, empty: Double = 3, loading: Double = 6) async throws -> OwnerScreen {
+    static func measured(_ page: OwnerPage, empty: Double = 3, loading: Double = 6, onCut: (@MainActor (Bool) -> Void)? = nil) async throws -> OwnerScreen {
         let window = try #require(OwnerScreensWindow())
         defer { window.close() }
-        let (opening, readings) = try #require(await OwnerScreenProbe(window, longest: (empty, loading)) { true }.measure(page))
+        var probe = OwnerScreenProbe(window, longest: (empty, loading)) { true }
+        probe.onCut = { _, _, stays in onCut?(stays) }
+        let (opening, readings) = try #require(await probe.measure(page))
         return OwnerScreen(stop: .init(page: .albums), opened: Date(), build: "1", seconds: 1, opening: opening, readings: readings)
     }
 
@@ -68,6 +70,35 @@ struct OwnerScreensTests {
         let screen = try await Self.measured(Self.list { Text(verbatim: long).lineLimit(1) })
         #expect(Self.rules(screen, "CUT") == [.cut, .cutLargest])
         #expect(screen.readings.allSatisfy { $0.cuts.count == 1 && $0.cuts[0].lines == 1 && $0.cuts[0].letters < long.count && $0.cuts[0].screen > 1 })
+    }
+
+    /// What lies below the screen is laid out before anyone sees it: a text that is whole once it is there is no fault.
+    @Test func aTextThatIsWholeOnceItIsSeenIsNoFault() async throws {
+        let stays = LockedBox<[Bool]>([])
+        let screen = try await Self.measured(OwnerPage {
+            AnyView(NavigationStack {
+                ScrollView {
+                    VStack {
+                        ForEach(0..<40, id: \.self) { Text(verbatim: "Zeile \($0)").frame(maxWidth: .infinity, minHeight: 44) }
+                        LateText()
+                    }
+                }
+                .navigationTitle(Text(verbatim: "Liste"))
+            })
+        }, onCut: { cut in stays.update { $0.append(cut) } })
+        #expect(Self.rules(screen, "LATE").isEmpty && !stays.value.isEmpty && !stays.value.contains(true), "\(stays.value)")
+    }
+
+    /// One line until it comes onto the screen.
+    private struct LateText: View {
+        @State private var isSeen = false
+
+        var body: some View {
+            Text(verbatim: "Ein sehr langer Name, der nie in eine Zeile passt, auch nicht auf dem breitesten iPhone, das es gibt")
+                .lineLimit(isSeen ? nil : 1)
+                .fixedSize(horizontal: false, vertical: true)
+                .onScrollVisibilityChange { if $0 { isSeen = true } }
+        }
     }
 
     @Test func aPageThatStaysEmptyIsFound() async throws {
@@ -123,33 +154,20 @@ struct OwnerScreensTests {
         for stop in all where kinds.insert(stop.page).inserted {
             let page = try #require(OwnerPages.page(stop, model)), begun = ContinuousClock.now
             var probe = OwnerScreenProbe(window) { true }
-            probe.onCut = { look, screen in Self.keepsPicture(of: window.page, "\(stop.page.rawValue) \(look == .largest ? "largest" : "light") \(screen)") }
+            probe.onCut = { look, screen, stays in
+                let name = "\(stop.page.rawValue) \(look == .largest ? "largest" : "light") \(screen)\(stays ? "" : " passing")"
+                Self.keepsPicture(of: window.page, name)
+            }
             let (opening, readings) = try #require(await probe.measure(page))
             window.empties()
             let screen = OwnerScreen(stop: stop, opened: Date(), build: "1", seconds: 1, opening: opening, readings: readings)
             print("OWNERSCREENS_PAGE \(stop.page.rawValue) \(begun.duration(to: .now)): \(Self.line(screen)) | \(screen.faults.map(\.rule.rawValue))")
             #expect(opening.shown != nil && opening.ready != nil && readings.count == 2 && readings.allSatisfy { $0.texts > 0 }, "\(stop.page)")
             // Its name waits unseen in the bar, on one line: no fault (`OwnerBarTitle`).
-            if stop.page == .trip { Self.expectsNoCut(screen) }
+            if stop.page == .trip { #expect(readings.allSatisfy { $0.cuts.isEmpty }, "\(Self.line(screen))") }
         }
         try await wholeScene(model, window)
         #expect(kinds.isSuperset(of: [.start, .suggestions, .trip, .albums, .unsorted, .history, .search, .settings, .passport, .globe]), "\(kinds)")
-    }
-
-    /// "Only reported, counted" (Fuchs 29.11.2026; finding Z714, Mac proofs 52247219131 and 52253933137): with the largest letters a trip's page
-    /// tells of one line that ends in "…" and that its picture does not show, in one of these two shapes (German, English). Any other cut text
-    /// stays red, and from 4 January 2027 on this one too.
-    private static func expectsNoCut(_ screen: OwnerScreen) {
-        let known: Set = [OwnerScreen.Cut(lines: 1, letters: 14, width: 357, lineHeight: 63, screen: 1),
-                          OwnerScreen.Cut(lines: 1, letters: 12, width: 340, lineHeight: 63, screen: 1)]
-        let light = screen.readings.first?.cuts ?? [], largest = screen.readings.last?.cuts ?? []
-        let isKnown = light.isEmpty && largest.count == 1 && known.isSuperset(of: largest)
-        if isKnown { print("OWNERSCREENS_KNOWN Z714 \(line(screen))") }
-        withKnownIssue("Z714: a trip's page tells of a cut line that its picture does not show", isIntermittent: true) {
-            #expect(screen.readings.allSatisfy { $0.cuts.isEmpty }, "\(line(screen))")
-        } when: {
-            isKnown && Date() < Date(timeIntervalSince1970: 1_799_017_200)
-        }
     }
 
     /// Only in a Mac proof: the pages with cut texts once more with the largest letters for the whole app, as in the settings of iOS, not only

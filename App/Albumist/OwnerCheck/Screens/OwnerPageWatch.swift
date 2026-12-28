@@ -46,11 +46,18 @@ final class OwnerCoverWord {
 }
 
 /// Counts the texts of a page and those that end in "…", each shape once. SwiftUI may draw a text off the main thread.
+///
+/// A text that ends in "…" only counts once it does so in two looks at the same screen, with the page moved on in between
+/// (`OwnerScreenProbe.looks`): a list lays out what comes below the screen before anyone sees it, in the room it guesses, and gives it its
+/// own once it is there (Mac proofs of 28.12.2026: on a trip's page the title of a day that was not on the screen yet, "Sonntag, 3. A…").
 final class OwnerTextWatch: Sendable {
     private struct Seen {
         var screen = 1
         var whole = Set<OwnerScreen.Cut>()
         var cut = Set<OwnerScreen.Cut>()
+        /// Those of this look, and those of the first one while the second runs.
+        var now = Set<OwnerScreen.Cut>()
+        var first = Set<OwnerScreen.Cut>()
         var cuts: [OwnerScreen.Cut] = []
     }
 
@@ -64,21 +71,42 @@ final class OwnerTextWatch: Sendable {
     var count: Int { seen.value.whole.count + seen.value.cut.count }
     var cuts: [OwnerScreen.Cut] { seen.value.cuts }
 
+    /// The first look at this screen is over; false: nothing on it is cut, one look is enough.
+    func looksAgain() -> Bool {
+        var isCut = false
+        seen.update { seen in
+            isCut = !seen.now.isEmpty
+            (seen.first, seen.now) = (seen.now, [])
+        }
+        return isCut
+    }
+
+    /// The second look is over: what was cut in both counts. Whether there is any.
+    func counts() -> Bool {
+        var isCut = false
+        seen.update { seen in
+            let both = seen.first.intersection(seen.now)
+            isCut = !both.isEmpty
+            (seen.first, seen.now) = ([], [])
+            seen.cut.formUnion(both)
+            seen.cuts += both.sorted { ($0.lines, $0.letters, $0.width) < ($1.lines, $1.letters, $1.width) }.map { shape in
+                var shape = shape
+                shape.screen = seen.screen
+                return shape
+            }
+        }
+        return isCut
+    }
+
     func saw(_ text: Text.Layout) {
         guard let first = text.first else { return }
         let letters = text.reduce(0) { $0 + $1.reduce(0) { $0 + $1.characterIndices.count } }
         let width = text.map(\.typographicBounds.width).max() ?? 0, line = first.typographicBounds
         let height = line.ascent + line.descent, isCut = text.isTruncated
         seen.update { seen in
-            var shape = OwnerScreen.Cut(lines: text.count, letters: letters, width: Int(width.rounded()), lineHeight: Int(height.rounded()), screen: 0)
+            let shape = OwnerScreen.Cut(lines: text.count, letters: letters, width: Int(width.rounded()), lineHeight: Int(height.rounded()), screen: 0)
             // One text is drawn many times: it counts where it was seen first.
-            guard isCut else {
-                seen.whole.insert(shape)
-                return
-            }
-            guard seen.cut.insert(shape).inserted else { return }
-            shape.screen = seen.screen
-            seen.cuts.append(shape)
+            if !isCut { seen.whole.insert(shape) } else if !seen.cut.contains(shape) { seen.now.insert(shape) }
         }
     }
 }

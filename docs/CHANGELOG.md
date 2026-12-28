@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 28.12. Drei Fehler, gefunden beim Bau des großen Selbsttests: Ein Foto mit kaputtem Datum (Jahr 32768 oder später) beendet die App nicht mehr, wenn
+  die Suche ihr Verzeichnis baut (Z718). Direkt nach einem Kaltstart wartet Albumist kurz, bis iOS sagt, ob WLAN da ist, statt es als „nicht da“ zu
+  nehmen (Z715). Und arbeitet zweierlei zugleich, sperrt sich das iPhone erst wieder von selbst, wenn beides fertig ist (Z716).
 - 28.12. Englisch, Angaben zu Apple und Store-Texte (A191, S-24): 74 englische Texte sagen jetzt, was die deutschen sagen (Fotozugriff ist
   kein „Teilen“, „gemeinsame Fotos“ sind keine geteilten, beim Löschen eines Albums geht es nicht um Fotos). Der Schalter für Apples
   Kartendienst heißt englisch „Look up places online“. Ein iPhone, das weder Deutsch noch Englisch spricht, zeigt Albumist auf Englisch statt

@@ -61,6 +61,31 @@ extension TakenOutOfTripsTests {
         #expect(!PlanGate.holds(trips[1].id, interrupted: nil))
     }
 
+    /// Everything taken in Rome is taken out, and what is left are the photos from the plane: no trip to count (E30-106), so that the count
+    /// has none is no fault (the 494 real timelines, 28.12.2026). One photo from the ground left, and it must be counted.
+    @Test(arguments: [0, 1]) func onlyTheWindowSeatIsLeft(onTheGround left: Int) async throws {
+        var library = LibraryBuilder()
+        library.daily(from: "2024-01-01", to: "2024-12-31", at: Fixture.Places.munichHome, perDay: 2, hour: 19, skipping: [("2024-05-03", "2024-05-04")])
+        // 27 km every two minutes, on the way to Rome.
+        for step in 0..<6 {
+            _ = library.photo(at: Fixture.date("2024-05-03 09:00") + Double(step) * 120, GeoCoordinate(latitude: 46.9 - Double(step) * 0.24, longitude: 11.6))
+        }
+        library.daily(from: "2024-05-03", to: "2024-05-04", at: Self.rome, perDay: 4, hour: 14)
+        var user = try await Self.user(library.assets)
+        let trip = try #require(try await user.trips().first), all = Set(library.assets.filter { trip.assetIDs.contains($0.id) }.map(\.id))
+        let inRome = library.assets.filter { all.contains($0.id) && GeoMath.distance($0.location!, Self.rome) < 50_000 }.map(\.id)
+        #expect(all.count == 14 && inRome.count == 8)
+        try await user.takeOut(Set(inRome.dropFirst(left)), of: trip)
+        var derived = try await user.derived()
+        #expect(derived.travelCount.trips.map(\.photoCount) == (left == 0 ? [] : [7]))
+        #expect(try await user.differences() == [])
+        // The count forgets a trip with a photo from the ground: a fault still.
+        derived.travelCount.trips = []
+        let forgotten = TakenOutCheck.differences(out: user.out, in: derived, try await user.snapshot(), with: .init(
+            albums: CollectionInventory(), home: Fixture.Places.munichHome, calendar: Fixture.calendar))
+        #expect(forgotten.map(\.description) == (left == 0 ? [] : ["count of \(trip.id.rawValue): 0 back, 7 missing"]))
+    }
+
     static func plan(for trip: AlbumProposal) -> ChangePlan {
         let new = ConfirmedProposal(proposal: trip, decision: .createNew(title: nil, folderPath: nil))
         return OrganizationPlanner().makePlan(from: [new], inventory: CollectionInventory(), overrides: OverrideSet())

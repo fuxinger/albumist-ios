@@ -53,6 +53,8 @@ public enum TakenOutCheck {
             let plan = OrganizationPlanner().makePlan(from: [new], inventory: surroundings.albums, overrides: decided)
             compare(.album, trip.id, added(by: plan), of: trip.assetIDs.filter { !derived.overrides.isIgnored($0) && !derived.overrides.isExcluded($0) })
         }
+        // Judged from all photos of the library, as the count does: a photo's neighbours tell whether it was taken in flight.
+        lazy var flights = AirborneFilter.judge(MapSummary.uniqueFacts(input.facts).map(\.asset))
         // A trip the app shows as none, only as visits to a place, is not counted.
         let suggested = MapInput.countedTrips(shown: snapshot.proposals, dismissed: snapshot.dismissed)
         for trip in derived.trips {
@@ -60,8 +62,10 @@ public enum TakenOutCheck {
             compare(.map, trip.id, Set((drawn[trip.id] ?? []).map(\.id)).intersection(photos), of: photos)
             guard suggested.contains(trip.id) else { continue }
             let trips = derived.travelCount.trips.filter { $0.id == trip.id }, counted = trips.first?.photoCount ?? 0, left = all.subtracting(out).count
-            let isAway = (drawn[trip.id] ?? []).contains { photo in
-                guard let place = photo.asset.usableLocation else { return false }
+            // Nor is one with nothing left from the ground away from home, but photos from the plane (E30-106: they are no visit).
+            lazy var isAway = (drawn[trip.id] ?? []).contains { photo in
+                guard let place = photo.asset.usableLocation, photo.asset.creationDate != nil, !photo.asset.isScreenshotLike, !photo.atHome,
+                      flights.isOnTheGround(photo.id) else { return false }
                 return surroundings.home.map { GeoMath.distance($0, place) > MapHome.maximumRoundingMeters } ?? true
             }
             if counted != left, !trips.isEmpty || isAway {

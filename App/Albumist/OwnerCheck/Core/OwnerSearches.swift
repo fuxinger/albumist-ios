@@ -23,6 +23,9 @@ struct OwnerSearches {
 
     /// The most photos first, and of so many the smaller words.
     let searches: [Search]
+    /// Months and years nobody can search for: a camera whose clock was never set, or a scan dated 1880. The search takes such a number for
+    /// no year (`QueryParser.years`), so a photo it does not find for it is no fault.
+    let left: [Kind: Int]
 
     /// `calendar`: the one of photos whose place says no time zone, as the app's search has it.
     init(_ facts: [AssetFacts], calendar: Calendar) {
@@ -53,9 +56,11 @@ struct OwnerSearches {
                 Search(kind: kind, words: one.names.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key ?? "", photos: one.photos)
             }
         }
+        let known = QueryParser.years, typedMonths = months.filter { known.contains($0.key / 12) }, typedYears = years.filter { known.contains($0.key) }
+        left = [.month: months.count - typedMonths.count, .year: years.count - typedYears.count]
         let all = named(countries, .country) + named(towns, .town)
-            + months.map { Search(kind: .month, words: "\(Self.months[$0.key % 12]) \($0.key / 12)", photos: $0.value) }
-            + years.map { Search(kind: .year, words: String($0.key), photos: $0.value) }
+            + typedMonths.map { Search(kind: .month, words: "\(Self.months[$0.key % 12]) \($0.key / 12)", photos: $0.value) }
+            + typedYears.map { Search(kind: .year, words: String($0.key), photos: $0.value) }
         searches = all.sorted { ($0.photos.count, $1.words) > ($1.photos.count, $0.words) }
     }
 
@@ -83,11 +88,11 @@ struct OwnerSearches {
         }
         return Kind.allCases.flatMap { kind in
             [(missing, "lacks photos", true), (more, "finds others", kind == .month || kind == .year)].map { found, word, isFault in
-                let all = searches.count { $0.kind == kind }, one = found[kind]
+                let all = searches.count { $0.kind == kind }, one = found[kind], left = left[kind] ?? 0
                 return .init(code: "\(kind.rawValue) \(word)", isFault: isFault, count: one.map(\.wrong) ?? (all == 0 ? 0 : nil),
                              why: one == nil && all > 0 ? SelfCheckKind.Skip.stopped.rawValue : nil, suggestions: [],
                              seconds: one.map { ($0.seconds * 1_000).rounded() / 1_000 }, how: one.flatMap { $0.how.isEmpty ? nil : $0.how },
-                             tried: "\(one?.searched ?? 0) of \(all) searches")
+                             tried: "\(one?.searched ?? 0) of \(all) searches" + (left > 0 ? ", \(left) not a year the search knows" : ""))
             }
         }
     }

@@ -237,6 +237,8 @@ struct OwnerReport: Codable, Equatable {
         encoder.keyEncodingStrategy = .convertToSnakeCase
         encoder.dateEncodingStrategy = .iso8601
         encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
+        // What is no number never costs the whole report (`AlbumistStore`).
+        encoder.nonConformingFloatEncodingStrategy = .convertToString(positiveInfinity: "+inf", negativeInfinity: "-inf", nan: "nan")
         return try encoder.encode(self)
     }
 

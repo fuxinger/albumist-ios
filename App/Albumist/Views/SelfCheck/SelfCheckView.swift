@@ -11,7 +11,7 @@ struct SelfCheckRow: View {
             LabeledContent {
                 if model.selfCheck.isLoaded { Text(SelfCheckText.value(model.selfCheckSummary)) }
             } label: {
-                Label("Selbsttest", systemImage: "checklist")
+                Label("Selbsttest", systemImage: "checklist").symbolAboveRowWords()
             }
         }
         .accessibilityIdentifier("settings.selfCheck")
@@ -41,6 +41,7 @@ struct SelfCheckView: View {
                     } label: {
                         // One tick for all of them only where each has its own.
                         Label { Text(SelfCheckText.rest(summary)) } icon: { SelfCheckSign(mark: summary.everyLineHasItsTick ? .fine : .open(atNight: true)) }
+                            .symbolAboveRowWords()
                     }
                     .accessibilityIdentifier("selfCheck.topics")
                 } footer: {

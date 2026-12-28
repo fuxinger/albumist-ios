@@ -25,7 +25,7 @@ struct HomeSettingsRow: View {
                     Text(HomeText.summary(model.homeSettings, detected: automatic ? model.detectedHomePlace : nil))
                 }
             } label: {
-                Label("Dein Zuhause", systemImage: "house")
+                Label("Dein Zuhause", systemImage: "house").symbolAboveRowWords()
             }
         }
         .accessibilityIdentifier("settings.home")

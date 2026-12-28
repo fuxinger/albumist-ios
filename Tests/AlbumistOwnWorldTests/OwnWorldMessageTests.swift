@@ -9,6 +9,11 @@ struct OwnWorldMessageTests {
     /// As WebKit hands them over: what `JSONSerialization` makes of the page's own words.
     static func said(_ text: String) throws -> Any { try JSONSerialization.jsonObject(with: Data(text.utf8)) }
 
+    private static func beat(_ text: String) throws -> OwnWorldMessage.Beat? {
+        guard case .beat(let beat)? = OwnWorldMessage(try said(text)) else { return nil }
+        return beat
+    }
+
     @Test func thePagesWords() throws {
         #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit","gut":true,"ms":812.5,"stufe":1,"skala":1}"#)) == .ready(isRight: true))
         #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit","gut":false}"#)) == .ready(isRight: false))
@@ -18,6 +23,11 @@ struct OwnWorldMessageTests {
         let words = #"{"art":"takt","t":3.5,"uhr":1000,"vorlauf":25,"bilder":59.6,"ms":16.7,"ms95":21,"stufe":2,"skala":0.6667,"karten":{}}"#
         let beat = OwnWorldMessage(try Self.said(words))
         #expect(beat == .beat(.init(time: 3.5, clock: 1_000, lead: 25, pictures: 59.6, milliseconds: 16.7, slowest: 21, step: 2, scale: 0.6667)))
+        // From edition 4 on also the pictures that came late, and the latest of them with what ran before it.
+        let found = try #require(try Self.beat(#"{"art":"takt","t":4,"ruckler":3,"schlimm":[3.2,61,"film","2 karte, 1 palmen",9,12],"helfer":true}"#))
+        #expect(found.hitches == 3 && found.worst == .init(time: 3.2, milliseconds: 61, cause: "2 karte, 1 palmen"))
+        let none = try #require(try Self.beat(#"{"art":"takt","t":4,"ruckler":0,"schlimm":null}"#))
+        #expect(none.hitches == 0 && none.worst == nil)
         for wrong in ["{}", "[]", #"{"art":"anderes"}"#, #"{"art":"takt"}"#, #"{"art":5}"#] {
             #expect(OwnWorldMessage(try Self.said(wrong)) == nil, "\(wrong)")
         }
@@ -73,6 +83,15 @@ struct OwnWorldMessageTests {
         #expect(lines.allSatisfy { $0.unicodeScalars.allSatisfy(\.isASCII) })
         let again = try JSONDecoder().decode(OwnWorldMeasurement.self, from: JSONEncoder().encode(measurement))
         #expect(again == measurement)
+        #expect(!lines.contains { $0.contains("hitches") }, "a page that does not count them says nothing about them")
+        var late = OwnWorldMeasurement(look: .own)
+        for (index, worst) in [48.0, 61.4, nil].enumerated() {
+            var beat = OwnWorldMessage.Beat(time: Double(index), pictures: 60, milliseconds: 16.7, slowest: 21, step: 0, scale: 1)
+            (beat.hitches, beat.worst) = (worst == nil ? 0 : 2, worst.map { .init(time: Double(index) + 0.5, milliseconds: $0, cause: "2 Karte ü") })
+            late.take(beat, off: nil)
+        }
+        #expect(late.lines.contains("own world: 4 hitches, the longest 61 ms at 1.5 s: 2 Karte "), "\(late.lines)")
+        #expect(try JSONDecoder().decode(OwnWorldMeasurement.self, from: JSONEncoder().encode(late)) == late)
         // Refused by WebKit, the lock keeps the page out of the film, and the report says so (Mac run 52279453923).
         var locked = OwnWorldMeasurement(look: .own)
         (locked.problem, locked.word) = (.network, "Invalid or unsupported regular expression.")

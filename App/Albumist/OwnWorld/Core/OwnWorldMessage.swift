@@ -26,6 +26,16 @@ enum OwnWorldMessage: Hashable, Sendable {
         var scale: Double
         /// Megabytes on the graphics chip as it reckons them.
         var graphics: Double?
+        /// Pictures that came late since the last beat, and the latest of them (from edition 4 on).
+        var hitches: Int?
+        var worst: Hitch?
+    }
+
+    struct Hitch: Codable, Hashable, Sendable {
+        var time: Double
+        var milliseconds: Double
+        /// What the page did just before, in its own words.
+        var cause: String
     }
 
     init?(_ body: Any) {
@@ -40,12 +50,19 @@ enum OwnWorldMessage: Hashable, Sendable {
                               pictures: Self.number(words["bilder"]) ?? 0, milliseconds: Self.number(words["ms"]) ?? 0,
                               slowest: Self.number(words["ms95"]) ?? 0,
                               step: Self.number(words["stufe"]).map { Int(min(max($0, 0), 99)) } ?? 0, scale: Self.number(words["skala"]) ?? 1,
-                              graphics: Self.number(words["speicher"])))
+                              graphics: Self.number(words["speicher"]), hitches: Self.number(words["ruckler"]).map { Int(min(max($0, 0), 999)) },
+                              worst: Self.hitch(words["schlimm"])))
         default: return nil
         }
     }
 
     private static func yes(_ value: Any?) -> Bool { value as? Bool ?? ((value as? NSNumber)?.boolValue ?? false) }
+
+    /// `[film's time, milliseconds, what ran, what it did just before, …]`
+    private static func hitch(_ value: Any?) -> Hitch? {
+        guard let row = value as? [Any], row.count >= 4, let time = number(row[0]), let milliseconds = number(row[1]) else { return nil }
+        return Hitch(time: time, milliseconds: milliseconds, cause: String((row[3] as? String ?? "").prefix(80)))
+    }
 
     static func number(_ value: Any?) -> Double? {
         let found = (value as? NSNumber)?.doubleValue ?? value as? Double ?? (value as? Int).map(Double.init)

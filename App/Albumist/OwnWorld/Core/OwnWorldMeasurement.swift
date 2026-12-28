@@ -73,6 +73,13 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
                          + "(most \(say(beats.map(\.slowest).max()))), sharpness step \(steps.min() ?? 0) to \(steps.max() ?? 0), "
                          + "scale \(say(beats.map(\.scale).min(), 2))" + (graphics.map { ", graphics about \(Int($0)) MB" } ?? ""))
         }
+        let hitches = beats.compactMap(\.hitches)
+        if !hitches.isEmpty {
+            let worst = beats.compactMap(\.worst).max { $0.milliseconds < $1.milliseconds }
+            lines.append("own world: \(hitches.reduce(0, +)) hitches" + (worst.map {
+                ", the longest \(say($0.milliseconds, 0)) ms at \(say($0.time)) s" + ($0.cause.isEmpty ? "" : ": \(Self.plain($0.cause))")
+            } ?? ""))
+        }
         lines.append("own world: clock set right \(corrections) times, at most \(say(farthest * 1_000, 0)) ms"
                      + (offsets.isEmpty ? "" : ", off by \(say(Self.middle(offsets.map(abs)))) ms (most \(say(offsets.map(abs).max())))")
                      + ", strayed pictures \(strays)" + (hasLastPicture.map { ", last picture \($0 ? "ours" : "Apple's")" } ?? ""))

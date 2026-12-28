@@ -207,17 +207,8 @@ final class AccessibilityUITests: XCTestCase {
         continueAfterFailure = true
         launch()
         onboardAndSeed(checking: false)
-        let w = Words.german
-        let startTab = tabButton(w.startTab)
-        if startTab.waitUntilExists(timeout: 20) { startTab.tap() }
-        let card = app.descendants(matching: .any)["startPage.map"].firstMatch
-        guard card.waitUntilExists(timeout: 60) else { return XCTFail("no card of the globe") }
-        UITestScreens.Cards.reach(card, in: app)
-        guard tap(card, "proof globe", timeout: 10), opened(app.descendants(matching: .any)["world.trip"].firstMatch, "proof globe") else { return }
-        UITestWait.screenAtRest(app, "proof globe at rest")
-        guard tap(UITestScreens.World.map(app), "proof map", timeout: 10) else { return }
+        guard proofOpensTheMap() else { return }
         let sheetClose = app.buttons["worldmap.sheet.close"].firstMatch
-        let countryList = app.descendants(matching: .any)["worldmap.countryList"].firstMatch
         if !sheetClose.waitUntilExists(timeout: 10) {
             tapOverMap(app.descendants(matching: .any)["worldmap.trip"].firstMatch, "proof trip", timeout: 15)
         }
@@ -232,6 +223,25 @@ final class AccessibilityUITests: XCTestCase {
             UITestWait.screenAtRest(app, "proof moved \(step + 1)")
             proofNameless("trip moved \(step + 1)")
         }
+        proofOtherTrips(sheetClose)
+    }
+
+    private func proofOpensTheMap() -> Bool {
+        let startTab = tabButton(Words.german.startTab)
+        if startTab.waitUntilExists(timeout: 20) { startTab.tap() }
+        let card = app.descendants(matching: .any)["startPage.map"].firstMatch
+        guard card.waitUntilExists(timeout: 60) else {
+            XCTFail("no card of the globe")
+            return false
+        }
+        UITestScreens.Cards.reach(card, in: app)
+        guard tap(card, "proof globe", timeout: 10), opened(app.descendants(matching: .any)["world.trip"].firstMatch, "proof globe") else { return false }
+        UITestWait.screenAtRest(app, "proof globe at rest")
+        return tap(UITestScreens.World.map(app), "proof map", timeout: 10)
+    }
+
+    private func proofOtherTrips(_ sheetClose: XCUIElement) {
+        let countryList = app.descendants(matching: .any)["worldmap.countryList"].firstMatch
         guard tapOverMap(sheetClose, "proof all trips", timeout: 10), UITestWait.appears(countryList, "proof all trips", timeout: 10) else { return }
         UITestWait.screenAtRest(app, "proof all trips at rest")
         proofNameless("all trips")

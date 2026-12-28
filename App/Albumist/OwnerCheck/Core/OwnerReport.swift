@@ -23,6 +23,10 @@ struct OwnerReport: Codable, Equatable {
     var countries: [Country] = []
     var borders: [Border] = []
     var waters: [Water] = []
+    /// How the trips' films played on this iPhone (`OwnerFilm`); nil: none did.
+    var films: [Film]?
+    /// How the pages of the app opened on this iPhone (`OwnerScreen`); nil: none was.
+    var screens: [Screen]?
     var diagnosis: [String]
 
     struct App: Codable, Equatable {
@@ -180,6 +184,8 @@ struct OwnerReport: Codable, Equatable {
         var seconds: Double?
         /// More about what was found: fixed words, numbers and codes of countries, no name, place or date.
         var how: [String]?
+        /// Which edits were tried and how many: "seeds 1 to 40, 380 edits".
+        var tried: String?
     }
 
     struct Country: Codable, Equatable {

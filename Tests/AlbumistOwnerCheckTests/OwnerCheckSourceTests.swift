@@ -18,17 +18,56 @@ struct OwnerCheckSourceTests {
         }
     }
 
-    /// The rest of the app names it in one place, behind the same condition.
-    @Test func theAppNamesItOnce() throws {
+    /// The rest of the app names it only behind the same condition: its row in the settings, and where the trip's film tells how it went.
+    @Test func theAppNamesItOnlyBehindTheCondition() throws {
         var named: [String] = []
+        let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "request.check?", "keptFilm"]
         for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) {
-            let lines = try Self.code(file).components(separatedBy: "\n")
-            for (index, line) in lines.enumerated() where line.contains("OwnerCheck") || line.contains("OwnerReport") || line.contains("OwnerEnvelope") {
-                named.append("\(file): \(line.trimmingCharacters(in: .whitespaces))")
-                #expect(index > 0 && lines[index - 1].contains("#if ALBUMIST_OWNER") && lines[index + 1].contains("#endif"), "\(file):\(index + 1)")
+            var isInside = false
+            for (index, line) in try Self.code(file).components(separatedBy: "\n").enumerated() {
+                let word = line.trimmingCharacters(in: .whitespaces)
+                if word.hasPrefix("#if") { isInside = word == "#if ALBUMIST_OWNER" } else if ["#else", "#endif"].contains(word) { isInside = false }
+                if isInside, !word.hasPrefix("#"), !word.isEmpty { named.append("\(file.components(separatedBy: "/").last ?? file): \(word)") }
+                #expect(isInside || !words.contains { line.contains($0) }, "\(file):\(index + 1)")
             }
         }
-        #expect(named == ["App/Albumist/Views/SettingsView.swift: OwnerCheckSection()"], "\(named)")
+        #expect(Set(named) == ["SettingsView.swift: OwnerCheckSection()",
+                               "CoverPhoto.swift: let heard = OwnerCoverWatch.current?.asks()", "CoverPhoto.swift: defer { heard?.ends(nil) }",
+                               "CoverPhoto.swift: heard?.ends(outcome)",
+                               "FilmStart.swift: var check: OwnerFilmWatch?", "FilmStart.swift: var isCheck: Bool { check != nil }",
+                               "TripFlightView.swift: if let player { request.check?.ended(player.measurement) }",
+                               "TripFlightView.swift: .onChange(of: player?.isFinished) {",
+                               "TripFlightView.swift: if let player, player.isFinished { request.check?.ended(player.measurement) }",
+                               "TripFlightView.swift: }",
+                               "WorldMapDiagnostics.swift: static var keptFilm: Data? {",
+                               "WorldMapDiagnostics.swift: get { UserDefaults.standard.data(forKey: filmKey) }",
+                               "WorldMapDiagnostics.swift: set { UserDefaults.standard.set(newValue, forKey: filmKey) }",
+                               "WorldMapDiagnostics.swift: }"], "\(named)")
+    }
+
+    /// A film the self-test plays is none the user watched: no free film goes, and what the app keeps of films watched stays as it is.
+    @Test func itsFilmsAreNotWatched() throws {
+        let films = try Self.code("App/Albumist/OwnerCheck/Films/OwnerFilms.swift"), view = try Self.code("App/Albumist/Map/World/Film/TripFlightView.swift")
+        #expect(films.contains("map: .satellite, free: nil, homes:") && films.contains("film.check = watch"))
+        #expect(films.contains("WorldMapDiagnostics.keptFilm = watched"))
+        #expect(view.components(separatedBy: "FilmOfferStore").count == 2 && view.contains("if !request.isCheck { FilmOfferStore.shared.filmPlayed() }"))
+        #expect(view.components(separatedBy: "TravelBookSeen.insert(").count == 2)
+        #expect(view.contains("if begins, !closing, !request.isCheck, let trip = request.tripID { TravelBookSeen.insert(trip) }"))
+        #expect(view.contains("guard let free = request.free, !watched else { return }"))
+    }
+
+    /// The pages it opens cannot be tapped, and what the app shows a user once still waits for him: the start page's stack is not on the
+    /// screen, its stage moves again that day, the passport opens where he left it, and the time journey's line stays his.
+    @Test func itsPagesAreNotSeen() throws {
+        let pages = try Self.code("App/Albumist/OwnerCheck/Screens/OwnerPages.swift"), run = try Self.code("App/Albumist/OwnerCheck/Screens/OwnerScreens.swift")
+        let window = try Self.code("App/Albumist/OwnerCheck/Screens/OwnerScreensWindow.swift")
+        #expect(window.components(separatedBy: ".isUserInteractionEnabled = ").count == 2 && window.contains("new.view.isUserInteractionEnabled = false"))
+        #expect(!window.contains("makeKey"))
+        #expect(pages.contains("OverviewView().environment(Navigator())") && !pages.contains("keepJourneyLine") && !pages.contains("TimeJourneyStore"))
+        #expect(pages.contains("UserDefaults.standard.set(stage, forKey: TravelStageDay.key)") && pages.contains("PassportVisit.lastPage) = passport"))
+        #expect(run.contains("let seen = OwnerPages.Seen()") && run.contains("seen.forget()"))
+        // No preview, receipt or removal among them: those pages exist only for a plan.
+        for screen in [".plan(", ".starterPlan(", ".prebuiltPlan(", ".receipt(", ".managedAlbums:", ".route("] { #expect(!pages.contains(screen), "\(screen)") }
     }
 
     /// Its tests on the Mac are built with the condition too: without it they are empty files, and their run is green without one test
@@ -44,14 +83,32 @@ struct OwnerCheckSourceTests {
         #expect(has.isEmpty == (target == "AlbumistUITests"))
     }
 
-    /// It only looks: no call that changes Photos, and none that writes into Albumist's database. It has no network code.
+    /// It only looks: no call that changes Photos, and none that writes into Albumist's database. It has no network code. Only the hand
+    /// that edits the copy writes, and it knows no other database than the copy's (`onlyTheCopyIsEdited`).
     @Test func itOnlyLooks() throws {
         let never = ["PHPhotoLibrary", "PHAssetChangeRequest", "PHAssetCollectionChangeRequest", "performChanges", "InMemoryPhotoLibrary",
-                     "OrganizationPlanner", ".setValue(", ".saveResult(", ".addOverride(", ".removeOverride(", ".changeOverrides(", ".ignoreAssets(",
-                     ".setHome", ".saveManagedAlbum", "URLSession", "NWConnection", "CFNetwork"]
+                     "OrganizationPlanner", "URLSession", "NWConnection", "CFNetwork"]
         for file in Self.files {
             let code = try Self.code(file)
-            for word in never { #expect(!code.contains(word), "\(file): \(word)") }
+            for word in never + (file.hasSuffix("/OwnerEditor.swift") ? [] : Self.writing) { #expect(!code.contains(word), "\(file): \(word)") }
+        }
+    }
+
+    static let writing = [".setValue(", ".saveResult(", ".addOverride(", ".removeOverride(", ".changeOverrides(", ".ignoreAssets(", ".unignoreAssets(",
+                          ".setHome", ".saveManagedAlbum", ".setTripCorrections(", ".putBack(", ".rematch(", ".resuggest(", ".resetAnalysis("]
+
+    /// `OwnerEditor` gets an `OwnerCopy` and opens its files; `OwnerCopy` does one thing with the app's database: copy it.
+    @Test func onlyTheCopyIsEdited() throws {
+        let editor = try Self.code("App/Albumist/OwnerCheck/Core/OwnerEditor.swift"), copy = try Self.code("App/Albumist/OwnerCheck/Core/OwnerCopy.swift")
+        let edits = try Self.code("App/Albumist/OwnerCheck/Core/OwnerEdits.swift")
+        #expect(editor.contains("init(_ copy: OwnerCopy, part: Set<AssetID>? = nil, stoppingWhen stop:"))
+        for word in ["AlbumistStore(", "AnalysisPipeline(", ": AlbumistStore", ": AnalysisPipeline", "OwnerCopy(", "AppModel"] {
+            #expect(!editor.contains(word) && !edits.contains(word), "\(word)")
+        }
+        #expect(copy.components(separatedBy: "AlbumistStore(url:").count == 2 && copy.contains("AlbumistStore(url: edited)"))
+        #expect(copy.contains("init(of store: AlbumistStore, in folder:") && copy.contains("try await store.copy(to: original)"))
+        for file in Self.files where !file.hasSuffix("/OwnerCopy.swift") {
+            #expect(!(try Self.code(file)).contains("OwnerCopy.Opened("), "\(file)")
         }
     }
 

@@ -10,7 +10,13 @@ import AlbumistTestSupport
 /// file name, no name of an album or a trip, no name the user gave, no identifier of Photos (promised to Fuchs on 27.12.2026).
 struct OwnerReportTests {
     static let decided = Task { try await OwnerCheckWorld(decided: true) }
-    static let report = Task { try await decided.value.report() }
+    static let report = Task {
+        let world = try await decided.value
+        var surroundings = world.surroundings()
+        surroundings.edits = .init(seconds: 0, folder: FileManager.default.temporaryDirectory.appendingPathComponent("owner-report-\(UUID().uuidString)"),
+                                   calendar: Fixture.calendar, now: { Fixture.date("2026-01-05 14:00") })
+        return try await world.work.run(surroundings, made: OwnerCheckWorld.made)
+    }
 
     static func json() async throws -> String { try #require(String(bytes: try await report.value.encoded(), encoding: .utf8)) }
 
@@ -59,6 +65,7 @@ struct OwnerReportTests {
         .shown.suggestions[].cover .shown.suggestions[].start .shown.suggestions[].end
         .shown.others .shown.others[].name .shown.others[].count .shown.numbers[].name .shown.numbers[].count
         .checks[].code .checks[].is_fault .checks[].count .checks[].why .checks[].suggestions .checks[].suggestions[] .checks[].seconds
+        .checks[].how[] .checks[].tried
         """.split(whereSeparator: \.isWhitespace).map(String.init))
         #expect(paths.subtracting(known).isEmpty, "\(paths.subtracting(known).sorted())")
         // The world is rich enough to fill nearly all of them.

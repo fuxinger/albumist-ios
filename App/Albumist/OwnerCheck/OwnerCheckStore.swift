@@ -43,22 +43,30 @@ final class OwnerCheckStore {
     @ObservationIgnored private var number = 0
     @ObservationIgnored private let file: OwnerReportFile
     @ObservationIgnored private let defaults: UserDefaults
+    /// How long a pass tries edits, and where its copy of the database lies meanwhile.
+    @ObservationIgnored private let editSeconds: Double
+    @ObservationIgnored private let copies: URL
     /// The public key the report is encrypted for.
     @ObservationIgnored private let recipient: String
+    /// How many passes there were: each tries edits the ones before did not.
+    private static let passesKey = "ownerCheck.passes"
     private static let key = "ownerCheck.last"
 
     var isRunning: Bool { if case .running = state { true } else { false } }
 
-    /// `folder`, `defaults`, `recipient`: the tests' own.
-    init(folder: URL? = nil, defaults: UserDefaults = .standard, recipient: String = OwnerEnvelope.recipient) {
+    /// `folder`, `defaults`, `recipient`, `editSeconds`: the tests' own.
+    init(folder: URL? = nil, defaults: UserDefaults = .standard, recipient: String = OwnerEnvelope.recipient, editSeconds: Double = 90) {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
         file = OwnerReportFile(folder: folder ?? support.appendingPathComponent("Albumist Owner Check", isDirectory: true))
         self.defaults = defaults
         self.recipient = recipient
+        self.editSeconds = editSeconds
+        copies = folder.map { $0.deletingLastPathComponent().appendingPathComponent($0.lastPathComponent + "-copy") } ?? OwnerCopy.usualFolder
         last = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(OwnerCheckSummary.self, from: $0) }
         hasReport = file.isThere
-        // A share sheet the app ended under.
+        // A share sheet, or a pass, the app ended under.
         file.removeCopies()
+        OwnerCopy.remove(copies)
     }
 
     #if DEBUG
@@ -87,7 +95,12 @@ final class OwnerCheckStore {
         pass = Task(priority: .userInitiated) { [weak self] in
             let begun = ContinuousClock.now
             do {
-                let surroundings = await Self.surroundings(of: model)
+                var surroundings = await Self.surroundings(of: model)
+                surroundings.edits = self?.edits(on: model)
+                let films = OwnerFilms.shared.kept.items
+                surroundings.films = films.isEmpty ? nil : films
+                let screens = OwnerScreens.shared.kept.items
+                surroundings.screens = screens.isEmpty ? nil : screens
                 let report = try await work.run(surroundings) { stage, part in
                     Task { @MainActor in self?.moved(to: stage, stage.fraction(part), of: number) }
                 }
@@ -103,6 +116,13 @@ final class OwnerCheckStore {
             }
             self?.pass = nil
         }
+    }
+
+    /// Which edits this pass tries on its copy: others than the passes before it.
+    private func edits(on model: AppModel) -> OwnerCheckWork.Edits {
+        let passes = defaults.integer(forKey: Self.passesKey)
+        defaults.set(passes + 1, forKey: Self.passesKey)
+        return .init(firstSeed: passes * 10_000 + 1, seconds: editSeconds, most: 10_000, folder: copies)
     }
 
     /// Stops the pass; the last report stays as it was.

@@ -1,0 +1,90 @@
+#if ALBUMIST_OWNER
+import SwiftUI
+
+/// Hears from the title photos of the page the self-test has open (`CoverPhoto`) what became of each.
+@MainActor
+final class OwnerCoverWatch {
+    static var current: OwnerCoverWatch?
+
+    private(set) var covers = OwnerScreen.Covers()
+    /// Those that still ask.
+    private(set) var open = 0
+
+    func asks() -> OwnerCoverWord {
+        covers.asked += 1
+        open += 1
+        return OwnerCoverWord(self)
+    }
+
+    fileprivate func ended(_ outcome: CoverOutcome?, isCancelled: Bool, after asked: ContinuousClock.Instant) {
+        open -= 1
+        switch outcome {
+        // Scrolled away or made anew: it says nothing, and the next one asks again.
+        case nil where isCancelled: covers.asked -= 1
+        case nil: covers.silent += 1
+        case .sharp: covers.sharp += 1
+        case .noSharpPhoto: covers.noneSharp += 1
+        }
+        if outcome != nil { covers.slowest = max(covers.slowest ?? 0, Int(asked.duration(to: .now) / .milliseconds(1))) }
+    }
+}
+
+/// One title photo that asks; it says once how it ended.
+@MainActor
+final class OwnerCoverWord {
+    private let watch: OwnerCoverWatch, asked = ContinuousClock.now
+    private var isOver = false
+
+    fileprivate init(_ watch: OwnerCoverWatch) { self.watch = watch }
+
+    /// `outcome`: nil, Photos never answered, or the photo is not needed any more.
+    func ends(_ outcome: CoverOutcome?) {
+        guard !isOver else { return }
+        isOver = true
+        watch.ended(outcome, isCancelled: Task.isCancelled, after: asked)
+    }
+}
+
+/// Counts the texts of a page and those that end in "…". SwiftUI may draw a text off the main thread.
+final class OwnerTextWatch: Sendable {
+    private struct Seen {
+        var screen = 1
+        var texts = Set<OwnerScreen.Cut>()
+        var cuts: [OwnerScreen.Cut] = []
+    }
+
+    private let seen = LockedBox(Seen())
+
+    /// Which screen of the page is on, from 1.
+    var screen: Int {
+        get { seen.value.screen }
+        set { seen.update { $0.screen = newValue } }
+    }
+    var count: Int { seen.value.texts.count }
+    var cuts: [OwnerScreen.Cut] { seen.value.cuts }
+
+    func saw(_ text: Text.Layout) {
+        guard let first = text.first else { return }
+        let letters = text.reduce(0) { $0 + $1.reduce(0) { $0 + $1.characterIndices.count } }
+        let width = text.map(\.typographicBounds.width).max() ?? 0, line = first.typographicBounds
+        let height = line.ascent + line.descent, isCut = text.isTruncated
+        seen.update { seen in
+            var shape = OwnerScreen.Cut(lines: text.count, letters: letters, width: Int(width.rounded()), lineHeight: Int(height.rounded()), screen: 0)
+            // One text is drawn many times: it counts where it was seen first.
+            guard seen.texts.insert(shape).inserted, isCut else { return }
+            shape.screen = seen.screen
+            seen.cuts.append(shape)
+        }
+    }
+}
+
+/// Draws a text as SwiftUI does and tells its shape.
+struct OwnerTextReader: TextRenderer {
+    let watch: OwnerTextWatch
+
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        watch.saw(layout)
+        for line in layout { context.draw(line) }
+    }
+}
+#endif

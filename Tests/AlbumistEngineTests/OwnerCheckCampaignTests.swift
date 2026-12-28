@@ -9,6 +9,8 @@ import AlbumistTestSupport
 /// A228: the big self-test of Fuchs' own builds raises no false alarm. It looks at the trips on all 15 changed copies at once, where
 /// the night's pass of A157 takes three of them. The libraries are those of `SelfCheckCampaignTests`, once as they are and once after
 /// random decisions of the user; the same environment takes more of them. `WorldExportTests+SelfCheck` does it on real timelines.
+///
+/// Each pass tries edits on a copy as well (`OwnerEdits`): one sequence of them, or as many as `ALBUMIST_OWNEREDITS_SEQUENCES` says.
 @Suite("Big self-test campaign (A228)", .linuxOnEveryPush)
 struct OwnerCheckCampaignTests {
     typealias Analysis = LibraryPropertyTests.Analysis
@@ -30,6 +32,8 @@ struct OwnerCheckCampaignTests {
         if let home = LibraryKindTests.answer(scene.library, in: scene) { try await analysis.pipeline.setHomeSettings(home) }
         Self.say(test.testDescription, try await Self.faults(SelfCheckUser(analysis, scene.library.assets, albums: scene.library.albums), seed: test.seed))
     }
+
+    static let sequences = SelfCheckCampaignTests.environment["ALBUMIST_OWNEREDITS_SEQUENCES"].flatMap(Int.init) ?? 1
 
     static func say(_ name: String, _ faults: [String]) {
         if SelfCheckCampaignTests.environment["ALBUMIST_SELFCHECK_SEEDS"] != nil || SelfCheckCampaignTests.environment["ALBUMIST_SELFCHECK_KIND_SEEDS"] != nil {
@@ -57,19 +61,26 @@ struct OwnerCheckCampaignTests {
                 }
             }
             let finished = try await user.analysis.pipeline.run().isComplete
-            let checks = finished ? try await pass(on: user) : nil
+            let checks = finished ? try await pass(on: user, seed: seed) : nil
             // Only a user who has chosen a year or an album hears that a check does not fit a part of the library.
             let onlyAPart = checks?.contains { $0.why == SelfCheckKind.Skip.partOfTheLibrary.rawValue } ?? false
             #expect(user.scope != .all || !onlyAPart, "\(name), seed \(seed): the whole library is analysed")
             each(name, checks)
+            if sequences > 1, let edits = checks?.first(where: { $0.code.hasPrefix("E1") }) {
+                print("A228 edits, \(name) \(seed): \(edits.tried ?? edits.why ?? "none")")
+            }
         }
     }
 
     /// One pass as the app makes it.
-    static func pass(on user: SelfCheckUser) async throws -> [OwnerReport.CheckResult] {
+    static func pass(on user: SelfCheckUser, seed: Int) async throws -> [OwnerReport.CheckResult] {
         let app = OwnerReport.App(version: "1", commit: "", device: "", system: "", language: "")
-        let surroundings = OwnerCheckWork.Surroundings(app: app, settings: user.settings, managed: try await user.analysis.store.managedAlbums(),
+        var surroundings = OwnerCheckWork.Surroundings(app: app, settings: user.settings, managed: try await user.analysis.store.managedAlbums(),
                                                        scope: user.scope, map: NeverDoneTests.map)
+        let clock = user.analysis.clock
+        surroundings.edits = .init(firstSeed: seed &* 1_000, seconds: .infinity, most: sequences,
+                                   folder: FileManager.default.temporaryDirectory.appendingPathComponent("owner-campaign-\(UUID().uuidString)"),
+                                   calendar: Fixture.calendar, now: { clock.now.withLock { $0 } })
         do {
             return try await OwnerCheckWork(pipeline: user.analysis.pipeline, store: user.analysis.store).run(surroundings).checks
         } catch is OwnerCheckWork.NothingToCheck {
@@ -100,7 +111,7 @@ struct OwnerCheckCampaignTests {
                 let odd = check.how?.filter { $0.contains(": \(OwnerCountries.Why.unexplained.rawValue),") } ?? []
                 return odd.isEmpty ? nil : "\(check.code): \(odd)"
             }
-            if let count = check.count { return count > 0 ? "\(check.code): \(count)" : nil }
+            if let count = check.count { return count > 0 ? ["\(check.code): \(count)", check.how?.first].compactMap { $0 }.joined(separator: " ") : nil }
             let allowed = [SelfCheckKind.Skip.notWithThisLibrary, .tripsOff, .partOfTheLibrary].map(\.rawValue)
             return check.why.map(allowed.contains) == true ? nil : "\(check.code): not checked, \(check.why ?? "no reason")"
         }

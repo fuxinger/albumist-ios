@@ -2214,6 +2214,14 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   mit Fotos, das nicht zählt, mit Grund, und wo Karte und gespeicherte Antwort nahe einer Grenze verschiedene Länder nennen
   (Z629, Z630), dazu die Zahl der Fotos auf See und auf Seen. Die Länder stehen nur in der verschlüsselten Datei.
   Kurzbeweis auf dem Mac am 28.12.2026 (Lauf 52204470320): 6 Tests in 22 s, davon ein ganzer Durchgang in 1 s, 703 s mit dem Bau.
+  Er probt auch das Bearbeiten von Reisen, 90 Sekunden lang und bei jedem Mal andere Folgen: nur an einer Kopie der
+  Datenbank, die danach gelöscht wird (`OwnerCopy`, `OwnerEdits`), nie an der echten und nie in Fotos (`OwnerEditsTests`).
+  Ein zweiter Knopf spielt jeden Reisefilm einmal von selbst und legt in den Bericht, was jeder gemessen hat: Ruckler, graue
+  Stellen, Sprünge der Linie, fehlende Fotos, Speicher, Wärme (`OwnerFilms`, `OwnerFilm`, `OwnerFilmTests`). Ein Film so
+  gespielt zählt nicht als angesehen (`FilmRequest.isCheck`).
+  Ein dritter Knopf öffnet jeden Bildschirm von selbst, hell und dunkel mit größter Schrift, und misst Ladezeit, Ruckler,
+  leere Seiten, Titelbilder und abgeschnittene Texte (`OwnerScreens`, `OwnerScreen`, `OwnerScreenTests`, `OwnerScreensTests`).
+  In den Bericht kommen nur die Art des Bildschirms und seine Nummer.
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

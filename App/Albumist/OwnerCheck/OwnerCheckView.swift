@@ -27,6 +27,8 @@ struct OwnerCheckSection: View {
 struct OwnerCheckView: View {
     @Environment(AppModel.self) private var model
     var store: OwnerCheckStore
+    var films = OwnerFilms.shared
+    var screens = OwnerScreens.shared
 
     var body: some View {
         List {
@@ -48,6 +50,8 @@ struct OwnerCheckView: View {
                 Text(verbatim: model.analysis.isRunning ? "Geht erst, wenn die Analyse fertig ist."
                      : "Schaut nur nach. An deinen Fotos und Alben ändert sich nichts.")
             }
+            OwnerScreensSection(screens: screens) { store.start(model) }
+            OwnerFilmsSection(films: films) { store.start(model) }
             if let last = store.last { results(last) }
             if store.hasReport, let last = store.last { report(last) }
             Section {
@@ -55,6 +59,7 @@ struct OwnerCheckView: View {
                 Text(verbatim: "Jedes Land mit Fotos, das nicht zählt, mit Grund")
                 Text(verbatim: "Die Diagnose")
                 Text(verbatim: "Zeit, Ort und Art jedes Fotos")
+                Text(verbatim: "Wie die Bildschirme geöffnet haben und die Filme gelaufen sind")
                 Text(verbatim: "Dein Zuhause und was du an Reisen geändert hast")
             } header: {
                 Text(verbatim: "Das steht im Bericht")
@@ -67,6 +72,8 @@ struct OwnerCheckView: View {
         .navigationTitle(Text(verbatim: "Großer Selbsttest"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("ownerCheck.page")
+        .knowsOwnerScreens(screens, model)
+        .playsOwnerFilms(films, model)
     }
 
     private func results(_ last: OwnerCheckSummary) -> some View {
@@ -102,6 +109,7 @@ enum OwnerCheckText {
         case .reading: "Mediathek wird gelesen"
         case .rules: "Regeln werden geprüft"
         case .detection: "Reisen werden noch einmal gesucht"
+        case .edits: "Bearbeiten wird an einer Kopie geprobt"
         case .report: "Bericht wird gepackt"
         }
     }

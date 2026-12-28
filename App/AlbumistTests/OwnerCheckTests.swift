@@ -51,7 +51,8 @@ struct OwnerCheckTests {
         let model = try await Self.analysedModel(), key = try #require(Self.key)
         let name = "OwnerCheckTests-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
-        let store = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString())
+        let store = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(),
+                                    editSeconds: 0)
         #expect(store.last == nil && !store.hasReport && store.archive() == nil)
 
         let started = ContinuousClock.now

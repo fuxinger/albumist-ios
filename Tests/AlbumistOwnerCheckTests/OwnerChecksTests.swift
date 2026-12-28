@@ -129,11 +129,14 @@ struct OwnerChecksTests {
         #expect(await world.reader.photosRead == read)
     }
 
-    /// The steps come in their order, and the long one moves.
+    /// The steps come in their order, and the long one moves. Without edits (`Surroundings.edits`) that step is left out.
     @Test func theProgressMoves() async throws {
         let world = try await Self.sound.value
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("owner-steps-\(UUID().uuidString)")
+        var surroundings = world.surroundings()
+        surroundings.edits = .init(seconds: 0, folder: folder, calendar: Fixture.calendar, now: { Fixture.date("2026-01-05 14:00") })
         let seen = Locked<[(OwnerCheckWork.Stage, Double)]>([])
-        _ = try await world.work.run(world.surroundings()) { stage, part in seen.withLock { $0.append((stage, part)) } }
+        _ = try await world.work.run(surroundings) { stage, part in seen.withLock { $0.append((stage, part)) } }
         let steps = seen.withLock { $0 }
         #expect(steps.map(\.0).reduce(into: []) { if $0.last != $1 { $0.append($1) } } == OwnerCheckWork.Stage.allCases)
         let detection = steps.filter { $0.0 == .detection }.map(\.1)

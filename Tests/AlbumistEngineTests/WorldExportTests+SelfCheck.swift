@@ -100,7 +100,7 @@ extension WorldExportTests {
         let report = try await Self.selfCheck(library, assets: assets, home: nil, clock: Self.defaultClock, seed: 1, owner: true)
         for pass in ["owner", "owner after decisions"] {
             let counts = try #require(report.counts[pass]), skipped = try #require(report.skipped[pass])
-            #expect(Set(counts.keys).union(skipped.keys).isSuperset(of: ["S1a", "D1", "N1", "N2a"]), "\(pass): \(counts) \(skipped)")
+            #expect(Set(counts.keys).union(skipped.keys).isSuperset(of: ["S1a", "D1", "N1", "N2a", "E1", "E5"]), "\(pass): \(counts) \(skipped)")
             #expect(counts.filter { !$0.key.hasPrefix("V") }.allSatisfy { $0.value == 0 }, "\(pass): \(counts)")
         }
         #expect(report.counts["owner"]?["N1"] == 0 && report.unfinished.isEmpty)

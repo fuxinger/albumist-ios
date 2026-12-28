@@ -5,9 +5,9 @@ import AlbumistEngine
 import AlbumistMap
 import AlbumistStore
 
-/// One pass of the big self-test: reads the library as the app does, looks at it with the rules and makes the report. It writes
-/// nothing, neither in Photos nor in Albumist's database, and runs away from the main thread. Cancelling its task stops it soon; what
-/// was not looked at then says so, and nothing is kept.
+/// One pass of the big self-test: reads the library as the app does, looks at it with the rules, tries edits on a copy of the database
+/// (`OwnerEdits`) and makes the report. It writes nothing, neither in Photos nor in Albumist's database, and runs away from the main
+/// thread. Cancelling its task stops it soon; what was not looked at then says so, and nothing is kept.
 struct OwnerCheckWork: Sendable {
     /// What only the app knows, taken as the pass begins.
     struct Surroundings: Sendable {
@@ -21,6 +21,24 @@ struct OwnerCheckWork: Sendable {
         var renamed = 0
         /// The iPhone's own map of the countries.
         var map: OfflineWorldMap?
+        /// The edits to try; nil: none, and the report says nothing of them.
+        var edits: Edits?
+        /// The films that played so far; nil: none, and the report says nothing of them.
+        var films: [OwnerFilm]?
+        /// The pages that were opened so far; nil: none, and the report says nothing of them.
+        var screens: [OwnerScreen]?
+    }
+
+    /// Which edits are tried and how long.
+    struct Edits: Sendable {
+        /// Goes on where the last pass ended, so each one tries others.
+        var firstSeed = 1
+        var seconds: Double
+        var most = Int.max
+        var folder = OwnerCopy.usualFolder
+        /// The tests' own.
+        var calendar = Calendar.albumistDefault
+        var now: @Sendable () -> Date = { Date() }
     }
 
     enum Stage: String, Sendable, CaseIterable {
@@ -29,14 +47,17 @@ struct OwnerCheckWork: Sendable {
         case rules
         /// The trips are found again on changed copies.
         case detection
+        /// Trips are split, merged and taken apart on a copy.
+        case edits
         case report
 
-        /// Where a pass stands when `part` of this step is done, 0 to 1: the trips take nearly all of the time.
+        /// Where a pass stands when `part` of this step is done, 0 to 1: the trips and the edits take nearly all of the time.
         func fraction(_ part: Double) -> Double {
             let (start, length) = switch self {
             case .reading: (0.0, 0.05)
             case .rules: (0.05, 0.1)
-            case .detection: (0.15, 0.8)
+            case .detection: (0.15, 0.4)
+            case .edits: (0.55, 0.4)
             case .report: (0.95, 0.05)
             }
             return start + length * min(max(part, 0), 1)
@@ -59,25 +80,18 @@ struct OwnerCheckWork: Sendable {
         let library = try await pipeline.derivedLibrary(snapshot: snapshot, settings: surroundings.settings, managed: surroundings.managed,
                                                         scope: surroundings.scope, ownAlbums: Set(surroundings.managed.map(\.albumID)))
         guard !library.facts.isEmpty else { throw NothingToCheck() }
-        let corrections = try await pipeline.tripCorrections(), answers = try await pipeline.recurringPlaceAnswers()
-        let home = try await pipeline.homeSettings(), overrides = try await store.overrides()
+        let owned = try await owned(library, snapshot, surroundings)
         var calendar = Calendar.albumistDefault
         calendar.timeZone = try await pipeline.homeTimeZone()
         // As the pass of the night has it (`AnalysisPipeline.nightInput`): the photos of the database, not those of the facts.
         let detection = surroundings.settings.enabledAreas.contains(.trips)
             ? SelfCheckDetection(assets: try await store.allAssets(), configuration: surroundings.settings.trips.advanced, calendar: calendar,
-                                 corrections: corrections, answers: answers, home: home) : nil
-        let owned = OwnerLibrary(
-            facts: library.facts, snapshot: snapshot, overrides: overrides, corrections: corrections, answers: answers, home: home,
-            detectedHome: try await pipeline.detectedHome()?.center, settings: surroundings.settings, scope: snapshot.scope,
-            renamed: surroundings.renamed, albums: library.inventory.albums.count,
-            numbers: surroundings.numbers + Self.numbers(of: library)
-        )
+                                 corrections: owned.corrections, answers: owned.answers, home: owned.home) : nil
         try Task.checkCancellation()
         let input = SelfCheckInput(library, snapshot: snapshot, settings: surroundings.settings, kept: Self.kept(snapshot, trips: library.trips),
                                    calendar: calendar)
-        let trips = library.trips, tooHot = tooHot, count = library.travelCount
-        let work = Task.detached(priority: .utility) { () throws -> OwnerReport in
+        let trips = library.trips, tooHot = tooHot, count = library.travelCount, store = store
+        let work = Task.detached(priority: .utility) { () async throws -> OwnerReport in
             let numbers = OwnerNumbers(owned)
             progress(.rules, 0)
             let started = ContinuousClock.now
@@ -91,14 +105,57 @@ struct OwnerCheckWork: Sendable {
                 checks += OwnerChecks.noDetection(because: .tripsOff)
             }
             try Task.checkCancellation()
+            if let tried = await Self.tried(on: store, surroundings, trips: trips, stoppingWhen: { Task.isCancelled || tooHot() },
+                                            progress: { progress(.edits, $0) }) {
+                checks += tried.outcome.checks(numbers, seconds: tried.seconds)
+            }
+            try Task.checkCancellation()
             progress(.report, 0)
             let counted = MapInput.countedTrips(shown: snapshot.proposals, dismissed: snapshot.dismissed)
             let countries = OwnerCountries(facts: owned.facts, count: count, counted: counted, least: owned.settings.trips.advanced.minPhotos,
                                            map: surroundings.map)
-            return OwnerReport(owned, numbers: numbers, checks: checks, countries: countries, diagnosis: surroundings.diagnosis, app: surroundings.app,
+            let films = surroundings.films ?? [], screens = surroundings.screens ?? []
+            checks += OwnerFilm.checks(films, numbers: numbers) + OwnerScreen.checks(screens, numbers: numbers)
+            return OwnerReport(owned, numbers: numbers, checks: checks, countries: countries, films: OwnerReport.Film.all(films, numbers: numbers),
+                               screens: OwnerReport.Screen.all(screens, numbers: numbers), diagnosis: surroundings.diagnosis, app: surroundings.app,
                                made: made)
         }
         return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+    }
+
+    /// The library with what the user decided, as the report tells it.
+    private func owned(_ library: DerivedLibrary, _ snapshot: ProposalSnapshot, _ surroundings: Surroundings) async throws -> OwnerLibrary {
+        OwnerLibrary(
+            facts: library.facts, snapshot: snapshot, overrides: try await store.overrides(), corrections: try await pipeline.tripCorrections(),
+            answers: try await pipeline.recurringPlaceAnswers(), home: try await pipeline.homeSettings(),
+            detectedHome: try await pipeline.detectedHome()?.center, settings: surroundings.settings, scope: snapshot.scope,
+            renamed: surroundings.renamed, albums: library.inventory.albums.count, numbers: surroundings.numbers + Self.numbers(of: library)
+        )
+    }
+
+    /// The edits tried on a copy, which is gone when this returns, and how long that took; nil: none are to be tried.
+    private static func tried(on store: AlbumistStore, _ surroundings: Surroundings, trips: [Trip],
+                              stoppingWhen stop: @escaping @Sendable () -> Bool,
+                              progress: (Double) -> Void) async -> (outcome: OwnerEdits.Outcome, seconds: Double)? {
+        guard let edits = surroundings.edits else { return nil }
+        progress(0)
+        let setting = OwnerCopy.Setting(settings: surroundings.settings, managed: surroundings.managed, map: surroundings.map, calendar: edits.calendar,
+                                        now: edits.now, trips: trips.compactMap(\.geotaggedAssetIDs.first))
+        let begun = ContinuousClock.now
+        let outcome: OwnerEdits.Outcome
+        do {
+            guard setting.settings.enabledAreas.contains(.trips) else {
+                return (.init(firstSeed: edits.firstSeed, why: SelfCheckKind.Skip.tripsOff.rawValue), 0)
+            }
+            let copy = try await OwnerCopy(of: store, in: edits.folder, setting: setting)
+            defer { copy.remove() }
+            outcome = await OwnerEdits.tried(on: copy, firstSeed: edits.firstSeed, seconds: edits.seconds, most: edits.most, stoppingWhen: stop,
+                                             progress: progress)
+        } catch {
+            OwnerCopy.remove(edits.folder)
+            outcome = .init(firstSeed: edits.firstSeed, why: error is OwnerCopy.NoSpace ? "no space for a copy" : "no copy could be made")
+        }
+        return (outcome, (begun.duration(to: .now) / .milliseconds(1)).rounded() / 1_000)
     }
 
     /// Trips kept as the user chose them, which are none of today's (`AnalysisPipeline.selfCheck(afterRunOn:)` does the same).

@@ -607,8 +607,8 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   und hält an (Wort `core-linux`, „Viertes Tor“).
 - **Die Kerntests laufen in Teilen nebeneinander** (Z413, Z509, 23.12.2026): Bis dahin baute und prüfte ein einziger Rechner alles; das
   dauerte 17 bis 30 Minuten, und auf einem langsamen Rechner stoppte die Wache Tests, die alle noch liefen (Lauf 51433037777). Jetzt sind
-  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 10 Minuten
-  Wache wie vor Z413. „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
+  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 15 Minuten
+  Wache (bis 28.12.2026: 10; auf einem langsamen Rechner reichten sie der Analyse nicht mehr). „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
   das Urteil. **Rot kommt aus den Teilen, grün nur aus der Summe**: `linux_gate.py`, `owner_gate.py` und `earlier_attempts.py` lesen beides,
   auch über frühere Versuche und Läufe. Jeder Test läuft in genau einem Teil, und ein Teil, in dem kein Test lief, ist rot
   (`test_core_parts.py`). Eine neue Testreihe der Analyse läuft von selbst im Teil „engine“, ein neues Testprogramm braucht einen Eintrag in

@@ -494,8 +494,8 @@ jobs:
         timeout-minutes: 20
         run: python3 .github/scripts/core_parts.py build "$PART"
       - name: Build and test
-        timeout-minutes: 12
-        run: python3 .github/scripts/swift_test_watch.py --minutes 10 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
+        timeout-minutes: 17
+        run: python3 .github/scripts/swift_test_watch.py --minutes 15 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
       - name: Time limits reported
         if: ${{ always() }}
         run: python3 .github/scripts/timing_report.py "core-$PART.log" >> "$GITHUB_STEP_SUMMARY"

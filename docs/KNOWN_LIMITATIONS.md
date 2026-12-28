@@ -152,7 +152,8 @@
   über Nacht), gilt dort das Land der Karte ohne Ort: An echten Mediatheken stimmte es an Grenzen bei 448 von 480 Fotos, die nach
   der ersten Analyse noch warteten. Kurz kann der Pass also ein Land zu viel zeigen, und ein Länder-Album, das in dieser Zeit angelegt
   wird, ein Foto von nebenan enthalten; nennt Apple danach ein anderes Land, nimmt Albumist es nicht von
-  selbst aus dem Album. Sind nur Länder gewählt, haben diese Fotos bis zur Antwort keins. Ebenso fragt Albumist auf Wasser
+  selbst aus dem Album. Wer die Online-Bestimmung vor der Antwort ausschaltet, behält das Land der Karte (Z675). Sind nur Länder
+  gewählt, haben diese Fotos bis zur Antwort keins. Ebenso fragt Albumist auf Wasser
   ohne Land der Karte, wenn zwei Länder höchstens 10 km entfernt sind (Bodensee, Genfersee, Öresund, Gibraltar). Auf offener
   See gilt eine Antwort weiter für 5 km (E30-106, Regel 4).
 - Der Ort eines Feldes (Z455, 23.12.2026): Apple wird je Feld von 5 km (über Nacht 1 km) einmal gefragt, für das Foto in der Mitte
@@ -1052,6 +1053,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   an einem Flughafen, dass ohne die Fotos dort kein Zuhause mehr zu erkennen ist, kann er nachts nicht immer sagen, ob eine
   gedrehte Welt dieselben Reisen gäbe; dann steht in der Diagnose „cannot be told with this library“ statt einer Zahl. Dasselbe
   gilt für die gedrehte Welt, wenn jemand „Kein Zuhause“ gewählt hat (23.12.2026).
+- Nimmt man das letzte Foto eines Landes heraus, während die Weltkarte offen ist, steht das Land dort noch, bis man sie schließt
+  (Z674, 28.12.2026); Pass, Zahlen und Siri rechnen sofort neu.
 - Fehlen in der Liste der Fotos-App auf einmal alle oder mindestens ein Viertel (und zwanzig) der Fotos, die Albumist kennt (Z632,
   28.12.2026), fragt Albumist einige davon einzeln nach. Kennt Fotos sie, war die Liste unvollständig: Der Lauf endet und kommt von
   selbst wieder. Kennt Fotos sie nicht, verschwinden sie aus Albumist, ihre Analyse bleibt aber einen Tag aufgehoben. Wer wirklich so

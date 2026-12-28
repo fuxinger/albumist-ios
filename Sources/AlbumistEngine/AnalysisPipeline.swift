@@ -1977,7 +1977,13 @@ public actor AnalysisPipeline {
         let frequentMembers = Set(frequent.flatMap(\.assetIDs))
         var raster = PlaceRaster(map: map, policy: policy, refining: refining)
         let anew = try await cellsToAskAnew(policy, raster: &raster)
-        let borders = try await borderCellsToAsk(existing, raster: &raster)
+        // One count for the looks at the map in this step (`MapPass`): this look over the photos with a town, then those without one. It
+        // never goes back.
+        let lookedAt = Locked(0)
+        let borders = try await borderCellsToAsk(existing, raster: &raster) { pass in
+            lookedAt.withLock { $0 = pass.checked }
+            onProgress(Progress(stage: .places, completed: 0, total: 0, mapPass: pass))
+        }
         let atBorders = borders.isEmpty ? [] : try await store.allAssets().filter { isPlacedTooCoarsely($0, existing[$0.id], in: borders) }
         let onlyForTheCountry = refining ? [] : Set(atBorders.map(\.id))
         let askedAnew = Set(anew.photos.map(\.id)).union(atBorders.map(\.id))
@@ -1998,7 +2004,8 @@ public actor AnalysisPipeline {
         let homes = try await homeCells(of: all.filter { existing[$0.id]?.precisionMeters == nil }, near: asking.places,
                                         raster: &raster)
         // One screen asks for its places only.
-        let requests = asking.places == nil ? found : found.filter { homes.contains(raster.cell($0.coordinate)) }
+        let near = Set(homes)
+        let requests = asking.places == nil ? found : found.filter { Self.cell($0.coordinate, among: near, raster: &raster) != nil }
         guard !requests.isEmpty else {
             if asking.places == nil {
                 try await saveWithoutCountry(.init())
@@ -2008,7 +2015,6 @@ public actor AnalysisPipeline {
             try await nameTheHomes(from: all)
             return .init()
         }
-        try await noteCellsOfTheSelection(Set(requests.map { raster.cell($0.coordinate) }))
         let service = PlaceResolutionService(map: map, geocoder: geocoder, cache: store, policy: policy, time: time,
                                              requestLog: geocoderRequests)
         let store = self.store
@@ -2023,8 +2029,16 @@ public actor AnalysisPipeline {
         // The count last shown, repeated with the time left while the run waits for the geocoder.
         let shown = Locked(before)
         let control = activeControl
+        let counted = lookedAt.withLock { $0 }, toCount = counted + waiting
+        let sayChecked: @Sendable (Int) -> Void = { checked in
+            let count = lookedAt.withLock { $0 = max($0, counted + checked); return $0 }
+            onProgress(Progress(stage: .places, completed: shown.withLock { $0 }, total: total, mapPass: MapPass(checked: count, of: toCount)))
+        }
+        let open = policy.deepestLevel >= .locality ? requests.count { $0.hasCountry && !$0.hasTown && !$0.isAskedAnew } : 0
+        lookedAt.withLock { $0 += PlaceResolutionService.checkedAtStart(before: open, new: waiting - open) }
+        try await noteCellsOfTheSelection(requests, raster: &raster, checked: sayChecked)
         let names = map?.renamer(to: policy.language)
-        let outcome = try await service.resolve(requests, refining: refining, first: homes, askingAnew: anew.cells, maxOnlineRequests: budget,
+        let outcome = try await service.resolve(requests, refining: refining, raster: raster, first: homes, askingAnew: anew.cells, maxOnlineRequests: budget,
                                          mayWait: refining || asking.places != nil,
                                          shouldStop: { [weak self] in await self?.stopRequested() ?? true },
                                          onlineAllowed: { [weak self] in await self?.settings.privacy.allowOnlineGeocoding ?? false },
@@ -2033,10 +2047,7 @@ public actor AnalysisPipeline {
                                              shown.withLock { $0 = completed }
                                              onProgress(Progress(stage: .places, completed: completed, total: total))
                                          },
-                                         checked: { checked in
-                                             onProgress(Progress(stage: .places, completed: shown.withLock { $0 }, total: total,
-                                                                 mapPass: MapPass(checked: checked, of: waiting)))
-                                         },
+                                         checked: { sayChecked($0) },
                                          paused: { control?.isPaused ?? false },
                                          waiting: { left in
                                              onProgress(Progress(stage: .places, completed: shown.withLock { $0 }, total: total, waitLeft: left))
@@ -2087,8 +2098,20 @@ public actor AnalysisPipeline {
 
     /// Notes the raster cells this run asks for first while Albumist sees only "Ausgewählte Fotos" (`Key.selectionCells`). A
     /// cell with an answer already keeps it: it was asked with all photos, or is noted.
-    private func noteCellsOfTheSelection(_ cells: Set<GeoCell>) async throws {
+    private func noteCellsOfTheSelection(_ requests: [PlaceResolutionService.Request], raster: inout PlaceRaster,
+                                         checked: (Int) -> Void) async throws {
+        // Looked at first: the cells of 50,000 photos take seconds, and with all photos nobody needs them (Z695).
         guard try await seesOnlyASelection() else { return }
+        var cells = Set<GeoCell>()
+        for (index, request) in requests.enumerated() {
+            if index > 0, index.isMultiple(of: 1_000) {
+                checked(index)
+                await Task.yield()
+                // Paused, this run asks for nothing any more.
+                if activeControl?.isPaused == true || Task.isCancelled { return }
+            }
+            cells.insert(raster.cell(request.coordinate))
+        }
         let before = try await notedCells()
         var noted = before
         for cell in cells where !noted.contains(cell) {
@@ -2117,7 +2140,7 @@ public actor AnalysisPipeline {
         // photos that wait for their town in it now.
         let photos = try await photosByCell(), places = try await store.places()
         let waiting = Set(try await store.allAssets().compactMap { asset in
-            places[asset.id]?.precisionMeters == nil ? asset.usableLocation.map { raster.cell($0) } : nil
+            places[asset.id]?.precisionMeters == nil ? asset.usableLocation.flatMap { Self.cell($0, among: noted, raster: &raster) } : nil
         })
         let cells = noted.filter { photos[$0] != nil || waiting.contains($0) }
         try await note(cells, insteadOf: noted)

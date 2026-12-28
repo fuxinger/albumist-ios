@@ -62,17 +62,20 @@ final class OwnWorld: NSObject {
     /// It says so once a second; after so many without a word it draws no more.
     static let silence = 5.0
 
-    /// How many pages this launch of the app has opened so far.
-    private static var opened = 0
+    /// How many pages this launch of the app has opened so far. After the first the app has gigabytes of addresses less until it is started
+    /// again (`OwnWorldMeasurement.Addresses`): whatever needs much room asks here first.
+    private(set) static var opened = 0
 
-    init(_ asked: Asked, flight: TripFlight, fans: Set<Int>, size: CGSize) {
+    /// The room for the next page, asked before it is made.
+    static func addresses() -> OwnWorldMeasurement.Addresses { .init(opened: opened + 1, before: AddressSpace.now()) }
+
+    init(_ asked: Asked, flight: TripFlight, fans: Set<Int>, size: CGSize, addresses: OwnWorldMeasurement.Addresses) {
         (self.asked, self.flight) = (asked, flight)
         track = OwnWorldTrack(flight, fans: fans)
         measurement = OwnWorldMeasurement(look: asked.look)
         measurement.number = asked.number
-        // Before the page: what WebKit takes for the first page of a launch counts to the page.
-        Self.opened += 1
-        measurement.addresses = .init(opened: Self.opened, before: AddressSpace.now())
+        measurement.addresses = addresses
+        Self.opened = addresses.opened
         let ear = OwnWorldEar(), librarian = OwnWorldLibrarian(files: asked.files), configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.setURLSchemeHandler(librarian, forURLScheme: OwnWorldFiles.scheme)

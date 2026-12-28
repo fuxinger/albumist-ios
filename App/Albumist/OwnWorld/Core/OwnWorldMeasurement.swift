@@ -16,6 +16,7 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         case ended = "iOS ended the page"
         case silent = "the page drew no more"
         case network = "the network could not be shut off"
+        case room = "not enough free addresses in one piece"
     }
 
     struct Memory: Codable, Hashable, Sendable {
@@ -33,6 +34,14 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         var before: AddressSpace?
         var film: AddressSpace?
         var after: AddressSpace?
+
+        /// Megabytes in one piece below which the app would not live through a page. The first page of a launch lets WebKit take about 1,800 MB
+        /// for good (Mac run 52369436314; other developers measured 1 to 2 GB on iPhones), later ones take nothing more. Far below what a
+        /// fresh app has, about 6,000 MB on iOS 27: rather a page too many than none for no reason.
+        static let least = (first: 1_024, later: 256)
+
+        /// Where the system does not say, the page is tried.
+        var hasRoom: Bool { (before?.largest ?? .max) >= (opened > 1 ? Self.least.later : Self.least.first) }
     }
 
     var look: OwnWorldLook
@@ -102,7 +111,7 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
                      + "\(say(memory.after)) after; page ended \(ends) times; heat \(say(heat.min())) to \(say(heat.max())), low power \(lowPower ? 1 : 0)")
         if let addresses, let before = addresses.before {
             lines.append("own world: page \(addresses.opened) of this launch, addresses before: \(before.line)")
-            if let film = addresses.film { lines.append("own world: addresses in the film: \(film.change(since: before))") }
+            if let film = addresses.film { lines.append("own world: addresses at the film's end: \(film.change(since: before))") }
             if let after = addresses.after { lines.append("own world: addresses after: \(after.change(since: before)); now \(after.line)") }
         }
         return lines

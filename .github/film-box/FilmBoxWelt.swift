@@ -63,10 +63,15 @@ enum FilmBoxWelt {
         front?.end()
         print("WELT_RECORDED")
         fflush(nil)
+        // While the Mac wrote the recording it heard nothing for 150 s, and ended the page only after the film was over (run 52369436314).
+        await part("the recording is written") {
+            try await until("the recording is written", 240) { FileManager.default.fileExists(atPath: folder.appendingPathComponent("geschrieben").path) }
+        }
         await part("the page ended") { try await endedPage(island) }
         await addresses("after page 3")
         await part("no page") { try await wrongPage() }
         await addresses("after page 4")
+        nothingGrows()
         window.isHidden = true
     }
 
@@ -81,9 +86,9 @@ enum FilmBoxWelt {
 
     // MARK: Addresses
 
-    /// What the launch had taken before its first page (crash of 28.12., 19:23: the app had memory left, but no addresses).
-    private static var first: (space: AddressSpace, regions: [AddressSpace.Region])?
-    private static var last: AddressSpace?
+    /// Before the first page, then after each (crash of 28.12., 19:23: the app had memory left, but no addresses).
+    private static var spaces: [AddressSpace] = []
+    private static var known: Set<UInt64> = []
 
     /// What the films' pages leave behind: the app's memory and addresses now, and what changed since before the first page and since the last
     /// call. `pause`: the seconds the system gets to take back what a closed film had. A Mac has far more addresses than an iPhone, and
@@ -94,17 +99,23 @@ enum FilmBoxWelt {
         guard let now = AddressSpace.now() else { return note("addresses \(when): the system does not say") }
         let took = (CACurrentMediaTime() - began) * 1_000, regions = AddressSpace.list()
         note(String(format: "addresses %@: memory %ld MB, read in %.1f ms; %@", when, FilmMemory.megabytes() ?? -1, took, now.line))
-        if let first, let last {
-            note("addresses \(when), since before the first page: \(now.change(since: first.space))")
+        if let first = spaces.first, let last = spaces.last {
+            note("addresses \(when), since before the first page: \(now.change(since: first))")
             note("addresses \(when), since the page before: \(now.change(since: last))")
-            let known = Set(first.regions.map(\.start))
-            for region in regions.filter({ $0.size >= 64 << 20 && !known.contains($0.start) }).sorted(by: { $0.size > $1.size }).prefix(12) {
-                note("addresses \(when), new block: \(region.size >> 20) MB, tag \(region.tag)")
-            }
-        } else {
-            first = (now, regions)
         }
-        last = now
+        // The large blocks that are new; the first call only learns which there are.
+        let large = regions.filter { $0.size >= 64 << 20 && !known.contains($0.start) }.sorted { $0.size > $1.size }
+        for region in large where !spaces.isEmpty { note("addresses \(when), new block: \(region.size >> 20) MB, tag \(region.tag)") }
+        known.formUnion(large.map(\.start))
+        spaces.append(now)
+    }
+
+    /// The first page's WebKit stays for good, but no later film may leave anything behind (run 52369436314: 6 MB after three more).
+    private static func nothingGrows() {
+        guard spaces.count > 2, let last = spaces.last else { return XCTAssertEqual(spaces.count, 5, "the addresses were not read") }
+        let grown = spaces[1].free - last.free
+        note("addresses: \(grown) MB more taken after \(spaces.count - 2) more films")
+        XCTAssertEqual(grown < 128, true, "\(grown) MB of addresses stay taken after \(spaces.count - 2) more films")
     }
 
     // MARK: The films
@@ -142,7 +153,7 @@ enum FilmBoxWelt {
         let player = try await film(OwnWorldFiles(all: island), look: .own), own = try XCTUnwrap(player.own)
         try await until("the second film's ground shows", longest) { own.state == .shows && player.playback.time > 2 }
         print("WELT_KILL")
-        // A busy Mac, still writing the recording, took 13 s to end it (run 52346474450); the film's own time counts from then on.
+        // A busy Mac took 13 s to end it (run 52346474450); the film's own time counts from then on.
         try await until("the page's process ends", 120) { own.measurement.problem != nil }
         try await until("Apple's map comes back", 12) { own.state == nil && !player.map.isOwn && !player.map.view.isHidden }
         let before = player.playback.time

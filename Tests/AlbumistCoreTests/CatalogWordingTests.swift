@@ -74,6 +74,16 @@ struct CatalogWordingTests {
         ("\\btest run\\b", "Albumist works with"),
         ("\\boverview\\b", "on the Trips page"),
         ("\\bsuggestions (page|tab)\\b|\\bunder suggestions\\b", "on the Trips page (A95)"),
+        // Words taken over from the German that say something else in English (English review, 23.12.2026, A191).
+        ("\\bsurely\\b", "certain („surely“ is a guess)"),
+        ("\\bmay (go|see|read)\\b", "can, has access to („may see“ is „perhaps sees“)"),
+        ("\\balbumist[’'] ?s photos\\b", "the photos Albumist added (they are the user's)"),
+        ("\\brefine places\\b|\\bplaces? will be refined\\b", "Look up places online"),
+        ("^still free$", "Blank Page (a passport page, no price)"),
+        ("\\btown names?\\b", "city name(s), as everywhere else in the app"),
+        ("\\bassignments?\\b", "the photos Albumist added („Zuordnungen“; an assignment is a task)"),
+        ("\\b(the|a) (interrupted )?run (was|is|stays)\\b", "change („Vorgang“)"),
+        ("\\bchoose yourself\\b", "Choose Manually"),
     ]
 
     /// Texts of files that other work changes at the same time: to be reworded there, then
@@ -167,7 +177,7 @@ struct CatalogWordingTests {
         // the tab "Alben", design 5C).
         ("Nicht alles ließ sich rückgängig machen. Der unterbrochene Vorgang steht jetzt unter Alben › Verlauf und Rückgängig. Dort kannst du den "
          + "Rest rückgängig machen.",
-         "Not everything could be undone. The interrupted run is now in Albums › History and Undo, where you can undo the rest."),
+         "Not everything could be undone. The interrupted change is now in Albums › History and Undo, where you can undo the rest."),
         // Right after „Ignorieren“, „Anlegen“, „Nicht jetzt“ (A159 point 7: one word for undoing everywhere).
         ("Rückgängig", "Undo"),
         // The receipt.
@@ -220,6 +230,7 @@ struct CatalogWordingTests {
         "Ein Teil hat weniger als %lld Fotos mit Ort. Er wird kein eigener Reise-Vorschlag.":
             "the minimum of a trip, a small fixed number",
         "%lld Tage": "the days of one trip",
+        "%lld Tage, %lld mit Fotos": "the days of one trip",
         "%lld Tage mit Fotos": "HomeSettingsView.swift (other work): switch to „%lld %@ Tage mit Fotos“",
         "%lld Fotos ignoriert": "AppModel.swift (other work): the announcement; the note in the library is grouped",
     ]

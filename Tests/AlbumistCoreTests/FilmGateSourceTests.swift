@@ -24,14 +24,16 @@ struct FilmGateSourceTests {
     }
 
     /// Every film request of the app is made with the trip as the free films count it and the homes nothing near goes to Apple
-    /// (Z469), both by the map's data, and only as `FilmRequest(…)`, which this finds: never by `.init`.
+    /// (Z469), both by the map's data, and only as `FilmRequest(…)`, which this finds: never by `.init`. A film the self-test of Fuchs' own
+    /// builds plays is none he watched: no free film goes (`OwnerCheckSourceTests.itsFilmsAreNotWatched`).
     @Test func everyFilmRequestCarriesItsFreeFilm() throws {
         var made: [String] = []
         for (file, source) in try Self.sources() {
             for arguments in AppSource.calls(of: "FilmRequest(", in: source) {
                 made.append(file)
                 let given = arguments.filter { !$0.isWhitespace }
-                #expect(["map", "data"].contains { given.contains("free:\($0).freeFilm(trip),homes:\($0).summary?.homes(of:trip)") },
+                let isCheck = file.hasSuffix("OwnerFilms.swift") && given.contains("free:nil,homes:map.summary?.homes(of:trip)")
+                #expect(isCheck || ["map", "data"].contains { given.contains("free:\($0).freeFilm(trip),homes:\($0).summary?.homes(of:trip)") },
                         "\(file): FilmRequest(\(arguments))")
             }
             let code = AppSource.code(source)
@@ -295,9 +297,9 @@ struct FilmGateSourceTests {
     /// sheet only for a purchase read and not bought (KAUF-02), a message while it is not read.
     @Test func quickCreateCountsPerAlbumAfterTheRead() throws {
         let quick = try AppSource.read("App/Albumist/Model/AppModel+QuickCreate.swift")
-        let create = AppSource.code(try #require(AppSource.body(of: "func createNow(_ proposal: AlbumProposal)", in: quick)))
+        let create = AppSource.code(try #require(AppSource.body(of: "func createNow(_ proposal: AlbumProposal, read: QuickCreateRead? = nil)", in: quick)))
         let ready = try #require(create.range(of: "await Purchases.shared.ready()"))
-        let hold = try #require(create.range(of: "if let held = quickCreateHold(made, for: proposal, said: said) { return held }"))
+        let hold = try #require(create.range(of: "if let held = quickCreateHold(made, for: proposal, card: card) { return held }"))
         #expect(ready.upperBound <= hold.lowerBound)
         let gate = AppSource.code(try #require(AppSource.body(of: "private func quickCreateHold(", in: quick)))
         #expect(gate.contains("switch Purchases.shared.decide(made.freeAlbums(applied: false)) {"))

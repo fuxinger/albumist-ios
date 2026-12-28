@@ -10,6 +10,9 @@ import Foundation
 /// `small`: the globe on the start page's tile (A197, `EarthStill`, the draft's switch `klein`): whiter paper, a light blue sea and visited
 /// land in one green by day; warmly lit land and gold in the evening; no air around it. The large globe is drawn as before.
 ///
+/// Home is coloured too, for there every trip begins, but it is no visited country (P4-R4): in a colour of its own, sand by day and slate by
+/// night, so that nine green countries never stand over „8 Länder“ (A229).
+///
 /// `EarthUniforms` must match `EarthRenderer.Uniforms`, `EarthInk` its `Ink`, field by field.
 enum EarthShader {
     static let source = """
@@ -35,7 +38,7 @@ enum EarthShader {
 
     struct EarthInk {
         float4 start;      // xyz: where the colour starts; w: how far it has come (radians), 9 for the whole country
-        float4 level;      // x: coloured (0 to 1); y: 1 the country of the trip in front, 2 the one just tapped
+        float4 level;      // x: coloured (0 to 1); y: 1 the country of the trip in front, 2 the one just tapped; z: 1 the home country
     };
 
     struct EarthOut {
@@ -126,7 +129,7 @@ enum EarthShader {
         float soft = clamp(perPixel / 9.8, 0.05, 0.5);
         EarthInk ink = inks[id];
         float on = ink.level.x * smoothstep(0.5 - soft, 0.5 + soft, share);
-        float front = min(ink.level.y, 1.0), tapped = step(1.5, ink.level.y), wet = 0.0;
+        float front = min(ink.level.y, 1.0), tapped = step(1.5, ink.level.y), home = ink.level.z, wet = 0.0;
         if (ink.start.w < 8.0) {
             // The colour runs over the country from where the first trip was, its edge uneven like ink on paper.
             float a = acos(clamp(dot(n, ink.start.xyz), -1.0, 1.0)) * (1.0 + (raised - 0.5) * 0.5);
@@ -143,10 +146,12 @@ enum EarthShader {
         float height = (raised - 0.5) * 2.0;
         float3 color = float3(0.0), tile = float3(0.0);
         if (u.small > 0.0) {
+            // The tile colours the visited countries alone (`StartGlobe`): out of it home gets its colour on the way.
+            float seen = on * (1.0 - home);
             float deep = 1.0 - smoothstep(0.35, 0.95, shallow), low = clamp(km / perPixel, -20.0, 20.0);
-            float edge = (1.0 - on) * (1.0 - smoothstep(0.4, 1.5, low));
+            float edge = (1.0 - seen) * (1.0 - smoothstep(0.4, 1.5, low));
             // Increase Contrast: a dark line around the visited countries.
-            float line = u.contrast * on * (1.0 - smoothstep(1.0, 2.2, low));
+            float line = u.contrast * seen * (1.0 - smoothstep(1.0, 2.2, low));
             if (!night) {
                 float shade = 0.93 + 0.09 * smoothstep(-0.5, 0.7, lit);
                 float3 sea = mix(float3(0.846, 0.884, 0.882), float3(0.728, 0.800, 0.812), deep);
@@ -155,12 +160,12 @@ enum EarthShader {
                 float3 g = mix(float3(dot(c, float3(0.3, 0.59, 0.11))), c, 1.10);
                 g = pow(max(g, 0.0), float3(0.60)) * 1.17 * float3(1.08, 1.03, 0.90) * (1.0 + height * 0.44);
                 g = mix(g, float3(0.230, 0.545, 0.330) * (1.0 + height * 0.5), 0.92);
-                float3 ground = mix(float3(0.985, 0.968, 0.930) * (1.0 + height * 0.22), g, on);
+                float3 ground = mix(float3(0.985, 0.968, 0.930) * (1.0 + height * 0.22), g, seen);
                 ground = mix(ground, float3(0.80, 0.77, 0.70), edge * 0.55 * step(0.2, land));
                 ground = mix(ground, float3(0.03, 0.24, 0.12), line);
                 if (km < 0.0) {
                     float3 ring = mix(float3(0.190, 0.480, 0.290), float3(0.03, 0.24, 0.12), u.contrast);
-                    sea = mix(sea, ring, on * exp(km / (1.5 * perPixel)) * smoothstep(-150.0, -90.0, km));
+                    sea = mix(sea, ring, seen * exp(km / (1.5 * perPixel)) * smoothstep(-150.0, -90.0, km));
                 }
                 tile = mix(sea, ground, land) * shade;
                 tile = mix(tile, float3(0.93, 0.95, 0.94), pow(1.0 - z, 3.2) * 0.62);
@@ -170,11 +175,11 @@ enum EarthShader {
                 float shade = 0.78 + 0.27 * z;
                 float3 sea = mix(float3(0.185, 0.300, 0.375), float3(0.130, 0.225, 0.300), deep);
                 float3 g = float3(1.02, 0.640, 0.200) * (1.0 + height * 0.4);
-                float3 ground = mix(float3(0.800, 0.735, 0.610) * (1.0 + height * 0.35), g, on);
+                float3 ground = mix(float3(0.800, 0.735, 0.610) * (1.0 + height * 0.35), g, seen);
                 ground = mix(ground, float3(0.25, 0.25, 0.24), edge * 0.5);
-                ground = mix(ground, float3(1.0, 0.80, 0.50), on * (1.0 - u.contrast) * (1.0 - smoothstep(0.4, 1.9, low)) * 0.62);
+                ground = mix(ground, float3(1.0, 0.80, 0.50), seen * (1.0 - u.contrast) * (1.0 - smoothstep(0.4, 1.9, low)) * 0.62);
                 ground = mix(ground, float3(0.22, 0.10, 0.0), line);
-                if (km < 0.0) { sea += float3(1.0, 0.66, 0.30) * on * exp(km / (5.0 * perPixel)) * 0.24 * smoothstep(-150.0, -70.0, km); }
+                if (km < 0.0) { sea += float3(1.0, 0.66, 0.30) * seen * exp(km / (5.0 * perPixel)) * 0.24 * smoothstep(-150.0, -70.0, km); }
                 tile = mix(sea, ground, land) * shade;
                 tile = mix(tile, float3(0.30, 0.50, 0.68), pow(1.0 - z, 2.6) * 0.55 * (0.45 + 0.55 * smoothstep(-0.6, 0.9, lit)));
             }
@@ -188,6 +193,8 @@ enum EarthShader {
                 if (km < 0.0) { sea = mix(sea, float3(0.905, 0.932, 0.924), exp(km / (18.0 + perPixel * 2.0)) * 0.75); }
                 float3 g = mix(float3(dot(c, float3(0.3, 0.59, 0.11))), c, 1.10);
                 g = pow(max(g, 0.0), float3(0.60)) * 1.17 * float3(1.08, 1.03, 0.90) * (1.0 + height * 0.44);
+                // Home is no visited country (P4-R4): warm sand, neither the paper of the others nor the green of the visited ones.
+                g = mix(g, float3(0.858, 0.768, 0.602) * (1.0 + height * 0.40), home * 0.88);
                 float3 ground = mix(paper, g, on * inside);
                 ground = mix(ground, float3(0.80, 0.77, 0.70), (1.0 - on) * (1.0 - smoothstep(0.4, 1.5, km / perPixel)) * 0.55 * step(0.2, land));
                 ground = mix(ground, float3(1.0, 0.990, 0.950), on * (1.0 - smoothstep(0.5, 2.2 + u.contrast * 1.4, km / perPixel)) * 0.9);
@@ -213,10 +220,15 @@ enum EarthShader {
                 float3 glow = float3(1.0, 0.74, 0.38) * pow(light, 1.05) * 1.75 + float3(1.0, 0.93, 0.78) * pow(light, 3.0) * 1.1;
                 glow += float3(1.0, 0.60, 0.24) * around * (0.42 + 0.55 * far);
                 g *= 1.0 + 0.5 * far;
+                // Home by night: a quiet slate with a few lights; the bright ones are where one travelled.
+                g = mix(g, float3(0.225, 0.285, 0.330) * (1.0 + height * 0.60), home);
+                glow *= 1.0 - home * 0.80;
                 float3 ground = mix(paper, g + glow, on * inside);
                 ground = mix(ground, float3(0.20, 0.25, 0.29), (1.0 - on) * (1.0 - smoothstep(0.4, 1.5, km / perPixel)) * 0.5);
-                ground = mix(ground, float3(1.0, 0.80, 0.50), on * (1.0 - smoothstep(0.4, 1.9 + u.contrast * 1.4, km / perPixel)) * 0.62);
-                if (km < 0.0) { sea += float3(1.0, 0.66, 0.30) * on * exp(km / (5.0 * perPixel)) * 0.24 * smoothstep(-150.0, -70.0, km); }
+                float3 edge = mix(float3(1.0, 0.80, 0.50), float3(0.62, 0.72, 0.78), home);
+                ground = mix(ground, edge, on * (1.0 - smoothstep(0.4, 1.9 + u.contrast * 1.4, km / perPixel)) * 0.62);
+                float shore = on * (1.0 - home) * smoothstep(-150.0, -70.0, km);
+                if (km < 0.0) { sea += float3(1.0, 0.66, 0.30) * exp(km / (5.0 * perPixel)) * 0.24 * shore; }
                 ground = mix(ground, float3(0.32, 0.86, 0.90), tapped * (1.0 - smoothstep(2.4, 3.6, km / perPixel)));
                 ground = ground * (1.0 + front * 0.22) + float3(1.0, 0.72, 0.36) * wet * 0.35;
                 color = mix(sea, ground, land) * shade;

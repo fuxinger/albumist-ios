@@ -26,7 +26,7 @@ public struct ProposalDetailText: Equatable, Sendable {
             facts.append(words.span(from: a, to: b, withYear: !named))
         }
         self.facts = facts.joined(separator: " · ")
-        destination = Self.destination(of: card.outcome, words: words)
+        destination = Self.destination(of: card.outcome, newFolders: card.newFolders, words: words)
     }
 
     private static func pill(of outcome: ProposalOutcome, words: ProposalWords) -> String {
@@ -38,9 +38,9 @@ public struct ProposalDetailText: Equatable, Sendable {
         }
     }
 
-    private static func destination(of outcome: ProposalOutcome, words: ProposalWords) -> String {
+    private static func destination(of outcome: ProposalOutcome, newFolders: [String] = [], words: ProposalWords) -> String {
         switch outcome {
-        case .newAlbum(_, let path), .needsName(let path): words.newAlbum(in: path)
+        case .newAlbum(_, let path), .needsName(let path): words.newAlbum(in: path, new: newFolders)
         case .addsTo(_, let title, _): words.addsTo(album: title)
         case .alreadyIn(_, let title): words.alreadyIn(album: title)
         case .renames(_, let from, let to): words.renamed(album: from, to: to)
@@ -52,11 +52,12 @@ public struct ProposalDetailText: Equatable, Sendable {
     /// Where a trip's album stands, over its button on the trip's page (Entwurf A, E30-100): "Noch kein Album in Fotos" only
     /// where a new one would be made; for the user's own album, or one made before that lacks photos, what happens to it
     /// (`destination`; second check 22.12.2026, M3: "Noch kein Album in Fotos" stood over "12 Fotos ergänzen"). Nil once
-    /// every photo is in its album: the button opens it.
-    public static func albumState(of outcome: ProposalOutcome, words: ProposalWords = .german) -> String? {
+    /// every photo is in its album: the button opens it. `newFolders`: the folders the button makes with the album
+    /// (`ProposalCardText.newFolders`), named before the tap (A229).
+    public static func albumState(of outcome: ProposalOutcome, newFolders: [String] = [], words: ProposalWords = .german) -> String? {
         switch outcome {
         case .alreadyIn: nil
-        case .newAlbum, .needsName: words.noAlbumYet
+        case .newAlbum, .needsName: words.noAlbumYet(new: newFolders)
         case .addsTo, .renames, .moves, .chooseAlbum: destination(of: outcome, words: words)
         }
     }

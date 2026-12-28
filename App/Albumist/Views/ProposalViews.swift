@@ -348,6 +348,7 @@ private struct ProposalListCard: View {
         .selected(selecting && isSelected)
         .menuOffered(SuggestionMenu.isOffered(made: made, working: model.quickCreating == proposal.id, selecting: selecting))
         .menuAccessibilityActions(voiceOverItems)
+        .shorterSubtitles(card.shorterSubtitles)
     }
 
     /// The cover's candidates; none while its photos are hidden (every one a sensitive document).
@@ -590,7 +591,7 @@ struct ProposalDetailView: View {
         guard let title = await SmartAssistant.tripTitle(currentTitle: proposal.title, details: details, language: model.settings.titleLanguage) else { return }
         // The trip's time as its own name says it, its days too when another name would be the same: with the year
         // alone three trips to one place had one name (Fuchs 17.12.2026, A160 F4: „Dreimal das gleiche“).
-        let others = model.proposals.filter { $0.id != proposal.id }.map { model.userTitles[$0.id] ?? $0.title }
+        let others = model.proposals.filter { $0.id != proposal.id }.map { model.name(of: $0) }
         let taken = Set((others + model.inventory.albums.map(\.title)).map(AlbumTitle.normalized))
         let formatter = DateRangeFormatter(language: model.settings.titleLanguage)
         // Said in a note with "Rückgängig", which gives the name before back (A159 point 15).
@@ -761,9 +762,7 @@ struct ProposalDetailView: View {
         .toolbarVisibility(selecting ? .visible : .hidden, for: .bottomBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(verbatim: card.title)
-                    .font(.headline)
-                    .lineLimit(1)
+                barTitle(card.title)
                     .opacity(pastTitle ? 1 : 0)
                     .accessibilityHidden(!pastTitle)
             }
@@ -1125,6 +1124,29 @@ struct ProposalDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    /// The page's name in the bar once its large one has scrolled away: the place, and under it its time. In one line „Kyoto, Oktober 2024“ did
+    /// not fit between the bar's buttons and ended in "Okto…" (A229).
+    private func barTitle(_ title: String) -> some View {
+        let apart = NameSaysWhen.apart(title)
+        return VStack(spacing: 0) {
+            Text(verbatim: apart?.name ?? title)
+                .font(.headline)
+                .lineLimit(1)
+            if let apart {
+                Text(verbatim: apart.time)
+                    .font(.caption)
+                    .foregroundStyle(.noteText)
+                    .lineLimit(1)
+            }
+        }
+        #if ALBUMIST_OWNER
+        .textRenderer(OwnerBarTitle())
+        #endif
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: title))
     }
 
     /// Why "Ja, hier bin ich öfter" on the question card (and during a change in "Dein
@@ -2152,7 +2174,9 @@ extension ProposalDetailView {
         return TripPageAlbum(word: runs ?? word, spoken: runs ?? spokenMain(card), named: word,
                              opensPreview: runs == nil && previewFirst(card),
                              enabled: !(busy || model.quickCreating != nil || !canAct(card) || !isCurrent),
-                             state: ProposalDetailText.albumState(of: card.outcome, words: model.proposalWords)) { primaryAction(card) }
+                             state: ProposalDetailText.albumState(of: card.outcome, newFolders: card.newFolders, words: model.proposalWords)) {
+            primaryAction(card)
+        }
     }
 
     private func tripBar(_ card: ProposalCardText) -> some View {

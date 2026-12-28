@@ -1217,10 +1217,34 @@ Seit 24.12.2026, 18:20 deutscher Zeit, ist das der normale Weg zu einem Build f�
 geht auf „Ready“. Enthält er die anderen ganz, wird nur er zusammengeführt; die übrigen werden geschlossen, mit dem Beleg, dass ihr Kopf in seinem
 enthalten ist. So kamen #248, #251 und #252 mit #254 in Build 120. Ist „UI verdict (full)“ grün, folgen Zusammenführen und TestFlight-Start in einem
 Zug mit `zug.sh` (Projektlaufwerk, `sortly-review/bau-strecke/tools/`): Es prüft den vollen Kopf-Commit, die fünf Pflichtprüfungen und danach den Baum
-von `main`.
+von `main`. Seit 28.12.2026 hält es auch an, wenn in einem CI-Lauf des Pull Requests eine Zeitgrenze riss (nächster Abschnitt). Auf „Ready“ stellt
+`bereit.sh` (dort): erst, wenn der Rauchtest des letzten Pushs in der Liste der Läufe steht. Sonst entsteht er nach dem vollen Lauf, und GitHub lehnt
+den Merge trotz grünem Urteil ab (Z364: #199 und #276).
 
 Gemessen an 12 Builds bis 24.12.2026: vom Start des vollen Laufs bis hochgeladen im Median 108 Minuten, 9 von 10 unter 152. GitHubs Mac-Vergabe ist nur
 rund ein Viertel davon. Je Testgruppe kostet allein der Start des Simulators rund 6 Minuten (Läufe 51502963510, 51606529012, 51634982571).
+
+### Gerissene Zeitgrenzen vor dem Zusammenführen (Z696, 28.12.2026)
+
+Die Zeitgrenzen des Lasttests sind vor dem Merge nirgends hart (E30-27): CI meldet sie auf einem Pull Request nur, die Prüfung bleibt grün. Bei #277
+rissen vier CI-Läufe dieselbe Grenze, niemand sah es, und Build 128 wurde daran rot (Z695). Der letzte Lauf vor dem Merge hielt sie sogar, mit 8,7 von
+10 s auf einem schnellen Rechner: Nur auf den Kopf zu sehen hätte nicht gereicht. Bei #281 riss sie nur ein Lauf, den ein neuer Push nach seinem
+Lasttest abgebrochen hatte (52229036441, 14,8 s); der Kopf hielt mit 9,8 s, und CI auf `main` wurde nach dem Merge rot (52236586392).
+
+- **Vor dem Merge:** `zug.sh` liest jeden CI-Lauf des Pull Requests, auch abgebrochene und jeden Versuch. Riss in einem davon eine Grenze, nennt es sie
+  und hält an. Weiter geht es nur mit `--grenze="Zahl: Grund"`, nachdem jemand mit früheren Läufen verglichen hat (E30-183). Wer von Hand oder mit
+  GitHubs automatischem Merge zusammenführt, sieht selbst nach: In keinem CI-Lauf des Pull Requests darf der Schritt „Time limit exceeded in this part“
+  gelaufen sein (Jobs „Core tests, … (Linux)“, seit #286; sonst ist er übersprungen).
+- **Auf dem Pull Request:** Die Pflichtprüfung „Core tests (Linux)“ von CI trägt jede gerissene Grenze ihres Laufs als Warnung, und sie steht oben in der
+  Zusammenfassung (`owner_gate.py held`). In einem abgebrochenen Lauf steht sie nur am Teil selbst.
+- **Vor dem Build von Fuchs:** Eine gerissene Grenze in irgendeinem Lauf des Zweigs heißt, dass der Build auf CI von `main` wartet, statt den Lasttest
+  des Pull Requests zu übernehmen (A190); seit #286 auch dann, wenn ein neuer Push den Lauf abgebrochen hat.
+- **Unabhängig vom Rechner:** Der Lasttest vergleicht den längsten Stillstand beim Aufholen mit der Rechnung ohne die Zeile aus Z122, gemessen im selben
+  Lauf (`LoadTests+CatchUp.swift`). Über 45 % gilt wie eine gerissene Zeitgrenze: auf dem Pull Request gemeldet, sonst hart. Gemessen vom 11. bis
+  28.12.2026: ohne den Fehler 28 bis 38 % (142 CI-Läufe und 37 Nachtläufe, Linux und Mac), mit ihm 49 bis 55 %. Die 10 s hielten auch mit dem Fehler
+  manchmal: 8,7 und 9,8 s, auf `main` einmal genau 10,0 s (52240064962).
+- **Wie oft das vorkommt:** In 231 fertigen CI-Läufen von Pull Requests seit dem 17.12.2026 riss neunmal eine Grenze: siebenmal Z695, je einmal knapp
+  „labels later“ (11,0 von 10 s) und `TravelCount.make` (2,02 von 2 s). Dazu Z695 in zwei abgebrochenen.
 
 ## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
 
@@ -1899,6 +1923,7 @@ signiert und hochgeladen hat? `testflight.yml` ist davon unberührt. Alles start
 | `check` | liest nur: Zertifikate, neuester Build und seine Rechte, ist `DISTRIBUTION_KEY` da; dazu jede Probe, die schon bei Apple ist, mit Empfängerkreis und Vergleich, und was aus den letzten fünf Uploads wurde, mit Apples Grund (ein abgelehnter Build taucht sonst nirgends auf) |
 | `certificate` | ein Verteilungszertifikat für unseren eigenen Schlüssel und ein Profil dazu; was da ist, wird genommen, nie widerrufen. Liegt ein anderer Schlüssel als beim ersten Mal da, stoppt es, statt ein zweites anzulegen |
 | `capability`, `profile` | schaltet das eine Recht aus E30-176 bei Apple ein und erneuert unser Profil („Der KI-Chip im Hintergrund“, unten) |
+| `widget-look`, `widget` | was die eine Erweiterung bei Apple braucht („Eine Erweiterung in der App“, unten): erst nur nachsehen, dann nur anlegen, was fehlt |
 | `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach und vergleicht mit dem, was Apple im neuesten Build aus Xcode gelesen hat: Rechte, Mindest-iOS, SDK, Symbole; dazu das festgelegte Xcode. Lädt nichts hoch |
 | `upload` | dasselbe, lädt danach hoch, wartet auf Apples Urteil und vergleicht, was Apple in beiden Builds liest |
 
@@ -1937,9 +1962,10 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
 |---|---|
 | hochgeladen | Markierung und Apples Antwort; kein Mac wird angefragt |
 | kein Archiv, ein Geheimnis fehlt, etwas geht vor dem Hochladen schief, oder Apple nimmt die Datei nicht an und hat sicher nichts davon | grün mit gelber Warnung, ein Mac baut und lädt hoch wie bisher (`release`, `release-more`, `release-again`) |
-| ein Tor ist rot, Apple hat den Build abgelehnt, oder es ist offen, ob Apple ihn hat | rot, kein Upload, auch nicht über den Mac: Dieselbe Nummer geht nie zweimal hoch |
+| ein Tor ist rot, der Build sendet seinen Bericht und die App hat nicht genau einen internen Tester (E30-162; dann die Gruppen in App Store Connect ändern und „Re-run failed jobs“), Apple hat den Build abgelehnt, oder es ist offen, ob Apple ihn hat | rot, kein Upload, auch nicht über den Mac: Dieselbe Nummer geht nie zweimal hoch |
 
 - **Immer über den Mac:** das Tor `big` (Builds für Tester und den App Store), denn Fuchs' Ja galt seinen eigenen Builds.
+- **Nie über den Mac:** eine App mit einer Erweiterung („Eine Erweiterung in der App“, unten). Solange eine in `main` ist, gibt es diese Reserve nicht.
 - **Schalter:** `way: mac` beim Start eines einzelnen Laufs; für alles die Repository-Variable `LINUX_UPLOAD` mit dem Wert `off` (setzt nur Fuchs). Dann
   baut auch kein Mac mehr ein Archiv vorab.
 - **Neues Xcode, neues iOS oder ein neues Recht der App:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste
@@ -1981,6 +2007,48 @@ mit einem Mac für wenige Minuten. `step: profile` macht nur 3, falls es dort h�
 
 Ein weiteres Recht braucht Fuchs' Wort und eine Zeile in `linux_upload.py`, `SWITCHED_ON`; `test_linux_upload.py` hält sonst an. Geprüft von
 `test_app_right.py` und `test_linux_upload.py` (`ProfileTests`).
+
+## Eine Erweiterung in der App: das Fenster-Widget im Test (A213, E30-181, Fuchs 28.12.2026: „Ja, dann Test auf meinem iPhone“)
+
+**Warum**: Ein Widget ist ein eigenes Programm in der App (`PlugIns/AlbumistWidget.appex`, Ziel `AlbumistWidget` in `App/project.yml`, Quelltext in
+`App/Albumist/OwnerWidget`). Es braucht bei Apple eine eigene Kennung und ein eigenes Profil und wird für sich signiert. Fuchs' Ja gilt dieser einen
+Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gruppe, das Profil der App bleibt, wie es ist. **Die Erweiterung selbst
+kommt erst mit Schritt 4 der Reihenfolge unten**: ihr Ziel, ihr Quelltext, ihr Eintrag in `hidden-switches.json` und ihre eigenen Tests. Bis dahin steht
+hier, was das Hochladen schon kann.
+
+- **Linux nimmt genau diese eine** (`linux_upload.py`, `EXTENSION`): zuerst wird sie signiert, dann die App, danach liest unser eigener Prüfer beide
+  Signaturen nach. Vor dem Signieren stoppt jede andere: eine zweite Erweiterung, auch eine leere, ein Framework, eine App für die Uhr, eine
+  andere Kennung oder Art, eine andere Version oder Nummer als die App, kein eigenes Profil oder das der App. Eine App ohne Erweiterung geht wie bisher.
+- **Der Mac-Weg nimmt keine** (`app_right.py embed`): Xcodes Export legte sonst Kennung und Profil von selbst bei Apple an. Geht der Linux-Weg nicht
+  (kein passendes Archiv, neues Xcode, neues Recht der App), endet der Lauf dort rot mit dem Grund, es wird kein Mac angefragt und nichts hochgeladen
+  („Upload handed to a Mac“, `app_right.py no-extension`). „Re-run failed jobs“ ist danach erlaubt.
+- **Nie zu Testern, auch nicht leer**, aus drei Gründen: `.github/hidden-switches.json` nennt sie, also stoppt das große Tor vor jedem Mac; das große Tor geht
+  nur über den Mac, der keine Erweiterung nimmt; und was Linux signiert, ist immer nur für interne Tester. `test_hidden_switches.py` verlangt für jede
+  Erweiterung in `App/project.yml` einen Eintrag mit ihrem Startpunkt (`@main`).
+
+**Reihenfolge**, damit `main` immer hochladbar bleibt: (1) Die Bau-Strecke zur Erweiterung kommt nach `main`, noch ohne die Erweiterung und ohne deren Zeilen in
+`unsigned_archive.py`: Diese Änderung berührt keinen Fingerabdruck, sie braucht also keinen Mac. (2) `widget-look`, dann `widget`: Scheitert das, betrifft es
+keinen Build. (3) Ein Build ohne Erweiterung ist über Linux bei Apple gültig geworden, mit allen Rechten der App (E30-176) und dem heutigen Xcode; ein neues
+braucht zuerst den Mac-Weg. (4) Erst dann kommt die Erweiterung selbst nach `main`, wenn das Archiv ihres vollen Laufs da ist (`unsigned-app-…`), danach der
+Build. Bis Apple ihn gültig nennt, kommt keine andere Änderung der App nach `main`.
+
+**Rückweg**, wenn der Build mit ihr scheitert: diesen zweiten Pull Request ganz zurücknehmen, die Bau-Strecke aus dem ersten bleibt. App und Testgruppen
+haben dann wieder genau ihre alten Fingerabdrücke, also zählen der grüne volle Lauf davor und 7 Tage lang sein Archiv, und der Mac-Weg steht wieder offen.
+Kennung und Profil bleiben bei Apple und stören keinen Build.
+
+**Bei Apple anlegen** (von Hand, nur auf `main`, „Linux upload (probe)“): `step: widget-look` liest nur und sagt, was fehlt. `step: widget` legt an, was fehlt:
+die Kennung `app.albumist.ios.widget` und das Profil „Albumist Linux upload widget (A213)“ für unser eines Zertifikat, je ein Versuch, nie neben einem
+TestFlight-Lauf, auch nicht bei „Re-run failed jobs“. Geändert oder gelöscht wird nie etwas. Das Profil der App muss vorher gültig und nachher dasselbe sein.
+
+| Fall | Was folgt |
+|---|---|
+| Kennung oder Profil ist schon da und stimmt | es bleibt, nur das andere wird angelegt |
+| etwas ist da und stimmt nicht (andere Art, anderes Team, anderes Zertifikat, ungültig) | rot, nichts wurde geändert |
+| Apple lehnt ab oder antwortet nicht | rot, kein zweiter Versuch; `widget-look` sagt, was bei Apple steht |
+| Build mit Widget, aber noch kein Profil | Linux stoppt vor dem Hochladen, kein Mac wird angefragt: rot, nichts hochgeladen |
+
+**Geht wieder raus**, sobald die Frage beantwortet ist, spätestens vor dem ersten Build für Tester; was dazugehört, steht im Eintrag der Liste. Geprüft von
+`test_widget_upload.py`, `test_app_right.py`, `test_unsigned_archive.py`, `test_hidden_switches.py` (`ExtensionTests`) und `OwnerWidgetSourceTests` (Linux).
 
 ## Zwei Tore: täglicher Build und Build für Tester (Entscheidung Fuchs 18.11.2026, Nr. 10)
 
@@ -2110,7 +2178,7 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
     zusammengeführten Pull Requests. Dort melden die Zeitgrenzen nur; der Schritt „Time limits held on <Merge-Commit>“ läuft nur,
     wenn alles grün war und keine einzige Grenze überschritten wurde, und nur er zählt, zusammen mit dem grünen vollen UI-Lauf desselben
     Kopfes. Es zählt nicht, wenn CI auf diesem Zweig in den letzten drei Tagen irgendwo rot war oder eine Zeitgrenze riss (auch an einem
-    anderen Commit, in einem ersten Versuch oder von Hand gestartet) oder wenn CI für diesen Kopf irgendwo rot war oder noch läuft. Liegt nach dem Merge genau dieser Stand in `main`, wartet der Build auf nichts mehr (Build 108, 23.12.2026: 13 von 31
+    anderen Commit, in einem ersten Versuch, in einem abgebrochenen Lauf oder von Hand gestartet) oder wenn CI für diesen Kopf irgendwo rot war oder noch läuft. Liegt nach dem Merge genau dieser Stand in `main`, wartet der Build auf nichts mehr (Build 108, 23.12.2026: 13 von 31
     Minuten Warten auf den Lasttest, den der Pull Request eine Stunde vorher schon bestanden hatte).
   - Fehlt dieses Grün (etwas davon trifft zu, oder `main` hat inzwischen andere Dateien) und läuft CI auf `main` noch, reicht für den
     Start das Grün des vollen oder nächtlichen UI-Laufs (ohne Lasttest); direkt vor dem Hochladen wartet der Build dann auf CI, höchstens
@@ -2291,7 +2359,8 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   die Prüfung ihn erkennt). Ein späterer Schalter braucht nur einen Eintrag; ohne Schalter steht dort `"switches": []`.
   Der dritte, „Entwurf (Test)“ vom 17.12.2026 (E30-84), ging mit Fuchs' Wahl am 21.12.2026: „Es wird Entwurf A“
   (E30-100).
-- **Großer Selbsttest** (seit 28.12.2026, E30-161, E30-162, E30-164): ganz unten in den Einstellungen prüft ein Knopf alles,
+- **Großer Selbsttest** (seit 28.12.2026, E30-161, E30-162, E30-164): ganz unten in den Einstellungen prüft ein Knopf alles (jeden Bildschirm, jeden
+  Film, dann alle Regeln; ein zweiter prüft nur kurz),
   was Albumist aus Fuchs' Mediathek gemacht hat, und packt Ergebnis, Diagnose und je Foto Zeit, Ort und Art in eine
   verschlüsselte Datei, die er selbst teilt; nie Bilder, erkannten Text, Personen, Dateinamen oder Namen von Alben. Der
   ganze Code (`App/Albumist/OwnerCheck`) steckt nur mit der Bau-Bedingung `ALBUMIST_OWNER` in der App (`App/project.yml`);
@@ -2299,6 +2368,35 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   mit Fotos, das nicht zählt, mit Grund, und wo Karte und gespeicherte Antwort nahe einer Grenze verschiedene Länder nennen
   (Z629, Z630), dazu die Zahl der Fotos auf See und auf Seen. Die Länder stehen nur in der verschlüsselten Datei.
   Kurzbeweis auf dem Mac am 28.12.2026 (Lauf 52204470320): 6 Tests in 22 s, davon ein ganzer Durchgang in 1 s, 703 s mit dem Bau.
+  Er probt auch das Bearbeiten von Reisen, 90 Sekunden lang und bei jedem Mal andere Folgen: nur an einer Kopie der
+  Datenbank, die danach gelöscht wird (`OwnerCopy`, `OwnerEdits`), nie an der echten und nie in Fotos (`OwnerEditsTests`).
+  Ein zweiter Knopf spielt jeden Reisefilm einmal von selbst und legt in den Bericht, was jeder gemessen hat: Ruckler, graue
+  Stellen, Sprünge der Linie, fehlende Fotos, Speicher, Wärme (`OwnerFilms`, `OwnerFilm`, `OwnerFilmTests`). Ein Film so
+  gespielt zählt nicht als angesehen (`FilmRequest.isCheck`).
+  Ein dritter Knopf öffnet jeden Bildschirm von selbst, hell und dunkel mit größter Schrift, und misst Ladezeit, Ruckler,
+  leere Seiten, Titelbilder und abgeschnittene Texte (`OwnerScreens`, `OwnerScreen`, `OwnerScreenTests`, `OwnerScreensTests`).
+  In den Bericht kommen nur die Art des Bildschirms und seine Nummer.
+  Jeder Durchgang sucht außerdem jedes Land, jeden Ort, Monat und jedes Jahr (`OwnerSearches`), vergleicht die Fotos jeder Reise an
+  allen Stellen (`OwnerSameNumbers`) und liest Titelbilder und Filmfotos noch einmal groß (`OwnerPicture`, `OwnerPictureReader`): In den
+  Bericht kommen Regel und Nummer, nie Bild oder Text. Nach dem Durchgang stellt die Seite höchstens zehn kurze Fragen (`OwnerQuestions`).
+  **Echte Alben** legt er nur nach einem eigenen Tipp und einer Bestätigung an, im Ordner „Albumist Test“, und entfernt sie sofort wieder;
+  der Plan wird vor jeder Änderung gelesen und darf nur Neues anlegen oder nur dieses entfernen (`OwnerAlbumTrial`, G101).
+  Sagt die Seite „Testalben sind noch da“, gehören sie weg, bevor ein Build ohne den Selbsttest kommt: Der kennt sie nicht mehr
+  (sonst löscht Fuchs den Ordner „Albumist Test“ selbst in Fotos).
+  **Senden (E30-162):** Nach dem ersten Tipp schickt er den verschlüsselten Bericht selbst an ein Postfach bei Oracle, das Dateien
+  nur annimmt und nie herausgibt, danach je Build einmal von selbst (nachts am Strom); ein Schalter stellt das ab, „Teilen“ bleibt
+  der Ausweg (`OwnerInbox`, `OwnerSending`). Netz-Code steht nur in `OwnerInbox.swift`, und es geht nur eine Datei hinaus, die mit
+  der Marke der Verschlüsselung beginnt. Die Adresse steht nie im Repo: Sie liegt als Secret `OWNER_INBOX` in der Umgebung
+  `testflight-upload` und kommt erst beim Hochladen in die App (`owner_build.py stamp`); fehlt sie, bietet der Build nur „Teilen“.
+  **Nur solange Fuchs allein testet:** Trägt die App die Adresse, liest `linux_upload.py` unmittelbar vor dem Hochladen bei Apple, wie
+  viele verschiedene Personen in den internen Gruppen sind. Genau eine: weiter. Mehrere, keine oder keine lesbare Antwort: rot, nichts
+  geht hinaus, auch nicht über den Mac (dort derselbe Blick im Schritt „Upload only to Fuchs when the app sends“). Gelesen werden nur
+  Kennungen, im Log steht nur die Zahl; bei Apple ändert sich nichts. Der Schritt `check` von `linux-upload.yml` zeigt die Zahl jederzeit.
+  Kommt später jemand dazu, sieht er bei Apple auch ältere Builds: Vor dem ersten Tester laufen darum alle Builds mit Adresse ab.
+  **Nur in Fuchs' Builds:** Ein Release-Bau hat die Bedingung nicht von selbst (`ALBUMIST_OWN_BUILD` in `App/project.yml`); nur das
+  Archiv für die Tore small, fast und owner setzt sie (`unsigned_archive.py`, `testflight.yml`). Vor dem Signieren liest
+  `owner_build.py check` die fertige App: Beim großen Tor dürfen weder die Marke des Selbsttests noch die Adresse darin sein,
+  sonst wird nichts hochgeladen (`test_owner_build.py`).
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

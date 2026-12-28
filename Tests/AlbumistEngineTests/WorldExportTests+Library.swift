@@ -29,7 +29,7 @@ extension WorldExportTests {
             }
             return AssetSnapshot(
                 id: AssetID(asset.id), kind: kind, subtypes: subtypes, creationDate: date,
-                location: asset.location.map { GeoCoordinate(latitude: $0.lat, longitude: $0.lon) },
+                location: asset.location.map { GeoCoordinate(latitude: $0.lat, longitude: $0.lon) }, locationAccuracy: asset.location?.accuracy,
                 pixelWidth: 4_032, pixelHeight: 3_024, burstIdentifier: bursts[asset.id]
             )
         }

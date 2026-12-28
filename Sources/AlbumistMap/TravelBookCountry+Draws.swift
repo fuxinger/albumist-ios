@@ -64,7 +64,30 @@ extension TravelBookCountry {
                 TravelBookItem(part(Vector3(x: print.wide, y: print.high, z: 1), before: 0.6), .print, shines: 0.32, rough: 0.4, part: print.part))
     }
 
-    /// A letter: some layers of paper one behind the other, the front one light.
+    /// White paper letters and the paper country, snow or a desert are one light on the other, 1.5 to 2.4 : 1 (A229); there the letters are dark
+    /// as the words on the album's pages. Large words need 3 : 1.
+    /// - Returns: whether the ground around the feet of `letters` and behind them is light once the evening sun lies on it. Without a picture
+    ///   it is the album's own light paper.
+    static func isLight(under letters: [Letter], ground: TravelBookGround?) -> Bool {
+        guard let ground, !letters.isEmpty else { return true }
+        let light = letters.reduce(0) { sum, letter in
+            // The reader sees a letter before the ground at its foot, and its upper end before what lies farther back.
+            sum + [0, 0.6 * letter.size].reduce(0) { $0 + ground.luminance(x: letter.x - sin(wordTurn) * $1, z: letter.z - cos(wordTurn) * $1) } / 2
+        }
+        return seen(light / Double(letters.count), lit: groundLit) > lightFrom
+    }
+
+    /// The light on flat ground, and on the letters' fronts, which stand with their back to the sun (`TravelBookSun`, the shader's `lit`).
+    static let groundLit = 1.35, frontLit = 0.53
+    /// From here on the dark letters stand out more than the white ones; both have 3 : 1 on it.
+    static let lightFrom = 0.205
+    static let darkPaper: SIMD3<Float> = [0.045, 0.028, 0.016]
+    static let whitePaper: SIMD3<Float> = [1, 0.93, 0.80]
+
+    /// How light a surface is on the screen, after the shader's last step (`onScreen`).
+    static func seen(_ luminance: Double, lit: Double) -> Double { 1 - exp(-luminance * lit) }
+
+    /// A letter: some layers of paper one behind the other, the front one light, or dark on light ground.
     private func letter(_ letter: Letter, land: Double, risen: (Double) -> Double) -> [TravelBookItem] {
         let lies = 5.75 + (letter.delay - 3.15) * 0.45
         let up = TravelBook.spring((land - letter.delay) * 0.78) * (1 - TravelBook.smooth(lies, lies + 0.6, land))
@@ -76,7 +99,8 @@ extension TravelBookCountry {
             let middle = turned * SIMD4(0, Float((form.tall / 2 - form.foot) * size), Float(Double(layer) * size * 0.016), 1)
             return TravelBookItem(.thing(at: Vector3(x: letter.x + Double(middle.x), y: foot + Double(middle.y), z: letter.z + Double(middle.z)), tip: tip,
                                          turn: Self.wordTurn, scale: Vector3(x: form.wide * size, y: form.tall * size, z: 1)),
-                                  .letter, colour: front ? [1, 0.93, 0.80] : [0.47, 0.33, 0.17], shines: front ? 0.95 : 0.16, rough: 0.8, part: form.part)
+                                  .letter, colour: !front ? [0.47, 0.33, 0.17] : lettersAreDark ? Self.darkPaper : Self.whitePaper,
+                                  shines: !front ? 0.16 : lettersAreDark ? 0 : 0.95, rough: front && lettersAreDark ? 1 : 0.8, part: form.part)
         }
     }
 }

@@ -122,8 +122,9 @@ def mine(read_attempt, me: str, attempt: int, tries: int = 6, pause: float = 10,
     if any(map(uploaded, attempts)):
         raise LookupError("this run uploaded the build already; without its tag re-run only the job \"Tag the TestFlight build\"")
     if unclear(attempts):
-        raise LookupError("Linux sent this build already, and Apple refused it or has not said that it has it: the same number never goes "
-                          "twice. linux-upload.yml, step check, shows Apple's state; start a new run")
+        raise LookupError("Linux sent this build already, and Apple refused it or has not said that it has it (or the app sends its report and "
+                          "had not exactly one internal tester): the same number never goes twice. linux-upload.yml, step check, shows Apple's "
+                          "state; start a new run")
     print(f"UPLOAD_MAC the upload is with {me}", flush=True)
     return True
 

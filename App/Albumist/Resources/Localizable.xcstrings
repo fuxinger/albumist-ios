@@ -99,7 +99,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "including %1$lld of the %2$lld states"
+            "value" : "including %1$lld of the world’s %2$lld countries"
           }
         }
       }
@@ -461,7 +461,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "To go closer, turn on “Refine places online” in Settings."
+            "value" : "To go closer, turn on “Look up places online” in Albumist’s settings."
           }
         }
       }
@@ -765,7 +765,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist could not read the backup of your decisions, so it starts without it. The backup is kept unchanged. Your photos and albums in Photos stay as they are. “Refine places online” is therefore off until you turn it on in Settings."
+            "value" : "Albumist could not read the backup of your decisions, so it starts without it. The backup is kept unchanged. Your photos and albums in Photos stay as they are. As a precaution, “Look up places online” is off until you turn it on in Albumist’s settings."
           }
         }
       }
@@ -1312,7 +1312,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Still Free"
+            "value" : "Blank Page"
           }
         }
       }
@@ -2765,7 +2765,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albums, assignments and empty folders made by Albumist will be removed."
+            "value" : "Albumist’s albums and empty folders will be removed, and added photos will be taken out of your albums."
           }
         }
       }
@@ -2825,7 +2825,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist can only create albums when you share all photos."
+            "value" : "To create albums, Albumist needs access to all your photos."
           }
         }
       }
@@ -2925,7 +2925,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Needs “Refine places online” under Privacy."
+            "value" : "Needs “Look up places online” under Privacy."
           }
         }
       }
@@ -2935,7 +2935,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist needs access to all photos for this. Only selected photos are shared right now, so Albumist can't see what else is in your albums. You can change this in Settings › Apps › Albumist › Photos › Full Access."
+            "value" : "Albumist needs access to all your photos for this. Right now it can only see the photos you selected, not what else is in your albums. You can change this in Settings › Apps › Albumist › Photos › Full Access."
           }
         }
       }
@@ -2945,7 +2945,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Next, iOS asks whether Albumist may read your photos."
+            "value" : "Next, iOS asks if Albumist can access your photos."
           }
         }
       }
@@ -3245,7 +3245,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Removes the new albums and folders and takes the added photos out of your albums again. Your photos stay."
+            "value" : "Removes the new albums and folders and takes the added photos back out of your albums. Your photos stay."
           }
         }
       }
@@ -3255,7 +3255,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Removes only the new albums, folders, and assignments of these changes. Your photos stay."
+            "value" : "Removes only the new albums and folders from these changes and takes added photos back out of your albums. Your photos stay."
           }
         }
       }
@@ -3265,7 +3265,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Removes the new albums and takes the added photos out of your albums again. Your photos stay."
+            "value" : "Removes the new albums and takes the added photos back out of your albums. Your photos stay."
           }
         }
       }
@@ -3900,13 +3900,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Takes the added photos out of your album again. Your photos stay."
+                  "value" : "Takes the added photos back out of your album. Your photos stay."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Takes the added photos out of your %lld albums again. Your photos stay."
+                  "value" : "Takes the added photos back out of your %lld albums. Your photos stay."
                 }
               }
             }
@@ -4019,7 +4019,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otherwise photos taken at your home don't get an album of their own. Places nearby that you often visit are still suggested."
+            "value" : "Otherwise photos taken at your home don’t get an album of their own. Places nearby that you often visit are still suggested."
           }
         }
       }
@@ -4679,7 +4679,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Album assignments"
+            "value" : "Added to albums"
           }
         }
       }
@@ -4689,7 +4689,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist is analyzing your photos. Possible again once it's done."
+            "value" : "Albumist is analyzing your photos. Possible again once it’s done."
           }
         }
       }
@@ -4739,7 +4739,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist now adds to your own albums only when they surely fit. These suggestions are open again; nothing changed in your albums."
+            "value" : "Albumist now adds to your own albums only when it’s certain the photos fit. These suggestions are open again; nothing changed in your albums."
           }
         }
       }
@@ -4769,7 +4769,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist restored your decisions and settings from the backup of %@. Albumist’s albums and the history follow as soon as Albumist may see all photos."
+            "value" : "Albumist restored your decisions and settings from the backup of %@. Albumist’s albums and history will follow once Albumist has access to all your photos."
           }
         }
       }
@@ -4819,7 +4819,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist is creating albums. Possible again once it's done."
+            "value" : "Albumist is creating albums. Possible again once it’s done."
           }
         }
       }
@@ -5649,7 +5649,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your iPhone's storage is full, so Albumist could not save just now. Free up some space and it continues where it stopped."
+            "value" : "Your iPhone’s storage is full, so Albumist could not save just now. Free up some space and it continues where it stopped."
           }
         }
       }
@@ -5709,7 +5709,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diagnostics contain only states, numbers and made-up examples, no photos, album names or places. You see the text before sending."
+            "value" : "Diagnostics contain only status information, numbers, and made-up examples, no photos, album names, or places. You see the text before sending."
           }
         }
       }
@@ -5719,7 +5719,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diagnostics only when you share them yourself: states, numbers and made-up examples, no photos, names or places."
+            "value" : "Diagnostics, only when you share them yourself: status information, numbers, and made-up examples, no photos, names, or places."
           }
         }
       }
@@ -5849,7 +5849,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An album was kept because it now holds your own photos. Only Albumist’s photos were taken out."
+            "value" : "An album was kept because it now holds your own photos. Only the photos Albumist added were taken out."
           }
         }
       }
@@ -6539,7 +6539,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The name of the town is on its way"
+            "value" : "The city name is on its way"
           }
         }
       }
@@ -7029,7 +7029,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Selected photos only"
+            "value" : "Selected Photos Only"
           }
         }
       }
@@ -7149,7 +7149,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Refine places online"
+            "value" : "Look up places online"
           }
         }
       }
@@ -7339,7 +7339,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Removes only Albumist’s photos. The album stays."
+            "value" : "Takes out only the photos Albumist added. The album stays."
           }
         }
       }
@@ -7489,7 +7489,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist then analyzes only the photos you shared and shows you suggestions for them. To create albums, it needs Full Access, which you can allow later."
+            "value" : "Albumist will analyze only the photos you selected and show you suggestions for them. To create albums, it needs full access, which you can allow later."
           }
         }
       }
@@ -8342,7 +8342,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adopted"
+            "value" : "Already There"
           }
         }
       }
@@ -8552,7 +8552,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist's photos are no longer in this album."
+            "value" : "The photos Albumist added are no longer in this album."
           }
         }
       }
@@ -8572,7 +8572,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albums Albumist created or added photos to appear here."
+            "value" : "This is where you’ll see albums that Albumist created or added photos to."
           }
         }
       }
@@ -9304,7 +9304,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist removed its albums and assignments again. Your photos are unchanged."
+            "value" : "Albumist removed its albums and took the photos it added back out of yours. Your photos are unchanged."
           }
         }
       }
@@ -9339,12 +9339,12 @@
         }
       }
     },
-    "Ausweise und medizinische Dokumente werden nicht als Text gespeichert. IBANs und Kartennummern werden unkenntlich gemacht." : {
+    "Ausweise und medizinische Dokumente, die Albumist erkennt, werden nicht als Text gespeichert. IBANs und Kartennummern werden unkenntlich gemacht." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Text from ID cards and medical documents is never stored. IBANs and card numbers are masked."
+            "value" : "When Albumist recognizes IDs, passports, or medical documents, it doesn’t save their text. IBANs and card numbers are masked."
           }
         }
       }
@@ -9364,7 +9364,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service. You turn this off under “Refine places online”. Albumist never uploads your photos."
+            "value" : "For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service. You can turn this off with the “Look up places online” switch. Albumist never uploads your photos."
           }
         }
       }
@@ -9374,7 +9374,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The globe, the map, and trip movies load map images from Apple, only for the area you’re looking at or about to see. Apple sees that area and your device’s IP address, never a photo, a name, or a pin. You turn this off under “Refine places online” too."
+            "value" : "The globe, the map, and trip movies load map images from Apple, only for the area you’re looking at or about to see. Apple sees that area and your device’s IP address, never a photo, a name, or a pin. “Look up places online” turns this off, too."
           }
         }
       }
@@ -10083,13 +10083,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Albumist only sees the %2$@ photo you shared. To make albums from your whole library, Albumist needs full access."
+                      "value" : "Albumist can only see the %2$@ photo you selected. To create albums from your whole library, it needs full access."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "Albumist only sees the %2$@ photos you shared. To make albums from your whole library, Albumist needs full access."
+                      "value" : "Albumist can only see the %2$@ photos you selected. To create albums from your whole library, it needs full access."
                     }
                   }
                 }
@@ -10104,7 +10104,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The sample photos count too: iOS automatically shares photos an app saved itself with that app."
+            "value" : "The sample photos count, too. iOS automatically gives an app access to photos it saved itself."
           }
         }
       }
@@ -10234,7 +10234,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your albums aren't visible while you share only selected photos with Albumist. That's how iOS handles it."
+            "value" : "Your albums don’t show up here while Albumist can only see selected photos. That’s how iOS works."
           }
         }
       }
@@ -10434,7 +10434,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Only undoes what is still Albumist's. What you changed yourself in the meantime stays."
+            "value" : "Only undoes what is still Albumist’s. What you changed yourself in the meantime stays."
           }
         }
       }
@@ -10444,7 +10444,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist couldn't read your albums just now. Please try again in a moment."
+            "value" : "Albumist couldn’t read your albums just now. Please try again in a moment."
           }
         }
       }
@@ -11184,7 +11184,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not a Trip, I'm Here Often"
+            "value" : "Not a Trip, I’m Here Often"
           }
         }
       }
@@ -11214,7 +11214,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You've been here %lld times, most recently %@."
+            "value" : "You’ve been here %lld times, most recently %@."
           }
         }
       }
@@ -11224,7 +11224,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Yes, I'm Here Often"
+            "value" : "Yes, I’m Here Often"
           }
         }
       }
@@ -13282,7 +13282,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "There is already an album “%1$@”, but with different content (%#@photos@)."
+            "value" : "There’s already an album named “%1$@”, but its content is different (%#@photos@)."
           },
           "substitutions" : {
             "photos" : {
@@ -13293,13 +13293,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%3$@ shared photo"
+                      "value" : "%3$@ photo in common"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%3$@ shared photos"
+                      "value" : "%3$@ photos in common"
                     }
                   }
                 }
@@ -13353,13 +13353,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%3$@ shared photo"
+                      "value" : "%3$@ photo in common"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%3$@ shared photos"
+                      "value" : "%3$@ photos in common"
                     }
                   }
                 }
@@ -13434,7 +13434,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The run was interrupted."
+            "value" : "The change was interrupted."
           }
         }
       }
@@ -13584,7 +13584,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not everything could be undone. The interrupted run is now in Albums › History and Undo, where you can undo the rest."
+            "value" : "Not everything could be undone. The interrupted change is now in Albums › History and Undo, where you can undo the rest."
           }
         }
       }
@@ -13624,7 +13624,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "It may only be in iCloud. The Photos app downloads it."
+            "value" : "It may be stored only in iCloud. Open it in the Photos app to download it."
           }
         }
       }
@@ -13784,7 +13784,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Removes only the new albums and assignments of these changes. Your photos stay."
+            "value" : "Removes only the new albums from these changes and takes added photos back out of your albums. Your photos stay."
           }
         }
       }
@@ -13954,7 +13954,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Town names come from Apple, which takes a while. Whatever isn't done now, Albumist catches up on the next time your iPhone charges."
+            "value" : "City names come from Apple, which takes a while. Whatever isn’t done now, Albumist catches up on the next time your iPhone charges."
           }
         }
       }
@@ -14054,7 +14054,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continues by itself. You don't need to do anything."
+            "value" : "Continues by itself. You don’t need to do anything."
           }
         }
       }
@@ -14064,7 +14064,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Battery below %lld %%. Continues once your iPhone is charging."
+            "value" : "Battery below %lld%%. Continues once your iPhone is charging."
           }
         }
       }
@@ -14143,13 +14143,13 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "The town name is still missing for %2$@ photo."
+                      "value" : "The city name is still missing for %2$@ photo."
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "The town name is still missing for %2$@ photos."
+                      "value" : "The city name is still missing for %2$@ photos."
                     }
                   }
                 }
@@ -14164,7 +14164,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Analysis %lld %% done"
+            "value" : "Analysis %lld%% done"
           }
         }
       }
@@ -14209,12 +14209,12 @@
         }
       }
     },
-    "Alles passiert auf deinem iPhone. Nur für Städtenamen fragt Albumist bei Apple nach." : {
+    "Die Analyse läuft auf deinem iPhone. Nur für Ortsnamen gehen Koordinaten an Apple, nie ein Foto." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Everything happens on your iPhone. Albumist only asks Apple for town names."
+            "value" : "The analysis runs on your iPhone. Only coordinates go to Apple, for place names, never a photo."
           }
         }
       }
@@ -14504,7 +14504,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Countries on your iPhone, town names from Apple."
+            "value" : "Countries on your iPhone, city names from Apple."
           }
         }
       }
@@ -14904,7 +14904,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No Photos Shared Yet"
+            "value" : "No Photos Selected Yet"
           }
         }
       }
@@ -14954,7 +14954,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You have not shared any photos with Albumist yet. Share photos above."
+            "value" : "You haven’t given Albumist access to any photos yet. Tap “Change Selection” above."
           }
         }
       }
@@ -15124,7 +15124,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist can only remove its sample photos when it may see all photos. Allow full access in Settings, then try again."
+            "value" : "Albumist can only remove its sample photos when it has access to all your photos. Allow Full Access in the Settings app, then try again."
           }
         }
       }
@@ -15134,7 +15134,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist is changing albums right now, or a run was interrupted. Finish that first, then you can remove the sample photos."
+            "value" : "Albumist is changing albums right now, or a change was interrupted. Finish that first, then you can remove the sample photos."
           }
         }
       }
@@ -15374,7 +15374,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "That's Right"
+            "value" : "That’s Right"
           }
         }
       }
@@ -15404,7 +15404,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist finds your home from photos with a location taken in the same area over several weeks. There aren't enough of them yet, or the analysis hasn't got that far."
+            "value" : "Albumist finds your home from photos with a location taken in the same area over several weeks. There aren’t enough of them yet, or the analysis hasn’t got that far."
           }
         }
       }
@@ -15414,7 +15414,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose yourself"
+            "value" : "Choose Manually"
           }
         }
       }
@@ -15454,7 +15454,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "You can't change anything here while the analysis or album creation is running."
+            "value" : "You can’t change anything here while the analysis or album creation is running."
           }
         }
       }
@@ -15504,7 +15504,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "If you moved: Albumist judges trips from back then by your home back then."
+            "value" : "If you’ve moved, Albumist uses the home you lived in at the time of each trip."
           }
         }
       }
@@ -15534,7 +15534,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For example your parents, a second home or work. Stays there don't count as trips. Each place gets an album of its own instead."
+            "value" : "For example your parents, a second home or work. Stays there don’t count as trips. Each place gets an album of its own instead."
           }
         }
       }
@@ -15554,7 +15554,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Don't set a home"
+            "value" : "Don’t set a home"
           }
         }
       }
@@ -15669,6 +15669,22 @@
         }
       }
     },
+    "%lld Tage, %lld mit Fotos" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Tage, %2$lld mit Fotos"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld days, %2$lld with photos"
+          }
+        }
+      }
+    },
     "Wählen" : {
       "localizations" : {
         "en" : {
@@ -15694,7 +15710,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist judges photos up to this day by this home. If you had another home before, add it the same way."
+            "value" : "For photos up to this day, Albumist uses this home. If you had another home before that, add it the same way."
           }
         }
       }
@@ -15754,7 +15770,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Stays there don't count as trips. The name is just for you; the album is named after the place."
+            "value" : "Stays there don’t count as trips. The name is just for you; the album is named after the place."
           }
         }
       }
@@ -15764,7 +15780,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Where you live and which places aren't trips."
+            "value" : "Where you live and which places aren’t trips."
           }
         }
       }
@@ -15784,7 +15800,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist doesn't know the places there yet. Once it does, you can confirm your home."
+            "value" : "Albumist doesn’t know the places there yet. Once it does, you can confirm your home."
           }
         }
       }
@@ -15804,7 +15820,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Since when have you lived there?"
+            "value" : "When did you move there?"
           }
         }
       }
@@ -15984,7 +16000,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Recounted: before, %@ were sorted. The new number takes in everything that changed since, for example photos with themes or documents that now need a matching album too."
+            "value" : "Recounted: before, %@ were sorted. The new number takes in everything that changed since, for example photos with topics or documents that now need a matching album, too."
           }
         }
       }
@@ -16024,7 +16040,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist was busy just now and did not send this change to Photos – it did not happen. Try again in a moment – for a plan, with “Resume” on the Trips page."
+            "value" : "Albumist was busy and didn’t send this change to Photos, so nothing happened. Try again in a moment. For a plan, tap “Resume” on the Trips page."
           }
         }
       }
@@ -16044,7 +16060,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Continues by itself in a moment. You don't need to do anything."
+            "value" : "Continues by itself in a moment. You don’t need to do anything."
           }
         }
       }
@@ -16094,7 +16110,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An album Albumist asked for earlier has not arrived in Photos yet and may still come. So that it is not made twice, this goes on from %@, by itself while Albumist is open."
+            "value" : "An album Albumist asked for earlier hasn’t arrived in Photos yet and may still come. To avoid creating it twice, Albumist continues on its own after %@ while it’s open."
           }
         }
       }
@@ -16104,7 +16120,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist undid everything that was surely its own."
+            "value" : "Albumist undid everything it knows for certain was its own work."
           }
         }
       }
@@ -16184,7 +16200,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The run stays in Albums › History and Undo."
+            "value" : "This change stays in Albums › History and Undo."
           }
         }
       }
@@ -16204,7 +16220,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "An album Albumist asked for earlier has not arrived in Photos yet and may still come. So that it is not made twice, try again from %@."
+            "value" : "An album Albumist asked for earlier hasn’t arrived in Photos yet and may still come. To avoid creating it twice, try again after %@."
           }
         }
       }
@@ -16245,13 +16261,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld photo stays in Photos: its name or date does not match Albumist’s sample photos. Albumist deletes only what is surely a sample photo."
+                  "value" : "%lld photo stays in Photos because its name or date doesn’t match Albumist’s sample photos. Albumist only deletes photos it knows for certain are its own samples."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld photos stay in Photos: their name or date does not match Albumist’s sample photos. Albumist deletes only what is surely a sample photo."
+                  "value" : "%lld photos stay in Photos because their names or dates don’t match Albumist’s sample photos. Albumist only deletes photos it knows for certain are its own samples."
                 }
               }
             }
@@ -16344,7 +16360,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist removes what is certainly its own and tells you if anything stays."
+            "value" : "Albumist removes only what it knows for certain is its own and tells you if anything stays."
           }
         }
       }
@@ -16384,7 +16400,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist’s empty folders go, too."
+            "value" : "Empty folders Albumist created are removed, too."
           }
         }
       }
@@ -16424,7 +16440,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS only asks whether the album may go."
+            "value" : "iOS will only ask about removing the album, not your photos."
           }
         }
       }
@@ -16434,7 +16450,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "iOS only asks whether the albums may go."
+            "value" : "iOS will only ask about removing the albums, not your photos."
           }
         }
       }
@@ -16444,7 +16460,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Keep only what’s done” removes the album that is still empty."
+            "value" : "“Keep Only What’s Done” removes the album that is still empty."
           }
         }
       }
@@ -16464,7 +16480,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Undo” takes out only Albumist’s photos. The album stays."
+            "value" : "“Undo” takes out only the photos Albumist added. The album stays."
           }
         }
       }
@@ -17464,7 +17480,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service, never a photo. You can turn this off in Albumist’s settings under “Refine places online”."
+            "value" : "For place names and trip movies, iOS sends photo locations (only coordinates and the language for place names) to Apple’s map service, never a photo. You can turn this off with the “Look up places online” switch in Albumist’s settings."
           }
         }
       }
@@ -17624,7 +17640,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The map and trip movies come with “Refine places online” (Settings › Privacy)."
+            "value" : "To see the map and trip movies, turn on “Look up places online” in Albumist’s settings, under Privacy."
           }
         }
       }
@@ -18494,7 +18510,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For cities, the map, and trip movies. When off, no places go to Apple; cities already found stay."
+            "value" : "For city names, the map, and trip movies. When this is off, no locations are sent to Apple. Cities already found stay."
           }
         }
       }
@@ -18534,7 +18550,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“Refine places online” is off now. You can turn it on in Settings."
+            "value" : "“Look up places online” is off now. You can turn it on in Albumist’s settings."
           }
         }
       }
@@ -18954,7 +18970,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The diagnostics help find the mistake. Nothing is sent by itself."
+            "value" : "The diagnostics help find the mistake. Nothing is sent automatically."
           }
         }
       }
@@ -19369,7 +19385,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Opens the trip's page"
+            "value" : "Opens the trip’s page"
           }
         }
       }
@@ -19379,7 +19395,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shows the trip's photos and places"
+            "value" : "Shows the trip’s photos and places"
           }
         }
       }
@@ -19899,7 +19915,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist isn’t allowed to see your photos. You can change that in the iPhone’s Settings."
+            "value" : "Albumist doesn’t have access to your photos. You can change that in iPhone Settings."
           }
         }
       }
@@ -19919,7 +19935,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "For movies, Albumist needs “Refine places online.” You can turn it on in Albumist’s settings."
+            "value" : "For movies, Albumist needs “Look up places online”. You can turn it on in Albumist’s settings."
           }
         }
       }
@@ -19929,7 +19945,7 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Albumist hasn’t looked through all your photos yet. Open the app and it goes on."
+            "value" : "Albumist hasn’t looked through all your photos yet. Open the app to continue."
           }
         }
       }

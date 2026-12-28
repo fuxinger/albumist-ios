@@ -78,7 +78,7 @@ extension IntentData {
             let went = countries.union(count?.mainCountry.map { [$0] } ?? [])
             let photos = model.photos(of: trip).count
             guard photos > 0 else { return nil }
-            return SpokenTrip(id: trip.id, title: model.userTitles[trip.id] ?? trip.title, days: days, photos: photos,
+            return SpokenTrip(id: trip.id, title: model.name(of: trip), days: days, photos: photos,
                               mainCountry: count?.mainCountry, countries: countries,
                               places: went.map(AtlasStyle.countryName) + (count?.towns.keys.map(\.name) ?? []),
                               isSetAside: model.decisions[trip.id] == .reject || !open.contains(trip.id))

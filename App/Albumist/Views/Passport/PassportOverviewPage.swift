@@ -9,6 +9,8 @@ struct PassportOverviewPage: View {
     var isShared: Bool
     /// The cover still lies on it: the number counts up once it has opened.
     var isCovered: Bool
+    /// `PassportFact.make`
+    var tripNames: [AlbumistID: String]
     var act: (PassportAction) -> Void
     @Environment(\.passportPrinting) private var printing
 
@@ -19,7 +21,7 @@ struct PassportOverviewPage: View {
             PassportGlobeView(countries: shown.countryCodes, home: isShared ? nil : passport.homeCountry)
                 .onPage(x: 24, y: 40, width: 112, height: 144)
             headline(shown, countries: countries)
-                .onPage(x: 154, y: 38, width: 181)
+                .onPage(x: 154, y: 38, width: 171)
             if passport.countries.isEmpty {
                 Text("Dein erster Stempel kommt mit deiner ersten Reise ins Ausland. Albumist erkennt sie an deinen Fotos, auf diesem iPhone.")
                     .font(.system(size: 15.5)).lineSpacing(3)
@@ -30,7 +32,7 @@ struct PassportOverviewPage: View {
                     .lineLimit(3).minimumScaleFactor(0.8)
                     .onPage(x: 24, y: 196, width: 303, height: 70)
             }
-            grid(PassportFact.make(passport, year: year, isShared: isShared))
+            grid(PassportFact.make(passport, year: year, isShared: isShared, names: tripNames))
                 .onPage(x: 24, y: passport.countries.isEmpty ? 318 : year == nil ? 220 : 268, width: 303)
             machineLines
         }

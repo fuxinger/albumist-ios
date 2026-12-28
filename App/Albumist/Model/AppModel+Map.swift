@@ -27,8 +27,7 @@ extension AppModel {
         let count = travelCount, given = tripsOfCount.map { (trips: $0, count: count) }
         var trips = given?.trips ?? []
         if given == nil { trips = (try? await AnalysisPipeline.storedTrips(in: store)) ?? [] }
-        let titles = MapInput.tripTitles(shown: proposals, dismissed: snapshot?.dismissed ?? [], userTitles: userTitles,
-                                         matches: snapshot?.matches ?? [:])
+        let titles = tripNames
         let counted = MapInput.countedTrips(shown: proposals, dismissed: snapshot?.dismissed ?? [])
         let input = MapInput(facts: facts, trips: trips, tripTitles: titles, homeSettings: homeSettings, detectedHome: detectedHome,
                              analysisRunning: analysis.isRunning, countedTrips: counted, countedTransfers: settings.countedTransfers,

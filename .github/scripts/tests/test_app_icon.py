@@ -287,7 +287,11 @@ class ProjectTests(unittest.TestCase):
         relative = ICON.relative_to(PROJECT.parent).as_posix()
         self.assertTrue(any(relative == source or relative.startswith(source.rstrip("/") + "/") for source in sources),
                         f"{relative} is in none of the target's sources {sources}")
-        self.assertNotIn("excludes", block.split("dependencies:")[0])
+        # What the target leaves out of that folder does not hold the icon.
+        said = block.split("dependencies:")[0]
+        left_out = [name.strip() for names in re.findall(r"^\s+excludes: \[([\w, ]+)\]$", said, re.MULTILINE) for name in names.split(",")]
+        self.assertEqual(said.count("excludes"), 1 if left_out else 0)
+        self.assertFalse([name for name in left_out if relative.startswith(f"Albumist/{name}/")])
 
     def test_the_pinned_xcodegen_adds_it_as_one_resource(self):
         version = json.loads(TOOLCHAIN.read_text(encoding="utf-8"))["xcodegen"]["version"]

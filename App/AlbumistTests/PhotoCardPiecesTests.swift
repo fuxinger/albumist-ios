@@ -190,11 +190,11 @@ struct PhotoCardPiecesTests {
     }
 
     @Test func theSubtitleGetsTheLinesTheTitleLeaves() {
-        // A one-line title: the subtitle keeps its own two lines.
-        #expect(CardTextMetrics.subtitleRoom(titleHeight: 22, lines: compactLines) == nil)
+        // A one-line title: room for the subtitle's own two lines, never for a third.
+        #expect(CardTextMetrics.subtitleRoom(titleHeight: 22, lines: compactLines) == compactLines.subtitleTwo + compactLines.subtitleOne / 2)
         // A two-line title: room for one line of the subtitle, never for a second.
         let room = CardTextMetrics.subtitleRoom(titleHeight: 44, lines: compactLines)
-        #expect(room.map { $0 >= compactLines.subtitleOne && $0 < compactLines.subtitleTwo } == true)
+        #expect(room >= compactLines.subtitleOne && room < compactLines.subtitleTwo)
         #expect(CardTextMetrics.titleTakesTwoLines(43, compactLines))
         #expect(!CardTextMetrics.titleTakesTwoLines(23, compactLines))
     }

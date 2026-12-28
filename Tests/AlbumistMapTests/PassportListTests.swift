@@ -35,6 +35,20 @@ struct PassportListTests {
         #expect(groups[0].places.map(\.photos) == [32] && groups[2].places.map(\.photos) == [36])
     }
 
+    /// Under a country in the list of one year stand its own towns (A229): of a trip over the border the one there, not the trip's main place
+    /// in the other country, and of two trips to one town that town once.
+    @Test func aCountryOfAYearNamesItsOwnTowns() throws {
+        let photos = MapFixture.burst("alps-at", count: 6, at: MapFixture.at(47.2692, 11.4041), day: "2024-07-01", country: "AT", town: "Innsbruck")
+            + MapFixture.burst("alps-it", count: 12, at: MapFixture.at(46.4983, 11.3548), day: "2024-07-02", country: "IT", town: "Bozen")
+        let members = MapFixture.members(photos, of: AlbumistID("alps")), alps = (MapFixture.trip(AlbumistID("alps"), members), members)
+        let again = Fixture.trip("rome-again", ["2024-04-02", "2024-04-03"], at: Places.rome, "IT", "Rom")
+        let passport = Self.passport([alps, again, Fixture.rome, Fixture.lisbon])
+        let italy = try #require(passport.country("IT")), austria = try #require(passport.country("AT"))
+        #expect(passport.towns(of: italy, year: 2024) == ["Rom", "Bozen"], "the newest trip first")
+        #expect(passport.towns(of: austria, year: 2024) == ["Innsbruck"])
+        #expect(passport.towns(of: italy, year: 2023).isEmpty)
+    }
+
     /// A place in a disputed area stands under the area's own name, and its page holds its photos (M2).
     @Test func aDisputedAreaHasANameAndPhotos() {
         var (trip, facts) = Fixture.trip("taipei", ["2024-03-09", "2024-03-10"], at: GeoCoordinate(latitude: 25.033, longitude: 121.5654), "JP", "Taipeh")

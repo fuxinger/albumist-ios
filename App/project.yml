@@ -53,6 +53,10 @@ targets:
         CFBundleDisplayName: Albumist
         # Short name: Appetize and some system lists show it.
         CFBundleName: Albumist
+        # An iPhone in neither German nor English shows English, not German (E30-15, point 3; A191): iOS takes this language when
+        # none of the user's is in the app (Apple QA1828). The texts are still written in German (`developmentLanguage` above,
+        # the catalogs' source language): a German text without a row of its own is its key, which this does not change.
+        CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         # The commit an App Store archive was built from (testflight.yml sets it, "local"
@@ -97,6 +101,10 @@ targets:
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         COREML_CODEGEN_LANGUAGE: None
+        # The right to use the Neural Engine in the background (E30-176, finding Z670): since iOS 27 the photo analysis and the film
+        # are kept from it there without it (Apple's release notes, 179282606). Every right also has to be switched on at Apple and
+        # to stand in linux_upload.py, SWITCHED_ON (docs/TESTFLIGHT.md, "Der KI-Chip im Hintergrund").
+        CODE_SIGN_ENTITLEMENTS: Signing/Albumist.entitlements
         CURRENT_PROJECT_VERSION: 1
         MARKETING_VERSION: 0.1.0
         ALBUMIST_COMMIT: local

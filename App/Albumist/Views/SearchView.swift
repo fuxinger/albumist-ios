@@ -355,12 +355,11 @@ extension SearchView {
                     .contentShape(Rectangle())
             }
         }
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 3)], spacing: 3) {
+        PhotoTileGrid(count: min(result.ids.count, shown)) {
             ForEach(result.ids.prefix(shown), id: \.self) { id in
                 thumbnail(id, source: "grid")
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
         if result.ids.count > shown {
             // The next hits load by themselves at the end of the grid (design review N10), on
             // calm tiles where they will be (DS-18).
@@ -378,13 +377,12 @@ extension SearchView {
     /// are worked out: no spinner (design wave 3, DS-18). One element for VoiceOver, which the
     /// caller names.
     private func waitingTiles(count: Int) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 3)], spacing: 3) {
+        PhotoTileGrid(count: count) {
             ForEach(0..<count, id: \.self) { _ in
                 ThumbnailGround()
                     .aspectRatio(1, contentMode: .fill)
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
         .accessibilityElement(children: .ignore)
     }
 }

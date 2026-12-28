@@ -64,6 +64,8 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
     var coverStamp: AnyView?
     /// One line each for the name and the line under it (`singleLines(_:spoken:)`): that line, shorter and shorter.
     var singleLines: [String]?
+    /// The line under the name in shorter words (`shorterSubtitles(_:)`).
+    var shorterSubtitles: [String] = []
     /// What VoiceOver says instead of the texts shown (`singleLines(_:spoken:)`).
     var spoken: Text?
 
@@ -273,10 +275,9 @@ struct PhotoCard<Actions: View, MenuItems: View, MenuPreview: View>: View {
                 if let shorter {
                     if !shorter.isEmpty { subtitleOnOneLine(shorter) }
                 } else if let subtitle {
-                    subtitle
+                    CardSubtitle(whole: subtitle, shorter: shorterSubtitles)
                         .font(subtitleFont)
                         .foregroundStyle(.noteText)
-                        .compactLineLimit(2)
                 }
             }
         }

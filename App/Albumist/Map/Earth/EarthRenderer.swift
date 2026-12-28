@@ -260,6 +260,7 @@ final class EarthRenderer: NSObject {
         for code in model.colours.codes {
             guard let number = EarthCountries.numbers[code], let ink = model.colours.ink(code) else { continue }
             table[number].level.x = 1
+            table[number].level.z = code == model.content.homeCountry ? 1 : 0
             if let start = ink.start, let reach = ink.reach {
                 let from = GlobeVector(start)
                 table[number].start = SIMD4(Float(from.x), Float(from.y), Float(from.z), Float(reach))

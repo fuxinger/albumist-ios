@@ -140,6 +140,30 @@ struct BorderPlacesRunTests {
         #expect(try await phone.country(of: phone.inTheVatican) == ["VA"])
     }
 
+    /// BEFUNDE Z695: that look is counted on the card, never back, and what a Pause in the middle puts off the next run does.
+    @Test(arguments: [false, true]) func theLookIsCounted(_ paused: Bool) async throws {
+        let phone = try await Phone(), control = AnalysisRunControl(), all = phone.assets.count
+        try await phone.asBefore()
+        let seen = Locked<[AnalysisPipeline.MapPass]>([])
+        _ = try await phone.s.pipeline.run(control: control) { step in
+            guard let pass = step.mapPass else { return }
+            seen.withLock { $0.append(pass) }
+            if paused { control.pause() }
+        }
+        let passes = seen.withLock { $0 }, counts = passes.map(\.checked)
+        #expect(counts.first.map { (1..<all).contains($0) } == true, "\(counts)")
+        #expect(counts == counts.sorted() && passes.allSatisfy { $0.of == all })
+        if paused {
+            #expect(phone.geocoder.calls.isEmpty)
+            #expect(try await phone.cellsLeft() == nil, "nothing is noted as looked for")
+            #expect(try await phone.s.pipeline.run().isComplete)
+        } else {
+            #expect(counts.last == all)
+        }
+        #expect(try await phone.country(of: phone.inTheVatican) == ["VA"])
+        #expect(try await phone.country(of: phone.atTheCastle) == ["IT"])
+    }
+
     /// Switched off, nothing is sent and every place stays; switched on again, they are asked for.
     @Test func switchedOffNothingIsAsked() async throws {
         let phone = try await Phone()

@@ -50,4 +50,55 @@ struct OfflinePlacesInPartsTests {
         #expect(counts == counts.sorted() && counts.last == n)
         #expect(await log.final.allSatisfy { $0 == 0 }, "places counted before their town was known")
     }
+
+    /// BEFUNDE Z695: photos whose towns are still open go straight to the lookups, but the cell of each takes a look at the map first, 5 s
+    /// for 50,000 of them. That is counted too, and a Pause in the middle only puts it off: the next run ends as one without.
+    @Test func openTownsAreCountedAndPausedAsWell() async throws {
+        let n = 3 * PlaceResolutionService.offlineChunk + 500
+        // Near the Vatican: each photo's cell depends on the border.
+        let open = requests(Fixture.Places.rome, count: n, prefix: "r").map {
+            PlaceResolutionService.Request(assetID: $0.assetID, coordinate: $0.coordinate, hasCountry: true)
+        }
+        let counts = Locked<[Int]>([]), places = Locked<[AssetID: PlaceComponents]>([:])
+        func run(_ geocoder: FakeGeocoder, pausedAt count: Int? = nil) async throws -> PlaceResolutionService.Outcome {
+            counts.withLock { $0 = [] }
+            places.withLock { $0 = [:] }
+            return try await service(level: .locality, geocoder: geocoder).resolve(
+                open,
+                checked: { count in
+                    #expect(geocoder.calls.isEmpty, "asked before all were looked at")
+                    counts.withLock { $0.append(count) }
+                },
+                paused: { counts.withLock { $0.last == count } },
+                sink: { found in places.withLock { $0.merge(found.mapValues(\.components)) { $1 } } }
+            )
+        }
+        let whole = try await run(FakeGeocoder()), named = places.withLock { $0 }, seen = counts.withLock { $0 }
+        #expect(seen.starts(with: [1_000, 2_000, 3_000, n]) && seen == seen.sorted())
+        #expect(named.count == n && whole.pendingOnline.isEmpty)
+
+        let geocoder = FakeGeocoder(), stopped = try await run(geocoder, pausedAt: 2_000)
+        #expect(counts.withLock { $0 } == [1_000, 2_000])
+        #expect(places.withLock { $0.isEmpty } && geocoder.calls.isEmpty)
+        #expect(stopped.pendingOnline == Set(open.map(\.assetID)) && !stopped.reachedAll)
+        let after = try await run(geocoder)
+        #expect(places.withLock { $0 } == named && after.onlineRequests == whole.onlineRequests)
+    }
+
+    /// Stopped in the middle, the count goes on where it stood, and it moves while the photos before are looked at beside the others. With
+    /// a handful of new photos among many it begins anew instead of standing.
+    @Test(arguments: [(3_000, 100, 3_000), (3_000, 3, 1_000)])
+    func openTownsBesideNewPhotosAreCounted(_ before: Int, new: Int, first: Int) async throws {
+        let all = requests(Fixture.Places.rome, count: before + new, prefix: "r").enumerated().map { index, photo in
+            PlaceResolutionService.Request(assetID: photo.assetID, coordinate: photo.coordinate, hasCountry: index < before)
+        }
+        let counts = Locked<[Int]>([]), places = Locked<Set<AssetID>>([])
+        _ = try await service(level: .locality, geocoder: FakeGeocoder()).resolve(
+            all, checked: { count in counts.withLock { $0.append(count) } }, sink: { found in places.withLock { $0.formUnion(found.keys) } }
+        )
+        let seen = counts.withLock { $0 }
+        #expect(seen.first == first && seen.last == all.count && seen == seen.sorted())
+        #expect(Set(seen).count >= 4, "\(seen)")
+        #expect(places.withLock { $0.count } == all.count)
+    }
 }

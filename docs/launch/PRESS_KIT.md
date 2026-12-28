@@ -56,7 +56,7 @@ Inhalt
 | Außerdem | Alben auch für Länder, Städte, häufige Orte, Screenshots, Dokumente, Themen, Monate und Jahre. Suche mit Stichwörtern, mit Apple Intelligence auch in eigenen Worten. | Albums for countries, cities, frequent places, screenshots, documents, topics, and months or years. Keyword search, plus natural-language search with Apple Intelligence. |
 | Besonderheit | „Deine Welt“: Karte mit allen Ländern, Reisen und Orten als Stecknadeln, Reisen als ruhiger Film abspielen. Dazu der Reisepass zum Blättern: ein Stempel für jedes besuchte Land und eine Weltkarte, als Bild zum Teilen. | “Your World”: a map of every place in the library as pins, with trips played as a calm movie. Plus a Passport to leaf through: a stamp for every country visited and a world map, ready to share as an image. |
 | iOS | Hintergrundanalyse mit Fortschritt auf dem Sperrbildschirm, Siri-Kurzbefehl, Spotlight, VoiceOver, „Größerer Text“, Dunkelmodus, „Bewegung reduzieren“. | Background analysis with progress on the Lock Screen, Siri shortcut, Spotlight, VoiceOver, Larger Text, Dark Mode, and Reduce Motion. |
-| Preis | Download kostenlos, die ersten drei Reisen als Film und die ersten zehn Alben gratis, dann einmalig 9,99 € (bis einschließlich [ENDDATUM] 6,99 €). Kein Abo. | Free download, first 3 trips as a film and first 10 albums free, then a one-time [PRICE USD] unlock ([LAUNCH PRICE USD] through [END DATE]). No subscription. |
+| Preis | Download kostenlos, die ersten drei Reisen als Film und die ersten zehn Alben gratis, dann einmalig 9,99 € (bis einschließlich [ENDDATUM] 6,99 €). Kein Abo. | Free download, first 3 trips as movies and first 10 albums free, then a one-time [PRICE USD] unlock ([LAUNCH PRICE USD] through [END DATE]). No subscription. |
 | System | iPhone, ab iOS 26. Deutsch und Englisch. | iPhone, iOS 26 or later. English and German. |
 | Start | [DATUM] | [DATE] |
 | Entwicklung | [DEIN NAME], unabhängig und allein, aus [ORT]. | [YOUR NAME], independent developer from [CITY], Germany. |
@@ -82,7 +82,7 @@ Albumist ändert nichts ohne Zustimmung. Vor dem Anlegen zeigt die App jedes Alb
 
 Neben Reisen legt Albumist auf Wunsch auch Alben an: für Länder und Städte, für Orte, an denen man oft ist, für Screenshots wie Bestellungen, Tickets und Rezepte, für Dokumente wie Rechnungen und Kassenbons sowie für Themen, Monate und Jahre. Die Suche findet Fotos über Stichwörter wie „Hunde Italien 2023“; auf iPhone-Modellen mit Apple Intelligence versteht sie auch Beschreibungen in eigenen Worten wie „Grillen bei Oma letzten Sommer“.
 
-Ein Höhepunkt ist „Deine Welt“: eine Karte mit allen Orten, an denen man fotografiert hat, mit Ländern, Reisen und Orten als Stecknadeln zum Antippen. „Reise abspielen“ zeigt eine Reise als ruhigen Film über die Gegend.
+Ein Höhepunkt ist „Deine Welt“: eine Karte mit allen Orten, an denen man fotografiert hat, mit Ländern, Reisen und Orten als Stecknadeln zum Antippen. „Reise abspielen“ macht aus einer Reise einen ruhigen Film: Er fliegt auf der Karte von Ort zu Ort und zeigt die Fotos dazu.
 
 Dazu kommt der Reisepass: ein Heft zum Blättern mit einem Stempel für jedes Land, in dem man auf Reisen war, einer Seite je Land und einer Weltkarte. Jede Seite lässt sich als Bild teilen, ohne Ortsnamen und ohne Fotos.
 
@@ -127,7 +127,7 @@ Albumist doesn’t change anything without the user’s approval. Before anythin
 
 Beyond trips, Albumist can create albums for countries and cities, places people visit often, screenshots (orders, tickets, recipes), documents such as invoices and receipts, topics, and months and years. Search finds photos by keywords like “dogs Italy 2023”; on iPhone models with Apple Intelligence, it also understands natural-language searches like “barbecue at Grandma’s last summer.”
 
-One highlight is “Your World,” a map of every place where the user has taken photos, with countries, trips, and places as pins to tap. “Play Trip” shows a trip as a calm movie over the area.
+One highlight is “Your World,” a map of every place where the user has taken photos, with countries, trips, and places as pins to tap. “Play Trip” turns a trip into a calm movie that flies across the map from place to place and shows the photos along the way.
 
 There’s also the Passport, a booklet to leaf through with a stamp for every country visited, a page for each, and a world map. Any page can be shared as an image, without place names or photos.
 
@@ -135,7 +135,7 @@ Albumist fits right into iOS. It keeps analyzing large libraries in the backgrou
 
 **Pricing and availability**
 
-Albumist will be available on the App Store on [DATE] for iPhone running iOS 26 or later, in English and German. It’s a free download, and the first 3 trips as a film and the first 10 albums are free. After that, a one-time purchase of [PRICE USD] ([LAUNCH PRICE USD] through [END DATE]) unlocks all trip movies and unlimited albums. There is no subscription, no advertising, and no account.
+Albumist will be available on the App Store on [DATE] for iPhone running iOS 26 or later, in English and German. It’s a free download, and the first 3 trips as movies and the first 10 albums are free. After that, a one-time purchase of [PRICE USD] ([LAUNCH PRICE USD] through [END DATE]) unlocks all trip movies and unlimited albums. There is no subscription, no advertising, and no account.
 
 **About Albumist**
 

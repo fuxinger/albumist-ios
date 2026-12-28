@@ -32,15 +32,15 @@ extension FilmProofTests {
             try await Task.sleep(for: .seconds(2))
             Self.mark("owner films \(films.place.number) of \(films.place.count) seconds=\(Int(Date().timeIntervalSince(begun)))")
         }
-        for film in films.kept.films {
+        for film in films.kept.items {
             let faults = film.faults.map { "\($0.rule.rawValue): \($0.words)" }
             Self.mark("OWNERFILM \(film.trip) end=\(film.end.rawValue) seconds=\(film.seconds) faults=\(faults)")
             for line in film.measured?.lines ?? [] { Self.mark("OWNERFILM \(film.trip) \(line)") }
         }
-        XCTAssertTrue(isDone && films.kept.left(of: trips).isEmpty, "both have played")
-        XCTAssertEqual(films.kept.films.map(\.end), [.whole, .whole])
-        XCTAssertTrue(films.kept.films.first?.faults.contains { $0.rule == .photos } == false, "every photo was there")
-        XCTAssertTrue(films.kept.films.last?.faults.contains { $0.rule == .photos } == true, "the photo that was not there")
+        XCTAssertTrue(isDone && films.kept.left(of: trips.map(\.rawValue)).isEmpty, "both have played")
+        XCTAssertEqual(films.kept.items.map(\.end), [.whole, .whole])
+        XCTAssertTrue(films.kept.items.first?.faults.contains { $0.rule == .photos } == false, "every photo was there")
+        XCTAssertTrue(films.kept.items.last?.faults.contains { $0.rule == .photos } == true, "the photo that was not there")
         // Nobody watched them.
         XCTAssertFalse(trips.contains { TravelBookSeen.contains($0) })
         XCTAssertEqual(WorldMapDiagnostics.keptFilm, Data("watched".utf8))

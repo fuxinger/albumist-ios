@@ -119,11 +119,19 @@ struct OwnerCheckView: View {
 /// Only in a build that knows the inbox: the switch, when a report arrived last, and what became of the one that waits.
 struct OwnerSendingSection: View {
     var store: OwnerCheckStore
+    @Environment(\.scenePhase) private var phase
+    @State private var refresh = UIApplication.shared.backgroundRefreshStatus
 
     var body: some View {
         Section {
             Toggle(isOn: Binding { store.sending.isOn } set: { store.sendsByItself($0) }) { Text(verbatim: "Von selbst senden") }
                 .accessibilityIdentifier("ownerCheck.byItself")
+                // Changed in the settings of iOS, with this page open behind them.
+                .onChange(of: phase) { refresh = UIApplication.shared.backgroundRefreshStatus }
+            if store.sending.isOn, let why = OwnerCheckText.noNights(refresh) {
+                Text(verbatim: why).foregroundStyle(.noteText)
+                    .accessibilityIdentifier("ownerCheck.noNights")
+            }
             LabeledContent {
                 Text(verbatim: store.sending.sent.map { $0.date.formatted(date: .abbreviated, time: .shortened) } ?? "noch nie")
             } label: {
@@ -164,6 +172,15 @@ enum OwnerCheckText {
         guard sending.isOn else { return "Aus: Gesendet wird nur, wenn du auf „\(everything(sends: true))“ oder „Bericht jetzt senden“ tippst." }
         return (sending.hasBegun ? "Jeder neue Build prüft" : "Sobald du einmal auf „\(everything(sends: true))“ getippt hast: Jeder neue Build prüft")
             + " und sendet einmal von selbst, nachts am Strom, und auch jede andere Prüfung schickt ihren Bericht."
+    }
+
+    /// iOS runs nothing at night while this is off, and the check would wait without a word (the first report of Build 127, Z691).
+    static func noNights(_ refresh: UIBackgroundRefreshStatus) -> String? {
+        switch refresh {
+        case .available: nil
+        default: "Nachts läuft gerade nichts, weil „Hintergrundaktualisierung“ aus ist. Einschalten: Einstellungen → Allgemein → "
+            + "Hintergrundaktualisierung, dort auch bei Albumist."
+        }
     }
 
     static func notSent(_ failure: OwnerInbox.Failure, again: Bool) -> String {

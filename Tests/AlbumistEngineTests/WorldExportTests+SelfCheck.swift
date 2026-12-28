@@ -68,6 +68,7 @@ extension WorldExportTests {
             geocoder: try WorldGeocoder(library))
         for override in overrides(library) { try await analysis.store.addOverride(override) }
         if let home { try await analysis.pipeline.setHomeSettings(home) }
+        if let answers = answers(library, clock) { try await analysis.pipeline.setRecurringPlaceAnswers(answers) }
         return analysis
     }
 

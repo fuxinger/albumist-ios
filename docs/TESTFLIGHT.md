@@ -2235,6 +2235,11 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   der Ausweg (`OwnerInbox`, `OwnerSending`). Netz-Code steht nur in `OwnerInbox.swift`, und es geht nur eine Datei hinaus, die mit
   der Marke der Verschlüsselung beginnt. Die Adresse steht nie im Repo: Sie liegt als Secret `OWNER_INBOX` in der Umgebung
   `testflight-upload` und kommt erst beim Hochladen in die App (`owner_build.py stamp`); fehlt sie, bietet der Build nur „Teilen“.
+  **Nur solange Fuchs allein testet:** Trägt die App die Adresse, liest `linux_upload.py` unmittelbar vor dem Hochladen bei Apple, wie
+  viele verschiedene Personen in den internen Gruppen sind. Genau eine: weiter. Mehrere, keine oder keine lesbare Antwort: rot, nichts
+  geht hinaus, auch nicht über den Mac (dort derselbe Blick im Schritt „Upload only to Fuchs when the app sends“). Gelesen werden nur
+  Kennungen, im Log steht nur die Zahl; bei Apple ändert sich nichts. Der Schritt `check` von `linux-upload.yml` zeigt die Zahl jederzeit.
+  Kommt später jemand dazu, sieht er bei Apple auch ältere Builds: Vor dem ersten Tester laufen darum alle Builds mit Adresse ab.
   **Nur in Fuchs' Builds:** Ein Release-Bau hat die Bedingung nicht von selbst (`ALBUMIST_OWN_BUILD` in `App/project.yml`); nur das
   Archiv für die Tore small, fast und owner setzt sie (`unsigned_archive.py`, `testflight.yml`). Vor dem Signieren liest
   `owner_build.py check` die fertige App: Beim großen Tor dürfen weder die Marke des Selbsttests noch die Adresse darin sein,

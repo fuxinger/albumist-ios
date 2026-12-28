@@ -2,6 +2,7 @@
 import CryptoKit
 import Foundation
 import Testing
+import UIKit
 import AlbumistCore
 import AlbumistEngine
 import AlbumistStore
@@ -24,6 +25,14 @@ struct OwnerCheckTests {
     func aFileOfTheOpeningProgramOpens(_ file: String) throws {
         let content = try OwnerEnvelope.open(#require(Data(base64Encoded: file)), with: #require(Self.key))
         #expect(content == Data("{\"made on\":\"Linux\"}".utf8))
+    }
+
+    /// Without „Hintergrundaktualisierung“ no night ever checks or sends, and the page says so (Z691).
+    @Test func thePageSaysWhyNoNightRuns() {
+        #expect(OwnerCheckText.noNights(.available) == nil)
+        for refresh in [UIBackgroundRefreshStatus.denied, .restricted] {
+            #expect(OwnerCheckText.noNights(refresh)?.contains("Hintergrundaktualisierung") == true)
+        }
     }
 
     @Test func onlyTheRightKeyOpensIt() throws {

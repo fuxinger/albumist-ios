@@ -343,6 +343,13 @@ class Apple:
         self.next_build = self.build("120.1")
         self.parts, self.put, self.notes = [(0, 6), (6, None)], b"", None
         self.signer = None
+        self.groups = {"ich": (True, ["1"]), "tester": (False, ["7", "8", "9"])}
+
+    def GET_betaGroups(self, path, parameters, body):
+        if path != "betaGroups":
+            return {"data": [{"type": "betaTesters", "id": t} for t in self.groups[path.split("/")[1]][1]]}
+        assert parameters["filter[app]"] == "app"
+        return {"data": [{"id": name, "attributes": {"isInternalGroup": internal}} for name, (internal, _) in self.groups.items()]}
 
     @staticmethod
     def build(version, audience="INTERNAL_ONLY", state="VALID", symbols=True, rights=None, **more):
@@ -545,8 +552,15 @@ class AppleTests(AppleCase):
         self.assertEqual((code, self.writes()), (0, []))
         self.assertIn("1 DEVELOPMENT, 1 DISTRIBUTION", out)
         self.assertIn("newest build 120: VALID", out)
+        self.assertIn("- internal testers: 1\n", out)
         self.assertIn('"application-identifier": "<team>.app.albumist.ios"', out)
         self.assertIn("distribution key: there, no certificate for it yet", out)
+
+    def test_check_says_that_the_key_may_not_read_the_testers(self):
+        self.apple.refuse = {("GET", "betaGroups"): [403]}
+        code, out = self.run_it("check")
+        self.assertEqual(code, 0, out)
+        self.assertIn("- internal testers: GET betaGroups: HTTP 403", out)
 
     def test_check_shows_a_probe_and_whether_it_is_right(self):
         self.apple.builds.insert(0, self.apple.build("120.1"))
@@ -768,6 +782,12 @@ class AppleTests(AppleCase):
         self.assertIn("dieselbe App wie Build 120", self.apple.notes)
         self.apple.calls.clear()
         self.assertEqual((self.upload()[0], self.writes()), (1, []))  # one is all there is
+
+    def test_a_probe_that_sends_goes_to_one_tester_only_too(self):
+        self.apple.groups = {"ich": (True, ["1", "2"])}
+        code, out = self.run_it("upload", self.ipa(**{owner_build.KEY: "x"}), "--build", "120.1")
+        self.assertEqual((code, self.writes()), (1, []), out)
+        self.assertIn("there are 2: nothing was sent", out)
 
     def test_nothing_is_sent_when_the_probe_does_not_fit(self):
         newer = [self.apple.build("121")] + self.apple.builds
@@ -1008,6 +1028,71 @@ class BuildTests(AppleCase):
                 self.assertIn("a Mac builds and uploads it", out)
                 if kind != "buildUploads":
                     self.assertEqual(self.writes()[-1], ("DELETE", "buildUploads/up"))
+
+    # An app that sends its report (E30-162) goes to Fuchs alone: whether it may go, by the groups Apple shows or its answer.
+    TESTERS = (
+        ({"ich": (True, ["1"]), "tester": (False, ["7", "8"])}, {}, True),
+        ({"ich": (True, ["1"]), "mehr": (True, ["1"]), "leer": (True, [])}, {}, True),  # one person in two groups is one
+        ({"ich": (True, ["1"]), "mehr": (True, ["2"])}, {}, False),
+        ({"ich": (True, ["1", "2"])}, {}, False),
+        ({"ich": (True, [])}, {}, False),
+        ({"tester": (False, ["7"])}, {}, False),
+        ({}, {}, False),
+        ({"ich": (None, ["1", "2"])}, {}, False),  # not known to be for testers outside: it counts
+        ({"ich": (True, ["1"])}, {("GET", "betaGroups"): [403]}, False),
+        ({"ich": (True, ["1"])}, {("GET", "betaGroups"): [None, 403]}, False),
+        ({"ich": (True, ["1"])}, {("GET", "betaGroups"): [500] * 9}, False),
+        ({"ich": (True, ["1"])}, {("GET", "betaGroups"): [TimeoutError("lang")] * 9}, False))
+
+    def test_an_app_that_sends_its_report_goes_to_one_tester_only(self):
+        for groups, refuse, goes in self.TESTERS:
+            with self.subTest(groups=groups, refuse=refuse):
+                self.apple.groups, self.apple.refuse = groups, {k: list(v) for k, v in refuse.items()}
+                self.apple.states = [{"state": "PROCESSING"}]
+                self.apple.calls.clear()
+                code, wrote, out = self.send(**{owner_build.KEY: "https://x.oraclecloud.com/p/GEHEIM/n/a/b/c/o/"})
+                self.assertNotIn("GEHEIM", out)
+                if goes:
+                    self.assertEqual((code, wrote), (0, "sent=true\n"), out)
+                    self.assertIn("exactly one internal tester", out)
+                    # Their ids and nothing else: no name, no address of a tester is ever in an answer.
+                    self.assertTrue({path for _, path in self.apple.calls if "etaTesters" in path} <= {
+                        f"betaGroups/{group}/relationships/betaTesters" for group in groups})
+                else:  # and no Mac takes over: it would send the same app
+                    self.assertEqual((code, wrote, self.writes()), (1, "", []), out)
+                    self.assertIn("nothing was sent", out)
+
+    def test_an_answer_nobody_can_read_sends_nothing(self):
+        for answer in ({}, {"data": None}, {"data": [{"id": "ich"}]}, {"data": [{"id": "ich", "attributes": None}]}, [],
+                       {"data": [{"id": "ich", "attributes": {"isInternalGroup": True}}], "links": {"next": "mehr"}}):
+            with self.subTest(answer=answer), mock.patch.object(self.apple, "GET_betaGroups", lambda *_, a=answer: a):
+                self.apple.calls.clear()
+                code, wrote, out = self.send(**{owner_build.KEY: ""})
+                self.assertEqual((code, wrote, self.writes()), (1, "", []), out)
+
+    def test_an_app_that_only_shares_does_not_ask_for_testers(self):
+        self.apple.groups, self.apple.states = {"ich": (True, ["1", "2"])}, [{"state": "PROCESSING"}]
+        self.assertEqual(self.send()[:2], (0, "sent=true\n"))
+        self.assertNotIn(("GET", "betaGroups"), self.apple.calls)
+
+    def test_the_mac_way_asks_the_same_before_the_export(self):
+        self.ipa(**{owner_build.KEY: "x"})
+        app = os.path.join(self.folder, "ipa", "Payload", "Albumist.app")
+        for groups, refuse, goes in self.TESTERS:
+            with self.subTest(groups=groups, refuse=refuse):
+                self.apple.groups, self.apple.refuse = groups, {k: list(v) for k, v in refuse.items()}
+                code, out = self.run_it("testers", app)
+                self.assertEqual((code, self.writes()), (0 if goes else 1, []), out)
+        # It needs neither a certificate nor the signing key, which are not on a Mac.
+        self.assertNotIn(("GET", "certificates"), self.apple.calls)
+        self.apple.calls.clear()
+        self.ipa()
+        self.assertEqual((self.run_it("testers", app)[0], self.apple.calls), (0, []))
+        os.remove(os.path.join(app, "Info.plist"))
+        self.assertEqual(self.run_it("testers", app)[0], 1)
+        with open(os.path.join(app, "Info.plist"), "wb") as f:
+            f.write(b"kaputt")
+        self.assertEqual(self.run_it("testers", app)[0], 1)
 
     def test_unclear_is_red_and_no_mac_takes_over(self):
         # Not known whether Apple made an upload of this number at all.

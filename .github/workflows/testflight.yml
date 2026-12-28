@@ -1294,6 +1294,12 @@ jobs:
           mkdir -p "$(dirname "$KEY_PATH")"
           printf '%s\n' "$KEY_P8" > "$KEY_PATH"
           chmod 600 "$KEY_PATH"
+      - name: Upload only to Fuchs when the app sends
+        # E30-162: an app with the address of the inbox goes to Apple only while exactly one internal tester could get it. On Linux
+        # linux_upload.py asks the same right before it sends. Red: nothing is uploaded; only the number of testers is printed.
+        if: ${{ steps.still.outputs.mine == 'true' }}
+        env: *apple-env
+        run: python3 .github/scripts/linux_upload.py testers "$ARCHIVE"/Products/Applications/*.app
       - name: Upload to TestFlight
         id: upload
         if: ${{ steps.still.outputs.mine == 'true' }}

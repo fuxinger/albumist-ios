@@ -94,7 +94,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(names[key - 5:], [
             "Archive of the tested commit", "Big self-test only in the owner's builds", "Upload still with this Mac",
             "Core tests of this app again right before the upload",
-            "UI gate again right before the upload", "App Store Connect key", upload_mac.UPLOAD_STEP,
+            "UI gate again right before the upload", "App Store Connect key", "Upload only to Fuchs when the app sends", upload_mac.UPLOAD_STEP,
             "Remove key"])
         again = key - 3
         take, still = steps[2], steps[again]

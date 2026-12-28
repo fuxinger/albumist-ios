@@ -127,6 +127,13 @@ class OwnerBuildTests(unittest.TestCase):
         self.assertEqual(steps[look]["env"]["GATE"], "${{ needs.check.outputs.gate }}")
         self.assertEqual(steps[look]["env"]["OWNER_INBOX"], "${{ needs.check.outputs.gate != 'big' && secrets.OWNER_INBOX || '' }}")
         self.assertEqual(text.count("ALBUMIST_OWN_BUILD"), 1)
+        # And before the export, on both Macs (one list of steps), whether only Fuchs could get what sends (linux_upload.py, `testers`).
+        self.assertEqual(steps[export - 1], {
+            "name": "Upload only to Fuchs when the app sends", "if": steps[export]["if"], "env": steps[export - 1]["env"],
+            "run": 'python3 .github/scripts/linux_upload.py testers "$ARCHIVE"/Products/Applications/*.app'})
+        self.assertEqual(set(steps[export - 1]["env"]), {"KEY_ID", "ISSUER_ID", "APPLE_TEAM_ID"})
+        self.assertIn('-archivePath "$ARCHIVE"', steps[export]["run"])
+        self.assertEqual(yaml.safe_load(text)["jobs"]["release-again"]["steps"], steps)
         # Linux signs only his builds.
         self.assertIn("needs.check.outputs.gate != 'big'", yaml.safe_load(text)["jobs"]["release-linux"]["if"])
 

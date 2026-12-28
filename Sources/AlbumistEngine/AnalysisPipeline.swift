@@ -3037,8 +3037,8 @@ public actor AnalysisPipeline {
         // Dropped meanwhile: the suggestions (seconds over a large library) are not made at all.
         try checkStop()
         let storedOverrides = try await store.overrides()
-        let parts = try await otherPartsDeclined(trips, corrections: correctionsOfPatterns, storedOverrides)
-        let overrides = OverrideSet(storedOverrides + parts.map(\.override))
+        let parts = pending == nil ? try await otherPartsDeclined(trips, corrections: correctionsOfPatterns, storedOverrides) : []
+        let overrides = OverrideSet(storedOverrides + parts)
         let scopedIDs = Set(facts.map(\.id))
         let oftenHere = try await recurringPlaceReport()?.places ?? []
         var analysis = AnalysisSnapshot(

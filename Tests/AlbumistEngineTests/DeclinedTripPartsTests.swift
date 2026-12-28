@@ -59,14 +59,83 @@ struct DeclinedTripPartsTests {
         #expect(try await f.w.store.overrides().count == 2)
     }
 
-    /// Each part is taken back by itself, and stays when the analysis runs again.
-    @Test(arguments: [100, 120]) func onePartTakenBack(_ photos: Int) async throws {
+    /// The other part is taken back by itself, and stays when the analysis runs again.
+    @Test func theOtherPartTakenBack() async throws {
         let f = try await Self.fall()
         _ = try await Self.declined(f)
         await f.w.reader.set(assets: f.apart)
-        let part = try #require(try await Base.trips(f.w).dismissed.first { $0.assetIDs.count == photos })
-        try await f.w.store.changeOverrides(removing: try await f.w.store.overrides().filter { $0.scope == .source(part.id) }.map(\.id))
-        for _ in 1...3 { #expect(try await Self.trips(f.w) == ([photos], [220 - photos])) }
+        let part = try #require(try await Base.trips(f.w).dismissed.first { $0.assetIDs.count == 100 })
+        try await f.w.store.takeBackNotNow([part.id])
+        for _ in 1...3 { #expect(try await Self.trips(f.w) == ([100], [120])) }
+        // One trip for a while, and two again: the user still wants it.
+        await f.w.reader.set(assets: f.whole)
+        _ = try await f.w.pipeline.run()
+        await f.w.reader.set(assets: f.apart)
+        #expect(try await Self.trips(f.w, runs: 2) == ([100], [120]))
+    }
+
+    /// „Rückgängig“ to the whole trip after the run has found and stored two (second check, M1): both are suggested again. What
+    /// the user said was said of the whole.
+    @Test func theWholeTripTakenBack() async throws {
+        let f = try await Self.fall(), trip = try await Self.declined(f)
+        await f.w.reader.set(assets: f.apart)
+        #expect(try await Self.trips(f.w) == ([], [100, 120]))
+        try await f.w.store.takeBackNotNow([trip.id])
+        #expect(try await f.w.store.overrides().isEmpty)
+        #expect(try await Self.trips(f.w, runs: 2) == ([100, 120], []))
+    }
+
+    /// Photos of a second device split the trip the user does not want and close the gap to the next one, which was open or chosen: that one
+    /// is as they left it, however many photos it gets of the other (second check, S2).
+    @Test(arguments: [false, true]) func theNextTripIsStillSuggested(_ chosen: Bool) async throws {
+        let w = try Base.world(), split = DeclinedPhotosTests.split(w), rome = Fixture.Places.rome
+        let day = { (text: String) in Fixture.date("\(text) 00:00") }
+        func photos(_ name: String, _ date: String, _ count: Int, at place: GeoCoordinate) -> [AssetSnapshot] {
+            (0..<count).map { AssetSnapshot(id: AssetID("\(name)-\(date)-\($0)"), kind: .image,
+                                            creationDate: day(date).addingTimeInterval(28_800 + Double($0) * 1_800), location: place) }
+        }
+        let home = split.home.filter { !(day("2026-05-12")...day("2026-06-05")).contains($0.creationDate!) }
+        let declined = split.trip.filter { $0.creationDate! < day("2026-05-20") }
+        let next = photos("b", "2026-06-01", 12, at: rome) + photos("b", "2026-06-02", 12, at: rome)
+        await w.reader.set(assets: home + declined + next)
+        let first = try await Base.trips(w).open
+        #expect(first.map(\.assetIDs.count).sorted() == [24, 160])
+        let trip = try #require(first.first { $0.assetIDs.count == 160 }), other = try #require(first.first { $0.assetIDs.count == 24 })
+        try await w.store.addOverride(.notNow(trip))
+        if chosen {
+            let decision = ProposalDecision.createNew(title: "Rom", folderPath: other.folderPath)
+            try await w.store.setValue([other.id: decision], forKey: AnalysisPipeline.Key.decisions)
+        }
+        _ = try await w.pipeline.run()
+        let without17 = declined.filter { !DateInterval(start: day("2026-05-17"), duration: 86_400).contains($0.creationDate!) }
+        let between = ["2026-05-22", "2026-05-25", "2026-05-28"].flatMap { photos("n", $0, 2, at: rome) }
+        await w.reader.set(assets: home + without17 + photos("home", "2026-05-17", 24, at: Fixture.Places.munichHome) + between + next)
+        for _ in 1...2 {
+            let now = try await Base.trips(w)
+            #expect(now.open.map(\.id) == [other.id] && now.open[0].assetIDs.count == 70 && now.dismissed.map(\.id) == [trip.id])
+        }
+        #expect(try await w.store.overrides().count == 1)
+    }
+
+    /// „In Rom bin ich öfter“ makes two of a trip the user does not want, without any new photo: they did it, as in the workshop.
+    @Test func aChangeOfTheirPlaces() async throws {
+        let w = try Base.world(), split = DeclinedPhotosTests.split(w)
+        let naples = GeoCoordinate(latitude: 40.8518, longitude: 14.2681), florence = GeoCoordinate(latitude: 43.7696, longitude: 11.2558)
+        let photos = (12...23).flatMap { number in
+            (0..<15).map { AssetSnapshot(id: AssetID("t\(number)-\($0)"), kind: .image, creationDate:
+                                            Fixture.date("2026-05-\(number) 08:00").addingTimeInterval(Double($0) * 1_800),
+                                         location: number < 15 ? naples : number < 20 ? Fixture.Places.rome : florence) }
+        }
+        await w.reader.set(assets: split.home + photos)
+        let trip = try #require(try await Base.trips(w).open.first)
+        #expect(trip.assetIDs.count == 180)
+        try await w.store.addOverride(.notNow(trip))
+        _ = try await w.pipeline.run()
+        let often = RecurringPlaceAnswers().answering(true, at: Fixture.Places.rome, name: "Rom", date: Fixture.date("2026-06-30 12:00"))
+        try await w.pipeline.setRecurringPlaceAnswers(often)
+        _ = try await w.pipeline.resuggest()
+        #expect(try await DeclinedPhotosTests.trips(w) == ([45], [60]))
+        #expect(try await Self.trips(w, runs: 2) == ([45], [60]))
     }
 
     /// The user split it by hand: the other part is suggested, now and later, as before.
@@ -127,16 +196,50 @@ struct DeclinedTripPartsTests {
         #expect(try await Self.trips(f.w) == ([100, 120], []))
     }
 
-    /// The album was deleted in Photos: the other part is „Nicht jetzt“, which the user can take back.
+    /// The album was deleted in Photos: the other part is „Nicht jetzt“, which the user can take back („Abgelehnte Vorschläge wieder zeigen“),
+    /// also when the photos that made two of it are out of sight for a while (second check, M2).
     @Test func anAlbumDeletedInPhotos() async throws {
-        let f = try await Self.fall()
-        let trip = try #require(try await Base.trips(f.w).open.first)
-        try await f.w.store.saveManagedAlbums([DeclinedPhotosTests.album(of: trip)])
-        try await DeclinedPhotosTests.checkAlbums(f.w)
-        #expect(try await f.w.store.overrides().map(\.decision) == [.doNotRecreateAlbum])
-        await f.w.reader.set(assets: f.apart)
-        #expect(try await Self.trips(f.w, runs: 2) == ([], [100, 120]))
-        #expect(try await f.w.store.overrides().map(\.decision).sorted { $0.rawValue < $1.rawValue } == [.doNotRecreateAlbum, .rejectProposal])
+        let f = try await Self.fall(), w = f.w
+        let trip = try #require(try await Base.trips(w).open.first)
+        try await w.store.saveManagedAlbums([DeclinedPhotosTests.album(of: trip)])
+        try await DeclinedPhotosTests.checkAlbums(w)
+        #expect(try await w.store.overrides().map(\.decision) == [.doNotRecreateAlbum])
+        await w.reader.set(assets: f.apart)
+        #expect(try await Self.trips(w, runs: 2) == ([], [100, 120]))
+        #expect(Set(try await w.store.overrides().map(\.decision)) == [.doNotRecreateAlbum, .rejectProposal])
+        try await w.store.takeBackNotNow(nil)
+        #expect(try await Self.trips(w).open.count == 1)
+        let open = try await DeclinedPhotosTests.trips(w)
+        await w.reader.set(access: .limited)
+        await w.reader.set(assets: f.whole)
+        _ = try await w.pipeline.run()
+        await w.reader.set(access: .full)
+        await w.reader.set(assets: f.apart)
+        #expect(try await Self.trips(w, runs: 2) == open)
+    }
+
+    /// What goes and what changes when the user takes „Nicht jetzt“ back.
+    @Test func takingBack() {
+        func word(_ id: String, _ photos: [AssetID]?, partOf: String? = nil, albumDeleted: Bool = false) -> UserOverride {
+            UserOverride(id: AlbumistID(id), scope: .source(AlbumistID("s" + id)), decision: albumDeleted ? .doNotRecreateAlbum : .rejectProposal,
+                         createdAt: Date(timeIntervalSince1970: 7), photos: photos, partOf: partOf.map { AlbumistID($0) })
+        }
+        func back(_ sources: [String]?, _ words: [UserOverride]) -> (changed: [String: [AssetID]?], removed: Set<String>) {
+            let change = UserOverride.takingBackNotNow(sources.map { Set($0.map { AlbumistID("s" + $0) }) }, in: words)
+            return (Dictionary(uniqueKeysWithValues: change.changed.map { ($0.id.rawValue, $0.photos) }), Set(change.removed.map(\.rawValue)))
+        }
+        // A trip, a part of it, and a part of that; and another trip.
+        let whole = word("a", ["1", "2", "3", "4"]), part = word("b", ["3", "4"], partOf: "a"), piece = word("c", ["4"], partOf: "b")
+        let other = word("d", ["9"])
+        let all = [piece, other, part, whole]
+        #expect(back(["a"], all) == ([:], ["a", "b", "c"]))
+        #expect(back(["b"], all) == (["a": ["1", "2"]], ["b", "c"]))
+        #expect(back(["c"], all) == (["a": ["1", "2", "3"], "b": ["3"]], ["c"]))
+        #expect(back(["d"], all) == ([:], ["d"]) && back(["x"], all) == ([:], []))
+        #expect(back(nil, all) == ([:], ["a", "b", "c", "d"]))
+        // An album deleted in Photos is not taken back, but its part is; and a word of an older build names no photos.
+        #expect(back(nil, [word("a", ["1", "3"], albumDeleted: true), part]) == (["a": ["1"]], ["b"]))
+        #expect(back(["b"], [word("a", nil), part]) == ([:], ["b"]))
     }
 
     /// Without a word, or with an album, nothing is said of a part.
@@ -159,16 +262,16 @@ struct DeclinedTripPartsTests {
             AlbumProposal(id: trip.id, kind: .trip, title: "Reise", assetIDs: Set(trip.geotaggedAssetIDs))
         }
         func parts(_ trips: [Trip], shown: [Trip] = [whole, other], overrides: [UserOverride] = [word],
-                   albums: Set<AlbumistID> = []) -> [TripIdentity.PartDeclined] {
+                   albums: Set<AlbumistID> = []) -> [UserOverride] {
             TripIdentity.otherPartsDeclined(trips, shown: shown.map(proposal), known: [whole, other].map { TripIdentity($0) }, overrides, albums: albums)
         }
         // `first` begins with the photo the whole trip began with: it has its id.
         #expect(first.id == whole.id)
         let found = parts([first, second, other])
-        #expect(found.map(\.of) == [word.id] && found.map(\.override.scope) == [.source(second.id)])
-        #expect(found[0].override.photos == second.geotaggedAssetIDs.sorted() && found[0].override.createdAt == word.createdAt)
+        #expect(found.map(\.partOf) == [word.id] && found.map(\.scope) == [.source(second.id)])
+        #expect(found[0].photos == second.geotaggedAssetIDs.sorted() && found[0].createdAt == word.createdAt)
         // As many photos the user never saw are still that trip, more are another one.
-        #expect(parts([first, Reference.trip(Array(61..<141))]).first?.override.photos == second.geotaggedAssetIDs.sorted())
+        #expect(parts([first, Reference.trip(Array(61..<141))]).first?.photos == second.geotaggedAssetIDs.sorted())
         #expect(parts([first, Reference.trip(Array(61..<142))]).isEmpty)
         #expect(parts([first, second], overrides: []).isEmpty)
         // An album of the part, or of the whole trip, which then is not unwanted whatever was said.

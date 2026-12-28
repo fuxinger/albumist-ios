@@ -102,7 +102,34 @@ struct ForwardedThemeTests {
         #expect(kept([trip, theme], users: [Self.sea]) == [trip.id, Self.sea])
         // Nor do they make two albums of the same photos.
         #expect(kept([theme, alike]).count == 1)
-        #expect(kept([theme, alike], users: [Self.sea]).count == 2)
+    }
+
+    /// Two motifs with the same photos of one's own, and forwarded ones in the second or in both: like is compared with like. The second check
+    /// found the user's own „Meer“ gone for a bigger motif, and beside it another one of the very same photos.
+    @Test("Two motifs of the same photos: the user's own is weighed with all its photos, two new ones by one's own")
+    func twoMotifsOfTheSamePhotos() {
+        let second = "nature.lake"
+        func both(_ own: Int, _ sentToo: Int = 0, onlySecond: Int = 0) -> [AssetFacts] {
+            let shared = (Self.pictures("own", own) + Self.pictures("wa", sentToo, forwarded: true)).map { facts in
+                var facts = facts
+                facts.categories[second] = .certain
+                return facts
+            }
+            return shared + Self.pictures("wb", onlySecond, forwarded: true, motif: second)
+        }
+        func open(_ facts: [AssetFacts], applied: Set<AlbumistID> = [], chosen: Set<AlbumistID> = []) -> [AlbumistID: Int] {
+            Dictionary(uniqueKeysWithValues: Self.suggestions(facts, applied: applied, chosen: chosen).open.map { ($0.id, $0.assetIDs.count) })
+        }
+        let lake = ProposalEngine.themeID(second)
+        // With an album or chosen, „Meer“ is no other name of a motif more than twice its size.
+        for found in [open(both(40, onlySecond: 60), applied: [Self.sea]), open(both(40, onlySecond: 60), chosen: [Self.sea])] {
+            #expect(found == [Self.sea: 40, lake: 100])
+        }
+        // All photos the same: one album, the user's or (both new) one of them.
+        #expect(open(both(20, 10), applied: [Self.sea]).count == 1 && open(both(20, 10)).count == 1)
+        // Of two new ones that with more of one's own photos stays, however many were sent.
+        let more = both(18, onlySecond: 60) + Self.pictures("sea", 2)
+        #expect(open(more) == [Self.sea: 20])
     }
 
     // MARK: An album there is already

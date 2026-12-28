@@ -28,9 +28,11 @@ extension AnalysisPipeline {
 
     /// Before suggestions are made of `trips`: a trip the user did not want that falls apart because of other photos stays away as a
     /// whole (`TripIdentity.otherPartsDeclined`). Stored with the suggestions, for the trips they still do not want then (`save`).
-    /// - Parameter corrections: those `trips` were found with. Others than the suggestions on screen were made with, at a trip: the
-    ///   user split or merged it.
-    func otherPartsDeclined(_ trips: [Trip], corrections: TripCorrections?, _ overrides: [UserOverride]) async throws -> [TripIdentity.PartDeclined] {
+    ///
+    /// Not where the user made it fall apart: split or merged in the workshop, which shows in other `corrections` than the suggestions
+    /// on screen were made with, or by a change in "Dein Zuhause" (then this is not asked).
+    /// - Parameter corrections: those `trips` were found with.
+    func otherPartsDeclined(_ trips: [Trip], corrections: TripCorrections?, _ overrides: [UserOverride]) async throws -> [UserOverride] {
         // Mostly none: then the suggestions on screen are not read.
         let said = Set(overrides.compactMap { word -> AlbumistID? in
             guard word.decision == .rejectProposal || word.decision == .doNotRecreateAlbum, case .source(let id) = word.scope else { return nil }
@@ -38,10 +40,12 @@ extension AnalysisPipeline {
         })
         guard !said.isEmpty, let known = try await store.value([TripIdentity].self, forKey: Key.tripIdentities),
               known.contains(where: { said.contains($0.id) }), let shown = try await latestProposals() else { return [] }
-        let now = corrections ?? TripCorrections(), before = try await store.value(TripCorrections.self, forKey: Key.suggestedCorrections) ?? now
+        // Not noted yet by a build before: any split or merge at a trip may be new.
+        let before = try await store.value(TripCorrections.self, forKey: Key.suggestedCorrections) ?? TripCorrections()
+        let now = corrections ?? TripCorrections(), chosen = try await chosenSuggestions()
         let found = trips.filter {
             let span = DateInterval(start: $0.start, end: $0.end)
-            return before.changes(around: span) == now.changes(around: span)
+            return !chosen.contains($0.id) && before.changes(around: span) == now.changes(around: span)
         }
         return TripIdentity.otherPartsDeclined(found, shown: shown.proposals + shown.dismissed, known: known, overrides,
                                                albums: try await store.albumSources())
@@ -81,6 +85,12 @@ extension AlbumistStore {
         try changeOverrides(adding: sources.map {
             UserOverride(scope: .source($0), decision: .rejectProposal, photos: trips.contains($0) ? photos : nil)
         })
+    }
+
+    /// The user takes „Nicht jetzt“ back, of `sources` or (nil) of all, with what followed from it (`UserOverride.takingBackNotNow`).
+    public func takeBackNotNow(_ sources: Set<AlbumistID>?) throws {
+        let change = UserOverride.takingBackNotNow(sources, in: try overrides())
+        try changeOverrides(adding: change.changed, removing: change.removed.sorted { $0.rawValue < $1.rawValue })
     }
 
     func albumSources() throws -> Set<AlbumistID> {

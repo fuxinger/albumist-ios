@@ -259,20 +259,52 @@ public struct UserOverride: Hashable, Sendable, Codable, Identifiable {
     /// deleted. The trip may have others by now, and those they did not turn down (`TripIdentity`, BEFUNDE Z648). Nil: said of no
     /// trip, or by an older build.
     public var photos: [AssetID]?
+    /// Not said by the user but following from what they said (its `id`): of the trip this one was a part of
+    /// (`TripIdentity.otherPartsDeclined`, BEFUNDE Z703).
+    public var partOf: AlbumistID?
 
     public init(id: AlbumistID = AlbumistID(), scope: Scope, decision: Decision, ruleID: AlbumistID? = nil, createdAt: Date = Date(),
-                photos: [AssetID]? = nil) {
+                photos: [AssetID]? = nil, partOf: AlbumistID? = nil) {
         self.id = id
         self.scope = scope
         self.decision = decision
         self.ruleID = ruleID
         self.createdAt = createdAt
         self.photos = photos
+        self.partOf = partOf
     }
 
     /// „Nicht jetzt“ to a suggestion as it is shown.
     public static func notNow(_ proposal: AlbumProposal) -> UserOverride {
         UserOverride(scope: .source(proposal.id), decision: .rejectProposal, photos: proposal.kind == .trip ? proposal.assetIDs.sorted() : nil)
+    }
+
+    /// The user takes „Nicht jetzt“ back, of the suggestions in `sources` (nil: of all). What followed from it for other parts of the trip
+    /// goes with it. A part taken back by itself is no longer among the photos the word for the whole trip names: they want them again.
+    /// - Returns: the words that name other photos now, under their `id`, and the ids of those that go.
+    public static func takingBackNotNow(_ sources: Set<AlbumistID>?, in overrides: [UserOverride]) -> (changed: [UserOverride], removed: Set<AlbumistID>) {
+        var removed = Set(overrides.filter { word in
+            guard word.decision == .rejectProposal, case .source(let id) = word.scope else { return false }
+            return sources?.contains(id) ?? true
+        }.map(\.id))
+        while case let more = overrides.filter({ word in !removed.contains(word.id) && word.partOf.map(removed.contains) == true }), !more.isEmpty {
+            removed.formUnion(more.map(\.id))
+        }
+        let words = Dictionary(overrides.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        var changed: [AlbumistID: UserOverride] = [:]
+        for word in overrides where removed.contains(word.id) {
+            guard let photos = word.photos.map(Set.init) else { continue }
+            var whole = word.partOf, seen: Set<AlbumistID> = [word.id]
+            while let id = whole, seen.insert(id).inserted, let before = changed[id] ?? words[id] {
+                if !removed.contains(id), before.photos != nil {
+                    var now = before
+                    now.photos?.removeAll(where: photos.contains)
+                    changed[id] = now
+                }
+                whole = before.partOf
+            }
+        }
+        return (changed.values.sorted { $0.id.rawValue < $1.id.rawValue }, removed)
     }
 }
 

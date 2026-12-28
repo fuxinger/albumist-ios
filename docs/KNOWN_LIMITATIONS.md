@@ -466,9 +466,11 @@
   ganzen Urlaub mit versteckt, dessen Fotos erst später kamen, bleibt der versteckt, bis man „Abgelehnte Vorschläge wieder zeigen“ antippt.
   Dasselbe gilt für ein damals gelöschtes Album; das lässt sich nicht zurückholen. Seitdem gelten beide nur für die Fotos, die der
   Vorschlag oder das Album hatte.
-- Eine abgelehnte Reise zerfällt in zwei (Z703, 28.12.2026): Kommen Fotos dazu, die sie teilen, bleiben beide Teile weg und stehen einzeln unter
-  „Nicht jetzt“. Teilt man sie selbst, wird der kleinere Teil vorgeschlagen, wie bisher. Zerfällt sie genau in dem Lauf nach „Analyse neu
-  aufbauen“, wird der kleinere Teil auch vorgeschlagen: Albumist weiß dann nicht mehr, was zuletzt zu sehen war.
+- Eine abgelehnte Reise zerfällt in zwei (Z703, 28.12.2026): Kommen Fotos dazu, die sie teilen, bleiben beide Teile weg. „Abgelehnte Vorschläge
+  wieder zeigen“ in den Einstellungen holt beide zurück, einen allein kann man dort nicht wählen. Teilt man sie selbst oder ändert man „Dein
+  Zuhause“, wird der kleinere Teil vorgeschlagen, wie bisher; ebenso, wenn sie genau in dem Lauf nach „Analyse neu aufbauen“ oder nach dem
+  Zurückholen der Sicherheitskopie zerfällt (Albumist weiß dann nicht mehr, was zuletzt zu sehen war) oder wenn man „Nicht jetzt“ in den Sekunden
+  antippt, in denen die neuen Vorschläge schon entstehen.
 - Albumist neu installiert, ohne Sicherheitskopie (A178): Hat der Nutzer das Album einer Reise umbenannt und hat sich die Reise
   seither deutlich verändert, erkennt Albumist beides nicht mehr als dasselbe und schlägt für die Reise ein neues Album vor.
 - Das Album regelmäßiger Besuche in einer Stadt, die zugleich Bundesland ist (Hamburg, Berlin, Wien; A178): Baut der Nutzer die

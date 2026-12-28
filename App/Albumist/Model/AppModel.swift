@@ -2890,14 +2890,10 @@ final class AppModel {
         try? await liftRejection(of: sources)
     }
 
-    /// The same in one write (`changeOverrides`): throws when the store failed, and then every rejection stays.
+    /// The same in one write (`takeBackNotNow`): throws when the store failed, and then every rejection stays.
     func liftRejection(of sources: Set<AlbumistID>?) async throws {
         guard let store else { return }
-        let lifted = try await store.overrides().compactMap { o -> AlbumistID? in
-            guard o.decision == .rejectProposal, case .source(let s) = o.scope, sources?.contains(s) ?? true else { return nil }
-            return o.id
-        }
-        try await store.changeOverrides(removing: lifted)
+        try await store.takeBackNotNow(sources)
         saveSafetyBackup()
     }
 
@@ -3803,11 +3799,7 @@ final class AppModel {
                 // A completed undo (its free albums came back above, audit 2, 6.3).
                 // A removal that is taken back lets its suggestions come back as well.
                 let sources = executed.removalSources
-                if !sources.isEmpty {
-                    for o in try await store.overrides() where o.decision == .rejectProposal {
-                        if case .source(let s) = o.scope, sources.contains(s) { try await store.removeOverride(o.id) }
-                    }
-                }
+                if !sources.isEmpty { try await store.takeBackNotNow(sources) }
                 undone = original
             }
             // "So lassen" for an album this undo deleted leaves nothing to keep: the suggestion is

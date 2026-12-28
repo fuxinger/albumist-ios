@@ -50,6 +50,8 @@ name: Requeue jobs without a Mac
 #   Daily build (daily-build.yml): no Mac job; the TestFlight run it starts is watched.
 #   Thread Sanitizer (sanitize.yml) on its own (by hand): no gate, whoever started it reads the
 #     result (sanitize.yml's Mac job in the nightly run is watched there).
+#   Linux upload (linux-upload.yml): by hand, and its one Mac step changes something at Apple: whoever started it reads
+#     the result and starts it again.
 # The run's name: the workflow's name (github.event.workflow), not the watched run's own name,
 # which is its run-name (for a pull request's UI run the title of the pull request).
 run-name: >-

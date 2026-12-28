@@ -33,6 +33,8 @@ import ios_signature  # noqa: E402
 import linux_upload as linux  # noqa: E402
 import owner_build  # noqa: E402
 
+APPS_RIGHTS = linux.RIGHTS_FILE  # the app's own file; every other test says itself what the app asks for (Folder.setUp)
+
 REAL_PINS = linux.pins
 TEAM, PERSON, COMMIT = "TEST123456", "Test Pérson", "a" * 40
 
@@ -65,6 +67,14 @@ class Folder(unittest.TestCase):
         self.folder = folder.name
         linux._private.clear()
         self.addCleanup(linux._private.clear)
+        self.enterContext(mock.patch.object(linux, "RIGHTS_FILE", os.path.join(self.folder, "asks for nothing")))
+
+    def asking(self, rights):
+        """An app that asks for these rights."""
+        path = os.path.join(self.folder, "asks.entitlements")
+        with open(path, "wb") as f:
+            plistlib.dump(rights, f)
+        return mock.patch.object(linux, "RIGHTS_FILE", path)
 
     def signed(self):
         """The signed app, fresh."""
@@ -203,6 +213,20 @@ shutil.copytree(box + "/Albumist.app/_CodeSignature", app + "/_CodeSignature")
 """
 
 
+def profile_with(rights, change=None):
+    """The fixture's profile with more rights, signed by anybody (whose signature it is Apple's upload checks, not this script)."""
+    if not rights and not change:
+        return ios_signature.read(fixture("prof.mobileprovision"))
+    contents = plistlib.loads(openssl("cms", "-verify", "-noverify", "-inform", "DER", "-in", fixture("prof.mobileprovision")))
+    contents["Entitlements"].update({**rights, **(change or {})})
+    with tempfile.TemporaryDirectory() as folder:
+        key, certificate = os.path.join(folder, "key"), os.path.join(folder, "any.pem")
+        openssl("genrsa", "-out", key, "2048")
+        openssl("req", "-x509", "-key", key, "-subj", "/CN=any", "-days", "2", "-out", certificate)
+        return openssl("cms", "-sign", "-nodetach", "-binary", "-signer", certificate, "-inkey", key, "-outform", "DER",
+                       data=plistlib.dumps(contents))
+
+
 class SigningTests(Folder):
     """linux_upload.py around the signing tool; the tool is a stand-in that puts the fixture's signature in."""
 
@@ -323,15 +347,29 @@ class SigningTests(Folder):
         self.assertFalse(os.path.exists(os.path.join(self.box, "asked")))
 
     def test_a_profile_with_other_rights_is_refused(self):
-        contents = plistlib.loads(openssl("cms", "-verify", "-noverify", "-inform", "DER", "-in", fixture("prof.mobileprovision")))
-        certificate = os.path.join(self.folder, "any.pem")
-        openssl("req", "-x509", "-key", self.key, "-subj", "/CN=any", "-days", "2", "-out", certificate)
         for change in ({"get-task-allow": True}, {"application-identifier": f"{TEAM}.*"}, {"beta-reports-active": False}):
             with self.subTest(change):
-                changed = {**contents, "Entitlements": {**contents["Entitlements"], **change}}
-                profile = openssl("cms", "-sign", "-nodetach", "-binary", "-signer", certificate, "-inkey", self.key,
-                                  "-outform", "DER", data=plistlib.dumps(changed))
-                self.assertIn("exactly the rights of an App Store build", str(self.sign(profile)[0]))
+                self.assertIn("exactly the rights of an App Store build", str(self.sign(profile_with({}, change))[0]))
+
+    def test_the_rights_the_app_asks_for_and_no_other(self):
+        """E30-176, every pair of app and profile: an app that asks for nothing takes nothing, one that asks gets it or stops."""
+        four = linux.rights_of(linux.contents(profile_with({})))
+        self.assertEqual(set(four), set(linux.RIGHTS))
+        self.assertEqual(linux.rights_of(linux.contents(profile_with(linux.SWITCHED_ON))), four)
+        with self.asking(linux.SWITCHED_ON):
+            self.assertEqual(linux.rights_of(linux.contents(profile_with(linux.SWITCHED_ON))), {**four, **linux.SWITCHED_ON})
+            for given in ({}, dict.fromkeys(linux.SWITCHED_ON, False)):
+                with self.assertRaisesRegex(linux.Stop, "does not give com.apple.developer.background-tasks.*step capability"):
+                    linux.rights_of(linux.contents(profile_with(given)))
+        for odd in ({"keychain-access-groups": ["A.b"]}, {"get-task-allow": True}, {"com.apple.developer.x": False}):
+            with self.asking(odd), self.assertRaisesRegex(linux.Stop, "cannot be given here"):
+                linux.own_rights()
+
+    def test_the_app_asks_for_nothing_that_fuchs_did_not_allow(self):
+        # App/Signing/Albumist.entitlements as it is: another right needs his word and its own step at Apple first.
+        with mock.patch.object(linux, "RIGHTS_FILE", APPS_RIGHTS):
+            self.assertLessEqual(set(linux.own_rights()), set(linux.SWITCHED_ON))
+        self.assertEqual(os.path.relpath(APPS_RIGHTS, ROOT), "App/Signing/Albumist.entitlements")
 
 
 class Apple:
@@ -343,6 +381,7 @@ class Apple:
         self.next_build = self.build("120.1")
         self.parts, self.put, self.notes = [(0, 6), (6, None)], b"", None
         self.signer = None
+        self.switched = {}  # rights switched on for the identifier
         self.groups = {"ich": (True, ["1"]), "tester": (False, ["7", "8", "9"])}
 
     def GET_betaGroups(self, path, parameters, body):
@@ -420,11 +459,17 @@ class Apple:
     def GET_profiles(self, path, parameters, body):
         return {"data": self.profiles}
 
+    def DELETE_profiles(self, path, parameters, body):
+        self.profiles = [p for p in self.profiles if path != f"profiles/{p['id']}"]
+        return {}
+
     def POST_profiles(self, path, parameters, body):
         held = body["data"]["relationships"]
+        if any(p["attributes"]["name"] == body["data"]["attributes"]["name"] for p in self.profiles):  # so the real one
+            raise urllib.error.HTTPError(path, 409, "no", {}, io.BytesIO(b'{"errors": [{"code": "ENTITY_ERROR"}]}'))
         self.profiles.append({"id": "p", "attributes": {
             "name": body["data"]["attributes"]["name"], "profileType": body["data"]["attributes"]["profileType"],
-            "profileState": "ACTIVE", "profileContent": base64.b64encode(ios_signature.read(fixture("prof.mobileprovision"))).decode()},
+            "profileState": "ACTIVE", "profileContent": base64.b64encode(profile_with(self.switched)).decode()},
             "relationships": {"certificates": {"data": held["certificates"]["data"]}}})
         assert held["bundleId"]["data"]["id"] == "bundle"
         return {"data": self.profiles[-1]}
@@ -940,9 +985,97 @@ class AppleTests(AppleCase):
     def test_it_never_revokes_or_deletes_anything_but_its_own_upload(self):
         with open(linux.__file__, encoding="utf-8") as f:
             text = f.read()
-        self.assertEqual(re.findall(r'call\("DELETE", (.+?)\)', text), ['f"buildUploads/{made}"'] * 2)
+        self.assertEqual(sorted(re.findall(r'call\("DELETE", (.+)\)', text)),
+                         ['f"buildUploads/{made}"'] * 2 + ['''f"profiles/{profile['id']}"'''])
+        # The profile: only in the step for it (ProfileTests).
+        self.assertIn('call("DELETE", f"profiles/', text[text.index("def renew_profile"):text.index("def make_certificate")])
         # The one it has just made, and what an earlier attempt of the same run left open under the run's own number.
         self.assertIn('own = [(state, made) for version, state, made in listed if version == number]\n', text)
+
+
+class ProfileTests(AppleCase):
+    """The step `profile` (E30-176): our one profile anew once the right is switched on, never a certificate."""
+
+    MADE = [("DELETE", "profiles/p"), ("POST", "profiles")]
+
+    def setUp(self):
+        super().setUp()
+        self.assertEqual(self.run_it("certificate")[0], 0)
+        self.apple.calls.clear()
+
+    def state(self, value):
+        self.apple.profiles[0]["attributes"]["profileState"] = value
+
+    def test_made_anew_when_apple_calls_it_invalid_and_then_left_alone(self):
+        self.apple.switched = linux.SWITCHED_ON
+        self.state("INVALID")
+        code, out = self.run_it("profile")
+        self.assertEqual((code, self.writes()), (0, self.MADE), out)
+        self.assertIn("(INVALID) is gone", out)
+        self.assertIn("made anew, and it gives the right", out)
+        self.assertEqual([p["attributes"]["name"] for p in self.apple.profiles], [linux.PROFILE])
+        self.apple.calls.clear()
+        code, out = self.run_it("profile")
+        self.assertEqual((code, self.writes()), (0, []), out)
+        self.assertIn("there already, and it gives the right", out)
+        self.assertIn("our profile: ACTIVE, with the right", self.run_it("check")[1])
+
+    def test_check_names_an_invalid_profile_even_without_its_content(self):
+        self.state("INVALID")
+        self.apple.profiles[0]["attributes"]["profileContent"] = None
+        code, out = self.run_it("check")
+        self.assertEqual((code, self.writes()), (0, []), out)
+        self.assertIn("our profile: INVALID, the step profile makes it anew", out)
+
+    def test_not_switched_on_is_red_and_the_new_profile_does_for_builds_without_it(self):
+        self.assertIn("our profile: ACTIVE, without com.apple.developer.background", self.run_it("check")[1])
+        code, out = self.run_it("profile")
+        self.assertEqual((code, self.writes()), (1, self.MADE))
+        self.assertIn("it is not switched on for app.albumist.ios at Apple", out)
+        self.assertIsNotNone(linux.own_profile("new1"))
+
+    def test_an_attempt_that_broke_off_is_finished_by_the_next(self):
+        self.apple.switched = linux.SWITCHED_ON
+        self.state("INVALID")
+        self.apple.refuse["POST", "profiles"] = [TimeoutError("lang")]
+        self.assertEqual((self.run_it("profile")[0], self.apple.profiles), (1, []))
+        self.apple.calls.clear()
+        self.assertEqual((self.run_it("profile")[0], self.writes()), (0, [("POST", "profiles")]))
+
+    def test_a_refused_deletion_makes_no_second_one(self):
+        self.state("INVALID")
+        self.apple.refuse["DELETE", "profiles"] = [403]
+        self.assertEqual((self.run_it("profile")[0], self.writes()), (1, self.MADE[:1]))
+
+    def test_what_is_not_ours_alone_stays(self):
+        ours = self.apple.profiles[0]
+        foreign = json.loads(json.dumps(ours))
+        foreign["relationships"]["certificates"]["data"].append({"type": "certificates", "id": "old"})
+        other = json.loads(json.dumps(ours))
+        other["attributes"]["profileType"] = "IOS_APP_ADHOC"
+        for there in ([foreign], [other], [ours, foreign], [ours, {**ours, "id": "q"}]):
+            with self.subTest(len(there)):
+                self.apple.profiles = there
+                for entry in there:
+                    entry["attributes"]["profileState"] = "INVALID"
+                self.apple.calls.clear()
+                code, out = self.run_it("profile")
+                self.assertEqual((code, self.writes()), (1, []))
+                self.assertIn("nothing was changed", out)
+
+    def test_no_certificate_for_this_key_changes_nothing(self):
+        self.key("again")
+        self.state("INVALID")
+        code, out = self.run_it("profile")
+        self.assertEqual((code, self.writes()), (1, []))
+        self.assertIn("no certificate for this key", out)
+
+    def test_apple_shows_the_new_one_later(self):
+        self.apple.switched = linux.SWITCHED_ON
+        self.state("INVALID")
+        with mock.patch.object(linux, "own_profile", lambda certificate: None):
+            self.assertIn("does not show the new profile yet", self.run_it("profile")[1])
+        self.assertIn("there already", self.run_it("profile")[1])
 
 
 class BuildTests(AppleCase):
@@ -1159,6 +1292,14 @@ class BuildTests(AppleCase):
                 got, out = self.run_it("accepted", "--build", "121", *(["--internal"] if internal else []))
                 self.assertEqual((got, self.writes()), (code, []), out)
                 self.assertIn(words, out)
+                self.assertNotIn("A right is missing", out)
+
+    def test_a_right_that_got_lost_on_the_way_is_a_warning(self):
+        with self.asking(linux.SWITCHED_ON):
+            for rights, missing in (({}, True), (linux.plain(linux.SWITCHED_ON), False)):
+                self.apple.builds = [self.apple.build("121", rights=rights)]
+                code, out = self.run_it("accepted", "--build", "121", "--internal")
+                self.assertEqual((code, "::warning title=A right is missing::build 121 came to Apple without com.apple" in out), (0, missing), out)
 
 
 class SourceTests(Folder):
@@ -1205,6 +1346,9 @@ class SourceTests(Folder):
             code, out, wrote = self.source()
             self.assertEqual((code, wrote), (1, False))
             self.assertIn("TestFlight run 1 is under way", out)
+            self.assertEqual(self.quietly(linux.main, ["quiet"])[0], 1)
+        self.answers["actions/workflows/testflight.yml/runs?per_page=100"]["workflow_runs"][0]["status"] = "completed"
+        self.assertEqual(self.quietly(linux.main, ["quiet"])[0], 0)
 
     def test_a_build_without_its_tag_is_refused(self):
         self.assertEqual(self.source(build="121.1")[0], 1)
@@ -1237,10 +1381,16 @@ class WorkflowTests(unittest.TestCase):
 
     def test_by_hand_on_main_and_behind_the_check_of_the_environment(self):
         self.assertEqual(list(self.flow[True]), ["workflow_dispatch"])
-        for job in self.jobs.values():
-            self.assertEqual(job["if"], "github.ref == 'refs/heads/main'")
-            self.assertEqual(job["runs-on"], "ubuntu-24.04")
-        self.assertEqual((self.jobs["probe"]["needs"], self.jobs["probe"]["environment"]), ("setup", "testflight-upload"))
+        self.assertEqual({name: job["runs-on"] for name, job in self.jobs.items()},
+                         {"setup": "ubuntu-24.04", "capability": "xcode-27", "probe": "ubuntu-24.04"})
+        self.assertEqual(self.jobs["setup"]["if"], "github.ref == 'refs/heads/main'")
+        self.assertEqual(self.jobs["capability"]["if"], "github.ref == 'refs/heads/main' && inputs.step == 'capability'")
+        # The Mac's half first, and only when it was asked for: green, or not there at all.
+        self.assertEqual(self.jobs["probe"]["if"], (
+            "${{ !cancelled() && github.ref == 'refs/heads/main' && needs.setup.result == 'success' "
+            "&& needs.capability.result == (inputs.step == 'capability' && 'success' || 'skipped') }}"))
+        self.assertEqual((self.jobs["probe"]["needs"], self.jobs["probe"]["environment"]), (["setup", "capability"], "testflight-upload"))
+        self.assertEqual((self.jobs["capability"]["needs"], self.jobs["capability"]["environment"]), ("setup", "testflight-upload"))
         self.assertIn("upload_approval.py check", self.jobs["setup"]["steps"][1]["run"])
         self.assertNotIn("environment", self.jobs["setup"])
         # Only whether the key lies where every workflow could read it, never the key.
@@ -1252,7 +1402,44 @@ class WorkflowTests(unittest.TestCase):
 
     def test_the_first_choice_only_reads(self):
         step = self.flow[True]["workflow_dispatch"]["inputs"]["step"]
-        self.assertEqual((step["default"], step["options"]), ("check", ["check", "certificate", "sign", "upload"]))
+        self.assertEqual((step["default"], step["options"]), ("check", ["check", "certificate", "capability", "profile", "sign", "upload"]))
+
+    def test_the_mac_has_the_key_only_for_the_export(self):
+        steps = self.jobs["capability"]["steps"]
+        names = [step.get("name") for step in steps]
+        self.assertEqual(names[3:], ["A small app that asks for the right", "Still no build under way", "Key", "Switched on by Xcode's export",
+                                     "Remove key and app"])
+        # Asked again after the wait for a Mac (second check, K5).
+        self.assertEqual((steps[4]["run"], self.jobs["capability"]["permissions"]),
+                         ("python3 .github/scripts/linux_upload.py quiet", {"contents": "read", "actions": "read"}))
+        self.assertEqual([re.findall(r"secrets\.(\w+)", json.dumps(step)) for step in steps],
+                         [[], [], [], ["APPLE_TEAM_ID"], [], ["ASC_KEY_P8"], ["ASC_KEY_ID", "ASC_ISSUER_ID", "APPLE_TEAM_ID"], []])
+        self.assertEqual(steps[6]["run"], 'KEY_PATH="$RUNNER_TEMP/keys/AuthKey.p8" python3 .github/scripts/app_right.py export "$SMALL"')
+        self.assertEqual((steps[7]["if"], steps[7]["run"]), ("always()", 'rm -rf "$RUNNER_TEMP/keys" "$SMALL"'))
+
+    def test_the_profile_changes_only_while_no_build_is_under_way(self):
+        look = self.jobs["setup"]["steps"][-1]
+        self.assertEqual((look["if"], look["run"]), ("${{ inputs.step == 'capability' || inputs.step == 'profile' }}",
+                                                     "python3 .github/scripts/linux_upload.py quiet"))
+        run = self.steps[self.step("Keys") + 1]["run"]
+        for asked, command in (("capability", "profile"), ("profile", "profile"), ("certificate", "certificate"), ("check", "check")):
+            with tempfile.TemporaryDirectory() as folder:
+                with open(os.path.join(folder, "python3"), "w", encoding="utf-8") as f:
+                    f.write(f'#!/bin/sh\necho "$2" >> {folder}/calls\n')
+                os.chmod(os.path.join(folder, "python3"), 0o755)
+                subprocess.run(["bash", "-e", "-c", run], check=True, env={"PATH": f"{folder}:{os.environ['PATH']}", "STEP": asked,
+                                                                           "RUNNER_TEMP": folder, "BUILD": "", "COMMIT": ""})
+                with open(os.path.join(folder, "calls"), encoding="utf-8") as f:
+                    self.assertEqual(f.read().split(), [command])
+
+    def test_the_rights_of_the_app_are_there_where_it_is_signed(self):
+        self.assertEqual(self.steps[0]["with"]["sparse-checkout"].split(), [".github", "App/Signing"])
+        import yaml
+        with open(os.path.join(ROOT, ".github", "workflows", "testflight.yml"), encoding="utf-8") as f:
+            jobs = yaml.safe_load(f)["jobs"]
+        for name in ("release-linux", "release", "apple"):
+            checkout = next(step for step in jobs[name]["steps"] if step.get("uses", "").startswith("actions/checkout@"))
+            self.assertNotIn("sparse-checkout", checkout["with"], name)
 
     def test_the_tool_is_checked_before_it_runs_and_before_any_key_is_there(self):
         tool, keys = self.steps[self.step("Signing tool")], self.step("Keys")

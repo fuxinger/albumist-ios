@@ -11,7 +11,8 @@ testflight.yml, jobs release-linux and apple, for the builds only the owner gets
                              nothing of it, so that the Mac way may build; red when that is not known, or when Apple refused it
   arrived                    waits until Apple has taken the upload of this number, from Linux or from Xcode; red with Apple's
                              reasons when it refused it (Build 123, 25.12.2026: a green upload job, and no build, Z579)
-  accepted                   waits until the build is VALID; with --internal it must be for internal testers only
+  accepted                   waits until the build is VALID; with --internal it must be for internal testers only. Warns when
+                             Apple reads fewer rights in it than the app asks for (own_rights)
   testers APP                for the Mac way, before Xcode's export sends the app; `send` and `upload` ask the same by themselves: an
                              app that holds the address of the inbox (E30-162) goes to Apple only while the app has exactly one
                              internal tester. Reads, and prints the number alone
@@ -21,16 +22,20 @@ linux-upload.yml runs it, by hand and on main only. Each command does what the o
 
   source                     for the job without secrets: the commit of the build the probe repeats, whether the archive comes from
                              mac-proof.yml on main, and that no run of testflight.yml is under way (GitHub only)
+  quiet                      for the job without secrets: that no run of testflight.yml is under way (GitHub only)
   check                      only reads: may the key make a certificate, how many there are, the newest build and its rights, and
                              every probe there is, compared with its build from Xcode; what became of the last five uploads,
                              with Apple's reasons (a build Apple refuses never shows up among the builds); how many internal
                              testers there are
   certificate                the distribution certificate for our own private key and a profile with it; what exists is taken
+  profile                    our one profile anew, for the same certificate, when it does not give the right of E30-176 (Fuchs 28.12.2026:
+                             "Ja, einbauen"). A capability switched on at Apple makes the profiles of the identifier invalid, and
+                             a profile is never changed, only made again under its name
   upload IPA                 to App Store Connect, waits for Apple's answer, compares the build with the newest one from Xcode
 
-Never here: revoking or deleting a certificate or a profile. The number of a build is the run number of testflight.yml, a whole
-number. The number of a probe is <newest build>.<n>, so the two never meet, and the next real build is always newer. One probe is
-all there is: once Apple has taken one, `upload` stops.
+Never here: revoking or deleting a certificate, or any profile but our own one in the step profile. The number of a build is the run
+number of testflight.yml, a whole number. The number of a probe is <newest build>.<n>, so the two never meet, and the next real build
+is always newer. One probe is all there is: once Apple has taken one, `upload` stops.
 
 Nothing private is printed: the team, the names in the certificate and the ids are taken out of every line (`say`).
 Environment: KEY_ID, ISSUER_ID, KEY_PATH (App Store Connect), DISTRIBUTION_KEY_PATH (our private key, PEM), RCODESIGN, GITHUB_OUTPUT.
@@ -69,7 +74,11 @@ NUMBER = re.compile(r"([1-9]\d*)\.([1-9]\d*)")  # a probe
 WHOLE = re.compile(r"[1-9]\d*")  # a build of testflight.yml
 COMMIT = re.compile(r"[0-9a-f]{40}")
 APPLE_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "apple-root-ca.pem")
-# What Xcode gives an App Store build of an app without rights of its own (App/project.yml has no entitlements file).
+# The rights the app asks for by itself (App/project.yml, CODE_SIGN_ENTITLEMENTS); without the file it has none.
+RIGHTS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "App", "Signing", "Albumist.entitlements")
+# The one right Fuchs allowed to switch on at Apple (E30-176): app_right.py has Xcode do it, and the step profile asks for it.
+SWITCHED_ON = {"com.apple.developer.background-tasks.continued-processing.inference": True}
+# What Xcode gives an App Store build of an app without rights of its own.
 RIGHTS = ("application-identifier", "com.apple.developer.team-identifier", "get-task-allow", "beta-reports-active")
 MACHO = (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf")  # 64 and 32 bit, universal
 INTERNAL_KEY = "TFInternalTestingOnly"
@@ -194,6 +203,17 @@ def newest(app: str, valid: bool = False) -> dict:
 def plain(rights: dict) -> dict:
     """Rights as text, however they were written: Apple's interface says "true" where a property list has a truth value."""
     return {k: str(v).lower() if str(v) in ("True", "False") else str(v) for k, v in sorted(rights.items())}
+
+
+def own_rights() -> dict:
+    """The rights in the app's entitlements file, {} without one. Only rights that are on or off: what else a right can say (groups,
+    a team) reads differently in a profile, so an app with such a right is signed by Xcode."""
+    if not os.path.exists(RIGHTS_FILE):
+        return {}
+    rights = plistlib.loads(ios_signature.read(RIGHTS_FILE))
+    if odd := [key for key, value in rights.items() if value is not True or key in RIGHTS]:
+        raise Stop(f"the right {odd[0]} of the app cannot be given here")
+    return rights
 
 
 def probes(app: str) -> list[dict]:
@@ -372,6 +392,50 @@ def own_profile(certificate: str) -> dict | None:
     return None
 
 
+def make_profile(certificate: str) -> None:
+    call("POST", "profiles", {"data": {"type": "profiles", "attributes": {"name": PROFILE, "profileType": "IOS_APP_STORE"},
+                                       "relationships": {
+                                           "bundleId": {"data": {"type": "bundleIds", "id": bundle_id()}},
+                                           "certificates": {"data": [{"type": "certificates", "id": certificate}]}}}})
+
+
+def contents(profile: bytes) -> dict:
+    return plistlib.loads(openssl("cms", "-verify", "-noverify", "-inform", "DER", data=profile))
+
+
+def lacks(profile: dict, wanted: dict) -> list[str]:
+    """The rights of `wanted` that this profile of Apple's list does not give."""
+    allowed = contents(base64.b64decode(profile["attributes"]["profileContent"]))["Entitlements"]
+    return [key for key, value in wanted.items() if allowed.get(key) != value]
+
+
+def renew_profile() -> None:
+    """Our one profile again, with what the app's identifier may do now. For the certificate that is there: none is made here, and a
+    profile that is not wholly ours stays. Between the two questions there is no profile: then a build goes the Mac way, and this step
+    run again makes it."""
+    _, public = own_key()
+    mine = ours(public, certificates())
+    if mine is None:
+        raise Stop("no certificate for this key: a new profile would be of no use")
+    there = own_profiles()
+    for profile in there:
+        held = [c["id"] for c in profile["relationships"]["certificates"].get("data") or []]
+        if len(there) > 1 or held != [mine["id"]] or profile["attributes"]["profileType"] != "IOS_APP_STORE":
+            raise Stop(f"a profile named {PROFILE!r} is there that is not ours alone: nothing was changed")
+        if profile["attributes"]["profileState"] == "ACTIVE" and not lacks(profile, SWITCHED_ON):
+            summary("- profile: there already, and it gives the right")
+            return
+        call("DELETE", f"profiles/{profile['id']}")
+        summary(f"- profile: the one before ({profile['attributes']['profileState']}) is gone")
+    make_profile(mine["id"])
+    fresh = own_profile(mine["id"])
+    if fresh is None:
+        raise Stop("Apple does not show the new profile yet: run this step again")
+    if lost := lacks(fresh, SWITCHED_ON):
+        raise Stop(f"the new profile does not give {lost[0]}: it is not switched on for {BUNDLE} at Apple. Builds without this right go on as before")
+    summary("- profile: made anew, and it gives the right")
+
+
 def make_certificate() -> None:
     path, public = own_key()
     listed = certificates()
@@ -395,10 +459,7 @@ def make_certificate() -> None:
     if own_profile(mine["id"]):
         summary("- profile: there already")
         return
-    call("POST", "profiles", {"data": {"type": "profiles", "attributes": {"name": PROFILE, "profileType": "IOS_APP_STORE"},
-                                       "relationships": {
-                                           "bundleId": {"data": {"type": "bundleIds", "id": bundle_id()}},
-                                           "certificates": {"data": [{"type": "certificates", "id": mine["id"]}]}}}})
+    make_profile(mine["id"])
     summary("- profile: made")
 
 
@@ -422,6 +483,13 @@ def check() -> None:
         summary("- distribution key: there, " + ("its certificate too" if ours(public, listed) else "no certificate for it yet"))
     except Stop as problem:
         summary(f"- distribution key: {problem}")
+    for profile in own_profiles():
+        state = profile["attributes"]["profileState"]
+        if state != "ACTIVE":  # Apple may leave its content out then
+            summary(f"- our profile: {state}, the step profile makes it anew")
+            continue
+        lost = lacks(profile, SWITCHED_ON)
+        summary(f"- our profile: {state}, " + (f"without {lost[0]}" if lost else "with the right of E30-176"))
     for sent in uploads(app)[:5]:
         state = sent["attributes"]["state"]
         summary(f"- upload of build {sent['attributes']['cfBundleVersion']}: {state['state']}")
@@ -437,13 +505,15 @@ def check() -> None:
 # Signing
 
 def rights_of(profile: bytes) -> dict:
-    """The rights our app gets, out of the profile: Xcode's four, nothing the app does not use."""
-    allowed = profile["Entitlements"]
+    """The rights our app gets, out of the profile: Xcode's four and the ones the app asks for, nothing it does not use."""
+    allowed, wanted = profile["Entitlements"], own_rights()
     team = profile["TeamIdentifier"][0]
     hide(team, "team")
-    rights = {key: allowed[key] for key in RIGHTS if key in allowed}
+    if lost := [key for key, value in wanted.items() if allowed.get(key) != value]:
+        raise Stop(f"the profile does not give {lost[0]}, which the app asks for (linux-upload.yml, step capability)")
+    rights = {key: allowed[key] for key in (*RIGHTS, *wanted) if key in allowed}
     expected = {"application-identifier": f"{profile['ApplicationIdentifierPrefix'][0]}.{BUNDLE}",
-                "com.apple.developer.team-identifier": team, "get-task-allow": False, "beta-reports-active": True}
+                "com.apple.developer.team-identifier": team, "get-task-allow": False, "beta-reports-active": True, **wanted}
     if rights != expected:
         raise Stop("the profile does not give exactly the rights of an App Store build")
     return rights
@@ -489,8 +559,7 @@ def sign_app(app: str, key: str, certificate: bytes, profile: bytes, root: str, 
     by itself; `chain` (PEM) names others (the tests' own)."""
     if nested := nested_code(app):
         raise Stop(f"{nested[0]} would need a signature of its own; only an app that is one program is signed here")
-    contents = plistlib.loads(openssl("cms", "-verify", "-noverify", "-inform", "DER", data=profile))
-    rights = rights_of(contents)
+    rights = rights_of(contents(profile))
     with open(os.path.join(app, "embedded.mobileprovision"), "wb") as f:
         f.write(profile)
     with tempfile.TemporaryDirectory() as folder:
@@ -769,6 +838,10 @@ def accepted(number: str, internal: bool) -> None:
     if internal and build.get("buildAudienceType") != "INTERNAL_ONLY":
         raise Stop(f"build {number} is not for internal testers only ({build.get('buildAudienceType')}): nobody outside may get it, so "
                    "it must expire in App Store Connect (Fuchs' word)")
+    # The build is good either way, so no red: without the right the work in the background is only slower.
+    given = facts(build).get("rights") or {}
+    if lost := [key for key, value in plain(own_rights()).items() if given.get(key) != value]:
+        summary(f"::warning title=A right is missing::build {number} came to Apple without {lost[0]}, which the app asks for")
 
 
 def compare(xcode: dict, linux: dict, old: str, new: str) -> None:
@@ -808,6 +881,12 @@ def info_of(ipa: str) -> dict:
     return plistlib.loads(done.stdout)
 
 
+def quiet() -> None:
+    runs = upload_approval._get("actions/workflows/testflight.yml/runs?per_page=100")["workflow_runs"]
+    if busy := [r["id"] for r in runs if r["status"] != "completed"]:
+        raise Stop(f"TestFlight run {busy[0]} is under way: the newest build may change")
+
+
 def source(number: str, archive_run: str) -> str:
     """The commit this probe repeats, once everything GitHub knows about it is as it must be. Without any of Apple's keys."""
     ask = upload_approval._get
@@ -819,9 +898,7 @@ def source(number: str, archive_run: str) -> str:
     if wrong or (run.get("head_repository") or {}).get("full_name") != os.environ["GITHUB_REPOSITORY"]:
         raise Stop(f"run {archive_run} is no finished archive of mac-proof.yml on main: {', '.join(wrong) or 'another repository'}")
     # A build that was only just sent is not in Apple's list yet, and its tag comes last of all.
-    runs = ask("actions/workflows/testflight.yml/runs?per_page=100")["workflow_runs"]
-    if busy := [r["id"] for r in runs if r["status"] != "completed"]:
-        raise Stop(f"TestFlight run {busy[0]} is under way: the newest build may change")
+    quiet()
     # An annotated tag (job tag of testflight.yml): it points at a tag object, and that at the commit.
     name = f"build-{NUMBER.fullmatch(number)[1]}"
     tag = (ask(f"git/ref/tags/{name}") or {}).get("object") or {}
@@ -837,8 +914,8 @@ def main(argv: list[str] | None = None) -> int:
     first = commands.add_parser("source")
     first.add_argument("--build", required=True)
     first.add_argument("--archive-run", required=True)
-    commands.add_parser("check")
-    commands.add_parser("certificate")
+    for name in ("quiet", "check", "certificate", "profile"):
+        commands.add_parser(name)
     one = commands.add_parser("sign")
     one.add_argument("tree")
     one.add_argument("ipa")
@@ -873,6 +950,10 @@ def main(argv: list[str] | None = None) -> int:
                 out.write(f"commit={commit}\n")
             summary(f"- build {args.build.split('.')[0]}: commit {commit}")
             return 0
+        if args.command == "quiet":
+            quiet()
+            summary("- no TestFlight run is under way")
+            return 0
         if missing := [name for name in ("KEY_ID", "ISSUER_ID", "APPLE_TEAM_ID") if not os.environ.get(name)]:
             raise Stop(f"the environment gives no {' and no '.join(missing)}")
         if not os.path.exists(os.environ.get("KEY_PATH", "")) or os.path.getsize(os.environ["KEY_PATH"]) < 10:
@@ -887,6 +968,8 @@ def main(argv: list[str] | None = None) -> int:
             check()
         elif args.command == "certificate":
             make_certificate()
+        elif args.command == "profile":
+            renew_profile()
         elif args.command == "sign":
             sign(args.tree, args.ipa, args.build, args.commit)
         elif args.command == "send":

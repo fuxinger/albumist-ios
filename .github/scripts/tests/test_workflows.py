@@ -182,7 +182,9 @@ class UploadApprovalTests(unittest.TestCase):
         # by hand, on main, for internal testers only (test_linux_upload.py). release-linux is the upload job without a Mac, behind the
         # same gates, and apple asks Apple what became of the build (A221 c, E30-170; test_upload_mac.py).
         doors = (("testflight.yml", "release"), ("testflight.yml", "release-again"), ("testflight.yml", "release-linux"),
-                 ("testflight.yml", "apple"), ("linux-upload.yml", "probe"))
+                 ("testflight.yml", "apple"), ("linux-upload.yml", "probe"),
+                 # Switches the one right of E30-176 on at Apple, by hand and on main (test_linux_upload.py).
+                 ("linux-upload.yml", "capability"))
         for path in WORKFLOWS:
             for job, block in job_blocks(read(path)).items():
                 if (os.path.basename(path), job) not in doors:
@@ -205,7 +207,8 @@ class UploadApprovalTests(unittest.TestCase):
                 self.assertEqual(sorted(blocks), sorted(yaml.safe_load(text)["jobs"]), name)
             users += [(name, job, sorted(set(APPLE_SECRET.findall(block)))) for job, block in blocks.items()
                       if APPLE_SECRET.search(block)]
-        self.assertEqual(sorted(users), [("linux-upload.yml", "probe", sorted(APPLE_SECRETS)),
+        self.assertEqual(sorted(users), [("linux-upload.yml", "capability", sorted(APPLE_SECRETS)),
+                                         ("linux-upload.yml", "probe", sorted(APPLE_SECRETS)),
                                          ("testflight.yml", "apple", sorted(APPLE_SECRETS)),
                                          ("testflight.yml", "release", sorted(APPLE_SECRETS)),
                                          ("testflight.yml", "release-linux", sorted(APPLE_SECRETS))])
@@ -221,7 +224,7 @@ class UploadApprovalTests(unittest.TestCase):
                     if APPLE_SECRET.search(json.dumps(spec)):
                         self.assertIn((os.path.basename(path), job), [
                             ("testflight.yml", "release"), ("testflight.yml", "release-again"), ("testflight.yml", "release-linux"),
-                            ("testflight.yml", "apple"), ("linux-upload.yml", "probe")])
+                            ("testflight.yml", "apple"), ("linux-upload.yml", "probe"), ("linux-upload.yml", "capability")])
         # The jobs before the upload need none: the first one checks the environment instead.
         text = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         self.assertIn("run: python3 .github/scripts/upload_approval.py check", job_blocks(text)["check"])
@@ -332,13 +335,28 @@ class TestFlightWiringTests(unittest.TestCase):
                     self.assertNotIn("pull_request", events)
                     self.assertNotIn("pull_request_target", events)
 
+    def test_no_workflow_waits_for_an_event_that_github_blocks(self):
+        # Since 2.12.2026 GitHub fails every run of pull_request_target in a public repository before its first job (28.12.2026:
+        # "Build after a merge" never started after #277). No local check knows that: the file itself is right.
+        for path in WORKFLOWS:
+            with self.subTest(workflow=os.path.basename(path)):
+                code = "\n".join(strip_comment(line) for line in read(path).splitlines())
+                self.assertNotIn("pull_request_target", code)
+
     def test_only_the_merge_of_a_pull_request_with_the_label_starts_the_owners_build(self):
         # A221 (28.12.2026). Second check of the first version: a push trigger never came when a squash carried "[skip ci]" of one
         # of its commits, and two merges at once could both start the same app.
         path = os.path.join(ROOT, ".github", "workflows")
         text, daily = (read(os.path.join(path, name)) for name in ("build-after-merge.yml", "daily-build.yml"))
-        trigger = text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
-        self.assertEqual(trigger, "  pull_request_target:\n    types: [closed]\n    branches: [main]")
+        import sys
+        sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
+        import daily_build
+        trigger = text.split("\non:\n", 1)[1].split("\npermissions:", 1)[0].strip("\n")
+        # The script warns after a merge only when it knows this event by its name.
+        self.assertEqual(trigger, f"  {daily_build.MERGE_EVENT}:\n    types: [closed]\n    branches: [main]")
+        rights = [re.findall(r"^( *)permissions:(.*)\n((?:\1  .+\n)*)", "\n".join(map(strip_comment, t.splitlines())), re.M) for t in (text, daily)]
+        self.assertEqual(rights[0], rights[1])
+        self.assertEqual([r[2].split() for r in rights[0]], [["contents:", "read"], ["contents:", "read", "actions:", "write"]])
         self.assertEqual(job_field(text, "start", "if").strip(),
                          "${{ github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'build') }}")
         # One after the other with the daily build; a pull request without the label has a group of its own and replaces nothing.

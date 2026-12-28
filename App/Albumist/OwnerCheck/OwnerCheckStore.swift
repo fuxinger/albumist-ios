@@ -73,7 +73,7 @@ final class OwnerCheckStore {
     init(folder: URL? = nil, defaults: UserDefaults = .standard, recipient: String = OwnerEnvelope.recipient, editSeconds: Double = 90,
          pictureSeconds: Double = Purchases.hostsUnitTests ? 0 : 300,
          inbox: OwnerInbox? = OwnerInbox(Bundle.main.object(forInfoDictionaryKey: OwnerInbox.infoKey) as? String),
-         carrier: @escaping OwnerInbox.Carrier = OwnerInbox.network) {
+         carrier: @escaping OwnerInbox.Carrier = OwnerInbox.network()) {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
         file = OwnerReportFile(folder: folder ?? support.appendingPathComponent("Albumist Owner Check", isDirectory: true))
         self.defaults = defaults
@@ -106,15 +106,15 @@ final class OwnerCheckStore {
 
     // MARK: Everything
 
-    /// The tap „Alles prüfen“: every page and every film that is left, then the pass and its report. Stopped in between, by „Aufhören“ or the X of a
+    /// The tap „Alles prüfen und senden“: every page and every film that is left, then the pass and its report. Stopped in between, by „Aufhören“ or the X of a
     /// film, it goes straight to the pass, so what was measured until then is never lost.
     func everything(_ model: AppModel, screens: OwnerScreens = .shared, films: OwnerFilms = .shared) {
         guard !isRunning, !isSending, !model.analysis.isRunning, !screens.isOpen, !films.isOpen else { return }
         if inbox != nil { sending.hasBegun = true }
         let again = screens.left.isEmpty && films.left.isEmpty
         screens.open(model, again: again) { [weak self] isWhole in
-            guard isWhole else { self?.start(model); return }
-            films.play(model, again: again) { _ in self?.start(model) }
+            guard isWhole else { self?.start(model, sends: true); return }
+            films.play(model, again: again) { _ in self?.start(model, sends: true) }
         }
     }
 
@@ -132,14 +132,15 @@ final class OwnerCheckStore {
 
     // MARK: One pass
 
-    /// The tap: a pass now, its report to the inbox, and from now on once by itself for each new build.
-    func start(_ model: AppModel) {
-        if inbox != nil { sending.hasBegun = true }
-        look(at: model, priority: .userInitiated)
+    /// The tap: a pass now. `sends`: the button said that its report goes to the inbox; from then on each new build does it once by itself. After any
+    /// other tap it goes only if it does so by itself, else it waits for „Bericht jetzt senden“.
+    func start(_ model: AppModel, sends: Bool = false) {
+        if sends, inbox != nil { sending.hasBegun = true }
+        look(at: model, priority: .userInitiated, sends: sends)
     }
 
     /// Starts a pass; nothing while one runs or the analysis works.
-    private func look(at model: AppModel, priority: TaskPriority) {
+    private func look(at model: AppModel, priority: TaskPriority, sends: Bool = false) {
         guard !isRunning, !isSending, !model.analysis.isRunning, let pipeline = model.pipeline, let store = model.store else { return }
         state = .running(.reading, 0)
         number += 1
@@ -166,7 +167,7 @@ final class OwnerCheckStore {
                 let sealed = try await Task.detached(priority: priority) { try OwnerEnvelope.seal(report.encoded(), for: recipient) }.value
                 try Task.checkCancellation()
                 self?.ended(report, sealed, seconds: begun.duration(to: .now) / .seconds(1))
-                await self?.send()
+                if self?.sending.mayGo(asked: sends) == true { await self?.send() }
             } catch is CancellationError {
                 self?.state = .resting
             } catch is OwnerCheckWork.NothingToCheck {
@@ -255,6 +256,8 @@ final class OwnerCheckStore {
         case .nothing: return
         case .sendAgain: await send()
         case .check:
+            // One that did not arrive yet goes first: the new one takes its place.
+            if hasReport { await send() }
             look(at: model, priority: .utility)
             await withTaskCancellationHandler { await pass?.value } onCancel: { Task { @MainActor in self.cancel() } }
         }

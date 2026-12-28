@@ -114,8 +114,13 @@ struct OwnerCheckTests {
         await store.doWhatIsOwed(model)
         #expect(await arrived.files.isEmpty && store.last == nil, "nothing before the first tap")
 
-        await arrived.answer(503)
+        // A tap that does not speak of sending: the report waits for the one that does, and nothing goes by itself from then on.
         store.start(model)
+        await store.ended()
+        #expect(await arrived.files.isEmpty && store.hasReport && !store.sending.hasBegun)
+
+        await arrived.answer(503)
+        store.start(model, sends: true)
         await store.ended()
         #expect(store.hasReport && store.sending.failure == .refused(503) && store.sending.sent == nil)
         await arrived.answer(200)
@@ -136,10 +141,41 @@ struct OwnerCheckTests {
                                    carrier: { request, body in await arrived.take(request, body) })
         next.sendsByItself(false)
         await next.doWhatIsOwed(model)
-        #expect(await arrived.files.count == 2)
+        next.start(model)
+        await next.ended()
+        #expect(await arrived.files.count == 2 && next.hasReport, "switched off, a tap that does not say so sends nothing")
+        // On again: the one that waits goes first, then the new build's own.
         next.sendsByItself(true)
-        await next.doWhatIsOwed(model)
-        #expect(await arrived.files.count == 3 && next.sending.checked == AppInfo.version && !next.hasReport)
+        defaults.set(try JSONEncoder().encode(kept), forKey: "ownerCheck.sending")
+        let after = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(), inbox: inbox,
+                                    carrier: { request, body in await arrived.take(request, body) })
+        await after.doWhatIsOwed(model)
+        #expect(await arrived.files.count == 4 && after.sending.checked == AppInfo.version && !after.hasReport)
+    }
+
+    /// The inbox leads elsewhere: the report does not go there and stays on the iPhone (second check 28.12.2026, M1).
+    @Test(arguments: [301, 302, 303, 307, 308])
+    func aDetourIsNotTaken(_ status: Int) async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [Detour.self]
+        let inbox = try #require(OwnerInbox("https://x.oraclecloud.com/p/made-up/n/space/b/inbox/o/")), sealed = Data((OwnerEnvelope.mark + "rest").utf8)
+        await #expect(throws: OwnerInbox.Failure.refused(status)) { try await inbox.send(sealed, named: "\(status)", by: OwnerInbox.network(configuration)) }
+    }
+
+    /// Answers with a redirection by the file's name; whoever follows it gets a yes from another address.
+    private final class Detour: URLProtocol {
+        override static func canInit(with request: URLRequest) -> Bool { true }
+        override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            guard let url = request.url, let other = URL(string: "https://example.org/") else { return }
+            let status = Int(url.lastPathComponent)
+            guard let answer = HTTPURLResponse(url: url, statusCode: status ?? 200, httpVersion: nil,
+                                               headerFields: status == nil ? nil : ["Location": other.absoluteString]) else { return }
+            if status != nil { client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: other), redirectResponse: answer) }
+            client?.urlProtocol(self, didReceive: answer, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
     }
 
     /// What the inbox of the test got, and what it answers.

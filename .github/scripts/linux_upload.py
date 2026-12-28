@@ -800,7 +800,7 @@ def main(argv: list[str] | None = None) -> int:
     four.add_argument("--internal", action="store_true")
     args = parser.parse_args(argv)
     hide(os.environ.get("APPLE_TEAM_ID"), "team")
-    hide(os.environ.get("OWNER_INBOX"), "inbox")
+    hide((os.environ.get("OWNER_INBOX") or "").strip(), "inbox")
     try:
         if args.command in ("source", "upload") and not NUMBER.fullmatch(args.build):
             raise Stop("a probe is numbered <newest build>.<n>")

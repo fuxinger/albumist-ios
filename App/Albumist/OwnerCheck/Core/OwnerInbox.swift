@@ -66,13 +66,24 @@ struct OwnerInbox: Equatable, Sendable {
     /// Takes a request and its body and says what was answered.
     typealias Carrier = @Sendable (URLRequest, Data) async throws -> Int
 
-    /// Keeps nothing on the iPhone: no cache, no cookies.
-    static let network: Carrier = { request, body in
-        let session = URLSession(configuration: .ephemeral)
-        defer { session.finishTasksAndInvalidate() }
-        let (_, response) = try await session.upload(for: request, from: body)
-        guard let response = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-        return response.statusCode
+    /// The way there. Keeps nothing on the iPhone, no cache and no cookies, and goes nowhere else: the report is for the inbox alone, and only
+    /// its own answer counts. `configuration`: the tests' own.
+    static func network(_ configuration: URLSessionConfiguration = .ephemeral) -> Carrier {
+        // A line that only trickles ends too; the report waits then.
+        configuration.timeoutIntervalForResource = 600
+        return { request, body in
+            let session = URLSession(configuration: configuration)
+            defer { session.finishTasksAndInvalidate() }
+            let (_, response) = try await session.upload(for: request, from: body, delegate: NoDetour())
+            guard let response = response as? HTTPURLResponse, response.url == request.url else { throw URLError(.badServerResponse) }
+            return response.statusCode
+        }
+    }
+
+    /// Follows no redirection: that is the answer itself then, a refusal.
+    private final class NoDetour: NSObject, URLSessionTaskDelegate {
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                        completionHandler: @escaping @Sendable (URLRequest?) -> Void) { completionHandler(nil) }
     }
 }
 
@@ -81,7 +92,7 @@ struct OwnerInbox: Equatable, Sendable {
 struct OwnerSending: Codable, Equatable {
     /// The switch „Von selbst senden“.
     var isOn = true
-    /// He tapped „Jetzt alles prüfen und senden“ once.
+    /// He tapped „Alles prüfen und senden“ once.
     var hasBegun = false
     /// The version that was looked at last, by a tap or by itself.
     var checked: String?
@@ -95,11 +106,16 @@ struct OwnerSending: Codable, Equatable {
         var bytes: Int
     }
 
+    /// Whether a report may go now: he tapped a button that says so, or it goes by itself. Asked when it is ready, not before: he may have
+    /// switched it off meanwhile.
+    func mayGo(asked: Bool) -> Bool { asked || goesByItself }
+    var goesByItself: Bool { isOn && hasBegun }
+
     enum Next: Equatable { case nothing, sendAgain, check }
 
     /// What a night does in the app `version`.
     func next(version: String, hasReport: Bool) -> Next {
-        guard isOn, hasBegun else { return .nothing }
+        guard goesByItself else { return .nothing }
         if checked != version { return .check }
         return hasReport ? .sendAgain : .nothing
     }

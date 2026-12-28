@@ -133,7 +133,7 @@ struct OwnerSendingSection: View {
                 Text(verbatim: "Der Bericht wird gesendet …")
             } else if store.hasReport {
                 if let failure = store.sending.failure {
-                    Text(verbatim: OwnerCheckText.notSent(failure, again: store.sending.isOn)).foregroundStyle(.noteText)
+                    Text(verbatim: OwnerCheckText.notSent(failure, again: store.sending.goesByItself)).foregroundStyle(.noteText)
                 }
                 Button { Task { await store.send() } } label: { Text(verbatim: "Bericht jetzt senden") }
                     .disabled(store.isRunning)
@@ -161,9 +161,9 @@ enum OwnerCheckText {
     }
 
     static func whenItSends(_ sending: OwnerSending) -> String {
-        guard sending.isOn else { return "Aus: Es wird nur geprüft und gesendet, wenn du oben tippst." }
-        return (sending.hasBegun ? "Jeder neue Build" : "Nach deinem ersten Tipp: Jeder neue Build")
-            + " prüft und sendet einmal von selbst, nachts am Strom."
+        guard sending.isOn else { return "Aus: Gesendet wird nur, wenn du auf „\(everything(sends: true))“ oder „Bericht jetzt senden“ tippst." }
+        return (sending.hasBegun ? "Jeder neue Build prüft" : "Sobald du einmal auf „\(everything(sends: true))“ getippt hast: Jeder neue Build prüft")
+            + " und sendet einmal von selbst, nachts am Strom, und auch jede andere Prüfung schickt ihren Bericht."
     }
 
     static func notSent(_ failure: OwnerInbox.Failure, again: Bool) -> String {

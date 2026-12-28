@@ -48,6 +48,44 @@ struct OwnerInboxTests {
         await #expect(throws: OwnerInbox.Failure.offline) { try await inbox.send(sealed, named: "a") { _, _ in throw URLError(.notConnectedToInternet) } }
     }
 
+    /// The way there as the app takes it: only the inbox's own answer counts. Led elsewhere (Oracle never does), the report stays (second
+    /// check 28.12.2026, M1). That it does not even go there needs iOS: `OwnerCheckTests.aDetourIsNotTaken`.
+    @Test(arguments: ["here", "elsewhere"])
+    func onlyTheInboxItselfAnswers(_ place: String) async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [Answering.self]
+        let inbox = try #require(OwnerInbox(Self.address)), carry = OwnerInbox.network(configuration), sealed = Self.sealed
+        if place == "here" {
+            try await inbox.send(sealed, named: place, by: carry)
+        } else {
+            await #expect(throws: OwnerInbox.Failure.offline) { try await inbox.send(sealed, named: place, by: carry) }
+        }
+        #expect(configuration.timeoutIntervalForResource == 600, "a line that only trickles ends")
+    }
+
+    /// Says yes to everything, for „elsewhere“ from another address, as after a redirection.
+    private final class Answering: URLProtocol {
+        override static func canInit(with request: URLRequest) -> Bool { true }
+        override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            guard let url = request.url, let other = URL(string: "https://example.org/"),
+                  let answer = HTTPURLResponse(url: url.lastPathComponent == "here" ? url : other, statusCode: 200, httpVersion: nil, headerFields: nil)
+            else { return }
+            client?.urlProtocol(self, didReceive: answer, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    /// After a tap that does not speak of sending, or with the switch off, the report waits (second check 28.12.2026, M2).
+    @Test func itGoesOnlyAfterATapThatSaysSoOrByItself() {
+        for (isOn, hasBegun) in [(true, false), (false, true), (false, false)] {
+            let sending = OwnerSending(isOn: isOn, hasBegun: hasBegun)
+            #expect(sending.mayGo(asked: true) && !sending.mayGo(asked: false) && sending.next(version: "1 (7)", hasReport: true) == .nothing)
+        }
+        #expect(OwnerSending(isOn: true, hasBegun: true).mayGo(asked: false))
+    }
+
     @Test func nothingUnencryptedIsSent() async throws {
         let inbox = try #require(OwnerInbox(Self.address))
         for file in [Data(), Data("{\"photos\":[]}".utf8), Data(OwnerEnvelope.mark.utf8.dropLast(2))] {

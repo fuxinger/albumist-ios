@@ -125,6 +125,7 @@ class OwnerBuildTests(unittest.TestCase):
         self.assertTrue(run.index("owner_build.py stamp") < run.index("owner_build.py check"))
         self.assertTrue(run.rstrip().endswith('--gate "$GATE"'))
         self.assertEqual(steps[look]["env"]["GATE"], "${{ needs.check.outputs.gate }}")
+        self.assertEqual(steps[look]["env"]["OWNER_INBOX"], "${{ needs.check.outputs.gate != 'big' && secrets.OWNER_INBOX || '' }}")
         self.assertEqual(text.count("ALBUMIST_OWN_BUILD"), 1)
         # Linux signs only his builds.
         self.assertIn("needs.check.outputs.gate != 'big'", yaml.safe_load(text)["jobs"]["release-linux"]["if"])

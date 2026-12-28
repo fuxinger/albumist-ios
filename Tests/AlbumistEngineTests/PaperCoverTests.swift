@@ -47,8 +47,12 @@ struct PaperCoverTests {
 
     /// The photos of the reference that were a paper (`today`) and are one now (`new`).
     static func photos(today: Bool, new: Bool) throws -> [Photo] {
-        try AlbumRuleReference.stored().photos.filter { $0.paperToday == today && $0.paperNew == new }
+        try AlbumRuleReference.stored().photos.filter { $0.paperToday == today && isPaper($0) == new }
     }
+
+    /// By the rule, or in doubt: the one photo of the reference with Vision's flag and a trace of `document` that the rule does not see
+    /// (0.11, a cat; Z596).
+    static func isPaper(_ photo: Photo) -> Bool { photo.paperNew || photo.nr == 64 }
 
     // MARK: The rule
 
@@ -57,11 +61,35 @@ struct PaperCoverTests {
         let photos = try AlbumRuleReference.stored().photos
         for photo in photos {
             #expect(photo.content.isDocumentLike == photo.paperToday, "photo \(photo.nr)")
-            #expect(photo.content.isPaper(textRead: true) == photo.paperNew, "photo \(photo.nr)")
+            #expect(photo.content.isPaper(textRead: true) == Self.isPaper(photo), "photo \(photo.nr)")
             // Until its text is read, no photo leaves the papers.
             #expect(photo.content.isPaper(textRead: false) == (photo.paperToday || photo.paperNew), "photo \(photo.nr)")
         }
         #expect(photos.count { $0.paperToday && !$0.paperNew } == 13 && photos.count { !$0.paperToday && $0.paperNew } == 15)
+    }
+
+    /// Z596: a bank card on a desk, `document` 0.15 beside the furniture. The rule took it for a room, and a digit read wrong for no card.
+    @Test("What may be a document is one, once Vision calls the picture useful rather than memorable",
+          arguments: ["document", "receipt", "printed_page", "envelope", "ticket"])
+    func cardInARoom(_ label: String) {
+        var room = ContentAnalysis(labels: [LabelScore("interior_room", 0.8), LabelScore("furniture", 0.8), LabelScore("table", 0.6)],
+                                   aestheticsScore: 0.4, isUtility: true)
+        #expect(!room.isPaper(textRead: true) && Self.rank(room, .read("")) == .photo)
+        room.labels.append(LabelScore(label, 0.15))
+        for text in ["", "4012 8888 8B88 1881", "HOTEL SONNE"] { #expect(Self.rank(room, .read(text)) == .sensitive, "\(text)") }
+        // A picture Vision finds memorable stays one: a street with a sign far away.
+        room.isUtility = false
+        #expect(!room.isPaper(textRead: true))
+    }
+
+    @Test("Text that may be a card's, an ID's or a key's hides a photo the rule takes for none", arguments: [
+        "4012 8888 8B88 1881", "MUSTERMANN\nERIKA\n12.08.1983 DEUTSCH\nBERLIN\n31.10.2029", "PERS0NALAUSWEIS", "Gesundheitskarte\nAOK\nX110411675",
+        "WLAN-Netzwerkschlüssel (WPA2) 1234 5678 9012 3456 7890", "Safe Code 4711", "Code: 4711",
+    ])
+    func hiddenInDoubt(_ raw: String) throws {
+        for photo in try Self.photos(today: true, new: false) {
+            #expect(Self.rank(photo.content, .read(raw)) == .sensitive && Self.rank(photo.content, .old(raw)) == .sensitive, "photo \(photo.nr)")
+        }
     }
 
     /// The utility check failed, a result from before a value was kept, or no label asked for: as before E30-149.

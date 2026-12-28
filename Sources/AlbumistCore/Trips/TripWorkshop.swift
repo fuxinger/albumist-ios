@@ -118,6 +118,14 @@ public enum TripWorkshop {
         return Split(first: first, second: second)
     }
 
+    /// How many photos the smaller of the two trips has that a split before `day` makes, with those the user took out of the trip: the
+    /// detection counts them too, so it says whether both become a suggestion.
+    public static func smallerPart(of photos: some Collection<AssetID>, splitBefore day: Day, dates: [AssetID: Date]) -> Int {
+        let first = photos.count { (dates[$0] ?? .distantFuture) < day.start }
+        let dated = photos.count { dates[$0] != nil }
+        return min(first, dated - first)
+    }
+
     /// The instant a split before `day` is stored as: the start of that calendar day.
     public static func splitInstant(before day: Day) -> Date { day.start }
 

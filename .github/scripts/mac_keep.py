@@ -20,13 +20,21 @@ or a red covered by .github/ui-report-only.json there like in any other group's 
   - tests that began and left nothing here (the Mac was lost) are read from the Mac's own log, and without that log they
     are red, as for any group (`results`, LOST; ui_evidence.py, red_in_log).
 
+A Mac with nothing left to test builds the app's unsigned archive (A221 c, E30-170; `archive`, unsigned_archive.py), so that a
+build needs no second Mac: Linux signs and uploads it (testflight.yml, release-linux). No verdict waits for it: the job that reads
+the results asks for no Mac, it waits by itself until every group has left one or no Mac can bring one any more (`settled`), and
+is red when one is missing, so that "Re-run failed jobs" and ui-requeue.yml start it again with the Macs.
+
   mac_keep.py ask build|1|2      on the Mac: outputs go (whether there is work to take: the build, or a first or second
                                  group) and that group (group, entry)
   mac_keep.py left               on the Mac, at its end: red when a group is open that nobody could take
   mac_keep.py more               on Linux: waits MORE_AFTER seconds; outputs first and second: true for a Mac not there yet
   mac_keep.py products           on the Mac: waits for the build of the other Mac
   mac_keep.py sim [--early]      on the Mac: a fresh simulator for the group in $ENTRY; --early only starts it
-  mac_keep.py results DIR        on Linux: outputs matrix and count, the plan's entries whose tests ran
+  mac_keep.py archive            on the Mac, at its end: outputs go (whether it builds the archive), app and commit
+  mac_keep.py settled            on Linux: waits until the groups have left their results
+  mac_keep.py results DIR        on Linux: outputs matrix and count, the plan's entries whose tests ran; red when a group of the
+                                 plan has no finished result
   mac_keep.py replay GROUP --artifact NAME   on Linux: the step "Run UI tests"
 
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_JOB, PLAN_MATRIX, GITHUB_OUTPUT.
@@ -61,6 +69,11 @@ BEGINS = "MAC_KEEP begins "  # with the group behind it: the first line of its t
 PRODUCTS_LIMIT, PRODUCTS_POLL = 40 * 60, 20
 TAKEN_GRACE = 2 * 60  # how long nobody may have the build before the wait fails
 MORE_AFTER = 6 * 60  # GitHub looks at once, after 5 and after 10 min: right after its second look found none (mac_waits.py)
+MORE = "UI Macs (asked for once more after 6 minutes)"  # ui.yml, job mac-more: while it runs, a second request may still come
+# `settled`: a look at the artifacts is one call, so is one at the jobs; the token's calls of an hour are shared (wait_build.py).
+# IDLE: a job that begins after another one is listed some seconds after that one ended. The limit stays below its job's.
+SETTLED_POLL, SETTLED_JOBS_EVERY, SETTLED_IDLE, SETTLED_LIMIT = 30, 4, 60, 345 * 60
+TAKES_ARCHIVE = "Take the archive"  # ui.yml's step after which a Mac tests nothing more (A221 c)
 SIM = "sim.json"  # the simulator this Mac has: {"udid", "key", "used"}
 
 
@@ -142,6 +155,75 @@ def ask(what: str, names: set[str]) -> dict:
     if what == "build":  # the products of an earlier attempt are this commit's: one run, one commit
         return {"go": "false" if names & {PRODUCTS, f"{TAKE}build-attempt-{attempt()}"} else "true"}
     return {"go": "true", "group": left[0]["group"], "entry": json.dumps(left[0], separators=(",", ":"))}
+
+
+def archive(names: set[str], jobs, there) -> dict:
+    """The outputs of `archive`: whether this Mac builds the app's archive now. Not while a group is open, when one has ended
+    without a result (the run is restarted: nothing may hold it), when another Mac of this run has the archive, or when there is one
+    of this app already. `jobs`: the jobs of this attempt; `there`: whether an artifact of that name is kept (archive_source.py)."""
+    import archive_source  # it reads this module
+
+    key = archive_source.key()
+    commit = subprocess.run(["git", "rev-parse", "HEAD"], stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
+    missing = [e["group"] for e in entries() if not finished(names, e["group"])]
+    others = [j for j in jobs() if base(j) in MACS.values() and base(j) != MACS[os.environ["GITHUB_JOB"]]] if missing else []
+    if open_groups(names, attempt()):
+        why = "a group is still open"
+    elif missing and not any(j.get("status") == "in_progress" for j in others):
+        why = f"no result of {' '.join(missing)}"
+    elif names & {archive_source.BEGUN + key, archive_source.ARCHIVE + key}:
+        why = "another Mac of this run has it"
+    elif there(archive_source.ARCHIVE + key):
+        why = "there is one of this app"
+    else:
+        return {"go": "true", "key": key, "commit": commit}
+    print(f"MAC_KEEP no archive here: {why}", flush=True)
+    return {"go": "false"}
+
+
+def left_a_result(names: set[str], group: str) -> bool:
+    """Whether nobody brings another result of the group in this attempt: it is finished, or its tests ended without one."""
+    return finished(names, group) or any(
+        n.startswith(f"{kind}{group}-attempt-{attempt()}-by-") for n in names for kind in (NO_RESULT, STOPPED))
+
+
+def still_tests(job: dict) -> bool:
+    """Whether a Mac, or the job that asks for one, can still bring a result: not once it has begun with the archive, its last work."""
+    return job.get("status") != "completed" and not any(
+        step.get("name") == TAKES_ARCHIVE and step.get("conclusion") == "success" for step in job.get("steps") or [])
+
+
+def settled(read_names, read_jobs, sleep=time.sleep, clock=time.monotonic) -> str:
+    """Waits until every group of the plan has left its result, or no Mac of this attempt can bring one any more; returns why it
+    went. An answer that does not come is asked for again: only the limit ends that wait."""
+    start, idle, looks = clock(), None, 0
+    while True:
+        waited = clock() - start
+        try:
+            names = read_names()
+            waits = [e["group"] for e in entries() if not left_a_result(names, e["group"])]
+            if not waits:
+                return f"every group has left its result after {waited / 60:.0f} min"
+            if idle is not None or looks % SETTLED_JOBS_EVERY == 0:
+                listed = [j for j in read_jobs() if base(j) in (*MACS.values(), MORE)]
+                if not listed or any(map(still_tests, listed)):
+                    idle = None
+                elif idle is None:
+                    idle = waited
+                elif waited - idle >= SETTLED_IDLE:
+                    return f"no Mac is left for {' '.join(waits)} after {waited / 60:.0f} min"
+            looks += 1
+        except Exception as error:  # noqa: BLE001
+            print(f"MAC_KEEP unreadable ({error})", flush=True)
+        if waited >= SETTLED_LIMIT:
+            return f"time limit after {waited / 60:.0f} min"
+        sleep(SETTLED_POLL)
+
+
+def missing_results(folder: str) -> list[str]:
+    """The groups of the plan without a finished result among the artifacts in `folder`."""
+    names = set(os.listdir(folder)) if os.path.isdir(folder) else set()
+    return [e["group"] for e in entries() if not finished(names, e["group"])]
 
 
 def left_open(names: set[str]) -> int:
@@ -377,6 +459,8 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("more")
     sub.add_parser("products")
     sub.add_parser("sim").add_argument("--early", action="store_true")
+    sub.add_parser("archive")
+    sub.add_parser("settled")
     sub.add_parser("results").add_argument("folder")
     r = sub.add_parser("replay")
     r.add_argument("group")
@@ -401,10 +485,21 @@ def main(argv: list[str] | None = None) -> int:
         return status
     if args.command == "sim":
         return sim(args.early)
+    if args.command == "archive":
+        import archive_source  # it reads this module
+
+        output(**archive(again(artifacts), lambda: again(wait_build.attempt_jobs),
+                         lambda name: archive_source.kept(name, lambda path: again(lambda: read(path)))))
+        return 0
+    if args.command == "settled":
+        print(f"MAC_KEEP {settled(artifacts, wait_build.attempt_jobs)}")
+        return 0
     if args.command == "results":
         found = results(args.folder, lambda number: again(lambda: jobs_of(number)), ui_evidence.log_reader(ui_evidence.api))
         output(count=len(found), matrix=json.dumps({"include": found or [{"group": "none"}]}, separators=(",", ":")))
-        return 0
+        if missing := missing_results(args.folder):
+            print(f"::error title=UI Macs::no finished result of {' '.join(missing)}; \"Re-run failed jobs\" is allowed when no test of it was red")
+        return 1 if missing else 0
     return replay(args.group, args.artifact)
 
 

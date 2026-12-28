@@ -55,7 +55,7 @@ public struct AssetFacts: Hashable, Sendable, Identifiable {
     /// It surely came through a messenger (`ForwardedMedia`, E30-117). Set where the facts are assembled, only for one without a
     /// location: "Vielleicht passend" does not offer it.
     public var isForwarded = false
-    /// Its text was read, and nothing at all stood on it (`TextResult.nothingOnIt`, E30-149): `recognizedText` is empty because of
+    /// Its original was read, and nothing at all stood on it (`TextResult.showsNothing`, E30-149): `recognizedText` is empty because of
     /// that, not because an ID or a password was read and nothing of it may be stored.
     public var nothingToRead = false
 

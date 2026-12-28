@@ -717,7 +717,8 @@
   nicht per Volltext suchbar (ein Anmeldebildschirm mit „Passwort vergessen?“, ältere Rechnungen
   mit „Kontonummer“ und „BLZ“, ein Kontoauszug); nur die Einordnung bleibt (seit Masken-Version 7,
   siehe oben). Nicht
-  erkannt: ein Passwort ohne Wort davor, eine Seed Phrase ohne Namen und ohne die Nummern 1–12
+  erkannt: ein Passwort ohne Wort davor (auch auf einem Zettel,
+  auf dem nur der Name des WLAN und der Schlüssel stehen), eine Seed Phrase ohne Namen und ohne die Nummern 1–12
   (oder in Großbuchstaben), eine PIN ohne Ziffern direkt dahinter, eine PIN mit nur einem
   Leerzeichen vor der Nummer in Kleinbuchstaben („Pin 4711“, damit „Pin 80331 München“ bleibt) oder
   mit einer Jahreszahl („PIN 2024“). Bleiben gespeichert: „Umsatzsteuer-ID“, „Steuernummer“,
@@ -734,6 +735,11 @@
   Laborrechnung, die einen Laborwert nennt, gilt damit als medizinisch und fehlt im Vorschlag
   „Rechnungen“, solange sensible Dokumente dort ausgeschlossen sind (sie enthält Gesundheitsdaten,
   wie schon eine Rechnung mit „Befund“ oder „Diagnose“).
+- Seit Masken-Version 8 (Z596, 28.12.2026) wird auch ein Text mit einem WLAN- oder Netzwerkschlüssel, einem Code für Tür, Safe oder
+  Schlüsselkasten, einer Kartenprüfnummer oder „Passwort“ in einer anderen Sprache nicht gespeichert. Ein Text, der nach einer Karte, einem
+  Ausweis oder einem Zugang nur aussieht (12 bis 19 Ziffern in Kartenform mit verlesenen Stellen, zwei Daten mit mindestens zehn Jahren
+  dazwischen, „Code: 4711“), bleibt durchsuchbar, das Foto ist aber kein Titelbild und nicht im Film. Das trifft auch Harmloses: einen
+  Automaten mit langer Seriennummer in Vierergruppen, eine Tafel mit zwei vollen Daten, das zweite nach dem Jahr 2000.
 - Nicht maskiert und nicht versprochen: Telefonnummern, E-Mail-Adressen, die Nummer der
   Gesundheitskarte. Der Text bleibt auf dem Gerät.
 - Vorschauen und Titelbilder lassen sensible Dokumente weg (`PreviewRank`), erkennen sie aber
@@ -750,6 +756,8 @@
   Screenshot-Thema erklärt. Auch ein harmloses Dokument mit einem dieser Wörter fehlt deshalb in
   Vorschauen (etwa eine ältere Rechnung, die „Kontonummer“ und „BLZ“ nur als Bankverbindung des
   Händlers nennt); im Album und im Vorschlag bleibt es. Was trotzdem durchrutschen kann:
+  - Ein Foto, dessen Original nur in iCloud liegt und das Apple für ein Dokument hält, bleibt verborgen, bis Albumist das Original lesen
+    durfte, auch wenn es ein gutes Reisefoto ist (Z595; vorher galt eine unlesbare Vorschau als „es steht nichts darauf“).
   - Bei Fotos, die vor E30-149 gelesen wurden, sieht Albumist nur auf der kleinen Vorschau nach, ob etwas darauf steht. Winzige
     Schrift ist dort nicht zu lesen: Ein Ausweis klein im Bild, den weder die Regel noch ein Merkmal als Papier erkennt, kann so
     erscheinen. Gemessen ist das nicht. Gibt es keine Vorschau oder ist sie zu klein, bleibt das Foto verborgen.
@@ -1000,8 +1008,11 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
 - Ein Album, das erst in Fotos erscheint, nachdem seine Änderung zurückgenommen wurde (Fotos hatte nicht geantwortet;
   N-02), steht seit 22.12.2026 als eigene Zeile im Verlauf und lässt sich dort zurücknehmen. Es zählt nicht als
   Gratis-Album (zugunsten des Nutzers).
+- Aus einer Reise genommene Fotos (Z594) holt nur das „Rückgängig“ direkt danach zurück; später gibt es in der App noch keinen Weg.
+  Trennt man eine zusammengelegte Reise wieder und hatte alle Fotos eines Teils herausgenommen, steht dieser Teil leer da.
 - Reise-Werkstatt (I07): Teilen und Zusammenlegen geht nur, solange Albumist das Reise-Album
-  noch nicht angelegt hat (sonst erst rückgängig machen). Tage richten sich nach der Zeitzone des
+  noch nicht angelegt hat (sonst erst rückgängig machen) und kein unterbrochener Plan darauf wartet, es
+  fertig anzulegen (erst „Rest anlegen“ oder rückgängig machen). Tage richten sich nach der Zeitzone des
   Geräts, nicht nach der am Reiseort.
 - Reiseart (Tagesausflug, Wochenende) richtet sich nach der Zielzeitzone nur, wenn die
   Online-Ortsbestimmung sie geliefert hat; sonst nach dem Gerätekalender.

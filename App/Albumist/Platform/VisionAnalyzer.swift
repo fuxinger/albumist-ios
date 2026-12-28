@@ -393,8 +393,8 @@ struct VisionAnalyzer: ContentAnalyzing {
         guard let image = loaded else { throw AnalysisError.unreadable }
         let lines = try await Self.textRequest().perform(on: image.cgImage, orientation: image.orientation)
             .compactMap { $0.topCandidates(1).first?.string }
-        let barcodes = (try? await DetectBarcodesRequest().perform(on: image.cgImage, orientation: image.orientation))?
-            .compactMap(\.payloadString) ?? []
-        return TextAnalysis(text: lines.joined(separator: "\n"), barcodePayloads: barcodes, source: source)
+        let codes = try? await DetectBarcodesRequest().perform(on: image.cgImage, orientation: image.orientation)
+        try Task.checkCancellation() // Stopped meanwhile: no answer, and no failed look for codes (Z595).
+        return TextAnalysis(text: lines.joined(separator: "\n"), codes: codes.map { $0.map(\.payloadString) }, source: source)
     }
 }

@@ -22,6 +22,9 @@ public struct AlbumRuleReport: Hashable, Sendable {
     var papers = 0, papersBefore = 0, showAgain = 0
     /// Of those of before: still hidden, because nobody has looked yet whether nothing stood on them (`AnalysisPipeline.needsSecondLook`).
     var waiting = 0
+    /// Hidden although the rule sees no paper: the text looks like a card, an ID or a key (Z596), or it is empty and nobody knows whether
+    /// something stood there, because a secret was withheld or the original lies only in iCloud (Z595).
+    var hiddenByText = 0, hiddenByAnEmptyText = 0
 
     /// `facts`: the photos the suggestions were made of. `suggested`: the open suggestions for motif albums. `waiting`: the photos that
     /// wait for their second look.
@@ -51,6 +54,9 @@ public struct AlbumRuleReport: Hashable, Sendable {
             papersBefore += wasPaper ? 1 : 0
             showAgain += wasPaper && PreviewRank(fact) == .photo ? 1 : 0
             self.waiting += waiting.contains(fact.id) ? 1 : 0
+            guard !fact.looksLikeDocument else { continue }
+            hiddenByText += fact.textLooksSensitive ? 1 : 0
+            hiddenByAnEmptyText += fact.recognizedText?.isEmpty == true && !fact.nothingToRead ? 1 : 0
         }
         enough = engine.themes(in: facts, profile: LibraryProfile(facts: facts, trips: [])).count
     }
@@ -62,6 +68,7 @@ public struct AlbumRuleReport: Hashable, Sendable {
                 + "took \(milliseconds) ms",
             "album rule photos now/before/both: \(motifs)",
             "album rule papers now/before \(papers)/\(papersBefore), show again \(showAgain), wait for a second look \(waiting)",
+            "album rule hidden beside papers: by its text \(hiddenByText), by an empty text \(hiddenByAnEmptyText)",
         ]
     }
 }

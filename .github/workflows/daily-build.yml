@@ -28,14 +28,22 @@ name: Daily build
 # conductor.py TIMETABLE). It had a schedule until then, which GitHub started hours late or not at
 # all (BEFUNDE Z29, Z43). By hand: Actions > Daily build > Run workflow (the same checks), or start
 # TestFlight with gate small directly.
+#
+# After a merge (A221, E30-170, Fuchs 28.12.2026: "Ja als prio"): between a green verdict and the start of the build lay 8
+# minutes of handwork. A pull request with the label "build" now starts it by its merge, with the same checks as above; without
+# the label a push to main starts nothing. The label is set beforehand, for this one pull request, by the strand that merges
+# (docs/TESTFLIGHT.md, "Von selbst zusammenführen und bauen").
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: daily-build
+  # Each merge for itself: in one group a waiting run is replaced by the next one, and the build it asked for with it.
+  group: ${{ github.event_name == 'push' && format('daily-build-{0}', github.sha) || 'daily-build' }}
   cancel-in-progress: false
 
 jobs:
@@ -46,9 +54,11 @@ jobs:
     timeout-minutes: 10
     # actions: write to list the TestFlight runs and their jobs and to start one (workflow_dispatch;
     # GitHub lets the run's own token start that event).
+    # pull-requests: read for the label of the merged pull request.
     permissions:
       contents: read
       actions: write
+      pull-requests: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,8 +68,15 @@ jobs:
           # and pictures are 6.7 GB): 7 instead of 78 seconds, same plan and verdict (measured 22.12.2026, TESTFLIGHT.md).
           filter: blob:limit=1m
           persist-credentials: false
+      - name: Did the merged pull request ask for a build?
+        id: asked
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/daily_build.py asked --sha "$GITHUB_SHA"
       - name: Something new for TestFlight
         id: decide
+        if: github.event_name != 'push' || steps.asked.outputs.asked == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           # As in testflight.yml's "Upload setup checked" (upload_approval.py PLAN_VARIABLE).

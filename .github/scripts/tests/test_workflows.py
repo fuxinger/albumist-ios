@@ -312,7 +312,13 @@ class TestFlightWiringTests(unittest.TestCase):
         self.assertNotRegex(daily, r"secrets[.\[]|secrets:\s*inherit")
         trigger = read(os.path.join(ROOT, ".github", "workflows", "daily-build.yml")).split("\non:\n", 1)[1].split("\n\n", 1)[0]
         # A72 step 2 (1.12.2026): no schedule any more; conductor.yml starts it on time (ConductorTests).
-        self.assertEqual(re.findall(r"^  ([a-z_]+):", trigger, re.M), ["workflow_dispatch"])
+        # A push to main starts it only for a pull request with the label "build" (A221, 28.12.2026): the step that decides and,
+        # through its output, the one that starts wait for that answer.
+        self.assertEqual(re.findall(r"^  ([a-z_]+):", trigger, re.M), ["push", "workflow_dispatch"])
+        self.assertIn("  push:\n    branches: [main]\n", trigger)
+        steps = {name: step for name, step in re.findall(r"\n      - name: ([^\n]+)\n(.*?)(?=\n      - |\Z)", daily, re.S)}
+        self.assertIn("if: github.event_name != 'push' || steps.asked.outputs.asked == 'true'\n", steps["Something new for TestFlight"])
+        self.assertIn("if: steps.decide.outputs.start == 'true'\n", steps["Start TestFlight with the small gate"])
         for path in WORKFLOWS:
             text = read(path)
             if "secrets.ASC_" not in text and not re.search(r"secrets:\s*inherit", text):

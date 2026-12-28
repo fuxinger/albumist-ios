@@ -1940,7 +1940,7 @@ Die Spalte „Kleines Tor“ dieser Tabelle gilt wieder, wenn der Schalter dort 
 
 | | Kleines Tor: täglicher Build, nur für dich | Großes Tor: Tester und App Store |
 |---|---|---|
-| Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
+| Start | jeden Morgen um 03:30 UTC von selbst (`daily-build.yml`), wenn sich die App geändert hat; nach dem Merge eines Pull Requests mit dem Label `build` (Abschnitt „Von selbst zusammenführen und bauen“); von Hand: TestFlight > Run workflow, **gate** `small` | von Hand: Actions > TestFlight > Run workflow, **gate** `big` (Vorgabe) |
 | CI | Regeln, Kern-Tests Linux, iOS-Bau mit Kern- und App-Tests auf dem Mac | gleich |
 | UI-Tests | nur die Gruppen `flow-full` (ganzer Ablauf mit Video; seit 2.12. auch die Über-Seite, Show test4, rund 1 Minute: A100 1d; seit A176 auch die Karte mit Film und Reisepass, rund 8,5, dafür ohne die Leistungsmessungen, 6,5) und `contrast` (Apples Audit einmal auf dem kleinen iPhone; bis S5, 29.11., auch `accessibility`), je Job rund 35–45 Minuten, nebeneinander, nach CI; seit E30-33 (1) nur die davon ohne Grün für genau diese App und ihren Testcode (`auto flow-full contrast`, Absatz unter der Tabelle) | alle Gruppen (`auto`: jede ohne Grün für genau diese App und ihren Testcode) |
 | UI-Tor | diese zwei Gruppen grün für genau diese App und ihren Testcode, keine davon je rot dafür (ein Rot, das `.github/ui-report-only.json` ganz erklärt, zählt als „reported only“, seit 2.12.2026 auch hier) | alle Gruppen, gleiche Regeln; dazu sind `.github/ui-report-only.json` und die angenommenen Hänger (`known` in `.github/hang-gate.json`, Z395) leer, oder Fuchs hat jeden Eintrag für Tester freigegeben (`testers_ok`; `ui_evidence.py gate --testers`, Entscheidung Fuchs 1.12.2026, E30-15) |
@@ -1950,6 +1950,21 @@ Die Spalte „Kleines Tor“ dieser Tabelle gilt wieder, wenn der Schalter dort 
 | Hochladen | von selbst, wenn alles grün ist (seit 19.11.2026; jeden Tag, an dem sich die App geändert hat) | von selbst, wenn alles grün ist (seit 19.11.2026) |
 | Erkennbar an | Laufname „TestFlight daily build (small gate, only for the owner)“, Nachricht des Tags, letzte Zeile von „Was testen“ | Laufname „TestFlight“ |
 | Für wen | nur dich (interne Tests); App Store Connect sperrt ihn für externe Tester und die Einreichung (seit 1.12.2026, A85) | Tester und App Store |
+
+### Von selbst zusammenführen und bauen (A221, E30-170, 28.12.2026)
+
+Zwischen dem grünen Urteil und dem Start des Builds lagen im Mittel 8 Minuten Handgriffe, bei Build 121 waren es 18. Beides geht
+jetzt ohne einen Strang, der gerade hinsieht, aber nur für einen Pull Request, den sein Strang vorher ausdrücklich anmeldet:
+
+1. **Zusammenführen:** Nach „Ready“, wenn nichts mehr nachkommt und die nötige Zweitprüfung bestanden ist, schaltet der Strang
+   GitHubs eigenes automatisches Zusammenführen ein: `gh api -X PUT repos/fuxinger/albumist-ios/pulls/<n>/ccr/auto_merge -f
+   merge_method=squash`. GitHub führt zusammen, sobald alle Pflichtprüfungen des Rulesets „main schützen“ auf dem Kopf-Commit grün
+   sind, und nie vorher. Das Merge-Tor ist dasselbe wie von Hand; ein neuer Commit muss wieder grün werden.
+2. **Bauen:** Hat der Pull Request beim Merge das Label `build`, startet `daily-build.yml` danach TestFlight mit dem kleinen Tor,
+   nach denselben Regeln wie morgens (`daily_build.py`: kein zweiter Lauf neben einem laufenden, kein zweiter Build derselben
+   App). Startet nichts, steht der Grund als Warnung am Lauf. Ohne das Label startet ein Merge nichts.
+
+Ein Strang ohne Zweitprüfung, die CLAUDE.md verlangt, meldet nichts an: GitHub prüft das nicht. Das große Tor startet immer von Hand.
 
 **Tagesbuild übernimmt ein Grün** (E30-33 (1), P1, Fuchs 2.12.2026 „Ja, alle drei“): Bis dahin liefen `flow-full` und
 `contrast` in jedem Tagesbuild neu, auch wenn genau dieser Stand im vollen Lauf seines Pull Requests schon grün war

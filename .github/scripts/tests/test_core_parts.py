@@ -84,6 +84,25 @@ class PartsTests(unittest.TestCase):
                     with_load.add(target)
         self.assertEqual({program for program, _ in core_parts.PARTS[core_parts.LOAD]}, with_load)
 
+    def test_eight_tests_at_once_and_the_load_test_alone(self):
+        # Z700: with all 1,309 at once a test's time limit ran while it waited for a thread.
+        width = ("--parallel", "--experimental-maximum-parallelization-width", "8")
+        for part, programs in core_parts.PARTS.items():
+            for program, more in programs:
+                with self.subTest(part=part, program=program):
+                    if part == core_parts.LOAD:
+                        self.assertFalse({"--parallel", width[1]} & set(more))
+                    else:
+                        self.assertEqual(more[:3], width)
+        commands = []
+        with contextlib.redirect_stdout(io.StringIO()):
+            core_parts.test("map", lambda command, env: (commands.append(command), (0, 1))[1])
+        self.assertEqual(commands, [["swift", "test", "--skip-build", "--test-product", "AlbumistMapTests", *width]])
+        # The same at night, where the stress test runs next to all others.
+        night = {step.get("name", ""): step.get("run", "") for step in workflow("nightly.yml")["core-linux"]["steps"]}
+        everything = next(run for name, run in night.items() if name.startswith("All core tests"))
+        self.assertIn("swift test " + " ".join(width) + " ", everything)
+
     def test_the_workflows_run_every_part(self):
         for name, parts in (("ci.yml", list(core_parts.PARTS)), ("ui.yml", [p for p in core_parts.PARTS if p != core_parts.LOAD])):
             with self.subTest(workflow=name):

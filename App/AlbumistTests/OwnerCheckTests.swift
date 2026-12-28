@@ -136,8 +136,13 @@ struct OwnerCheckTests {
         let name = "owner-check-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let inbox = try #require(OwnerInbox("https://x.oraclecloud.com/p/made-up/n/space/b/inbox/o/")), arrived = Arrived()
-        let store = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(), inbox: inbox,
-                                    carrier: { request, body in await arrived.take(request, body) })
+        // Four passes, none of them tries the edits: on the iPhone they take 90 s each (`oneWholePass` leaves them out too, Linux tests them).
+        let recipient = key.publicKey.rawRepresentation.base64EncodedString()
+        func made() -> OwnerCheckStore {
+            OwnerCheckStore(folder: folder, defaults: defaults, recipient: recipient, editSeconds: 0, inbox: inbox,
+                            carrier: { request, body in await arrived.take(request, body) })
+        }
+        let store = made()
         let model = try await Self.analysedModel()
 
         await store.doWhatIsOwed(model)
@@ -166,8 +171,7 @@ struct OwnerCheckTests {
         var kept = store.sending
         kept.checked = "0 (0)"
         defaults.set(try JSONEncoder().encode(kept), forKey: "ownerCheck.sending")
-        let next = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(), inbox: inbox,
-                                   carrier: { request, body in await arrived.take(request, body) })
+        let next = made()
         next.sendsByItself(false)
         await next.doWhatIsOwed(model)
         next.start(model)
@@ -176,8 +180,7 @@ struct OwnerCheckTests {
         // On again: the one that waits goes first, then the new build's own.
         next.sendsByItself(true)
         defaults.set(try JSONEncoder().encode(kept), forKey: "ownerCheck.sending")
-        let after = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(), inbox: inbox,
-                                    carrier: { request, body in await arrived.take(request, body) })
+        let after = made()
         await after.doWhatIsOwed(model)
         #expect(await arrived.files.count == 4 && after.sending.checked == AppInfo.version && !after.hasReport)
     }

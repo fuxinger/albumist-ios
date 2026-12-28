@@ -3041,30 +3041,48 @@ class CoreTimeLimitTests(unittest.TestCase):
         import ui_evidence
         ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
         self.assertEqual(str(job_field(ui, "core-macos", "timeout-minutes")), str(ui_evidence.CORE_TIMEOUT_MINUTES))
+        # The job says it as its first step, whatever happens to it later (core_time_limit).
+        steps = [name for name, _, _ in job_steps(ui, "core-macos")]
+        said = [ui_evidence.CORE_LIMIT_STEP.fullmatch(name or "") for name in steps]
+        self.assertEqual([found and int(found[1]) for found in said if found], [ui_evidence.CORE_TIMEOUT_MINUTES])
+        self.assertTrue(said[0])
 
 
 class IosJobTimeLimitTests(unittest.TestCase):
     """Z261 (16.12.2026): Build 76 ran into the iOS job's old 50 minutes in its last step after 49 minutes of
-    green work. The job now has 75 (longest green job since 1.12.2026 + 50 %), and every long step has a limit
-    of its own (at least its longest + 50 %), so a hang stops in its step and not only at the job's limit. A new limit
-    changes this table and its entry "Zeitgrenze gelockert" in docs/IMPROVEMENTS.md (time_limit_rule.py)."""
+    green work. The job then got 75 (longest green job since 1.12.2026 + 50 %), and every long step a limit
+    of its own (at least its longest + 50 %), so a hang stops in its step and not only at the job's limit. Z590 (28.12.2026):
+    145, the core tests, the app's tests and the German pictures with them. A new limit changes this table and its entry
+    "Zeitgrenze gelockert" in docs/IMPROVEMENTS.md (time_limit_rule.py)."""
 
     LIMITS = {
         "Build app and its tests": 10,
         "Build UI tests": 5,
         "Build the core and its tests (macOS)": 15,
-        "Core tests (macOS)": 20,
+        "Core tests (macOS)": 38,
         "Fresh simulator (erased and booted)": 30,
-        "Build and test app": 18,
-        "Screen images in German": 25,
+        "Build and test app": 50,
+        "Screen images in German": 35,
         "Export strings for translation": 15,
     }
 
     def setUp(self):
-        self.ios = job_blocks(read(os.path.join(ROOT, ".github", "workflows", "ci.yml")))["ios"]
+        self.ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        self.ios = job_blocks(self.ci)["ios"]
 
     def test_the_job_has_its_limit(self):
-        self.assertRegex(self.ios, r"\n    timeout-minutes: 75\n")
+        self.assertRegex(self.ios, r"\n    timeout-minutes: 145\n")
+        # Its twin in a TestFlight run runs the same steps.
+        self.assertRegex(job_blocks(self.ci)["ios-release"], r"\n    timeout-minutes: 145\n")
+
+    def test_the_core_tests_on_the_mac_run_eight_at_once_as_at_night(self):
+        # Z589: with all 1,278 at once an analysis of seconds took 350 s, close to the tests' own limits of 5 and 10 min.
+        width = '\n          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "8"\n'
+        nightly = read(os.path.join(ROOT, ".github", "workflows", "nightly.yml"))
+        for text, name in ((self.ci, "Core tests (macOS)"), (nightly, "Core tests")):
+            with self.subTest(step=name):
+                steps = text.split(f"\n      - name: {name}\n")[1:]
+                self.assertTrue(any(width in s.split("\n      - name:", 1)[0] for s in steps))
 
     def test_every_long_step_has_its_own_limit(self):
         for name, limit in self.LIMITS.items():
@@ -3452,6 +3470,28 @@ class UploadGateAgainTests(unittest.TestCase):
         import earlier_attempts
         self.assertIn(self.GATE, earlier_attempts.MACHINERY_STEPS)
         self.assertIn(self.AGAIN, earlier_attempts.MACHINERY_STEPS)
+
+
+class MacProofUnitTests(unittest.TestCase):
+    """mac-proof.yml, mode unit: several classes run in one test process, in English and in German. Only so it shows what one class does to
+    the next (28.12.2026: a page opened by one test cost the purchase tests after it their test session, Mac proof 52301634833)."""
+
+    def test_every_named_class_is_run_in_both_languages(self):
+        step = read(os.path.join(ROOT, ".github", "workflows", "mac-proof.yml")).split("          within() {", 1)[1].split("\n      - name:", 1)[0]
+        script = step.split("          cd App\n", 1)[1].split("          cd ..\n", 1)[0]
+        script = re.sub(r"\$\{\{.*?\}\}", "ID", script)
+        # The step as it stands, with a `within` that writes down what it was asked to run.
+        with tempfile.TemporaryDirectory() as folder:
+            os.mkdir(os.path.join(folder, "App"))
+            run = subprocess.run(["bash", "-c", 'within() { printf "%s\\n" "$@" "--"; }\n' + script], cwd=os.path.join(folder, "App"),
+                                 env=dict(os.environ, ONLY_TESTING="AlbumistTests/A AlbumistTests/B/c()", GERMAN="true"), capture_output=True, text=True)
+            self.assertEqual((run.returncode, run.stderr), (0, ""))
+            with open(os.path.join(folder, "proof-log.txt")) as log:
+                passes = log.read().split("\n--\n")
+        self.assertEqual(len(passes), 3)
+        for words in passes[:2]:
+            self.assertEqual([w for w in words.splitlines() if w.startswith("-only")], ["-only-testing:AlbumistTests/A", "-only-testing:AlbumistTests/B/c()"])
+        self.assertIn("-testLanguage\nde", passes[1])
 
 
 class MacProofUiTests(unittest.TestCase):

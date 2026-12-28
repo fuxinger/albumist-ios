@@ -80,9 +80,11 @@ jobs:
           # The two references' control over every answer to the open questions (about 12 s): until 22.12.2026 no workflow
           # set it, so it ran nowhere (A176).
           ALBUMIST_REFERENCE_ALL_ANSWERS: 1
+        # Eight at once, as in every pull request (core_parts.py AT_ONCE, BEFUNDE Z700): with all of them beside the 300 seeds a
+        # test gave up after 30 s that needs half a second alone (28.12.2026, run 52200842434).
         run: |
           set -o pipefail
-          swift test --parallel 2>&1 | tee core.log
+          swift test --parallel --experimental-maximum-parallelization-width 8 2>&1 | tee core.log
       - name: Load tests
         # Separately and after the other tests: their time limits assume an otherwise idle machine. One test at a time
         # (--no-parallel, BEFUNDE Z287): before, the suites "Journal load" and "Load test" ran side by side, and the
@@ -123,7 +125,9 @@ jobs:
     name: Clean build, stress, load and app tests (macOS)
     runs-on: xcode-27
     # 75 were too few: 10 min build, 23 core, 4 stress, 8 load (51758017752, 25.12.2026) and 29 app tests (51698181425).
-    timeout-minutes: 100
+    # 100 -> 120 (Z590, 28.12.2026): 64 when green (51874415670), and the dark pictures of Z588 and the tests of the big
+    # self-test (#279) add about 14: 78 + 50 % = 117.
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -166,7 +170,7 @@ jobs:
         # After the core tests and alone (Z148); it has no wall-clock limit of its own. 300 seeds took 349-360 s next
         # to the other tests (11. and 12.12.2026), 152 s alone (step 2:37 min, proof 48943420363), about 0.5 s a seed:
         # the watchdog's 15 min hold well over 1,000 seeds. Watched like the load tests (swift_test_watch.py, BEFUNDE
-        # Z72): a hang is named before the step's limit, not at the job's 100 min.
+        # Z72): a hang is named before the step's limit, not at the job's 120 min.
         if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
         timeout-minutes: 17
         run: |
@@ -179,7 +183,7 @@ jobs:
         # here (`LoadTests.machinePace`: GitHub's Macs take about 1.5 times as long). Also after a red core or stress
         # test (BEFUNDE Z288), as the stress test runs after a red core test.
         # Since A100 1e (2.12.2026) the only load test on a Mac. Watched (swift_test_watch.py, BEFUNDE Z72): 4.7-6.2
-        # min in the nightly runs of 25.11.-1.12.; a hang is named before the step's limit, not at the job's 100 min.
+        # min in the nightly runs of 25.11.-1.12.; a hang is named before the step's limit, not at the job's 120 min.
         if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
         timeout-minutes: 15
         run: |

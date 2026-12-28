@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       only_testing:
-        description: The test class to run (-only-testing)
+        description: The test class to run (-only-testing); mode unit takes several, space-separated, in one test process
         default: AlbumistTests/ScreenImageTests
       marker:
         description: The log lines of the proof (grep -E)
@@ -140,6 +140,8 @@ jobs:
       - name: Select pinned Xcode
         run: |
           echo "START=$(date +%s)" >> "$GITHUB_ENV"
+          # A class named in vain would only be left out, and the proof green without it (#283, M1): before the Mac builds.
+          python3 .github/scripts/only_testing.py "$ONLY_TESTING"
           python3 .github/scripts/toolchain.py xcode --runtime
       - name: Install XcodeGen
         # Its own step: toolchain.py puts it on the PATH of the later steps only.
@@ -194,11 +196,13 @@ jobs:
               "$(( START + (JOB_MINUTES - 4) * 60 - $(date +%s) ))" "$@"
           }
           cd App
+          ONLY_ARGS=()
+          for test in $ONLY_TESTING; do ONLY_ARGS+=("-only-testing:$test"); done
           within xcodebuild test \
             -project Albumist.xcodeproj \
             -scheme Albumist \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -only-testing:"$ONLY_TESTING" \
+            "${ONLY_ARGS[@]}" \
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
           status=$?
@@ -209,7 +213,7 @@ jobs:
               -project Albumist.xcodeproj \
               -scheme Albumist \
               -destination "id=${{ steps.sim.outputs.udid }}" \
-              -only-testing:"$ONLY_TESTING" \
+              "${ONLY_ARGS[@]}" \
               -testLanguage de -testRegion DE \
               COMPILER_INDEX_STORE_ENABLE=NO \
               CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1

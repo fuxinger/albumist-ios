@@ -3,7 +3,8 @@ English translation, or breaks an English wording rule (english_rule.py: "Certai
 American spelling; buttons in title case), or when a test of the app target (App/AlbumistTests)
 looks up a text by a key the catalog no longer has (second review of P3-09: three Mac tests
 still built their expected text from the removed keys "von %lld Fotos", "%lld Orte" and
-"%lld Fotos von zu Hause"), or when a text looks up a number where the catalog has text, or the other way round
+"%lld Fotos von zu Hause") or expects a text the catalog no longer has for a key (OUTDATED_TEST_STRING,
+`outdated_in_tests`), or when a text looks up a number where the catalog has text, or the other way round
 (WRONG_KIND, `wrong_kinds`), or when a footer or note is longer than about two lines
 (LONG_NOTE, `long_notes`). Usage: python3 check_strings.py <repo root>"""
 import json, os, re, sys, glob
@@ -139,6 +140,30 @@ def missing_in_tests(root, catalog_keys):
             if re.fullmatch(r'[\w.]+', k) and '.' in k: continue
             if k not in catalog_keys:
                 found.append((where(m), k))
+    return found
+
+
+# `x.localizedString(forKey: "…", value: nil, table: nil) == "…"`, also with the comparison on the next line.
+expected_pat = re.compile(r'localizedString\(forKey: "((?:[^"\\]|\\.)*)", value: nil, table: nil\)\s*==\s*"((?:[^"\\]|\\.)*)"')
+
+
+def outdated_in_tests(root, strings):
+    """Texts the app's unit tests expect for a key and that the catalog no longer has, as (file:line, key, expected, there).
+
+    These tests run on a Mac only, at night: #276 (28.12.2026) wrote "Don’t set a home" with a real apostrophe, the test
+    still expected "Don't", and nothing before main said so (Mac proof 52301634833)."""
+    found = []
+    for f in sorted(glob.glob(f'{root}/App/AlbumistTests/**/*.swift', recursive=True)):
+        src = one_line(open(f).read())
+        for m in expected_pat.finditer(src):
+            key, expected = (g.replace('\\"', '"') for g in m.groups())
+            if key not in strings: continue
+            # A text in German is its key, unless the catalog says otherwise.
+            units = {lang: entry.get('stringUnit', {}).get('value')
+                     for lang, entry in strings[key].get('localizations', {}).items()}
+            there = {units.get('de') or key, units.get('en')} - {None}
+            if expected not in there:
+                found.append((f'{os.path.relpath(f, root)}:{src.count(chr(10), 0, m.start()) + 1}', key, expected, sorted(there)))
     return found
 
 
@@ -412,6 +437,10 @@ def main(root):
     in_tests = missing_in_tests(root, set(cat['strings']))
     for place, k in in_tests:
         print(f'MISSING_TEST_STRING {place} | {k}')
+    outdated = outdated_in_tests(root, cat['strings'])
+    for place, k, expected, there in outdated:
+        print(f'OUTDATED_TEST_STRING {place} | expects „{expected}“ for „{k}“, the catalog has '
+              f'{", ".join(f"„{t}“" for t in there)}')
     wrong = wrong_kinds(root, cat['strings'])
     for place, k, there in wrong:
         print(f'WRONG_KIND {place} | looks up „{k}“, the catalog has {", ".join(f"„{t}“" for t in there)}: a number is %lld, '
@@ -432,9 +461,9 @@ def main(root):
         print(f'LONG_NOTE_STALE {e["file"]} | no long note starts with „{e["starts"]}“ any more: '
               f'remove it from {LONG_NOTES}')
     print(f'STRINGS_CHECKED {len(cat["strings"])} catalog entries, {len(missing)} missing, '
-          f'{len(in_tests)} missing in tests, {len(wrong)} of the wrong kind, {len(untranslated)} without English, {len(style)} English style problems, '
+          f'{len(in_tests)} missing in tests, {len(outdated)} outdated in tests, {len(wrong)} of the wrong kind, {len(untranslated)} without English, {len(style)} English style problems, '
           f'{len(long)} long notes, {len(stale)} stale exceptions')
-    return 1 if missing or in_tests or wrong or untranslated or style or long or stale else 0
+    return 1 if missing or in_tests or outdated or wrong or untranslated or style or long or stale else 0
 
 
 if __name__ == '__main__':

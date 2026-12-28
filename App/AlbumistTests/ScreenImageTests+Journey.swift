@@ -35,7 +35,7 @@ extension ScreenImageTests {
         }
     }
 
-    @Test(arguments: ScreenVariant.forThisRun + [.pro])
+    @Test(arguments: ScreenVariant.forAnAlwaysDarkScreen + [.pro])
     func theJourneyAtItsMoments(_ variant: ScreenVariant) async throws {
         let model = ScreenFixture.model()
         for moment in JourneyMoment.allCases {

@@ -2438,7 +2438,7 @@ class SleepRuleTests(unittest.TestCase):
         "AccessibilityUITests.swift": 4,
         "DeviceConditionUITests.swift": 9,
         "SearchUITests.swift": 1,
-        "AlbumistFlowUITests.swift": 38,
+        "AlbumistFlowUITests.swift": 37,
         "AlbumistLockedUITests.swift": 1,
         "UITestOnboarding.swift": 1,
         # The pause of the one poll (holds, which until, screenAtRest and never use, and the quick

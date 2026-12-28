@@ -91,10 +91,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(names[:4], ["App Store Connect secrets present", "actions/checkout", "Upload taken by this Mac",
                                      "Not uploaded by this run yet"])
         key = names.index("App Store Connect key")
-        self.assertEqual(names[key - 5:], [
-            "Archive of the tested commit", "Rights of the app into the archive",
+        self.assertEqual(names[key - 6:], [
+            "Archive of the tested commit", "Big self-test only in the owner's builds", "Rights of the app into the archive",
             "Upload still with this Mac", "Core tests of this app again right before the upload",
-            "UI gate again right before the upload", "App Store Connect key", upload_mac.UPLOAD_STEP,
+            "UI gate again right before the upload", "App Store Connect key", "Upload only to Fuchs when the app sends", upload_mac.UPLOAD_STEP,
             "Remove key"])
         again = key - 3
         take, still = steps[2], steps[again]
@@ -341,6 +341,8 @@ class LinuxWayTests(unittest.TestCase):
         self.assertNotIn("upload-artifact", json.dumps(self.LINUX))
         presence = next(step for _, step in steps if step.get("id") == "secrets")["env"]["PRESENT"]
         used = set(re.findall(r"(?<!steps\.)secrets\.(\w+)", json.dumps(self.LINUX)))
+        # Without OWNER_INBOX the build goes up all the same (test_owner_build.py).
+        used.remove("OWNER_INBOX")
         self.assertEqual(set(re.findall(r"secrets\.(\w+) != ''", presence)), used)
         self.assertEqual(used, {"ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_P8", "APPLE_TEAM_ID", "DISTRIBUTION_KEY"})
         self.assertRegex(next(step for _, step in steps if step.get("id") == "keys")["run"], r"^umask 077\n")

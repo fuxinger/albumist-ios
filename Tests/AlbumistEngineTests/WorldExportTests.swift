@@ -68,13 +68,15 @@ struct WorldExportTests {
     }
 
     /// `timezone`: the place's own zone (IANA), as the iPhone's online place lookup tells it; without it the app takes
-    /// its country's zone, as offline.
+    /// its country's zone, as offline. `accuracy`: in metres, as the camera wrote it. `since`: for a confirmed home, from when it holds.
     struct Location: Decodable, Hashable {
         var lat: Double
         var lon: Double
         var city: String?
         var country: String?
         var timezone: String?
+        var accuracy: Double?
+        var since: String?
     }
 
     struct Asset: Decodable {
@@ -102,12 +104,19 @@ struct WorldExportTests {
         var mainAreas: [String]
     }
 
+    /// What the user said to „Bist du oft hier?“.
+    struct Answer: Decodable {
+        var oftenHere: Bool
+        var place: Location
+    }
+
     /// The library as the app may see it: `truth` and `provenance` are never read.
     struct Library: Decodable {
         var schema: String
         var assets: [Asset]
         var albums: [Album]
         var settings: Settings
+        var answers: [Answer]?
     }
 
     static func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
@@ -169,6 +178,7 @@ struct WorldExportTests {
         )
         let homeSettings = Self.home(home, assets: assets)
         if let homeSettings { try await pipeline.setHomeSettings(homeSettings) }
+        if let answers = answers(library, clock) { try await pipeline.setRecurringPlaceAnswers(answers) }
         let scope = library.settings.scopeYear.map(OrganizationScope.year)
         let report = try await pipeline.run(scope: scope)
         var observed = Observed(
@@ -200,13 +210,19 @@ struct WorldExportTests {
     /// The clock of the cases written here: the day ChatGPT's worlds were planned for.
     static let defaultClock = ISO8601DateFormatter().date(from: "2026-12-17T00:00:00Z")!
 
-    /// "Dein Zuhause" set to the place the manifest names, held since the day of the first photo
+    static func answers(_ library: Library, _ clock: Date) -> RecurringPlaceAnswers? {
+        library.answers?.reduce(RecurringPlaceAnswers()) { all, one in
+            all.answering(one.oftenHere, at: GeoCoordinate(latitude: one.place.lat, longitude: one.place.lon), name: nil, date: clock)
+        }
+    }
+
+    /// "Dein Zuhause" set to the place the manifest names, held since `since`, else since the day of the first photo
     /// ("Seit wann wohnst du dort?"), so it decides for every photo.
     static func home(_ place: Location?, assets: [AssetSnapshot]) -> HomeSettings? {
         guard let place else { return nil }
         let first = assets.compactMap(\.creationDate).min().map { Fixture.calendar.startOfDay(for: $0) }
         let confirmed = HomePlace(id: AlbumistID("s-confirmed-home"), center: GeoCoordinate(latitude: place.lat, longitude: place.lon),
                                   components: WorldGeocoder.components(place))
-        return HomeSettings(mode: .confirmed, confirmed: confirmed, confirmedFrom: first)
+        return HomeSettings(mode: .confirmed, confirmed: confirmed, confirmedFrom: place.since.flatMap { ISO8601DateFormatter().date(from: $0) } ?? first)
     }
 }

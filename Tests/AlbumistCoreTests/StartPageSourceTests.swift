@@ -328,7 +328,8 @@ extension StartPageSourceTests {
     @Test func theAppTellsTheFilmOfferWhatHappens() throws {
         let film = try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")
         let flight = AppSource.code(try #require(AppSource.body(of: ["struct TripFlightView: View", "var body: some View"], in: film)))
-        #expect(flight.contains(".onAppear { FilmOfferStore.shared.filmPlayed() }"), "the first film played ends it")
+        // `isCheck`: a film the self-test of Fuchs' own builds plays, never one of another build (`FilmRequest`).
+        #expect(flight.contains(".onAppear { if !request.isCheck { FilmOfferStore.shared.filmPlayed() } }"), "the first film played ends it")
         let app = try AppSource.read("App/Albumist/App/AlbumistApp.swift")
         let launch = AppSource.code(try #require(AppSource.body(of: ["var body: some Scene", ".task"], in: app)))
         #expect(AppSource.calls(of: "FilmOfferStore.shared.appOpened(", in: launch).count == 1, "an opening at launch")

@@ -181,7 +181,7 @@ struct WorldMapFilmSourceTests {
         #expect(view.contains("let size = screen, calm = reduceMotion, stops = request.stops, home = request.home"))
         #expect(view.contains("if scenePhase != .active { player?.pause() }"))
         // The album beside it stops too (A185).
-        #expect(view.filter { !$0.isWhitespace }.contains(".onDisappear{player?.stop()album.close()}"))
+        #expect(view.filter { !$0.isWhitespace }.contains(".onDisappear{player?.stop()album.close()"))
         let world = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
         #expect(world.contains("if playing == nil { map } else { Color.black }"))
         #expect(world.contains("TripFlightView(request: playing) {"))

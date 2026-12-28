@@ -29,6 +29,14 @@ struct FilmRequest: Identifiable {
     var stage: TravelBookStage?
     /// What its sound needs to know of the trip (E30-146); nil: it is silent.
     var sound: FilmSoundSource?
+    #if ALBUMIST_OWNER
+    /// The big self-test of Fuchs' own builds plays it and hears how it went (`OwnerFilms`).
+    var check: OwnerFilmWatch?
+    /// Nobody watches it: it does not count as a film the user saw.
+    var isCheck: Bool { check != nil }
+    #else
+    var isCheck: Bool { false }
+    #endif
 
     var edition: FilmEdition = .today
     private var journeyDraft = FilmJourneyProfile()

@@ -2,6 +2,7 @@
 import CryptoKit
 import Foundation
 import Testing
+import UIKit
 import AlbumistCore
 import AlbumistEngine
 import AlbumistStore
@@ -24,6 +25,14 @@ struct OwnerCheckTests {
     func aFileOfTheOpeningProgramOpens(_ file: String) throws {
         let content = try OwnerEnvelope.open(#require(Data(base64Encoded: file)), with: #require(Self.key))
         #expect(content == Data("{\"made on\":\"Linux\"}".utf8))
+    }
+
+    /// Without „Hintergrundaktualisierung“ no night ever checks or sends, and the page says so (Z691).
+    @Test func thePageSaysWhyNoNightRuns() {
+        #expect(OwnerCheckText.noNights(.available) == nil)
+        for refresh in [UIBackgroundRefreshStatus.denied, .restricted] {
+            #expect(OwnerCheckText.noNights(refresh)?.contains("Hintergrundaktualisierung") == true)
+        }
     }
 
     @Test func onlyTheRightKeyOpensIt() throws {
@@ -51,7 +60,8 @@ struct OwnerCheckTests {
         let model = try await Self.analysedModel(), key = try #require(Self.key)
         let name = "OwnerCheckTests-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
-        let store = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString())
+        let store = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(),
+                                    editSeconds: 0)
         #expect(store.last == nil && !store.hasReport && store.archive() == nil)
 
         let started = ContinuousClock.now
@@ -97,6 +107,97 @@ struct OwnerCheckTests {
         store.start(model)
         await store.ended()
         #expect(store.state == .failed(.nothingToCheck) && !store.hasReport)
+    }
+
+    /// The report goes from the iPhone only when the inbox said it has it; until then it waits, and each build looks once by itself.
+    @Test func itSendsItselfOnceForEachBuild() async throws {
+        let key = try #require(Self.key), folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let name = "owner-check-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let inbox = try #require(OwnerInbox("https://x.oraclecloud.com/p/made-up/n/space/b/inbox/o/")), arrived = Arrived()
+        let store = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(), inbox: inbox,
+                                    carrier: { request, body in await arrived.take(request, body) })
+        let model = try await Self.analysedModel()
+
+        await store.doWhatIsOwed(model)
+        #expect(await arrived.files.isEmpty && store.last == nil, "nothing before the first tap")
+
+        // A tap that does not speak of sending: the report waits for the one that does, and nothing goes by itself from then on.
+        store.start(model)
+        await store.ended()
+        #expect(await arrived.files.isEmpty && store.hasReport && !store.sending.hasBegun)
+
+        await arrived.answer(503)
+        store.start(model, sends: true)
+        await store.ended()
+        #expect(store.hasReport && store.sending.failure == .refused(503) && store.sending.sent == nil)
+        await arrived.answer(200)
+        await store.doWhatIsOwed(model)
+        #expect(!store.hasReport && store.sending.failure == nil && store.sending.sent?.version == AppInfo.version)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+        let files = await arrived.files
+        #expect(files.count == 2 && files[0] == files[1], "the same report again, no new pass")
+        #expect(try OwnerReport.decoded(OwnerEnvelope.open(#require(files.last), with: key)).library.assets.count == Self.photos.count)
+        await store.doWhatIsOwed(model)
+        #expect(await arrived.files.count == 2, "this build has looked")
+
+        // The next build: once by itself, unless it is switched off. (What was kept is read again as by a new start.)
+        var kept = store.sending
+        kept.checked = "0 (0)"
+        defaults.set(try JSONEncoder().encode(kept), forKey: "ownerCheck.sending")
+        let next = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(), inbox: inbox,
+                                   carrier: { request, body in await arrived.take(request, body) })
+        next.sendsByItself(false)
+        await next.doWhatIsOwed(model)
+        next.start(model)
+        await next.ended()
+        #expect(await arrived.files.count == 2 && next.hasReport, "switched off, a tap that does not say so sends nothing")
+        // On again: the one that waits goes first, then the new build's own.
+        next.sendsByItself(true)
+        defaults.set(try JSONEncoder().encode(kept), forKey: "ownerCheck.sending")
+        let after = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(), inbox: inbox,
+                                    carrier: { request, body in await arrived.take(request, body) })
+        await after.doWhatIsOwed(model)
+        #expect(await arrived.files.count == 4 && after.sending.checked == AppInfo.version && !after.hasReport)
+    }
+
+    /// The inbox leads elsewhere: the report does not go there and stays on the iPhone (second check 28.12.2026, M1).
+    @Test(arguments: [301, 302, 303, 307, 308])
+    func aDetourIsNotTaken(_ status: Int) async throws {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [Detour.self]
+        let inbox = try #require(OwnerInbox("https://x.oraclecloud.com/p/made-up/n/space/b/inbox/o/")), sealed = Data((OwnerEnvelope.mark + "rest").utf8)
+        await #expect(throws: OwnerInbox.Failure.refused(status)) { try await inbox.send(sealed, named: "\(status)", by: OwnerInbox.network(configuration)) }
+    }
+
+    /// Answers with a redirection by the file's name; whoever follows it gets a yes from another address.
+    private final class Detour: URLProtocol {
+        override static func canInit(with request: URLRequest) -> Bool { true }
+        override static func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() {
+            guard let url = request.url, let other = URL(string: "https://example.org/") else { return }
+            let status = Int(url.lastPathComponent)
+            guard let answer = HTTPURLResponse(url: url, statusCode: status ?? 200, httpVersion: nil,
+                                               headerFields: status == nil ? nil : ["Location": other.absoluteString]) else { return }
+            if status != nil { client?.urlProtocol(self, wasRedirectedTo: URLRequest(url: other), redirectResponse: answer) }
+            client?.urlProtocol(self, didReceive: answer, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocolDidFinishLoading(self)
+        }
+        override func stopLoading() {}
+    }
+
+    /// What the inbox of the test got, and what it answers.
+    private actor Arrived {
+        var files: [Data] = []
+        private var status = 200
+
+        func answer(_ status: Int) { self.status = status }
+
+        func take(_ request: URLRequest, _ body: Data) -> Int {
+            files.append(body)
+            return request.httpMethod == "PUT" && request.url?.pathExtension == "albumist" ? status : 400
+        }
     }
 
     /// Never in a test's own app: neither the row nor a pass by itself.

@@ -1928,7 +1928,7 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
 |---|---|
 | hochgeladen | Markierung und Apples Antwort; kein Mac wird angefragt |
 | kein Archiv, ein Geheimnis fehlt, etwas geht vor dem Hochladen schief, oder Apple nimmt die Datei nicht an und hat sicher nichts davon | grün mit gelber Warnung, ein Mac baut und lädt hoch wie bisher (`release`, `release-more`, `release-again`) |
-| ein Tor ist rot, Apple hat den Build abgelehnt, oder es ist offen, ob Apple ihn hat | rot, kein Upload, auch nicht über den Mac: Dieselbe Nummer geht nie zweimal hoch |
+| ein Tor ist rot, der Build sendet seinen Bericht und die App hat nicht genau einen internen Tester (E30-162; dann die Gruppen in App Store Connect ändern und „Re-run failed jobs“), Apple hat den Build abgelehnt, oder es ist offen, ob Apple ihn hat | rot, kein Upload, auch nicht über den Mac: Dieselbe Nummer geht nie zweimal hoch |
 
 - **Immer über den Mac:** das Tor `big` (Builds für Tester und den App Store), denn Fuchs' Ja galt seinen eigenen Builds.
 - **Schalter:** `way: mac` beim Start eines einzelnen Laufs; für alles die Repository-Variable `LINUX_UPLOAD` mit dem Wert `off` (setzt nur Fuchs). Dann
@@ -2282,7 +2282,8 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   die Prüfung ihn erkennt). Ein späterer Schalter braucht nur einen Eintrag; ohne Schalter steht dort `"switches": []`.
   Der dritte, „Entwurf (Test)“ vom 17.12.2026 (E30-84), ging mit Fuchs' Wahl am 21.12.2026: „Es wird Entwurf A“
   (E30-100).
-- **Großer Selbsttest** (seit 28.12.2026, E30-161, E30-162, E30-164): ganz unten in den Einstellungen prüft ein Knopf alles,
+- **Großer Selbsttest** (seit 28.12.2026, E30-161, E30-162, E30-164): ganz unten in den Einstellungen prüft ein Knopf alles (jeden Bildschirm, jeden
+  Film, dann alle Regeln; ein zweiter prüft nur kurz),
   was Albumist aus Fuchs' Mediathek gemacht hat, und packt Ergebnis, Diagnose und je Foto Zeit, Ort und Art in eine
   verschlüsselte Datei, die er selbst teilt; nie Bilder, erkannten Text, Personen, Dateinamen oder Namen von Alben. Der
   ganze Code (`App/Albumist/OwnerCheck`) steckt nur mit der Bau-Bedingung `ALBUMIST_OWNER` in der App (`App/project.yml`);
@@ -2290,6 +2291,35 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   mit Fotos, das nicht zählt, mit Grund, und wo Karte und gespeicherte Antwort nahe einer Grenze verschiedene Länder nennen
   (Z629, Z630), dazu die Zahl der Fotos auf See und auf Seen. Die Länder stehen nur in der verschlüsselten Datei.
   Kurzbeweis auf dem Mac am 28.12.2026 (Lauf 52204470320): 6 Tests in 22 s, davon ein ganzer Durchgang in 1 s, 703 s mit dem Bau.
+  Er probt auch das Bearbeiten von Reisen, 90 Sekunden lang und bei jedem Mal andere Folgen: nur an einer Kopie der
+  Datenbank, die danach gelöscht wird (`OwnerCopy`, `OwnerEdits`), nie an der echten und nie in Fotos (`OwnerEditsTests`).
+  Ein zweiter Knopf spielt jeden Reisefilm einmal von selbst und legt in den Bericht, was jeder gemessen hat: Ruckler, graue
+  Stellen, Sprünge der Linie, fehlende Fotos, Speicher, Wärme (`OwnerFilms`, `OwnerFilm`, `OwnerFilmTests`). Ein Film so
+  gespielt zählt nicht als angesehen (`FilmRequest.isCheck`).
+  Ein dritter Knopf öffnet jeden Bildschirm von selbst, hell und dunkel mit größter Schrift, und misst Ladezeit, Ruckler,
+  leere Seiten, Titelbilder und abgeschnittene Texte (`OwnerScreens`, `OwnerScreen`, `OwnerScreenTests`, `OwnerScreensTests`).
+  In den Bericht kommen nur die Art des Bildschirms und seine Nummer.
+  Jeder Durchgang sucht außerdem jedes Land, jeden Ort, Monat und jedes Jahr (`OwnerSearches`), vergleicht die Fotos jeder Reise an
+  allen Stellen (`OwnerSameNumbers`) und liest Titelbilder und Filmfotos noch einmal groß (`OwnerPicture`, `OwnerPictureReader`): In den
+  Bericht kommen Regel und Nummer, nie Bild oder Text. Nach dem Durchgang stellt die Seite höchstens zehn kurze Fragen (`OwnerQuestions`).
+  **Echte Alben** legt er nur nach einem eigenen Tipp und einer Bestätigung an, im Ordner „Albumist Test“, und entfernt sie sofort wieder;
+  der Plan wird vor jeder Änderung gelesen und darf nur Neues anlegen oder nur dieses entfernen (`OwnerAlbumTrial`, G101).
+  Sagt die Seite „Testalben sind noch da“, gehören sie weg, bevor ein Build ohne den Selbsttest kommt: Der kennt sie nicht mehr
+  (sonst löscht Fuchs den Ordner „Albumist Test“ selbst in Fotos).
+  **Senden (E30-162):** Nach dem ersten Tipp schickt er den verschlüsselten Bericht selbst an ein Postfach bei Oracle, das Dateien
+  nur annimmt und nie herausgibt, danach je Build einmal von selbst (nachts am Strom); ein Schalter stellt das ab, „Teilen“ bleibt
+  der Ausweg (`OwnerInbox`, `OwnerSending`). Netz-Code steht nur in `OwnerInbox.swift`, und es geht nur eine Datei hinaus, die mit
+  der Marke der Verschlüsselung beginnt. Die Adresse steht nie im Repo: Sie liegt als Secret `OWNER_INBOX` in der Umgebung
+  `testflight-upload` und kommt erst beim Hochladen in die App (`owner_build.py stamp`); fehlt sie, bietet der Build nur „Teilen“.
+  **Nur solange Fuchs allein testet:** Trägt die App die Adresse, liest `linux_upload.py` unmittelbar vor dem Hochladen bei Apple, wie
+  viele verschiedene Personen in den internen Gruppen sind. Genau eine: weiter. Mehrere, keine oder keine lesbare Antwort: rot, nichts
+  geht hinaus, auch nicht über den Mac (dort derselbe Blick im Schritt „Upload only to Fuchs when the app sends“). Gelesen werden nur
+  Kennungen, im Log steht nur die Zahl; bei Apple ändert sich nichts. Der Schritt `check` von `linux-upload.yml` zeigt die Zahl jederzeit.
+  Kommt später jemand dazu, sieht er bei Apple auch ältere Builds: Vor dem ersten Tester laufen darum alle Builds mit Adresse ab.
+  **Nur in Fuchs' Builds:** Ein Release-Bau hat die Bedingung nicht von selbst (`ALBUMIST_OWN_BUILD` in `App/project.yml`); nur das
+  Archiv für die Tore small, fast und owner setzt sie (`unsigned_archive.py`, `testflight.yml`). Vor dem Signieren liest
+  `owner_build.py check` die fertige App: Beim großen Tor dürfen weder die Marke des Selbsttests noch die Adresse darin sein,
+  sonst wird nichts hochgeladen (`test_owner_build.py`).
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

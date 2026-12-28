@@ -226,7 +226,8 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(steps[at]["run"], 'python3 .github/scripts/app_right.py embed "$ARCHIVE" App/Signing/Albumist.entitlements')
         self.assertEqual(steps[at]["if"], steps[at - 1]["if"])
         self.assertNotIn("continue-on-error", steps[at])
-        self.assertEqual(names[at - 1], "Archive of the tested commit")
+        # The address of the inbox goes into the app (owner_build.py stamp): after the signature it would break it.
+        self.assertEqual(names[at - 2:at], ["Archive of the tested commit", "Big self-test only in the owner's builds"])
         self.assertLess(at, names.index("App Store Connect key"))
 
     def test_the_project_the_file_and_the_scripts_mean_the_same_right(self):

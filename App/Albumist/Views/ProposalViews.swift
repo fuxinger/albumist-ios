@@ -1141,6 +1141,9 @@ struct ProposalDetailView: View {
                     .lineLimit(1)
             }
         }
+        #if ALBUMIST_OWNER
+        .textRenderer(OwnerBarTitle())
+        #endif
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: title))

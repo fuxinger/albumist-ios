@@ -68,6 +68,7 @@ extension WorldExportTests {
             geocoder: try WorldGeocoder(library))
         for override in overrides(library) { try await analysis.store.addOverride(override) }
         if let home { try await analysis.pipeline.setHomeSettings(home) }
+        if let answers = answers(library, clock) { try await analysis.pipeline.setRecurringPlaceAnswers(answers) }
         return analysis
     }
 
@@ -100,8 +101,9 @@ extension WorldExportTests {
         let report = try await Self.selfCheck(library, assets: assets, home: nil, clock: Self.defaultClock, seed: 1, owner: true)
         for pass in ["owner", "owner after decisions"] {
             let counts = try #require(report.counts[pass]), skipped = try #require(report.skipped[pass])
-            #expect(Set(counts.keys).union(skipped.keys).isSuperset(of: ["S1a", "D1", "N1", "N2a"]), "\(pass): \(counts) \(skipped)")
-            #expect(counts.filter { !$0.key.hasPrefix("V") }.allSatisfy { $0.value == 0 }, "\(pass): \(counts)")
+            let kinds = ["S1a", "D1", "N1", "N2a", "E1", "E5", "L1", "L2h", "L3h", "Q1", "Q1h", "T1"]
+            #expect(Set(counts.keys).union(skipped.keys).isSuperset(of: kinds), "\(pass): \(counts) \(skipped)")
+            #expect(counts.filter { !$0.key.hasPrefix("V") && !$0.key.hasSuffix("h") }.allSatisfy { $0.value == 0 }, "\(pass): \(counts)")
         }
         #expect(report.counts["owner"]?["N1"] == 0 && report.unfinished.isEmpty)
     }

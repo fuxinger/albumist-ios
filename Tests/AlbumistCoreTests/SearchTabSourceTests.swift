@@ -283,7 +283,8 @@ struct SearchTabSourceTests {
                 // The text the field binds is the view's own.
                 #expect(code.contains("@State private var query = \"\""), "\(path): the field binds a text that is not the view's own")
             }
-            if path != Self.root {
+            // The self-test of Fuchs' own builds draws the search page with a text of its own.
+            if path != Self.root, !path.contains("/OwnerCheck/Screens/") {
                 #expect(!code.contains("SearchInput") || path == Self.search, "\(path) knows the tabs' search")
             }
             #expect(!code.contains(".tabViewSearchActivation("), "\(path): choosing the tab activates the field")

@@ -174,9 +174,13 @@ RELEASE_BUILD_STEP = "Build for testing (Release, as in TestFlight)"
 CORE_TEST_STEPS = ("Build app and its tests", "App icon compiled", "Build and test app", "Screen images in German",
                    RELEASE_BUILD_STEP)
 # timeout-minutes of core-macos in ui.yml (test_workflows.py checks it): a job still running then is a hang.
-# 65 since Z185 (the Release build after the tests, 7.5-9 min); a job of the older ui.yml ran with 50 (core_time_limit).
-CORE_TIMEOUT_MINUTES = 65
+# 95 since Z590 (28.12.2026: a green job took 60), 65 since Z185 (the Release build after the tests, 7.5-9 min), 50 before
+# (core_time_limit).
+CORE_TIMEOUT_MINUTES = 95
+CORE_TIMEOUT_MINUTES_BEFORE_Z590 = 65
 CORE_TIMEOUT_MINUTES_BEFORE_Z185 = 50
+# How long after its limit GitHub may still list the end of a job it stopped.
+CORE_STOPPED_WITHIN = timedelta(minutes=2)
 # ui.yml's run-name of a pull request run starts with the merge commit it tests.
 MERGE = re.compile(r"^\[merge ([0-9a-f]{40})\]")
 # timeout-minutes of ui.yml's group jobs (test_workflows.py checks it): a job that did not
@@ -339,11 +343,27 @@ def red_in_log(log: str | None, group: str) -> bool:
 
 
 def core_time_limit(job: dict) -> int:
-    """The timeout-minutes core-macos had when `job` ran. GitHub lists every step of a job, also the ones a failure or a
+    """The timeout-minutes to read `job` of core-macos with. GitHub lists every step of a job, also the ones a failure or a
     cancel skipped (fixtures a75/core-jobs.json, earlier/), so a job whose steps lack RELEASE_BUILD_STEP ran under the
-    ui.yml before Z185 and its limit of 50 minutes: stopped at 50, it hung (a reading at 65 would call it a cancel)."""
+    ui.yml before Z185 and its limit of 50 minutes: stopped at 50, it hung (a reading at 65 would call it a cancel).
+    Nothing in a job says whether its limit was 65 or, since Z590, 95. One that ended right at 65 counts as stopped by the
+    old limit: in doubt a hang, so red; a newer push that cancels a new job in just those minutes only costs one more run."""
     names = {s.get("name") for s in job.get("steps") or []}
-    return CORE_TIMEOUT_MINUTES if RELEASE_BUILD_STEP in names else CORE_TIMEOUT_MINUTES_BEFORE_Z185
+    if RELEASE_BUILD_STEP not in names:
+        return CORE_TIMEOUT_MINUTES_BEFORE_Z185
+    old = CORE_TIMEOUT_MINUTES_BEFORE_Z590
+    ended_there = ran_out_of_time(job, old) and not ran_longer(job, timedelta(minutes=old) + CORE_STOPPED_WITHIN)
+    return old if ended_there else CORE_TIMEOUT_MINUTES
+
+
+def ran_longer(job: dict, limit: timedelta) -> bool:
+    """Whether `job` took longer than `limit`; False without its times."""
+    try:
+        start = datetime.fromisoformat(job["started_at"].replace("Z", "+00:00"))
+        end = datetime.fromisoformat(job["completed_at"].replace("Z", "+00:00"))
+    except (KeyError, AttributeError, TypeError, ValueError):
+        return False
+    return end - start > limit
 
 
 def ran_out_of_time(job: dict, minutes: int = GROUP_TIMEOUT_MINUTES) -> bool:

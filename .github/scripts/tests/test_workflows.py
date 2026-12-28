@@ -3045,26 +3045,39 @@ class CoreTimeLimitTests(unittest.TestCase):
 
 class IosJobTimeLimitTests(unittest.TestCase):
     """Z261 (16.12.2026): Build 76 ran into the iOS job's old 50 minutes in its last step after 49 minutes of
-    green work. The job now has 75 (longest green job since 1.12.2026 + 50 %), and every long step has a limit
-    of its own (at least its longest + 50 %), so a hang stops in its step and not only at the job's limit. A new limit
-    changes this table and its entry "Zeitgrenze gelockert" in docs/IMPROVEMENTS.md (time_limit_rule.py)."""
+    green work. The job then got 75 (longest green job since 1.12.2026 + 50 %), and every long step a limit
+    of its own (at least its longest + 50 %), so a hang stops in its step and not only at the job's limit. Z590 (28.12.2026):
+    130, the core tests, the app's tests and the German pictures with them. A new limit changes this table and its entry
+    "Zeitgrenze gelockert" in docs/IMPROVEMENTS.md (time_limit_rule.py)."""
 
     LIMITS = {
         "Build app and its tests": 10,
         "Build UI tests": 5,
         "Build the core and its tests (macOS)": 15,
-        "Core tests (macOS)": 20,
+        "Core tests (macOS)": 38,
         "Fresh simulator (erased and booted)": 30,
-        "Build and test app": 18,
-        "Screen images in German": 25,
+        "Build and test app": 37,
+        "Screen images in German": 35,
         "Export strings for translation": 15,
     }
 
     def setUp(self):
-        self.ios = job_blocks(read(os.path.join(ROOT, ".github", "workflows", "ci.yml")))["ios"]
+        self.ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
+        self.ios = job_blocks(self.ci)["ios"]
 
     def test_the_job_has_its_limit(self):
-        self.assertRegex(self.ios, r"\n    timeout-minutes: 75\n")
+        self.assertRegex(self.ios, r"\n    timeout-minutes: 130\n")
+        # Its twin in a TestFlight run runs the same steps.
+        self.assertRegex(job_blocks(self.ci)["ios-release"], r"\n    timeout-minutes: 130\n")
+
+    def test_the_core_tests_on_the_mac_run_eight_at_once_as_at_night(self):
+        # Z589: with all 1,278 at once an analysis of seconds took 350 s, close to the tests' own limits of 5 and 10 min.
+        width = '\n          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "8"\n'
+        nightly = read(os.path.join(ROOT, ".github", "workflows", "nightly.yml"))
+        for text, name in ((self.ci, "Core tests (macOS)"), (nightly, "Core tests")):
+            with self.subTest(step=name):
+                steps = text.split(f"\n      - name: {name}\n")[1:]
+                self.assertTrue(any(width in s.split("\n      - name:", 1)[0] for s in steps))
 
     def test_every_long_step_has_its_own_limit(self):
         for name, limit in self.LIMITS.items():

@@ -575,7 +575,9 @@ jobs:
     # 65 since Z185 (13.12.2026): the Release build after the tests took 7.5-9 min alone (testflight.yml's note), and
     # green jobs of 10.-12.12. took 33.6-44.5 min without it; 44.5 + 9 + the steps after = about 56 (50 would stop the
     # slow ones, and ui_evidence.CORE_TIMEOUT_MINUTES reads a stopped job as a hang).
-    timeout-minutes: 65
+    # 95 since Z590 (28.12.2026): a green job of the night of 27.12. took 60 min (run 52043578495; the time journey, the globe
+    # and the self-check came with pictures of their own), and the dark pictures of Z588 add about 4; 64 + 50 % = 96.
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -700,8 +702,9 @@ jobs:
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.fresh.outcome == 'success' }}
         # 15 -> 25 (23.12.2026): with the passport's pictures the step took 12.2 min on a usual Mac (run 51153668329) and
         # ran into 15 min on a slow one with every finished picture right (51105347887, 51188863441: about 16 needed); the
-        # globe adds about 2. The same limit as in ci.yml (docs/IMPROVEMENTS.md, "Zeitgrenze gelockert").
-        timeout-minutes: 25
+        # globe adds about 2. The same limit as in ci.yml (docs/IMPROVEMENTS.md, "Zeitgrenze gelockert"). 25 -> 35 (Z590,
+        # 28.12.2026): 23.3 min in the night of 27.12. with every picture right (run 52043578495), + 50 %.
+        timeout-minutes: 35
         run: |
           set +e
           cd App

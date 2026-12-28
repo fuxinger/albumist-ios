@@ -109,6 +109,12 @@ enum TravelReference {
         var warstDuDabei = WarstDuDabei.nichtGefragt
         /// Ort vom Nutzer mit „Keine Reise, hier bin ich öfter“ markiert (P4-R2 b).
         var keineReise = false
+        /// Vom Nutzer aus der Reise genommene Fotos („Aus Vorschlag entfernen“; E30-168, `sortly-review/z599/SOLLWERTE.md`, L1 bis L7):
+        /// Sie sagen weiter, wo die Reise war und ob man dort nur umgestiegen ist, und sonst nichts von ihr.
+        var herausgenommen: Set<String> = []
+
+        /// Die Fotos, die noch zur Reise gehören.
+        var uebrig: [String] { fotoIds.filter { !herausgenommen.contains($0) } }
     }
 
     struct Schnitt: Sendable {

@@ -3,7 +3,8 @@ import Testing
 @testable import AlbumistCore
 
 /// Two at a time, the newest first, and nobody who left (`TakeTurns`, A194).
-@Suite("Taking turns", .timeLimit(.minutes(1)))
+/// The limit only catches a hang: beside the whole suite milliseconds of work waited 132 s for a thread (run 52203680179, Z663).
+@Suite("Taking turns", .timeLimit(.minutes(10)))
 struct TakeTurnsTests {
     /// Holds the work until the test opens it, and remembers who worked and how many at once.
     private actor Door {

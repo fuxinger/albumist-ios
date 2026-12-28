@@ -3,7 +3,7 @@ import Foundation
 // Fälle C1–C26 aus REGEL.md Abschnitt 4 als Daten mit ihren Sollwerten; wo eine offene Frage hineinspielt, je Antwort.
 // C4, C5 und C8 hat P4-R5-NEU.md neu gerechnet (Orte mit Koordinaten, Sollwerte unverändert): sie stehen mit den neuen
 // Fällen C4c, C27–C51 in `TravelReference+CasesUmstieg.swift` und `TravelReference+CasesUmstiegGrenzen.swift`; C52–C62 zu
-// Regel 5 aus E30-106 in `TravelReference+CasesNurFlughafen.swift`.
+// Regel 5 aus E30-106 in `TravelReference+CasesNurFlughafen.swift`; H-A bis H-N zu E30-168 in `TravelReference+CasesHerausgenommen.swift`.
 // Gemeinsam (REGEL.md Abschnitt 4): Zuhause München, DE, Europe/Berlin, seit 2010-01-01, ohne Ende; iPhone-Zone
 // Europe/Berlin; alle Fotos am Boden, nicht am Flughafen, mit Zone und Land; jede Reise in „Deine Reisen“, „Warst du
 // dabei?“ nicht gefragt; MIN = 3; Antworten nach Empfehlung. „n Fotos von … bis …“ liegen in gleichen Abständen; dann
@@ -35,7 +35,7 @@ extension TravelReference {
         c4c(), c27(), c27b(), c28(), c29(), c30(), c31(), c32(), c33(), c34(), c35(), c36(),
         c37(), c38(), c39(), c40(), c41(), c42(), c43(), c44(), c45(), c46(), c47(), c48(), c48b(), c49(), c50(), c51(),
         c52(), c53(), c54(), c55(), c56(), c57(), c58(), c59(), c60(), c61(), c62(),
-    ]
+    ] + herausgenommen + schiff
 
     // MARK: - Tabellen (REGEL.md Abschnitt 5)
 

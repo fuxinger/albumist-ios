@@ -246,6 +246,16 @@ final class Purchases {
         if ledger.giveBack(plan: plan, albums: albums) { saveLedger() }
     }
 
+    /// The finished `plan` let go of these albums: they give their places back (`FreeAlbumLedger.letGo(of:by:)`).
+    func letGo(of albums: Set<CollectionID>, by plan: AlbumistID) {
+        if ledger.letGo(of: albums, by: plan) { saveLedger() }
+    }
+
+    /// `undo` took back `original`, "Rückgängig machen" on one album: what it brought back counts again.
+    func takeAgain(_ undo: ChangePlan, undoing original: AlbumistID) {
+        if ledger.takeAgain(undo, undoing: original) { saveLedger() }
+    }
+
     /// Self-repair at launch: a plan the store shows as taken back never counts.
     func settleUndone(_ plans: Set<AlbumistID>) {
         if ledger.settleUndone(plans) { saveLedger() }

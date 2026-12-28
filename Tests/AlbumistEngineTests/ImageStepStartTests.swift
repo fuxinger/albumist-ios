@@ -73,8 +73,9 @@ struct ImageStepStartTests {
 
     /// The early suggestions' work that grows with the library is held until the image step
     /// has counted 30 photos. Made before the photos, or on the pipeline's actor, it would hold
-    /// the count instead: the probe then lets go after 30 s with the count where it was (a
-    /// deadline only for that case; a busy test machine still counts 30 photos in well under it).
+    /// the count instead: the probe then lets go after ten minutes with the count where it was. Only
+    /// that case waits for it. 30 s were too few beside the 1,293 tests of the whole suite: a machine
+    /// of GitHub had not counted 30 photos by then (28.12.2026; alone the test takes half a second).
     @Test func photosAreCountedWhileTheEarlySuggestionsAreMade() async throws {
         let s = try setup()
         let seen = Locked(Seen())
@@ -85,7 +86,7 @@ struct ImageStepStartTests {
                 return true
             }
             guard first else { return }
-            let deadline = Date().addingTimeInterval(30)
+            let deadline = Date().addingTimeInterval(600)
             while seen.withLock({ $0.counted }) < 30, Date() < deadline { try? await Task.sleep(for: .milliseconds(1)) }
             seen.withLock { $0.countedWhileHeld = $0.counted }
         }
@@ -161,7 +162,7 @@ struct ImageStepStartTests {
         let letGo = Locked(false)
         await s.pipeline.setOffActorProbe {
             guard !letGo.withLock({ $0 }) else { return }
-            let deadline = Date().addingTimeInterval(60)
+            let deadline = Date().addingTimeInterval(600)
             while !release.withLock({ $0 }), Date() < deadline { try? await Task.sleep(for: .milliseconds(1)) }
             if !release.withLock({ $0 }) { letGo.withLock { $0 = true } }
         }
@@ -197,7 +198,7 @@ struct ImageStepStartTests {
         // after 100 photos with every dog among them (newest first).
         let release = Locked(false)
         await s.pipeline.setOffActorProbe {
-            let deadline = Date().addingTimeInterval(30)
+            let deadline = Date().addingTimeInterval(600)
             while !release.withLock({ $0 }), Date() < deadline { try? await Task.sleep(for: .milliseconds(1)) }
         }
         let control = AnalysisRunControl()

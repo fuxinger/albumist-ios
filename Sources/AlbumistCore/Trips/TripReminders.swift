@@ -137,8 +137,18 @@ public enum TripReminders {
 /// had its reminder, whatever happens to the trips after it ("Höchstens einmal pro Woche").
 public struct TripReminderLog: Hashable, Sendable, Codable {
     public private(set) var days: [Int]
+    /// Those of `days` that were over once: it stays so when the clock goes back a day (BEFUNDE Z621, E3: a reminder shown on a Sunday in
+    /// Auckland came again after the flight to Honolulu, where it was Saturday).
+    private var shown: Set<Int> = []
 
     public init(days: [Int] = []) { self.days = days }
+
+    /// A log of an earlier build has no `shown`.
+    public init(from decoder: any Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        days = try values.decode([Int].self, forKey: .days)
+        shown = try values.decodeIfPresent(Set<Int>.self, forKey: .shown) ?? []
+    }
 
     /// The weeks that had their reminder, of those that still matter: this one.
     public func spent(today: Int, minute: Int) -> Set<Int> {
@@ -147,13 +157,15 @@ public struct TripReminderLog: Hashable, Sendable, Codable {
 
     /// iOS has these from now on, and none of the others.
     public mutating func planned(_ reminders: [TripReminders.Reminder], today: Int, minute: Int) {
-        days = sent(today: today, minute: minute) + reminders.map(\.day)
+        let sent = sent(today: today, minute: minute)
+        days = sent + reminders.map(\.day)
+        shown = Set(sent)
     }
 
     private func sent(today: Int, minute: Int) -> [Int] {
         days.filter { day in
             TripReminders.week(of: day) == TripReminders.week(of: today)
-                && (day < today || (day == today && minute >= TripReminders.hour * 60))
+                && (day < today || (day == today && minute >= TripReminders.hour * 60) || shown.contains(day))
         }
     }
 }
@@ -252,12 +264,13 @@ public struct TripReminderTarget: Hashable, Sendable {
 
     /// The trip it leads to now, nil when it is gone. After a split the id may stay with the part that began later: the part that began on
     /// this day is meant. After trips were put together, or on a new iPhone, the id is another one: the trip that began on this day, or the
-    /// one that has the day.
+    /// one that has the day. Not one that only ended on it: that is another trip, and this one is gone (BEFUNDE Z621, E4).
     public func found(among trips: [AlbumistID: ClosedRange<Int>]) -> AlbumistID? {
         if trips[trip]?.lowerBound == firstDay { return trip }
         func first(_ fits: (ClosedRange<Int>) -> Bool) -> AlbumistID? {
             trips.filter { fits($0.value) }.keys.min { $0.rawValue < $1.rawValue }
         }
-        return first { $0.lowerBound == firstDay } ?? (trips[trip] == nil ? nil : trip) ?? first { $0.contains(firstDay) }
+        return first { $0.lowerBound == firstDay } ?? (trips[trip] == nil ? nil : trip)
+            ?? first { $0.lowerBound < firstDay && firstDay < $0.upperBound }
     }
 }

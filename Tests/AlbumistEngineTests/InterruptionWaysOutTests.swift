@@ -236,8 +236,10 @@ struct InterruptionWaysOutTests {
         /// "So lassen" (`AppModel.keepInterruptedPlanAsIs`).
         @discardableResult
         func keep(_ interrupted: ChangePlan) async throws -> ChangePlan {
-            let settled = try await ChangeExecutor(library: library, store: store).reconcileInterrupted(interrupted, keeping: true)
-            let kept = settled.keptAsIs(current: try await library.currentInventory())
+            let executor = ChangeExecutor(library: library, store: store)
+            let settled = try await executor.reconcileInterrupted(interrupted, keeping: true)
+            var kept = settled.keptAsIs(current: try await library.currentInventory())
+            if kept.reverts == nil { kept = await executor.removingLeftEmpty(of: kept) }
             try await store.save(kept)
             if kept.status == .cancelled { try await setPending(removing: [interrupted.id]) } else { await finalize(kept) }
             return kept
@@ -357,7 +359,7 @@ struct InterruptionWaysOutTests {
         #expect(specs.count > 30)
 
         var problems: [String] = []
-        var leftUnclear = 0
+        var leftUnclear = 0, leftEmpty = 0
         for spec in specs {
             for way in ["resume", "take back", "keep"] {
                 let label = "\(spec), \(way)"
@@ -408,9 +410,18 @@ struct InterruptionWaysOutTests {
                     }
 
                 default:
+                    let announced = interrupted.keepingLeavesAnEmptyAlbum
                     let kept = try await app.keep(interrupted)
-                    // "So lassen" changes nothing in Photos.
-                    #expect(try await app.library.currentInventory() == atInterruption, "\(label)")
+                    // "So lassen" changes nothing in Photos but this: an album made and not filled yet goes (Z643), as the card said.
+                    let now = try await app.library.currentInventory(), empty = Self.madeAndEmpty(atInterruption, initial: initial)
+                    leftEmpty += empty.isEmpty ? 0 : 1
+                    #expect(now == Self.without(empty, atInterruption), "\(label)")
+                    #expect(Self.madeAndEmpty(now, initial: initial).isEmpty, "\(label)")
+                    #expect(await app.library.deleteRequests == (empty.isEmpty ? 0 : 1), "\(label)")
+                    #expect(announced || empty.isEmpty, "\(label)")
+                    // Only albums with a photo cost one of the free ones.
+                    let filled = now.albums.count { initial[$0.id] == nil } + kept.extendedAlbums.count
+                    #expect(kept.status == .cancelled || kept.freeAlbumUse(applied: true) == filled, "\(label)")
                     #expect(try await app.store.openInterruptedPlan() == nil, "\(label)")
                     if kept.status != .cancelled {
                         let (undone, remainder) = try #require(try await app.undo(plan.id), "\(label)")
@@ -426,6 +437,81 @@ struct InterruptionWaysOutTests {
         // Only the interruption right after the photos reached the user's own album leaves
         // something that cannot be proven; every album and folder is provably Albumist's.
         #expect(leftUnclear > 0)
+        #expect(leftEmpty > 0)
+    }
+
+    /// The albums made since `initial` that hold no photo.
+    static func madeAndEmpty(_ inventory: CollectionInventory, initial: CollectionInventory) -> Set<CollectionID> {
+        Set(inventory.albums.filter { initial[$0.id] == nil && $0.assetIDs.isEmpty }.map(\.id))
+    }
+
+    /// `inventory` without these albums, and without a folder that held nothing else.
+    static func without(_ albums: Set<CollectionID>, _ inventory: CollectionInventory) -> CollectionInventory {
+        var going = albums
+        for folder in inventory.collections.values where folder.kind == .folder {
+            let inside = inventory.collections.values.filter { $0.parentID == folder.id }
+            if !inside.isEmpty, inside.allSatisfy({ albums.contains($0.id) }) { going.insert(folder.id) }
+        }
+        return CollectionInventory(inventory.collections.values.filter { !going.contains($0.id) }.map { node in
+            var node = node
+            node.childIDs.removeAll { going.contains($0) }
+            return node
+        })
+    }
+
+    /// Cut off right after Photos made "Rom": nothing is in it.
+    struct EmptyAlbum { let app: App, interrupted: ChangePlan, rome: CollectionID }
+
+    func cutOffWithAnEmptyAlbum() async throws -> EmptyAlbum {
+        for n in 0..<20 {
+            let app = try Self.freshApp()
+            let plan = representativePlan(try await app.check().inventory)
+            _ = await app.run(plan, kill: .afterWrite(n))
+            guard let rome = try await app.library.currentInventory().albums.first(where: { $0.title == "Rom" }), rome.assetIDs.isEmpty else { continue }
+            return EmptyAlbum(app: app, interrupted: try #require(try await app.relaunch()), rome: rome.id)
+        }
+        throw Dead()
+    }
+
+    /// E30-92 T2-F6, BEFUNDE Z643: the user keeps what is done, and only an empty album is. With "Nicht erlauben" in iOS's question, or
+    /// without an answer from Photos, it stays Albumist's, and costs no free album; "Fehlendes erneut versuchen" fills it, and then it does.
+    @Test(arguments: [InMemoryPhotoLibrary.DeletionBehavior.deletes, .declined, .silentlyIgnored])
+    func anEmptyAlbumIsNotKeptAndCostsNothing(_ answer: InMemoryPhotoLibrary.DeletionBehavior) async throws {
+        let cut = try await cutOffWithAnEmptyAlbum(), (app, interrupted, rome) = (cut.app, cut.interrupted, cut.rome)
+        #expect(interrupted.keepingLeavesAnEmptyAlbum)
+        await app.library.setDeletionBehavior(answer)
+        let kept = try await app.keep(interrupted)
+        var ledger = FreeAlbumLedger()
+        _ = ledger.record(plan: kept.id, use: kept.freeAlbums(applied: true))
+        #expect(ledger.used == 1, "only „Paris“, which has its photos")
+        #expect(try await app.library.collection(rome) == nil ? answer == .deletes : answer != .deletes)
+        let managed = try await app.store.managedAlbums()
+        #expect(managed.contains { $0.albumID == rome && $0.createdByAlbumist } == (answer != .deletes))
+
+        // What is missing can still be made, once, and counts then.
+        let current = try await app.check().inventory
+        if let stored = try await app.store.plan(interrupted.id), stored.status != .cancelled {
+            let retry = try #require(RetryPlanner().retryPlan(for: stored, current: current))
+            let ended = try #require(await app.run(confirmed(retry)).result)
+            #expect(ended.status == .completed)
+            _ = ledger.record(plan: ended.id, use: ended.freeAlbums(applied: true))
+        } else {
+            let ended = try #require(await app.run(representativePlan(current)).result)
+            _ = ledger.record(plan: ended.id, use: ended.freeAlbums(applied: true))
+        }
+        let now = try await app.library.currentInventory()
+        #expect(now.albums.filter { $0.title == "Rom" }.map(\.assetIDs) == [Self.plannedAlbums["Rom"]!])
+        #expect(Self.violations(now).isEmpty)
+        #expect(ledger.used == 3)
+    }
+
+    /// The user put a photo of their own into it meanwhile: it stays, with that photo.
+    @Test func anAlbumTheUserFilledStays() async throws {
+        let cut = try await cutOffWithAnEmptyAlbum(), (app, interrupted, rome) = (cut.app, cut.interrupted, cut.rome)
+        try await app.library.addAssets(["a-290"], to: rome)
+        try await app.keep(interrupted)
+        #expect(try await app.library.collection(rome)?.assetIDs == ["a-290"])
+        #expect(await app.library.deleteRequests == 0)
     }
 
     /// "Alles rückgängig machen" right after Photos created an album, and right after Albumist's

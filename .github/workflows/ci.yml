@@ -200,9 +200,9 @@ jobs:
         part: [libraries, engine, map, core, load]
     env:
       PART: ${{ matrix.part }}
-    # Hang limits (20.11.2026: the core tests hung 30 min, until this job's limit of 30). A part builds in 2 to 5 min and tests
-    # in 2 to 4 (container, 4 cores; the slowest runner took 1.2 times as long), the load test took 5.3 min at most:
-    # watchdog 10, about twice the longest, step 12. The job's 45 leave room for the container, apt's retries (11.6 min in the
+    # Hang limits (20.11.2026: the core tests hung 30 min, until this job's limit of 30). A part builds in 2 to 5 min. The
+    # engine's tests took 4.2 to 9.7 min in 15 green runs of 27. and 28.12.2026, by the runner; at 10 the watchdog stopped tests
+    # that all passed (run 52217306355): watchdog 15, step 17. The job's 45 leave room for the container, apt's retries (11.6 min in the
     # mirror outage) and both steps, so the watchdog reports before the job's limit. swift_test_watch.py stops a part's
     # tests before the step's timeout-minutes and names the tests still running (TEST_HANG), so the log says which test
     # hung; a hang is red like any failing test, never re-run.
@@ -223,8 +223,8 @@ jobs:
         run: python3 .github/scripts/core_parts.py build "$PART"
       - name: Build and test
         # The part "load": 20,000 and 100,000 photos, time and memory limits.
-        timeout-minutes: 12
-        run: python3 .github/scripts/swift_test_watch.py --minutes 10 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
+        timeout-minutes: 17
+        run: python3 .github/scripts/swift_test_watch.py --minutes 15 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
       - name: Time limits reported
         if: ${{ always() }}
         run: python3 .github/scripts/timing_report.py "core-$PART.log" >> "$GITHUB_STEP_SUMMARY"
@@ -574,7 +574,9 @@ jobs:
           find "$HOME/Library/Developer/CoreSimulator/Devices/${{ steps.sim.outputs.udid }}/data/Containers/Shared/AppGroup" \
             -maxdepth 6 -path "*/Persistence/Octane*" -exec ls -ld {} + 2>&1 | head -20 | sed 's/^/OCTANE /'
           echo "OCTANE end of list (empty: no Octane folder in the simulator's app groups)"
-          exit $status
+          # A green without a single test is none (Z631).
+          python3 ../.github/scripts/tests_ran.py ../build-log.txt --status "$status"
+          exit $?
       - name: Screen images in German
         # S5 (29.11.2026): the German variants of ScreenImageTests in a run in German. A text the
         # app makes with String(localized:) follows the run's language, not the view's locale:

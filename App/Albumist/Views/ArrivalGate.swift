@@ -49,6 +49,7 @@ private struct ClosesForArrival: View {
 private struct ArrivalGate: ViewModifier {
     let showTrips: @MainActor () -> Void
     @Environment(AppModel.self) private var model
+    @Environment(Purchases.self) private var purchases
     @State private var covers = CoverStack.shared
 
     private struct Waiting: Equatable {
@@ -57,7 +58,7 @@ private struct ArrivalGate: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        let waiting = Waiting(arrival: model.arrival, step: covers.open.step(makingAlbums: model.execution.isRunning))
+        let waiting = Waiting(arrival: model.arrival, step: covers.open.step(makingAlbums: model.execution.isRunning, buying: purchases.isPurchasing))
         content.task(id: waiting) {
             guard let arrival = waiting.arrival else { return }
             switch waiting.step {

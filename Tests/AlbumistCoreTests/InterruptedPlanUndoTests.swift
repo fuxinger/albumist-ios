@@ -79,11 +79,11 @@ struct InterruptedPlanUndoTests {
         let undo = try #require(taking.undo)
         #expect(undo.reverts == interrupted.id)
         #expect(undo.status == .confirmed && undo.confirmedAt != nil)
-        // What the app's finalization stores for it: both albums are Albumist's, both count.
+        // What the app's finalization stores for it: both albums are Albumist's. Rome got no photo and costs none (Z643).
         let tracker = ManagedAlbumTracker()
         let states = tracker.record(taking.kept, into: [], inventory: try await library.currentInventory())
         #expect(Set(states.map(\.lastKnownTitle)) == ["Paris", "Rom"])
-        #expect(taking.kept.freeAlbumUse(applied: true) == 2)
+        #expect(taking.kept.freeAlbumUse(applied: true) == 1)
         #expect(PlanReceipt(plan: taking.kept, inventory: try await library.currentInventory()).albumsCreated == 2)
 
         await library.setDeletionBehavior(.declined, times: 1)
@@ -107,6 +107,27 @@ struct InterruptedPlanUndoTests {
         #expect(await library.assets == allAssets)
     }
 
+    /// Photos refused the photos of "Rom", then the change was cut off at a later album: "Nur Erledigtes behalten" leaves "Rom" empty, so it
+    /// goes and costs nothing. Without the interruption it is an album with an error, as ever ("Fehlendes erneut versuchen").
+    @Test(arguments: [true, false]) func anAlbumPhotosFilledWithNothingIsLeftEmptyToo(_ cutOff: Bool) async throws {
+        let library = library(), album = "Rom", later = "Wien"
+        var record = ExecutionRecord()
+        let rome = try await library.createAlbum(title: album, parent: nil)
+        record.media["1"] = []
+        var plan = DeleteQuestionNoteTests.plan([
+            PlanStep(id: "0", operation: .createAlbum(key: "A", title: album, parent: .topLevel), sourceID: nil,
+                     state: .succeeded(createdID: rome, verifiedAt: Date())),
+            PlanStep(id: "1", operation: .addAssets(album: .planned("A"), assets: ["x"]), sourceID: nil,
+                     state: .failed(reason: "Error Domain=PHPhotosErrorDomain Code=3300")),
+            PlanStep(id: "2", operation: .createAlbum(key: "B", title: later, parent: .topLevel), sourceID: nil,
+                     state: cutOff ? .pending : .failed(reason: "Error Domain=PHPhotosErrorDomain Code=3300")),
+        ], resolved: ["A": rome], record: record)
+        plan.status = cutOff ? .running : .completedWithErrors
+        let kept = cutOff ? plan.keptAsIs(current: try await library.currentInventory()) : plan
+        #expect(kept.leftEmpty == (cutOff ? [rome] : []))
+        #expect(kept.freeAlbumUse(applied: true) == (cutOff ? 0 : 1))
+    }
+
     /// A completed undo takes the plan out of the history again, as before. Its free albums
     /// are counted when it is kept and given back with the undo: nothing is taken off the
     /// count of older versions (plugin review N4).
@@ -119,7 +140,7 @@ struct InterruptedPlanUndoTests {
 
         var ledger = FreeAlbumLedger(legacyUsed: 3)
         ledger.record(plan: taking.kept.id, albums: taking.kept.freeAlbumUse(applied: true))
-        #expect(ledger.used == 5)
+        #expect(ledger.used == 4)
         let undone = try await executor.execute(undo)
         #expect(undone.status == .completed)
         #expect(taking.cancelsPlan(after: undone))

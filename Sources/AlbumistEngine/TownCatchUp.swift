@@ -164,12 +164,12 @@ extension AnalysisPipeline {
     /// without a town. Without `places`,
     /// at the user's home of today, then at each former one: one lookup there names most photos of a library, and "Dein Zuhause"
     /// with them. In the order of the trips a new user with many of them read only the region there for days.
-    func homeCells(of photos: [AssetSnapshot], near places: [GeoCoordinate]?, cellMeters: Double) async throws -> [GeoCell] {
+    func homeCells(of photos: [AssetSnapshot], near places: [GeoCoordinate]?, raster: inout PlaceRaster) async throws -> [GeoCell] {
         let centers = if let places { places } else { try await homes() }
         return centers.compactMap { center in
             var counts: [GeoCell: Int] = [:]
             for case let spot? in photos.lazy.map(\.usableLocation) where GeoMath.distance(spot, center) <= RecurringPlaceAnswers.matchRadiusMeters {
-                counts[GeoCell(spot, sizeMeters: cellMeters), default: 0] += 1
+                counts[raster.cell(spot), default: 0] += 1
             }
             return counts.max { ($0.value, $1.key.description) < ($1.value, $0.key.description) }?.key
         }

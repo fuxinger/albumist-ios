@@ -37,9 +37,12 @@ struct JourneyReferenceTests {
     /// time for `TextResult.nothingOnIt`: with that one line of `recognizeText` left out, all eight numbers were those of before. On
     /// 25.12.2026 the comparison went from all digits to six decimals (`number`), for the Mac: all 28,390 rows of before, rounded, are these.
     /// On 28.12.2026 the masks of the stored texts went up (`TextMinimizer.maskVersion` 8, Z596): of all rows only "analysis.textMaskVersion" differs.
+    /// The same day the places at a border got cells of their own (Z630): "analysis.borderCells" is new, and the 72 photos beside the Vatican
+    /// have their town from two cells of 100 m instead of one of 5 km, with one lookup more. Every other row is as it was.
+    /// And "analysis.suggestedCorrections" is new (Z642): the splits and merges the suggestions were made with. That is the only row more.
     static let expected: [Case: String] = [
-        .whole: "fc606fa17788309e", .paused: "fc606fa17788309e", .labelsLater: "259328f7645109ce", .oneYear: "464d5519381ca489",
-        .later: "152097b3b7fab719", .young: "8fc264c493fe0e7", .atHome: "f27c7784efb754f8", .empty: "38cc758b31b7cd43",
+        .whole: "401fe8458e636952", .paused: "401fe8458e636952", .labelsLater: "3828464229e9e062", .oneYear: "69a7c60635db9151",
+        .later: "30aa6dffdaab387d", .young: "6a8f2c1f71bda995", .atHome: "3687d6026fc18070", .empty: "177521e8ee7d9d33",
     ]
 
     @Test(arguments: Case.allCases)

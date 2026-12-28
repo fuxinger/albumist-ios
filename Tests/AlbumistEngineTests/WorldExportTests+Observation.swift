@@ -32,6 +32,8 @@ extension WorldExportTests {
         var night: Night?
         /// The sharp rules on this library (`WorldExportTests.rules`), or nil.
         var rules: RuleReport?
+        /// Every trip's film (`WorldExportTests.films`), or nil.
+        var films: FilmReport?
 
         var proposals: [AlbumProposal] { snapshot?.proposals ?? [] }
 
@@ -52,6 +54,7 @@ extension WorldExportTests {
                 "proposals": proposals.map(proposal), "lookups": lookups.map(lookup), "local_days": localDays(),
                 "all_ids": ids(inventory), "questions": questionsJSON(), "evaluation_clock": Self.instant(clock),
                 "bursts_sha256": row.burstsSha256 ?? NSNull(), "night": nightJSON(), "rules": rules.map(\.json) ?? NSNull(),
+                "films": films.map(\.json) ?? NSNull(),
             ]
             return try JSONSerialization.data(withJSONObject: object, options: [.sortedKeys])
         }

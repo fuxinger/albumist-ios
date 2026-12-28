@@ -148,7 +148,7 @@ struct WorldExportTests {
                 guard (row.bursts == nil) == (row.burstsSha256 == nil) else { throw WorldError.unsupported("bursts without their hash") }
                 let seed = Int(row.name.filter(\.isNumber).suffix(9)) ?? index
                 var observed = try await Self.observe(library, home: row.confirmedHome, bursts: bursts, clock: clock, night: Self.night,
-                                                      rules: Self.rules, seed: seed, selfChecked: Self.isSelfChecked(seed))
+                                                      rules: Self.rules, seed: seed, selfChecked: Self.isSelfChecked(seed), films: Self.films)
                 observed.dataClass = dataClass
                 let file = out.appendingPathComponent("\(row.name).json")
                 try observed.json(row: row, commit: commit).write(to: file, options: .withoutOverwriting)
@@ -161,9 +161,10 @@ struct WorldExportTests {
 
     /// One full analysis in a fresh store, as the app runs it the first time, and what it left; with `night` then the
     /// night's refinement too (`Observed.night`).
-    /// `rules`: the sharp rules on it too (`Observed.rules`), `seed` choosing their variant; `selfChecked`: the self-check with them.
+    /// `rules`: the sharp rules on it too (`Observed.rules`), `seed` choosing their variant; `selfChecked`: the self-check with them;
+    /// `films`: every trip's film after the first analysis (`Observed.films`).
     static func observe(_ library: Library, home: Location?, bursts: [String: String] = [:], clock: Date = Self.defaultClock,
-                        night: Bool = false, rules: Bool = false, seed: Int = 1, selfChecked: Bool = true) async throws -> Observed {
+                        night: Bool = false, rules: Bool = false, seed: Int = 1, selfChecked: Bool = true, films: Bool = false) async throws -> Observed {
         guard library.schema == "a137-library/1" else { throw WorldError.unsupported("library \(library.schema)") }
         let assets = try assets(library, bursts: bursts)
         let settings = try settings(library.settings)
@@ -188,6 +189,10 @@ struct WorldExportTests {
             home: try await pipeline.homeSettings(), lookups: geocoder.calls,
             inventory: await reader.assets.map(\.id), library: library, clock: clock
         )
+        if films {
+            observed.films = filmReport(facts: observed.facts, trips: try await AnalysisPipeline.storedTrips(in: store), snapshot: observed.snapshot,
+                                        home: observed.home, detected: observed.detectedHome, clock: clock)
+        }
         let analysis = LibraryRuleTests.Analysis(pipeline: pipeline, reader: reader, store: store, clock: clock)
         var kept = RuleReport()
         if rules {

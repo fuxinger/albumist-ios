@@ -33,7 +33,7 @@ extension OwnerCheckTests {
         let films = OwnerFilms(defaults: defaults), screens = OwnerScreens(defaults: defaults)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(name, isDirectory: true)
         defer { try? FileManager.default.removeItem(at: folder) }
-        for name in ["first", "running", "done", "sent", "waiting", "asks"] {
+        for name in ["first", "running", "done", "sent", "waiting", "asks", "room"] {
             let state = name == "running" ? OwnerCheckStore.State.running(.detection, 0.42) : .resting
             var summary = ["done", "sent", "waiting", "asks"].contains(name) ? last : nil
             if name == "asks" { summary?.version = AppInfo.version }
@@ -41,7 +41,8 @@ extension OwnerCheckTests {
             if name == "waiting" { sending.failure = .offline }
             let expected = Self.expected(name)
             if name == "asks" { try await Self.leavesAlbums(folder, defaults, made: last.made) }
-            let store = OwnerCheckStore(folder: folder, defaults: defaults, inbox: ["sent", "waiting"].contains(name) ? inbox : nil)
+            let store = OwnerCheckStore(folder: folder, defaults: defaults, inbox: ["sent", "waiting"].contains(name) ? inbox : nil,
+                                        needsNewStart: { name == "room" })
             store.showForTesting(state, last: summary, hasReport: ["done", "waiting"].contains(name), sending: sending)
             let page = OwnerCheckView(store: store, films: films, screens: screens, albums: OwnerAlbums(defaults: defaults, folder: folder))
             // Tall, for the picture; with the largest letters the list goes on below it.
@@ -92,6 +93,7 @@ extension OwnerCheckTests {
         case "done": start + ["ownerCheck.screens", "ownerCheck.films", "ownerCheck.albums", "ownerCheck.share"]
         case "sent": start + ["ownerCheck.byItself"]
         case "waiting": start + ["ownerCheck.byItself", "ownerCheck.send", "ownerCheck.share"]
+        case "room": start + ["ownerCheck.newStart"]
         case "asks": start + ["ownerCheck.right", "ownerCheck.wrong", "ownerCheck.albumsTidyUp", "ownerCheck.albums"]
         default: start
         }

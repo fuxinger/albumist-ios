@@ -63,17 +63,23 @@ final class OwnerCheckStore {
     @ObservationIgnored private let pictureSeconds: Double
     /// The public key the report is encrypted for.
     @ObservationIgnored private let recipient: String
+    /// Writes down what each step does with the memory, and says when there is too little of it.
+    @ObservationIgnored private let memory: OwnerMemoryWatch
+    /// Whether the app has to be started again before a pass has enough room (`OwnerMemory.needsNewStart`).
+    @ObservationIgnored let needsNewStart: @MainActor () -> Bool
     /// How many passes there were: each tries edits the ones before did not.
     private static let passesKey = "ownerCheck.passes"
     private static let key = "ownerCheck.last", sendingKey = "ownerCheck.sending", picturesKey = "ownerCheck.pictures", answersKey = "ownerCheck.answers"
 
     var isRunning: Bool { if case .running = state { true } else { false } }
 
-    /// `folder`, `defaults`, `recipient`, `editSeconds`, `pictureSeconds`, `inbox`, `carrier`: the tests' own, which have no photos to read.
+    /// `folder`, `defaults`, `recipient`, `editSeconds`, `pictureSeconds`, `inbox`, `carrier`, `memory`, `needsNewStart`: the tests' own, which
+    /// have no photos to read.
     init(folder: URL? = nil, defaults: UserDefaults = .standard, recipient: String = OwnerEnvelope.recipient, editSeconds: Double = 90,
          pictureSeconds: Double = Purchases.hostsUnitTests ? 0 : 300,
          inbox: OwnerInbox? = OwnerInbox(Bundle.main.object(forInfoDictionaryKey: OwnerInbox.infoKey) as? String),
-         carrier: @escaping OwnerInbox.Carrier = OwnerInbox.network()) {
+         carrier: @escaping OwnerInbox.Carrier = OwnerInbox.network(), memory: OwnerMemoryWatch = .shared,
+         needsNewStart: @escaping @MainActor () -> Bool = { OwnerMemory.needsNewStart() }) {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
         file = OwnerReportFile(folder: folder ?? support.appendingPathComponent("Albumist Owner Check", isDirectory: true))
         self.defaults = defaults
@@ -81,7 +87,7 @@ final class OwnerCheckStore {
         (self.editSeconds, self.pictureSeconds) = (editSeconds, pictureSeconds)
         copies = folder.map { $0.deletingLastPathComponent().appendingPathComponent($0.lastPathComponent + "-copy") } ?? OwnerCopy.usualFolder
         self.inbox = inbox
-        self.carrier = carrier
+        (self.carrier, self.memory, self.needsNewStart) = (carrier, memory, needsNewStart)
         sending = defaults.data(forKey: Self.sendingKey).flatMap { try? JSONDecoder().decode(OwnerSending.self, from: $0) } ?? OwnerSending()
         answers = OwnerAnswers(defaults.data(forKey: Self.answersKey))
         last = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(OwnerCheckSummary.self, from: $0) }
@@ -109,7 +115,7 @@ final class OwnerCheckStore {
     /// The tap „Alles prüfen und senden“: every page and every film that is left, then the pass and its report. Stopped in between, by „Aufhören“ or the X of a
     /// film, it goes straight to the pass, so what was measured until then is never lost.
     func everything(_ model: AppModel, screens: OwnerScreens = .shared, films: OwnerFilms = .shared) {
-        guard !isRunning, !isSending, !model.analysis.isRunning, !screens.isOpen, !films.isOpen else { return }
+        guard !isRunning, !isSending, !model.analysis.isRunning, !screens.isOpen, !films.isOpen, !needsNewStart() else { return }
         if inbox != nil { sending.hasBegun = true }
         let again = screens.left.isEmpty && films.left.isEmpty
         screens.open(model, again: again) { [weak self] isWhole in
@@ -139,17 +145,21 @@ final class OwnerCheckStore {
         look(at: model, priority: .userInitiated, sends: sends)
     }
 
-    /// Starts a pass; nothing while one runs or the analysis works.
+    /// Starts a pass; nothing while one runs or the analysis works, or while the app has too little room for it: what a new build owes it does after its
+    /// next start.
     private func look(at model: AppModel, priority: TaskPriority, sends: Bool = false) {
-        guard !isRunning, !isSending, !model.analysis.isRunning, let pipeline = model.pipeline, let store = model.store else { return }
+        guard !isRunning, !isSending, !model.analysis.isRunning, let pipeline = model.pipeline, let store = model.store,
+              !needsNewStart() else { return }
         state = .running(.reading, 0)
         number += 1
-        let number = number, recipient = recipient
+        let number = number, recipient = recipient, memory = memory
         let work = OwnerCheckWork(pipeline: pipeline, store: store, tooHot: {
-            [.serious, .critical].contains(ProcessInfo.processInfo.thermalState)
+            memory.isShort() || [.serious, .critical].contains(ProcessInfo.processInfo.thermalState)
         })
         pass = Task(priority: priority) { [weak self] in
             let begun = ContinuousClock.now
+            memory.enters("pass begins")
+            defer { memory.ends() }
             do {
                 var surroundings = await Self.surroundings(of: model)
                 surroundings.edits = self?.edits(on: model)
@@ -159,11 +169,13 @@ final class OwnerCheckStore {
                 let albums = OwnerAlbums.shared
                 surroundings.albums = albums.state == .resting ? albums.last.flatMap { $0.build == AppInfo.version ? $0 : nil } : nil
                 surroundings.answers = self?.answers ?? .init()
+                surroundings.memory = { memory.lines }
                 let films = OwnerFilms.shared.kept.items
                 surroundings.films = films.isEmpty ? nil : films
                 let screens = OwnerScreens.shared.kept.items
                 surroundings.screens = screens.isEmpty ? nil : screens
                 let report = try await work.run(surroundings) { stage, part in
+                    memory.enters("pass \(stage.rawValue)")
                     Task { @MainActor in self?.moved(to: stage, stage.fraction(part), of: number) }
                 }
                 let sealed = try await Task.detached(priority: priority) { try OwnerEnvelope.seal(report.encoded(), for: recipient) }.value
@@ -214,7 +226,7 @@ final class OwnerCheckStore {
             state = .failed(.somethingElse)
             return
         }
-        let summary = OwnerCheckSummary(report, seconds: seconds, bytes: sealed.count)
+        let summary = OwnerCheckSummary(report, seconds: seconds, bytes: sealed.count, wasShort: memory.isShort())
         last = summary
         hasReport = true
         defaults.set(try? JSONEncoder().encode(summary), forKey: Self.key)

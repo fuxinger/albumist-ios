@@ -35,7 +35,7 @@ struct OwnWorldSourceTests {
             }
         }
         #expect(places == ["SettingsView.swift", "FilmPlayer.swift", "FilmStage.swift", "FilmStart.swift", "TripFlightView.swift",
-                           "WorldMapDiagnostics.swift"], "\(places)")
+                           "WorldMapDiagnostics.swift", "OwnerMemory+iPhone.swift"], "\(places)")
     }
 
     /// What turns Apple's map off in a film is called by the own world alone: without it `isOwn` is false for good.

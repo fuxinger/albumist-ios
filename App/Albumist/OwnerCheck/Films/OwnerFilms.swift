@@ -68,8 +68,10 @@ final class OwnerFilms {
         stage = .between(nil)
         run = Task {
             let watched = WorldMapDiagnostics.keptFilm
+            defer { OwnerMemoryWatch.shared.ends() }
             for trip in trips where !Task.isCancelled {
                 place.number += 1
+                OwnerMemoryWatch.shared.enters("film \(place.number)")
                 await plays(trip, request: request)
             }
             WorldMapDiagnostics.keptFilm = watched
@@ -117,6 +119,7 @@ final class OwnerFilms {
         while watch.measured == nil {
             guard begun.duration(to: .now) < .seconds(OwnerFilm.longest) else { return false }
             try? await Task.sleep(for: .milliseconds(500))
+            _ = OwnerMemoryWatch.shared.isShort()
             guard !Task.isCancelled, isActive, timesLeft == before else { return nil }
         }
         return true
@@ -133,7 +136,7 @@ final class OwnerFilms {
         UIDevice.current.isBatteryMonitoringEnabled = true
         let battery = UIDevice.current.batteryState, info = ProcessInfo.processInfo
         return .init(isActive: isActive, isOnPower: battery == .unknown ? nil : battery != .unplugged, savesPower: info.isLowPowerModeEnabled,
-                     isHot: [.serious, .critical].contains(info.thermalState))
+                     isHot: [.serious, .critical].contains(info.thermalState), isShort: OwnerMemory.needsNewStart())
     }
 
     /// The film as the start page plays it (`StartTravel.film`), without counting for the free films.

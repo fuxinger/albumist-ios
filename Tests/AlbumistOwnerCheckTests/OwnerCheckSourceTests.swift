@@ -40,7 +40,7 @@ struct OwnerCheckSourceTests {
     @Test func theAppNamesItOnlyBehindTheCondition() throws {
         var named: [String] = []
         let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "OwnerAlbum", "OwnerBar", "OwnerStrangers",
-                     "request.check?", "keptFilm"]
+                     "OwnerMemory", "OwnerCrash", "request.check?", "keptFilm"]
         // The test widgets are a program of their own, not a part of the app (OwnerWidgetSourceTests).
         for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) && !OwnerWidgetSourceTests.files.contains(file)
             && !file.hasPrefix("App/Albumist/OwnWorld/") {
@@ -57,6 +57,7 @@ struct OwnerCheckSourceTests {
                                "AppModel.swift: func changingPhotos(_ work: () async -> Void) async {",
                                "AppModel.swift: guard await changesHaveFullAccess(), claimExecution() else { return }",
                                "AppModel.swift: defer { releaseExecution() }", "AppModel.swift: await work()", "AppModel.swift: }",
+                               "AppModel.swift: lines += OwnerMemoryWatch.shared.lines", "EnergyMetricsSubscriber.swift: OwnerCrashes.told(payload)",
                                "LibraryChangeWatcher.swift: if OwnerAlbums.shared.state != .resting { return false }",
                                "CoverPhoto.swift: let heard = OwnerCoverWatch.current?.asks()", "CoverPhoto.swift: defer { heard?.ends(nil) }",
                                "CoverPhoto.swift: heard?.ends(outcome)",

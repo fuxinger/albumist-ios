@@ -16,8 +16,10 @@ struct OwnerCheckSummary: Codable, Equatable {
     var seconds: Double
     /// The size of the encrypted report.
     var bytes: Int
+    /// Not all of it was looked at, for want of memory; nil: it was not, or nobody asked yet.
+    var wasShort: Bool?
 
-    init(_ report: OwnerReport, seconds: Double, bytes: Int) {
+    init(_ report: OwnerReport, seconds: Double, bytes: Int, wasShort: Bool = false) {
         made = report.made
         version = report.app.version
         photos = report.library.assets.count
@@ -28,6 +30,7 @@ struct OwnerCheckSummary: Codable, Equatable {
         worthALook = found.count { !$0.isFault }
         self.seconds = seconds
         self.bytes = bytes
+        self.wasShort = wasShort ? true : nil
     }
 }
 #endif

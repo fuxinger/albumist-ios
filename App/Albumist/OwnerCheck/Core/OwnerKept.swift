@@ -67,6 +67,8 @@ enum OwnerWait: Equatable, Sendable {
     case power
     case lowPowerMode
     case warmth
+    /// iOS has little memory left for the app (`OwnerMemory.isShort`): only a new start gives it back.
+    case memory
 
     struct Iphone: Equatable, Sendable {
         var isActive = true
@@ -74,6 +76,7 @@ enum OwnerWait: Equatable, Sendable {
         var isOnPower: Bool?
         var savesPower = false
         var isHot = false
+        var isShort = false
     }
 
     init?(_ iphone: Iphone) {
@@ -81,6 +84,7 @@ enum OwnerWait: Equatable, Sendable {
         else if iphone.isOnPower == false { self = .power }
         else if iphone.savesPower { self = .lowPowerMode }
         else if iphone.isHot { self = .warmth }
+        else if iphone.isShort { self = .memory }
         else { return nil }
     }
 }

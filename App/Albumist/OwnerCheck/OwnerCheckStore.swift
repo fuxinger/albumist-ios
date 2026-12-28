@@ -1,0 +1,158 @@
+#if ALBUMIST_OWNER
+import Foundation
+import Observation
+import UIKit
+import AlbumistCore
+import AlbumistEngine
+import AlbumistStore
+
+/// The big self-test in Fuchs' own builds (A226, A228, E30-164): one tap looks at everything Albumist made of his library and packs
+/// what it found with the diagnostic report and one line for each photo (time, place, kind) into one encrypted file
+/// (`OwnerReport`, `OwnerEnvelope`), which he hands on with the share sheet. It only reads: no photo, album or suggestion changes.
+///
+/// It is in no build for testers or the App Store: the code is compiled only with `ALBUMIST_OWNER` (`App/project.yml`), and the gate big
+/// stops while the app holds it (`.github/hidden-switches.json`). A UI run and the unit tests' host never show or start it.
+@MainActor @Observable
+final class OwnerCheckStore {
+    static let shared = OwnerCheckStore()
+
+    /// Whether this run of the app has it at all.
+    static var isOffered: Bool { !(UITestSupport.isRunning || Purchases.hostsUnitTests) }
+
+    enum State: Equatable {
+        case resting
+        /// The step and how far the whole pass is, 0 to 1.
+        case running(OwnerCheckWork.Stage, Double)
+        case failed(Problem)
+    }
+
+    enum Problem: Equatable {
+        /// No photos, or no analysis yet.
+        case nothingToCheck
+        case somethingElse
+    }
+
+    private(set) var state = State.resting
+    /// The last pass that ended, also from an earlier run of the app.
+    private(set) var last: OwnerCheckSummary?
+    /// Whether its report waits to be handed on.
+    private(set) var hasReport = false
+
+    @ObservationIgnored private var pass: Task<Void, Never>?
+    /// Which pass runs: a late word of an earlier one says nothing.
+    @ObservationIgnored private var number = 0
+    @ObservationIgnored private let file: OwnerReportFile
+    @ObservationIgnored private let defaults: UserDefaults
+    /// The public key the report is encrypted for.
+    @ObservationIgnored private let recipient: String
+    private static let key = "ownerCheck.last"
+
+    var isRunning: Bool { if case .running = state { true } else { false } }
+
+    /// `folder`, `defaults`, `recipient`: the tests' own.
+    init(folder: URL? = nil, defaults: UserDefaults = .standard, recipient: String = OwnerEnvelope.recipient) {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
+        file = OwnerReportFile(folder: folder ?? support.appendingPathComponent("Albumist Owner Check", isDirectory: true))
+        self.defaults = defaults
+        self.recipient = recipient
+        last = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(OwnerCheckSummary.self, from: $0) }
+        hasReport = file.isThere
+        // A share sheet the app ended under.
+        file.removeCopies()
+    }
+
+    #if DEBUG
+    /// AlbumistTests only: a page as it stands after a pass.
+    func showForTesting(_ state: State, last: OwnerCheckSummary?, hasReport: Bool) {
+        self.state = state
+        self.last = last
+        self.hasReport = hasReport
+    }
+
+    /// AlbumistTests only: until the pass that runs has ended.
+    func ended() async { await pass?.value }
+    #endif
+
+    // MARK: One pass
+
+    /// Starts a pass; nothing while one runs or the analysis works.
+    func start(_ model: AppModel) {
+        guard !isRunning, !model.analysis.isRunning, let pipeline = model.pipeline, let store = model.store else { return }
+        state = .running(.reading, 0)
+        number += 1
+        let number = number, recipient = recipient
+        let work = OwnerCheckWork(pipeline: pipeline, store: store, tooHot: {
+            [.serious, .critical].contains(ProcessInfo.processInfo.thermalState)
+        })
+        pass = Task(priority: .userInitiated) { [weak self] in
+            let begun = ContinuousClock.now
+            do {
+                let surroundings = await Self.surroundings(of: model)
+                let report = try await work.run(surroundings) { stage, part in
+                    Task { @MainActor in self?.moved(to: stage, stage.fraction(part), of: number) }
+                }
+                let sealed = try await Task.detached(priority: .userInitiated) { try OwnerEnvelope.seal(report.encoded(), for: recipient) }.value
+                try Task.checkCancellation()
+                self?.ended(report, sealed, seconds: begun.duration(to: .now) / .seconds(1))
+            } catch is CancellationError {
+                self?.state = .resting
+            } catch is OwnerCheckWork.NothingToCheck {
+                self?.state = .failed(.nothingToCheck)
+            } catch {
+                self?.state = .failed(.somethingElse)
+            }
+            self?.pass = nil
+        }
+    }
+
+    /// Stops the pass; the last report stays as it was.
+    func cancel() { pass?.cancel() }
+
+    private func moved(to stage: OwnerCheckWork.Stage, _ fraction: Double, of pass: Int) {
+        // Never backwards: the words of the pass come one by one, each on its own way here.
+        guard pass == number, case .running(_, let before) = state, fraction >= before else { return }
+        state = .running(stage, fraction)
+    }
+
+    private func ended(_ report: OwnerReport, _ sealed: Data, seconds: Double) {
+        do {
+            try file.write(sealed)
+        } catch {
+            state = .failed(.somethingElse)
+            return
+        }
+        let summary = OwnerCheckSummary(report, seconds: seconds, bytes: sealed.count)
+        last = summary
+        hasReport = true
+        defaults.set(try? JSONEncoder().encode(summary), forKey: Self.key)
+        state = .resting
+    }
+
+    /// What only the app knows, taken at the tap.
+    private static func surroundings(of model: AppModel) async -> OwnerCheckWork.Surroundings {
+        let progress = model.progress
+        let shown = [("photos", progress.total), ("sorted", progress.fully), ("partly", progress.partially), ("unsorted", progress.unorganized),
+                     ("pending", progress.pending), ("ignored", progress.ignored), ("excluded", progress.excluded),
+                     ("open suggestions", model.openProposals.count), ("open trips", model.openProposals.count { $0.kind == .trip })]
+        let app = OwnerReport.App(version: AppInfo.version, commit: Bundle.main.object(forInfoDictionaryKey: "AlbumistCommit") as? String ?? "?",
+                                  device: DeviceInfo.model, system: DeviceInfo.system, language: Locale.current.language.languageCode?.identifier ?? "?")
+        let settings = model.settings, managed = model.managedAlbums, scope = model.analysisScope, renamed = model.userTitles.count
+        let diagnosis = await model.diagnosticReport(device: app.device, system: app.system)
+        return .init(app: app, diagnosis: diagnosis.components(separatedBy: "\n"), numbers: shown.map { .init(name: "screen " + $0.0, count: $0.1) },
+                     settings: settings, managed: managed, scope: scope, renamed: renamed, map: model.worldMap)
+    }
+
+    // MARK: Handing it on
+
+    /// The report for the share sheet (`shared` when that closes); nil: it could not be read.
+    func archive() -> URL? { try? file.archive(made: last?.made ?? Date()) }
+
+    /// The share sheet closed. Once it was handed on, the report goes from the iPhone.
+    func shared(handedOn: Bool) {
+        file.removeCopies()
+        guard handedOn else { return }
+        try? file.remove()
+        hasReport = file.isThere
+    }
+}
+#endif

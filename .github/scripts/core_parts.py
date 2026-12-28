@@ -38,8 +38,10 @@ PARTS = {
     "engine": ((ENGINE, ("--parallel", "--skip", OF_LIBRARIES)),),
     "map": (("AlbumistMapTests", ("--parallel",)),),
     "core": (("AlbumistCoreTests", ("--parallel",)), ("AlbumistStoreTests", ("--parallel",)),
-             ("AlbumistDemoPlanTests", ("--parallel",)), ("AlbumistUITestLogicTests", ("--parallel",))),
-    "load": ((ENGINE, ("--filter", LOAD_TESTS)), ("AlbumistMapTests", ("--filter", LOAD_TESTS))),
+             ("AlbumistDemoPlanTests", ("--parallel",)), ("AlbumistUITestLogicTests", ("--parallel",)),
+             ("AlbumistOwnerCheckTests", ("--parallel",))),
+    "load": ((ENGINE, ("--filter", LOAD_TESTS)), ("AlbumistMapTests", ("--filter", LOAD_TESTS)),
+             ("AlbumistOwnerCheckTests", ("--filter", LOAD_TESTS))),
 }
 LOAD = "load"  # ci.yml only
 REST_SECONDS = 30  # for the rest of the output once a program has ended

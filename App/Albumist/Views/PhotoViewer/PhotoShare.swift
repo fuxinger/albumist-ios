@@ -247,7 +247,7 @@ enum PhotoShare {
     }
 
     @MainActor
-    private static func topController() -> UIViewController? {
+    static func topController() -> UIViewController? {
         let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
         let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first
         guard var top = scene?.keyWindow?.rootViewController else { return nil }

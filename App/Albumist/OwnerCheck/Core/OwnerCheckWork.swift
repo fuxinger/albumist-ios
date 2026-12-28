@@ -104,8 +104,8 @@ struct OwnerCheckWork: Sendable {
             ? SelfCheckDetection(assets: try await store.allAssets(), configuration: surroundings.settings.trips.advanced, calendar: calendar,
                                  corrections: owned.corrections, answers: owned.answers, home: owned.home) : nil
         try Task.checkCancellation()
-        let input = SelfCheckInput(library, snapshot: snapshot, settings: surroundings.settings, kept: Self.kept(snapshot, trips: library.trips),
-                                   calendar: calendar)
+        let input = SelfCheckInput(library, snapshot: snapshot, settings: surroundings.settings,
+                                   kept: await pipeline.suggestionsKept(in: snapshot, trips: library.trips), calendar: calendar)
         let trips = library.trips, tooHot = tooHot, count = library.travelCount, store = store
         let home = Self.home(owned.home, detected: owned.detectedHome, at: made)
         let around = TakenOutCheck.Surroundings(albums: library.inventory, home: home, calendar: calendar)
@@ -222,12 +222,6 @@ struct OwnerCheckWork: Sendable {
         case .chosen(let place): place.center
         case .detected: detected
         }
-    }
-
-    /// Trips kept as the user chose them, which are none of today's (`AnalysisPipeline.selfCheck(afterRunOn:)` does the same).
-    static func kept(_ snapshot: ProposalSnapshot, trips: [Trip]) -> Set<AlbumistID> {
-        let today = Set(trips.map(\.id))
-        return Set(snapshot.proposals.lazy.filter { $0.kind == .trip && !today.contains($0.id) }.map(\.id))
     }
 
     /// The numbers worked out now, beside those on screen: both should be the same.

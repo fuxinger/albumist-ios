@@ -50,6 +50,13 @@ extension AnalysisPipeline {
         }
     }
 
+    /// The suggestions that stay as the user chose them, whatever the trips are now: chosen before the trips changed
+    /// (`HeldSuggestions`; one may have the id of a trip of today and other photos), or of the early set, so no trip of today.
+    public func suggestionsKept(in snapshot: ProposalSnapshot, trips: [Trip]) async -> Set<AlbumistID> {
+        let today = Set(trips.map(\.id)), held = (try? await heldSuggestions()) ?? []
+        return Set(held.map(\.id)).union(snapshot.proposals.lazy.filter { $0.kind == .trip && !today.contains($0.id) }.map(\.id))
+    }
+
     /// The pass after a complete run, on what the overview shows now. `userState`: `selfCheckUserState` as the run began.
     /// `offeredEarly`: the run showed trips and places before its end (`Report.earlyProposals`); what the user chose of those
     /// stays for this run only, so the next one may differ.
@@ -63,12 +70,8 @@ extension AnalysisPipeline {
                                       offeredEarly: Bool, build: String) async -> SelfCheckRecord? {
         guard settings == input.settings, !input.facts.isEmpty else { return nil }
         var input = input
-        let held = (try? await heldSuggestions()) ?? []
-        let trips = Set(input.trips.map(\.id))
-        // Chosen by the user before the trips changed (`HeldSuggestions`), or of the early set: no trip of today.
-        input.kept.formUnion(held.map(\.id))
+        input.kept.formUnion(await suggestionsKept(in: input.snapshot, trips: input.trips))
         if let zone = try? await homeTimeZone() { input.calendar.timeZone = zone }
-        input.kept.formUnion(input.snapshot.proposals.lazy.filter { $0.kind == .trip && !trips.contains($0.id) }.map(\.id))
         let looked = input, started = ContinuousClock.now
         let user = userState == nil || offeredEarly ? nil : await selfCheckUserState()
         let before = (try? await store.value(SelfCheckRun.self, forKey: SelfCheckKey.lastRun)) ?? nil

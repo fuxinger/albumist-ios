@@ -42,6 +42,21 @@ struct OwnerChecksTests {
         #expect(found.suggestions == report.shown.suggestions.filter { $0.kind == "trip" && $0.start == start }.map(\.number) && found.suggestions.count == 1)
     }
 
+    /// The same, but the user chose the trip with these photos before home changed: it stays so, and that is no fault, as in
+    /// the pass of the app (random library 5036: two rules spoke up after a chosen trip and a home set by hand).
+    @Test func aTripKeptAsTheUserChoseItIsNoFault() async throws {
+        let world = try await OwnerCheckWorld()
+        var snapshot = try #require(try await world.pipeline.latestProposals())
+        let index = try #require(snapshot.proposals.firstIndex { $0.kind == .trip })
+        snapshot.proposals[index].assetIDs.removeFirst()
+        snapshot.proposals[index].coverAssetID = snapshot.proposals[index].assetIDs.first
+        try await world.store.setValue(snapshot, forKey: AnalysisPipeline.Key.proposals)
+        try await world.store.setValue([snapshot.proposals[index]], forKey: AnalysisPipeline.Key.heldSuggestions)
+        let report = try await world.report()
+        #expect(report.checks.first { $0.code == SelfCheckKind.tripAlbumLacksPhotos.rawValue }?.count == 0)
+        #expect(!Self.faults(report).contains(SelfCheckKind.tripAlbumLacksPhotos.rawValue))
+    }
+
     /// Trips stored that a detection does not find any more.
     @Test func aTripThatIsNotFoundAgain() async throws {
         let world = try await Self.sound.value

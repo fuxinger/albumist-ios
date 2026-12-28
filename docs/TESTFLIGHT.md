@@ -607,14 +607,20 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   und hält an (Wort `core-linux`, „Viertes Tor“).
 - **Die Kerntests laufen in Teilen nebeneinander** (Z413, Z509, 23.12.2026): Bis dahin baute und prüfte ein einziger Rechner alles; das
   dauerte 17 bis 30 Minuten, und auf einem langsamen Rechner stoppte die Wache Tests, die alle noch liefen (Lauf 51433037777). Jetzt sind
-  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 15 Minuten
-  Wache (bis 28.12.2026: 10; auf einem langsamen Rechner reichten sie der Analyse nicht mehr). „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
+  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 20 Minuten
+  Wache (bis 28.12.2026: 10; auf einem langsamen Rechner reichten sie der Analyse nicht mehr, der längste grüne Lauf brauchte 12,9). „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
   das Urteil. **Rot kommt aus den Teilen, grün nur aus der Summe**: `linux_gate.py`, `owner_gate.py` und `earlier_attempts.py` lesen beides,
   auch über frühere Versuche und Läufe. Jeder Test läuft in genau einem Teil, und ein Teil, in dem kein Test lief, ist rot
   (`test_core_parts.py`). Eine neue Testreihe der Analyse läuft von selbst im Teil „engine“, ein neues Testprogramm braucht einen Eintrag in
   der Tabelle. „Re-run failed jobs“ wiederholt nur den Teil, dem ein Download fehlte, und die Summe.
   Bekommt ein Teil keinen Rechner, startet der Wächter den Lauf wie bisher neu (`requeue_no_runner.py only_judges`): Die Summe ist dann
   auch rot, urteilt aber nur.
+- **Höchstens acht Kerntests zugleich, auch auf Linux** (Z700, 28.12.2026; `core_parts.py`, `AT_ONCE`, und `nightly.yml`): Bis dahin
+  begannen alle 1.309 Tests der Analyse auf einmal. Jeder wartete minutenlang auf einen Thread, während seine Zeitgrenze schon lief; auf
+  einem langsamen Rechner wurde so jedes Mal ein anderer rot, ohne Fehler der App (fünf Jobs am 28.12.: Läufe 52203680179, 52207857782,
+  52207857810, 52217306355, 52230748720). Mit acht beginnt die Grenze eines Tests erst, wenn er an der Reihe ist; die gemeldete Dauer
+  zählt das Warten weiter mit. Der Lasttest läuft wie bisher allein. **Der Thread Sanitizer bleibt ohne Grenze**: Er sucht Zugriffe zur
+  selben Zeit, dort ist das Gedränge gewollt.
 - **Rote Kerntests auf dem Mac halten die App-Tests nicht auf** (Z505): In CI und TestFlight liefen sie nach einem Rot oder einem Stopp der
   Kerntests bisher gar nicht (Lauf 51405948142). Der Job bleibt rot, sagt aber jetzt beides.
 - **Zweiter App-Bau und Lasttest**: Der zweite App-Bau des Mac-Jobs ist nur der Release-Bau (unten, Z185).
@@ -624,9 +630,12 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   alle Messungen der Wanduhr unter Last (2 Zeitgrenzen, 1 Mess-Test). Er läuft in jedem CI-Lauf auf Linux (auf einem
   Pull Request melden seine Zeitgrenzen nur; auf `main` nach dem Merge und im TestFlight-Lauf sind sie hart, seine
   Speichergrenzen immer) und jede Nacht auf Linux und dem Mac (`nightly.yml`; kein Tor fragt den Nachtlauf ab). Nachts
-  laufen seine Tests einzeln nacheinander, und auf dem Mac haben die zwei Wanduhr-Grenzen, die auf Linux-Tempo eingestellt
-  sind (längster Stillstand beim Aufholen, frühe Vorschläge), denselben Spielraum wie dort (`LoadTests.machinePace` 1,5:
-  GitHubs Macs brauchen rund 1,5-mal so lange; BEFUNDE Z287). Vor TestFlight prüft ihn also nur Linux. Seine Zeitgrenzen sind vor dem Merge nirgends mehr hart (Ausnahme von der Regel
+  laufen seine Tests einzeln nacheinander, und auf dem Mac haben die fünf Wanduhr-Grenzen, die auf Linux-Tempo eingestellt
+  sind (längster Stillstand beim Aufholen, frühe Vorschläge, `FactsByID` und zwei der Zählung), denselben Spielraum wie dort (`LoadTests.machinePace` 1,5:
+  GitHubs Macs brauchen rund 1,5-mal so lange; BEFUNDE Z287). Auf Linux misst der Test seit 28.12.2026 einmal das Tempo des Rechners
+  an einer festen Rechenaufgabe ohne App-Code (`MachineSpeed`, Zeile `LOAD_MACHINE` im Log): Auch dort ist etwa jeder zweite anderthalbmal
+  so langsam (dort gemessen: 51 ms gegen 34), und am 28.12. stoppte das einen Build (Z739). Die 34 ms gelten für dieses Swift im Debug-Bau
+  und werden mit einer neuen Swift-Version neu gemessen. Vor TestFlight prüft ihn also nur Linux. Seine Zeitgrenzen sind vor dem Merge nirgends mehr hart (Ausnahme von der Regel
   26.11., E30-27): Eine Überschreitung zeigt sich erst als Rot auf `main`.
 - **Release-Bau vor dem Merge** (Z185, 13.12.2026): Derselbe Job baut die App und ihre UI-Tests zuletzt noch einmal so,
   wie der Release-Kurztest des TestFlight-Laufs sie baut (Schritt „Build for testing (Release, as in TestFlight)“:
@@ -643,6 +652,9 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Kosten: allein 7,5–9 Minuten (Mac-Beweise 47430968826, 47431488657); seine Dauer steht im Log (`RELEASE_BUILD … s`).
   Der Job darf darum 65 statt 50 Minuten laufen (grüne Jobs vom 10.–12.12.: 33,6–44,5 Minuten ohne ihn); Jobs der
   älteren `ui.yml` ohne den Schritt behalten ihre 50 (`ui_evidence.core_time_limit`, auch für `flaky_history.py`).
+  Seit Z590 (28.12.2026) sind es 115: In der Nacht auf den 27.12. brauchte der Job grün 60 Minuten (Lauf 52043578495, neue Bilder für
+  Zeitreise, Weltkugel und Selbsttest), dazu kommen rund 4 für die dunklen Bilder in normaler Schrift (Z588, nur im
+  englischen Durchgang) und rund 10 für die Tests des großen Selbsttests (#279).
   Grenze: Die UI-Tests gehören nicht zum Schlüssel des Jobs; ändert ein PR nur sie, übernimmt der Lauf ein früheres
   Grün, und ihr Release-Bau kommt erst im TestFlight-Lauf (sie haben keinen Code nur für Debug, Stand 13.12.).
 - **GitHub erzwingt es** (seit 30.11.2026, 23:45 Uhr deutscher Zeit; Regelsatz „main schützen“, von Fuchs
@@ -1254,8 +1266,8 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   auf Linux laufen (A176, 22.12.2026): Ändert ein Pull Request nur Kerntests, übernimmt er das Grün dieses Jobs. Hat ein früherer voller Lauf genau diesen Schlüssel grün getestet
   (jeder Testschritt grün, `ui_evidence.CORE_TEST_STEPS`) und gibt es für ihn kein Rot, startet der Job nicht; das
   Urteil prüft dieses Grün noch einmal. Ein Rot wird nie übernommen: dann läuft der Job, und sein eigenes Ergebnis
-  zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Ein Hänger bis zum Zeitlimit des Jobs (65 Minuten seit
-  Z185, vorher 50; `ui_evidence.core_time_limit`) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet
+  zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Ein Hänger bis zum Zeitlimit des Jobs (115 Minuten seit
+  Z590, 65 seit Z185, vorher 50; `ui_evidence.core_time_limit`, seit Z590 nennt der Job seine Grenze selbst als Schritt) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet
   (Job 141422545063). Was nur die Kerntests lesen (`docs/PRIVACY.md`
   für `PromiseWordingTests`, die Quelltexte der UI-Tests für die Quelltext-Tests), gehört nicht zum Schlüssel: Diese
   Tests laufen in jedem Lauf auch auf Linux („Core tests (Linux)“, jedes Urteil verlangt sie grün), und der
@@ -1346,6 +1358,7 @@ average“ (`speed.py`):
 - **Acht Kerntests auf einmal** (Z589, 25.12.2026): Ohne Grenze beginnen alle 1.278 Tests der Analyse zugleich. Eine Analyse von 104 Fotos
   dauerte so auf dem Mac 350 s, mit acht Tests auf einmal 9 s. Der Nachtlauf auf dem Mac setzt darum
   `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=8`. Schneller fertig ist er damit nicht: rund 23 Minuten für alle Kerntests.
+  Der Mac-Job von `ci.yml` (Entwürfe, `main`, Builds für Tester) macht es seit Z590 (28.12.2026) genauso, Linux seit Z700 (am selben Tag).
 
 ## Nachtläufe pünktlich (A72, Fuchs 30.11.2026 „Ok“; Befund Z29)
 

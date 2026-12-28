@@ -32,12 +32,15 @@ struct ScreenVariant: Sendable, CustomStringConvertible {
 
     /// The variants of the accessibility walk on the small iPhone (light, dark at the largest
     /// size, English, Increase Contrast light and dark), English also at the largest size, and the
-    /// largest iPhone (440 × 956, iPhone Pro Max), which no UI run had.
+    /// largest iPhone (440 × 956, iPhone Pro Max), which no UI run had. Dark at the normal size and contrast, as most people see it
+    /// in the evening: with more contrast the light behind the pages is off, with the largest text the start page's too, so nobody had
+    /// seen the reminders' card dark (BEFUNDE Z588). In English, where the pass has room: the German one took 23 minutes in the night of 27.12.2026.
     static let all: [ScreenVariant] = [
         ScreenVariant(name: "de-light-375"),
         ScreenVariant(name: "de-dark-375-xxxl", dark: true, largest: true),
         ScreenVariant(name: "en-light-375", english: true),
         ScreenVariant(name: "en-light-375-xxxl", largest: true, english: true),
+        ScreenVariant(name: "en-dark-375", dark: true, english: true),
         ScreenVariant(name: "de-light-440", width: 440, height: 956, top: 62, bottom: 34),
         ScreenVariant(name: "de-light-375-contrast", increaseContrast: true),
         ScreenVariant(name: "de-dark-375-contrast", dark: true, increaseContrast: true),
@@ -55,6 +58,11 @@ struct ScreenVariant: Sendable, CustomStringConvertible {
     /// (its `String(localized:)` texts would be English), nor an English one in German.
     static var forThisRun: [ScreenVariant] {
         all.filter { $0.english == (runLanguage == "en") }
+    }
+
+    /// For a screen that is dark in the light look too (the first analysis as a time journey): not once more in the dark.
+    static var forAnAlwaysDarkScreen: [ScreenVariant] {
+        forThisRun.filter { !$0.dark || $0.largest || $0.increaseContrast }
     }
 
     /// The iPhone 18 Pro in the run's language, for what has less room there than on the largest iPhone.

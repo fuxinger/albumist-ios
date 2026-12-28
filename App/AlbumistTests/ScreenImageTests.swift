@@ -11,7 +11,7 @@ import AlbumistTestSupport
 /// the small iPhone looked at (`AccessibilityUITests` test1-5, 25-45 Mac minutes and the main
 /// source of false reds, finding A28), drawn here in the test host in seconds, in light and dark,
 /// at the largest text size, in English, on the small (375 pt) and the largest iPhone (440 pt)
-/// and with Increase Contrast (`ScreenVariant.all`), the same seven for every screen.
+/// and with Increase Contrast (`ScreenVariant.all`), the same eight for every screen.
 ///
 /// Each screen is drawn twice: at the device's size for its picture (`PREVIEW_JPEG screen-…` in
 /// the CI log, for the owner to look at once; no pixel comparison yet), and as one tall page for

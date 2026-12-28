@@ -173,9 +173,12 @@ JOB_NAME = re.compile(r"\[([a-z0-9-]+) app ([0-9a-f]{12}) tests ([0-9a-f]{12})\]
 RELEASE_BUILD_STEP = "Build for testing (Release, as in TestFlight)"
 CORE_TEST_STEPS = ("Build app and its tests", "App icon compiled", "Build and test app", "Screen images in German",
                    RELEASE_BUILD_STEP)
-# timeout-minutes of core-macos in ui.yml (test_workflows.py checks it): a job still running then is a hang.
-# 65 since Z185 (the Release build after the tests, 7.5-9 min); a job of the older ui.yml ran with 50 (core_time_limit).
-CORE_TIMEOUT_MINUTES = 65
+# timeout-minutes of core-macos in ui.yml (test_workflows.py checks it): a job still running then is a hang. 115 since Z590
+# (28.12.2026: a green job took 60, the self-test's tests add 10), and since then a step of the job says it in its name, also
+# when it was skipped. Before: 65 since Z185 (the Release build after the tests, 7.5-9 min), 50 without that build (core_time_limit).
+CORE_TIMEOUT_MINUTES = 115
+CORE_LIMIT_STEP = re.compile(r"Time limit of (\d+) minutes")
+CORE_TIMEOUT_MINUTES_BEFORE_Z590 = 65
 CORE_TIMEOUT_MINUTES_BEFORE_Z185 = 50
 # ui.yml's run-name of a pull request run starts with the merge commit it tests.
 MERGE = re.compile(r"^\[merge ([0-9a-f]{40})\]")
@@ -339,11 +342,12 @@ def red_in_log(log: str | None, group: str) -> bool:
 
 
 def core_time_limit(job: dict) -> int:
-    """The timeout-minutes core-macos had when `job` ran. GitHub lists every step of a job, also the ones a failure or a
-    cancel skipped (fixtures a75/core-jobs.json, earlier/), so a job whose steps lack RELEASE_BUILD_STEP ran under the
-    ui.yml before Z185 and its limit of 50 minutes: stopped at 50, it hung (a reading at 65 would call it a cancel)."""
-    names = {s.get("name") for s in job.get("steps") or []}
-    return CORE_TIMEOUT_MINUTES if RELEASE_BUILD_STEP in names else CORE_TIMEOUT_MINUTES_BEFORE_Z185
+    """The timeout-minutes `job` of core-macos ran with, as its step CORE_LIMIT_STEP says. GitHub lists every step of a job, also
+    the ones a failure or a cancel skipped (fixtures a75/core-jobs.json, earlier/), so a job without that step ran under an older
+    ui.yml: 65 minutes with RELEASE_BUILD_STEP, 50 before Z185. Stopped there, it hung (a reading at 115 would call it a cancel)."""
+    names = [s.get("name") or "" for s in job.get("steps") or []]
+    said = next((int(found[1]) for found in map(CORE_LIMIT_STEP.fullmatch, names) if found), None)
+    return said or (CORE_TIMEOUT_MINUTES_BEFORE_Z590 if RELEASE_BUILD_STEP in names else CORE_TIMEOUT_MINUTES_BEFORE_Z185)
 
 
 def ran_out_of_time(job: dict, minutes: int = GROUP_TIMEOUT_MINUTES) -> bool:

@@ -5,6 +5,11 @@ run-name: Mac proof Widget-Entwurf (A213, Wegwerf-App, kein App-Code)
 # see the real Home Screen instead of drawing it (E30-39). One Mac for all rounds; each round waits for its script on this branch.
 on:
   workflow_dispatch:
+    inputs:
+      platz_geprueft:
+        description: "The places were looked at just before the start (no build and no #277 waits for a Mac): no Linux place to wait on"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -16,6 +21,7 @@ concurrency:
 jobs:
   places:
     name: Mac place (a short proof waits here while a build needs the Macs)
+    if: ${{ !inputs.platz_geprueft }}
     runs-on: ubuntu-24.04
     timeout-minutes: 195
     permissions:

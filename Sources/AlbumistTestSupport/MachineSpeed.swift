@@ -10,8 +10,9 @@ public enum MachineSpeed {
     /// The best of nine rounds: what else runs on the machine only ever makes a round longer.
     public static let measured: Duration = (0..<9).map { _ in ContinuousClock().measure { blackHole = work() } }.min() ?? .zero
 
-    /// `measured` on GitHub's fast Linux runners.
-    public static let fastLinux: Duration = .milliseconds(32)
+    /// `measured` on GitHub's fast Linux runners: 35.1 and 35.6 ms in the first two runs of CI that measured it (52358073517, 52357157423),
+    /// whose first analysis took 10.1 and 10.4 s. For the 10 s the limits were set at that is a little less.
+    public static let fastLinux: Duration = .milliseconds(34)
 
     /// Kept, so that no compiler leaves the work out.
     nonisolated(unsafe) private static var blackHole = 0

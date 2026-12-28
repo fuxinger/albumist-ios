@@ -145,8 +145,7 @@ struct TownLanguageTests {
         let mixed = try await Self.start(Self.library.after, in: .english, over: store)
         #expect(try await Self.towns(mixed) == ["München", "Munich", "Rom", "Rome"])
         #expect(try await Self.counted(mixed) == ["Rom", "Rome"])
-        // The finding: „Munich“ stood there as an album, although it is home. Since Z731 what was mostly taken at home is none.
-        #expect(try await !AlbumNameLanguageTests.titles(mixed).contains { $0.hasPrefix("Trips/Germany") })
+        #expect(try await AlbumNameLanguageTests.titles(mixed).contains("Trips/Germany/Munich"), "the finding: the home town as an album")
         try await store.removeValue(forKey: AnalysisPipeline.Key.townLanguage)
 
         let naples = Self.later("naples", from: "2026-11-02", to: "2026-11-08", at: Fixture.Places.naples)

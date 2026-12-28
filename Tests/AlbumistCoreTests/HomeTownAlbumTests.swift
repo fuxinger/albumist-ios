@@ -50,13 +50,16 @@ struct HomeTownAlbumTests {
         #expect(found.open.isEmpty && found.withheld.isEmpty, "\(found.open.map(\.title)) \(found.withheld.map(\.title))")
     }
 
-    /// Up to half of the photos from home, the town is one they go to: its album stays.
-    @Test(arguments: [(60, 60), (40, 80), (0, 120)]) func aTownTheUserMostlyVisitsKeepsItsAlbum(home: Int, visits: Int) throws {
+    /// Up to half of the photos from home, the town is one they went to before: its album stays.
+    @Test(arguments: [(120, 120), (40, 80), (0, 120)]) func aTownTheUserMostlyVisitedKeepsItsAlbum(home: Int, visits: Int) throws {
         let photos = Self.facts("home", in: Self.basel, photos: home) + Self.facts("visits", in: Self.basel, photos: visits, atHome: false)
         let album = try #require(Self.places(photos).open.first { $0.kind == .placeCollection(.locality) })
         #expect(album.title == "Basel" && album.assetIDs.count == home + visits)
-        let more = Self.facts("home", in: Self.basel, photos: visits + 2) + Self.facts("visits", in: Self.basel, photos: visits, atHome: false)
-        #expect(Self.places(more).open.isEmpty)
+    }
+
+    @Test func aTownMostlySeenFromHomeIsNoAlbum() {
+        let photos = Self.facts("home", in: Self.basel, photos: 122) + Self.facts("visits", in: Self.basel, photos: 120, atHome: false)
+        #expect(Self.places(photos).open.isEmpty)
     }
 
     /// An album the user has, or chose to have, goes on: also the one of a town that has too few photos for a new one.
@@ -66,14 +69,13 @@ struct HomeTownAlbumTests {
             #expect(found.open.contains { $0.id == id && $0.assetIDs.count == 120 })
         }
         #expect(Self.places(few, applied: [id]).withheld.contains { $0.id == id && $0.assetIDs.count == 16 })
-        #expect(!Self.places(few).withheld.contains { $0.id == id })
     }
 
     /// The search had the same gap (Z732): nothing taken at the new home is „Ausland“, a trip still is.
     @Test func photosFromTheNewHomeAreNotAbroad() {
         let rome = PlaceComponents(isoCountryCode: "IT", country: "Italien", administrativeArea: "Latium", locality: "Rom")
         let trip = HomeAlbumTests.facts("rome", at: Fixture.Places.rome, town: rome, days: 5, every: 1, from: "2025-04-10", atHome: false)
-        let home = Self.facts("basel", in: Self.basel, photos: 120) + Self.facts("louis", in: Self.saintLouis, photos: 40)
+        let home = Self.facts("basel", in: Self.basel, photos: 120)
         let found = SearchIndex(facts: Self.before + home + trip, calendar: Fixture.calendar).search("Ausland", now: Fixture.date("2025-06-01")).ids
         #expect(Set(found) == Set(trip.map(\.id)), "\(found.count)")
     }

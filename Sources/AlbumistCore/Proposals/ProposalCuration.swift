@@ -74,8 +74,8 @@ public struct Suggestions: Sendable {
 /// "Tickets" among the screenshots and among the documents; "Deutschland" with most of the
 /// library. A suggestion list is read top to bottom, so every duplicate costs attention and
 /// hides a good suggestion further down. The rules, in order:
-/// 1. Where the user lives is not an album (see `HomeContext`, `LibraryProfile`), nor is a place most of whose photos
-///    were taken at home (`AssetFacts.atHome`), unless the user has its album already.
+/// 1. Where the user lives is not an album (see `HomeContext`, `LibraryProfile`). Nor is the town they have moved to
+///    (`NewHome`) as long as most of its photos were taken at home, unless they have its album already.
 /// 2. A country, region, town or theme seen on one trip only is that trip's album. It comes
 ///    back by itself after a second trip there, unless trips hold all its photos (rule 3).
 ///    Likewise a screenshot album inside a document album.
@@ -135,15 +135,12 @@ extension ProposalEngine {
             isTheme(p) && !forwarded.isEmpty && !users.contains(p.id) ? p.assetIDs.subtracting(forwarded) : p.assetIDs
         }
 
-        // 1. Everyday places: the home of any time (the one the user chose, or the detected one).
-        let atHome = Set(facts.lazy.filter(\.atHome).map(\.id))
-        /// Most of its photos were taken at home. By its share of all everyday photos alone (`LibraryProfile`) a home at a border is none:
-        /// its photos lie in several towns, and after a move in too few of them (BEFUNDE Z731: „Basel“ with 277 photos from home).
-        /// An album the user has already stays.
-        func isMostlyAtHome(_ p: AlbumProposal) -> Bool {
-            !atHome.isEmpty && !users.contains(p.id) && 2 * p.assetIDs.count(where: atHome.contains) > p.assetIDs.count
+        // 1. Everyday places: the home of any time (the one the user chose, or the detected one), and the one they have moved to.
+        let moved = movedTo(proposals.filter(isPlaceAlbum), home: home, users: users, facts: facts)
+        var list = proposals.filter { p in
+            if isPlaceAlbum(p) && p.placeKeys.contains(where: home.isHomeAtSomeTime) { return false }
+            return !moved.contains { $0.id == p.id || isAnotherName(p, for: $0, users: users) }
         }
-        var list = proposals.filter { p in !(isPlaceAlbum(p) && (p.placeKeys.contains(where: home.isHomeAtSomeTime) || isMostlyAtHome(p))) }
 
         // 2. Places and themes inside a single trip.
         var tripOf: [AssetID: Int] = [:]
@@ -340,5 +337,33 @@ extension ProposalEngine {
             }
             return s.assetIDs.isEmpty ? nil : s
         }
+    }
+}
+
+// MARK: The home of somebody who has moved
+
+extension ProposalEngine {
+    /// The albums of `places` that are where the user has moved to (`NewHome`; BEFUNDE Z731: „Basel“ with 277 photos from home). One the user has,
+    /// named or chose stays, and so does a town they had been to more often than they were at home there until now.
+    private func movedTo(_ places: [AlbumProposal], home: HomeContext, users: Set<AlbumistID>, facts: [AssetFacts]) -> [AlbumProposal] {
+        let new = places.filter { p in
+            p.placeKeys.contains { home.isNewHome($0) } && !users.contains(p.id) && !p.placeKeys.contains { users.contains(PlaceAlbums.id(ofPlace: $0)) }
+        }
+        guard !new.isEmpty else { return [] }
+        let atHome = Set(facts.lazy.filter(\.atHome).map(\.id))
+        return new.filter { 2 * $0.assetIDs.count(where: atHome.contains) > $0.assetIDs.count }
+    }
+
+    /// Whether `p` holds the photos of `town` under another name: „Häufiger Ort in Basel“, or the region with hardly anything besides. Without
+    /// the town it would take its place in the list, also after a no to the town.
+    private func isAnotherName(_ p: AlbumProposal, for town: AlbumProposal, users: Set<AlbumistID>) -> Bool {
+        switch p.kind {
+        case .frequentPlace where settings.frequentPlaces.suggestHome: return false
+        case .frequentPlace, .placeCollection: break
+        default: return false
+        }
+        guard !users.contains(p.id) else { return false }
+        let both = p.assetIDs.count(where: town.assetIDs.contains)
+        return Double(both) >= Double(max(p.assetIDs.count, town.assetIDs.count)) * Self.sameAlbumShare
     }
 }

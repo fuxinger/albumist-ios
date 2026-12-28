@@ -134,6 +134,8 @@ extension SheetSizeSourceTests {
     static let everySheet = [
         "AlbumsView.swift: AddToAlbumSheet .page",
         "AnalysisProgressCard.swift: AnalysisDetailsSheet .short",
+        // The card on the globe, unfolded (E30-133).
+        "EarthScreen.swift: EarthTripSheet .short",
         "FilmStart.swift: UnlockSheet .fitted",
         "HomeQuestionCard.swift: HomePlacePicker .page",
         "HomeSettingsView.swift: HomeSinceSheet (the map's own)",
@@ -142,8 +144,6 @@ extension SheetSizeSourceTests {
         "LibraryView.swift: SettingsView .page",
         "OverviewView.swift: AnalysisSummarySheet .short",
         "OverviewView.swift: SettingsView .page",
-        "OverviewView.swift: SettingsView .page",
-        "OverviewView.swift: SortedSheet .short",
         // Half height for a question and a few rows, a page for the rest (`PassportSheetView.size`).
         "PassportView.swift: PassportSheetView PassportSheetView.size(of: sheet, in: passport)",
         "PhotoViewer.swift: AddToAlbumSheet .page",
@@ -153,6 +153,8 @@ extension SheetSizeSourceTests {
         "ProposalViews.swift: TripWorkshopView .page",
         "RootView.swift: UnlockSheet .fitted",
         "SearchView.swift: AddToAlbumSheet .page",
+        // "Sortiert", else "Analyse", from the first section's rows (E30-134).
+        "SettingsView.swift: SortedSheet .short",
         "SuggestionMenuFlows.swift: AdjustProposalView .short",
         "SuggestionMenuFlows.swift: TripWorkshopView .page",
         "WorldMapSheet.swift: CountryPhotosView .page",

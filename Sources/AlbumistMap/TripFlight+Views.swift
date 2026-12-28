@@ -240,11 +240,6 @@ extension TripFlight {
         return made(low)
     }
 
-    /// The film's stops: each station's main place (the one it is named after), at its photos' altitude.
-    public static func stops(of film: TripFilm, geometry: TripGeometry) -> [Stop] {
-        stops(of: film.stations, geometry: geometry)
-    }
-
     /// The stops of `stations` (the new film's, `FilmJourney`), optionally carrying each stop's exact lead-photo GPS spot and whether
     /// that photo shows a sight.
     public static func stops(

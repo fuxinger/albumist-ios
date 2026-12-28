@@ -22,16 +22,17 @@ struct WorldPhotoStory: Identifiable {
             for id in photos.byPlace[index] { placeOf[id] = index }
         }
         // All of the trip's photos for the whole trip, only the places' photos for a place.
-        // In time order, without screenshots and documents (`TripPhotos.film`, A70): the story moves on by itself like the
-        // film.
-        let shown = Set(photos.film)
-        let ids = places.count == trip.geometry.places.count ? photos.all : photos.photos(ofPlaces: places)
-        for id in ids where shown.contains(id) {
+        // In time order, without what the film leaves out (`TripPhotos.story`, A70, E30-117): the story moves on by itself
+        // like the film.
+        for id in photos.story(ofPlaces: Self.isWhole(trip, places) ? nil : places) {
             let title = placeOf[id].map { WorldMapText.placeName(trip, $0) } ?? trip.title
             pages.append(Page(photo: id, title: title, subtitle: when))
         }
         self.pages = pages
     }
+
+    /// All the trip's places: then its story also shows the photos taken at none of them.
+    static func isWhole(_ trip: MapTrip, _ places: [Int]) -> Bool { places.count == trip.geometry.places.count }
 }
 
 /// Full screen, one photo at a time: bars at the top show where the story is, a tap on the right
@@ -58,6 +59,7 @@ struct PhotoStoryView: View {
             if story.pages.indices.contains(index) {
                 let page = story.pages[index]
                 AssetThumbnail(id: page.photo, side: 600).environment(\.thumbnailShowsVideoLength, false)
+                    .environment(\.photoPlace, .underWords)
                     .ignoresSafeArea()
                     .id(page.photo)
                     .transition(.opacity)
@@ -96,6 +98,7 @@ struct PhotoStoryView: View {
         }
         .statusBarHidden()
         .accessibilityAction(.escape) { dismiss() }
+        .closesForArrival()
         .task(id: StoryClock(index: index, voiceOver: voiceOver)) {
             shownSince = .now
             guard PhotoStoryStep.movesOnByItself(reduceMotion: reduceMotion, voiceOver: voiceOver, pages: story.pages.count) else { return }
@@ -201,11 +204,14 @@ private struct PhotoStoryVeil: View {
 
     var body: some View {
         let words = contrast == .increased ? 0.8 : 0.64, edge = contrast == .increased ? 0.9 : 0.74
+        // Darker by as much as the photo may be brighter than white (A194).
+        let light = PhotoLightNow.shared.light(at: .underWords, contrast: contrast)
+        let dark = light.veil(words), darkest = light.veil(edge)
         VStack(spacing: 0) {
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(words * 0.3), location: 0.4),
-                                   .init(color: .black.opacity(words), location: 1)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(dark * 0.3), location: 0.4),
+                                   .init(color: .black.opacity(dark), location: 1)], startPoint: .top, endPoint: .bottom)
                 .frame(height: Self.rise)
-            LinearGradient(colors: [.black.opacity(words), .black.opacity(edge)], startPoint: .top, endPoint: .bottom)
+            LinearGradient(colors: [.black.opacity(dark), .black.opacity(darkest)], startPoint: .top, endPoint: .bottom)
         }
         .padding(.top, -Self.rise)
         .ignoresSafeArea(edges: .bottom)

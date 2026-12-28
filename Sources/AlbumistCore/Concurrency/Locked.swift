@@ -15,20 +15,27 @@ public typealias Locked = Mutex
 import Foundation
 
 /// See the Apple-platform branch above: the Linux stand-in for `Mutex` with the same `withLock`.
-public final class Locked<Value: ~Copyable>: @unchecked Sendable {
-    private let lock = NSLock()
-    private var value: Value
+///
+/// Not copyable, exactly like `Mutex`: whatever copies a lock (a struct that keeps one, a parameter that does not say `borrowing`) builds
+/// on no platform. While this was a class it built here only, and the core tests did not build on the Mac (night run 51698181425).
+public struct Locked<Value: ~Copyable>: ~Copyable, Sendable {
+    private let state: State
 
-    public init(_ initialValue: consuming sending Value) {
-        value = initialValue
-    }
+    public init(_ initialValue: consuming sending Value) { state = State(initialValue) }
 
-    public func withLock<Result: ~Copyable, E: Error>(
+    public borrowing func withLock<Result: ~Copyable, E: Error>(
         _ body: (inout sending Value) throws(E) -> sending Result
     ) throws(E) -> sending Result {
-        lock.lock()
-        defer { lock.unlock() }
-        return try body(&value)
+        state.lock.lock()
+        defer { state.lock.unlock() }
+        return try body(&state.value)
+    }
+
+    private final class State: @unchecked Sendable {
+        let lock = NSLock()
+        var value: Value
+
+        init(_ value: consuming sending Value) { self.value = value }
     }
 }
 #endif

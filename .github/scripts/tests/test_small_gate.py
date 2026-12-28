@@ -272,6 +272,40 @@ class EvidenceTests(unittest.TestCase):
                 raise ValueError("no commit")
         self.assertEqual(built(base=Unreadable()), ("0", "true"))
 
+    def test_the_app_tests_are_compiled_before_main(self):
+        """BEFUNDE Z507 (23.12.2026): two lines of App/AlbumistTests that did not compile reached main, since the small
+        gate runs these tests only at night. Now the UI build compiles them whenever they, the app or ui.yml changed."""
+        greens = [run(["full", "small"])]
+        swift, app, script = "App/AlbumistTests/AlikeTests.swift", "App/Albumist/Alike.swift", ".github/scripts/other.py"
+
+        def plan(*changed, tree=SMALL, runs=(), base=None, **kw):
+            before = dict(tree.contents)
+            for path in changed:
+                before[path] = before.get(path, "") + "\n// before\n"
+            code, log = self.call(ui_evidence.plan, "auto", runs=runs, tree=tree,
+                                  **dict(dict(late=True, pr=True, base=base or ui_groups.DictTree(before)), **kw))
+            self.assertEqual(code, 0, log)
+            out = self.outputs()
+            return out.get("count"), out.get("build_only"), out.get("app_tests")
+        for path in (swift, app, ui_evidence.UI_WORKFLOW):
+            with self.subTest(changed=path):
+                self.assertEqual(plan(path), ("2", None, "true"))
+        self.assertEqual(plan(), ("2", None, None))
+        self.assertEqual(plan("docs/A.md", script, "Tests/AlbumistCoreTests/ATests.swift"), ("2", None, None))
+        # Every group is green for this app already: a changed test still gets its build, a changed app alone does not, or each
+        # note added after the full run would cost another Mac. Its green run compiled the tests; one that main brought in
+        # since shows only at night (docs/TESTFLIGHT.md).
+        self.assertEqual(plan(swift, runs=greens), ("0", "true", "true"))
+        self.assertEqual(plan(app, runs=greens), ("0", None, None))
+        # The full gate, the night and a run by hand build and run them in core-macos.
+        self.assertIsNone(plan(swift, tree=FULL)[2])
+        self.assertIsNone(plan(swift, pr=False)[2])
+
+        class Unreadable:
+            def files(self):
+                raise ValueError("no commit")
+        self.assertEqual(plan(base=Unreadable())[2], "true")
+
     def test_an_accepted_hang_stops_only_a_build_for_testers(self):
         """Z395: every group is green, one because .github/hang-gate.json accepts a hang. Red for testers and the App Store,
         named in the log and the summary; the owner's build and a pull request are not held up."""
@@ -334,8 +368,9 @@ class TestFlightTests(unittest.TestCase):
         return dict(named, ready="true")
 
     def simulate(self, outputs, **ended):
-        """Every job's result: `ended` (job -> result) for those that run, else success; the conditions decide."""
-        needs = {"check": {"result": "success", "outputs": outputs}}
+        """Every job's result: `ended` (job -> result) for those that run, else success; the conditions decide. The upload here is
+        the Mac's (A221 c: the input way "mac"); test_upload_mac.py has the Linux way."""
+        needs = {"check": {"result": "success", "outputs": outputs}, "release-linux": {"result": "skipped", "outputs": {}}}
         for job in (*self.TESTS, "ui-gate", "release"):
             spec = tog.FLOW["jobs"][job]
             rule = str(spec.get("if", ""))
@@ -343,7 +378,7 @@ class TestFlightTests(unittest.TestCase):
             if "!cancelled()" not in rule and "always()" not in rule:
                 starts = starts and all(needs[n]["result"] == "success" for n in tog.needs_of(spec))
             needs[job] = {"result": ended.get(job.replace("-", "_"), "success") if starts else "skipped"}
-        return {job: need["result"] for job, need in needs.items()}
+        return {job: need["result"] for job, need in needs.items() if job != "release-linux"}
 
     def mac_job(self, outputs):
         """Whether CI's Mac job runs in this TestFlight run (testflight.yml hands `mac`, ci.yml decides)."""
@@ -410,7 +445,7 @@ class TestFlightTests(unittest.TestCase):
             for light, result in itertools.product(("true", "", "false"), ("success", "failure", "cancelled", "skipped")):
                 with self.subTest(job=job, asks=field, light=light, result=result):
                     needs = {j: {"result": "success"} for j in (*self.TESTS, "ui-gate")}
-                    needs.update({"ui-fast": {"result": "skipped"}, job: {"result": result},
+                    needs.update({"ui-fast": {"result": "skipped"}, job: {"result": result}, "release-linux": {"result": "skipped"},
                                   "check": {"result": "success", "outputs": dict(out, light=light)}})
                     self.assertEqual(tog.holds(rule, {"needs": needs}),
                                      result == "success" or (result == "skipped" and light == "true"))
@@ -435,7 +470,7 @@ class TestFlightTests(unittest.TestCase):
     def test_the_night_runs_what_his_build_leaves_out(self):
         nightly = yaml.safe_load(tw.read(os.path.join(ROOT, ".github", "workflows", "nightly.yml")))["jobs"]
         self.assertEqual((nightly["tsan"]["uses"], nightly["tsan"]["if"]),
-                         ("./.github/workflows/sanitize.yml", "${{ !inputs.only_speed }}"))
+                         ("./.github/workflows/sanitize.yml", "${{ !inputs.only_speed && !inputs.only_core }}"))
         self.assertIn("core-linux", nightly)
 
     def gate_lines(self, gate, light):
@@ -479,7 +514,7 @@ class TestFlightTests(unittest.TestCase):
         flight = tog.FLOW["jobs"]["release-smoke"]
         for field in ("steps", "name", "runs-on", "timeout-minutes"):
             self.assertEqual(nightly[field], flight[field], field)
-        self.assertEqual(nightly["if"], "${{ !inputs.only_tsan && !inputs.only_speed }}")  # so in the conductor's run
+        self.assertEqual(nightly["if"], "${{ !inputs.only_tsan && !inputs.only_speed && !inputs.only_core }}")  # so in the conductor's run
         self.assertNotIn("continue-on-error", nightly)
 
 
@@ -497,6 +532,39 @@ class UiWorkflowTests(unittest.TestCase):
         for ctx, core in itertools.product((ready, night), ("run", "", "off", "reuse")):
             needs = {"plan": {"result": "success", "outputs": {"docs_only": "false", "core": core}}}
             self.assertEqual(tog.holds(rule, dict(ctx, needs=needs)), core in ("run", ""), core)
+
+    def test_the_build_step_compiles_the_app_tests(self):
+        """The step itself with a made-up xcodebuild: which schemes it builds, and that every red leaves the step red."""
+        fake = """#!/bin/bash
+        echo "$*" | grep -oE -- "-scheme [A-Za-z]+" >> "$CALLS"
+        mkdir -p ../build/dd/Build/Products && touch ../build/dd/Build/Products/App.xctestrun
+        case "$*" in *"-scheme $BREAKS "*) echo "x.swift:1:1: error: no such type"; exit 65;; esac
+        """.replace("        ", "")
+        for job, breaks, asked in itertools.product(("build", "mac-1"), ("", "AlbumistUI", "Albumist"), ("true", "")):
+            step = next(s for s in self.jobs[job]["steps"] if s.get("name") == "Build for testing")
+            self.assertEqual(step["env"], {"APP_TESTS": "${{ needs.plan.outputs.app_tests }}"})
+            with self.subTest(job=job, breaks=breaks, asked=asked), tempfile.TemporaryDirectory() as folder:
+                for name, text in (("xcodebuild", fake), ("xcodegen", "#!/bin/bash\n")):
+                    path = os.path.join(folder, "bin", name)
+                    os.makedirs(os.path.dirname(path), exist_ok=True)
+                    with open(path, "w", encoding="utf-8") as out:
+                        out.write(text)
+                    os.chmod(path, 0o755)
+                work = os.path.join(folder, "work")
+                os.makedirs(os.path.join(work, "App"))
+                calls = os.path.join(folder, "calls")
+                env = {"PATH": os.path.join(folder, "bin") + ":" + os.environ["PATH"], "GITHUB_WORKSPACE": work,
+                       "APP_TESTS": asked, "BREAKS": breaks, "CALLS": calls}
+                done = subprocess.run(tog.BASH + [step["run"]], env=env, capture_output=True, text=True, cwd=work)
+                with open(calls, encoding="utf-8") as text:
+                    built = text.read().replace("-scheme ", "").split()
+                red = breaks == "AlbumistUI" or (breaks == "Albumist" and asked == "true")
+                self.assertEqual(done.returncode != 0, red, done.stdout + done.stderr)
+                self.assertEqual(built, ["AlbumistUI"] + (["Albumist"] if asked and breaks != "AlbumistUI" else []))
+                self.assertEqual("no such type" in done.stdout, red)
+                if not red:
+                    self.assertTrue(os.path.exists(os.path.join(work, "ui-products.tgz")))
+                    self.assertEqual(os.path.exists(os.path.join(work, "build/dd")), job == "build")
 
     def test_the_build_without_a_group(self):
         rule = self.jobs["build"]["if"]
@@ -938,9 +1006,10 @@ class OwnerGateTests(tog.FilesTestCase):
         at = names.index(owner_gate.LIMITS_HELD + "${{ github.sha }}")
         # No always() or failure(): GitHub then runs it only while every step before it passed.
         self.assertEqual(steps[at][1], "${{ steps.limits.outputs.held == 'true' }}")
-        self.assertLess(names.index("Build and test"), names.index(LOAD))
-        self.assertEqual(names[at - 3:at], [LOAD, "Time limits reported", "Whether all time limits held"])
-        self.assertEqual(steps[at - 1][2].strip(), "python3 .github/scripts/owner_gate.py held core-linux.log load.log")
+        self.assertEqual(names[0], "Every part of the core tests green")  # the load test is one of the parts (core_parts.py)
+        self.assertEqual(names[at - 2:at], ["Download the logs of the parts", "Whether all time limits held"])
+        self.assertEqual(steps[at - 1][2].strip(),
+                         "python3 .github/scripts/owner_gate.py held $(python3 .github/scripts/core_parts.py logs logs)")
         self.assertFalse(steps[at - 1][1])
         text = tw.read(os.path.join(tw.ROOT, ".github", "workflows", "ci.yml"))
         self.assertIn("      - name: Whether all time limits held\n        id: limits\n", text)
@@ -971,7 +1040,8 @@ class OwnerGateTests(tog.FilesTestCase):
         names = [name for name, _, _ in steps]
         at = names.index(self.AGAIN)
         self.assertEqual(steps[at][2].strip(), "python3 .github/scripts/owner_gate.py linux --last")
-        self.assertEqual(steps[at][1], "${{ needs.check.outputs.light == 'true' && needs.check.outputs.core_green != '' }}")
+        self.assertEqual(steps[at][1], "${{ steps.still.outputs.mine == 'true' && needs.check.outputs.light == 'true' "
+                                       "&& needs.check.outputs.core_green != '' }}")  # A209: the Mac that has the upload
         self.assertEqual(names[at + 1:at + 3], ["UI gate again right before the upload", "App Store Connect key"])
         # Its red stops the job (R3), and it decides from recorded results alone, so a re-run hides none.
         text = tw.read(os.path.join(tw.ROOT, ".github", "workflows", "testflight.yml"))
@@ -991,7 +1061,8 @@ class OwnerGateTests(tog.FilesTestCase):
         self.assertEqual(ui.count(f"      - name: {owner_gate.SOFT_STEP}\n"), 1)
         for text in (ui, ci):
             self.assertIn(f"    name: {owner_gate.LINUX_JOB}\n", text)
-        self.assertIn(f"      - name: {LOAD}\n", ci)
+            part = tw.job_field(text, "core-linux-part", "name").replace("${{ matrix.part }}", "map")
+            self.assertTrue(earlier_attempts.of_core_linux(part), part)
 
     def test_the_same_files_means_the_same_tree(self):
         head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=tw.ROOT, capture_output=True, text=True, check=True).stdout.strip()

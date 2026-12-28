@@ -22,6 +22,7 @@ struct AlbumistApp: App {
         NotificationRouter.register()
         // MetricKit's daily numbers and hang reports, for the diagnostic report.
         EnergyMetricsSubscriber.start()
+        AppStateReporter.shared.start()
         // Apple Intelligence's availability, asked off the main thread (views read it in `body`).
         SmartAssistant.watchAvailability()
         // UI runs only: says in the log when the main thread or the whole app stood still.
@@ -29,6 +30,7 @@ struct AlbumistApp: App {
         // Design W2 H8: a photo shared while the app was ended stays in tmp no longer than until
         // the next launch (review D, M5).
         PhotoShare.removeLeftovers()
+        PhotoMotion.removeLeftovers()
         // iOS warns that memory runs low: the caches go before iOS has to end the app, also
         // while the analysis goes on in the background (P4-06).
         _ = NotificationCenter.default.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
@@ -39,9 +41,11 @@ struct AlbumistApp: App {
     var body: some Scene {
         WindowGroup {
             RootView()
+                .modifier(TripReminderKeeper())
                 .environment(model)
                 .environment(purchases)
-                .preferredColorScheme(UITestSupport.forcesDarkMode ? .dark : nil)
+                // White clock over the dark room of „Deine Zeitreise“ (A195), until the start page comes out of it.
+                .preferredColorScheme(UITestSupport.forcesDarkMode || model.timeJourney?.isDark == true ? .dark : nil)
                 .uiTestAnimations()
                 .task {
                     // An opening of the app: the film offer ends at the third one (`FilmOffer`).
@@ -63,6 +67,7 @@ struct AlbumistApp: App {
                 .onChange(of: scenePhase) { _, phase in
                     ContinuedAnalysis.sceneChanged(onScreen: phase == .active)
                     model.sceneChanged(onScreen: phase == .active)
+                    AppStateReporter.shared.app(isInBackground: phase == .background)
                     // Back on screen: an analysis that iOS ended goes on by itself, a running
                     // one asks for background time again.
                     if phase == .active {

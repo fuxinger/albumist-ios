@@ -48,21 +48,6 @@ extension OrganizationArea {
         default: Theme.tint(for: .neutral)
         }
     }
-
-    var explanation: LocalizedStringKey {
-        switch self {
-        case .places: "Alle Fotos einer Stadt, in der du öfter warst, in einem Album. Auf Wunsch auch ganze Länder."
-        case .trips: "Erkennt Reisen und Ausflüge und trennt sie vom Alltag zu Hause."
-        case .frequentPlaces: "Orte, an denen du oft fotografierst. Du gibst ihnen selbst einen Namen."
-        case .peopleAndPets: "Haustiere und – nur wenn du es einschaltest – Gesichter."
-        case .messenger: "Fotos aus WhatsApp, Signal und Co., nur mit klaren Hinweisen."
-        case .screenshots: "Screenshots nach Inhalt: Bestellungen, Tickets, Rezepte …"
-        case .imageCategories: "Themen wie Hunde, Strand, Essen oder Autos."
-        case .documents: "Rechnungen, Verträge und Kassenbons. Sensible Dokumente nur auf Wunsch."
-        case .chronology: "Alben nach Jahr und Monat."
-        case .mediaTypes: "Videos, Live Photos, Panoramen, Zeitlupe und mehr."
-        }
-    }
 }
 
 extension MatchStatus {
@@ -106,20 +91,6 @@ extension Reliability {
         case .likely: "Wahrscheinlich heißt: Es passt fast sicher. Ein kurzer Blick auf die Fotos lohnt sich."
         case .plausible: "Möglich heißt: Es könnte passen. Bitte die Fotos kurz prüfen."
         case .uncertain: "Unsicher heißt: Hier entscheidest du. Albumist übernimmt das nie von selbst."
-        }
-    }
-}
-
-extension AnalysisPipeline.Stage {
-    var label: LocalizedStringKey {
-        switch self {
-        case .inventory: "Mediathek wird gelesen"
-        case .patterns: "Reisen werden erkannt"
-        case .places: "Orte werden bestimmt"
-        case .content: "Bildinhalte werden erkannt"
-        case .text: "Text auf Screenshots wird gelesen"
-        case .groups: "Gruppen werden gebildet"
-        case .proposals: "Vorschläge werden erstellt"
         }
     }
 }
@@ -243,17 +214,6 @@ extension OverallStatus {
 
 extension AnalysisStep {
     /// The card's heading: what is happening now.
-    var label: LocalizedStringKey {
-        switch self {
-        case .library: "Mediathek wird gelesen"
-        case .trips: "Reisen werden erkannt"
-        case .places: "Orte werden bestimmt"
-        case .content: "Bildinhalte werden erkannt"
-        case .text: "Text auf Screenshots wird gelesen"
-        case .proposals: "Vorschläge werden erstellt"
-        }
-    }
-
     var labelText: String {
         switch self {
         case .library: String(localized: "Mediathek wird gelesen")

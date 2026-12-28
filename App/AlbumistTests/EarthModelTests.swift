@@ -10,21 +10,21 @@ import AlbumistWorldMap
 @MainActor
 @Suite("The globe's earth moves and rests", .serialized)
 struct EarthModelTests {
-    private static let frame = EarthFrame(width: 402, height: 874, top: 112, bottom: 612)
+    static let frame = EarthFrame(width: 402, height: 874, top: 112, bottom: 612)
 
     /// A memory of its own, empty at first.
-    private static func seen(samples: @escaping @MainActor () -> Bool = { false }) throws -> EarthSeen {
+    static func seen(samples: @escaping @MainActor () -> Bool = { false }) throws -> EarthSeen {
         let name = "EarthModelTests", defaults = try #require(UserDefaults(suiteName: name))
         defaults.removePersistentDomain(forName: name)
         return EarthSeen(defaults: defaults, hasSamples: samples)
     }
 
-    private static func geography(_ content: EarthContent) throws -> EarthGeography {
+    static func geography(_ content: EarthContent) throws -> EarthGeography {
         EarthGeography.make(map: try WorldMapResource.load(), story: content.story)
     }
 
     /// The globe over `content`, its pictures loaded and all its colours there.
-    private static func open(_ content: EarthContent, calm: Bool) throws -> EarthModel {
+    static func open(_ content: EarthContent, calm: Bool) throws -> EarthModel {
         let model = EarthModel(seen: try seen(), reducesMotion: { calm })
         model.layout(frame, sizes: .large)
         model.show(content, geography: nil)
@@ -36,12 +36,12 @@ struct EarthModelTests {
 
     /// Moves the earth on until nothing moves, a minute at most; whether it came to rest.
     @discardableResult
-    private static func rest(_ model: EarthModel) -> Bool {
+    static func rest(_ model: EarthModel) -> Bool {
         (0..<3_600).contains { _ in !model.advance(by: 1.0 / 60) }
     }
 
     /// The pictures in which the earth moved, until it rests and no fade runs.
-    private static func moves(_ model: EarthModel) async throws -> Int {
+    static func moves(_ model: EarthModel) async throws -> Int {
         var moves = 0
         for _ in 0..<400 {
             let aim = model.motion.aim, wasFaded = model.isFaded
@@ -76,15 +76,98 @@ struct EarthModelTests {
         try await note("two taps")
         model.letGo(x: 1_500, y: 0)
         try await note("push")
-        model.pinched(to: model.motion.frame.smallest)
-        model.endPinch()
+        model.gripped(at: .init(x: 201, y: 362))
+        model.held(at: .init(x: 201, y: 362), scale: 0.01, rotation: 1)
+        model.endGrip()
         try await note("two fingers")
-        #expect(model.motion.aim.radius >= model.motion.frame.whole)
+        #expect(model.motion.aim.radius >= model.motion.frame.whole && model.heading < -30)
+        model.north()
+        try await note("compass")
+        #expect(model.heading == 0)
         if calm {
             #expect(moved.values.allSatisfy { $0 == 0 }, "moved with Reduce Motion: \(moved)")
         } else {
-            for what in ["trip", "whole earth", "two taps", "push", "two fingers"] { #expect(moved[what, default: 0] > 3, "\(what) stood still") }
+            for what in ["trip", "whole earth", "two taps", "push", "two fingers", "compass"] { #expect(moved[what, default: 0] > 3, "\(what) stood still") }
         }
+    }
+
+    /// The card in the middle unfolds upwards and folds up again (E30-133): the earth stands above it with the trip's photo in sight, the
+    /// photos on it change the trip, and a tap beside them folds the card up. With Reduce Motion the earth fades there.
+    @Test(arguments: [true, false])
+    func theCardUnfoldsUnderTheEarth(calm: Bool) async throws {
+        let content = PassportFixture.earth(only: ["wien", "rom"]), model = try Self.open(content, calm: calm)
+        let first = try #require(model.trips.first), second = try #require(model.trips.last), whole = model.motion.frame
+        model.unfold(first.id)
+        #expect(model.isUnfolded && model.current == first.id)
+        let moves = try await Self.moves(model)
+        #expect(calm ? moves == 0 : moves > 10)
+        #expect(model.motion.frame == whole.unfolded() && model.pins.pins.first?.trip == first.id)
+        let photo = try #require(model.pins.pins.first)
+        #expect(photo.y - photo.lift - photo.side / 2 > whole.top && photo.y < whole.height / 2)
+        // Pulled along, the earth leaves the card its trip; a photo on it shows the other one's.
+        model.turned(byX: 0, y: 1)
+        model.letGo(x: 0, y: 0)
+        #expect(model.current == first.id && model.isUnfolded)
+        let other = try #require(model.pins.pins.first { $0.trips.contains(second.id) })
+        if other.trip == second.id {
+            #expect(model.tap(atX: other.x, y: other.y - other.lift) == nil && model.current == second.id && model.isUnfolded)
+            _ = try await Self.moves(model)
+        }
+        // A larger text while it is unfolded: its room stays above the card.
+        model.layout(EarthFrame(width: 402, height: 874, top: 112, bottom: 580), sizes: .large)
+        #expect(model.motion.frame.bottom == 415)
+        // The card says where it really stands, once; pulled along by a finger it does not take the earth with it.
+        model.cardStands(at: 90)
+        model.cardStands(at: 421)
+        model.cardStands(at: 380)
+        _ = try await Self.moves(model)
+        #expect(model.motion.frame.bottom == 421)
+        #expect(model.tap(atX: 30, y: 420) == nil && !model.isUnfolded && model.tapped == nil)
+        _ = try await Self.moves(model)
+        #expect(model.motion.frame.bottom == 580)
+        model.unfold(first.id)
+        _ = try await Self.moves(model)
+        #expect(model.motion.frame.bottom == 421, "the next one opens as the last one stood")
+        model.fold()
+        _ = try await Self.moves(model)
+    }
+
+    /// An analysis takes the trip away whose card is unfolded: the card goes with it.
+    @Test func anUnfoldedCardGoesWithItsTrip() throws {
+        let model = try Self.open(PassportFixture.earth(only: ["wien", "rom"]), calm: false), after = PassportFixture.earth(only: ["wien"])
+        let gone = try #require(model.trips.first { trip in !after.trips.contains { $0.id == trip.id } })
+        model.unfold(gone.id)
+        #expect(model.isUnfolded)
+        model.show(after, geography: nil)
+        #expect(!model.isUnfolded && model.current == after.trips.first?.id && Self.rest(model))
+        model.unfold(gone.id)
+        #expect(!model.isUnfolded, "a card of a trip that is gone")
+    }
+
+    /// Two fingers turn and zoom at once (E30-133), the finger that stays pulls the earth on, and a story begins with north up.
+    @Test func twoFingersHoldTheEarthUntilOneGoes() throws {
+        let model = try Self.open(PassportFixture.earth(), calm: false), between = EarthView.Point(x: 170, y: 380)
+        let under = try #require(model.view.place(at: between))
+        model.touched()
+        model.gripped(at: between)
+        model.held(at: .init(x: 190, y: 360), scale: 1.5, rotation: -0.8)
+        #expect(model.view.point(of: under).point.distance(to: .init(x: 190, y: 360)) < 0.5)
+        // The pan of the same two fingers does not pull a second time.
+        let held = model.motion.aim
+        model.turned(byX: 30, y: 30)
+        #expect(model.motion.aim == held && held.heading > 30)
+        model.endGrip()
+        model.turned(byX: 30, y: 30)
+        #expect(model.motion.aim.middle != held.middle && model.motion.aim.heading == held.heading)
+        // A new layout (a larger text) leaves it turned.
+        model.layout(EarthFrame(width: 402, height: 874, top: 112, bottom: 580), sizes: .large)
+        #expect(model.motion.aim.heading == held.heading)
+        model.tellStory()
+        _ = model.advance(by: 1.0 / 60)
+        #expect(model.telling != nil && model.heading == 0, "a compass over the story")
+        model.skip()
+        Self.rest(model)
+        #expect(model.motion.aim.heading == 0)
     }
 
     @Test func withReduceMotionTheStoryFadesFromCountryToCountry() async throws {

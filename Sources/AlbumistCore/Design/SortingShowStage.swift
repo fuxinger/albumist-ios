@@ -181,8 +181,8 @@ public struct SortingShowLayout: Hashable, Sendable {
 ///   documents, as its suggestion's card did (`AppModel.previewHidden(for:)`).
 /// - Flying: the photos the show let fly before (`FilledAlbum.shown`: ordinary photos first,
 ///   never a sensitive document), without the personal ones.
-/// - Cover: the cover its suggestion's card showed, when the album holds it, then its favourites
-///   and newest photos (`PreviewPicker.coverCandidates`: a big cover is a photo, never a
+/// - Cover: the cover its suggestion's card showed, when the album holds it, then its most
+///   beautiful photos (`BeautifulCovers`: a big cover is a photo, never a
 ///   screenshot or a document, design rule 9), at most `coverCandidates`, tried in order and
 ///   shown only sharp from the device (`CoverPhoto`). A photo that already leads an earlier
 ///   album's cover goes to the end, so two albums side by side do not show the same photo.
@@ -212,12 +212,11 @@ public struct SortingShowAlbum: Hashable, Sendable, Identifiable {
 
     /// The albums of the show for `filled` (`ChangePlan.filledAlbums`, in plan order) of `plan`.
     /// `cardCovers`: the cover each suggestion's card showed; `personal`: the suggestions whose
-    /// photos never show (`ResultCoverSources`, taken as the plan starts); `poorlyRated`: the
-    /// photos Vision rates poorly (dark, blurred), tried after the others as on the cards (I-07).
+    /// photos never show (`ResultCoverSources`, taken as the plan starts); `look`: what
+    /// the rule of the cards needs of a photo (`FactsByID.look`).
     public static func cast(_ filled: [FilledAlbum], plan: ChangePlan, cardCovers: [AlbumistID: AssetID] = [:],
                             personal: Set<AlbumistID> = [], ranks: [AssetID: PreviewRank] = [:],
-                            dates: [AssetID: Date] = [:], favorites: Set<AssetID> = [],
-                            poorlyRated: (AssetID) -> Bool = { _ in false }) -> [SortingShowAlbum] {
+                            dates: [AssetID: Date] = [:], look: (AssetID) -> CoverLook = { _ in CoverLook() }) -> [SortingShowAlbum] {
         // The photos the personal suggestions add: they show in no album.
         var personalPhotos = Set<AssetID>()
         if !personal.isEmpty {
@@ -245,8 +244,7 @@ public struct SortingShowAlbum: Hashable, Sendable, Identifiable {
                 shown = PreviewPicker.firstSuited(photos, count: FilledAlbum.shownLimit, ranks: ranks)
             }
             let card = source.flatMap { cardCovers[$0] }
-            var cover = PreviewPicker.coverCandidates(Set(photos), cover: card, dates: dates, ranks: ranks,
-                                                      favorites: favorites, count: coverCandidates, poorlyRated: poorlyRated)
+            var cover = BeautifulCovers.candidates(Set(photos), lead: card, dates: dates, ranks: ranks, count: coverCandidates, look: look)
             if let first = cover.firstIndex(where: { !leading.contains($0) }), first > 0 {
                 cover = Array(cover[first...]) + Array(cover[..<first])
             }

@@ -74,7 +74,7 @@ import ui_evidence  # noqa: E402
 import ui_groups  # noqa: E402
 
 CORE_WORD = "core-macos"
-LINUX_WORD, LINUX_JOB = "core-linux", "Core tests (Linux)"  # the job of ui.yml (CI's of the same name: the word ci)
+LINUX_WORD, LINUX_JOB = "core-linux", earlier_attempts.CORE_LINUX  # the job of ui.yml (CI's of the same name: the word ci)
 UI_FLOW = "ui.yml"
 TESTFLIGHT = "testflight.yml"
 # The jobs of testflight.yml whose earlier result counts for an owner build (second review S2): the word that
@@ -261,26 +261,26 @@ def check_states(history: list[tuple[dict, list[dict]]], app: str, verifier, lig
 
 def linux_core_state(history: list[tuple[dict, list[dict]]], app: str, tests: str, verifier) -> dict:
     """"Core tests (Linux)" in the UI runs of this app, as an entry of check_states: green where it passed with these core
-    tests (`tests`: ui_groups.linux_core_fingerprint), red where it did not or where git cannot tell the commit's; "older":
-    the reds with other core tests."""
+    tests (`tests`: ui_groups.linux_core_fingerprint), red where it or a part of it (core_parts.py) did not or where git
+    cannot tell the commit's; "older": the reds with other core tests. A green part alone is no green."""
     greens, reds, older, seen = [], [], [], set()
     for run, jobs in history:
         if not (run.get("path") or "").endswith("/" + UI_FLOW):
             continue
-        mine = [job for job in jobs if job.get("name") == LINUX_JOB]
+        mine = [job for job in jobs if earlier_attempts.of_core_linux(job.get("name"))]
         sha = ui_evidence.tested_sha(run) or ""
         known = verifier.app(sha) if sha and mine else None
         if not mine or known is not None and known != app:
             continue
         theirs = verifier.linux_core(sha) if known is not None else None
         for job in mine:
-            key = (run.get("id"), job.get("started_at"), job.get("completed_at"))
+            key = (run.get("id"), job.get("name"), job.get("started_at"), job.get("completed_at"))
             steps = earlier_attempts.red_steps(job)
             if steps and key not in seen:
                 seen.add(key)
                 (reds if theirs in (None, tests) else older).append(
                     {"run": run, "job": job, "steps": steps, "known": theirs is not None})
-            elif job.get("conclusion") == "success" and theirs == tests:
+            elif job.get("name") == LINUX_JOB and job.get("conclusion") == "success" and theirs == tests:
                 greens.append(run)
     return {"word": LINUX_WORD, "job": f"{LINUX_JOB} of the UI runs", "state": "red" if reds else "green" if greens else "missing",
             "green": max(greens, key=lambda r: r.get("created_at") or "", default=None), "greens": {r.get("id") for r in greens},
@@ -315,10 +315,12 @@ def load_in_pull_request(call, history: list[tuple[dict, list[dict]]], linux: di
             if run["id"] in read or (run.get("head_repository") or {}).get("full_name") != os.environ["GITHUB_REPOSITORY"]:
                 continue
             read.add(run["id"])
-            jobs = [job for job in ui_evidence.job_list(call, run) if job.get("name") == LINUX_JOB]
+            jobs = [job for job in ui_evidence.job_list(call, run) if earlier_attempts.of_core_linux(job.get("name"))]
             limits = [step for job in jobs if job.get("conclusion") == "success" for step in job.get("steps") or []
                       if (step.get("name") or "").startswith(LIMITS_HELD)]  # none before A190: says nothing
-            coming = not jobs and run.get("status") != "completed" or any(not job.get("conclusion") for job in jobs)
+            # GitHub lists the job itself only once its parts have ended.
+            summed = any(job.get("name") == LINUX_JOB for job in jobs)
+            coming = not summed and run.get("status") != "completed" or any(not job.get("conclusion") for job in jobs)
             if (any(earlier_attempts.red_steps(job) for job in jobs) or any(step.get("conclusion") != "success" for step in limits)
                     or run.get("head_sha") in heads and coming):
                 return None
@@ -420,12 +422,14 @@ def core_elsewhere(history: list[tuple]) -> list[tuple[dict, list[dict], str]]:
 
 def reds_elsewhere(elsewhere: list[tuple], tests: str, verifier) -> list[dict]:
     """The reds among them, by the rule of linux_core_state: with these core tests, or where git cannot tell. A job that a
-    newer push stopped is no result (earlier_attempts.red_steps)."""
+    newer push stopped is no result (earlier_attempts.red_steps). A red part (core_parts.py) counts like the job itself."""
     found = []
     for run, jobs, name in elsewhere:
         theirs = verifier.linux_core(ui_evidence.tested_sha(run) or "")
+        called = name.removesuffix(LINUX_JOB)  # "Tests / " in a TestFlight run
         found += [{"run": run, "job": job, "steps": steps, "known": theirs is not None} for job in jobs
-                  if job.get("name") == name and theirs in (None, tests) and (steps := earlier_attempts.red_steps(job))]
+                  if (job.get("name") or "").startswith(called) and theirs in (None, tests)
+                  and earlier_attempts.of_core_linux(job["name"].removeprefix(called)) and (steps := earlier_attempts.red_steps(job))]
     return found
 
 

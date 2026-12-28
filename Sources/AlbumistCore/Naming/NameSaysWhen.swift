@@ -16,28 +16,63 @@ public enum NameSaysWhen {
     /// English. Not "Mailand 2025" for May ("Mai" is no word of it), not a month of another trip ("Juni 2026" for July),
     /// not a name without its month ("Japan 2024", "Hochzeit"), not a date in digits ("12.05.–19.05.2024").
     public static func check(_ name: String, months: [(year: Int, month: Int)]) -> Bool {
-        let folded = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
-        var words = Set<String>()
-        var numbers = Set<String>()
-        var word = ""
-        var number = ""
-        for character in folded + " " {
-            if character.isLetter {
-                word.append(character)
-            } else if !word.isEmpty {
-                words.insert(word)
-                word = ""
-            }
-            if character.isASCII && character.isNumber {
-                number.append(character)
-            } else if !number.isEmpty {
-                numbers.insert(number)
-                number = ""
-            }
-        }
+        let said = Set(tokens(of: name))
         return months.contains { month in
-            (1...12).contains(month.month) && numbers.contains(String(month.year)) && !monthNames[month.month - 1].isDisjoint(with: words)
+            (1...12).contains(month.month) && said.contains(String(month.year)) && !monthNames[month.month - 1].isDisjoint(with: said)
         }
+    }
+
+    /// The time a trip's name ends with, taken off it: "Kyoto, Oktober 2024" is "Kyoto" and "Oktober 2024".
+    public struct Ending: Equatable, Sendable {
+        /// The name without its time, never empty.
+        public var name: String
+        /// The time as the name has it: "Oktober 2024", "3.–5. Mai 2025", "2025".
+        public var time: String
+        /// The years it names.
+        public var years: Set<Int>
+        /// It names days, as the names of two trips to one place in one month do (`DateRangeFormatter.period`, `precise`).
+        public var namesDays: Bool
+    }
+
+    /// The time at the end of `name` and what is left of the name; nil where it ends in no time with a year ("Roma",
+    /// "Route 66"), and where nothing but a time would be left ("Juli–August 2025"). First what stands after a comma, as
+    /// Albumist names its trips, then after a dot or a dash; after a space alone only years ("Roma 2024"): "Chiang Mai,
+    /// Oktober 2024" and "Chiang Mai 2024" are both "Chiang Mai".
+    public static func ending(of name: String) -> Ending? {
+        for (separator, onlyYears) in [(", ", false), (" · ", false), (" – ", false), (" ", true)] {
+            for found in name.ranges(of: separator) {
+                let place = name[..<found.lowerBound].trimmingCharacters(in: .whitespaces)
+                let time = name[found.upperBound...].trimmingCharacters(in: .whitespaces)
+                guard tokens(of: place).contains(where: { !isMonth($0) && Int($0) == nil }),
+                      time.allSatisfy({ $0.isLetter || $0.isNumber || $0.isWhitespace || ".,–-".contains($0) }) else { continue }
+                let said = tokens(of: time), numbers = said.compactMap { Int($0) }
+                let years = numbers.filter { (1000...9999).contains($0) }, days = numbers.filter { !(1000...9999).contains($0) }
+                guard !years.isEmpty, days.allSatisfy((1...31).contains),
+                      onlyYears ? said.count == years.count : said.allSatisfy({ isMonth($0) || Int($0) != nil }) else { continue }
+                return Ending(name: place, time: time, years: Set(years), namesDays: !days.isEmpty)
+            }
+        }
+        return nil
+    }
+
+    private static func isMonth(_ token: String) -> Bool { monthNames.contains { $0.contains(token) } }
+
+    /// The words and the numbers of `text` in order, folded as `monthNames`.
+    private static func tokens(of text: String) -> [String] {
+        var tokens: [String] = []
+        var last: Character?
+        for character in text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX")) {
+            let digit = character.isASCII && character.isNumber
+            if digit || character.isLetter {
+                if let last, digit == (last.isASCII && last.isNumber), digit || last.isLetter {
+                    tokens[tokens.count - 1].append(character)
+                } else {
+                    tokens.append(String(character))
+                }
+            }
+            last = character
+        }
+        return tokens
     }
 
     /// The months from the one of `first` to the one of `last` (each year and month 1–12), at most `limit` of them: a

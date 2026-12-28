@@ -11,7 +11,7 @@ extension ZoomablePhoto {
     func load(in size: CGSize) async {
         unavailable = false
         let basics = await PhotoBasics.of(id)
-        let pixels = CGSize(width: size.width * displayScale * 2, height: size.height * displayScale * 2)
+        let pixels = CGSize(width: size.width * displayScale * Self.density, height: size.height * displayScale * Self.density)
         let loaded = await ThumbnailCache.shared.largeImage(for: id, pixels: pixels)
         // After a swipe to the next photo this task is cancelled; its late image must
         // not replace the new photo's.
@@ -46,13 +46,17 @@ extension ZoomablePhoto {
     func loadLive(in size: CGSize) async {
         guard isCurrent, image != nil else {
             live = nil
+            opening = PhotoOpening()
             return
         }
         if live == nil {
             // The screen's pixels: the motion shows only while it plays (review D, L5: twice as
             // many held a still of up to 12 megapixels beside the three stills of the pager).
             let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
-            guard let loaded = await LivePhotoLoader.load(id, pixels: pixels), !Task.isCancelled else { return }
+            guard let loaded = await LivePhotoLoader.load(id, pixels: pixels), !Task.isCancelled else {
+                if !Task.isCancelled { opening.noMotionComes() }
+                return
+            }
             live = loaded
             onLive(id)
         }
@@ -61,7 +65,20 @@ extension ZoomablePhoto {
         guard !Task.isCancelled else { return }
         let welcome = LiveMotion.playsHint(reduceMotion: reduceMotion, lowPowerMode: ProcessInfo.processInfo.isLowPowerModeEnabled,
                                            autoplayVideos: UIAccessibility.isVideoAutoplayEnabled)
-        if welcome { play(.hint) }
+        if welcome {
+            play(.hint)
+            // It may not begin (the app's sound is not ready, `LiveAudio`): then the light need not wait.
+            try? await Task.sleep(for: .seconds(PhotoOpening.motionBegins))
+            guard !Task.isCancelled else { return }
+        }
+        opening.noMotionComes()
+    }
+
+    /// The photo's light waits for a slow Live Photo only so long.
+    func openAtLast() async {
+        guard isCurrent, image != nil else { return }
+        try? await Task.sleep(for: .seconds(PhotoOpening.longestWait))
+        if !Task.isCancelled { opening.noMotionComes() }
     }
 
     func play(_ kind: LiveCommand.Kind) {

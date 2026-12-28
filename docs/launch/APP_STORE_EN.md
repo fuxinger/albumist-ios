@@ -59,7 +59,7 @@ sort,vacation,holiday,travel,map,countries,places,screenshots,pictures,gallery,m
 (100) No "clean"/"cleanup" (draws storage-cleaner searches the app does not serve), no "journal"
 (misleading). U.K.: same list.
 
-**Description** (max 4,000; this version 3,180 characters, line breaks included):
+**Description** (max 4,000; this version 3,208 characters, line breaks included):
 
 ```
 Thousands of photos and not a single album? Albumist finds your trips and turns them into real albums in your Photos app. You preview everything first, and Albumist never uploads your photos.
@@ -94,7 +94,7 @@ All analysis happens on your iPhone. No photo is ever uploaded, and there’s no
 Map images come from Apple, only for the areas the map and trip movies show. The same switch turns that off, too; then there’s no map and there are no trip movies.
 
 KEEPS WORKING IN THE BACKGROUND
-Big libraries take time. You can leave Albumist while it works: as long as iOS allows, it keeps analyzing and shows its progress on your Lock Screen. New photos get suggestions, too, and Siri can start the analysis for you.
+Big libraries take time. You can leave Albumist while it works: as long as iOS allows, it keeps analyzing and shows its progress on your Lock Screen. New photos get suggestions, too, and Siri can start the analysis for you or play the movie of a trip.
 
 PAY ONCE, NO SUBSCRIPTION
 Play your first 3 trips as movies and create your first 10 albums for free. Adding to an album you already have counts, too. After that, a one-time purchase unlocks unlimited trip movies and albums.

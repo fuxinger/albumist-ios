@@ -1,0 +1,86 @@
+import Foundation
+import Testing
+@testable import AlbumistEngine
+@testable import AlbumistCore
+import AlbumistStore
+import AlbumistTestSupport
+
+/// The self-check of the app (A157) on libraries written outside the app, above all on the real photo timelines of A140: what
+/// each of its passes counts there, and what it says after random decisions of the user (`SelfCheckDecisionTests`). Numbers,
+/// codes and fixed words only, never a title, a place or a day.
+extension WorldExportTests {
+    struct SelfCheckReport {
+        /// By pass (`SelfCheckCampaignTests.passes`), then by the code of the kind.
+        var counts: [String: [String: Int]] = [:]
+        var skipped: [String: [String: String]] = [:]
+        /// The rules broken after decisions, like „N1 2“; the seed of the case brings them back.
+        var afterDecisions: [String] = []
+        /// An analysis or a pass that did not come to its end.
+        var unfinished: [String] = []
+
+        var json: [String: Any] {
+            ["self_check": counts, "self_check_skipped": skipped, "self_check_after_decisions": afterDecisions, "self_check_unfinished": unfinished]
+        }
+    }
+
+    /// On an analysis of its own, so that its runs change nothing the rules look at.
+    static func selfCheck(_ library: Library, assets: [AssetSnapshot], home: HomeSettings?, clock: Date, seed: Int) async throws -> SelfCheckReport {
+        let first = try await ownAnalysis(library, assets: assets, home: home, clock: clock)
+        let (passes, unfinished) = try await SelfCheckCampaignTests.passes(on: first, night: seed)
+        var report = SelfCheckReport()
+        if let unfinished { report.unfinished.append(unfinished) }
+        for pass in passes {
+            guard let record = pass.record else { report.unfinished.append("\(pass.name): not stored"); continue }
+            let entries = pass.kinds.map { ($0.rawValue, record[$0]) }
+            report.counts[pass.name] = Dictionary(entries.compactMap { code, entry in
+                entry.skipped == nil ? entry.count.map { (code, $0) } : nil
+            }) { count, _ in count }
+            report.skipped[pass.name] = Dictionary(entries.compactMap { code, entry in entry.skipped.map { (code, $0.rawValue) } }) { why, _ in why }
+        }
+        let second = try await ownAnalysis(library, assets: assets, home: home, clock: clock)
+        let user = SelfCheckUser(second, assets, albums: try albums(library))
+        report.afterDecisions = try await SelfCheckDecisionTests.faults(user, seed: seed).map(\.what)
+        return report
+    }
+
+    private static func ownAnalysis(_ library: Library, assets: [AssetSnapshot], home: HomeSettings?, clock: Date) async throws
+        -> LibraryPropertyTests.Analysis {
+        let analysis = LibraryPropertyTests.Analysis(
+            reader: InMemoryLibraryReader(assets: assets, inventory: CollectionInventory(try albums(library))), store: try AlbumistStore(url: nil),
+            conditions: FakeConditions(pauseAfterChecks: nil), time: ManualTime(), clock: .init(clock), calendar: Fixture.calendar,
+            geocoder: try WorldGeocoder(library))
+        for override in overrides(library) { try await analysis.store.addOverride(override) }
+        if let home { try await analysis.pipeline.setHomeSettings(home) }
+        return analysis
+    }
+
+    // MARK: Tests
+
+    /// Every pass and every kind reach the file, as a number or with the reason it was not looked at, and a small library breaks none.
+    @Test func theSelfCheckReachesTheFile() async throws {
+        let library = try Self.library(named: true)
+        let observed = try await Self.observe(library, home: nil, night: true, rules: true)
+        let row = Row(case: "c", fixture: "f", fixtureSha256: String(repeating: "b", count: 64), confirmedHome: nil)
+        let object = try JSONSerialization.jsonObject(with: try observed.json(row: row, commit: String(repeating: "a", count: 40)))
+        let rules = try #require((object as? [String: Any])?["rules"] as? [String: Any])
+        let counts = try #require(rules["self_check"] as? [String: [String: Int]])
+        let skipped = try #require(rules["self_check_skipped"] as? [String: [String: String]])
+        #expect(Set(counts.keys) == ["run 1", "run 2", "run 3", "night", "the night's pass", "run 4"] && Set(skipped.keys) == Set(counts.keys))
+        for (pass, found) in counts {
+            let kinds = pass == "the night's pass" ? SelfCheckKind.night : SelfCheck.afterRun
+            #expect(Set(found.keys).union(skipped[pass]?.keys ?? [:].keys) == Set(kinds.map(\.rawValue)), "\(pass)")
+            #expect(found.filter { $0.key.hasPrefix("S") || $0.key.hasPrefix("N") }.allSatisfy { $0.value == 0 }, "\(pass): \(found)")
+        }
+        #expect(counts["run 3"]?["S6"] == 0 && counts["the night's pass"]?["N1"] == 0)
+        #expect((rules["self_check_after_decisions"] as? [String])?.isEmpty == true && (rules["self_check_unfinished"] as? [String])?.isEmpty == true)
+    }
+
+    /// Whatever breaks after decisions reaches the file as its code and number, without the decisions, which name titles.
+    @Test func aFaultAfterDecisionsKeepsItsTitlesToItself() {
+        let fault = SelfCheckDecisionTests.Fault(what: "N1 2", when: "at night after [\"reject trip Lisboa\"]")
+        var report = SelfCheckReport()
+        report.afterDecisions = [fault.what]
+        #expect(report.json["self_check_after_decisions"] as? [String] == ["N1 2"])
+        #expect(fault.description == "N1 2, at night after [\"reject trip Lisboa\"]")
+    }
+}

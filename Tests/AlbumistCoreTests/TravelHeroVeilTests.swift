@@ -3,10 +3,11 @@ import Testing
 import AlbumistTestSupport
 @testable import AlbumistCore
 
-/// The veil over the start page's big trip follows its words (`TravelHero.veil`; second check of the purchase screens
-/// 9.12.2026, K5): the free films' line under "Film abspielen" took the words up into the clear part of the fixed veil,
-/// where the white title read about 1.8:1 on a bright photo (iPhone SE at xxxLarge, Mac proof 48258193589).
-@Suite("The big trip's veil follows its words")
+/// The veil over the photo of a trip's card on the map follows its words (`TravelHero.veil`; second check of the purchase screens
+/// 9.12.2026, K5: a line more took the words up into the clear part of the fixed veil, where the white title read about 1.8:1 on a bright
+/// photo, iPhone SE at xxxLarge, Mac proof 48258193589). The start page's big trip had it too; its stage has a shade of its own since A204
+/// (`TravelStageTests`).
+@Suite("The veil on a trip's card follows its words")
 struct TravelHeroVeilTests {
     /// How dark the veil is at `location` (the stops in between drawn straight, as a linear gradient does).
     static func opacity(at location: Double, _ stops: [TravelHero.VeilStop]) -> Double {
@@ -18,10 +19,12 @@ struct TravelHeroVeilTests {
     }
 
     /// The contrast of a colour (sRGB) on a white photo under black of `opacity`, as WCAG 2 has it.
-    static func contrast(of colour: [Double], under opacity: Double) -> Double {
+    static func contrast(of colour: [Double], under opacity: Double) -> Double { contrast(of: colour, on: Array(repeating: 1 - opacity, count: 3)) }
+
+    static func contrast(of colour: [Double], on ground: [Double]) -> Double {
         func linear(_ value: Double) -> Double { value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4) }
         func luminance(_ colour: [Double]) -> Double { zip([0.2126, 0.7152, 0.0722], colour).reduce(0) { $0 + $1.0 * linear($1.1) } }
-        return (luminance(colour) + 0.05) / (luminance(Array(repeating: 1 - opacity, count: 3)) + 0.05)
+        return (luminance(colour) + 0.05) / (luminance(ground) + 0.05)
     }
 
     @Test func lowWordsKeepDraftOnesVeil() {
@@ -63,28 +66,12 @@ struct TravelHeroVeilTests {
         #expect(TravelHero.veil(wordsTop: .nan, stronger: false) == TravelHero.veil(wordsTop: 0.5, stronger: false))
     }
 
-    /// The photo is 4:3 and grows where the badge at its top and the words at its bottom need more (M8): the iPhone SE at
-    /// xxxLarge, where the golden line ran 35 pt into "Neueste Reise".
-    @Test func thePhotoHoldsTheBadgeAndTheWords() {
-        let small = 343.0
-        #expect(TravelHero.posterAspect(width: small, words: 180, badge: 40) == 4.0 / 3.0)
-        #expect(TravelHero.posterAspect(width: small, words: 0, badge: 0) == 4.0 / 3.0, "not measured yet")
-        for (words, badge) in [(247.0, 45.0), (300, 0), (257.25, 0.5)] {
-            let height = small / TravelHero.posterAspect(width: small, words: words, badge: badge)
-            #expect(abs(height - (words + badge)) < 0.001, "\(words) + \(badge): \(height) pt")
-        }
-        for width in [0, -1, Double.nan, .infinity] {
-            #expect(TravelHero.posterAspect(width: width, words: 200, badge: 40) == 4.0 / 3.0)
-        }
-    }
-
     /// The card measures its words and draws this veil with them; nothing else draws one.
     @Test func theCardDrawsTheVeilOfItsMeasuredWords() throws {
-        let source = try AppSource.read("App/Albumist/Views/Start/TravelHeroCard.swift")
-        let travel = AppSource.code(source)
-        #expect(travel.contains(".overlay { TravelHeroVeil(wordsHeight: wordsHeight, padding: Theme.Spacing.l) }"))
-        #expect(source.contains("GeometryCycleWatch.note(\"TravelHeroCard.words\", $0)\n            wordsHeight = $0"))
-        #expect(!travel.contains("LinearGradient("), "a veil of its own on the card")
+        let source = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthCards.swift"))
+        #expect(source.contains(".overlay { TravelHeroVeil(wordsHeight: wordsHeight, padding: Theme.Spacing.m) }"))
+        #expect(source.contains("wordsHeight = height"), "the words are not measured")
+        #expect(!source.contains("LinearGradient("), "a veil of its own on the card")
         let veil = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TravelHeroVeil.swift"))
         #expect(veil.contains("TravelHero.veil(wordsTop: top, stronger: contrast == .increased)"))
         #expect(veil.contains("Double(1 - (wordsHeight - padding) / proxy.size.height) : 0.5"))

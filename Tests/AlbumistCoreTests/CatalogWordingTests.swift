@@ -80,6 +80,10 @@ struct CatalogWordingTests {
         ("\\balbumist[’'] ?s photos\\b", "the photos Albumist added (they are the user's)"),
         ("\\brefine places\\b|\\bplaces? will be refined\\b", "Look up places online"),
         ("^still free$", "Blank Page (a passport page, no price)"),
+        ("\\btown names?\\b", "city name(s), as everywhere else in the app"),
+        ("\\bassignments?\\b", "the photos Albumist added („Zuordnungen“; an assignment is a task)"),
+        ("\\b(the|a) (interrupted )?run (was|is|stays)\\b", "change („Vorgang“)"),
+        ("\\bchoose yourself\\b", "Choose Manually"),
     ]
 
     /// Texts of files that other work changes at the same time: to be reworded there, then
@@ -173,7 +177,7 @@ struct CatalogWordingTests {
         // the tab "Alben", design 5C).
         ("Nicht alles ließ sich rückgängig machen. Der unterbrochene Vorgang steht jetzt unter Alben › Verlauf und Rückgängig. Dort kannst du den "
          + "Rest rückgängig machen.",
-         "Not everything could be undone. The interrupted run is now in Albums › History and Undo, where you can undo the rest."),
+         "Not everything could be undone. The interrupted change is now in Albums › History and Undo, where you can undo the rest."),
         // Right after „Ignorieren“, „Anlegen“, „Nicht jetzt“ (A159 point 7: one word for undoing everywhere).
         ("Rückgängig", "Undo"),
         // The receipt.

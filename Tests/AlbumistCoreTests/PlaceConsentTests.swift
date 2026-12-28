@@ -37,10 +37,10 @@ struct PlaceConsentTests {
             self.afterCall = afterCall
         }
 
-        func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+        func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
             let count = log.withLock { $0.append(consent.isOn); return $0.count }
             afterCall(count)
-            return try await inner.reverseGeocode(coordinate)
+            return try await inner.reverseGeocode(coordinate, in: language)
         }
 
         var calls: Int { log.withLock { $0.count } }

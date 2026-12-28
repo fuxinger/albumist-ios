@@ -34,14 +34,15 @@ extension WorldMapFilmSourceTests {
         #expect(leg.contains("ifdays==1,letday{returnString(localized:\"Tag\\(day)\")+\"·\"+distance}"))
         #expect(leg.contains("returnjump(days:days,meters:meters)"))
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
+        let stage = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStage.swift")).filter { !$0.isWhitespace }
         let profile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmProfile.swift")).filter { !$0.isWhitespace }
         #expect(profile.contains("titles:titles,legLines:plan.legLines,highlight:plan.highlight,lineupPhotos:plan.lineupPhotos,"
                                  + "wholeFirst:plan.wholeFirst,ride:plan.ride,passing:plan.passing,postcardLengths:postcardLengths,"
                                  + "combined:plan.combined,longerCaptions:plan.combined&&accessibilityText,beginning:plan.beginning,"
-                                 + "vias:plan.vias,roads:roads,edition:.journey)"))
+                                 + "vias:plan.vias,places:plan.places,roads:roads,edition:.journey)"))
         #expect(view.contains("captions:request.shownCaptions(flight),jumpWords:request.jumpWords(flight),legWords:request.legWords(flight),"))
         // The new film's line only (E30-42).
-        #expect(view.contains("FilmCaption(player:player)ifjourney{FilmLegLineView(player:player)"))
+        #expect(stage.contains("FilmCaption(player:player)ifjourney{FilmLegLineView(player:player)"))
         // The film's request words the captions; it lives with the free films' gate (FilmStart.swift).
         let start = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift"))
         let request = start.filter { !$0.isWhitespace }
@@ -110,10 +111,10 @@ extension WorldMapFilmSourceTests {
         // The last photo is kept for the finale (`FilmPlayer.keptStops`, Sprint A: with the lineup's photos).
         let frames = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer+Frame.swift"))
         #expect(frames.contains("pictures.keep(Self.keptStops(") && frames.contains("lineupPhotos: flight.lineupPhotos,"))
-        let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift")).filter { !$0.isWhitespace }
-        #expect(view.contains("FilmBackdropLayer(player:player)ifjourney{FilmFinalPhotoLayer(player:player)FilmNameScrim(player:player)"))
-        #expect(view.contains("FilmSecondLayer(player:player).ignoresSafeArea()FilmPostcardLayer(player:player).ignoresSafeArea()"
-                              + "FilmLineupLayer(player:player)}FilmCoverLayer(motion:player.motion)"))
+        let stage = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStage.swift")).filter { !$0.isWhitespace }
+        #expect(stage.contains("FilmBackdropLayer(player:player)ifjourney{FilmFinalPhotoLayer(player:player)FilmNameScrim(player:player)"))
+        #expect(stage.contains("FilmSecondLayer(player:player).ignoresSafeArea()FilmPostcardLayer(player:player).ignoresSafeArea()"
+                              + "FilmLineupLayer(player:player)}TravelBookFarewellLayer(player:player)FilmCoverLayer(motion:player.motion)"))
         let profile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmProfile.swift")).filter { !$0.isWhitespace }
         #expect(profile.contains("highlight:plan.highlight,lineupPhotos:plan.lineupPhotos,wholeFirst:plan.wholeFirst,ride:plan.ride,"))
         // Probe „Streiflicht“: the postcard never takes a tap and VoiceOver hears it as an announcement, not as an element.

@@ -18,7 +18,7 @@ struct PhotoViewerSourceTests {
 
     /// The files that load photos for the photo view.
     static var loadingFiles: [String] {
-        PhotoViewerSource.views + ThumbnailSource.paths + AppSource.swiftFiles(under: folder)
+        PhotoViewerSource.views + ThumbnailSource.paths + AppSource.swiftFiles(under: folder) + AppSource.swiftFiles(under: BrightPhotoSourceTests.folder)
     }
 
     static func count(_ pattern: String, in text: String) -> Int {

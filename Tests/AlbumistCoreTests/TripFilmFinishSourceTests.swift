@@ -53,9 +53,11 @@ struct TripFilmFinishSourceTests {
     @Test func theLightKeepsOffTheBottomWhenNoLogoIsFound() throws {
         let map = try Self.code("FilmMap+Light.swift")
         let light = try Self.code("FilmLight.swift")
-        let attribution = try #require(AppSource.body(of: "func attributionFrames()", in: map))
+        let attribution = try #require(AppSource.body(of: "func attributionFrames(_ found: [CGRect])", in: map))
         let keepClear = try #require(AppSource.body(of: "func keepClear(of frames: [CGRect])", in: light))
-        let fallbackInMap = attribution.contains("found.isEmpty")
+        let shown = try #require(AppSource.body(of: "private func updateAttributionIfNeeded()", in: try Self.code("FilmMap.swift")))
+        let fallbackInMap = attribution.contains("found.isEmpty ? fallbackAttributionFrames()")
+            && shown.contains("light.keepClear(of: attributionFrames(found)")
         let fallbackInLight = !keepClear.contains("frames.isEmpty ? nil")
         #expect(fallbackInMap || fallbackInLight, "nothing found: no mask, the line may cross Apple's logo")
     }

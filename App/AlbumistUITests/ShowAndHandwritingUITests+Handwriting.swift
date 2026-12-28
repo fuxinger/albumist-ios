@@ -11,12 +11,12 @@ extension ShowAndHandwritingUITests {
     /// iOS's grouped background (`Theme.background`), the page's ground without a tint, in sRGB:
     /// #F2F2F7 in light mode, black in dark mode.
     private static func neutralGround(dark: Bool) -> [Int] {
-        dark ? [0, 0, 0] : [242, 242, 247]
+        dark ? [11, 11, 13] : [242, 242, 247]
     }
 
     /// The page's colour as the core makes it (verification review V9): pale in light mode, each
-    /// channel at least 215, and deep in dark mode, each at most 80 (every tint keeps well inside,
-    /// about 228 and 27 at the extremes: `PhotoTintTests.everyTintIsPaleInLightAndDeepInDark`).
+    /// channel at least 215 (`PhotoTintTests.everyTintIsPale`), and in dark mode its cover's light, each at most 80 beside the
+    /// facts line, which stands 60 points and more under the cover (`PageLightTests.itIsDeepBesideTheFacts`).
     /// The pale tint shown in dark mode is not.
     private static func isCalmGround(_ colour: [Int], dark: Bool) -> Bool {
         dark ? colour.allSatisfy { $0 <= 80 } : colour.allSatisfy { $0 >= 215 }
@@ -125,7 +125,7 @@ extension ShowAndHandwritingUITests {
     }
 
     /// DS-11: a suggestion's page takes its cover's calm colour as its ground, pale in light
-    /// mode and deep in dark mode (`PhotoTintGround`), and stays readable: screenshots and the
+    /// mode (`PhotoTintGround`), and stands in its light in dark mode (`PageLight`), and stays readable: screenshots and the
     /// accessibility audit of the page in both (dark mode as the other tests force it,
     /// `-AlbumistUITestDark`). The colour is read from the screenshot beside the facts line: away
     /// from the grouped background, and pale in light mode (each channel at least 215), deep in

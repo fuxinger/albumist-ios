@@ -16,11 +16,11 @@ extension ScreenImageTests {
             let proposal = try #require(model.proposals.first, "the fixture has no suggestion")
             return AnyView(NavigationRoot { AdjustProposalView(proposal: proposal) })
         case .sorted:
-            // As the ring on the start page opens it, with photos sorted in part and some left out.
+            // As the ring in the settings opens it, with photos sorted in part and some left out.
             let notCounted = SortedCountCard.NotCounted(home: 312, noAlbum: 41, noMainArea: 18)
             let ring = SortedCountCard.Ring(fully: 495, total: 3_114, partially: 1_199, notCounted: notCounted)
             return AnyView(SortedSheet(ring: ring, subject: Text("Reisefotos sortiert"), explanation: .meaning(travel: true),
-                                       areas: "„Reisen“, „Länder und Orte“", notCounted: nil))
+                                       areas: "„Reisen“, „Länder und Orte“", notCounted: nil, onChange: {}))
         default:
             preconditionFailure("\(screen) is not a sheet of I-02 or I-03")
         }

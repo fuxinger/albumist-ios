@@ -3,6 +3,8 @@ import UIKit
 import AlbumistCore
 import AlbumistMap
 import AlbumistEngine
+import AlbumistStore
+import AlbumistTestSupport
 @testable import Albumist
 
 /// A made-up travel life for the passport's screens: nine countries on ten trips from Munich, one with a change of planes in Doha,
@@ -155,5 +157,19 @@ enum PassportFixture {
             PassportPictures.keepForTesting(AtlasRenderingTests.sampleCover(), for: cover)
         }
         return model
+    }
+
+    /// The same with the trips' places, so the app makes its map of them as it does after an analysis: the globe and its cards, the films.
+    /// On a database of its own in `folder`.
+    static func modelWithMap(in folder: URL) throws -> AppModel {
+        let made = make(only: nil, countedTransfers: []), app = model(made.count), known = Set(app.facts.map(\.id))
+        app.setFactsForTesting(app.facts + made.facts.filter { !known.contains($0.id) })
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let store = try AlbumistStore(url: folder.appendingPathComponent("albumist.sqlite"))
+        app.attachForTesting(store: store, pipeline: AnalysisPipeline(
+            store: store, reader: InMemoryLibraryReader(assets: []), analyzer: FakeContentAnalyzer(), geocoder: nil, map: nil,
+            conditions: FakeConditions(), settings: app.settings))
+        app.setTripsForTesting(made.trips)
+        return app
     }
 }

@@ -37,7 +37,7 @@ Einstellungen; die Einstellungen öffnet das Zahnrad oben rechts auf der Startse
 ```text
 Albumist finds the trips, places, and other themes in the user’s own photo library and, after showing a preview, creates real albums for them in the Photos app. There is no account and no developer server.
 
-See everything in about one minute:
+In about one minute:
 1. Launch the app, tap “Let’s Go”, then tap “Continue”. When iOS asks for photo access, choose “Allow Full Access” (albums can only be created with full access). The analysis starts right away.
 2. If the analysis finds nothing to suggest (for example, too few photos or none with location data), the start page (“Trips”) says so (for example “Not Enough Photos Yet” or “Photos Without a Place”) and offers “Try It with Sample Photos”. First, the app explains that the sample photos are added to the Photos library (it can only create albums from photos that are there). The app generates them itself: 78 pictures of everyday life at home and of four trips (Rome, the Dolomites, Lisbon, and Copenhagen), each with a date and a location.
 3. After a few seconds, the start page shows the trips, newest first. Under “Your First Albums”, tap “View Albums”, review the preview (nothing changes until you confirm), and tap “Create Now”. The albums appear in Photos under Collections › Albums. “Create” on a card in a list (“See All”) creates that one new album right away, with “Undo”; changes to the user’s own albums always show the preview first.
@@ -48,11 +48,11 @@ Purchase: The first 3 trips played as movies and the first 10 albums are free; s
 
 Privacy: Photos are never uploaded, and all analysis happens on the device. If “Look up places online” is on (on from the start; the app says so before the first analysis), photo coordinates and the language for place names are sent to Apple’s map service for place names and trip movies; nothing is sent to the developer. Original photos are never modified. After the user confirms, the app creates albums and adds photos to matching existing albums; “Undo” removes the albums it created and takes added photos back out. The only photos it ever deletes are its own sample photos (step 5).
 
-Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can continue after the user leaves the app; iOS shows its progress on the Lock Screen and can stop it at any time. The local “Analysis complete” notification comes only if notifications are allowed.
+Background work and notifications: A long first analysis runs as a continued processing task (BGContinuedProcessingTask), so it can continue after the user leaves the app; iOS shows its progress on the Lock Screen and can stop it at any time. Local notifications come only if allowed: “Analysis complete” and, only if turned on (“Remind me of my trips”), one on a trip’s anniversary.
 
-Map (“Your World”): “Globe” is drawn on the device; its map button opens Apple’s map. Map images come from Apple, only for the areas shown. Before a trip movie, the app asks Apple’s map service for the roads between the trip’s places and for Look Around at one or two of them: it sends photo coordinates, never photos or names. With “Look up places online” off, there is no map and no movie, only the Passport with its built-in world map. With the sample photos, play the February 2025 trip (three stops in the Dolomites).
+Map (“Your World”): Map images come from Apple, only for the areas the globe, map, and trip movies show. Before a trip movie, the app asks Apple’s map service for the roads between the trip’s places and for Look Around at one or two of them: it sends photo coordinates, never photos or names. With “Look up places online” off, there is no map and no movie, only the Passport with its built-in world map. With the sample photos, play the February 2025 trip (three stops in the Dolomites).
 
-Siri and Shortcuts: “Sort new photos with Albumist” starts an analysis of new photos; Spotlight lists countries and pending suggestions.
+Siri and Shortcuts: “Sort new photos with Albumist” or “Play my latest movie in Albumist”; Spotlight lists trips and countries.
 
 Video: A screen recording (about 70 seconds) with a real photo library is attached.
 ```
@@ -102,17 +102,19 @@ sie nur, wenn es ihre eigenen Beispielfotos sind (Schritt 5).
 **Hintergrund und Mitteilungen:** Eine lange erste Analyse läuft als fortgesetzte Aufgabe
 (BGContinuedProcessingTask) und kann deshalb nach dem Verlassen der App weiterlaufen; iOS zeigt
 dabei den Fortschritt auf dem Sperrbildschirm und kann die Aufgabe jederzeit beenden. Die
-Mitteilung „Analyse fertig“ kommt nur, wenn Mitteilungen erlaubt sind.
+Mitteilung „Analyse fertig“ kommt nur, wenn Mitteilungen erlaubt sind. Wer „An deine Reisen erinnern“ einschaltet
+(einmal auf der Startseite gefragt, Schalter in den Einstellungen unter „Mitteilungen“, bis dahin aus), bekommt am Jahrestag einer
+Reise eine stille Mitteilung, höchstens eine pro Woche; sie nennt nie einen Ort oder eine Reise.
 
-**Karte („Deine Welt“):** Die „Weltkugel“ zeichnet das Gerät selbst; ihr Karten-Knopf öffnet Apples Karte.
-Kartenbilder kommen von Apple, nur für die Gegenden, die zu sehen sind. Vor einem Reise-Film fragt die App
-Apples Kartendienst nach den Straßen zwischen den Orten der Reise und bei einem oder zwei davon nach
-„Umsehen“: Sie schickt Koordinaten von Fotos dieser Orte und der Strecke dazwischen, nie Fotos oder Namen. Ist „Orte online genauer bestimmen“ aus, gibt es
-keine Karte und keinen Film, nur den Reisepass mit seiner eingebauten Weltkarte. Mit den Beispielfotos auf den
+**Karte („Deine Welt“):** Kartenbilder kommen von Apple, nur für die Gegenden, die Weltkugel, Karte und Film zeigen (den nächsten Ort
+lädt der Film schon, während ein Foto den Bildschirm füllt, und die Weltkugel die Gegend, die sie aus der Nähe zeigt). Vor einem
+Reise-Film fragt die App Apples Kartendienst nach den Straßen zwischen den Orten der Reise und bei einem oder zwei davon nach
+„Umsehen“: Sie schickt Koordinaten von Fotos dieser Orte und der Strecke dazwischen, nie Fotos oder Namen. Ist „Orte online genauer
+bestimmen“ aus, gibt es keine Karte und keinen Film, nur den Reisepass mit seiner eingebauten Weltkarte. Mit den Beispielfotos auf den
 Abspielen-Knopf der Reise vom Februar 2025 (drei Stationen in den Dolomiten) tippen.
 
-**Siri und Kurzbefehle:** „Neue Fotos sortieren mit Albumist“ startet die Analyse neuer Fotos;
-Spotlight findet Länder und offene Vorschläge.
+**Siri und Kurzbefehle:** „Neue Fotos sortieren mit Albumist“ oder „Spiel meinen letzten Film in Albumist“;
+Spotlight findet Reisen und Länder.
 
 **Video:** Eine Bildschirmaufnahme von etwa 70 Sekunden mit echter Mediathek ist angehängt.
 
@@ -160,7 +162,7 @@ löschen und neu installieren, Nicht-Stören an, keine privaten Fotos im Bild, d
 | 40–50 s | „Deine ersten Alben“, Vorschau, „Jetzt anlegen“ | Vorschau vor dem Anlegen, Fotos fliegen in Alben |
 | 50–55 s | „Fotos-App öffnen“, Sammlungen › Alben | Die neuen Alben in Fotos |
 | 55–60 s | Zurück, „Rückgängig machen“ | Die neuen Alben verschwinden wieder |
-| 60–70 s | Startseite, unter „Deine Welt“ die „Weltkugel“ öffnen, auf den Karten-Knopf tippen, eine Stecknadel antippen, „Reise abspielen“ | Die Karte mit den eigenen Reisen; der Film startet erst auf Tippen |
+| 60–70 s | Startseite, unter „Deine Welt“ auf „Weltkugel“ tippen, eine Stecknadel antippen, „Reise abspielen“ | Die Karte mit den eigenen Reisen; der Film startet erst auf Tippen |
 
 Für das Video bei der Prüfnotiz gibt es keine Längengrenze.
 

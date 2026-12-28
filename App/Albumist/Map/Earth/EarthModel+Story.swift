@@ -10,6 +10,7 @@ extension EarthModel {
     func tellStory() {
         guard telling == nil, canTell else { return }
         tapped = nil
+        grip = nil
         motion.halt()
         colours.set(Set([content.homeCountry].compactMap { $0 }))
         let half = halfWidths

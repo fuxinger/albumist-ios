@@ -1,0 +1,456 @@
+{
+ "what": "TestFlight build 114: every gate green, the upload got no Mac (22:24-22:39 UTC), four attempts in a row",
+ "source": [
+  "GitHub REST API of fuxinger/albumist-ios, read on 23.12.2026 at about 23:51 UTC:",
+  "run 51452007832 as of attempt 1 (GET actions/runs/51452007832/attempts/1),",
+  "the jobs of that attempt, the annotations of its red job, the newest runs of its workflow (all branches);",
+  "each answer cut to the fields the guard reads (times, runner, labels, steps: red jobs only)"
+ ],
+ "answers": {
+  "actions/runs/51452007832": {
+   "id": 51452007832,
+   "path": ".github/workflows/testflight.yml",
+   "workflow_id": 418308114,
+   "run_number": 114,
+   "run_attempt": 1,
+   "event": "workflow_dispatch",
+   "status": "completed",
+   "conclusion": "failure",
+   "head_sha": "bbb6d0b9d7cd1bfb765c3801ef785971ed1d7266",
+   "head_branch": "main",
+   "pull_requests": [],
+   "created_at": "2026-12-23T22:20:52Z",
+   "updated_at": "2026-12-23T22:40:12Z",
+   "head_repository": {
+    "full_name": "fuxinger/albumist-ios"
+   },
+   "repository": {
+    "full_name": "fuxinger/albumist-ios"
+   }
+  },
+  "actions/runs/51452007832/attempts/1/jobs": {
+   "total_count": 37,
+   "jobs": [
+    {
+     "id": 158995556504,
+     "name": "Upload setup",
+     "status": "completed",
+     "conclusion": "success",
+     "runner_id": 1000016111
+    },
+    {
+     "id": 158996129674,
+     "name": "Tests / App rules and strings",
+     "status": "completed",
+     "conclusion": "success",
+     "runner_id": 1000016113
+    },
+    {
+     "id": 158996131643,
+     "name": "Thread Sanitizer",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158996132209,
+     "name": "UI smoke test (fast gate)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158996132631,
+     "name": "Tests / Simulator app for browser testing",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158996132650,
+     "name": "Release build smoke test (UI)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158996132662,
+     "name": "Stress pass",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158996133026,
+     "name": "Tests / Changes",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158996133121,
+     "name": "Tests / Core tests (Linux)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158996133293,
+     "name": "Tests / SwiftLint",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997136109,
+     "name": "UI flow / UI plan (which groups run)",
+     "status": "completed",
+     "conclusion": "success",
+     "runner_id": 1000016115
+    },
+    {
+     "id": 158997136623,
+     "name": "Tests / Mac still needed for this draft",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997136681,
+     "name": "Tests / iOS build and tests (macOS, TestFlight)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997136718,
+     "name": "Tests / iOS build and tests (macOS)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997140335,
+     "name": "UI flow / Dependabot: UI by hand",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997524891,
+     "name": "UI flow / Core and app tests hard (macOS) [core app ${{ needs.plan.outputs.core_app }} tests ${{ needs.plan.outputs.core_tests }}]",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997525260,
+     "name": "UI flow / Core tests (Linux)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997525379,
+     "name": "UI flow / UI Macs (asked for once more after 6 minutes)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997525511,
+     "name": "UI flow / UI build",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997525697,
+     "name": "UI flow / UI known red (verdict will be red)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997526383,
+     "name": "UI flow / UI build has a Mac",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997526482,
+     "name": "UI flow / UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997526570,
+     "name": "UI flow / UI Mac 1",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997526835,
+     "name": "UI flow / UI Mac 2",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997527134,
+     "name": "UI flow / UI groups without a Mac (replace once, Z28)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997527315,
+     "name": "UI flow / UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997527677,
+     "name": "UI flow / UI Mac 2 (asked for once more)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997527704,
+     "name": "UI flow / UI Mac 1 (asked for once more)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997527750,
+     "name": "UI flow / UI results of the Macs",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997528802,
+     "name": "Repeats and flaky tests (UI flow and stress pass)",
+     "status": "completed",
+     "conclusion": "success",
+     "runner_id": 1000016118
+    },
+    {
+     "id": 158997528815,
+     "name": "UI flow / UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997528821,
+     "name": "UI gate (every group of the gate green for this app and its test code)",
+     "status": "completed",
+     "conclusion": "success",
+     "runner_id": 1000016119
+    },
+    {
+     "id": 158997529917,
+     "name": "UI flow / UI ${{ matrix.title }} [${{ matrix.group }} app ${{ matrix.app }} tests ${{ matrix.tests }}]",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997530296,
+     "name": "UI flow / UI summary (retries and flaky tests)",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158997530816,
+     "name": "UI flow / UI verdict (${{ (((((github.event_name == 'pull_request') && github.event.pull_request.draft)) && 'smoke') || (((((!inputs.release && (github.event_name != 'pull_request') && inputs.quick && !inputs.night)) && 'quick') || ((((((github.event_name == 'schedule') || inputs.night)) && 'night') || 'full'))))) }})",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    },
+    {
+     "id": 158998025435,
+     "name": "Archive and upload to TestFlight",
+     "status": "completed",
+     "conclusion": "cancelled",
+     "runner_id": 0,
+     "created_at": "2026-12-23T22:24:52Z",
+     "started_at": "2026-12-23T22:24:52Z",
+     "completed_at": "2026-12-23T22:40:11Z",
+     "runner_name": "",
+     "labels": [
+      "xcode-27"
+     ],
+     "steps": []
+    },
+    {
+     "id": 159007240650,
+     "name": "Tag the TestFlight build",
+     "status": "completed",
+     "conclusion": "skipped",
+     "runner_id": null
+    }
+   ]
+  },
+  "check-runs/158998025435/annotations": [
+   {
+    "annotation_level": "failure",
+    "title": "",
+    "message": "The job was not acquired by Runner of type hosted even after multiple attempts"
+   }
+  ],
+  "actions/workflows/418308114/runs": {
+   "total_count": 115,
+   "workflow_runs": [
+    {
+     "id": 51460875961,
+     "run_number": 115,
+     "status": "queued",
+     "head_sha": "d1f8796124e37f20d783d95039dd8fff08061fe8",
+     "created_at": "2026-12-23T23:11:49Z"
+    },
+    {
+     "id": 51452007832,
+     "run_number": 114,
+     "status": "completed",
+     "head_sha": "bbb6d0b9d7cd1bfb765c3801ef785971ed1d7266",
+     "created_at": "2026-12-23T22:20:52Z"
+    },
+    {
+     "id": 51428561486,
+     "run_number": 113,
+     "status": "completed",
+     "head_sha": "ceac621f3adf028564a1e80daf07d24ae084739c",
+     "created_at": "2026-12-23T20:16:20Z"
+    },
+    {
+     "id": 51395857546,
+     "run_number": 112,
+     "status": "completed",
+     "head_sha": "5894c7dc28ac8f4e87c109300b66350e88c4cd36",
+     "created_at": "2026-12-23T17:34:29Z"
+    },
+    {
+     "id": 51367907259,
+     "run_number": 111,
+     "status": "completed",
+     "head_sha": "a8a9d0a1f82c30ddf5db58763ab23ce907b6b50d",
+     "created_at": "2026-12-23T15:23:18Z"
+    },
+    {
+     "id": 51345923084,
+     "run_number": 110,
+     "status": "completed",
+     "head_sha": "87cd10704a2a52fdc53617ccf446dcd7086a33b2",
+     "created_at": "2026-12-23T13:38:19Z"
+    },
+    {
+     "id": 51323604246,
+     "run_number": 109,
+     "status": "completed",
+     "head_sha": "3b3df2b2bfd65a8e4785d83f0750953b515d63c5",
+     "created_at": "2026-12-23T11:42:25Z"
+    },
+    {
+     "id": 51291743611,
+     "run_number": 108,
+     "status": "completed",
+     "head_sha": "933e9eb8e9b7da79a6bad4c593617d177b83a9e3",
+     "created_at": "2026-12-23T08:55:22Z"
+    },
+    {
+     "id": 51258751358,
+     "run_number": 107,
+     "status": "completed",
+     "head_sha": "1274c0a685b17f9d5514ad786f56c83b682b1dbd",
+     "created_at": "2026-12-23T05:42:55Z"
+    },
+    {
+     "id": 51255882720,
+     "run_number": 106,
+     "status": "completed",
+     "head_sha": "1274c0a685b17f9d5514ad786f56c83b682b1dbd",
+     "created_at": "2026-12-23T05:24:23Z"
+    },
+    {
+     "id": 51244689994,
+     "run_number": 105,
+     "status": "completed",
+     "head_sha": "37eba98432b509d74e2b5e62ff80e0d0781e48f1",
+     "created_at": "2026-12-23T04:12:09Z"
+    },
+    {
+     "id": 51174956352,
+     "run_number": 104,
+     "status": "completed",
+     "head_sha": "33a277a00daa5be9a307617abae43d315e4070e2",
+     "created_at": "2026-12-22T21:30:44Z"
+    },
+    {
+     "id": 51078660110,
+     "run_number": 103,
+     "status": "completed",
+     "head_sha": "3746b7b0cb0386dca6b5cf3183a1972951af9be8",
+     "created_at": "2026-12-22T14:11:34Z"
+    },
+    {
+     "id": 51000685632,
+     "run_number": 102,
+     "status": "completed",
+     "head_sha": "ef093f61eade0055e7a35a440823edfb88fba66c",
+     "created_at": "2026-12-22T07:29:49Z"
+    },
+    {
+     "id": 50925747529,
+     "run_number": 101,
+     "status": "completed",
+     "head_sha": "9e302ad17b07746bd27024c35ceb1941dbb3da6c",
+     "created_at": "2026-12-21T23:30:46Z"
+    },
+    {
+     "id": 50563516933,
+     "run_number": 100,
+     "status": "completed",
+     "head_sha": "64edf883fa8dfefe1f29b909dee421df225c8c17",
+     "created_at": "2026-12-20T01:11:49Z"
+    },
+    {
+     "id": 50560750980,
+     "run_number": 99,
+     "status": "completed",
+     "head_sha": "64edf883fa8dfefe1f29b909dee421df225c8c17",
+     "created_at": "2026-12-20T00:42:04Z"
+    },
+    {
+     "id": 50560590085,
+     "run_number": 98,
+     "status": "completed",
+     "head_sha": "64edf883fa8dfefe1f29b909dee421df225c8c17",
+     "created_at": "2026-12-20T00:40:22Z"
+    },
+    {
+     "id": 50559887798,
+     "run_number": 97,
+     "status": "completed",
+     "head_sha": "64edf883fa8dfefe1f29b909dee421df225c8c17",
+     "created_at": "2026-12-20T00:32:52Z"
+    },
+    {
+     "id": 50559125505,
+     "run_number": 96,
+     "status": "completed",
+     "head_sha": "64edf883fa8dfefe1f29b909dee421df225c8c17",
+     "created_at": "2026-12-20T00:24:57Z"
+    }
+   ]
+  }
+ }
+}

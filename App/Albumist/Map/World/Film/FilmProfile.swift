@@ -25,7 +25,13 @@ struct FilmJourneyProfile: Hashable, Sendable {
     var combined = false
     var busiestStop: Int?
     var beginning: FilmBeginning = .photoAndRide
+    /// The points the line runs through between two stops, and the trip's places it passes there: only these count and get a dot (nil:
+    /// `vias` are these).
     var vias: [[GeoCoordinate]] = []
+    var places: [[GeoCoordinate]]?
+    /// Where photos were taken on the way of each leg (`FilmJourney.seenOnTheWay`): Apple's map is asked through these, never through
+    /// `vias`, the points of the smooth line (Z470).
+    var seen: [[GeoCoordinate]] = []
     var mostPhotos: Int?
     var directed = false
 
@@ -59,13 +65,21 @@ struct FilmJourneyProfile: Hashable, Sendable {
             busiestStop: direction.busiestStop,
             beginning: FilmDirection.beginning,
             vias: journey.vias(geometry: geometry),
+            places: journey.vias(geometry: geometry),
+            seen: journey.vias(geometry: geometry),
             mostPhotos: direction.mostPhotos,
             directed: true
         )
         if let photos, !photos.locations.isEmpty {
             made.vias = journey.routeWaypoints(geometry: geometry, photos: photos)
+            made.seen = journey.seenOnTheWay(geometry: geometry, photos: photos)
         }
         return made
+    }
+
+    /// Where the film of `stops` lands (`FilmProfile.makeFlight` works out the same): between these points it asks for the roads.
+    func landings(_ stops: [TripFlight.Stop]) -> FilmLandings {
+        FilmLandings(stops, passing: passing, highlight: highlight, pairs: pairs, wholeFirst: wholeFirst, combined: combined)
     }
 }
 
@@ -87,6 +101,13 @@ enum FilmProfile: Hashable, Sendable {
 
     func resolved(reduceMotion: Bool) -> FilmProfile {
         reduceMotion ? .today : self
+    }
+
+    /// The same film between two albums (A185): one opens it, one closes it.
+    func withAlbum() -> FilmProfile {
+        guard case .journey(var plan) = self else { return self }
+        (plan.opening, plan.ending) = (.album, .album)
+        return .journey(plan)
     }
 
     func makeFlight(stops: [TripFlight.Stop], home: GeoCoordinate?, lens: FilmLens, calm: Bool, titles: Double?,
@@ -116,6 +137,7 @@ enum FilmProfile: Hashable, Sendable {
                 longerCaptions: plan.combined && accessibilityText,
                 beginning: plan.beginning,
                 vias: plan.vias,
+                places: plan.places,
                 roads: roads,
                 edition: .journey
             )

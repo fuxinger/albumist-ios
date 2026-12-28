@@ -177,14 +177,6 @@ public enum FilmLight {
 
     /// The narrow core in warm white, the same width in every frame (Schritt 4: „schmale, warmweiße Linie“).
     public static let coreWidth = 2.0
-    /// The soft glow in the trip's warm tone around it (Schritt 4: „mit zartem Schein“), its bands from the widest in:
-    /// together about 45 % next to the core, fading to nothing 9 points out, as the light at the line's end does. No dark
-    /// edge: the blind critique of 3.12.2026 found the earlier one (3.6 points of black at 35 % between two flat bands)
-    /// made the line look like a rail with dark sides, not like light.
-    public static let glowBands: [(width: Double, opacity: Double)] = [(18, 0.045), (13, 0.09), (9, 0.17), (5, 0.24)]
-    /// The light running along the whole line at the end (Fable's idea 9, `FilmRun`): the bright stretch behind it glows
-    /// this much stronger than the line, its core this wide (points), its older half at this share.
-    public static let runGlow = 2.4
     public static let runCore = 3.0
     public static let runFaint = 0.45
     /// From the light run on the line keeps this far off the stops' photos (points).
@@ -341,12 +333,6 @@ extension TripFlight {
         let offset = home == nil ? 0 : 1
         let from = index - offset, to = index + 1 - offset
         return (stops.indices.contains(from) ? from : nil, stops.indices.contains(to) ? to : nil)
-    }
-
-    /// How far leg `index`'s line had reached at `time` (the share of its way, as `FilmFrame.lineTips`).
-    func lineTip(_ index: Int, at time: Double) -> Double {
-        guard lines.indices.contains(index) else { return 0 }
-        return lines[index].state(at: min(max(time, start), duration)).tip
     }
 
     /// Where and when a ring of light opens (`FilmLight.ring`): at each landing, where the line's end reaches the stop,

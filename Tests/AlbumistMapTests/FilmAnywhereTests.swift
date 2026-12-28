@@ -11,8 +11,20 @@ import Testing
 @Suite("Trip film: any trip, anywhere in the world")
 struct FilmAnywhereTests {
     @Test("The camera moves without a jolt, never tilts more than Apple's map can and ends where it stands", arguments: 0..<40)
-    func movesEvenly(seed: Int) {
-        let flight = FilmRandomTrip(seed: seed).film(), apple = flight.lens.apple, rate = 60.0
+    func movesEvenly(seed: Int) { Self.checkMoves(FilmRandomTrip(seed: seed).film()) }
+
+    @Test("Opened and ended by the album (A185) just as evenly, and the album finds the way to its first picture", arguments: 40..<56)
+    func movesEvenlyWithAlbum(seed: Int) throws {
+        let flight = FilmRandomTrip(seed: seed).film(opening: .album, ending: .album), first = flight.albumCamera
+        Self.checkMoves(flight)
+        #expect(flight.combined && first.distance < TripFlight.albumDistance * 1.2 && first.pitch < 60, "\(first)")
+        let sheet = try #require(TravelBookSheet(places: flight.stops.map(\.coordinate)))
+        let landing = sheet.landing(first, below: flight.lens.below, height: flight.lens.height)
+        #expect(abs(landing.x) < TravelBookSheet.width / 2 && abs(landing.z) < TravelBookSheet.height / 2 && landing.distance > 0, "\(landing)")
+    }
+
+    private static func checkMoves(_ flight: TripFlight) {
+        let apple = flight.lens.apple, rate = 60.0
         var jolt = (much: 0.0, at: 0.0), steep = 0.0, before: [(x: Double, y: Double)] = [], camera = flight.camera(at: 0)
         for frame in 0..<Int(flight.duration * rate) {
             let time = Double(frame) / rate, next = flight.camera(at: time + 1 / rate)
@@ -43,6 +55,18 @@ struct FilmAnywhereTests {
         let isPro = lens.width > 390, memory = FilmGroundPicturesTests.unpacked(shots, seconds: flight.duration, scale: isPro ? 3 : 2)
         #expect(shots.count >= 4 && shots.count <= 150 && memory <= (isPro ? 300 : 75), "\(shots.count) pictures, \(memory) MB of them unpacked at once")
         var cover = FilmGroundCover(shots: shots, lens: lens), bare: [Double] = [], soft = (much: 0.0, at: 0.0), since = 0.0, cut = 0.0
+        // However long the trip, only so much lies in memory (24.12.2026: 2,109 MB with nine places), and no film misses a picture for it.
+        let closed = flight.visits.map(\.closed)
+        for time in stride(from: 0.0, to: flight.duration, by: 0.1) {
+            let ahead = FilmGroundCover.unpacksAhead, after = 1.5 * FilmGroundCover.fade
+            let near = shots.count { $0.fadesFrom - ahead <= time && time <= $0.until + after }
+            let stops = FilmRoundTrip.keptStops(closedTimes: closed, passing: flight.passing, at: time, edition: flight.edition,
+                                                lineupPhotos: flight.lineupPhotos)
+            guard near <= FilmGroundCover.mostUnpacked, stops.count <= 3 else {
+                Issue.record("\(near) pictures and the photos of \(stops.count) stops at \(time) s")
+                break
+            }
+        }
         for time in stride(from: 0.0, to: flight.duration, by: 1.0 / 30) {
             let camera = flight.camera(at: time), before = cover.share
             let layers = cover.layers(at: time, camera: camera, drawn: false, ready: FilmGroundCover.needed(shots, at: time))
@@ -182,7 +206,7 @@ struct FilmRandomTrip {
     }
 
     /// Its film; every call the same one.
-    func film() -> TripFlight {
+    func film(opening: FilmOpening = FilmDirection.opening, ending: FilmEnding = FilmDirection.ending) -> TripFlight {
         var trip = self
         let (places, heights) = trip.placesAndHeights(), direction = FilmDirection(places: places)
         var stops: [TripFlight.Stop] = []
@@ -197,8 +221,8 @@ struct FilmRandomTrip {
             stops[stop].hasDetailed3D = true
         }
         let pairs = direction.seconds.mapValues { _ in PhotoPair(first: 1.33, second: 0.75) }
-        return TripFlight(stops: stops, home: nil, lens: lens, calm: false, bloom: FilmDirection.bloom, pairs: pairs, opening: FilmDirection.opening,
-                          ending: FilmDirection.ending, titles: nil, legLines: true, highlight: direction.highlight, lineupPhotos: true,
+        return TripFlight(stops: stops, home: nil, lens: lens, calm: false, bloom: FilmDirection.bloom, pairs: pairs, opening: opening,
+                          ending: ending, titles: nil, legLines: true, highlight: direction.highlight, lineupPhotos: true,
                           wholeFirst: nil, ride: true, passing: direction.passing,
                           postcardLengths: Dictionary(uniqueKeysWithValues: direction.passing.map { ($0, 12) }), combined: true,
                           longerCaptions: false, beginning: FilmDirection.beginning, vias: trip.waypoints(direction), edition: .journey)

@@ -8,7 +8,6 @@ import AlbumistEngine
 /// rows of Photos; VoiceOver says what they count.
 struct AlbumRowsCard: View {
     var rows: [AlbumTabSections.Row]
-    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .body) private var symbolWidth: CGFloat = 28
 
@@ -27,12 +26,7 @@ struct AlbumRowsCard: View {
         }
         .background(Theme.card, in: shape)
         .clipShape(shape)
-        // White on light grey is only 1.1:1; with Increase Contrast the card gets an edge (as `Card`).
-        .overlay {
-            if contrast == .increased {
-                shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1)
-            }
-        }
+        .overlay { CardEdge(shape: shape) }
         .padding(.horizontal, Theme.Spacing.l)
     }
 

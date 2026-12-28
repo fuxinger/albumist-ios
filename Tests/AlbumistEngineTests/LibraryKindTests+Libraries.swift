@@ -46,6 +46,8 @@ extension LibraryKindTests {
         let home: Town
         /// The new home and its first day (`move`).
         var moved: (home: Town, day: Date)?
+        /// The second home (`twoHomes`).
+        var second: Town?
         /// Photos nobody can say of whether they are the user's trips: sent ones, a second home, a camera a year off.
         var unsettled = Set<AssetID>()
         /// Photos of somebody far away, visit by visit: they stay suggested as trips (E30-76).

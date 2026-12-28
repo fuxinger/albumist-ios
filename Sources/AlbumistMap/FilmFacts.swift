@@ -39,12 +39,6 @@ public struct FilmFacts: Hashable, Sendable {
         self.kilometers = kilometers
     }
 
-    /// The trip's numbers as main shows them (today's film): no personal line, which only the new film's direction
-    /// gives where it is true (`FilmDirection`, `busiestDay(of:)`).
-    public init(trip: MapTrip, film: TripFilm) {
-        self.init(trip: trip, places: film.stations.count)
-    }
-
     /// The trip's numbers with `places` places (the new film's: the places on its way, `FilmDirection.placeCount`) and the
     /// personal line's day where the direction found it true (`FilmDirection.busiestDay`).
     public init(trip: MapTrip, places: Int, busiestDay: Int? = nil) {

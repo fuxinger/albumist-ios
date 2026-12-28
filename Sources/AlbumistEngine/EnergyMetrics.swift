@@ -37,6 +37,14 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
         /// Times iOS ended the app in the background, by reason ("task timeout", "cpu limit",
         /// "watchdog", "memory limit"); only reasons that happened.
         public var backgroundExits: [String: Int] = [:]
+        /// Times iOS ended the app while it was on screen, by reason ("memory limit", "watchdog", "bad access"); only reasons
+        /// that happened, nil when iOS said nothing (S-26: without them a tester's iPhone that runs out of memory during the
+        /// analysis looked like one on which nothing happened).
+        public var foregroundExits: [String: Int]?
+        /// `MXMemoryMetric.peakMemoryUsage`, in megabytes.
+        public var peakMemoryMegabytes: Double?
+        /// `MXAppLaunchMetric.histogrammedTimeToFirstDraw`, bucket by bucket: launches that took up to `upTo` seconds.
+        public var launchBuckets: [HangBucket]?
 
         public init(begin: Date, end: Date) {
             self.begin = begin
@@ -44,7 +52,7 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
         }
     }
 
-    /// One bucket of the hang histogram: hangs up to `upTo` seconds long, and how many.
+    /// One bucket of a histogram: hangs (or launches) up to `upTo` seconds long, and how many.
     public struct HangBucket: Codable, Sendable, Equatable {
         public var upTo: Double
         public var count: Int
@@ -114,9 +122,36 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
         }
     }
 
+    /// What an `Event` was.
+    public enum EventKind: String, Codable, Sendable, CaseIterable {
+        case memoryLimit = "memory limit", crash, hang, cpu = "cpu exception", diskWrites = "disk writes", launch = "slow launch", other
+    }
+
+    /// One event iOS told of with what Albumist was doing then (A214, from iOS 27 on: `MetricManager.diagnosticReports`): above all that
+    /// it ended the app over its memory limit. Beside `Diagnostics`, which iOS 26 has too: the numbers of the two are never added up.
+    public struct Event: Codable, Sendable, Equatable {
+        public var date: Date
+        public var kind: EventKind
+        public var build: String?
+        /// `AppStates.known`.
+        public var states: [String]
+
+        public init(date: Date, kind: EventKind, build: String?, states: [String]) {
+            (self.date, self.kind, self.build, self.states) = (date, kind, build, states)
+        }
+
+        /// "film + analysis"
+        fileprivate var doing: String { states.isEmpty ? "state unknown" : states.joined(separator: " + ") }
+    }
+
+    /// How many events are kept.
+    public static let keptEvents = 20
+
     /// Oldest first.
     public private(set) var days: [Day] = []
     public private(set) var diagnostics: [Diagnostics] = []
+    /// nil in a log stored before A214 and until the first event.
+    public private(set) var events: [Event]?
 
     public init() {}
 
@@ -135,6 +170,10 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
             merged.backgroundSeconds = day.backgroundSeconds ?? kept.backgroundSeconds
             merged.hangBuckets = day.hangBuckets ?? kept.hangBuckets
             merged.backgroundExits = kept.backgroundExits.merging(day.backgroundExits) { max($0, $1) }
+            merged.foregroundExits = (kept.foregroundExits ?? [:]).merging(day.foregroundExits ?? [:]) { max($0, $1) }
+            if day.foregroundExits == nil && kept.foregroundExits == nil { merged.foregroundExits = nil }
+            merged.peakMemoryMegabytes = [day.peakMemoryMegabytes, kept.peakMemoryMegabytes].compactMap { $0 }.max()
+            merged.launchBuckets = day.launchBuckets ?? kept.launchBuckets
         }
         days.append(merged)
         days.sort { $0.begin < $1.begin }
@@ -146,6 +185,31 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
         diagnostics.append(report)
         diagnostics.sort { $0.begin < $1.begin }
         diagnostics = Array(diagnostics.suffix(Self.kept))
+    }
+
+    /// An event told twice is kept once.
+    public mutating func add(_ event: Event) {
+        let sorted = ((events ?? []).filter { $0 != event } + [event]).sorted { $0.date < $1.date }
+        var kept = Array(sorted.suffix(Self.keptEvents))
+        // The last time the memory ran out stays, however many hangs come after it.
+        if let limit = sorted.last(where: { $0.kind == .memoryLimit }), !kept.contains(limit) { kept = [limit] + kept.dropFirst() }
+        events = kept
+    }
+
+    /// "metrickit events 3: memory limit 2 (film 1, background + analysis 1), hang 1 (start page 1); last memory limit 2026-12-24 build
+    /// 120, film". `isHeard`: this iOS tells of them (from 27 on); else "none" would say that nothing happened.
+    public func eventLine(isHeard: Bool) -> String {
+        guard let events, let first = events.first else { return "metrickit events \(isHeard ? "none" : "- (from iOS 27 on)")" }
+        let kinds = EventKind.allCases.compactMap { kind -> String? in
+            let those = events.filter { $0.kind == kind }
+            guard !those.isEmpty else { return nil }
+            return "\(kind.rawValue) \(those.count) (\(Self.kinds(those.map(\.doing), unknown: 0)))"
+        }
+        var line = "metrickit events \(events.count) since \(Self.date(first.date)): \(kinds.joined(separator: ", "))"
+        if let last = events.last(where: { $0.kind == .memoryLimit }) {
+            line += "; last memory limit \(Self.date(last.date)) build \(last.build ?? "?"), \(last.doing)"
+        }
+        return line
     }
 
     /// Lines for the diagnostic report, in English like the rest of it.
@@ -163,6 +227,7 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
                 + "background exits \(exitText.isEmpty ? "none" : exitText.joined(separator: ", ")); "
                 + "last day cpu \(Self.minutes(last.cpuSeconds)), gpu \(Self.minutes(last.gpuSeconds)), hangs \(last.hangCount.map(String.init) ?? "-")")
         }
+        if let line = Self.memoryAndLaunches(days) { lines.append(line) }
         if !diagnostics.isEmpty {
             let hangs = diagnostics.flatMap(\.hangSeconds)
             let cpu = diagnostics.flatMap(\.cpuExceptionSeconds)
@@ -198,6 +263,27 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
             .map { "\($0.key) \($0.value)" }.joined(separator: ", ")
     }
 
+    /// "metrickit on screen: exits memory limit 2; peak memory 812 MB, last day 640 MB; launches 14, half up to 0.6 s, longest up
+    /// to 1.8 s": what a small iPhone shows first when the analysis needs too much of it (S-25, S-26). nil when no day said any
+    /// of it.
+    private static func memoryAndLaunches(_ days: [Day]) -> String? {
+        let exits = days.compactMap(\.foregroundExits), peaks = days.compactMap(\.peakMemoryMegabytes), launches = days.compactMap(\.launchBuckets)
+        if exits.isEmpty && peaks.isEmpty && launches.isEmpty { return nil }
+        let reasons = exits.reduce(into: [String: Int]()) { $0.merge($1) { DiagnosticNumbers.sum([$0, $1]) } }
+            .filter { $0.value > 0 }.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", ")
+        let line = "metrickit on screen: exits \(exits.isEmpty ? "-" : reasons.isEmpty ? "none" : reasons); peak memory \(megabytes(peaks.max())), "
+            + "last day \(megabytes(days.last?.peakMemoryMegabytes)); launches "
+        let buckets = launches.flatMap { $0 }.filter { $0.count > 0 }.sorted { $0.upTo < $1.upTo }
+        let count = DiagnosticNumbers.sum(buckets.map(\.count))
+        guard let longest = buckets.last else { return line + (launches.isEmpty ? "-" : "0") }
+        var before = 0
+        let middle = buckets.first { bucket in
+            before = DiagnosticNumbers.sum([before, bucket.count])
+            return before >= count - count / 2
+        } ?? longest
+        return line + "\(count), half up to \(oneDecimal(middle.upTo)) s, longest up to \(oneDecimal(longest.upTo)) s"
+    }
+
     /// "5 (longest up to 2.0 s)"; "-" when no day said.
     private static func hangs(_ days: [Day]) -> String {
         let counts = days.compactMap(\.hangCount)
@@ -215,6 +301,7 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
 
     private static func oneDecimal(_ value: Double) -> String { String(format: "%.1f", value) }
     private static func minutes(_ seconds: Double?) -> String { seconds.map { "\(oneDecimal($0 / 60)) min" } ?? "-" }
+    private static func megabytes(_ value: Double?) -> String { value.map { DiagnosticNumbers.whole($0) + " MB" } ?? "-" }
     private static func hours(_ seconds: Double?) -> String { seconds.map { "\(oneDecimal($0 / 3_600)) h" } ?? "-" }
 
     private static func date(_ date: Date) -> String {

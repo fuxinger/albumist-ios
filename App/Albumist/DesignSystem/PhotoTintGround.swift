@@ -2,26 +2,26 @@ import SwiftUI
 import UIKit
 import AlbumistCore
 
-/// Albumist's own handwriting (DS-11, design wave 3): the calm colour of the photo on screen as
-/// the ground of its page, as Music lets an album's artwork run into its page (`PhotoTint` says
-/// what is taken from Apple and why). Used on one page: behind a suggestion's large cover
-/// (`ProposalDetailView`). Never on cards in lists, never behind a photo's own text (there is
+/// Albumist's own handwriting (DS-11, design wave 3): in light mode the calm colour of the photo on screen as the ground
+/// of its page, as Music lets an album's artwork run into its page (`PhotoTint` says what is taken from Apple and why);
+/// in dark mode the photo shines onto the plain ground instead (`PageLight`, E30-148). Used on one page: behind a
+/// suggestion's large cover (`ProposalDetailView`). Never on cards in lists, never behind a photo's own text (there is
 /// none), never instead of a cover.
 ///
-/// - A flat colour, no gradient, no glow; pale in light mode, deep in dark mode.
+/// - A flat, pale colour, no gradient, no glow: the light is dark mode's alone.
 /// - Increase Contrast wins: the plain grouped background then, whatever the photo.
 /// - Not known yet, or no colour of its own: the plain grouped background (`Theme.background`),
 ///   which the tint replaces in a cross-fade, never a jump: with its cover when it was worked out
 ///   before, slowly when it is worked out now.
 enum PhotoTintGround {
-    /// The page's ground for `tint`: its light or dark colour, the grouped background without a
-    /// tint or with Increase Contrast.
+    /// The page's ground for `tint`: its colour in light mode; the plain ground without a tint, in
+    /// dark mode and with Increase Contrast.
     static func color(_ tint: PhotoTint?) -> Color {
         guard let tint else { return Theme.background }
-        let light = UIColor(tint.light), dark = UIColor(tint.dark)
+        let light = UIColor(tint.light)
         return Color(uiColor: UIColor { traits in
-            if traits.accessibilityContrast == .high { return .systemGroupedBackground }
-            return traits.userInterfaceStyle == .dark ? dark : light
+            let isPlain = traits.userInterfaceStyle == .dark || traits.accessibilityContrast == .high
+            return isPlain ? Theme.ground.resolvedColor(with: traits) : light
         })
     }
 
@@ -29,17 +29,11 @@ enum PhotoTintGround {
     static let arrival = Animation.easeInOut(duration: 0.45)
 }
 
-private extension UIColor {
-    convenience init(_ color: SRGB) {
-        self.init(red: color.red, green: color.green, blue: color.blue, alpha: 1)
-    }
-}
-
-/// The tints of the photos shown as covers (`PhotoTint`), worked out once per photo from the
+/// The colours of the photos shown as covers (`CoverColours`), worked out once per photo from the
 /// image already in memory: the cover `CoverPhoto` keeps in the covers' store
 /// (`ThumbnailCache.cachedCover`). Nothing is asked of Photos for it, nothing comes from iCloud;
-/// a cover that is not kept (blurry, or dropped on a memory warning) gives no tint. Its pixels are
-/// read off the main thread. Small: two colours per photo, at most `limit` photos.
+/// a cover that is not kept (blurry, or dropped on a memory warning) gives none. Its pixels are
+/// read off the main thread. Small: a colour and two images of 3 KB per photo, at most `limit` photos.
 ///
 /// Which photo the cover shows decides, at the size it shows: the first of the candidates kept
 /// at that size, as `CoverPhoto` shows the first sharp one. A tint worked out before for another
@@ -48,15 +42,13 @@ private extension UIColor {
 @MainActor
 final class PhotoTints {
     static let shared = PhotoTints()
-    private var tints: [AssetID: PhotoTint] = [:]
-    /// Photos without a colour of their own.
-    private var plain: Set<AssetID> = []
+    private var tints: [AssetID: CoverColours] = [:]
     static let limit = 400
 
     /// What is known, without waiting, of the colour of the cover that shows for `ids` at `pixels`.
     enum Known: Equatable {
-        /// Worked out before: its tint, nil for a photo without a colour of its own.
-        case tint(PhotoTint?)
+        /// Worked out before.
+        case tint(CoverColours)
         /// Its cover is kept, its tint is not worked out yet (`tint(for:pixels:)`).
         case notYet
         /// None of them is kept at that size (yet): which photo shows is not known.
@@ -68,9 +60,7 @@ final class PhotoTints {
     func known(for ids: [AssetID], pixels: CGSize) -> Known {
         for id in ids {
             guard ThumbnailCache.shared.cachedCover(for: id, pixels: pixels) != nil else { continue }
-            if let known = tints[id] { return .tint(known) }
-            if plain.contains(id) { return .tint(nil) }
-            return .notYet
+            return tints[id].map(Known.tint) ?? .notYet
         }
         return .noCover
     }
@@ -85,42 +75,25 @@ final class PhotoTints {
         known(for: Array(ids.prefix(1)), pixels: pixels)
     }
 
-    /// The tint of the cover that shows for `ids` at `pixels`: the first of them whose cover is
-    /// kept at that size, as `CoverPhoto` shows the first sharp one. Nil while none is kept, or
-    /// when its photo has no colour of its own.
-    func tint(for ids: [AssetID], pixels: CGSize) async -> PhotoTint? {
+    /// The colours of the cover that shows for `ids` at `pixels`: the first of them whose cover is
+    /// kept at that size, as `CoverPhoto` shows the first sharp one. Nil while none is kept.
+    func tint(for ids: [AssetID], pixels: CGSize) async -> CoverColours? {
         for id in ids {
             guard let kept = ThumbnailCache.shared.cachedCover(for: id, pixels: pixels) else { continue }
             if let known = tints[id] { return known }
-            if plain.contains(id) { return nil }
             guard let image = kept.image.cgImage else { return nil }
-            let sampled = SampledImage(image: image)
-            let tint = await Task.detached(priority: .utility) { Self.sample(sampled.image) }.value
-            if tints.count + plain.count >= Self.limit {
-                tints.removeAll()
-                plain.removeAll()
-            }
-            if let tint { tints[id] = tint } else { plain.insert(id) }
+            let tint = await Self.read(image)
+            if tints.count >= Self.limit { tints.removeAll() }
+            tints[id] = tint
             return tint
         }
         return nil
     }
 
-    /// The image drawn into 24 × 24 sRGB pixels and read (`PhotoTint.from`).
-    nonisolated static func sample(_ image: CGImage) -> PhotoTint? {
-        let side = 24
-        var bytes = [UInt8](repeating: 0, count: side * side * 4)
-        let drawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
-            guard let space = CGColorSpace(name: CGColorSpace.sRGB),
-                  let context = CGContext(data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
-                                          bytesPerRow: side * 4, space: space,
-                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
-            context.interpolationQuality = .medium
-            context.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
-            return true
-        }
-        guard drawn else { return nil }
-        return PhotoTint.from(rgba: bytes, width: side, height: side)
+    /// Read off the main thread (`CoverColours.read`).
+    static func read(_ image: CGImage) async -> CoverColours? {
+        let sampled = SampledImage(image: image)
+        return await Task.detached(priority: .utility) { CoverColours.read(sampled.image) }.value
     }
 }
 
@@ -147,7 +120,7 @@ struct CoverTintReader: ViewModifier {
     let sharp: Bool
     /// "Vorschau ausgeblendet": no colour, not even one known before.
     let hidden: Bool
-    @Binding var tint: PhotoTint?
+    @Binding var tint: CoverColours?
     @Environment(\.displayScale) private var displayScale
     @State private var width: CGFloat = 0
 
@@ -188,7 +161,7 @@ struct CoverTintReader: ViewModifier {
                 // cover is still to tell (`seed`); otherwise (the placeholder, "Vorschau
                 // ausgeblendet", its photos taken out) the page's own ground again.
                 guard key.sharp else {
-                    if tint != nil, hidden || PhotoTints.shared.atOnce(for: key.ids, pixels: key.pixels) != .tint(tint) {
+                    if let now = tint, hidden || PhotoTints.shared.atOnce(for: key.ids, pixels: key.pixels) != .tint(now) {
                         withAnimation(PhotoTintGround.arrival) { tint = nil }
                     }
                     return
@@ -205,7 +178,7 @@ struct CoverTintReader: ViewModifier {
     /// Photos answered for the first (verification review X4).
     private func seed(width: CGFloat) {
         guard !hidden, tint == nil, width >= 1 else { return }
-        if case .tint(let known?) = PhotoTints.shared.atOnce(for: CoverPhoto.candidates(ids), pixels: pixels(at: width)) {
+        if case .tint(let known) = PhotoTints.shared.atOnce(for: CoverPhoto.candidates(ids), pixels: pixels(at: width)) {
             tint = known
         }
     }
@@ -241,7 +214,7 @@ struct CoverTintReader: ViewModifier {
 extension View {
     /// The calm colour of the cover this view draws (DS-11), into `tint`; see `CoverTintReader`.
     /// `sharp`: the cover told that it shows a sharp photo; `hidden`: its preview is hidden.
-    func coverTint(of ids: [AssetID], aspectRatio: CGFloat, sharp: Bool, hidden: Bool, into tint: Binding<PhotoTint?>) -> some View {
+    func coverTint(of ids: [AssetID], aspectRatio: CGFloat, sharp: Bool, hidden: Bool, into tint: Binding<CoverColours?>) -> some View {
         modifier(CoverTintReader(ids: ids, aspectRatio: aspectRatio, sharp: sharp, hidden: hidden, tint: tint))
     }
 }

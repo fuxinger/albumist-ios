@@ -6,7 +6,7 @@ import UIKit
 import AlbumistMap
 
 /// 16-byte-aligned uniform block (`10 × SIMD4<Float>` = 160 bytes) shared identically with MSL `Uniforms`.
-struct FilmLightUniforms: Sendable {
+struct FilmLightUniforms: Equatable, Sendable {
     var viewportAndCounts = SIMD4<Float>(1, 1, 0, 0)
     /// x: currentEDRHeadroom (>= 1.0), y: cometTailPoints, z: cometBoost (`0 ... 1`), w: unused.
     var edrAndComet = SIMD4<Float>(1, 0, 0, 0)
@@ -60,21 +60,6 @@ final class FilmLightMetalPipeline: @unchecked Sendable {
         commandQueue = queue
         pipelineState = state
         windingState = winding
-    }
-
-    static func attributionKeepFactor(at point: CGPoint, holes: [CGRect], margin: CGFloat = 4, fade: CGFloat = 10) -> Double {
-        var mask = 1.0
-        for hole in holes.prefix(4) {
-            let expanded = hole.insetBy(dx: -margin, dy: -margin)
-            let dx = abs(point.x - expanded.midX) - expanded.width * 0.5
-            let dy = abs(point.y - expanded.midY) - expanded.height * 0.5
-            let outside = hypot(max(dx, 0), max(dy, 0))
-            let inside = min(max(dx, dy), 0)
-            let dist = Double(outside + inside)
-            let x = min(max(dist / Double(max(fade, 0.001)), 0), 1)
-            mask *= x * x * (3 - 2 * x)
-        }
-        return mask
     }
 
     static let shaderSource = """

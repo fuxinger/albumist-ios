@@ -21,6 +21,9 @@ public struct AnalysisSnapshot: Sendable {
     /// AlbumistMap: the count of countries judges them, so suggestions and count agree). They make no album of the town
     /// there (Fuchs 22.12.2026, E30-106 rule 5, BEFUNDE Z361, Z389), and however often they come each stays a trip of its own.
     public var airportStays: [AlbumistID: AirportHours] = [:]
+    /// The photos of the whole library that surely came through a messenger, where `facts` are of the trial year only: a trip over New
+    /// Year comes whole, with its photos of the other year. Those of `facts` count anyway (`AssetFacts.isForwarded`).
+    public var forwardedInLibrary: Set<AssetID> = []
 
     public init(facts: [AssetFacts], trips: [Trip] = [], frequentPlaces: [FrequentPlace] = [], groups: [ObservationGroup] = [],
                 recurringPlaces: [RecurringPlace] = [], home: HomeSettings = HomeSettings()) {
@@ -31,6 +34,10 @@ public struct AnalysisSnapshot: Sendable {
         self.recurringPlaces = recurringPlaces
         self.home = home
     }
+
+    var forwarded: Set<AssetID> { Self.forwarded(in: facts).union(forwardedInLibrary) }
+
+    public static func forwarded(in facts: [AssetFacts]) -> Set<AssetID> { Set(facts.lazy.filter(\.isForwarded).map(\.id)) }
 }
 
 /// Generates album proposals for all enabled areas (prompt §4, §7 Schritt 4–6).
@@ -64,7 +71,7 @@ public struct ProposalEngine: Sendable {
         if stop() { return none }
         let home = HomeContext(settings: analysis.home, profile: profile, facts: usable, radius: settings.trips.advanced.homeRadiusMeters)
         var result: [AlbumProposal] = []
-        var standIns: [StandIn] = [], withheld: [AlbumProposal] = [], insideTrips: [AlbumProposal] = []
+        var standIns: [StandIn] = [], withheld: [AlbumProposal] = [], insideTrips: [AlbumProposal] = [], moreThemes: [AlbumProposal] = []
         let areas = settings.enabledAreas
         let atAirports = analysis.airportStays.values.reduce(into: Set<AssetID>()) { $0.formUnion($1.photos) }
         if areas.contains(.places) {
@@ -74,7 +81,8 @@ public struct ProposalEngine: Sendable {
         }
         if stop() { return none }
         if areas.contains(.trips) {
-            result += tripProposals(analysis.trips, facts: usable, profile: profile, home: home, overrides: overrides,
+            result += tripProposals(analysis.trips, facts: usable, profile: profile, home: home,
+                                    leftOut: LeftOut(forwarded: analysis.forwarded, overrides: overrides),
                                     airportStays: analysis.airportStays, routineVisits: &standIns)
         }
         if stop() { return none }
@@ -96,7 +104,7 @@ public struct ProposalEngine: Sendable {
         if areas.contains(.mediaTypes) { result += mediaTypeProposals(usable) }
         if stop() { return none }
         if areas.contains(.screenshots) { result += screenshotProposals(usable, profile: profile) }
-        if areas.contains(.imageCategories) { result += imageCategoryProposals(usable, profile: profile) }
+        if areas.contains(.imageCategories) { result += themeProposals(usable, profile: profile, users: users, overrides: overrides, more: &moreThemes) }
         if stop() { return none }
         if areas.contains(.documents) { result += documentProposals(usable, profile: profile) }
         if areas.contains(.messenger) { result += messengerProposals(usable) }
@@ -110,7 +118,7 @@ public struct ProposalEngine: Sendable {
         let kept = withTitleDates(Self.distinctTitles(curatedOnce, labels: labels, placeOf: Self.lazyPlaces(of: usable)), facts: usable)
         if stop() { return none }
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }
-        withheld = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home) + insideTrips
+        withheld = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home) + insideTrips + moreThemes
         let dismissed = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
         return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed),
                            standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes, withheld: withheld)
@@ -152,6 +160,12 @@ public struct ProposalEngine: Sendable {
 
     // MARK: Places (4.1)
 
+    /// The ids of the suggestions for the town with this key (`TownKeys`).
+    public static func suggestions(ofTown path: String) -> [AlbumistID] {
+        let town = PlaceKey(level: .locality, path: path)
+        return [PlaceAlbums.id(ofPlace: town), PlaceAlbums.id(ofVisitsTo: town)]
+    }
+
     /// The place albums (E30-23): each in its country's folder under "Reisen", with the trips
     /// there ("Reisen › Italien › Rom"); a country's own album in that folder too ("Reisen ›
     /// Italien › Italien"). `levels`: the levels that get albums (`PlaceSettings.albumLevels`).
@@ -161,19 +175,20 @@ public struct ProposalEngine: Sendable {
         let levels = (wanted ?? settings.places.albumLevels).sorted()
         guard !levels.isEmpty else { return [] }
         var groups: [PlaceKey: (components: PlaceComponents, assets: Set<AssetID>)] = [:]
+        func add(_ f: AssetFacts, at place: PlaceComponents, to key: PlaceKey) {
+            groups[key, default: (place, [])].assets.insert(f.id)
+            // A town in several regions lies in the folder of the one in its key, whichever photo came first (Z375).
+            if key.level == .locality, place.localityKey == nil, groups[key]?.components.localityKey != nil { groups[key]?.components = place }
+        }
         for f in facts {
             guard let place = f.gpsPlace else { continue }
             var deepest: PlaceKey?
             for level in levels {
                 guard let key = place.key(at: level) else { continue }
                 deepest = key
-                if settings.allowMultipleAssignments {
-                    groups[key, default: (place, [])].assets.insert(f.id)
-                }
+                if settings.allowMultipleAssignments { add(f, at: place, to: key) }
             }
-            if !settings.allowMultipleAssignments, let deepest {
-                groups[deepest, default: (place, [])].assets.insert(f.id)
-            }
+            if !settings.allowMultipleAssignments, let deepest { add(f, at: place, to: deepest) }
         }
         // One suggestion per country or region name: photos whose country came without its
         // code (or with another spelling of it) formed a second "Deutschland" next to the
@@ -289,21 +304,17 @@ public struct ProposalEngine: Sendable {
         settings.trips.template == .tripDateRange ? .tripDefault : settings.trips.template
     }
 
-    func tripProposals(_ trips: [Trip], facts: [AssetFacts], profile: LibraryProfile = LibraryProfile()) -> [AlbumProposal] {
-        var routineVisits: [StandIn] = []
-        return tripProposals(trips, facts: facts, profile: profile, home: HomeContext(profile: profile), routineVisits: &routineVisits)
-    }
-
     /// - Parameters:
     ///   - home: whether a region or country is home at the trip's date (no trip is named after it).
-    ///   - overrides: the photos the user excluded or ignored, which do not count for a trip's own album.
+    ///   - leftOut: what "Vielleicht passend" does not offer; of it the photos the user excluded or ignored do not count for a trip's
+    ///     own album either.
     ///   - airportStays: the trips with photos that make no album of a place (`AnalysisSnapshot.airportStays`). One they are
     ///     most of is no visit anywhere; any other is one as if it did not have them: a weekend with the parents stays that
     ///     with an hour at the airport one changed planes at.
     ///   - routineVisits: gets, per routine visit, the album of the place visited that stands
     ///     for it (a routine visit is not a trip of its own).
     func tripProposals(_ trips: [Trip], facts: [AssetFacts], profile: LibraryProfile, home: HomeContext,
-                       overrides: OverrideSet = OverrideSet(), airportStays: [AlbumistID: AirportHours] = [:],
+                       leftOut: LeftOut = LeftOut(), airportStays: [AlbumistID: AirportHours] = [:],
                        routineVisits: inout [StandIn]) -> [AlbumProposal] {
         let byID = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let collections = settings.trips.placeCollectionForRepeatedTrips
@@ -313,7 +324,7 @@ public struct ProposalEngine: Sendable {
         let regular = collections ? regularDestinations(visits, facts: awayFromAirports) : RegularDestinations()
         // One album per place the user goes to again and again (Scenario B): every routine
         // visit there, and the longer trips there too.
-        let routine = routineAlbums(regular, profile: profile, home: home, facts: byID, overrides: overrides)
+        let routine = routineAlbums(regular, profile: profile, home: home, facts: byID, leftOut: leftOut)
         let held = Set(routine.visits.compactMap(\.dropped))
 
         struct Draft {
@@ -334,7 +345,7 @@ public struct ProposalEngine: Sendable {
         for trip in trips {
             // Only shots with a place count, without the excluded and ignored ones (E30-58, R2). Not only those in
             // `facts`: in the trial year a trip over New Year comes whole, but its facts only for the year.
-            let usableShots = profile.shots(in: trip.geotaggedAssetIDs.filter { !overrides.isExcluded($0) && !overrides.isIgnored($0) })
+            let usableShots = profile.shots(in: trip.geotaggedAssetIDs.filter { !leftOut.byTheUser($0) })
             guard usableShots >= settings.trips.minShots else { continue }
             if trip.kind == .dayTrip && !settings.trips.includeDayTrips { continue }
             // A routine visit (the parents' town, the lake every summer Sunday) is not a trip of
@@ -371,16 +382,18 @@ public struct ProposalEngine: Sendable {
 
         var result: [AlbumProposal] = drafts.map { d in
             let visited = Self.visitedTowns(d.places, labels: labels) ?? d.name
+            let maybe = leftOut.split(d.trip.inferredAssetIDs)
             return AlbumProposal(
                 id: d.trip.id,
                 kind: .trip,
                 title: d.title,
                 folderPath: d.path,
                 assetIDs: Set(d.trip.albumAssetIDs),
-                optionalAssetIDs: Set(d.trip.inferredAssetIDs),
+                optionalAssetIDs: maybe.offered,
+                unofferedAssetIDs: maybe.unoffered,
                 reliability: d.name == labels.unknownPlace ? .plausible : .likely,
                 reasons: [.photosInPlaceDuringPeriod(count: d.trip.albumAssetIDs.count, place: visited, start: d.trip.start, end: d.trip.end)]
-                    + (d.trip.inferredAssetIDs.isEmpty ? [] : [.inferredWithoutLocation(count: d.trip.inferredAssetIDs.count)]),
+                    + (maybe.offered.isEmpty ? [] : [.inferredWithoutLocation(count: maybe.offered.count)]),
                 dateRange: DateInterval(start: d.trip.start, end: d.trip.end),
                 placeKeys: d.key.map { [$0] } ?? [],
                 titleDates: Self.titleDates(ofTrip: d.title, start: d.trip.start, end: d.trip.end, formatter: d.formatter)
@@ -420,7 +433,7 @@ public struct ProposalEngine: Sendable {
     /// "Österreich", not one album and 48 photos without any (second check of A102, R2-1; a second
     /// album of the same name in the same folder could not be made anyway).
     private func routineAlbums(_ regular: RegularDestinations, profile: LibraryProfile, home: HomeContext, facts byID: [AssetID: AssetFacts],
-                               overrides: OverrideSet) -> (albums: [AlbumProposal], visits: [StandIn]) {
+                               leftOut: LeftOut) -> (albums: [AlbumProposal], visits: [StandIn]) {
         struct Shared { var name: String; var key: PlaceKey?; var members: [AssetID] = []; var there: [AssetID] = []; var trips: [AlbumistID] = [] }
         var places = RoutinePlaces(regular)
         for destination in regular.destinations {
@@ -438,7 +451,7 @@ public struct ProposalEngine: Sendable {
                 places.nameless.formUnion(destination.trips)
             }
         }
-        places.giveVisitsWhole(facts: byID, skipping: { overrides.isExcluded($0) || overrides.isIgnored($0) },
+        places.giveVisitsWhole(facts: byID, skipping: leftOut.byTheUser,
                                enough: { profile.shots(in: $0) >= settings.trips.minPhotos })
         var albums: [(id: AlbumistID, album: Shared)] = []
         for place in places.named {
@@ -469,9 +482,25 @@ public struct ProposalEngine: Sendable {
                     visits.append(StandIn(area: .trips, suggestion: id, dropped: tripID, assetIDs: visit, reason: .routineVisit))
                 }
             }
-            result.append(proposal.offering(maybe.filter { !overrides.isExcluded($0) && !overrides.isIgnored($0) }))
+            let own = leftOut.split(maybe)
+            result.append(proposal.offering(own.offered, unoffered: own.unoffered))
         }
         return (result, visits)
+    }
+
+    /// What "Vielleicht passend" does not offer of a trip's photos without a location: what came through a messenger (E30-117)
+    /// and what the user ignores or excluded.
+    struct LeftOut {
+        var forwarded: Set<AssetID> = []
+        var overrides = OverrideSet()
+
+        func byTheUser(_ photo: AssetID) -> Bool { overrides.isExcluded(photo) || overrides.isIgnored(photo) }
+
+        func split(_ photos: some Sequence<AssetID>) -> (offered: Set<AssetID>, unoffered: Set<AssetID>) {
+            let all = Set(photos)
+            let unoffered = all.filter { forwarded.contains($0) || byTheUser($0) }
+            return (all.subtracting(unoffered), unoffered)
+        }
     }
 
     private static func byStart(_ a: AlbumProposal, _ b: AlbumProposal) -> Bool {
@@ -731,7 +760,7 @@ public struct ProposalEngine: Sendable {
         let towns = rankedTowns(places)
         let top = towns.prefix(3)
         if !top.isEmpty, Double(top.reduce(0) { $0 + $1.count }) >= Double(places.count) * 0.8 {
-            let names = top.map(\.name)
+            let names = saidOnce(top.map(\.name))
             let title = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " & " + names[names.count - 1]
             return (title, top.count == 1 ? top.first?.key : nil, country?.0)
         }
@@ -754,6 +783,12 @@ public struct ProposalEngine: Sendable {
             .sorted { ($0.count, -$0.first) > ($1.count, -$1.first) }
     }
 
+    /// Every name once, where it first stands: a trip through two towns of one name is no „Victoria & Victoria“ (Z535).
+    static func saidOnce(_ names: [String]) -> [String] {
+        var said = Set<String>()
+        return names.filter { said.insert(AlbumTitle.normalized($0)).inserted }
+    }
+
     /// The towns a trip went to, for its reason: "Split, Hvar und Dubrovnik". Up to four, in the
     /// order they were visited; nil when the towns are not known yet.
     static func visitedTowns(_ places: [PlaceComponents], labels: Labels) -> String? {
@@ -761,7 +796,7 @@ public struct ProposalEngine: Sendable {
         guard !towns.isEmpty else { return nil }
         // Towns with only a photo or two (a stop on the motorway) are left out.
         let minimum = max(1, places.count / 20)
-        let shown = towns.filter { $0.count >= minimum }.prefix(4).sorted { $0.first < $1.first }.map(\.name)
+        let shown = saidOnce(towns.filter { $0.count >= minimum }.prefix(4).sorted { $0.first < $1.first }.map(\.name))
         return shown.isEmpty ? nil : labels.list(shown)
     }
 
@@ -1168,12 +1203,24 @@ public struct ProposalEngine: Sendable {
     /// A theme is something that comes back: photos of it on at least this many days. One
     /// afternoon at a horse farm is an event, not "Pferde".
     static let minimumThemeDays = 5
-    /// At most this many themes, the biggest. Themes come after trips and places in the list,
+    /// At most this many themes, the biggest (`themeProposals`). Themes come after trips and places in the list,
     /// and a dozen of them pushed everything else out of sight; any other theme is one search
     /// away ("Kunst"), and a search result can be saved as an album.
     static let maximumThemes = 8
 
-    func imageCategoryProposals(_ facts: [AssetFacts], profile: LibraryProfile = LibraryProfile()) -> [AlbumProposal] {
+    /// A motif with enough photos for an album.
+    struct Theme {
+        var category: ImageCategory
+        var assets: Set<AssetID>
+        /// The id of its suggestion.
+        var id: AlbumistID { ProposalEngine.themeID(category.id) }
+    }
+
+    /// The id of the suggestion of a motif, whether there is one now or not.
+    public static func themeID(_ category: String) -> AlbumistID { .stable("category", category) }
+
+    /// The motifs with enough photos on enough days, the biggest first.
+    func themes(in facts: [AssetFacts], profile: LibraryProfile) -> [Theme] {
         var groups: [String: Set<AssetID>] = [:]
         // Days on the photos' own clocks (review P1-15).
         var days: [String: Set<Int>] = [:]
@@ -1186,27 +1233,46 @@ public struct ProposalEngine: Sendable {
         }
         // 15 photos at least, and 2.5 per thousand photos: 125 in a library of 50,000.
         let minimum = LibraryProfile.scaled(settings.imageCategories.minPhotos, perMille: 2.5, of: profile.photoCount)
-        let themes = groups.compactMap { id, assets -> (category: ImageCategory, assets: Set<AssetID>)? in
+        return groups.compactMap { id, assets -> Theme? in
             guard let category = ImageTaxonomy.byID[id], !settings.imageCategories.disabledCategories.contains(id),
                   !Self.incidentalThemes.contains(id), profile.shots(in: assets) >= minimum,
                   (days[id]?.count ?? 0) >= Self.minimumThemeDays else { return nil }
             if settings.imageCategories.leafCategoriesOnly && category.parentID == nil { return nil }
-            return (category, assets)
+            return Theme(category: category, assets: assets)
         }
         .sorted { ($0.assets.count, $1.category.id) > ($1.assets.count, $0.category.id) }
-        .prefix(Self.maximumThemes)
-        // All in one folder "Themen": with a handful of themes, parent folders ("Natur",
-        // "Weitere Bereiche") only put each album one tap further away.
-        return themes.map { theme in
-            let category = theme.category
-            return AlbumProposal(
-                id: .stable("category", category.id), kind: .imageCategory(category.id), title: labels.name(category),
-                folderPath: [labels.folder(for: .imageCategories)],
-                assetIDs: theme.assets, reliability: settings.imageCategories.minimumReliability,
-                reasons: [.recognizedContent(count: theme.assets.count, label: labels.name(category))]
-            )
+    }
+
+    /// The themes to show, and those with enough photos beyond `maximumThemes`.
+    ///
+    /// More motifs are found since the learned rule (E30-149), and an album Albumist made would be offered no new photos any more
+    /// once others are bigger. So a motif of the user's with enough photos has its place here before the biggest others fill up
+    /// to `maximumThemes`. Curation (`curated`) may still leave it out, as every theme that is one trip or another theme's photos.
+    /// - Parameter users: suggestions that have their album or that the user chose; not one turned down, or whose album was deleted.
+    /// - Parameter more: gets the others: never shown, but the user's own album of such a motif keeps its photos sorted
+    ///   (`Suggestions.withheld`).
+    func themeProposals(_ facts: [AssetFacts], profile: LibraryProfile, users: Set<AlbumistID>, overrides: OverrideSet,
+                        more: inout [AlbumProposal]) -> [AlbumProposal] {
+        let kept = { (theme: Theme) in
+            users.contains(theme.id) && !overrides.isRejected(theme.id) && !overrides.mustNotRecreate(theme.id)
         }
-        .sorted { $0.id.rawValue < $1.id.rawValue }
+        let enough = themes(in: facts, profile: profile)
+        let own = enough.filter(kept), others = enough.filter { !kept($0) }
+        let places = max(0, Self.maximumThemes - own.count)
+        more = others.dropFirst(places).map(proposal)
+        return (own + others.prefix(places)).map(proposal).sorted { $0.id.rawValue < $1.id.rawValue }
+    }
+
+    /// All in one folder "Themen": with a handful of themes, parent folders ("Natur", "Weitere Bereiche") only put each album one
+    /// tap further away.
+    private func proposal(of theme: Theme) -> AlbumProposal {
+        let category = theme.category
+        return AlbumProposal(
+            id: theme.id, kind: .imageCategory(category.id), title: labels.name(category),
+            folderPath: [labels.folder(for: .imageCategories)],
+            assetIDs: theme.assets, reliability: settings.imageCategories.minimumReliability,
+            reasons: [.recognizedContent(count: theme.assets.count, label: labels.name(category))]
+        )
     }
 
     // MARK: Documents (4.8)
@@ -1275,47 +1341,6 @@ public struct ProposalEngine: Sendable {
                 isSensitive: true,
                 requiresUserName: group.confirmedName == nil
             )
-        }
-    }
-}
-
-/// Figures for the result overview (prompt §7, Schritt 4).
-public struct AreaOverview: Hashable, Sendable, Identifiable {
-    public var area: OrganizationArea
-    public var proposalCount: Int
-    public var distinctAssets: Int
-    public var existingMatches: Int
-    public var newAlbumsNeeded: Int
-    public var extendable: Int
-    public var uncertain: Int
-    public var id: OrganizationArea { area }
-
-    public static func make(proposals: [AlbumProposal], matches: [AlbumistID: MatchResult]) -> [AreaOverview] {
-        var byArea: [OrganizationArea: [AlbumProposal]] = [:]
-        for p in proposals { byArea[p.kind.area, default: []].append(p) }
-        let matcher = AlbumMatcher()
-        return OrganizationArea.allCases.compactMap { area in
-            guard let ps = byArea[area] else { return nil }
-            var assets = Set<AssetID>()
-            var existing = 0, new = 0, extendable = 0, uncertain = 0
-            for p in ps {
-                assets.formUnion(p.assetIDs)
-                let status = matches[p.id]?.status
-                // "In deinen Alben" only where the photos count as sorted (`sortingAlbums`).
-                let sorted = !matcher.sortingAlbums(matches[p.id], kind: p.kind, title: p.title).isEmpty
-                switch status {
-                case .alreadyComplete: existing += 1
-                case .multipleMatches: if sorted { existing += 1 }
-                case .extendable: existing += 1; extendable += 1
-                // A possible match gets an album of its own (review 16.11.).
-                case .possibleMatch, .newAlbumRequired, .nameConflict, .notEditable, .none: new += 1
-                case .ambiguous: break
-                }
-                // One count per suggestion, whatever makes it uncertain.
-                if status == .ambiguous || p.reliability < .likely || p.requiresUserName { uncertain += 1 }
-            }
-            return AreaOverview(area: area, proposalCount: ps.count, distinctAssets: assets.count, existingMatches: existing,
-                                newAlbumsNeeded: new, extendable: extendable, uncertain: uncertain)
         }
     }
 }

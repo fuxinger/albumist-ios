@@ -95,7 +95,6 @@ final class AppModel {
         /// own and keeps the last run's (`TripWorkshop.shortCheck`).
         var refining = false
 
-        var fraction: Double { total == 0 ? 0 : min(1, Double(completed) / Double(total)) }
         /// The step the card shows (six steps; the pipeline's groups belong to the last one).
         var step: AnalysisStep? { stage.map(AnalysisStep.init) }
         /// Progress over all steps: one bar that fills once instead of restarting per step.
@@ -146,6 +145,8 @@ final class AppModel {
         var analyzed = 0
         /// Not readable yet (no local preview, still syncing): tried again in later runs.
         var unreadable = 0
+        /// Of `unreadable`, those given up after three tries, newest first (Z490): the sheet "Analyse" shows them.
+        var givenUp: [UnreadPhoto] = []
         /// Analysed before "Themen" or "Dokumente" was turned on, still without their image
         /// labels: said apart, the analysed count stays (`DerivedLibraryStatus.labelsMissing`).
         var labelsMissing = 0
@@ -197,7 +198,12 @@ final class AppModel {
     var access: LibraryAccess = .notDetermined
     var settings = OrganizationSettings() { didSet { libraryInputsChanged() } }
     /// Every change also reaches the background task's progress (read off the main thread).
-    var analysis = AnalysisState() { didSet { ContinuedAnalysis.publish(analysis, finish: analysisFinish) } }
+    var analysis = AnalysisState() {
+        didSet {
+            ContinuedAnalysis.publish(analysis, finish: analysisFinish)
+            if analysis.isRunning != oldValue.isRunning { AppStateReporter.shared.analysis(isRunning: analysis.isRunning) }
+        }
+    }
 
     // MARK: Analysis card (progress display v3)
     // Written by one tick every 250 ms while a run is busy (S2), never per progress report.
@@ -241,8 +247,16 @@ final class AppModel {
     /// The Lock Screen task really runs (the card's Details: "Läuft im Hintergrund weiter, dort
     /// aber langsamer"), or iOS refused it (the card: "Läuft, solange Albumist offen ist").
     var analysisBackground: ContinuedAnalysis.Status = .idle
+    /// The towns still asked for beside the app (`askForOpenTowns`).
+    let towns = TownsBeside()
     /// Albumist is on screen (scene active): no gliding, no thumbnails, no announcements otherwise.
     var isOnScreen = true
+    /// „Deine Zeitreise“ over the start page, while the first analysis works (A195, `journeyForRun`).
+    var timeJourney: TimeJourneyShow?
+    /// The settings offer it again (`findJourneyAgain`).
+    var hasJourney = false
+    /// What the search for its photos did, for the diagnostic report.
+    @ObservationIgnored var journeyReport: JourneyReport?
     /// A long run finished while the app was open: the card says so until the next run or until
     /// the suggestions are opened from it (point 4).
     var analysisFinished: AnalysisFinished?
@@ -258,8 +272,17 @@ final class AppModel {
     /// that ended while the app was in the background plays it when the user comes back
     /// (review minor: it was not shown at all then).
     func claimFinishMoment() -> Bool {
-        guard analysisFinished != nil, isOnScreen else { return false }
+        guard analysisFinished != nil, isOnScreen, timeJourney == nil else { return false }
         return finishMoment.claim()
+    }
+
+    /// The start page goes off screen (another tab, a page on it, another app): "Analyse fertig" was seen, so the page gets its
+    /// room back (E30-134). One not seen yet stays for the next visit. The answer on the question about the reminders goes too (A158).
+    func startPageLeft() {
+        TripReminderStore.shared.startPageLeft()
+        guard analysisFinished != nil, finishMoment.played else { return }
+        analysisFinished = nil
+        updateCard()
     }
 
     @ObservationIgnored private var progressMailbox = ProgressMailbox()
@@ -441,18 +464,22 @@ final class AppModel {
 
     /// The photos of a suggestion as the user sees them: without removed ones, oldest first.
     func members(of proposal: AlbumProposal) -> [AssetID] {
-        PreviewPicker.chronological(proposal.assetIDs.subtracting(removedFromProposals[proposal.id] ?? []), dates: creationDates)
+        PreviewPicker.chronological(photos(of: proposal), dates: creationDates)
     }
 
-    /// The suggestion's own cover, which its card tries first (`proposalCoverIDs`, which puts it
-    /// after the others when Vision rates it poorly, I-07; `SuggestionCovers.own`). `nil` when it
-    /// has no photo to show.
+    /// The same photos in no order.
+    func photos(of proposal: AlbumProposal) -> Set<AssetID> {
+        proposal.assetIDs.subtracting(removedFromProposals[proposal.id] ?? [])
+    }
+
+    /// The suggestion's own cover, drawn by lot (`SuggestionCovers.own`): only where its card has no photo to try
+    /// (`proposalCoverIDs`), as for a suggestion of screenshots. `nil` when it has nothing to show.
     func coverID(for proposal: AlbumProposal) -> AssetID? {
         SuggestionCovers.own(of: proposal, removed: removedFromProposals[proposal.id] ?? [], ranks: previewRanks)
     }
 
-    /// Every photo of the suggestion is a sensitive document: its preview is the tile "Vorschau
-    /// ausgeblendet" (`ThumbnailGrid`), which VoiceOver says as the grid's value.
+    /// Every photo of the suggestion is a sensitive document: its preview says "Vorschau
+    /// ausgeblendet".
     func previewHidden(for proposal: AlbumProposal) -> Bool {
         let removed = removedFromProposals[proposal.id] ?? []
         let ranks = previewRanks
@@ -476,6 +503,8 @@ final class AppModel {
         removedFromProposals[proposal.id, default: []].formUnion(assets)
         saveSafetyBackup()
         if let rematched = try? await pipeline?.rematch() { snapshot = rematched }
+        // A trip split or merged just then is another one, and the photos are out of that one (Z594).
+        if let stored = try? await store.overrides() { removedFromProposals = DerivedLibrary.removed(removedFromProposals, with: assets, as: stored) }
         choicesMade += 1
         return true
     }
@@ -483,20 +512,20 @@ final class AppModel {
     /// "Rückgängig" after "Aus Vorschlag entfernen" (A159 point 7): exactly these photos are in the suggestion again;
     /// every other photo taken out before stays out, and nothing else changes. In one write, like taking them out. False:
     /// the store failed, nothing changed, and the app says so.
-    func putBack(_ assets: Set<AssetID>, into proposal: AlbumProposal) async -> Bool {
+    /// `earlier`: the IDs the suggestion had since (`ChangeNote.earlier`).
+    func putBack(_ assets: Set<AssetID>, into proposal: AlbumProposal, earlier: Set<AlbumistID> = []) async -> Bool {
         guard !assets.isEmpty else { return true }
-        guard let store else { return false }
+        guard let pipeline else { return false }
         do {
-            let taken = DerivedLibrary.takenOut(assets, of: proposal.id, in: try await store.overrides())
-            try await store.changeOverrides(removing: taken)
+            // Said of the trips the photos were in since as well (Z594): the page of each has them again at once.
+            let stored = try await pipeline.putBack(assets, into: proposal, earlier: earlier)
+            removedFromProposals = DerivedLibrary.removed(removedFromProposals, with: assets, as: stored)
         } catch {
             message = .failure(error.localizedDescription)
             return false
         }
-        removedFromProposals[proposal.id]?.subtract(assets)
-        if removedFromProposals[proposal.id]?.isEmpty == true { removedFromProposals[proposal.id] = nil }
         saveSafetyBackup()
-        if let rematched = try? await pipeline?.rematch() { snapshot = rematched }
+        if let rematched = try? await pipeline.rematch() { snapshot = rematched }
         choicesMade += 1
         return true
     }
@@ -577,7 +606,9 @@ final class AppModel {
     /// More finished plans exist than the history shows.
     var historyHasMore = false
     /// Albums Albumist created or extended, with exactly the media it added.
-    var managedAlbums: [ManagedAlbumState] = []
+    var managedAlbums: [ManagedAlbumState] = [] { didSet { knownFolders.ownAlbums = albumistAlbums } }
+    /// The folders of Albumist's albums by their names in both languages, for every plan and card (E30-128).
+    private(set) var knownFolders = KnownFolders()
     /// A plan that stopped half way because the app was closed while it ran. Its free albums
     /// are held back until it is continued, kept or taken back (it continues without a new check).
     var interruptedPlan: ChangePlan? {
@@ -612,6 +643,10 @@ final class AppModel {
     /// Whether the trips on screen include the user's trip changes (`TripChangeLedger`): the trip
     /// controls wait and the workshop says done only by it, not by the run's end alone.
     private(set) var tripChangeLedger = TripChangeLedger()
+    /// The self-check after every complete analysis and at night (A157).
+    let selfCheck = SelfCheckStore()
+    /// The stored results, for the settings.
+    func loadSelfCheck() async { await selfCheck.load(pipeline) }
     /// `TripChangeLedger.State` for the workshop.
     var tripChangeState: TripChangeLedger.State { tripChangeLedger.state }
     /// The user's answers to "Bist du hier öfter?", for the settings.
@@ -670,7 +705,12 @@ final class AppModel {
     /// A constant: views observe its properties, not the model (see `ExecutionProgress`).
     let executionProgress = ExecutionProgress()
     var message: AppMessage?
-    /// Where Siri, Shortcuts or a Spotlight result wants to go; the overview opens it.
+    /// Where a notification, Siri, Shortcuts or a Spotlight result wants to go: what lies over the tabs closes first (`ArrivalGate`), then
+    /// it is the `route`.
+    var arrival: Arrival?
+    /// The film asked for with it, until the trip's page plays it (`FilmAtArrival`).
+    var filmAtArrival: AskedFilm?
+    /// Where the app goes now; the overview opens it.
     var route: Route?
 
     enum Route: Hashable {
@@ -688,7 +728,7 @@ final class AppModel {
     @ObservationIgnored private(set) var albumMemory: AlbumMemoryKeeper?
     /// Offline country outlines, also used for the shareable travel atlas.
     private(set) var worldMap: OfflineWorldMap?
-    private var pipeline: AnalysisPipeline?
+    private(set) var pipeline: AnalysisPipeline?
     private var analysisTask: Task<Void, Never>? {
         // The run before may still be at its end when the next one starts (the end of a run
         // starts the follow-up, `AnalysisRunEnd`): kept, so whoever waits for the runs waits for
@@ -778,6 +818,9 @@ final class AppModel {
         factsIndex = FactsByID(facts)
     }
 
+    /// AlbumistTests only: the stored trips the suggestions were made from (`tripsOfCount`).
+    func setTripsForTesting(_ trips: [Trip]) { tripsOfCount = trips }
+
     /// AlbumistTests only: the one count, as a refresh hands it over (the passport's screens).
     func setTravelCountForTesting(_ count: TravelCount) {
         travelCount = count
@@ -788,6 +831,7 @@ final class AppModel {
         guard phase == .loading else { return }
         FirstAnalysisMomentStore.shared.launched() // Design W3 H13: the first 100 % (DS-08), read before the marker may be reset below
         _ = FinishAnnouncementStore.shared // Design W3 H14: made at launch, iOS says long before a run ends if notifications are allowed (Q2)
+        TimeJourneyStore.shared.launched() // „Deine Zeitreise“ (A195): before the marker may be reset below, too
         // Every start checks the copy anew (also after "Neu aufbauen"): until then it is not written.
         restoreChecked = false
         restoreFailed = nil
@@ -851,17 +895,20 @@ final class AppModel {
                     Bitte prüfe sie in den Einstellungen.
                     """))
             }
+            // "Nicht an diese Reise erinnern", chosen on a notification while Albumist was closed (A158).
+            await followReminders(store)
             await followTitleLanguage(store)
             await dropOldRootFolderDefault(store)
             decisions = try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) ?? [:]
             userTitles = try await store.value([AlbumistID: String].self, forKey: Key.titles) ?? [:]
             let map = await Task.detached(priority: .userInitiated) { try? WorldMapResource.load() }.value
             worldMap = map
+            knownFolders.readCountries(of: map)
             step("settings-map")
             pipeline = AnalysisPipeline(
                 store: store, reader: library,
                 analyzer: UITestSupport.analyzer(VisionAnalyzer()),
-                geocoder: UITestSupport.geocoder(SystemGeocoder(locale: Locale(identifier: settings.titleLanguage.rawValue))),
+                geocoder: UITestSupport.geocoder(SystemGeocoder()),
                 map: map, conditions: UITestSupport.conditions(DeviceConditions()), settings: settings,
                 foregroundOnlineBudget: 60,
                 // UI tests slow each photo down to see a run in progress: one lane keeps that.
@@ -900,6 +947,13 @@ final class AppModel {
             step("failed")
             phase = .failed(error.localizedDescription)
         }
+    }
+
+    /// "Nicht an diese Reise erinnern" on a notification since the last start goes into the stored settings (`remindersRead`).
+    private func followReminders(_ store: AlbumistStore) async {
+        guard remindersRead(),
+              ((try? await store.value(OrganizationSettings.self, forKey: Key.settings, defaults: OrganizationSettings())) ?? nil) != nil else { return }
+        try? await store.setValue(settings, forKey: Key.settings)
     }
 
     /// The album names follow the iPhone's language unless the user picked another one (Z430). Settings stored by an earlier
@@ -1225,10 +1279,14 @@ final class AppModel {
         let privacy = settings.privacy.keepingStricterChoices(of: chosen.privacy)
         let keepsChoice = privacy != settings.privacy
         settings.privacy = privacy
+        // A reminder said no to meanwhile stays away too (A158).
+        let reminders = settings.reminders.keepingQuieterChoices(of: chosen.reminders)
+        let keepsReminders = reminders != settings.reminders
+        settings.reminders = reminders
         decisions = (try? await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions)) ?? decisions
         userTitles = (try? await store.value([AlbumistID: String].self, forKey: Key.titles)) ?? userTitles
         await pipeline?.update(settings: settings)
-        if keepsChoice { saveSettings() }
+        if keepsChoice || keepsReminders { saveSettings() }
         tripCorrections = (try? await pipeline?.tripCorrections()) ?? tripCorrections
         recurringPlaces = (try? await pipeline?.recurringPlaceAnswers()) ?? recurringPlaces
         homeSettings = (try? await pipeline?.homeSettings()) ?? homeSettings
@@ -1464,6 +1522,24 @@ final class AppModel {
         }
     }
 
+    /// The suggestions again with the towns that came beside the app (`askForOpenTowns`): as the end of a run makes them, so
+    /// nothing on screen waits for it. False when it failed: owed, never an alert.
+    func remakeSuggestionsWithTheTowns(_ pipeline: AnalysisPipeline, _ control: AnalysisRunControl) async -> Bool {
+        do {
+            try await store?.setValue(storedDecisions(decisions), forKey: Key.decisions)
+            _ = try await pipeline.resuggest(always: true, onlyTowns: true, control: control)
+            return true
+        } catch {
+            return false
+        }
+    }
+
+    /// A home the user chose gets the town that is known there now (`HomeSettings.namingHomes`).
+    func nameHomes(_ components: (HomePlace) -> PlaceComponents?) {
+        let named = homeSettings.namingHomes(components)
+        if named != homeSettings { homeSettings = named }
+    }
+
     /// An analysis asked for while the suggestions were made again starts now, with what was
     /// asked for (its end makes what is owed); without one, suggestions owed meanwhile are made.
     private func startAnalysisAfterHomeChange() {
@@ -1493,7 +1569,7 @@ final class AppModel {
     /// A run may start now by itself: past the introduction, the photos readable, no plan claimed
     /// or being written (claimed before its first await, `isRunning` follows later: review of
     /// the labels fix, finding 10), no rebuild of the analysis. Each of those ends with a run.
-    private var runMayStartNow: Bool {
+    var runMayStartNow: Bool {
         phase == .ready && access.canRead && !executionClaimed && !execution.isRunning && !analysisResetting
     }
 
@@ -1544,6 +1620,7 @@ final class AppModel {
             return
         }
         analysis.isRunning = true
+        holdOpenTowns()
         // Its cause decides whether it may ask for background time (`BackgroundTimeGate`).
         ContinuedAnalysis.runStarted(cause: cause)
         retryCause = nil
@@ -1595,6 +1672,7 @@ final class AppModel {
         tripChangeLedger.runStarted(generation)
         let control = AnalysisRunControl()
         analysisControl = control
+        let journey = journeyForRun(scope: scope, mode: mode)
         startTicks(run: generation)
         analysisTask = Task {
             if let scope {
@@ -1608,7 +1686,8 @@ final class AppModel {
                 // Kept in the mailbox; the card's tick takes the newest every 250 ms (S2: no task
                 // per report on the main actor).
                 let mailbox = progressMailbox
-                let report = try await pipeline.run(mode: mode, control: control, onProgress: { progress in
+                await selfCheck.runBegins(pipeline, settings: settings)
+                let report = try await pipeline.run(mode: mode, control: control, journey: journey, onProgress: { progress in
                     mailbox.post(progress)
                 }, onWaiting: { reason in
                     // Into the same mailbox as the progress, so the tick applies both in the
@@ -1631,6 +1710,7 @@ final class AppModel {
                 message = .failure(error.localizedDescription)
             }
             if analysisControl === control { analysisControl = nil }
+            journeyRunEnded(finished)
             // What follows this run (`AnalysisRunEnd`; second review of the labels fix): decided
             // against the settings it really read. A change it missed is never followed by
             // "Analyse fertig" but by one more run right away; a Pause tapped too late to stop it
@@ -1708,6 +1788,7 @@ final class AppModel {
                 // Shown as it is now (limited or none), so the overview offers the way back.
                 access = await library.access()
             }
+            selfCheck.runEnds(finished: end.isFinished)
             await refreshDerived()
             tripChangeLedger.runSettled(generation)
             // Trip identities (names and corrections stay with their trip) are kept in the copy.
@@ -1734,9 +1815,14 @@ final class AppModel {
             }
             // The overview is refreshed after this end: the card shows the analysis as it is now (Z181).
             runEndSettled(generation)
+            journeyRunSettled()
+            selfCheck.look(afterRun: end.report, isNewest: analysisGeneration == generation, pipeline: pipeline)
             BackgroundWork.scheduleRefinement()
             if end.isFinished { retry.reset() }
             follow(settled.next, after: generation)
+            if end.isFinished { openTownsWereTold() }
+            await takeTownsOfHomes()
+            askForOpenTowns()
         }
     }
 
@@ -1999,6 +2085,7 @@ final class AppModel {
             }
         }
         if let progress = taken.progress { receive(progress, at: now) }
+        if let progress = taken.progress { tellJourney(progress) } // A195: how many photos are read, and its lights
         if taken.progress != nil { firstAnalysisLegRuns(since: runClockStart, showedBar: runShowedBar) } // Design W3 H13: the first 100 % (DS-08), X9
         // Hot iPhone, battery nearly empty: as the pipeline said last, after its reports.
         if taken.waiting != analysis.waiting { analysis.waiting = taken.waiting }
@@ -2128,10 +2215,11 @@ final class AppModel {
         if recheck != analysisRecheck { analysisRecheck = recheck }
     }
 
-    /// The photo mosaic under the card: during the first analysis only (`ScanShowRule`).
+    /// The photo mosaic under the card: during the first analysis only (`ScanShowRule`), and only where it had no journey
+    /// to show (A195, which takes the mosaic's place).
     var showsScanShow: Bool {
-        ScanShowRule.shows(isRunning: analysis.isRunning, firstAnalysis: !AnalysisMarker.completedOnce,
-                           isQuickCheck: isQuickCheck)
+        timeJourney == nil && TimeJourneyStore.shared.occasion != .shown
+            && ScanShowRule.shows(isRunning: analysis.isRunning, firstAnalysis: !AnalysisMarker.completedOnce, isQuickCheck: isQuickCheck)
     }
 
     /// The mosaic's light sweep moves (`ScanShowRule.animates`). Read with the card's state,
@@ -2167,7 +2255,10 @@ final class AppModel {
     func sceneChanged(onScreen: Bool) {
         guard onScreen != isOnScreen else { return }
         isOnScreen = onScreen
-        if !onScreen {
+        if onScreen {
+            askForOpenTowns()
+        } else {
+            holdOpenTowns()
             analysisRecent = []
             // A rating question that waits is dropped: never when the user comes back (`ReviewPrompt`).
             ReviewPrompt.shared.sceneLeft()
@@ -2235,6 +2326,7 @@ final class AppModel {
         // The Pause stands from the tap on, also when the app is closed before the run ends;
         // only when something is left to pause (a run, or one that will go on by itself).
         if analysis.isRunning || analysis.needsResume { setPausedByUser(true) }
+        holdOpenTowns()
         analysis.needsResume = false
         // Shown at once: the photos in work are finished first, which can take a moment
         // (device test 15.11.: "Pause reagiert nicht"). The card changes in this same call, not
@@ -2250,7 +2342,11 @@ final class AppModel {
 
     /// Called by the background task while charging.
     func runBackgroundRefinement() async -> Bool {
+        NightRunStore.begin()
         let (succeeded, next) = await refine()
+        NightRunStore.end(succeeded: succeeded, heldByPause: refinementHeldByPause)
+        // With nothing left to do in this window: whether the trips stay when nothing that matters changes (A157).
+        if succeeded, next == .nothing, !refinementHeldByPause, let pipeline { await selfCheck.lookAtNight(pipeline) }
         // What the end of the refinement asked for, once it has ended (`analysis.isRunning` is
         // false again): changes in Photos meanwhile get their pass. Before, only runs in the app
         // took that request, and a change during the refinement waited for some later run
@@ -2308,6 +2404,7 @@ final class AppModel {
         let shownBefore = analysis
         let barBefore = analysisBar
         analysis.isRunning = true
+        holdOpenTowns()
         analysis.refining = true
         // The user did not start it: it never asks for background time (`BackgroundTimeGate`).
         ContinuedAnalysis.runStarted(cause: .automatic)
@@ -2337,7 +2434,8 @@ final class AppModel {
         // really ended before it clears the tables (audit 2, 4.1).
         let mailbox = progressMailbox
         let run = Task {
-            try await pipeline.run(mode: .refinement, control: control, onProgress: { progress in
+            await selfCheck.runBegins(pipeline, settings: settings)
+            return try await pipeline.run(mode: .refinement, control: control, onProgress: { progress in
                 mailbox.post(progress)
             }, onWaiting: { reason in
                 mailbox.wait(reason)
@@ -2358,6 +2456,7 @@ final class AppModel {
         setPausedByUser(end.keepsPause)
         if let ended = end.report {
             analysis.lastReport = ended
+            NightRunStore.pass(ended)
             if end.isFinished, analysis.outcome.refined(with: ended) {
                 // Complete now: nothing to go on with (review of c772325: the card read 100 %
                 // and then "Macht da weiter · 37 %" from the marker of the run before).
@@ -2400,7 +2499,9 @@ final class AppModel {
             tripChangeLedger.runSettled(generation)
             return (false, end.next, generation)
         }
+        selfCheck.runEnds(finished: end.isFinished)
         await refreshDerived()
+        selfCheck.look(afterRun: end.report, isNewest: analysisGeneration == generation, pipeline: pipeline)
         tripChangeLedger.runSettled(generation)
         saveSafetyBackup(immediately: true)
         return (ran.pausedBecause == nil, end.next, generation)
@@ -2484,6 +2585,7 @@ final class AppModel {
                 })
             let refreshed = try await pipeline.derivedRefresh(settings: settings, managed: managed, scope: scope,
                                                               historyLimit: historyLimit, once: once, shown: shownFacts)
+            let renamed = await pipeline.renamedPlaces(shownIn: refreshed.snapshot?.generatedAt)
             // A newer call showed its result meanwhile, or the part of the library changed: this
             // result is older than what is shown (review of 9f0bc40). Noted at once, so an older
             // call that ends later sees it.
@@ -2500,6 +2602,7 @@ final class AppModel {
             // comes in between.
             let snapshot = refreshed.snapshot, derived = refreshed.library
             MainThreadWatch.shared.section("refresh: snapshot") { self.snapshot = snapshot }
+            followRenamedPlaces(renamed)
             recheckedSuggestions = refreshed.rechecked
             recurringPlaceReport = refreshed.recurringReport
             detectedHome = refreshed.detectedHome
@@ -2537,6 +2640,7 @@ final class AppModel {
             userOverrides = derived.overrides
             MainThreadWatch.shared.section("refresh: status") { assignDerived(derived.status, snapshot: snapshot, call: call) }
             tripChangeLedger.refreshShown(call)
+            selfCheck.overviewShown(derived, snapshot: snapshot, settings: settings)
         } catch {
             // An older call that fails says nothing: a newer one shows its result or its error.
             if derivedCalls.isNewest(call) { message = .failure(error.localizedDescription) }
@@ -2590,7 +2694,7 @@ final class AppModel {
         if note != recountNote { recountNote = note }
         if held != recount { recount = held }
         analysisCounts = AnalysisCounts(photos: derived.photos, analyzed: derived.analyzed, unreadable: derived.unreadable,
-                                        labelsMissing: derived.labelsMissing, utilityUnknown: derived.utilityUnknown)
+                                        givenUp: derived.givenUp, labelsMissing: derived.labelsMissing, utilityUnknown: derived.utilityUnknown)
     }
 
     // MARK: Proposals and decisions
@@ -2644,10 +2748,6 @@ final class AppModel {
         let others = Set(planned.dropFirst(max(0, limit)).map(\.id))
         show(previewPicks.giveBack(selection, only: others, shown: decisions))
         return await buildPlan(for: selection)
-    }
-
-    func accept(_ proposals: [AlbumProposal]) {
-        for p in proposals { setDecision(recommendedDecision(for: p), for: p) }
     }
 
     /// The picks of one preview opened straight from a button ("Deine ersten Alben", "N Alben
@@ -2739,7 +2839,9 @@ final class AppModel {
     /// "Rückgängig" after "Nicht jetzt" (A159 point 15): the suggestion is open again as it was stored before, its stored
     /// rejection lifted first. Nothing to do when it was set aside already before, or chosen otherwise since. False: not
     /// now (a plan writes albums) or the store failed; the suggestion stays set aside, and the app says why.
-    func reopenAfterNotNow(_ proposal: AlbumProposal, before: ProposalDecision?, runs: UndoNote.NotNowRuns) async -> Bool {
+    /// `earlier`: the IDs the suggestion had since (`ChangeNote.earlier`).
+    func reopenAfterNotNow(_ proposal: AlbumProposal, before: ProposalDecision?, runs: UndoNote.NotNowRuns,
+                           earlier: Set<AlbumistID> = []) async -> Bool {
         guard decisions[proposal.id] == .reject, before != .reject else { return true }
         // Brought back by an analysis, and none starts next to a plan that writes albums (`runMayStartNow`): not now, said,
         // and the note stays for another try (Fable review of A159 D1, M2: it started one while a plan ran).
@@ -2748,7 +2850,7 @@ final class AppModel {
             return false
         }
         do {
-            try await liftRejection(of: [proposal.id])
+            try await liftRejection(of: earlier.union([proposal.id]))
         } catch {
             message = .failure(error.localizedDescription)
             return false
@@ -2789,9 +2891,9 @@ final class AppModel {
     // MARK: Trip workshop (I07)
 
     /// A trip can be split or merged while Albumist has not made its album yet: an album that
-    /// exists would lose the trip it stands for (take it back first, then reshape).
+    /// exists would lose the trip it stands for (take it back first, then reshape), and so would one a plan that was cut off is making.
     func canReshape(_ proposal: AlbumProposal) -> Bool {
-        guard case .trip = proposal.kind, proposal.dateRange != nil else { return false }
+        guard case .trip = proposal.kind, proposal.dateRange != nil, !PlanGate.holds(proposal.id, interrupted: interruptedPlan) else { return false }
         return !managedAlbums.contains { $0.allSourceIDs.contains(proposal.id) }
     }
 
@@ -3238,6 +3340,33 @@ final class AppModel {
             try? await store?.setValue(userTitles, forKey: Key.titles)
             saveSafetyBackup()
         }
+        SpotlightIndex.scheduleUpdate(self)
+    }
+
+    /// What the user decided about these suggestions, and named them, is said of the ones they are now (`followRenamedPlaces`), and
+    /// the note on screen takes back that. Not a pick only an open preview shows.
+    func goOn(with renamed: [RenamedPlace]) {
+        if changeNote != nil {
+            let shown = proposals + (snapshot?.dismissed ?? [])
+            for place in renamed {
+                if let now = shown.first(where: { $0.id == place.now }) { changeNote?.goOn(place, as: now) }
+            }
+        }
+        var stored = storedDecisions(decisions), titles = userTitles
+        for place in renamed {
+            let was = stored[place.before]
+            place.goOn(decisions: &stored, titles: &titles)
+            if let decision = stored[place.now], (decisions[place.now] ?? .undecided) == .undecided { decisions[place.now] = decision }
+            if was != nil, stored[place.before] == nil { decisions[place.before] = nil }
+        }
+        choicesMade += 1
+        persistDecisions()
+        guard titles != userTitles else { return }
+        userTitles = titles
+        Task {
+            try? await store?.setValue(titles, forKey: Key.titles)
+            saveSafetyBackup()
+        }
     }
 
     private func persistDecisions() {
@@ -3263,6 +3392,11 @@ final class AppModel {
 
     // MARK: Plan and execution
 
+    /// What every plan is made with: the user's root folder and the folders that are there already.
+    private var planner: OrganizationPlanner {
+        OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle, knownFolders: knownFolders)
+    }
+
     /// The plan of a preview of suggestions: exactly the picks of `selection` that still stand
     /// (`PreviewPicks.planned`), each as the preview picked it. The preview keeps it itself
     /// (`PlanReviewView`), so a preview on another tab never replaces it.
@@ -3281,7 +3415,7 @@ final class AppModel {
                 return ConfirmedProposal(proposal: proposal, decision: decision)
             }
             return MainThreadWatch.shared.section("make plan") {
-                OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle).makePlan(from: confirmed, inventory: current, overrides: overrides)
+                planner.makePlan(from: confirmed, inventory: current, overrides: overrides)
             }
         } catch {
             message = .failure(error.localizedDescription)
@@ -3300,8 +3434,7 @@ final class AppModel {
             if case .createNew(nil, let path) = decision, let title = userTitles[proposal.id], !title.isEmpty {
                 decision = .createNew(title: title, folderPath: path)
             }
-            let plan = OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle)
-                .makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
+            let plan = planner.makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
             return plan.steps.isEmpty ? nil : plan
         } catch {
             message = .failure(error.localizedDescription)
@@ -3360,6 +3493,7 @@ final class AppModel {
         }
         guard !executionClaimed, !execution.isRunning else { return false }
         executionClaimed = true
+        keepSuggestions()
         return true
     }
 
@@ -3658,8 +3792,7 @@ final class AppModel {
             let proposal = AlbumProposal(id: AlbumistID(), kind: .rule, title: target.title, assetIDs: [], reliability: .certain)
             let decision = ProposalDecision.merge(target: target.id, sources: albums.map(\.id), title: nil, folderPath: nil)
             let overrides = OverrideSet(try await store.overrides())
-            return OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle)
-                .makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
+            return planner.makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
         } catch {
             message = .failure(error.localizedDescription)
             return nil
@@ -3677,8 +3810,7 @@ final class AppModel {
             let proposal = AlbumProposal(id: AlbumistID(), kind: .rule, title: title, assetIDs: Set(assets), reliability: .certain)
             let decision: ProposalDecision = target.map { .extendExisting($0) } ?? .createNew(title: title, folderPath: nil)
             let overrides = OverrideSet(try await store.overrides())
-            return OrganizationPlanner(rootFolderTitle: settings.rootFolderTitle)
-                .makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
+            return planner.makePlan(from: [ConfirmedProposal(proposal: proposal, decision: decision)], inventory: current, overrides: overrides)
         } catch {
             message = .failure(error.localizedDescription)
             return nil
@@ -3738,12 +3870,19 @@ final class AppModel {
     /// (`ChangeExecutor`, docs/DECISIONS.md).
     func resumeInterruptedPlan() async {
         guard await changesHaveFullAccess() else { return }
-        guard let store, let interrupted = interruptedPlan, claimExecution() else { return }
+        guard let pipeline, let interrupted = interruptedPlan, claimExecution() else { return }
         defer { releaseExecution() }
         guard await reconcileManagedAlbums() != nil else { return }
+        let rest: ChangePlan
+        do {
+            rest = interrupted.respecting(try await pipeline.overrides(for: interrupted))
+        } catch {
+            // Not without what the user decided since: photos they took out would come into the album.
+            message = .failure(error.localizedDescription)
+            return
+        }
         execution = ExecutionState()
-        let overrides = (try? await store.overrides()).map { OverrideSet($0) } ?? OverrideSet()
-        await run(interrupted.respecting(overrides), resume: true)
+        await run(rest, resume: true)
         // The card goes away once the plan is done; what is left (photos for the user's own
         // albums that wait for a preview, a step Photos refused) is said, not left to be found
         // in the history.
@@ -3899,7 +4038,7 @@ final class AppModel {
     /// "Erneut versuchen" for a plan that did not finish everything: a plan with only the
     /// steps that did not happen, for the normal review. Nil when nothing is left to do.
     func retryPlan(for executed: ChangePlan) async -> ChangePlan? {
-        guard let store, let current = await reconcileManagedAlbums() else { return nil }
+        guard let pipeline, let current = await reconcileManagedAlbums() else { return nil }
         // A new album the plan asked for whose request got no answer may still land: nothing
         // is retried before then, so it is never made twice (`RetryPlanner.waitsForLateCreate`).
         var answered = Set<CollectionID>()
@@ -3915,7 +4054,7 @@ final class AppModel {
         do {
             guard let retry = RetryPlanner().retryPlan(for: executed, current: current, answered: answered) else { return nil }
             // Photos the user took out of an album since then are not added again.
-            return retry.respecting(OverrideSet(try await store.overrides()))
+            return retry.respecting(try await pipeline.overrides(for: retry))
         } catch {
             message = .failure(error.localizedDescription)
             return nil
@@ -3935,6 +4074,8 @@ final class AppModel {
         lines.append("place albums towns \(placeAlbums.includesCities), countries \(placeAlbums.includesCountries), levels \(levels)")
         // Where the question after the first analysis stands (A154), no places, no names.
         lines.append(HomeQuestionStore.shared.diagnosticLine)
+        lines.append(reminderReport)
+        lines.append(TripVoiceStore.shared.use.report)
         lines.append("photos \(progress.total), fully sorted \(progress.fully), partly \(progress.partially), unsorted \(progress.unorganized), pending \(progress.pending), ignored \(progress.ignored), excluded \(progress.excluded)")
         // Where the sorted count comes from, per main area (device test 15.11.: 811 sorted before
         // "Analyse neu aufbauen", 141 after it).
@@ -3947,19 +4088,26 @@ final class AppModel {
         }
         lines.append("main areas " + areaLines.joined(separator: "; ") + "; outside main areas \(progress.outsideMainAreas)")
         lines.append(statusReasons.line)
+        lines.append(ForwardedMedia.diagnosticLine(facts: facts, proposals: proposals) { inventory[$0]?.title })
+        // The learned album rule beside the one before it (E30-149): only numbers.
+        if let rule = try? await pipeline?.albumRuleReport(of: facts) { lines += rule.lines }
         if let report = analysis.lastReport {
             let last = analysis.lastRun.map { iso.string(from: $0) } ?? "?"
-            lines.append("analysis last \(last), complete \(report.isComplete), paused \(report.pausedBecause?.rawValue ?? "no"), stages \(report.completedStages.count), content \(report.contentAnalyzed), labels only \(report.labelsAdded), text \(report.textRecognized), text waiting \(report.textWaitingForOriginal), text seconds \(Int(report.textSeconds)), places pending online \(report.placesPendingOnline), places throttled \(report.placesThrottled), analyzer failing \(report.analyzerUnavailable), utility check failed \(report.utilityCheckFailed)")
+            lines.append("analysis last \(last), complete \(report.isComplete), paused \(report.pausedBecause?.rawValue ?? "no"), stages \(report.completedStages.count), content \(report.contentAnalyzed), labels only \(report.labelsAdded), text \(report.textRecognized), text waiting \(report.textWaitingForOriginal), text seconds \(Int(report.textSeconds)), places pending online \(report.placesPendingOnline) (asked in vain \(report.placesAskedInVain)), places throttled \(report.placesThrottled), analyzer failing \(report.analyzerUnavailable), utility check failed \(report.utilityCheckFailed)")
         } else {
             lines.append("analysis not run in this session")
         }
+        // Which way the photos given up could not be read (Z490).
+        let reasons = analysisCounts.givenUp.map(\.onlyInCloud)
+        let givenUpText = "given up \(reasons.count), only in iCloud \(reasons.count { $0 == true }), file \(reasons.count { $0 == false })"
         let scopeText: String
         switch analysisScope {
         case .all: scopeText = "all"
         case .year(let year): scopeText = "year \(year)"
         case .album: scopeText = "album"
         }
-        lines.append("analysis scope \(scopeText), photos \(analysisCounts.photos), analysed \(analysisCounts.analyzed), unreadable \(analysisCounts.unreadable), utility unknown \(analysisCounts.utilityUnknown), running \(analysis.isRunning), waiting \(analysis.waiting?.rawValue ?? "no"), needs resume \(analysis.needsResume), background task \(ContinuedAnalysis.isActive)")
+        lines.append("analysis scope \(scopeText), photos \(analysisCounts.photos), analysed \(analysisCounts.analyzed), unreadable \(analysisCounts.unreadable) (\(givenUpText)), utility unknown \(analysisCounts.utilityUnknown), running \(analysis.isRunning), waiting \(analysis.waiting?.rawValue ?? "no"), needs resume \(analysis.needsResume), background task \(ContinuedAnalysis.isActive)")
+        lines += journeyLines // A195: how the photos of „Deine Zeitreise“ were found and how evenly it was drawn, only numbers
         // How long the card waited for the end of the last run to refresh the overview (Z181).
         let settled = lastEndSettled.map { "\(Int(($0 / .milliseconds(1)).rounded())) ms" } ?? "none"
         lines.append("analysis end refreshing \(analysisSettling), last end refreshed in \(settled)")
@@ -3968,6 +4116,7 @@ final class AppModel {
         await Purchases.shared.copiesRead(within: .seconds(5))
         lines.append(Purchases.shared.diagnosticLine)
         lines += CoverStats.reportLines() // Design W1 H2: how many photo-card covers were sharp, without photo ids
+        lines += BrightCopies.shared.reportLines() // A194: photos in their own light, counts only
         lines.append("decisions copy \(lastSafetyBackup.map { iso.string(from: $0) } ?? "none"), albums waiting for access \(libraryRestoreWaits), "
                      + "restore not done \(restoreFailed.map { "\($0)" } ?? "no")")
         if let store {
@@ -3998,7 +4147,12 @@ final class AppModel {
                 lines.append("database files kept beside \(DatabaseFile.name): " + sizes.joined(separator: ", "))
             }
         }
+        // The self-check (A157): only kinds, numbers and made-up examples (`SelfCheckRecord.reportLines`).
+        if let pipeline { lines += await pipeline.selfCheckRecord().reportLines }
         lines += BackgroundRunLog.summary
+        lines += NightRunStore.reportLines()
+        // How the towns came: in a run, beside the app, overnight, for "Dein Zuhause" (Z508).
+        if let lookups = try? await pipeline?.townLookups() { lines.append(lookups.reportLine) }
         lines += BatteryLog.summary + EnergyMetricsSubscriber.summary
         lines += WorldMapDiagnostics.lines() + EarthDiagnostics.lines()
         // The passport (E30-109): how many, never which.
@@ -4510,6 +4664,7 @@ final class AppModel {
         }
         // No new run starts while the tables are cleared.
         analysisResetting = true
+        holdOpenTowns()
         defer { analysisResetting = false }
         if analysis.isRunning {
             analysisControl?.pause()
@@ -4539,6 +4694,7 @@ final class AppModel {
         MainThreadWatch.shared.section("rebuild: clear snapshot and Spotlight") {
             snapshot = nil
             SpotlightIndex.clear()
+            TileGlobeStore.shared.forget()
         }
         await refreshDerived()
         return true

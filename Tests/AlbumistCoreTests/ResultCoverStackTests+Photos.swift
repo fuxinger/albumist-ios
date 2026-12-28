@@ -136,7 +136,7 @@ extension ResultCoverStackTests {
     }
 
     /// The cover the suggestion's card showed comes first, so the stack shows the photos the user
-    /// knows from the cards; otherwise the newest photo (Photos keeps the newest on the device).
+    /// knows from the cards; otherwise the most beautiful photo (E30-132).
     @Test func theCardsOwnCoverComesFirst() async throws {
         let kyoto = Self.trip("kyoto", photos: 6)
         let library = Self.library([kyoto])
@@ -157,9 +157,9 @@ extension ResultCoverStackTests {
         let (_, made) = try await Self.planAndRun([ConfirmedProposal(proposal: kyoto, decision: Self.new)], in: library)
         var dates: [AssetID: Date] = [:]
         for index in 1...4 { dates[AssetID("kyoto-\(index)")] = Date(timeIntervalSince1970: Double(index) * 100) }
-        let stack = ResultCoverStack(plan: made, dates: dates, poorlyRated: { $0 == "kyoto-4" })
-        #expect(stack.cards.first?.candidates == ["kyoto-3", "kyoto-2", "kyoto-1", "kyoto-4"])
-        #expect(ResultCoverStack(plan: made, dates: dates).cards.first?.candidates.first == "kyoto-4")
+        let stack = ResultCoverStack(plan: made, dates: dates, look: { CoverLook(beauty: $0 == "kyoto-1" ? -0.3 : 0.5) })
+        #expect(stack.cards.first?.candidates == ["kyoto-2", "kyoto-3", "kyoto-4", "kyoto-1"])
+        #expect(ResultCoverStack(plan: made, dates: dates).cards.first?.candidates.first == "kyoto-1")
     }
 
     /// The same photo never lies on two cards: a country album holds its trips, and each card

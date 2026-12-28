@@ -74,6 +74,8 @@ extension FrameUITests {
         XCTAssertTrue(opens, "The page of the trip \"Angelegt\" does not offer \"Album ansehen\" "
                       + "('\(album.exists ? album.label : "no button")', enabled \(album.exists && album.isEnabled))")
         XCTAssertFalse(done, "The page of the trip \"Angelegt\" calls it \"schon erledigt\" (proposal.notCurrent)")
+        // Its album is its own: no button to say it does not fit, dead or alive (Z235).
+        XCTAssertFalse(app.buttons["proposal.albumDoesNotFit"].exists, "The page of the trip \"Angelegt\" has a button \"passt nicht\"")
         let more = UITestScreens.SuggestionPage.moreActions(app)
         if tap(more, "the menu of the made trip", timeout: 5) {
             let notNow = menuItem("proposal.more.notNow", "Nicht jetzt")

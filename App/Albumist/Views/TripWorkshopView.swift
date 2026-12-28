@@ -51,12 +51,12 @@ struct TripWorkshopView: View {
 
     /// The trip's days, for the header's count until the timeline is made.
     private var days: [TripWorkshop.Day] {
-        TripWorkshop.days(of: proposal.assetIDs, dates: model.creationDates, calendar: .current)
+        TripWorkshop.days(of: model.photos(of: proposal), dates: model.creationDates, calendar: .current)
     }
 
     var body: some View {
         let around = model.tripNeighbours(of: proposal)
-        let inputs = TimelineInputs(trip: proposal.id, photos: proposal.assetIDs.count, before: around.before?.id,
+        let inputs = TimelineInputs(trip: proposal.id, photos: model.photos(of: proposal).count, before: around.before?.id,
                                     after: around.after?.id, facts: model.factsVersion)
         List {
             if let done {
@@ -92,6 +92,7 @@ struct TripWorkshopView: View {
                 }
             }
         }
+        .onPageGround()
         .navigationTitle("Reise anpassen")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -185,7 +186,8 @@ struct TripWorkshopView: View {
         Section {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
                 let dayCount = Text("\(count) Tage")
-                let photoCount = Text("\(proposal.assetIDs.count) \(proposal.assetIDs.count.formatted()) Fotos mit Ort")
+                let photos = model.photos(of: proposal).count
+                let photoCount = Text("\(photos) \(photos.formatted()) Fotos mit Ort")
                 Text(title(proposal)).font(.headline)
                 Text("\(dayCount) · \(photoCount)")
                     .font(.subheadline).foregroundStyle(.noteText)
@@ -311,7 +313,7 @@ struct TripWorkshopView: View {
                 PartRow(number: 1, part: preview.first)
                 PartRow(number: 2, part: preview.second)
             }
-            if preview.first.count < minimum || preview.second.count < minimum {
+            if TripWorkshop.smallerPart(of: proposal.assetIDs, splitBefore: day, dates: model.creationDates) < minimum {
                 Text("Ein Teil hat weniger als \(minimum) Fotos mit Ort. Er wird kein eigener Reise-Vorschlag.")
                     .font(.footnote).foregroundStyle(.noteText)
                     .fixedSize(horizontal: false, vertical: true)
@@ -373,7 +375,7 @@ struct TripWorkshopView: View {
     /// M5). A new revision of the facts alone keeps the days shown until the new timeline comes.
     private func gap(to other: AlbumProposal, side: Side) -> Int? {
         guard let timeline, let made = timelineMadeFor, made.trip == proposal.id,
-              made.photos == proposal.assetIDs.count else { return nil }
+              made.photos == model.photos(of: proposal).count else { return nil }
         switch side {
         case .before: return made.before == other.id ? timeline.quietDaysFromBefore : nil
         case .after: return made.after == other.id ? timeline.quietDaysToAfter : nil
@@ -383,7 +385,8 @@ struct TripWorkshopView: View {
     /// "Mit der Reise davor/danach zusammenlegen": the other trip's cover, name and photos, and
     /// the days without photos a merge bridges ("3 Tage dazwischen", `gap`).
     private func mergeButton(_ other: AlbumProposal, side: Side, gap: Int?) -> some View {
-        let photos = Text("\(other.assetIDs.count) \(other.assetIDs.count.formatted()) Fotos")
+        let count = model.photos(of: other).count
+        let photos = Text("\(count) \(count.formatted()) Fotos")
         let detail: Text
         if let gap, gap > 0 {
             let between = Text("\(gap) \(gap.formatted()) Tage dazwischen")
@@ -412,7 +415,7 @@ struct TripWorkshopView: View {
             // The earlier trip first, as in the trip list read from the past. During a Pause the
             // merge starts the analysis again (decision 18.11.2026): said before the tap.
             let (first, second) = side == .before ? (other, proposal) : (proposal, other)
-            let total = other.assetIDs.count + proposal.assetIDs.count
+            let total = count + model.photos(of: proposal).count
             if model.analysis.isPausedByUser {
                 Text("„\(title(first))“ und „\(title(second))“ werden eine Reise mit \(total) \(total.formatted()) Fotos. Die pausierte Analyse läuft dann weiter.")
             } else {

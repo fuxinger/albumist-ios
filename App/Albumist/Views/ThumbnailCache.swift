@@ -100,6 +100,12 @@ final class ThumbnailCache {
         return .image(image, screenshot: screenshot)
     }
 
+    /// Photos knows it, and the user has not put it into „Ausgeblendet“ („Deine Zeitreise“, A195).
+    func isInSight(_ id: AssetID) async -> Bool {
+        guard case .found(let asset) = await lookUpAsset(id) else { return false }
+        return !asset.value.isHidden
+    }
+
     /// The kept thumbnail of `id` at `side` points, if there is one, from memory only: what a
     /// thumbnail made anew shows first (`AssetThumbnail.init`) and a long press lifts
     /// (`PhotoPreview`). Covers never land here (`PhotoCardPiecesTests`).
@@ -142,8 +148,7 @@ final class ThumbnailCache {
     }
 
     private func keep(_ image: UIImage, id: AssetID, side: CGFloat) {
-        let cost = Int(image.size.width * image.scale * image.size.height * image.scale * 4)
-        cache.setObject(image, forKey: Self.thumbnailKey(id, side), cost: cost)
+        cache.setObject(image, forKey: Self.thumbnailKey(id, side), cost: image.bytesInMemory)
         keptSides[id.rawValue] = side
     }
 

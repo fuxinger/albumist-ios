@@ -25,7 +25,6 @@ struct EmptyLibraryCard: View {
 
     /// Nil when the overview shows its normal status.
     static func state(for model: AppModel) -> EmptyLibraryState? {
-        let analysis = model.analysis
         var year: Int?
         if case .year(let y) = model.analysisScope { year = y }
         let proposals = model.proposals.count
@@ -36,8 +35,8 @@ struct EmptyLibraryCard: View {
         }
         return EmptyLibraryState.evaluate(.init(
             photos: model.analysisCounts.photos, photosWithPlace: withPlace, proposals: proposals,
-            analysisRunning: model.analysisRunsOrSettles, analysisPaused: analysis.lastReport?.pausedBecause != nil || analysis.needsResume,
-            analysedOnce: AnalysisMarker.completedOnce || analysis.lastReport?.isComplete == true,
+            analysisRunning: model.analysisRunsOrSettles, analysisPaused: model.analysisEnded || model.analysis.needsResume,
+            analysedOnce: model.analysedOnce,
             recounting: model.recount != nil, limitedAccess: model.access == .limited, trialYear: year,
             minimumPhotos: min(model.settings.places.minPhotos, model.settings.trips.minShots)))
     }
@@ -88,6 +87,7 @@ struct EmptyLibraryCard: View {
         }
         .frame(maxWidth: .infinity)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        .overlay { CardEdge(shape: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)) }
         // A container of its own: an identifier on a plain container is handed down to every
         // element inside, so the sample-photos button lost its "samples.add" (run 43885771117).
         .accessibilityElement(children: .contain)

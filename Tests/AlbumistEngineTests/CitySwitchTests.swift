@@ -30,6 +30,12 @@ struct CitySwitchTests {
         #expect(!AnalysisPipeline.settingsChangeNeedsRun(from: off, to: countries))
         #expect(!AnalysisPipeline.settingsChangeRemakesSuggestions(from: off, to: off))
         #expect(!AnalysisPipeline.settingsChangeRemakesSuggestions(from: off, to: language))
+        // The reminders of trips (A158) change nothing about the photos: no run and no new suggestions.
+        var reminders = off
+        reminders.reminders.isOn = true
+        reminders.reminders.mute(AlbumistID("trip-a"), days: 100...104)
+        #expect(!AnalysisPipeline.settingsChangeRemakesSuggestions(from: off, to: reminders))
+        #expect(!AnalysisPipeline.settingsChangeNeedsRun(from: off, to: reminders))
     }
 
     /// Z426: an area switched off and on again ("Reisen") brought its suggestions back only with

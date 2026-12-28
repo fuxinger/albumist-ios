@@ -127,15 +127,11 @@ final class DeviceConditionUITests: XCTestCase {
             swipes += 1
         }
         // A greyed out button takes no tap (Z445, run 51258037025: "Rest rückgängig machen" was tapped while its wheel
-        // still turned on a loaded Mac, so iOS never asked). Said when it had to wait; greyed out for good is a finding.
-        if !element.isEnabled {
-            let enabled = UITestWait.holds(timeout: 60) { element.isEnabled }
-            print("UI_FACT \(step) was greyed out, can be tapped now: \(enabled)")
-            guard enabled else {
-                shot("x-disabled-" + step.replacingOccurrences(of: " ", with: "-"))
-                XCTFail("Greyed out for 60 s: \(step)")
-                return false
-            }
+        // still turned on a loaded Mac, so iOS never asked). Greyed out for good is a finding.
+        guard UITestWait.enabled(element, step) else {
+            shot("x-disabled-" + step.replacingOccurrences(of: " ", with: "-"))
+            XCTFail("Greyed out for 60 s: \(step)")
+            return false
         }
         UITestOnboarding.clock("tap \(step)")
         element.tap()
@@ -751,13 +747,20 @@ final class DeviceConditionUITests: XCTestCase {
         return answered
     }
 
-    /// Taps the button of an open dialog (another button with the same label can sit behind it).
-    /// Only an enabled one: the button that opens the dialog has the same label and is disabled
-    /// while the app checks whether iOS will ask (up to 3 s, review of P3-07); tapped then, the
-    /// dialog that opens after it was never confirmed.
-    @discardableResult
-    private func confirm(_ label: String, _ step: String) -> Bool {
-        let tapped = UITestWait.holds(timeout: 8) {
+    /// Answers the dialog that asks `question` with its button `label`: first the question itself, then the button, looked for at
+    /// least once after it. The button that opens the dialog has the same label and stays behind it; it is disabled while the app
+    /// checks whether iOS will ask (up to 3 s, review of P3-07); tapped then, the dialog that opens after it was never confirmed.
+    /// Question and button had 8 s together until 23.12.2026: at a Mac load of 431 to 542 the app drew the question for 8.8 s and
+    /// the test gave up in front of it (run 51367907259, Z492). A question later than those 8 s is counted (`UI_FLAKY_RETRY`).
+    private func confirm(_ question: String, with label: String, _ step: String) -> Bool {
+        let since = Date()
+        let asked = app.staticTexts[question].waitUntilExists(timeout: 30)
+        let took = Date().timeIntervalSince(since)
+        print("UI_TIMING \(step), the question \(String(format: "%.1f", took)) s (\(asked ? "shown" : "not shown"))")
+        if asked, took >= 8 {
+            print("UI_FLAKY_RETRY \(UITestWait.testID(self)) \(step): the question came only \(Int(took)) s after the tap, waited for")
+        }
+        let tapped = asked && UITestWait.holds(timeout: 8) {
             let candidates = app.buttons.matching(NSPredicate(format: "label == %@", label)).allElementsBoundByIndex
             guard let hit = candidates.last(where: { $0.exists && $0.isEnabled && $0.isHittable }) else { return false }
             hit.tap()
@@ -996,8 +999,7 @@ final class DeviceConditionUITests: XCTestCase {
         print("UI_FACT album \(title) exists: \(found != nil)")
         // Out of "Alle N" again, so the next look starts on the tab itself.
         if found?.place == "Alle N", !app.buttons["albums.managed"].exists {
-            let bar = app.navigationBars.firstMatch
-            if bar.buttons.firstMatch.exists { bar.buttons.element(boundBy: 0).tap() }
+            UITestScreens.back(app)
             _ = UITestWait.holds(timeout: 10) { app.buttons["albums.managed"].exists }
         }
         tap(tabButton(UITestScreens.StartPage.title), "start page after albums")
@@ -1184,7 +1186,8 @@ final class DeviceConditionUITests: XCTestCase {
             XCTAssertEqual(albumRowCount(continued), 1, "The album stands more than once in the albums tab")
         }
         if let undone = interruptManualPlan("Testalbum Zurueck"), tap(app.buttons["Alles rückgängig machen"].firstMatch, "undo interrupted plan") {
-            confirm("Alles rückgängig machen", "confirm undo of interrupted plan")
+            // Without the answer the plan stays open: said once, by `confirm`.
+            guard confirm("Alles rückgängig machen?", with: "Alles rückgängig machen", "confirm undo of interrupted plan") else { return }
             let asked = answerDeleteQuestion(allow: true, timeout: 30) { !card.exists }
             print("UI_FACT undo of interrupted plan asked by iOS: \(asked)")
             let done = waitGone(card, timeout: 120)
@@ -1202,7 +1205,7 @@ final class DeviceConditionUITests: XCTestCase {
         continueAfterFailure = true
         let title = "Testalbum Wiederhergestellt" // no sweep-skip word in it (see test07)
         prepare(then: [])
-        guard applyManualPlan(title) else { return }
+        guard !UITestScreens.StartPage.hasPlanLeftOpen(app), applyManualPlan(title) else { return }
         start()
         guard tap(tabButton("Alben"), "albums tab for the managed album", timeout: 20) else { return }
         // The album's tile on the shelf "Von Albumist" (newest first), or behind its "Alle N".
@@ -1254,6 +1257,10 @@ final class DeviceConditionUITests: XCTestCase {
         XCTAssertTrue(screen, "Resetting photo access did not bring the \"Kein Zugriff\" screen")
         // Watched for a second, as XCTest's own wait gave it before A100 1c (second review of 1a-1c, M1).
         UITestWait.never("the introduction does not start again after access was taken away", for: 1) { button("Los geht").exists }
+        // Z584 (review A219, 25.12.2026): the start read the album list without access, and iOS asked at once, over the
+        // welcome page of a fresh install as over this screen (the same start, `AppModel.load`). Here XCTest's own handler
+        // then answered "Don't Allow" at the tap below, which looked like a simulator that denies without a question.
+        UITestWait.never("iOS asks for the photos only after a tap", for: 5) { springboard.alerts.firstMatch.exists || toSettings.exists }
         if screen {
             // The screen's explanation, for the screenshot (asserted after the denial below).
             _ = UITestWait.holds(timeout: 5) { anything("Kein Zugriff auf deine Fotos").exists }
@@ -1460,7 +1467,7 @@ final class DeviceConditionUITests: XCTestCase {
         // Reached again right before the tap, and where it was then logged: UI run 45911944178
         // logged the entry at y 9 after reaching it, yet the screenshot after the step showed the
         // start page back at its top with the atlas under the tab bar, and nothing opened in 30 s.
-        // The entry was the last card of a long page (since draft 1 of A95 the tile "Karte" is near the top): the swipes
+        // The entry was the last card of a long page (since draft 1 of A95 the tile, "Weltkugel" today, is near the top): the swipes
         // of `reach` carried it to the end, its top under the bar "Vorschläge" (frame y 9 in the nightly runs 46134025743 and
         // 46251085401, A41); a tap at its middle (y 116) is at that bar's lower edge, and nothing
         // opened in 31 s. So the tap goes to the middle of the part between the bars, and only there

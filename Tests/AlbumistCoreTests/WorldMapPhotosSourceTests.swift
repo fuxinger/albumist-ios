@@ -15,7 +15,9 @@ struct WorldMapPhotosSourceTests {
         let request = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStart.swift"))
         let film = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         // The best first; the next when Photos no longer has one on the iPhone (second check 2.12.2026, K1).
-        #expect(request.contains("self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }"))
+        let journey = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmRequest+Journey.swift"))
+        #expect(journey.contains("FilmJourney(geometry: trip.geometry, photos: photos, choices: FilmPictures.choices)"))
+        #expect(journey.contains("photos: journey.best,"))
         #expect(!request.contains("photos(ofPlaces:") && !film.contains("photos(ofPlaces:"))
         let pictures = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPictures.swift"))
         let load = try #require(AppSource.body(of: "private func load", in: pictures))
@@ -25,16 +27,40 @@ struct WorldMapPhotosSourceTests {
         // The photo of the trip's card; for a trip without a suggestion the best of its own (`SuggestionCovers`).
         #expect(sheet.contains("data.cover(trip)"))
         let data = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapData.swift"))
-        #expect(data.contains("covers[trip.id] ?? photos(trip).preview.first ?? trip.geometry.places.first?.coverCandidates.first"))
+        #expect(data.contains("covers[trip.id] ?? trip.geometry.places.lazy.compactMap(\\.coverCandidates.first).first"))
         #expect(!sheet.contains(".all.first"))
         #expect(sheet.contains("grid(photos.preview, all: photos.all)"))
         #expect(sheet.contains("grid(photos.shown(ofPlaces: [index]), all: own)"))
 
         // The photo story moves on by itself like the film: no screenshots or documents either (A70, E30-42).
         let story = AppSource.code(try AppSource.read("App/Albumist/Map/World/PhotoStoryView.swift"))
-        #expect(story.contains("let shown = Set(photos.film)"))
-        #expect(!story.contains("photos.preview"))
-        #expect(story.contains("for id in ids where shown.contains(id)"))
+        // Nor unfit ones or two of the same (E30-117): which ones says `TripPhotos.story(ofPlaces:)` (`FilmUnfitTests`, `AlikePhotosTests`).
+        #expect(story.contains("for id in photos.story(ofPlaces: Self.isWhole(trip, places) ? nil : places) {"))
+        #expect(!story.contains("photos.preview") && !story.contains("photos.all") && !story.contains("photos.photos("))
+    }
+
+    /// Before the film the tap waits for the comparison of almost the same photos, a second at most (`AlikePhotos.inTime`, tested with
+    /// Swift's shared pool held). Here: nothing around that wait needs the pool either, and Vision does not hold it (Z537).
+    @Test func theTapNeedsNoThreadThatVisionHolds() throws {
+        let finder = AppSource.code(try AppSource.read("App/Albumist/Map/World/AlikePhotosFinder.swift"))
+        for way in ["static func inFilm(", "static func inStory(", "private static func measured("] { #expect(finder.contains("@MainActor \(way)")) }
+        #expect(finder.contains("await AlikePhotos.inTime(limit) {"))
+        #expect(finder.contains("Task.detached(priority: .utility) { WorldMapDiagnostics.store(alike: "))
+        #expect(finder.contains("let work = Task.detached(executorPreference: threads, priority: .userInitiated) {"))
+        #expect(finder.contains("private static let threads = OwnThreads("))
+    }
+
+    /// A photo only in iCloud without a preview never gets an answer: the second tap on the same film finds as many lacking as the first, and
+    /// the third no longer waits the second for it (Z517, K4). Another trip in between begins anew: its prints are gone then.
+    @Test func photosThatNeverAnswerHoldUpTwoTapsAtMost() throws {
+        let data = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapData.swift"))
+        let leaves = try #require(AppSource.body(of: "func leaveOutAlike(_ trip: MapTrip) async", in: data))
+        let known = try #require(leaves.range(
+            of: "let neverCome = !found.isLate && alikeMissing?.trip == trip.id && alikeMissing?.count == found.missing"))
+        let kept = try #require(leaves.range(of: "alikeMissing = found.isLate ? nil : (trip.id, found.missing)"))
+        #expect(leaves.contains("if found.isWhole || neverCome { alikeKnown.insert(trip.id) }"))
+        #expect(leaves.contains("guard !alikeKnown.contains(trip.id) else { return }") && known.upperBound <= kept.lowerBound)
+        #expect(data.contains("private var alikeMissing: (trip: AlbumistID, count: Int)?"))
     }
 }
 
@@ -47,7 +73,7 @@ struct WorldMapPhotosSourceTests {
 struct WorldMapFilmSourceTests {
     @Test func theFilmPlaysFrameByFrameAndWaitsForTheMap() throws {
         let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
-        let tick = try #require(AppSource.body(of: "fileprivate func tick", in: player))
+        let tick = try #require(AppSource.body(of: "func tick(_ link: CADisplayLink)", in: player))
         // The film's clock is the screen's (only the test build's Mac proof may play it slower, `proofTime`).
         #expect(tick.contains("let screen = link.targetTimestamp") && tick.contains("let now = screen"))
         // What each frame shows comes from the film's clock and the hidden map together (`FilmPlayback`, played on
@@ -61,7 +87,8 @@ struct WorldMapFilmSourceTests {
         #expect(tick.contains(worked))
         // Under its title it also waits for the pictures of its flights' ground (Fuchs 22.12.2026: „Von mir aus kann es auch
         // 10-15 Sekunden am Anfang vorladen“; at most `FilmTimeline.longestLoad`).
-        #expect(tick.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete)"))
+        #expect(tick.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete,")
+                && tick.contains("isHeld: book.map { !$0.isAtCut } ?? false)"))
         let frames = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer+Frame.swift"))
         let mayStart = try #require(AppSource.body(of: "var mayStart: Bool", in: frames))
         // Sprint A: the first photo may be the cold open's own; a photo the iPhone could not give does not hold the film.
@@ -143,7 +170,8 @@ struct WorldMapFilmSourceTests {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
         // Sprint A: the film's plan comes from its profile (`FilmProfile.makeFlight`), for this screen.
         #expect(view.contains("let lens = FilmLens(width: size.width, height: size.height, below: below)"))
-        #expect(view.contains("let flight = resolved.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,"))
+        #expect(view.contains("let filmed = book == nil ? resolved : resolved.withAlbum()"))
+        #expect(view.contains("let flight = filmed.makeFlight(stops: stops, home: home, lens: lens, calm: calm, titles: titles,"))
         let profile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmProfile.swift"))
         #expect(profile.contains("bloom: plan.bloom,") && profile.contains("pairs: plan.pairs,") && profile.contains("titles: titles,"))
         // Fable's idea 9: the whole trip above the closing titles, measured on a hidden copy of them before the film is
@@ -152,7 +180,8 @@ struct WorldMapFilmSourceTests {
         #expect(view.contains("onAgain: {}, onBand: { titlesTop = $0 })"))
         #expect(view.contains("let size = screen, calm = reduceMotion, stops = request.stops, home = request.home"))
         #expect(view.contains("if scenePhase != .active { player?.pause() }"))
-        #expect(view.contains(".onDisappear { player?.stop() }"))
+        // The album beside it stops too (A185).
+        #expect(view.filter { !$0.isWhitespace }.contains(".onDisappear{player?.stop()album.close()}"))
         let world = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
         #expect(world.contains("if playing == nil { map } else { Color.black }"))
         #expect(world.contains("TripFlightView(request: playing) {"))
@@ -172,14 +201,15 @@ struct WorldMapFilmSourceTests {
     /// Linux: the pause does not count toward the title card).
     @Test func theFilmCanBePausedFromTheTapOn() throws {
         let view = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/TripFlightView.swift"))
-        #expect(view.contains("FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close)"))
+        #expect(view.contains("FilmControls(player: player, pausedEarly: pausedEarly != nil, onEarlyPause: pauseEarly, onClose: close, sound: sound)"))
         let controlsFile = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmControlsView.swift"))
         let controls = try #require(AppSource.body(of: ["struct FilmControls", "var body"], in: controlsFile))
         #expect(controls.contains("pause(running: !pausedEarly, action: onEarlyPause)"))
         #expect(controls.contains("pause(running: player.isRunning)"))
         let prepare = try #require(AppSource.body(of: "private func prepare", in: view))
         #expect(prepare.contains("titleSince: titleSince + pausedEarlyFor"))
-        #expect(prepare.contains("made.pause(at: pausedEarly)"))
+        #expect(prepare.contains("begin(made)"))
+        #expect(try #require(AppSource.body(of: "private func begin(_ made: FilmPlayer)", in: view)).contains("made.pause(at: pausedEarly)"))
         let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
         #expect(player.contains("playback.pause(at: now)") && player.contains("playback.resume(at: CACurrentMediaTime())"))
     }
@@ -190,7 +220,7 @@ struct WorldMapFilmSourceTests {
     @Test func theFilmsWordsStayReadable() throws {
         let titles = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmTitles.swift"))
         let card = try #require(AppSource.body(of: ["struct FilmTitleCard", "var body"], in: titles))
-        // Sprint A: the titles grow with every size up to the largest (`FilmStyle.largestType`, AX5); the end card scrolls.
+        // Sprint A: the titles grow with every size up to the largest (AX5); the end card scrolls.
         // N1: VoiceOver's frame is the words, set before the card spreads over the screen, and they keep clear of the
         // buttons at the top.
         let element = try #require(card.range(of: ".accessibilityElement(children: .ignore)"))
@@ -206,10 +236,10 @@ struct WorldMapFilmSourceTests {
         let band = try #require(AppSource.body(of: ["private struct FilmEndBand", "var body"], in: titles))
         #expect(band.contains(".black.opacity(opacity * cover)") && band.contains(".offset(y: Self.below)"))
         let closing = try #require(AppSource.body(of: ["struct FilmClosingTitles", "var body"], in: titles))
-        #expect(closing.contains("cover: player.lineup.finalPhoto"))
+        // The closing album covers the map too: in recording 51295351566 the band ended in a hard edge under the buttons.
+        #expect(closing.contains("cover: player.isInAlbum ? 1 : player.lineup.finalPhoto"))
         #expect(end.contains("ScrollView { words }"))
         let style = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmStyle.swift"))
-        #expect(style.contains("static let largestType = DynamicTypeSize.accessibility5"))
         #expect(style.contains("static let controlsClearance: CGFloat = 72"))
         let facts = try #require(AppSource.body(of: ["struct FilmFactsRow", "private func item"], in: titles))
         #expect(facts.contains("typeSize.isAccessibilitySize ? Font.title3 : Font.title"))
@@ -244,7 +274,7 @@ struct WorldMapFilmSourceTests {
         // 47196972110 at the largest text: about 125 points, over beginning A's top line): in the new film; today's film
         // keeps main's buttons (E30-42).
         #expect(view.filter { !$0.isWhitespace }.contains("letcontrols=FilmControls(player:player,pausedEarly:pausedEarly!=nil,"
-                                                           + "onEarlyPause:pauseEarly,onClose:close)if(player?.flight.edition??edition)==.journey{"
+                                                           + "onEarlyPause:pauseEarly,onClose:close,sound:sound)if(player?.flight.edition??edition)==.journey{"
                                                            + "controls.opacity(holdingInspect?0.18:1.0)"))
         #expect(view.filter { !$0.isWhitespace }.contains(".dynamicTypeSize(...DynamicTypeSize.xxxLarge)}else{controls}"))
     }

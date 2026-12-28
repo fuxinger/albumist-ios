@@ -36,7 +36,7 @@ public enum LibraryStatus {
         /// In an own album that fits a suggestion the user dismissed.
         public var dismissedAlbum = 0
         /// In an album that fits a place kept back (E30-23): a country while "Länder als eigene
-        /// Alben" is off, a town with too few photos for an album of its own now.
+        /// Alben" is off, a town with too few photos for an album of its own now, a motif beyond the eight shown.
         public var withheldAlbum = 0
         /// Albumist put the photo into an album for this area.
         public var byAlbumist = 0
@@ -52,7 +52,7 @@ public enum LibraryStatus {
         /// 1354, no album 12".
         public var line: String {
             "sorted per area by own album \(ownAlbum), stand-in album \(standInAlbum), dismissed suggestion \(dismissedAlbum), "
-                + "kept-back place album \(withheldAlbum), Albumist \(byAlbumist); not counted home \(home), no album \(noAlbum)"
+                + "kept-back album \(withheldAlbum), Albumist \(byAlbumist); not counted home \(home), no album \(noAlbum)"
         }
     }
 
@@ -320,14 +320,20 @@ public enum LibraryStatus {
         return result
     }
 
+    private static let areaOfMotifs = ImageTaxonomy.all.reduce(into: [AlbumistID: OrganizationArea]()) {
+        $0[ProposalEngine.themeID($1.id)] = .imageCategories
+    }
+
     /// The photos Albumist put into albums and that are still there, per area of the suggestion
     /// each album was made or extended for (prompt §6.1 "Organisiert"). The area comes from the
-    /// suggestion in the snapshot (shown, dismissed, or left out with a stand-in); an album whose
-    /// suggestion is unknown counts through the album matching alone.
+    /// suggestion in the snapshot (shown, dismissed, or left out with a stand-in), of a motif from its
+    /// name alone: a motif with too few photos has no suggestion any more, as some have since the
+    /// learned album rule (E30-149), and its album keeps its photos sorted all the same. An album
+    /// whose suggestion is unknown counts through the album matching alone.
     public static func organizedByAlbumist(_ managed: [ManagedAlbumState], inventory: CollectionInventory,
                                          snapshot: ProposalSnapshot?) -> [OrganizationArea: Set<AssetID>] {
         guard let snapshot else { return [:] }
-        var areaOf: [AlbumistID: OrganizationArea] = [:]
+        var areaOf = areaOfMotifs
         for s in snapshot.standIns { if let dropped = s.dropped { areaOf[dropped] = s.area } }
         for p in snapshot.withheld + snapshot.dismissed + snapshot.proposals { areaOf[p.id] = p.kind.area }
         var result: [OrganizationArea: Set<AssetID>] = [:]
@@ -416,6 +422,29 @@ public struct LatestCall: Sendable {
 
 // MARK: Everything the overview derives from the analysis, in one pass off the main actor
 
+/// A photo given up as unreadable (Z490), as the sheet "Analyse" shows it.
+public struct UnreadPhoto: Sendable, Equatable, Identifiable {
+    public var id: AssetID
+    public var date: Date?
+    /// True: only in iCloud; false: its file could not be read; nil: not known (`ContentAnalysis.failedInCloud`).
+    public var onlyInCloud: Bool?
+    public init(id: AssetID, date: Date?, onlyInCloud: Bool?) {
+        self.id = id
+        self.date = date
+        self.onlyInCloud = onlyInCloud
+    }
+
+    /// Of the `unreadable` photos those given up, newest first. Most libraries have none: nothing is gone through then.
+    static func list(_ unreadable: Set<AssetID>, facts: [AssetFacts], scopedIDs: Set<AssetID>?,
+                     contents: [AssetID: ContentAnalysis]) -> [UnreadPhoto] {
+        let givenUp = unreadable.filter { contents[$0]?.isGivenUp == true && scopedIDs?.contains($0) != false }
+        guard !givenUp.isEmpty else { return [] }
+        return facts.filter { givenUp.contains($0.id) }
+            .map { UnreadPhoto(id: $0.id, date: $0.asset.creationDate, onlyInCloud: contents[$0.id]?.failedInCloud) }
+            .sorted { ($0.date ?? .distantPast, $1.id.rawValue) > ($1.date ?? .distantPast, $0.id.rawValue) }
+    }
+}
+
 /// What `AppModel.refreshDerived` shows: the photo states, the ring's progress, what it leaves
 /// out, and how many photos are analysed. All of it is O(photos); it used to be computed on
 /// the main actor (only the states were detached), which with 50,000 photos was seconds of
@@ -430,6 +459,9 @@ public struct DerivedLibraryStatus: Sendable {
     public var photos = 0
     public var analyzed = 0
     public var unreadable = 0
+    /// Of `unreadable`, the photos given up (`ContentAnalysis.isGivenUp`), newest first: only these open, the analysis is
+    /// done and says so (Z490, `AnalysisDoneLine.unreadable`); the sheet "Analyse" shows which they are.
+    public var givenUp: [UnreadPhoto] = []
     /// Of `analyzed`, the photos whose utility check failed and that no later look answered
     /// (`ContentAnalysis.utilityCheckFailed`, Z200): they count as not looked at for previews and
     /// covers. For the diagnostic report: the run's own count says nothing once a later run ran.
@@ -508,6 +540,7 @@ public struct DerivedLibraryStatus: Sendable {
             result.unreadable = unreadable.intersection(scoped).count
             result.utilityUnknown = utilityUnknown.intersection(scoped).count
         }
+        result.givenUp = UnreadPhoto.list(unreadable, facts: facts, scopedIDs: scopedIDs, contents: contents)
         // Over the set from the store (empty once the labels are caught up), not over every
         // photo; of the analysed photos only (one not readable yet is said as such).
         // `labelsRetrying`: of them, those whose labels could not be read yet

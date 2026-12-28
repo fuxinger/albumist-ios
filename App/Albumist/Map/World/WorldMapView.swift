@@ -68,8 +68,7 @@ struct WorldMapView: View {
                 TripFlightView(request: playing) {
                     stopFilm()
                 } onAgain: {
-                    // Gone or no film any more (a new analysis meanwhile): back to the map, never the film's last picture
-                    // standing still (second check 2.12.2026, K11).
+                    // Gone or no film any more (a new analysis meanwhile): back to the map, no last picture standing still (2.12.2026, K11).
                     if let id = playing.tripID, let trip = data.trip(id), data.film(trip).kind == .film { play(trip, through: filmsAgain) } else { stopFilm() }
                 }
                 .id(playing.id)
@@ -93,9 +92,9 @@ struct WorldMapView: View {
             }
         }
         .overlay { if !data.loaded { ProgressView().accessibilityLabel(Text("Karte wird geladen")) } }
-        // VoiceOver's escape (senior review 4, V-02): stops the film, or closes the map. Over the
-        // sheet the sheet's own escape does it (`WorldMapSheet`).
+        // VoiceOver's escape (senior review 4, V-02): stops the film, or closes the map. Over the sheet its own does it (`WorldMapSheet`).
         .accessibilityAction(.escape) { if playing != nil { stopFilm() } else { dismiss() } }
+        .closesForArrival()
         .sheet(isPresented: sheetShown) {
             WorldMapSheet(data: data, selection: $selection, onTap: perform, onPlay: { play($0, through: films) },
                           onCountryList: onCountryList.map { list in { list(); dismiss() } }, onCloseMap: { dismiss() },
@@ -270,12 +269,23 @@ struct WorldMapView: View {
 
     /// Plays the trip's film through the free films' gate (`FilmStarter`, KAUF-06), as the free films count the trip.
     private func play(_ trip: MapTrip, through starter: FilmStarter) {
-        let film = data.film(trip)
-        guard film.kind == .film else { return }
-        // E30-94 (Fuchs 18.12.2026: „Neuer Film wird Standard“): the new film on the satellite map, for everyone, through
-        // the one gate.
-        let request = FilmRequest(journey: trip, photos: data.lookedPhotos(trip), map: .satellite, free: data.freeFilm(trip))
-        starter.start(request, purchases: purchases, play: playFilm)
+        guard data.film(trip).kind == .film else { return }
+        starter.start({ await film(trip.id) }, purchases: purchases, play: playFilm)
+    }
+
+    /// The film for a tap, as on the start page (`StartTravel.film(_:in:)`), from a map of today's home and photos (Z387, Z489): one
+    /// from the old state could land at the new home. No film of the trip any more: back to all trips, no picture of a film stands still.
+    private func film(_ id: AlbumistID) async -> FilmRequest? {
+        data = await data.upToDate(model)
+        guard let trip = data.trip(id), data.film(trip).kind == .film else {
+            selection = .home
+            stopFilm()
+            return nil
+        }
+        await data.leaveOutAlike(trip)
+        // E30-94 (Fuchs 18.12.2026: „Neuer Film wird Standard“): the new film on the satellite map, for everyone, through the one gate.
+        return FilmRequest(journey: trip, photos: data.lookedPhotos(trip), map: .satellite, free: data.freeFilm(trip),
+                           homes: data.summary?.homes(of: trip), book: data.book(trip))
     }
 
     /// What the gate let play.
@@ -378,7 +388,7 @@ struct WorldMapPin: View {
     @ViewBuilder private func cover(side: CGFloat) -> some View {
         if let cover = group.pin.cover {
             AssetThumbnail(id: cover, side: side * 2).environment(\.thumbnailShowsVideoLength, false)
-                .frame(width: side, height: side).clipShape(Circle())
+                .environment(\.photoPlace, .thumbnail(side: Double(side))).frame(width: side, height: side).clipShape(Circle())
         } else {
             Image(systemName: group.pin.level == .country ? "flag.fill" : "camera.fill")
                 .font(.footnote)

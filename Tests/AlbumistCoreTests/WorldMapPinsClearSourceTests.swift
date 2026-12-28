@@ -20,7 +20,6 @@ struct WorldMapPinsClearSourceTests {
         #expect(regroup.contains("measure.size(pin, members: members, total: total, typeSize: typeSize)"), "\(regroup)")
         // K-MAP1: grouped for the screen between the bar and the sheet, so no pin is put under either.
         #expect(regroup.contains("let screen = self.screen(sheet: target ?? resting)"), "\(regroup)")
-        #expect(!view.contains("onGlobe("), "the globe groups by middles 44 points apart, not by names 120 to 180 wide")
         #expect(!view.contains(".region("), "a region's middle latitude is not the middle of what MapKit draws")
         // Z42: the map keeps the low sheet's height free for Apple's logo and legal link; MapKit frames above it and
         // says what it shows for either part, made the whole screen again (`MapLegalPaddingTests`).

@@ -253,10 +253,10 @@ struct SearchStartingPointsTests {
         let third = library.add("2026-05-01 10:00", Self.munich)
         let starts = library.starts()
         #expect(starts.map(\.suggestion.label) == ["München"])
-        #expect(starts.first?.coverIDs == [third, second, first])
+        #expect(starts.first?.coverIDs == [first, second, third])
     }
 
-    /// As the albums tab picks a cover: the user's favourite first, then the newest.
+    /// The user's favourite first, then the most beautiful (E30-132).
     @Test func aFavouriteLeads() throws {
         let rome = try #require(Self.large.library.starts().first { $0.suggestion.label == "Rom" })
         #expect(rome.coverIDs.first == Self.large.romeFavourite)

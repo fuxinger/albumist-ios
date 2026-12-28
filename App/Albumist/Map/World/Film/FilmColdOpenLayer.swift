@@ -12,7 +12,7 @@ struct FilmColdOpenLayer: View {
     static let arrives = 0.25
 
     var body: some View {
-        Group {
+        ZStack {
             if let player {
                 if let cold = player.coldOpen {
                     GeometryReader { proxy in
@@ -22,6 +22,7 @@ struct FilmColdOpenLayer: View {
             } else {
                 FilmStyle.cover
             }
+            if player?.waitsForMap ?? true { FilmWaitSign() }
         }
         .ignoresSafeArea()
         .allowsHitTesting(false)
@@ -95,6 +96,27 @@ struct FilmColdOpenLayer: View {
     static func smoothstep(_ x: Double) -> Double {
         let k = min(max(x, 0), 1)
         return k * k * (3 - 2 * k)
+    }
+}
+
+/// The film is still worked out, or its map loads: roads and pictures from Apple's map can take seconds on a slow network, and until then the
+/// screen was only dark (second check of 23.12.2026). Not for a film that is there in a moment. VoiceOver hears it from the card under it
+/// (`FilmOpeningCard`).
+private struct FilmWaitSign: View {
+    static let after = Duration.milliseconds(800)
+    @State private var isLate = false
+
+    var body: some View {
+        ProgressView()
+            .controlSize(.large)
+            .tint(FilmStyle.warmWhite)
+            .accessibilityHidden(true)
+            .opacity(isLate ? 1 : 0)
+            .task {
+                try? await Task.sleep(for: Self.after)
+                guard !Task.isCancelled else { return }
+                withAnimation(.easeIn(duration: 0.3)) { isLate = true }
+            }
     }
 }
 

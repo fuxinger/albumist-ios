@@ -89,7 +89,7 @@ struct LibraryKindTests {
     /// The first rule the library breaks, or nil; `only`: just this rule (a library made smaller must break the same one).
     static func broken(_ library: Library, in scene: Scene, only rule: String? = nil) async throws -> Violation? {
         if rule == nil || ["F2", "F13a", "F13b", "F13c"].contains(rule) {
-            if let found = brokenByTheDetection(library, in: scene, only: rule) { return found }
+            if let found = try brokenByTheDetection(library, in: scene, only: rule) { return found }
             if rule != nil { return nil }
         }
         let analysis = try analysis(library)
@@ -99,6 +99,7 @@ struct LibraryKindTests {
             return Violation(rule: "F0", text: "the analysis did not finish")
         }
         if let found = brokenRules(first, count: try await visited(analysis), in: scene, night: false, only: rule) { return found }
+        if let alarm = try await selfCheck(analysis, as: "A157", only: rule) { return alarm }
         if rule == nil || rule == "F5", let text = try await LibraryRuleTests.secondRunInFull(first) {
             return Violation(rule: "F5", text: text)
         }
@@ -108,7 +109,14 @@ struct LibraryKindTests {
               let refined = try await Result.left(by: analysis, in: library, unsettled: scene.unsettled) else {
             return Violation(rule: "F0n", text: "the night's refinement did not finish")
         }
-        return brokenRules(refined, count: try await visited(analysis), in: scene, night: true, only: rule)
+        let count = try await visited(analysis), alarm = try await selfCheck(analysis, as: "A157n", only: rule)
+        return alarm ?? brokenRules(refined, count: count, in: scene, night: true, only: rule)
+    }
+
+    /// A false alarm of the self-check (A157) on a library that breaks no other rule.
+    static func selfCheck(_ analysis: Analysis, as name: String, only rule: String?) async throws -> Violation? {
+        guard rule == nil || rule == name else { return nil }
+        return try await SelfCheckProbe.faults(analysis.pipeline, settings: Analysis.settings).map { Violation(rule: name, text: $0) }
     }
 
     /// The trips and countries visited, as the overview, the atlas and the passport show them.
@@ -117,28 +125,28 @@ struct LibraryKindTests {
                                                    scope: .all, ownAlbums: []).travelCount
     }
 
-    static func brokenByTheDetection(_ library: Library, in scene: Scene, only rule: String?) -> Violation? {
+    static func brokenByTheDetection(_ library: Library, in scene: Scene, only rule: String?) throws -> Violation? {
         let seed = scene.seed
         // The airports do not turn with the world.
         var away = library
         let fixed = scene.airportDays.reduce(into: Set(scene.atTheAirport.map(\.id))) { $0.formUnion($1.there.union($1.way)) }
         away.assets.removeAll { fixed.contains($0.id) }
-        let checks: [(String, () -> String?)] = [
-            ("F2", { LibraryRuleTests.hoursLater(library, seed: seed, unsettled: scene.unsettled) }),
-            ("F13a", { LibraryRuleTests.turnedWorld(away, seed: seed, unsettled: scene.unsettled) }),
-            ("F13b", { LibraryRuleTests.otherLibrary(library, seed: seed, unsettled: scene.unsettled, home: scene.homePlace) }),
-            ("F13c", { LibraryRuleTests.anyOrder(library, seed: seed) }),
+        let checks: [(String, () throws -> String?)] = [
+            ("F2", { try LibraryRuleTests.hoursLater(library, seed: seed, unsettled: scene.unsettled) }),
+            ("F13a", { try LibraryRuleTests.turnedWorld(away, seed: seed, unsettled: scene.unsettled) }),
+            ("F13b", { try LibraryRuleTests.otherLibrary(library, seed: seed, unsettled: scene.unsettled, home: scene.homePlace) }),
+            ("F13c", { try LibraryRuleTests.anyOrder(library, seed: seed) }),
         ]
         for (name, check) in checks where rule == nil || rule == name {
-            if let text = check() { return Violation(rule: name, text: text) }
+            if let text = try check() { return Violation(rule: name, text: text) }
         }
         return nil
     }
 
     static func brokenRules(_ result: Result, count: TravelCount, in scene: Scene, night: Bool, only rule: String?) -> Violation? {
         let checks: [(String, (Result) -> String?)] = [
-            ("F1", LibraryRuleTests.everyTripHasAnAlbum), ("K1", everyPlannedTripIsFound), ("K2", { sentPhotosStaySuggested($0, in: scene) }),
-            ("R4", { airportPhotosAreInTheTrip($0, in: scene) }),
+            ("F1", LibraryRuleTests.everyTripHasAnAlbum), ("K1", { everyPlannedTripIsFound($0, in: scene) }),
+            ("K2", { sentPhotosStaySuggested($0, in: scene) }), ("R4", { airportPhotosAreInTheTrip($0, in: scene) }),
             ("F3", LibraryRuleTests.homeIsHome), ("F4", LibraryRuleTests.oneTripWhole), ("F7", LibraryRuleTests.standInsHoldTheirPhotos),
             ("F12", LibraryRuleTests.namesAndDatesFit), ("C", { countriesFit(count, $0, in: scene, night: night) }),
             ("A", { airportDaysAreJudged(count, $0, in: scene) }), ("N", { namesFit($0, night: night) }),
@@ -156,11 +164,9 @@ struct LibraryKindTests {
     /// photos, or, as the third or later stay of up to three days at one place within a year (E30-50), in the albums of the
     /// places that stand for them (Segovia and the village next to it, Z330). A trip of fewer shots is no trip suggestion.
     /// As rule 3 of `RandomLibraryTests`.
-    static func everyPlannedTripIsFound(_ result: Result) -> String? {
-        let library = result.library, open = Set(result.snapshot.proposals.map(\.id))
-        let albums = result.snapshot.standIns.filter { $0.reason == .routineVisit && open.contains($0.suggestion) }
-            .reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) }
-        for trip in library.trips {
+    static func everyPlannedTripIsFound(_ result: Result, in scene: Scene) -> String? {
+        let albums = inAlbumsOfPlacesOftenVisited(result)
+        for trip in result.library.trips {
             let photos = Set(trip.photos).intersection(result.located)
             let shots = result.shots(in: photos)
             let text = "the trip from \(RandomLibraryTests.iso(trip.start)) (\(trip.days) days, \(photos.count) photos with a place, "
@@ -170,19 +176,37 @@ struct LibraryKindTests {
                 if let alone { return text + " is too small for „\(alone.title)“" }
                 continue
             }
-            let holders = result.tripSuggestions.map(\.assetIDs) + (isRoutineVisit(trip, in: library) ? [albums] : [])
+            let holders = result.tripSuggestions.map(\.assetIDs) + (isRoutineVisit(trip, result, in: scene) ? [albums] : [])
             let best = holders.map { $0.intersection(photos).count }.max() ?? 0
             if best * 5 < photos.count * 4 { return text + " is found with only \(best) of them" }
         }
         return nil
     }
 
+    /// The photos of the routine visits, in the albums of their places that are suggested.
+    private static func inAlbumsOfPlacesOftenVisited(_ result: Result) -> Set<AssetID> {
+        let open = Set(result.snapshot.proposals.map(\.id))
+        return result.snapshot.standIns.filter { $0.reason == .routineVisit && open.contains($0.suggestion) }
+            .reduce(into: []) { $0.formUnion($1.assetIDs) }
+    }
+
     /// One of three stays of up to three days at one place that begin within a year (a day more, the app counts the days on
-    /// the photos' clocks).
-    static func isRoutineVisit(_ trip: RandomLibraryTests.PlannedTrip, in library: Library) -> Bool {
+    /// the photos' clocks). A day with a flight there and back is one, and so are photos somebody sent from there, whose trip
+    /// they were only the user knows, and an hour there on a trip to the next town (first campaign on 10,080 libraries,
+    /// 23.12.2026: bursts 4835, foreign 4620, weekends 5183).
+    static func isRoutineVisit(_ trip: RandomLibraryTests.PlannedTrip, _ result: Result, in scene: Scene) -> Bool {
         guard trip.days <= 3 else { return false }
         let year: TimeInterval = 366 * 86_400
-        let starts = library.trips.filter { $0.days <= 3 && GeoMath.distance($0.destination, trip.destination) <= 5_000 }.map(\.start)
+        func isThere(_ id: AssetID) -> Bool { result.places[id].map { GeoMath.distance($0, trip.destination) <= 5_000 } ?? false }
+        let planned = result.library.trips.filter { other in
+            other.days <= 3 && (GeoMath.distance(other.destination, trip.destination) <= 5_000 || other.photos.contains(where: isThere))
+        }.map(\.start)
+        let others = (scene.airportDays.filter(\.inTown).map(\.there) + scene.foreign).compactMap { photos -> Date? in
+            let dates = photos.compactMap { result.dates[$0] }
+            guard photos.contains(where: isThere), let first = dates.min(), let last = dates.max() else { return nil }
+            return last.timeIntervalSince(first) <= 3 * 86_400 ? first : nil
+        }
+        let starts = planned + others
         return starts.contains { first in
             first <= trip.start && trip.start.timeIntervalSince(first) <= year
                 && starts.filter { $0 >= first && $0.timeIntervalSince(first) <= year }.count >= 3
@@ -192,14 +216,16 @@ struct LibraryKindTests {
     // MARK: K2 photos of somebody else
 
     /// Photos taken far away while the user takes photos at home stay suggested as trips until the user says otherwise
-    /// (E30-76). A day of photos from home between them may split them (E30-91, R6), so all the trips together count.
+    /// (E30-76), or in the album of a place the user was at twice for a few days (E30-50, foreign 4620). A day of photos from
+    /// home between them may split them (E30-91, R6), so all the trips together count, and what it splits off with fewer than
+    /// five shots is no trip (E30-58, R2; foreign 5176).
     static func sentPhotosStaySuggested(_ result: Result, in scene: Scene) -> String? {
         for visit in scene.foreign {
             let photos = visit.intersection(result.located)
             guard photos.count >= OrganizationSettings().trips.minShots else { continue }
-            let held = result.tripSuggestions.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) }.intersection(photos)
-            if held.count * 5 < photos.count * 4 {
-                return "of \(photos.count) photos somebody sent from far away only \(held.count) are in a trip suggestion"
+            let held = result.tripSuggestions.reduce(into: inAlbumsOfPlacesOftenVisited(result)) { $0.formUnion($1.assetIDs) }.intersection(photos)
+            if held.count * 5 < photos.count * 4, result.shots(in: photos.subtracting(held)) >= OrganizationSettings().trips.minShots {
+                return "of \(photos.count) photos somebody sent from far away only \(held.count) are in a suggestion"
             }
         }
         return nil

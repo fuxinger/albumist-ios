@@ -139,17 +139,13 @@ struct MapArcsTests {
         #expect(Set(MapArcs.build(trips: [rome, fromHamburg]).map(\.id)) == ["arc:rome", "arc:rome-from-hamburg"])
     }
 
-    /// Concept §8: the house shows only at 300 to 3,000 km view width, and the arcs vanish with it
-    /// below 300 km, so neither points to home more closely than the house.
-    @Test func houseAndArcsShowOnlyWhereTheyGiveNoHomeAway() {
+    /// Concept §8: the house shows only at 300 to 3,000 km view width.
+    @Test func theHouseShowsOnlyWhereItGivesNoHomeAway() {
         #expect(!MapHome.showsHouse(atWidth: 299_999))
         #expect(MapHome.showsHouse(atWidth: 300_000) && MapHome.showsHouse(atWidth: 1_000_000) && MapHome.showsHouse(atWidth: 3_000_000))
         #expect(!MapHome.showsHouse(atWidth: 3_000_001) && !MapHome.showsHouse(atWidth: 20_000_000))
         #expect(!MapHome.showsHouse(atWidth: .nan) && !MapHome.showsHouse(atWidth: .infinity) && !MapHome.showsHouse(atWidth: -1))
-        #expect(!MapArcs.areShown(atWidth: 299_999) && !MapArcs.areShown(atWidth: 1_000))
-        #expect(MapArcs.areShown(atWidth: 300_000) && MapArcs.areShown(atWidth: 20_000_000))
-        #expect(!MapArcs.areShown(atWidth: .nan))
-        // The first camera never comes closer than where house and arcs show.
+        // The first camera never comes closer than where the house shows.
         #expect(MapPins.minimumFocusRadiusMeters * 2 >= MapHome.houseMinimumWidthMeters)
     }
 

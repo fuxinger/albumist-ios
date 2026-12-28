@@ -3,7 +3,7 @@ import Testing
 @testable import AlbumistStore
 
 /// The one-time move of the database from its earlier file name (rename of the working name,
-/// `tools/rename_albumist.py`): an update must open the user's database, never a new empty one.
+/// 21.11.2026): an update must open the user's database, never a new empty one.
 @Suite("Database file name")
 struct DatabaseFileTests {
     let old = "old.sqlite", new = "new.sqlite"
@@ -228,8 +228,7 @@ struct DatabaseFileTests {
     }
 
     @Test func theEarlierNameIsTheOneOlderBuildsWrote() {
-        // Spelled out: after the rename `name` changes and this one must not (the rename script
-        // keeps exactly this line, tools/rename_albumist.py).
+        // Spelled out: databases on devices that ran an older build carry it.
         #expect(DatabaseFile.legacyName == "sortly.sqlite")
     }
 

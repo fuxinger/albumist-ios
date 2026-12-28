@@ -10,9 +10,8 @@ import Foundation
 ///   albums of the user's are never mixed: two covers above "1 neues Album" would count two.
 /// - One album is one card, with up to `candidatesPerCard` photos to try for its cover, best
 ///   first: the cover its suggestion's card showed (`covers`), so the stack shows the photos the
-///   user knows from the cards; then its favourites and newest photos, as Photos shows an album,
-///   those Vision rates poorly (`poorlyRated`: dark, blurred) after the others, as on the cards
-///   (`PreviewPicker.coverCandidates`, I-07). Never a sensitive document, a screenshot or another
+///   user knows from the cards; then its most beautiful photos, the favourites first, by the rule
+///   of the cards (`BeautifulCovers`, E30-132). Never a sensitive document, a screenshot or another
 ///   document (a big cover is a photo, design rule 9). Whatever order the plan lists its photos
 ///   in, the same photos in the same order.
 /// - Never an album or a photo of a personal suggestion (`personalSources`: a sensitive suggestion,
@@ -79,9 +78,9 @@ public struct ResultCoverStack: Hashable, Sendable {
     public var isEmpty: Bool { cards.isEmpty }
 
     public init(plan: ChangePlan, ranks: [AssetID: PreviewRank] = [:], dates: [AssetID: Date] = [:],
-                favorites: Set<AssetID> = [], covers: [AlbumistID: AssetID] = [:],
+                covers: [AlbumistID: AssetID] = [:],
                 personalSources: Set<AlbumistID> = [], expected: Bool = false,
-                poorlyRated: (AssetID) -> Bool = { _ in false }) {
+                look: (AssetID) -> CoverLook = { _ in CoverLook() }) {
         albums = nil
         cards = []
         guard PlanReceipt.Kind(plan) == .created, let found = Self.albums(of: plan, expected: expected) else { return }
@@ -96,9 +95,7 @@ public struct ResultCoverStack: Hashable, Sendable {
             guard !photos.isEmpty else { continue }
             // The cover its card showed, when the album holds it.
             let cover = albumsOfPlan.sources[album].flatMap { covers[$0] }.flatMap { photos.contains($0) ? $0 : nil }
-            let candidates = PreviewPicker.coverCandidates(photos, cover: cover, dates: dates, ranks: ranks,
-                                                           favorites: favorites, count: Self.candidatesPerCard,
-                                                           poorlyRated: poorlyRated)
+            let candidates = BeautifulCovers.candidates(photos, lead: cover, dates: dates, ranks: ranks, count: Self.candidatesPerCard, look: look)
             guard !candidates.isEmpty else { continue }
             used.formUnion(candidates)
             made.append(Card(id: album, candidates: candidates))

@@ -3,13 +3,12 @@ import UserNotifications
 import AlbumistCore
 import AlbumistEngine
 
-/// The card at the end of "Alben in Fotos" (overview draft B, 19.11.; design wave 1, E1 and E6): rows
-/// under each other with a line between them, the ring on top, the analysis below, then
-/// "Bescheid sagen, wenn fertig" while it may be asked. Each row brings its own margins, so a
-/// row that opens something is highlighted edge to edge.
+/// The analysis' card on the start page (overview draft B, 19.11.; design wave 1, E1 and E6): rows
+/// under each other with a line between them, the analysis, then "Bescheid sagen, wenn fertig" while
+/// it may be asked, and the trial year. Each row brings its own margins, so a row that opens something
+/// is highlighted edge to edge. The rows of the settings' first section are the same (`LibraryStatusSection`).
 struct RingCardFrame<Content: View>: View {
     @ViewBuilder var content: Content
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
@@ -19,12 +18,7 @@ struct RingCardFrame<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card, in: shape)
         .clipShape(shape)
-        // White on light grey is only 1.1:1; with Increase Contrast the card gets an edge (as `Card`).
-        .overlay {
-            if contrast == .increased {
-                shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1)
-            }
-        }
+        .overlay { CardEdge(shape: shape) }
         .accessibilityElement(children: .contain)
     }
 }
@@ -130,10 +124,8 @@ struct SortedRing<Inside: View>: View {
             Circle().stroke(Color(uiColor: .systemFill), lineWidth: width)
             if let fraction {
                 let shown = OrganizationStatusResolver.Progress.shownShare(fraction)
-                Circle()
-                    .trim(from: 0, to: max(0.001, shown))
+                RingShare(share: shown, lineWidth: width)
                     .stroke(Theme.accent, style: StrokeStyle(lineWidth: width, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
                 Text(shown, format: .percent.precision(.fractionLength(0)))
                     .font(.caption.weight(.bold))
                     .monospacedDigit()
@@ -197,6 +189,8 @@ struct FirstAnalysisMomentHeader: View {
         // The card came while Albumist was not on screen: it plays once Albumist is back, unless
         // it left for the background meanwhile (`FirstAnalysisMoment.leftScreen`).
         .onChange(of: model.isOnScreen) { _, onScreen in if onScreen { start() } }
+        // The same while „Deine Zeitreise“ lies over the page (A195).
+        .onChange(of: model.timeJourney == nil) { _, isGone in if isGone { start() } }
         // Its card went while this header played (another tab, a new run's card): cut short, the
         // next card plays it again. Only the header that plays it tells: the done line's goes as
         // "Analyse fertig" comes.
@@ -241,7 +235,7 @@ struct FirstAnalysisMomentHeader: View {
     /// on while its card was away (verification review X10).
     private func start() {
         typealias Timing = FirstAnalysisMoment.Timing
-        guard run == nil, model.isOnScreen else { return }
+        guard run == nil, model.isOnScreen, model.timeJourney == nil else { return }
         if again, !store.moment.cutShort { return }
         joined = false
         let claimed = withAnimation(calm ? .easeInOut(duration: Timing.fade) : .smooth(duration: Timing.fade)) {
@@ -319,14 +313,15 @@ final class FinishNotificationAsk {
         permission = await Self.currentPermission()
     }
 
-    /// "Bescheid sagen, wenn fertig": iOS asks; allowed, the card promises it.
-    func ask() async {
+    /// "Bescheid sagen, wenn fertig": iOS asks; allowed, the card promises it. Not `forFinish`: asked for the reminders of trips, about
+    /// which this card says nothing (`AppModel.answerReminders`).
+    func ask(forFinish: Bool = true) async {
         guard !asking else { return }
         asking = true
         defer { asking = false }
         let granted = await Self.requestPermission()
         permission = await Self.currentPermission()
-        if granted && permission == .allowed { allowedHere = true }
+        if forFinish && granted && permission == .allowed { allowedHere = true }
     }
 
     nonisolated private static func currentPermission() async -> FinishNotice.Permission {

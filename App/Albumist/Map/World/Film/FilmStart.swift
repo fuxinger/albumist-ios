@@ -7,12 +7,14 @@ import AlbumistMap
 /// Directorial options are encapsulated in `FilmProfile` (`A9`) while preserving forwarding accessors for `FilmProof`.
 struct FilmRequest: Identifiable {
     let id = UUID()
-    let tripID: AlbumistID?
+    var tripID: AlbumistID?
     let title: String
     let when: String
     let facts: FilmFacts
     let stops: [TripFlight.Stop]
     let home: GeoCoordinate?
+    /// The homes nothing near goes to Apple (`MapSummary.homes(of:)`), for the roads: nil where one is not known, then none is asked for.
+    var homes: [GeoCoordinate]?
     let captions: [FilmPlayer.Caption]
     let days: [Int?]
     let photos: [[AssetID]]
@@ -21,6 +23,12 @@ struct FilmRequest: Identifiable {
     var givenMontage: [Int: [UIImage]] = [:]
     var givenColdOpen: UIImage?
     let free: FreeFilm?
+    /// What the album tells that opens and closes the film (A185); nil: today's beginning and end.
+    var book: TravelBookSource?
+    /// It begins with the large photo on the start page and ends there (A204); nil: from everywhere else.
+    var stage: TravelBookStage?
+    /// What its sound needs to know of the trip (E30-146); nil: it is silent.
+    var sound: FilmSoundSource?
 
     var edition: FilmEdition = .today
     private var journeyDraft = FilmJourneyProfile()
@@ -53,18 +61,6 @@ struct FilmRequest: Identifiable {
     var pairs: [Int: PhotoPair] {
         get { journeyDraft.pairs }
         set { journeyDraft.pairs = newValue }
-    }
-    var seconds: [Int: AssetID] {
-        get { journeyDraft.seconds }
-        set { journeyDraft.seconds = newValue }
-    }
-    var coldOpenPhoto: AssetID? {
-        get { journeyDraft.coldOpenPhoto }
-        set { journeyDraft.coldOpenPhoto = newValue }
-    }
-    var solarAnchors: [FilmSolar.Anchor] {
-        get { journeyDraft.solarAnchors }
-        set { journeyDraft.solarAnchors = newValue }
     }
     var opening: FilmOpening {
         get { journeyDraft.opening }
@@ -173,20 +169,6 @@ struct FilmRequest: Identifiable {
         return last - first
     }
 
-    init(trip: MapTrip, film: TripFilm, photos: TripPhotos, free: FreeFilm?) {
-        self.free = free
-        tripID = trip.id
-        title = trip.title
-        when = WorldMapText.when(trip.geometry)
-        facts = FilmFacts(trip: trip, film: film)
-        stops = TripFlight.stops(of: film, geometry: trip.geometry)
-        home = trip.home?.coordinate
-        captions = FilmTexts.captions(trip, film)
-        days = film.stations.map { $0.dayNumber(in: trip.geometry) }
-        self.photos = film.stations.map { photos.best(ofPlaces: $0.placeIndices, limit: FilmPictures.choices) }
-        profile = .today
-    }
-
     init(tripID: AlbumistID?, title: String, when: String, facts: FilmFacts, stops: [TripFlight.Stop], home: GeoCoordinate?,
          captions: [FilmPlayer.Caption], days: [Int?], photos: [[AssetID]], free: FreeFilm?, profile: FilmProfile) {
         self.tripID = tripID
@@ -256,12 +238,14 @@ final class FilmStarter {
         start({ request }, purchases: purchases, play: play)
     }
 
-    /// `ask`: the film once it is there (`StartTravel.film(_:in:)`), nil for none; another tap meanwhile does nothing.
-    func start(_ ask: @escaping @MainActor () async -> FilmRequest?, purchases: Purchases,
+    /// `ask`: the film once it is there (`StartTravel.film(_:in:)`), nil for none; another tap meanwhile does nothing. `answered`: the gate
+    /// is through, whether one plays now or not (there is none, the purchase sheet is there, or the App Store has not answered).
+    func start(_ ask: @escaping @MainActor () async -> FilmRequest?, purchases: Purchases, answered: (@MainActor () -> Void)? = nil,
                play: @escaping @MainActor (FilmRequest) -> Void) {
         guard !starting else { return }
         starting = true
         Task {
+            defer { answered?() }
             defer { starting = false }
             guard let request = await ask() else { return }
             switch await FilmStart.decide(request, purchases: purchases) {

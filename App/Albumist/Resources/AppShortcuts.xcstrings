@@ -74,6 +74,126 @@
           }
         }
       }
+    },
+    "Spiel meinen Film aus ${country} in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Spiel meinen Film aus ${country} in ${applicationName}",
+              "Spiel meinen ${applicationName} Film aus ${country}",
+              "Zeig meinen Film aus ${country} in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Play my movie from ${country} in ${applicationName}",
+              "Play my ${applicationName} movie from ${country}",
+              "Show my movie from ${country} in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Spiel meinen letzten Film in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Spiel meinen letzten Film in ${applicationName}",
+              "Spiel meinen letzten ${applicationName} Film",
+              "Zeig den Film meiner letzten Reise in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Play my latest movie in ${applicationName}",
+              "Play my latest ${applicationName} movie",
+              "Show the movie of my last trip in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Spiel einen Reisefilm in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Spiel einen Reisefilm in ${applicationName}",
+              "Spiel einen ${applicationName} Film",
+              "Zeig einen Reisefilm in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Play a trip movie in ${applicationName}",
+              "Play an ${applicationName} movie",
+              "Show a trip movie in ${applicationName}"
+            ]
+          }
+        }
+      }
+    },
+    "Zeig meine Reise nach ${country} in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zeig meine Reise nach ${country} in ${applicationName}",
+              "Zeig meine Reise in ${country} in ${applicationName}",
+              "Öffne meine Reise nach ${country} in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Show my trip to ${country} in ${applicationName}",
+              "Open my trip to ${country} in ${applicationName}",
+              "Show my ${applicationName} trip to ${country}"
+            ]
+          }
+        }
+      }
+    },
+    "Zeig meine letzte Reise in ${applicationName}" : {
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zeig meine letzte Reise in ${applicationName}",
+              "Öffne meine letzte Reise in ${applicationName}",
+              "Meine letzte Reise in ${applicationName}"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Show my last trip in ${applicationName}",
+              "Open my last trip in ${applicationName}",
+              "My last trip in ${applicationName}"
+            ]
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

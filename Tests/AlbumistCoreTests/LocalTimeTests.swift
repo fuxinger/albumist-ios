@@ -273,18 +273,6 @@ struct LocalTimeTests {
         #expect(HomeCandidates.make(facts: facts.map { var f = $0; f.timeZone = nil; return f }, calendar: berlin).map(\.photoDays) == [3])
     }
 
-    /// Rules "Januar" and "2026" take the month and year of the photo's clock.
-    @Test func rulesTakeTheMonthOfThePhotosClock() {
-        let evening = Self.photo("ny", Self.local("2026-12-31 23:00", "America/New_York"), zone: "America/New_York")
-        let rules = RuleEvaluator(calendar: Self.calendar("Europe/Berlin"))
-        #expect(rules.evaluate(.month(12), evening))
-        #expect(rules.evaluate(.year(2026), evening))
-        #expect(!rules.evaluate(.month(1), evening))
-        #expect(!rules.evaluate(.year(2027), evening))
-        let unknown = Self.photo("x", Self.local("2026-12-31 23:00", "America/New_York"), zone: nil)
-        #expect(rules.evaluate(.year(2027), unknown))
-    }
-
     /// Second review: the analysis chooses the clock it detects the trips on by the home alone
     /// (`TripDetector.detectedHome`), so the trips are detected once. That home is the one the
     /// whole analysis finds on the same clock: two homes half a day apart (two weeks in Munich,

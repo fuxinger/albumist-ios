@@ -49,7 +49,7 @@ struct SheetSizeSourceTests {
         #expect(modifier.contains("@Environment(\\.dynamicTypeSize) private var typeSize"), "\(modifier)")
         let body = Self.squeezed(try #require(AppSource.body(of: ["private struct SheetSizeModifier", "func body(content: Content)"], in: rule)))
         #expect(body == "{content.environment(\\.fitSheet,{fitted=$0}).presentationDetents(size.detents(at:typeSize,content:fitted))"
-            + ".presentationBackground(Theme.background)}", "\(body)")
+            + ".presentationBackground(Theme.background).closesForArrival(size==.fitted?.stays:.closes)}", "\(body)")
         let entry = Self.squeezed(try #require(AppSource.body(of: ["func sheetSize(_ size: SheetSize) -> some View"], in: rule)))
         #expect(entry == "{modifier(SheetSizeModifier(size:size))}", "\(entry)")
     }
@@ -87,7 +87,7 @@ struct SheetSizeSourceTests {
             }
         }
         #expect(short == ["AdjustProposalView", "AnalysisDetailsSheet", "AnalysisSummarySheet", "AssetDetailView",
-                          "LearnMoreSheet", "PassportSheetView", "SortedSheet", "UnlockSheet"], "\(short.sorted())")
+                          "EarthTripSheet", "LearnMoreSheet", "PassportSheetView", "SortedSheet", "UnlockSheet"], "\(short.sorted())")
         // The passport's sheet is a frame around one of several lists: the ones it shows at half height are read by name.
         let passport = ["PassportCountryList", "PassportContinentList", "PassportHomeList", "PassportTransferQuestion"]
         for view in short.subtracting(["PassportSheetView"]).sorted() + passport {
@@ -118,6 +118,10 @@ struct SheetSizeSourceTests {
             case "App/Albumist/Map/World/WorldMapSheet.swift", Self.rule: ["Theme.background"]
             // No sheet: the passport's moment lies over the start page, which shows until its own dark ground has come up.
             case "App/Albumist/Views/Start/PassportMomentGate.swift": [".clear"]
+            // No sheet either: the film from the start page's photo, under which that page stays (A204).
+            case "App/Albumist/Views/Start/Stage/TravelStageFlight.swift": [".clear"]
+            // Nor this: „Zeitreise ansehen“ comes up out of the settings, which show until its own dark room has come up (A195).
+            case "App/Albumist/Views/Journey/JourneyPlaces.swift": [".clear"]
             default: [String]()
             }
             #expect(grounds == solid, "\(path): \(grounds)")
@@ -284,8 +288,8 @@ struct SheetSizeSourceTests {
             var after = index
             while after < masked.count, CharacterSet.whitespaces.contains(masked[after]) { after += 1 }
             let previous = start > 0 ? masked[start - 1] : nil
-            // A member (`.short`, `model.x`) is never the view.
-            if previous != "." { words.append((word, after < masked.count ? masked[after] : nil)) }
+            // A member (`.short`, `model.x`) and an attribute (`@MainActor () -> Void`) are never the view.
+            if previous != ".", previous != "@" { words.append((word, after < masked.count ? masked[after] : nil)) }
         }
         if let type = words.first(where: { $0.word.first?.isUppercase == true && !wrappers.contains($0.word) && ($0.next == "(" || $0.next == "{") }) {
             return type.word

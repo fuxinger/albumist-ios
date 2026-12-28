@@ -155,7 +155,7 @@ final class WorldGeocoder: ReverseGeocoding, @unchecked Sendable {
 
     var calls: [Call] { log.withLock { $0 } }
 
-    func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+    func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
         let cell = Cell(coordinate)
         var nearest: (GeoCoordinate, PlaceComponents?)?
         var best = Double.infinity

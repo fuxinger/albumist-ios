@@ -11,27 +11,23 @@ actor FilmImagePipeline {
     static let shared = FilmImagePipeline()
 
     private var isBusy = false
-    private var waiters: [CheckedContinuation<Void, Never>] = []
+    private var waiters = FilmWorkLine<CheckedContinuation<Void, Never>>()
 
-    private func acquire() async {
+    private func acquire(first: Bool = false) async {
         guard isBusy else {
             isBusy = true
             return
         }
         await withCheckedContinuation { continuation in
-            waiters.append(continuation)
+            waiters.wait(continuation, first: first)
         }
     }
 
     private func release() {
-        if waiters.isEmpty {
-            isBusy = false
-        } else {
-            let next = waiters.removeFirst()
-            next.resume()
-        }
+        if let next = waiters.next() { next.resume() } else { isBusy = false }
     }
 
+    /// `first`: the photo a stop's card opens with; it goes before everything that only stands beside one (`FilmWorkLine`).
     func cut(
         _ image: UIImage,
         screen: CGSize,
@@ -39,10 +35,11 @@ actor FilmImagePipeline {
         tone: Bool,
         assetID: AssetID? = nil,
         isPaired: Bool = false,
-        wantsDepth: Bool = false
+        wantsDepth: Bool = false,
+        first: Bool = false
     ) async -> FilmPictureCut.Cut? {
         guard !Task.isCancelled else { return nil }
-        await acquire()
+        await acquire(first: first)
         defer { release() }
         guard !Task.isCancelled else { return nil }
         return await FilmPictureCut.makeCancellable(

@@ -160,6 +160,21 @@ struct TripWorkshopTests {
         #expect(parts.last?.inferredAssetIDs.contains(between) == true)
     }
 
+    /// Z594: the sheet shows the photos that stay; whether both trips become a suggestion hangs on all of them, as the detection counts.
+    @Test func theSmallerPartCountsWhatWasTakenOutToo() throws {
+        let lib = library(), dates = dates(lib)
+        let trip = try #require(detector.detect(in: lib.assets).first)
+        let all = TripWorkshop.days(of: trip.geotaggedAssetIDs, dates: dates, calendar: Fixture.calendar)
+        let takenOut = Set(all[0].assetIDs.prefix(4) + all[7].assetIDs)
+        let days = TripWorkshop.days(of: trip.geotaggedAssetIDs.filter { !takenOut.contains($0) }, dates: dates, calendar: Fixture.calendar)
+        #expect(days.count == 7 && TripWorkshop.split(days, before: 1, dates: dates)?.first.count == 2)
+        #expect(TripWorkshop.smallerPart(of: trip.geotaggedAssetIDs, splitBefore: days[1], dates: dates) == 6)
+        #expect(TripWorkshop.smallerPart(of: trip.geotaggedAssetIDs, splitBefore: days[6], dates: dates) == 12)
+        // A photo without a time is in neither part, and an empty trip has none.
+        #expect(TripWorkshop.smallerPart(of: trip.geotaggedAssetIDs + ["undated"], splitBefore: days[1], dates: dates) == 6)
+        #expect(TripWorkshop.smallerPart(of: [], splitBefore: days[1], dates: dates) == 0)
+    }
+
     // MARK: Waiting (UI run 44375768011)
 
     /// A split, a merge or "Rückgängig machen" starts a check; until it ends, and while albums are made,

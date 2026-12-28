@@ -14,6 +14,8 @@ final class PassportTurner {
     private(set) var lifted: Int?
     /// A page that fades into another instead of turning (`PassportTurn.longestFlip`, "Reduce Motion").
     private(set) var fades = 0
+    /// The cover over the open page while the passport comes from the start page's table or goes back (`PassportWay`): 0 closed, −180 turned over.
+    var lid: Double?
     /// The last page.
     var last: Int
     private var held: Held?
@@ -131,7 +133,6 @@ struct PassportBook<Page: View>: View {
     var onTurn: () -> Void
     /// What VoiceOver says of a page before its words.
     var label: (Int) -> Text
-    var cover: PassportCover
     @ViewBuilder var page: (Int) -> Page
     @Environment(\.colorScheme) private var scheme
 
@@ -159,9 +160,10 @@ struct PassportBook<Page: View>: View {
     }
 
     private var leaves: some View {
-        let shown = turner.position
+        let shown = turner.position, isClosed = turner.lid != nil
         return ZStack(alignment: .topLeading) {
-            ForEach(Array(PassportTurn.leaves(at: shown, last: turner.last)), id: \.self) { index in
+            // Nothing lies beside the book while its cover is on its way.
+            ForEach(PassportTurn.leaves(at: shown, last: turner.last).filter { !isClosed || $0 >= shown }, id: \.self) { index in
                 face(index)
                     .modifier(LeafTurn(angle: turner.angle(of: index), size: PassportStyle.page, isDark: scheme == .dark,
                                        back: PassportPaper(pattern: .plain, mirrored: true)))
@@ -173,6 +175,13 @@ struct PassportBook<Page: View>: View {
                     .accessibilityHidden(index != shown)
                     .transition(.identity)
             }
+            if let lid = turner.lid {
+                face(0)
+                    .modifier(LeafTurn(angle: lid, size: PassportStyle.page, isDark: scheme == .dark, back: PassportPaper(pattern: .plain, mirrored: true)))
+                    .zIndex(2)
+                    .accessibilityHidden(true)
+                    .transition(.identity)
+            }
         }
     }
 
@@ -180,9 +189,10 @@ struct PassportBook<Page: View>: View {
     private func face(_ index: Int) -> some View {
         if index == 0 {
             // A little larger than its pages, as on a real one.
-            cover.frame(width: PassportStyle.page.width + 5, height: PassportStyle.page.height + 6)
+            let place = PassportBookShape.cover
+            PassportCover().frame(width: place.width, height: place.height)
                 .clipShape(UnevenRoundedRectangle(cornerRadii: .init(topLeading: 4, bottomLeading: 4, bottomTrailing: 13, topTrailing: 13)))
-                .offset(y: -3)
+                .offset(y: place.minY)
                 .frame(width: PassportStyle.page.width, height: PassportStyle.page.height, alignment: .topLeading)
         } else {
             page(index).clipShape(PassportBookShape.page)
@@ -205,6 +215,8 @@ struct PassportBook<Page: View>: View {
 }
 
 enum PassportBookShape {
+    /// The closed cover, from the page's upper left corner.
+    static let cover = CGRect(x: 0, y: -3, width: PassportStyle.page.width + 5, height: PassportStyle.page.height + 6)
     static let page = UnevenRoundedRectangle(cornerRadii: .init(topLeading: 3, bottomLeading: 3, bottomTrailing: 10, topTrailing: 10))
 }
 

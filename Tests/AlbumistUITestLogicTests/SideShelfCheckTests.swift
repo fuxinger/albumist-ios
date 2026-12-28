@@ -188,4 +188,17 @@ struct SideShelfCheckTests {
         #expect(!SideShelfCheck.inPeekingCard(CGRect(x: 374, y: 600, width: 42, height: 22), cards: cards, screen: screen))
         #expect(!SideShelfCheck.inPeekingCard(CGRect(x: 374, y: 218, width: 42, height: 22), cards: [], screen: screen))
     }
+
+    /// The globe's year button (nightly run 51261275913): the menu „Jahr“ and in it UIKit's button of the same size, without a name.
+    @Test func theButtonInsideAMenuIsNotAButtonWithoutAName() {
+        let year = CGRect(x: 28, y: 471, width: 107, height: 44)
+        let menu = SideShelfCheck.Ancestor(frame: year, isScrollView: false, isNamedButton: true)
+        #expect(SideShelfCheck.isMenusOwnButton(year, ancestors: [window, menu]))
+        #expect(SideShelfCheck.isMenusOwnButton(year.offsetBy(dx: 0.3, dy: 0), ancestors: [window, menu]))
+        // Any other button without a name is a failure: alone, in a button without a name, smaller than the button around it.
+        #expect(!SideShelfCheck.isMenusOwnButton(year, ancestors: []))
+        #expect(!SideShelfCheck.isMenusOwnButton(year, ancestors: [menu, window]))
+        #expect(!SideShelfCheck.isMenusOwnButton(year, ancestors: [window, .init(frame: year, isScrollView: false)]))
+        #expect(!SideShelfCheck.isMenusOwnButton(year.insetBy(dx: 10, dy: 0), ancestors: [window, menu]))
+    }
 }

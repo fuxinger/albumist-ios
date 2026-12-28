@@ -154,7 +154,11 @@ struct HomeReviewStoreTests {
 /// Runs `hook` once, at the first photo it looks at after `armed`.
 final class HookedAnalyzer: ContentAnalyzing, @unchecked Sendable {
     let base = FakeContentAnalyzer()
-    let state = Locked<(armed: Bool, hook: (@Sendable () async -> Void)?)>((false, nil))
+    struct State {
+        var armed = false
+        var hook: (@Sendable () async -> Void)?
+    }
+    let state = Locked(State())
     func analyzeContent(_ asset: AssetSnapshot, request: ContentAnalysisRequest) async throws -> ContentAnalysis {
         let hook: (@Sendable () async -> Void)? = state.withLock { s in
             guard s.armed else { return nil }
@@ -197,7 +201,7 @@ struct HomeReviewDuringRunTests {
         await reader.set(assets: later.assets)
         let parents = try await p.recurringPlaceAnswers()
             .addingPersonalPlace(at: Fixture.Places.gardaLake, name: "Malcesine", kind: .parents, label: nil, date: now)
-        analyzer.state.withLock { $0 = (true, { try? await p.setRecurringPlaceAnswers(parents) }) }
+        analyzer.state.withLock { $0 = .init(armed: true) { try? await p.setRecurringPlaceAnswers(parents) } }
         _ = try await p.run()
         let afterRun = try #require(try await p.latestProposals())
         let tripsLeft = afterRun.proposals.filter { $0.kind == .trip }.count

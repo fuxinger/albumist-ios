@@ -22,6 +22,13 @@ Nie in öffentlichen Repos, Läufen, Logs, Bildschirmfotos oder Artefakten; niem
 was der Test braucht. Öffentlich sein dürfen nur die neutralen Aufnahmen aus E30-103 (Fuchs 22.12.2026), nachdem ein
 Programm nach Personen gesucht und Fuchs den Ort bestätigt hat. Für die App selbst gilt der erste Satz unverändert.
 
+Ausnahme nur für Builds, die allein Fuchs bekommt (Fuchs 27.12.2026, E30-161, E30-162: „Das versprechen muss aber nicht in
+einer unveröffentlichten Test Version bei mir gelten“): Nach seinem Tipp darf die App dort das Ergebnis des Selbsttests, den
+Diagnosebericht und eine Liste seiner Mediathek (Zeit, Ort und Art je Foto) verschlüsselt senden, nie Bilder, Namen,
+erkannte Texte oder Albumnamen. Ausgewertet wird nur privat, nach außen gehen nur Zählungen. Der Teil steht in
+`.github/hidden-switches.json` und fehlt in jedem Build für andere Tester und den App Store; dort gilt der erste Satz ohne
+Ausnahme. Echte Alben legt der Selbsttest nur nach einem eigenen Tipp an und entfernt sie wieder (E30-164).
+
 Sicherheit und Datenschutz bremsen Infrastruktur und Tests nicht (Fuchs 15.12.2026, E30-54: „Es muss laufen und es
 sollten nicht ständig Sicherheits oder Datenschutz Gründe dazwischen stehen. Das kann ganz am Ende auch nochmal geprüft
 werden. Solange die App nicht im AppStore ist ist es erstmal egal.“): Bedenken zu Sicherheit und Datenschutz halten
@@ -156,9 +163,7 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     Logs, große Dateien und breite Suchen liest ein Helfer: Er schreibt alles vollständig in seine Datei und gibt eine
     kurze Zusammenfassung zurück, in der jeder schwere und mittlere Befund ungekürzt steht (die Seitengrenze gilt nur
     für den Rest; Prüfer und Kritiker kürzen ihre Befunde nie; der Strang liest in der Datei nach, was er umsetzt);
-    Ausgaben filtern (seit 22.12.2026 schneidet die Umgebung jede Befehlsausgabe nach 12.000 Zeichen ab, Versuch A174: Das
-    Ende mit dem Ergebnis steht dann nur in der gespeicherten Datei und wird dort gelesen), nie ein ganzes Log oder eine
-    ganze große Datei in den Verlauf, aber nie allein aus einer
+    Ausgaben filtern, nie ein ganzes Log oder eine ganze große Datei in den Verlauf, aber nie allein aus einer
     gefilterten Ausgabe auf „grün“ oder „erledigt“ schließen: Das Gesamtergebnis (Urteil, Fehlercode) wird immer
     mitgelesen, und passt beides nicht zusammen, liest der Strang gezielt nach (Fuchs 16.12.2026: „Das klappt aber
     schon immer auf Spitzen Niveau?“); beim Warten nicht nachsehen, sondern sich zur erwarteten Endzeit wecken lassen;
@@ -228,14 +233,14 @@ im PR.
 
 Denkstufe (Fuchs 30.11.2026, E30-10; 16.12.2026, E30-65; seit 21.12.2026 E30-95, Tipp „Extra hoch, Prüfer auf max“ auf die
 Karte „Auf welcher Denkstufe sollen die Stränge jetzt mit Opus 5.6 arbeiten?“): Jeder Strang arbeitet auf „extra hoch“
-(`xhigh`), jede Prüfung auf max (Agent-Aufruf mit `effort: max`). Die Stufe eines Strangs ändert nur Fuchs in eigenen
+(`xhigh`), Entwürfe seit 27.12.2026 (E30-159) und jede Prüfung auf max (Agent-Aufruf mit `effort: max`). Die Stufe eines Strangs ändert nur Fuchs in eigenen
 Worten oder mit einem Tipp, ein Strang nie von sich aus. Der Koordinator nennt die Stufe bei jedem Start ausdrücklich:
 Ohne Angabe startet ein Strang auf mittel (21.12.2026, Strang „Länder richtig zählen fertigstellen“).
 
 | Stufe | Wer |
 |---|---|
-| extra hoch (`xhigh`) | alle Stränge und ihre Helfer-Agenten, die nicht prüfen (21.12.2026, E30-95) |
-| max | Zweitprüfungen, blinde Kritik, Senior-Prüfungen und die Ursachensuche nach einem unklaren roten Lauf (Profile unten) |
+| extra hoch (`xhigh`) | alle Stränge außer Entwürfen und ihre Helfer-Agenten, die nicht prüfen (21.12.2026, E30-95) |
+| max | Stränge, die einen Entwurf machen (Fuchs 27.12.2026, E30-159: „Die Entwürfe auf max“); Zweitprüfungen, blinde Kritik, Senior-Prüfungen und die Ursachensuche nach einem unklaren roten Lauf (Profile unten) |
 
 Wo die hohe Stufe nachweislich nichts bringt und die Qualität gleich bleibt (E30-64), zum Beispiel beim reinen Suchen oder Kopieren,
 wählt der Strang für einen Helfer-Agenten selbst eine niedrigere Stufe und nennt es kurz im Bericht (Fuchs 16.12.2026,
@@ -270,6 +275,10 @@ blieb ohne Neustart unbekannt, ob im Repo, im Sitzungsordner oder im Benutzerord
 aufwärts, und Sitzungen mit mehreren Repos starten in `/home/user`), und für die Bau-Strecke zählt jeder Ordner außerhalb
 der bekannten zur App (`ui_groups.is_app`), was einen vollen Mac-Lauf und einen neuen Tagesbuild auslösen würde. Eine neue
 Rolle bekommt ihr Profil per Doku-PR samt Zeile in dieser Tabelle.
+
+Solange Helfer arbeiten, steht der Strang still: Er kann weder antworten noch seine Schrittliste ändern. Darum schreibt er
+unmittelbar vor dem Start in die Schrittliste, was die Helfer machen, seit wann und wie lange es ungefähr dauert
+(Fuchs 23.12.2026, 23:55: „Warum sehe ich das eigentlich nicht ?“).
 
 Mac-Kurzbeweis (Fuchs 30.11.2026, BEFUNDE Z21): Eine neue Testart oder neue Test-Maschinerie
 (Bau-Strecke, Testhilfen, alles, was nur der Mac ausführt) zeigt zuerst an einem Bildschirm oder

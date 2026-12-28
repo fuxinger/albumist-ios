@@ -74,6 +74,22 @@ extension TripGeometryTests {
         }
     }
 
+    /// E30-132: the picture on a place's pin is its most beautiful one too, a favourite before it, an unfit one never.
+    @Test func aPlaceShowsItsMostBeautifulPhoto() throws {
+        let start = MapFixture.date("2023-08-02 10:00")
+        func photo(_ id: String, _ i: Int, _ beauty: Double?, favorite: Bool = false, pixels: Int = 1_000) -> AssetFacts {
+            var fact = MapFixture.photo(id, at: start.addingTimeInterval(Double(i) * 60), Fixture.jitter(Places.porto, seed: i, meters: 200),
+                                        country: "PT", town: "Porto", favorite: favorite)
+            (fact.asset.pixelWidth, fact.asset.pixelHeight, fact.aestheticsScore) = (pixels, pixels, beauty)
+            return fact
+        }
+        var facts = [photo("a-large", 0, 0.1, pixels: 8_000), photo("b-dark", 1, -0.4, pixels: 9_000), photo("c-best", 2, 0.82), photo("d-unrated", 3, nil),
+                     photo("e-as-good", 4, 0.78, pixels: 2_000), photo("f-blurred", 5, -0.9, pixels: 9_000)]
+        #expect(try #require(Self.build(facts).places.first).coverCandidates == ["e-as-good", "c-best", "a-large", "d-unrated", "b-dark"])
+        facts.append(photo("g-loved", 6, -0.7, favorite: true))
+        #expect(try #require(Self.build(facts).places.first).coverCandidates.first == "g-loved")
+    }
+
     @Test func coverPickerGivesWhatSortingGives() {
         // One pass keeping the best six gives the first six ids of all of them sorted, an id that
         // comes again (with another rank) taken once.
@@ -83,6 +99,7 @@ extension TripGeometryTests {
                 var fact = MapFixture.photo("p\(random.int(0..<12))", at: MapFixture.date("2023-08-02 10:00"), Places.porto,
                                             favorite: random.int(0..<3) == 0)
                 fact.asset.pixelWidth = 100 * random.int(1..<4)
+                fact.aestheticsScore = Double(random.int(0..<3)) / 2
                 return TripGeometryBuilder.Cover(fact, at: i)
             }
             var picker = TripGeometryBuilder.CoverPicker(limit: TripGeometry.coverCandidateLimit)

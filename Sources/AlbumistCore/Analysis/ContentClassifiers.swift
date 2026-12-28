@@ -302,19 +302,41 @@ public enum ImageTaxonomy {
         return index
     }()
 
-    /// Maps raw classifier observations to Albumist categories (multi-label, §4.7).
-    /// Confidence → Reliability bands are explicit and conservative.
+    /// Maps raw classifier observations to Albumist categories (multi-label, §4.7). The one place that decides what a photo shows:
+    /// albums, search and status all go by it. The learned rule decides 16 motifs (`AlbumRule`, E30-149): what it takes is
+    /// `.likely`, also without the motif's own label; what it leaves is as its own labels say, but never more than
+    /// `.plausible`, so the search still finds it. The other categories go by their own labels alone.
     public static func categories(from observations: [(identifier: String, confidence: Double)]) -> [String: Reliability] {
+        let rule = AlbumRule.learned, motifs = rule.motifs(of: observations)
+        var bands = bandsOfOwnLabels(observations)
+        for (id, band) in bands where rule.decides(id) && !motifs.contains(id) { bands[id] = min(band, .plausible) }
+        for id in motifs { bands[id] = .likely }
+        return withParents(bands)
+    }
+
+    /// The rule of every category until E30-149: its own highest label. The diagnostic report counts it beside the learned one.
+    static func categoriesByOwnLabels(from observations: [(identifier: String, confidence: Double)]) -> [String: Reliability] {
+        withParents(bandsOfOwnLabels(observations))
+    }
+
+    /// Confidence → Reliability bands are explicit and conservative.
+    private static func bandsOfOwnLabels(_ observations: [(identifier: String, confidence: Double)]) -> [String: Reliability] {
         var result: [String: Reliability] = [:]
         for observation in observations {
             for categoryID in byVisionIdentifier[observation.identifier] ?? [] {
                 guard let category = byID[categoryID], observation.confidence >= category.minimumConfidence else { continue }
                 let reliability: Reliability = observation.confidence >= 0.8 ? .likely : (observation.confidence >= 0.55 ? .plausible : .uncertain)
                 result[categoryID] = max(result[categoryID] ?? .uncertain, reliability)
-                if let parent = category.parentID {
-                    result[parent] = max(result[parent] ?? .uncertain, reliability)
-                }
             }
+        }
+        return result
+    }
+
+    /// A parent category is at least as sure as the surest of its own.
+    private static func withParents(_ bands: [String: Reliability]) -> [String: Reliability] {
+        var result = bands
+        for (id, band) in bands {
+            if let parent = byID[id]?.parentID { result[parent] = max(result[parent] ?? .uncertain, band) }
         }
         return result
     }

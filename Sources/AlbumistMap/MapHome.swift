@@ -117,19 +117,40 @@ public enum MapHome {
     /// given twice gets the home of its earliest entry.
     public static func homes(for trips: [Trip], facts: [AssetFacts], settings: HomeSettings, detected: DetectedHome?) -> [AlbumistID: RoundedHome] {
         var resolver = Resolver(facts: facts, settings: settings, detected: detected)
-        var result: [AlbumistID: RoundedHome] = [:]
+        return onceEach(trips).reduce(into: [:]) { $0[$1.id] = resolver.home(from: $1.start, to: $1.end) }
+    }
+
+    /// Each trip once, a trip id given twice by its earliest entry.
+    private static func onceEach(_ trips: [Trip]) -> [Trip] {
         var seen = Set<AlbumistID>()
-        for trip in trips.sorted(by: { ($0.id.rawValue, $0.start, $0.end) < ($1.id.rawValue, $1.start, $1.end) }) {
-            guard seen.insert(trip.id).inserted else { continue }
-            let home: RoundedHome?
-            switch settings.home(at: trip.start) {
-            case .none: home = nil
-            case .chosen(let place): home = resolver.chosen(place)
-            case .detected: home = resolver.detected(from: trip.start, to: trip.end)
-            }
-            if let home { result[trip.id] = home }
+        return trips.sorted { ($0.id.rawValue, $0.start, $0.end) < ($1.id.rawValue, $1.start, $1.end) }.filter { seen.insert($0.id).inserted }
+    }
+
+    /// Where home was at the start and at the end of each trip, and every home Albumist knows of.
+    public struct Known: Sendable {
+        /// As `homes(for:)`: no entry where none is known.
+        public var atStart: [AlbumistID: RoundedHome] = [:]
+        public var atEnd: [AlbumistID: RoundedHome] = [:]
+        /// All of them, rounded: those the user chose, whenever they held, the detection's of today, and those at the start and the
+        /// end of every trip and `moveLookback` before and after it. Nothing near them goes to Apple (`MapSummary.homes(of:)`): which
+        /// of them held on a day of a move is not asked (third check of Z469, 23.12.2026: a move in the middle of a trip of which
+        /// the user had entered only the old home).
+        public var all: [GeoCoordinate] = []
+    }
+
+    /// The homes of the trips, the user's word first as in `homes(for:)`.
+    public static func known(for trips: [Trip], facts: [AssetFacts], settings: HomeSettings, detected: DetectedHome?) -> Known {
+        var resolver = Resolver(facts: facts, settings: settings, detected: detected)
+        var known = Known(), around: [RoundedHome?] = [resolver.detectedHome()]
+        for trip in onceEach(trips) {
+            known.atStart[trip.id] = resolver.home(from: trip.start, to: trip.end)
+            known.atEnd[trip.id] = resolver.home(from: trip.end, to: trip.end)
+            for day in [trip.start - moveLookback, trip.end + moveLookback] { around.append(resolver.home(from: day, to: day)) }
         }
-        return result
+        let chosen = settings.former.map(\.place.center) + [settings.confirmed?.center].compactMap(\.self)
+        let found = [Array(known.atStart.values), Array(known.atEnd.values), around.compactMap(\.self)].joined().map(\.coordinate)
+        known.all = Set(chosen.filter(\.isPlausible).map(rounded) + found).sorted { ($0.latitude, $0.longitude) < ($1.latitude, $1.longitude) }
+        return known
     }
 
     /// Today's home, rounded: the house in the app. By `settings.home(at: now)`: a chosen home;
@@ -176,6 +197,15 @@ public enum MapHome {
             }
             chosenHomes[place] = home
             return home
+        }
+
+        /// The home at `start`, of a trip that ends at `end`: the user's word, else the detection's (`homes(for:)`).
+        mutating func home(from start: Date, to end: Date) -> RoundedHome? {
+            switch settings.home(at: start) {
+            case .none: nil
+            case .chosen(let place): chosen(place)
+            case .detected: detected(from: start, to: end)
+            }
         }
 
         /// `detected`, rounded, with the country of the photos at home near it.

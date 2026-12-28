@@ -22,7 +22,7 @@ public struct ManagedAlbumState: Hashable, Sendable, Codable {
     enum CodingKeys: String, CodingKey {
         case albumID, sourceID, lastKnownTitle, lastKnownParentID, lastKnownMembers, otherSourceIDs
         // Stored keys (database and safety backup) keep the old working name: records on devices
-        // carry them. The rename to Albumist (tools/rename_albumist.py) changes the case names only.
+        // carry them.
         case addedByAlbumist = "addedBySortly"
         case createdByAlbumist = "createdBySortly"
     }

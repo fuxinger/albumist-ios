@@ -1,14 +1,14 @@
 import Foundation
 
 /// The database's file name in the app's support folder, and the one-time move from an earlier
-/// name. The rename of the internal working name to Albumist (`tools/rename_albumist.py`) changes
+/// name. The rename of the internal working name to Albumist (21.11.2026) changed
 /// `name`; `legacyName` stays, because on devices that ran an older build the database (and its
 /// write-ahead log) still carries it. Without the move an update would open a new, empty database
 /// next to the old one: every decision, plan and album record would be gone.
 public enum DatabaseFile {
     /// The name the database is opened under.
     public static let name = "albumist.sqlite"
-    /// The name older builds wrote. Never renamed (listed in the rename script's exclusions).
+    /// The name older builds wrote. Never renamed.
     public static let legacyName = "sortly.sqlite"
     /// The files of one database: the write-ahead log and shared memory first, the database file
     /// last (a move cut off half way leaves the database where it was, so the next start retries).

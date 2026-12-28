@@ -174,6 +174,11 @@ struct PhotoPreview: View {
                 .accessibilityIgnoresInvertColors()
                 .scaledToFill()
                 .frame(width: lift.size.width, height: lift.size.height)
+                .overlay {
+                    BrightCopy(id: id, ordinary: lift.image, size: lift.size, place: .lifted) { bright in
+                        Image(uiImage: bright).resizable().accessibilityIgnoresInvertColors().scaledToFill()
+                    }
+                }
                 .clipped()
                 .accessibilityHidden(true)
                 .task { await sharpen() }

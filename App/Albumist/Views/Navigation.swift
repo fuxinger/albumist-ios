@@ -56,6 +56,10 @@ enum AppScreen: Hashable {
     case folder(CollectionID) // Design W1 H5
     /// The suggestions to merge albums that hold mostly the same photos (row "Ähnliche Alben").
     case similarAlbums // Design W1 H5
+    /// "Selbsttest" in the settings (A157), a trip it asks about, and the photos dated in the future.
+    case selfCheck
+    case selfCheckTrip(ProposalRef)
+    case selfCheckPhotos
 
     /// The same screen as `other`: equal, the same suggestion opened from a list and from
     /// Siri, Shortcuts or Spotlight, or a second preview of picks over one (each tap picks
@@ -88,8 +92,8 @@ enum AppScreen: Hashable {
         case .plan(let selection), .starterPlan(let selection): PlanReviewView(selection: selection)
         case .prebuiltPlan(let token): PlanReviewView(prebuilt: token.plan)
         case .receipt(let token): PlanReceiptView(plan: token.plan)
-        case .passport(let entry): PassportView(country: entry.country, listsCountries: entry.listsCountries, zoom: entry.zoom)
-        case .world(let entry): EarthScreen(zoom: entry.zoom)
+        case .passport(let entry): PassportView(country: entry.country, listsCountries: entry.listsCountries, zoom: entry.zoom, still: entry.still)
+        case .world(let entry): EarthScreen(zoom: entry.zoom, still: entry.still)
         case .passportPlace(let country, let place): PassportPlaceView(country: country, place: place)
         case .country(let code): CountryPhotosView(code: code)
         case .route(let route): RouteDestination(route: route)
@@ -98,6 +102,9 @@ enum AppScreen: Hashable {
         case .album(let id): AlbumScreen(id: id) // Design W1 H5
         case .folder(let id): FolderScreen(id: id) // Design W1 H5
         case .similarAlbums: SimilarAlbumsView() // Design W1 H5
+        case .selfCheck: SelfCheckView()
+        case .selfCheckTrip(let ref): SelfCheckTripView(ref: ref)
+        case .selfCheckPhotos: SelfCheckPhotosView()
         }
     }
 }
@@ -132,6 +139,7 @@ struct PassportEntry: Hashable {
     var listsCountries = false
     /// The start page's tile the passport comes out of and goes back into; not part of which screen it is.
     var zoom: Namespace.ID?
+    var still: TileStill?
 
     static func == (a: PassportEntry, b: PassportEntry) -> Bool { a.country == b.country && a.listsCountries == b.listsCountries }
     func hash(into hasher: inout Hasher) { hasher.combine(country) }
@@ -141,6 +149,7 @@ struct PassportEntry: Hashable {
 struct WorldEntry: Hashable {
     /// The start page's tile it comes out of and goes back into; not part of which screen it is.
     var zoom: Namespace.ID?
+    var still: TileStill?
 
     static func == (a: WorldEntry, b: WorldEntry) -> Bool { true }
     func hash(into hasher: inout Hasher) {}

@@ -57,6 +57,8 @@ extension OrganizationSettings {
     public static func afterUnreadable(_ settings: Data?) -> OrganizationSettings {
         var standard = OrganizationSettings()
         standard.privacy = settings.flatMap(PrivacySettings.readable(in:)) ?? .mostPrivate
+        // No reminder of a trip the user wanted none of; without anything to read there are none at all until the user is asked again.
+        standard.reminders = settings.flatMap(ReminderSettings.readable(in:)) ?? ReminderSettings()
         return standard
     }
 }

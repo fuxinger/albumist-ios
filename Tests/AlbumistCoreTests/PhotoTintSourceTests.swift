@@ -10,6 +10,7 @@ import AlbumistTestSupport
 @Suite("Photo tint in the App (DS-11)")
 struct PhotoTintSourceTests {
     static let ground = "App/Albumist/DesignSystem/PhotoTintGround.swift"
+    static let colours = "App/Albumist/DesignSystem/PageLight/CoverColours.swift"
     static let page = "App/Albumist/Views/ProposalViews.swift"
     static let theme = "App/Albumist/DesignSystem/Theme.swift"
     static let cover = "App/Albumist/DesignSystem/CoverPhoto.swift"
@@ -38,8 +39,14 @@ struct PhotoTintSourceTests {
         let dark = SRGB(red: Double(note.output.4)!, green: Double(note.output.5)!, blue: Double(note.output.6)!)
         #expect(light == ThemeColors.noteTextLight)
         #expect(dark == ThemeColors.noteTextDark)
-        #expect(theme.contains("static let background = Color(uiColor: .systemGroupedBackground)"))
-        #expect(theme.contains("static let card = Color(uiColor: .secondarySystemGroupedBackground)"))
+        // In dark mode the app's own grounds, which the core has; in light mode and with Increase Contrast the system's.
+        #expect(theme.contains("static let background = Color(uiColor: ground)"))
+        #expect(theme.contains("static let ground = night(ThemeColors.groundDark, inSheet: ThemeColors.sheetDark, else: .systemGroupedBackground)"))
+        #expect(theme.contains("night(ThemeColors.cardDark, inSheet: ThemeColors.sheetCardDark, else: .secondarySystemGroupedBackground)"))
+        let grounds = try Self.body(["enum Theme", "private static func night("], in: theme)
+        #expect(grounds.contains("guard traits.userInterfaceStyle == .dark, traits.accessibilityContrast != .high else "
+                                 + "{ return system.resolvedColor(with: traits) }"),
+                "\(grounds)")
 
         let data = try #require(try AppSource.read(Self.accent).data(using: .utf8))
         let json = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
@@ -59,14 +66,14 @@ struct PhotoTintSourceTests {
         #expect(try components(night) == ThemeColors.accentDark)
     }
 
-    /// A flat colour from the tint, light or dark; the grouped background without one, and always
-    /// with Increase Contrast. No gradient, no glow.
+    /// A flat colour from the tint in light mode; the plain ground without one, in dark mode and always
+    /// with Increase Contrast. No gradient, no glow: the light is dark mode's (`PageLight`).
     @Test func theGroundIsFlatAndIncreaseContrastWins() throws {
         let file = try Self.code(Self.ground)
         let color = try Self.body(["enum PhotoTintGround", "static func color("], in: file)
         #expect(color.contains("guard let tint else { return Theme.background }"), "\(color)")
-        #expect(color.contains("if traits.accessibilityContrast == .high { return .systemGroupedBackground }"), "\(color)")
-        #expect(color.contains("traits.userInterfaceStyle == .dark ? dark : light"), "\(color)")
+        #expect(color.contains("let isPlain = traits.userInterfaceStyle == .dark || traits.accessibilityContrast == .high"), "\(color)")
+        #expect(color.contains("return isPlain ? Theme.ground.resolvedColor(with: traits) : light"), "\(color)")
         #expect(!file.contains("Gradient("), "a gradient in the photo's ground")
         #expect(!file.contains(".blur(") && !file.contains(".shadow("), "a glow in the photo's ground")
     }
@@ -77,14 +84,16 @@ struct PhotoTintSourceTests {
         let file = try Self.code(Self.ground)
         let tint = try Self.body(["final class PhotoTints", "func tint(for ids: [AssetID], pixels: CGSize)"], in: file)
         #expect(tint.contains("ThumbnailCache.shared.cachedCover(for: id, pixels: pixels)"), "\(tint)")
-        #expect(tint.contains("Task.detached(priority: .utility)"), "\(tint)")
+        #expect(tint.contains("await Self.read(image)"), "\(tint)")
         #expect(tint.contains("if let known = tints[id] { return known }"), "\(tint)")
-        #expect(tint.contains("if plain.contains(id) { return nil }"), "\(tint)")
+        let read = try Self.body(["final class PhotoTints", "static func read(_ image: CGImage)"], in: file)
+        #expect(read.contains("Task.detached(priority: .utility) { CoverColours.read(sampled.image) }"), "\(read)")
         for request in ["image(for:", "cover(for:", "largeImage(", "requestImage(", "isNetworkAccessAllowed"] {
             #expect(!file.contains(request), "the tint asks Photos: \(request)")
         }
-        let sample = try Self.body(["final class PhotoTints", "nonisolated static func sample("], in: file)
+        let sample = try Self.body(["struct CoverColours", "static func read("], in: Self.code(Self.colours))
         #expect(sample.contains("PhotoTint.from(rgba: bytes, width: side, height: side)"), "\(sample)")
+        #expect(sample.contains("PageLight.edge(.top, rgba: bytes") && sample.contains("PageLight.edge(.bottom, rgba: bytes"), "\(sample)")
         #expect(sample.contains("CGColorSpace.sRGB"), "\(sample)")
     }
 
@@ -189,13 +198,13 @@ struct PhotoTintSourceTests {
         #expect(measured.upperBound < seeded.lowerBound && seeded.upperBound < kept.lowerBound, "\(reader)")
         let seed = try Self.body(["struct CoverTintReader", "private func seed(width: CGFloat)"], in: file)
         #expect(seed.contains("guard !hidden, tint == nil, width >= 1 else { return }"), "\(seed)")
-        #expect(seed.contains("if case .tint(let known?) = PhotoTints.shared.atOnce(for: CoverPhoto.candidates(ids), pixels: pixels(at: width))"),
+        #expect(seed.contains("if case .tint(let known) = PhotoTints.shared.atOnce(for: CoverPhoto.candidates(ids), pixels: pixels(at: width))"),
                 "\(seed)")
         #expect(seed.contains("tint = known"), "\(seed)")
         #expect(!seed.contains("withAnimation"), "a known colour fades in: \(seed)")
         // Kept while the cover is still to tell; gone for a hidden preview or another cover.
         let notSharp = try #require(reader.range(of: "guard key.sharp else {"), "\(reader)")
-        let stays = try #require(reader.range(of: "if tint != nil, hidden || PhotoTints.shared.atOnce(for: key.ids, pixels: key.pixels) != .tint(tint) {"),
+        let stays = try #require(reader.range(of: "if let now = tint, hidden || PhotoTints.shared.atOnce(for: key.ids, pixels: key.pixels) != .tint(now) {"),
                                  "a seeded colour goes before the cover told: \(reader)")
         #expect(notSharp.upperBound < stays.lowerBound, "\(reader)")
         #expect(reader.contains("Key(ids: CoverPhoto.candidates(ids), pixels: pixels, sharp: sharp && !hidden)"), "\(reader)")
@@ -248,7 +257,7 @@ struct PhotoTintSourceTests {
         #expect(body.contains(".background(ground.ignoresSafeArea())"), "\(body)")
         #expect(!body.contains(".background(Theme.background.ignoresSafeArea())"), "\(body)")
         let ground = try Self.body(["struct ProposalDetailView", "private var ground: Color"], in: page)
-        #expect(ground.contains("PhotoTintGround.color(tint)"), "\(ground)")
+        #expect(ground.contains("PhotoTintGround.color(tint?.tint)"), "\(ground)")
         let bar = try Self.body(["struct ProposalDetailView", "private func actionBar("], in: page)
         #expect(bar.contains(".background(ground.ignoresSafeArea(edges: .bottom))"), "\(bar)")
         #expect(bar.contains("LinearGradient(colors: [ground.opacity(0), ground]"), "\(bar)")
@@ -260,7 +269,7 @@ struct PhotoTintSourceTests {
         for path in AppSource.swiftFiles(under: "App/Albumist") where !path.hasSuffix("ProposalViews.swift")
             && !path.hasSuffix("PhotoTintGround.swift") {
             let code = try Self.code(path)
-            #expect(!code.contains("PhotoTintGround") && !code.contains(".coverTint("), "\(path) takes the photo's colour")
+            #expect(!code.contains("PhotoTintGround.color(") && !code.contains(".coverTint("), "\(path) takes the photo's colour")
         }
         let raw = try AppSource.read(Self.page)
         #expect(raw.components(separatedBy: Self.mark).count - 1 == 6, "the marked lines of DS-11 changed")

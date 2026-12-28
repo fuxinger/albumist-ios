@@ -9,6 +9,14 @@
   Entscheidung 30.11.2026, `BackgroundTimeGate`). Läufe, die die App selbst startet (neue Fotos,
   Fortsetzung nach einem Fehler oder Neustart, Kurzbefehl), laufen nur, solange Albumist offen ist;
   der Sperrbildschirm zeigt sie nicht.
+- Die Erinnerungen an Reisen (A158) plant Albumist, solange es offen ist, für ein Jahr im Voraus und höchstens 30: Wer die App länger
+  als ein Jahr nicht öffnet, bekommt danach keine mehr. Eine Reise, deren Fotos inzwischen gelöscht wurden, kann noch einmal eine
+  Mitteilung auslösen, wenn Albumist seitdem nicht offen war; der Tipp sagt dann, dass die Reise nicht mehr da ist. „Nicht an diese
+  Reise erinnern“ hängt an den Tagen der Reise: Zwei Vorschläge, die sich Tage teilen, gelten dabei als eine Reise.
+- Siri (A217): Der Satz muss „Albumist“ enthalten, so will es iOS für die Sätze von Apps („Spiel meinen Film aus Italien in Albumist“).
+  Ohne den Namen geht es nur mit einem eigenen Kurzbefehl, dem du einen Namen gibst. Ob Siri jeden Satz versteht, zeigt nur ein
+  iPhone, kein Test. Kennt Albumist nach zehn Sekunden noch nicht jeden Film (sehr große Mediathek, App ganz neu gestartet), öffnet
+  sich die Reise, und ihre Seite spielt den Film, sobald er bereit ist, oder sagt, dass es keinen gibt.
 - Apps können die Fotos-App öffnen, aber nicht ein bestimmtes Album darin.
 - Bei „Ausgewählte Fotos“ sieht Albumist nur diese Auswahl: Vorschläge, Reisen, Zuhause,
   Zählung und Suche entstehen nur aus diesen Fotos. Die übrigen Fotos werden beiseitegelegt,
@@ -32,8 +40,28 @@
   P1-07, selten).
 - Ortsnamen über `CLGeocoder` sind von Apple begrenzt (Drosselung, gelegentliche Fehler);
   Länder und Regionen kommen immer aus der Offline-Karte. Ein Lauf in der App fragt höchstens
-  40 Ortsnamen pro Minute und wartet nie darauf; was fehlt, kommt mit einem späteren Lauf
-  (frühestens nach einer Stunde) oder der nächtlichen Verfeinerung.
+  40 Ortsnamen pro Minute und wartet nie darauf, das Zuhause zuerst. Was fehlt, fragt Albumist seit
+  23.12.2026 (Befund Z508, A207) danach von selbst weiter, solange die App offen ist (`TownCatchUp`):
+  höchstens 40 Felder von 5 km pro Minute, 400 Orte brauchen also rund 10 Minuten (gemessen im Test mit
+  10.000 Fotos). Pause, ein neuer Lauf, die App im Hintergrund, Hitze, Stromsparmodus, schwacher Akku,
+  der Schalter „Orte online genauer bestimmen“ und kein Netz halten es an; nach einer Ablehnung von Apple
+  wartet es 30 Sekunden, dann jeweils doppelt so lange, höchstens 10 Minuten. Es geht nur bei offener App
+  weiter, sonst mit der nächtlichen Verfeinerung oder beim nächsten Öffnen.
+- Die Vorschläge bekommen die neuen Städtenamen gebündelt, höchstens alle 3 Minuten und einmal am Ende, nie
+  während eine Vorschlagsseite oder Vorschau offen ist oder ein Album entsteht. Bis dahin steht dort noch die Region.
+  Schon angelegte Alben behalten ihren Namen. Der Name einer Antwort auf „Bist du hier öfter?“ bleibt, wie er bei der
+  Antwort war; ein gewähltes oder früheres Zuhause bekommt seine Stadt nachträglich.
+- Bekommt ein Ort statt der Region seine Stadt, geht mit, was der Nutzer dazu entschieden hat, wenn mindestens 9 von 10 Fotos
+  dieselben sind (`DecidedPlaces`, 23.12.2026). Zerfällt „Hessen“ in zwei Städte, sind beide neue, offene Vorschläge; war
+  „Hessen“ ausgewählt, bleibt es mit seinen Fotos ausgewählt. Hat Albumist für „Hessen“ schon ein Album angelegt, bleibt das
+  Album, wie es ist, und „Fulda“ wird als eigener Vorschlag angeboten (seit E30-116 so, Prüfung vom 23.12.2026, K5).
+  Was der Nutzer antippt oder zurücknimmt, während die neuen Vorschläge entstehen, geht ebenso mit (`RenamedPlaces`, 24.12.2026).
+  Grenzen: Wählt er „Hessen“ genau in den Sekunden aus, in denen es in zwei Städte zerfällt, sieht er danach die beiden offen.
+  Kommen neue Fotos und Städte mit demselben Lauf, wächst ein ausgewählter Ort um die neuen Fotos wie jeder andere.
+- Liegt ein gewähltes Zuhause zwischen zwei Städten, heißt es nachträglich nach der, deren Name zuerst kommt, und wird danach
+  nicht mehr umbenannt (K1). Ändern lässt es sich unter „Dein Zuhause“.
+- „Dein Zuhause“ und die Wahl eines Ortes fragen beim Öffnen nur das Feld mit den meisten Fotos um den Ort, die Wahl für
+  höchstens 10 Orte. Läuft gerade eine Analyse, steht dort bis zu deren Ende die Region.
 - Albumists Zähler dieser Ortsabfragen (`RequestLog`, 40 pro Minute) liegt nur im Speicher:
   Wird die App beendet und innerhalb einer Minute wieder gestartet, kennt er die Abfragen davor
   nicht, und in dieser Minute können bis zu 80 an Apple gehen. Lehnt Apple dann ab, hört ein
@@ -94,27 +122,49 @@
   gespeicherte Region bis zur Verfeinerung oder „Analyse neu aufbauen“. Strittige Linien haben keinen Saum: Bis etwa
   70 m neben der Linie entscheidet die Mitte des Feldes, auf welcher Seite ein Foto liegt (die Linien der Karte sind
   selbst auf etwa 330 m vereinfacht).
-- Ordner nach einem Sprachwechsel (Prüfung zu Z425, 23.12.2026): Angelegte Alben und Ordner behalten ihren Namen in Fotos. Eine
-  neue Reise nach dem Wechsel kommt in einen neuen Ordner in der neuen Sprache („Trips › Italy“ neben „Reisen › Italien“), kein
-  Album ist doppelt. Bei 192 von 4.138 Regionen der Karte, deren Name nur in einer der beiden Sprachen einen Bindestrich hat
-  (Nordholland), wird nach dem Wechsel aus dem Vorschlag der Region ein häufiger Ort mit denselben Fotos.
-- Sprache der Albumnamen gewechselt (Prüfbefund P1-12): Länder und Regionen aller
-  gespeicherten Orte werden beim nächsten Lauf aus der Offline-Karte neu benannt (der Wechsel
-  startet einen Lauf). Städte und Ortsteile kommen von Apples Ortssuche und bleiben in der
-  Sprache, in der sie bestimmt wurden; nach einem Neustart der App kommen neue Städte in der
-  neuen Sprache, so dass „Rom“ und „Rome“ nebeneinander stehen können. Dafür bräuchte die App:
-  die Ortssuche (`SystemGeocoder`) bei einem Sprachwechsel mit der neuen Sprache neu anlegen
-  (heute nur beim Start, `AppModel`), den Zwischenspeicher der Ortssuche je Sprache führen und
-  die gespeicherten Städte zum erneuten Nachfragen vormerken (Netz und Apples Drosselung, eine
-  Entscheidung für Fuchs). Die Kennungen von Städten und Regionen hängen nicht an der Sprache
-  (fester Regionsschlüssel je Mediathek, zweite Prüfung; seit der dritten Prüfung als
-  Entscheidung gespeichert, `user.regionKeys`: er übersteht „Analyse neu aufbauen“ und kommt
-  mit der Sicherheitskopie zurück). Die Tabelle zählt wie die Reise-Kennungen
-  (`user.tripIdentities`) als Inhalt der Sicherheitskopie, auch wenn der Nutzer noch nichts
-  entschieden hat. Offen: eine Region, die die
-  Offline-Karte nicht kennt (Apple nennt sie anders als die Karte), behält ihren Namen als
-  Schlüssel; bei ihr und bei Städten, die Apple nach einem Neustart in der anderen Sprache
-  nennt („Rom“/„Rome“), entsteht nach einem Sprachwechsel eine neue Kennung.
+- Ordner nach einem Sprachwechsel (E30-128, 23.12.2026): Angelegte Alben und Ordner behalten ihren Namen in Fotos. Neue Alben kommen
+  in die Ordner, die schon da sind, auch wenn diese in der anderen Sprache heißen („Reisen › Italien“). Ein neues Land bekommt dort
+  einen Ordner in der neuen Sprache („Reisen › Spain“), das Album heißt wie die App gerade spricht. Wer aus der Zeit davor schon
+  beide Bäume hat („Reisen“ und „Trips“), behält beide; ein Land bleibt in dem, in dem sein Ordner liegt. Hast du einen Ordner
+  umbenannt, in dem Albumists Alben liegen, erkennt Albumist ihn wie bisher nicht wieder und legt einen neuen an. Ordner für
+  Regionen (nur Voreinstellungen ohne Bildschirm) werden nur am genauen Namen erkannt. Bei 192 von 4.138 Regionen der Karte, deren
+  Name nur in einer der beiden Sprachen einen Bindestrich hat (Nordholland), wird nach dem Wechsel aus dem Vorschlag der Region ein
+  häufiger Ort mit denselben Fotos.
+- Sprache der Albumnamen gewechselt (Prüfbefund P1-12): Länder und Regionen aller gespeicherten Orte werden beim nächsten
+  Lauf aus der Offline-Karte neu benannt (der Wechsel startet einen Lauf). Städte und Ortsteile kommen von Apples Ortssuche
+  und behalten die Sprache, in der die Mediathek zuerst gefragt hat, auch die von neuen Fotos (`AnalysisPipeline.townLanguage`,
+  Z471, 23.12.2026): Nach einem Wechsel zu Englisch heißt eine neue Reise „Rom, May 2026“, dafür zählt Rom nur einmal, und die
+  Heimatstadt wird nie als Album vorgeschlagen. „Analyse neu aufbauen“ fragt alle Städte in der neuen Sprache. Danach haben die
+  Städte neue Kennungen: Neben einem angelegten Album „Rom“ kann einmal „Rome“ vorgeschlagen werden. Hat eine Mediathek seit
+  Build 108 schon Städte in beiden Sprachen, bleiben die bis zum Neuaufbau nebeneinander; neue kommen in der Sprache, in der
+  die Orte der meisten Tage mit Fotos gefragt wurden, also in der der Heimatstadt. Städte, die Namen und Kennung zugleich in jeder Sprache behalten, bräuchten einen festen
+  Schlüssel je Ort (Liste „Später / 1.1“). Regionen haben ihn (fester Regionsschlüssel je Mediathek, zweite Prüfung; seit der
+  dritten Prüfung als Entscheidung gespeichert, `user.regionKeys`: er übersteht „Analyse neu aufbauen“ und kommt mit der
+  Sicherheitskopie zurück). Die Tabelle zählt wie die Reise-Kennungen (`user.tripIdentities`) als Inhalt der Sicherheitskopie,
+  auch wenn der Nutzer noch nichts entschieden hat. Offen: Eine Region, die die Offline-Karte nicht kennt (Apple nennt sie anders
+  als die Karte), behält ihren Namen als Schlüssel; bei ihr entsteht nach Sprachwechsel und Neuaufbau eine neue Kennung.
+- Der Ort eines Feldes (Z455, 23.12.2026): Apple wird je Feld von 5 km (über Nacht 1 km) einmal gefragt, für das Foto in der Mitte
+  der Fotos, die gerade nachgeschlagen werden; später dazugekommene Fotos bekommen dieselbe Antwort. Liegen zwei Orte in einem
+  Feld, kann die Reise darum nach dem Nachbarort heißen (höchstens rund 7 km weit), bis die Verfeinerung über Nacht genauer fragt.
+  Felder, die zuerst mit „Ausgewählte Fotos“ gefragt wurden, fragt der erste Lauf mit allen Fotos einmal neu; ohne Internet gilt
+  bis dahin die alte Antwort. Wer vor diesem Stand gewechselt hat, bekommt das nicht
+  nachträglich, wohl aber mit „Analyse neu aufbauen“. Bleibt so: erst ein Probejahr, dann alle Jahre, und eine Mediathek, die mit
+  vollem Zugriff wächst; sonst wechselten die Namen von Reisen mit neuen Fotos. Felder mit Fotos aus einem Album von Albumist
+  oder aus dem Vorschlag einer Stadt (offen, abgelehnt oder gelöscht) bleiben auch, ihr Ort gehört zur Kennung des Albums. Offen
+  und älter als Z455: Fragt die Verfeinerung über Nacht genauer und liegt das Feld in zwei Orten, kann neben einem angelegten
+  Stadt-Album der Nachbarort als zweites Album mit denselben Fotos vorgeschlagen werden (Befunde-Liste); auch das löst erst der
+  feste Schlüssel je Ort.
+- Gleichnamige Orte im selben Land, deren Fotos höchstens 25 km auseinanderliegen, führt die App als einen (`TownKeys`, Z375). So
+  sind auch Kansas City in Missouri und Kansas City in Kansas ein Album; zwei weiter entfernte „Neustadt“ bleiben zwei. Die
+  Zahl der Städte in Reisepass und Karte geht dagegen nur nach Land und Name: Dort sind sie eine Stadt (Befunde-Liste). Hatte
+  eine Stadt vorher mehrere Vorschläge („Singapur“, „Singapur 2“), gilt für den gemeinsamen, was der Nutzer an einem davon
+  entschieden hat (abgelehnt, benannt, ein Foto herausgenommen, ein Album angelegt), auch nach „Analyse neu aufbauen“ und einer
+  Wiederherstellung: Wer nur „Singapur 2“ abgelehnt hatte, findet das ganze „Singapur“ unter den abgelehnten. Hat er an
+  mehreren etwas entschieden, gilt die Entscheidung am größeren, und nimmt er sie zurück, die andere. Ein Album, das schon in
+  Fotos steht, bleibt unverändert, auch „Singapur 2“. Ein Album mehrerer Reisen dorthin heißt jetzt nach der Stadt, wo es nach
+  dem Land hieß, weil kein Stadtteil genug Fotos hatte; was am alten entschieden war, gilt für das neue nicht.
+- Nahe der Grenze einer Region steht Apples Name für sie neben dem der Karte („TX“ neben „Texas“, „BS“ neben „Kanton
+  Basel-Stadt“; am Mac gemessen 23.12.2026). Das betrifft nur Alben je Region und Reisetitel nach einer Region, keine Städte.
 - Dänische Städte (U-03, Bedienbarkeits-Prüfung 28.11.): Apples Ortssuche nennt dort den
   Postbezirk und auf Dänisch, „København V“. Albumist nimmt den Bezirk weg (`TownNames`, auch
   bei schon gespeicherten Orten, einmal); die Stadt heißt „København“ in jeder Sprache, nicht
@@ -123,6 +173,15 @@
   (Valby, Vanløse) und ausgeschriebene („Aalborg Øst“) bleiben eigene Orte, falls Apple sie so
   liefert; ein Gerätebeleg fehlt. Einmal beim Update: Entscheidungen zu einem Vorschlag
   „København V“ hängen an der alten Kennung, der Vorschlag „København“ kommt neu.
+- Fotos in ihrer eigenen Leuchtkraft (HDR, A194, 23.12.2026): Nur Fotos, die mit HDR aufgenommen sind, leuchten, und nur auf
+  einem iPhone mit HDR-Bildschirm (nicht auf dem iPhone SE). Wie hell es wird, entscheidet iOS nach Helligkeit und Umgebung; bei
+  voller Bildschirmhelligkeit in der Sonne bleibt oft kaum etwas übrig. Fotos unter 100 Punkten Kantenlänge, Videos in Rastern,
+  die kurze Bewegung eines Live Photos und der Reisefilm zeigen die gewöhnliche Helligkeit; das Leuchten eines Live Photos
+  beginnt nach der Bewegung. Liegt vom Foto nur eine kleine Fassung auf dem iPhone (iCloud, offline), bleibt es gewöhnlich, bis
+  das große da ist. Liefert Apples Fotos-Schnittstelle ein Foto ohne sein Leuchten, liest Albumist es aus der Fotodatei, aber nur
+  für das Vollbild, langes Drücken und das große Titelbild und nur bis 25 Millionen Bildpunkte; Karten und Kacheln bleiben dann
+  gewöhnlich. Ob in Fotos „HDR vollständig anzeigen“ ausgeschaltet ist, kann eine andere App nicht lesen; Albumist richtet sich
+  nach Stromsparmodus, Hitze und „Kontrast erhöhen“.
 
 ## Ortszeit (Tage, Monate, Jahre)
 
@@ -308,6 +367,15 @@
   paar Wochen fotografiert, kann ein Besuch in der alten Stadt fehlen, solange die Mediathek dort die meisten Fototage hat
   (Test `aVisitToTheOldHomeAfterAMoveWithFewPhotosCanBeMissing`). Das Zuhause unter „Dein Zuhause“ hilft in den beiden
   letzten Fällen für die Zeit, für die es gilt.
+  Die letzte Reise in eine Stadt, in der man in den Monaten davor schon im Urlaub war, fehlt bis zum ersten Foto zu Hause (Befund
+  Z466, Test `aSecondWeekInOneTownIsATripAtOnce`): Ein Aufenthalt zählt nur als Zeit weg, wenn man davor und danach am selben Ort zu
+  Hause war. Eine Lösung war am 24.12.2026 gebaut und dreimal geprüft, brachte aber in seltenen Fällen andere Reisen zum Verschwinden
+  oder zeigte nach einem Umzug das alte Zuhause; darum bleibt es vorerst so. Welche Tage nicht so sind, wie sie sein sollten, steht
+  mit Befund in `TripsOnTheWayCasesTests`; ein bestätigtes Zuhause hilft sofort. Ebenso in drei sehr seltenen Fällen (einzelne unter
+  Tausenden ausgedachter Mediatheken, Test `theRarestLivesAreRightWithTheHomeConfirmed`): Die Mediathek beginnt wenige Wochen vor
+  einer langen Reise, dann fehlt deren erste Woche (Z465); zu Hause kaum Fotos und zwei Urlaube in Nachbarstädten, dann kann der
+  zweite fehlen (Z497); zu Hause ein bis drei Fototage im Monat und zwei Urlaube in derselben Stadt, dann können drei Tage zu Hause
+  dazwischen eine Reise sein (Z498).
   Die Regel gilt nur für einen Urlaubsort, in dessen Nähe (150 km) man nur zu Besuch war, also davor und danach am selben
   anderen Ort. Wer dorthin zieht, bei dem bleibt alles wie vor Z327 (Tests `lifeNextToATownOfFormerHolidaysIsNoTrip`,
   `everyPhotoAtTheNewHomeIsEverydayLife`, `theFirstWeeksAfterAMoveStayAsTheyWere`); eine Reise, die dort schon vorher geteilt
@@ -480,6 +548,10 @@
   höchstens 15 s vor; was dann noch fehlt, kommt während des Films, und wo ein Bild nicht rechtzeitig da ist, zeigt er
   das nächstbeste oder Apples Karte. Lange Reisen brauchen bis zu 138 Bilder (200 Zufallsreisen, 22.12.2026; meist
   rund 60).
+- Dass iOS die App wegen Speicher beendet hat, steht im Diagnosebericht erst ab iOS 27 mit dem, was sie gerade tat (A214), und nur,
+  wenn Albumist selbst über seine Grenze kam. Braucht eine andere App den Speicher und iOS beendet Albumist deshalb im Hintergrund,
+  zählt es nur die Tageszahl („memory pressure“). iOS liefert die Meldung nach eigenem Zeitplan, nicht für jeden Fall und nie auf
+  einem Simulator: Ob sie ankommt, zeigt erst ein iPhone.
 - Apples Satellitenkarte ist aus Luftaufnahmen verschiedener Tage und Jahreszeiten zusammengesetzt. Den blassen Schleier
   und die Naht nimmt der Film nur im Flug weg, wo seine eigenen Bilder des Bodens liegen. An den Orten zeigt Apples
   Karte sich selbst, mit ihrem Schleier und ihrer Naht. Die Schärfe der Aufnahmen bleibt verschieden: Rund um Siena ist
@@ -495,6 +567,44 @@
 - Das Schwenken der Fotos kostet Rechenzeit vor jedem Ort. Kommt es nicht rechtzeitig, bleibt das Foto ruhig. Wie lange es auf
   einem iPhone dauert und wie viele Fotos schwenkten, nennt der Diagnosebericht nach jedem Film.
 - Mit „Bewegung reduzieren“ zeigt der Film die ruhige Fassung über alle seine Orte.
+- Das Album um den Film (A185, 23.12.2026) fehlt bei „Bewegung reduzieren“, bei Hitze und wenn der Speicher knapp ist: Dann beginnt
+  und endet der Film mit seiner Titelkarte wie bisher; der Diagnosebericht nennt den Grund. Ohne andere Reisen mit Fotos hat das
+  Album nur die Seite dieser Reise. Im Stromsparmodus läuft seit 24.12.2026 der ganze Film (Z570), dort mit 30 Bildern je Sekunde;
+  nur das Anhören eigener Videos und die besonders hellen Fotos (HDR) bleiben dann aus.
+- Auf den Seiten bewegen sich nur Videos und Live Photos, die schon auf dem iPhone liegen, ohne Ton. Wo keines rechtzeitig bereit
+  ist, kommt das beste Foto der Seite langsam näher. Ohne Internet hebt sich das Land aus Papier, ohne Apples Satellitenbild.
+- Hat die Reise kein Foto vom Abend, fliegen die Bilder am Schluss in einen gezeichneten Abendhimmel. Ob ein Foto am Abend entstand,
+  sagt der Sonnenstand am ersten Ort der Reise; auf sehr weiten Reisen kann das danebenliegen.
+- Verwackelte Fotos (E30-117) erkennt Albumist an Apples Bewertung, nicht an der Unschärfe selbst. Ein leicht unscharfes Foto
+  kann also im Film stehen, ein bewusst dunkles fehlen, außer es ist ein Favorit. Fotos, die noch nicht angesehen wurden, zählen
+  als herzeigbar. Hat ein Halt nur schlechte Fotos, zeigt der Film das beste davon.
+- Das Titelbild einer Reise (E30-132) wählt Apples Bewertung der Schönheit, nicht der Bedeutung: Es kann ein schönes Bild ohne
+  Bezug zur Reise sein, und ein unpassendes Motiv (etwa eine Verletzung, Befund Z257) ist nur unwahrscheinlicher, nicht
+  ausgeschlossen. Ein Favorit geht immer vor. Bevor die Fotos angesehen sind, steht dort das ausgeloste Bild wie bisher.
+- Fast gleiche Fotos (E30-117): Albumist findet etwa die Hälfte und lässt lieber ein doppeltes stehen als ein eigenes Motiv weg.
+  Der Vergleich dauert vor dem Film höchstens eine Sekunde; was bis dahin nicht fertig ist, bleibt im Film. Die Karte unter dem
+  Film und das Blatt der Reise zeigen weiter alle Fotos.
+
+## Deine Zeitreise (A195, E30-143)
+
+- Sie braucht drei Jahre mit einer sicheren Reise und zwölf Fotos, die sie zeigen darf. Sicher heißt: im Ausland oder mehr als 200 km
+  von zu Hause, gemessen am Zuhause von damals; Orte, zu denen Albumist noch fragt („Bist du hier öfter?“), bleiben weg. Sonst kommt
+  gleich die Startseite. Kennt Albumist kein Zuhause (kaum Fotos aus dem Alltag), gibt es keine Zeitreise, außer du sagst „Kein Zuhause“.
+- Gezeigt wird nur, was die Bilderkennung sicher als Landschaft oder Bauwerk erkennt, ohne Menschen. An 998 freien Reisefotos bestanden
+  15 %; auf 4 davon waren Menschen klein im Hintergrund. Je Jahr werden höchstens 48 Fotos angesehen, ein Jahr nur mit Fotos von
+  Menschen fehlt also.
+- Fotos, die nur in iCloud liegen, fehlen. Mit „iPhone-Speicher optimieren“ können das viele sein. Ausgeblendete Fotos kommen nie vor.
+- Antwortet die Fotos-App fünf Sekunden lang nicht, endet die Suche, und die Analyse geht weiter. Wird sie dabei fertig, kommt die
+  Zeitreise nicht mehr von selbst, sondern nur aus den Einstellungen.
+- Sind „Themen“ und „Dokumente“ ausgeschaltet, sagt nichts, was ein Foto zeigt: Dann gibt es keine Zeitreise.
+- Bei Hitze oder fast leerem Akku wartet sie auf den nächsten Lauf der ersten Analyse.
+- „Zeitreise ansehen“ stellt sie neu aus dem zusammen, was die Analyse gespeichert hat: Neue oder gelöschte Fotos und ein anderes
+  Zuhause ändern sie.
+- In HDR leuchten nur das große Foto des Jahres, solange es steht, und der goldene Punkt auf der Jahreslinie. Die Fotos, die vorbeifliegen,
+  und die vielen kleinen Lichter haben die gewöhnliche Helligkeit. Ohne HDR-Bildschirm, im Stromsparmodus, bei Hitze und nach einer
+  Speicherwarnung von iOS leuchtet nichts; während der ersten Analyse kann das öfter so sein.
+- Ob sie auf einem iPhone 60 Bilder in der Sekunde erreicht, ist nicht gemessen (im Simulator rund 27). Der Diagnosebericht sagt es nach
+  jedem Abspielen (Zeilen „time journey“).
 
 ## Häufige Orte
 
@@ -533,6 +643,13 @@
 
 ## Bilderkennung
 - Begriffe statt Bedeutung, mögliche Fehlzuordnungen; deshalb Schwellen und Bestätigung.
+- Motiv-Alben nach der gelernten Regel (E30-149, `AI_PIPELINE.md`): Auf Reisefotos findet Albumist etwa die Hälfte der passenden Fotos
+  (54 von 100, vorher 16). Hunde und Pferde auf Reisefotos erkennt es weiter selten (Hunde 2 von 17 im Prüfteil), weil sie dort klein im
+  Bild sind. Einzelne Fotos, die vorher gefunden wurden, fallen heraus (28 von 162); die Suche findet sie weiter.
+- „Architektur“ und „Sehenswürdigkeiten“ überschneiden sich: Viele Fotos passen in beide Alben. Zwei Alben bleiben es, solange nicht
+  je 90 % ihrer Fotos dieselben sind.
+- 55 Merkmale, nach denen Wörter der Suche fragen, kennt Vision nicht (etwa `monkey`, `rain`, `office`); solche Wörter finden nur, was
+  andere Merkmale, Orte oder Texte hergeben. Die Liste steht in `KnownLabelTests` und darf nur kürzer werden.
 - Analyse auf Vorschaubildern; kleine Motive werden eventuell nicht erkannt.
 - Personen- und Haustiergruppen sind noch nicht umgesetzt (Bereich ausgeblendet).
 - Bildlabels gibt es nur, solange „Themen“ oder „Dokumente“ an ist; später eingeschaltet,
@@ -600,7 +717,8 @@
   nicht per Volltext suchbar (ein Anmeldebildschirm mit „Passwort vergessen?“, ältere Rechnungen
   mit „Kontonummer“ und „BLZ“, ein Kontoauszug); nur die Einordnung bleibt (seit Masken-Version 7,
   siehe oben). Nicht
-  erkannt: ein Passwort ohne Wort davor, eine Seed Phrase ohne Namen und ohne die Nummern 1–12
+  erkannt: ein Passwort ohne Wort davor (auch auf einem Zettel,
+  auf dem nur der Name des WLAN und der Schlüssel stehen), eine Seed Phrase ohne Namen und ohne die Nummern 1–12
   (oder in Großbuchstaben), eine PIN ohne Ziffern direkt dahinter, eine PIN mit nur einem
   Leerzeichen vor der Nummer in Kleinbuchstaben („Pin 4711“, damit „Pin 80331 München“ bleibt) oder
   mit einer Jahreszahl („PIN 2024“). Bleiben gespeichert: „Umsatzsteuer-ID“, „Steuernummer“,
@@ -617,6 +735,11 @@
   Laborrechnung, die einen Laborwert nennt, gilt damit als medizinisch und fehlt im Vorschlag
   „Rechnungen“, solange sensible Dokumente dort ausgeschlossen sind (sie enthält Gesundheitsdaten,
   wie schon eine Rechnung mit „Befund“ oder „Diagnose“).
+- Seit Masken-Version 8 (Z596, 28.12.2026) wird auch ein Text mit einem WLAN- oder Netzwerkschlüssel, einem Code für Tür, Safe oder
+  Schlüsselkasten, einer Kartenprüfnummer oder „Passwort“ in einer anderen Sprache nicht gespeichert. Ein Text, der nach einer Karte, einem
+  Ausweis oder einem Zugang nur aussieht (12 bis 19 Ziffern in Kartenform mit verlesenen Stellen, zwei Daten mit mindestens zehn Jahren
+  dazwischen, „Code: 4711“), bleibt durchsuchbar, das Foto ist aber kein Titelbild und nicht im Film. Das trifft auch Harmloses: einen
+  Automaten mit langer Seriennummer in Vierergruppen, eine Tafel mit zwei vollen Daten, das zweite nach dem Jahr 2000.
 - Nicht maskiert und nicht versprochen: Telefonnummern, E-Mail-Adressen, die Nummer der
   Gesundheitskarte. Der Text bleibt auf dem Gerät.
 - Vorschauen und Titelbilder lassen sensible Dokumente weg (`PreviewRank`), erkennen sie aber
@@ -624,7 +747,8 @@
   Bildanalyse für ein Dokument hielt, gilt als sensibel, solange sein Text es nicht als harmloses
   Dokument erklärt (Text noch nicht gelesen, Original nur in iCloud, unlesbar wegen Spiegelung
   oder Winkel, Kartennummer auf der Rückseite oder verlesen, Ausweis oder Arztbrief ohne
-  erkannte Dokumentart). Ebenso sensibel: jedes Bild mit leerem gespeichertem Text, mit oder ohne
+  erkannte Dokumentart). Ob ein gelesenes Foto ein Dokument ist, sagt die gelernte Regel (E30-149, `AI_PIPELINE.md`).
+  Ebenso sensibel: jedes Bild mit leerem gespeichertem Text, außer es stand gar nichts darauf (E30-149), mit oder ohne
   Dokument-Einordnung: ein Dokument mit einem Geheimnis, das nur seine Einordnung behält (eine
   Rechnung mit „Kontonummer“ und „BLZ“; Entscheidung Fuchs 9.12.2026, E30-41, Befund Z136), und
   ein Ausweis- oder Arzt-Screenshot, wie ihn ältere Versionen ohne Einordnung speicherten (nichts
@@ -632,12 +756,17 @@
   Screenshot-Thema erklärt. Auch ein harmloses Dokument mit einem dieser Wörter fehlt deshalb in
   Vorschauen (etwa eine ältere Rechnung, die „Kontonummer“ und „BLZ“ nur als Bankverbindung des
   Händlers nennt); im Album und im Vorschlag bleibt es. Was trotzdem durchrutschen kann:
+  - Ein Foto, dessen Original nur in iCloud liegt und das Apple für ein Dokument hält, bleibt verborgen, bis Albumist das Original lesen
+    durfte, auch wenn es ein gutes Reisefoto ist (Z595; vorher galt eine unlesbare Vorschau als „es steht nichts darauf“).
+  - Bei Fotos, die vor E30-149 gelesen wurden, sieht Albumist nur auf der kleinen Vorschau nach, ob etwas darauf steht. Winzige
+    Schrift ist dort nicht zu lesen: Ein Ausweis klein im Bild, den weder die Regel noch ein Merkmal als Papier erkennt, kann so
+    erscheinen. Gemessen ist das nicht. Gibt es keine Vorschau oder ist sie zu klein, bleibt das Foto verborgen.
   - Ein Foto, das die Bildanalyse **nicht** für ein Dokument hielt, wird nie gelesen und gilt als
     gewöhnliches Foto, auch eine Bankkarte. Welche Bildmerkmale Vision einem Kartenfoto gibt,
-    ist noch nicht auf einem Gerät geprüft (Liste `ContentAnalysis.documentLabels` kennt kein
-    Karten-Merkmal); Idee in `IMPROVEMENTS.md` (Kartenform ID-1).
+    ist noch nicht auf einem Gerät geprüft (`credit_card`, `passport` und `checkbook` verbergen ein Foto seit
+    E30-149 immer); Idee in `IMPROVEMENTS.md` (Kartenform ID-1).
   - Sind „Themen“ und „Dokumente“ aus, fragt die Bildanalyse keine Merkmale ab: dann zählt nur
-    Visions Kennzeichen für Gebrauchsbilder. Sind „Screenshots“, „Dokumente“ und „Messenger“ aus,
+    Visions Kennzeichen für Gebrauchsbilder, wie vor E30-149. Sind „Screenshots“, „Dokumente“ und „Messenger“ aus,
     wird kein Text gelesen: dann fehlen alle Bildschirmfotos und alle Bilder, die die Bildanalyse
     für ein Dokument hielt, in Vorschauen; bei Fotos zählt nur die Bildanalyse.
   - Fotos, die die Bildanalyse noch nicht angesehen hat (vor allem während der ersten Analyse:
@@ -655,7 +784,7 @@
     gespeicherten Fotos und die der letzten Analyse); ein späterer neuer Versuch ist offen (Z211).
   - Themen, die vor allem aus Bildern mit Dokument-Anschein bestehen (Whiteboards, technische
     Dokumentation), zeigen oft „Vorschau ausgeblendet“: ohne erklärenden Text gelten diese Bilder
-    als sensibel. Das Album bekommt trotzdem alle Fotos.
+    als sensibel, wenn die Regel sie für Papiere hält. Das Album bekommt trotzdem alle Fotos.
   - Ein Beleg, der „VISA“ oder „girocard“ nennt, gilt für Vorschauen als sensibel und fehlt dort;
     im Beleg-Album bleibt er (die Kartenwörter ändern die Dokument-Einordnung nicht). Ein Beleg,
     der „Kreditkarte“, eine IBAN oder „BIC“ nennt, ist dagegen schon länger als finanziell
@@ -697,6 +826,16 @@
 iOS speichert keine verlässliche Quell-App. Albumist nutzt nur klare Hinweise (Messenger-
 Screenshots, vorhandene Alben, optional Dateinamen-Muster) und markiert alles andere als
 unbekannt.
+
+„Vielleicht passend“ bietet nicht an, was sicher über einen Messenger kam (E30-117, `ForwardedMedia`): ein Dateiname, wie ihn nur
+WhatsApp, Telegram oder Signal vergeben, oder das Album „WhatsApp“ oder „Telegram“ von Fotos. Was offen bleibt:
+- Bilder ohne solchen Namen und außerhalb dieser Alben (WhatsApp und Signal geben beim Sichern auf dem iPhone oft einen
+  beliebigen Namen) stehen weiter unter „Vielleicht passend“.
+- Ein Foto im Album „WhatsApp“ mit dem Namen einer Kamera („IMG_1234“) bleibt angeboten: Es kann das eigene sein. Der
+  Diagnosebericht zählt, wie viele das sind.
+- Ein Foto, dessen Dateinamen Fotos noch nicht genannt hat, bleibt angeboten, bis Albumist die Mediathek das nächste Mal ganz
+  liest, spätestens nach einer Woche.
+- Gespeicherte Vorschläge ändern sich erst mit der nächsten Analyse.
 
 ## Ring und Listen der Mediathek
 - Ring und Liste „Sortiert“ folgen derselben Regel (`OrganizationStatusResolver.ringPart`,
@@ -744,7 +883,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
 - Ein neues iPhone hat drei eigene Gratis-Filme (gewollt, E30-28 (3)): Jeder Platz trägt die Marke des iPhones, auf
   dem der Film lief, und die Marke kommt mit keinem Backup mit. Schon gespielte Reisen bleiben dort frei, wenn ihre
   Plätze mit dem Backup mitkommen (am iPhone noch ungeprüft).
-- Ein Gratis-Film zählt nach etwa 10 Sekunden Abspielen ab dem Tipp; die Titelkarte zählt mit. Bei langsamem Netz
+- Ein Gratis-Film zählt nach etwa 10 Sekunden Abspielen ab dem Tipp; die Titelkarte zählt mit. Mit dem Album (A185) zählen die
+  10 Sekunden erst, wenn der Film selbst beginnt: Wer das Album schließt, hat noch keinen Film verbraucht. Bei langsamem Netz
   kann er so zählen, bevor der Flug beginnt (Z141). Pause und Hintergrund zählen nicht; wer immer vor 10 Sekunden
   schließt, bekommt nie einen ganzen Film (gewollt, E30-28 (1)).
 - Alben, die ein Tester-Build vor dem 9.12.2026 je Plan gezählt hat, haben keine Album-Kennung und kosten beim
@@ -868,8 +1008,11 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
 - Ein Album, das erst in Fotos erscheint, nachdem seine Änderung zurückgenommen wurde (Fotos hatte nicht geantwortet;
   N-02), steht seit 22.12.2026 als eigene Zeile im Verlauf und lässt sich dort zurücknehmen. Es zählt nicht als
   Gratis-Album (zugunsten des Nutzers).
+- Aus einer Reise genommene Fotos (Z594) holt nur das „Rückgängig“ direkt danach zurück; später gibt es in der App noch keinen Weg.
+  Trennt man eine zusammengelegte Reise wieder und hatte alle Fotos eines Teils herausgenommen, steht dieser Teil leer da.
 - Reise-Werkstatt (I07): Teilen und Zusammenlegen geht nur, solange Albumist das Reise-Album
-  noch nicht angelegt hat (sonst erst rückgängig machen). Tage richten sich nach der Zeitzone des
+  noch nicht angelegt hat (sonst erst rückgängig machen) und kein unterbrochener Plan darauf wartet, es
+  fertig anzulegen (erst „Rest anlegen“ oder rückgängig machen). Tage richten sich nach der Zeitzone des
   Geräts, nicht nach der am Reiseort.
 - Reiseart (Tagesausflug, Wochenende) richtet sich nach der Zielzeitzone nur, wenn die
   Online-Ortsbestimmung sie geliefert hat; sonst nach dem Gerätekalender.
@@ -879,4 +1022,12 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
 - Die Apple-Intelligence-Funktionen sind im Cloud-Simulator nicht verfügbar und deshalb
   ungetestet; sie sind abgesichert (bei Fehler oder Nichtverfügbarkeit greift die normale Suche).
 - StoreKit-Kauf ist erst mit App-Store-Connect-Eintrag testbar.
-- Der frühere Arbeitsname „Sortly“ steht nur noch in gespeicherten Namen, die bleiben müssen (Datenbank-Datei älterer Builds, Schlüssel der Album-Einträge; `tools/rename_albumist.py`).
+- Der frühere Arbeitsname „Sortly“ steht nur noch in gespeicherten Namen, die bleiben müssen (Datenbank-Datei älterer Builds, Schlüssel der Album-Einträge).
+- Der Selbsttest auf dem iPhone (A157) prüft, ob Albumists Ergebnis zu sich selbst passt. Eine Reise, die gar nicht erkannt
+  wurde, oder ein falscher Ort fällt ihm nicht auf. Mit einer Zweitwohnung oder mit
+  wenigen Fotos von zu Hause (23.12.2026) kann sich mit der Tageszeit ändern, welcher Ort als Zuhause gilt, und damit, welche
+  Tage Reisen sind; das zählt er als Verdacht (V5), nicht als Fehler, weil nur der Nutzer weiß, wo er wohnt. Eine zweite Analyse vergleicht er nur, wenn Fotos, Alben, Einstellungen und Entscheidungen seit der
+  vorigen gleich geblieben sind und die vorige keine Vorschläge vor ihrem Ende gezeigt hat (22.12.2026). Liegt das Zuhause so nah
+  an einem Flughafen, dass ohne die Fotos dort kein Zuhause mehr zu erkennen ist, kann er nachts nicht immer sagen, ob eine
+  gedrehte Welt dieselben Reisen gäbe; dann steht in der Diagnose „cannot be told with this library“ statt einer Zahl. Dasselbe
+  gilt für die gedrehte Welt, wenn jemand „Kein Zuhause“ gewählt hat (23.12.2026).

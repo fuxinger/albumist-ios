@@ -21,12 +21,18 @@ final class WorldMapData {
     /// The count the summary was made with.
     @ObservationIgnored private(set) var count: TravelCount?
     private(set) var loaded = false
-    /// The facts of each trip's photos.
+    /// The home and the photos taken out of trips it was made with.
+    @ObservationIgnored private var madeWith: (homes: StartTravel.Homes, takenOut: [AlbumistID: Set<AssetID>])?
+    /// The facts of each trip's photos, without those the user took out of it (`MapSummary.factsByTrip`).
     @ObservationIgnored private(set) var factsByTrip: [AlbumistID: [AssetFacts]] = [:]
     @ObservationIgnored private var films: [AlbumistID: TripFilm] = [:]
     @ObservationIgnored private var photos: [AlbumistID: TripPhotos] = [:]
     /// The same with each photo's look, for the new film only (E30-42, `FilmJourney`): kept in memory like `photos`.
     @ObservationIgnored private var looked: [AlbumistID: TripPhotos] = [:]
+    /// The trips whose film was looked through for photos of the same (`leaveOutAlike`), each photo of it in time.
+    @ObservationIgnored private var alikeKnown: Set<AlbumistID> = []
+    /// The last trip looked through and how many of its photos had no answer in time (`AlikePhotosFinder` keeps only one trip's).
+    @ObservationIgnored private var alikeMissing: (trip: AlbumistID, count: Int)?
     /// Which photos the map draws (`MapSummary.make`): the new film lands at no other photo's place (S1, 22.12.2026).
     @ObservationIgnored private var drawn: DrawnPhotos?
     @ObservationIgnored private(set) var pinsByID: [String: MapPin] = [:]
@@ -37,10 +43,11 @@ final class WorldMapData {
 
     func load(_ model: AppModel) async {
         guard !loaded else { return }
-        let facts = model.facts
+        let facts = model.facts, takenOut = model.removedFromProposals, homes = model.homes
         async let grouped = Task.detached(priority: .userInitiated) {
-            // Each photo once, in the state the map draws (`MapSummary.make`): a film knows no other place of it.
-            (Dictionary(grouping: MapSummary.uniqueFacts(facts).filter { $0.tripID != nil }) { $0.tripID! },
+            // Each photo once, in the state the map draws (`MapSummary.make`): a film knows no other place of it. The free films
+            // count a trip by all its photos, so taking some out makes no other trip of it.
+            (MapSummary.factsByTrip(MapSummary.uniqueFacts(facts), takenOut: takenOut),
              FilmTrips.analysed(facts, name: PhotoFileName.read))
         }.value
         let made = await model.mapSummary()
@@ -52,7 +59,16 @@ final class WorldMapData {
         summary = made?.work.summary.showing(covers)
         drawn = made?.work.drawn
         pinsByID = Dictionary((summary?.pins ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        madeWith = (homes, takenOut)
         loaded = true
+    }
+
+    /// This map, or one made anew when the home or the photos taken out of trips changed since: only from such a one a film may start.
+    func upToDate(_ model: AppModel) async -> WorldMapData {
+        if let madeWith, madeWith.homes == model.homes, madeWith.takenOut == model.removedFromProposals { return self }
+        let anew = WorldMapData()
+        await anew.load(model)
+        return anew
     }
 
     /// The trips, newest first.
@@ -69,9 +85,10 @@ final class WorldMapData {
         return film
     }
 
-    /// The photo of a trip's row: the one its card shows; for a trip without a suggestion one of its own.
+    /// The photo of a trip's row: the one its card shows; for a trip without a suggestion that of a place on its pins. Never a
+    /// receipt or a screenshot (Z524, K4): the row shows none then, as the card does.
     func cover(_ trip: MapTrip) -> AssetID? {
-        covers[trip.id] ?? photos(trip).preview.first ?? trip.geometry.places.first?.coverCandidates.first
+        covers[trip.id] ?? trip.geometry.places.lazy.compactMap(\.coverCandidates.first).first
     }
 
     func photos(_ trip: MapTrip) -> TripPhotos {
@@ -91,6 +108,37 @@ final class WorldMapData {
         made.looks = TripPhotos.looks(of: factsByTrip[trip.id] ?? [])
         looked[trip.id] = made
         return made
+    }
+
+    /// What the album around a trip's film tells (A185): the trip and all the others, with what is known of their photos.
+    func book(_ trip: MapTrip) -> TravelBookSource? {
+        guard UITestSupport.playsTravelBook else { return nil }
+        func told(_ trip: MapTrip, alike: Set<AssetID>? = nil) -> TravelBookSource.Trip {
+            .init(id: trip.id, title: trip.title, start: trip.geometry.start, end: trip.geometry.end, facts: factsByTrip[trip.id] ?? [], alike: alike)
+        }
+        return TravelBookSource(trip: told(trip, alike: lookedPhotos(trip).alike),
+                                others: (summary?.trips ?? []).filter { $0.id != trip.id }.map { told($0) }, when: WorldMapText.when(trip.geometry),
+                                place: trip.geometry.places.max { $0.photoCount < $1.photoCount }?.coordinate, cover: cover(trip))
+    }
+
+    /// Before the trip's film starts: from then on `lookedPhotos` leaves out what shows the same as a better photo of the film (E30-117),
+    /// also when it plays again. Waits at most a second (`AlikePhotosFinder.limit`); what was not known in time is looked at the next time.
+    func leaveOutAlike(_ trip: MapTrip) async {
+        guard !alikeKnown.contains(trip.id) else { return }
+        let photos = lookedPhotos(trip), found = await AlikePhotosFinder.inFilm(trip.id, geometry: trip.geometry, photos: photos)
+        looked[trip.id]?.alike = found.leftOut
+        // As many lacking as at the last tap on the same trip: they never come, such as photos only in iCloud without a preview (Z517, K4).
+        // An answer that came too late as a whole says nothing about them.
+        let neverCome = !found.isLate && alikeMissing?.trip == trip.id && alikeMissing?.count == found.missing
+        if found.isWhole || neverCome { alikeKnown.insert(trip.id) }
+        alikeMissing = found.isLate ? nil : (trip.id, found.missing)
+    }
+
+    /// The photo story of these places of a trip, without what shows the same as a better photo of it.
+    func story(_ trip: MapTrip, places: [Int]) async -> WorldPhotoStory {
+        var photos = lookedPhotos(trip)
+        photos.alike = await AlikePhotosFinder.inStory(trip.id, places: WorldPhotoStory.isWhole(trip, places) ? nil : places, photos: photos).leftOut
+        return WorldPhotoStory(trip: trip, photos: photos, places: places)
     }
 
     /// A trip's film as the free films count it (KAUF-06): the trip with all its photos in time order (N2) and the

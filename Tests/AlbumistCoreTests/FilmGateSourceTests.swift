@@ -23,14 +23,15 @@ struct FilmGateSourceTests {
         }
     }
 
-    /// Every film request of the app is made with the trip as the free films count it, by the map's data, and only as
-    /// `FilmRequest(…)`, which this finds: never by `.init`.
+    /// Every film request of the app is made with the trip as the free films count it and the homes nothing near goes to Apple
+    /// (Z469), both by the map's data, and only as `FilmRequest(…)`, which this finds: never by `.init`.
     @Test func everyFilmRequestCarriesItsFreeFilm() throws {
         var made: [String] = []
         for (file, source) in try Self.sources() {
             for arguments in AppSource.calls(of: "FilmRequest(", in: source) {
                 made.append(file)
-                #expect(arguments.hasSuffix("free: map.freeFilm(trip)") || arguments.hasSuffix("free: data.freeFilm(trip)"),
+                let given = arguments.filter { !$0.isWhitespace }
+                #expect(["map", "data"].contains { given.contains("free:\($0).freeFilm(trip),homes:\($0).summary?.homes(of:trip)") },
                         "\(file): FilmRequest(\(arguments))")
             }
             let code = AppSource.code(source)
@@ -50,8 +51,9 @@ struct FilmGateSourceTests {
         #expect(AppSource.code(sections).contains(".filmGate(travel.films, play: playFilm)"))
         // `playFilm` is handed only to the gate, never called on its own.
         #expect(AppSource.calls(of: "playFilm(", in: sections).isEmpty)
-        // Both the hero card and the shelf's "▶" call `play(_:)`.
-        #expect(AppSource.calls(of: "play(", in: sections).filter { $0 == "hero.trip" || $0 == "proposal.id" }.count == 2)
+        // The shelf's "▶" calls `play(_:)`, the stage's button the way into the film, which asks the same gate (`TravelStageFlight.play`).
+        let plays = ["hero.trip, model: model, purchases: purchases", "proposal.id"]
+        #expect(AppSource.calls(of: "play(", in: sections) == plays)
 
         let travel = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
         let again = AppSource.code(try #require(AppSource.body(of: "private func playAgain()", in: travel)))
@@ -85,16 +87,17 @@ struct FilmGateSourceTests {
         #expect(asks == ["App/Albumist/Map/World/Film/FilmStart.swift"])
     }
 
-    /// The start page's film is only what the gate let play: the overview sets it from `playFilm` and clears it on
-    /// closing; in the film only its own gate changes it ("Nochmal", the purchase sheet).
+    /// The start page's film is only what the gate let play: the overview sets it from `playFilm` and hands it to the stage's way into
+    /// the film (`travelStageFilm`, A204), which clears it on closing; in the film only its own gate changes it ("Nochmal", the
+    /// purchase sheet).
     @Test func theStartPagesFilmIsSetOnlyByTheGate() throws {
         let overview = AppSource.code(try AppSource.read("App/Albumist/Views/OverviewView.swift"))
-        #expect(try Self.assignments(to: "film", in: overview) == ["$0", "nil", "$0"])
+        #expect(try Self.assignments(to: "film", in: overview) == ["$0", "$0"])
         // The page's own films, and the new country's at the end of the passport's moment.
         #expect(overview.components(separatedBy: "playFilm: { film = $0 }").count == 3)
-        #expect(overview.contains("onClose: { film = nil }"))
         #expect(overview.components(separatedBy: "$film").count == 2)
-        #expect(overview.contains(".fullScreenCover(item: $film) { request in"))
+        #expect(overview.contains(".travelStageFilm(flight, film: $film, again: { model.travel.film($0, home: model.homes) })"))
+        #expect(!overview.contains("fullScreenCover("), "the film shown past the stage's way")
         let travel = try AppSource.read("App/Albumist/Views/Start/StartTravel.swift")
         let film = AppSource.code(try #require(AppSource.body(of: "struct StartFilm", in: travel)))
         #expect(try Self.assignments(to: "request", in: film) == ["$0", "$0"])
@@ -129,7 +132,7 @@ struct FilmGateSourceTests {
         let map = try AppSource.read("App/Albumist/Map/World/WorldMapView.swift")
         let code = AppSource.code(map)
         let play = AppSource.code(try #require(AppSource.body(of: "private func play(_ trip: MapTrip, through starter: FilmStarter)", in: map)))
-        #expect(play.contains("starter.start(request, purchases: purchases, play: playFilm)"))
+        #expect(play.contains("starter.start({") && play.contains("}, purchases: purchases, play: playFilm)"))
         #expect(AppSource.calls(of: "play(", in: map).sorted() == ["$0, through: films", "trip, through: filmsAgain"])
         #expect(code.contains(".filmGate(films, play: playFilm)"))
         #expect(code.contains(".filmGate(filmsAgain, play: playFilm)"))
@@ -150,13 +153,13 @@ struct FilmGateSourceTests {
         #expect(badge.contains("FilmGate.badge(free.trip, in: free.trips, ledger: films, device: device, purchase: purchaseState, offer: offer)"))
         let travel = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartTravel.swift"))
         #expect(travel.contains("let locked = purchases.filmBadge(free).isLocked"))
-        let hero = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TravelHeroCard.swift"), keepStrings: true)
-        #expect(hero.contains("let badge = purchases.filmBadge(free, offer: hero.reason.isOffer)"))
-        #expect(hero.contains("icon: { FilmPlayGlyph(locked: filmLocked) }"))
-        #expect(hero.contains("filmLocked: locked"))
+        let hero = try StartPageSourceTests.stage()
+        #expect(hero.components(separatedBy: "icon: { FilmPlayGlyph(locked: locked) }").count == 3, "on the photo and under it")
+        #expect(hero.components(separatedBy: "locked: badge.isLocked").count == 3)
         #expect(hero.contains("locked ? Text(\"\\(title) als Film abspielen, mit der Vollversion\") : Text(\"\\(title) als Film abspielen\")"))
         let sections = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartSections.swift"))
-        #expect(sections.contains("free: travel.freeFilm(hero.trip)"))
+        #expect(sections.contains("purchases.filmBadge(travel.freeFilm(hero.trip), offer: hero.reason.isOffer)"))
+        #expect(sections.contains("badge: badge(hero), stage: stage") && sections.contains("StartFreeFilmsLine(badge: badge(hero))"))
         #expect(sections.contains("free: travel.freeFilm(proposal.id)"))
         let card = AppSource.code(try AppSource.read("App/Albumist/Views/Start/StartTripCard.swift"))
         #expect(card.contains("TripPlayButton(title: text.title, free: free, action: onPlay)"))
@@ -228,7 +231,7 @@ struct FilmGateSourceTests {
     /// tip "weniger auswählen" where fewer picks would not help.
     @Test func theLockSitsAtThePlaySymbol() throws {
         let views = ["App/Albumist/Views/Start/StartTravel.swift", "App/Albumist/Map/World/WorldMapSheet+Play.swift",
-                     "App/Albumist/Views/TripPageBar.swift", "App/Albumist/Views/Start/TravelHeroCard.swift"]
+                     "App/Albumist/Views/TripPageBar.swift", "App/Albumist/Views/Start/Stage/TravelStageView.swift"]
         for path in views {
             let code = AppSource.code(try AppSource.read(path), keepStrings: true)
             #expect(!code.contains("? \"lock.fill\" : \"play.fill\""), "\(path): the lock in place of the play symbol")
@@ -267,7 +270,11 @@ struct FilmGateSourceTests {
         let watching = AppSource.code(try #require(AppSource.body(of: "private var watching: FilmWatching", in: flight)))
         // Sprint A: while the film waits for its map (`FilmPlayer.waitsForMap`) the clock stands too.
         #expect(watching.contains("let playing = player.map { $0.isRunning && !$0.isFinished && !$0.waitsForMap } ?? (pausedEarly == nil)"))
-        #expect(watching.contains("return FilmWatching(playing: playing && scenePhase == .active && !closing, finished: player?.isFinished ?? false)"))
+        // A185: and while the album before the film still plays; closed there, the film has not been played. Z514: nor while a skipped
+        // album's clouds cover the film, which is not there yet or whose map still warms up.
+        #expect(watching.contains("let begun = !showsBook || album.book?.isAtCut == true && player?.isWarm == true"))
+        #expect(watching.contains(
+            "return FilmWatching(playing: playing && begun && scenePhase == .active && !closing, finished: player?.isFinished ?? false)"))
         // Closed before the ten seconds: the clock stands from the tap on, while the film fades out (K4).
         let close = AppSource.code(try #require(AppSource.body(of: "private func close()", in: flight)))
         let closing = try #require(close.range(of: "closing = true"))

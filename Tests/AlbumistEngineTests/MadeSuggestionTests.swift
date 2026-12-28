@@ -148,7 +148,7 @@ struct MadeSuggestionTests {
 
 /// The page of a made suggestion in the app (BEFUNDE Z236): it is not current, so it says "schon erledigt" (a trip's page
 /// has "Album ansehen" instead: `aTripsPageOpensItsAlbum`) and its two buttons, "Auswählen" and taking photos out wait, as
-/// for a suggestion that went meanwhile, and so do "passt nicht", "Stattdessen … ergänzen" and "Anpassen". The app compiles
+/// for a suggestion that went meanwhile, and so does "Anpassen"; "passt nicht" and "Stattdessen … ergänzen" go. The app compiles
 /// only on the Mac: its code is read here.
 @Suite("Made suggestion, its page (source)")
 struct MadeSuggestionPageSourceTests {
@@ -177,10 +177,14 @@ struct MadeSuggestionPageSourceTests {
         #expect(notNow.contains(".disabled(busy||!isCurrent)"))
         let primary = Self.squeezed(try #require(AppSource.body(of: "private func primaryButton(", in: code)))
         #expect(primary.contains(".disabled(busy||model.quickCreating!=nil||!canAct(card)||!isCurrent)"))
-        // Nor do its ways to another album: a made suggestion's album is its own, "passt nicht" or "Anpassen" would
-        // lead to a second album with the same photos.
-        #expect(page.contains(".disabled(busy||!isCurrent).accessibilityIdentifier(\"proposal.addInstead\")"))
-        #expect(page.contains(".disabled(busy||!isCurrent).confirmationDialog(\"DiesesAlbumpasstnicht?\""))
+        // Nor are there ways to another album: a made suggestion's album is its own, "passt nicht" or "Anpassen" would
+        // lead to a second album with the same photos. The two buttons in the album's card go: greyed for good, they read
+        // as dead ones (BEFUNDE Z235, Fuchs' iPhone 16.12.2026).
+        let card = Self.squeezed(try #require(AppSource.body(of: "private var matchContent", in: code)))
+        #expect(card.contains("ifisCurrent,letalbum=albumLeftAlone(match){Button{showAdjust=true}"), "\(card)")
+        #expect(card.contains("ifisCurrent,letbest=match.best,best.isEditable,"), "\(card)")
+        #expect(card.components(separatedBy: "Button{").count == 3, "a third button in the album's card: does it wait on a made suggestion?")
+        #expect(!card.contains("!isCurrent"), "\(card)")
         #expect(page.contains(".disabled(busy||!isCurrent).accessibilityIdentifier(\"proposal.adjust\")"))
     }
 

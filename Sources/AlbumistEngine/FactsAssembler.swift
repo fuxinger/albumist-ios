@@ -16,6 +16,16 @@ public struct TextResult: Hashable, Sendable, Codable {
     /// (`TextMinimizer.namesSecret`, security review S-10): the screenshot still counts as the
     /// messenger's, as it did while its text was stored. Only the app's own words, nothing of the chat.
     public var messengerTerms: [String]?
+    /// Whether nothing at all stood on the photo, no text and no code (E30-149). An empty `text` alone does not say it: nothing of an
+    /// ID or a password is stored either, and covers and the film leave both out (`PreviewRank`). False too when a second look could
+    /// not tell. `nil`: read before this was kept, and not looked at again yet (`AnalysisPipeline.needsSecondLook`), or only the small
+    /// preview was read. An older build said true of such a preview as well, so it counts only with `readsOriginal` (`showsNothing`).
+    public var nothingOnIt: Bool?
+
+    /// The text is that of the original. The small preview of a photo that is only in iCloud does not say what else stands there (Z595).
+    var readsOriginal: Bool { text?.source == .original }
+    /// Nothing at all stood on the photo, and the original says so.
+    var showsNothing: Bool { readsOriginal && nothingOnIt == true }
 
     public init(text: TextAnalysis? = nil, document: DocumentInfo? = nil, screenshotCategories: [String] = [], waitingForOriginal: Bool = false,
                 retries: Int? = nil, lastAttempt: Date? = nil) {
@@ -95,12 +105,11 @@ public enum FactsAssembler {
         let membership = inventory.albumMembershipIndex()
         let titles = inventory.collections.mapValues(\.title)
         let messenger = MessengerClassifier()
+        let messengerAlbums = Set(titles.lazy.filter { ForwardedMedia.isMessengerAlbum($0.value) }.map(\.key))
         let clocks = homeTimeZone.map { PhotoClocks(places: placeZones ?? LocalTime.placeZones(of: assets, places: places), trips: trips, home: $0) }
 
         func facts(of asset: AssetSnapshot) -> AssetFacts {
-            let place = places[asset.id]
-            let content = contents[asset.id]
-            let text = texts[asset.id]
+            let (place, content, text) = (places[asset.id], contents[asset.id], texts[asset.id])
             let albums = membership[asset.id] ?? []
             let recognized = text?.text?.text
             // A text withheld for a secret keeps its messenger words for this only (S-10, review).
@@ -122,7 +131,7 @@ public enum FactsAssembler {
                 recognizedText: recognized,
                 keywords: content.map { LabelKeywords.keywords(of: $0.labels) } ?? [],
                 atHome: home.contains(asset.id),
-                looksLikeDocument: content?.isDocumentLike ?? false,
+                looksLikeDocument: content?.isPaper(textRead: text?.readsOriginal == true) ?? false,
                 // A failed read says nothing about the picture: it stays unknown. So does a look
                 // whose utility check failed: it does not say whether the picture is a document (Z200).
                 contentKnown: content.map { $0.failedAttempts == nil && $0.utilityCheckFailed != true } ?? false,
@@ -131,6 +140,8 @@ public enum FactsAssembler {
             )
             facts.timeZone = clocks?.zone(of: asset.id)
             facts.aestheticsScore = content?.aestheticsScore.flatMap { $0.isFinite ? $0 : nil }
+            facts.nothingToRead = text?.showsNothing == true
+            facts.isForwarded = asset.usableLocation == nil && ForwardedMedia.isForwarded(asset, inMessengerAlbum: !messengerAlbums.isDisjoint(with: albums))
             return facts
         }
 

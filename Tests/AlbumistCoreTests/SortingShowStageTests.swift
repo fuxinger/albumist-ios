@@ -183,8 +183,8 @@ struct SortingShowStageTests {
                       ranks: [AssetID: PreviewRank] = [:], dates: [AssetID: Date] = [:],
                       favorites: Set<AssetID> = [], poor: Set<AssetID> = []) -> [SortingShowAlbum] {
         SortingShowAlbum.cast(plan.filledAlbums(inventory: CollectionInventory([]), ranks: ranks), plan: plan,
-                              cardCovers: covers, personal: personal, ranks: ranks, dates: dates, favorites: favorites,
-                              poorlyRated: { poor.contains($0) })
+                              cardCovers: covers, personal: personal, ranks: ranks, dates: dates,
+                              look: { CoverLook(isFavorite: favorites.contains($0), beauty: poor.contains($0) ? -0.4 : nil) })
     }
 
     @Test func everyAlbumInPlanOrderWithItsPhotos() {
@@ -206,7 +206,7 @@ struct SortingShowStageTests {
     }
 
     /// The album's cover is the cover its suggestion's card showed, the one the result's stack
-    /// lays down too; then its favourites and newest photos, as Photos shows an album.
+    /// lays down too; then its favourites and most beautiful photos (E30-132).
     @Test func theCoverIsTheCardsCoverFirst() {
         let rome = AlbumProposal(id: AlbumistID("rome"), kind: .trip, title: "Rom", assetIDs: ids("r", 0..<12))
         let plan = plan([rome])
@@ -214,9 +214,9 @@ struct SortingShowStageTests {
         let dates = Dictionary(uniqueKeysWithValues: (0..<12).map { (AssetID("r-\($0)"), Date(timeIntervalSince1970: Double($0) * 1000)) })
         let withCard = cast(plan, covers: [rome.id: card], dates: dates)
         #expect(withCard.first?.cover.first == card)
-        // Without a card's cover: a favourite, then the newest.
+        // Without a card's cover: a favourite, then the most beautiful (here all the same: the first ones), last the newest.
         let withoutCard = cast(plan, dates: dates, favorites: [AssetID("r-2")])
-        #expect(withoutCard.first?.cover == [AssetID("r-2"), AssetID("r-11"), AssetID("r-10"), AssetID("r-9")])
+        #expect(withoutCard.first?.cover == [AssetID("r-2"), AssetID("r-0"), AssetID("r-1"), AssetID("r-11")])
         // A card's cover the album does not hold (taken out meanwhile) is not used.
         let elsewhere = cast(plan, covers: [rome.id: AssetID("x-1")], dates: dates)
         #expect(elsewhere.first?.cover.contains(AssetID("x-1")) == false)
@@ -227,9 +227,9 @@ struct SortingShowStageTests {
     @Test func aDarkPhotoComesAfterTheOthers() {
         let rome = AlbumProposal(id: AlbumistID("rome"), kind: .trip, title: "Rom", assetIDs: ids("r", 0..<12))
         let dates = Dictionary(uniqueKeysWithValues: (0..<12).map { (AssetID("r-\($0)"), Date(timeIntervalSince1970: Double($0) * 1000)) })
-        #expect(cast(plan([rome]), dates: dates, poor: [AssetID("r-11")]).first?.cover
-                == [AssetID("r-10"), AssetID("r-9"), AssetID("r-8"), AssetID("r-7")])
-        #expect(cast(plan([rome]), dates: dates).first?.cover.first == AssetID("r-11"))
+        #expect(cast(plan([rome]), dates: dates, poor: [AssetID("r-0")]).first?.cover
+                == [AssetID("r-1"), AssetID("r-2"), AssetID("r-3"), AssetID("r-11")])
+        #expect(cast(plan([rome]), dates: dates).first?.cover.first == AssetID("r-0"))
     }
 
     /// A personal suggestion (sensitive, its card hides the preview, or one the analysis does not

@@ -18,6 +18,17 @@ enum PhotoPalette {
         return colors
     }
 
+    private static var lights: [AssetID: CoverColours] = [:]
+
+    /// The photo's light in dark mode, read off the main thread.
+    static func light(for id: AssetID) async -> CoverColours? {
+        if let cached = lights[id] { return cached }
+        guard let image = await ThumbnailCache.shared.image(for: id, side: 60), let cg = image.cgImage else { return nil }
+        let light = await PhotoTints.read(cg)
+        lights[id] = light
+        return light
+    }
+
     nonisolated static func sample(_ image: CGImage) -> [Color] {
         let side = 2
         var pixels = [UInt8](repeating: 0, count: side * side * 4)
@@ -40,18 +51,29 @@ enum PhotoPalette {
     }
 }
 
-/// A colour wash from a photo that fades into the screen background. Decorative only.
+/// A photo's colours behind the head of a page that does not show the photo itself (a country): in light mode a colour wash that
+/// fades into the page's ground, in dark mode its light, as on the pages with a large photo (`PageLight`, E30-148). Decorative only.
 struct PhotoGlow: View {
     var id: AssetID?
+
+    private struct Wanted: Hashable {
+        var id: AssetID?
+        var isDark: Bool
+    }
+
     @State private var colors: [Color] = []
+    @State private var light: CoverColours?
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        ZStack {
+        ZStack(alignment: .top) {
+            // Its brightest rows lie above the screen: there is no photo beside them.
+            PageLightView(image: light?.below, edge: .bottom, height: 460).offset(y: -20)
             // Text sits on the wash (category, title, count). Reduce Transparency and Increase
             // Contrast both ask for a plain background behind text, so the wash stays off.
-            if colors.count == 4 && !reduceTransparency && contrast != .increased {
+            if colors.count == 4 && scheme == .light && !reduceTransparency && contrast != .increased {
                 // Opaque colours, already mixed with the screen background: XCTest's contrast
                 // audit measured text on the see-through wash as if the photo colour were
                 // solid, and failed readable text even where the wash had faded to almost
@@ -72,11 +94,16 @@ struct PhotoGlow: View {
             }
         }
         .animation(.smooth(duration: 0.8), value: colors.count)
+        .animation(.smooth(duration: 0.8), value: light)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-        .task(id: id) {
+        .task(id: Wanted(id: id, isDark: scheme == .dark)) {
             guard let id else { return }
-            colors = await PhotoPalette.colors(for: id)
+            if scheme == .dark {
+                light = await PhotoPalette.light(for: id)
+            } else {
+                colors = await PhotoPalette.colors(for: id)
+            }
         }
     }
 }

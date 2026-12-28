@@ -7,9 +7,10 @@ import AlbumistCore
 extension AppModel {
     /// The timeline of `trip` with the trips right `before` and `after` it
     /// (`TripTimeline.content`): its days as the split takes them, in the calendar the split
-    /// uses, what each one shows, and the days without photos between it and them.
+    /// uses, what each one shows, and the days without photos between it and them. Without the photos taken out of them (Z594):
+    /// a day the user took out as a whole is none to split at.
     func tripTimeline(of trip: AlbumProposal, before: AlbumProposal?, after: AlbumProposal?) async -> TripTimeline.Content {
-        let photos = trip.assetIDs, earlier = before?.assetIDs, later = after?.assetIDs
+        let photos = photos(of: trip), earlier = before.map(photos(of:)), later = after.map(photos(of:))
         let library = TripTimeline.Library(facts: factsByID, ranks: previewRanks, dates: creationDates, calendar: Calendar.current)
         return await Task.detached(priority: .userInitiated) {
             TripTimeline.content(of: photos, before: earlier, after: later, in: library)

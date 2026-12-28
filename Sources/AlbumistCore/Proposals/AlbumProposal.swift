@@ -89,6 +89,11 @@ public struct AlbumProposal: Hashable, Sendable, Codable, Identifiable {
     public var assetIDs: Set<AssetID>
     /// Members suggested with weaker evidence; never applied without confirmation.
     public var optionalAssetIDs: Set<AssetID>
+    /// What would be in `optionalAssetIDs` but came through a messenger (`ForwardedMedia`, E30-117), or the user ignores or excluded
+    /// it: not offered and not counted anywhere, only known. In an album of the user's it is no photo of something else
+    /// (`AlbumMatcher`): else the album of the trip with the pictures the others sent would be no album of the trip any more, and
+    /// Albumist would suggest a second one. Nil: none, or stored before 23.12.2026.
+    public var unofferedAssetIDs: Set<AssetID>?
     public var reliability: Reliability
     public var reasons: [ProposalReason]
     public var dateRange: DateInterval?
@@ -116,6 +121,7 @@ public struct AlbumProposal: Hashable, Sendable, Codable, Identifiable {
         folderPath: [String] = [],
         assetIDs: Set<AssetID>,
         optionalAssetIDs: Set<AssetID> = [],
+        unofferedAssetIDs: Set<AssetID> = [],
         reliability: Reliability = .likely,
         reasons: [ProposalReason] = [],
         dateRange: DateInterval? = nil,
@@ -132,6 +138,8 @@ public struct AlbumProposal: Hashable, Sendable, Codable, Identifiable {
         self.folderPath = folderPath
         self.assetIDs = assetIDs
         self.optionalAssetIDs = optionalAssetIDs.subtracting(assetIDs)
+        let unoffered = unofferedAssetIDs.subtracting(assetIDs)
+        self.unofferedAssetIDs = unoffered.isEmpty ? nil : unoffered
         self.reliability = reliability
         self.reasons = reasons
         self.dateRange = dateRange

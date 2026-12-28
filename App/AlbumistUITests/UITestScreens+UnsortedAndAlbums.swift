@@ -28,13 +28,16 @@ extension UITestScreens {
         /// The caller has the tab open; where it has no photos left (everything sorted), the
         /// uncertain ones. True once the preview ("Vorschau") shows; else false with a
         /// `UI_STEP_MISSING` line for the step that did not come, which the caller judges.
+        /// `month` ("Okt", "2024"): instead `count` photos whose dates say all of it, those of one
+        /// trip; false where fewer can be tapped.
         @discardableResult
-        static func planNewAlbum(_ app: XCUIApplication, titled title: String, _ what: String) -> Bool {
+        static func planNewAlbum(_ app: XCUIApplication, titled title: String, month: [String] = [], count: Int = 2, _ what: String) -> Bool {
             func tap(_ element: XCUIElement, _ step: String) -> Bool {
                 guard element.waitUntilExists(timeout: 15) else {
                     print("UI_STEP_MISSING \(what): \(step)")
                     return false
                 }
+                UITestWait.enabled(element, "\(what): \(step)")
                 // Into view where it is not (the bars' buttons always are).
                 var swipes = 0
                 while !element.isHittable && swipes < 3 {
@@ -47,18 +50,19 @@ extension UITestScreens {
             }
             // A photo's name holds its date ("Foto, 12. Oktober 2024"); the first pass over the
             // library comes before the photos (`library.preparing`).
-            let photos = app.buttons.matching(NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*"))
-            if !photos.firstMatch.waitUntilExists(timeout: 7) {
+            let dated = NSPredicate(format: "label MATCHES %@", ".*20[0-9][0-9].*")
+            let photos = app.buttons.matching(NSCompoundPredicate(andPredicateWithSubpredicates: [dated]
+                + month.map { NSPredicate(format: "label CONTAINS %@", $0) }))
+            if !photos.firstMatch.waitUntilExists(timeout: 7), month.isEmpty {
                 show(app, "uncertain", named: "Unsicher", "\(what): uncertain photos")
                 // Not asserted: the count below is.
-                _ = UITestWait.holds(timeout: 5) { photos.count >= 2 }
+                _ = UITestWait.holds(timeout: 5) { photos.count >= count }
             }
-            guard tap(app.buttons["Auswählen"], "select photos"), UITestWait.holds(timeout: 5, { photos.count >= 2 }) else {
-                print("UI_STEP_MISSING \(what): two photos to pick (\(photos.count))")
+            guard tap(app.buttons["Auswählen"], "select photos"), UITestWait.holds(timeout: 5, { photos.count >= count }) else {
+                print("UI_STEP_MISSING \(what): \(count) photos to pick (\(photos.count))")
                 return false
             }
-            photos.element(boundBy: 0).tap()
-            photos.element(boundBy: 1).tap()
+            for index in 0..<count { photos.element(boundBy: index).tap() }
             guard tap(app.buttons.matching(NSPredicate(format: "label CONTAINS %@", "Zu Album hinzufügen")).firstMatch, "add to album") else {
                 return false
             }
@@ -153,10 +157,6 @@ extension UITestScreens {
         @discardableResult
         static func takeBackNewestPlans(_ app: XCUIApplication, limit: Int, _ label: String,
                                         file: StaticString = #filePath, line: UInt = #line) -> Int {
-            func back() {
-                let bar = app.navigationBars.firstMatch
-                if bar.buttons.firstMatch.exists { bar.buttons.element(boundBy: 0).tap() }
-            }
             let albumsTab = app.tabBars.buttons["Alben"]
             guard albumsTab.waitUntilExists(timeout: 15) else {
                 print("UI_STEP_MISSING albums tab (\(label))")
@@ -188,11 +188,11 @@ extension UITestScreens {
                 }
                 // A receipt whose plan was taken back may go back to the history by itself (UI run
                 // 45717521559: the back tap then left the history too).
-                if !UITestWait.holds(timeout: 2, { history.exists }) { back() }
+                if !UITestWait.holds(timeout: 2, { history.exists }) { UITestScreens.back(app) }
                 UITestWait.appears(history, "back on the history (\(label))", timeout: 10, file: file, line: line)
             }
             print("UI_FACT \(label): plans taken back to have suggestions again: \(undone)")
-            back()
+            UITestScreens.back(app)
             UITestWait.disappears(history, "history closed (\(label))", timeout: 10, file: file, line: line)
             let startTab = app.tabBars.buttons[Tabs.german.suggestions]
             if startTab.waitUntilExists(timeout: 15) {
@@ -251,8 +251,7 @@ extension UITestScreens {
                 all.tap()
                 if tile.waitUntilExists(timeout: 10) { return found("Alle N") }
                 // Not one of Albumist's: back to the tab for "Deine Alben".
-                let bar = app.navigationBars.firstMatch
-                if bar.buttons.firstMatch.exists { bar.buttons.element(boundBy: 0).tap() }
+                UITestScreens.back(app)
                 _ = UITestWait.holds(timeout: 10) { !all.exists || all.isHittable }
             }
             var swipes = 0

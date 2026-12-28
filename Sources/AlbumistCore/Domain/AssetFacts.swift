@@ -28,8 +28,8 @@ public struct AssetFacts: Hashable, Sendable, Identifiable {
     public var keywords: Set<String>
     /// Taken where the user lives (`TripAnalysis.atHome`): no place album is made for it.
     public var atHome: Bool
-    /// The image analysis took it for a document, receipt, card or other utility picture
-    /// (`ContentAnalysis.isDocumentLike`): a poor preview or cover (`PreviewRank`).
+    /// The image analysis took it for a receipt, a document, a card or a sign
+    /// (`ContentAnalysis.isPaper`): a poor preview or cover (`PreviewRank`).
     public var looksLikeDocument: Bool
     /// The image analysis has looked at it (`FactsAssembler`: a content result that is not a
     /// failed read, and not a look whose utility check failed, Z200; a result stored before that
@@ -52,6 +52,12 @@ public struct AssetFacts: Hashable, Sendable, Identifiable {
     /// photos to show first: the map's film (30.11.2026), and covers, which show a poorly rated
     /// one only when nothing better is there (`PreviewPicker.isPoorlyRated`, I-07); `nil`: not known.
     public var aestheticsScore: Double?
+    /// It surely came through a messenger (`ForwardedMedia`, E30-117). Set where the facts are assembled, only for one without a
+    /// location: "Vielleicht passend" does not offer it.
+    public var isForwarded = false
+    /// Its original was read, and nothing at all stood on it (`TextResult.showsNothing`, E30-149): `recognizedText` is empty because of
+    /// that, not because an ID or a password was read and nothing of it may be stored.
+    public var nothingToRead = false
 
     public init(
         asset: AssetSnapshot,
@@ -100,12 +106,5 @@ public struct AssetFacts: Hashable, Sendable, Identifiable {
     /// shown separately and never used here (prompt §4.1).
     public var gpsPlace: PlaceComponents? {
         placeSource == .gpsReverseGeocoded || placeSource == .userAssigned ? place : nil
-    }
-
-    public func hasCategory(_ id: String, minimum: Reliability = .likely) -> Bool {
-        if let r = categories[id], r >= minimum { return true }
-        // Parent categories match their children: "vehicle" matches "vehicle.car".
-        let prefix = id + "."
-        return categories.contains { $0.key.hasPrefix(prefix) && $0.value >= minimum }
     }
 }

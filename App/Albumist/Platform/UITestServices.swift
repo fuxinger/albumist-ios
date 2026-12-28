@@ -227,6 +227,8 @@ struct UITestAnalyzer: ContentAnalyzing {
         return try await base.recognizeText(asset, allowNetwork: allowNetwork)
     }
 
+    func previewShowsNoText(_ asset: AssetSnapshot) async throws -> Bool { try await base.previewShowsNoText(asset) }
+
     func willAnalyze(_ upcoming: [AssetSnapshot]) async {
         await base.willAnalyze(upcoming)
     }
@@ -256,7 +258,7 @@ final class UnreadablePhotos: @unchecked Sendable {
 
 /// No network: every lookup fails the way `SystemGeocoder` fails offline.
 struct OfflineGeocoder: ReverseGeocoding {
-    func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+    func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
         throw GeocodingError.offline
     }
 }

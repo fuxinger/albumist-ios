@@ -45,6 +45,24 @@ struct PlatformBranchTests {
         }
     }
 
+    /// Locks that hold a closure without a type around it: `withLock` hands it over as `inout`, so each look puts it into two more
+    /// shells, and one call later runs out of the 512 KB a thread has on Apple's systems (25.12.2026, the tests' `Hook` tells more).
+    /// Linux gives 8 MB and shows nothing. An array of closures and a type that holds one stay as they are.
+    static func bareClosures(in code: String) -> [String] {
+        code.matches(of: #/\b(?:Locked|Mutex|OSAllocatedUnfairLock)<([^\[\n][^\n]*?->[^\n]*)/#).map { String($0.output.1) }
+    }
+
+    @Test func noLockHoldsABareClosure() throws {
+        for folder in ["Sources", "App", "Tests"] {
+            for path in try AppSource.swiftFiles(under: folder) where !path.hasSuffix("PlatformBranchTests.swift") {
+                #expect(Self.bareClosures(in: AppSource.code(try AppSource.read(path))) == [], "\(path): in a type of its own, in tests `Hook`")
+            }
+        }
+        #expect(Self.bareClosures(in: "let a = Locked<@Sendable (Int) -> Void>({ _ in })").count == 1)
+        #expect(Self.bareClosures(in: "let a = Mutex<(left: Int, then: () -> Void)?>(nil)").count == 1)
+        #expect(Self.bareClosures(in: "let a = Locked<[@Sendable () -> Void]>([]), b = Locked<Int>(0)").isEmpty)
+    }
+
     @Test func aBranchIsSeenAndOtherConditionsAreNot() {
         #expect(Self.branches(in: "#if canImport(Darwin)\nimport Darwin\n#elseif os(Linux)\n#else\n#endif\n") == 2)
         #expect(Self.branches(in: "    #if !os(Linux) && DEBUG\n    #endif\n") == 1)

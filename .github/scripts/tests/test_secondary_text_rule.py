@@ -61,6 +61,10 @@ class SecondaryTextRuleTests(unittest.TestCase):
     def test_a_system_fill_is_not_the_grey(self):
         self.assertEqual(self.lines('Text("a").font(.footnote).background(Color(uiColor: .secondarySystemFill))\n'), [])
 
+    def test_the_bars_own_subtitle_is_found(self):
+        self.assertEqual(self.lines('List {}\n    .navigationSubtitle("12 Reisen")\n'), [2])
+        self.assertEqual(self.lines('ToolbarItem(placement: .subtitle) {\n    Text("a").font(.caption).foregroundStyle(.noteText)\n}\n'), [])
+
     def test_a_commented_line_is_skipped(self):
         self.assertEqual(self.lines('// Text("a").font(.footnote).foregroundStyle(.secondary)\n'), [])
 
@@ -122,11 +126,15 @@ BACKGROUNDS = {
         "chip on the grouped background": _over(_FILL, 0.20, _hex("EBEBF0")),
     },
     "dark": {
-        "card": _hex("1C1C1E"),
-        "grouped background": _hex("000000"),
-        "card in a sheet (elevated)": _hex("2C2C2E"),
-        "chip on a card": _over(_FILL, 0.24, _hex("1C1C1E")),
-        "chip on a card in a sheet": _over(_FILL, 0.24, _hex("2C2C2E")),
+        # The app's own grounds and cards (E30-148, `ThemeColors`); the rows of lists keep the system's colour.
+        "card": _hex("1F1F20"),
+        "row of a list": _hex("1C1C1E"),
+        "ground": _hex("0B0B0D"),
+        "ground of a sheet": _hex("17171A"),
+        "card in a sheet": _hex("2A2A2C"),
+        "row of a list in a sheet (elevated)": _hex("2C2C2E"),
+        "chip on a card": _over(_FILL, 0.24, _hex("1F1F20")),
+        "chip on a row in a sheet": _over(_FILL, 0.24, _hex("2C2C2E")),
     },
     "dark, Increase Contrast": {
         "card": _hex("242426"),

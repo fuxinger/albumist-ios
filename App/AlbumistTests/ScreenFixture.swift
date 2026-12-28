@@ -35,8 +35,9 @@ enum ScreenFixture {
     static let restoreNotYet = AppModel.BackupRestore(date: Date(timeIntervalSince1970: 1_790_000_000), albums: .noAlbums,
                                                       restored: false, notYet: .decisions)
 
-    /// The model of the main screens: analysed, with the trips' suggestions open.
-    static func model() -> AppModel {
+    /// The model of the main screens: analysed, with the trips' suggestions open. `ids`: one list per trip of photos that are in the
+    /// simulator's library (`PageLightProbe`), instead of made-up ones.
+    static func model(ids photos: [[AssetID]]? = nil) -> AppModel {
         let model = AppModel()
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = TimeZone(identifier: "UTC") ?? .current
@@ -46,15 +47,15 @@ enum ScreenFixture {
             let id = AlbumistID("screen-fixture-trip-\(index)")
             let start = calendar.date(from: DateComponents(year: trip.year, month: trip.month, day: 3, hour: 10)) ?? .now
             var ids: [AssetID] = []
-            for photo in 0..<trip.photos {
-                let asset = AssetID("screen-fixture-\(index)-\(photo)")
+            for photo in 0..<(photos?[index].count ?? trip.photos) {
+                let asset = photos?[index][photo] ?? AssetID("screen-fixture-\(index)-\(photo)")
                 ids.append(asset)
                 let taken = start.addingTimeInterval(Double(photo) * 4 * 3_600)
                 let place = GeoCoordinate(latitude: trip.latitude + Double(photo) * 0.001, longitude: trip.longitude)
                 facts.append(AssetFacts(asset: AssetSnapshot(id: asset, creationDate: taken, location: place),
                                         place: PlaceComponents(isoCountryCode: trip.code, locality: trip.city), tripID: id))
             }
-            let end = start.addingTimeInterval(Double(trip.photos) * 4 * 3_600)
+            let end = start.addingTimeInterval(Double(ids.count) * 4 * 3_600)
             proposals.append(AlbumProposal(id: id, kind: .trip, title: trip.title, assetIDs: Set(ids),
                                            reasons: [.photosInPlaceDuringPeriod(count: ids.count, place: trip.city, start: start, end: end)],
                                            dateRange: DateInterval(start: start, end: end),

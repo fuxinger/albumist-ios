@@ -19,8 +19,8 @@ struct UsabilityRestSourceTests {
         let button = try #require(view.range(of: ".accessibilityIdentifier(\"access.continue\")"))
         let before = String(view[..<button.lowerBound])
         #expect(before.contains(".controlSize(.large)"), "\(before)")
-        // In `Theme.onAccent` on the teal (A144, D-64, `ContrastAndAccessibilitySourceTests`).
-        #expect(before.contains("Text(\"Weiter\").onAccentLabel().frame(maxWidth: .infinity)"), "\(before)")
+        // In `Theme.onFill` on `Theme.fill` (A144, D-64, `ContrastAndAccessibilitySourceTests`).
+        #expect(before.contains("Text(\"Weiter\").onFillLabel().frame(maxWidth: .infinity)"), "\(before)")
         #expect(view.contains("Text(\"Danach fragt iOS, ob Albumist deine Fotos lesen darf.\")"))
     }
 
@@ -34,7 +34,7 @@ struct UsabilityRestSourceTests {
         let words = try #require(view.range(of: "Text(\"Einstellungen öffnen\")"), "\(view)")
         let button = try #require(view.range(of: ".accessibilityIdentifier(\"access.settings\")"), "\(view)")
         let chain = String(view[words.lowerBound..<button.lowerBound])
-        #expect(chain.contains("Text(\"Einstellungen öffnen\").onAccentLabel().frame(maxWidth: .infinity)"), "\(chain)")
+        #expect(chain.contains("Text(\"Einstellungen öffnen\").onFillLabel().frame(maxWidth: .infinity)"), "\(chain)")
         #expect(chain.contains(".controlSize(.large)"), "\(chain)")
         #expect(view[button.upperBound...].contains("PhotoAccessSettingsPicture()"), "\(view)")
         let onboarding = AppSource.code(try AppSource.read("App/Albumist/Views/OnboardingView.swift"), keepStrings: true)

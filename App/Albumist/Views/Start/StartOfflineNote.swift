@@ -24,6 +24,7 @@ struct StartOfflineNote: View {
         }
         .padding(.leading, Theme.Spacing.l)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        .overlay { CardEdge(shape: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("startPage.offlineNote")
     }

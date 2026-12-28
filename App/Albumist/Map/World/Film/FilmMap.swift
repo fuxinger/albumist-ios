@@ -26,10 +26,13 @@ final class FilmMap: NSObject {
     let editorialFinale: FilmEditorialFinale
     private let stemRanks: [Int: Int]
     private let ground: FilmGroundLine?
+    private var patches: FilmGroundPatches?
     private(set) var stops: [FilmStopAnnotation] = []
     let focus = FilmFocusAnnotation()
     private(set) var house: FilmHouseAnnotation?
     private(set) var shownCamera: FilmCamera?
+    /// When this frame's markers were read (`FilmLightSupports.freshLifts`).
+    private(set) var shownAt = 0.0
     #if DEBUG
     private(set) var shownMoves = 0
     #endif
@@ -114,6 +117,7 @@ final class FilmMap: NSObject {
             self.house = house
             view.addAnnotation(house)
         }
+        if !drawn { patches = FilmGroundPatches(flight.groundPatches(), on: view) }
         let start = flight.camera(at: flight.start)
         focus.coordinate = CLLocationCoordinate2D(latitude: start.center.latitude, longitude: start.center.longitude)
         view.addAnnotation(focus)
@@ -123,6 +127,7 @@ final class FilmMap: NSObject {
     func show(_ frame: FilmFrame, camera: FilmCamera, time: Double) {
         if let ground { return showToday(frame, camera: camera, ground: ground) }
         let now = CACurrentMediaTime()
+        shownAt = now
         let next = frame.lineTips.firstIndex { $0 < 1 } ?? frame.lineTips.count - 1
         if next >= 0 {
             supports.updateWindow(activeLeg: next, in: view)
@@ -158,6 +163,7 @@ final class FilmMap: NSObject {
             }
         }
         updateAttributionIfNeeded()
+        patches?.follow(time, distance: camera.distance)
         showLight(frame, camera: camera, time: time, now: now)
     }
 
@@ -170,8 +176,7 @@ final class FilmMap: NSObject {
         lastAttributionInsets = view.safeAreaInsets
         let found = attributionSubframes()
         if !found.isEmpty { attributionResolvedFromSubviews = true }
-        let boxes = found.isEmpty ? fallbackAttributionFrames() : found
-        light.keepClear(of: boxes.map { light.convert($0, from: view) })
+        light.keepClear(of: attributionFrames(found).map { light.convert($0, from: view) })
     }
 
     private func showToday(_ frame: FilmFrame, camera: FilmCamera, ground: FilmGroundLine) {
@@ -323,6 +328,7 @@ final class FilmMap: NSObject {
     func end() {
         guard !ended else { return }
         ended = true
+        patches?.end()
         flightGround.removeFromSuperview()
         marks.removeFromSuperview()
         FilmWarmMapPool.shared.release(view, owner: self, forReplay: keepMapWarm)
@@ -331,7 +337,8 @@ final class FilmMap: NSObject {
 
 extension FilmMap: @preconcurrency MKMapViewDelegate {
     func mapView(_ mapView: MKMapView, rendererFor overlay: any MKOverlay) -> MKOverlayRenderer {
-        ground?.renderer(for: overlay) ?? MKOverlayRenderer(overlay: overlay)
+        if overlay is FilmGroundPatchOverlay { return FilmGroundPatchRenderer(overlay: overlay) }
+        return ground?.renderer(for: overlay) ?? MKOverlayRenderer(overlay: overlay)
     }
 
     func mapView(_ mapView: MKMapView, viewFor annotation: any MKAnnotation) -> MKAnnotationView? {

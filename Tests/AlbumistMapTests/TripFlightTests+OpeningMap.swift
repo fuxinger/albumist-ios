@@ -121,10 +121,10 @@ extension TripFlightOpeningTests {
         #expect(busiest([(TripFilmTests.florenz, 0), (TripFilmTests.siena, 0)], extra: [0: 60]) == nil, "one day")
         #expect(busiest([(TripFilmTests.florenz, 0), (TripFilmTests.siena, 1)], extra: [0: -6, 1: -5]) == nil, "4 and 5 photos")
         #expect(FilmFacts(days: 9, places: 6, photos: 312).busiestDay == nil)
-        // Today's film keeps main's numbers: no personal line from the trip (E30-42).
+        // Without a day from the direction there is no personal line.
         let geometry = PlaybackFixture.geometry(three, extraPhotos: [1: 77])
         let trip = MapTrip(geometry: geometry, title: "Toskana", stats: TripStats(metersOnSite: 0, metersTraveled: 0, metersFromHome: nil),
                            home: nil)
-        #expect(FilmFacts(trip: trip, film: TripFilm(geometry: geometry)).busiestDay == nil)
+        #expect(FilmFacts(trip: trip, places: 3).busiestDay == nil)
     }
 }

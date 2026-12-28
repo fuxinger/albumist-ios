@@ -1,8 +1,8 @@
 import Foundation
 
 /// What a trip's "Film abspielen" on the start page shows of the free films (draft 1 of A95, Fuchs 4.12.2026; E30-21):
-/// the lock while the trip's film waits for the unlock, and the line under the big trip's button. The app puts it into
-/// words (`TravelHeroCard`); the rule is here, tested on Linux (`FilmBadgeTests`).
+/// the lock while the trip's film waits for the unlock, and the line under the big trip. The app puts it into
+/// words (`TravelStageView`, `StartFreeFilmsLine`); the rule is here, tested on Linux (`FilmBadgeTests`).
 public enum FilmBadge: Hashable, Sendable {
     /// Nothing: the unlock bought, the purchase not read yet (a buyer never sees a lock), or no free film left for a
     /// trip that plays anyway (it played free before, or it is a sample trip).

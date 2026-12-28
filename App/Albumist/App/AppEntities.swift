@@ -1,6 +1,7 @@
 import AppIntents
 import CoreSpotlight
 import AlbumistCore
+import AlbumistMap
 
 /// An open album suggestion, for Siri, Shortcuts and Spotlight.
 struct SuggestionEntity: AppEntity, IndexedEntity {
@@ -47,7 +48,7 @@ struct SuggestionQuery: EntityStringQuery {
     }
 }
 
-/// A country of the travel atlas ("Fotos aus Italien"), for Siri, Shortcuts and Spotlight.
+/// A country of the travel atlas ("Fotos aus Italien", "mein Film aus der Schweiz"), for Siri, Shortcuts and Spotlight.
 struct CountryEntity: AppEntity, IndexedEntity {
     static var typeDisplayRepresentation: TypeDisplayRepresentation { "Land" }
     static var defaultQuery: CountryQuery { CountryQuery() }
@@ -60,7 +61,9 @@ struct CountryEntity: AppEntity, IndexedEntity {
     var displayRepresentation: DisplayRepresentation {
         DisplayRepresentation(
             title: "\(TravelAtlas.flag(id)) \(name)",
-            subtitle: "\(photoCount) \(photoCount.formatted()) Fotos"
+            subtitle: "\(photoCount) \(photoCount.formatted()) Fotos",
+            // What is said of it: Siri would look for the title with its flag.
+            synonyms: SpokenCountry.forms(of: id, name: name, language: Bundle.main.preferredLocalizations.first ?? "de").map { "\($0)" }
         )
     }
 
@@ -95,8 +98,8 @@ struct CountryQuery: EntityStringQuery {
     }
 }
 
-/// What Siri, Shortcuts and Spotlight can see: the open suggestions and the countries
-/// with photos. Everything stays on the device; Spotlight's index is local.
+/// What Siri, Shortcuts and Spotlight can see: the open suggestions, the countries
+/// with photos and the trips (`TripEntity`). Everything stays on the device; Spotlight's index is local.
 @MainActor
 enum IntentData {
     /// The app state, loaded if an intent runs before the app was opened.
@@ -131,33 +134,44 @@ enum IntentData {
 enum SpotlightIndex {
     private static var pending: Task<Void, Never>?
 
-    /// Called after every analysis or decision; bundled so a burst of changes indexes once.
+    /// Called after every analysis, decision or new name; bundled so a burst of changes indexes once.
     static func scheduleUpdate(_ model: AppModel) {
-        pending?.cancel()
+        let before = pending
+        before?.cancel()
         pending = Task {
+            // One after the other: an older one still writing would put back what this one takes out.
+            await before?.value
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled, model.phase == .ready else { return }
-            let suggestions = IntentData.suggestions(model)
+            let trips = SpokenTrip.proposed(IntentData.trips(model)), areTrips = Set(trips.map(\.id.rawValue))
+            // A trip is found once: as the trip, not also as the suggestion of its album. Both open the same page.
+            let suggestions = IntentData.suggestions(model).filter { !areTrips.contains($0.id) }
             let countries = IntentData.countries(model)
-            await replace(suggestions: suggestions, countries: countries)
+            await replace(suggestions: suggestions, countries: countries, trips: trips.map { TripEntity($0) })
             MainThreadWatch.shared.section("shortcut parameters") { AlbumistShortcuts.updateAppShortcutParameters() }
         }
     }
 
     /// After "Analyse neu aufbauen": Spotlight and Siri forget the old results at once.
     static func clear() {
-        pending?.cancel()
+        let before = pending
+        before?.cancel()
         pending = Task {
-            await replace(suggestions: [], countries: [])
+            await before?.value
+            await replace(suggestions: [], countries: [], trips: [])
             MainThreadWatch.shared.section("shortcut parameters") { AlbumistShortcuts.updateAppShortcutParameters() }
         }
     }
 
-    private nonisolated static func replace(suggestions: [SuggestionEntity], countries: [CountryEntity]) async {
+    private nonisolated static func replace(suggestions: [SuggestionEntity], countries: [CountryEntity], trips: [TripEntity]) async {
         let index = CSSearchableIndex.default()
         try? await index.deleteAppEntities(ofType: SuggestionEntity.self)
         try? await index.deleteAppEntities(ofType: CountryEntity.self)
         if !suggestions.isEmpty { try? await index.indexAppEntities(suggestions) }
         if !countries.isEmpty { try? await index.indexAppEntities(countries) }
+        // Protected as the database is: readable once the iPhone was unlocked after its start, so an analysis at night can write it.
+        let ownTrips = CSSearchableIndex(name: "trips", protectionClass: .completeUntilFirstUserAuthentication)
+        try? await ownTrips.deleteAppEntities(ofType: TripEntity.self)
+        if !trips.isEmpty { try? await ownTrips.indexAppEntities(trips) }
     }
 }

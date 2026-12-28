@@ -159,6 +159,8 @@ struct PhotoGrid: View {
                     }
                 }
                 .clipped()
+                // While photos are ticked, the ticks count, not the light (A194).
+                .environment(\.photoPlace, selecting ? .covered : nil)
                 .matchedTransitionSource(id: id, in: zoom)
                 .overlay(alignment: .bottomTrailing) { tick(isSelected) }
                 .opacity(selecting && !isSelected ? 0.85 : 1)

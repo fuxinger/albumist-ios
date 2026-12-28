@@ -1,6 +1,6 @@
 import Foundation
 
-/// The cover candidates of the suggestions' cards (`PreviewPicker.coverCandidates`), kept per
+/// The cover candidates of the suggestions' cards (`SuggestionCovers.candidates`), kept per
 /// suggestion until what they are made from changes: its photos, the photos the user took out
 /// of it, its own cover, the favourites asked for, or the photos' facts (their dates and preview
 /// ranks). Review A of design wave 1 (finding 1): the start page worked them out for every card
@@ -23,13 +23,16 @@ public final class CoverCandidatesCache {
         /// The suggestion's own cover as the analysis chose it (`AlbumProposal.coverAssetID`).
         public var cover: AssetID?
         public var favorites: Set<AssetID>
+        /// How beautiful the photos are and which trip they belong to (`FactsByID.looksMark`).
+        public var looksMark: Int
 
         public init(photos: Set<AssetID>, removed: Set<AssetID> = [], cover: AssetID? = nil,
-                    favorites: Set<AssetID> = []) {
+                    favorites: Set<AssetID> = [], looksMark: Int = 0) {
             self.photos = photos
             self.removed = removed
             self.cover = cover
             self.favorites = favorites
+            self.looksMark = looksMark
         }
     }
 

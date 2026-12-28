@@ -26,7 +26,7 @@ struct IncrementalAnalysisTests {
             var contentCalls = 0
         }
         let state = Locked(State())
-        let onText = Locked<(@Sendable () async -> Void)?>(nil)
+        let onText = Hook<(@Sendable () async -> Void)?>(nil)
 
         func analyzeContent(_ asset: AssetSnapshot, request: ContentAnalysisRequest) async throws -> ContentAnalysis {
             let fail = state.withLock { s -> Bool in
@@ -40,7 +40,7 @@ struct IncrementalAnalysisTests {
         }
 
         func recognizeText(_ asset: AssetSnapshot, allowNetwork: Bool) async throws -> TextAnalysis {
-            if let hook = onText.withLock({ $0 }) { await hook() }
+            if let hook = onText.now { await hook() }
             return state.withLock { s in
                 s.textCalls.append((asset.id, allowNetwork))
                 if s.cloudOnly.contains(asset.id) && !allowNetwork {
@@ -146,6 +146,45 @@ struct IncrementalAnalysisTests {
         #expect(stored.subtypes.contains(.raw))
         #expect(stored.uniformTypeIdentifier == "com.adobe.raw-image")
         #expect(stored.originalFilename == "IMG_1.DNG")
+    }
+
+    /// Photos had no file details at the first read (A180-34): they are stored when they come, the photo does not count as changed, keeps
+    /// its analysis, and the next read asks for them no more.
+    @Test func fileDetailsThatComeLaterAreStored() async throws {
+        let bare = AssetSnapshot(id: "a", creationDate: Fixture.date("2026-05-01 10:00"), pixelWidth: 10, pixelHeight: 10)
+        let store = try AlbumistStore(url: nil)
+        #expect(try await store.upsertAssets([bare]) == ["a"])
+        try await store.saveResult(TextResult(text: nil), kind: "text", asset: "a", version: 1)
+        #expect(try await store.assetsWithFileDetails().isEmpty)
+        var named = bare
+        (named.originalFilename, named.uniformTypeIdentifier) = ("IMG-20260712-WA0007.jpg", "public.jpeg")
+        #expect(try await store.upsertAssets([named]).isEmpty)
+        #expect(try await store.asset("a")?.originalFilename == "IMG-20260712-WA0007.jpg")
+        #expect(try await store.assetsWithFileDetails().keys.sorted() == ["a"])
+        #expect(try await store.result(TextResult.self, kind: "text", asset: "a") != nil)
+        let writes = await store.libraryRowWrites
+        for later in [bare, named] { #expect(try await store.upsertAssets([later]).isEmpty) }
+        #expect(await store.libraryRowWrites == writes)
+        #expect(try await store.asset("a")?.originalFilename == "IMG-20260712-WA0007.jpg")
+    }
+
+    /// The type is known, only the name is missing: it is asked for again too, or the photo would be offered for good (second check, K-1).
+    @Test func aNameThatComesLaterIsStored() async throws {
+        let nameless = AssetSnapshot(id: "a", creationDate: Fixture.date("2026-05-01 10:00"), pixelWidth: 10, pixelHeight: 10,
+                                     originalFilename: "", uniformTypeIdentifier: "public.jpeg")
+        let store = try AlbumistStore(url: nil)
+        #expect(try await store.upsertAssets([nameless]) == ["a"])
+        #expect(try await store.assetsWithFileDetails().isEmpty)
+        #expect(try await store.fileDetails(for: ["a"]).isEmpty)
+        let writes = await store.libraryRowWrites
+        #expect(try await store.upsertAssets([nameless]).isEmpty)
+        #expect(await store.libraryRowWrites == writes, "still without a name: nothing to store")
+        var named = nameless
+        named.originalFilename = "IMG-20260712-WA0007.jpg"
+        #expect(try await store.upsertAssets([named]).isEmpty)
+        #expect(try await store.asset("a") == named)
+        #expect(try await store.assetsWithFileDetails().keys.sorted() == ["a"])
+        #expect(try await store.fileDetails(for: ["a"]).keys.sorted() == ["a"])
     }
 
     @Test func resourceScanCursorSurvivesStoreRebuild() async throws {
@@ -275,7 +314,7 @@ struct IncrementalAnalysisTests {
         }
         let conditions = FakeConditions(wifi: true)
         // The phone leaves Wi-Fi while the first screenshot is read.
-        analyzer.onText.withLock { $0 = { conditions.state.withLock { $0.wifi = false } } }
+        analyzer.onText.set { conditions.state.withLock { $0.wifi = false } }
         let reader = InMemoryLibraryReader(assets: assets)
         let store = try AlbumistStore(url: nil)
         _ = try await pipeline(store: store, reader: reader, analyzer: analyzer, conditions: conditions, network: true).run()
@@ -303,7 +342,7 @@ struct IncrementalAnalysisTests {
         revoked.titleLanguage = .german
         revoked.privacy.allowNetworkForAnalysis = false
         let off = revoked
-        analyzer.onText.withLock { $0 = { await p.update(settings: off) } }
+        analyzer.onText.set { await p.update(settings: off) }
         _ = try await p.run()
         let calls = analyzer.state.withLock { $0.textCalls }
         #expect(calls.count == 3)
@@ -550,10 +589,10 @@ struct IncrementalAnalysisTests {
     /// Geocoder that runs a hook before it answers (the user changes a setting meanwhile).
     final class HookedGeocoder: ReverseGeocoding, @unchecked Sendable {
         let inner = FakeGeocoder()
-        let onCall = Locked<(@Sendable () async -> Void)?>(nil)
-        func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
-            if let hook = onCall.withLock({ $0 }) { await hook() }
-            return try await inner.reverseGeocode(coordinate)
+        let onCall = Hook<(@Sendable () async -> Void)?>(nil)
+        func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
+            if let hook = onCall.now { await hook() }
+            return try await inner.reverseGeocode(coordinate, in: language)
         }
     }
 
@@ -577,7 +616,7 @@ struct IncrementalAnalysisTests {
         var revoked = settings
         revoked.privacy.allowOnlineGeocoding = false
         let off = revoked
-        geocoder.onCall.withLock { $0 = { await p.update(settings: off) } }
+        geocoder.onCall.set { await p.update(settings: off) }
         _ = try await p.run()
         #expect(geocoder.inner.calls.count == 1)
     }

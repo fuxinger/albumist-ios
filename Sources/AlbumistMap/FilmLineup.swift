@@ -24,7 +24,7 @@ extension TripFlight {
 
     /// When the first photo leaves its stem; nil without the row.
     public var lineupStart: Double? {
-        guard lineupPhotos, let last = pops.max() else { return nil }
+        guard lineupPhotos, farewell == nil, let last = pops.max() else { return nil }
         return last + Self.lineupSettle
     }
 

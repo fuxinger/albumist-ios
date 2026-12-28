@@ -2,6 +2,38 @@ import SwiftUI
 import AlbumistCore
 import AlbumistMap
 
+/// A list or a question over the passport.
+enum PassportSheet: Identifiable, Equatable {
+    case countries, continents, places, trips, home, transfers, transfer(String), share
+
+    /// The list a tap asks for; nil: the tap leads to a page or out of the passport.
+    init?(_ action: PassportAction) {
+        switch action {
+        case .countries: self = .countries
+        case .continents: self = .continents
+        case .places: self = .places
+        case .trips: self = .trips
+        case .home: self = .home
+        case .transfers: self = .transfers
+        case .transfer(let code): self = .transfer(code)
+        case .country, .map, .world, .trip, .photos: return nil
+        }
+    }
+
+    var id: String {
+        switch self {
+        case .countries: "countries"
+        case .continents: "continents"
+        case .places: "places"
+        case .trips: "trips"
+        case .home: "home"
+        case .transfers: "transfers"
+        case .transfer(let code): "transfer.\(code)"
+        case .share: "share"
+        }
+    }
+}
+
 /// What opens over the passport: the things a number counted, home, a change of planes, and the picture to share. System lists;
 /// the look of paper is for the book alone.
 struct PassportSheetView: View {
@@ -137,6 +169,7 @@ private struct PassportCountryList: View {
                 }
             }
         }
+        .onPageGround()
         .navigationTitle(year.map { Text("Länder \(String($0))") } ?? Text("Alle Länder"))
     }
 
@@ -202,6 +235,7 @@ private struct PassportContinentList: View {
                 Section { Text("Noch offen: \(open.formatted(.list(type: .and)))").foregroundStyle(.noteText) }
             }
         }
+        .onPageGround()
         .navigationTitle("Kontinente")
     }
 }
@@ -232,6 +266,7 @@ private struct PassportPlaceList: View {
                 }
             }
         }
+        .onPageGround()
         .navigationTitle("Orte")
     }
 }
@@ -253,6 +288,7 @@ private struct PassportTripList: View {
                     .textCase(nil)
             }
         }
+        .onPageGround()
         .navigationTitle(year.map { Text("Reisen \(String($0))") } ?? Text("Deine Reisen"))
     }
 }
@@ -297,6 +333,7 @@ private struct PassportHomeList: View {
                 }
             }
         }
+        .onPageGround()
         .navigationTitle(Text(verbatim: PassportStyle.countryName(home)))
     }
 }
@@ -318,6 +355,7 @@ private struct PassportTransferList: View {
                 Text("Hier bist du nur umgestiegen. Das zählt nicht als bereistes Land, außer du möchtest es.")
             }
         }
+        .onPageGround()
         .navigationTitle("Umstiege")
     }
 }
@@ -352,6 +390,7 @@ private struct PassportTransferQuestion: View {
                 if !counts { Text("Du kannst das hier jederzeit rückgängig machen.") }
             }
         }
+        .onPageGround()
         .navigationTitle(Text(verbatim: name))
     }
 }

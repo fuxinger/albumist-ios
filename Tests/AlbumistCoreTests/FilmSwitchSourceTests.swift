@@ -37,8 +37,8 @@ struct FilmSwitchSourceTests {
 
     /// The film's stage: today's film shows main's layers alone, in main's order; the new film's layers only in it.
     @Test func todaysStageIsMains() throws {
-        let view = try Self.code(Self.film + "TripFlightView.swift")
-        let stage = Self.squeezed(try #require(AppSource.body(of: ["private struct FilmStage", "var body"], in: view)))
+        let view = try Self.code(Self.film + "FilmStage.swift")
+        let stage = Self.squeezed(try #require(AppSource.body(of: ["struct FilmStage", "var body"], in: view)))
         // main 21f0d3f, `FilmStage.body`.
         // E30-94: today's stage is no longer pinned to main's (it is only the calm version); the new film's layers stay its.
         #expect(stage.contains("letjourney=player.flight.edition==.journey"))
@@ -86,10 +86,14 @@ struct FilmSwitchSourceTests {
         let body = try #require(AppSource.body(of: ["struct TripFlightView: View", "var body: some View"], in: view))
         let phase = Self.squeezed(try #require(AppSource.body(of: ".onChange(of: scenePhase)", in: body)))
         #expect(phase == "{ifscenePhase!=.active{player?.pause()}ifscenePhase!=.active,player==nil,pausedEarly==nil,edition==.journey{pauseEarly()}}")
-        #expect(AppSource.calls(of: "pauseEarly(", in: view).count == 1, "the early pause is called elsewhere too")
+        // The two other calls: a call or headphones pulled out while the album plays (E30-146), and the app not in front as it comes (Z513).
+        #expect(AppSource.calls(of: "pauseEarly(", in: view).count == 3, "the early pause is called elsewhere too")
+        let standStill = Self.squeezed(try #require(AppSource.body(of: "private func standStill()", in: view)))
+        #expect(standStill == "{ifletplayer{player.pause()}elseifpausedEarly==nil{pauseEarly()}}")
         #expect(view.contains("private var edition: FilmEdition { request.resolvedProfile(reduceMotion: reduceMotion).edition }"))
-        let prepare = Self.squeezed(try #require(AppSource.body(of: "private func prepare()", in: view)))
-        #expect(prepare.hasSuffix("made.start()ifletpausedEarly{made.pause(at:pausedEarly)}elseifscenePhase!=.active{made.pause()}}"))
+        #expect(Self.squeezed(try #require(AppSource.body(of: "private func prepare()", in: view))).hasSuffix("player=madebegin(made)}"))
+        let begin = Self.squeezed(try #require(AppSource.body(of: "private func begin(_ made: FilmPlayer)", in: view)))
+        #expect(begin.hasSuffix("made.start()ifletpausedEarly{made.pause(at:pausedEarly)}elseifscenePhase!=.active{made.pause()}}"))
     }
 
     /// The map: today's film has the line the map draws itself, with main's pen and markers, on the satellite map; the
@@ -160,10 +164,12 @@ struct FilmSwitchSourceTests {
     @Test func todaysFramesAndReportAreMains() throws {
         let player = try Self.code(Self.film + "FilmPlayer.swift")
         #expect(player.contains("let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan,"))
-        #expect(player.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete)"))
+        #expect(player.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete,"))
         let show = try #require(AppSource.body(of: "private func show(_ frame: FilmFrame, screenTime: Double?)", in: player))
         #expect(show.contains("if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }"))
-        #expect(show.contains("if newFilm { measureMemory() }"))
+        let gauge = try Self.code(Self.film + "FilmGauge.swift")
+        let note = try #require(AppSource.body(of: "func noteForReport(_ frame: FilmFrame, at screen: Double)", in: gauge))
+        #expect(player.contains("noteForReport(frame, at: screen)") && note.contains("guard newFilm else { return }"))
         for part in ["lineup.update(", "showLines(", "paperGlide.route(", "speakJump(", "speakLeg(", "showPostcard(", "showApproach("] {
             #expect(!show.contains(part), "\(part)")
         }
@@ -177,7 +183,9 @@ struct FilmSwitchSourceTests {
         #expect(made.contains("newFilm=asked==.journeyifasked==.journey{measurement.edition=flight.editionmeasurement.mapLook=mapLook}"))
         #expect(!made.contains("measurement.edition=asked"))
         let record = Self.squeezed(player)
-        #expect(record.contains("ifnewFilm{measurement.pairs=flight.pairs.countmeasurement.pairsShown=pairShows.values.filter{$0}.count}"))
+        #expect(record.contains("ifnewFilm{measurement.pairs=flight.pairs.count"
+            + "measurement.pairsShown=pairShows.values.filter{$0}.count"
+            + "measurement.take(gauge.memory,gauge.work.measured,gauge.line.measured,gauge.bare.measured)}"))
     }
 
     /// The pictures of a flight's ground are made to fit beside each other once the whole flight is there, and the film sets off
@@ -204,11 +212,7 @@ struct FilmSwitchSourceTests {
         #expect(card.contains(".modifier(FilmBandWatch(onBand: onBand))") && !card.contains(".onGeometryChange("))
         let watch = Self.squeezed(try #require(AppSource.body(of: ["private struct FilmBandWatch", "func body(content: Content)"], in: titles)))
         #expect(watch.hasPrefix("{ifletonBand{content.onGeometryChange(") && watch.hasSuffix("}else{content}}"))
-        // Today's request is main's: no second photo is chosen for it (Fable's idea 5 is the new film's).
-        let request = try Self.code(Self.film + "FilmStart.swift")
-        let today = try #require(AppSource.body(of: "init(trip: MapTrip, film: TripFilm, photos: TripPhotos, free: FreeFilm?)", in: request))
-        #expect(!today.contains("PhotoPair.choose") && !today.contains("pairStations") && !today.contains("pairs["))
-        #expect(request.contains("var edition: FilmEdition = .today"))
+        #expect(try Self.code(Self.film + "FilmStart.swift").contains("var edition: FilmEdition = .today"))
     }
 
     /// E30-94: the switch „Reisefilm (Test)“ is gone, with its store and its words; the version row opens only the hidden
@@ -243,17 +247,6 @@ struct FilmSwitchSourceTests {
         }
     }
 
-    /// Both ways a trip's film starts play the new film on the satellite map (E30-94; Fuchs 18.12.2026: Satellit), and
-    /// both go through the one gate (`FilmGateSourceTests`).
-    @Test func everyFilmIsTheNewFilmOnTheSatelliteMap() throws {
-        for (file, data) in [("App/Albumist/Map/World/WorldMapView.swift", "data"), ("App/Albumist/Views/Start/StartTravel.swift", "map")] {
-            let source = try Self.code(file)
-            #expect(source.contains("FilmRequest(journey: trip, photos: \(data).lookedPhotos(trip), map: .satellite, free: \(data).freeFilm(trip))"),
-                    "\(file)")
-            #expect(!source.contains("FilmRequest(trip: trip, film: film,"), "\(file)")
-        }
-    }
-
     /// The new film places no photo again at the tap (second check of #120, round 2, M1): it takes the photos as the trip's
     /// sheet placed them and adds their looks in one pass (`TripPhotos.looks(of:)`, the same as `collect` with looks,
     /// `FilmJourneyWorkTests`), kept per trip.
@@ -270,7 +263,7 @@ struct FilmSwitchSourceTests {
         let load = Self.squeezed(try #require(AppSource.body(of: "func load(_ model: AppModel) async", in: data)))
         #expect(load.contains("letmade=awaitmodel.mapSummary()") && load.contains("summary=made?.work.summary.showing(covers)drawn=made?.work.drawn"))
         // Each photo in the one state the map draws, should the facts list it twice (R2-K2).
-        #expect(load.contains("Dictionary(grouping:MapSummary.uniqueFacts(facts).filter"))
+        #expect(load.contains("MapSummary.factsByTrip(MapSummary.uniqueFacts(facts),takenOut:takenOut)"))
     }
 
     /// Right after the home is changed the map still draws the photos near the new one: no film starts before the map is
@@ -281,10 +274,14 @@ struct FilmSwitchSourceTests {
         let film = Self.squeezed(try #require(AppSource.body(of: "func film(_ id: AlbumistID, home: Homes) -> FilmRequest?", in: travel)))
         #expect(film.contains("guardletmap,loadedFor?.home==home,lettrip=map.trip(id)else{returnnil}"))
         let tapped = Self.squeezed(try #require(AppSource.body(of: "func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest?", in: travel)))
-        #expect(tapped == "{ifloadedFor?.home!=model.homes{awaitload(model,for:model.startTravelKey)}returnfilm(id,home:model.homes)}")
+        #expect(tapped.hasPrefix("{ifloadedFor?.home!=model.homes||loadedFor?.takenOut!=model.removedFromProposals"
+            + "{awaitload(model,for:model.startTravelKey)}") && tapped.hasSuffix("film(id,home:model.homes)}"))
         #expect(Self.squeezed(travel).contains("init(set:HomeSettings,found:DetectedHome?){self.set=setself.found=found?.centersince=found?.since}"))
+        // Nor one with a photo just taken out of the trip, and its favourites do not count one (Z350).
+        #expect(Self.squeezed(travel).contains("iflettrip=MapSummary.trip(of:fact,takenOut:key.takenOut),wanted.contains(trip){favourites"))
+        #expect(!travel.contains("fact.tripID"))
         let start = try Self.code("App/Albumist/Model/AppModel+Start.swift")
-        #expect(Self.squeezed(try #require(AppSource.body(of: "var startTravelKey: StartTravel.Key", in: start))).contains("home:homes)"))
+        #expect(Self.squeezed(try #require(AppSource.body(of: "var startTravelKey: StartTravel.Key", in: start))).contains("home:homes,takenOut:removedFromProposals)"))
         #expect(Self.squeezed(start).contains("varhomes:StartTravel.Homes{StartTravel.Homes(set:homeSettings,found:detectedHome)}"))
     }
 
@@ -338,6 +335,15 @@ private extension FilmSwitchSourceTests {
 }
 
 extension FilmSwitchSourceTests {
+    /// The app not in front as the film comes is a pause with a button to go on, not an album that stands for good (Z513).
+    @Test func aFilmThatComesBehindSomethingWaitsWithAButton() throws {
+        let view = try Self.code(Self.film + "TripFlightView.swift", keepStrings: true)
+        let open = try #require(AppSource.body(of: "private func openAlbum()", in: view))
+        let pause = try #require(open.range(of: "if scenePhase != .active, pausedEarly == nil, edition == .journey { pauseEarly() }"))
+        let opened = try #require(open.range(of: "album.open(request, calm: reduceMotion, isPaused: pausedEarly != nil)"))
+        #expect(pause.upperBound <= opened.lowerBound)
+    }
+
     /// The version row takes a hold of three seconds or five taps, on the whole row and not only on its words. The UI test
     /// that holds it (3.5 s) runs at night and before a build for testers only; in the second check of package 4
     /// (22.12.2026) 30 seconds and a row without its shape stayed unseen before a merge.
@@ -345,5 +351,31 @@ extension FilmSwitchSourceTests {
         let hold = try Self.code("App/Albumist/Views/HiddenSettingsHold.swift", keepStrings: true)
         #expect(hold.contains("static let holdSeconds = 3.0\n") && hold.contains("static let taps = 5\n"))
         #expect(Self.squeezed(hold).contains("content.contentShape(Rectangle()).onLongPressGesture("))
+    }
+
+    /// The open map plays no film from before the home changed or photos were taken out of a trip (Z387, Z489): it is made anew first,
+    /// as on the start page, and compares what its data was made with, not what it is now.
+    @Test func theMapsFilmKnowsTodaysHomeAndPhotos() throws {
+        let map = try Self.code("App/Albumist/Map/World/WorldMapView.swift")
+        let film = Self.squeezed(try #require(AppSource.body(of: "private func film(_ id: AlbumistID) async -> FilmRequest?", in: map)))
+        #expect(film.hasPrefix("{data=awaitdata.upToDate(model)"
+                               + "guardlettrip=data.trip(id),data.film(trip).kind==.filmelse{selection=.homestopFilm()returnnil}"))
+        #expect(AppSource.calls(of: "FilmRequest(", in: map).count == 1)
+        let data = Self.squeezed(try Self.code("App/Albumist/Map/World/WorldMapData.swift"))
+        #expect(data.contains("letfacts=model.facts,takenOut=model.removedFromProposals,homes=model.homesasyncletgrouped"))
+        #expect(data.contains("madeWith=(homes,takenOut)loaded=true}"))
+        #expect(data.contains("ifletmadeWith,madeWith.homes==model.homes,madeWith.takenOut==model.removedFromProposals{returnself}"
+                              + "letanew=WorldMapData()awaitanew.load(model)returnanew}"))
+    }
+
+    /// Both ways a trip's film starts play the new film on the satellite map (E30-94; Fuchs 18.12.2026: Satellit), and
+    /// both go through the one gate (`FilmGateSourceTests`).
+    @Test func everyFilmIsTheNewFilmOnTheSatelliteMap() throws {
+        for (file, data) in [("App/Albumist/Map/World/WorldMapView.swift", "data"), ("App/Albumist/Views/Start/StartTravel.swift", "map")] {
+            let source = try Self.code(file)
+            // With the album around it (A185).
+            #expect(Self.squeezed(source).contains("FilmRequest(journey:trip,photos:\(data).lookedPhotos(trip),map:.satellite,free:\(data).freeFilm(trip),"
+                                                   + "homes:\(data).summary?.homes(of:trip),book:\(data).book(trip))"), "\(file)")
+        }
     }
 }

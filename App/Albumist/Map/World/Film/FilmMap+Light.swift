@@ -30,9 +30,9 @@ extension FilmMap {
         return [left, right]
     }
 
-    func attributionFrames() -> [CGRect] {
-        let found = attributionSubframes()
-        return found.isEmpty ? fallbackAttributionFrames() : found
+    /// What the light line keeps clear of: `found` (`attributionSubframes`), else the fallback strip at the bottom.
+    func attributionFrames(_ found: [CGRect]) -> [CGRect] {
+        found.isEmpty ? fallbackAttributionFrames() : found
     }
 
     func showLight(_ frame: FilmFrame, camera: FilmCamera, time: Double, now: Double) {
@@ -174,10 +174,10 @@ extension FilmMap {
         let width = Double(view.bounds.width), height = Double(view.bounds.height)
         for index in frame.lineTips.indices where index < flight.route.legs.count && index < supports.shares.count {
             let leg = flight.route.legs[index], opacity = frame.lineOpacities[index]
-            let reached = leg.viasReached(frame.lineTips[index])
+            let reached = leg.placesReached(frame.lineTips[index])
             guard !reached.isEmpty, opacity > 0.001 else { continue }
-            for place in reached {
-                guard let point = linePoint(index, along: leg.viaShares[place], camera: camera, now: now),
+            for along in reached {
+                guard let point = linePoint(index, along: along, camera: camera, now: now),
                       FilmLight.dotShows(point, width: width, height: height) else { continue }
                 dots.add(CGPoint(x: point.x + offset.x, y: point.y + offset.y), opacity: opacity)
             }
@@ -316,7 +316,7 @@ extension FilmMap {
     }
 
     /// Where Apple's map has a point of the line, lifted onto its ground.
-    private func lifted(_ coordinate: GeoCoordinate, by lift: FilmLight.Lift) -> CGPoint? {
+    func lifted(_ coordinate: GeoCoordinate, by lift: FilmLight.Lift) -> CGPoint? {
         let point = view.convert(CLLocationCoordinate2D(latitude: coordinate.latitude, longitude: coordinate.longitude), toPointTo: view)
         guard point.x.isFinite, point.y.isFinite else { return nil }
         return CGPoint(x: Double(point.x) + lift.x, y: Double(point.y) + lift.y)

@@ -24,7 +24,7 @@ struct NetworkConsentAtTheReadTests {
         let wifi = Locked(true)
         let armed = Locked(false)
         let waits = Locked(0)
-        let whileWaiting = Locked<(@Sendable () async -> Void)?>(nil)
+        let whileWaiting = Hook<(@Sendable () async -> Void)?>(nil)
 
         func pauseReason() async -> PauseReason? { nil }
 
@@ -39,7 +39,7 @@ struct NetworkConsentAtTheReadTests {
                 return armed
             }
             guard fire else { return .normal }
-            if let hook = whileWaiting.withLock({ $0 }) { await hook() }
+            if let hook = whileWaiting.now { await hook() }
             waits.withLock { $0 += 1 }
             return .wait(.thermal)
         }
@@ -87,12 +87,10 @@ struct NetworkConsentAtTheReadTests {
         let store = try AlbumistStore(url: nil)
         let pipeline = pipeline(store: store, assets: assets, analyzer: analyzer, conditions: conditions, network: true)
         let revoked = settings(network: false)
-        conditions.whileWaiting.withLock { $0 = { await pipeline.update(settings: revoked) } }
+        conditions.whileWaiting.set { await pipeline.update(settings: revoked) }
         // What the pipeline's settings said at each read.
         let consentAtRead = Reads()
-        analyzer.onText.withLock {
-            $0 = { consentAtRead.add(await pipeline.settings.privacy.allowNetworkForAnalysis) }
-        }
+        analyzer.onText.set { consentAtRead.add(await pipeline.settings.privacy.allowNetworkForAnalysis) }
         _ = try await pipeline.run()
         #expect(conditions.waits.withLock { $0 } == 1)
         let calls = analyzer.state.withLock { $0.textCalls }
@@ -110,7 +108,7 @@ struct NetworkConsentAtTheReadTests {
             $0.original = [ids[0]: "Rechnung Betrag 42 Euro"]
         }
         let conditions = WarmOnce()
-        conditions.whileWaiting.withLock { $0 = { conditions.wifi.withLock { $0 = false } } }
+        conditions.whileWaiting.set { conditions.wifi.withLock { $0 = false } }
         let store = try AlbumistStore(url: nil)
         _ = try await pipeline(store: store, assets: assets, analyzer: analyzer, conditions: conditions, network: true).run()
         #expect(conditions.waits.withLock { $0 } == 1)
@@ -143,7 +141,7 @@ struct NetworkConsentAtTheReadTests {
         let conditions = WarmOnce()
         let pipeline = pipeline(store: store, assets: assets, analyzer: analyzer, conditions: conditions, network: true, clock: clock)
         let revoked = settings(network: false)
-        conditions.whileWaiting.withLock { $0 = { await pipeline.update(settings: revoked) } }
+        conditions.whileWaiting.set { await pipeline.update(settings: revoked) }
         _ = try await pipeline.run()
         #expect(conditions.waits.withLock { $0 } == 1)
         #expect(analyzer.state.withLock { $0.textCalls.count } == 1, "not read again")
@@ -172,7 +170,7 @@ struct NetworkConsentAtTheReadTests {
         var off = settings
         off.privacy.allowOnlineGeocoding = false
         let revoked = off
-        geocoder.onCall.withLock { $0 = { await pipeline.update(settings: revoked) } }
+        geocoder.onCall.set { await pipeline.update(settings: revoked) }
         _ = try await pipeline.run(mode: .refinement)
         #expect(geocoder.inner.calls.count == 1)
         let places = try await store.places()

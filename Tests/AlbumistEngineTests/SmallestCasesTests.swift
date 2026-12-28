@@ -26,10 +26,10 @@ struct SmallestCasesTests {
                                    longitude: 114.1577, zone: "Asia/Hong_Kong")
 
     struct Names: ReverseGeocoding {
-        func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+        func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
             if let town = [brig, milan, hongKong, singapore, johor, salzburg].filter({ GeoMath.distance($0.place, coordinate) < 40_000 })
                 .min(by: { GeoMath.distance($0.place, coordinate) < GeoMath.distance($1.place, coordinate) }) { return town.components }
-            return try await Cases.Geocoder().reverseGeocode(coordinate)
+            return try await Cases.Geocoder().reverseGeocode(coordinate, in: language)
         }
     }
 

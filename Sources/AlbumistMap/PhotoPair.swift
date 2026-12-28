@@ -194,13 +194,16 @@ extension PhotoPair {
         public var aspect: Double
         public var favorite: Bool
         public var beauty: Double?
+        /// A video or a Live Photo: it can come alive in the travel album (`TravelBookPages`).
+        public var moves: Bool
 
-        public init(taken: Date?, keywords: Set<String>, aspect: Double, favorite: Bool = false, beauty: Double? = nil) {
+        public init(taken: Date?, keywords: Set<String>, aspect: Double, favorite: Bool = false, beauty: Double? = nil, moves: Bool = false) {
             self.taken = taken
             self.keywords = keywords
             self.aspect = aspect
             self.favorite = favorite
             self.beauty = beauty
+            self.moves = moves
         }
     }
 

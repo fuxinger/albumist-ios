@@ -62,6 +62,15 @@ struct VisionTaxonomyTests {
         print("TAXONOMY categories without any known identifier: \(uncovered.joined(separator: ", "))")
         #expect(uncovered.count * 5 <= ImageTaxonomy.all.count, "Too many categories cannot be recognized")
     }
+
+    /// „Deine Zeitreise“ (A195) chooses its photos by these words: one Vision does not know would never let a photo in, or never
+    /// keep one out.
+    @Test(.enabled(if: VisionTaxonomyTests.supported != nil, "TAXONOMY_UNAVAILABLE: no Vision identifiers in this environment"))
+    func theJourneysWordsAreKnown() throws {
+        let supported = try #require(Self.supported)
+        let words = JourneyScenery.scenery.union(JourneyScenery.people).union(JourneyScenery.privateSubjects).union(JourneyScenery.otherSubjects)
+        #expect(words.subtracting(supported).sorted() == [])
+    }
 }
 
 @Suite("Texts")

@@ -14,6 +14,8 @@ import AlbumistCore
 /// blurry picture (design rule 6), a video only once the video is known not to play
 /// (`ViewerPage`, review V1), a page of no known kind not before it was on screen (review X6).
 struct ZoomablePhoto: View {
+    /// The picture's pixels per pixel of the screen, for the zoom.
+    static let density: CGFloat = 2
     var id: AssetID
     /// What VoiceOver says: place, day and time ("München, 12. Oktober 2024, 14:32").
     var label: String
@@ -53,6 +55,8 @@ struct ZoomablePhoto: View {
     @State private var lastOffset: CGSize = .zero
     @State var live: LivePhotoLoader.Live?
     @State var command = LiveCommand()
+    /// Its light beside its Live Photo's motion (A194).
+    @State var opening = PhotoOpening()
     /// A long press plays the Live Photo (`LivePress`); when the last one ended.
     @State private var pressing = false
     @State private var pressEnded: ContinuousClock.Instant?
@@ -65,6 +69,7 @@ struct ZoomablePhoto: View {
                 .task(id: id) { await load(in: area(of: geo.size)) }
                 .task(id: id) { await giveUp() }
                 .task(id: LiveRequest(id: id, isCurrent: isCurrent, shown: image != nil)) { await loadLive(in: area(of: geo.size)) }
+                .task(id: LiveRequest(id: id, isCurrent: isCurrent, shown: image != nil)) { await openAtLast() }
         }
         .onDisappear {
             // Its press ends with it: the pager is never held for good.
@@ -183,8 +188,18 @@ struct ZoomablePhoto: View {
     private func photo(_ image: UIImage?, in size: CGSize) -> some View {
         ZStack {
             still(image)
+            if let image, !isVideo {
+                // The photo's own light, for the page on screen only (A194).
+                BrightCopy(id: id, ordinary: image, size: size, density: Self.density, place: .photoView, fits: true,
+                           isWanted: isCurrent && opening.isOpen) { bright in
+                    Image(uiImage: bright)
+                        .resizable()
+                        .accessibilityIgnoresInvertColors()
+                        .scaledToFit()
+                }
+            }
             if let live {
-                LivePhotoPlayer(livePhoto: live.value, command: command)
+                LivePhotoPlayer(livePhoto: live.value, command: command) { plays in opening.motion(plays: plays) }
                     .allowsHitTesting(false)
                     .accessibilityHidden(true)
             }

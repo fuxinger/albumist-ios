@@ -91,4 +91,29 @@ struct SafetyBackupPrivacyChoiceTests {
         #expect(try await AlbumistStore(url: nil).keepingStricterPrivacy(copy) == copy)
         #expect(try await readable.keepingStricterPrivacy(copy) == copy, "the standard settings are no choice")
     }
+
+    /// The reminders of trips (A158, E30-126): a "no" and a trip left out, chosen before the copy came in, hold; where nobody chose anything
+    /// meanwhile, the copy's choices come back.
+    @Test func aReminderSaidNoToMeanwhileStaysAway() async throws {
+        let source = try AlbumistStore(url: nil)
+        var mine = OrganizationSettings()
+        mine.reminders.isOn = true
+        mine.reminders.mute(AlbumistID("trip-a"), days: 100...104)
+        try await source.setValue(mine, forKey: "user.settings")
+        let copy = try await source.safetyBackup()
+
+        func restored(over meanwhile: OrganizationSettings) async throws -> ReminderSettings {
+            let store = try AlbumistStore(url: nil)
+            try await store.setValue(meanwhile, forKey: "user.settings")
+            let row = try #require(try await store.keepingStricterPrivacy(copy).values.first { $0.key == "user.settings" })
+            return try JSONDecoder().decode(OrganizationSettings.self, from: row.payload).reminders
+        }
+        #expect(try await restored(over: OrganizationSettings()) == mine.reminders)
+        var no = OrganizationSettings()
+        no.reminders.isOn = false
+        no.reminders.mute(AlbumistID("trip-b"), days: 300...309)
+        let kept = try await restored(over: no)
+        #expect(kept.isOn == false)
+        #expect(kept.isMuted(AlbumistID("trip-a"), days: 100...104) && kept.isMuted(AlbumistID("trip-b"), days: 300...309))
+    }
 }

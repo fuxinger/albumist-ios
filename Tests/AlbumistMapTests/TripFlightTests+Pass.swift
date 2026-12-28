@@ -53,8 +53,9 @@ struct TripFlightPassTests {
             // The line has reached the place when the postcard stands.
             let full = card.lowerBound + TripFlight.passIn
             let leg = stop
-            #expect(flight.lineTip(leg - 1, at: visit.arrival) == 1)
-            #expect(flight.lineTip(leg - 1, at: full) > 0.97, "stop \(stop): line at \(flight.lineTip(leg - 1, at: full))")
+            #expect(flight.frame(at: visit.arrival).lineTips[leg - 1] == 1)
+            let tip = flight.frame(at: full).lineTips[leg - 1]
+            #expect(tip > 0.97, "stop \(stop): line at \(tip)")
             let shown = try #require(flight.frame(at: full).postcard)
             #expect(shown.stop == stop && abs(shown.growth - 1) < 1e-9)
             #expect(flight.frame(at: card.lowerBound - 0.01).postcard == nil && flight.frame(at: card.upperBound + 0.01).postcard == nil)

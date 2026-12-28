@@ -1,4 +1,7 @@
 import Foundation
+import Metal
+import os
+import AlbumistMap
 
 /// The app's memory as the system counts it against its limit (`phys_footprint`), in megabytes.
 enum FilmMemory {
@@ -10,5 +13,18 @@ enum FilmMemory {
         }
         guard result == KERN_SUCCESS else { return nil }
         return Int(info.phys_footprint / 1_048_576)
+    }
+
+    /// What iOS still gives the app; nil where it does not say (the simulator).
+    static func left() -> Int? {
+        let bytes = os_proc_available_memory()
+        return bytes > 0 ? Int(bytes / 1_048_576) : nil
+    }
+
+    @MainActor private static let chip = MTLCreateSystemDefaultDevice()
+
+    /// `graphics`: everything the app has on the graphics chip, Apple's map with it.
+    @MainActor static func reading() -> FilmMemoryMeasurement.Reading? {
+        megabytes().map { .init(whole: $0, graphics: chip.map { $0.currentAllocatedSize / 1_048_576 }, left: left()) }
     }
 }

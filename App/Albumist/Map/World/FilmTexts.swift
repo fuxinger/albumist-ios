@@ -145,11 +145,6 @@ enum FilmTexts {
         return Int(rounded).formatted() + (miles ? "\u{00A0}mi" : "\u{00A0}km")
     }
 
-    /// What each stop's photo says in the film: the place and its day.
-    static func captions(_ trip: MapTrip, _ film: TripFilm) -> [FilmPlayer.Caption] {
-        captions(trip, stations: film.stations)
-    }
-
     /// The same for the new film's stops (E30-42, `FilmJourney.stations`).
     static func captions(_ trip: MapTrip, stations: [TripFilmStation]) -> [FilmPlayer.Caption] {
         stations.map { station in

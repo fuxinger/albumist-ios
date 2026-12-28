@@ -78,7 +78,8 @@ extension TripFlight {
     /// out at the first stop; nil before and after, and in every film without the ride.
     public func rideLight(at t: Double) -> FilmRideLight? {
         guard ride, let origin = rideOrigin, let descent = openingDescent else { return nil }
-        let flashes = paperTimes.flash
+        // Under the album's clouds it is on its way already: no name flashes up into it.
+        let flashes = opening == .album ? descent.lowerBound : paperTimes.flash
         guard t >= flashes, t < descent.upperBound + Self.rideImpact else { return nil }
         let step = Self.rideTrail / Double(Self.rideTrailPoints)
         // Standing where the name was until the camera sets off: no trail yet.

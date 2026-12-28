@@ -23,6 +23,8 @@ enum CoverLoader {
         var ids: [AssetID]
         /// The drawn size in pixels.
         var pixels: CGSize
+        /// The size a photo has to be sharp for, where a little more is asked for than must be there (`TravelStageLoader`).
+        var least: CGSize?
     }
 
     struct Loaded {
@@ -31,6 +33,8 @@ enum CoverLoader {
         /// What the diagnostic report counts (`CoverStats`); nil while Photos did not answer
         /// for a photo: nothing is known then, and the cover asks again.
         var counted: CoverStats.Outcome?
+        /// Which of the ids the sharp photo is, for its own light (`BrightCopy`).
+        var photo: AssetID?
 
         /// What the card is told; nil while nothing is known.
         var outcome: CoverOutcome? {
@@ -61,10 +65,10 @@ enum CoverLoader {
             switch await source.cover(for: id, pixels: request.pixels) {
             case .image(let image, let screenshot):
                 if Task.isCancelled { break candidates }
-                if ThumbnailRequest.isSharp(image, for: request.pixels) {
+                if ThumbnailRequest.isSharp(image, for: request.least ?? request.pixels) {
                     let crop = Self.focus(imageSize: image.size, screenshot: screenshot, target: request.pixels)
                     choices.note(id, of: request.ids, width: request.pixels.width)
-                    return Loaded(ids: request.ids, shown: .photo(image, focus: crop), counted: index == 0 ? .sharp : .sharpLater)
+                    return Loaded(ids: request.ids, shown: .photo(image, focus: crop), counted: index == 0 ? .sharp : .sharpLater, photo: id)
                 }
                 if blurry == nil { blurry = image }
             case .missing:
@@ -90,7 +94,7 @@ enum CoverLoader {
 
     /// Where the crop of a cover is centred, as a share of the image ("Bildausschnitt"; faces and
     /// the subject must not be cut):
-    /// - a screenshot keeps its top, where its title is (as `ThumbnailGrid` shows them);
+    /// - a screenshot keeps its top, where its title is;
     /// - a photo in portrait format cut at top and bottom keeps its upper part: the crop is
     ///   centred a third down, as far as the image reaches, where faces and heads are in most
     ///   portraits (a portrait in a wide card loses its legs and the ground, not the heads);

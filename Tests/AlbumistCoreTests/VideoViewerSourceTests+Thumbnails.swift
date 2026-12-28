@@ -101,11 +101,9 @@ extension VideoViewerSourceTests {
         #expect(value.contains("PhotoSpeech.value(length: spokenLength, place: place)"))
         let spoken = try #require(AppSource.body(of: ["struct AssetThumbnail", "private var spokenLength"], in: thumbnails))
         #expect(spoken.contains("showsVideoLength"))
-        // Covers and the mosaic leave it out.
-        for owner in ["struct CoverThumbnail", "struct ThumbnailGrid"] {
-            let body = try #require(AppSource.body(of: [owner, "var body: some View"], in: thumbnails))
-            #expect(body.contains(".environment(\\.thumbnailShowsVideoLength, false)"), "\(owner)")
-        }
+        // Covers leave it out.
+        let cover = try #require(AppSource.body(of: ["struct CoverThumbnail", "var body: some View"], in: thumbnails))
+        #expect(cover.contains(".environment(\\.thumbnailShowsVideoLength, false)"))
     }
 
     /// A video trimmed in Photos: the length on its thumbnail follows (review F, F14 c). The

@@ -5,25 +5,81 @@ import AlbumistMap
 /// The earth with its sky, its shadow on the paper and the trips' photos over their places.
 struct EarthStage: View {
     var earth: EarthModel
+    /// The start page's tile it comes out of and goes back into (A197).
+    var still: TileStill?
     var covers: [AlbumistID: AssetID]
+    /// Apple's map may come over the earth (`EarthMap`).
+    var allowsMap = false
     var onTrip: (AlbumistID) -> Void
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            EarthSky()
+            if let opening = earth.opening, let still {
+                TileOpeningGround(still: still, picture: opening.step.picture, window: opening.step.window, opacity: opening.step.ground) {
+                } ground: {
+                    EarthSky()
+                }
+            } else {
+                EarthSky()
+            }
             EarthGround(earth: earth)
-            EarthSurface(model: earth, onTrip: onTrip)
+                .modifier(EarthArrives(earth: earth))
+            EarthSurface(model: earth, allowsMap: allowsMap, covers: covers, onTrip: onTrip)
                 .opacity(earth.isFaded ? 0 : 1)
+                .allowsHitTesting(earth.opening == nil)
                 // One element for the whole earth: which countries have their colour. The trips are the cards.
                 .accessibilityElement()
-                .accessibilityLabel(Text(verbatim: EarthWords.earth(earth.content, year: earth.year)))
+                .accessibilityLabel(Text(verbatim: earth.landing == 1 ? EarthWords.map(earth.trip(earth.current)?.title)
+                    : EarthWords.earth(earth.content, year: earth.year)))
                 .accessibilityAddTraits(.isImage)
+                .accessibilityZoomAction { earth.step(nearer: $0.direction == .zoomIn) }
                 .accessibilityIdentifier("world.earth")
+            // Down on the map they are its own (`EarthMapPin`), at the same places. Until only the map is left they cover fully: two layers
+            // half seen would together let the ground through (critique 24.12.2026, M5).
             EarthPinsLayer(earth: earth, covers: covers)
-                .opacity(earth.isFaded ? 0 : 1)
+                .opacity(earth.isFaded || earth.landing == 1 ? 0 : 1)
+                .modifier(EarthArrives(earth: earth))
             EarthVeil(earth: earth)
+                .modifier(EarthArrives(earth: earth))
+            if earth.landing == 1, !earth.isUnfolded { EarthLegalLink(earth: earth) }
+            if let opening = earth.opening, let still { EarthTileCover(still: still, opening: opening) }
         }
         .environment(\.layoutDirection, .leftToRight)
+    }
+}
+
+/// What only stands on the opened page: it comes once the globe has its place there, and goes before it leaves.
+struct EarthArrives: ViewModifier {
+    var earth: EarthModel
+
+    func body(content: Content) -> some View {
+        let isThere = earth.opening == nil
+        content
+            .opacity(isThere ? 1 : 0)
+            .animation(.easeOut(duration: isThere ? 0.3 : 0.12), value: isThere)
+    }
+}
+
+/// The globe as it lies on the tile, with its light, the way and the photo on its needle, over the drawn earth.
+private struct EarthTileCover: View {
+    var still: TileStill
+    var opening: EarthModel.Opening
+
+    var body: some View {
+        let tile = still.opening.tile
+        TileStillView(still: still.cover)
+            .mask(alignment: .topLeading) {
+                ZStack(alignment: .topLeading) {
+                    ForEach(still.globe.indices, id: \.self) { number in
+                        let circle = still.globe[number]
+                        Circle().frame(width: circle.width, height: circle.height).offset(x: circle.minX, y: circle.minY)
+                    }
+                }
+            }
+            .modifier(TileGrown(tile: tile, picture: opening.step.picture))
+            .opacity(opening.cover)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -72,20 +128,38 @@ private struct EarthGround: View {
     }
 }
 
-/// Near, land runs under the title: a veil of paper or night keeps it readable.
+/// Near, land runs under the title: a veil of paper or night keeps it readable (`EarthFrame.veil`).
 private struct EarthVeil: View {
     var earth: EarthModel
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         let color = scheme == .dark ? EarthStyle.veilByNight : EarthStyle.veilByDay
-        LinearGradient(stops: [.init(color: color.opacity(0.94), location: 0), .init(color: color.opacity(0.88), location: 0.62),
-                               .init(color: color.opacity(0), location: 1)], startPoint: .top, endPoint: .bottom)
-            .frame(height: earth.titleBottom + 34)
+        let veil = EarthFrame.veil(under: earth.titleBottom, landing: earth.landing), height = veil.last?.y ?? 1
+        LinearGradient(stops: veil.map { .init(color: color.opacity($0.strength), location: $0.y / height) }, startPoint: .top, endPoint: .bottom)
+            .frame(height: height)
             .opacity(earth.isVeiled ? 1 : 0)
             .animation(.easeInOut(duration: 0.25), value: earth.isVeiled)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
+    }
+}
+
+/// Apple's legal link on its map (`EarthMap.legalLink`) for VoiceOver, which knows the earth and the map as one picture: its tap is one in the
+/// middle of this, and goes through to the link.
+private struct EarthLegalLink: View {
+    var earth: EarthModel
+
+    var body: some View {
+        let room = EarthMap.linkRoom(in: earth.motion.frame)
+        Color.clear
+            .frame(width: room.width, height: room.height)
+            .accessibilityElement()
+            .accessibilityLabel(Text("Rechtliche Informationen zu Apples Karte"))
+            .accessibilityAddTraits(.isLink)
+            .accessibilityIdentifier("world.legal")
+            .allowsHitTesting(false)
+            .position(x: room.midX, y: room.midY)
     }
 }
 
@@ -108,7 +182,7 @@ private struct EarthPinsLayer: View {
                 EarthHouse().position(x: home.x, y: home.y)
             }
             ForEach(earth.pins.pins) { pin in
-                EarthPinView(pin: pin, cover: covers[pin.id])
+                EarthPinView(pin: pin, cover: covers[pin.trip].map { pin.cover ?? $0 })
                     .opacity(pin.opacity)
                     .position(x: pin.x, y: pin.y)
                     .zIndex(pin.isCurrent ? 1 : 0)
@@ -120,7 +194,7 @@ private struct EarthPinsLayer: View {
 }
 
 /// Home: near enough for the country, never the home itself (`RoundedHome`).
-private struct EarthHouse: View {
+struct EarthHouse: View {
     @ScaledMetric(relativeTo: .caption2) private var side: CGFloat = 24
 
     var body: some View {
@@ -135,7 +209,7 @@ private struct EarthHouse: View {
 }
 
 /// A trip's round photo on a short pole, whose foot stands on the place: the middle of this view.
-private struct EarthPinView: View {
+struct EarthPinView: View {
     var pin: EarthPins.Pin
     var cover: AssetID?
 
@@ -153,7 +227,7 @@ private struct EarthPinView: View {
                 .clipShape(Circle())
                 .overlay { Circle().stroke(.white, lineWidth: pin.isCurrent ? 3 : 2.5) }
                 .shadow(color: .black.opacity(0.36), radius: pin.isCurrent ? 9 : 5, y: pin.isCurrent ? 6 : 3)
-                .overlay(alignment: .topTrailing) { if pin.trips.count > 1 { number } }
+                .overlay(alignment: .topTrailing) { if pin.count > 1 { number } }
                 .offset(y: -pin.lift)
         }
         .animation(.snappy(duration: 0.28), value: pin.isCurrent)
@@ -172,7 +246,7 @@ private struct EarthPinView: View {
     }
 
     private var number: some View {
-        Text(verbatim: pin.trips.count.formatted())
+        Text(verbatim: pin.count.formatted())
             .font(.system(size: 12, weight: .bold)).monospacedDigit()
             .foregroundStyle(Theme.onAccent)
             .padding(.horizontal, 5)
@@ -194,6 +268,8 @@ enum EarthStyle {
     static let dot = PassportStyle.adaptive(0x7C8A3A, 0xFFD28A)
     static let dotRim = PassportStyle.adaptive(0xFFFDF4, 0x3A2C10)
     static let house = PassportStyle.adaptive(0xFFFFFF, 0x1C2228)
+    /// The needle's half that shows north.
+    static let north = PassportStyle.adaptive(0xC8321F, 0xFF6B57)
     /// Small words on the paper or the night.
     static let note = PassportStyle.adaptive(0x55504A, 0xB9C2CC)
 

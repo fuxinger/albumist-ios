@@ -28,11 +28,10 @@ struct FilmSwingAnswer: Sendable {
 }
 
 extension FilmPictures {
-    /// Whether the photo of `stop` may swing at all: only in the fan, and not while the iPhone saves power or is hot.
+    /// Whether the photo of `stop` may swing at all: only in the fan, and not while the iPhone is hot (`FilmPower`).
     func maySwing(_ stop: Int) -> Bool {
-        let iPhone = ProcessInfo.processInfo
-        return FilmSwingMaker.isOn && enablesDepth && !passing.contains(stop) && wholeFirst != stop && !iPhone.isLowPowerModeEnabled
-            && iPhone.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
+        FilmSwingMaker.isOn && enablesDepth && !passing.contains(stop) && wholeFirst != stop
+            && FilmPower.isCool(ProcessInfo.processInfo.thermalState.rawValue)
     }
 
     /// Works out how the photo of `stop` swings, `whole`: all of it, `window`: the part of it that fills the screen, on its card too

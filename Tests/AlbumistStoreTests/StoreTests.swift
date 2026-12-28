@@ -368,7 +368,8 @@ struct StoreTests {
     @Test func rulesAreVersionedInTheStore() async throws {
         let s = try store()
         let v1 = OrganizationRule(name: "Rom", area: .places, condition: .predicate(.city("Rom")), target: .existingAlbum("x"))
-        let v2 = v1.revised { $0.name = "Rom (alle)" }
+        var v2 = v1
+        (v2.name, v2.version) = ("Rom (alle)", 2)
         try await s.saveRule(v1)
         try await s.saveRule(v2)
         #expect(try await s.currentRules() == [v2])
@@ -680,5 +681,16 @@ struct StoreTests {
         await #expect(throws: (any Error).self) { try await s.value(Later.self, forKey: "settings") }
         #expect(try await s.value(Later.self, forKey: "settings", defaults: Later()) == Later(minPhotos: 25, folderPerYear: true))
         #expect(try await s.value(Later.self, forKey: "missing", defaults: Later()) == nil)
+    }
+
+    /// Worked out from a value the user changed meanwhile: nothing is written over (Z508).
+    @Test func aValueIsReplacedOnlyWhileItIsTheOneRead() async throws {
+        let store = try AlbumistStore(url: nil)
+        let read = HomeSettings(), chosen = HomeSettings(mode: .none), worked = HomeSettings(mode: .none, changedAt: Date(timeIntervalSince1970: 1))
+        #expect(try await !store.replaceValue(read, with: worked, forKey: "home", defaults: read), "nothing stored")
+        try await store.setValue(read, forKey: "home")
+        #expect(try await store.replaceValue(read, with: chosen, forKey: "home", defaults: read))
+        #expect(try await !store.replaceValue(read, with: worked, forKey: "home", defaults: read))
+        #expect(try await store.value(HomeSettings.self, forKey: "home") == chosen)
     }
 }

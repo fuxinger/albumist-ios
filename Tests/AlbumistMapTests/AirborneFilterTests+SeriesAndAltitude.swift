@@ -33,16 +33,17 @@ extension AirborneFilterTests {
         #expect(window.allSatisfy { $0.asset.location!.latitude > 55 && $0.asset.location!.longitude > 45 })
 
         #expect(AirborneFilter.airborne(all.map(\.asset)) == Set(window.map(\.id)))
-        let summary = MapSummary.build(MapInput(facts: all, trips: [MapFixture.trip(trip, facts)],
-                                                detectedHome: DetectedHome(center: Places.regensburg, since: nil, photoDays: 30),
-                                                calendar: MapFixture.calendar, now: MapFixture.date("2024-11-01")))
+        let input = MapInput(facts: all, trips: [MapFixture.trip(trip, facts)],
+                             detectedHome: DetectedHome(center: Places.regensburg, since: nil, photoDays: 30),
+                             calendar: MapFixture.calendar, now: MapFixture.date("2024-11-01"))
+        let summary = MapSummary.build(input)
         // Germany, the gate's country, is the home country (A159 point 4, P4-R4).
         #expect(summary.countries.map(\.code).sorted() == ["JP"])
         #expect(!summary.trips.contains { $0.geometry.places.contains { $0.name == "Wolke" } })
         let north = try #require(summary.numbers.record(.northernmost))
         #expect(north.coordinate.latitude < 40)
         // Without the filter Russia would count (four photos, three are enough).
-        #expect(MapCountries.compute(facts: all, airborne: [], tripStarts: [:]).contains { $0.code == "RU" })
+        #expect(TravelCount.make(input.countInput, flights: FlightJudgement()).countryCodes.contains("RU"))
     }
 
     /// Finding 1 of the second review: three quick window photos with no photo near enough in time

@@ -174,6 +174,7 @@ struct LoadTests {
         // 20,000 photos: was 44 s before the grid DBSCAN
         #expect(TimingLimit.holds(again, under: limits.second, "second run"), "second run took \(again)")
         if let limit = limits.peakMB, let peak { #expect(peak < limit) }
+        try await Self.selfCheck(pipeline, photos: assets.count)
     }
 
     /// The seed of the random albums: ALBUMIST_LOAD_SEED, else a fixed one.
@@ -250,7 +251,7 @@ struct LoadTests {
     }
 
     struct OfflineGeocoder: ReverseGeocoding {
-        func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? { throw GeocodingError.offline }
+        func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? { throw GeocodingError.offline }
     }
 
     /// The stress run's 50,000 photos, offline, with the overview's refresh after the early

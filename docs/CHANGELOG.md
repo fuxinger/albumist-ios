@@ -2,6 +2,214 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 28.12. Herausgenommene Fotos bleiben draußen (Z594, Befund der nachgeholten Prüfung): Nahm man ein Foto aus einer Reise und teilte die
+  Reise danach, legte sie mit einer anderen zusammen oder machte das rückgängig, war das Foto wieder in Film, Karte und Album. Jetzt gilt
+  „herausgenommen“ für jede Reise, in der das Foto danach liegt, auch nach einem Neustart und mehrmals hintereinander, und auch, wenn die
+  ganze Reise in Fotos gelöscht und wiederhergestellt wurde. „Rückgängig“ holt es überall zurück. Auch „Rest anlegen“
+  und „Fehlendes erneut versuchen“ legen es nicht mehr ins Album; solange ein unterbrochener Vorgang noch ein Album für eine Reise anlegt,
+  lässt sie sich nicht teilen oder zusammenlegen. Die Reise-Werkstatt zählt dieselben Fotos wie die Reise. Bestehende Alben ändern sich
+  nicht von selbst; was dazukäme oder fehlte, steht wie immer zuerst im Plan.
+- 28.12. Fotos, die nur in iCloud liegen (Z595): Konnte Albumist nur die kleine Vorschau lesen, hieß es „es steht nichts darauf“, auch bei
+  einem Ausweis. Jetzt bleibt ein solches Foto verborgen, bis das Original gelesen ist. Dafür muss nichts neu analysiert werden.
+- 28.12. Karten, Ausweise und WLAN-Schlüssel im Zweifel verborgen (Z596): Eine Bankkarte mit einer verlesenen Ziffer, ein Ausweis ohne lesbare
+  Überschrift und der Zettel mit dem WLAN in der Ferienwohnung sind kein Titelbild mehr und nicht im Film. Schlüssel und Codes speichert
+  Albumist nicht mehr; was schon gespeichert war, entfernt der nächste Lauf einmal. Von 1.000 guten Reisefotos fehlt dadurch eins mehr.
+- 28.12. Tippen auf eine Mitteilung (Z606) und „Film abspielen“ kurz vor einem Anruf (Z607), Befunde der nachgeholten Prüfung: iOS konnte
+  Albumist beenden, wenn man auf die Erinnerung an eine Reise oder auf „Analyse fertig“ tippte. Und lag das Kontrollzentrum oder ein Anruf
+  über der App, bevor der Film sein erstes Bild hatte, reagierte die Startseite danach auf keinen Tipp mehr; jetzt steht dort der Film mit
+  „Fortsetzen“. Ein Fotoalbum, das iOS in diesem Moment schon geschlossen hat, gilt als keins: Der Film blendet dann weich ein
+  (Z614).
+- 25.12. Erster Start (Z584, Befund der großen Prüfung A219): Auf einem frisch installierten Albumist kam die iOS-Frage nach den Fotos schon
+  auf der Willkommensseite, ohne Tippen und bevor Albumist erklärt, wofür. Der Start las die Albenliste, ohne ein Recht dazu zu haben. Jetzt
+  fasst er Fotos ohne Recht nicht an; die Frage kommt erst nach „Weiter“ auf der Seite „Zugriff auf deine Fotos“.
+- 24.12. Tiefe beim Kippen (A220, E30-155, Fuchs: „Kann man leichten tiefeneffwkr auf der ersten Steite bei den Fotos einbauen?“, dann „So
+  bauen“): Das große Foto der Startseite und das vordere Foto in „Deine Zeitreise“ bekommen ein wenig Tiefe, wenn man das iPhone leicht
+  kippt; Nahes rückt anders als Fernes. Ist das iPhone still, steht das Foto still. Von selbst Pause auf dem Tisch, beim Gehen und in Bus
+  und Bahn; nichts davon bei „Bewegung reduzieren“, im Stromsparmodus und bei Hitze. Fotos mit Gesichtern oder ohne tragende Tiefe bleiben,
+  wie sie sind, und das eigene Leuchten bleibt beim Kippen erhalten. Dafür zeigt die Startseite rundum drei Hundertstel weniger vom Foto.
+  Ruckelt die Zeitreise dabei, schaltet sich der Effekt dort ab, und der Diagnosebericht sagt es (Zeile „photo tilt“).
+- 24.12. Reisen und Filme mit Siri (A217, E30-151, Fuchs: „Ja“): „Spiel meinen Film aus Italien in Albumist“, „Spiel meinen letzten
+  Film …“, „Zeig meine Reise nach …“ und „Zeig meine letzte Reise …“, auf Deutsch und Englisch, auch als Kurzbefehl. Passen mehrere
+  Reisen, fragt Siri, welche du meinst; gibt es keine oder keinen Film, sagt sie es in einem Satz. Sie fragt auch, bevor ein Film
+  einer deiner kostenlosen wird. Die Suche des iPhones findet jetzt deine Reisen, mit ihrem Namen, ihrer Zeit und der Zahl ihrer
+  Fotos; ein Tipp öffnet sie. Das bleibt auf dem iPhone, Fotos bekommt Siri keine, und es braucht ein entsperrtes iPhone.
+- 24.12. Der Diagnosebericht sagt, ob iOS Albumist beendet hat, weil es zu viel Speicher brauchte, und was die App gerade tat:
+  Film, Analyse, Startseite oder ein anderer Tab, im Hintergrund (A214, E30-150). Dazu Hänger und Abstürze mit demselben Wort. Ab
+  iOS 27; nur feste Wörter, nichts über deine Fotos, und verschickt wird nichts.
+- 24.12. Mehr gute Fotos als Titelbild und im Film (A183 Teil B, E30-149): Albumist hielt 60 von 1.000 guten Reisefotos für Belege,
+  Dokumente oder Schilder und zeigte sie nie, jetzt sind es 24. Ausweise, Bankkarten und Fotos mit Passwörtern bleiben verborgen. Bei
+  Fotos, auf denen früher kein Text gefunden wurde, sieht Albumist beim nächsten Lauf einmal nach, nur auf der kleinen Vorschau auf dem
+  iPhone; bis dahin bleiben sie verborgen.
+- 24.12. Bessere Erkennung für 16 Motiv-Alben (A183, E30-149, Fuchs: „Ja, für alle 16 Alben“): Albumist sieht sich nicht mehr nur ein
+  Merkmal eines Fotos an, sondern alle zusammen, und findet auf Reisefotos gut dreimal so viele passende Fotos für Meer, Berge, Wald,
+  Architektur und zwölf andere. Kein Foto wird dafür neu gelesen, die Vorschläge kommen beim nächsten Lauf. Alben, die es schon gibt,
+  behalten ihre Fotos und ihren Platz unter den Vorschlägen; neue Fotos kommen nur dazu, wenn du es bestätigst. Die Suche findet
+  dieselben Fotos wie die Alben. Aus der Liste der Dokument-Merkmale sind fünf Namen gefallen, die Vision nicht kennt (Z429).
+- 24.12. Startseite, großes Foto (Z571, Fuchs mit Build 119: „Oder ist sie zu zentriert. Eher links unten“): Bei einer Reise ohne Film stand
+  der Name über dem leeren Platz des Knopfes „Film abspielen“. Jetzt steht er ganz unten neben dem Pfeil. Name, Zeile und Knopf beginnen
+  links genau über „Deine Reisen“ und den Karten (vorher vier Punkte weiter innen).
+- 24.12. Reise-Film im Stromsparmodus (Z570, Fuchs mit Build 119 bei 15 % Akku: „Hä? Ich sehe einen alte Film Version?“): Bisher fehlten
+  dort das Album am Anfang und Ende und der Foto-Schwenk. Jetzt läuft auch dann der ganze Film; nur bei Hitze oder knappem Speicher
+  bleibt er einfacher.
+- 24.12. Reise-Film, Fuchs' Befunde nach Build 117 (Z557 bis Z559: „Es waren auch noch graue Flächen drin und die gelbe liene ist manchmal
+  gesprungen. Kurze Reisen sehen auf der Übersicht am Anfang komisch aus weil die Punkte fest aufeinander liegen“): Die gelbe Linie kommt
+  jetzt im selben Bild auf den Bildschirm wie der Boden, auf dem sie liegt; bei Hängern kam sie ein Bild früher oder später an. Der Wechsel
+  von Apples Karte zum Kartenbild bleibt auch nach einem Hänger weich. Ein Kartenbild, dem ein Stück fehlt, holt die App ein zweites Mal,
+  und eine Speicherwarnung wirft die Kartenbilder nicht mehr weg. Der Diagnosebericht nennt den größten Sprung der Linie und die Stellen,
+  an denen die Karte nicht fertig gezeichnet war, mit Filmsekunde. Auf der Albumseite einer kurzen Reise liegt das Land näher, Orte, die
+  sonst aufeinander lägen, sind ein Punkt, und die Fotos stehen möglichst neben den Orten statt davor (das gilt für jede Reise). Das Datum
+  unter dem Namen versinkt nicht mehr in einem Hang (Z568). Und kein Foto erscheint mehr als leere, dunkelgraue Karte (Z569): War das
+  Foto eines Ortes noch nicht für den Film vorbereitet, weil andere Bilder vor ihm an der Reihe waren, füllte bisher eine leere Karte
+  den Bildschirm. Jetzt kommt das Hauptfoto zuerst dran, sonst erscheint es so, wie es ist; gibt es gar keins, bleibt die Karte zu
+  sehen. Der Diagnosebericht zählt beides.
+- 24.12. Reise-Film, Speicher und Bildrate (Z550 bis Z552, Diagnose von Build 117: 2.109 MB bei neun Orten, 1.187 bei drei; 35 statt 60
+  Bilder je Sekunde): Die Kartenbilder der Flüge warten auf dem Speicherplatz statt im Arbeitsspeicher, höchstens sieben liegen darin,
+  egal wie lang die Reise ist. Lässt iOS wenig übrig, gehen vor dem Film die Bilder der Weltkugel und der Listen darunter. Beim zweiten
+  Ansehen sind die Kartenbilder noch da. Der Diagnosebericht sagt jetzt, wohin der Speicher geht (vor dem Film, nach jedem Ort, am
+  höchsten Punkt je Teil) und was die Bilder aufhält (Karte, Flug, Fotos, Schwenk). Der Foto-Schwenk wird nur dann etwas gröber
+  gezeichnet, wenn ein iPhone mit ihm gemessen nicht nachkommt, und wieder ganz fein, wenn das nichts bringt.
+- 24.12. „Deine Zeitreise“ (A195, E30-143, Fuchs: „Lichter“): Während der ersten Analyse kreisen Lichter um die Zahl deiner Fotos. Dann
+  werden sie zur Linie deiner Jahre, und du fliegst durch deine Reisen, Jahr für Jahr mit Land und den schönsten Landschaften. Das letzte
+  Foto landet auf der ersten Reise der Startseite. Ein Finger hält den Flug an, ein Wisch geht ein Jahr weiter, die Linie springt zu
+  einem Jahr; „Im Hintergrund“ geht von Anfang an. Sie zeigt nur Fotos, auf denen das iPhone sicher Landschaft oder Bauwerke und keine
+  Menschen erkennt, und lädt nichts aus iCloud. Die Analyse sieht sich dafür diese Fotos zuerst an, das Ergebnis bleibt gleich. Wer
+  schon analysiert hat, findet sie in den Einstellungen unter „Zeitreise ansehen“. Das große Foto jedes Jahres leuchtet in HDR, solange
+  es steht (E30-140), und der goldene Punkt auf der Jahreslinie ist heller als Weiß.
+- 24.12. Einzelne Fotos, an denen die Bilderkennung scheitert, halten die Analyse nicht mehr auf (Z538, gefunden bei der Prüfung von
+  A195): Waren nur noch fünf solche Fotos übrig, endete bisher jeder spätere Lauf, als ginge die Bilderkennung nicht, und neue Fotos
+  brachten keine Vorschläge mehr. Jetzt prüft Albumist mit einem schon gelesenen Foto, ob es an den Fotos oder an der Erkennung liegt.
+  Ist noch keins gelesen, weil gleich die neuesten Fotos die unlesbaren sind, fragt es ein paar andere aus der ganzen Mediathek.
+- 24.12. Albumist erinnert dich an deine Reisen (A158, E30-126, Fuchs: „Ja, so bauen“): Am Tag, an dem eine Reise vor einem Jahr oder
+  mehreren begann, kommt morgens eine stille Mitteilung „Heute vor einem Jahr“, höchstens eine pro Woche. Auf dem Sperrbildschirm steht
+  nie, wo du warst. Ein Tipp öffnet die Reise, über ihrem Namen steht „Heute vor einem Jahr ging es los“, auch in den Tagen danach.
+  Albumist fragt einmal auf „Reisen“, ob du das möchtest; bis dahin kommt nichts. Der Schalter steht in den Einstellungen unter
+  „Mitteilungen“, und „Nicht an diese Reise erinnern“ in den Menüs jeder Reise und auf der Mitteilung.
+- 24.12. Der Reise-Film hat Ton (A208, E30-146, Fuchs: „Ja für resevideo“): leise Musik von Josh Woodward und Geräusche, die zum Bild
+  passen: Blättern und Abheben im Album, der Flug, Fotos, die hingelegt werden, die Tauben am Schluss. An jedem Ort klingt zuerst
+  das eigene Video oder Live Photo von dort, wenn es auf dem iPhone liegt und niemand darin spricht, sonst etwas Typisches (Meer,
+  Zikaden, Dorfglocke, Platz) und im Zweifel nur leiser Wind. Ist das iPhone stumm, bleibt es auch der Film; eigene Musik läuft
+  weiter, dann schweigt die Musik des Films. Ein Knopf im Film und ein Schalter in den Einstellungen schalten den Ton aus. Bild und
+  Ablauf des Films sind unverändert. Das Anhören geschieht nur auf dem iPhone, nichts wird dafür geladen oder gespeichert.
+- 24.12. Neue Startseite (A204, E30-142, Fuchs: „So bauen“): Das Foto der großen Reise füllt den oberen Teil bis unter die Uhr, alles
+  andere liegt auf einem Blatt darunter. Das Foto bewegt sich einmal am Tag, beim ersten Öffnen. „Film abspielen“ macht aus ihm
+  das Titelfoto des Albums, und am Ende des Films wächst es wieder zur Startseite heraus. Ein HDR-Foto leuchtet auch dort, solange es
+  ruht, gedämpft wie auf der Karte vorher; der Schatten unter dem Namen wird mit dem Licht dunkler. Mit „Bewegung reduzieren“, im
+  Stromsparmodus und bei den größten Schriften bleibt es ruhig.
+- 24.12. Neue Kacheln „Weltkugel“ und „Reisepass“ (A197, E30-145, Fuchs: „So bauen“): Beide liegen auf dem Holztisch des Albums, mit
+  Abzügen der eigenen Reisefotos. Die Kugel zeigt den Weg zur neuesten Reise, aus dem Pass schaut der neueste Stempel. Nach einer
+  neuen Reise dreht sich die Kugel einmal dorthin, sobald sie zu sehen ist. Beim Tippen
+  wächst die Kugel aus der Kachel, und der Pass wird vom Tisch genommen und klappt auf; beim Schließen gehen beide zurück. Der
+  Reisepass hat dafür seinen grünen Einband mit der goldenen Weltkarte bekommen.
+- 24.12. Neuer Dunkelmodus (A194, E30-148, Fuchs: „So bauen“): Der Grund ist ein ruhiges Fast-Schwarz statt reinem Schwarz, Karten
+  haben eine feine Lichtkante. Licht kommt nur noch aus dem großen Foto einer Seite: Auf der Startseite, in einer Reise und bei einem
+  Land leuchtet seine Unterkante in ihren eigenen Farben auf die Seite darunter und bleibt beim Rollen unter der Leiste stehen, bis
+  das Foto weg ist. Die großen Knöpfe und der gewählte Filter sind dunkel weiß statt türkis, die Knöpfe auf Karten neutral; Türkis
+  bleibt für Links, kleine Zeichen und den gewählten Tab (Fuchs: „Muss das unbedingt so Türkises sein?“). Der helle Modus bleibt, wie
+  er ist. Mit „Kontrast erhöhen“ und „Transparenz reduzieren“ leuchtet nichts.
+- 24.12. „Nochmal“ am Ende eines Reise-Films spielt wieder alles, mit dem ganzen Album (E30-147, Fuchs: „Wie spiele ich nochmal das
+  volle Reise Video“). Bisher kam ab dem zweiten Mal immer die kurze Fassung. „Film abspielen“ beginnt bei einer schon gesehenen
+  Reise weiter kurz.
+- 23.12. Fotos leuchten, wie du sie aufgenommen hast (HDR; A194, E30-140, Fuchs: „Warum nicht alles?“): Sonne, Lichter und Schnee
+  sind heller als das Weiß der App. Voll in der Foto-Ansicht, beim langen Drücken und auf dem Titelbild einer Reise, gedämpft auf
+  der großen Reisekarte, auf Karten und Kacheln und in Rastern, wie Apple es für mehrere Fotos nebeneinander vorsieht. Das Foto
+  erscheint wie bisher sofort und beginnt dann sanft zu leuchten, ohne Sprung. Schrift auf einem Foto bleibt gleich gut lesbar:
+  Der Schleier darunter wird mit dem Licht dunkler. Im Stromsparmodus und wenn das iPhone heiß wird, zeigt die App alle Fotos wie
+  bisher, mit „Kontrast erhöhen“ die unter Schrift. Kein Schalter. Fotos bleiben unverändert; der Film folgt später.
+- 23.12. Städtenamen kommen schneller (A207, Befund Z508): Die Analyse fragt zuerst nach der Stadt deines Zuhauses, dann nach
+  Orten, die noch gar keine Stadt haben. Was danach fehlt, holt Albumist leise nach, solange die App offen ist, statt nach
+  einer Stunde oder über Nacht: 400 Orte in rund 10 Minuten. „Dein Zuhause“ fragt beim Öffnen sofort und zeigt so lange „Name der
+  Stadt kommt gleich“; auch ein selbst gewähltes Zuhause bekommt seinen Stadtnamen nachträglich. Der Diagnosebericht sagt, wie
+  viele Orte auf welchem Weg gefragt wurden und seit wann keiner mehr offen ist. Wird aus „Hessen“ dabei „Fulda“, bleiben „Nicht
+  jetzt“, die Auswahl, dein eigener Name und herausgenommene Fotos bei denselben Fotos.
+- 23.12. Die große Reisekarte ist ruhiger (A202, E30-137, Fuchs: „Aktuell kämpfen zwei massive reinweiße Pillen … auf demselben
+  Foto um Aufmerksamkeit“): Eine Reise ohne Film hat keinen Knopf „Reise ansehen“ mehr, das ganze Foto öffnet sie, und ein kleiner
+  Pfeil aus Glas zeigt es. „Film abspielen“ bleibt. „Neueste Reise“ steht ohne weiße Fläche in der kleinen Zeile über dem Ort,
+  zusammen mit der Zeit. Bei den größten Schriften bleibt der Knopf.
+- 23.12. Ort und Zeit stehen getrennt (A202, E30-138, E30-139): groß nur der Ort, auf der großen Karte die Zeit klein darüber, in
+  „Deine Reisen“ und im Reisepass in der Zeile darunter („Oktober 2024 · 5 Tage · 16 Fotos“). Jede Karte hat eine Zeile für den
+  Namen und eine darunter, alle auf einer Linie. „1 Ort“ entfällt. Das Album in Fotos behält seinen vollen Namen, selbst
+  vergebene Namen bleiben, wie sie sind, und VoiceOver liest beides.
+- 23.12. Die Karte unter der Weltkugel hat Ecken, die parallel zu den Ecken des iPhones laufen (A205, Fuchs: „Kann man die
+  abgerundeten Ecken genau an die iPhone Ecken anpassen?“): Sie steht jetzt unten so weit vom Rand wie an den Seiten, und ihre
+  Rundung folgt der des Bildschirms. Beim Ziehen von Karte zu Karte ändert sie sich nicht. Vor iOS 27 und auf dem iPhone SE, dessen
+  Bildschirm eckig ist, bleibt die Rundung wie bisher.
+- 23.12. Weltkugel (A196, E30-133, Fuchs: „Mann muss viel weiter rein zoomen können“): Beim Vergrößern geht die Kugel ohne Sprung in
+  Apples Karte über, bis auf die Straße, und beim Verkleinern wieder zurück. Beide zeigen dabei dieselbe Stelle, gleich groß und
+  gleich gedreht. Aus der Nähe hat jeder Ort einer Reise sein eigenes Foto, dort, wo es entstand; ein Tipp darauf klappt die Karte mit
+  den Fotos dieses Ortes auf, und er bleibt darüber groß im Bild. Ein Tipp mit zwei Fingern geht einen Schritt zurück. Ohne Internet
+  oder mit ausgeschaltetem „Orte online genauer bestimmen“ bleibt die Kugel, so nah wie bisher, und sagt warum. Der Kompass hat eine
+  schlanke Nadel mit „N“.
+- 24.12. Bau-Strecke: „What changed“ holt die Testdateien in einem Abruf statt 370 einzeln (Z548); nach einem Doku-Merge auf `main`
+  bremste das jeden Lauf um zwei bis fünf Minuten.
+- 24.12. Ein Wächter meldet nachts neuen unbenutzten Code (A179, `docs/TESTFLIGHT.md`, „Unbenutzter Code“).
+- 23.12. Aufgeräumt (A179, Fuchs: „Passt“ zur Liste): Teile, die nichts mehr benutzte, sind weg, darunter die alte Vorstufe von
+  „Reise abspielen“, die alte Länderzählung neben der neuen, Reste im Film und 53 Texte. An der App ändert sich nichts. Die
+  Regeln der alten Länderzählung prüfen die Tests jetzt an der Zählung, die die App benutzt.
+- 23.12. Weltkugel (A196, E30-133, Fuchs: „Wenn man unten auf das Album klickt sollte es sich nach oben ausklappen. Die Erde kann man
+  mit zwei Finger nicht drehen“): Ein Tipp auf die Karte einer Reise klappt sie nach oben auf, mit „Film abspielen“, ihren Orten und
+  allen Fotos; ein Ort zeigt nur seine Fotos. Die Erde bleibt darüber zu sehen und lässt sich weiter drehen, ein Tipp auf ein
+  anderes Foto wechselt die Reise. „Ganze Reise“ führt auf ihre Seite und von dort zurück in die offene Karte. Zwei Finger drehen
+  und vergrößern die Erde zugleich, der Ort dazwischen bleibt dazwischen; ein kleiner Kompass dreht Norden wieder nach oben.
+- 23.12. „… von … sortiert“ und „… Fotos analysiert“ stehen jetzt ganz oben in den Einstellungen statt am Ende der Startseite
+  (A198, E30-134, Fuchs: „Ich finde das kann auch in die Einstellungen ganz oben. Nimmt nur Platz“). Auf der Startseite steht die
+  Analyse nur noch, während sie läuft, wartet, pausiert ist oder abgebrochen wurde; „Analyse fertig“ geht danach von selbst. Die
+  kurze Suche nach neuen Fotos zeigt sich erst, wenn sie länger dauert. „Was zählt, ändern“ führt direkt zu den Schaltern. Der
+  Kreis wirkte bei 97 % fast geschlossen, weil seine runden Enden über die Lücke ragten; jetzt zeigt er genau den Anteil.
+- 23.12. Ein Foto, das sich nicht lesen lässt, hält „fertig“ nicht mehr auf (Z490, Fuchs' iPhone: 14.775 von 14.776 seit fünf
+  Wochen): Häkchen und „Fertig, 1 Foto ließ sich nicht lesen“. Die Seite „Analyse“ zeigt, welches es ist und warum (nur in iCloud,
+  oder die Datei lässt sich nicht öffnen); ein Tipp öffnet es. Albumist versucht es jede Woche noch einmal.
+- 23.12. „3.347 Orte werden später genauer bestimmt“ heißt jetzt „Bei 3.347 Fotos fehlt noch der Name der Stadt“ (Z491): Es sind
+  Fotos, keine Orte. Der Diagnosebericht sagt dazu, wann die letzten Nachtläufe liefen, wie lange, wie viele Orte sie abfragten
+  und warum sie endeten.
+- 23.12. Schlechte Fotos zeigt Albumist nicht mehr her (A180, E30-117): Verwackelte Fotos und Fehlaufnahmen kommen nie in den
+  Reise-Film und werden nie Titelbild, außer eine Reise oder ein Halt hat nur solche; dann erscheint das beste davon. Von fast
+  gleichen Fotos kurz hintereinander zeigen Film und Foto-Geschichte nur das beste; das vergleicht das iPhone selbst, erst kurz vor
+  dem Start. Was über einen Messenger kam, steht nicht mehr unter „Vielleicht passend“, sobald die nächste Analyse gelaufen ist.
+  In den Alben bleibt alles, gelöscht wird nichts.
+- 23.12. Titelbild einer Reise ist jetzt ihr schönstes Bild (E30-132, Fuchs: „1,2,4 kannst du gleich einplanen“; Befund Z257):
+  zuerst deine Favoriten, dann das Foto, das Apples Bewertung auf dem iPhone am schönsten findet. Bisher war es ausgelost. Es
+  wechselt nur, wenn ein neues Foto deutlich schöner ist. Ein Land, eine Stadt oder ein Jahr zeigt eines seiner schönsten, aber
+  nicht noch einmal das Titelbild der Reise. Auch das Bild an der Nadel eines Ortes, die Kacheln der Suche und die Bilder beim
+  Sortieren wählen so. Schon angelegte Alben zeigen weiter ihr neuestes Foto, wie Apple Fotos.
+- 23.12. „Vielleicht passend“ einer Reise bietet Fotos nicht mehr an, die der Nutzer ausgeschlossen hat oder nie einsortieren
+  lässt; bei Alben für regelmäßige Besuche war das schon so.
+- 23.12. Nennt Fotos den Dateinamen eines Fotos erst bei einem späteren Lesen, merkt Albumist ihn sich jetzt; vorher fragte es bei
+  jedem ganzen Lesen wieder danach.
+- 23.12. Eine Stadt ist eine Stadt (Z375): „New York“, „Singapur“ oder „Basel“ bekamen mehrere Alben („Singapur 2“) und
+  standen doppelt im Reisetitel, wenn sie in mehreren Bezirken oder Regionen liegen oder Apple ihre Region anders nennt als
+  unsere Karte (am Mac an 165 Orten und 45 Städten gemessen). Jetzt haben gleichnamige Orte im selben Land, deren Fotos
+  höchstens 25 km auseinanderliegen, ein gemeinsames Album. Was du an einem der Einträge entschieden hast (abgelehnt, benannt,
+  ein Album angelegt), gilt für den gemeinsamen; ein „Singapur 2“, das schon in Fotos steht, bleibt, wie es ist.
+- 23.12. Ein abgelehntes Stadt-Album bleibt abgelehnt, auch wenn Albumist die Orte über Nacht genauer nachfragt; vorher konnte es
+  danach wieder als Vorschlag da stehen. Und nach einer Pause mitten in der Analyse steht dieselbe Stadt nicht mehr zweimal da,
+  wenn nur die Vorschläge neu entstehen (zum Beispiel nach einer Änderung an „Dein Zuhause“).
+- 23.12. Weltkugel: Die Zeile unter dem Titel („8 Länder · 12 Reisen“) ist auf dem hellen Himmel gut lesbar (vorher 3,0 : 1; Z453).
+- 23.12. Reisepass teilen: Für „Bild sichern“ fehlte der Text, mit dem iOS um Erlaubnis fragt; ohne ihn kann iOS die App dabei
+  beenden (Z493). Jetzt steht er da, deutsch und englisch.
+- 23.12. Eine Stadt ist eine Stadt, auch wenn das iPhone die Sprache wechselt (Z471): Albumist fragt Apples Ortssuche für eine
+  Mediathek immer in derselben Sprache. Bisher standen nach einem Wechsel „Rom“ und „Rome“ als zwei Städte im Reisepass, und die
+  Heimatstadt konnte unter ihrem anderen Namen als Album vorgeschlagen werden. Länder, Ordner und Monate folgen weiter dem
+  iPhone; alle Städte in der neuen Sprache bringt „Analyse neu aufbauen“, auch bei Mediatheken, die schon beides haben.
+- 23.12. Erst „Ausgewählte Fotos“, dann alle: Reisen heißen danach, wie sie mit allen Fotos von Anfang an hießen (Z455). Vorher
+  konnte eine Reise zwischen zwei nahen Orten den Namen des Nachbarorts behalten.
+- 23.12. Reise-Film, nach der nachgeholten Prüfung: Fragen nach Straßen gehen nur noch zwischen Orten an Apple, an denen du
+  fotografiert hast, und nie in die Nähe eines Zuhauses, das Albumist kennt: des heutigen, eines früheren oder
+  des einer Reise, auch wenn du mittendrin umgezogen bist (vorher zählten nur das heutige und das am ersten Reisetag, Z469, Z470). Die Straße fehlt nicht mehr, wenn das beste Foto neben der Ortsmitte entstand (Z473), und die Kamera springt nicht mehr
+  an einem Ort, den sie überfliegen sollte und an dem sie doch landet (Z474).
+- 23.12. Reise-Film: Ein Fotoalbum öffnet und schließt ihn (A185, E30-124, Fuchs: „Top! Mach“ und „Passt!“ zu den Entwürfen). „Meine
+  Reisen“ geht auf, Seiten anderer Reisen blättern vorbei, dann hebt sich das Land dieser Reise samt Bergen aus der letzten
+  Seite, und die Kamera taucht durch Wolken auf Apples echte Karte. Videos und Live Photos auf den Seiten bewegen sich kurz und
+  ohne Ton. Ein Tipp überspringt das Album; hat man die Reise schon gesehen, kommt eine kurze Fassung. Am Ende liegt die Karte
+  als Doppelseite im Album, es klappt zu, löst sich in Fotos und Videos auf, die in ein Abendfoto der Reise fliegen, und fünf der
+  schönsten kommen über Namen und Zahlen zurück; ein Tipp springt dorthin. Das iPhone zeichnet alles selbst (Metal). Die 10 Sekunden
+  eines Gratis-Films zählen erst nach dem Album.
+- 23.12. Reise-Film: Beim Anflug auf Siena war am unteren Rand kurz (0,3 s) ein graues Dreieck zu sehen, weil Apples Karte dort auf
+  feinere Bilder wechselt. Rund um diesen Wechsel liegt jetzt Apples eigenes Bild vom Boden darunter (Fuchs: „Die Kleinigkeiten
+  noch raus“).
+- 23.12. Reise-Film, Funde der nachgeholten Prüfung: „Orte“ am Anfang zählt nur noch die Orte der Reise, nicht mehr die Fotos unterwegs
+  (eine Reise mit 3 Orten zeigte bis zu 33). Lädt ein Film ohne Album länger, dreht sich ein Ladezeichen. Verlässt man die App, während
+  das nächste Foto vorbereitet wird, ist es danach nicht mehr dunkel. Schließt man den Film gleich wieder, hört auch die Arbeit an seinen
+  Fotos auf.
 - 23.12. Alben nur passend ergänzen (A178, E30-90 Punkt 16, Befund Z415): Ein eigenes Album mit dem Namen eines Vorschlags wird
   nur noch ergänzt, wenn es schon mindestens ein Foto davon enthält. Sonst bleibt es unberührt, und der Vorschlag bekommt ein
   neues Album mit seinem Zeitraum im Namen („Lissabon, 10.–12. Mai 2024“, „Rom 2024–2025“). Bisher füllte Albumist jedes
@@ -20,7 +228,6 @@
   anderen gewohnten Ort gibt. Wer in die Nähe eines früheren Urlaubsorts zieht, bei dem ändert sich nichts.
 - 23.12. Wer mitten in einer Reise am Flughafen zu Hause umsteigt, hat auch die Fotos von dort im Reise-Album (Z391,
   E30-91 R4); vorher waren sie in keinem. Teilt man die Reise dort, behält jeder Teil die Fotos auf seiner Seite.
-- 23.12. Weltkugel und Reisepass: VoiceOver findet im Knopf für die Jahre keinen zweiten Knopf ohne Namen mehr.
 - 23.12. Fotos eines Ortes auf der Karte: Ort und Datum stehen auf einem dunklen Verlauf statt nur mit Schatten auf dem Foto,
   auf hellen Fotos waren sie schlecht zu lesen (Apples Kontrastprüfung).
 - 23.12. Reise-Film (Fuchs 22.12.2026): Das erste Foto an jedem Ort schwenkt ein wenig, als stünde man dort („Das Foto evtl ein
@@ -46,6 +253,14 @@
   zu seiner Seite im Reisepass. Apples Karte mit allen Orten liegt hinter dem Karten-Knopf. Die Erde zeichnet das iPhone
   selbst aus Bildern in der App, nichts wird geladen; umstrittene Gebiete bleiben ohne Farbe. Bei „Bewegung reduzieren“
   blendet sie über. Der alte, nie gezeigte Globus aus der Messphase ist entfernt.
+- 22.12. Selbsttest auf dem iPhone (A157, E30-112): Nach jeder vollständigen Analyse und nachts am Strom prüft Albumist sein
+  Ergebnis selbst: Fehlt eine Reise, liegt ein Foto in zwei Reisen, passen Zeit, Ort und Titelbild, stimmen die Zahlen
+  überall überein, kommt beim zweiten Mal dasselbe heraus? Die Einstellungen zeigen das Ergebnis in der Zeile „Selbsttest“,
+  verdächtige Reisen Tag für Tag neben den Fotos von zu Hause. Alles bleibt auf dem iPhone; im Diagnosebericht stehen nur Art
+  und Anzahl.
+- 22.12. Der Diagnosebericht sagt jetzt auch, wie oft iOS Albumist beendet hat, während es offen war, und warum (zum Beispiel
+  „memory limit“), wie viel Speicher die App höchstens brauchte und wie lange sie zum Öffnen braucht (S-26). Bisher sah ein
+  iPhone, dem bei der Analyse der Speicher ausging, im Bericht aus wie eines, auf dem nichts war. Die Zahlen misst iOS.
 - 22.12. Ein Tag in einer Stadt direkt neben ihrem Flughafen (Salzburg, Billund) zählt auch dann als besucht, wenn es auf
   der Reise noch ein Foto am Abflughafen, beim Umsteigen oder aus dem Flugzeug gibt (Z388). Vorschläge und Zählung
   urteilen über Stunden am Flughafen jetzt mit derselben Rechnung: kein Stadtalbum ab dem dritten Mal (Z389), und auch im
@@ -695,14 +910,12 @@
   von zu Hause“ statt „1354“ neben „82 von 1.176“ (Übersicht, Prüfbericht, Vorschläge und ihre
   Begründungen, Mediathek, Belege, Suche, Länder, Reise-Werkstatt, Siri). „1 Foto“ bleibt Einzahl;
   die Suche sagt auf Englisch „1 result“ statt „1 results“.
-<!-- rename:keep-begin: the rename names the old spelling -->
 - 20.11.: Arbeitsname Sortly → Albumist auch im Code: Paket und Module (`AlbumistKit`, `AlbumistCore` …), Ordner
   `App/Albumist*`, Xcode-Ziele und Schemata, Typ- und Testnamen, Start-Schalter der UI-Tests, Skripte und
   Dokumente (`tools/rename_albumist.py --apply`). Sichtbarer Name und Bundle-IDs waren schon richtig. Die Datenbank
   zieht beim ersten Start einmal von `sortly.sqlite` nach `albumist.sqlite` um (mit `-wal`/`-shm`, Rückweg bei
   einem Fehler); die gespeicherten Schlüssel der Albumist-Alben (`addedBySortly`, `createdBySortly`) bleiben.
   Der Name des Repositorys und die Adresse der Webseite folgen nach der Umbenennung auf GitHub.
-<!-- rename:keep-end -->
 - 20.11.: Große Mediatheken: Weniger Rechnungen über alle Fotos auf dem Haupt-Strang, wenn ein Bildschirm sie
   braucht (Fable P4-09). Die Fotodaten nach Kennung (Foto-Ansicht, Treffer der Suche) entstehen beim Auffrischen der
   Übersicht abseits des Haupt-Strangs und kommen mit den Fotodaten; sie sind keine zweite Kopie aller Fotodaten
@@ -768,6 +981,41 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 25.12. Zwei Beschreibungen von Kurzbefehlen nennen Siri nicht mehr (Z580): „Warst du dort mehrmals, wählst du die Reise aus.“ Apple nimmt
+  keinen Build an, in dem die Beschreibung einer Aktion „Siri“ oder „Apple“ sagt. Build 123 war hochgeladen und erschien nie in TestFlight.
+- 24.12. Zwei Städte mit gleichem Namen stehen im Namen einer Reise nur noch einmal: „Victoria & Seattle“ statt „Victoria, Victoria &
+  Seattle“, ebenso in der Begründung (Z535). Fotos und Alben ändern sich dadurch nicht.
+- 24.12. „Reise abspielen“ und die Foto-Geschichte warten höchstens eine Sekunde auf den Vergleich fast gleicher Fotos, auch beim ersten
+  Mal nach dem Start der App (A180, E30-117, Befund Z537). Im Simulator waren es da bis zu 2,5 Sekunden. Was nach der Sekunde fertig
+  wird, geht nicht mehr verloren und gilt beim nächsten Abspielen. Der Diagnosebericht nennt jetzt auch, wie ähnlich sich die
+  verglichenen Fotos waren, nur als Zahlen.
+- 24.12. Bildschirmfotos und Dokumente, deren Text iOS nicht lesen kann, halten die Analyse nicht mehr an (Z538). Lagen fünf davon
+  nebeneinander, hielt Albumist die Texterkennung für kaputt und hörte in jedem Lauf dort auf: Neue Fotos brachten keine Vorschläge
+  mehr. Jetzt prüft es an einem schon gelesenen Bild nach, versucht die fünf noch zweimal und macht dann ohne sie weiter.
+- 24.12. Ein Tipp auf „Analyse fertig“, ein Siri-Kurzbefehl oder ein Treffer in der iPhone-Suche tat nichts Sichtbares, solange ein
+  Blatt, ein Film oder ein Foto offen war: Die Seite öffnete sich darunter. Jetzt schließt sich das Offene zuerst, dann kommt die
+  Seite (Z483). Das Kaufblatt bleibt, bis du es schließt.
+- 23.12. Fotos, die du aus einer Reise herausnimmst, fehlen jetzt auch auf der Karte und im Film dieser Reise, im Album um den Film und
+  bei ihren Favoriten (Z350, Teil von A201, E30-136). Bisher zählte nur die Seite der Reise richtig. Tage, Orte und Fotozahl sind
+  überall gleich; „Rückgängig“ stellt alles wieder her. Länder und Städte bleiben im Reisepass, denn du warst dort; erst wenn
+  einer Reise kein Foto mehr bleibt, zählt sie nicht mehr. Welche Filme schon frei gespielt sind, ändert sich nicht.
+- 23.12. Nach einem Wechsel der Sprache des iPhones kommt eine neue Reise in den Ordner, der schon da ist: nach Italien in „Reisen ›
+  Italien“, nicht mehr in ein zweites „Trips › Italy“ (E30-128, Fuchs: „Ja“; Z431). Das gilt für alle Ordner, die Albumist
+  anlegt, in beide Richtungen. Vorhandene Ordner behalten ihren Namen; ein gleichbedeutender Ordner von dir selbst, in dem kein
+  Album von Albumist liegt, bleibt unberührt.
+- 24.12. Kleine Fehler aus der nachgeholten Prüfung vom 23.12.: Kommt beim Start eines Films gerade ein Anruf oder die
+  Mitteilungszentrale dazwischen, steht er danach mit „Fortsetzen“ da statt dunkel stehenzubleiben (Z513). Ein Gratis-Film zählt erst,
+  wenn der Film wirklich läuft, nicht schon in den Wolken eines übersprungenen Albums (Z514). Das Schlussalbum wartet auf ein Land, das
+  spät kommt; ein Foto nur in iCloud hält höchstens zwei Starts desselben Films auf; wer den Film schließt, beendet auch die Anfrage an
+  Apples Karte (Z517). Der Selbsttest sagt „Alles in Ordnung“ nur, wenn alle fünf Zeilen ihren Haken haben (Z520), speichert ohne ein
+  einziges Foto nichts (Z522) und zeigt auch bei wenigen Fotos eines Tages keine Ausweise (Z518). Ein Titelbild, das kein Kandidat mehr
+  ist, bleibt nicht stehen (Z519); steht das Bild der Karte vorn, fehlt das neueste gute Foto nicht mehr unter den vieren, und die Karte
+  zeigt nie einen Beleg (Z524). Ein Vorschlag aus dem frühen Stand, für den du dich entschieden hast, verliert gelöschte Fotos (Z523);
+  Fotos, die du Albumist gerade nur nicht zeigst, behält er.
+- 23.12. Film aus der offenen Karte (Z387, Z489): Hat sich seit dem Öffnen dein Zuhause geändert oder hast du Fotos aus einer Reise
+  herausgenommen, rechnet die Karte vor dem Film neu, wie die Startseite. Bisher spielte sie den alten Stand.
+- 23.12. Seite einer Reise, deren Album schon angelegt ist: „„…“ passt nicht“ und „Stattdessen … ergänzen“ standen dort für immer
+  grau und ließen sich nicht antippen (Fuchs' iPhone, Z235). Jetzt stehen sie nur da, wo sie etwas tun.
 - 23.12. Fotos ohne Ort aus den Tagen regelmäßiger Ausflüge (Kamera ohne GPS, Bild aus einem Chat) zeigt jetzt auch das
   Album des Ortes unter „Vielleicht passend“, wie es bei einer Reise schon war (Z367). Von selbst kommen sie
   nicht ins Album.

@@ -25,10 +25,7 @@ final class DemoLibrary {
 
     // The plan of the library lives in `DemoLibraryPlan` (built on Linux too, rebuild stage S4).
     typealias Spot = DemoLibraryPlan.Spot
-    typealias Trip = DemoLibraryPlan.Trip
-    typealias Spec = DemoLibraryPlan.Spec
     static let home = DemoLibraryPlan.home
-    static let grandma = DemoLibraryPlan.grandma
     static let trips = DemoLibraryPlan.trips
     static let screenshots = DemoLibraryPlan.screenshots
     static let documents = DemoLibraryPlan.documents
@@ -195,9 +192,10 @@ struct DemoLibraryCard: View {
                 Button {
                     Task { await demo.seed(then: model) }
                 } label: {
-                    Text("Beispiel-Mediathek anlegen").onAccentLabel()
+                    Text("Beispiel-Mediathek anlegen").onFillLabel()
                 }
                 .buttonStyle(.borderedProminent)
+                .tint(Theme.fill)
                 .disabled(!model.access.canRead)
             }
         }

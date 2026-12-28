@@ -75,12 +75,13 @@ public struct ProposalCardText: Equatable, Sendable {
     ///   - rootFolderTitle: the folder Albumist puts its albums in (`OrganizationSettings`).
     public init(proposal: AlbumProposal, decision: ProposalDecision?, userTitle: String?, match: MatchResult?,
                 inventory: CollectionInventory, removed: Set<AssetID> = [], overrides: OverrideSet = OverrideSet(),
-                hidesPreview: Bool = false, rootFolderTitle: String = "", words: ProposalWords = .german) {
+                hidesPreview: Bool = false, rootFolderTitle: String = "", knownFolders: KnownFolders = KnownFolders(),
+                words: ProposalWords = .german) {
         let chosen = decision?.isAccepted == true
         let effective = chosen ? decision! : ProposalDecision.recommended(for: proposal, match: match, userTitle: userTitle)
         let outcome = ProposalOutcome(proposal: proposal, decision: effective, userTitle: userTitle, match: match,
                                       inventory: inventory, removed: removed, overrides: overrides,
-                                      rootFolderTitle: rootFolderTitle)
+                                      rootFolderTitle: rootFolderTitle, knownFolders: knownFolders)
         let count = proposal.assetIDs.subtracting(removed).count
         let personal = proposal.isSensitive || hidesPreview
 
@@ -220,12 +221,13 @@ public enum ProposalOutcome: Equatable, Sendable {
     /// the album out of reach, a count that never names fewer (`UserAlbums.missing`).
     public init(proposal: AlbumProposal, decision: ProposalDecision, userTitle: String?, match: MatchResult?,
                 inventory: CollectionInventory, removed: Set<AssetID> = [], overrides: OverrideSet = OverrideSet(),
-                rootFolderTitle: String = "") {
+                rootFolderTitle: String = "", knownFolders: KnownFolders = KnownFolders()) {
         let name = userTitle.flatMap(UserTitle.stored)
         let root = OrganizationPlanner(rootFolderTitle: rootFolderTitle).rootFolderTitle
-        func folder(_ path: [String]?) -> [String] { (root.isEmpty ? [] : [root]) + (path ?? proposal.folderPath) }
+        func folder(_ path: [String]?) -> [String] { knownFolders.shown(path ?? proposal.folderPath, root: root, in: inventory) }
         let albums = UserAlbums(inventory: inventory, match: match, photos: proposal.assetIDs,
-                                members: proposal.assetIDs.subtracting(removed), overrides: overrides, source: proposal.id)
+                                members: proposal.assetIDs.subtracting(removed), overrides: overrides, source: proposal.id,
+                                root: root, knownFolders: knownFolders)
 
         switch decision {
         case .undecided, .reject:
@@ -240,7 +242,7 @@ public enum ProposalOutcome: Equatable, Sendable {
         case .renameExisting(let id, let newTitle, let extend):
             self = albums.renamed(id, to: newTitle, adds: extend)
         case .moveExisting(let id, let path, let extend):
-            self = albums.moved(id, into: folder(path), adds: extend)
+            self = albums.moved(id, into: path, adds: extend)
         case .merge(let target, _, let title, let path):
             if let target {
                 self = albums.existing(target, title: title.map(AlbumTitle.sanitize), adds: true)
@@ -274,6 +276,8 @@ public enum ProposalOutcome: Equatable, Sendable {
         var members: Set<AssetID>
         var overrides: OverrideSet
         var source: AlbumistID
+        var root: String
+        var knownFolders: KnownFolders
 
         func albumTitle(_ id: CollectionID) -> String {
             if let album = inventory[id] { return album.title }
@@ -317,24 +321,22 @@ public enum ProposalOutcome: Equatable, Sendable {
             return .alreadyIn(album: id, title: current)
         }
 
-        func moved(_ id: CollectionID, into target: [String], adds: Bool) -> ProposalOutcome {
+        func moved(_ id: CollectionID, into path: [String], adds: Bool) -> ProposalOutcome {
             let added = adds ? missing(in: id) : 0
             if added > 0 { return .addsTo(album: id, title: albumTitle(id), newPhotos: added) }
-            if isMoved(id, into: target) { return .moves(album: id, title: albumTitle(id), folderPath: target) }
+            if isMoved(id, into: path) {
+                return .moves(album: id, title: albumTitle(id), folderPath: knownFolders.shown(path, root: root, in: inventory))
+            }
             return .alreadyIn(album: id, title: albumTitle(id))
         }
 
-        /// Whether the plan moves album `id` into `path` (the root folder first): the folder the
-        /// planner finds for it, existing folders by their title from the top, is not the album's
-        /// own, or is not there yet and is made. An album out of reach moves as the decision says.
+        /// Whether the plan moves album `id` into `path` (below the root folder): the folder the
+        /// planner finds for it (`KnownFolders`) is not the album's own, or is not there yet and
+        /// is made. An album out of reach moves as the decision says.
         func isMoved(_ id: CollectionID, into path: [String]) -> Bool {
             guard let album = inventory[id] else { return true }
-            var parent: CollectionID?
-            for title in path {
-                guard let found = inventory.folders.first(where: { $0.title == title && $0.parentID == parent }) else { return true }
-                parent = found.id
-            }
-            return parent != album.parentID
+            let there = knownFolders.existing(path, root: root, in: inventory)
+            return there.count < path.count + (root.isEmpty ? 0 : 1) || there.last != album.parentID
         }
     }
 }

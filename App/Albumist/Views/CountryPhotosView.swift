@@ -106,6 +106,7 @@ struct CountryPhotosView: View {
         }
         .padding(Theme.Spacing.l)
         .background(Theme.card, in: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous))
+        .overlay { CardEdge(shape: RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)) }
         .contentShape(Rectangle())
     }
 

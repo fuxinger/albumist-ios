@@ -33,7 +33,7 @@ extension TripFlight {
         var frame = FilmFrame(camera: camera, lineTips: tips, lineOpacities: opacities, pen: pen, markers: markers(at: t),
                      house: houseOpacity(camera), photo: photo(at: t), mapDim: mapDim(at: t), cover: cover(at: t),
                      title: opening != .titleCard ? 0 : 1 - Self.ramp(t, from: 0, seconds: Self.titleFade),
-                     endCard: Self.ramp(t, from: endCardTime, seconds: ending == .lightRun ? Self.endRowFade : Self.endCardFade),
+                     endCard: Self.ramp(t, from: endCardTime, seconds: ending.runsLight ? Self.endRowFade : Self.endCardFade),
                      endButtons: Self.ramp(t, from: endButtonsTime, seconds: Self.endButtonsFade),
                      veil: jump.map { jumps[$0].veil(at: t) } ?? 0, jumpLine: line, second: second(at: t),
                      opening: openingFrame(at: t), run: run(at: t), endRows: endRows(at: t), midst: midstFrame(at: t, camera: camera),
@@ -46,6 +46,7 @@ extension TripFlight {
         frame.postcard = postcard(at: t)
         frame.coldOpen = coldOpen(at: t)
         frame.approach = approach(at: t)
+        frame.isUnderAlbum = opening == .album && t <= 0 || farewell.map { t > $0 + Self.farewellCovers } ?? false
         return frame
     }
 

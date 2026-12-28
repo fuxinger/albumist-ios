@@ -33,10 +33,7 @@ import UIKit
 ///   broken mid-word, review P3-11, `checkCountryRows`), and the folder label in the
 ///   settings cut on one line at any size (P3-17, `checkFullyShown`)
 /// - "Zum Ergebnis" off screen or behind the tab bar while the sorting show runs
-///   (P3-18, `expectSkipInReach`), and the mosaic's "+N" cut even at half its size where the
-///   tree lists it (P3-18, `reportMoreCount`; inside its button it is most likely not listed,
-///   then it is only reported; since design wave 1 the suggestion's page shows its photos by
-///   day without a mosaic, and the walk only reports that it found none)
+///   (P3-18, `expectSkipInReach`))
 ///
 /// Also failing: an audit that does not complete in two attempts ("Audit failed to complete in
 /// time", each attempt printed as `A11Y_AUDIT_ERROR`): the screen would otherwise pass unchecked.
@@ -106,6 +103,14 @@ final class AccessibilityUITests: XCTestCase {
         let label: String
         let line: String
         let detail: String
+        let frame: CGRect?
+
+        init(_ issue: XCUIAccessibilityAuditIssue, label: String, line: String) {
+            self.label = label
+            self.line = line
+            detail = String(issue.detailedDescription.prefix(400))
+            frame = issue.element?.frame
+        }
     }
 
     private static let largestText = "UICTContentSizeCategoryAccessibilityXXXL"
@@ -141,10 +146,6 @@ final class AccessibilityUITests: XCTestCase {
         var sortingShow: String
         /// The receipt's share button, there once the receipt is loaded (PlanReceiptView).
         var shareReceipt: String
-        /// A pattern: the button around a suggestion's mosaic, with the number of its photos.
-        /// The suggestion's page has no mosaic since wave 1 (photos by day): `reportMoreCount`
-        /// then says so and checks nothing.
-        var allPhotos: String
 
         static let german = Words(startTab: UITestScreens.Tabs.german.suggestions, unsortedTab: "Unsortiert", albumsTab: "Alben",
                                   settings: "Einstellungen", done: "Fertig", planTitle: "Vorschau",
@@ -152,14 +153,14 @@ final class AccessibilityUITests: XCTestCase {
                                   receiptTitle: "Änderungen", historyTitle: "Verlauf und Rückgängig",
                                   folderLabel: "Ordner für neue Alben", planLoading: "Plan wird erstellt",
                                   photoLoading: "Foto wird geladen", sortingShow: "Fotos werden einsortiert",
-                                  shareReceipt: "Liste teilen", allPhotos: "(Alle )?[0-9.]+ Fotos? ansehen")
+                                  shareReceipt: "Liste teilen")
         static let english = Words(startTab: UITestScreens.Tabs.english.suggestions, unsortedTab: "Unsorted", albumsTab: "Albums",
                                    settings: "Settings", done: "Done", planTitle: "Preview",
                                    undo: "Undo", sharePreview: "Preview of the share image", searchQuery: "Rome", country: "Italy",
                                    receiptTitle: "Changes", historyTitle: "History and Undo",
                                    folderLabel: "Folder for New Albums", planLoading: "Creating plan",
                                    photoLoading: "Loading photo", sortingShow: "Sorting photos",
-                                   shareReceipt: "Share List", allPhotos: "See (All )?[0-9,]+ Photos?")
+                                   shareReceipt: "Share List")
     }
 
     // MARK: Tests
@@ -274,7 +275,7 @@ final class AccessibilityUITests: XCTestCase {
             UITestWait.screenAtRest(app, "\(tag) start page back at the top")
         }
         // Sheets in a fitting size (DS-12b): at the largest text size every sheet opens full
-        // height (half a screen would show two lines); "Analyse" from the start page's line.
+        // height (half a screen would show two lines); "Analyse" through the settings.
         // test6 walks the largest text as "audit en xxxl dark" (second review of S5: "xxxl" alone never matched).
         if tag.contains("xxxl") {
             if UITestScreens.Analysis.openSheet(app) {
@@ -287,7 +288,7 @@ final class AccessibilityUITests: XCTestCase {
                 app.swipeDown(); app.swipeDown()
                 UITestWait.screenAtRest(app, "\(tag) start page back at the top after the sheet")
             } else {
-                XCTFail("\(tag): the sheet \"Analyse\" did not open from the start page")
+                XCTFail("\(tag): the sheet \"Analyse\" did not open from the settings")
                 // An open sheet would cover the start page for the rest of the walk.
                 UITestScreens.Analysis.closeSheet(app)
             }
@@ -312,7 +313,6 @@ final class AccessibilityUITests: XCTestCase {
                 print(detailShown ? "UI_STEP_OK \(tag) suggestion opened" : "UI_STEP_MISSING \(tag) suggestion opened")
                 XCTAssertTrue(detailShown, "Not opened: \(tag) suggestion (the tap landed elsewhere)")
                 check("\(tag) suggestion detail", english: english)
-                reportMoreCount("\(tag) suggestion detail", w)
                 if !short {
                     scrollUp("\(tag) suggestion detail lower", swipes: 1)
                     check("\(tag) suggestion detail lower", english: english)
@@ -1072,15 +1072,46 @@ final class AccessibilityUITests: XCTestCase {
             print("A11Y_AUDIT_ERROR \(screen) contrast confirmation \(error.localizedDescription)")
             again = Set(pending.map { $0.label })
         }
+        let picture = again.isEmpty ? nil : app.screenshot().image.cgImage
         for finding in pending {
             if again.contains(finding.label) {
-                print("A11Y_FAIL \(finding.line)")
-                print("A11Y_DETAIL \(screen) | \(finding.detail)")
-                auditFailures.append("contrast '\(finding.label.prefix(40))'")
+                judge(finding, shown: finding.frame.flatMap { pictureContrast($0, in: picture, screen: bounds) }, screen: screen)
             } else {
                 print("A11Y_WARN \(finding.line) | did not repeat in a second contrast audit (measured mid-movement)")
             }
         }
+    }
+
+    /// A finding of both audits, by the contrast the picture of the screen shows (`shown`; nil: not measured).
+    private func judge(_ finding: PendingContrast, shown: Double?, screen: String) {
+        let value = shown.map { String(format: "the picture shows %.1f to 1", $0) } ?? "not measured in the picture"
+        if let shown, shown >= PictureContrast.enough {
+            print("A11Y_WARN \(finding.line) | \(value): readable, the audit misreads text on glass and paper (Z453)")
+            return
+        }
+        print("A11Y_FAIL \(finding.line)")
+        print("A11Y_DETAIL \(screen) | \(finding.detail) | \(value)")
+        auditFailures.append("contrast '\(finding.label.prefix(40))'")
+    }
+
+    /// The contrast of a text as `picture`, the screen's, shows it (`PictureContrast`). Nil where it cannot be measured, for example
+    /// when the picture lies on its side: then the audit's finding stands.
+    private func pictureContrast(_ frame: CGRect, in picture: CGImage?, screen: CGRect) -> Double? {
+        guard let picture, screen.width > 0, screen.height > 0, screen.contains(frame) else { return nil }
+        let scale = CGFloat(picture.width) / screen.width
+        guard abs(CGFloat(picture.height) / screen.height - scale) < 0.05 else { return nil }
+        let part = PictureContrast.part(of: frame)
+        let area = CGRect(x: part.minX * scale, y: part.minY * scale, width: part.width * scale, height: part.height * scale).integral
+        guard let cut = picture.cropping(to: area), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        var bytes = [UInt8](repeating: 0, count: cut.width * cut.height * 4)
+        let isDrawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: cut.width, height: cut.height, bitsPerComponent: 8, bytesPerRow: cut.width * 4,
+                                          space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            context.draw(cut, in: CGRect(x: 0, y: 0, width: cut.width, height: cut.height))
+            return true
+        }
+        guard isDrawn else { return nil }
+        return PictureContrast.ratio(PictureContrast.Pixels(rgb: stride(from: 0, to: bytes.count, by: 4).flatMap { bytes[$0..<$0 + 3] }))
     }
 
     private func record(_ issue: XCUIAccessibilityAuditIssue, screen: String, chrome: [CGRect], bounds: CGRect, barOverContent: Bool) {
@@ -1099,11 +1130,8 @@ final class AccessibilityUITests: XCTestCase {
                 abs($0.minX - frame.minX) < 1 && abs($0.width - frame.width) < 1 && abs($0.height - frame.height) < 1
             }
             let frames = [frame] + before
-            if issue.detailedDescription.contains("MKAttributionLabel") {
-                // MapKit's own logo and legal link: Apple draws them at its size and colour, and Apple's licence for maps
-                // forbids changing or covering them (Z42). Since A106 they stand above the map's sheet, where the audit
-                // sees them (run 48431468988: "The size of this MKAttributionLabel is too small", 102 x 10 points).
-                reason = "Apple's map attribution (MKAttributionLabel), drawn by MapKit and not ours to change (Z42)"
+            if let given = Self.notOurs(issue, element) {
+                reason = given
             } else if type == .contrast && summary.localizedCaseInsensitiveContains("nearly") {
                 reason = "contrast nearly passed (system secondary text)"
             } else if type == .contrast && !element.isEnabled {
@@ -1132,12 +1160,23 @@ final class AccessibilityUITests: XCTestCase {
         if let reason {
             print("A11Y_WARN \(line) | \(reason)")
         } else if type == .contrast {
-            pendingContrast.append(PendingContrast(label: label, line: line, detail: String(issue.detailedDescription.prefix(400))))
+            pendingContrast.append(PendingContrast(issue, label: label, line: line))
         } else {
             print("A11Y_FAIL \(line)")
             print("A11Y_DETAIL \(screen) | \(String(issue.detailedDescription.prefix(400)))")
             auditFailures.append("\(Self.name(of: type)) '\(label.prefix(40))'")
         }
+    }
+
+    /// Why nobody can change this element; nil: it is the app's own.
+    private static func notOurs(_ issue: XCUIAccessibilityAuditIssue, _ element: XCUIElement) -> String? {
+        if issue.detailedDescription.contains("MKAttributionLabel") {
+            // MapKit's own logo and legal link: Apple draws them at its size and colour, and Apple's licence for maps
+            // forbids changing or covering them (Z42). Since A106 they stand above the map's sheet, where the audit
+            // sees them (run 48431468988: "The size of this MKAttributionLabel is too small", 102 x 10 points).
+            return "Apple's map attribution (MKAttributionLabel), drawn by MapKit and not ours to change (Z42)"
+        }
+        return element.identifier == "analysis.atRest" ? "the UI runs' own marker (AnalysisAtRestMarker), never drawn outside them" : nil
     }
 
     /// Why "Text clipped" on this frame is no failure; nil: it is one.
@@ -1271,7 +1310,8 @@ final class AccessibilityUITests: XCTestCase {
             if visible && !inChrome {
                 switch type {
                 case .button, .link, .switch, .toggle:
-                    if (label.isEmpty && (type == .button || type == .link)) || label == "-" || Self.looksLikeSymbolName(label) {
+                    let isMenus = type == .button && label.isEmpty && SideShelfCheck.isMenusOwnButton(frame, ancestors: ancestors)
+                    if !isMenus, (label.isEmpty && (type == .button || type == .link)) || label == "-" || Self.looksLikeSymbolName(label) {
                         fail("no VoiceOver label (\(type.rawValue))", label, frame)
                         print("A11Y_DETAIL \(screen) | id '\(node.identifier)' in \(ancestors.suffix(3).map(\.name)), "
                               + "holds \(node.children.map { "type \($0.elementType.rawValue) '\($0.label)'" })")
@@ -1291,7 +1331,7 @@ final class AccessibilityUITests: XCTestCase {
                SideShelfCheck.isShelfCard(frame, ancestors: ancestors, screen: bounds) {
                 shelfCards.append(frame)
             }
-            let below = ancestors + [SideShelfCheck.Ancestor(frame: frame, isScrollView: type == .scrollView,
+            let below = ancestors + [SideShelfCheck.Ancestor(frame: frame, isScrollView: type == .scrollView, isNamedButton: type == .button && !label.isEmpty,
                                                              name: "type \(type.rawValue) '\(node.identifier)'")]
             for child in node.children { visit(child, ancestors: below) }
         }
@@ -1392,8 +1432,9 @@ final class AccessibilityUITests: XCTestCase {
             // "Vereinigte Staaten, seit Mai 2011 · 2 Reisen": the name is the part before the comma.
             let parts = row.label.components(separatedBy: ", ")
             let words = max(1, (parts.first ?? row.label).split(whereSeparator: { $0 == " " || $0 == "-" }).count)
+            // The arrow grows with the type: at the largest size "October 2024" beside it takes two lines of 370 pt (Mac proof 51316384826).
             let underneath = (parts.dropFirst().joined(separator: ", ") as NSString)
-                .boundingRect(with: CGSize(width: frame.width - 60, height: 2_000), options: .usesLineFragmentOrigin, attributes: [.font: small], context: nil)
+                .boundingRect(with: CGSize(width: frame.width - 80, height: 2_000), options: .usesLineFragmentOrigin, attributes: [.font: small], context: nil)
                 .height
             let allowed = 48 + CGFloat(words + 1) * nameLine + underneath + 2 * 8
             if frame.height > allowed {
@@ -1451,49 +1492,6 @@ final class AccessibilityUITests: XCTestCase {
         } else {
             print("A11Y_FAIL \(screen) | label cut | label '\(text)' | \(Int(frame.width))x\(Int(frame.height)), needs \(Int(needed)) pt on one line")
             XCTFail("\(screen): the label '\(text)' is cut: \(Int(frame.width)) pt wide on one line, it needs \(Int(needed)) pt")
-        }
-    }
-
-    /// What the walk can read of the mosaic's "+N" (review P3-18, `ui-a11y-xxxl-suggestion-
-    /// detail`: "+…" instead of "+24" at the largest text). The count sits inside the mosaic's
-    /// button, which VoiceOver reads by its own label ("Alle 31 Fotos ansehen") and which
-    /// XCUITest most likely shows as one element without the count: then this only reports the
-    /// button (`UI_FACT`); the fix is held by `LargestTextFitTests` and seen in the screenshot.
-    /// Where the tree does list the count among the button's texts (never the button itself,
-    /// whose own label a hoisted identifier could carry), it fails on conservative evidence
-    /// only: its width does not hold the whole count even at half the size its one line's height
-    /// shows, the smallest it may shrink to (`minimumScaleFactor(0.5)`).
-    private func reportMoreCount(_ screen: String, _ w: Words) {
-        let grid = app.buttons.matching(NSPredicate(format: "label MATCHES %@", w.allPhotos)).firstMatch
-        guard let button = try? grid.snapshot() else {
-            print("UI_FACT \(screen) \"+N\": no mosaic button found")
-            return
-        }
-        // One snapshot of the button: the count, if the tree lists it as a text inside it.
-        var count: (label: String, frame: CGRect)?
-        var stack = Array(button.children.reversed())
-        while let node = stack.popLast() {
-            if node.elementType == .staticText, node.identifier == "thumbnails.more" || node.label.hasPrefix("+") {
-                count = (node.label, node.frame)
-                break
-            }
-            stack.append(contentsOf: node.children.reversed())
-        }
-        guard let count, count.frame.height >= 1 else {
-            print("UI_FACT \(screen) \"+N\": button '\(button.label)' \(button.frame), the count is not in the tree (see the screenshot)")
-            return
-        }
-        let unit = UIFont.systemFont(ofSize: 100, weight: .semibold)
-        let size = count.frame.height / unit.lineHeight * 100
-        let smallest = size * 0.5
-        let needed = (count.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: smallest, weight: .semibold)]).width
-        let facts = "button '\(button.label)', count '\(count.label)' \(Int(count.frame.width))x\(Int(count.frame.height)), "
-            + "needs \(Int(needed)) pt at \(Int(smallest)) pt (half of \(Int(size)) pt)"
-        if count.frame.width + 3 >= needed {
-            print("UI_FACT \(screen) \"+N\": \(facts): not cut")
-        } else {
-            print("A11Y_FAIL \(screen) | count cut | \(facts)")
-            XCTFail("\(screen): the mosaic's \"\(count.label)\" is cut: \(facts)")
         }
     }
 
@@ -1770,6 +1768,14 @@ final class AccessibilityUITests: XCTestCase {
         _ = app.buttons["world.story"].firstMatch.waitUntilExists(timeout: 20)
         UITestWait.screenAtRest(app, "\(tag) globe at rest")
         check("\(tag) globe", english: english)
+        // A trip's card, unfolded (E30-133), then the row again.
+        if tap(app.descendants(matching: .any)["world.trip"].firstMatch, "\(tag) card of the globe", timeout: 10),
+           opened(app.descendants(matching: .any)["world.sheet.title"].firstMatch, "\(tag) unfolded card") {
+            UITestWait.screenAtRest(app, "\(tag) unfolded card at rest")
+            check("\(tag) globe card", english: english)
+            tap(app.buttons["world.sheet.close"].firstMatch, "\(tag) fold the card up", timeout: 5)
+            UITestWait.disappears(app.buttons["world.sheet.close"].firstMatch, "\(tag) card folded up", timeout: 10)
+        }
         return tap(UITestScreens.World.map(app), "\(tag) map button of the globe", timeout: 10)
     }
 
@@ -1902,6 +1908,7 @@ final class AccessibilityUITests: XCTestCase {
             XCTFail("Missing: \(step)")
             return false
         }
+        UITestWait.enabled(element, step)
         // Content under the tab bar also counts as hittable, but a tap there lands on the bar
         // (contrast run 43918684247: the atlas teaser sat under the tab bar on a fresh simulator,
         // the tap opened nothing, and `back()` then tapped the overview's settings button). The

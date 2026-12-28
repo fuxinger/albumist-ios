@@ -33,7 +33,7 @@ struct MapSummaryLoadTests {
         let airborneTime = clock.measure { judgement = AirborneFilter.judge(input.facts.map(\.asset)) }
         let airborne = judgement.airborne
         let homesTime = clock.measure { _ = MapHome.homes(for: input.trips, facts: input.facts, settings: input.homeSettings, detected: nil) }
-        let countriesTime = clock.measure { _ = MapCountries.compute(facts: input.facts, airborne: airborne, tripStarts: [:]) }
+        let countriesTime = clock.measure { _ = TravelCount.make(input.countInput, facts: input.facts, flights: judgement) }
         print(String(format: "MAP_PERF photos %d trips %d: summary %.0f ms (airborne %.0f, homes %.0f, countries %.0f) | places %d, arcs %d, pins %d",
                      library.facts.count, result.trips.count, Self.ms(best), Self.ms(airborneTime), Self.ms(homesTime), Self.ms(countriesTime),
                      result.trips.reduce(0) { $0 + $1.geometry.places.count }, result.arcs.count, result.pins.count))

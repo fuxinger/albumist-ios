@@ -22,7 +22,7 @@ struct TripFlightCombinedTests {
                      beginning: FilmBeginning = .photoAndRide) -> TripFlight {
         let passing = stops == tuscany ? TripFlight.sidePlaces(photos: photos, keep: [1, 3]) : []
         return TripFlight(stops: stops, home: nil, bloom: .tightBeats, pairs: [1: pair], opening: .signature, ending: .lightRun, legLines: true,
-                          highlight: stops == tuscany ? TripFlight.highPoint(photos: photos) : nil, lineupPhotos: true, ride: true,
+                          highlight: stops == tuscany ? 3 : nil, lineupPhotos: true, ride: true,
                           passing: passing, combined: combined, longerCaptions: longerCaptions, beginning: beginning, edition: .journey)
     }
 
@@ -199,15 +199,6 @@ struct TripFlightCombinedTests {
         #expect(TripFlight.bloom(first, at: first.standing + 0.1) == (PhotoBloom.cardGrowth, 1))
     }
 
-    @Test("The high point only where the numbers say so: the most photos, from three places, never a tie")
-    func highPointRule() {
-        #expect(TripFlight.highPoint(photos: Self.photos) == 3)
-        #expect(TripFlight.highPoint(photos: [10, 40, 40, 5]) == nil)
-        #expect(TripFlight.highPoint(photos: [10, 40]) == nil)
-        #expect(TripFlight.highPoint(photos: [0, 0, 0]) == nil)
-        #expect(TripFlight.highPoint(photos: [3, 9, 4]) == 1)
-    }
-
     @Test("At the high point the place's name stands over the map, a slower bloom, the photo by itself, then all; with two it keeps its time")
     func highPoint() {
         let flight = Self.film()
@@ -251,10 +242,11 @@ struct TripFlightCombinedTests {
         let start = try #require(flight.lineupStart)
         for index in Self.tuscany.indices {
             let leaves = start + Double(index) * TripFlight.lineupFadeStagger
-            #expect(flight.lineupLook(index, at: leaves - 0.01) == (1, 0))
-            let gone = flight.lineupLook(index, at: leaves + TripFlight.lineupFadeSeconds / 2)
+            func look(_ time: Double) -> (stem: Double, row: Double) { TripFlight.fadeLook(flight.lineup(index, at: time)) }
+            #expect(look(leaves - 0.01) == (1, 0))
+            let gone = look(leaves + TripFlight.lineupFadeSeconds / 2)
             #expect(gone.stem < 0.05 && gone.row < 0.05, "photo \(index) shows halfway")
-            #expect(flight.lineupLook(index, at: leaves + TripFlight.lineupFadeSeconds) == (0, 1))
+            #expect(look(leaves + TripFlight.lineupFadeSeconds) == (0, 1))
         }
         // Never two photos showing over each other: each one stands on its stem or at its place, never on the way.
         let slots = Self.tuscany.indices.map { flight.lineupSlot($0) }

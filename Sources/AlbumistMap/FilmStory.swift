@@ -116,11 +116,6 @@ extension TripFlight {
             return point.y + reach > top && point.y - reach < bottom && point.x + reach > 0 && point.x - reach < lens.width
         }
     }
-
-    /// A time of the photo's bloom after the landing (`PhotoBloom.times`): at the high point a second later and slower.
-    static func bloomTime(_ time: Double, highlight: Bool) -> Double {
-        highlight ? highlightCalm + time * highlightSlower : time
-    }
 }
 
 /// Fable's version 2 „Reisemagazin“ („Reiseflug zu Ort 2; die Linie nimmt den Farbton des nächsten Fotos an“): whose

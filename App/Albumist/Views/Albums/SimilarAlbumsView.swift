@@ -60,6 +60,7 @@ struct SimilarAlbumsView: View {
                 }
             }
         }
+        .onPageGround()
         .overlay {
             if suggestions.isEmpty {
                 ContentUnavailableView("Keine ähnlichen Alben", systemImage: "rectangle.stack")

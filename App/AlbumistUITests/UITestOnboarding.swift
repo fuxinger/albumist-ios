@@ -106,8 +106,8 @@ enum UITestOnboarding {
     /// that for `completeOnboardingIfCutOff` (about 12 s).
     static let preparedLibrary = Markers("library-prepared")
 
-    /// The start page says the analysis is done and nothing runs (as `analysisIdle` in the
-    /// tests): its line (`analysis.summary` or `analysis.finished`) and no "Pause".
+    /// The start page shows the analysis at rest and nothing runs (as `analysisIdle` in the
+    /// tests): `UITestScreens.Analysis.line` and no "Pause".
     static func analysisIdle(_ app: XCUIApplication) -> Bool {
         UITestScreens.Analysis.isIdle(app)
     }

@@ -11,7 +11,6 @@ import AlbumistEngine
 /// anything is made.
 struct StarterSetCard: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.colorSchemeContrast) private var contrast
     var set: [AlbumProposal]
     var onStart: () -> Void
 
@@ -53,12 +52,7 @@ struct StarterSetCard: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.card, in: shape)
-        // White on light grey is only 1.1:1; with Increase Contrast the card gets an edge (as `Card`).
-        .overlay {
-            if contrast == .increased {
-                shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1)
-            }
-        }
+        .overlay { CardEdge(shape: shape) }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("startPage.starterSet")
     }
@@ -93,7 +87,6 @@ struct StartMoreAlbumsRow: View {
     var more: StartPage.MoreAlbums
     var onOpen: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
@@ -127,13 +120,7 @@ struct StartMoreAlbumsRow: View {
         .buttonStyle(RingCardRowButtonStyle())
         .background(Theme.card, in: shape)
         .clipShape(shape)
-        // White on light grey is only 1.1:1; with Increase Contrast the row gets an edge (as `Card`).
-        .overlay {
-            if contrast == .increased {
-                shape.strokeBorder(Color(uiColor: .separator), lineWidth: 1)
-                    .allowsHitTesting(false)
-            }
-        }
+        .overlay { CardEdge(shape: shape) }
         // "Weitere Alben, 24 Vorschläge"; Voice Control knows the line by its words.
         .accessibilityLabel(spoken)
         .accessibilityInputLabels([Text("Weitere Alben")])

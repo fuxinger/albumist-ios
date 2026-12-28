@@ -144,12 +144,15 @@ struct MediaTaxonomyTests {
     }
 
     @Test func classifierObservationsMapToHierarchy() {
-        let r = ImageTaxonomy.categories(from: [("dog", 0.92), ("car", 0.6), ("mountain", 0.2), ("unknown_label", 0.99)])
+        let r = ImageTaxonomy.categories(from: [("dog", 0.92), ("computer", 0.6), ("mountain", 0.2), ("unknown_label", 0.99)])
         #expect(r["animal.dog"] == .likely)
         #expect(r["animal"] == .likely)
-        #expect(r["vehicle.car"] == .plausible)
+        #expect(r["misc.technology"] == .plausible)
         #expect(r["nature.mountain"] == nil)
         #expect(r.count == 4)
+        // The learned rule says yes or no (E30-149): a motif it does not take is never more than `.plausible`, whatever its own label says.
+        #expect(ImageTaxonomy.categories(from: [("car", 0.6)]) == ["vehicle.car": .likely, "vehicle": .likely])
+        #expect(ImageTaxonomy.categories(from: [("pizza", 0.95)]) == ["food.dish": .plausible, "food": .plausible])
     }
 }
 
@@ -185,13 +188,5 @@ struct SimilarityTests {
         let bello = groups.first { $0.id == groupID }
         #expect(bello?.confirmedName == "Bello")
         #expect(bello?.observationIDs == ["o0", "o1", "o2", "o3"])
-    }
-
-    @Test func personalCategoryUsesOnlyConfirmedExamples() {
-        let positives = [vec(3, noise: 0.05, seed: 1), vec(3, noise: 0.05, seed: 2)]
-        let negatives = [vec(9, noise: 0.05, seed: 3)]
-        let candidates: [(AssetID, Embedding)] = [("near", vec(3, noise: 0.1, seed: 7)), ("far", vec(12, noise: 0.1, seed: 8)), ("neg", vec(9, noise: 0.05, seed: 9))]
-        let s = ExampleSimilaritySearch(maxDistance: 0.3).suggestions(positives: positives, negatives: negatives, candidates: candidates, excluding: [])
-        #expect(s.map(\.assetID) == ["near"])
     }
 }

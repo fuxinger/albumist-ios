@@ -60,9 +60,9 @@ extension AirborneFilterTests {
 
     /// The price of long legs (documented in `AirborneFilter`): a single photo at a layover
     /// between two long-haul legs shows no stay and counts as in flight. It makes no place and no
-    /// record (three photos within 3 km on one day) and, alone, no country (three photos); only
-    /// its town is missing from the cities.
-    @Test func aSingleLayoverPhotoCountsAsInFlightAndCostsOnlyItsTown() {
+    /// record (three photos within 3 km on one day). The count loses nothing by it: Dubai was only a change of planes
+    /// (T1-F11), so it is neither a country nor a town, in flight or on the ground, even if one photo were enough.
+    @Test func aSingleLayoverPhotoCountsAsInFlightAndCostsNothing() {
         let (journey, layover) = Self.layover("single", dubai: [1_800.0], window: false)
         let airborne = AirborneFilter.airborne(journey.photos)
         #expect(airborne == layover)
@@ -73,9 +73,13 @@ extension AirborneFilterTests {
             fact.asset = photo
             return fact
         }
-        let unfiltered = MapCountries.compute(facts: facts, airborne: [], tripStarts: [:])
-        #expect(!unfiltered.contains { $0.code == "AE" })
-        #expect(MapCountries.cityCount(facts: facts, airborne: airborne) == MapCountries.cityCount(facts: facts, airborne: []) - 1)
+        var onePhoto = TravelCount.Rules()
+        onePhoto.minimumPhotos = 1
+        for flights in [FlightJudgement(), FlightJudgement(airborne: airborne)] {
+            let input = TravelCountInput(facts: facts, trips: [MapFixture.trip(trip, facts)], deviceTimeZone: MapFixture.utc, rules: onePhoto)
+            let count = TravelCount.make(input, flights: flights)
+            #expect(count.countryCodes == ["DE", "TH"] && count.towns.map(\.name).sorted() == ["Bangkok", "Freising"])
+        }
         let geometry = TripGeometry.build(trip: MapFixture.trip(trip, facts), facts: facts, airborne: [], timeZone: MapFixture.utc)
         #expect(!geometry.places.contains { $0.name == "Dubai" })
     }

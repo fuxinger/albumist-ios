@@ -20,15 +20,15 @@ struct AnalysisReliabilityTests {
     /// runs on the same pipeline would interleave if nothing kept them apart.
     final class ScriptedAnalyzer: ContentAnalyzing, @unchecked Sendable {
         enum Answer { case labels, unreadable, analyzerError }
-        let contentAnswer = Locked<@Sendable (AssetSnapshot) -> Answer>({ _ in .labels })
-        let textAnswer = Locked<@Sendable (AssetSnapshot) -> Answer>({ _ in .labels })
+        let contentAnswer = Hook<@Sendable (AssetSnapshot) -> Answer>({ _ in .labels })
+        let textAnswer = Hook<@Sendable (AssetSnapshot) -> Answer>({ _ in .labels })
         let contentCalls = Locked<[AssetID]>([])
         let textCalls = Locked<[AssetID]>([])
 
         func analyzeContent(_ asset: AssetSnapshot, request: ContentAnalysisRequest) async throws -> ContentAnalysis {
             contentCalls.withLock { $0.append(asset.id) }
             await Task.yield()
-            switch contentAnswer.withLock({ $0 })(asset) {
+            switch contentAnswer.now(asset) {
             case .labels: return ContentAnalysis(labels: [LabelScore("food", 0.7)], source: .localPreview)
             case .unreadable: throw AnalysisError.unreadable
             case .analyzerError: throw Failure()
@@ -38,7 +38,7 @@ struct AnalysisReliabilityTests {
         func recognizeText(_ asset: AssetSnapshot, allowNetwork: Bool) async throws -> TextAnalysis {
             textCalls.withLock { $0.append(asset.id) }
             await Task.yield()
-            switch textAnswer.withLock({ $0 })(asset) {
+            switch textAnswer.now(asset) {
             case .labels: return TextAnalysis(text: "Ihre Bestellung Lieferung", source: .original)
             case .unreadable: throw AnalysisError.unreadable
             case .analyzerError: throw Failure()
@@ -126,20 +126,19 @@ struct AnalysisReliabilityTests {
     @Test func controlPausesTheRunInProgress() async throws {
         let s = try setup(photos: 30)
         let control = AnalysisRunControl()
-        s.analyzer.contentAnswer.withLock { answer in
-            answer = { asset in
-                // The user taps Pause while the fifth photo is looked at.
-                if asset.id == AssetID("asset-000026") { control.pause() }
-                return .labels
-            }
+        s.analyzer.contentAnswer.set { asset in
+            // The user taps Pause while the fifth photo is looked at.
+            if asset.id == AssetID("asset-000026") { control.pause() }
+            return .labels
         }
         let report = try await s.pipeline.run(control: control)
         #expect(report.pausedBecause == .userPaused)
-        #expect(report.contentAnalyzed == 5)
+        // The fifth itself is done, or given up for the Pause: whichever comes first.
+        #expect((4...5).contains(report.contentAnalyzed))
         // The next run goes on and leaves no photo out.
         let rest = try await s.pipeline.run()
         #expect(rest.isComplete)
-        #expect(rest.contentAnalyzed == 25)
+        #expect(rest.contentAnalyzed == 30 - report.contentAnalyzed)
     }
 
     // MARK: Photos that cannot be read
@@ -147,7 +146,7 @@ struct AnalysisReliabilityTests {
     @Test func quickCatchUpRunsDoNotGiveUpAPhoto() async throws {
         let s = try setup()
         let broken = s.photos[4]
-        s.analyzer.contentAnswer.withLock { answer in answer = { $0.id == broken ? .unreadable : .labels } }
+        s.analyzer.contentAnswer.set { $0.id == broken ? .unreadable : .labels }
         // While iCloud syncs, every change in Photos starts a run a few seconds later.
         for _ in 0..<5 {
             _ = try await s.pipeline.run()
@@ -159,7 +158,7 @@ struct AnalysisReliabilityTests {
         #expect(try await s.store.countNeedingAnalysis(version: AnalysisPipeline.contentVersion) == 1)
 
         // An hour later its preview has arrived: read like any other photo.
-        s.analyzer.contentAnswer.withLock { answer in answer = { _ in .labels } }
+        s.analyzer.contentAnswer.set { _ in .labels }
         s.clock.advance(ContentAnalysis.retrySpacing)
         let later = try await s.pipeline.run()
         #expect(later.contentAnalyzed == 1)
@@ -169,7 +168,7 @@ struct AnalysisReliabilityTests {
     @Test func failingAnalyzerEndsTheRunWithoutMarkingPhotos() async throws {
         let s = try setup(photos: 20)
         // Vision fails for every photo (e.g. no graphics hardware in the background).
-        s.analyzer.contentAnswer.withLock { answer in answer = { _ in .analyzerError } }
+        s.analyzer.contentAnswer.set { _ in .analyzerError }
         let report = try await s.pipeline.run()
         #expect(report.pausedBecause == .timeBudget)
         #expect(report.analyzerUnavailable)
@@ -181,7 +180,7 @@ struct AnalysisReliabilityTests {
         #expect(try await s.store.countNeedingAnalysis(version: AnalysisPipeline.contentVersion) == s.photos.count)
 
         // Back in the app, Vision works again: every photo is read, none is "unreadable".
-        s.analyzer.contentAnswer.withLock { answer in answer = { _ in .labels } }
+        s.analyzer.contentAnswer.set { _ in .labels }
         let next = try await s.pipeline.run()
         #expect(next.isComplete)
         #expect(next.contentAnalyzed == s.photos.count)
@@ -192,7 +191,7 @@ struct AnalysisReliabilityTests {
     @Test func analyzerErrorOnOnePhotoCountsAgainstThatPhoto() async throws {
         let s = try setup()
         let odd = s.photos[6]
-        s.analyzer.contentAnswer.withLock { answer in answer = { $0.id == odd ? .analyzerError : .labels } }
+        s.analyzer.contentAnswer.set { $0.id == odd ? .analyzerError : .labels }
         let report = try await s.pipeline.run()
         #expect(report.isComplete)
         #expect(!report.analyzerUnavailable)
@@ -231,14 +230,14 @@ struct AnalysisReliabilityTests {
 
     @Test func failingTextRecognitionKeepsItsRetries() async throws {
         let s = try setup(photos: 0, screenshots: 12)
-        s.analyzer.textAnswer.withLock { answer in answer = { _ in .analyzerError } }
+        s.analyzer.textAnswer.set { _ in .analyzerError }
         let report = try await s.pipeline.run()
         #expect(report.analyzerUnavailable)
         #expect(report.pausedBecause == .timeBudget)
         #expect(s.analyzer.textCalls.withLock { $0 }.count < AnalysisPipeline.analyzerFailureLimit + 2)
         // No try was used up: the texts are read at the next run, not an hour later.
         #expect(try await s.store.results(TextResult.self, kind: "text").isEmpty)
-        s.analyzer.textAnswer.withLock { answer in answer = { _ in .labels } }
+        s.analyzer.textAnswer.set { _ in .labels }
         let next = try await s.pipeline.run()
         #expect(next.isComplete)
         #expect(next.textRecognized == s.screenshots.count)
@@ -250,7 +249,7 @@ struct AnalysisReliabilityTests {
         let calls = Locked(0)
         let retryAfter: Double?
         init(retryAfter: Double? = nil) { self.retryAfter = retryAfter }
-        func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+        func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
             calls.withLock { $0 += 1 }
             throw GeocodingError.rateLimited(retryAfter: retryAfter)
         }
@@ -340,6 +339,38 @@ struct AnalysisReliabilityTests {
         // The rest waits for a later run: counted as pending, with the country from the map.
         #expect(report.placesPendingOnline == grid.count - towns.count)
         #expect(grid.allSatisfy { places[$0.id]?.components.isoCountryCode == "DE" })
+    }
+
+    /// Z491 (Fuchs, 23.12.2026: 3,347 photos without the name of their town after five weeks): the report tells the photos
+    /// whose answer does not fit them (here one from across the border) from those never asked about. Asking again brings
+    /// the same answer from the cache, so they stay open; an answer that only names no town is an answer.
+    @Test func aPhotoAskedInVainIsToldFromOneNeverAsked() async throws {
+        let abroad = PlaceComponents(isoCountryCode: "AT", country: "Austria", administrativeArea: "Tyrol", locality: "Kufstein")
+        let geocoder = FakeGeocoder(answers: [(Fixture.Places.munichHome, abroad)])
+        let s = try setup(photos: 0, geocoder: geocoder, foregroundOnlineBudget: 60)
+        // North of Munich: the map is sure of the country.
+        let grid = gridPhotos(100).map { photo in
+            var photo = photo
+            photo.location?.latitude += 0.6
+            return photo
+        }
+        await s.reader.set(assets: grid)
+        let first = try await s.pipeline.run()
+        #expect(first.placesPendingOnline == 100)
+        #expect(first.placesAskedInVain == RequestThrottle.apple.maxRequests, "\(first.placesAskedInVain)")
+        // The night asks about the rest; every photo is open still, now all of them asked about.
+        let night = try await s.pipeline.run(mode: .refinement)
+        #expect(night.placesPendingOnline == 100 && night.placesAskedInVain == 100, "\(night)")
+        let asked = geocoder.calls.count
+        let next = try await s.pipeline.run(mode: .refinement)
+        #expect(next.placesPendingOnline == 100 && next.placesAskedInVain == 100, "\(next)")
+        #expect(geocoder.calls.count == asked, "asked again for an answer it has")
+
+        let noTown = PlaceComponents(isoCountryCode: "DE", country: "Germany", administrativeArea: "Bavaria")
+        let plain = try setup(photos: 0, geocoder: FakeGeocoder(answers: [(Fixture.Places.munichHome, noTown)]), foregroundOnlineBudget: 60)
+        await plain.reader.set(assets: Array(grid.prefix(30)))
+        let named = try await plain.pipeline.run()
+        #expect(named.placesPendingOnline == 0 && named.placesAskedInVain == 0, "\(named)")
     }
 
     /// The requests of the run before count for the minute: a run right after it (photos added,

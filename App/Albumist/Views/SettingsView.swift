@@ -2,8 +2,8 @@ import SwiftUI
 import AlbumistCore
 import AlbumistEngine
 
-/// Settings (prompt §17): the library, areas, naming, privacy, about. "Verlauf und Rückgängig"
-/// and Albumist's albums are in the tab "Alben" (design 5C).
+/// Settings (prompt §17): how far sorting and the analysis are (`LibraryStatusSection`, E30-134), the library, areas, naming,
+/// privacy, about. "Verlauf und Rückgängig" and Albumist's albums are in the tab "Alben" (design 5C).
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
     @Environment(Purchases.self) private var purchases
@@ -14,10 +14,35 @@ struct SettingsView: View {
     @State private var redeeming = false
     @State private var rejectedCount = 0
     @State private var confirmTripReset = false
+    /// The sheet of the first section's rows ("Sortiert", "Analyse").
+    @State private var statusSheet: LibraryStatusSheet?
+    /// "Was zählt, ändern" in the sheet "Sortiert" was tapped: once the sheet is gone, "Zählt als sortiert" comes on screen.
+    @State private var goesToCounting = false
+    /// Counts the requests to bring "Zählt als sortiert" on screen.
+    @State private var countingRequests = 0
 
     var body: some View {
+        ScrollViewReader { proxy in
+            form
+                .onChange(of: countingRequests) { showCounting(proxy) }
+                .sheet(item: $statusSheet, onDismiss: {
+                    guard goesToCounting else { return }
+                    goesToCounting = false
+                    countingRequests += 1
+                }, content: { sheet in
+                    switch sheet {
+                    case .sorted: SortedSheet(model: model) { goesToCounting = true }.sheetSize(.short)
+                    case .analysis: AnalysisSummarySheet().sheetSize(.short)
+                    }
+                })
+        }
+    }
+
+    private var form: some View {
         @Bindable var model = model
-        Form {
+        return Form {
+            LibraryStatusSection(sheet: $statusSheet) { countingRequests += 1 }
+
             Section {
                 Picker("Albumist arbeitet mit", selection: scopeYear) {
                     Text("Ganze Mediathek").tag(Int?.none)
@@ -31,6 +56,8 @@ struct SettingsView: View {
             } footer: {
                 Text("Mit einem Jahr geht es schneller: Albumist analysiert dann nur diese Fotos und macht nur dafür Vorschläge.")
             }
+
+            JourneySettingsSection()
 
             // Where the user lives, former homes and other places that are not trips (also the
             // places answered with "Ja, hier bin ich öfter").
@@ -70,6 +97,8 @@ struct SettingsView: View {
             Section {
                 ForEach(OrganizationArea.available.filter { model.settings.enabledAreas.contains($0) }) { area in
                     Toggle(isOn: areaBinding(area, \.primaryAreas)) { Text(area.title) }
+                        .id(CountingRow(area: area))
+                        .accessibilityIdentifier("settings.counts")
                 }
             } header: {
                 Text("Zählt als sortiert")
@@ -97,6 +126,10 @@ struct SettingsView: View {
                 .labeledContentStyle(FieldRowStyle())
                 Toggle("Foto in mehreren Alben erlauben", isOn: $model.settings.allowMultipleAssignments)
             }
+
+            FilmSoundSection()
+
+            TripReminderSection()
 
             Section {
                 Toggle("Ausgeblendete Fotos einbeziehen", isOn: $model.settings.privacy.includeHiddenAssets)
@@ -128,7 +161,7 @@ struct SettingsView: View {
                 // One line on every iPhone, the whole sentence behind "Mehr erfahren" (I-01, Fuchs'
                 // iPhone 2.12.: "zu lange und unverständlich"; decision 8A).
                 LearnMore(short: Text("Kein Foto wird hochgeladen."),
-                          full: Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Die Karte „Deine Welt“ und die Reise-Filme laden ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie zeigen."),
+                          full: Text("Die Analyse läuft immer auf deinem Gerät. Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst, nie ein Foto. Weltkugel, Karte und Reise-Filme laden Kartenbilder von Apple, nur für die Gegend, die du ansiehst oder gleich siehst."),
                           title: Text("Datenschutz"))
             }
 
@@ -180,44 +213,7 @@ struct SettingsView: View {
                 Text("Löscht nur Albumists eigene Analyse. Deine Fotos und Alben bleiben, wie sie sind.")
             }
 
-            Section("Vollversion") {
-                if purchases.isUnlocked {
-                    Label("Freigeschaltet", systemImage: "checkmark.seal.fill").foregroundStyle(Theme.accent)
-                } else if !purchases.hasReadEntitlements {
-                    // Not read yet (KAUF-02): no counts and no purchase, so a buyer never reads "noch 0 von 3".
-                    Text("Albumist fragt den App Store noch, ob du die Vollversion hast.")
-                        .foregroundStyle(.noteText)
-                        .accessibilityIdentifier("settings.purchaseNotRead")
-                    Button("Kauf wiederherstellen") { Task { await purchases.restore() } }
-                        .disabled(purchases.isPurchasing)
-                } else {
-                    // What is still free without the purchase (E30-21): the films on this iPhone, and the albums.
-                    LabeledContent {
-                        Text("noch \(purchases.remainingFreeFilms) von \(FreeFilmLedger.limit) kostenlos")
-                    } label: {
-                        Text("Reisen als Film")
-                    }
-                    .accessibilityIdentifier("settings.freeFilms")
-                    LabeledContent {
-                        Text("noch \(purchases.remainingFreeAlbums) von \(Purchases.freeAlbumLimit) kostenlos")
-                    } label: {
-                        Text("Alben")
-                    }
-                    .accessibilityIdentifier("settings.freeAlbums")
-                    UnlockButton() // without a price: "Preis wird geladen …", not tappable (W7)
-                    Button("Kauf wiederherstellen") { Task { await purchases.restore() } }
-                        .disabled(purchases.isPurchasing)
-                    Button("Code einlösen") { redeeming = true }
-                    if let error = purchases.lastError {
-                        ErrorNote(text: error, event: purchases.errorEvents, source: .purchases)
-                    }
-                }
-            }
-            // The price comes from StoreKit; a start without network is made up for here.
-            .task { await purchases.loadProductIfNeeded() }
-            .offerCodeRedemption(isPresented: $redeeming) { _ in
-                Task { await purchases.refreshEntitlements(mayLock: false) }
-            }
+            purchaseSection
 
             SamplePhotosSection()
 
@@ -226,6 +222,12 @@ struct SettingsView: View {
                 DemoLibraryCard().listRowInsets(EdgeInsets())
             }
             #endif
+
+            Section {
+                SelfCheckRow()
+            } footer: {
+                Text("Albumist prüft nach jeder vollständigen Analyse sein eigenes Ergebnis.")
+            }
 
             Section {
                 // Where the app speaks of itself: its own sign (the Glass Stack, as on the
@@ -246,15 +248,18 @@ struct SettingsView: View {
                 Text("Karten: Natural Earth. Erde: NASA. Beides gemeinfrei. Ortsnamen online: Apple.")
                     .font(.footnote).foregroundStyle(.noteText)
                 DepthModelLicenseRow()
+                LandHeightsCreditsRow()
+                FilmSoundCreditsRow()
             } header: {
                 Text("Über")
             } footer: {
-                Text("Die Diagnose hilft bei Problemen. Sie enthält nur Zustände und Zahlen, keine Fotos, Albumnamen oder Orte, und du siehst sie vor dem Senden.")
+                Text("Die Diagnose enthält nur Zustände, Zahlen und erfundene Beispiele, keine Fotos, Albumnamen oder Orte. Du siehst den Text vor dem Senden.")
             }
 
             // Hidden (E30-86): the test unlock of Fuchs' own builds; the film's switch went with E30-94, the drafts' with E30-100.
             TestUnlockSection()
         }
+        .onPageGround()
         // The trip reset greys and its note comes and goes with the run, without a jump.
         .animation(reduceMotion ? nil : .smooth, value: model.tripChangeWait)
         .navigationTitle("Einstellungen")
@@ -281,6 +286,65 @@ struct SettingsView: View {
 
 // The settings' bindings, outside the view's body.
 extension SettingsView {
+    /// A switch of "Zählt als sortiert": the list of areas above it has the same areas.
+    private struct CountingRow: Hashable {
+        var area: OrganizationArea
+    }
+
+    /// Brings the switches of "Zählt als sortiert" on screen, or, with no area on at all, those of "Bereiche".
+    private func showCounting(_ proxy: ScrollViewProxy) {
+        let first = OrganizationArea.available.first { model.settings.enabledAreas.contains($0) }
+        withAnimation(reduceMotion ? nil : .smooth) {
+            if let first {
+                proxy.scrollTo(CountingRow(area: first), anchor: .center)
+            } else if let area = OrganizationArea.available.first {
+                proxy.scrollTo(area.id, anchor: .center)
+            }
+        }
+    }
+
+    /// The full version: bought, not read from the App Store yet, or what is still free and the ways to buy it.
+    private var purchaseSection: some View {
+        Section("Vollversion") {
+            if purchases.isUnlocked {
+                Label("Freigeschaltet", systemImage: "checkmark.seal.fill").foregroundStyle(Theme.accent)
+            } else if !purchases.hasReadEntitlements {
+                // Not read yet (KAUF-02): no counts and no purchase, so a buyer never reads "noch 0 von 3".
+                Text("Albumist fragt den App Store noch, ob du die Vollversion hast.")
+                    .foregroundStyle(.noteText)
+                    .accessibilityIdentifier("settings.purchaseNotRead")
+                Button("Kauf wiederherstellen") { Task { await purchases.restore() } }
+                    .disabled(purchases.isPurchasing)
+            } else {
+                // What is still free without the purchase (E30-21): the films on this iPhone, and the albums.
+                LabeledContent {
+                    Text("noch \(purchases.remainingFreeFilms) von \(FreeFilmLedger.limit) kostenlos")
+                } label: {
+                    Text("Reisen als Film")
+                }
+                .accessibilityIdentifier("settings.freeFilms")
+                LabeledContent {
+                    Text("noch \(purchases.remainingFreeAlbums) von \(Purchases.freeAlbumLimit) kostenlos")
+                } label: {
+                    Text("Alben")
+                }
+                .accessibilityIdentifier("settings.freeAlbums")
+                UnlockButton() // without a price: "Preis wird geladen …", not tappable (W7)
+                Button("Kauf wiederherstellen") { Task { await purchases.restore() } }
+                    .disabled(purchases.isPurchasing)
+                Button("Code einlösen") { redeeming = true }
+                if let error = purchases.lastError {
+                    ErrorNote(text: error, event: purchases.errorEvents, source: .purchases)
+                }
+            }
+        }
+        // The price comes from StoreKit; a start without network is made up for here.
+        .task { await purchases.loadProductIfNeeded() }
+        .offerCodeRedemption(isPresented: $redeeming) { _ in
+            Task { await purchases.refreshEntitlements(mayLock: false) }
+        }
+    }
+
     /// The trial year (kept for every run) or the whole library.
     private var scopeYear: Binding<Int?> {
         Binding(
@@ -432,6 +496,7 @@ struct HistoryView: View {
                 }
             }
         }
+        .onPageGround()
         .navigationTitle("Verlauf und Rückgängig")
         .navigationBarTitleDisplayMode(.inline)
         // The covers of the changes listed, again when the facts change (the photos' dates and
@@ -660,20 +725,22 @@ struct PrivacyView: View {
             Section("Was Albumist speichert") {
                 Text("Eine kleine Datenbank auf deinem Gerät: Datum, Ort und Analyseergebnisse deiner Fotos sowie deine Entscheidungen. Keine Bildkopien. Sie ist verschlüsselt und nicht im Backup.")
                 Text("Eine kleine Kopie deiner Entscheidungen gehört zum Backup deines Geräts, damit sie einen Gerätewechsel übersteht: Regeln, Ausnahmen, Einstellungen, eigene Namen, dein Zuhause mit Zeitzone und eigene Orte, welche Fotos zu welcher Reise gehören, die Regionen deiner Fotos, ausgewählte Vorschläge und der Verlauf mit den Albumnamen. Die Fotos selbst und erkannter Text gehören nicht dazu. Geschützt ist sie wie dein Backup.")
+                // The reminders of trips (A158): what iOS shows of them, and that they are planned here.
+                Text("Erinnerungen an Reisen plant Albumist auf deinem Gerät, und nur, wenn du sie einschaltest. Die Mitteilung nennt keinen Ort, keinen Namen und kein Foto.")
                 Text("Ausweise und medizinische Dokumente, die Albumist erkennt, werden nicht als Text gespeichert. IBANs und Kartennummern werden unkenntlich gemacht.")
             }
             Section("Was dein Gerät verlässt") {
                 Text("Für Ortsnamen und Reise-Filme schickt iOS Aufnahmeorte (nur Koordinaten und die Sprache der Ortsnamen) an Apples Kartendienst. Das schaltest du unter „Orte online genauer bestimmen“ aus. Albumist lädt keine Fotos hoch.")
-                // The map images from Apple (R-04, Z47), as the website and PRIVACY.md say; "die Ausschnitte", because the
-                // trip film loads the next flight's areas a little earlier (second check of the film 2.12.2026, K7).
+                // The map images from Apple (R-04, Z47), as PRIVACY.md says it: „oder gleich siehst“, because the trip film loads the
+                // next flight's areas a little earlier (second check of the film 2.12.2026, K7), and the globe the ground it goes down to
+                // (E30-133; critique 24.12.2026, M12).
                 Text("""
-                    Die Karte „Deine Welt“ und die Reise-Filme laden ihre Kartenbilder von Apple, nur für die Ausschnitte, die sie \
-                    zeigen. Apple sieht dabei die Ausschnitte und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine \
-                    Stecknadel. Auch das schaltest du unter „Orte online genauer bestimmen“ aus; dann gibt es keine Karte und keine \
-                    Reise-Filme.
+                    Weltkugel, Karte und Reise-Filme laden Kartenbilder von Apple, nur für die Gegend, die du ansiehst oder gleich siehst. \
+                    Apple sieht dabei die Gegend und die IP-Adresse deines Geräts, nie ein Foto, einen Namen oder eine \
+                    Stecknadel. Auch das schaltest du unter „Orte online genauer bestimmen“ aus.
                     """)
                 Text("Käufe laufen über Apple. Albumist sieht keine Zahlungsdaten.")
-                Text("Die Diagnose nur, wenn du sie selbst teilst: Zustände und Zahlen, keine Fotos, Namen oder Orte.")
+                Text("Die Diagnose nur, wenn du sie selbst teilst: Zustände, Zahlen und erfundene Beispiele, keine Fotos, Namen oder Orte.")
             }
             Section("Löschen") {
                 Text("""
@@ -687,6 +754,7 @@ struct PrivacyView: View {
                 Link("Vollständige Datenschutzerklärung", destination: AppInfo.privacyPolicyURL)
             }
         }
+        .onPageGround()
         .navigationTitle("Datenschutz")
         .navigationBarTitleDisplayMode(.inline)
     }

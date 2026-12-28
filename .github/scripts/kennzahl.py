@@ -50,6 +50,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
 import flaky_history  # noqa: E402
 import ui_evidence  # noqa: E402
+import upload_mac  # noqa: E402
 
 FULL_VERDICT = "UI verdict (full)"
 RUN_LIMIT = 70  # minutes from Ready to the verdict: "deutlich unter 70 Minuten" (project instructions)
@@ -69,7 +70,7 @@ KINDS = ("test red", "verdict only", "no result", "machinery", "cancelled")
 # refused): never the cause of a red attempt. Names as GitHub shows them (after " / " for a job of
 # a called workflow).
 SUMMING = ("UI verdict", "UI stress verdict", "UI known red", "UI summary", "UI groups without a Mac", "UI gate",
-           "Repeats and flaky tests", "Tag the TestFlight build", "Dependabot")
+           "Repeats and flaky tests", "Tag the TestFlight build", "Dependabot", "UI results of the Macs")
 
 
 def parse(text: str | None) -> datetime.datetime | None:
@@ -110,9 +111,16 @@ def state(run: dict, attempt: int, jobs: list[dict]) -> str | None:
     return "cancelled" if any(job.get("conclusion") == "cancelled" for job in jobs) else "success"
 
 
+def apple_red(jobs: list[dict]) -> bool:
+    """Whether Apple has not accepted the build these jobs uploaded (testflight.yml, job apple)."""
+    return any(job.get("name") == upload_mac.APPLE and job.get("conclusion") not in (None, "success", "skipped") for job in jobs)
+
+
 def kind(jobs: list[dict]) -> str:
     """Why a red attempt was red, from the outcome of its own jobs (not the verdicts): the first of
     KINDS that one of them has; "verdict only" when none is red."""
+    if apple_red(jobs):
+        return "test red"  # refused by Apple (Build 123, Z579) or no answer: never the machinery's by itself, someone has to look
     found = {flaky_history.outcome(job) for job in jobs if not summing(job)}
     return next((k for k in KINDS if k in found), "verdict only")
 
@@ -177,6 +185,9 @@ def judge(read: list[tuple[dict, list[dict]]]) -> dict:
         attempts = by_attempt(run, jobs) or {int(run.get("run_attempt") or 1): []}
         for attempt in sorted(attempts):
             result = state(run, attempt, attempts[attempt])
+            if result == "failure" and upload_mac.only_the_other_mac_missing(
+                    [j for j in attempts[attempt] if flaky_history.outcome(j) not in (None, "green")], attempts[attempt]):
+                result = "success"  # A209: uploaded; the second request got no Mac and none was needed
             if result in ("success", "failure"):
                 finished += 1
             if result == "cancelled":
@@ -198,9 +209,14 @@ def main_state(api) -> list[dict]:
         answer = api.get(f"actions/workflows/{workflow}/runs", branch="main", per_page=5)
         runs = [r for r in answer.get("workflow_runs") or [] if r.get("event") != "pull_request"]
         if runs:
-            r = runs[0]
+            r, said = runs[0], runs[0].get("conclusion")
+            if workflow == "testflight.yml" and said == "failure":  # A209: red for the request that was not needed, or for real?
+                tag = f"build-{r.get('run_number')}"
+                if any(ref.get("ref") == f"refs/tags/{tag}" for ref in api.get(f"git/matching-refs/tags/{tag}") or []):
+                    jobs = api.get(f"actions/runs/{r['id']}/jobs", per_page=100).get("jobs") or []
+                    said = "failure (Apple has not accepted the build)" if apple_red(jobs) else "failure (build uploaded)"
             rows.append({"workflow": workflow, "run": r["id"], "created": r.get("created_at"), "event": r.get("event"),
-                         "status": r.get("status"), "conclusion": r.get("conclusion"), "sha": (r.get("head_sha") or "")[:8]})
+                         "status": r.get("status"), "conclusion": said, "sha": (r.get("head_sha") or "")[:8]})
         else:
             rows.append({"workflow": workflow, "run": None})
     return rows

@@ -147,20 +147,9 @@ struct FilmLightTests {
         #expect(flight.lightRings.map(\.time) == flight.visits.map(\.arrival))
         // There the line has just reached the stop.
         for ring in flight.lightRings where ring.stop > 0 {
-            #expect(flight.lineTip(ring.stop - 1, at: ring.time) == 1 && flight.lineTip(ring.stop - 1, at: ring.time - 0.1) < 1)
+            #expect(flight.frame(at: ring.time).lineTips[ring.stop - 1] == 1 && flight.frame(at: ring.time - 0.1).lineTips[ring.stop - 1] < 1)
         }
         #expect(TripFlightTests.film(30, edition: .journey).lightRings.map(\.stop) == [0, 1, 2])
         #expect(TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil, calm: true, edition: .journey).lightRings.isEmpty)
-    }
-
-    @Test("The line's end by leg and time is the frame's")
-    func lineTipIsTheFrames() {
-        let flight = TripFlight(stops: TripFlightCruiseTests.tuscany, home: nil, edition: .journey)
-        for (t, frame) in TripFlightTests.frames(flight) {
-            for (index, tip) in frame.lineTips.enumerated() {
-                #expect(flight.lineTip(index, at: t) == tip)
-            }
-        }
-        #expect(flight.lineTip(99, at: 10) == 0)
     }
 }

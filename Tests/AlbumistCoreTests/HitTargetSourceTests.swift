@@ -32,6 +32,8 @@ struct HitTargetSourceTests {
             "AlbumsView.swift: Button",
             // "Überspringen" under the globe's story (E30-111).
             "EarthCards.swift: Button",
+            // The places on a trip's unfolded card (E30-133).
+            "EarthTripSheet.swift: Button",
             "LibraryView.swift: Button",
             // The places over a country's photos in the passport (E30-109).
             "PassportCountrySection.swift: Button",

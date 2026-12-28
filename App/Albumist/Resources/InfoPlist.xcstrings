@@ -21,6 +21,16 @@
         }
       }
     },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist only adds the picture you choose to save when you share it."
+          }
+        }
+      }
+    },
     "NSPhotoLibraryUsageDescription" : {
       "localizations" : {
         "en" : {

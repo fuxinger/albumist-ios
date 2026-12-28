@@ -9,18 +9,19 @@ import UIKit
 /// depth model lies in the app and answers. Taking a whole photo apart is left to the Mac proof: built for tests it takes minutes.
 @Suite("Trip film: the photo's swing in the app")
 struct FilmSwingAppTests {
-    private static let width = 150, height = 210, house = 45..<105, roof = 60
+    static let width = 150, height = 210
+    private static let house = 45..<105, roof = 60
 
     private static func isHouse(_ x: Int, _ y: Int) -> Bool { house.contains(x) && y >= roof }
 
-    private struct Scene {
+    struct Scene {
         let photo: FilmPixels
         let image: UIImage
         let depth: [Float]
     }
 
     /// A red house before a blue sky.
-    private static func scene() throws -> Scene {
+    static func scene() throws -> Scene {
         var bytes: [UInt8] = [], depth: [Float] = []
         for y in 0..<height {
             for x in 0..<width {
@@ -80,6 +81,23 @@ struct FilmSwingAppTests {
             let went = try Self.middle(Self.drawn(textures, swing, pose)) - Self.middle(still)
             print("FILM_SWING_APP time \(time) wanted \(wanted) went \(went)")
             #expect(abs(wanted) > 1 && abs(went - wanted) < 0.35 * abs(wanted), "\(time): \(went) instead of \(wanted)")
+        }
+    }
+
+    /// In the background iOS refuses to make them (`FilmSmallerSizes`): the photo then goes without, and is still the photo.
+    @Test("A photo has its smaller sizes; without them it is the same photo in one size")
+    func smallerSizes() throws {
+        let pipeline = try #require(FilmSwingPipeline.shared)
+        let form = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 8, height: 8, mipmapped: true)
+        let grey = [UInt8](repeating: 128, count: 8 * 8 * 4), photo = try #require(pipeline.device.makeTexture(descriptor: form))
+        photo.replace(region: MTLRegionMake2D(0, 0, 8, 8), mipmapLevel: 0, withBytes: grey, bytesPerRow: 32)
+        let made = try #require(pipeline.queue.withSmallerSizes(photo)), alone = try #require(photo.withoutSmallerSizes)
+        #expect(pipeline.queue.isAnswering && made.mipmapLevelCount == 4 && alone.mipmapLevelCount == 1 && alone.width == 8)
+        for (texture, level) in [(made, 2), (alone, 0)] {
+            let side = 8 >> level
+            var bytes = [UInt8](repeating: 0, count: side * side * 4)
+            texture.getBytes(&bytes, bytesPerRow: side * 4, from: MTLRegionMake2D(0, 0, side, side), mipmapLevel: level)
+            #expect(bytes.allSatisfy { abs(Int($0) - 128) <= 1 }, "level \(level): \(bytes.prefix(4))")
         }
     }
 

@@ -20,12 +20,29 @@ struct ChangeNote: Identifiable, Equatable {
         case notATrip(PlaceAnswer, before: PlaceAnswer?)
         /// "Aus Vorschlag entfernen": the photos go back into the suggestion.
         case takenOut(Set<AssetID>, from: AlbumProposal)
+        /// „Stimmt“ in the self-check: the answers it gave.
+        case confirmed(SelfCheckSummary.Confirmed)
     }
 
     let id = UUID()
     let text: String
     let symbol: String
-    let undo: Undo
+    private(set) var undo: Undo
+    /// The IDs its suggestion had when the choice was made and since, until its place got the name of its town (`goOn`).
+    private(set) var earlier: Set<AlbumistID> = []
+
+    init(text: String, symbol: String, undo: Undo) { (self.text, self.symbol, self.undo) = (text, symbol, undo) }
+
+    /// The suggestion it is about is `now`, with the name of its town (Z508): "Rückgängig" takes the choice back of that one.
+    mutating func goOn(_ place: RenamedPlace, as now: AlbumProposal) {
+        switch undo {
+        case .notNow(let proposal, let before, let runs) where proposal.id == place.before: undo = .notNow(now, before: before, runs: runs)
+        case .name(let proposal, let before, let given) where proposal.id == place.before: undo = .name(now, before: before, given: given)
+        case .takenOut(let assets, let proposal) where proposal.id == place.before: undo = .takenOut(assets, from: now)
+        default: return
+        }
+        earlier.insert(place.before)
+    }
 }
 
 extension AppModel {
@@ -118,6 +135,12 @@ extension AppModel {
         announce(changeNote)
     }
 
+    /// Shows `note` and lets VoiceOver say it.
+    func show(_ note: ChangeNote) {
+        changeNote = note
+        announce(note)
+    }
+
     /// "Rückgängig" in the note: exactly the choice it names, taken back, once. `note` is the note its button showed, so the
     /// tap undoes it even when that same tap ended the note (second review of A159 D1, S1: it read the note from the model
     /// afterwards, found none, and did nothing). What changed since stays: a name given by hand, an answer changed in
@@ -128,16 +151,20 @@ extension AppModel {
         state.undoing = true
         defer { state.undoing = false }
         let done: Bool
-        switch note.undo {
+        // As it is now: its suggestion may have got another name since the button was drawn.
+        let current = changeNote?.id == note.id ? changeNote ?? note : note
+        switch current.undo {
         case .notNow(let proposal, let before, let runs):
-            done = await reopenAfterNotNow(proposal, before: before, runs: runs)
+            done = await reopenAfterNotNow(proposal, before: before, runs: runs, earlier: current.earlier)
         case .name(let proposal, let before, let given):
             if userTitles[proposal.id] == given { setUserTitle(before, for: proposal) }
             done = true
         case .notATrip(let given, let before):
             done = await restoreRecurringPlace(given, to: before)
         case .takenOut(let assets, let proposal):
-            done = await putBack(assets, into: proposal)
+            done = await putBack(assets, into: proposal, earlier: current.earlier)
+        case .confirmed(let given):
+            done = await takeBackConfirmed(given)
         }
         guard done else { return }
         state.undone = note.id

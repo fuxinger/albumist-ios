@@ -73,7 +73,7 @@ struct TripTimelineSourceTests {
         for work in ["TripTimeline.days(", "TripTimeline.span(", "TripTimeline.content(", "TripTimeline.quietDays(", "funcquietDays("] {
             #expect(!view.contains(work), "\(work) in the sheet")
         }
-        #expect(view.contains("letinputs=TimelineInputs(trip:proposal.id,photos:proposal.assetIDs.count,before:around.before?.id,"
+        #expect(view.contains("letinputs=TimelineInputs(trip:proposal.id,photos:model.photos(of:proposal).count,before:around.before?.id,"
                               + "after:around.after?.id,facts:model.factsVersion)"))
         #expect(view.contains(".task(id:inputs){letmade=awaitmodel.tripTimeline(of:proposal,before:around.before,after:around.after)"
                               + "guard!Task.isCancelledelse{return}ifmade.days.map(\\.id)!=timeline?.days.map(\\.id){splitIndex=nil}"
@@ -102,7 +102,7 @@ struct TripTimelineSourceTests {
         #expect(!body.contains("gap:timeline.quietDays"), "the gap of whatever timeline is shown")
         #expect(body.contains("timeline=madetimelineMadeFor=inputs}"))
         let gap = Self.squeezed(try Self.body(["struct TripWorkshopView", "private func gap(to"], in: Self.workshop))
-        #expect(gap == "{guardlettimeline,letmade=timelineMadeFor,made.trip==proposal.id,made.photos==proposal.assetIDs.countelse{returnnil}"
+        #expect(gap == "{guardlettimeline,letmade=timelineMadeFor,made.trip==proposal.id,made.photos==model.photos(of:proposal).countelse{returnnil}"
                        + "switchside{case.before:returnmade.before==other.id?timeline.quietDaysFromBefore:nil"
                        + "case.after:returnmade.after==other.id?timeline.quietDaysToAfter:nil}}")
         let view = Self.squeezed(try Self.code(Self.workshop))

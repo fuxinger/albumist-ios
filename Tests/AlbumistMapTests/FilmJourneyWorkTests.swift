@@ -88,8 +88,11 @@ struct FilmJourneyWorkTests {
             let stations: [[Int]] = (0..<Int(random.next() % 6)).map { _ in
                 (0..<Int(random.next() % 3)).map { _ in Int(random.next() % UInt64(places + 1)) }
             }
-            let before = stations.map { photos.best(ofPlaces: $0, limit: Int.max) }
-            #expect(photos.best(ofStations: stations) == before, "round \(round)")
+            let before = stations.map { station in
+                let wanted = Set(station.filter { byPlace.indices.contains($0) }.flatMap { byPlace[$0] })
+                return film.filter { wanted.contains($0) }
+            }
+            #expect(photos.taken(ofStations: stations) == before, "round \(round)")
         }
     }
 
@@ -153,8 +156,10 @@ struct FilmJourneyWorkTests {
             #expect(photos?.byPlace.map(\.count) == Array(repeating: 8, count: 299) && along.compactMap { $0 }.count == facts.count)
             return took / before
         }
-        // Linux, debug: about a sixth, with its sorting.
-        #expect(shares.sorted()[4] < 0.6, "\(shares)")
+        // Linux, debug: about a sixth, with its sorting. Thread Sanitizer weighs the two ways differently (0.82, night run
+        // 51699489425, Z583): there only the places above are judged, the shares are in the log.
+        if TimingLimit.isSanitized { print("TIMING_NOT_JUDGED nearest of 299 places under Thread Sanitizer: \(shares)") }
+        #expect(TimingLimit.isSanitized || shares.sorted()[4] < 0.6, "\(shares)")
     }
 
     @Test("The nearest place by the straight line is the nearest along the ground, also across the date line and at the poles")

@@ -20,7 +20,7 @@ extension AppModel {
                          userTitle: typedTitle ?? userTitles[proposal.id], match: match(for: proposal),
                          inventory: inventory, removed: removedFromProposals[proposal.id] ?? [], overrides: userOverrides,
                          hidesPreview: previewHidden(for: proposal),
-                         rootFolderTitle: settings.rootFolderTitle, words: proposalWords)
+                         rootFolderTitle: settings.rootFolderTitle, knownFolders: knownFolders, words: proposalWords)
     }
 
     /// Albumist made or extended the album of `proposal`, and it holds every photo: nothing is left
@@ -45,8 +45,7 @@ extension AppModel {
     }
 
     /// The photos a cover of `proposal` tries, best first, by the one rule of every screen
-    /// (`SuggestionCovers`): its own cover, then favourites, then the newest analysed photos,
-    /// those Vision rates poorly (dark, blurred) after the others; never a
+    /// (`SuggestionCovers`, `BeautifulCovers`): a trip's most beautiful photo, favourites first; never a
     /// screenshot, a document or a sensitive photo, and none it no longer holds. Kept per
     /// suggestion until its photos, its cover or the photos' facts change
     /// (`CoverCandidatesCache`): the start page and the list ask for every card in each pass of
@@ -58,7 +57,7 @@ extension AppModel {
         let ranks = previewRanks
         let facts = factsByID
         let source = CoverCandidatesCache.Source(photos: proposal.assetIDs, removed: removed,
-                                                 cover: proposal.coverAssetID, favorites: facts.favorites)
+                                                 cover: proposal.coverAssetID, favorites: facts.favorites, looksMark: facts.looksMark)
         return CoverCandidatesCache.shared.candidates(of: proposal.id, from: source, dates: dates, ranks: ranks) {
             MainThreadWatch.shared.section("cover candidates") {
                 SuggestionCovers(dates: dates, ranks: ranks, facts: facts).candidates(of: proposal, removed: removed)
@@ -69,7 +68,7 @@ extension AppModel {
     /// The one photo of a suggestion where there is room for one (a row of a list): the one its big cover shows
     /// (`CoverChoices`).
     func proposalRowCover(for proposal: AlbumProposal) -> AssetID? {
-        proposalCoverIDs(for: proposal).first.map(CoverLoader.choices.shown(for:)) ?? coverID(for: proposal)
+        CoverLoader.choices.shown(of: proposalCoverIDs(for: proposal)) ?? coverID(for: proposal)
     }
 
     /// The photo each trip shows, by the same rule, for the map's pins and rows: worked out off the main thread.
@@ -78,8 +77,8 @@ extension AppModel {
         await makeDatesAndRanksOffMain()
         let covers = SuggestionCovers(dates: creationDates, ranks: previewRanks, facts: factsByID)
         let trips = proposals.filter { $0.kind == .trip }, removed = removedFromProposals
-        let first = await Task.detached(priority: .userInitiated) { covers.first(of: trips, removed: removed) }.value
-        return first.mapValues(CoverLoader.choices.shown(for:))
+        let candidates = await Task.detached(priority: .userInitiated) { covers.candidates(of: trips, removed: removed) }.value
+        return candidates.compactMapValues(CoverLoader.choices.shown(of:))
     }
 
     /// The photos of `proposal` by day, as Photos shows its days: each photo on the day of the

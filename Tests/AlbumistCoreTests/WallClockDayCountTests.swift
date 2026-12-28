@@ -37,20 +37,6 @@ struct WallClockDayCountTests {
         #expect(TripTimeline.quietDays(from: jump, to: after, calendar: calendar) == 0)
     }
 
-    /// A trip from the day after the skipped midnight to the next is two days in the atlas.
-    @Test func theAtlasCountsATripOverASkippedMidnightInFull() {
-        let zone = "America/Santiago", trip = AlbumistID("trip-chile")
-        let times = [Self.date(zone, 2026, 9, 6, 12), Self.date(zone, 2026, 9, 6, 18), Self.date(zone, 2026, 9, 7, 12)]
-        let facts = times.enumerated().map { index, date in
-            AssetFacts(asset: AssetSnapshot(id: AssetID("chile-\(index)"), creationDate: date),
-                       place: PlaceComponents(isoCountryCode: "CL", country: "Chile", locality: "Santiago"),
-                       tripID: trip, contentKnown: true)
-        }
-        let atlas = TravelAtlas.compute(facts: facts, calendar: Self.calendar(zone))
-        #expect(atlas.longestTripDays == 2)
-        #expect(atlas.trips.first?.days == 2)
-    }
-
     /// Days apart are counted on the wall clock only (`LocalTime.days` or the wall calendar of
     /// `LocalTime.wallCalendar`, as `TripDetector` does), never from midnight to midnight of a
     /// calendar with a zone. The start page builds only on the Mac, so its code is read here.

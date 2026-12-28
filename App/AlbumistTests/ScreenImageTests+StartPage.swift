@@ -10,8 +10,9 @@ import AlbumistTestSupport
 /// The start page "Reisen" in each of its states (Entwurf A „Plakat“, Fuchs 21.12.2026: „Es wird Entwurf A“, E30-100): the
 /// many trips are `mainScreens` (`.start`); here one trip, one that plays as a film under a long name, the first albums
 /// under the trips, albums without a trip, the first analysis while it runs, an empty library and no access to the photos.
-/// Each is drawn and checked as every main screen is; where the page has a big trip, its one button lies above the tab bar
-/// without scrolling, at the largest text and on the small iPhone too (A159, point 18).
+/// Each is drawn and checked as every main screen is; where the page has a big trip, its one action lies above the tab bar
+/// without scrolling, at the largest text and on the small iPhone too (A159, point 18): "Film abspielen", without a film the
+/// photo itself (E30-137), at the largest text "Reise ansehen".
 extension ScreenImageTests {
     enum StartState: String, CaseIterable, Sendable {
         case oneTrip, film, albums, noTrips, analysis, empty, noAccess
@@ -23,7 +24,8 @@ extension ScreenImageTests {
         /// What only this state shows, as `Screen.expected`.
         var expected: [String] {
             switch self {
-            case .oneTrip: [ScreenFixture.trips[2].title]
+            // The year stands in the line over the name (A204).
+            case .oneTrip: [ScreenFixture.trips[2].city]
             case .film: ["startPage.hero.play"]
             case .albums, .noTrips: ["startPage.starterSet", "starterSet.create"]
             case .analysis: ["analysis.progress", "analysis.pause"]
@@ -32,7 +34,7 @@ extension ScreenImageTests {
             }
         }
 
-        /// The page's first card is the big trip: its button is to be reached without scrolling.
+        /// The page's first card is the big trip: its action is to be reached without scrolling.
         var startsWithATrip: Bool { self == .oneTrip || self == .film || self == .albums }
 
         /// Suggestions that are no trips: "Weitere Alben" counts them.
@@ -108,6 +110,10 @@ extension ScreenImageTests {
         for state in StartState.allCases {
             let name = "start-\(state.rawValue)"
             let model = state.model()
+            // With a photo on the stage once under a film's button and once beside the arrow (Z571), the others without.
+            if state == .film || state == .oneTrip, let trip = model.proposals.first, let photo = model.proposalCoverIDs(for: trip).first {
+                Self.keepStagePhoto(photo, width: variant.width)
+            }
             let shown = try await ScreenRendering.render(state.view(), variant, model: model, expecting: state.expected)
             ScreenRendering.emit("screen-\(name)-\(variant.name)", shown)
             if state.startsWithATrip { checkTripButtonInReach(name, shown) }
@@ -137,25 +143,41 @@ extension ScreenImageTests {
         }
     }
 
-    /// The big trip's one button ("Film abspielen", or "Reise ansehen" where there is no film) on screen without scrolling:
-    /// below the navigation bar, above the tab bar, at the device's size.
+    /// The big trip's one action on screen without scrolling, below the navigation bar, above the tab bar, at the device's
+    /// size: "Film abspielen"; where there is no film the photo, which opens the trip and has no button beside it (E30-137),
+    /// and at the accessibility sizes "Reise ansehen". The photo itself stands from the screen's upper edge on, under the clock (A204):
+    /// of it the part under the bar has to be in reach, where its words are.
     func checkTripButtonInReach(_ name: String, _ shown: RenderedScreen) {
-        let elements = shown.elements()
-        guard let button = elements.first(where: { ["startPage.hero.play", "startPage.hero.look"].contains($0.identifier) }) else {
-            Issue.record("\(name) \(shown.variant.name): the big trip has no button (startPage.hero.play, .look)")
+        let elements = shown.elements(), largest = shown.variant.typeSize.isAccessibilitySize
+        func element(_ identifier: String) -> ScreenChecks.Element? { elements.first { $0.identifier == identifier } }
+        let look = element("startPage.hero.look")
+        #expect(largest || look == nil, "\(name) \(shown.variant.name): \"Reise ansehen\" beside the photo that opens the trip")
+        guard let button = element("startPage.hero.play") ?? (largest ? look : element("startPage.hero.open")) else {
+            Issue.record("\(name) \(shown.variant.name): the big trip has no action (startPage.hero.play, .look, .open)")
             return
         }
         // With the lock, which is a little higher than "▶" (6 pt at the largest text), it is still in reach.
-        let frame = button.identifier == "startPage.hero.play" ? button.frame.insetBy(dx: 0, dy: -4).offsetBy(dx: 0, dy: 3) : button.frame
+        let under = shown.navigationBar()?.maxY ?? 0
+        let frame = switch button.identifier {
+        case "startPage.hero.play": button.frame.insetBy(dx: 0, dy: -4).offsetBy(dx: 0, dy: 3)
+        case "startPage.hero.open": CGRect(x: button.frame.minX, y: max(button.frame.minY, under), width: button.frame.width,
+                                           height: max(button.frame.maxY - max(button.frame.minY, under), 0))
+        default: button.frame
+        }
         let reach = ScreenChecks.inReach(frame, screen: shown.bounds, topBar: shown.navigationBar(), bottomBar: shown.tabBar())
         print("SCREEN_FACT \(name) \(shown.variant.name): '\(button.label)' at \(button.frame), tab bar \(String(describing: shown.tabBar()))")
-        #expect(reach, "\(name) \(shown.variant.name): the big trip's button '\(button.label)' out of reach at \(button.frame)")
-        // One space over the big trip, not two (design review 22.12.2026, Z337: 49 pt over it).
-        guard !shown.variant.typeSize.isAccessibilitySize, let bar = shown.navigationBar(),
-              let photo = elements.first(where: { $0.identifier == "startPage.hero.open" }) else { return }
-        let space = photo.frame.minY - bar.maxY
-        print("SCREEN_FACT \(name) \(shown.variant.name): \(Int(space.rounded())) pt over the big trip")
-        #expect(space <= Theme.Spacing.xl + 8, "\(name) \(shown.variant.name): \(Int(space.rounded())) pt over the big trip")
+        #expect(reach, "\(name) \(shown.variant.name): the big trip's action '\(button.label)' out of reach at \(button.frame)")
+        // No space over the big trip (design review 22.12.2026, Z337: 49 pt over it): its photo begins at the screen's upper edge and goes from
+        // side to side, at every text size (A204).
+        guard let photo = element("startPage.hero.open") else {
+            Issue.record("\(name) \(shown.variant.name): the big trip's photo is no button (startPage.hero.open)")
+            return
+        }
+        print("SCREEN_FACT \(name) \(shown.variant.name): the big trip's photo at \(photo.frame)")
+        #expect(abs(photo.frame.minY) <= 1, "\(name) \(shown.variant.name): \(Int(photo.frame.minY.rounded())) pt over the big trip")
+        #expect(photo.frame.minX <= 1 && photo.frame.maxX >= shown.bounds.width - 1, "\(name) \(shown.variant.name): the photo at \(photo.frame)")
+        // Not wider either: at 402 points on a 375 wide iPhone its words stood half off the screen (Mac run 51473533917).
+        #expect(photo.frame.width <= shown.bounds.width + 1, "\(name) \(shown.variant.name): the photo at \(photo.frame)")
     }
 
     /// Without a trip the page starts with "Deine ersten Alben" and its button; "Deine Welt" stands under them (second check

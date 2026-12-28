@@ -234,6 +234,9 @@ Ein Vorschlag, den der Nutzer schon ausgewählt hat und den die Änderung verän
 würde, bleibt mit seinem Inhalt von damals (`HeldSuggestions`, Schlüssel `user.heldSuggestions`)
 und wird gegen die Alben von jetzt abgeglichen; er geht erst, wenn er angelegt oder abgewählt ist.
 Fotos, die nicht mehr in der Mediathek sind, fallen aus ihm heraus; bleibt keines, geht er.
+Dasselbe gilt, wenn nur die Namen der Städte dazukommen (`resuggest(onlyTowns:)`, Z508): Mit denselben Fotos nimmt er den besseren
+Namen, mit anderen bleibt er, wie er gewählt wurde. Bekommt ein Orts-Vorschlag mit dem Namen der Stadt eine neue Kennung, gehen
+„Nicht jetzt“, die Auswahl, der eigene Name, herausgenommene Fotos und „Album passt nicht“ auf ihn über (`DecidedPlaces`).
 
 Welcher Schritt die Vorschläge nach einer Änderung macht, ist gleich: die Änderung wird mit einer
 Vormerkung (`analysis.pendingHomeChange`, die Vorschläge von vorher) in einer Transaktion

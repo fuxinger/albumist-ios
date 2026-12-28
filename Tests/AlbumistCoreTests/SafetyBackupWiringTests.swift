@@ -132,7 +132,7 @@ struct SafetyBackupWiringTests {
         let kept = "let privacy = settings.privacy.keepingStricterChoices(of: chosen.privacy)"
         #expect(Self.order(reload, "store.value(OrganizationSettings.self", kept))
         #expect(Self.order(reload, kept, "await pipeline?.update(settings: settings)"))
-        #expect(Self.order(reload, "await pipeline?.update(settings: settings)", "if keepsChoice { saveSettings() }"))
+        #expect(Self.order(reload, "await pipeline?.update(settings: settings)", "if keepsChoice || keepsReminders { saveSettings() }"))
     }
 
     /// The restore never swallows a failure again (`try?` in the launch code hid PRIV-14).

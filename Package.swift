@@ -70,7 +70,7 @@ let package = Package(
             name: "AlbumistUITestLogic",
             path: "App/AlbumistUITests",
             sources: ["PauseCountCheck.swift", "UITestLaunchRecord.swift", "SideShelfCheck.swift", "UITestLifecycle.swift", "UITestMotion.swift",
-                      "UITestPolling.swift", "ReachPlan.swift"],
+                      "UITestPolling.swift", "ReachPlan.swift", "PictureContrast.swift"],
             swiftSettings: strictSettings
         ),
         .testTarget(

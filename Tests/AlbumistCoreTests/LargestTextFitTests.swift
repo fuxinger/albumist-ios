@@ -2,25 +2,18 @@ import Foundation
 import Testing
 import AlbumistTestSupport
 
-/// The mosaic's "+N" and the sorting show's skip button fit at the largest text (review 18.11.2026, P3-18):
-/// - The mosaic of a suggestion showed "+…" instead of "+24" (`ui-a11y-xxxl-suggestion-detail`):
-///   the count grew with the text until it no longer fitted its tile. Like a badge on a photo,
-///   it now stops growing at the first accessibility size, keeps to one line and shrinks a little
-///   rather than being cut; VoiceOver reads the full count in the label of the mosaic's button.
-/// - In the sorting show "Animation überspringen" lay below the visible part of the screen
-///   (`ui-a11y-xxxl-sorting-show-1`) and was only reached by scrolling. The show now knows how
-///   high the screen is (`containerRelativeFrame`) and makes its decorative scene smaller, never
-///   the text and the button, so the button stays on screen at every size; at a compact height
-///   (an iPhone turned) the scene and the button stand beside the counts.
+/// The sorting show's skip button fits at the largest text (review 18.11.2026, P3-18):
+/// "Animation überspringen" lay below the visible part of the screen (`ui-a11y-xxxl-sorting-show-1`)
+/// and was only reached by scrolling. The show now knows how high the screen is
+/// (`containerRelativeFrame`) and makes its decorative scene smaller, never the text and the
+/// button, so the button stays on screen at every size; at a compact height (an iPhone turned)
+/// the scene and the button stand beside the counts.
 ///
-/// The App does not build on Linux, so these tests read `AssetThumbnail.swift`,
-/// `SortingShow.swift` and `PlanReviewView.swift` (`AppSource`). On a Mac the accessibility walk
-/// checks the skip button (`AccessibilityUITests.expectSkipInReach`) and reports what it can
-/// read of the "+N" (`reportMoreCount`, never failing: the count sits inside the mosaic's
-/// button, which XCUITest most likely shows as one element); the screenshot shows the count.
-@Suite("Largest text: the mosaic's count and the show's skip button fit")
+/// The App does not build on Linux, so these tests read `SortingShow.swift` and
+/// `PlanReviewView.swift` (`AppSource`). On a Mac the accessibility walk checks the skip button
+/// (`AccessibilityUITests.expectSkipInReach`).
+@Suite("Largest text: the show's skip button fits")
 struct LargestTextFitTests {
-    static let thumbnails = "App/Albumist/Views/AssetThumbnail.swift"
     static let show = "App/Albumist/Views/SortingShow.swift"
     static let walk = "App/AlbumistUITests/AccessibilityUITests.swift"
     static let screen = "App/Albumist/Views/PlanReviewView.swift"
@@ -60,54 +53,6 @@ struct LargestTextFitTests {
         #expect(chain.contains(".lineLimit(1)"))
         #expect(chain.contains(".padding(4)"))
         #expect(!chain.contains("Color.red"))
-    }
-
-    // MARK: The mosaic's "+N"
-
-    /// The "+N" of the mosaic's last tile.
-    static func moreCount() throws -> String {
-        let grid = try #require(AppSource.body(of: "struct ThumbnailGrid", in: try code(thumbnails)))
-        return try #require(chain(from: /Text\("\+\\\(\w+\)"\)/, in: grid), "no \"+N\" in the mosaic")
-    }
-
-    /// "+24" is shown in full at every size: it stops growing at an accessibility size (like a
-    /// badge on a photo), keeps to one line and shrinks a little rather than end in "…",
-    /// with a little room to the tile's edges. Before: `.font(.headline)` alone, "+…" at the
-    /// largest size in a quarter of the screen's width.
-    @Test func theMosaicsCountIsNeverCut() throws {
-        let more = try Self.moreCount()
-        #expect(more.contains(/\.lineLimit\(\s*1\s*\)/), "the count may wrap or be cut: \(more)")
-        #expect(more.contains(/\.minimumScaleFactor\(\s*0?\.\d+\s*\)/), "the count is cut instead of shrinking a little: \(more)")
-        #expect(more.contains(/\.dynamicTypeSize\(\s*\.\.\.\s*DynamicTypeSize\.accessibility1\s*\)/),
-                "the count grows past the first accessibility size and no longer fits a tile: \(more)")
-        #expect(more.contains(/\.padding\(\s*\.horizontal/), "the count runs up to the tile's edges: \(more)")
-    }
-
-    /// The count stays text (VoiceOver reads the mosaic's button with its full count, "Alle 31
-    /// Fotos ansehen") and carries an identifier. Inside the button the count is most likely not
-    /// in the tree: then the walk only reports it, a failure there would fail every walk (second
-    /// review of P3-18). Where the tree does list it, among the button's texts (never the button
-    /// itself, whose own label an identifier could carry), a count cut even at the smallest size
-    /// it may shrink to (half the size its height shows, `minimumScaleFactor(0.5)`) fails the
-    /// walk (third review).
-    @Test func theCountIsReportedByTheAccessibilityWalk() throws {
-        let more = try Self.moreCount()
-        #expect(!more.contains(".accessibilityHidden"), "\(more)")
-        #expect(more.contains(/\.accessibilityIdentifier\(\s*"thumbnails\.more"\s*\)/), "\(more)")
-        let walk = try Self.code(Self.walk)
-        let report = try #require(AppSource.body(of: "func reportMoreCount(", in: walk), "the walk does not look at the count")
-        #expect(report.contains("\"thumbnails.more\""))
-        #expect(report.contains("UI_FACT"))
-        let missing = try #require(AppSource.body(of: "guard let count", in: report), "no branch for a count not in the tree")
-        #expect(!missing.contains("XCTFail"), "the walk fails where it cannot see the count: \(missing)")
-        #expect(report.contains("XCTFail"), "a count measured as cut does not fail the walk: \(report)")
-        #expect(report.contains(/\[\s*button\s*\]/) == false, "the button itself is searched for the count: \(report)")
-        #expect(report.contains(/button\.children/), "\(report)")
-        #expect(report.contains(/elementType\s*==\s*\.staticText/), "\(report)")
-        #expect(report.contains(/(size\s*\*\s*0?\.5|size\s*\/\s*2|0?\.5\s*\*\s*size)/),
-                "a count shrunk by its minimumScaleFactor would count as cut: \(report)")
-        let body = try #require(AppSource.body(of: "private func walk(", in: walk))
-        #expect(!AppSource.calls(of: "reportMoreCount(", in: body).isEmpty, "the walk never looks at the count")
     }
 
     // MARK: The sorting show's skip button

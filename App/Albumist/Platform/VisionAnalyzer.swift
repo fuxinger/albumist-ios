@@ -15,6 +15,8 @@ struct LoadedImage: @unchecked Sendable {
 enum ImageQuality {
     /// The small preview Photos always keeps on the device (no download, speed-up 4).
     case localPreview
+    /// That small preview as Photos keeps it, or nothing: never made from the original (E30-149).
+    case storedPreview
     /// The full original; may need iCloud.
     case original
 }
@@ -144,37 +146,40 @@ enum ImageLoader {
         }
         switch quality {
         case .localPreview:
-            defer { PreviewCache.stop(asset) }
-            do {
-                if let image = try await load(asset, manager: PreviewCache.manager, target: PreviewCache.size,
-                                              options: PreviewCache.options(), waitsForFinal: false, stat: "preview") {
-                    return image
-                }
-            } catch AnalysisError.originalNotAvailable {
-                // Asked below like an empty answer.
-            }
-            // No small preview: the image is made from the original on the device instead,
-            // never from iCloud. The fast format has no preview of a photo Photos has not made
-            // thumbnails for yet (every photo the simulator's demo library had just created).
-            let options = PHImageRequestOptions()
-            options.isSynchronous = false
-            options.isNetworkAccessAllowed = false
-            options.version = .current
-            options.deliveryMode = .highQualityFormat
-            // .exact: .fast may hand back a larger stored copy (1–2k px, up to ~16 MB each).
-            options.resizeMode = .exact
-            return try await load(asset, manager: PHImageManager.default(), target: PreviewCache.size,
-                                  options: options, waitsForFinal: true, stat: "local original")
+            return try await preview(of: asset)
+        case .storedPreview:
+            return try await load(asset, manager: PHImageManager.default(), target: PreviewCache.size, options: PreviewCache.options(),
+                                  waitsForFinal: false, stat: "stored preview")
         case .original:
-            let options = PHImageRequestOptions()
-            options.isSynchronous = false
-            options.isNetworkAccessAllowed = allowNetwork
-            options.version = .current
-            options.deliveryMode = .highQualityFormat
-            options.resizeMode = .exact
             return try await load(asset, manager: PHImageManager.default(), target: CGSize(width: 2_400, height: 2_400),
-                                  options: options, waitsForFinal: true, stat: "original")
+                                  options: fromOriginal(allowNetwork: allowNetwork), waitsForFinal: true, stat: "original")
         }
+    }
+
+    /// The small preview on the device (`ImageQuality.localPreview`), never from iCloud.
+    static func preview(of asset: PHAsset) async throws -> LoadedImage? {
+        defer { PreviewCache.stop(asset) }
+        do {
+            if let image = try await load(asset, manager: PreviewCache.manager, target: PreviewCache.size,
+                                          options: PreviewCache.options(), waitsForFinal: false, stat: "preview") {
+                return image
+            }
+        } catch AnalysisError.originalNotAvailable {
+            // Asked below like an empty answer.
+        }
+        // No small preview: the image is made from the original on the device instead, never from iCloud. The fast format has no
+        // preview of a photo Photos has not made thumbnails for yet (every photo the simulator's demo library had just created).
+        return try await load(asset, manager: PHImageManager.default(), target: PreviewCache.size,
+                              options: fromOriginal(allowNetwork: false), waitsForFinal: true, stat: "local original")
+    }
+
+    /// The current version, answered later (both Apple's defaults).
+    private static func fromOriginal(allowNetwork: Bool) -> PHImageRequestOptions {
+        let options = PHImageRequestOptions()
+        options.isNetworkAccessAllowed = allowNetwork
+        options.deliveryMode = .highQualityFormat
+        options.resizeMode = .exact // .fast may hand back a larger stored copy (1–2k px, up to ~16 MB each).
+        return options
     }
 
     /// One request resumes the caller exactly once: with the final image, with an error, or
@@ -386,15 +391,10 @@ struct VisionAnalyzer: ContentAnalyzing {
             source = .localPreview
         }
         guard let image = loaded else { throw AnalysisError.unreadable }
-
-        var textRequest = RecognizeTextRequest()
-        textRequest.recognitionLevel = .accurate
-        textRequest.usesLanguageCorrection = true
-        textRequest.recognitionLanguages = [Locale.Language(identifier: "de-DE"), Locale.Language(identifier: "en-US")]
-        let lines = try await textRequest.perform(on: image.cgImage, orientation: image.orientation)
+        let lines = try await Self.textRequest().perform(on: image.cgImage, orientation: image.orientation)
             .compactMap { $0.topCandidates(1).first?.string }
-        let barcodes = (try? await DetectBarcodesRequest().perform(on: image.cgImage, orientation: image.orientation))?
-            .compactMap(\.payloadString) ?? []
-        return TextAnalysis(text: lines.joined(separator: "\n"), barcodePayloads: barcodes, source: source)
+        let codes = try? await DetectBarcodesRequest().perform(on: image.cgImage, orientation: image.orientation)
+        try Task.checkCancellation() // Stopped meanwhile: no answer, and no failed look for codes (Z595).
+        return TextAnalysis(text: lines.joined(separator: "\n"), codes: codes.map { $0.map(\.payloadString) }, source: source)
     }
 }

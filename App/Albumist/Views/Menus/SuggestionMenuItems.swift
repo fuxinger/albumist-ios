@@ -12,6 +12,7 @@ import AlbumistCore
 /// - "Anpassen", "Reise aufteilen oder zusammenlegen" and "Keine Reise, hier bin ich öfter" open
 ///   what the open suggestion's "…" opens, on the page (`suggestionMenuFlows(_:)`): its sheets,
 ///   and the question before "Keine Reise", which waits and says why as it does there.
+/// - "Nicht an diese Reise erinnern" leaves a trip out of the reminders and the start page's day of a trip (A158).
 /// - "Nicht jetzt" sets the suggestion aside as its button does; photos and albums stay.
 ///
 /// The menu stays open as long as the user leaves it, while the analysis may change the
@@ -84,6 +85,8 @@ struct SuggestionMenuItems: View {
         case .notATrip:
             notATripItem
                 .disabled(!entry.isEnabled)
+        case .reminder(let choice):
+            reminderItem(choice)
         case .notNow:
             notNowItem
         }
@@ -127,6 +130,15 @@ struct SuggestionMenuItems: View {
             }
         }
         .accessibilityIdentifier("suggestionMenu.notATrip")
+    }
+
+    /// "Nicht an diese Reise erinnern" (A158): the trip, its photos and its album stay.
+    private func reminderItem(_ choice: TripReminderChoice) -> some View {
+        TripReminderMenuButton(choice: choice) {
+            guard let current = model.currentSuggestion(proposal) else { return }
+            model.choose(choice, for: current)
+        }
+        .accessibilityIdentifier("suggestionMenu.reminder")
     }
 
     /// Takes only the suggestion away, as its "Nicht jetzt" does (no question: its note has "Rückgängig", and it can be

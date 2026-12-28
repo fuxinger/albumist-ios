@@ -23,6 +23,10 @@ public struct CoverChoices: Sendable {
         others[first] = shown == first ? nil : Choice(shown: shown, width: width)
     }
 
-    /// The photo to show where there is room for one: the big cover's, else the first candidate itself.
-    public func shown(for first: AssetID) -> AssetID { others[first]?.shown ?? first }
+    /// The photo to show where there is room for one, out of the candidates as they are now: the big cover's, else the first one.
+    /// What the big cover showed may be no candidate any more (Z519): read as a bank statement since, or taken out by the user.
+    public func shown(of candidates: [AssetID]) -> AssetID? {
+        guard let first = candidates.first else { return nil }
+        return others[first].flatMap { candidates.contains($0.shown) ? $0.shown : nil } ?? first
+    }
 }

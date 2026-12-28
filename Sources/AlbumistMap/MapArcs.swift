@@ -13,15 +13,6 @@ public enum MapArcs {
     /// merge their arcs and points by the same distance (`MapShare.world`).
     public static let mergeMeters = 25_000.0
 
-    /// Whether the globe shows the arcs in a view this wide on the ground: they start at the
-    /// rounded home and vanish with the house below `MapHome.houseMinimumWidthMeters` (concept
-    /// §8: "verschwinden unter 300 km Bildbreite zusammen mit dem Häuschen. So zeigen sie nie
-    /// genauer auf den Wohnort als das Häuschen"); in the world view they stay. A width that is
-    /// no number shows none.
-    public static func areShown(atWidth meters: Double) -> Bool {
-        meters >= MapHome.houseMinimumWidthMeters
-    }
-
     /// The arcs of `trips`, at most `MapSummary.maxArcs` (concept §9): the strongest first, then
     /// the one with the most recent trip, then by id; that is also what is kept when there are
     /// more. An arc's years are its trips' years as the time travel counts them (the year of

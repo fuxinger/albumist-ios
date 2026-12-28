@@ -17,6 +17,9 @@ final class StartTravel {
         var online: Bool
         var analysedOnce: Bool
         var home: Homes
+        /// The photos taken out of each trip (`AppModel.removedFromProposals`): the map and the films have them no more, and again
+        /// after „Rückgängig“ (Z350).
+        var takenOut: [AlbumistID: Set<AssetID>] = [:]
     }
 
     /// The home a map is drawn for: near it the map draws no photo, and no film lands (`film`). While none is set in "Dein
@@ -37,8 +40,8 @@ final class StartTravel {
     private(set) var map: WorldMapData?
     /// Per trip: its favourites and whether it plays as a film (`StartPage.Input.tripFacts`); nil until worked out.
     private(set) var facts: [AlbumistID: StartPage.TripFacts]?
-    /// Per trip on the map how many places its film counts (`FilmJourney.placeCount`); empty until worked out.
-    private(set) var places: [AlbumistID: Int] = [:]
+    /// Per trip on the map the places its film counts (`FilmJourney.countedPlaces`); empty until worked out.
+    private(set) var places: [AlbumistID: [TripFilmStation]] = [:]
     /// The page's taps on a film, through the gate of the free films (`FilmStarter`).
     let films = FilmStarter()
     @ObservationIgnored private var loadedFor: Key?
@@ -85,16 +88,16 @@ final class StartTravel {
         guard !Task.isCancelled else { return }
         let mapTrips = data?.summary?.trips ?? [], ownFacts = data?.factsByTrip ?? [:]
         // About linear in the photos and the trips' route points: off the main thread.
-        let worked = await Task.detached(priority: .userInitiated) { () -> ([AlbumistID: StartPage.TripFacts], [AlbumistID: Int]) in
+        let worked = await Task.detached(priority: .userInitiated) { () -> ([AlbumistID: StartPage.TripFacts], [AlbumistID: [TripFilmStation]]) in
             let wanted = Set(trips)
             var favourites: [AlbumistID: Int] = [:]
             for fact in allFacts where fact.asset.isFavorite {
-                if let trip = fact.tripID, wanted.contains(trip) { favourites[trip, default: 0] += 1 }
+                if let trip = MapSummary.trip(of: fact, takenOut: key.takenOut), wanted.contains(trip) { favourites[trip, default: 0] += 1 }
             }
-            var films: [AlbumistID: Bool] = [:], places: [AlbumistID: Int] = [:]
+            var films: [AlbumistID: Bool] = [:], places: [AlbumistID: [TripFilmStation]] = [:]
             for trip in mapTrips where wanted.contains(trip.id) && films[trip.id] == nil {
                 films[trip.id] = TripFilm(geometry: trip.geometry).kind == .film
-                places[trip.id] = FilmJourney.placeCount(geometry: trip.geometry, ownFacts: ownFacts[trip.id] ?? [], choices: FilmPictures.choices)
+                places[trip.id] = FilmJourney.countedPlaces(geometry: trip.geometry, ownFacts: ownFacts[trip.id] ?? [], choices: FilmPictures.choices)
             }
             var facts: [AlbumistID: StartPage.TripFacts] = [:]
             for id in trips where facts[id] == nil {
@@ -126,13 +129,16 @@ final class StartTravel {
         guard film.kind == .film else { return nil }
         // E30-94 (Fuchs 18.12.2026: „Neuer Film wird Standard“): the new film on the satellite map, for everyone, through
         // the one gate.
-        return FilmRequest(journey: trip, photos: map.lookedPhotos(trip), map: .satellite, free: map.freeFilm(trip))
+        return FilmRequest(journey: trip, photos: map.lookedPhotos(trip), map: .satellite, free: map.freeFilm(trip),
+                           homes: map.summary?.homes(of: trip), book: map.book(trip))
     }
 
-    /// The film for a tap on "Film abspielen": right after the home changed the map is made anew first, so the tap plays the
-    /// film a moment later instead of doing nothing.
+    /// The film for a tap on "Film abspielen": right after the home changed or photos were taken out of a trip the map is made anew
+    /// first, so the tap plays the film a moment later instead of doing nothing, and never one with a photo just taken out. What the
+    /// film leaves out is looked for first (`WorldMapData.leaveOutAlike`).
     func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest? {
-        if loadedFor?.home != model.homes { await load(model, for: model.startTravelKey) }
+        if loadedFor?.home != model.homes || loadedFor?.takenOut != model.removedFromProposals { await load(model, for: model.startTravelKey) }
+        if let map, let trip = map.trip(id), map.film(trip).kind == .film { await map.leaveOutAlike(trip) }
         return film(id, home: model.homes)
     }
 
@@ -140,6 +146,12 @@ final class StartTravel {
     func freeFilm(_ id: AlbumistID) -> FreeFilm? {
         guard let map, let trip = map.trip(id) else { return nil }
         return map.freeFilm(trip)
+    }
+
+    /// The trips that play as a film, worked out for `key`; nil until then.
+    func films(for key: Key) -> Set<AlbumistID>? {
+        guard loadedFor == key, let facts else { return nil }
+        return Set(facts.filter { $0.value.playsAsFilm }.keys)
     }
 
     /// The trip plays as a film.
@@ -170,11 +182,14 @@ struct StartFilm: View {
             }
         }
         .task(id: isAllowed) { if !isAllowed { onClose() } }
+        .closesForArrival(close: onClose)
         .filmGate(films) { request = $0 }
     }
 
     private func playAgain() {
-        guard let id = request.tripID, let next = again(id) else { return onClose() }
+        guard let id = request.tripID, var next = again(id) else { return onClose() }
+        // It still ends on the start page's stage if it began there (A204).
+        next.stage = request.stage
         films.start(next, purchases: purchases) { request = $0 }
     }
 }

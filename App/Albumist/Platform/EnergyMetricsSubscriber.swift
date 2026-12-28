@@ -5,12 +5,13 @@ import AlbumistEngine
 
 /// MetricKit for the diagnostic report (owner, 19.11.2026: "Sollte auch noch Batterie
 /// verbraucht analysieren"): iOS sends Albumist's CPU and GPU time, time on screen and in the
-/// background, hangs and the reasons it ended the app in the background, at most once a day,
+/// background, hangs, the reasons it ended the app, the most memory it used and how long it took to open, at most once a day,
 /// and hang, CPU exception and crash reports (of a crash only its kind: Mach exception type and
 /// signal, A58). Only their numbers are kept (`EnergyMetricsLog`,
 /// AlbumistEngine, the last week, `UserDefaults`); no call stacks, nothing about the photos, and
 /// nothing leaves the phone unless the user shares the report.
 ///
+/// From iOS 27 on `AppStateReporter` adds the single events with what the app was doing.
 /// Added at launch (`AlbumistApp.init`), so iOS can hand over what it collected.
 final class EnergyMetricsSubscriber: NSObject, MXMetricManagerSubscriber, Sendable {
     static let shared = EnergyMetricsSubscriber()
@@ -29,7 +30,10 @@ final class EnergyMetricsSubscriber: NSObject, MXMetricManagerSubscriber, Sendab
     }
 
     /// Lines for the diagnostic report.
-    static var summary: [String] { log.withLock { $0 }.reportLines }
+    static var summary: [String] {
+        let kept = log.withLock { $0 }
+        return kept.reportLines + [kept.eventLine(isHeard: AppStateReporter.isHeard)]
+    }
 
     func didReceive(_ payloads: [MXMetricPayload]) {
         Self.store(days: payloads.map(Self.day), reports: [])
@@ -62,6 +66,18 @@ final class EnergyMetricsSubscriber: NSObject, MXMetricManagerSubscriber, Sendab
                 "memory pressure": exits.cumulativeMemoryPressureExitCount,
             ].filter { $0.value > 0 }
         }
+        // S-26: the app gone from the screen, how much memory it needed at most, and how long it takes to open.
+        if let exits = payload.applicationExitMetrics?.foregroundExitData {
+            day.foregroundExits = [
+                "memory limit": exits.cumulativeMemoryResourceLimitExitCount,
+                "watchdog": exits.cumulativeAppWatchdogExitCount,
+                "bad access": exits.cumulativeBadAccessExitCount,
+                "illegal instruction": exits.cumulativeIllegalInstructionExitCount,
+                "abnormal": exits.cumulativeAbnormalExitCount,
+            ].filter { $0.value > 0 }
+        }
+        day.peakMemoryMegabytes = payload.memoryMetrics.map { $0.peakMemoryUsage.converted(to: .megabytes).value }
+        day.launchBuckets = payload.applicationLaunchMetrics.map { hangBuckets($0.histogrammedTimeToFirstDraw) }
         return day
     }
 
@@ -95,9 +111,18 @@ final class EnergyMetricsSubscriber: NSObject, MXMetricManagerSubscriber, Sendab
     // MARK: Storage
 
     private static func store(days: [EnergyMetricsLog.Day], reports: [EnergyMetricsLog.Diagnostics]) {
-        log.withLock { log in
+        change { log in
             for day in days { log.add(day) }
             for report in reports { log.add(report) }
+        }
+    }
+
+    /// What `AppStateReporter` hears from iOS 27 on (A214).
+    static func store(_ event: EnergyMetricsLog.Event) { change { $0.add(event) } }
+
+    private static func change(_ change: @Sendable (inout EnergyMetricsLog) -> Void) {
+        log.withLock { log in
+            change(&log)
             if let data = try? JSONEncoder().encode(log) { UserDefaults.standard.set(data, forKey: key) }
         }
     }

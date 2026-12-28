@@ -145,4 +145,18 @@ extension FilmLens {
         let p = frame.eye + ray * (-along - ((radius - far) * (radius + far)).squareRoot())
         return GeoCoordinate(latitude: asin(min(max(p.z / p.length, -1), 1)) * 180 / .pi, longitude: atan2(p.y, p.x) * 180 / .pi)
     }
+
+    /// The camera for a still of Apple's map that shows exactly what the map on the screen shows for `camera`: a still has what it looks at in
+    /// its middle, the map a little under it (`below`). Nil where the middle shows no ground.
+    public func still(of camera: FilmCamera) -> FilmCamera? {
+        let map = apple, frame = map.frame(camera)
+        guard let middle = map.ground(x: width / 2, y: height / 2, camera: camera) else { return nil }
+        let point = Vector3.onEarth(middle, height: camera.aim), normal = point.normalized
+        let latitude = middle.latitude * .pi / 180, longitude = middle.longitude * .pi / 180
+        let east = Vector3(x: -sin(longitude), y: cos(longitude), z: 0)
+        let north = Vector3(x: -sin(latitude) * cos(longitude), y: -sin(latitude) * sin(longitude), z: cos(latitude))
+        let heading = atan2(-frame.right.dot(north), frame.right.dot(east)) * 180 / .pi
+        return FilmCamera(center: middle, distance: (point - frame.eye).length, pitch: acos(min(max(-frame.forward.dot(normal), -1), 1)) * 180 / .pi,
+                          heading: heading < 0 ? heading + 360 : heading, aim: camera.aim)
+    }
 }

@@ -92,9 +92,5 @@ struct PhotoPairRuleTests {
         let look = try #require(photos.looks[AssetID("2")])
         #expect(look.keywords == ["food"] && abs(look.aspect - 0.75) < 1e-9 && look.taken == Self.noon.addingTimeInterval(95 * 60))
         #expect(!look.favorite && look.beauty == nil)
-        let stations = photos.pairStations(places: [[0], [1]], best: [[AssetID("1"), AssetID("2")], [AssetID("3")]])
-        #expect(stations.map(\.photos) == [2, 1])
-        #expect(stations[0].stay == 95 * 60 && stations[1].stay == 0)
-        #expect(stations[0].looks.count == 2 && stations[0].looks[1] == look)
     }
 }

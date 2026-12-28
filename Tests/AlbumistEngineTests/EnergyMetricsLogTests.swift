@@ -100,6 +100,67 @@ struct EnergyMetricsLogTests {
         #expect(line.contains("last day cpu 20.0 min"))
     }
 
+    /// S-26 (senior review): an iPhone that runs out of memory while the user looks at the analysis closes the app, and the
+    /// report said nothing of it, nor how much memory the app needed or how long it took to open.
+    @Test func theAppGoneFromTheScreenItsMemoryAndItsLaunchesAreInTheReport() {
+        var log = EnergyMetricsLog(), first = Self.day(0), last = Self.day(1)
+        first.foregroundExits = ["memory limit": 2]
+        first.peakMemoryMegabytes = 812.4
+        first.launchBuckets = [.init(upTo: 0.6, count: 7), .init(upTo: 1.8, count: 1), .init(upTo: 3, count: 0)]
+        last.foregroundExits = ["memory limit": 1, "watchdog": 1]
+        last.peakMemoryMegabytes = 640
+        last.launchBuckets = [.init(upTo: 0.4, count: 2)]
+        log.add(first)
+        log.add(last)
+        #expect(log.reportLines.last == "metrickit on screen: exits memory limit 3, watchdog 1; peak memory 812 MB, last day 640 MB; "
+                + "launches 10, half up to 0.6 s, longest up to 1.8 s")
+        // A second payload of the day keeps what the first said, the higher peak included.
+        log.add(Self.day(1))
+        var again = Self.day(1)
+        again.foregroundExits = ["watchdog": 1]
+        again.peakMemoryMegabytes = 100
+        log.add(again)
+        #expect(log.days.last?.foregroundExits == last.foregroundExits && log.days.last?.peakMemoryMegabytes == 640)
+        #expect(log.days.last?.launchBuckets == last.launchBuckets)
+    }
+
+    /// „none“ only where iOS said so; „-“ where it said nothing.
+    @Test func whatIOSDidNotSayIsNoZero() {
+        var log = EnergyMetricsLog(), day = Self.day(0)
+        log.add(day)
+        #expect(log.reportLines.count == 1)
+        day.peakMemoryMegabytes = 300
+        log.add(day)
+        #expect(log.reportLines.last == "metrickit on screen: exits -; peak memory 300 MB, last day 300 MB; launches -")
+        day.foregroundExits = [:]
+        day.launchBuckets = []
+        log.add(day)
+        #expect(log.reportLines.last == "metrickit on screen: exits none; peak memory 300 MB, last day 300 MB; launches 0")
+        // Damaged numbers (Z84) end no report.
+        day.foregroundExits = ["memory limit": .max]
+        day.peakMemoryMegabytes = .infinity
+        day.launchBuckets = [.init(upTo: .nan, count: .max), .init(upTo: 1, count: .max), .init(upTo: 2, count: -1)]
+        log.add(day)
+        var next = Self.day(1)
+        next.foregroundExits = ["memory limit": .max]
+        log.add(next)
+        #expect(log.reportLines.last?.hasPrefix("metrickit on screen: exits memory limit \(Int.max); peak memory ? MB, last day -; launches") == true)
+    }
+
+    /// A log stored before S-26 knows none of it and still reads; else the whole week would be lost with the update.
+    @Test func aLogStoredBeforeItReadsBack() throws {
+        var log = EnergyMetricsLog(), day = Self.day(0)
+        log.add(day)
+        let before = try JSONEncoder().encode(log)
+        #expect(try #require(String(data: before, encoding: .utf8)).contains("foregroundExits") == false)
+        #expect(try JSONDecoder().decode(EnergyMetricsLog.self, from: before) == log)
+        day.foregroundExits = ["memory limit": 1]
+        day.launchBuckets = [.init(upTo: 1, count: 1)]
+        day.peakMemoryMegabytes = 1
+        log.add(day)
+        #expect(try JSONDecoder().decode(EnergyMetricsLog.self, from: try JSONEncoder().encode(log)) == log)
+    }
+
     @Test func diagnosticsSayHangsWithTheLongestAndCPUExceptions() {
         var log = EnergyMetricsLog()
         log.add(Self.diagnostics(0, hangs: [0.4, 3.42], cpuExceptions: [180]))

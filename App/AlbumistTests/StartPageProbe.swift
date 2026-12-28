@@ -80,6 +80,11 @@ struct StartPageProbe {
         let name = "draft-\(page.name)-\(variant.name)"
         if !english {
             let model = page.model()
+            // The big trip with a photo; the others stand as with photos that are only in iCloud.
+            if page != .trip, let trip = model.proposals.first(where: { $0.title == ScreenFixture.trips[2].title }) ?? model.proposals.first,
+               let photo = model.proposalCoverIDs(for: trip).first {
+                ScreenImageTests.keepStagePhoto(photo, width: variant.width)
+            }
             let shown = try await ScreenRendering.render(page.view(model), variant, model: model, expecting: page.expected)
             ScreenRendering.emit(name, shown)
             shown.close()

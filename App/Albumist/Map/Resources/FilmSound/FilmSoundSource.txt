@@ -1,0 +1,3 @@
+What the trip film's sound (E30-146) is made of: 49 short pieces of real recordings from freesound.org and 77 seconds of one song. Who made
+each of them, where it is and how it may be used stands in the code (FilmSoundCredits.swift); each licence was read on its own page on
+24.12.2026, and the app names everyone who asks for it in Settings, "Über". Cut, filtered and brought to one loudness for Albumist.

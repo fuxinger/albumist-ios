@@ -52,6 +52,17 @@ extension UITestScreens {
             return UITestWait.holds(timeout: 10) { SuggestionList.cards(app).firstMatch.exists }
         }
 
+        /// A plan that an earlier test left half done (the card "Anlegen wurde unterbrochen"): Albumist makes no album until it
+        /// is decided, so a test that needs one ends here, red, and says that it is only a consequence. Run 51367907259 (Z492)
+        /// showed "Missing: apply …" and "No card … made its album at once" after test07, like two faults of their own.
+        static func hasPlanLeftOpen(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> Bool {
+            guard app.buttons["interrupted.resume"].exists else { return false }
+            print("UI_STEP_MISSING no plan of an earlier test open")
+            XCTFail("Only a consequence: an earlier test left its plan half done, and no album can be made until it is decided. "
+                    + "The fault is that test's.", file: file, line: line)
+            return true
+        }
+
         /// What the start page shows, for the line of a step that found nothing there: its parts
         /// (`startPage.…`, at most twelve), how many suggestion cards, the bar's title and the
         /// selected tab. Read from one snapshot, so nothing goes away between two reads.

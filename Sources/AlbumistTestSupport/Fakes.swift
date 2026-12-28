@@ -7,10 +7,14 @@ public final class FakeGeocoder: ReverseGeocoding, @unchecked Sendable {
     public let lock = Locked<[GeoCoordinate]>([])
     public var failures: [GeocodingError] = []
     public let answers: [(GeoCoordinate, PlaceComponents)]
+    /// What it answers when asked in English, as Apple does; without them the same as in German.
+    public let englishAnswers: [(GeoCoordinate, PlaceComponents)]?
 
-    public init(failures: [GeocodingError] = [], answers: [(GeoCoordinate, PlaceComponents)] = FakeGeocoder.defaultAnswers) {
+    public init(failures: [GeocodingError] = [], answers: [(GeoCoordinate, PlaceComponents)] = FakeGeocoder.defaultAnswers,
+                englishAnswers: [(GeoCoordinate, PlaceComponents)]? = nil) {
         self.failures = failures
         self.answers = answers
+        self.englishAnswers = englishAnswers
     }
 
     public static let defaultAnswers: [(GeoCoordinate, PlaceComponents)] = [
@@ -22,13 +26,13 @@ public final class FakeGeocoder: ReverseGeocoding, @unchecked Sendable {
 
     public var calls: [GeoCoordinate] { lock.withLock { $0 } }
 
-    public func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? {
+    public func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? {
         let failure: GeocodingError? = lock.withLock { calls in
             calls.append(coordinate)
             return failures.isEmpty ? nil : failures.removeFirst()
         }
         if let failure { throw failure }
-        return answers.min { GeoMath.distance(coordinate, $0.0) < GeoMath.distance(coordinate, $1.0) }?.1
+        return (language == .english ? englishAnswers ?? answers : answers).min { GeoMath.distance(coordinate, $0.0) < GeoMath.distance(coordinate, $1.0) }?.1
     }
 }
 

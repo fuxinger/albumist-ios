@@ -55,9 +55,10 @@ struct PassportShareView: View {
                 .font(.footnote).foregroundStyle(.noteText).multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
             ShareLink(item: picture, preview: SharePreview(Text("Mein Reisepass"), image: Image(systemName: "book.closed.fill"))) {
-                Label("Teilen", systemImage: "square.and.arrow.up").onAccentLabel().frame(maxWidth: .infinity)
+                Label("Teilen", systemImage: "square.and.arrow.up").onFillLabel().frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent)
+            .tint(Theme.fill)
             .controlSize(.large)
             .accessibilityIdentifier("passport.share.go")
         }

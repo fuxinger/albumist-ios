@@ -61,6 +61,12 @@ public struct FilmSwingLayers: Sendable {
         self.subject = subject.map { cut.shared($0) } ?? []
     }
 
+    /// Layers worked out elsewhere (`init(whole:depth:point:)`).
+    init(width: Int, height: Int, own: [UInt8], ground: [UInt8], depths: [UInt16], subject: [UInt8], quality: Quality) {
+        (self.width, self.height, self.own, self.ground) = (width, height, own, ground)
+        (self.depths, self.subject, self.quality) = (depths, subject, quality)
+    }
+
     private static func write(_ color: SIMD3<Float>, _ opacity: Float, to bytes: inout [UInt8], at index: Int) {
         let c = (color * 255 + 0.5).clamped(lowerBound: .zero, upperBound: SIMD3(repeating: 255))
         bytes[index * 4] = UInt8(c.x)

@@ -74,6 +74,10 @@ struct CoverCandidatesCacheTests {
         copy.photos = Set(Array(favorite.photos))
         _ = asker.ask(copy)
         #expect(asker.made == 5)
+        // The analysis rated a photo or moved it to another trip (E30-132): another one may be the most beautiful now.
+        copy.looksMark = 7
+        _ = asker.ask(copy)
+        #expect(asker.made == 6)
     }
 
     @Test func workedOutAgainWhenThePhotosFactsChange() {

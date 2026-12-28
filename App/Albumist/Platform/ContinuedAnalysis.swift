@@ -320,13 +320,6 @@ enum ContinuedAnalysis {
 
     // MARK: Notification
 
-    /// Asked once, when the user starts the first analysis.
-    static func requestNotificationPermission() {
-        Task {
-            _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
-        }
-    }
-
     /// iOS ended the background time while the analysis was busy and Albumist was not on
     /// screen: says that nothing is lost and how it goes on.
     nonisolated private static func postPausedNotification(body: String) {
@@ -351,38 +344,5 @@ enum ContinuedAnalysis {
         if openSuggestions > 0 { content.categoryIdentifier = NotificationRouter.finishedCategory }
         let request = UNNotificationRequest(identifier: NotificationRouter.finishedIdentifier, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)
-    }
-}
-
-/// Answers taps on Albumist's notifications. Set as the notification center's delegate at
-/// launch (`AlbumistApp.init`), before iOS hands over the tap that opened the app.
-final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate, Sendable {
-    static let shared = NotificationRouter()
-    static let finishedIdentifier = "analysis.finished"
-    static let finishedCategory = "analysis.finished"
-    static let reviewAction = "analysis.review"
-
-    /// The category with "Vorschläge prüfen"; opens the app (foreground).
-    static func register() {
-        let center = UNUserNotificationCenter.current()
-        let review = UNNotificationAction(identifier: reviewAction, title: String(localized: "Vorschläge prüfen"), options: [.foreground])
-        let finished = UNNotificationCategory(identifier: finishedCategory, actions: [review], intentIdentifiers: [], options: [])
-        center.setNotificationCategories([finished])
-        center.delegate = shared
-    }
-
-    /// The button and a tap on the notification itself both open the suggestions.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
-        let category = response.notification.request.content.categoryIdentifier
-        let action = response.actionIdentifier
-        guard category == Self.finishedCategory,
-              action == Self.reviewAction || action == UNNotificationDefaultActionIdentifier else { return }
-        await MainActor.run { AppModel.shared.route = .proposals }
-    }
-
-    /// While Albumist is open nothing is shown (the card says it); `notifyFinished` posts only
-    /// outside the app anyway.
-    nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
-        []
     }
 }

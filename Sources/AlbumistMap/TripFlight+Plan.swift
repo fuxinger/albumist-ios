@@ -118,8 +118,6 @@ extension TripFlight {
     static let captionFade = 0.5
     /// The caption goes 0.3 s before the photo shrinks (blind check 6, K3).
     static let captionLead = 0.3
-    /// The view the map shows before the photo shrinks back, drawn by then.
-    static let departureLead = 1.0
 
     // MARK: End
 
@@ -201,6 +199,8 @@ extension TripFlight {
         /// Fable's idea 9 (`FilmEnding.lightRun`): when the light runs along the line, and reaches each stop.
         var run: ClosedRange<Double>?
         var pops: [Double] = []
+        /// When the map becomes the album's page (`FilmEnding.album`).
+        var farewell: Double?
         /// The side places passed (`TripFlight.passing`), each with the side its postcard stands on.
         var passLeft: [Int: Bool] = [:]
         /// The combined film: the light's curve to the first stop, if the camera can ride it (`FilmRideArc`).
@@ -213,13 +213,13 @@ extension TripFlight {
     /// paper; else it starts under the title card.
     /// `band`: where the whole trip lies in the last picture (`finaleBand`, Fable's idea 9 `standingBand`).
     static func plan(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, route: FilmRoute, bloom: PhotoBloom = .build58,
-                     pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, ending: FilmEnding = .closingTitles,
-                     band: Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil, ride: Bool = false, passing: Set<Int> = [],
-                     postcardLengths: [Int: Int] = [:], combined: Bool = false, arc: FilmRideArc? = nil, longerCaptions: Bool = false,
-                     paperTimes: PaperTimes? = nil, edition: FilmEdition = .today) -> Plan {
+                     pairs: [Int: PhotoPair] = [:], overview: FilmCamera? = nil, midst: Bool = false, album: Bool = false,
+                     ending: FilmEnding = .closingTitles, band: Band? = nil, highlight: Int? = nil, wholeFirst: Int? = nil,
+                     ride: Bool = false, passing: Set<Int> = [], postcardLengths: [Int: Int] = [:], combined: Bool = false,
+                     arc: FilmRideArc? = nil, longerCaptions: Bool = false, paperTimes: PaperTimes? = nil, edition: FilmEdition = .today) -> Plan {
         guard !stops.isEmpty else { return emptyPlan(lens: lens) }
         var planner = FilmPlanner(stops: stops, home: home, lens: lens, route: route, bloom: bloom, pairs: pairs, overview: overview,
-                                  midst: midst, ending: ending, band: band, highlight: highlight, wholeFirst: wholeFirst, ride: ride,
+                                  midst: midst, album: album, ending: ending, band: band, highlight: highlight, wholeFirst: wholeFirst, ride: ride,
                                   passing: passing, postcardLengths: postcardLengths, combined: combined, arc: arc,
                                   longerCaptions: longerCaptions, paperTimes: paperTimes, edition: edition)
         return planner.run()

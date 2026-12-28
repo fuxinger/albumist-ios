@@ -94,7 +94,7 @@ extension LibraryKindTests {
                 .filter { $0.distance <= reach }.sorted { $0.distance < $1.distance }
         }
 
-        func reverseGeocode(_ coordinate: GeoCoordinate) async throws -> PlaceComponents? { Self.answer(coordinate) }
+        func reverseGeocode(_ coordinate: GeoCoordinate, in language: TitleLanguage) async throws -> PlaceComponents? { Self.answer(coordinate) }
 
         static func answer(_ coordinate: GeoCoordinate) -> PlaceComponents? {
             answer(near(coordinate), map: DecisionLifecycleTests.map.lookup(coordinate))

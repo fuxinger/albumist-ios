@@ -46,6 +46,26 @@ struct PlaceAlbumsTests {
         #expect(levels.isSuperset(of: [.administrativeArea, .locality]) && visits > 0, "the library has the cases")
     }
 
+    /// One town whose photos carried two keys, each with an album (Z375). The album of the key that is gone stays the town's: no trip
+    /// goes on with it, not even one of its name.
+    @Test func bothAlbumsOfATownMadeOfTwoStayItsOwn() {
+        let kept = "ch/basel-stadt/basel", gone = "ch/basel-landschaft/basel"
+        let facts = ["Basel-Stadt", "Basel-Landschaft"].enumerated().map { offset, region in
+            let place = PlaceComponents(isoCountryCode: "CH", country: "Schweiz", administrativeArea: region, locality: "Basel", localityKey: kept)
+            return AssetFacts(asset: AssetSnapshot(id: AssetID("\(offset)")), place: place, placeSource: .gpsReverseGeocoded)
+        }
+        let ids = [kept, gone].map { PlaceAlbums.id(ofPlace: PlaceKey(level: .locality, path: $0)) }, found = PlaceAlbums.places(in: facts)
+        #expect(ids.map { found[$0] } == Array(repeating: Place(name: "Basel", level: .locality), count: 2))
+        let town = AlbumProposal(id: ids[0], kind: .placeCollection(.locality), title: "Basel", assetIDs: [])
+        let trip = AlbumProposal(id: AlbumistID("trip"), kind: .trip, title: "Basel", assetIDs: [])
+        let records = [("Basel 2", ids[0]), ("Basel", ids[1])].map { title, id in
+            ManagedAlbumState(albumID: CollectionID(title), sourceID: id, lastKnownTitle: title, lastKnownParentID: nil, lastKnownMembers: [],
+                              addedByAlbumist: [], createdByAlbumist: true)
+        }
+        let users = PlaceAlbums(records: records, found: found, proposals: [town, trip]).users(among: [town, trip])
+        #expect(users == ["Basel 2": [town.id], "Basel": [town.id]])
+    }
+
     /// A lake by its own name, a sight not at all, a place guessed from the picture neither.
     @Test func aLakeIsAPlaceAndASightIsNot() {
         let lake = PlaceComponents(isoCountryCode: "IT", country: "Italien", administrativeArea: "Venetien", areaOfInterest: "Hafen", inlandWater: "Gardasee")

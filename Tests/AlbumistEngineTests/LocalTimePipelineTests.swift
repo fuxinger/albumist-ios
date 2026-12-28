@@ -138,15 +138,7 @@ struct LocalTimePipelineTests {
         #expect(months["Februar 2026"]?.contains(evening) == false)
 
         let facts = try await pipeline.currentFacts()
-        let photo = try #require(facts.first { $0.id == evening })
-        let berlin = Self.calendar("Europe/Berlin")
-        let rules = RuleEvaluator(calendar: berlin)
-        print("P1-15-NEW-YORK rule month 1: \(rules.evaluate(.month(1), photo)), month 2: \(rules.evaluate(.month(2), photo))")
-        #expect(rules.evaluate(.month(1), photo))
-        #expect(!rules.evaluate(.month(2), photo))
-        #expect(rules.evaluate(.year(2026), photo))
-
-        let index = SearchIndex(facts: facts, calendar: berlin)
+        let index = SearchIndex(facts: facts, calendar: Self.calendar("Europe/Berlin"))
         let now = Fixture.date("2026-11-19 06:00")
         let january = Set(index.search("Januar 2026", now: now).ids)
         let day = Set(index.search("31.1.2026", now: now).ids)

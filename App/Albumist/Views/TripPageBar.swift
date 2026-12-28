@@ -1,4 +1,5 @@
 import SwiftUI
+import AlbumistCore
 
 /// The bar of a trip's page (Entwurf A „Plakat“, Fuchs 21.12.2026, E30-100; A144 E1, version 2, D-1). "Film abspielen" is
 /// the page's one filled button where the trip plays as a film; the album's button is calm beside it, both as wide as each
@@ -134,6 +135,7 @@ struct TripCoverPlay: View {
     var onPlay: () -> Void
     @Environment(Purchases.self) private var purchases
     @ScaledMetric(relativeTo: .title2) private var side: CGFloat = 64
+    @Environment(\.colorSchemeContrast) private var contrast
 
     var body: some View {
         Button(action: onPlay) {
@@ -141,7 +143,8 @@ struct TripCoverPlay: View {
                 .font(.title2.weight(.bold))
                 .foregroundStyle(Color.white)
                 .frame(width: min(side, 96), height: min(side, 96))
-                .background(Theme.OnPhoto.circle, in: Circle())
+                // The photo around it may show its own light, brighter than the sign's white (A194).
+                .background(Theme.OnPhoto.circle(on: PhotoLightNow.shared.light(at: .pageCover, contrast: contrast)), in: Circle())
                 .overlay(Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: 1.5))
                 // The lock at the play symbol's edge, not in its place (A159 point 10).
                 .overlay(alignment: .bottomTrailing) { if purchases.filmBadge(free).isLocked { FilmLockBadge() } }

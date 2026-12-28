@@ -42,6 +42,7 @@ struct LibraryRuleTests {
         /// The trips of the analysis (stored under `analysis.trips`), before any album is made of them.
         let trips: [Trip]
         let derived: DerivedLibraryStatus
+        let facts: [AssetFacts]
         let analysis: Analysis
         /// The photos with a place that are no screenshots, as the analysis uses them.
         let located: Set<AssetID>
@@ -76,7 +77,7 @@ struct LibraryRuleTests {
             let trips = try await store.value([Trip].self, forKey: "analysis.trips") ?? []
             let located = library.assets.filter { $0.usableLocation != nil && !$0.isScreenshotLike }
             return Result(
-                library: library, snapshot: snapshot, trips: trips, derived: derived, analysis: analysis,
+                library: library, snapshot: snapshot, trips: trips, derived: derived, facts: facts, analysis: analysis,
                 located: Set(located.map(\.id)), travelled: Set(library.trips.flatMap(\.photos)),
                 dates: Dictionary(library.assets.compactMap { asset in asset.creationDate.map { (asset.id, $0) } }) { first, _ in first },
                 places: Dictionary(located.compactMap { asset in asset.usableLocation.map { (asset.id, $0) } }) { first, _ in first },
@@ -108,6 +109,9 @@ struct LibraryRuleTests {
         for (name, check) in checks where rule == nil || rule == name {
             if let text = check(result) { return Violation(rule: name, text: text) }
         }
+        if rule == nil || rule == "A157", let text = try await SelfCheckProbe.faults(result.analysis.pipeline, settings: Analysis.settings) {
+            return Violation(rule: "A157", text: text)
+        }
         guard rule == nil || rule == "F5" else { return nil }
         return try await secondRunInFull(result).map { Violation(rule: "F5", text: $0) }
     }
@@ -129,16 +133,16 @@ struct LibraryRuleTests {
     @Test(arguments: seeds)
     func theTripsStayWhenMidnightMoves(seed: Int) async throws {
         try await Self.expect(seed: seed, "The trips stay when midnight moves") { library, _ in
-            Self.hoursLater(library, seed: seed).map { Violation(rule: "F2", text: $0) }
+            try Self.hoursLater(library, seed: seed).map { Violation(rule: "F2", text: $0) }
         }
     }
 
     @Test(arguments: seeds)
     func theTripsStayInAnotherWorld(seed: Int) async throws {
         try await Self.expect(seed: seed, "The trips stay in another world") { library, rule in
-            if rule == nil || rule == "F13a", let text = Self.turnedWorld(library, seed: seed) { return Violation(rule: "F13a", text: text) }
-            if rule == nil || rule == "F13b", let text = Self.otherLibrary(library, seed: seed) { return Violation(rule: "F13b", text: text) }
-            if rule == nil || rule == "F13c", let text = Self.anyOrder(library, seed: seed) { return Violation(rule: "F13c", text: text) }
+            if rule == nil || rule == "F13a", let text = try Self.turnedWorld(library, seed: seed) { return Violation(rule: "F13a", text: text) }
+            if rule == nil || rule == "F13b", let text = try Self.otherLibrary(library, seed: seed) { return Violation(rule: "F13b", text: text) }
+            if rule == nil || rule == "F13c", let text = try Self.anyOrder(library, seed: seed) { return Violation(rule: "F13c", text: text) }
             return nil
         }
     }

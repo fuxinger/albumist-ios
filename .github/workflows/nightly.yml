@@ -35,6 +35,10 @@ on:
         description: Only the speed of the app and the slow UI tests (one Mac), to try them on a branch
         type: boolean
         default: false
+      only_core:
+        description: Only the core on a Mac (one Mac) - built, core tests, stress and load tests, without the app; to prove a branch
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -56,7 +60,7 @@ concurrency:
 
 jobs:
   core-linux:
-    if: ${{ !inputs.only_tsan && !inputs.only_speed }}
+    if: ${{ !inputs.only_tsan && !inputs.only_speed && !inputs.only_core }}
     name: Stress and load tests (Linux)
     runs-on: ubuntu-24.04
     container: swift:6.4-noble
@@ -118,7 +122,8 @@ jobs:
     if: ${{ !inputs.only_tsan && !inputs.only_speed }}
     name: Clean build, stress, load and app tests (macOS)
     runs-on: xcode-27
-    timeout-minutes: 75
+    # 75 were too few: 10 min build, 23 core, 4 stress, 8 load (51758017752, 25.12.2026) and 29 app tests (51698181425).
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -148,6 +153,10 @@ jobs:
         # 100 s in the merge gate's hard job with 16 seeds (never red there), 78 s here without it (proof 48943420363).
         # The time limits stay hard; none is measured next to the stress test any more (as the load tests below).
         # Like every test step after it, also after a red step before it, but only with a built core (BEFUNDE Z288).
+        # Eight tests at once, not all: else 1,278 begin together, and an analysis of 104 photos that takes seconds alone took
+        # 350 s, close to time limits of 5 and 10 min (51746908886, 25.12.2026); with eight 9 s (51758017752).
+        env:
+          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "8"
         if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
         run: |
           set -o pipefail
@@ -157,7 +166,7 @@ jobs:
         # After the core tests and alone (Z148); it has no wall-clock limit of its own. 300 seeds took 349-360 s next
         # to the other tests (11. and 12.12.2026), 152 s alone (step 2:37 min, proof 48943420363), about 0.5 s a seed:
         # the watchdog's 15 min hold well over 1,000 seeds. Watched like the load tests (swift_test_watch.py, BEFUNDE
-        # Z72): a hang is named before the step's limit, not at the job's 75 min.
+        # Z72): a hang is named before the step's limit, not at the job's 100 min.
         if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
         timeout-minutes: 17
         run: |
@@ -170,7 +179,7 @@ jobs:
         # here (`LoadTests.machinePace`: GitHub's Macs take about 1.5 times as long). Also after a red core or stress
         # test (BEFUNDE Z288), as the stress test runs after a red core test.
         # Since A100 1e (2.12.2026) the only load test on a Mac. Watched (swift_test_watch.py, BEFUNDE Z72): 4.7-6.2
-        # min in the nightly runs of 25.11.-1.12.; a hang is named before the step's limit, not at the job's 75 min.
+        # min in the nightly runs of 25.11.-1.12.; a hang is named before the step's limit, not at the job's 100 min.
         if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
         timeout-minutes: 15
         run: |
@@ -184,7 +193,7 @@ jobs:
         # Deliberately without ci.yml's "Fresh simulator" step (18.11.): the nightly run is the
         # unchanged control for the StoreKit "no product" case. Also after a red step before it (BEFUNDE Z288: on
         # 17.12.2026 two broken load-test limits skipped the app's clean build and tests and the upload of the logs).
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && !inputs.only_core }}
         run: |
           set +e
           cd App
@@ -234,7 +243,7 @@ jobs:
           retention-days: 7
 
   speed:
-    if: ${{ !inputs.only_tsan }}
+    if: ${{ !inputs.only_tsan && !inputs.only_core }}
     name: Speed and slow UI tests (macOS)
     # On a simulator of its own: after the large library or next to other tests the values would not be comparable. The three
     # tests took 6.8 min in the full UI run (17.12.2026: 123, 85 and 200 s); here they also make the demo library. The slow
@@ -349,7 +358,7 @@ jobs:
     # A184 (E30-123, Fuchs 23.12.2026): while the small gate of ui-groups.json holds, no build of the owner's waits for this
     # test, so it runs here, on main, once a night. Its steps are those of testflight.yml's job of the same name, word for
     # word (test_workflows.py compares them; the reasons stand there).
-    if: ${{ !inputs.only_tsan && !inputs.only_speed }}
+    if: ${{ !inputs.only_tsan && !inputs.only_speed && !inputs.only_core }}
     name: Release build smoke test (UI)
     runs-on: xcode-27
     timeout-minutes: 75
@@ -489,7 +498,7 @@ jobs:
     # Data races in the app's unit tests (Mac, about 30 min), owner's decision 16.11.2026; red on any report
     # (sanitize.yml). The core's (Linux) only by hand: at night they run in sanitize.yml's own run, which no waiting Mac
     # cancels (A189).
-    if: ${{ !inputs.only_speed }}
+    if: ${{ !inputs.only_speed && !inputs.only_core }}
     uses: ./.github/workflows/sanitize.yml
     with:
       mac: ${{ !inputs.only_tsan }}

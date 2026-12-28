@@ -85,9 +85,10 @@ struct ScreenImageTests {
 
     /// Tall enough for the longest page at the largest text size (the settings: about 10,800 pt
     /// in Mac proof 7, 12,230 pt in German at XXXL since A102's places settings, run 46956724676
-    /// on 2.12.2026, 14,175 pt in English at XXXL, night run 51261275913 on 23.12.2026, Z454); a page
+    /// on 2.12.2026, 14,175 pt in English at XXXL, night run 51261275913 on 23.12.2026, Z454; 16,368 pt since the look and the
+    /// reminder have their rows, night run 51698181425 on 25.12.2026, Z582); a page
     /// that does not fit fails (`RenderedScreen.overflow`), as it would be checked only in part.
-    static let pageHeight: CGFloat = 16_000
+    static let pageHeight: CGFloat = 20_000
 
     /// Every main screen in one variant: its picture, and the checks on the whole page.
     @Test(arguments: ScreenVariant.forThisRun)
@@ -172,26 +173,6 @@ struct ScreenImageTests {
         let reach = ScreenChecks.inReach(skip.frame, screen: shown.bounds, topBar: shown.navigationBar(), bottomBar: shown.tabBar())
         print("SCREEN_FACT sorting show \(shown.variant.name): skip button \(skip.frame), tab bar \(String(describing: shown.tabBar()))")
         #expect(reach, "sorting show \(shown.variant.name): \"Zum Ergebnis\" out of reach at \(skip.frame)")
-    }
-
-    /// The mosaic's "+N" in full at the largest size, not "+…" (P3-18), a quarter of the small
-    /// iPhone's width: its width holds the count at half the size its line shows
-    /// (`reportMoreCount` of the UI walk, which could not see the count inside its button).
-    @Test func theMosaicsCountIsShownInFullAtTheLargestSize() async throws {
-        let variant = try #require(ScreenVariant.forThisRun.first { $0.largest })
-        let ids = (0..<12).map { AssetID("screen-fixture-mosaic-\($0)") }
-        let model = ScreenFixture.model()
-        let shown = try await ScreenRendering.render(ThumbnailGrid(ids: ids, total: 36).padding(Theme.Spacing.l), variant, model: model)
-        defer { shown.close() }
-        ScreenRendering.emit("screen-mosaic-\(variant.name)", shown)
-        let count = try #require(shown.elements().first { $0.identifier == "thumbnails.more" || $0.label.hasPrefix("+") },
-                                 "no \"+N\" (thumbnails.more) read back")
-        let unit = UIFont.systemFont(ofSize: 100, weight: .semibold)
-        let size = count.frame.height / unit.lineHeight * 100
-        let needed = (count.label as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: size * 0.5, weight: .semibold)]).width
-        print("SCREEN_FACT mosaic count '\(count.label)' \(count.frame), needs \(Int(needed)) at \(Int(size * 0.5)) pt")
-        #expect(ScreenChecks.countShownInFull(width: Double(count.frame.width), neededAtHalfSize: Double(needed)),
-                "the mosaic's '\(count.label)' is cut: \(Int(count.frame.width)) pt for \(Int(needed))")
     }
 
     // MARK: The checks catch broken views

@@ -13,21 +13,14 @@ extension LibraryRuleTests {
     /// the album of its place) and holds all its photos with a place. Otherwise a trip goes without a word (F1, Z193).
     /// E30-69: three short visits a year to a place without a name are three trips; the app loses them today (Z251), the
     /// libraries here cannot make that case yet (Fable G1). Counted in shots: a burst is one (E30-58).
+    /// The rule itself is the one of the self-check on the iPhone (`SelfCheckRules.tripsWithoutAlbum`), which also asks
+    /// whether the trip's own album holds every photo of it with a place (Z330).
     static func everyTripHasAnAlbum(_ result: Result) -> String? {
-        let snapshot = result.snapshot
-        let known = Dictionary((snapshot.proposals + snapshot.dismissed).map { ($0.id, $0) }) { first, _ in first }
-        let settings = Analysis.settings.trips
-        for trip in result.trips.sorted(by: { $0.start < $1.start }) where result.shots(in: trip.geotaggedAssetIDs) >= settings.minShots {
-            if (trip.kind == .dayTrip && !settings.includeDayTrips) || known[trip.id] != nil { continue }
-            let members = Set(trip.geotaggedAssetIDs)
-            let held = snapshot.standIns.filter { $0.dropped == trip.id }.reduce(into: Set<AssetID>()) { held, standIn in
-                if let album = known[standIn.suggestion] { held.formUnion(album.assetIDs.intersection(members)) }
-            }
-            guard held != members else { continue }
-            return "the \(trip.kind) from \(RandomLibraryTests.iso(trip.start)) with \(members.count) photos has no album; "
-                + "\(held.count) of them are in an album that stands for it"
+        let gaps = SelfCheckRules.tripsWithoutAlbum(result.snapshot, trips: result.trips, facts: result.facts, settings: Analysis.settings.trips)
+        return gaps.first.map { gap in
+            "the \(gap.trip.kind) from \(RandomLibraryTests.iso(gap.trip.start)) with \(gap.photos) photos has no album that holds them; "
+                + "\(gap.held) of them are in " + (gap.isSuggestion ? "its own" : "an album that stands for it")
         }
-        return nil
     }
 
     // MARK: F3 home is home
@@ -120,20 +113,13 @@ extension LibraryRuleTests {
 
     /// An album that stands for photos without an album of their own (`StandIn`) is among the suggestions, open, turned
     /// down or held back, and holds these photos (F7: the ring counts them as sorted through it; Z229, M10).
+    /// The rule itself is the one of the self-check on the iPhone (`SelfCheckRules.standInsLackingPhotos`).
     static func standInsHoldTheirPhotos(_ result: Result) -> String? {
-        let snapshot = result.snapshot
-        let albums = snapshot.proposals + snapshot.dismissed + snapshot.withheld
-        let known = Dictionary(albums.map { ($0.id, $0) }) { first, _ in first }
-        for standIn in snapshot.standIns.sorted(by: { $0.assetIDs.count < $1.assetIDs.count }) {
-            guard let album = known[standIn.suggestion] else {
-                return "an album that stands for \(standIn.assetIDs.count) photos (\(standIn.reason)) is no suggestion"
-            }
-            let outside = standIn.assetIDs.subtracting(album.assetIDs.union(album.optionalAssetIDs))
-            if !outside.isEmpty {
-                return "„\(album.title)“ stands for \(standIn.assetIDs.count) photos (\(standIn.reason)) and lacks \(outside.count) of them"
-            }
+        SelfCheckRules.standInsLackingPhotos(result.snapshot).first.map { gap in
+            let photos = "\(gap.standIn.assetIDs.count) photos (\(gap.standIn.reason))"
+            guard let album = gap.album else { return "an album that stands for \(photos) is no suggestion" }
+            return "„\(album.title)“ stands for \(photos) and lacks \(gap.missing) of them"
         }
-        return nil
     }
 
     // MARK: F12 names and dates
@@ -144,8 +130,9 @@ extension LibraryRuleTests {
     /// only for a town of two trips or more. Visits are counted by the trips of the library, not by the names: the test
     /// geocoder names every place after one of four (Fable G3).
     static func namesAndDatesFit(_ result: Result) -> String? {
-        let names = Dictionary(grouping: result.snapshot.proposals) { ($0.folderPath + [$0.title]).joined(separator: " › ") }
-        if let twice = names.filter({ $0.value.count > 1 }).keys.min() { return "two suggestions named \(twice)" }
+        if let twice = SelfCheckRules.sameNames(result.snapshot).first {
+            return "two suggestions named " + (twice[0].folderPath + [twice[0].title]).joined(separator: " › ")
+        }
         for trip in result.tripSuggestions {
             if let text = tripFits(trip, dates: result.dates, inACountry: result.inACountry) { return "„\(trip.title)“: " + text }
         }
@@ -158,30 +145,23 @@ extension LibraryRuleTests {
         return nil
     }
 
-    /// Folder, dates, cover and reasons of one trip suggestion. A trip without a photo in any country, a crossing at sea, is
-    /// in „Reisen“ itself (`ProposalEngine.tripFolder`).
+    /// Folder, dates, cover and reasons of one trip suggestion: the rule of the self-check on the iPhone
+    /// (`SelfCheckRules.misfits`). A trip without a photo in any country, a crossing at sea, is in „Reisen“ itself
+    /// (`ProposalEngine.tripFolder`).
     static func tripFits(_ trip: AlbumProposal, dates: [AssetID: Date], inACountry: Set<AssetID>) -> String? {
-        let nowhere = trip.folderPath == ["Reisen"] && trip.assetIDs.isDisjoint(with: inACountry)
-        if !nowhere, trip.folderPath.count != 2 || trip.folderPath.first != "Reisen" || trip.folderPath.last?.isEmpty != false {
-            return "in the folder \(trip.folderPath), not „Reisen › country“"
-        }
-        let taken = trip.assetIDs.compactMap { dates[$0] }
-        guard let first = taken.min(), let last = taken.max() else { return "no photo with a date" }
-        if trip.dateRange != DateInterval(start: first, end: last) {
-            return "dates \(trip.dateRange.map { "\($0.start) to \($0.end)" } ?? "none") for photos taken \(first) to \(last)"
-        }
-        if let cover = trip.coverAssetID, !trip.assetIDs.contains(cover) { return "its cover is none of its photos" }
-        for reason in trip.reasons {
-            switch reason {
-            case let .photosInPlaceDuringPeriod(count, _, start, end) where count != trip.assetIDs.count || start != first || end != last:
-                return "a reason names \(count) photos taken \(start) to \(end) for \(trip.assetIDs.count) taken \(first) to \(last)"
-            case let .inferredWithoutLocation(count) where count != trip.optionalAssetIDs.count:
-                return "a reason names \(count) photos without a place for \(trip.optionalAssetIDs.count)"
-            default:
-                continue
+        let namesCountry = !trip.assetIDs.isDisjoint(with: inACountry)
+        return SelfCheckRules.misfits(trip, dates: dates, namesCountry: namesCountry, tripsFolder: "Reisen").first.map { misfit in
+            switch misfit {
+            case .folder: "in the folder \(trip.folderPath), not „Reisen › country“"
+            case .noDatedPhoto: "no photo with a date"
+            case let .dates(first, last):
+                "dates \(trip.dateRange.map { "\($0.start) to \($0.end)" } ?? "none") for photos taken \(first) to \(last)"
+            case .cover: "its cover is none of its photos"
+            case let .period(count, start, end, first, last):
+                "a reason names \(count) photos taken \(start) to \(end) for \(trip.assetIDs.count) taken \(first) to \(last)"
+            case let .withoutPlace(count): "a reason names \(count) photos without a place for \(trip.optionalAssetIDs.count)"
             }
         }
-        return nil
     }
 
     // MARK: F5 a second analysis in full

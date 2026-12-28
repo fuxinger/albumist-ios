@@ -875,11 +875,11 @@ class RealRunsTests(FilesTestCase):
 class OwnerConditionTests(unittest.TestCase):
     TEST_JOBS = ("tests", "tsan", "release-smoke", "ui", "stress", "ui-fast")
 
-    def simulate(self, check, ready="true", gate="owner", ran=None):
+    def simulate(self, check, ready="true", gate="owner", ran=None, way="mac"):
         """{job: result} of one run as GitHub decides it: the job check ended `check` with the outputs ready and gate
         (a job's outputs are there also when a later step of it failed); a job runs when its if: holds and, without a
         status function in it, only when every job it needs succeeded (GitHub's implicit success()); a job that runs
-        ends as `ran` says (default success)."""
+        ends as `ran` says (default success). `way`: as testflight.yml's input (A221 c); "auto" with an archive for Linux."""
         jobs, ran = FLOW["jobs"], ran or {}
         results = {"check": {"result": check, "outputs": {"ready": ready, "gate": gate}}}
         todo = [job for job in jobs if job != "check"]
@@ -889,9 +889,11 @@ class OwnerConditionTests(unittest.TestCase):
             needs = needs_of(jobs[job])
             condition = str(jobs[job].get("if", "true"))
             status = re.search(r"always\(\)|cancelled\(\)", condition)
-            ctx = {"needs": {n: results[n] for n in needs}, "github": {"ref": "refs/heads/main"}}
+            ctx = {"needs": {n: results[n] for n in needs}, "github": {"ref": "refs/heads/main"}, "inputs": {"way": way}}
             runs = bool(status or all(results[n]["result"] == "success" for n in needs)) and holds(condition, ctx)
             results[job] = {"result": ran.get(job, "success") if runs else "skipped", "outputs": {}}
+            if runs and job in ("release", "release-linux"):
+                results[job]["outputs"] = {"attempt": "1"}
         return {job: result["result"] for job, result in results.items()}
 
     def test_only_known_status_functions(self):
@@ -908,13 +910,17 @@ class OwnerConditionTests(unittest.TestCase):
                 self.assertEqual(results["ui-gate"] != "skipped", check == "success" and ready == "true")
                 self.assertEqual(results["release"] == "success", check == "success" and results["ui-gate"] == "success")
                 self.assertEqual(results["tag"] == "success", results["release"] == "success")
+                self.assertEqual(results["apple"], results["tag"])
+                linux = self.simulate(check, ready, ran={"ui-gate": gate}, way="auto")
+                self.assertEqual((linux["release-linux"], linux["release"], linux["tag"], linux["apple"]),
+                                 (results["release"], "skipped", results["tag"], results["apple"]))
 
     def test_a_red_check_job_stops_the_owner_build(self):
         # The words step failed after "Choose the gate" had written gate=owner (CheckJobTests): before M1 the UI gate
         # and the upload ran then.
         for job in ("ui-gate", "release"):
             ctx = {"needs": {"check": {"result": "failure", "outputs": {"ready": "true", "gate": "owner"}},
-                             "ui-gate": {"result": "success"}}}
+                             "ui-gate": {"result": "success"}, "release-linux": {"result": "skipped"}}}
             self.assertFalse(holds(FLOW["jobs"][job]["if"], ctx), job)
             ctx["needs"]["check"]["result"] = "success"
             self.assertTrue(holds(FLOW["jobs"][job]["if"], ctx), job)
@@ -927,6 +933,7 @@ class OwnerConditionTests(unittest.TestCase):
             for results in itertools.product(two, three, three, two, two, two, two):
                 needs = {job: {"result": result} for job, result in
                          zip(("tests", "ui", "ui-fast", "stress", "tsan", "release-smoke", "ui-gate"), results)}
+                needs["release-linux"] = {"result": "skipped"}
                 seen = set()
                 for check in two:
                     needs["check"] = {"result": check, "outputs": {"ready": "true", "gate": gate}}
@@ -1008,9 +1015,9 @@ class TagAndNotesTests(unittest.TestCase):
 
     def test_was_testen_gets_the_gate_and_what_he_accepted(self):
         name = 'Set "Was testen" for this build'
-        self.assertEqual(step_of("release", name)["env"]["ACCEPTED"], "${{ needs.ui-gate.outputs.accepted }}")
+        self.assertEqual(step_of("apple", name)["env"]["ACCEPTED"], "${{ needs.ui-gate.outputs.accepted }}")
         for gate, accepted in (("owner", "small ci"), ("small", ""), ("big", "")):
-            out = self.run_step("release", name, {"GATE": gate, "ACCEPTED": accepted, "GITHUB_SHA": "a" * 40})
+            out = self.run_step("apple", name, {"GATE": gate, "ACCEPTED": accepted, "GITHUB_SHA": "a" * 40})
             self.assertIn(f"|--build|58|--sha|{'a' * 40}|", out)
             self.assertTrue(out.strip().endswith(f"|--gate|{gate}|--accepted|{accepted}|"), out)
 
@@ -1056,11 +1063,11 @@ class WiringTests(unittest.TestCase):
         self.assertEqual((accepts["type"], accepts["default"]), ("string", ""))
         for word in [word for word, _, _ in owner_gate.CHECKS] + [owner_gate.CORE_WORD, "flow-full"]:
             self.assertIn(word, accepts["description"])
-        # Read through env only, never written into a script (K1). OWNER_ACCEPTS three times: the job check, the UI
-        # gate and the same gate again right before the upload (Z128).
+        # Read through env only, never written into a script (K1). OWNER_ACCEPTS four times: the job check, the UI
+        # gate and the same gate again right before the upload (Z128), from Linux and from a Mac (A221 c).
         code = [tw.strip_comment(line).strip() for line in TEXT.splitlines()]
         lines = [line for line in code if "inputs.owner_word" in line or "inputs.owner_accepts" in line]
-        self.assertEqual(lines, ["OWNER_WORD: ${{ inputs.owner_word }}"] * 2 + ["OWNER_ACCEPTS: ${{ inputs.owner_accepts }}"] * 3)
+        self.assertEqual(lines, ["OWNER_WORD: ${{ inputs.owner_word }}"] * 2 + ["OWNER_ACCEPTS: ${{ inputs.owner_accepts }}"] * 4)
 
     def test_the_outputs_that_carry_them(self):
         jobs = FLOW["jobs"]

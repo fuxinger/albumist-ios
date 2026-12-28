@@ -89,7 +89,7 @@ zusammengesetzte Wörter nicht und erkennt Ein- und Mehrzahl nicht sicher, darum
 „app“, Namen anderer Apps, „speicher“ oder „löschen“ (locken Leute, die Speicher frei räumen
 wollen; das macht Albumist nicht).
 
-**Beschreibung** (max. 4.000; diese Fassung 3.356 Zeichen mit Zeilenumbrüchen):
+**Beschreibung** (max. 4.000; diese Fassung 3.392 Zeichen mit Zeilenumbrüchen):
 
 ```
 Tausende Fotos und kein einziges Album? Albumist findet deine Reisen und legt sie als echte Alben in deiner Fotos-App an. Du siehst alles vorher, und Albumist lädt keine Fotos hoch.
@@ -124,7 +124,7 @@ Die ganze Analyse läuft auf deinem iPhone. Kein Foto wird hochgeladen, und es g
 Kartenbilder kommen von Apple, nur für die Gegenden, die Karte und Reise-Film zeigen. Derselbe Schalter stellt auch das ab; dann gibt es keine Karte und keine Reise-Filme.
 
 LÄUFT IM HINTERGRUND WEITER
-Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Auch neue Fotos bekommen Vorschläge, und Siri kann die Analyse für dich starten.
+Große Mediatheken brauchen Zeit. Du kannst Albumist dabei verlassen: Solange iOS es erlaubt, analysiert die App weiter und zeigt den Fortschritt auf dem Sperrbildschirm. Auch neue Fotos bekommen Vorschläge, und Siri kann die Analyse für dich starten oder den Film einer Reise abspielen.
 
 EINMAL ZAHLEN, KEIN ABO
 Die ersten 3 Reisen als Film und die ersten 10 Alben sind kostenlos. Mitgezählt werden auch eigene Alben, die Albumist ergänzt. Danach schaltest du mit einem einmaligen Kauf beliebig viele Reise-Filme und Alben frei.
@@ -216,7 +216,7 @@ Prüfvermerke (vor dem Einreichen abhaken):
       Apple Intelligence.
 - [ ] Datumsbeispiel = Vorlage ab Werk (`NamingTemplate.tripDefault`, `NamingTests.swift`,
       `defaultTripTemplate`).
-- [ ] Siri: Kurzbefehl „Neue Fotos sortieren mit Albumist“ (`Shortcuts.swift`).
+- [ ] Siri: „Neue Fotos sortieren mit Albumist“ (`Shortcuts.swift`) und „Spiel meinen letzten Film in Albumist“ (`TripIntents.swift`).
 - [ ] Stecknadeln für Länder, Reisen und Orte und den Knopf „Reise abspielen“
       (englisch “Play Trip”) am fertigen Build prüfen.
 - [ ] Mit der Demo-Mediathek am fertigen Build: Reisen liegen in Fotos im Ordner ihres Landes,

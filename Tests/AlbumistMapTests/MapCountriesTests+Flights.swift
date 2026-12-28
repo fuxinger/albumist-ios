@@ -56,11 +56,16 @@ extension MapCountriesTests {
                               ("two round trips, one photo each way and one more",
                                [roundTrip(2022, out: [0], back: [0]), roundTrip(2023, out: [0], back: [])])] {
             let facts = everyday + trips.flatMap(\.facts)
-            // The filter misses them all: without the counting of `FlightJudgement`, France is a country.
-            #expect(MapCountries.compute(facts: facts, airborne: AirborneFilter.airborne(facts.map(\.asset)), tripStarts: [:]).contains { $0.code == "FR" })
-            let summary = MapSummary.build(MapInput(facts: facts, trips: trips.map(\.trip),
-                                                    detectedHome: DetectedHome(center: Places.regensburg, since: nil, photoDays: 400),
-                                                    calendar: MapFixture.calendar, now: MapFixture.date("2025-07-01")))
+            let input = MapInput(facts: facts, trips: trips.map(\.trip), detectedHome: DetectedHome(center: Places.regensburg, since: nil, photoDays: 400),
+                                 calendar: MapFixture.calendar, now: MapFixture.date("2025-07-01"))
+            // The filter misses them all: without the counting of `FlightJudgement`, they are photos in France.
+            let missed = FlightJudgement(airborne: AirborneFilter.airborne(facts.map(\.asset)))
+            var onePhoto = input.countInput
+            onePhoto.rules.minimumPhotos = 1
+            #expect(TravelCount.make(onePhoto, flights: missed).countryCodes.contains("FR"))
+            // All three on one trip, France is a visited country.
+            #expect(TravelCount.make(input.countInput, flights: missed).countryCodes.contains("FR") == (trips.count == 1), "\(name)")
+            let summary = MapSummary.build(input)
             let france = summary.countries.filter { $0.code == "FR" }.map { "\($0.photoCount) photos, first visit \($0.firstVisitYear)" }
             #expect(france.isEmpty, "\(name): France \(france)")
         }

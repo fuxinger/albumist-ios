@@ -133,6 +133,7 @@ struct ShowAlbumCover: View {
                 .offset(y: -layers / 2)
             CoverPhoto(ids: album.cover, aspectRatio: 1, cornerRadius: CGFloat(layout.coverRadius),
                        hidesPreview: album.hidesPreview, placeholderSymbol: "rectangle.stack")
+                .environment(\.photoPlace, .covered) // the photos that fly into it are ordinary pictures too
                 .frame(width: cover, height: cover)
                 .saturation(filled ? 1 : 0)
                 .overlay(alignment: .bottomTrailing) {

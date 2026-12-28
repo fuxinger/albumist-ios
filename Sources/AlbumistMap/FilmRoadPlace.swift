@@ -30,6 +30,9 @@ public struct FilmGroundSheet: Hashable, Sendable {
         return Spot(x: at.x, y: at.y, strength: strength)
     }
 
+    /// How much of the picture shows at the screen's point.
+    func strength(x: Double, y: Double) -> Double { opacity * place.opacity(x: x, y: y, taken: shot.lens) }
+
     /// Where the pictures `sheets` (the lowest first) show the ground at `coordinate`: as they lie over one another, so it goes from one
     /// picture to the next as softly as they do. `above`: how much higher it lies there than in the middle of each (`FilmRelief`).
     public static func point(_ coordinate: GeoCoordinate, on sheets: [FilmGroundSheet], above: (FilmGroundSheet) -> Double)
@@ -53,8 +56,13 @@ extension FilmGroundHold {
     public func point(_ place: GeoCoordinate, leg: Int, along: Double, relief: FilmRelief, apple: (x: Double, y: Double)?)
         -> (x: Double, y: Double)? {
         guard share > 0, !sheets.isEmpty else { return point(place, apple: apple) }
-        let there = FilmGroundSheet.point(place, on: sheets) { relief.above(leg: leg, along: along, shot: $0.index) ?? 0 }
-        return into(apple, from: there)
+        return into(apple, from: onPictures(place, leg: leg, along: along, relief: relief))
+    }
+
+    /// Where the pictures alone have it.
+    func onPictures(_ place: GeoCoordinate, leg: Int, along: Double, relief: FilmRelief) -> (x: Double, y: Double)? {
+        guard !sheets.isEmpty else { return onPictures(place) }
+        return FilmGroundSheet.point(place, on: sheets) { relief.above(leg: leg, along: along, shot: $0.index) ?? 0 }
     }
 }
 
@@ -113,9 +121,22 @@ public struct FilmRoadPlace: Sendable {
 
     /// Where the line shows `along` its way; nil behind the camera.
     public func point(_ along: Double) -> (x: Double, y: Double)? {
-        let place = leg.shown(along: along, scale: scale), apple = needsMarkers ? model(place, along: along) : nil
-        let off = apple == nil ? (x: 0, y: 0) : apart(along), onMap = apple.map { (x: $0.x + off.x, y: $0.y + off.y) }
+        let place = leg.shown(along: along, scale: scale), onMap = onMap(place, along: along)
         return hold?.point(place, leg: index, along: along, relief: relief, apple: onMap) ?? onMap
+    }
+
+    /// How far apart the pictures and Apple's map have the line there while both show (`FilmLineWatch`).
+    public func apart(at along: Double) -> Double? {
+        guard let hold, hold.share > 0, hold.share < 1 else { return nil }
+        let place = leg.shown(along: along, scale: scale)
+        return hold.apart(hold.onPictures(place, leg: index, along: along, relief: relief), apple: onMap(place, along: along))
+    }
+
+    /// Where Apple's map has it; nil while only the pictures show.
+    private func onMap(_ place: GeoCoordinate, along: Double) -> (x: Double, y: Double)? {
+        guard needsMarkers, let model = model(place, along: along) else { return nil }
+        let off = apart(along)
+        return (model.x + off.x, model.y + off.y)
     }
 
     /// Where Apple's map would have it if it stood right where it was set to.

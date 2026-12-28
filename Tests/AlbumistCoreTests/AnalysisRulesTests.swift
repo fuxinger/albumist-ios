@@ -59,14 +59,6 @@ struct AnalysisRulesTests {
 
     // MARK: 2.6 uncertainty counted once
 
-    @Test func areaOverviewCountsUncertainProposalOnlyOnce() {
-        let proposal = AlbumProposal(id: AlbumistID("p"), kind: .trip, title: "Irgendwo", assetIDs: ["a", "b"], reliability: .plausible)
-        let match = MatchResult(proposalID: proposal.id, status: .ambiguous, best: nil, alternatives: [], sameNameAlbums: [], reasons: [])
-        let overview = AreaOverview.make(proposals: [proposal], matches: [proposal.id: match])
-        #expect(overview.first?.uncertain == 1)
-        #expect(overview.first?.proposalCount == 1)
-    }
-
     // MARK: 2.7 trip days in the destination's time zone
 
     @Test func dayTripUsesDestinationCalendarAcrossMidnight() {

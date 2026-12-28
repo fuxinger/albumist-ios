@@ -204,15 +204,17 @@ struct SampleLibraryReviewTests {
     }
 
     @Test func folderGoesOnlyWhileEverythingInsideItGoes() {
+        let photos = Dictionary(uniqueKeysWithValues: SampleLibrary.specs().prefix(4).map { ("id\($0.index)", seen($0)) })
+        let albums: [String: Set<String>] = ["rom": ["id1", "id2"], "lis": ["id3"]]
+        func going(_ albums: [String: Set<String>], _ folders: [String: [String]]) -> Set<String> {
+            SampleLibrary.checkedDeletion(photos: photos, albums: albums, folders: folders).collections
+        }
         // "Reisen" holds two sample albums; "Albumist" holds "Reisen".
-        let folders = ["reisen": ["rom", "lis"], "albumist": ["reisen"]]
-        #expect(SampleLibrary.foldersSafeToDelete(folders, deletingAlbums: ["rom", "lis"]) == ["reisen", "albumist"])
+        #expect(going(albums, ["reisen": ["rom", "lis"], "albumist": ["reisen"]]) == ["rom", "lis", "reisen", "albumist"])
         // The user put an own album into "Reisen" after the list was read: neither folder goes.
-        let now = ["reisen": ["rom", "lis", "mine"], "albumist": ["reisen"]]
-        #expect(SampleLibrary.foldersSafeToDelete(now, deletingAlbums: ["rom", "lis"]).isEmpty)
+        #expect(going(albums, ["reisen": ["rom", "lis", "mine"], "albumist": ["reisen"]]) == ["rom", "lis"])
         // A second folder next to it keeps "Albumist".
-        let side = ["reisen": ["rom"], "albumist": ["reisen", "familie"]]
-        #expect(SampleLibrary.foldersSafeToDelete(side, deletingAlbums: ["rom"]) == ["reisen"])
+        #expect(going(["rom": ["id1", "id2"]], ["reisen": ["rom"], "albumist": ["reisen", "familie"]]) == ["rom", "reisen"])
     }
 
     // MARK: Checked again inside the deletion (review P2-05)

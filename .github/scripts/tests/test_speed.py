@@ -187,12 +187,24 @@ class SpeedWiringTests(unittest.TestCase):
         self.assertLess(ends[0], ends[1])
         self.assertLessEqual(ends[1] + 5, int(tw.job_field(self.nightly, "speed", "timeout-minutes")))
 
-    def test_only_speed_starts_nothing_else(self):
-        for job, only_speed, only_tsan in (("speed", True, False), ("core-linux", False, False), ("macos", False, False), ("tsan", False, True)):
+    def test_each_switch_starts_only_its_own_job(self):
+        for job, only_speed, only_tsan, only_core in (("speed", True, False, False), ("core-linux", False, False, False),
+                                                      ("macos", False, False, True), ("release-smoke", False, False, False),
+                                                      ("tsan", False, True, False)):
             rule = tw.job_field(self.nightly, job, "if").replace("${{", "").replace("}}", "")
-            for inputs, runs in (({}, True), ({"only_speed": True}, only_speed), ({"only_tsan": True}, only_tsan)):
+            for inputs, runs in (({}, True), ({"only_speed": True}, only_speed), ({"only_tsan": True}, only_tsan),
+                                 ({"only_core": True}, only_core)):
                 with self.subTest(job=job, inputs=inputs):
                     self.assertEqual(bool(tw.gh_expr(rule, dict(tw.dispatch_context("refs/heads/main"), inputs=inputs))), runs)
+
+    def test_only_core_leaves_the_app_out(self):
+        # Run 51698181425 (25.12.2026): the core tests did not build on the Mac, and no way there took one Mac and half an hour only.
+        rules = {name: rule for name, rule, _ in tw.job_steps(self.nightly, "macos")}
+        for name, app in (("Core tests", False), ("Load tests", False), ("Build (no cache) and test app", True)):
+            rule = rules[name][3:-2].replace("cancelled()", "false")
+            for only_core in (False, True):
+                context = dict(tw.dispatch_context("refs/heads/main"), inputs={"only_core": only_core}, steps={"corebuild": {"outcome": "success"}})
+                self.assertEqual(bool(tw.gh_expr(rule, context)), not (app and only_core), f"{name}, only_core {only_core}: {rule}")
 
     def test_every_limited_value_is_printed_by_a_test(self):
         printed = set(re.findall(r'print\("UI_PERF (\w+) \\\(String\(format: "%\.1f", seconds\)\) s"\)', self.swift))

@@ -1,0 +1,10 @@
+What the album of the trip film (A185) is made of. No picture of a map service is among it.
+
+1. TravelBookHeights.bin: how high the land lies, coarsely, for the whole world.
+
+Source: "Terrain Tiles" of the AWS Open Data registry (registry.opendata.aws/terrain-tiles), collected by Mapzen/Tilezen, the terrarium
+pictures of level 6. Built by scripts/album/build_heights.py. Free with attribution (github.com/tilezen/joerd, docs/attribution.md);
+the app names everyone it asks for in Settings, "Über" (LandHeightsCredits.swift).
+
+2. TravelBookWood.jpg, TravelBookGrain.jpg, TravelBookPaper.jpg, TravelBookLeaves.jpg: the table, the linen, the paper and the edges of the
+pages. Our own work, computed for Albumist; no photo and no third party's picture in them.

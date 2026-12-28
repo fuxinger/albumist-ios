@@ -9,12 +9,14 @@ import AlbumistCore
 public enum HeldSuggestions {
     /// `held` with the suggestions of `before` that the user chose and that `new` would change
     /// or drop. A suggestion held already keeps the version it was chosen in.
+    /// `onlyTowns`: only the names of the towns came (Z508). With the same photos a suggestion takes the better name.
     public static func adding(_ before: [AlbumProposal], to held: [AlbumProposal], decisions: [AlbumistID: ProposalDecision],
-                              new: Suggestions) -> [AlbumProposal] {
+                              new: Suggestions, onlyTowns: Bool = false) -> [AlbumProposal] {
         var result = held
         var heldIDs = Set(held.map(\.id))
         let newByID = Dictionary((new.open + new.dismissed).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        for p in before where decisions[p.id]?.isAccepted == true && !heldIDs.contains(p.id) && newByID[p.id] != p {
+        for p in before where decisions[p.id]?.isAccepted == true && !heldIDs.contains(p.id)
+            && !(newByID[p.id].map { onlyTowns ? $0.assetIDs == p.assetIDs : same($0, p) } ?? false) {
             result.append(p)
             heldIDs.insert(p.id)
         }
@@ -35,19 +37,12 @@ public enum HeldSuggestions {
                              inView: Set<AssetID>? = nil, to suggestions: inout Suggestions) -> [AlbumProposal] {
         let partial = inView.map { !library.isSubset(of: $0) } ?? false
         var still: [AlbumProposal] = []
-        for var p in held where decisions[p.id]?.isAccepted == true {
-            p.assetIDs.formIntersection(library)
-            p.offerOnly(library)
+        for old in held where decisions[old.id]?.isAccepted == true {
+            let p = only(library, of: old)
             guard !p.assetIDs.isEmpty else { continue }
-            p.coverAssetID = cover(of: p)
-            var shown = p
-            if let inView {
-                shown.assetIDs.formIntersection(inView)
-                shown.offerOnly(inView)
-                shown.coverAssetID = cover(of: shown)
-            }
+            let shown = inView.map { only($0, of: p) } ?? p
             if let i = suggestions.open.firstIndex(where: { $0.id == p.id }) {
-                if suggestions.open[i] == p && !partial { continue }
+                if same(suggestions.open[i], p) && !partial { continue }
                 if shown.assetIDs.isEmpty { suggestions.open.remove(at: i) } else { suggestions.open[i] = shown }
             } else {
                 suggestions.dismissed.removeAll { $0.id == p.id }
@@ -56,6 +51,28 @@ public enum HeldSuggestions {
             still.append(p)
         }
         return still
+    }
+
+    /// Whether two versions say the same, whichever of the photos without a location each offers: ignoring one of them, a name read late
+    /// or a messenger's album change that, no change in "Dein Zuhause" does (second check of A180, M-2).
+    private static func same(_ a: AlbumProposal, _ b: AlbumProposal) -> Bool {
+        func offeringAll(_ p: AlbumProposal) -> AlbumProposal {
+            var p = p
+            p.optionalAssetIDs.formUnion(p.unofferedAssetIDs ?? [])
+            p.unofferedAssetIDs = nil
+            p.reasons.removeAll { if case .inferredWithoutLocation = $0 { true } else { false } }
+            return p
+        }
+        return offeringAll(a) == offeringAll(b)
+    }
+
+    /// A suggestion as it was, with those of its photos that are in `photos` only.
+    static func only(_ photos: Set<AssetID>, of proposal: AlbumProposal) -> AlbumProposal {
+        var p = proposal
+        p.assetIDs.formIntersection(photos)
+        p.offerOnly(photos)
+        p.coverAssetID = cover(of: p)
+        return p
     }
 
     /// The cover of `p`, or its first photo when the cover left it.

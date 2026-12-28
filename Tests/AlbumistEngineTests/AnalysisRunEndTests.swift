@@ -202,14 +202,10 @@ struct AnalysisRunEndTests {
     /// was read, before the run decides on labels (the change lands there for certain, not when
     /// a task happens to run).
     final class FirstCheck: AnalysisConditions, Sendable {
-        let action = Locked<(@Sendable () async -> Void)?>(nil)
+        let action = Hook<(@Sendable () async -> Void)?>(nil)
         func pauseReason() async -> PauseReason? { nil }
         func pace() async -> AnalysisPace {
-            let act = action.withLock { a in
-                defer { a = nil }
-                return a
-            }
-            await act?()
+            await action.set(nil)?()
             return .normal
         }
         func isOnWiFi() async -> Bool { true }
@@ -221,7 +217,7 @@ struct AnalysisRunEndTests {
         let check = FirstCheck()
         let s = try T.setup(photos: 12, screenshots: 0, labels: false, conditions: check)
         let pipeline = s.pipeline
-        check.action.withLock { $0 = { _ = await pipeline.update(settings: Self.on) } }
+        check.action.set { _ = await pipeline.update(settings: Self.on) }
         let report = try await pipeline.run()
         #expect(report.isComplete)
         #expect(report.settingsUsed.labels == true)
@@ -449,11 +445,11 @@ struct AnalysisStartCauseTests {
                                                 // what was asked for (audit 9.12.2026, PRIV-14), as after "Dein Zuhause".
                                                 ["private func startAnalysisAfterRestore("]],
             "App/Albumist/Views/EmptyLibraryCard.swift": [["struct EmptyLibraryCard", "var body: some View"]],
-            "App/Albumist/Views/SettingsView.swift": [["struct SettingsView", "var body: some View"]],
+            "App/Albumist/Views/SettingsView.swift": [["struct SettingsView", "private var form: some View"]],
             "App/Albumist/Views/OverviewView.swift": [["var analysisCard: some View"], ["struct LimitedAccessCard", "var body: some View"],
-                                                    ["func presentPicker("],
-                                                    // "Neu prüfen" in the summary sheet: a tap (S-03 review, 30.11.2026).
-                                                    ["struct AnalysisSummarySheet", "var summary: some View"]],
+                                                    ["func presentPicker("]],
+            // "Neu prüfen" in the summary sheet: a tap (S-03 review, 30.11.2026).
+            "App/Albumist/Views/AnalysisSummarySheet.swift": [["struct AnalysisSummarySheet", "var summary: some View"]],
             "App/Albumist/Views/AnalysisProgressCard.swift": [["struct AnalysisProgressCard", "var control: some View"]],
             "App/Albumist/Platform/UITestSwitches.swift": [["static func didLaunch("]],
             "App/Albumist/Platform/DemoLibrary.swift": [["func seed(then model:"]],

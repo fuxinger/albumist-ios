@@ -24,7 +24,7 @@ final class FrameUITests: XCTestCase {
 
     /// An onboarded demo library whose analysis is done (made here when no test before made
     /// it), in German, with the start page at rest; `extra` for the launch.
-    private func prepare(_ test: String, _ extra: [String] = []) {
+    func prepare(_ test: String, _ extra: [String] = []) {
         // The analysed library (rebuild stage S4): these tests do not test the analysis.
         launch([UITestOnboarding.analysedLibrary] + extra)
         UITestOnboarding.completeIfNeeded(app, in: test)
@@ -47,6 +47,7 @@ final class FrameUITests: XCTestCase {
             XCTFail("Missing: \(step)")
             return false
         }
+        UITestWait.enabled(element, step)
         element.tap()
         print("UI_STEP_OK \(step)")
         return true
@@ -68,8 +69,7 @@ final class FrameUITests: XCTestCase {
         let text = data.base64EncodedString()
         let size = 4000
         let total = (text.count + size - 1) / size
-        var index = 0
-        var start = text.startIndex
+        var (index, start) = (0, text.startIndex)
         while start < text.endIndex {
             let end = text.index(start, offsetBy: size, limitedBy: text.endIndex) ?? text.endIndex
             print("PREVIEW_JPEG ui-frame-\(name) \(index + 1)/\(total) \(text[start..<end])")
@@ -190,10 +190,7 @@ final class FrameUITests: XCTestCase {
             guard UITestScreens.StartPage.openList(app, "a list for a card with Anlegen", timeout: 5) else { return nil }
         }
         var swipes = 0
-        while !inList.element(boundBy: skipped).waitUntilExists(timeout: 2) && swipes < 6 {
-            app.swipeUp()
-            swipes += 1
-        }
+        while !inList.element(boundBy: skipped).waitUntilExists(timeout: 2) && swipes < 6 { app.swipeUp(); swipes += 1 }
         let card = inList.element(boundBy: skipped)
         return card.exists ? card : nil
     }
@@ -212,6 +209,7 @@ final class FrameUITests: XCTestCase {
     func test3_CreateFromCardThenUndo() {
         continueAfterFailure = true
         prepare("FrameUITests.test3")
+        guard !UITestScreens.StartPage.hasPlanLeftOpen(app) else { return }
         let banner = UITestScreens.QuickCreate.banner(app)
         guard let made = makeFromACard(banner: banner) else {
             print("UI_STEP_MISSING a card made at once")

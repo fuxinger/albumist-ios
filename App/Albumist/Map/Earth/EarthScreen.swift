@@ -5,33 +5,48 @@ import AlbumistWorldMap
 
 /// „Weltkugel“ behind the tile „Karte“ of the start page (draft 1, „So bauen“, Fuchs 22.12.2026, E30-111): where the user has been, the
 /// earth has its colours; everywhere else it is paper, and in the dark appearance only visited countries have their lights on. The
-/// earth is drawn on the iPhone from pictures in the app (`EarthRenderer`), nothing is loaded; Apple's map with every place is one tap
-/// away for everything nearer.
+/// earth is drawn on the iPhone from pictures in the app (`EarthRenderer`), nothing is loaded; nearer than those are sharp it goes over
+/// into Apple's map, down to a street (`EarthMap`, E30-133). Apple's map with the lists of all places is one tap away.
 struct EarthScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(Purchases.self) private var purchases
     @Environment(Navigator.self) private var navigator: Navigator?
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @Environment(\.scenePhase) private var phase
-    var zoom: Namespace.ID?
+    private var zoom: Namespace.ID?
     /// Shown instead of the app's own trips: the screen images, which have no store.
-    var given: EarthContent?
+    private var given: EarthContent?
+    /// The tile on the start page it grows out of and goes back into (A197, E30-145); nil: iOS' own way.
+    private var still: TileStill?
     static let zoomSource = "world"
 
-    @State private var earth = EarthModel()
+    @State private var earth: EarthModel
     @State private var cards: [PassportTrip] = []
     @State private var isLoaded = false
+    /// It lies on its tile again and is about to go (`Navigator.leave`).
+    @State private var showsTabBar = false
     @State private var footHeight: CGFloat = 0
     @State private var map: MapRequest?
     /// „Alle Länder als Liste“ of Apple's map: the passport opens once the map is gone.
     @State private var listAsked = false
     @State private var film: FilmRequest?
     @State private var films = FilmStarter()
+    /// What was asked for over the unfolded card: it comes once the card is folded up, for nothing opens over a sheet that still closes.
+    @State private var afterCard: (@MainActor () -> Void)?
+    /// The trip whose page was opened from its card: back on the globe the card is unfolded again.
+    @State private var opened: AlbumistID?
 
     struct MapRequest: Identifiable {
         let id = UUID()
         var start: WorldMapView.Start
+    }
+
+    init(zoom: Namespace.ID? = nil, given: EarthContent? = nil, still: TileStill? = nil) {
+        (self.zoom, self.given, self.still) = (zoom, given, still)
+        // On its way before the first picture: nothing of the opened page shows before.
+        _earth = State(wrappedValue: EarthModel(outOf: still))
     }
 
     var body: some View {
@@ -47,12 +62,15 @@ struct EarthScreen: View {
             let insets = proxy.safeAreaInsets
             let size = CGSize(width: proxy.size.width, height: proxy.size.height + insets.top + insets.bottom)
             ZStack {
-                EarthStage(earth: earth, covers: covers, onTrip: open)
+                EarthStage(earth: earth, still: still, covers: covers, allowsMap: model.settings.privacy.allowOnlineGeocoding, onTrip: open)
                     .ignoresSafeArea()
                 VStack(spacing: Theme.Spacing.m) {
                     Spacer(minLength: 0)
                     if let land = earth.tapped, earth.telling == nil {
                         EarthLandWords(land: land, onOpen: openCountry)
+                            .transition(.opacity)
+                    } else if earth.isAtEnd, !earth.isUnfolded {
+                        EarthLimitWords(allowsMap: model.settings.privacy.allowOnlineGeocoding)
                             .transition(.opacity)
                     }
                     foot(width: size.width)
@@ -62,33 +80,57 @@ struct EarthScreen: View {
                             GeometryCycleWatch.note("EarthScreen.foot", height)
                             footHeight = height
                         }
-                        .opacity(earth.telling == nil ? 1 : 0)
+                        // Under the unfolded card the cards would look out at its sides; VoiceOver comes back to the one it left.
+                        .opacity(earth.telling != nil || earth.isUnfolded && !voiceOver ? 0 : 1)
                         .offset(y: earth.telling == nil || reduceMotion ? 0 : 60)
                         .allowsHitTesting(earth.telling == nil)
                         .accessibilityHidden(earth.telling != nil)
                 }
-                .padding(.bottom, insets.bottom > 0 ? 0 : Theme.Spacing.m)
+                .padding(.bottom, Self.gap(insets.bottom) - insets.bottom)
+                .modifier(EarthArrives(earth: earth))
+                EarthCompass(earth: earth)
+                    .padding(.trailing, Theme.Spacing.l)
+                    .padding(.top, Theme.Spacing.s)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .modifier(EarthArrives(earth: earth))
                 if let telling = earth.telling {
                     EarthStoryWords(telling: telling) { earth.skip() }
                         .transition(.opacity)
                 }
-                if !isLoaded { ProgressView().accessibilityLabel(Text("Weltkugel wird geladen")) }
+                if !isLoaded, earth.opening == nil { ProgressView().accessibilityLabel(Text("Weltkugel wird geladen")) }
             }
             .animation(.easeInOut(duration: 0.3), value: earth.telling == nil)
+            .animation(.easeInOut(duration: 0.3), value: earth.isUnfolded)
             .animation(.easeOut(duration: 0.18), value: earth.tapped)
+            .animation(.easeOut(duration: 0.18), value: earth.isAtEnd)
             .onChange(of: Room(size: size, top: insets.top, bottom: insets.bottom, foot: footHeight), initial: true) { _, room in room.lay(earth) }
         }
         .navigationTitle("Weltkugel")
-        .navigationSubtitle(Text(verbatim: earth.telling == nil && isLoaded ? EarthWords.subtitle(earth.content, year: earth.year) : ""))
         .navigationBarTitleDisplayMode(.inline)
         .navigationBarBackButtonHidden()
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
-        .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbarVisibility(showsTabBar ? .automatic : .hidden, for: .tabBar)
         .toolbar { bar }
-        .accessibilityAction(.escape) { if earth.telling != nil { earth.skip() } else { dismiss() } }
+        .accessibilityAction(.escape) { if earth.telling != nil { earth.skip() } else { close() } }
         .filmGate(films) { film = $0 }
         .fullScreenCover(item: $film) { request in
             StartFilm(request: request, again: { model.travel.film($0, home: model.homes) }, onClose: { film = nil })
+        }
+        .sheet(isPresented: Binding(get: { earth.isUnfolded }, set: { if !$0 { earth.fold() } }), onDismiss: folded) {
+            if let trip = earth.trip(earth.current) {
+                unfolded(trip)
+                    .id(trip.id)
+                    .sheetSize(.short)
+                    // Where it stands: the earth has the room above it.
+                    .onGeometryChange(for: CGFloat.self) {
+                        GeometryCycleWatch.noteTransform("EarthScreen.card", $0.frame(in: .global).minY)
+                    } action: { top in
+                        GeometryCycleWatch.note("EarthScreen.card", top)
+                        earth.cardStands(at: top)
+                    }
+                    // The earth above it moves on under a finger; for VoiceOver the card is all there is until it is folded up.
+                    .presentationBackgroundInteraction(voiceOver ? .disabled : .enabled(upThrough: .medium))
+            }
         }
         .fullScreenCover(item: $map, onDismiss: mapClosed) { request in
             WorldMapView(onCountryList: { listAsked = true }, start: request.start)
@@ -96,8 +138,13 @@ struct EarthScreen: View {
         }
         // Back in the app: iOS may have dropped the picture meanwhile.
         .onChange(of: phase) { _, now in if now == .active { earth.needsPicture() } }
-        .onAppear { earth.needsPicture() }
+        .onAppear(perform: appeared)
         .onChange(of: film != nil || map != nil) { _, isCovered in earth.isCovered = isCovered }
+        .task {
+            guard earth.opening != nil else { return }
+            try? await Task.sleep(for: .seconds(3))
+            if !Task.isCancelled { earth.stopWaiting() }
+        }
         .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
         .task(id: Moment(count: model.travelCount, map: model.travel.map.map(ObjectIdentifier.init))) { await load() }
     }
@@ -109,6 +156,9 @@ struct EarthScreen: View {
         var map: ObjectIdentifier?
     }
 
+    /// The cards end as far above the lower edge as from the sides (A205, `EarthFrame.foot`).
+    private static func gap(_ safe: CGFloat) -> CGFloat { EarthFrame.foot(safe: safe, margin: EarthCards.margin, least: Theme.Spacing.m) }
+
     /// What the earth's place on the screen depends on.
     private struct Room: Equatable {
         var size: CGSize
@@ -119,8 +169,7 @@ struct EarthScreen: View {
         @MainActor
         func lay(_ earth: EarthModel) {
             guard size.width > 0, foot > 0 else { return }
-            let gap = bottom > 0 ? bottom : Theme.Spacing.m
-            earth.layout(EarthFrame(width: size.width, height: size.height, top: top, bottom: size.height - gap - foot),
+            earth.layout(EarthFrame(width: size.width, height: size.height, top: top, bottom: size.height - EarthScreen.gap(bottom) - foot),
                          sizes: size.width < 390 ? .small : .large)
         }
     }
@@ -132,8 +181,10 @@ struct EarthScreen: View {
     }
 
     private func load() async {
-        guard let (content, trips) = await content(), !Task.isCancelled else { return }
+        guard let (counted, trips) = await content(), !Task.isCancelled else { return }
         cards = PassportTrip.make(trips.reversed(), model: model)
+        // Near, on the map, each photo stands where it was taken.
+        let facts = model.factsByID, content = counted.standing(covers) { facts[$0]?.asset.location }
         // The trips first; the shapes of the countries take longer.
         earth.show(content, geography: nil)
         isLoaded = true
@@ -159,25 +210,31 @@ struct EarthScreen: View {
 
     @ToolbarContentBuilder
     private var bar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button { dismiss() } label: { Image(systemName: "xmark") }
-                .accessibilityLabel(Text("Schließen"))
-                .accessibilityIdentifier("world.close")
+        // Not `navigationSubtitle`: its grey has 3.0 : 1 on the light sky (night run 51261275913). As large as the system's gets.
+        if earth.telling == nil, isLoaded, earth.opening == nil {
+            ToolbarItem(placement: .subtitle) {
+                Text(verbatim: EarthWords.subtitle(earth.content, year: earth.year))
+                    .font(.caption)
+                    .foregroundStyle(.noteText)
+                    .lineLimit(1)
+                    .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            }
         }
+        if earth.opening == nil {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { leaveCard(close) } label: { Image(systemName: "xmark") }
+                    .accessibilityLabel(Text("Schließen"))
+                    .accessibilityIdentifier("world.close")
+            }
+        }
+        if earth.opening != nil { ToolbarItem(placement: .principal) { TileOpeningBar() } }
         // With "Orte online genauer bestimmen" off there is no map of Apple's (`show`).
-        if !earth.content.isEmpty, earth.telling == nil, model.settings.privacy.allowOnlineGeocoding {
+        if !earth.content.isEmpty, earth.telling == nil, earth.opening == nil, model.settings.privacy.allowOnlineGeocoding {
             ToolbarItem(placement: .topBarTrailing) {
-                Button(action: openMap) {
-                    // As near as the earth goes the button says that the map shows more. Its words alone: a `Label` in a
-                    // bar shows only its symbol (`ToolbarWordTests`).
-                    if earth.isClosest {
-                        Text("Karte öffnen")
-                    } else {
-                        Image(systemName: "map")
-                    }
-                }
-                .accessibilityLabel(Text("Karte öffnen, mit allen Orten"))
-                .accessibilityIdentifier("world.map")
+                // Down on the map it is one already: what the other has besides are the lists of all places.
+                Button { leaveCard(openMap) } label: { Image(systemName: earth.landing == 1 ? "list.bullet" : "map") }
+                    .accessibilityLabel(earth.landing == 1 ? Text("Alle Orte") : Text("Karte öffnen, mit allen Orten"))
+                    .accessibilityIdentifier("world.map")
             }
         }
     }
@@ -219,14 +276,7 @@ struct EarthScreen: View {
 
     // MARK: Actions
 
-    /// A trip put aside („Nicht jetzt“) counts but has no page: Apple's map shows it.
-    private func open(_ id: AlbumistID) {
-        if let proposal = model.proposals.first(where: { $0.id == id }) {
-            Navigator.push(.proposal(ProposalRef(proposal)), on: navigator)
-        } else {
-            show(.trip(id))
-        }
-    }
+    private func open(_ id: AlbumistID) { earth.unfold(id) }
 
     private func openCountry(_ code: String) {
         earth.closeWords()
@@ -255,5 +305,58 @@ struct EarthScreen: View {
 
     private func play(_ id: AlbumistID) {
         films.start({ await model.travel.film(id, in: model) }, purchases: purchases, play: { film = $0 })
+    }
+}
+
+// MARK: The unfolded card
+
+extension EarthScreen {
+    /// The card of the trip in the middle, unfolded. A trip put aside („Nicht jetzt“) counts but has no page: Apple's map shows it.
+    private func unfolded(_ trip: EarthContent.Trip) -> some View {
+        var onPage: (@MainActor () -> Void)?, onMap: (@MainActor () -> Void)?
+        if let proposal = model.proposals.first(where: { $0.id == trip.id }) {
+            onPage = { leaveCard { openPage(proposal) } }
+        } else if model.settings.privacy.allowOnlineGeocoding, earth.landing < 1 {
+            // With the map in sight above the card there is nothing to open.
+            onMap = { leaveCard { show(.trip(trip.id)) } }
+        }
+        return EarthTripSheet(trip: trip, card: cards.first { $0.id == trip.id }, onPage: onPage, onMap: onMap,
+                              chosen: earth.chosenPlace, onPlace: { earth.showPlace($0) }, onClose: { earth.fold() }, onCover: { earth.isCovered = $0 })
+    }
+
+    private func openPage(_ proposal: AlbumProposal) {
+        opened = proposal.id
+        Navigator.push(.proposal(ProposalRef(proposal)), on: navigator)
+    }
+
+    private func leaveCard(_ next: @escaping @MainActor () -> Void) {
+        guard earth.isUnfolded else { return next() }
+        afterCard = next
+        earth.fold()
+    }
+
+    private func folded() {
+        let next = afterCard
+        afterCard = nil
+        next?()
+    }
+
+    /// Back into its tile, while the start page still looks as it did; otherwise, and from Apple's map, as iOS closes a page.
+    private func close() {
+        guard let still, let place = still.earth, still.isCurrent, !reduceMotion, earth.isOpen, earth.opening == nil, earth.problem == nil,
+              earth.landing == 0, let navigator else { return dismiss() }
+        let mark = navigator.mark
+        earth.goBack(still.opening, to: place) { Task { await navigator.leave(ifStill: mark) { showsTabBar = true } } }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            await navigator.leave(ifStill: mark) { showsTabBar = true }
+        }
+    }
+
+    private func appeared() {
+        earth.needsPicture()
+        guard let opened else { return }
+        self.opened = nil
+        earth.unfold(opened)
     }
 }

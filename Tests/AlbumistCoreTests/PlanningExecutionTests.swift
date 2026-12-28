@@ -206,6 +206,22 @@ struct PlanningExecutionTests {
     /// album is deleted only while it holds nothing but the media its guard allows). Before,
     /// "merge and remove the source albums" deleted the user's own albums unguarded, even when
     /// a photo came into them while the plan ran.
+    /// Taken into the suggestion, then ignored: it goes into no album, also not when albums are put together (second check of A180, K-5).
+    @Test func aPhotoIgnoredAfterItWasAcceptedGoesIntoNoAlbum() throws {
+        let trip = AlbumProposal(id: AlbumistID("trip"), kind: .trip, title: "Kreta", assetIDs: ["sure"], optionalAssetIDs: ["maybe"],
+                                 unofferedAssetIDs: ["ignored", "sent"])
+        let inventory = CollectionInventory([CollectionSnapshot(id: "a", title: "Kreta", assetIDs: ["old"]),
+                                             CollectionSnapshot(id: "b", title: "Kreta 2", assetIDs: ["older"])])
+        let overrides = OverrideSet([UserOverride(scope: .asset("ignored"), decision: .ignoreAsset)])
+        for decision in [ProposalDecision.merge(target: "a", sources: ["a", "b"], title: nil, folderPath: nil), .extendExisting("a"),
+                         .createNew(title: "Neu", folderPath: nil)] {
+            let item = ConfirmedProposal(proposal: trip, decision: decision, acceptedOptional: ["maybe", "ignored", "sent"])
+            let plan = OrganizationPlanner().makePlan(from: [item], inventory: inventory, overrides: overrides)
+            let added = plan.steps.reduce(into: Set<AssetID>()) { if case .addAssets(_, let ids) = $1.operation { $0.formUnion(ids) } }
+            #expect(added.isSuperset(of: ["sure", "maybe", "sent"]) && !added.contains("ignored"), "\(decision)")
+        }
+    }
+
     @Test func noPlanDeletesAnAlbumWithoutADeleteGuard() async throws {
         let a = CollectionSnapshot(id: "a", title: "Sommer", assetIDs: ids("a", 0..<5))
         let b = CollectionSnapshot(id: "b", title: "Sommer 2", assetIDs: ids("a", 5..<8))

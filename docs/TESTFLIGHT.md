@@ -604,6 +604,18 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   zeigt sich in der Nacht oder im TestFlight-Lauf, nicht mehr vor dem Merge. Ein Owner-Build, bei dem Fuchs `ci`
   annimmt, hat für seine App keine Kerntests auf dem Mac mehr, nur die auf Linux; ein Rot dort nennt das Tor seit A176
   und hält an (Wort `core-linux`, „Viertes Tor“).
+- **Die Kerntests laufen in Teilen nebeneinander** (Z413, Z509, 23.12.2026): Bis dahin baute und prüfte ein einziger Rechner alles; das
+  dauerte 17 bis 30 Minuten, und auf einem langsamen Rechner stoppte die Wache Tests, die alle noch liefen (Lauf 51433037777). Jetzt sind
+  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 10 Minuten
+  Wache wie vor Z413. „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
+  das Urteil. **Rot kommt aus den Teilen, grün nur aus der Summe**: `linux_gate.py`, `owner_gate.py` und `earlier_attempts.py` lesen beides,
+  auch über frühere Versuche und Läufe. Jeder Test läuft in genau einem Teil, und ein Teil, in dem kein Test lief, ist rot
+  (`test_core_parts.py`). Eine neue Testreihe der Analyse läuft von selbst im Teil „engine“, ein neues Testprogramm braucht einen Eintrag in
+  der Tabelle. „Re-run failed jobs“ wiederholt nur den Teil, dem ein Download fehlte, und die Summe.
+  Bekommt ein Teil keinen Rechner, startet der Wächter den Lauf wie bisher neu (`requeue_no_runner.py only_judges`): Die Summe ist dann
+  auch rot, urteilt aber nur.
+- **Rote Kerntests auf dem Mac halten die App-Tests nicht auf** (Z505): In CI und TestFlight liefen sie nach einem Rot oder einem Stopp der
+  Kerntests bisher gar nicht (Lauf 51405948142). Der Job bleibt rot, sagt aber jetzt beides.
 - **Zweiter App-Bau und Lasttest**: Der zweite App-Bau des Mac-Jobs ist nur der Release-Bau (unten, Z185).
   Den Lasttest (20.000 und 100.000 Fotos) hat der volle Lauf seit 2.12.2026 nicht mehr (A100 1e, Entscheidung Fuchs
   „Nur den Lasttest weglassen“, E30-27): Er kostete 5,7 der 41,5 Minuten dieses Jobs (Median aus 8 Läufen, 1.–2.12.;
@@ -725,11 +737,11 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Simulator oder XCTest bricht in einem UI-Durchgang ab (genaue Muster `ui_tests.py` `INFRA`, `STRONG_REAL` geht vor), auch ein Absturz von testmanagerd in einem laufenden Test (Entscheidung 18.11.) | einmal, nur die nicht bestandenen Tests, auf gelöschtem Simulator, `FLAKY_RETRY`; stürzt testmanagerd im selben Test wieder ab: rot | Zusammenfassung, Anmerkung | ja („passed on repeat“) |
 | App-Start zu spät: jeder Fehler des Durchgangs ist ein Start-Fehler („Failed to launch“ oder „Timed out while launching“), kein Absturzbericht, der App-Prozess startete 30 s oder später nach der Anfrage (Regel 26.11.). „does not have a process ID“ ist kein Start-Fehler und bleibt rot, außer die nächste Zeile (Z4) greift (Befund Z78, 2.12.2026) | einmal auf frischem Simulator; ist die Wiederholung nicht grün: rot, echter Befund | Zusammenfassung, Anmerkung | ja |
 | XCTest verlor die App, obwohl sie oben war (Z4, 27.11., `lost_while_up`) | einmal; nicht grün: rot | Zusammenfassung, Anmerkung | ja |
-| Testlauf hängt vor dem ersten Test (`test runner hung before the tests`) | einmal; hängt er wieder: rot | Zusammenfassung, Anmerkung | ja |
+| Testlauf hängt vor dem ersten Test (`test runner hung before the tests`): XCTest beendete ihn nach 600 s oder mehr („Test crashed with signal abrt while preparing to run tests“); seit Xcode 27.2 auch, wenn xcodebuild insgesamt 120 s oder mehr lief, mit dem Wortlaut „The test runner crashed while preparing to run tests: AlbumistUITests-Runner at -[XCTWaiter(StallHandling) handleStalledWait:]“ (Z539, Bau-Strang nach E30-63, 24.12.2026, mit Zweitprüfung). Sein eigener Absturzbericht (SIGABRT, `handleStalledWait` im abgestürzten Faden) zählt dann nicht; jeder andere Bericht, ein begonnener Test oder ein anderer Fehler bleibt rot | einmal; hängt er wieder: rot | Zusammenfassung, Anmerkung | ja |
 | Kontrastprüfung hängt zweimal, die drei anderen Prüfarten werden fertig (Koordinator 27.11.) | genau einmal nur die Kontrastprüfung, nachdem die App im Hintergrund war und zurückkam (derselbe Bildschirm), `UI_FLAKY_RETRY` (`AccessibilityUITests.contrastHangRetry`); hängt sie wieder: echter Befund. Wird sie fertig und findet etwas: nie wiederholt | Log, Zusammenfassung | ja, in der Tageskennzahl ausgewiesen |
 | Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
-| Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal); seit 22.12.2026 (Bau-Strang nach E30-63, mit Zweitprüfung): die Zeile „Analyse fertig“ zog genau beim Tipp in die Analyse-Karte um, weil die Nachprüfung der App begann (Z305: nur wenn sie binnen 3 s nach dem Tipp weg ist, noch ein Tipp an ihrem neuen Platz), Tipp neben ein Popover ohne Wirkung nach 5 s (Z314: noch einer, nur solange Popover und freie Fläche unverändert dastehen) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
-| Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30; sechs statt zwei Neustarts seit 22.12., E30-113) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur in dem Versuch, in dem die Gruppen zum ersten Mal starten, eine Welle, genau der Eintrag des Plans); behält der Lauf seine Macs (A186, 23.12.2026), statt dessen eine zweite Anfrage je Mac, der nach 6 Minuten nicht da ist (`mac-1-again`, `mac-2-again`, nur in Versuch 1, zählt als ein Neustart); alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, Härtetest, seit 22.12.2026 auch Mac-Probe, CodeQL und Code checks, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 6 Neustarts je Lauf, sofort (E30-113, Fuchs 22.12.2026; vorher 2), `ui-requeue.yml`, für Läufe des Taktgebers dieser selbst; ein Ersatz zählt als einer davon. Nur Jobs, die keinen Schritt liefen, nie ein roter Test, nie ein überholter Stand (ein neuerer Lauf desselben Ablaufs; bei einem Pull Request auch ein neuerer Commit) | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
+| Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal); seit 22.12.2026 (Bau-Strang nach E30-63, mit Zweitprüfung): die Zeile der Analyse (seit 23.12.2026 oben in den Einstellungen, E30-134) verschwand genau beim Tipp, weil die Nachprüfung der App begann (Z305: nur wenn sie binnen 3 s nach dem Tipp weg ist, noch ein Tipp, sobald sie wieder da ist), Tipp neben ein Popover ohne Wirkung nach 5 s (Z314: noch einer, nur solange Popover und freie Fläche unverändert dastehen); seit 23.12.2026 (Fragen-Strang nach E30-63, Z492): die Frage „Alles rückgängig machen?“ in Gerätetest 07 kam später als 8 s nach dem Tipp (nur länger gewartet, höchstens 30 s, kein zweiter Tipp) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
+| Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30; sechs statt zwei Neustarts seit 22.12., E30-113) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur in dem Versuch, in dem die Gruppen zum ersten Mal starten, eine Welle, genau der Eintrag des Plans); behält der Lauf seine Macs (A186, 23.12.2026), statt dessen eine zweite Anfrage je Mac, der nach 6 Minuten nicht da ist (`mac-1-again`, `mac-2-again`, nur in Versuch 1, zählt als ein Neustart); das Hochladen (A209, 24.12.2026) fragt in jedem Versuch nach 2,5 Minuten ein zweites Mal (`release-again`), ein Neustart beginnt dort mit dem UI-Tor; alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, Härtetest, seit 22.12.2026 auch Mac-Probe, CodeQL und Code checks, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 6 Neustarts je Lauf, sofort (E30-113, Fuchs 22.12.2026; vorher 2), `ui-requeue.yml`, für Läufe des Taktgebers dieser selbst; ein Ersatz zählt als einer davon. Nur Jobs, die keinen Schritt liefen, nie ein roter Test, nie ein überholter Stand (ein neuerer Lauf desselben Ablaufs; bei einem Pull Request auch ein neuerer Commit) | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
 | Nachtlauf wich einem PR-Lauf (E30-22, Fuchs 2.12.2026) | Neustart im Fenster des Termins, höchstens 2-mal, `CONDUCTOR_DISPATCH … restart: run N was cancelled (k of 2)`; ein Rot vor dem Abbruch bleibt rot (`CONDUCTOR_NIGHT_RED`) | Lauf des Taktgebers | ja, im Log des Taktgebers |
 | „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“). Nach einem UI-Build, der mit Mac rot endete, starten die Gruppen neben dem neuen Build; hat er nach 5 Minuten keinen Mac, enden sie rot und geben ihren Mac frei (B3, Abschnitt „Kürzere Läufe ohne weniger Prüfungen“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
@@ -1118,6 +1130,8 @@ Gemessen an allen 2.190 Anfragen vom 13.11. bis 23.12.2026, bei denen nicht unse
 - Knappheit kommt in Phasen von mehreren Stunden, vor allem werktags zwischen 13 und 22 Uhr deutscher Zeit. Von 4 bis 10 Uhr und am Wochenende gibt es
   fast immer Macs. An Knappheitstagen ging jede zweite Anfrage sofort durch.
 - Nie im Minutentakt neu anfragen: GitHubs Bedingungen für Actions verbieten eine Last ohne Verhältnis zum Nutzen, bis zur Sperre des Kontos.
+- Es ist ein Losverfahren: Fand ein Blick nichts, findet einer in den nächsten 10 Sekunden in 3 bis 9 von 100 Fällen einen Mac, einer 1,5 bis 2,5 Minuten
+  später in 21, einer 3,5 bis 5 Minuten später in 28 (1.076 Anfragen vom 1. bis 23.12.2026). Eine zweite Anfrage gehört also zwischen die Blicke der ersten.
 
 `.github/scripts/mac_waits.py` spielt damit durch, wie ein kurzer Lauf (A184) am besten zu seinen Macs kommt. Es lernt die Phasen aus der Aufzeichnung
 (`tests/fixtures/mac_waits.json`, nur Zeiten) und fragt GitHub dafür nichts. An 213 echten Startzeiten aus Knappheitstagen:
@@ -1135,6 +1149,66 @@ ihr Abstand ist darum verlässlicher als die einzelne Zahl. Kein Ablauf nutzt da
 - Vor jeder Änderung, wie ein Lauf seine Macs anfragt: `mac_waits.py best`. Der Test `test_it_is_the_best_plan_we_may_use` wird rot, sobald ein anderer Plan besser ist.
 - Für den Morgenbericht: `mac_waits.py day 1`. Der Film steht dort in einer eigenen Zeile.
 - Neue Zeiten dazu: `mac_waits.py record <von> <bis> <Datei> <alte Aufzeichnung>`; es lernt die Phasen gleich neu.
+
+### Zweite Anfrage für das Hochladen (A209, Fuchs 24.12.2026, 00:41: „wir müssen den Github mac Runner Algorithmus knacken“)
+
+Seit dem 28.12.2026 ist das die Reserve: Meist signiert und lädt Linux hoch, und niemand fragt einen Mac an („Ein Mac reicht“, unten).
+
+Der Hochlade-Job (`release`) wartete an 18 Builds seit 16.12.2026 im Mittel 11 Minuten auf seinen Mac, bis zu 72. Seitdem fragt der TestFlight-Lauf
+2,5 Minuten nach der ersten Anfrage ein zweites Mal (`release-more`, `upload_mac.py`; `release-again`), wenn die erste noch keinen Mac hat. GitHub sieht so
+alle 2,5 statt alle 5 Minuten nach; gerechnet mit 19 % je Blick sind das nach 15 Minuten 72 statt 47 % (etwas zu günstig, die Blicke hängen zusammen).
+
+- Beide Jobs haben dieselben Schritte (YAML-Alias), dieselben Tore und dieselbe Umgebung. Es lädt immer nur einer hoch: der Mac, der in diesem
+  Versuch zuerst begonnen hat (`upload_mac.py mine`, aus GitHubs Liste der Jobs; in derselben Sekunde die erste Anfrage). Gefragt wird vor dem Archiv und noch
+  einmal danach, vor den letzten Toren und dem Schlüssel. Der andere endet nach Sekunden, grün. Ohne Antwort von GitHub ist der Schritt rot, nie wird auf Verdacht hochgeladen.
+- Ein rotes Archiv holt der andere Mac nicht nach, und hat ein Mac dieses Laufs schon hochgeladen (in irgendeinem Versuch), hält der Schritt auf.
+- Ein Artefaktname taugt als Sperre nicht: GitHub nimmt denselben Namen in einem Lauf zweimal an (Nachweis 24.12.2026, gefunden in der Zweitprüfung).
+- Die Versions-Markierung folgt dem Mac, der hochgeladen hat (`tag`).
+- Lädt keiner der beiden hoch, obwohl alle Tore grün sind und nichts anderes rot ist, wird der Job „Upload missing“ (`uploaded`) rot. Ohne ihn
+  sähe so ein Lauf grün aus. Dann den Job „UI gate“ neu starten.
+- Kommt der eine nie zu einem Mac, während der andere hochlädt, sieht der Lauf bei GitHub rot aus, obwohl der Build oben ist. Er wird nicht neu gestartet;
+  es gilt der grüne Schritt „Upload to TestFlight“ samt Markierung `build-<Nummer>`. Die Kennzahl zählt ihn als grün. Fehlte nur dem Job mit der Markierung
+  ein Runner, startet `ui-requeue.yml` nur ihn neu.
+- Der Taktgeber bricht für die überzählige Anfrage keinen Nachtlauf ab, sobald einer der zwei seinen Mac hat. Die Schlange der vollen Läufe (`mac_queue.py`)
+  zählt sie noch als Warten, höchstens 12 Minuten länger (Befund Z527).
+- Bekommen beide keinen, startet `ui-requeue.yml` den Lauf ab dem UI-Tor neu (`actions/jobs/<id>/rerun`), damit der Abstand der zwei Anfragen bleibt.
+  „Re-run failed jobs“ ließe die Wartezeit dazwischen aus. Höchstens 6-mal wie bisher.
+
+### Unsere fünf Mac-Plätze (A211, Befund Z528, 24.12.2026; Fuchs: „Der Github mac Runner Algorithmus ist noch nciht zu Ende geknackt“)
+
+Gemessen an 420 Anfragen vom 22. bis 24.12.2026: GitHub zählt auch eine WARTENDE Anfrage als einen der fünf Macs des Kontos. Unter fünf unterwegs
+bekommt jede zweite Anfrage binnen 11,5 Minuten einen Mac; von 121 Anfragen mit fünf und mehr vor sich bekamen ihn 4 sofort, und für die anderen beginnen
+GitHubs 15 Minuten nicht einmal. 74 von 194 Anfragen eines Builds, eines vollen Laufs oder von CI standen so hinter fünf eigenen, 64 davon nur wegen
+Läufen, die warten können: in 62 Fällen war ein kurzer Mac-Lauf unter den fünf, in 44 der Stresslauf, in 16 die Nachtprüfung.
+
+- **Wer warten kann, fragt erst, wenn Platz ist** (`mac_places.py`): Kein Build und kein voller Lauf wartet auf einen Mac, und mit den eigenen Macs sind
+  höchstens fünf unterwegs, wartende mitgezählt. Für das Hochladen eines laufenden Builds bleibt ein Platz frei.
+- **Kurze Mac-Läufe** (`mac-proof.yml`): Der Linux-Job „Mac place“ wartet davor, der Reihe nach, der ältere zuerst. Nach höchstens drei Stunden geht es
+  ohne Platz weiter, mit Warnung. Er wird nie rot. Niemand muss mehr von Hand auf einen Build achten.
+- **Nachtläufe** (`conductor.py`, `Slot.macs`): `CONDUCTOR_HOLD … (A211)`, bis die Macs des Laufs in die fünf passen, spätestens 30 Minuten vor dem Ende
+  seines Fensters startet er trotzdem. Wartet danach ein Build oder ein Pull Request drei Minuten auf einen Mac, weicht er wie bisher (E30-22, E30-121).
+- **Noch nicht dabei:** die zweite Anfrage der vollen Läufe nach 6 Minuten (`ui.yml`; jede Änderung dort startet alle UI-Gruppen neu) und Modelltests aus
+  dem Research-Repo.
+
+### Mehrere Pull Requests, ein Ergebnis für den Build (24.12.2026)
+
+So kamen #233 und #242 für Build 117 in einem Zug nach main, und der Build brauchte nur noch den Mac zum Hochladen (28 Minuten vom Start bis TestFlight):
+
+1. Der letzte PR der Reihe nimmt main und den fertigen Kopf jedes PRs davor in seinen Zweig, löst die Konflikte und prüft auf Linux.
+2. Alle gehen auf „Ready“. Der volle Lauf des letzten prüft den gemeinsamen Stand. Am Kopf eines enthaltenen PRs ändert sich danach nichts mehr; sonst
+   holt der letzte ihn neu herein und läuft noch einmal.
+3. Zusammengeführt wird der Reihe nach, jeder mit eigenem grünem „UI verdict (full)“, der letzte ohne neuen Commit. `git rev-parse origin/main^{tree}`
+   ist dann gleich dem Baum des geprüften Kopfes.
+4. `ui_evidence.py plan` nennt beide Gruppen „reuse“: Der kleine TestFlight-Lauf übernimmt das Ergebnis.
+
+Seit 24.12.2026, 18:20 deutscher Zeit, ist das der normale Weg zu einem Build für Fuchs (A221): zwei bis drei fertige PRs in einem Zug, und nur der letzte
+geht auf „Ready“. Enthält er die anderen ganz, wird nur er zusammengeführt; die übrigen werden geschlossen, mit dem Beleg, dass ihr Kopf in seinem
+enthalten ist. So kamen #248, #251 und #252 mit #254 in Build 120. Ist „UI verdict (full)“ grün, folgen Zusammenführen und TestFlight-Start in einem
+Zug mit `zug.sh` (Projektlaufwerk, `sortly-review/bau-strecke/tools/`): Es prüft den vollen Kopf-Commit, die fünf Pflichtprüfungen und danach den Baum
+von `main`.
+
+Gemessen an 12 Builds bis 24.12.2026: vom Start des vollen Laufs bis hochgeladen im Median 108 Minuten, 9 von 10 unter 152. GitHubs Mac-Vergabe ist nur
+rund ein Viertel davon. Je Testgruppe kostet allein der Start des Simulators rund 6 Minuten (Läufe 51502963510, 51606529012, 51634982571).
 
 ## Gleiches nicht doppelt prüfen (A75, Befund Z30, 1.12.2026)
 
@@ -1185,7 +1259,8 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   (Linux)“ in jedem CI-Lauf. Jede andere Datei, eine Datei nur auf einer Seite, eine `.md` unterhalb der obersten
   Ebene, ein gekürzter Baum der API oder eine nicht lesbare Testliste: Der Job läuft. Getestet an den echten Läufen
   von #74 (übersprungen) und #49 (nur `CLAUDE.md` anders, übersprungen) und an abgeleiteten roten Fällen
-  (`test_changes.py`).
+  (`test_changes.py`). Dafür liest der Job jede Testdatei. Sein Checkout hat keine Dateiinhalte, darum holt er sie zuerst
+  zusammen (`GitTree.prefetch`; Befund Z548, 24.12.2026: einzeln geholt brauchte er 130 bis 315 statt 15 Sekunden).
   **Grenzen:** Ein Release-Tag (`release.yml`, `ci_gate.py`, bisher nie benutzt) verlangt den Mac-Job auf genau dem
   Commit: dann CI von Hand auf ihm starten.
   **Was dabei wegfällt** (Zweitprüfung 1.12.2026, an den echten Läufen nachgerechnet): Weil 6 der 12 Merges oben
@@ -1238,6 +1313,11 @@ average“ (`speed.py`):
 - **Dauer**: 34 Minuten auf einem Mac (Bau 9,0, Tempo 13,5, langsame Tests 10,7; Lauf 51186967641). Bekommt der Job keinen Mac, wird er
   neu gestartet wie die anderen Mac-Jobs der Nacht; das rote Tempo-Urteil ohne Werte hält das nicht auf.
 - Auf einem Zweig: `gh workflow run nightly.yml --ref <Zweig> -f only_speed=true` (ein Mac).
+- **Nur die Kerntests auf einem Mac** (Z589, 25.12.2026): `-f only_core=true` baut den Kern mit seinen Tests und lässt Kern-, Stress- und
+  Lasttests laufen, ohne die App. Gedacht für Zweige, die etwas ändern, das nur auf Apples Systemen anders baut (`Locked`, `#if os(macOS)`).
+- **Acht Kerntests auf einmal** (Z589, 25.12.2026): Ohne Grenze beginnen alle 1.278 Tests der Analyse zugleich. Eine Analyse von 104 Fotos
+  dauerte so auf dem Mac 350 s, mit acht Tests auf einmal 9 s. Der Nachtlauf auf dem Mac setzt darum
+  `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=8`. Schneller fertig ist er damit nicht: rund 23 Minuten für alle Kerntests.
 
 ## Nachtläufe pünktlich (A72, Fuchs 30.11.2026 „Ok“; Befund Z29)
 
@@ -1517,6 +1597,24 @@ ersetzt, sobald es einen stabilen Nachfolger gibt. Damit das niemand übersieht,
 - **Noch Ziel:** dass der Wächter neue Felder von Apples Nachfolger für Ortsnamen je Xcode-Version meldet (A79,
   `docs/KNOWN_LIMITATIONS.md`); das kann ein Zählen von Warnungen nicht.
 
+## Unbenutzter Code: Wächter A179 (23.12.2026)
+
+Beim Aufräumen (A179, Fuchs 23.12.2026: „Passt“) lagen Teile im Code, die nichts mehr benutzte, manche seit Wochen, obwohl
+Periphery sie jede Nacht nannte: Der Bericht machte nie rot. Seitdem scheitert der Ablauf „Code checks“ bei neuem.
+
+- **Wo:** `code-checks.yml`, nachts um 23:30 UTC auf `main` (nur nach einer Änderung), von Hand und in einem Pull Request, der
+  den Wächter selbst ändert. Kein Merge wartet darauf; er steht wie jeder Nachtlauf in der Kennzahl und im Morgenbericht.
+- **Bekannt** ist, was in `.github/periphery-baseline.json` steht: je Datei die Deklaration und wie oft. Ohne Zeilennummer,
+  Verschieben ändert also nichts. Darin stehen Teile, deren Nutzung Periphery nicht sieht (Kurzbefehle, Vorschauen, nur vom
+  Kern-Test auf Linux benutzt), und kleine Reste.
+- **Was rot macht:** nur ein Fund „unused“ im Code der App oder des Kerns über die Liste hinaus (`PERIPHERY_NEW` im Log,
+  Hinweis an der Zeile). Gezählt, aber nie rot: nur geschriebene Werte, unnötiges `public`, Parameter, Importe, der Code
+  der Tests und Werte, die als Bindung (`$name`) benutzt sind. Im ersten Lauf (24.12.2026, 51527898825) waren alle fünf
+  neuen Funde von dieser Art, keiner war toter Code.
+- **Nur für Tests gebaut:** Heißt der Teil „…ForTesting“ oder sagt sein Kommentar „for the tests“, wird er nie rot.
+- **Dann:** den Code entfernen, oder ihn eintragen, wenn er doch benutzt wird. Die passende Liste des Laufs liegt als
+  `baseline.json` im Artefakt „periphery“; verschwundene Einträge nennt das Log als `PERIPHERY_GONE`.
+
 ## Hänger-Tor: rot ab 10 Sekunden (A110, S-27, 10.12.2026)
 
 Der Hänger-Wächter der UI-Läufe (Fuchs 16.11.2026, „Hänger-Wächter 250 ms“) meldet seit dem 21.11. jeden Stillstand
@@ -1535,6 +1633,20 @@ wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und t
   Lesen des Bildschirms (`test`), der Start (`start`), eine App im Hintergrund (`inactive`), ein ganzer Prozess ohne
   Rechenzeit auf einem überlasteten Mac (`starved`) und iOS allein (`system`) bleiben gemeldet, auch über 10 s (im
   vollen Lauf von #115 ein Stillstand `system` von 15,6 s).
+- **Apples Shader-Übersetzer zählt nicht als eigener Code (Z168, seit 23.12.2026):** Die Art kommt aus einer einzigen Lesung
+  0,2 s nach Beginn. Im vollen Lauf 51352477410 (#223, Gruppe undo) sah sie eine Karte beim Aufbau, und die vier späteren
+  Lesungen (2, 5, 10 und 15 s) sahen alle Apples Zeichnen auf den Shader-Übersetzer des Simulators warten, auf einem Mac mit
+  Last 411: 18,2 s, die nicht unsere waren, und eine rote Gruppe. Ein Stillstand `app` ab `fail_ms` gilt darum als `system`,
+  wenn die eigenen Lesungen der App (`UI_FACT main stack …`) es beweisen: jede fällige Lesung ist da (2 s, 5 s, dann alle 5 s;
+  mindestens drei, höchstens 6 s auseinander vom Anfang bis zum Ende), jede steht im Übersetzer (`MTLCompiler…`) und zeigt
+  außer dem Programmstart keine Zeile von Albumist. Dazu muss die Lesung aller Threads (`UI_STALL_THREADS`, bei 10 s) ganz da
+  sein, und keiner davon darf eigener Code sein, der wartet oder selbst in Metal steckt: Weltkugel und Film übersetzen ihre
+  Shader neben dem Hauptthread, und dann wartet er auf uns. Fehlt etwas, ist es abgeschnitten oder zeigt es etwas anderes,
+  bleibt die Gruppe rot; ebenso über `shader_up_to_ms` (30 s, in `.github/hang-gate.json`; ohne ganze Zahl dort gilt die Regel
+  nicht), bei einem zweiten Hänger gleicher Dauer ohne eigenen Beweis (gleich welcher Art) und wenn die Prüfung selbst
+  scheitert. Ein Stillstand von 9.950 bis 9.999 ms bleibt immer rot, weil es dort erst zwei Lesungen gibt. Nie still:
+  `UI_HANG_SHADER` mit den Lesungen, eine Warnung am Lauf und die Zahl in `UI_HANG_GATE` („1 in Metal's shader compiler“).
+  Tests: `test_hang_shader.py` gegen diesen Lauf, den Fall vom 10.12. (15,6 s, Job 148986315018), Z158 und Z395.
 - **Was im Log steht:** wie bisher `UI_HANG_COUNT` je Art und `UI_HANG_APP` je Stelle, jetzt mit „new, 1x 10000 ms or
   more“ (zählt) oder „new, under 10000 ms“ (nur gemeldet); dazu je Gruppe eine Zeile `UI_HANG_GATE <Gruppe> mode fail,
   counts from 10000 ms: <neu> new, <bekannt> known (longest app hang … ms)`. Rot heißt: `::error` „hang(s) of 10000 ms or
@@ -1751,6 +1863,72 @@ Jobs davor brauchen sie nicht.
   steht auf `true`; die setzt der Eigentümer erst, wenn sein Tarif Umgebungen in privaten
   Repositorys hat. Dann gelten dieselben Prüfungen wie im öffentlichen Repository.
 
+## Probe: Signieren und Hochladen ohne Mac (A221 b, E30-156, Fuchs 24.12.2026: „Ja, testen“)
+
+Eine einzelne Probe, kein Weg zum Ausliefern und kein Tor: Nimmt Apple einen Build an, den ein Mac nur gebaut und Linux
+signiert und hochgeladen hat? `testflight.yml` ist davon unberührt. Alles startet nur von Hand.
+
+1. **Bauen:** „Mac proof“ (`mac-proof.yml`) auf `main`, `mode: archive`, `commit:` der Commit des neuesten Builds (Tag `build-<n>`). Der Mac
+   archiviert mit denselben Schaltern wie `testflight.yml`, ohne Team, Commit und Nummer, und druckt die Prüfsumme (`HANDOVER`).
+2. **Hochladen:** „Linux upload (probe)“ (`linux-upload.yml`), nur auf `main`, in der Umgebung `testflight-upload`:
+
+| `step` | Was passiert |
+|---|---|
+| `check` | liest nur: Zertifikate, neuester Build und seine Rechte, ist `DISTRIBUTION_KEY` da; dazu jede Probe, die schon bei Apple ist, mit Empfängerkreis und Vergleich, und was aus den letzten fünf Uploads wurde, mit Apples Grund (ein abgelehnter Build taucht sonst nirgends auf) |
+| `certificate` | ein Verteilungszertifikat für unseren eigenen Schlüssel und ein Profil dazu; was da ist, wird genommen, nie widerrufen. Liegt ein anderer Schlüssel als beim ersten Mal da, stoppt es, statt ein zweites anzulegen |
+| `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach und vergleicht mit dem, was Apple im neuesten Build aus Xcode gelesen hat: Rechte, Mindest-iOS, SDK, Symbole; dazu das festgelegte Xcode. Lädt nichts hoch |
+| `upload` | dasselbe, lädt danach hoch, wartet auf Apples Urteil und vergleicht, was Apple in beiden Builds liest |
+
+- **Nummer:** `<neuester Build>.<n>`, zum Beispiel `120.1`. Ein echter Build hat immer eine ganze Zahl; die Probe stößt mit keinem
+  zusammen und ist älter als der nächste. Ist ein neuerer Build da oder unterwegs oder läuft gerade ein TestFlight-Lauf, stoppt die
+  Probe. Es gibt nur eine: Hat Apple eine angenommen, lädt `upload` keine zweite hoch.
+- **Herkunft:** Das Archiv muss aus einem grünen Lauf von `mac-proof.yml` auf `main` kommen und den Commit des Tags `build-<n>` haben.
+- **Schlüssel:** `DISTRIBUTION_KEY` (RSA, 2048 Bit, PEM) legt Fuchs selbst in der Umgebung ab. Apple bekommt nur die Signieranfrage.
+  Eine signierte App nennt sein Team; sie wird darum nie als Artefakt abgelegt, und im öffentlichen Log stehen weder Team noch Name.
+- **Antwort unklar:** Ein Schreibbefehl an Apple wird nie wiederholt. Bleibt das Ergebnis offen, ist der Lauf rot; `check` holt den
+  Vergleich nach, sobald Apple den Build fertig hat. Ist er nicht nur für interne Tester, wird `check` rot, und der Build muss auf
+  Fuchs' Wort in App Store Connect ablaufen.
+
+## Ein Mac reicht: Linux signiert und lädt hoch (A221 c, E30-170, Fuchs 28.12.2026: „Ja mach vorziehen sofort schnell fetig“)
+
+**Warum**: Bisher brauchte ein Build zwei Macs nacheinander, einen für den vollen Lauf und einen für Archiv und Hochladen. Vom Start des vollen Laufs
+bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt rund 60. Nachgemessen wird am ersten echten Build.
+
+**Wie**:
+
+1. **Archiv** (`ui.yml`, letzte Schritte von `mac-1` und `mac-2`; `mac_keep.py archive`): Der Mac, der im vollen Lauf eines Pull Requests nichts mehr zu
+   testen hat, baut aus einer frischen Arbeitskopie das Archiv, ohne Signatur und ohne Team (`unsigned_archive.py build`, dieselben Schalter wie der
+   Mac-Weg). Es liegt 7 Tage als Artefakt `unsigned-app-<Fingerabdruck der App>-<Bau-Skripte>` bereit. Das Urteil wartet nicht darauf, und ein Fehler dabei färbt
+   nichts rot. Gibt es für diese App schon eins, baut niemand ein zweites.
+2. **Suchen** (`testflight.yml`, Job `release-linux`; `archive_source.py`): Es zählt nur ein Archiv mit genau dem Fingerabdruck der App in `main`, für den
+   das UI-Tor eben grüne Gruppen verlangt hat, aus einem Lauf von `ui.yml` für einen Pull Request dieses Repositorys, und nur, wenn Git bestätigt, dass
+   der getestete Commit genau diese App enthält und sein Archiv mit denselben Bau-Skripten entstand wie in `main` (`RECIPE`). Baut ein Mac es noch,
+   wartet der Job höchstens 30 Minuten.
+3. **Signieren und hochladen** (`linux_upload.py sign`, `send`): Nummer des Laufs, Commit von `main` und „nur für interne Tester“ kommen hinein, dann
+   unsere Signatur, ein eigener Leser prüft sie nach und vergleicht mit dem letzten Build, den Apple angenommen hat. Direkt vor dem Hochladen laufen
+   dieselben zwei Tore noch einmal wie auf dem Mac.
+4. **Apples Antwort** (Job `apple`, für beide Wege; `arrived`, `accepted`): Ein grünes Hochladen ist noch kein Build (Build 123, Z579). Der Job wartet, bis
+   Apple die Datei gelesen hat, setzt „Was testen“ und ist rot mit Apples Grund, wenn Apple ablehnt. „Der Build ist da“ heißt: dieser Job ist grün.
+
+| Ausgang von `release-linux` | Was folgt |
+|---|---|
+| hochgeladen | Markierung und Apples Antwort; kein Mac wird angefragt |
+| kein Archiv, ein Geheimnis fehlt, etwas geht vor dem Hochladen schief, oder Apple nimmt die Datei nicht an und hat sicher nichts davon | grün mit gelber Warnung, ein Mac baut und lädt hoch wie bisher (`release`, `release-more`, `release-again`) |
+| ein Tor ist rot, Apple hat den Build abgelehnt, oder es ist offen, ob Apple ihn hat | rot, kein Upload, auch nicht über den Mac: Dieselbe Nummer geht nie zweimal hoch |
+
+- **Immer über den Mac:** das Tor `big` (Builds für Tester und den App Store), denn Fuchs' Ja galt seinen eigenen Builds.
+- **Schalter:** `way: mac` beim Start eines einzelnen Laufs; für alles die Repository-Variable `LINUX_UPLOAD` mit dem Wert `off` (setzt nur Fuchs). Dann
+  baut auch kein Mac mehr ein Archiv vorab.
+- **Neues Xcode, neues iOS oder ein neues Recht der App:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste
+  geht wieder über Linux.
+- **Nach einem offenen Ausgang** ist „Re-run failed jobs“ erlaubt: `send` fragt Apple zuerst nach der eigenen Nummer. Ist der Build da, geht nichts
+  noch einmal hinaus, und Markierung und Apples Antwort folgen; ein liegen gebliebener Upload wird erst entfernt; klappt das nicht sicher, bleibt es rot.
+  Ein Mac lädt in so einem Lauf nichts hoch (`upload_mac.py mine`). Hat Apple den Build abgelehnt, hilft nur ein neuer Lauf mit behobener Ursache.
+- **Pull Requests aus fremden Konten, Doku-PRs und Dependabot:** Sie gehen im vollen Lauf den alten Weg oder brauchen keinen Mac, also entsteht kein Archiv;
+  ein Build danach geht über den Mac.
+- **Geprüft** von `test_archive_source.py`, `test_mac_keep.py` (`ArchiveTests`, `SettledTests`), `test_unsigned_archive.py`, `test_linux_upload.py`
+  (`BuildTests`) und `test_upload_mac.py` (`LinuxWayTests`: jeder Ausgang jedes Schritts und welche Jobs danach laufen).
+
 ## Zwei Tore: täglicher Build und Build für Tester (Entscheidung Fuchs 18.11.2026, Nr. 10)
 
 Seit 23.12.2026 gilt für alles, was nur Fuchs bekommt, das noch kleinere Tor im Abschnitt „Kleines Tor, solange nur Fuchs testet“ (A184).
@@ -1824,8 +2002,12 @@ genaue Wort `"small"` stellt das kleine Tor; fehlt die Zeile, steht dort etwas a
   Nachtrag aus der Zweitprüfung auch bei „Core and app tests hard (macOS)“ (vorher zählte dort nur der letzte Lauf). Die Urteile der Pull
   Requests und das Tor des Builds nennen jedes Rot der Nacht mit Link („red at night“), sperren aber nicht.
 - **Ein geänderter Test muss sich bauen lassen**: Ändert ein Pull Request nur Bedienungstests einer Nacht-Gruppe, läuft keine Gruppe, aber
-  „UI build“ (3 bis 4 Minuten auf einem Mac), und das Urteil verlangt ihn grün (`ui_evidence.py needs_build`). Bekannte Lücke: Ein
-  Tippfehler in den App-Tests (`App/AlbumistTests`) fällt erst nachts auf; er hält weder die App noch Fuchs' Build auf.
+  „UI build“ (3 bis 4 Minuten auf einem Mac), und das Urteil verlangt ihn grün (`ui_evidence.py needs_build`). Dasselbe gilt für die
+  App-Tests (`App/AlbumistTests`, Z507): Ändern sich sie, die App oder `ui.yml`, übersetzt „UI build“ sie mit (`needs_app_tests`, Zeile
+  `APP_TESTS_BUILD` im Log mit der Dauer); ausgeführt werden sie weiter nachts. Bis zum 23.12.2026 fiel das erst nachts auf: Zwei Zeilen aus
+  #227, die sich nicht übersetzen ließen, kamen so nach `main`. Bekannte Grenze: Sind alle Gruppen für diese App schon grün und kommt nur
+  aus `main` ein neuer App-Test dazu, der nicht zu ihr passt, läuft kein Bau, und erst die Nacht zeigt es. Sonst kostete jede Notiz nach
+  dem vollen Lauf noch einmal einen Mac.
 - **Zurück auf das volle Tor** (vor dem ersten Build für Tester): `"merge_gate": "full"` in einem eigenen PR. Sein voller Lauf holt alle
   Gruppen nach, die für diesen Stand kein Grün haben. Der Schalter ändert keinen Fingerabdruck: Was nachts grün war, gilt weiter, was rot
   war, sperrt dann wieder. Das große Tor verlangt auch ohne diesen PR alles, und ein stehendes Rot von „Core and app tests hard (macOS)“ für
@@ -1885,7 +2067,10 @@ am ersten echten Lauf.
   abgebrochenes, in dem schon ein Test gescheitert war; jeder Mac legt seines unter eigenem Namen ab (`…-attempt-<n>-by-<job>`). Ging der Mac
   mitten im Test verloren, zählt, was in seinem Log steht; fehlt es, rot, bis Fuchs die Nummer des Mac-Jobs in
   `.github/ui-evidence-unreadable.json` freigibt (A51). Ohne Ergebnis gibt es keinen Job, und das Urteil ist rot („missing“).
-- **Zwei Läufe mit demselben Stand zugleich**: Der Job einer Gruppe erscheint erst, wenn alle Macs seines Laufs fertig sind. Hat dort ein Mac
+- **Danach das Archiv** (A221 c): Wer nichts mehr zu testen hat, baut das Archiv für den Build („Ein Mac reicht“). Darum wartet der Job
+  `mac-results` selbst auf die Ergebnisse der Gruppen (`mac_keep.py settled`, alle 30 Sekunden) und nicht auf das Ende der Macs. Fehlt am Ende ein
+  Ergebnis, ist er rot, und „Re-run failed jobs“ holt nur diese Gruppe nach.
+- **Zwei Läufe mit demselben Stand zugleich**: Der Job einer Gruppe erscheint erst, wenn jede Gruppe seines Laufs ein Ergebnis hat. Hat dort ein Mac
   eine Gruppe nicht grün beendet, ist das Urteil eines anderen Laufs so lange rot („UI red not settled“); danach dort „Re-run failed jobs“.
 - **Der überzählige Mac hält nichts auf**: Seine Anfragen enden nach höchstens 22 Minuten, früher ist ein Lauf ohnehin nicht fertig. Findet er
   nichts mehr zu tun, endet er sofort. Ein grünes Urteil startet nichts neu (`requeue_no_runner.py`), und der nächste volle Lauf wartet nur auf den

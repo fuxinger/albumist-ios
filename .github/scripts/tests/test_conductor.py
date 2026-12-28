@@ -25,7 +25,9 @@ def ask_github(request, *args, **kwargs):
 def setUpModule():
     """No test here asks GitHub, also where GH_TOKEN and GITHUB_REPOSITORY are set."""
     env = {"GH_TOKEN": "none", "GITHUB_REPOSITORY": "nobody/nothing"}
-    for patch in (mock.patch.object(conductor.urllib.request, "urlopen", ask_github), mock.patch.dict(os.environ, env)):
+    # The five Mac places are free unless a test says so (PlacesTests, test_mac_places.py).
+    for patch in (mock.patch.object(conductor.urllib.request, "urlopen", ask_github), mock.patch.dict(os.environ, env),
+                  mock.patch.object(conductor.mac_places, "taken", lambda get, need=1, me=None: "")):
         patch.start()
         unittest.addModuleCleanup(patch.stop)
 
@@ -633,6 +635,19 @@ class YieldTests(unittest.TestCase):
         logs[143127822602] = fixture_log("142997642477") + shown
         self.assertTrue(self.judge(46783598100, NIGHT["jobs"]["46783598100"], logs)[0])
 
+    def test_a_part_of_the_core_tests_without_a_runner_is_no_red_of_a_cancelled_night(self):
+        # Z413 (23.12.2026): the sum of the parts is red before the cancel, but no test was; a red part still is one.
+        def jobs(steps):
+            part = {"id": 1, "name": "Core tests, map (Linux)", "conclusion": "failure" if steps else "cancelled", "steps": steps,
+                    "completed_at": "2026-12-23T02:19:00Z"}
+            whole = {"id": 2, "name": "Core tests (Linux)", "conclusion": "failure", "completed_at": "2026-12-23T02:20:00Z",
+                     "steps": [{"name": "Every part of the core tests green", "conclusion": "failure", "number": 2}]}
+            stopped = {"id": 3, "name": "UI build", "conclusion": "cancelled", "completed_at": "2026-12-23T02:30:00Z", "steps": []}
+            return [part, whole, stopped]
+        self.assertEqual(self.judge(5, jobs([]), {}), (False, "no result: the cancel came before a verdict"))
+        red = self.judge(5, jobs([{"name": "Build and test", "conclusion": "failure", "number": 5}]), {})
+        self.assertEqual(red, (True, "job 'Core tests, map (Linux)' failed before the cancel"))
+
     def test_a_failure_before_the_cancel_is_red_one_after_it_is_not(self):
         jobs, logs = NIGHT["jobs"]["46792965880"], {143161634032: "2026-12-02T02:51:55Z UI_PASS large-library first: x\n"}
         self.assertFalse(self.judge(46792965880, jobs, logs)[0])
@@ -1238,6 +1253,48 @@ class TestFlightWaitsTests(unittest.TestCase):
         self.assertEqual([when for w, when, _ in github.started if w == "ui.yml"][0], "2026-12-21T02:10:00Z")
         self.assertEqual(len([w for w, _, _ in github.started if w == "ui.yml"]), 2)
         self.assertIn("cancelled: TestFlight run 5", "\n".join(said))
+
+
+class PlacesTests(unittest.TestCase):
+    """A211 (BEFUNDE Z528): a night run asks for its Macs only when they fit into the account's five."""
+
+    def night(self, room, start="2026-12-24T00:55:00Z", hop_minutes=290, twin=conductor.Twin()):
+        clock, said = FakeClock(start), []
+        github = FakeGitHub(clock, ClockTests.night_done("2026-12-24", but=("nightly.yml", "codeql.yml", "ui.yml")))
+        old_say, conductor.say = conductor.say, said.append
+        try:
+            _, problems = conductor.run_clock(t(start), clock=clock, sleep=clock.sleep, start=github.start, reader=github.reader,
+                                              hop_minutes=hop_minutes, waiting=lambda now: (-1, ""), flights=lambda now: twin, still=main_moved,
+                                              room=lambda need: room(need, clock.now))
+        finally:
+            conductor.say = old_say
+        return problems, [(workflow, when) for workflow, when, _ in github.started if workflow != "sanitize.yml"], "\n".join(said)
+
+    def test_it_waits_for_its_places_and_starts_then(self):
+        # A build until 02:30 UTC, then two proofs until 03:00: one Mac fits beside them, four do not.
+        def room(need, now):
+            if now < t("2026-12-24T02:30:00Z"):
+                return "testflight.yml run 1: UI build waits for a Mac"
+            return "2 of 5 Macs under way" if now < t("2026-12-24T03:00:00Z") and need > 3 else ""
+        problems, started, text = self.night(room)
+        self.assertEqual(problems, 0)
+        self.assertEqual(started, [("codeql.yml", "2026-12-24T02:30:00Z"), ("nightly.yml", "2026-12-24T03:00:00Z"),
+                                   ("ui.yml", "2026-12-24T03:05:00Z")])
+        self.assertEqual(text.count("CONDUCTOR_HOLD nightly.yml slot=2026-12-24T01:00:00Z: it needs 4 Mac(s); testflight.yml run 1"), 1)
+
+    def test_no_night_is_left_out_over_it(self):
+        problems, started, text = self.night(lambda need, now: "5 of 5 Macs under way", hop_minutes=300)
+        self.assertEqual(problems, 0)
+        self.assertEqual(started, [("nightly.yml", "2026-12-24T03:30:00Z"), ("codeql.yml", "2026-12-24T04:00:00Z"),
+                                   ("ui.yml", "2026-12-24T04:40:00Z")])
+        self.assertNotIn("CONDUCTOR_MISSED", text)
+
+    def test_no_answer_starts_it_as_before(self):
+        def room(need, now):
+            raise conductor.ApiError("GET runs: HTTP Error 502")
+        problems, started, text = self.night(room)
+        self.assertEqual((problems, started[0]), (0, ("nightly.yml", "2026-12-24T01:00:00Z")))
+        self.assertIn("CONDUCTOR_PLACES_UNREADABLE", text)
 
 
 if __name__ == "__main__":

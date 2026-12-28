@@ -74,5 +74,7 @@ private struct SheetSizeModifier: ViewModifier {
         content.environment(\.fitSheet, { fitted = $0 })
             .presentationDetents(size.detents(at: typeSize, content: fitted))
             .presentationBackground(Theme.background)
+            // A tap on a notification closes every sheet but the purchase (Z483).
+            .closesForArrival(size == .fitted ? .stays : .closes)
     }
 }

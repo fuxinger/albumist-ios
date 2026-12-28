@@ -452,37 +452,6 @@ struct DisputedAreaTests {
         #expect(proposals.first { $0.title == "Italien" }?.reliability == .certain)
     }
 
-    @Test func atlasCountsNoDisputedAreaAsACountry() throws {
-        let kosovo = PlaceComponents(locality: "Pristina").inDisputedArea(try #require(DisputedAreas.area(id: "kosovo")), language: .german)
-        let facts = (0..<5).map { fact($0, kosovo) }
-        #expect(TravelAtlas.compute(facts: facts).countryCodes.isEmpty)
-    }
-
-    /// Not a country, but a trip there is a trip and its towns are towns (second review of
-    /// 752ba07: a Taiwan trip was missing from the atlas altogether).
-    @Test func atlasCountsTripsAndTownsInADisputedArea() throws {
-        let taiwan = PlaceComponents(locality: "Taipeh").inDisputedArea(try #require(DisputedAreas.area(id: "taiwan")), language: .german)
-        let italy = PlaceComponents(isoCountryCode: "IT", country: "Italien", locality: "Rom")
-        let tw = AlbumistID.stable("trip", "tw"), it = AlbumistID.stable("trip", "it")
-        var facts = (0..<6).map { n -> AssetFacts in var f = fact(n, taiwan); f.tripID = tw; return f }
-        facts += (10..<13).map { n -> AssetFacts in
-            var f = AssetFacts(asset: AssetSnapshot(id: AssetID("p\(n)"), creationDate: Fixture.date("2023-07-0\(n - 9)")), place: italy, placeSource: .gpsReverseGeocoded)
-            f.tripID = it
-            return f
-        }
-        let atlas = TravelAtlas.compute(facts: facts)
-        #expect(atlas.countryCodes == ["IT"])
-        #expect(atlas.tripCount == 2)
-        #expect(atlas.cityCount == 2)
-        #expect(atlas.longestTripDays == 6)
-        let longest = try #require(atlas.longestTrip)
-        #expect(longest.areaName == "Taiwan")
-        #expect(longest.countryCode.isEmpty)
-        #expect(atlas.trips.first { $0.countryCode == "IT" }?.areaName == nil)
-        #expect(atlas.sinceYear == 2023)
-        #expect(TravelAtlas.years(facts: facts) == [2024, 2023])
-    }
-
     /// "Ausland" (second review of 752ba07): a German library's Taiwan photos are abroad, and
     /// for a library at home in Taiwan the trips to Japan are, not the photos at home.
     @Test func abroadSearchKnowsDisputedAreas() throws {

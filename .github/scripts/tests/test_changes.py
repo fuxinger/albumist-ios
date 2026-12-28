@@ -13,11 +13,69 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 os.environ.setdefault("GITHUB_REPOSITORY", "owner/repo")
 import changes  # noqa: E402
+import ui_groups  # noqa: E402
 
 
 def git(cwd, *args):
     out = subprocess.run(["git", *args], cwd=cwd, capture_output=True, text=True, check=True)
     return out.stdout.strip()
+
+
+class LightCheckoutTests(unittest.TestCase):
+    """changes.yml checks out no file contents. Which documentation a test on the Mac reads is asked of every test file: fetched one by
+    one, 370 of them took this job from 15 seconds to its limit of 5 minutes (BEFUNDE Z548, 24.12.2026)."""
+
+    TESTS = 12
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.origin, self.light = os.path.join(folder.name, "origin"), os.path.join(folder.name, "light")
+        os.makedirs(self.origin)
+        git(self.origin, "init", "-q", "-b", "main")
+        for key, value in {"user.email": "ci@example.invalid", "user.name": "CI", "uploadpack.allowFilter": "true",
+                           "uploadpack.allowAnySHA1InWant": "true"}.items():
+            git(self.origin, "config", key, value)
+        files = {f"Tests/AlbumistCoreTests/Case{n}Tests.swift": f"struct Case{n} {{}}\n" for n in range(self.TESTS)}
+        files |= {"App/AlbumistTests/PromiseTests.swift": 'let text = "docs/PRIVACY.md"\n', "docs/PRIVACY.md": "Photos stay here.",
+                  "docs/OTHER.md": "x", "Tests/AlbumistCoreTests/Fixtures/large.json": "[]"}
+        for path, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(self.origin, path)), exist_ok=True)
+            with open(os.path.join(self.origin, path), "w", encoding="utf-8") as f:
+                f.write(text)
+        git(self.origin, "add", "-A")
+        git(self.origin, "commit", "-q", "-m", "base")
+        self.head = git(self.origin, "rev-parse", "HEAD")
+        git(folder.name, "clone", "-q", "--no-local", "--no-checkout", "--filter=blob:none", "file://" + self.origin, self.light)
+        self.addCleanup(os.chdir, os.getcwd())
+        self.trace = os.path.join(folder.name, "trace")
+
+    def reads(self, cwd):
+        """What mac_reads finds there, and how often git fetched for it."""
+        os.chdir(cwd)
+        open(self.trace, "w", encoding="utf-8").close()
+        with mock.patch.dict(os.environ, {"GIT_TRACE": self.trace, "GIT_ALLOW_PROTOCOL": "file"}), \
+                mock.patch.dict(ui_groups._PLATFORM_BOUND, clear=True):  # what an earlier test read
+            found = changes.mac_reads(self.head)
+        with open(self.trace, encoding="utf-8") as f:
+            return found, sum("built-in: git" in line and " fetch " in line for line in f)
+
+    def test_all_test_files_come_with_one_fetch_and_say_the_same(self):
+        self.assertEqual(self.reads(self.origin), ({"docs/PRIVACY.md"}, 0))
+        self.assertEqual(self.reads(self.light), ({"docs/PRIVACY.md"}, 1))
+        self.assertEqual(self.reads(self.light), ({"docs/PRIVACY.md"}, 0))
+        have = git(self.light, "cat-file", "--batch-all-objects", "--batch-check=%(objecttype)").split()
+        self.assertEqual(have.count("blob"), self.TESTS + 1, "only what is read is fetched")
+
+    def test_without_an_answer_of_the_remote_the_job_runs(self):
+        git(self.light, "remote", "set-url", "origin", "file:///nowhere")
+        with self.assertRaisesRegex(ValueError, "unreadable"):
+            self.reads(self.light)
+
+    def test_where_the_fetch_for_all_fails_each_file_still_comes_alone(self):
+        with mock.patch.object(ui_groups.GitTree, "prefetch", return_value=0):
+            found, fetches = self.reads(self.light)
+        self.assertEqual((found, fetches), ({"docs/PRIVACY.md"}, self.TESTS + 1))
 
 
 class PullRequestDocsOnlyTests(unittest.TestCase):

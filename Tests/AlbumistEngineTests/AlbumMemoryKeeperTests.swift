@@ -65,7 +65,8 @@ struct AlbumMemoryKeeperTests {
 
     // MARK: Stuck
 
-    @Test(.timeLimit(.minutes(1))) func aStuckMemoryCostsOneWaitAndAnswersLater() async throws {
+    /// The limit only ends a test that waits for ever: the wait for a free thread counts too, 78 to 204 s in six CI runs (23.12.2026).
+    @Test(.timeLimit(.minutes(10))) func aStuckMemoryCostsOneWaitAndAnswersLater() async throws {
         let base = InMemoryAlbumMemory()
         let patient = PatientAlbumMemory(base, limit: .milliseconds(200))
         #expect(await patient.write(Data([1]), digest: "d", account: "a"))

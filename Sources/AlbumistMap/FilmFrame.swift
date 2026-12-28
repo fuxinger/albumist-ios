@@ -40,6 +40,8 @@ public struct FilmFrame: Sendable {
     public var endRows: [Double] = [1, 1, 1]
     /// Beginning B while its paper, name and lines show (Fable's „Mitten hinein“, `FilmOpening.midst`).
     public var midst: FilmMidstFrame?
+    /// The album hides the map: before it opens the film, and once the map has become its page (`FilmOpening.album`, `FilmEnding.album`).
+    public var isUnderAlbum = false
     /// The line in a flight from the trip's own days (Fable's idea 8, `FilmLegLine`).
     public var legLine: FilmLegLine?
     /// Fable's version 2, its finale (`TripFlight.lineupPhotos`): how far each stop's photo has gone from its stem into
@@ -113,7 +115,7 @@ public struct FilmPhoto: Hashable, Sendable {
 extension FilmFrame {
     /// Whether the map shows: not under the dark cover or beginning A's paper at the start, nor under the black of a
     /// photo, nor under the veil of a time jump.
-    public var mapShows: Bool { cover < 0.999 && (opening?.paper ?? 0) < 0.999 && mapDim < 0.999 && veil < 0.999 }
+    public var mapShows: Bool { !isUnderAlbum && cover < 0.999 && (opening?.paper ?? 0) < 0.999 && mapDim < 0.999 && veil < 0.999 }
 }
 
 extension FilmPhoto {

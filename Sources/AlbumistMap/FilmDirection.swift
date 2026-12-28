@@ -27,14 +27,20 @@ public struct FilmDirection: Hashable, Sendable {
     /// One place of the trip, in the trip's order.
     public struct Place: Hashable, Sendable {
         public var coordinate: GeoCoordinate
-        /// The looks of its photos the film may show, best first (`TripPhotos.best`); nil where nothing is known of one.
+        /// The looks of its photos but screenshots and documents, best first (`TripPhotos.taken(ofStations:)`); nil where
+        /// nothing is known of one. What weighs the place and what the film says of it counts them all, also the unfit ones
+        /// and all of a series of the same view: they were taken there.
         public var looks: [PhotoPair.Look?]
+        /// The looks of those of them the film may show, best first (`FilmJourney`).
+        public var shown: [PhotoPair.Look?]
         /// From its first photo to its last (`PhotoPair.Station.stay`).
         public var stay: TimeInterval
 
-        public init(coordinate: GeoCoordinate, looks: [PhotoPair.Look?], stay: TimeInterval = 0) {
+        /// `shown`: nil for all of them.
+        public init(coordinate: GeoCoordinate, looks: [PhotoPair.Look?], shown: [PhotoPair.Look?]? = nil, stay: TimeInterval = 0) {
             self.coordinate = coordinate
             self.looks = looks
+            self.shown = shown ?? looks
             self.stay = max(stay, 0)
         }
 
@@ -76,7 +82,7 @@ public struct FilmDirection: Hashable, Sendable {
     public var vias: [[Int]]
     /// The stop of the high point, if one place clearly stands out.
     public var highlight: Int?
-    /// The stops with two photos: for each the second photo, an index into its place's `looks`.
+    /// The stops with two photos: for each the second photo, an index into its place's `shown`.
     public var seconds: [Int: Int]
     /// The stop whose place has more photos than every other place of the trip, if it lands: the only one the film may
     /// say „Hier hast du die meisten Fotos gemacht“ of.
@@ -212,7 +218,7 @@ public struct FilmDirection: Hashable, Sendable {
     /// two photos (`PhotoPair.choose`) among the best `choices`, and only where both are good (`goodFrom`).
     static func seconds(_ stops: [Int], places: [Place], choices: Int) -> [Int: Int] {
         let stations = stops.map { place in
-            PhotoPair.Station(photos: places[place].photos, stay: places[place].stay, looks: Array(places[place].looks.prefix(choices)))
+            PhotoPair.Station(photos: places[place].photos, stay: places[place].stay, looks: Array(places[place].shown.prefix(choices)))
         }
         var found: [Int: Int] = [:]
         for (index, second) in PhotoPair.choose(stations).enumerated() {

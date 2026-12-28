@@ -100,6 +100,7 @@ enum OwnerFilmsText {
         case .power: "Steck das iPhone ans Ladegerät, dann geht es weiter."
         case .lowPowerMode: "Schalte den Stromsparmodus aus, dann geht es weiter."
         case .warmth: "Das iPhone ist warm. Es kühlt kurz ab, dann geht es weiter."
+        case .memory: "Der Speicher ist fast voll. Schließ Albumist ganz und öffne es neu. Was geprüft ist, zählt."
         }
     }
 }

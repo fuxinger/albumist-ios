@@ -19,6 +19,7 @@ struct OwnerStrangersLogTests {
         #expect(with { $0.isChecked = true } == .selfTest)
         #expect(with { $0.savesPower = true } == .lowPowerMode)
         #expect(with { $0.isHot = true } == .warmth)
+        #expect(with { $0.isShort = true } == .memory && with { ($0.isShort, $0.isHot) = (true, true) } == .warmth)
         #expect(with { $0.isOnWiFi = false } == .wifi)
         // The pictures are all there: working them out needs no internet.
         #expect(with({ $0.isOnWiFi = false }, left: 0) == nil)

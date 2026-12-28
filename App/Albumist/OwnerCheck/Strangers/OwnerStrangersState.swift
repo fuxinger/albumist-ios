@@ -67,7 +67,7 @@ extension OwnerStrangersStore {
         let power = OwnerFilms.iphone(isActive: true), battery = UIDevice.current.batteryLevel
         let isChecked = OwnerCheckStore.shared.isRunning || OwnerFilms.shared.isOpen || OwnerScreens.shared.isOpen || OwnerAlbums.shared.state != .resting
         return .init(analyses: model.analysis.isRunning, isChecked: isChecked, battery: battery < 0 ? nil : Double(battery), isOnPower: power.isOnPower,
-                     savesPower: power.savesPower, isHot: power.isHot, isOnWiFi: NetworkStatus.shared.isOnWiFi)
+                     savesPower: power.savesPower, isHot: power.isHot, isShort: power.isShort, isOnWiFi: NetworkStatus.shared.isOnWiFi)
     }
 
     static var app: OwnerReport.App {

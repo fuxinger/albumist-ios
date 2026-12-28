@@ -9,6 +9,8 @@ enum OwnerStrangersWait: String, Codable, Sendable {
     case selfTest
     case lowPowerMode
     case warmth
+    /// iOS has little memory left for the app (`OwnerMemory.isShort`): it goes on after a new start.
+    case memory
     /// So much is left that it would empty the battery.
     case power
     case battery
@@ -24,6 +26,7 @@ enum OwnerStrangersWait: String, Codable, Sendable {
         var isOnPower: Bool?
         var savesPower = false
         var isHot = false
+        var isShort = false
         var isOnWiFi = true
     }
 
@@ -36,6 +39,7 @@ enum OwnerStrangersWait: String, Codable, Sendable {
         else if iphone.isChecked { self = .selfTest }
         else if iphone.savesPower { self = .lowPowerMode }
         else if iphone.isHot { self = .warmth }
+        else if iphone.isShort { self = .memory }
         else if iphone.isOnPower == false, left > Self.mostOnBattery { self = .power }
         else if iphone.isOnPower == false, let battery = iphone.battery, battery < Self.leastBattery { self = .battery }
         else if !iphone.isOnWiFi, left > 0 { self = .wifi }

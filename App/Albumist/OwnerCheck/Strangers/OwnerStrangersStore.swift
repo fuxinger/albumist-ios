@@ -199,6 +199,8 @@ final class OwnerStrangersStore {
 
     private func checks(_ model: AppModel) async throws {
         let kept = kept, map = model.worldMap
+        OwnerMemoryWatch.shared.enters("strangers' pictures")
+        defer { OwnerMemoryWatch.shared.ends() }
         // Right after a start of the app, as in the night, iOS has not said yet whether there is Wi-Fi.
         await NetworkStatus.shared.settled()
         let there = await Task.detached { () -> (OwnerStrangers, [OwnerStrangersStretch])? in kept.strangers().map { ($0, kept.stretches()) } }.value
@@ -230,7 +232,10 @@ final class OwnerStrangersStore {
         state = .working(0, nil)
         shows()
         var work = OwnerStrangersWork(strangers: strangers, answers: await Task.detached { kept.answers() }.value, map: map, app: Self.app)
-        work.tooHot = { [.serious, .critical].contains(ProcessInfo.processInfo.thermalState) }
+        let memory = OwnerMemoryWatch.shared
+        memory.ends()
+        memory.enters("strangers' libraries")
+        work.tooHot = { memory.isShort() || [.serious, .critical].contains(ProcessInfo.processInfo.thermalState) }
         work.isReady = { [weak self] in try await self?.mayWork(model) }
         let result = try await work.run(stretches: log.stretches) { [weak self] part in Task { @MainActor in self?.works(part) } }
         let recipient = recipient, file = file
@@ -305,6 +310,7 @@ extension OwnerStrangersStore {
             size?.answered += 1
             let library = strangers.libraries.first { $0.id == answer.photo.library }
             size?.bytesLeft -= library?.pictures[answer.photo.id]?.bytes ?? 0
+            _ = OwnerMemoryWatch.shared.isShort()
             unsaved += 1
             if unsaved >= 25 { save() }
             shows()

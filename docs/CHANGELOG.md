@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 28.12. Nur in Fuchs' eigenen Builds: Der große Selbsttest hört mit den schweren Teilen auf, wenn iOS der App wenig Speicher lässt, und schreibt für jeden
+  Teil sofort auf, wie viel er brauchte. Der Diagnosebericht sagt zu den letzten drei Abstürzen Uhrzeit, Build, Art und Stelle im Programm (Absturz
+  von Build 133).
 - 28.12. Ein Album von Albumist, das in Fotos eine Zeit lang fehlt, gehört danach wieder Albumist (Z678): iCloud-Fotos aus- und wieder einschalten genügte,
   und Verlauf, „Rückgängig“ und das Ergänzen kannten es nicht mehr. Jetzt gilt es ab dem Moment wieder, in dem Fotos es zeigt, auch nach Monaten,
   mehrmals oder nach einer Neuinstallation. Was der Nutzer inzwischen darin geändert hat, bleibt seins.

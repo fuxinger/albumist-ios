@@ -9,7 +9,8 @@ import AlbumistEngine
 /// and hang, CPU exception and crash reports (of a crash only its kind: Mach exception type and
 /// signal, A58). Only their numbers are kept (`EnergyMetricsLog`,
 /// AlbumistEngine, the last week, `UserDefaults`); no call stacks, nothing about the photos, and
-/// nothing leaves the phone unless the user shares the report.
+/// nothing leaves the phone unless the user shares the report. Fuchs' own builds alone keep of the
+/// last three crashes also when, which build and where in the program (`EnergyMetricsLog.Crash`).
 ///
 /// From iOS 27 on `AppStateReporter` adds the single events with what the app was doing.
 /// Added at launch (`AlbumistApp.init`), so iOS can hand over what it collected.
@@ -25,8 +26,8 @@ final class EnergyMetricsSubscriber: NSObject, MXMetricManagerSubscriber, Sendab
         manager.add(shared)
         // What iOS delivered before this launch and is not kept yet (each is kept once).
         let days = manager.pastPayloads.map(Self.day)
-        let reports = manager.pastDiagnosticPayloads.map(Self.diagnostics)
-        if !days.isEmpty || !reports.isEmpty { store(days: days, reports: reports) }
+        let reports = manager.pastDiagnosticPayloads.map(Self.diagnostics), crashes = manager.pastDiagnosticPayloads.flatMap(Self.crashes)
+        if !days.isEmpty || !reports.isEmpty { store(days: days, reports: reports, crashes: crashes) }
     }
 
     /// Lines for the diagnostic report.
@@ -40,7 +41,7 @@ final class EnergyMetricsSubscriber: NSObject, MXMetricManagerSubscriber, Sendab
     }
 
     func didReceive(_ payloads: [MXDiagnosticPayload]) {
-        Self.store(days: [], reports: payloads.map(Self.diagnostics))
+        Self.store(days: [], reports: payloads.map(Self.diagnostics), crashes: payloads.flatMap(Self.crashes))
     }
 
     // MARK: Numbers only
@@ -108,12 +109,22 @@ final class EnergyMetricsSubscriber: NSObject, MXMetricManagerSubscriber, Sendab
         )
     }
 
+    /// Where each crash was: only Fuchs' own builds keep it (`OwnerCrashes`).
+    private static func crashes(_ payload: MXDiagnosticPayload) -> [EnergyMetricsLog.Crash] {
+        #if ALBUMIST_OWNER
+        OwnerCrashes.told(payload)
+        #else
+        []
+        #endif
+    }
+
     // MARK: Storage
 
-    private static func store(days: [EnergyMetricsLog.Day], reports: [EnergyMetricsLog.Diagnostics]) {
+    private static func store(days: [EnergyMetricsLog.Day], reports: [EnergyMetricsLog.Diagnostics], crashes: [EnergyMetricsLog.Crash] = []) {
         change { log in
             for day in days { log.add(day) }
             for report in reports { log.add(report) }
+            for crash in crashes { log.add(crash) }
         }
     }
 

@@ -155,6 +155,6 @@ struct OwnerFilmTests {
         #expect(OwnerWait(.init(isActive: false, isOnPower: false)) == .away)
         #expect(OwnerWait(.init(isOnPower: false, savesPower: true)) == .power)
         #expect(OwnerWait(.init(isOnPower: true, savesPower: true, isHot: true)) == .lowPowerMode)
-        #expect(OwnerWait(.init(isOnPower: true, isHot: true)) == .warmth)
+        #expect(OwnerWait(.init(isOnPower: true, isHot: true)) == .warmth && OwnerWait(.init(isOnPower: true, isShort: true)) == .memory)
     }
 }

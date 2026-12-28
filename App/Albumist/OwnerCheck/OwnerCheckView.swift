@@ -228,7 +228,7 @@ enum OwnerCheckText {
             Line(title: "Fehler", value: faults.isEmpty ? "keine" : faults),
             Line(title: "Auffällig", value: last.worthALook.formatted()),
             Line(title: "Dauer", value: Duration.seconds(last.seconds).formatted(.units(allowed: [.minutes, .seconds], width: .wide))),
-        ]
+        ] + (last.wasShort == true ? [Line(title: "Ausgelassen", value: "ein Teil, der Speicher war fast voll")] : [])
     }
 }
 

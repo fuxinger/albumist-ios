@@ -96,12 +96,40 @@ public struct TripIdentity: Hashable, Sendable, Codable {
     /// - Parameter albums: the suggestions with an album. Such a trip keeps its id before one the user did not want takes the photos.
     public static func carryOver(_ trips: [Trip], from previous: [TripIdentity], albums: Set<AlbumistID> = []) -> [Trip] {
         guard !previous.isEmpty, !trips.isEmpty else { return trips }
+        var result = trips
+        var carried = Set<Int>()
+        var usedPrevious = Set<Int>()
+        for pair in pairs(trips, previous, albums) where !carried.contains(pair.current) && !usedPrevious.contains(pair.previous) {
+            carried.insert(pair.current)
+            usedPrevious.insert(pair.previous)
+            result[pair.current].id = previous[pair.previous].id
+        }
+        // A trip that kept its own id must not collide with an id carried over to another one
+        // (after a split the first photo can end up in the smaller part).
+        // Nor with that of a trip the user did not want, which is this one's when both begin with the same photo.
+        var taken = Set(carried.map { result[$0].id }).union(previous.filter { $0.declined != nil }.map(\.id))
+        for index in result.indices where !carried.contains(index) {
+            var id = result[index].id
+            var salt = 1
+            while taken.contains(id) {
+                id = .stable("trip", result[index].geotaggedAssetIDs.first?.rawValue ?? "", String(salt))
+                salt += 1
+            }
+            result[index].id = id
+            taken.insert(id)
+        }
+        return result
+    }
+
+    /// `late`: with a trip the user did not want, for photos a trip with an album has too.
+    private struct Pair { var late = false; var overlap: Int; var current: Int; var previous: Int }
+
+    /// The detected trips (`current`) with the remembered ones they share enough photos with, the ones to be paired first in front.
+    private static func pairs(_ trips: [Trip], _ previous: [TripIdentity], _ albums: Set<AlbumistID>) -> [Pair] {
         var holders: [AssetID: [Int]] = [:]
         for (index, identity) in previous.enumerated() {
             for asset in Set(identity.members) { holders[asset, default: []].append(index) }
         }
-        /// `late`: with a trip the user did not want, for photos a trip with an album has too.
-        struct Pair { var late = false; var overlap: Int; var current: Int; var previous: Int }
         var pairs: [Pair] = []
         let declined = declinedPhotos(previous)
         let isUnwanted = previous.map { $0.declined != nil }, hasAlbum = previous.map { $0.declined == nil && albums.contains($0.id) }
@@ -132,34 +160,11 @@ public struct TripIdentity: Hashable, Sendable, Codable {
                 }
             }
         }
-        pairs.sort { a, b in
+        return pairs.sorted { a, b in
             if a.late != b.late { return b.late }
             if a.overlap != b.overlap { return a.overlap > b.overlap }
             if a.current != b.current { return a.current < b.current }
             return a.previous < b.previous
         }
-        var result = trips
-        var carried = Set<Int>()
-        var usedPrevious = Set<Int>()
-        for pair in pairs where !carried.contains(pair.current) && !usedPrevious.contains(pair.previous) {
-            carried.insert(pair.current)
-            usedPrevious.insert(pair.previous)
-            result[pair.current].id = previous[pair.previous].id
-        }
-        // A trip that kept its own id must not collide with an id carried over to another one
-        // (after a split the first photo can end up in the smaller part).
-        // Nor with that of a trip the user did not want, which is this one's when both begin with the same photo.
-        var taken = Set(carried.map { result[$0].id }).union(previous.filter { $0.declined != nil }.map(\.id))
-        for index in result.indices where !carried.contains(index) {
-            var id = result[index].id
-            var salt = 1
-            while taken.contains(id) {
-                id = .stable("trip", result[index].geotaggedAssetIDs.first?.rawValue ?? "", String(salt))
-                salt += 1
-            }
-            result[index].id = id
-            taken.insert(id)
-        }
-        return result
     }
 }

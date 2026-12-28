@@ -111,7 +111,7 @@ struct DeclinedTripTests {
         #expect(grown([id]) && !grown([]))
         // An override of a build before has no photos, and one with them is read back.
         let old = try JSONEncoder().encode(word(nil)[0])
-        #expect(!String(decoding: old, as: UTF8.self).contains("photos"))
+        #expect(try !#require(String(bytes: old, encoding: .utf8)).contains("photos"))
         #expect(try JSONDecoder().decode(UserOverride.self, from: old).photos == nil)
         #expect(try JSONDecoder().decode(UserOverride.self, from: JSONEncoder().encode(word(photos)[0])).photos == photos)
     }

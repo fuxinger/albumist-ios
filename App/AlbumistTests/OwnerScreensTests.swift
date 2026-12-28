@@ -130,10 +130,26 @@ struct OwnerScreensTests {
             print("OWNERSCREENS_PAGE \(stop.page.rawValue) \(begun.duration(to: .now)): \(Self.line(screen)) | \(screen.faults.map(\.rule.rawValue))")
             #expect(opening.shown != nil && opening.ready != nil && readings.count == 2 && readings.allSatisfy { $0.texts > 0 }, "\(stop.page)")
             // Its name waits unseen in the bar, on one line: no fault (`OwnerBarTitle`).
-            if stop.page == .trip { #expect(readings.allSatisfy { $0.cuts.isEmpty }, "\(Self.line(screen))") }
+            if stop.page == .trip { Self.expectsNoCut(screen) }
         }
         try await wholeScene(model, window)
         #expect(kinds.isSuperset(of: [.start, .suggestions, .trip, .albums, .unsorted, .history, .search, .settings, .passport, .globe]), "\(kinds)")
+    }
+
+    /// "Only reported, counted" (Fuchs 29.11.2026; finding Z714, Mac proofs 52247219131 and 52253933137): with the largest letters a trip's page
+    /// tells of one line that ends in "…" and that its picture does not show, in one of these two shapes (German, English). Any other cut text
+    /// stays red, and from 4 January 2027 on this one too.
+    private static func expectsNoCut(_ screen: OwnerScreen) {
+        let known: Set = [OwnerScreen.Cut(lines: 1, letters: 14, width: 357, lineHeight: 63, screen: 1),
+                          OwnerScreen.Cut(lines: 1, letters: 12, width: 340, lineHeight: 63, screen: 1)]
+        let light = screen.readings.first?.cuts ?? [], largest = screen.readings.last?.cuts ?? []
+        let isKnown = light.isEmpty && largest.count == 1 && known.isSuperset(of: largest)
+        if isKnown { print("OWNERSCREENS_KNOWN Z714 \(line(screen))") }
+        withKnownIssue("Z714: a trip's page tells of a cut line that its picture does not show", isIntermittent: true) {
+            #expect(screen.readings.allSatisfy { $0.cuts.isEmpty }, "\(line(screen))")
+        } when: {
+            isKnown && Date() < Date(timeIntervalSince1970: 1_799_017_200)
+        }
     }
 
     /// Only in a Mac proof: the pages with cut texts once more with the largest letters for the whole app, as in the settings of iOS, not only

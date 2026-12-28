@@ -29,45 +29,29 @@ enum FilmBoxLook {
 
     private static func place(_ latitude: Double, _ longitude: Double) -> GeoCoordinate { GeoCoordinate(latitude: latitude, longitude: longitude) }
 
-    static let florenceBridge = place(43.7680, 11.2531), florenceArno = place(43.7700, 11.2497), florenceDome = place(43.7731, 11.2560)
-    static let sienaDome = place(43.3177, 11.3289), sienaSquare = place(43.3183, 11.3314)
-
-    static let stills: [Still] = {
-        var all: [Still] = []
-        // Which of these towns Apple has in 3D: once from straight above, once tilted.
-        let towns: [(String, GeoCoordinate)] = [
-            ("siena-dom", sienaDome), ("siena-campo", sienaSquare), ("san-gimignano", place(43.4677, 11.0432)), ("montepulciano", place(43.0925, 11.7808)),
-            ("montalcino", place(43.0580, 11.4890)), ("lucca", place(43.8430, 10.5050)), ("pisa", place(43.7230, 10.3966)),
-            ("arezzo", place(43.4634, 11.8796)), ("florenz", florenceDome),
-        ]
-        for (name, at) in towns {
-            all.append(Still(name: "\(name) oben", at: at, distance: 1_000, pitch: 0, heading: 330))
-            all.append(Still(name: "\(name) schraeg", at: at, distance: 1_000, pitch: 55, heading: 330))
-        }
-        for distance in [600.0, 800, 1_000] {
-            for pitch in [60.0, 67] { all.append(Still(name: "florenz-bruecke", at: florenceBridge, distance: distance, pitch: pitch, heading: 27)) }
-        }
-        for heading in [10.0, 45, 255] { all.append(Still(name: "florenz-bruecke", at: florenceBridge, distance: 800, pitch: 65, heading: heading)) }
-        for heading in [285.0, 300] { all.append(Still(name: "florenz-arno", at: florenceArno, distance: 700, pitch: 66, heading: heading)) }
-        for heading in [330.0, 30] { all.append(Still(name: "florenz-dom", at: florenceDome, distance: 700, pitch: 66, heading: heading)) }
-        for (distance, pitch) in [(1_000.0, 45.0), (1_450, 45), (1_450, 55), (2_000, 50)] {
-            all.append(Still(name: "siena-flach", at: sienaDome, distance: distance, pitch: pitch, heading: 326))
-        }
-        // The land around in a flight: the same view in the screen's size, larger in points, and with a larger scale.
-        for (larger, scale) in [(1.0, 1.0), (1.5, 1.0), (2, 1.0), (1, 1.5), (1, 2.0)] {
-            all.append(Still(name: "umland-siena", at: place(43.2415, 11.3781), distance: 25_311, pitch: 33, heading: 316, larger: larger, scale: scale))
-            all.append(Still(name: "umland-florenz", at: place(43.6459, 11.1672), distance: 29_994, pitch: 33, heading: 3, larger: larger, scale: scale))
-        }
-        return all
-    }()
-
-    static let ways: [Way] = [
-        // Down to the bridge and round it, as planned, and nearer.
-        Way(name: "florenz-landung", at: florenceBridge, keys: [(0, 3_200, 33, 15), (3, 850, 64, 24), (8, 780, 66, 66)]),
-        Way(name: "florenz-tief", at: florenceBridge, keys: [(0, 1_250, 60, 5), (2, 560, 67, 12), (7, 520, 68, 52)]),
-        Way(name: "florenz-dom", at: florenceDome, keys: [(0, 1_250, 60, 330), (2, 700, 66, 335), (7, 660, 67, 375)]),
-        Way(name: "siena-flach", at: sienaDome, keys: [(0, 2_400, 40, 316), (2, 1_300, 50, 326), (6, 1_200, 52, 356)]),
+    /// The places the own film world is laid beside (A231): the same camera draws them there. Only for a blind comparison, never shown.
+    static let stills: [Still] = [
+        Still(name: "bora-otemanu", at: place(-16.50161, -151.73327), distance: 6_000, pitch: 68, heading: 320),
+        Still(name: "bora-matira", at: place(-16.53585, -151.74087), distance: 2_600, pitch: 64, heading: 10),
+        Still(name: "bora-bungalows", at: place(-16.53271, -151.73229), distance: 2_000, pitch: 62, heading: 40),
+        Still(name: "bora-insel", at: place(-16.50222, -151.73847), distance: 17_000, pitch: 52, heading: 0),
+        Still(name: "bora-flughafen", at: place(-16.44446, -151.75383), distance: 3_200, pitch: 62, heading: 150),
+        Still(name: "bora-motu", at: place(-16.48436, -151.70112), distance: 2_600, pitch: 64, heading: 235),
+        Still(name: "zermatt-dorf", at: place(46.0207, 7.7491), distance: 3_200, pitch: 70, heading: 232),
+        Still(name: "zermatt-nah", at: place(46.0207, 7.7491), distance: 1_300, pitch: 62, heading: 225),
+        Still(name: "zermatt-matterhorn", at: place(45.97655, 7.65845), distance: 6_500, pitch: 68, heading: 240),
+        Still(name: "zermatt-gornergrat", at: place(45.9833, 7.7850), distance: 4_500, pitch: 68, heading: 255),
+        Still(name: "zermatt-tal", at: place(46.0113, 7.7455), distance: 14_000, pitch: 55, heading: 205),
+        Still(name: "zermatt-hang", at: place(46.0053, 7.7235), distance: 2_600, pitch: 64, heading: 215),
+        Still(name: "florenz-dom", at: place(43.7731, 11.2560), distance: 2_000, pitch: 64, heading: 330),
+        Still(name: "new-york", at: place(40.7484, -73.9857), distance: 3_000, pitch: 62, heading: 200),
+        Still(name: "santorin", at: place(36.4618, 25.3753), distance: 2_500, pitch: 64, heading: 100),
+        Still(name: "rom", at: place(41.8902, 12.4922), distance: 1_800, pitch: 62, heading: 320),
+        Still(name: "sossusvlei", at: place(-24.7592, 15.2920), distance: 5_000, pitch: 64, heading: 60),
+        Still(name: "toskana", at: place(43.0767, 11.6789), distance: 4_000, pitch: 64, heading: 200),
     ]
+
+    static let ways: [Way] = []
 
     static func run() async throws {
         guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first else { throw FilmBoxMissing(line: #line) }
@@ -91,7 +75,7 @@ enum FilmBoxLook {
                                        index, image == nil ? 0 : 1, seconds * 1_000, (image?.size.width ?? 0) * (image?.scale ?? 0),
                                        (image?.size.height ?? 0) * (image?.scale ?? 0), still.distance, still.pitch, still.heading, still.larger, still.scale,
                                        FilmMemory.megabytes() ?? 0, still.name))
-            try await Task.sleep(for: .seconds(0.45))
+            try await Task.sleep(for: .seconds(1.2))
         }
         picture.removeFromSuperview()
         for (index, way) in ways.enumerated() {
@@ -115,7 +99,7 @@ enum FilmBoxLook {
             answer.wait(continuation)
             snapshotter.start(with: .global(qos: .userInitiated)) { snapshot, _ in answer.give(snapshot?.image) }
             Task { @MainActor in
-                try? await Task.sleep(for: .seconds(15))
+                try? await Task.sleep(for: .seconds(25))
                 if answer.give(nil) { snapshotter.cancel() }
             }
         }

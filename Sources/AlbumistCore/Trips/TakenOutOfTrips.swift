@@ -36,6 +36,19 @@ public enum TakenOutOfTrips {
         }
     }
 
+    /// What holds against a plan made for a trip that is none any more: it was cut off before its album was made, and the trip was
+    /// merged since. A photo taken out of the trip it is in now is not to come into the old one's album either.
+    /// - Returns: entries for `ChangePlan.respecting` alone, not to be stored.
+    public static func heldAgainst(_ plan: ChangePlan, _ overrides: [UserOverride], trips: [Trip], known: Set<AlbumistID>) -> [UserOverride] {
+        let now = Set(trips.map(\.id)), gone = Set(plan.steps.compactMap(\.sourceID)).intersection(known).subtracting(now)
+        guard !gone.isEmpty else { return [] }
+        let tripIDs = known.union(now)
+        return overrides.flatMap { override -> [UserOverride] in
+            guard override.decision == .neverAdd, case .assetInSource(let photo, let source) = override.scope, tripIDs.contains(source) else { return [] }
+            return gone.subtracting([source]).map { UserOverride(scope: .assetInSource(photo, $0), decision: .neverAdd) }
+        }
+    }
+
     /// The entries to remove when the user puts `photos` back into a trip: what is said of them in any trip, or they would be out
     /// again after the next split or merge. Not where a photo without a place is offered in another trip as well, and out of that one.
     /// - Parameter trip: the ID of the trip, and those it had since it was shown.

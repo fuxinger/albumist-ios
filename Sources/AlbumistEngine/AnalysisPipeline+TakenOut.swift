@@ -8,14 +8,28 @@ extension AnalysisPipeline {
     /// were in since goes too (`TakenOutOfTrips.puttingBack`); for another suggestion exactly what was said of it.
     /// - Parameter earlier: the IDs the suggestion had since (`ChangeNote.earlier`).
     /// - Returns: what is stored now.
-    public func putBack(_ photos: Set<AssetID>, into proposal: AlbumProposal, earlier: Set<AlbumistID> = []) async throws -> [UserOverride] {
+    ///
+    /// Not a step of the analysis: "Rückgängig" does not wait for the trips it works out just then.
+    public nonisolated func putBack(_ photos: Set<AssetID>, into proposal: AlbumProposal, earlier: Set<AlbumistID> = []) async throws -> [UserOverride] {
         try await store.putBack(photos, into: earlier.union([proposal.id]), ofATrip: proposal.kind == .trip)
     }
 
-    /// Once trips are stored, and before suggestions are made or matched with the albums (the user may have taken photos out of the
-    /// trips shown until then): what was taken out of a trip is out of the one it is in now.
-    func keepTakenOutPhotosOut() async throws {
-        try await store.keepTakenOutPhotosOut()
+    /// What the user decided, for a plan made before ("Rest anlegen", "Fehlendes erneut versuchen"; `TakenOutOfTrips.heldAgainst`).
+    public nonisolated func overrides(for plan: ChangePlan) async throws -> OverrideSet {
+        OverrideSet(try await store.overrides(for: plan))
+    }
+
+    /// Before `trips` are stored, and before suggestions are made or matched with the albums (the user may have taken photos out of
+    /// the trips shown until then): what was taken out of a trip is out of the one it is in now.
+    /// - Parameter trips: nil: those stored.
+    func keepTakenOutPhotosOut(of trips: [Trip]? = nil) async throws {
+        try await store.keepTakenOutPhotosOut(of: trips)
+    }
+
+    /// The trips' photos under their IDs, for the next analysis (`mergedIdentities`).
+    func rememberIdentities(_ known: [TripIdentity], _ trips: [Trip], library: Set<AssetID>, setAside: Set<AssetID>) async throws {
+        let spokenOf = Set(DerivedLibrary.removedFromProposals(try await store.overrides()).keys)
+        try await store.setValue(Self.mergedIdentities(known, trips, library: library, setAside: setAside, spokenOf: spokenOf), forKey: Key.tripIdentities)
     }
 }
 
@@ -23,11 +37,16 @@ extension AnalysisPipeline {
 extension AlbumistStore {
     fileprivate typealias Key = AnalysisPipeline.Key
 
-    fileprivate func keepTakenOutPhotosOut() throws {
+    fileprivate func keepTakenOutPhotosOut(of trips: [Trip]?) throws {
         let overrides = try overrides()
         // Mostly none: then the trips are not read.
         guard overrides.contains(where: { if case .assetInSource = $0.scope { $0.decision == .neverAdd } else { false } }) else { return }
-        try changeOverrides(adding: TakenOutOfTrips.goingOn(overrides, trips: try trips(), known: try tripsEver()))
+        try changeOverrides(adding: TakenOutOfTrips.goingOn(overrides, trips: try trips ?? self.trips(), known: try tripsEver()))
+    }
+
+    fileprivate func overrides(for plan: ChangePlan) throws -> [UserOverride] {
+        let overrides = try overrides()
+        return overrides + TakenOutOfTrips.heldAgainst(plan, overrides, trips: try trips(), known: try tripsEver())
     }
 
     fileprivate func putBack(_ photos: Set<AssetID>, into sources: Set<AlbumistID>, ofATrip: Bool) throws -> [UserOverride] {

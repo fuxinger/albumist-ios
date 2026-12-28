@@ -9,7 +9,7 @@ struct TakenOutAct {
     enum Kind: CaseIterable {
         case takeOutSome, takeOutDays, putBack, putBackByAnOldNote
         case split, merge, undoChange, forgetChanges
-        case name, notNow, startAgain, buildAnew
+        case name, notNow, startAgain, buildAnew, goneAndBack
     }
 
     var kind: Kind, dice: UInt64
@@ -50,6 +50,7 @@ struct TakenOutPlayer {
             user.analysis = try user.analysis.restarted(at: url, pauseAfterChecks: nil)
         case .buildAnew:
             try await pipeline.resetAnalysis()
+        case .goneAndBack: return try await goneAndBack(index, of: trips)
         }
         try await user.analyse()
         return act.kind == .startAgain ? "start again" : "build anew"
@@ -64,6 +65,14 @@ struct TakenOutPlayer {
         for shown in trips { try await user.takeOut(shown.assetIDs.intersection(photos), of: shown) }
         notes.append((Set(photos), trips[index]))
         return "\(photos.count) out of trip \(index)"
+    }
+
+    /// All photos of a trip are deleted, and put back from Photos' "Recently Deleted" after an analysis.
+    private func goneAndBack(_ index: Int?, of trips: [AlbumProposal]) async throws -> String {
+        guard let index else { return "nothing" }
+        try await user.withoutPhotos(of: trips[index]) { try await user.analyse() }
+        try await user.analyse()
+        return "trip \(index) gone and back"
     }
 
     private mutating func putBack(_ index: Int?, of trips: [AlbumProposal], byNote: Bool, _ chance: inout Seeded) async throws -> String {

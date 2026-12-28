@@ -49,6 +49,14 @@ struct TripUser {
         return try await trips().map { $0.assetIDs.subtracting(removed[$0.id] ?? []).count }
     }
 
+    /// All photos of `trip` are gone from Photos during `work`.
+    func withoutPhotos(of trip: AlbumProposal, _ work: () async throws -> Void) async throws {
+        let all = await analysis.reader.assets
+        await analysis.reader.set(assets: all.filter { !trip.assetIDs.contains($0.id) })
+        try await work()
+        await analysis.reader.set(assets: all)
+    }
+
     // MARK: What the user does
 
     mutating func takeOut(_ photos: Set<AssetID>, of trip: AlbumProposal) async throws {
@@ -95,7 +103,8 @@ struct TripUser {
 
     /// Everything that shows a trip with a photo the user took out, or without one they did not (`TakenOutCheck`).
     func differences() async throws -> [TakenOutCheck.Difference] {
-        TakenOutCheck.differences(out: out, in: try await derived(), try await snapshot(), albums: try await analysis.store.loadInventory(),
-                                  calendar: Fixture.calendar)
+        let albums = try await analysis.store.loadInventory()
+        return TakenOutCheck.differences(out: out, in: try await derived(), try await snapshot(),
+                                         with: .init(albums: albums, home: Fixture.Places.munichHome, calendar: Fixture.calendar))
     }
 }

@@ -285,4 +285,10 @@ public enum PlanGate {
         guard let interrupted, plan.id != interrupted.id, plan.reverts != interrupted.id else { return nil }
         return .interruptedPlanOpen
     }
+
+    /// Whether the interrupted plan has something to do for `suggestion`: its album may stand half made in Photos, though Albumist does
+    /// not list it yet. Such a trip is not split or merged before the plan is continued, taken back or kept (Z594).
+    public static func holds(_ suggestion: AlbumistID, interrupted: ChangePlan?) -> Bool {
+        interrupted?.steps.contains { $0.sourceID == suggestion } ?? false
+    }
 }

@@ -4,8 +4,9 @@
 ### Hinzugefügt
 - 28.12. Herausgenommene Fotos bleiben draußen (Z594, Befund der nachgeholten Prüfung): Nahm man ein Foto aus einer Reise und teilte die
   Reise danach, legte sie mit einer anderen zusammen oder machte das rückgängig, war das Foto wieder in Film, Karte und Album. Jetzt gilt
-  „herausgenommen“ für jede Reise, in der das Foto danach liegt, auch nach einem Neustart und mehrmals hintereinander. „Rückgängig“ und
-  „Zurücklegen“ holen es überall zurück. Die Reise-Werkstatt zählt dieselben Fotos wie die Reise. Bestehende Alben ändern sich nicht von
+  „herausgenommen“ für jede Reise, in der das Foto danach liegt, auch nach einem Neustart und mehrmals hintereinander, und auch, wenn die
+  ganze Reise in Fotos gelöscht und wiederhergestellt wurde. „Rückgängig“ holt es überall zurück. Solange ein unterbrochener Vorgang noch
+  ein Album für eine Reise anlegt, lässt sie sich nicht teilen oder zusammenlegen. Die Reise-Werkstatt zählt dieselben Fotos wie die Reise. Bestehende Alben ändern sich nicht von
   selbst; was dazukäme oder fehlte, steht wie immer zuerst im Plan.
 - 28.12. Fotos, die nur in iCloud liegen (Z595): Konnte Albumist nur die kleine Vorschau lesen, hieß es „es steht nichts darauf“, auch bei
   einem Ausweis. Jetzt bleibt ein solches Foto verborgen, bis das Original gelesen ist. Dafür muss nichts neu analysiert werden.
@@ -15,7 +16,8 @@
 - 28.12. Tippen auf eine Mitteilung (Z606) und „Film abspielen“ kurz vor einem Anruf (Z607), Befunde der nachgeholten Prüfung: iOS konnte
   Albumist beenden, wenn man auf die Erinnerung an eine Reise oder auf „Analyse fertig“ tippte. Und lag das Kontrollzentrum oder ein Anruf
   über der App, bevor der Film sein erstes Bild hatte, reagierte die Startseite danach auf keinen Tipp mehr; jetzt steht dort der Film mit
-  „Fortsetzen“.
+  „Fortsetzen“. Ein Fotoalbum, das iOS in diesem Moment schon geschlossen hat, gilt als keins: Der Film blendet dann weich ein
+  (Z614).
 - 25.12. Erster Start (Z584, Befund der großen Prüfung A219): Auf einem frisch installierten Albumist kam die iOS-Frage nach den Fotos schon
   auf der Willkommensseite, ohne Tippen und bevor Albumist erklärt, wofür. Der Start las die Albenliste, ohne ein Recht dazu zu haben. Jetzt
   fasst er Fotos ohne Recht nicht an; die Frage kommt erst nach „Weiter“ auf der Seite „Zugriff auf deine Fotos“.

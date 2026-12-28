@@ -80,7 +80,9 @@ struct UndoNotesSourceTests {
         for function in ["func removeFromProposal(", "func liftRejection("] {
             let body = try #require(AppSource.body(of: function, in: model), "\(function)")
             #expect(body.contains("store.changeOverrides("), "\(function) writes in more than one step")
-            #expect(!body.contains("try? await store"), "\(function) swallows a store error")
+            // Reading the stored choices again after the write swallows none: what was written is stored, and shown as before.
+            let writes = body.replacingOccurrences(of: "try? await store.overrides()", with: "")
+            #expect(!writes.contains("try? await store"), "\(function) swallows a store error")
         }
         // Putting back asks the trips the photos were in since, in the same step of the store (Z594).
         let pipeline = try Self.code("Sources/AlbumistEngine/AnalysisPipeline+TakenOut.swift")

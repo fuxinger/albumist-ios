@@ -1008,8 +1008,11 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
 - Ein Album, das erst in Fotos erscheint, nachdem seine Änderung zurückgenommen wurde (Fotos hatte nicht geantwortet;
   N-02), steht seit 22.12.2026 als eigene Zeile im Verlauf und lässt sich dort zurücknehmen. Es zählt nicht als
   Gratis-Album (zugunsten des Nutzers).
+- Aus einer Reise genommene Fotos (Z594) holt nur das „Rückgängig“ direkt danach zurück; später gibt es in der App noch keinen Weg.
+  Trennt man eine zusammengelegte Reise wieder und hatte alle Fotos eines Teils herausgenommen, steht dieser Teil leer da.
 - Reise-Werkstatt (I07): Teilen und Zusammenlegen geht nur, solange Albumist das Reise-Album
-  noch nicht angelegt hat (sonst erst rückgängig machen). Tage richten sich nach der Zeitzone des
+  noch nicht angelegt hat (sonst erst rückgängig machen) und kein unterbrochener Plan darauf wartet, es
+  fertig anzulegen (erst „Rest anlegen“ oder rückgängig machen). Tage richten sich nach der Zeitzone des
   Geräts, nicht nach der am Reiseort.
 - Reiseart (Tagesausflug, Wochenende) richtet sich nach der Zielzeitzone nur, wenn die
   Online-Ortsbestimmung sie geliefert hat; sonst nach dem Gerätekalender.

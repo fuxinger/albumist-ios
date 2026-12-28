@@ -108,12 +108,26 @@ struct TravelStageFlightSourceTests {
         // Nor when it had left the screen before the film came (Z607; the rule is `TravelStageWay.beforeIt`).
         let begins = try #require(AppSource.body(of: "private func begins() -> Bool", in: try Self.code(Self.book + "TravelBookStage.swift")))
             .filter { !$0.isWhitespace }
-        #expect(begins.contains("isShown:book.isShown,isHeld:!book.clock.isRunning)") && begins.contains("case.isSkipped:settle()returnfalse"))
+        #expect(begins.contains("isShown:book.isShown,isHeld:!book.clock.isRunning,waits:waits)"))
+        #expect(begins.contains("case.isSkipped:settle()returnfalse"))
         #expect(flight.contains("UIApplication.didReceiveMemoryWarningNotification)) { _ in flight.release() }"))
         #expect(flight.contains("isWanted: isOnPage && scenePhase == .active && flight.stage == nil && film == nil && !isLocked"))
         #expect(flight.contains("guard wanted.isWanted else { return flight.release() }"))
         let release = try #require(AppSource.body(of: "func release()", in: flight))
         #expect(Self.inOrder(["guard stage == nil, let ready else { return }", "ready.book.close()", "slot.empty()"], in: release))
+    }
+
+    /// Z614: little memory, the app not in front or a new map closes the album that is ready, also while the page still comes to rest after
+    /// the tap. The film took it all the same: dark for seconds, then no beginning.
+    @Test("An album that was closed is none")
+    func closedMeanwhile() throws {
+        let begin = try #require(AppSource.body(of: "private func begin(_ request: FilmRequest", in: try Self.code(Self.flight)))
+        let rests = try #require(begin.range(of: "while !isAtRest")), closed = try #require(begin.range(of: "if book?.isOver == true { (book, "))
+        let made = try #require(begin.range(of: "TravelBookStage(photo:"))
+        #expect(rests.lowerBound < closed.lowerBound && closed.lowerBound < made.lowerBound)
+        #expect(!begin[closed.upperBound..<made.lowerBound].contains("await"), "it may be closed after the look")
+        let begun = try #require(AppSource.body(of: "func begun() -> TravelBookPlayer?", in: try Self.code(Self.book + "TravelBookStage.swift")))
+        #expect(begun.contains("return isTaken || book?.isOver == true ? nil : book"))
     }
 
     /// The accepted draft: „Weiche Blende auf das stehende Album mit dem Foto (1,9 s)“, and nothing travels.

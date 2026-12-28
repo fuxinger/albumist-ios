@@ -503,6 +503,8 @@ final class AppModel {
         removedFromProposals[proposal.id, default: []].formUnion(assets)
         saveSafetyBackup()
         if let rematched = try? await pipeline?.rematch() { snapshot = rematched }
+        // A trip split or merged just then is another one, and the photos are out of that one (Z594).
+        if let stored = try? await store.overrides() { removedFromProposals = DerivedLibrary.removed(removedFromProposals, with: assets, as: stored) }
         choicesMade += 1
         return true
     }
@@ -516,13 +518,14 @@ final class AppModel {
         guard let pipeline else { return false }
         do {
             // Said of the trips the photos were in since as well (Z594): the page of each has them again at once.
-            removedFromProposals = DerivedLibrary.removedFromProposals(try await pipeline.putBack(assets, into: proposal, earlier: earlier))
+            let stored = try await pipeline.putBack(assets, into: proposal, earlier: earlier)
+            removedFromProposals = DerivedLibrary.removed(removedFromProposals, with: assets, as: stored)
         } catch {
             message = .failure(error.localizedDescription)
             return false
         }
         saveSafetyBackup()
-        if let rematched = try? await pipeline?.rematch() { snapshot = rematched }
+        if let rematched = try? await pipeline.rematch() { snapshot = rematched }
         choicesMade += 1
         return true
     }
@@ -2888,9 +2891,9 @@ final class AppModel {
     // MARK: Trip workshop (I07)
 
     /// A trip can be split or merged while Albumist has not made its album yet: an album that
-    /// exists would lose the trip it stands for (take it back first, then reshape).
+    /// exists would lose the trip it stands for (take it back first, then reshape), and so would one a plan that was cut off is making.
     func canReshape(_ proposal: AlbumProposal) -> Bool {
-        guard case .trip = proposal.kind, proposal.dateRange != nil else { return false }
+        guard case .trip = proposal.kind, proposal.dateRange != nil, !PlanGate.holds(proposal.id, interrupted: interruptedPlan) else { return false }
         return !managedAlbums.contains { $0.allSourceIDs.contains(proposal.id) }
     }
 
@@ -3867,12 +3870,19 @@ final class AppModel {
     /// (`ChangeExecutor`, docs/DECISIONS.md).
     func resumeInterruptedPlan() async {
         guard await changesHaveFullAccess() else { return }
-        guard let store, let interrupted = interruptedPlan, claimExecution() else { return }
+        guard let pipeline, let interrupted = interruptedPlan, claimExecution() else { return }
         defer { releaseExecution() }
         guard await reconcileManagedAlbums() != nil else { return }
+        let rest: ChangePlan
+        do {
+            rest = interrupted.respecting(try await pipeline.overrides(for: interrupted))
+        } catch {
+            // Not without what the user decided since: photos they took out would come into the album.
+            message = .failure(error.localizedDescription)
+            return
+        }
         execution = ExecutionState()
-        let overrides = (try? await store.overrides()).map { OverrideSet($0) } ?? OverrideSet()
-        await run(interrupted.respecting(overrides), resume: true)
+        await run(rest, resume: true)
         // The card goes away once the plan is done; what is left (photos for the user's own
         // albums that wait for a preview, a step Photos refused) is said, not left to be found
         // in the history.
@@ -4028,7 +4038,7 @@ final class AppModel {
     /// "Erneut versuchen" for a plan that did not finish everything: a plan with only the
     /// steps that did not happen, for the normal review. Nil when nothing is left to do.
     func retryPlan(for executed: ChangePlan) async -> ChangePlan? {
-        guard let store, let current = await reconcileManagedAlbums() else { return nil }
+        guard let pipeline, let current = await reconcileManagedAlbums() else { return nil }
         // A new album the plan asked for whose request got no answer may still land: nothing
         // is retried before then, so it is never made twice (`RetryPlanner.waitsForLateCreate`).
         var answered = Set<CollectionID>()
@@ -4044,7 +4054,7 @@ final class AppModel {
         do {
             guard let retry = RetryPlanner().retryPlan(for: executed, current: current, answered: answered) else { return nil }
             // Photos the user took out of an album since then are not added again.
-            return retry.respecting(OverrideSet(try await store.overrides()))
+            return retry.respecting(try await pipeline.overrides(for: retry))
         } catch {
             message = .failure(error.localizedDescription)
             return nil

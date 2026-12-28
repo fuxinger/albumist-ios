@@ -92,12 +92,15 @@ public struct TravelStageWay: Hashable, Sendable {
 
     /// The way begins with the album's first picture (`isShown`). `isHeld`: the album is paused, as the app was not in front when the film
     /// came. Its first picture comes only once the user lets it go on, with a button on the screen that waited for that picture: the page
-    /// lay there and answered no tap (Z607).
-    public static func beforeIt(isOver: Bool, isShown: Bool, isHeld: Bool) -> BeforeIt {
+    /// lay there and answered no tap (Z607). `waits`: the pictures waited for it so far; no page is locked for ever.
+    public static func beforeIt(isOver: Bool, isShown: Bool, isHeld: Bool, waits: Int) -> BeforeIt {
         if isOver { return .fades }
         if isShown { return .begins }
-        return isHeld ? .isSkipped : .waits
+        return isHeld || waits > longestWait ? .isSkipped : .waits
     }
+
+    /// Two seconds at 120 pictures a second, four at 60.
+    static let longestWait = 240
 
     /// Closed while the cover was still shut. `way`: how far the album is on its own way, in the draft's seconds.
     public mutating func turnBack(way: Double) {

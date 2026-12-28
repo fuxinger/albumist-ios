@@ -19,12 +19,23 @@ public enum TakenOutCheck {
         public var description: String { "\(place.rawValue) of \(trip.rawValue): \(back) back, \(missing) missing" }
     }
 
-    /// - Parameters:
-    ///   - out: the photos the user took out of a trip and did not put back, as they said it, not as it is stored.
-    ///   - albums: the albums in Photos.
-    public static func differences(out: Set<AssetID>, in derived: DerivedLibrary, _ snapshot: ProposalSnapshot, albums: CollectionInventory,
-                                   calendar: Calendar) -> [Difference] {
-        let input = MapInput(facts: derived.facts, trips: derived.trips, calendar: calendar, takenOut: derived.removed)
+    /// What the app reads besides what it shows.
+    public struct Surroundings: Sendable {
+        /// The albums in Photos.
+        public var albums: CollectionInventory
+        /// Where home is. A trip whose last photos are next to it (at its airport) is none to count.
+        public var home: GeoCoordinate?
+        public var calendar: Calendar
+
+        public init(albums: CollectionInventory, home: GeoCoordinate?, calendar: Calendar) {
+            (self.albums, self.home, self.calendar) = (albums, home, calendar)
+        }
+    }
+
+    /// `out`: the photos the user took out of a trip and did not put back, as they said it, not as it is stored.
+    public static func differences(out: Set<AssetID>, in derived: DerivedLibrary, _ snapshot: ProposalSnapshot,
+                                   with surroundings: Surroundings) -> [Difference] {
+        let input = MapInput(facts: derived.facts, trips: derived.trips, calendar: surroundings.calendar, takenOut: derived.removed)
         // What the map and the film draw of each trip.
         let drawn = MapSummary.factsByTrip(MapSummary.uniqueFacts(input.facts), takenOut: input.takenOut)
         var differences: [Difference] = []
@@ -39,7 +50,7 @@ public enum TakenOutCheck {
             let decided = !derived.overrides.isRejected(trip.id) ? derived.overrides
                 : OverrideSet((derived.removed[trip.id] ?? []).map { UserOverride(scope: .assetInSource($0, trip.id), decision: .neverAdd) })
             let new = ConfirmedProposal(proposal: trip, decision: .createNew(title: nil, folderPath: nil))
-            let plan = OrganizationPlanner().makePlan(from: [new], inventory: albums, overrides: decided)
+            let plan = OrganizationPlanner().makePlan(from: [new], inventory: surroundings.albums, overrides: decided)
             compare(.album, trip.id, added(by: plan), of: trip.assetIDs.filter { !derived.overrides.isIgnored($0) && !derived.overrides.isExcluded($0) })
         }
         // A trip the app shows as none, only as visits to a place, is not counted.
@@ -48,8 +59,12 @@ public enum TakenOutCheck {
             let photos = Set(trip.geotaggedAssetIDs), all = Set(trip.albumAssetIDs)
             compare(.map, trip.id, Set((drawn[trip.id] ?? []).map(\.id)).intersection(photos), of: photos)
             guard suggested.contains(trip.id) else { continue }
-            let counted = derived.travelCount.trips.first { $0.id == trip.id }?.photoCount ?? 0, left = all.subtracting(out).count
-            if counted != left {
+            let trips = derived.travelCount.trips.filter { $0.id == trip.id }, counted = trips.first?.photoCount ?? 0, left = all.subtracting(out).count
+            let isAway = (drawn[trip.id] ?? []).contains { photo in
+                guard let home = surroundings.home, let place = photo.asset.usableLocation else { return false }
+                return GeoMath.distance(home, place) > MapHome.maximumRoundingMeters
+            }
+            if counted != left, !trips.isEmpty || isAway {
                 differences.append(Difference(place: .count, trip: trip.id, back: max(0, counted - left), missing: max(0, left - counted)))
             }
         }

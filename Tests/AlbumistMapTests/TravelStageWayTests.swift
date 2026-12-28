@@ -24,11 +24,12 @@ struct TravelStageWayTests {
     /// over the page unseen: nothing answered a tap.
     @Test("Before the way begins: an album that is held shows the film's screen at once")
     func beforeIt() {
-        #expect(Way.beforeIt(isOver: false, isShown: false, isHeld: false) == .waits)
-        #expect(Way.beforeIt(isOver: false, isShown: false, isHeld: true) == .isSkipped)
+        for waits in [1, Way.longestWait] { #expect(Way.beforeIt(isOver: false, isShown: false, isHeld: false, waits: waits) == .waits) }
+        #expect(Way.beforeIt(isOver: false, isShown: false, isHeld: true, waits: 1) == .isSkipped)
+        #expect(Way.beforeIt(isOver: false, isShown: false, isHeld: false, waits: Way.longestWait + 1) == .isSkipped, "the page is locked for ever")
         for held in [false, true] {
-            #expect(Way.beforeIt(isOver: false, isShown: true, isHeld: held) == .begins)
-            for shown in [false, true] { #expect(Way.beforeIt(isOver: true, isShown: shown, isHeld: held) == .fades) }
+            #expect(Way.beforeIt(isOver: false, isShown: true, isHeld: held, waits: 1_000) == .begins)
+            for shown in [false, true] { #expect(Way.beforeIt(isOver: true, isShown: shown, isHeld: held, waits: 1) == .fades) }
         }
     }
 

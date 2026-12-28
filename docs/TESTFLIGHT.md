@@ -859,6 +859,9 @@ Aus der Gegenprüfung A103 (Härtungspaket, Nr. 7). Jede Regel ist an echten Mac
 - **Diagnose für Funde ohne Element (Z106):** Meldet Apples Barrierefreiheits-Prüfung einen Fund ohne Element, schreibt
   `AccessibilityUITests` eine Zeile `A11Y_NOELEMENT <Bildschirm> | <Art> | <Innenleben>` mit Prozess, Elementklasse und
   Kennung (`UITestFindingDump`), damit sich ein neuer Fund dieser Art zuordnen lässt. Die Prüfung bleibt hart.
+  Seit Z626 (28.12.2026) nennt sie bei „Element has no description“ dazu jeden Teil des Bildschirms ohne Namen mit Art, Lage und ob er
+  in Apples Karte liegt (`A11Y_UNNAMED`) und fragt die Beschreibungen einmal allein nach. Anlass: zwei solche Funde auf der Karte mit
+  offener Reise (Lauf 52184928583), beim nächsten Lauf mit demselben Bild keiner (52206504549).
 
 ## Umbau-Stufe S7 (30.11.2026): Merge-Tor immer da, Reihenfolge, Testpläne
 

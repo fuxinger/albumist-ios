@@ -100,6 +100,8 @@ final class AccessibilityUITests: XCTestCase {
     private var ownBarElements: [(label: String, frame: CGRect)] = []
     /// "Contrast failed" findings waiting for the second contrast audit.
     private var pendingContrast: [PendingContrast] = []
+    /// Findings "Element has no description" without an element on this screen (`logPartsWithoutAName`).
+    private var namelessWithoutElement = 0
     /// A "contrast failed" finding: the element's label, the report line and the audit's detail.
     private struct PendingContrast {
         let label: String
@@ -199,48 +201,6 @@ final class AccessibilityUITests: XCTestCase {
         UITestOnboarding.expectDemoLibraryChecked(in: "audit")
         finish("main screens audited once")
     }
-
-    // PROOF Z626 begin (short Mac proof, removed before the merge)
-    /// Which parts of the map with an open trip have no name: the descriptions' audit alone on the same sheet, three times and then over four
-    /// other pieces of the map, with every node of the tree without a name beside it. Only the map changes between the looks.
-    private func proofNamelessParts(_ tag: String) {
-        for round in 1...3 { proofNameless("\(tag) trip \(round)") }
-        print("PROOF_TREE \(tag) \(app.debugDescription)")
-        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.2))
-        for (step, move) in [CGVector(dx: 0.4, dy: 0), CGVector(dx: 0.4, dy: 0), CGVector(dx: 0, dy: 0.2), CGVector(dx: 0, dy: 0.2)].enumerated() {
-            from.press(forDuration: 0.05, thenDragTo: from.withOffset(CGVector(dx: move.dx * app.frame.width, dy: move.dy * app.frame.height)))
-            UITestWait.screenAtRest(app, "proof moved \(step + 1)")
-            proofNameless("\(tag) trip moved \(step + 1)")
-        }
-    }
-
-    private func proofNameless(_ step: String) {
-        shot("proof-" + slug(step))
-        var found = 0
-        do {
-            try app.performAccessibilityAudit(for: .sufficientElementDescription) { issue in
-                found += 1
-                print("PROOF_FINDING \(step) | element \(issue.element.map { "\($0.elementType.rawValue) '\($0.identifier)' \($0.frame)" } ?? "nil")")
-                return true
-            }
-        } catch {
-            print("PROOF_ERROR \(step) \(error.localizedDescription)")
-        }
-        guard let root = try? app.snapshot() else { return print("PROOF_NO_TREE \(step)") }
-        var stack: [(node: any XCUIElementSnapshot, map: Bool)] = [(root, false)]
-        var lines: [String] = [], count = 0
-        while let (node, map) = stack.popLast() {
-            count += 1
-            let inMap = map || node.elementType == .map
-            if node.label.isEmpty, node.children.isEmpty || node.elementType == .map {
-                lines.append("PROOF_NAMELESS \(step) | type \(node.elementType.rawValue) id '\(node.identifier)' \(node.frame) in map \(inMap)")
-            }
-            stack.append(contentsOf: node.children.map { ($0, inMap) })
-        }
-        print("PROOF_RESULT \(step): \(found) findings, \(count) nodes, \(lines.count) without a name")
-        lines.forEach { print($0) }
-    }
-    // PROOF Z626 end
 
     private func auditSearch(_ tag: String, english: Bool = false) {
         guard tap(searchTabButton(), "\(tag) search tab") else { return }
@@ -662,6 +622,7 @@ final class AccessibilityUITests: XCTestCase {
 
     private func audit(_ screen: String, chrome: [CGRect]) {
         let bounds = app.frame
+        namelessWithoutElement = 0
         // A screen with a bar over scrolling content (see the class comment).
         let barOverContent = app.tabBars.firstMatch.exists || app.toolbars.firstMatch.exists || app.searchFields.firstMatch.exists
         // An element that changes while the audit reads the screen makes XCTest record
@@ -688,6 +649,7 @@ final class AccessibilityUITests: XCTestCase {
             let took = Date().timeIntervalSince(started)
             print("A11Y_AUDIT_TIME \(screen) attempt \(attempt) \(String(format: "%.1f", took)) s \(finished ? "completed" : "timed out")")
             if attempt == 1 { logTextsUnderBars(screen, chrome: chrome) }
+            if namelessWithoutElement > 0 { logPartsWithoutAName(screen) }
             if finished {
                 if took > 5 { UITestScreenProbe.logPixels(app, screen: screen) }
                 confirmContrast(screen)
@@ -1264,7 +1226,35 @@ final class AccessibilityUITests: XCTestCase {
     /// 2.12.2026, Z106): which element it was, where and in which process (`UITestFindingDump`).
     private func printInternals(of issue: XCUIAccessibilityAuditIssue, screen: String) {
         guard issue.element == nil else { return }
+        if issue.auditType == .sufficientElementDescription { namelessWithoutElement += 1 }
         print("A11Y_NOELEMENT \(screen) | \(Self.name(of: issue.auditType)) | \(UITestFindingDump.describe(issue))")
+    }
+
+    /// Evidence for the next "Element has no description" without an element, which stays red (Z626): Apple says neither what nor where. On the
+    /// map with a trip open it came once, twice at a time (Mac run 52184928583), and not again on the same picture (run 52206504549). So the
+    /// parts of the tree without a name are listed with their kind, place and whether they lie in Apple's map, and the descriptions are
+    /// looked at once more alone: still there, or only in that moment.
+    private func logPartsWithoutAName(_ screen: String) {
+        namelessWithoutElement = 0
+        guard let root = try? app.snapshot() else { return print("A11Y_UNNAMED \(screen) | no snapshot") }
+        var stack: [(node: any XCUIElementSnapshot, inMap: Bool)] = [(root, false)]
+        var lines: [String] = []
+        while let (node, above) = stack.popLast() {
+            let inMap = above || node.elementType == .map
+            if node.label.isEmpty, node.children.isEmpty, !node.frame.isEmpty, node.frame.intersects(root.frame) {
+                let frame = node.frame
+                lines.append("type \(node.elementType.rawValue) id '\(node.identifier)' value '\((node.value as? String ?? "").prefix(40))' | "
+                    + "\(Int(frame.minX)),\(Int(frame.minY)) \(Int(frame.width))x\(Int(frame.height))\(inMap ? " in Apple's map" : "")")
+            }
+            stack.append(contentsOf: node.children.map { ($0, inMap) })
+        }
+        lines.prefix(60).forEach { print("A11Y_UNNAMED \(screen) | \($0)") }
+        var again = 0
+        try? app.performAccessibilityAudit(for: .sufficientElementDescription) { _ in
+            again += 1
+            return true
+        }
+        print("A11Y_UNNAMED \(screen) | \(lines.count) parts without a name, the descriptions alone once more: \(again) finding(s)")
     }
 
     /// Why a finding without an element is only a warning, if it is.
@@ -1897,7 +1887,6 @@ final class AccessibilityUITests: XCTestCase {
         guard UITestWait.appears(sheetClose, "\(tag) trip sheet", timeout: 10) else { return false }
         UITestWait.screenAtRest(app, "\(tag) trip sheet at rest")
         check("\(tag) map trip", english: english)
-        proofNamelessParts(tag) // PROOF Z626, removed before the merge
         let play = app.buttons["worldmap.play"].firstMatch
         let story = app.buttons["worldmap.story"].firstMatch
         var filmAudited = false

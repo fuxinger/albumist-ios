@@ -14,7 +14,7 @@ struct AlbumUndoSourceTests {
     @Test func theUndoOfOneAlbumSaysWhatStaysAndCountsOnlyWhatWasDone() throws {
         let code = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+QuickCreate.swift"))
         let end = try #require(AppSource.body(of: "func albumUndoEnd(", in: code))
-        #expect(end.contains("let isDone = finished.status == .completed && receipt.isSettled"), "\(end)")
+        #expect(end.contains("let isDone = isGone || finished.status == .completed && receipt.isSettled"), "\(end)")
         #expect(end.contains("if isDone && receipt.isComplete {") && end.contains("return isDone ? .done(sources: album.allSourceIDs) : .notDone"), "\(end)")
         #expect(end.contains("StepProblemText.texts(receipt.problems + receipt.keptReasons)"), "\(end)")
         let view = AppSource.code(try AppSource.read("App/Albumist/Views/ManagedAlbumsView.swift"))

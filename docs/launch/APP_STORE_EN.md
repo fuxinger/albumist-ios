@@ -77,7 +77,7 @@ YOUR WORLD
 A map of everywhere you’ve taken photos, with countries, trips, and places as pins you can tap. “Play Trip” turns a trip into a calm movie that flies across the map from place to place and shows your photos along the way. Plus your Passport to leaf through: a stamp for every country where you’ve taken photos on a trip, ready to share as an image.
 
 SEARCHES BECOME ALBUMS
-Type “dogs Italy 2023” and Albumist shows you the matching photos. On iPhone models with Apple Intelligence, you can also search in natural language, like “barbecue at Grandma’s last summer.” Turn any search into an album.
+Type “dogs Italy 2023” and Albumist shows you the matching photos. On iPhone models with Apple Intelligence, you can also search in natural language, like “the beach in Italy last summer.” Turn any search into an album.
 
 A FOLDER FOR EVERY COUNTRY
 In Photos, your trips sit in their country’s folder. Cities you’ve visited more than once get their own album, and whole countries can too, if you like. Albumist also suggests places you visit often, and you choose their names.
@@ -140,7 +140,7 @@ After matching the wording check in the code (26 Nov):
 - The sentence about photo locations is the app's own, word for word.
 
 Same checks as the German page (Voice Control test, Family Sharing is off today, search examples
-"dogs Italy 2023" and "barbecue at Grandma’s last summer" tried with the English demo library, the
+"dogs Italy 2023" and "the beach in Italy last summer" tried with the English demo library, the
 second on an iPhone with Apple Intelligence; English date format of trip titles).
 
 After matching the app in `main` (29 Nov): there is no “Create Albums Now” button anymore. The

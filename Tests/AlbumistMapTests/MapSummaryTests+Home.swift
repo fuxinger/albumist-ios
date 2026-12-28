@@ -101,7 +101,7 @@ extension MapSummaryTests {
         for exact in ["49.0134", "12.1016", "49.013", "12.101"] { #expect(!json.contains(exact), "\(exact)") }
         #expect(try JSONDecoder().decode(MapSummary.self, from: data) == Self.summary)
 
-        let lines = MapDiagnostics.lines(for: Self.summary, buildMilliseconds: 42).joined(separator: "\n")
+        let lines = MapDiagnostics.lines(for: Self.summary, factsByTrip: [:], buildMilliseconds: 42).joined(separator: "\n")
         let home = try #require(Self.summary.home).coordinate
         var coordinates = [home, World.home, World.passau, World.straubing]
         coordinates += Self.summary.trips.flatMap { $0.geometry.places.map(\.coordinate) }

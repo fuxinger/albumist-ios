@@ -23,6 +23,8 @@ struct OwnerCheckWork: Sendable {
         var placeNames: [NamedPlace] = []
         /// The iPhone's own map of the countries.
         var map: OfflineWorldMap?
+        /// What each view of the app says of each trip; nil: nobody asked them, and the report says nothing of it.
+        var views: [AlbumistID: [TripFigures]]?
         /// The edits to try; nil: none, and the report says nothing of them.
         var edits: Edits?
         /// The films that played so far; nil: none, and the report says nothing of them.
@@ -33,6 +35,8 @@ struct OwnerCheckWork: Sendable {
         var pictures: OwnerPictures?
         /// Draws a made-up paper and reads it as the analysis does; nil: the report says nothing of it.
         var readsPaper: (@Sendable (OwnerPaper) async throws -> String)?
+        /// When Photos says that each of these came into the library; nil: the report says nothing of it.
+        var added: (@Sendable ([AssetID]) async throws -> [AssetID: Date])?
         /// What the last trial with real albums found; nil: this build made none.
         var albums: OwnerAlbumTrial.Outcome?
         var answers = OwnerAnswers()
@@ -100,8 +104,8 @@ struct OwnerCheckWork: Sendable {
             ? SelfCheckDetection(assets: try await store.allAssets(), configuration: surroundings.settings.trips.advanced, calendar: calendar,
                                  corrections: owned.corrections, answers: owned.answers, home: owned.home) : nil
         try Task.checkCancellation()
-        let input = SelfCheckInput(library, snapshot: snapshot, settings: surroundings.settings, kept: Self.kept(snapshot, trips: library.trips),
-                                   calendar: calendar)
+        let input = SelfCheckInput(library, snapshot: snapshot, settings: surroundings.settings,
+                                   kept: await pipeline.suggestionsKept(in: snapshot, trips: library.trips), calendar: calendar)
         let trips = library.trips, tooHot = tooHot, count = library.travelCount, store = store
         let home = Self.home(owned.home, detected: owned.detectedHome, at: made)
         let around = TakenOutCheck.Surroundings(albums: library.inventory, home: home, calendar: calendar)
@@ -112,7 +116,7 @@ struct OwnerCheckWork: Sendable {
             let started = ContinuousClock.now
             guard let found = SelfCheck.findings(in: input, stoppingWhen: { Task.isCancelled }) else { throw CancellationError() }
             var checks = OwnerChecks.rules(found, numbers: numbers, seconds: (started.duration(to: .now) / .milliseconds(1)).rounded() / 1_000)
-            checks += OwnerSameNumbers.checks(library, snapshot, with: around, numbers: numbers)
+            checks += OwnerSameNumbers.checks(library, snapshot, with: around, numbers: numbers) + OwnerSameNumbers.views(surroundings.views, numbers: numbers)
             checks += Self.searches(library, names: surroundings.placeNames, home: owned.home, now: made, stoppingWhen: stop)
             try Task.checkCancellation()
             progress(.detection, 0)
@@ -134,10 +138,18 @@ struct OwnerCheckWork: Sendable {
             checks += OwnerFilm.checks(films, numbers: numbers) + OwnerScreen.checks(screens, numbers: numbers)
             checks += (surroundings.albums?.checks ?? []) + [surroundings.answers.check(numbers)].compactMap { $0 }
             return OwnerReport(owned, numbers: numbers, checks: checks, countries: countries, films: OwnerReport.Film.all(films, numbers: numbers),
-                               screens: OwnerReport.Screen.all(screens, numbers: numbers), pictures: pictures.found, diagnosis: surroundings.diagnosis,
-                               app: surroundings.app, made: made)
+                               screens: OwnerReport.Screen.all(screens, numbers: numbers), pictures: pictures.found,
+                               diagnosis: try await Self.diagnosis(surroundings, owned.facts, trips), app: surroundings.app, made: made)
         }
         return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+    }
+
+    private static func diagnosis(_ surroundings: Surroundings, _ facts: [AssetFacts], _ trips: [Trip]) async throws -> [String] {
+        guard let added = surroundings.added else { return surroundings.diagnosis }
+        do { return surroundings.diagnosis + OwnerArrivals(facts, trips: trips, added: try await added(facts.map(\.id))).lines } catch {
+            try Task.checkCancellation()
+            return surroundings.diagnosis + ["photos added later than taken: Photos did not say"]
+        }
     }
 
     /// The search page's own index (`AppModel.searchIndex`), asked for each country, town, month and year.
@@ -210,12 +222,6 @@ struct OwnerCheckWork: Sendable {
         case .chosen(let place): place.center
         case .detected: detected
         }
-    }
-
-    /// Trips kept as the user chose them, which are none of today's (`AnalysisPipeline.selfCheck(afterRunOn:)` does the same).
-    static func kept(_ snapshot: ProposalSnapshot, trips: [Trip]) -> Set<AlbumistID> {
-        let today = Set(trips.map(\.id))
-        return Set(snapshot.proposals.lazy.filter { $0.kind == .trip && !today.contains($0.id) }.map(\.id))
     }
 
     /// The numbers worked out now, beside those on screen: both should be the same.

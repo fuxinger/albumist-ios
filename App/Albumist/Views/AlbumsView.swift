@@ -307,8 +307,9 @@ struct AlbumScreen: View {
         if let state = undoable {
             let effect = AlbumTabSections.undoEffect(state, album: album)
             if effect.doesSomething {
-                (effect.deletesAlbum ? Text("„Rückgängig“ entfernt nur dieses Album. Deine Fotos bleiben.")
-                                     : Text("„Rückgängig“ nimmt nur Albumists Fotos heraus. Das Album bleibt."))
+                (!effect.deletesAlbum ? Text("„Rückgängig“ nimmt nur Albumists Fotos heraus. Das Album bleibt.")
+                    : album.parentID == nil ? Text("„Rückgängig“ entfernt nur dieses Album. Deine Fotos bleiben.")
+                    : Text("„Rückgängig“ entfernt nur dieses Album und leere Ordner von Albumist. Deine Fotos bleiben."))
                     .font(.subheadline)
                     .foregroundStyle(.noteText)
                     .fixedSize(horizontal: false, vertical: true)

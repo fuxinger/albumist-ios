@@ -51,6 +51,39 @@
       }
     },
     {
+      "name": "Fremde Mediathek prüfen",
+      "decision": "E30-185",
+      "date": "2026-12-28",
+      "what": "Settings, page „Großer Selbsttest“, section „Fremde Mediathek“: Fuchs opens a list the project gives him, the app loads the freely licensed photos of strangers it names piece by piece into memory, asks this iPhone about each one as the analysis does, works the libraries out in a database in memory and hands on one encrypted result. It asks the internet only for those photos and sends nothing with it; nothing of it goes near his library, his database or the app's pages, no picture is shown or kept, what it has of them until the result is worked out, the words read on pictures among it, lies sealed with a key of the iPhone's keychain, and everything is removed once the result has arrived, by „Wegräumen“ or when the list's time is over (looked at with each start of the app). App/Albumist/OwnerCheck/Strangers and Core/OwnerStrangers*.swift, compiled only with the condition ALBUMIST_OWNER.",
+      "remove": "With „Großer Selbsttest“, at the latest before the first build for testers, or once the results are in: delete App/Albumist/OwnerCheck/Strangers and App/Albumist/OwnerCheck/Core/OwnerStrangers*.swift with their lines in OwnerCheckView.swift, OwnerCheckStore.swift and AlbumistApp.swift, and their tests; if a check may be left unfinished on his iPhone, the build without the part once deletes the folder „Albumist Strangers“ (OwnerStrangersStore.usualFolder) and the keychain item of the service app.albumist.owner.strangers.",
+      "marks": {
+        "App/Albumist/OwnerCheck/OwnerCheckView.swift": [
+          "OwnerStrangersSection(store: strangers)"
+        ],
+        "App/Albumist/OwnerCheck/Strangers/OwnerStrangersStore.swift": [
+          "final class OwnerStrangersStore"
+        ]
+      }
+    },
+    {
+      "name": "Eigene Landschaft im Film",
+      "decision": "E30-186",
+      "date": "2026-12-28",
+      "what": "Settings, row „Eigene Landschaft im Film“ at the end: Fuchs loads a landscape of our own (Bora Bora) from a file he picks and plays today's film of an invented trip on it, by turns with Apple's map to compare. The app brings no landscape; without the file, or when its page does not answer, the film has Apple's map. No other film changes. App/Albumist/OwnWorld and the lines behind the same condition ALBUMIST_OWNER in the film.",
+      "remove": "At the latest before the first build for testers, or once Fuchs has chosen how the film's own world goes on: delete App/Albumist/OwnWorld with every block `#if ALBUMIST_OWNER` that names it (OwnWorldSourceTests lists the files), FilmMap.standsAlone and isOwn, FilmWorldGround.swift, its lines in Package.swift and .github/scripts/core_parts.py, the probe `welt` of the film box, its tests and its rows in docs/TEST_PLAN.md and docs/TEST_COVERAGE_MAP.txt.",
+      "marks": {
+        "App/Albumist/Views/SettingsView.swift": [
+          "OwnWorldSection()"
+        ],
+        "App/Albumist/OwnWorld/OwnWorldStore.swift": [
+          "final class OwnWorldStore"
+        ],
+        "App/Albumist/Map/World/Film/TripFlightView.swift": [
+          "goOnOwnWorld("
+        ]
+      }
+    },
+    {
       "name": "Fenster-Widget (Test)",
       "decision": "E30-181",
       "date": "2026-12-28",

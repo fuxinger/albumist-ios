@@ -109,6 +109,28 @@ struct SafetyBackupCopyRulesTests {
         #expect(!AlbumistStore.isDecisionValue(AlbumistStore.openDecisionsKey) && !AlbumistStore.isDecisionValue("identity.database"))
     }
 
+    /// An album Photos did not show (BEFUNDE Z678): the copy carries what is known of it, so it is Albumist's again also after a rebuild.
+    /// Noted by the album check, not by the user: alone it is no reason to keep or to restore a copy.
+    @Test func theCopyCarriesTheAlbumsPhotosDidNotShow() async throws {
+        let f = try base.files()
+        defer { try? FileManager.default.removeItem(at: f.dir) }
+        let state = ManagedAlbumState(albumID: "Rom", sourceID: AlbumistID("trip"), lastKnownTitle: "Rom", lastKnownParentID: nil,
+                                      lastKnownMembers: ["a", "b"], addedByAlbumist: ["a", "b"], createdByAlbumist: true)
+        let missing = MissingAlbum(state: state, notes: [AlbumistID("word")], changes: [AlbumistID("change")])
+        let store = try AlbumistStore(url: f.database)
+        try await store.note(missing: [missing], found: [])
+        #expect(try await !store.hasSafetyData())
+        #expect(try await store.safetyBackupSnapshot().backup.isEmpty)
+
+        try await store.setValue(["language": "de"], forKey: "user.settings")
+        let copy = try await store.safetyBackup(), fresh = try AlbumistStore(url: nil)
+        #expect(try await fresh.restore(copy, includingLibraryState: true))
+        #expect(try await fresh.missingAlbums() == ["Rom"])
+        #expect(try await fresh.missingAlbums(["Rom", "Paris"]) == [missing])
+        try await fresh.note(missing: [], found: ["Rom"])
+        #expect(try await fresh.missingAlbums().isEmpty)
+    }
+
     /// N-08: after "Neu aufbauen" in the same process, the new database's copies come after the old
     /// one's: the app's one writer takes them at once, not only once their count passed the old one.
     @Test func copiesOfARebuiltDatabaseComeAfterTheOldOnes() async throws {

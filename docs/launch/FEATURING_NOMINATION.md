@@ -57,7 +57,7 @@ Trust comes first. Before anything changes, people see each album with its photo
 
 “Your World” puts every country, trip, and place from a library on a map and replays trips as calm movies.
 
-Albumist feels like part of iOS: Siri plays trip movies, Spotlight finds trips and countries, on-device Apple Intelligence understands searches like “barbecue at Grandma’s last summer,” and progress appears on the Lock Screen. No account, no tracking, no ads, no subscription.
+Albumist feels like part of iOS: Siri plays trip movies, Spotlight finds trips and countries, on-device Apple Intelligence understands searches like “the beach in Italy last summer,” and progress appears on the Lock Screen. No account, no tracking, no ads, no subscription.
 ```
 (988 Zeichen; Siri und Spotlight seit 24.12.2026 mit Reisen und Filmen, A217; die Karte ist seit 30.11. in jeder Fassung, #51. 1.12., F-03/F-09: Der Satz zur Karte
 sagt jetzt „replays trips as calm movies“, weil eine Reise an einem Ort eine Fotogeschichte wird und die

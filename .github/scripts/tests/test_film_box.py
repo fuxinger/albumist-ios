@@ -4,6 +4,7 @@ sources are Swift's to read, the app's own project does not know it, and the rec
 
 Run: python3 -m unittest discover -s .github/scripts/tests -v
 """
+import glob
 import json
 import os
 import re
@@ -19,6 +20,41 @@ import film_box  # noqa: E402
 def read(path):
     with open(os.path.join(ROOT, path), encoding="utf-8") as f:
         return f.read()
+
+
+def bare(path):
+    """A Swift file's code: no comments, and of its strings only what stands in `\\(…)`."""
+    with open(path, encoding="utf-8") as f:
+        text = re.sub(r"/\*.*?\*/", "", f.read(), flags=re.S)
+    inside = re.sub(r'"(?:\\.|[^"\\\n])*"', lambda m: " ".join(re.findall(r"\\\(([^)]*)\)", m[0])), text)
+    return re.sub(r"//[^\n]*", "", inside)
+
+
+def missing(box, package, app):
+    """What the box's files use of the app without having it, each (file, name): the app's types, what the app adds to other types, and
+    what its stand-ins lack of the types they stand in for."""
+    kind = r"(?:class|struct|enum|actor|protocol|typealias|associatedtype)"
+    here = list(box.values()) + list(package.values())
+    types = {name for text in here for name in re.findall(rf"\b{kind}\s+(\w+)", text)}
+    members = {name for text in here for name in re.findall(r"\b(?:func|var|let|case)\s+(\w+)", text)}
+    app_types, added = set(), set()
+    for text in app.values():
+        app_types |= set(re.findall(rf"(?m)^(?:@\w+\s+)*(?:(?:nonisolated|final|public|indirect)\s+)*{kind}\s+(\w+)", text))
+        for body in re.findall(r"(?ms)^(?:@MainActor |nonisolated )*extension [^\n]*\n(.*?)^\}", text):
+            added |= set(re.findall(r"(?m)^    (?:(?:@\w+|static|nonisolated|mutating|final) )*(?:func|var|let) (\w+)", body))
+    added -= members | {"disablesAnimations"}  # SwiftUI's own as well (`Transaction`)
+    found = []
+    for path, text in box.items():
+        name = os.path.basename(path)
+        found += [(name, word) for word in set(re.findall(r"\b[A-Z]\w+", text)) & app_types - types]
+        found += [(name, word) for word in set(re.findall(r"\.(\w+)", text)) & added]
+    stand_ins = next(text for path, text in box.items() if path.endswith("FilmBoxStandIns.swift"))
+    for name, body in re.findall(r"(?ms)^(?:final )?(?:class|enum) (\w+) \{\n(.*?)^\}", stand_ins):
+        has = set(re.findall(r"\b(?:func|var|let|case|struct|enum) (\w+)", body))
+        for path, text in box.items():
+            used = set(re.findall(rf"\b{name}(?:\.shared)?\.(\w+)", text)) - {"shared", "self"}
+            found += [(os.path.basename(path), f"{name}.{word}") for word in used - has]
+    return sorted(found)
 
 
 class FilmBoxTests(unittest.TestCase):
@@ -70,6 +106,32 @@ class FilmBoxTests(unittest.TestCase):
                     self.assertRegex(stand_ins, rf"(func|class|struct) {word}\b")
         self.assertIn("func testGesamtfilmSatellit()", combined)
         self.assertIn("FilmProofTests().testGesamtfilmSatellit()", read(".github/film-box/FilmBoxApp.swift"))
+
+    def test_the_box_has_every_name_of_the_app_it_uses(self):
+        # Run 52264650117 (28.12.2026): the film had come to use three names of the app that the box did not have. It could not be
+        # built for four days, and only a Mac said so, after nine minutes.
+        box = self.swift()
+        package = {p: bare(p) for p in glob.glob(os.path.join(ROOT, "Sources", "Albumist*", "**", "*.swift"), recursive=True)}
+        app = {p: bare(p) for p in glob.glob(os.path.join(ROOT, "App", "Albumist", "**", "*.swift"), recursive=True) if p not in box}
+        self.assertGreater(len(box), 90)
+        self.assertGreater(len(app), 200)
+        self.assertEqual(missing(box, package, app), [])
+        # It sees what was missing then.
+        stand_ins = os.path.join(ROOT, ".github", "film-box", "FilmBoxStandIns.swift")
+        pieces = os.path.join(self.folder, "Sources", "FilmBoxPieces.swift")
+        without = {**box, stand_ins: box[stand_ins].replace("enum EarthRenderer", "enum A").replace("func film(appears", "func a("),
+                   pieces: box[pieces].replace("var bytesInMemory", "var a")}
+        self.assertEqual({name for _, name in missing(without, package, app)}, {"EarthRenderer", "AppStateReporter.film", "bytesInMemory"})
+
+    def swift(self):
+        """Every Swift file the box compiles, without its comments and strings."""
+        files = []
+        for source in self.project["targets"]["FilmBox"]["sources"]:
+            path = os.path.normpath(os.path.join(self.folder, source["path"]))
+            left_out = {os.path.join(path, name) for name in source.get("excludes", [])}
+            found = [path] if os.path.isfile(path) else glob.glob(os.path.join(path, "**", "*.swift"), recursive=True)
+            files += [p for p in found if p.endswith(".swift") and p not in left_out]
+        return {p: bare(p) for p in files}
 
     def test_the_project_holds_only_the_film_and_every_path_exists(self):
         target = self.project["targets"]["FilmBox"]

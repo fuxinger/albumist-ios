@@ -7459,6 +7459,16 @@
         }
       }
     },
+    "Entfernt nur dieses Album und leere Ordner von Albumist. Deine Fotos bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Removes only this album and any empty folders Albumist made. Your photos stay."
+          }
+        }
+      }
+    },
     "Nimmt nur Albumists Fotos heraus. Das Album bleibt." : {
       "localizations" : {
         "en" : {
@@ -8332,12 +8342,12 @@
         }
       }
     },
-    "z. B. Grillen bei Oma letzten Sommer" : {
+    "z. B. Strand in Italien letzten Sommer" : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "e.g. barbecue at Grandma’s last summer"
+            "value" : "e.g. the beach in Italy last summer"
           }
         }
       }
@@ -10530,6 +10540,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "You had deleted an album in the meantime. Albumist does not create it again."
+          }
+        }
+      }
+    },
+    "Die Fotos dafür sind nicht mehr in deiner Mediathek. Ein leeres Album legt Albumist nicht an." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The photos for it are no longer in your library. Albumist does not create an empty album."
           }
         }
       }
@@ -16596,6 +16616,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“Undo” removes only this album. Your photos stay."
+          }
+        }
+      }
+    },
+    "„Rückgängig“ entfernt nur dieses Album und leere Ordner von Albumist. Deine Fotos bleiben." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Undo” removes only this album and any empty folders Albumist made. Your photos stay."
           }
         }
       }

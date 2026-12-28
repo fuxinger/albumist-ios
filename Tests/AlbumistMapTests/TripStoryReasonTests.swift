@@ -74,7 +74,7 @@ struct TripStoryReasonTests {
     /// The sheet of the world map asks before it says so; the App does not build on Linux.
     @Test func theSheetSaysWhatIsTrue() throws {
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapSheet.swift"))
-        #expect(sheet.contains("case .photoStory:\n            whyAStory(trip)"))
+        #expect(sheet.contains("case .photoStory: whyAStory(trip)"))
         let list = try #require(AppSource.body(of: "func whyAStory(_ trip: MapTrip) -> some View",
                                                in: try AppSource.read("App/Albumist/Map/World/WorldMapSheet+Play.swift")))
         let asks = try #require(list.range(of: "TripFilm.isAllInOnePlace(trip.geometry)")), says = try #require(list.range(of: "\"Alles an einem Ort"))

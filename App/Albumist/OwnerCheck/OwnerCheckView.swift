@@ -30,6 +30,7 @@ struct OwnerCheckView: View {
     var films = OwnerFilms.shared
     var screens = OwnerScreens.shared
     var albums = OwnerAlbums.shared
+    var strangers = OwnerStrangersStore.shared
 
     var body: some View {
         List {
@@ -61,6 +62,7 @@ struct OwnerCheckView: View {
             OwnerScreensSection(screens: screens) { store.start(model) }
             OwnerFilmsSection(films: films) { store.start(model) }
             OwnerAlbumsSection(albums: albums, isBusy: store.isRunning || store.isSending)
+            OwnerStrangersSection(store: strangers)
             if let last = store.last { results(last) }
             if store.hasReport, let last = store.last { report(last) }
             Section {

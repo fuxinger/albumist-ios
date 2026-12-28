@@ -278,6 +278,18 @@ public struct ChangePlan: Hashable, Sendable, Codable, Identifiable {
         }
     }
 
+    /// The folder this plan made `album` in; nil also when it made it at the top level or did not make it.
+    public func folder(madeIn album: CollectionID) -> CollectionID? {
+        for case .createAlbum(let key, _, let parent) in steps.map(\.operation) where resolvedKeys[key] == album {
+            switch parent {
+            case .topLevel: return nil
+            case .existing(let folder): return folder
+            case .planned(let key): return resolvedKeys[key]
+            }
+        }
+        return nil
+    }
+
     /// Albums and folders this plan made in Photos, or may have made: the ids Photos gave its
     /// create steps (resolved, written down inside the change, or given back by a step that
     /// succeeded). Never one found by its name after an interruption (`adoptedKeys`): undo
@@ -361,6 +373,8 @@ public struct ExecutionRecord: Hashable, Sendable, Codable {
     public var adoptedKeys: Set<String> = []
     /// Albums this plan deleted, with what they held, so the deletion can be taken back.
     public var deletedAlbums: [CollectionID: DeletedAlbumRecord] = [:]
+    /// Folders this plan deleted, without members: an album that comes back comes back into them (Z644).
+    public var deletedFolders: [CollectionID: DeletedAlbumRecord] = [:]
     /// Step id → number of planned media that were no longer in the library.
     public var unavailable: [String: Int] = [:]
     /// Existing albums and folders the plan touched, with the name and folder path they had
@@ -389,8 +403,17 @@ public struct ExecutionRecord: Hashable, Sendable, Codable {
 
     public init() {}
 
+    /// Notes an album or folder that is about to be deleted.
+    mutating func goes(_ collection: CollectionSnapshot) {
+        let gone = DeletedAlbumRecord(title: collection.title, parentID: collection.parentID, members: collection.assetIDs.sorted())
+        if collection.kind == .folder { deletedFolders[collection.id] = gone } else { deletedAlbums[collection.id] = gone }
+    }
+
+    /// It is still there.
+    mutating func stays(_ id: CollectionID) { (deletedAlbums[id], deletedFolders[id]) = (nil, nil) }
+
     enum CodingKeys: String, CodingKey {
-        case media, unverified, adoptedKeys, deletedAlbums, unavailable, names, maybeCreated, maybeCreatedAt, earlierMaybeCreated, unclear
+        case media, unverified, adoptedKeys, deletedAlbums, deletedFolders, unavailable, names, maybeCreated, maybeCreatedAt, earlierMaybeCreated, unclear
     }
 
     public init(from decoder: any Decoder) throws {
@@ -399,6 +422,7 @@ public struct ExecutionRecord: Hashable, Sendable, Codable {
         unverified = try c.decodeIfPresent(Set<String>.self, forKey: .unverified) ?? []
         adoptedKeys = try c.decodeIfPresent(Set<String>.self, forKey: .adoptedKeys) ?? []
         deletedAlbums = try c.decodeIfPresent([CollectionID: DeletedAlbumRecord].self, forKey: .deletedAlbums) ?? [:]
+        deletedFolders = try c.decodeIfPresent([CollectionID: DeletedAlbumRecord].self, forKey: .deletedFolders) ?? [:]
         unavailable = try c.decodeIfPresent([String: Int].self, forKey: .unavailable) ?? [:]
         names = try c.decodeIfPresent([CollectionID: RecordedName].self, forKey: .names) ?? [:]
         maybeCreated = try c.decodeIfPresent([String: CollectionID].self, forKey: .maybeCreated) ?? [:]

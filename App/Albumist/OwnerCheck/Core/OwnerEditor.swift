@@ -101,13 +101,13 @@ struct OwnerEditor {
         let library = try await derived(), snapshot = try await snapshot(), count = library.travelCount
         var state = State(suggestions: snapshot.proposals.count, count: [count.trips.count, count.countries.count, count.towns.count])
         for trip in try await trips() { state.trips[trip.assetIDs.subtracting(library.removed[trip.id] ?? [])] = trip.title }
-        state.broken = broken(library, snapshot)
+        state.broken = await broken(library, snapshot)
         return state
     }
 
-    private func broken(_ library: DerivedLibrary, _ snapshot: ProposalSnapshot) -> [SelfCheckKind: Int] {
+    private func broken(_ library: DerivedLibrary, _ snapshot: ProposalSnapshot) async -> [SelfCheckKind: Int] {
         let input = SelfCheckInput(library, snapshot: snapshot, settings: copy.setting.settings,
-                                   kept: OwnerCheckWork.kept(snapshot, trips: library.trips), calendar: calendar)
+                                   kept: await app.pipeline.suggestionsKept(in: snapshot, trips: library.trips), calendar: calendar)
         let found = SelfCheck.findings(in: input, stoppingWhen: stop)?.counts ?? [:]
         return found.filter { !$0.key.isSuspicion && $0.value > 0 }
     }
@@ -117,7 +117,7 @@ struct OwnerEditor {
         let library = try await derived(), snapshot = try await snapshot()
         var faults = Self.faults(try await differences(library, snapshot))
         if analysed {
-            let more = broken(library, snapshot).filter { $0.value > before.broken[$0.key] ?? 0 }
+            let more = await broken(library, snapshot).filter { $0.value > before.broken[$0.key] ?? 0 }
             if !more.isEmpty {
                 let words = more.map { "\($0.key.rawValue) \($0.value) instead of \(before.broken[$0.key] ?? 0)" }.sorted()
                 faults.append(Fault(rule: .rules, story: words.joined(separator: ", ")))

@@ -42,6 +42,21 @@ struct OwnerChecksTests {
         #expect(found.suggestions == report.shown.suggestions.filter { $0.kind == "trip" && $0.start == start }.map(\.number) && found.suggestions.count == 1)
     }
 
+    /// The same, but the user chose the trip with these photos before home changed: it stays so, and that is no fault, as in
+    /// the pass of the app (random library 5036: two rules spoke up after a chosen trip and a home set by hand).
+    @Test func aTripKeptAsTheUserChoseItIsNoFault() async throws {
+        let world = try await OwnerCheckWorld()
+        var snapshot = try #require(try await world.pipeline.latestProposals())
+        let index = try #require(snapshot.proposals.firstIndex { $0.kind == .trip })
+        snapshot.proposals[index].assetIDs.removeFirst()
+        snapshot.proposals[index].coverAssetID = snapshot.proposals[index].assetIDs.first
+        try await world.store.setValue(snapshot, forKey: AnalysisPipeline.Key.proposals)
+        try await world.store.setValue([snapshot.proposals[index]], forKey: AnalysisPipeline.Key.heldSuggestions)
+        let report = try await world.report()
+        #expect(report.checks.first { $0.code == SelfCheckKind.tripAlbumLacksPhotos.rawValue }?.count == 0)
+        #expect(!Self.faults(report).contains(SelfCheckKind.tripAlbumLacksPhotos.rawValue))
+    }
+
     /// Trips stored that a detection does not find any more.
     @Test func aTripThatIsNotFoundAgain() async throws {
         let world = try await Self.sound.value
@@ -54,6 +69,23 @@ struct OwnerChecksTests {
         let results = OwnerChecks.detection(detection, stored: Set(trips.dropFirst()).union([["not there"]]))
         #expect(results.first?.code == OwnerChecks.detectedNow && results.first?.count == 2 && results.first?.isFault == false)
         #expect(results.dropFirst().allSatisfy { $0.count == 0 })
+    }
+
+    /// What is told of a trip that a change moves (1 of the 494 real timelines, 28.12.2026: „1 trip“ alone says nothing about why): numbers
+    /// only, those before the change and those after it.
+    @Test func aTripThatMovesIsToldInNumbers() async throws {
+        let world = try await Self.sound.value
+        let detection = SelfCheckDetection(assets: world.assets, configuration: world.settings.trips.advanced, calendar: Fixture.calendar,
+                                           corrections: TripCorrections(), answers: RecurringPlaceAnswers(), home: HomeSettings())
+        var before = try detection.baseline()
+        let trip = try #require(before.trips.max { $0.count < $1.count }), first = try #require(trip.min())
+        before.trips = before.trips.subtracting([trip]).union([trip.subtracting([first])])
+        let found = try detection.difference(after: .hoursLater(5), from: before)
+        #expect(found.count == 1)
+        let story = OwnerChecks.story(of: found, in: detection, after: .hoursLater(5))
+        #expect(story.count == 2 && story[0].hasPrefix("gone: \(trip.count - 1) photos on ") && story[1].hasPrefix("new: \(trip.count) photos on "))
+        // The form in which the counts of the real timelines let a line through (`app.py`, FUND_ZEILE): no word with a capital letter.
+        for line in story { #expect(line.wholeMatch(of: /[0-9a-z ,:;]{1,400}/) != nil, "\(line)") }
     }
 
     /// Stopped after some of the detections: those before have their number, the ones after say they were not looked at.

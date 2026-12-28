@@ -297,11 +297,11 @@ public enum AlbumTitle {
 
 /// A name the user typed for a suggestion ("Dahoam" for a personal place). Blank input is no
 /// name: saving it would show an empty title and drop the "Name fehlt" note (review of the
-/// name field, 18.11.); the outer spaces are not part of the name.
+/// name field, 18.11.); the outer spaces are not part of the name. "–" or "/" alone is blank too: an album gets no such name
+/// (`AlbumTitle.sanitize`, BEFUNDE Z644).
 public enum UserTitle {
     public static func stored(_ typed: String) -> String? {
-        let trimmed = typed.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
+        AlbumTitle.sanitize(typed).isEmpty ? nil : typed.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     /// The name "Namen vorschlagen" gives a trip: the suggested name with the trip's time as a trip's own name says it

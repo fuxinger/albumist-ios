@@ -104,6 +104,11 @@ struct TravelBookSource: Sendable {
     init(given: TravelBookRequest) { make = { given } }
     #endif
 
+    #if ALBUMIST_OWNER
+    /// The sample trip of Fuchs' own builds (`FilmRequest.ownSample`), with the photos its landscape brings.
+    init(sample: TravelBookRequest) { make = { sample } }
+    #endif
+
     func request() async -> TravelBookRequest? { await make() }
 
     /// nil: the trip has no photo the film may show, so there is nothing to open an album with.

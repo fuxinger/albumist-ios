@@ -230,6 +230,14 @@ extension FilmPlayer {
                        off, flight.standingSide, flight.leans.indices.contains(stop) ? flight.leans[stop] * 180 / .pi : 0, flight.titles ?? -1))
         }
     }
+
+    /// How its light went, and the lines the diagnosis report gets.
+    func noteReport() {
+        let notes = map.lightNotes
+        log?(String(format: "FILM_LIGHT_SUM growing=%ld missing=%ld underMarker=%ld slowest=%.1f largestLiftStep=%.1f misread=%ld",
+                    notes.growing, notes.missing, notes.underMarker, notes.slowest, map.largestLiftStep, map.misreadLifts))
+        for line in measurement.lines { log?("FILM_REPORT \(line)") }
+    }
 }
 
 /// A stop's marker as the Mac proof follows it for a second (`FilmPlayer.noteMarker`): from when the map had drawn the

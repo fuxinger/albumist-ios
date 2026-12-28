@@ -57,23 +57,26 @@ final class OwnerCheckStore {
     /// How long a pass tries edits, and where its copy of the database lies meanwhile.
     @ObservationIgnored private let editSeconds: Double
     @ObservationIgnored private let copies: URL
+    /// How long a pass reads covers and film photos; the next one goes on with what is left.
+    @ObservationIgnored private let pictureSeconds: Double
     /// The public key the report is encrypted for.
     @ObservationIgnored private let recipient: String
     /// How many passes there were: each tries edits the ones before did not.
     private static let passesKey = "ownerCheck.passes"
-    private static let key = "ownerCheck.last", sendingKey = "ownerCheck.sending"
+    private static let key = "ownerCheck.last", sendingKey = "ownerCheck.sending", picturesKey = "ownerCheck.pictures"
 
     var isRunning: Bool { if case .running = state { true } else { false } }
 
-    /// `folder`, `defaults`, `recipient`, `editSeconds`, `inbox`, `carrier`: the tests' own.
+    /// `folder`, `defaults`, `recipient`, `editSeconds`, `pictureSeconds`, `inbox`, `carrier`: the tests' own, which have no photos to read.
     init(folder: URL? = nil, defaults: UserDefaults = .standard, recipient: String = OwnerEnvelope.recipient, editSeconds: Double = 90,
+         pictureSeconds: Double = Purchases.hostsUnitTests ? 0 : 300,
          inbox: OwnerInbox? = OwnerInbox(Bundle.main.object(forInfoDictionaryKey: OwnerInbox.infoKey) as? String),
          carrier: @escaping OwnerInbox.Carrier = OwnerInbox.network) {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
         file = OwnerReportFile(folder: folder ?? support.appendingPathComponent("Albumist Owner Check", isDirectory: true))
         self.defaults = defaults
         self.recipient = recipient
-        self.editSeconds = editSeconds
+        (self.editSeconds, self.pictureSeconds) = (editSeconds, pictureSeconds)
         copies = folder.map { $0.deletingLastPathComponent().appendingPathComponent($0.lastPathComponent + "-copy") } ?? OwnerCopy.usualFolder
         self.inbox = inbox
         self.carrier = carrier
@@ -120,6 +123,7 @@ final class OwnerCheckStore {
             do {
                 var surroundings = await Self.surroundings(of: model)
                 surroundings.edits = self?.edits(on: model)
+                surroundings.pictures = await self?.pictures(of: model)
                 let films = OwnerFilms.shared.kept.items
                 surroundings.films = films.isEmpty ? nil : films
                 let screens = OwnerScreens.shared.kept.items
@@ -148,6 +152,15 @@ final class OwnerCheckStore {
         defaults.set(passes + 1, forKey: Self.passesKey)
         return .init(firstSeed: passes * 10_000 + 1, seconds: editSeconds, most: 10_000, folder: copies)
     }
+
+    /// The covers and film photos, and what the passes before read of them.
+    private func pictures(of model: AppModel) async -> OwnerPictures? {
+        guard pictureSeconds > 0, case let shown = await OwnerPictures.shown(model), !shown.isEmpty else { return nil }
+        return .init(shown: shown, kept: .init(defaults.data(forKey: Self.picturesKey), build: AppInfo.version), seconds: pictureSeconds,
+                     look: { try await OwnerPictureReader.look($0) }, keep: { [weak self] kept in await self?.keep(kept) })
+    }
+
+    private func keep(_ pictures: OwnerKept<OwnerPicture>) { defaults.set(try? JSONEncoder().encode(pictures), forKey: Self.picturesKey) }
 
     /// Stops the pass; the last report stays as it was.
     func cancel() { pass?.cancel() }
@@ -224,8 +237,9 @@ final class OwnerCheckStore {
                                   device: DeviceInfo.model, system: DeviceInfo.system, language: Locale.current.language.languageCode?.identifier ?? "?")
         let settings = model.settings, managed = model.managedAlbums, scope = model.analysisScope, renamed = model.userTitles.count
         let diagnosis = await model.diagnosticReport(device: app.device, system: app.system)
+        let placeNames = NamedPlace.resolve(titles: model.userTitles, settings: settings.frequentPlaces, suggestions: model.proposals)
         return .init(app: app, diagnosis: diagnosis.components(separatedBy: "\n"), numbers: shown.map { .init(name: "screen " + $0.0, count: $0.1) },
-                     settings: settings, managed: managed, scope: scope, renamed: renamed, map: model.worldMap)
+                     settings: settings, managed: managed, scope: scope, renamed: renamed, placeNames: placeNames, map: model.worldMap)
     }
 
     // MARK: Handing it on

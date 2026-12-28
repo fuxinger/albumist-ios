@@ -54,7 +54,7 @@ struct OwnerEditor {
     private mutating func holdTheUsersWord() async throws {
         let library = try await derived(), snapshot = try await snapshot()
         let trips = (snapshot.proposals + snapshot.dismissed + snapshot.withheld).filter { $0.kind == .trip }
-        ownOut = trips.reduce(into: []) { $0.formUnion((library.removed[$1.id] ?? []).intersection($1.assetIDs)) }
+        ownOut = OwnerSameNumbers.takenOut(library, snapshot)
         out = ownOut
         for trip in trips {
             let inBoth = trip.assetIDs.intersection(out).subtracting(library.removed[trip.id] ?? [])
@@ -128,11 +128,7 @@ struct OwnerEditor {
 
     private func differences(_ library: DerivedLibrary, _ snapshot: ProposalSnapshot) async throws -> [TakenOutCheck.Difference] {
         let detected = try await app.pipeline.detectedHome()?.center
-        let home = switch try await app.pipeline.homeSettings().home(at: Date()) {
-        case .none: GeoCoordinate?.none
-        case .chosen(let place): place.center
-        case .detected: detected
-        }
+        let home = OwnerCheckWork.home(try await app.pipeline.homeSettings(), detected: detected, at: Date())
         let albums = try await app.store.loadInventory()
         return TakenOutCheck.differences(out: out, in: library, snapshot, with: .init(albums: albums, home: home, calendar: calendar))
     }

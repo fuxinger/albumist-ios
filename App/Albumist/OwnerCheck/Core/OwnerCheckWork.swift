@@ -19,6 +19,8 @@ struct OwnerCheckWork: Sendable {
         var managed: [ManagedAlbumState] = []
         var scope: OrganizationScope = .all
         var renamed = 0
+        /// The names the user gave places, as the search knows them: none of them is in the report.
+        var placeNames: [NamedPlace] = []
         /// The iPhone's own map of the countries.
         var map: OfflineWorldMap?
         /// The edits to try; nil: none, and the report says nothing of them.
@@ -27,6 +29,8 @@ struct OwnerCheckWork: Sendable {
         var films: [OwnerFilm]?
         /// The pages that were opened so far; nil: none, and the report says nothing of them.
         var screens: [OwnerScreen]?
+        /// The covers and film photos to read again; nil: none, and the report says nothing of them.
+        var pictures: OwnerPictures?
     }
 
     /// Which edits are tried and how long.
@@ -47,17 +51,20 @@ struct OwnerCheckWork: Sendable {
         case rules
         /// The trips are found again on changed copies.
         case detection
+        /// The photos shown as covers and in films are read once more, large.
+        case pictures
         /// Trips are split, merged and taken apart on a copy.
         case edits
         case report
 
-        /// Where a pass stands when `part` of this step is done, 0 to 1: the trips and the edits take nearly all of the time.
+        /// Where a pass stands when `part` of this step is done, 0 to 1: the trips, the photos and the edits take nearly all of the time.
         func fraction(_ part: Double) -> Double {
             let (start, length) = switch self {
             case .reading: (0.0, 0.05)
             case .rules: (0.05, 0.1)
-            case .detection: (0.15, 0.4)
-            case .edits: (0.55, 0.4)
+            case .detection: (0.15, 0.25)
+            case .pictures: (0.4, 0.3)
+            case .edits: (0.7, 0.25)
             case .report: (0.95, 0.05)
             }
             return start + length * min(max(part, 0), 1)
@@ -91,18 +98,33 @@ struct OwnerCheckWork: Sendable {
         let input = SelfCheckInput(library, snapshot: snapshot, settings: surroundings.settings, kept: Self.kept(snapshot, trips: library.trips),
                                    calendar: calendar)
         let trips = library.trips, tooHot = tooHot, count = library.travelCount, store = store
+        let around = TakenOutCheck.Surroundings(albums: library.inventory, home: Self.home(owned.home, detected: owned.detectedHome, at: made), calendar: calendar)
         let work = Task.detached(priority: .utility) { () async throws -> OwnerReport in
             let numbers = OwnerNumbers(owned)
             progress(.rules, 0)
             let started = ContinuousClock.now
             guard let found = SelfCheck.findings(in: input, stoppingWhen: { Task.isCancelled }) else { throw CancellationError() }
             var checks = OwnerChecks.rules(found, numbers: numbers, seconds: (started.duration(to: .now) / .milliseconds(1)).rounded() / 1_000)
+            checks += OwnerSameNumbers.checks(library, snapshot, with: around, numbers: numbers)
+            // As the search page has it (`AppModel.searchIndex`).
+            let index = SearchIndex(facts: library.facts, inventory: library.inventory, namedPlaces: surroundings.placeNames, home: owned.home)
+            checks += OwnerSearches(library.facts, calendar: .albumistDefault).checks(in: index, now: made, stoppingWhen: { Task.isCancelled || tooHot() })
+            try Task.checkCancellation()
             progress(.detection, 0)
             if let detection {
                 checks += OwnerChecks.detection(detection, stored: Set(trips.map { Set($0.geotaggedAssetIDs) }), stoppingWhen: { Task.isCancelled || tooHot() },
                                                 progress: { progress(.detection, Double($0) / Double(OwnerChecks.changes.count + 1)) })
             } else {
                 checks += OwnerChecks.noDetection(because: .tripsOff)
+            }
+            try Task.checkCancellation()
+            var pictures: [OwnerReport.Picture] = []
+            if let shown = surroundings.pictures {
+                progress(.pictures, 0)
+                let kept = await shown.looked(stoppingWhen: { Task.isCancelled || tooHot() }, progress: { progress(.pictures, $0) })
+                let looked = OwnerPictures.checks(shown.shown, kept, facts: owned.facts, numbers: numbers)
+                checks += looked.checks
+                pictures = looked.found
             }
             try Task.checkCancellation()
             if let tried = await Self.tried(on: store, surroundings, trips: trips, stoppingWhen: { Task.isCancelled || tooHot() },
@@ -117,8 +139,8 @@ struct OwnerCheckWork: Sendable {
             let films = surroundings.films ?? [], screens = surroundings.screens ?? []
             checks += OwnerFilm.checks(films, numbers: numbers) + OwnerScreen.checks(screens, numbers: numbers)
             return OwnerReport(owned, numbers: numbers, checks: checks, countries: countries, films: OwnerReport.Film.all(films, numbers: numbers),
-                               screens: OwnerReport.Screen.all(screens, numbers: numbers), diagnosis: surroundings.diagnosis, app: surroundings.app,
-                               made: made)
+                               screens: OwnerReport.Screen.all(screens, numbers: numbers), pictures: pictures, diagnosis: surroundings.diagnosis,
+                               app: surroundings.app, made: made)
         }
         return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
     }
@@ -156,6 +178,15 @@ struct OwnerCheckWork: Sendable {
             outcome = .init(firstSeed: edits.firstSeed, why: error is OwnerCopy.NoSpace ? "no space for a copy" : "no copy could be made")
         }
         return (outcome, (begun.duration(to: .now) / .milliseconds(1)).rounded() / 1_000)
+    }
+
+    /// Where home is now: as the user says, else as found; nil: nowhere.
+    static func home(_ settings: HomeSettings, detected: GeoCoordinate?, at date: Date) -> GeoCoordinate? {
+        switch settings.home(at: date) {
+        case .none: nil
+        case .chosen(let place): place.center
+        case .detected: detected
+        }
     }
 
     /// Trips kept as the user chose them, which are none of today's (`AnalysisPipeline.selfCheck(afterRunOn:)` does the same).

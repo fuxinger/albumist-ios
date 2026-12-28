@@ -61,6 +61,7 @@ struct OwnerCheckView: View {
                 Text(verbatim: "Die Diagnose")
                 Text(verbatim: "Zeit, Ort und Art jedes Fotos")
                 Text(verbatim: "Wie die Bildschirme geöffnet haben und die Filme gelaufen sind")
+                Text(verbatim: "Welches Titelbild oder Filmfoto nicht passt, nur als Nummer")
                 Text(verbatim: "Dein Zuhause und was du an Reisen geändert hast")
             } header: {
                 Text(verbatim: "Das steht im Bericht")
@@ -159,6 +160,7 @@ enum OwnerCheckText {
         case .reading: "Mediathek wird gelesen"
         case .rules: "Regeln werden geprüft"
         case .detection: "Reisen werden noch einmal gesucht"
+        case .pictures: "Titelbilder und Filmfotos werden groß nachgesehen"
         case .edits: "Bearbeiten wird an einer Kopie geprobt"
         case .report: "Bericht wird gepackt"
         }

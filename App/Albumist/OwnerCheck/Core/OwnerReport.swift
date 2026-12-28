@@ -27,6 +27,8 @@ struct OwnerReport: Codable, Equatable {
     var films: [Film]?
     /// How the pages of the app opened on this iPhone (`OwnerScreen`); nil: none was.
     var screens: [Screen]?
+    /// The covers and film photos with something wrong (`OwnerPicture`); nil: none was looked at, or none is wrong.
+    var pictures: [Picture]?
     var diagnosis: [String]
 
     struct App: Codable, Equatable {

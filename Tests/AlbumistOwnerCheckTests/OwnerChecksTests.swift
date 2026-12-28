@@ -70,14 +70,14 @@ struct OwnerChecksTests {
         #expect(never.count == 16 && never.allSatisfy { $0.count == nil && $0.why == SelfCheckKind.Skip.stopped.rawValue })
     }
 
-    /// The iPhone got hot: the report comes all the same, without the detections.
+    /// The iPhone got hot: the report comes all the same, without the 16 detections and the 8 lines of the searches.
     @Test func aHotIPhoneLeavesTheDetectionsOut() async throws {
         let world = try await Self.sound.value
         var work = world.work
         work.tooHot = { true }
         let report = try await work.run(world.surroundings(), made: OwnerCheckWorld.made)
         #expect(Self.count(report, SelfCheckKind.photosInTwoTrips.rawValue) == 0)
-        #expect(report.checks.filter { $0.why == SelfCheckKind.Skip.stopped.rawValue }.count == 16 && report.library.assets.count == world.assets.count)
+        #expect(report.checks.filter { $0.why == SelfCheckKind.Skip.stopped.rawValue }.count == 24 && report.library.assets.count == world.assets.count)
     }
 
     @Test func tripsOffAreNotZero() async throws {
@@ -129,12 +129,13 @@ struct OwnerChecksTests {
         #expect(await world.reader.photosRead == read)
     }
 
-    /// The steps come in their order, and the long one moves. Without edits (`Surroundings.edits`) that step is left out.
+    /// The steps come in their order, and the long one moves. Without edits and photos to read those steps are left out.
     @Test func theProgressMoves() async throws {
         let world = try await Self.sound.value
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("owner-steps-\(UUID().uuidString)")
         var surroundings = world.surroundings()
         surroundings.edits = .init(seconds: 0, folder: folder, calendar: Fixture.calendar, now: { Fixture.date("2026-01-05 14:00") })
+        surroundings.pictures = OwnerPictures(shown: [], kept: .init(build: "7"), seconds: 1, look: { _ in nil }, keep: { _ in })
         let seen = Locked<[(OwnerCheckWork.Stage, Double)]>([])
         _ = try await world.work.run(surroundings) { stage, part in seen.withLock { $0.append((stage, part)) } }
         let steps = seen.withLock { $0 }

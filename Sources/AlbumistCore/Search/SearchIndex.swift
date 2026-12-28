@@ -217,6 +217,7 @@ public struct SearchIndex: Sendable {
         // "Ausland": the home country of each photo's date. Where the detection decides, its
         // everyday countries (as for the suggestions, from the photos outside trips); with none
         // known, or with "Kein Zuhause", the country with the most photos, as before.
+        // A photo taken at home is never abroad, also right after a move, when the new country is no everyday one yet (Z732).
         // A disputed area counts like a country here (second review of 752ba07: a library at
         // home in Taiwan had its photos at home as "Ausland", or none).
         let photosPerCountry = countryNames.keys.map { ($0, postings[.country($0)]?.count ?? 0) } + areaPhotos.map { ($0.key, $0.value) }
@@ -238,6 +239,7 @@ public struct SearchIndex: Sendable {
             let atHome: Bool
             switch home.home(at: date) {
             case .chosen: atHome = homeContext.isHome(key, at: date)
+            case .detected where f.atHome: atHome = true
             case .detected where !homeContext.profile.everydayPlaces.isEmpty: atHome = homeContext.isHome(key, at: date)
             case .detected, .none: atHome = code == mostPhotos
             }

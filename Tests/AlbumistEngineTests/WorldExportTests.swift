@@ -190,8 +190,7 @@ struct WorldExportTests {
             inventory: await reader.assets.map(\.id), library: library, clock: clock
         )
         if films {
-            observed.films = filmReport(facts: observed.facts, trips: try await AnalysisPipeline.storedTrips(in: store), snapshot: observed.snapshot,
-                                        home: observed.home, detected: observed.detectedHome, clock: clock)
+            observed.films = filmReport(of: observed, trips: try await AnalysisPipeline.storedTrips(in: store))
         }
         let analysis = LibraryRuleTests.Analysis(pipeline: pipeline, reader: reader, store: store, clock: clock)
         var kept = RuleReport()

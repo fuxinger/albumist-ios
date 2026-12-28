@@ -68,4 +68,13 @@ struct HomeTownAlbumTests {
         #expect(Self.places(few, applied: [id]).withheld.contains { $0.id == id && $0.assetIDs.count == 16 })
         #expect(!Self.places(few).withheld.contains { $0.id == id })
     }
+
+    /// The search had the same gap (Z732): nothing taken at the new home is „Ausland“, a trip still is.
+    @Test func photosFromTheNewHomeAreNotAbroad() {
+        let rome = PlaceComponents(isoCountryCode: "IT", country: "Italien", administrativeArea: "Latium", locality: "Rom")
+        let trip = HomeAlbumTests.facts("rome", at: Fixture.Places.rome, town: rome, days: 5, every: 1, from: "2025-04-10", atHome: false)
+        let home = Self.facts("basel", in: Self.basel, photos: 120) + Self.facts("louis", in: Self.saintLouis, photos: 40)
+        let found = SearchIndex(facts: Self.before + home + trip, calendar: Fixture.calendar).search("Ausland", now: Fixture.date("2025-06-01")).ids
+        #expect(Set(found) == Set(trip.map(\.id)), "\(found.count)")
+    }
 }

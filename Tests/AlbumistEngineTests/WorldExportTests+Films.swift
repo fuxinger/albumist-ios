@@ -27,11 +27,11 @@ extension WorldExportTests {
 
     /// Every trip the map shows, as `WorldMapData` and `StartTravel` hand it to its film. Every other one with houses in 3D at its high point,
     /// where the camera goes lower; every third on the small iPhone.
-    static func filmReport(facts: [AssetFacts], trips: [Trip], snapshot: ProposalSnapshot?, home: HomeSettings, detected: DetectedHome?,
-                           clock: Date) -> FilmReport {
+    static func filmReport(of observed: Observed, trips: [Trip]) -> FilmReport {
+        let snapshot = observed.snapshot, facts = observed.facts
         let counted = MapInput.countedTrips(shown: snapshot?.proposals ?? [], dismissed: snapshot?.dismissed ?? [])
-        let input = MapInput(facts: facts, trips: trips, homeSettings: home, detectedHome: detected, calendar: Fixture.calendar, now: clock,
-                             countedTrips: counted)
+        let input = MapInput(facts: facts, trips: trips, homeSettings: observed.home, detectedHome: observed.detectedHome, calendar: Fixture.calendar,
+                             now: observed.clock, countedTrips: counted)
         let made = MapSummary.make(input), own = Dictionary(grouping: facts.filter { $0.tripID != nil }) { $0.tripID! }
         let today = MapSummary.exactHomeToday(input)
         var report = FilmReport(trips: made.summary.trips.count)
@@ -86,63 +86,23 @@ extension WorldExportTests {
             photos(film, flown: flown)
         }
 
-        /// The most of a value, and when.
-        private struct Most {
-            var much = 0.0, at = 0.0
-            /// Asks `counts` only where it would be the new most: where the map shows is slow to say.
-            mutating func note(_ value: Double, _ time: Double, _ counts: () -> Bool) { if value > much, counts() { (much, at) = (value, time) } }
-        }
-
         /// How the camera moves (`FilmAnywhereTests.checkMoves`, `FilmBigTripTests.limits`, `FilmEvenCameraTests`).
         private mutating func camera(_ flight: TripFlight, flown: (Double) -> FilmCamera) {
-            let apple = flight.lens.apple, rate = 60.0, frames = Int(flight.duration * rate)
-            let rise = flight.shots.lazy.compactMap { shot -> Double? in
-                if case .flight(let leg) = shot.shot, leg.role == .rise { leg.start } else { nil }
-            }.first ?? flight.duration
-            var jolt = Most(), jump = Most(), zoom = Most(), dive = Most(), turn = Most(), tip = Most(), steep = 0.0
-            var paces: [Double] = [], changes: [Double] = [], busy = 0, seen = 0, isSeen = false
-            var before: [(x: Double, y: Double)] = [], camera = flown(0)
-            for frame in 0..<max(frames, 0) {
-                let time = Double(frame) / rate, next = flown(time + 1 / rate)
+            var tally = FilmTally(flight), camera = flown(0)
+            for frame in 0..<max(Int(flight.duration * FilmTally.rate), 0) {
+                let time = Double(frame) / FilmTally.rate, next = flown(time + 1 / FilmTally.rate)
                 guard next.distance.isFinite, next.pitch.isFinite, next.heading.isFinite, next.center.isPlausible else {
                     values["lost"] = time
                     return
                 }
-                let shows = { [-1, 0, 1].allSatisfy { flight.frame(at: time + $0 / rate).mapShows } }
-                if frame % 6 == 0 { isSeen = flight.frame(at: time).mapShows }
-                steep = max(steep, next.pitch - FilmLens.maximumPitch(at: next.distance))
-                let now = Self.steps(from: camera, to: next, lens: apple)
-                let zooms = abs(log(next.distance / camera.distance)) * rate, tips = abs(next.pitch - camera.pitch) * rate
-                let turns = abs(FilmCamera.turn(from: camera.heading, to: next.heading)) * rate
-                if now.count == before.count {
-                    let change = zip(now, before).map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 0
-                    jolt.note(change, time, shows)
-                    if isSeen { changes.append(change) }
-                }
-                jump.note(GeoMath.distance(camera.center, next.center) / (next.distance * FilmLens.extentPerDistance), time, shows)
-                tip.note(tips, time, shows)
-                if time < rise {
-                    if flight.openingDescent?.contains(time) == true { dive.note(zooms, time, shows) } else { zoom.note(zooms, time, shows) }
-                    turn.note(turns, time, shows)
-                }
-                if isSeen {
-                    seen += 1
-                    if let middle = now.first { paces.append(hypot(middle.x, middle.y) * rate / flight.lens.height) }
-                    if (zooms > 0.7 ? 1 : 0) + (turns > 5 ? 1 : 0) + (tips > 8 ? 1 : 0) >= 2 { busy += 1 }
-                }
-                (before, camera) = (now, next)
+                tally.note(from: camera, to: next, frame: frame)
+                camera = next
             }
-            let most = [("jolt", jolt), ("jump", jump), ("zoom", zoom), ("dive", dive), ("turn", turn), ("tip", tip)]
-            for (code, one) in most { (values[code], values[code + "_at"]) = (one.much, one.at) }
-            values["steep"] = steep
-            (values["pace50"], values["pace95"]) = (Self.share(0.5, of: paces), Self.share(0.95, of: paces))
-            values["change95"] = Self.share(0.95, of: changes)
-            values["busy"] = seen > 0 ? Double(busy) / Double(seen) : 0
-            values["map_seconds"] = Double(seen) / rate
+            values.merge(tally.values) { _, new in new }
         }
 
         /// How far the ground under five spots of the screen moves from one camera to the next (`FilmEvenCameraTests.steps`).
-        private static func steps(from camera: FilmCamera, to next: FilmCamera, lens: FilmLens) -> [(x: Double, y: Double)] {
+        fileprivate static func steps(from camera: FilmCamera, to next: FilmCamera, lens: FilmLens) -> [(x: Double, y: Double)] {
             [(0.5, 0.5), (0.15, 0.17), (0.85, 0.17), (0.15, 0.82), (0.85, 0.82)].compactMap { spot in
                 let x = spot.0 * lens.width, y = spot.1 * lens.height
                 guard let ground = lens.ground(x: x, y: y, camera: camera, height: camera.aim),
@@ -162,7 +122,7 @@ extension WorldExportTests {
             }.max() ?? 0
         }
 
-        private static func share(_ share: Double, of values: [Double]) -> Double {
+        fileprivate static func share(_ share: Double, of values: [Double]) -> Double {
             values.isEmpty ? 0 : values.sorted()[min(values.count - 1, Int(Double(values.count) * share))]
         }
 
@@ -200,5 +160,67 @@ extension WorldExportTests {
                 GeoMath.distance(flight.stops[$0].coordinate, flight.stops[$0 + 1].coordinate) / 1_000
             } ?? 0
         }
+    }
+}
+
+/// The most of a value, and when.
+private struct FilmMost {
+    var much = 0.0, at = 0.0
+
+    /// Asks `counts` only where it would be the new most: where the map shows is slow to say.
+    mutating func note(_ value: Double, _ time: Double, _ counts: () -> Bool) { if value > much, counts() { (much, at) = (value, time) } }
+}
+
+/// What a film's camera does from one picture to the next, added up over the film (`WorldExportTests.FilmMoves.camera`).
+private struct FilmTally {
+    static let rate = 60.0
+    private let flight: TripFlight
+    /// From here on it rises to show the whole trip: zoom and turn are the ending's own.
+    private let rise: Double
+    private var jolt = FilmMost(), jump = FilmMost(), zoom = FilmMost(), dive = FilmMost(), turn = FilmMost(), tip = FilmMost(), steep = 0.0
+    private var paces: [Double] = [], changes: [Double] = [], busy = 0, seen = 0, isSeen = false
+    private var before: [(x: Double, y: Double)] = []
+
+    init(_ flight: TripFlight) {
+        self.flight = flight
+        rise = flight.shots.lazy.compactMap { shot -> Double? in
+            if case .flight(let leg) = shot.shot, leg.role == .rise { leg.start } else { nil }
+        }.first ?? flight.duration
+    }
+
+    mutating func note(from camera: FilmCamera, to next: FilmCamera, frame: Int) {
+        let time = Double(frame) / Self.rate, flight = flight
+        let shows = { [-1, 0, 1].allSatisfy { flight.frame(at: time + $0 / Self.rate).mapShows } }
+        if frame % 6 == 0 { isSeen = flight.frame(at: time).mapShows }
+        let now = WorldExportTests.FilmMoves.steps(from: camera, to: next, lens: flight.lens.apple)
+        let zooms = abs(log(next.distance / camera.distance)) * Self.rate, tips = abs(next.pitch - camera.pitch) * Self.rate
+        let turns = abs(FilmCamera.turn(from: camera.heading, to: next.heading)) * Self.rate
+        if now.count == before.count {
+            let change = zip(now, before).map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 0
+            jolt.note(change, time, shows)
+            if isSeen { changes.append(change) }
+        }
+        before = now
+        steep = max(steep, next.pitch - FilmLens.maximumPitch(at: next.distance))
+        jump.note(GeoMath.distance(camera.center, next.center) / (next.distance * FilmLens.extentPerDistance), time, shows)
+        tip.note(tips, time, shows)
+        if time < rise {
+            if flight.openingDescent?.contains(time) == true { dive.note(zooms, time, shows) } else { zoom.note(zooms, time, shows) }
+            turn.note(turns, time, shows)
+        }
+        guard isSeen else { return }
+        seen += 1
+        if let middle = now.first { paces.append(hypot(middle.x, middle.y) * Self.rate / flight.lens.height) }
+        if [zooms > 0.7, turns > 5, tips > 8].count(where: \.self) >= 2 { busy += 1 }
+    }
+
+    var values: [String: Double] {
+        var values = ["steep": steep, "busy": seen > 0 ? Double(busy) / Double(seen) : 0, "map_seconds": Double(seen) / Self.rate]
+        for (code, one) in [("jolt", jolt), ("jump", jump), ("zoom", zoom), ("dive", dive), ("turn", turn), ("tip", tip)] {
+            (values[code], values[code + "_at"]) = (one.much, one.at)
+        }
+        let share = WorldExportTests.FilmMoves.share
+        (values["pace50"], values["pace95"], values["change95"]) = (share(0.5, paces), share(0.95, paces), share(0.95, changes))
+        return values
     }
 }

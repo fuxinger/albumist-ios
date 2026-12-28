@@ -89,16 +89,27 @@ struct OwnerCheckCampaignTests {
     }
 
     /// The checks by the first word of their code, „N1“ for every change of the hours: the faults and hints together, and why one was
-    /// not looked at.
+    /// not looked at. A hint of the test's own has an „h“ behind it, „Q1h“, and so has a missing country whose reason is known.
     static func byKind(_ checks: [OwnerReport.CheckResult]) -> (counts: [String: Int], skipped: [String: String]) {
         var counts: [String: Int] = [:], skipped: [String: String] = [:]
         for check in checks {
-            let kind = String(check.code.prefix { $0 != " " })
+            var kind = String(check.code.prefix { $0 != " " })
+            if check.code == OwnerCountries.missing, let all = check.count {
+                let odd = unexplained(check).count
+                counts["\(kind)h", default: 0] += all - odd
+                counts[kind, default: 0] += odd
+                continue
+            }
+            if !check.isFault, kind.hasPrefix("L") || kind.hasPrefix("Q") { kind += "h" }
             if let count = check.count { counts[kind, default: 0] += count }
             // A reason that is none of the library's goes first.
             if let why = check.why, skipped[kind].map({ $0 == SelfCheckKind.Skip.notWithThisLibrary.rawValue }) ?? true { skipped[kind] = why }
         }
         return (counts, skipped)
+    }
+
+    private static func unexplained(_ missing: OwnerReport.CheckResult) -> [String] {
+        missing.how?.filter { $0.contains(": \(OwnerCountries.Why.unexplained.rawValue),") } ?? []
     }
 
     /// The faults, and the first line (`detectedNow`) with them: right after an analysis both find the same trips.
@@ -108,7 +119,7 @@ struct OwnerCheckCampaignTests {
             // Countries with too few photos for a trip are not asked about yet (Z629, E30-173): of a missing country only one that nobody
             // can explain is an alarm.
             if check.code == OwnerCountries.missing {
-                let odd = check.how?.filter { $0.contains(": \(OwnerCountries.Why.unexplained.rawValue),") } ?? []
+                let odd = unexplained(check)
                 return odd.isEmpty ? nil : "\(check.code): \(odd)"
             }
             if let count = check.count { return count > 0 ? ["\(check.code): \(count)", check.how?.first].compactMap { $0 }.joined(separator: " ") : nil }

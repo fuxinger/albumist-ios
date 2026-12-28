@@ -158,6 +158,29 @@ struct FilmWorldGroundTests {
         #expect((28...29.5).contains(late.at ?? 0) && (55...56.5).contains(slowest.at ?? 0), "\(late) \(slowest)")
     }
 
+    /// Mac run 52320656916: the page's last picture came after the album had begun to close, and Apple's map lay in it.
+    @Test("The film waits for the last picture before its album closes, and only so long", arguments: [0.0, 1.2, 60])
+    func theFilmWaitsForTheLastPicture(answer: Double) throws {
+        let flight = FilmAlbumTests.film(.album, .album), ends = try #require(flight.farewell)
+        var playback = FilmPlayback(flight), now = 0.0, asked: Double?, begins: Double?, stood = 0
+        while !playback.isFinished, now < 200 {
+            now += 1.0 / 60
+            let before = playback.time, camera = playback.frame(at: now, drawn: false, ownGround: .shows).camera
+            // As the app has it (`FilmPlayer.leadOwnWorld`): asked once the camera stands still.
+            if playback.time > ends - 0.55, asked == nil { asked = now }
+            playback.stand(before: asked.map { now - $0 < answer } ?? false ? ends : nil)
+            if playback.time >= ends, begins == nil { begins = now }
+            if asked != nil, playback.time < ends {
+                stood += playback.time == before ? 1 : 0
+                #expect(camera == flight.frame(at: ends).camera, "the camera stands still under the waiting")
+            }
+        }
+        let waited = try #require(begins) - (try #require(asked))
+        let expected = answer < 0.5 ? 0.55 : answer < 3 ? answer : 0.55 + FilmTimeline.longestStand
+        #expect(abs(waited - expected) < 0.06, "\(waited) s")
+        #expect((stood > 0) == (answer > 0.55) && playback.isFinished)
+    }
+
     @Test("While it shows, the camera is the film's own in every frame")
     func theCameraIsTheFilmsOwn() {
         let flight = RoadTrip.film(seed: 2)

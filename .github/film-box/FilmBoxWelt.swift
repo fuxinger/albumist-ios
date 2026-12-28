@@ -92,7 +92,7 @@ enum FilmBoxWelt {
             try await Task.sleep(for: .seconds(2.5))
         }
         XCTAssertEqual(own.measurement.problem, nil, "the own ground failed")
-        XCTAssertEqual(own.lastPicture != nil, true, "no last picture for the closing album")
+        XCTAssertEqual(own.measurement.hasLastPicture, true, "Apple's map lies in the closing album, not the own ground")
         XCTAssertEqual(own.measurement.strays, 0, "the film's camera strayed from the page's")
         try await Task.sleep(for: .seconds(3))
         try await look("ende", player)
@@ -404,7 +404,9 @@ enum FilmBoxWelt {
         }
 
         @objc private func tick() {
-            let isOwn = !isClosing && FilmPlayer.watched?.map.isOwn == true
+            let player = FilmPlayer.watched
+            // Without the page's last picture Apple's map lies in the closing album (run 52320656916 showed it).
+            let isOwn = !isClosing && player?.map.isOwn == true && (player?.isInAlbum != true || player?.own?.measurement.hasLastPicture == true)
             if black.isHidden, !isOwn, FilmPlayer.watched != nil { note("Apple's map took over") }
             black.isHidden = isOwn
             guard number > 0 else { return }

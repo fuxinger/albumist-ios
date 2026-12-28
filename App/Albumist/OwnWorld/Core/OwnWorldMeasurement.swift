@@ -49,6 +49,8 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
     var lowPower = false
     /// The closing album got the page's picture, not Apple's.
     var hasLastPicture: Bool?
+    /// Milliseconds until the page had given it, also where the album did not wait so long.
+    var picture: Int?
 
     /// A film of ten minutes at most; the page beats once a second.
     static let mostBeats = 600
@@ -82,7 +84,8 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         }
         lines.append("own world: clock set right \(corrections) times, at most \(say(farthest * 1_000, 0)) ms"
                      + (offsets.isEmpty ? "" : ", off by \(say(Self.middle(offsets.map(abs)))) ms (most \(say(offsets.map(abs).max())))")
-                     + ", strayed pictures \(strays)" + (hasLastPicture.map { ", last picture \($0 ? "ours" : "Apple's")" } ?? ""))
+                     + ", strayed pictures \(strays)" + (hasLastPicture.map { ", last picture \($0 ? "ours" : "Apple's")" } ?? "")
+                     + (picture.map { ", the page gave it after \($0) ms" } ?? ""))
         lines.append("own world: app memory \(say(memory.before)) MB before, \(say(memory.both)) with both maps, \(say(memory.most)) most, "
                      + "\(say(memory.after)) after; page ended \(ends) times; heat \(say(heat.min())) to \(say(heat.max())), low power \(lowPower ? 1 : 0)")
         return lines

@@ -292,9 +292,11 @@ class Plan:
     that builds does the rest; 0: it does everything).
     second: a second request for the same part this many minutes after the first (None: no second one); the first Mac
     works, the other request ends at once. only_build: the second request only for the build, on which all else waits.
+    further: after that second one still more requests for a part without a Mac, minutes after the first (A248).
     parts: the minutes of the test parts, longest first."""
     keep: bool = False
     second: float | None = None
+    further: tuple[float, ...] = ()
     only_build: bool = False
     pool: bool = False
     others: int | None = None
@@ -310,19 +312,23 @@ class Plan:
             words += [f"nur {self.others} weiterer Mac"] if self.others is not None else []
         if self.second is not None:
             words.append(f"zweite Anfrage nach {self.second:g} min" + (" nur für den Bau" if self.only_build else ""))
+        if self.further:
+            words.append("weitere nach " + " und ".join(f"{m:g}" for m in self.further) + " min")
         if len(self.parts) != 2:
             words.append(f"{len(self.parts)} Teile")
         return ", ".join(words) or "wie heute"
 
 
-# What a plan may ask of GitHub (its terms forbid a load out of proportion, and a closed account would stop every build): one
-# second request a part at most, never sooner than CLOSEST minutes, and on scarce days at most MORE requests a run more than today.
+# What a plan may ask of GitHub (its terms forbid a load out of proportion, and a closed account would stop every build): never two
+# requests for a part within CLOSEST minutes, none after GitHub gave the first one up, and on scarce days at most MORE requests a run
+# more than TODAY's plan, a Mac of its own for each part.
 CLOSEST, MORE = 2, 0.1
-NEAR = 4  # minutes: plans this close to the fastest count as fast; among them the one that asks GitHub least is the best
+NEAR = 1  # minutes: plans this close to the fastest count as fast; among them the one that asks GitHub least is the best (A248; before 4)
 TODAY = Plan()
-CHOSEN = Plan(keep=True, pool=True, others=1, second=6)  # 6: one minute after GitHub's second look found none
-PLANS = (TODAY, Plan(keep=True, others=0), Plan(second=6), Plan(keep=True), Plan(keep=True, second=6), Plan(keep=True, others=1), replace(CHOSEN, pool=False),
-         CHOSEN)
+BEFORE = Plan(keep=True, pool=True, others=1, second=6)  # A186, until 28.12.2026
+CHOSEN = replace(BEFORE, second=2.5, further=(10.5, 13))  # A248: every request looks when no other one does (mac_keep.ROUNDS)
+PLANS = (TODAY, Plan(keep=True, others=0), Plan(second=6), Plan(keep=True), Plan(keep=True, second=6), Plan(keep=True, others=1), replace(BEFORE, pool=False),
+         BEFORE, CHOSEN)
 
 
 def candidates() -> list[Plan]:
@@ -332,6 +338,8 @@ def candidates() -> list[Plan]:
         plan = Plan(keep=keep, pool=pool, others=others)
         found.append(plan)
         found += [replace(plan, second=s, only_build=o) for s in (2, 2.5, 3, 4, 5, 6, 7.5) for o in ((True,) if others == 0 else (False, True))]
+    found += [replace(BEFORE, second=s, further=f) for s, f in (
+        (2.5, (7.5,)), (2.5, (10.5,)), (2.5, (12,)), (2.5, (10.5, 13)), (2.5, (7.5, 12.5)), (4, (8, 12)), (6, (12,)), (6, (10.5, 13)))]
     return found
 
 
@@ -341,18 +349,18 @@ class Result:
     requests: int
 
 
-def ask(t: float, second: float | None, again: float, chance, rng) -> tuple[float, tuple[float, ...]]:
+def ask(t: float, second: float | None, again: float, chance, rng, further: tuple[float, ...] = ()) -> tuple[float, tuple[float, ...]]:
     """(minute a part asked for at t gets its Mac, the minutes of the requests made for it until then)."""
+    later = () if second is None else (second, *further)
     made, start = [], t
     while t - start < MAX_WAIT:
         looks = [(t + after, kind(after)) for after in TRIES]
-        if second is not None:
-            looks += [(t + second + after, kind(after, beside=True)) for after in TRIES]
+        looks += [(t + minutes + after, kind(after, beside=True)) for minutes in later for after in TRIES]
         for when, sort in sorted(looks):
             if rng.random() < chance(when, sort):
-                return when, tuple(made + [m for m in (t, t + (second or 0))[:1 if second is None else 2] if m <= when])
-        made += [t] if second is None else [t, t + second]
-        t += GIVE_UP + again + (second or 0)
+                return when, tuple(made + [t + minutes for minutes in (0, *later) if t + minutes <= when])
+        made += [t + minutes for minutes in (0, *later)]
+        t += GIVE_UP + again + max((0, *later))
     return t, tuple(made)
 
 
@@ -360,10 +368,10 @@ def play(start: float, plan: Plan, chance, rng, pace: tuple[float, ...] = (1, 1,
     """One run of the small gate asked for at `start`: the build, then the parts, which ask for their Macs as soon as the
     build has one (wait_build.py) and whose first minutes, the simulator's boot, run beside it. `pace`: how much longer than
     usual the build and each part take this time."""
-    build, made = ask(start, plan.second, AGAIN_BUILD, chance, rng)
+    build, made = ask(start, plan.second, AGAIN_BUILD, chance, rng, plan.further)
     lasts = [minutes * pace[1 + i] for i, minutes in enumerate(plan.parts)]
     waiting = sorted(range(len(lasts)), key=lambda i: -plan.parts[i])
-    asked = {i: ask(build, None if plan.only_build else plan.second, AGAIN_GROUP, chance, rng)
+    asked = {i: ask(build, None if plan.only_build else plan.second, AGAIN_GROUP, chance, rng, () if plan.only_build else plan.further)
              for i in (waiting if plan.others is None else waiting[len(waiting) - plan.others:])}
     coming = sorted((mac, i) for i, (mac, _) in asked.items())
     count, end = len(made), build + BUILD * pace[0]
@@ -415,7 +423,8 @@ def score(plan: Plan, starts: list[float], weather: Weather, times: int = 20, se
 
 def allowed(found: Score, today: Score) -> bool:
     plan = found.plan
-    return (plan.second is None or plan.second >= CLOSEST) and found.requests <= today.requests + MORE
+    asked = (0, *(() if plan.second is None else (plan.second, *plan.further)))
+    return all(CLOSEST <= b - a for a, b in zip(asked, asked[1:])) and asked[-1] < GIVE_UP and found.requests <= today.requests + MORE
 
 
 def best(starts: list[float], weather: Weather, plans: list[Plan] | None = None, times: int = 20) -> list[Score]:

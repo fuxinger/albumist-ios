@@ -13,6 +13,9 @@ import subprocess
 import tempfile
 import unittest
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import mac_keep  # noqa: E402
+
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "..")
 WORKFLOWS = sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml")))
 
@@ -1416,6 +1419,11 @@ class ReadyPullRequestTests(unittest.TestCase):
         self.assertIn("/attempts/$n/jobs?per_page=100", verdict)
 
 
+def name_of(field, ctx):
+    """The name of a job in a run with this context; `field` as it stands in the workflow."""
+    return re.sub(r"\$\{\{ (.*?) \}\}", lambda found: str(gh_expr(found[1], ctx)), field)
+
+
 def linux_name(name):
     """Whether the scripts that look for a red take a job of this name for the core tests on Linux."""
     sys.path.insert(0, os.path.join(ROOT, ".github", "scripts"))
@@ -1467,7 +1475,7 @@ class HardTimeLimitTests(unittest.TestCase):
         verdict = job_field(self.ui, "verdict", "name")
         for kind, context in dict(contexts, draft=pr_context(draft=True)).items():
             with self.subTest(kind=kind):
-                own = gh_expr(re.fullmatch(r"\$\{\{ (.*) \}\}", job_field(self.ui, "core-linux", "name")).group(1), context)
+                own = name_of(job_field(self.ui, "core-linux", "name"), context)
                 full = gh_expr(re.fullmatch(r"UI verdict \(\$\{\{ (.*) \}\}\)", verdict).group(1), context)
                 self.assertEqual(own == self.LINUX, kind != "draft")
                 self.assertEqual(bool(gh_expr(step.strip()[3:-2], context)), kind != "draft")
@@ -2021,8 +2029,8 @@ class DocsOnlyPullRequestTests(unittest.TestCase):
     so they can be required checks of main; a pull request of documentation only gets them
     green within minutes and starts no Mac job (ui_evidence.py docs-only, changes.py)."""
 
-    # The last four (A186) start only with the plan's output keep: test_mac_keep.py, test_a_run_goes_one_way_or_the_other.
-    MAC_JOBS = ("core-macos", "build", "ui", "ui-late", "ui-replace", "mac-1", "mac-2", "mac-1-again", "mac-2-again")
+    # The Macs of A186 and A248 (mac_keep.MACS) start only with the plan's output keep: test_mac_keep.py, test_a_run_goes_one_way_or_the_other.
+    MAC_JOBS = ("core-macos", "build", "ui", "ui-late", "ui-replace", *mac_keep.MACS)
 
     def setUp(self):
         self.ci = read(os.path.join(ROOT, ".github", "workflows", "ci.yml"))
@@ -2497,12 +2505,12 @@ class LinuxGateWiringTests(unittest.TestCase):
         again = job_blocks(self.ui)["plan"].split(f"- name: {self.AGAIN}\n", 1)[1].split("\n      - ", 1)[0]
         self.assertNotIn("continue-on-error", again)  # a red there fails the plan job
         self.assertIn("HEAD_SHA: ${{ github.event.pull_request.head.sha }}", again)
-        for job in ("build", "core-macos", "mac-1", "mac-2", "mac-1-again", "mac-2-again"):
+        rounds = dict(zip(("again", "third", "fourth"), mac_keep.ROUNDS))
+        later = {f"mac-{n}-{word}": f"needs.{job}.outputs.{key} == 'true'" for word, job in rounds.items() for n, key in ((1, "first"), (2, "second"))}
+        for job in ("build", "core-macos", *mac_keep.MACS):
             with self.subTest(job=job):
                 self.assertIn("plan", job_field(self.ui, job, "needs"))
-                self.assertIn({"mac-1-again": "needs.mac-more.outputs.first == 'true'",
-                               "mac-2-again": "needs.mac-more.outputs.second == 'true'"}.get(job, "needs.plan.result == 'success'"),
-                              job_field(self.ui, job, "if"))
+                self.assertIn(later.get(job, "needs.plan.result == 'success'"), job_field(self.ui, job, "if"))
         self.assertIn("needs.plan.result == 'success'", job_field(self.ui, "mac-more", "if"))
         # The groups of ui need build-started (BAU-LISTE B3), which needs the plan passed like build; ui-late the build.
         self.assertIn("plan", job_field(self.ui, "build-started", "needs"))
@@ -2546,8 +2554,7 @@ class LinuxGateWiringTests(unittest.TestCase):
         self.assertEqual(sorted(linux_gate.LINUX), sorted(names.values()))
         self.assertEqual(sorted(linux_gate.QUICK), sorted([names["lint"], names["swiftlint"]]))
         # ui.yml's own core tests carry the same name: their newest run counts too (linux_gate.newest).
-        name = re.fullmatch(r"\$\{\{ (.*) \}\}", job_field(self.ui, "core-linux", "name")).group(1)
-        self.assertEqual(gh_expr(name, pr_context()), names["core-linux"])
+        self.assertEqual(name_of(job_field(self.ui, "core-linux", "name"), pr_context()), names["core-linux"])
 
     def test_the_verdict_says_why_the_plan_failed(self):
         run = dict((name, run) for name, _, run in job_steps(self.ui, "verdict"))["Plan ran"]

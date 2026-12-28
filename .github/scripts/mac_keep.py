@@ -6,8 +6,8 @@ once, after 5 and after 10 minutes, and drops the job after 15. In run 512294084
 the third attempt, gave it back at 03:17, and both groups then waited in vain. So in a pull request's run with the small gate
 (ui-groups.json "keep_mac": true; ui_evidence.py plan, output keep) two Macs are asked for at once (ui.yml, jobs mac-1 and
 mac-2, one when a single group runs), and each does whatever is still to do: whoever comes first builds, then both test one
-group after the other. One Mac is enough for everything. A Mac that has not come after MORE_AFTER seconds is asked for once
-more (`more`; mac-1-again, mac-2-again, attempt 1 only); after that ui-requeue.yml restarts the run, as every other.
+group after the other. One Mac is enough for everything. As long as a Mac is missing it is asked for again, between
+GitHub's looks for the older requests (ROUNDS, `more`; A248, attempt 1 only); after that ui-requeue.yml restarts the run, as every other.
 
 Never the same work twice: a Mac takes a piece of work by uploading the artifact ui-take-<work>-attempt-<n>. GitHub keeps an
 artifact's name once per run and refuses the second upload, so exactly one Mac has it, also when both ask in the same second.
@@ -28,7 +28,7 @@ is red when one is missing, so that "Re-run failed jobs" and ui-requeue.yml star
   mac_keep.py ask build|1|2      on the Mac: outputs go (whether there is work to take: the build, or a first or second
                                  group) and that group (group, entry)
   mac_keep.py left               on the Mac, at its end: red when a group is open that nobody could take
-  mac_keep.py more               on Linux: waits MORE_AFTER seconds; outputs first and second: true for a Mac not there yet
+  mac_keep.py more               on Linux: waits until its job's time in ROUNDS; outputs first and second: true for a Mac to ask for again
   mac_keep.py products           on the Mac: waits for the build of the other Mac
   mac_keep.py sim [--early]      on the Mac: a fresh simulator for the group in $ENTRY; --early only starts it
   mac_keep.py archive            on the Mac, at its end: outputs go (whether it builds the archive), app and commit
@@ -40,6 +40,7 @@ is red when one is missing, so that "Re-run failed jobs" and ui-requeue.yml star
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT, GITHUB_JOB, PLAN_MATRIX, GITHUB_OUTPUT.
 """
 import argparse
+import datetime
 import json
 import os
 import re
@@ -54,8 +55,10 @@ import ui_evidence  # noqa: E402
 import wait_build  # noqa: E402
 
 # ui.yml's jobs that hold a Mac, by id, and their names as the API lists them (test_mac_keep.py checks them).
-MACS = {"mac-1": "UI Mac 1", "mac-2": "UI Mac 2", "mac-1-again": "UI Mac 1 (asked for once more)",
-        "mac-2-again": "UI Mac 2 (asked for once more)"}
+MACS = {f"mac-{n}{job}": f"UI Mac {n}{words}" for job, words in (
+    ("", ""), ("-again", " (asked for once more)"), ("-third", " (asked for a third time)"), ("-fourth", " (asked for a fourth time)"))
+    for n in (1, 2)}
+FIRST_ASKED = ("mac-1", "mac-2")
 TAKE, RESULT, NO_RESULT, STOPPED = "ui-take-", "ui-result-", "ui-noresult-", "ui-stopped-"
 PRODUCTS = "ui-products"
 RUN_STEP = "Run UI tests"  # on the Mac with the place behind it: "Run UI tests (1)"
@@ -68,8 +71,12 @@ BEGINS = "MAC_KEEP begins "  # with the group behind it: the first line of its t
 # The build has 30 min (ui.yml); the taker's upload and its XcodeGen come on top.
 PRODUCTS_LIMIT, PRODUCTS_POLL = 40 * 60, 20
 TAKEN_GRACE = 2 * 60  # how long nobody may have the build before the wait fails
-MORE_AFTER = 6 * 60  # GitHub looks at once, after 5 and after 10 min: right after its second look found none (mac_waits.py)
-MORE = "UI Macs (asked for once more after 6 minutes)"  # ui.yml, job mac-more: while it runs, a second request may still come
+# ui.yml's jobs that ask again, by id: (seconds after the first request, name). GitHub looks for a request at once, after 5 and
+# after 10 min and gives up at 15. So every round looks when no other one does (mac_waits.py, A248); while one of these jobs
+# runs, another request may still come.
+ROUNDS = {"mac-more": (150, "UI Macs (asked for once more after 2.5 minutes)"),
+          "mac-more-third": (630, "UI Macs (asked for a third time after 10.5 minutes)"),
+          "mac-more-fourth": (780, "UI Macs (asked for a fourth time after 13 minutes)")}
 # `settled`: a look at the artifacts is one call, so is one at the jobs; the token's calls of an hour are shared (wait_build.py).
 # IDLE: a job that begins after another one is listed some seconds after that one ended. The limit stays below its job's.
 SETTLED_POLL, SETTLED_JOBS_EVERY, SETTLED_IDLE, SETTLED_LIMIT = 30, 4, 60, 345 * 60
@@ -98,8 +105,9 @@ def base(job: dict) -> str:
 
 
 def asked_again(jobs: list[dict]) -> bool:
-    """For requeue_no_runner.py: whether these jobs of one attempt hold a second request (it counts as a start)."""
-    return any(base(j) in (MACS["mac-1-again"], MACS["mac-2-again"]) and j.get("conclusion") != "skipped" for j in jobs)
+    """For requeue_no_runner.py: whether these jobs of one attempt hold a later request (all of them together count as one start)."""
+    later = [name for job, name in MACS.items() if job not in FIRST_ASKED]
+    return any(base(j) in later and j.get("conclusion") != "skipped" for j in jobs)
 
 
 def artifacts(get=None) -> set[str]:
@@ -205,7 +213,7 @@ def settled(read_names, read_jobs, sleep=time.sleep, clock=time.monotonic) -> st
             if not waits:
                 return f"every group has left its result after {waited / 60:.0f} min"
             if idle is not None or looks % SETTLED_JOBS_EVERY == 0:
-                listed = [j for j in read_jobs() if base(j) in (*MACS.values(), MORE)]
+                listed = [j for j in read_jobs() if base(j) in (*MACS.values(), *(name for _, name in ROUNDS.values()))]
                 if not listed or any(map(still_tests, listed)):
                     idle = None
                 elif idle is None:
@@ -236,16 +244,26 @@ def left_open(names: set[str]) -> int:
     return 1 if left else 0
 
 
-def more(read_jobs, sleep=time.sleep) -> dict:
-    """The outputs of `more`: for each Mac asked for whether it has not come yet. Not listed: not asked for (one group)."""
-    sleep(MORE_AFTER)
-    status = {base(j): j.get("status") for j in read_jobs()}
-    out = {}
-    for job, key in (("mac-1", "first"), ("mac-2", "second")):
-        state = status.get(MACS[job])
-        out[key] = "true" if state not in (None, "in_progress", "completed") else "false"
-        print(f"MAC_KEEP after {MORE_AFTER} s: {MACS[job]} {state or 'not asked for'}", flush=True)
-    return out
+def has_come(job: dict) -> bool:
+    """Whether this request got its Mac. One GitHub gave up after 15 min has ended too, but without a runner."""
+    return job.get("status") == "in_progress" or job.get("status") == "completed" and bool(job.get("runner_id"))
+
+
+def more(read_jobs, job: str, sleep=time.sleep, now=time.time) -> dict:
+    """The outputs of `more` for the round `job`: which Macs to ask for once more, as many as have not come, whatever request
+    brought the others. Its time counts from the first request, so a round that waited for Linux itself loses nothing."""
+    after, _ = ROUNDS[job]
+    asked = next((j.get("created_at") for j in read_jobs() if base(j) == MACS["mac-1"]), None)
+    waits = after - (now() - datetime.datetime.fromisoformat(asked.replace("Z", "+00:00")).timestamp()) if asked else after
+    sleep(min(after, max(0, waits)))
+    jobs = [j for j in read_jobs() if base(j) in MACS.values() and j.get("conclusion") != "skipped"]
+    came = {base(j) for j in jobs if has_come(j)}
+    asked_for = [n for n in FIRST_ASKED if any(base(j) == MACS[n] for j in jobs)]  # one group: only the first
+    without = [n for n in asked_for if not any(name.startswith(MACS[n]) for name in came)]
+    again_for = without[:max(0, len(asked_for) - len(came))]
+    print(f"MAC_KEEP {after} s after the first request: {len(came)} of {len(asked_for)} Macs there, "
+          f"asks again for {' and '.join(MACS[n] for n in again_for) or 'none'}", flush=True)
+    return {key: "true" if n in again_for else "false" for n, key in zip(FIRST_ASKED, ("first", "second"))}
 
 
 def products(read_names, read_jobs, limit=PRODUCTS_LIMIT, sleep=time.sleep, clock=time.monotonic) -> tuple[int, str]:
@@ -475,7 +493,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "left":
         return left_open(again(artifacts))
     if args.command == "more":
-        output(**more(lambda: again(wait_build.attempt_jobs)))
+        output(**more(lambda: again(wait_build.attempt_jobs), os.environ["GITHUB_JOB"]))
         return 0
     if args.command == "products":
         status, line = products(artifacts, wait_build.attempt_jobs)

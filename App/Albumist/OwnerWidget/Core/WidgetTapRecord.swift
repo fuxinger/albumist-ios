@@ -14,6 +14,8 @@ struct WidgetTapRecord: Codable, Equatable, Sendable {
         /// The last tap, and how long it took from there until its last picture was drawn.
         var tappedAt: Date?
         var seconds: Double?
+        /// The same of the tap before that one.
+        var secondsBefore: Double?
         /// iOS asked for this side, and nothing of it is drawn yet.
         var isLoading = false
     }
@@ -61,6 +63,7 @@ struct WidgetTapRecord: Codable, Equatable, Sendable {
         self[side].isOpen = open
         self[side].taps += 1
         self[side].tappedAt = now
+        self[side].secondsBefore = self[side].seconds
         self[side].seconds = nil
     }
 
@@ -85,11 +88,11 @@ struct WidgetTapRecord: Codable, Equatable, Sendable {
         return on.isEmpty ? nil : "\(on.joined(separator: " und ")) ist an: So zählt der Test nicht"
     }
 
-    /// What stands under the bars. The bars' own time is the one of the tap before: this one is not drawn yet.
+    /// What stands under the bars. Their own time is the one of the tap before: this one is not drawn yet.
     func lines(_ conditions: Conditions) -> [String] {
         let memory = "Speicher höchstens \(highest)" + (limit.map { " von \($0)" } ?? "") + " MB"
         return [
-            "Fenster \(Self.told(window.seconds)), \(window.taps) Tipps · Balken \(Self.told(bars.seconds)), \(bars.taps) Tipps",
+            "Fenster \(Self.told(window.seconds)), \(window.taps) Tipps · Balken \(Self.told(bars.seconds ?? bars.secondsBefore)), \(bars.taps) Tipps",
             "\(memory) · \(window.loads + bars.loads) mal geladen, \(starts) Starts, \(brokenOff) abgebrochen",
             Self.warning(conditions) ?? "Bewegung reduzieren aus · Stromsparen aus · iOS \(conditions.system)",
         ]

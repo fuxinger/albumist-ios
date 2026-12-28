@@ -65,6 +65,33 @@ struct WidgetTapRecordTests {
         #expect(record.window.seconds == nil)
     }
 
+    /// As iOS does it, four times: the lines are written before the bars are drawn, so they show the time of the tap before. The first proof on a
+    /// Mac (run 52252340536) showed "–" after every tap, because the tap had just forgotten that time.
+    @Test func theBarsShowTheTimeOfTheTapBefore() {
+        var record = Self.record(), told: [String] = []
+        for tap in 1...4 {
+            let start = Self.start + 5 * Double(tap)
+            record.tapped(.bars, open: tap % 2 == 1, at: start)
+            record.loading(.bars, memory: nil)
+            told.append(record.lines(Self.fine)[0])
+            record.drew(.bars, at: start + 0.1 * Double(tap))
+        }
+        let bars = told.map { $0.split(separator: " · ")[1] }
+        #expect(bars == ["Balken –, 1 Tipps", "Balken 0,10 s, 2 Tipps", "Balken 0,20 s, 3 Tipps", "Balken 0,30 s, 4 Tipps"])
+        #expect(record.lines(Self.fine)[0].hasSuffix("Balken 0,40 s, 4 Tipps"), "loaded again without a tap: its own time")
+    }
+
+    /// A tap whose picture never came leaves no time behind, neither for itself nor the one of the tap before it.
+    @Test func aTapThatWasNeverDrawnHasNoTime() {
+        let record = Self.record {
+            $0.tapped(.bars, open: true, at: Self.start)
+            $0.drew(.bars, at: Self.start + 0.2)
+            $0.tapped(.bars, open: false, at: Self.start + 3)
+            $0.tapped(.bars, open: true, at: Self.start + 6)
+        }
+        #expect(record.lines(Self.fine)[0].hasSuffix("Balken –, 3 Tipps"))
+    }
+
     @Test func aProcessThatEndedWhileLoadingIsCounted() {
         var record = Self.record {
             $0.loading(.window, memory: nil)

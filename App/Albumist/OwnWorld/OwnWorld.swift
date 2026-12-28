@@ -62,11 +62,17 @@ final class OwnWorld: NSObject {
     /// It says so once a second; after so many without a word it draws no more.
     static let silence = 5.0
 
+    /// How many pages this launch of the app has opened so far.
+    private static var opened = 0
+
     init(_ asked: Asked, flight: TripFlight, fans: Set<Int>, size: CGSize) {
         (self.asked, self.flight) = (asked, flight)
         track = OwnWorldTrack(flight, fans: fans)
         measurement = OwnWorldMeasurement(look: asked.look)
         measurement.number = asked.number
+        // Before the page: what WebKit takes for the first page of a launch counts to the page.
+        Self.opened += 1
+        measurement.addresses = .init(opened: Self.opened, before: AddressSpace.now())
         let ear = OwnWorldEar(), librarian = OwnWorldLibrarian(files: asked.files), configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.setURLSchemeHandler(librarian, forURLScheme: OwnWorldFiles.scheme)
@@ -251,7 +257,10 @@ final class OwnWorld: NSObject {
 
     /// Closed with the film: the page and its memory go, and the report gets its lines.
     func close(at time: Double) {
-        if stage == .shows { weigh() }
+        if stage == .shows {
+            weigh()
+            measurement.addresses?.film = AddressSpace.now()
+        }
         letGo()
         let measured = measurement
         WorldMapDiagnostics.store(ownWorld: measured)
@@ -260,6 +269,7 @@ final class OwnWorld: NSObject {
             try? await Task.sleep(for: .seconds(3))
             var measured = measured
             measured.memory.after = FilmMemory.megabytes()
+            measured.addresses?.after = AddressSpace.now()
             WorldMapDiagnostics.store(ownWorld: measured)
         }
     }

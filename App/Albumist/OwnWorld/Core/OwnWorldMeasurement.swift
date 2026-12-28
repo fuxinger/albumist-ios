@@ -1,5 +1,6 @@
 #if ALBUMIST_OWNER
 import Foundation
+import AlbumistCore
 
 /// How the own world did under the last film that had it, for the diagnosis report: numbers and fixed words only, no place.
 struct OwnWorldMeasurement: Codable, Hashable, Sendable {
@@ -25,6 +26,15 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         var after: Int?
     }
 
+    /// The app's room for addresses: before the page was made, as the film closed, and three seconds later. `opened`: which page of this
+    /// launch it was, because WebKit may keep for good what it takes for the first one.
+    struct Addresses: Codable, Hashable, Sendable {
+        var opened: Int
+        var before: AddressSpace?
+        var film: AddressSpace?
+        var after: AddressSpace?
+    }
+
     var look: OwnWorldLook
     var number: Int?
     /// Milliseconds from the film's making to the page's first right picture, and to the finished flight.
@@ -45,6 +55,8 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
     /// Pictures of the film whose camera the page could not know: a fan guessed wrong.
     var strays = 0
     var memory = Memory()
+    /// Nil in a measurement kept by a build before it.
+    var addresses: Addresses?
     var heat: [Int] = []
     var lowPower = false
     /// The closing album got the page's picture, not Apple's.
@@ -88,6 +100,11 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
                      + (picture.map { ", the page gave it after \($0) ms" } ?? ""))
         lines.append("own world: app memory \(say(memory.before)) MB before, \(say(memory.both)) with both maps, \(say(memory.most)) most, "
                      + "\(say(memory.after)) after; page ended \(ends) times; heat \(say(heat.min())) to \(say(heat.max())), low power \(lowPower ? 1 : 0)")
+        if let addresses, let before = addresses.before {
+            lines.append("own world: page \(addresses.opened) of this launch, addresses before: \(before.line)")
+            if let film = addresses.film { lines.append("own world: addresses in the film: \(film.change(since: before))") }
+            if let after = addresses.after { lines.append("own world: addresses after: \(after.change(since: before)); now \(after.line)") }
+        }
         return lines
     }
 

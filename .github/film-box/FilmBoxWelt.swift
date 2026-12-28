@@ -55,13 +55,18 @@ enum FilmBoxWelt {
         FilmPlayer.longestLoad = patience
         // The album's own page has Apple's picture of the country from above, also in this film: it lay there once ours had faded (run 52346474450).
         TravelBookLand.drawnForTesting = { $0.width == TravelBookSheet.width ? sheet : nil }
+        await addresses("before the first page", pause: 0)
         await part("whole film") { try await wholeFilm(island) }
+        await addresses("after page 1")
         await part("wide, closed early") { try await wideAndClosedEarly(island) }
+        await addresses("after page 2")
         front?.end()
         print("WELT_RECORDED")
         fflush(nil)
         await part("the page ended") { try await endedPage(island) }
+        await addresses("after page 3")
         await part("no page") { try await wrongPage() }
+        await addresses("after page 4")
         window.isHidden = true
     }
 
@@ -72,6 +77,34 @@ enum FilmBoxWelt {
             FilmBoxChecks.failures.append("\(name): \(error)")
             if let player = FilmPlayer.watched { try? await close(player) }
         }
+    }
+
+    // MARK: Addresses
+
+    /// What the launch had taken before its first page (crash of 28.12., 19:23: the app had memory left, but no addresses).
+    private static var first: (space: AddressSpace, regions: [AddressSpace.Region])?
+    private static var last: AddressSpace?
+
+    /// What the films' pages leave behind: the app's memory and addresses now, and what changed since before the first page and since the last
+    /// call. `pause`: the seconds the system gets to take back what a closed film had. A Mac has far more addresses than an iPhone, and
+    /// WebKit takes its blocks by that: here counts what stays and how it grows, not how much is left.
+    private static func addresses(_ when: String, pause: Double = 4) async {
+        try? await Task.sleep(for: .seconds(pause))
+        let began = CACurrentMediaTime()
+        guard let now = AddressSpace.now() else { return note("addresses \(when): the system does not say") }
+        let took = (CACurrentMediaTime() - began) * 1_000, regions = AddressSpace.list()
+        note(String(format: "addresses %@: memory %ld MB, read in %.1f ms; %@", when, FilmMemory.megabytes() ?? -1, took, now.line))
+        if let first, let last {
+            note("addresses \(when), since before the first page: \(now.change(since: first.space))")
+            note("addresses \(when), since the page before: \(now.change(since: last))")
+            let known = Set(first.regions.map(\.start))
+            for region in regions.filter({ $0.size >= 64 << 20 && !known.contains($0.start) }).sorted(by: { $0.size > $1.size }).prefix(12) {
+                note("addresses \(when), new block: \(region.size >> 20) MB, tag \(region.tag)")
+            }
+        } else {
+            first = (now, regions)
+        }
+        last = now
     }
 
     // MARK: The films
@@ -99,6 +132,8 @@ enum FilmBoxWelt {
         try await Task.sleep(for: .seconds(3))
         try await look("ende", player)
         try await close(player)
+        // Three seconds after the end the report gets its last numbers.
+        try await Task.sleep(for: .seconds(4))
         for line in WorldMapDiagnostics.lines() where line.contains("own world") { note(line) }
     }
 

@@ -31,6 +31,19 @@ struct OwnerCheckSourceTests {
         #expect(named == ["App/Albumist/Views/SettingsView.swift: OwnerCheckSection()"], "\(named)")
     }
 
+    /// Its tests on the Mac are built with the condition too: without it they are empty files, and their run is green without one test
+    /// (proof 52189543838, 28.12.2026).
+    @Test(arguments: ["Albumist", "AlbumistTests", "AlbumistUITests"])
+    func whateverHasItIsBuiltWithIt(_ target: String) throws {
+        let project = try AppSource.read("App/project.yml").components(separatedBy: "\n")
+        let start = try #require(project.firstIndex(of: "  \(target):"))
+        let section = project[(start + 1)...].prefix { $0.isEmpty || $0.hasPrefix("   ") }
+        let isBuiltWithIt = section.contains("        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) ALBUMIST_OWNER")
+        let has = try AppSource.swiftFiles(under: "App/\(target)").filter { try AppSource.read($0).contains("#if ALBUMIST_OWNER") }
+        #expect(isBuiltWithIt == !has.isEmpty, "\(target): \(has)")
+        #expect(has.isEmpty == (target == "AlbumistUITests"))
+    }
+
     /// It only looks: no call that changes Photos, and none that writes into Albumist's database. It has no network code.
     @Test func itOnlyLooks() throws {
         let never = ["PHPhotoLibrary", "PHAssetChangeRequest", "PHAssetCollectionChangeRequest", "performChanges", "InMemoryPhotoLibrary",

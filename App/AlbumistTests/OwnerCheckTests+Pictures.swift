@@ -7,10 +7,13 @@ import AlbumistTestSupport
 @testable import Albumist
 
 /// The page „Großer Selbsttest“ of Fuchs' own builds (A226): before the first pass, while one runs and with a report to hand on, drawn as
-/// every screen (`PREVIEW_JPEG screen-ownercheck-…`). It is German in every language, so only the German pass draws it.
-extension ScreenImageTests {
-    @Test(.enabled(if: ScreenVariant.runLanguage == "de"), arguments: ScreenVariant.forThisRun)
-    func theOwnerCheckInEachState(_ variant: ScreenVariant) async throws {
+/// every screen (`PREVIEW_JPEG screen-ownercheck-…`). Its words are German in every language of the run.
+extension OwnerCheckTests {
+    @Test(arguments: [
+        ScreenVariant(name: "light-402", width: 402, height: 874, top: 62, bottom: 34),
+        ScreenVariant(name: "dark-375-xxxl", dark: true, largest: true),
+    ])
+    func thePageInEachState(_ variant: ScreenVariant) async throws {
         let app = OwnerReport.App(version: "1.0 (131)", commit: "0", device: "iPhone19,1", system: "iOS 27.2", language: "de")
         let settings = OwnerReport.Settings(OrganizationSettings(), scope: .all)
         var report = OwnerReport(made: Fixture.date("2026-12-28 07:12"), app: app, library: .init(assets: [], settings: settings),

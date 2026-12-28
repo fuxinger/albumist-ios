@@ -377,10 +377,11 @@ struct NeverDoneTests {
     @Test func photosWaitingForAnOnlineLookupStayOpen() async throws {
         var lib = LibraryBuilder()
         _ = lib.daily(from: "2026-01-01", to: "2026-06-30", at: Fixture.Places.munichHome, perDay: 1)
+        let konstanz = GeoCoordinate(latitude: 47.6588, longitude: 9.1750)
         func three(_ month: Int, at place: GeoCoordinate) -> [AssetID] {
             (0..<3).map { lib.photo(at: Fixture.date("2026-0\(month)-0\($0 + 1) 12:00"), place, jitterMeters: 100) }
         }
-        let sea = three(3, at: GeoCoordinate(latitude: 43.0, longitude: 15.0)), border = three(4, at: GeoCoordinate(latitude: 47.6588, longitude: 9.1750))
+        let sea = three(3, at: GeoCoordinate(latitude: 43.0, longitude: 15.0)), border = three(4, at: konstanz)
         let inland = three(5, at: Fixture.Places.florence)
         let w = try Self.world(lib.assets, geocoder: FakeGeocoder(failures: Array(repeating: .offline, count: 50)))
         let report = try await w.pipeline.run()
@@ -390,6 +391,7 @@ struct NeverDoneTests {
         // Asked for later all the same: home, Florence, the sea and the border.
         #expect(report.placesPendingOnline >= 4, "\(report.placesPendingOnline)")
         let facts = Dictionary(uniqueKeysWithValues: try await w.pipeline.currentFacts().map { ($0.id, $0) })
-        #expect(border.allSatisfy { facts[$0]?.gpsPlace?.isoCountryCode == "DE" && facts[$0]?.gpsPlace?.locality == nil })
+        let ofTheMap = try #require(Self.map.lookup(konstanz).components(language: .german)?.isoCountryCode)
+        for photo in border { #expect(facts[photo]?.gpsPlace?.isoCountryCode == ofTheMap && facts[photo]?.gpsPlace?.locality == nil) }
     }
 }

@@ -82,7 +82,8 @@ struct OwnerStrangersWork: Sendable {
             if proposal.kind == .trip, let id = proposal.assetIDs.lazy.compactMap({ tripOf[$0] }).first, let geometry = map.trip(id)?.geometry {
                 let photos = TripPhotos.collect(geometry: geometry, ownFacts: own[id] ?? [], looks: true)
                 let journey = FilmJourney(geometry: geometry, photos: photos, choices: 3)
-                film = .init(plays: TripFilm(geometry: geometry).kind == .film, places: geometry.places.count, stops: journey.direction.stops.count,
+                film = .init(plays: TripFilm(geometry: geometry, ownFacts: own[id] ?? []).kind == .film,
+                             places: geometry.places.count, stops: journey.direction.stops.count,
                              shown: journey.shownPhotos.map(\.rawValue), left: photos.unfit.count)
             }
             return .init(kind: String(describing: proposal.kind), title: proposal.title, photos: proposal.assetIDs.map(\.rawValue).sorted(),

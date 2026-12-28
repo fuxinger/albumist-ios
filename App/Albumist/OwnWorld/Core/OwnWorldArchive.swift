@@ -61,32 +61,40 @@ struct OwnWorldArchive: Sendable {
 
     private static func entries(_ bytes: ByteReader) throws(Problem) -> [Entry] {
         guard bytes.count >= 4, bytes.long(0) == 0x0403_4b50 else { throw .noArchive }
-        // Its table of contents stands at the end, before a comment at most.
-        var end = bytes.count - 22
-        let last = max(end - 65_535, 0)
-        while end >= last, end >= 0, bytes.long(end) != 0x0605_4b50 { end -= 1 }
-        guard end >= last, end >= 0 else { throw .cutOff }
-        let count = bytes.short(end + 10), first = bytes.long(end + 16)
+        let end = try tableEnd(bytes), count = bytes.short(end + 10), first = bytes.long(end + 16)
         guard count < 0xffff, first < 0xffff_ffff, count <= mostFiles else { throw .tooLarge }
-
         var entries: [Entry] = [], at = first
         for _ in 0..<count {
-            guard at + 46 <= end, bytes.long(at) == 0x0201_4b50 else { throw .cutOff }
-            let flags = bytes.short(at + 8), method = bytes.short(at + 10), sum = UInt32(bytes.long(at + 16))
-            let packed = bytes.long(at + 20), size = bytes.long(at + 24), name = bytes.short(at + 28), local = bytes.long(at + 42)
-            let next = at + 46 + name + bytes.short(at + 30) + bytes.short(at + 32)
-            guard next <= end, let title = bytes.text(at + 46, name) else { throw .cutOff }
-            at = next
-            if title.hasSuffix("/") { continue }
-            guard method == 0, flags & 1 == 0, packed == size else { throw .otherwisePacked }
-            guard isSafe(title) else { throw .unsafeName }
-            guard local + 30 <= bytes.count, bytes.long(local) == 0x0403_4b50 else { throw .cutOff }
-            let start = local + 30 + bytes.short(local + 26) + bytes.short(local + 28)
-            guard start + size <= bytes.count else { throw .cutOff }
-            entries.append(Entry(name: title, start: start, size: size, checksum: sum))
+            if let entry = try entry(bytes, at: &at, end: end) { entries.append(entry) }
         }
         guard !entries.isEmpty, Set(entries.map(\.name)).count == entries.count else { throw .otherwisePacked }
         return entries
+    }
+
+    /// Where the table of contents ends: at the file's end, before a comment at most.
+    private static func tableEnd(_ bytes: ByteReader) throws(Problem) -> Int {
+        var end = bytes.count - 22
+        let last = max(end - 65_535, 0)
+        while end >= last, bytes.long(end) != 0x0605_4b50 { end -= 1 }
+        guard end >= last else { throw .cutOff }
+        return end
+    }
+
+    /// The file named at `at` of the table, which goes on to the next; nil: a folder.
+    private static func entry(_ bytes: ByteReader, at: inout Int, end: Int) throws(Problem) -> Entry? {
+        guard at + 46 <= end, bytes.long(at) == 0x0201_4b50 else { throw .cutOff }
+        let flags = bytes.short(at + 8), method = bytes.short(at + 10), sum = UInt32(bytes.long(at + 16))
+        let packed = bytes.long(at + 20), size = bytes.long(at + 24), name = bytes.short(at + 28), local = bytes.long(at + 42)
+        let next = at + 46 + name + bytes.short(at + 30) + bytes.short(at + 32)
+        guard next <= end, let title = bytes.text(at + 46, name) else { throw .cutOff }
+        at = next
+        if title.hasSuffix("/") { return nil }
+        guard method == 0, flags & 1 == 0, packed == size else { throw .otherwisePacked }
+        guard isSafe(title) else { throw .unsafeName }
+        guard local + 30 <= bytes.count, bytes.long(local) == 0x0403_4b50 else { throw .cutOff }
+        let start = local + 30 + bytes.short(local + 26) + bytes.short(local + 28)
+        guard start + size <= bytes.count else { throw .cutOff }
+        return Entry(name: title, start: start, size: size, checksum: sum)
     }
 
     /// Only plain names below the folder.

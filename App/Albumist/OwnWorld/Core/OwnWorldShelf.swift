@@ -8,23 +8,9 @@ struct OwnWorldPackage: Codable, Hashable, Sendable {
     var place: String?
     /// Whom the landscape and the photos come from.
     var sources: [String] = []
-    var photos: [Photo] = []
+    var photos: [OwnWorldPhoto] = []
     /// Its files with their sizes: all of them have to be there, or none of it is used.
     var files: [String: Int]
-
-    /// A photo for a stop of the sample film.
-    struct Photo: Codable, Hashable, Sendable {
-        var file: String
-        var stop: Int
-        var by: String
-        var licence: String
-        var from: String
-
-        enum CodingKeys: String, CodingKey { case file = "datei", stop = "halt", by = "wer", licence = "lizenz", from = "woher" }
-
-        /// „Foto: Ana Muster, CC0“.
-        var line: String { "Foto: " + [by, licence].filter { !$0.isEmpty }.joined(separator: ", ") }
-    }
 
     /// Its page can show the wide view (`OwnWorldLook.wide`): from the second edition on.
     var hasWideView: Bool { (number ?? 0) >= 2 }
@@ -36,11 +22,25 @@ struct OwnWorldPackage: Codable, Hashable, Sendable {
         var nummer: Int?
         var ort: String?
         var quellen: [String]?
-        var fotos: [Photo]?
+        var fotos: [OwnWorldPhoto]?
     }
 
     static let label = "paket.json"
     static let page = "index.html"
+}
+
+/// A photo for a stop of the sample film.
+struct OwnWorldPhoto: Codable, Hashable, Sendable {
+    var file: String
+    var stop: Int
+    var by: String
+    var licence: String
+    var from: String
+
+    enum CodingKeys: String, CodingKey { case file = "datei", stop = "halt", by = "wer", licence = "lizenz", from = "woher" }
+
+    /// „Foto: Ana Muster, CC0“.
+    var line: String { "Foto: " + [by, licence].filter { !$0.isEmpty }.joined(separator: ", ") }
 }
 
 /// Where the landscape lies: one folder of the app's own, filled from one file and emptied with one button. Nothing in it is ever changed;

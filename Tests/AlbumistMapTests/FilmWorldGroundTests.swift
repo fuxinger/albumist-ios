@@ -49,32 +49,32 @@ struct FilmWorldGroundTests {
 
     /// Where the page of the real landscape puts places by its own reckoning on the earth as it is (`.github/film-box/insel/kamera.js`, node):
     /// middle, how far beside it the place lies in degrees, its height, and its place on the screen of 402 by 874 points.
-    static let page: [(latitude: Double, longitude: Double, north: Double, east: Double, height: Double, x: Double, y: Double)] = [
-        (-16.5145, -151.7405, 0, 0, 300, 201.000, 451.000),
-        (-16.5145, -151.7405, 0.012, 0.004, 5, 211.745, 664.181),
-        (-16.5145, -151.7405, -0.012, -0.006, 700, 225.150, 258.515),
-        (-16.5145, -151.7405, 0.02, -0.01, 1500, 616.612, 455.593),
-        (-16.5145, -151.7405, -0.004, 0.011, 0, -21.808, 492.880),
-        (46.0207, 7.7491, 0, 0, 300, 201.000, 451.000),
-        (46.0207, 7.7491, 0.012, 0.004, 5, 234.434, 659.339),
-        (46.0207, 7.7491, -0.012, -0.006, 700, 197.796, 262.869),
-        (46.0207, 7.7491, 0.02, -0.01, 1500, 556.845, 470.851),
-        (46.0207, 7.7491, -0.004, 0.011, 0, 33.569, 481.025),
-        (0.4, 30.2, 0, 0, 300, 201.000, 451.000),
-        (0.4, 30.2, 0.012, 0.004, 5, 208.203, 665.103),
-        (0.4, 30.2, -0.012, -0.006, 700, 229.425, 257.740),
-        (0.4, 30.2, 0.02, -0.01, 1500, 626.194, 453.462),
-        (0.4, 30.2, -0.004, 0.011, 0, -30.746, 494.758),
+    static let page: [[Double]] = [
+        [-16.5145, -151.7405, 0, 0, 300, 201.000, 451.000],
+        [-16.5145, -151.7405, 0.012, 0.004, 5, 211.745, 664.181],
+        [-16.5145, -151.7405, -0.012, -0.006, 700, 225.150, 258.515],
+        [-16.5145, -151.7405, 0.02, -0.01, 1500, 616.612, 455.593],
+        [-16.5145, -151.7405, -0.004, 0.011, 0, -21.808, 492.880],
+        [46.0207, 7.7491, 0, 0, 300, 201.000, 451.000],
+        [46.0207, 7.7491, 0.012, 0.004, 5, 234.434, 659.339],
+        [46.0207, 7.7491, -0.012, -0.006, 700, 197.796, 262.869],
+        [46.0207, 7.7491, 0.02, -0.01, 1500, 556.845, 470.851],
+        [46.0207, 7.7491, -0.004, 0.011, 0, 33.569, 481.025],
+        [0.4, 30.2, 0, 0, 300, 201.000, 451.000],
+        [0.4, 30.2, 0.012, 0.004, 5, 208.203, 665.103],
+        [0.4, 30.2, -0.012, -0.006, 700, 229.425, 257.740],
+        [0.4, 30.2, 0.02, -0.01, 1500, 626.194, 453.462],
+        [0.4, 30.2, -0.004, 0.011, 0, -30.746, 494.758],
     ]
 
     @Test("The page that draws the ground and the film reckon alike to half a point, from the equator to the Alps")
     func thePageAndTheFilmReckonAlike() throws {
         let lens = FilmLens(width: 402, height: 874, below: 14)
         for row in Self.page {
-            let camera = FilmCamera(center: GeoCoordinate(latitude: row.latitude, longitude: row.longitude), distance: 9_000, pitch: 55, heading: 200, aim: 300)
-            let place = GeoCoordinate(latitude: row.latitude + row.north, longitude: row.longitude + row.east)
-            let at = try #require(FilmGroundHold(camera: camera, lens: lens, share: 1).onGround(place, height: row.height))
-            #expect(hypot(at.x - row.x, at.y - row.y) < 0.5, "\(row) \(at)")
+            let camera = FilmCamera(center: GeoCoordinate(latitude: row[0], longitude: row[1]), distance: 9_000, pitch: 55, heading: 200, aim: 300)
+            let place = GeoCoordinate(latitude: row[0] + row[2], longitude: row[1] + row[3])
+            let at = try #require(FilmGroundHold(camera: camera, lens: lens, share: 1).onGround(place, height: row[4]))
+            #expect(hypot(at.x - row[5], at.y - row[6]) < 0.5, "\(row) \(at)")
         }
     }
 

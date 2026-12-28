@@ -83,7 +83,7 @@ struct OwnWorldPage: View {
             }
             if store.isLoading {
                 HStack(spacing: Theme.Spacing.s) {
-                    ProgressView()
+                    ProgressView().accessibilityHidden(true)
                     Text(verbatim: "Wird geprüft und geladen")
                 }
                 .accessibilityElement(children: .combine)

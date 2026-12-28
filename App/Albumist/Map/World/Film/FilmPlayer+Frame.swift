@@ -221,6 +221,14 @@ extension FilmPlayer {
         UIAccessibility.post(notification: .announcement, argument: legWords[line.from])
     }
 
+    /// VoiceOver says the place and day when its photo fills the screen.
+    func announce(_ photo: FilmPhoto?) {
+        guard let photo, photo.caption > 0.5, photo.stop != announced, captions.indices.contains(photo.stop) else { return }
+        announced = photo.stop
+        guard UIAccessibility.isVoiceOverRunning else { return }
+        UIAccessibility.post(notification: .announcement, argument: captions[photo.stop].spoken)
+    }
+
     func paired(_ photo: FilmPhoto?, _ second: FilmSecondPhoto?) -> (FilmPhoto?, FilmSecondPhoto?) {
         guard var photo, let pair = flight.visits.indices.contains(photo.stop) ? flight.visits[photo.stop].pair : nil else {
             return (photo, nil)
@@ -319,5 +327,17 @@ extension FilmPlayer {
             measurement.photoMoved(by: hypot(Double(origin.x - before.x), Double(origin.y - before.y)) * (1 - shown.growth))
         }
         if origin != photoOrigin { photoOrigin = origin }
+    }
+}
+
+extension FilmMeasurement {
+    /// How the film's photos came.
+    @MainActor
+    mutating func take(_ pictures: FilmPictures) {
+        photosAsked = pictures.asked
+        photosSharp = pictures.sharp
+        photosMissing = pictures.missing.count
+        photosNoAnswer = pictures.unanswered.count
+        cards = pictures.arrivals.measured
     }
 }

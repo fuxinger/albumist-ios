@@ -32,8 +32,7 @@ struct FilmGateSourceTests {
             for arguments in AppSource.calls(of: "FilmRequest(", in: source) {
                 made.append(file)
                 let given = arguments.filter { !$0.isWhitespace }
-                if file == "App/Albumist/OwnWorld/OwnWorldRequest.swift", given.contains("stops:OwnWorldSample.stops,home:nil"),
-                   given.contains("free:nil") { continue }
+                if file.hasSuffix("/OwnWorldRequest.swift"), given.contains("stops:OwnWorldSample.stops,home:nil"), given.contains("free:nil") { continue }
                 #expect(["map", "data"].contains { given.contains("free:\($0).freeFilm(trip),homes:\($0).summary?.homes(of:trip)") },
                         "\(file): FilmRequest(\(arguments))")
             }

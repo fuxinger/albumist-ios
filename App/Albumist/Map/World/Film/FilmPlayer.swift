@@ -86,7 +86,7 @@ final class FilmPlayer {
     @ObservationIgnored var measurement: FilmMeasurement
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored var nextVisit = -1
-    @ObservationIgnored private var announced = -1
+    @ObservationIgnored var announced = -1
     @ObservationIgnored var announcedJump = -1
     @ObservationIgnored var announcedLeg = -1
     @ObservationIgnored var announcedPostcard = -1
@@ -301,8 +301,7 @@ final class FilmPlayer {
         gauge.stop()
         gauge.looksAway()
         measurement.take(playback)
-        measurement.photosAsked = pictures.asked
-        measurement.photosSharp = pictures.sharp
+        measurement.take(pictures)
         if newFilm {
             measurement.pairs = flight.pairs.count
             measurement.pairsShown = pairShows.values.filter { $0 }.count
@@ -314,18 +313,12 @@ final class FilmPlayer {
             measurement.book = line
         }
         if let sound { measurement.sound = sound.measurement }
-        measurement.photosMissing = pictures.missing.count
-        measurement.photosNoAnswer = pictures.unanswered.count
-        measurement.cards = pictures.arrivals.measured
         measurement.loadFailures = map.loadFailures
         measurement.lowPowerAtEnd = ProcessInfo.processInfo.isLowPowerModeEnabled
         measurement.warmthAtEnd = Self.warmth()
         WorldMapDiagnostics.store(film: measurement)
         #if DEBUG
-        let notes = map.lightNotes
-        log?(String(format: "FILM_LIGHT_SUM growing=%ld missing=%ld underMarker=%ld slowest=%.1f largestLiftStep=%.1f misread=%ld",
-                    notes.growing, notes.missing, notes.underMarker, notes.slowest, map.largestLiftStep, map.misreadLifts))
-        for line in measurement.lines { log?("FILM_REPORT \(line)") }
+        noteReport()
         #endif
     }
 }
@@ -401,13 +394,5 @@ extension FilmPlayer {
         if opening != frame.opening { opening = frame.opening }
         if coldOpen != frame.coldOpen { coldOpen = frame.coldOpen }
         if midst != frame.midst { midst = frame.midst }
-    }
-
-    /// VoiceOver says the place and day when its photo fills the screen.
-    private func announce(_ photo: FilmPhoto?) {
-        guard let photo, photo.caption > 0.5, photo.stop != announced, captions.indices.contains(photo.stop) else { return }
-        announced = photo.stop
-        guard UIAccessibility.isVoiceOverRunning else { return }
-        UIAccessibility.post(notification: .announcement, argument: captions[photo.stop].spoken)
     }
 }

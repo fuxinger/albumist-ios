@@ -99,7 +99,7 @@ final class OwnWorldStore {
     }
 
     @concurrent
-    nonisolated private static func pictures(_ photos: [OwnWorldPackage.Photo], from files: OwnWorldFiles, stops: Int) async -> [[UIImage]] {
+    nonisolated private static func pictures(_ photos: [OwnWorldPhoto], from files: OwnWorldFiles, stops: Int) async -> [[UIImage]] {
         (0..<stops).map { stop in
             photos.filter { $0.stop == stop }.compactMap { files.bytes(of: $0.file).flatMap { UIImage(data: $0)?.preparingForDisplay() } }
         }

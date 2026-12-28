@@ -5,6 +5,11 @@ import AlbumistCore
 import AlbumistMap
 
 extension FilmPlayer {
+    #if DEBUG
+    /// The film whose own world the Mac proof measures (`OwnWorld.Asked.isWatched`).
+    static weak var watched: FilmPlayer?
+    #endif
+
     /// The sample film asks for our own landscape: it loads under the title, beside Apple's map, which stays there for every trouble.
     func goOnOwnWorld(_ request: FilmRequest, fanCounts: [Int]) {
         guard let asked = request.ownWorld else { return }
@@ -18,6 +23,7 @@ extension FilmPlayer {
         let own = OwnWorld(asked, flight: flight, fans: fans, size: map.view.bounds.size)
         #if DEBUG
         own.log = log
+        if asked.isWatched { Self.watched = self }
         #endif
         own.gone = { [weak self] in
             guard let self, map.isOwn else { return }
@@ -29,13 +35,13 @@ extension FilmPlayer {
         self.own = own
     }
 
-    /// Before the map shows its frame: the film stands on our own ground, by the camera the page has at this moment; or on Apple's.
-    func standOnOwnWorld(_ frame: inout FilmFrame) {
+    /// Before the map shows its frame of `time`: the film stands on our own ground, by the camera the page has then; or on Apple's.
+    func standOnOwnWorld(_ frame: inout FilmFrame, at time: Double) {
         guard let own, own.state == .shows, let ground = own.ground else {
             map.standsAlone(false)
             return
         }
-        let view = own.camera(at: playback.time, film: frame.camera)
+        let view = own.camera(at: time, film: frame.camera)
         frame.camera = view.camera
         map.field = view.field
         map.hold = FilmGroundHold(camera: view.camera, lens: map.lens, share: 1, ground: ground)

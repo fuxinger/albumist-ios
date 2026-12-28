@@ -15,9 +15,12 @@ struct OwnWorldMessageTests {
         #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit"}"#)) == .ready(isRight: false))
         #expect(OwnWorldMessage(try Self.said(#"{"art":"fahrt","halte":[],"licht":[1]}"#)) == .flight)
         #expect(OwnWorldMessage(try Self.said(#"{"art":"fehler","text":"a0.webp"}"#)) == .failed("a0.webp"))
-        let beat = OwnWorldMessage(try Self.said(#"{"art":"takt","t":3.5,"uhr":1000,"bilder":59.6,"ms":16.7,"ms95":21,"stufe":2,"skala":0.6667,"karten":{}}"#))
-        #expect(beat == .beat(.init(time: 3.5, clock: 1_000, pictures: 59.6, milliseconds: 16.7, slowest: 21, step: 2, scale: 0.6667)))
-        for wrong in ["{}", "[]", #"{"art":"anderes"}"#, #"{"art":"takt"}"#, #"{"art":5}"#] { #expect(OwnWorldMessage(try Self.said(wrong)) == nil, "\(wrong)") }
+        let words = #"{"art":"takt","t":3.5,"uhr":1000,"vorlauf":25,"bilder":59.6,"ms":16.7,"ms95":21,"stufe":2,"skala":0.6667,"karten":{}}"#
+        let beat = OwnWorldMessage(try Self.said(words))
+        #expect(beat == .beat(.init(time: 3.5, clock: 1_000, lead: 25, pictures: 59.6, milliseconds: 16.7, slowest: 21, step: 2, scale: 0.6667)))
+        for wrong in ["{}", "[]", #"{"art":"anderes"}"#, #"{"art":"takt"}"#, #"{"art":5}"#] {
+            #expect(OwnWorldMessage(try Self.said(wrong)) == nil, "\(wrong)")
+        }
         #expect(OwnWorldMessage("bereit") == nil)
     }
 
@@ -53,7 +56,8 @@ struct OwnWorldMessageTests {
         measurement.number = 2
         (measurement.ready, measurement.flight, measurement.from) = (900, 2_400, 0)
         for index in 0..<700 {
-            let beat = OwnWorldMessage.Beat(time: Double(index), clock: 0, pictures: index == 5 ? 31 : 60, milliseconds: 16.7, slowest: 21, step: index % 3, scale: 1)
+            let beat = OwnWorldMessage.Beat(time: Double(index), clock: 0, lead: 25, pictures: index == 5 ? 31 : 60, milliseconds: 16.7, slowest: 21,
+                                            step: index % 3, scale: 1)
             measurement.take(beat, off: 0.004)
         }
         (measurement.problem, measurement.word, measurement.until, measurement.ends) = (.ended, "zu viel\nSpeicher ü", 31.25, 1)

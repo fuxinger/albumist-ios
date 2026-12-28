@@ -15,6 +15,8 @@ enum OwnWorldMessage: Hashable, Sendable {
         /// The film's time of its last picture, and when that was (milliseconds since 1970), where it says so.
         var time: Double
         var clock: Double?
+        /// So many milliseconds later it is to be on the screen: the picture is that of the later moment.
+        var lead: Double?
         /// Pictures a second, and milliseconds from one to the next: in the middle, and of the slowest twentieth.
         var pictures: Double
         var milliseconds: Double
@@ -34,8 +36,9 @@ enum OwnWorldMessage: Hashable, Sendable {
         case "fehler": self = .failed(String((words["text"] as? String ?? "").prefix(120)))
         case "takt":
             guard let time = Self.number(words["t"]) else { return nil }
-            self = .beat(Beat(time: time, clock: Self.number(words["uhr"]), pictures: Self.number(words["bilder"]) ?? 0,
-                              milliseconds: Self.number(words["ms"]) ?? 0, slowest: Self.number(words["ms95"]) ?? 0,
+            self = .beat(Beat(time: time, clock: Self.number(words["uhr"]), lead: Self.number(words["vorlauf"]),
+                              pictures: Self.number(words["bilder"]) ?? 0, milliseconds: Self.number(words["ms"]) ?? 0,
+                              slowest: Self.number(words["ms95"]) ?? 0,
                               step: Self.number(words["stufe"]).map { Int(min(max($0, 0), 99)) } ?? 0, scale: Self.number(words["skala"]) ?? 1,
                               graphics: Self.number(words["speicher"])))
         default: return nil

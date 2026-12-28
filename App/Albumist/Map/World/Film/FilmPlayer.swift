@@ -341,7 +341,7 @@ extension FilmPlayer {
         // The new film's parts (E30-42); today's film has none of them, as main.
         if flight.edition == .journey { syncMapDrawBridge(frame) }
         #if ALBUMIST_OWNER
-        standOnOwnWorld(&frame)
+        standOnOwnWorld(&frame, at: playback.time)
         #endif
         map.show(frame, camera: map.isOwn ? frame.camera : playback.appleCamera, time: playback.time)
         showCards(frame)

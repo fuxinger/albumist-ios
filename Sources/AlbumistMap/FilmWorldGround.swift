@@ -47,6 +47,18 @@ public struct FilmWorldGround: Hashable, Sendable {
         legs = counts.map(take)
     }
 
+    /// `place` as `FilmLens` has to be given it: the film reckons on a sphere, the ground's maps on the earth as it is, whose degrees are up
+    /// to 0.6 % longer or shorter. Measured on Bora Bora: up to 4 points at the edge of the screen, none in its middle.
+    static func onSphere(_ place: GeoCoordinate, around centre: GeoCoordinate) -> GeoCoordinate {
+        let major = 6_378_137.0, flat = 1 / 298.257223563, e = flat * (2 - flat), radius = GeoMath.earthRadiusMeters
+        func bend(_ degrees: Double) -> Double { 1 - e * pow(sin(degrees * .pi / 180), 2) }
+        let north = major * (1 - e) / pow(bend((place.latitude + centre.latitude) / 2), 1.5), east = major / bend(place.latitude).squareRoot()
+        let latitude = centre.latitude + (place.latitude - centre.latitude) * north / radius
+        let wide = east * cos(place.latitude * .pi / 180) / max(radius * cos(latitude * .pi / 180), 1)
+        let turn = (place.longitude - centre.longitude).remainder(dividingBy: 360)
+        return GeoCoordinate(latitude: latitude, longitude: centre.longitude + turn * wide)
+    }
+
     /// At stop `index`, at home without one.
     public func height(stop index: Int?) -> Double? {
         guard let index else { return home }

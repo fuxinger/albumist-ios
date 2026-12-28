@@ -67,7 +67,8 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         if let problem { lines.append("own world: Apple's map instead, \(problem.rawValue)" + (word.map { ": \(Self.plain($0))" } ?? "")) }
         if !beats.isEmpty {
             let steps = beats.map(\.step), graphics = beats.compactMap(\.graphics).max()
-            lines.append("own world: \(beats.count) beats, pictures a second \(say(Self.middle(beats.map(\.pictures)))) (least \(say(beats.map(\.pictures).min()))), "
+            lines.append("own world: \(beats.count) beats, "
+                         + "pictures a second \(say(Self.middle(beats.map(\.pictures)))) (least \(say(beats.map(\.pictures).min()))), "
                          + "ms between them \(say(Self.middle(beats.map(\.milliseconds)))), slowest twentieth \(say(Self.middle(beats.map(\.slowest)))) "
                          + "(most \(say(beats.map(\.slowest).max()))), sharpness step \(steps.min() ?? 0) to \(steps.max() ?? 0), "
                          + "scale \(say(beats.map(\.scale).min(), 2))" + (graphics.map { ", graphics about \(Int($0)) MB" } ?? ""))

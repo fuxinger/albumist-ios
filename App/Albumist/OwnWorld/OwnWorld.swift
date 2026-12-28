@@ -1,4 +1,5 @@
 #if ALBUMIST_OWNER
+import Foundation
 import QuartzCore
 import UIKit
 import WebKit
@@ -130,7 +131,7 @@ final class OwnWorld: NSObject {
             guard stage == .shows else { return }
             heard = CACurrentMediaTime()
             // Where the film was when the page drew that picture.
-            let off = beat.clock.flatMap { clock.time(at: $0 / 1_000 - Self.wall) }.map { beat.time - $0 }
+            let off = beat.clock.flatMap { clock.time(at: ($0 + (beat.lead ?? 0)) / 1_000 - Self.wall) }.map { beat.time - $0 }
             measurement.take(beat, off: off)
             measurement.heat.append(ProcessInfo.processInfo.thermalState.rawValue)
             weigh()
@@ -191,7 +192,7 @@ final class OwnWorld: NSObject {
     /// The camera at `time` as the page has it, for whatever lies on its ground. `film`: the film's own, to see where the page was told wrong.
     func camera(at time: Double, film: FilmCamera) -> (camera: FilmCamera, field: Double?) {
         let view = track.view(at: time)
-        if asked.look == .own, abs(log(view.camera.distance / max(film.distance, 1))) > 0.01
+        if asked.look == .own, abs(Foundation.log(view.camera.distance / max(film.distance, 1))) > 0.01
             || abs(FilmCamera.turn(from: view.camera.heading, to: film.heading)) > 0.5 { measurement.strays += 1 }
         return view
     }
@@ -276,9 +277,9 @@ extension OwnWorld: WKNavigationDelegate {
         action.request.url?.scheme == OwnWorldFiles.scheme ? .allow : .cancel
     }
 
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation?, withError error: any Error) { fail(.page, error.localizedDescription) }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: any Error) { fail(.page, error.localizedDescription) }
 
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation?, withError error: any Error) {
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) {
         fail(.page, error.localizedDescription)
     }
 

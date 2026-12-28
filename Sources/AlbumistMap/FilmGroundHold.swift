@@ -30,7 +30,7 @@ public struct FilmGroundHold: Hashable, Sendable {
 
     /// Where the film's own ground shows `place`, `height` metres above the sea (`ground`); nil behind the camera.
     public func onGround(_ place: GeoCoordinate, height: Double?) -> (x: Double, y: Double)? {
-        lens.project(place, height: height ?? camera.aim, camera: camera)
+        lens.project(FilmWorldGround.onSphere(place, around: camera.center), height: height ?? camera.aim, camera: camera)
     }
 
     /// The line of leg `index` on that ground between two shares of its way, up and down with it; each point nil behind the camera. Empty

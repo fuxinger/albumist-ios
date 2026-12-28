@@ -9,8 +9,6 @@ struct OwnWorldPackage: Codable, Hashable, Sendable {
     /// Whom the landscape and the photos come from.
     var sources: [String] = []
     var photos: [Photo] = []
-    /// Its page can show the wide view (`OwnWorldLook.wide`).
-    var hasWideView = false
     /// Its files with their sizes: all of them have to be there, or none of it is used.
     var files: [String: Int]
 
@@ -28,6 +26,9 @@ struct OwnWorldPackage: Codable, Hashable, Sendable {
         var line: String { "Foto: " + [by, licence].filter { !$0.isEmpty }.joined(separator: ", ") }
     }
 
+    /// Its page can show the wide view (`OwnWorldLook.wide`): from the second edition on.
+    var hasWideView: Bool { (number ?? 0) >= 2 }
+
     var bytes: Int { files.values.reduce(0, +) }
 
     /// What the file says of itself.
@@ -36,7 +37,6 @@ struct OwnWorldPackage: Codable, Hashable, Sendable {
         var ort: String?
         var quellen: [String]?
         var fotos: [Photo]?
-        var weit: Bool?
     }
 
     static let label = "paket.json"
@@ -88,8 +88,7 @@ struct OwnWorldShelf: Sendable {
         guard files[OwnWorldPackage.page] != nil else { throw .noWorld }
         // A photo the file names but does not hold is left out: that stop has one less.
         let photos = (label?.fotos ?? []).filter { files[$0.file] != nil && $0.stop >= 0 }
-        let package = OwnWorldPackage(number: label?.nummer, place: label?.ort, sources: label?.quellen ?? [], photos: photos,
-                                      hasWideView: label?.weit ?? false, files: files)
+        let package = OwnWorldPackage(number: label?.nummer, place: label?.ort, sources: label?.quellen ?? [], photos: photos, files: files)
         do {
             let manager = FileManager.default
             try? manager.removeItem(at: fresh)

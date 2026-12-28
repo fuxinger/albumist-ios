@@ -26,7 +26,11 @@ WHOLE = [APP + "Map/World/FilmTexts.swift", APP + "Map/World/WorldMapDiagnostics
          ".github/film-box/FilmBoxApp.swift", ".github/film-box/FilmBoxBook.swift", ".github/film-box/FilmBoxFilms.swift",
          ".github/film-box/FilmBoxLook.swift", ".github/film-box/FilmBoxRoads.swift",
          ".github/film-box/FilmBoxStage.swift", ".github/film-box/FilmBoxStageWay.swift",
-         ".github/film-box/FilmBoxStandIns.swift"]
+         ".github/film-box/FilmBoxStandIns.swift", ".github/film-box/FilmBoxWelt.swift",
+         # Our own landscape under the sample film (A244), without the page that loads it in the settings.
+         APP + "OwnWorld/Core", APP + "OwnWorld/OwnWorld.swift", APP + "OwnWorld/OwnWorld+Film.swift", APP + "OwnWorld/OwnWorldRequest.swift"]
+# The invented island in its place: the box never has the real one, whose maps are not in this repository.
+ISLAND = ".github/film-box/insel"
 # In the film's folder, but tied to the purchase and the app's screens: only its PIECES. The sound's listener reads the photo library:
 # a stand-in (a recording has no sound).
 LEFT_OUT = ["FilmStart.swift", "Sound/FilmSoundListener.swift"]
@@ -110,13 +114,15 @@ def project(folder):
         "type": "application", "platform": "iOS",
         "sources": [{"path": rel(FILM), "excludes": LEFT_OUT}, {"path": "Sources"}] + [{"path": rel(p)} for p in WHOLE]
         + [{"path": rel(p), "buildPhase": "resources"} for p in BOOK]
-        + [{"path": rel(MODEL), "type": "file", "buildPhase": "sources"}],
+        + [{"path": rel(MODEL), "type": "file", "buildPhase": "sources"}, {"path": rel(ISLAND), "type": "folder", "buildPhase": "resources"}],
         "dependencies": [{"package": "AlbumistKit", "product": p} for p in ("AlbumistCore", "AlbumistMap")],
         "settings": {"base": {
             "PRODUCT_BUNDLE_IDENTIFIER": "app.albumist.filmbox", "TARGETED_DEVICE_FAMILY": "1", "GENERATE_INFOPLIST_FILE": True,
             "INFOPLIST_KEY_UILaunchScreen_Generation": True, "INFOPLIST_KEY_UIApplicationSceneManifest_Generation": True,
             "INFOPLIST_KEY_UISupportedInterfaceOrientations": "UIInterfaceOrientationPortrait",
             "ASSETCATALOG_COMPILER_APPICON_NAME": "", "SWIFT_EMIT_LOC_STRINGS": False, "ENABLE_PREVIEWS": False,
+            # The sample film exists only in Fuchs' own builds (hidden-switches.json); the box is never shipped.
+            "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "$(inherited) ALBUMIST_OWNER",
             "ENABLE_DEBUG_DYLIB": False, "DEBUG_INFORMATION_FORMAT": "dwarf", "COREML_CODEGEN_LANGUAGE": "None"}},
     }
     return {

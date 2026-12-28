@@ -36,9 +36,7 @@ extension FilmRequest {
         })
         // Nobody lives there: the roads between the places are asked for like any trip's.
         request.homes = []
-        request.sound = FilmSoundSource(trip: FilmSoundTrip(stops: places.map {
-            .init(scene: FilmSoundScene(coordinate: $0.stop.coordinate, altitude: $0.stop.height), shown: [], recordings: [])
-        }))
+        request.sound = FilmSoundSource(trip: FilmSoundTrip(places: OwnWorldSample.stops))
         if first.contains(where: { $0 != nil }) { request.book = TravelBookSource(sample: album(photos)) }
         return request
     }

@@ -1991,13 +1991,15 @@ Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gru
   nur über den Mac, der keine Erweiterung nimmt; und was Linux signiert, ist immer nur für interne Tester. `test_hidden_switches.py` verlangt für jede
   Erweiterung in `App/project.yml` einen Eintrag mit ihrem Startpunkt (`@main`).
 
-**Reihenfolge**, damit `main` immer hochladbar bleibt: (1) Ein Build mit einem neuen Recht der App (E30-176) oder einem neuen Xcode ist bei Apple gültig,
-denn er braucht den Mac-Weg. (2) Die Bau-Strecke zur Erweiterung kommt nach `main`, noch ohne die Erweiterung. (3) `widget-look`, dann `widget`: Scheitert
-das, betrifft es keinen Build. (4) Erst mit gültigem Profil kommt die Erweiterung selbst nach `main`, danach der Build.
+**Reihenfolge**, damit `main` immer hochladbar bleibt: (1) Die Bau-Strecke zur Erweiterung kommt nach `main`, noch ohne die Erweiterung und ohne
+`unsigned_archive.py`: So ändert sich kein Fingerabdruck, und kein Mac läuft. (2) `widget-look`, dann `widget`: Scheitert das, betrifft es keinen Build.
+(3) Ein Build ohne Erweiterung ist über Linux bei Apple gültig geworden, mit allen Rechten der App (E30-176) und dem heutigen Xcode; ein neues braucht zuerst
+den Mac-Weg. (4) Erst dann kommt die Erweiterung selbst nach `main`, wenn das Archiv ihres vollen Laufs da ist (`unsigned-app-…`), danach der Build. Bis
+Apple ihn gültig nennt, kommt keine andere Änderung der App nach `main`.
 
-**Rückweg**, wenn der Build mit ihr scheitert: `App/` und `Package.swift` dieses Pull Requests zurücknehmen, dazu ihre Tests und ihren Eintrag in
-`.github/hidden-switches.json`, die Bau-Strecke bleibt. Die App hat dann wieder genau ihren alten Fingerabdruck, also zählt der grüne volle Lauf davor,
-solange nichts anderes dazwischen kam, und der Mac-Weg steht wieder offen. Kennung und Profil bleiben bei Apple und stören keinen Build.
+**Rückweg**, wenn der Build mit ihr scheitert: diesen zweiten Pull Request ganz zurücknehmen, die Bau-Strecke aus dem ersten bleibt. App und Testgruppen
+haben dann wieder genau ihre alten Fingerabdrücke, also zählen der grüne volle Lauf davor und 7 Tage lang sein Archiv, und der Mac-Weg steht wieder offen.
+Kennung und Profil bleiben bei Apple und stören keinen Build.
 
 **Bei Apple anlegen** (von Hand, nur auf `main`, „Linux upload (probe)“): `step: widget-look` liest nur und sagt, was fehlt. `step: widget` legt an, was fehlt:
 die Kennung `app.albumist.ios.widget` und das Profil „Albumist Linux upload widget (A213)“ für unser eines Zertifikat, je ein Versuch, nie neben einem

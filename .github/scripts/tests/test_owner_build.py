@@ -129,7 +129,7 @@ class OwnerBuildTests(unittest.TestCase):
         self.assertEqual(text.count("ALBUMIST_OWN_BUILD"), 1)
         # And before the export, on both Macs (one list of steps), whether only Fuchs could get what sends (linux_upload.py, `testers`).
         self.assertEqual(steps[export - 1], {
-            "name": "Upload only to Fuchs when the app sends", "if": steps[export]["if"], "env": steps[export - 1]["env"],
+            "name": "Upload only to Fuchs when the app sends", "if": steps[export]["if"], "timeout-minutes": 10, "env": steps[export - 1]["env"],
             "run": 'python3 .github/scripts/linux_upload.py testers "$ARCHIVE"/Products/Applications/*.app'})
         self.assertEqual(set(steps[export - 1]["env"]), {"KEY_ID", "ISSUER_ID", "APPLE_TEAM_ID"})
         self.assertIn('-archivePath "$ARCHIVE"', steps[export]["run"])

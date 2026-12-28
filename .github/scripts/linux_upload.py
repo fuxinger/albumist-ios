@@ -156,7 +156,7 @@ def pages(path: str, **params) -> list[dict]:
     """Every entry of a list. One page holds 200; more than that is more than this account can have."""
     found = call("GET", path, limit="200", **params)
     if (found.get("links") or {}).get("next"):
-        raise Stop(f"{path}: more than 200 entries")
+        raise Stop(f"{path.split('/')[0]}: more than 200 entries")
     return found["data"]
 
 
@@ -209,13 +209,22 @@ def uploads(app: str) -> list[dict]:
 
 def internal_testers(app: str) -> int:
     """How many people can get a build for internal testers only: whoever is in an internal group, each counted once. By their ids; no name
-    or address is asked for."""
+    or address is asked for. A group counts unless Apple says that it is not internal and does not get every build by itself."""
     try:
-        groups = [g["id"] for g in pages("betaGroups", **{"filter[app]": app, "fields[betaGroups]": "isInternalGroup"})
-                  if g["attributes"]["isInternalGroup"] is not False]
-        return len({t["id"] for group in groups for t in pages(f"betaGroups/{group}/relationships/betaTesters")})
+        groups = [g["id"] for g in complete("betaGroups", **{"filter[app]": app, "fields[betaGroups]": "isInternalGroup,hasAccessToAllBuilds"})
+                  if g["attributes"]["isInternalGroup"] is not False or g["attributes"].get("hasAccessToAllBuilds")]
+        return len({t["id"] for group in groups for t in complete(f"betaGroups/{group}/relationships/betaTesters")})
     except (KeyError, TypeError, AttributeError) as error:
         raise Stop(f"betaGroups: an answer nobody can read ({type(error).__name__})") from None
+
+
+def complete(path: str, **params) -> list[dict]:
+    """`pages`, where a missing entry would let something out: each has its id, and there are as many as Apple says."""
+    found = call("GET", path, limit="200", **params)
+    entries, said = found["data"], ((found.get("meta") or {}).get("paging") or {}).get("total", len(found["data"]))
+    if (found.get("links") or {}).get("next") or said != len(entries) or not all(isinstance(e["id"], str) and e["id"] for e in entries):
+        raise Stop(f"{path.split('/')[0]}: not the whole list")
+    return entries
 
 
 def only_one_tester(app: str) -> None:
@@ -226,8 +235,9 @@ def only_one_tester(app: str) -> None:
     except Stop as problem:
         raise There(f"this app sends its report, and Apple does not say how many internal testers it has ({problem}): nothing was sent") from problem
     if count != 1:
-        raise There(f"this app sends its report, so exactly one internal tester may get it, and there are {count}: nothing was sent. Take the "
-                    "others out of the internal groups in App Store Connect; without the secret OWNER_INBOX a build only offers „Teilen“")
+        help = "Take the others out of" if count else "Put Fuchs into one of"
+        raise There(f"this app sends its report, so exactly one internal tester may get it, and there are {count}: nothing was sent. {help} the "
+                    "internal groups in App Store Connect, then re-run the failed jobs; without the secret OWNER_INBOX a build only offers „Teilen“")
     summary("- this app sends its report, and there is exactly one internal tester")
 
 

@@ -349,7 +349,8 @@ class Apple:
         if path != "betaGroups":
             return {"data": [{"type": "betaTesters", "id": t} for t in self.groups[path.split("/")[1]][1]]}
         assert parameters["filter[app]"] == "app"
-        return {"data": [{"id": name, "attributes": {"isInternalGroup": internal}} for name, (internal, _) in self.groups.items()]}
+        return {"data": [{"id": name, "attributes": {"isInternalGroup": group[0], "hasAccessToAllBuilds": (*group, None)[2]}}
+                         for name, group in self.groups.items()]}
 
     @staticmethod
     def build(version, audience="INTERNAL_ONLY", state="VALID", symbols=True, rights=None, **more):
@@ -1038,7 +1039,9 @@ class BuildTests(AppleCase):
         ({"ich": (True, [])}, {}, False),
         ({"tester": (False, ["7"])}, {}, False),
         ({}, {}, False),
-        ({"ich": (None, ["1", "2"])}, {}, False),  # not known to be for testers outside: it counts
+        ({"ich": (True, ["1"]), "unklar": (None, ["2"])}, {}, False),  # not known to be for testers outside: it counts
+        ({"ich": (True, ["1"]), "alle Builds": (False, ["2"], True)}, {}, False),  # gets every build by itself: it counts too
+        ({"ich": (True, ["1"]), "tester": (False, ["2"], False)}, {}, True),
         ({"ich": (True, ["1"])}, {("GET", "betaGroups"): [403]}, False),
         ({"ich": (True, ["1"])}, {("GET", "betaGroups"): [None, 403]}, False),
         ({"ich": (True, ["1"])}, {("GET", "betaGroups"): [500] * 9}, False),
@@ -1062,10 +1065,20 @@ class BuildTests(AppleCase):
                     self.assertEqual((code, wrote, self.writes()), (1, "", []), out)
                     self.assertIn("nothing was sent", out)
 
+    @staticmethod
+    def groups_then(testers):
+        """One internal group, and this answer for who is in it."""
+        return lambda path: testers if "/" in path else {"data": [{"id": "ich", "attributes": {"isInternalGroup": True}}]}
+
     def test_an_answer_nobody_can_read_sends_nothing(self):
         for answer in ({}, {"data": None}, {"data": [{"id": "ich"}]}, {"data": [{"id": "ich", "attributes": None}]}, [],
-                       {"data": [{"id": "ich", "attributes": {"isInternalGroup": True}}], "links": {"next": "mehr"}}):
-            with self.subTest(answer=answer), mock.patch.object(self.apple, "GET_betaGroups", lambda *_, a=answer: a):
+                       {"data": [{"id": "ich", "attributes": {"isInternalGroup": True}}], "links": {"next": "mehr"}},
+                       # One tester, as it seems: without an id, or not all there are.
+                       self.groups_then({"data": [{"id": None}, {"id": None}]}), self.groups_then({"data": [{"id": ""}]}),
+                       self.groups_then({"data": [{"id": "1"}], "meta": {"paging": {"total": 3}}}),
+                       self.groups_then({"data": [{"id": "1"}], "links": {"next": "mehr"}})):
+            with self.subTest(answer=answer), mock.patch.object(
+                    self.apple, "GET_betaGroups", lambda path, *_, a=answer: a(path) if callable(a) else a):
                 self.apple.calls.clear()
                 code, wrote, out = self.send(**{owner_build.KEY: ""})
                 self.assertEqual((code, wrote, self.writes()), (1, "", []), out)

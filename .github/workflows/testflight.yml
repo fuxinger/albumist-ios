@@ -838,7 +838,8 @@ jobs:
     # green groups), writes this run's number and commit into it, signs it with our own certificate and sends it to Apple
     # (linux_upload.py). The way over a second Mac stays as the reserve: without an archive, or when anything before the upload does
     # not work, this job ends green with mac=true and the jobs release and release-more go on as before. Red here means:
-    # no upload at all (a gate went red, Apple refused the build, or it is not known whether Apple has it).
+    # no upload at all (a gate went red, the app sends its report and has not exactly one internal tester, Apple refused the build, or
+    # it is not known whether Apple has it).
     # Always the Mac way: the gate big (builds for testers and the App Store), the input way "mac", the repository variable LINUX_UPLOAD "off".
     name: Sign on Linux and upload to TestFlight
     needs: [check, tests, ui, ui-fast, stress, release-smoke, ui-gate, tsan]
@@ -1024,7 +1025,8 @@ jobs:
             fi
           fi
       - name: Upload sent to Apple
-        # sent=true: Apple says that it has the file. mac=true: it certainly has nothing of it. Red: Apple refused the build, or neither is known.
+        # sent=true: Apple says that it has the file. mac=true: it certainly has nothing of it. Red: Apple refused the build,
+        # neither is known, or it sends its report and there is not exactly one internal tester (then nothing was sent).
         id: send
         if: ${{ steps.sign.outcome == 'success' }}
         timeout-minutes: 40
@@ -1104,7 +1106,7 @@ jobs:
     # written to disk in the step before the export and removed at the end. The build steps (the
     # repository's own code, no third-party packages; the pinned xcodegen as in every Mac job)
     # never have them, but unlike the two Mac jobs before 17.11. they run on the same machine as
-    # the export. The team id (not secret) is only in the archive and upload steps. The first
+    # the export. The team id (not secret) is only in the archive and upload steps and the one before. The first
     # step only learns whether the four secrets are set, never their values.
     # A209: release-again runs the same steps. The first Mac of the two takes the upload; every later step asks for that.
     steps: &upload-steps
@@ -1298,6 +1300,7 @@ jobs:
         # E30-162: an app with the address of the inbox goes to Apple only while exactly one internal tester could get it. On Linux
         # linux_upload.py asks the same right before it sends. Red: nothing is uploaded; only the number of testers is printed.
         if: ${{ steps.still.outputs.mine == 'true' }}
+        timeout-minutes: 10
         env: *apple-env
         run: python3 .github/scripts/linux_upload.py testers "$ARCHIVE"/Products/Applications/*.app
       - name: Upload to TestFlight

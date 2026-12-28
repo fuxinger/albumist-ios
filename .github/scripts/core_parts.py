@@ -39,7 +39,7 @@ PARTS = {
     "map": (("AlbumistMapTests", ("--parallel",)),),
     "core": (("AlbumistCoreTests", ("--parallel",)), ("AlbumistStoreTests", ("--parallel",)),
              ("AlbumistDemoPlanTests", ("--parallel",)), ("AlbumistUITestLogicTests", ("--parallel",)),
-             ("AlbumistOwnerCheckTests", ("--parallel",))),
+             ("AlbumistOwnerCheckTests", ("--parallel",)), ("AlbumistOwnWorldTests", ("--parallel",))),
     "load": ((ENGINE, ("--filter", LOAD_TESTS)), ("AlbumistMapTests", ("--filter", LOAD_TESTS)),
              ("AlbumistOwnerCheckTests", ("--filter", LOAD_TESTS))),
 }

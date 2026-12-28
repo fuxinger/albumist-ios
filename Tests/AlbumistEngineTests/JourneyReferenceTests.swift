@@ -41,9 +41,11 @@ struct JourneyReferenceTests {
     /// have their town from two cells of 100 m instead of one of 5 km, with one lookup more. Every other row is as it was.
     /// And "analysis.suggestedCorrections" is new (Z642): the splits and merges the suggestions were made with. That is the only row more.
     /// The masks went up once more on 28.12.2026 (`TextMinimizer.maskVersion` 9, E30-177): again only "analysis.textMaskVersion" differs.
+    /// "analysis.townLookups" counts the open cells at a border too (`bordersOpen`, Z713, 28.12.2026): without that number all eight are those
+    /// of before.
     static let expected: [Case: String] = [
-        .whole: "b9ec3189cb24bcb9", .paused: "b9ec3189cb24bcb9", .labelsLater: "813a97ace4de6dc9", .oneYear: "c2d8728b27634656",
-        .later: "9aaf56a90bba08c8", .young: "87474105af8be58e", .atHome: "13c156da4b9059c7", .empty: "b42894ab34369d8",
+        .whole: "cc1fd8f886610832", .paused: "cc1fd8f886610832", .labelsLater: "1128aa39d58c7ce2", .oneYear: "5d1180b34c5e8731",
+        .later: "138250954ded5db1", .young: "be74fa163b937bd9", .atHome: "7874daf2081feeb0", .empty: "899712287e71098f",
     ]
 
     @Test(arguments: Case.allCases)

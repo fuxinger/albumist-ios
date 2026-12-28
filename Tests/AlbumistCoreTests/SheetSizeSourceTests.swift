@@ -369,7 +369,7 @@ extension SheetSizeSourceTests {
         let heads = ["@ViewBuilder private var home": "\"worldmap.countryList\"",
                      "@ViewBuilder private func country(": "mainButton(\"Alle Fotos ansehen\"",
                      "@ViewBuilder private func tripView(": "playButton(trip, locked:",
-                     "@ViewBuilder private func placeView(": "mainButton(\"Fotos ansehen\""]
+                     "@ViewBuilder private func placeView(": "storyButton(trip, places: [index])"]
         for (head, button) in heads {
             let part = try #require(AppSource.body(of: ["extension WorldMapSheet", head], in: code), "\(head)")
             #expect(part.contains("header(") && part.contains(button), "\(head)")

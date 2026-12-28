@@ -19,6 +19,10 @@ final class FilmMap: NSObject {
     /// The markers on those pictures, and how they lie in this frame; nil while Apple's map shows alone.
     let marks = FilmGroundMarks(frame: .zero)
     var hold: FilmGroundHold?
+    /// Whether the film stands on a ground of its own instead of this map (`FilmGroundHold.ground`), which is hidden and rests meanwhile;
+    /// and how many degrees that shows from top to bottom, if not as many as Apple's.
+    private(set) var isOwn = false
+    var field: Double?
     let supports: FilmLightSupports
     /// How high the ground lies along the trip's roads (`readsRelief`), and how each road lies in this frame (`line(_:from:to:)`).
     var relief: FilmReliefMarkers?
@@ -58,11 +62,11 @@ final class FilmMap: NSObject {
     private var mapWasShown = false
     private(set) var isDrawn = false
     var paperRoute: FilmPaperRoute? { paperFollow.route }
-    private var paperFollow = FilmPaperFollow()
+    var paperFollow = FilmPaperFollow()
     static let paperAfterMove = 0.1
     private(set) var isLoading = false
     private(set) var loadFailures = 0
-    private var movedAt = 0.0
+    private(set) var movedAt = 0.0
     private var drawingSinceMove = false
     private var ended = false
     var keepMapWarm = false
@@ -128,17 +132,14 @@ final class FilmMap: NSObject {
         if let ground { return showToday(frame, camera: camera, ground: ground) }
         let now = CACurrentMediaTime()
         shownAt = now
-        let next = frame.lineTips.firstIndex { $0 < 1 } ?? frame.lineTips.count - 1
-        if next >= 0 {
-            supports.updateWindow(activeLeg: next, in: view)
-            let readAll = frame.opening != nil || (flight.runTime.map { time >= $0.lowerBound } ?? false)
-            supports.read(legs: readAll ? Array(supports.annotations.indices) : Array(0...next), in: view, now: now)
-        }
+        readSupports(frame, time: time, now: now)
         roads = [:]
-        if frame.opening != nil { placePaper(now: now) }
-        show(camera)
-        let center = frame.camera.center
-        focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
+        if frame.opening != nil { placePaper(now: now, time: time, on: isOwn ? frame.camera : nil) }
+        if !isOwn {
+            show(camera)
+            let center = frame.camera.center
+            focus.coordinate = CLLocationCoordinate2D(latitude: center.latitude, longitude: center.longitude)
+        }
         let leftBefore = stops.indices.map { isAway($0) }
         let stemsBefore = stops.indices.map { stemShows($0) }
         leaving = frame.lineup
@@ -162,9 +163,30 @@ final class FilmMap: NSObject {
                 if !inFlightToStop { latchedHues[stop] = hue }
             }
         }
-        updateAttributionIfNeeded()
-        patches?.follow(time, distance: camera.distance)
+        if !isOwn {
+            updateAttributionIfNeeded()
+            patches?.follow(time, distance: camera.distance)
+        }
         showLight(frame, camera: camera, time: time, now: now)
+    }
+
+    private func readSupports(_ frame: FilmFrame, time: Double, now: Double) {
+        let next = frame.lineTips.firstIndex { $0 < 1 } ?? frame.lineTips.count - 1
+        guard next >= 0, !isOwn else { return }
+        supports.updateWindow(activeLeg: next, in: view)
+        let readAll = frame.opening != nil || (flight.runTime.map { time >= $0.lowerBound } ?? false)
+        supports.read(legs: readAll ? Array(supports.annotations.indices) : Array(0...next), in: view, now: now)
+    }
+
+    /// The film goes over onto a ground of its own, without Apple's logo to keep clear of, or back onto the map: that takes the film's next
+    /// camera and shows its own marks again.
+    func standsAlone(_ alone: Bool) {
+        guard isOwn != alone else { return }
+        isOwn = alone
+        view.isHidden = alone
+        if alone { return light.keepClear(of: []) }
+        (field, shownCamera, lastAttributionBounds) = (nil, nil, .null)
+        marks.lie(over: flightGround)
     }
 
     private func updateAttributionIfNeeded() {
@@ -212,59 +234,12 @@ final class FilmMap: NSObject {
     }
 
     var isDrawnForView: Bool {
-        isDrawn && (drawingSinceMove || (!isLoading && CACurrentMediaTime() - movedAt > Self.quietAfterMove))
+        isOwn || isDrawn && (drawingSinceMove || (!isLoading && CACurrentMediaTime() - movedAt > Self.quietAfterMove))
     }
 
     static func same(_ a: FilmCamera, _ b: FilmCamera) -> Bool {
         abs(a.center.latitude - b.center.latitude) < 1e-9 && abs(a.center.longitude - b.center.longitude) < 1e-9
             && abs(a.distance - b.distance) < 1e-3 && abs(a.pitch - b.pitch) < 1e-6 && abs(a.heading - b.heading) < 1e-6
-    }
-
-    private static func near(_ a: FilmCamera, _ b: FilmCamera) -> Bool {
-        abs(a.center.latitude - b.center.latitude) < 1e-6 && abs(a.center.longitude - b.center.longitude) < 1e-6
-            && abs(a.distance - b.distance) <= 1e-3 * max(b.distance, 1) && abs(a.pitch - b.pitch) < 0.01
-            && abs(FilmCamera.turn(from: a.heading, to: b.heading)) < 0.01
-    }
-
-    private func placePaper(now: Double) {
-        guard let paper = flight.paperRoute, let overview = flight.paperCamera, let shown = shownCamera, Self.near(shown, overview),
-              now - movedAt >= Self.paperAfterMove, isDrawnForView else {
-            paperFollow.find(nil)
-            return
-        }
-        paperFollow.find(place(paper, camera: shown, now: now))
-    }
-
-    private func place(_ route: FilmPaperRoute, camera: FilmCamera, now: Double) -> FilmPaperRoute? {
-        var lifts: [Int: [FilmLight.Lift]] = [:]
-        var points: [FilmPaperRoute.Point] = []
-        points.reserveCapacity(route.spots.count)
-        for at in route.spots {
-            guard flight.route.legs.indices.contains(at.leg), supports.shares.indices.contains(at.leg) else { return nil }
-            if flight.route.legs[at.leg].road != nil {
-                guard supports.anchorsSettled(at.leg, now: now), let point = linePoint(at.leg, along: at.along, camera: camera, now: now)
-                else { return nil }
-                points.append(inWindow(point))
-                continue
-            }
-            if lifts[at.leg] == nil {
-                guard supports.anchorsSettled(at.leg, now: now) else { return nil }
-                let fresh = supports.freshLifts(at.leg, now: now)
-                lifts[at.leg] = FilmLight.lifted(fresh, shares: supports.shares[at.leg])
-            }
-            guard let legLifts = lifts[at.leg] else { return nil }
-            let lift = FilmLight.lift(at: at.along, lifts: legLifts, shares: supports.shares[at.leg])
-            guard let point = spot(flight.route.legs[at.leg].point(along: at.along), lift: lift, share: at.along, camera: camera) else {
-                return nil
-            }
-            points.append(inWindow(point))
-        }
-        return route.placed(points)
-    }
-
-    private func inWindow(_ point: FilmLightTrace.Point) -> FilmPaperRoute.Point {
-        let window = view.convert(CGPoint(x: point.x, y: point.y), to: nil)
-        return FilmPaperRoute.Point(x: Double(window.x), y: Double(window.y))
     }
 
     func photoArrived(_ index: Int) {
@@ -329,6 +304,7 @@ final class FilmMap: NSObject {
         guard !ended else { return }
         ended = true
         patches?.end()
+        view.isHidden = false
         flightGround.removeFromSuperview()
         marks.removeFromSuperview()
         FilmWarmMapPool.shared.release(view, owner: self, forReplay: keepMapWarm)

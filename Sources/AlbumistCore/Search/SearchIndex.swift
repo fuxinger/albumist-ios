@@ -115,7 +115,8 @@ public struct SearchIndex: Sendable {
             if currentDay != day {
                 currentDay = day
                 let c = wallCalendar.dateComponents([.year, .month, .day, .weekday], from: wall)
-                fields = (Int16(c.year ?? 0), UInt8(c.month ?? 0), UInt8(c.day ?? 0), UInt8(c.weekday ?? 0))
+                // A photo may carry any date (a camera without a clock): a year too large for the index ends no app.
+                fields = (Int16(clamping: c.year ?? 0), UInt8(c.month ?? 0), UInt8(c.day ?? 0), UInt8(c.weekday ?? 0))
             }
             (years[i], months[i], days[i], weekdays[i]) = fields
         }

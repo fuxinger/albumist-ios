@@ -80,6 +80,19 @@ struct BorderPlacesRunTests {
         #expect(try await phone.country(of: phone.inTheVatican) == ["VA"])
     }
 
+    /// A run asks for few places and says that no photo waits for its town, while photos beside the border still have the country from
+    /// before: the report says of how many cells (BEFUNDE Z713).
+    @Test func theReportSaysHowManyStillWait() async throws {
+        let phone = try await Phone(budget: 2)
+        try await phone.asBefore()
+        _ = try await phone.s.pipeline.run()
+        let left = try #require(try await phone.cellsLeft()), asked = phone.geocoder.calls.count
+        #expect(left > 0 && asked == 2)
+        #expect(try await phone.s.pipeline.townLookups().reportLine.hasSuffix(", border cells open \(left), asked 2"))
+        _ = try await phone.s.pipeline.run(mode: .refinement)
+        #expect(try await phone.s.pipeline.townLookups().reportLine.hasSuffix(", border cells open 0, asked \(left + 2)"))
+    }
+
     /// In the right country already, a photo keeps its town until the night: no album the user has gets a second one beside it.
     @Test func theTownStaysWhereTheCountryWasRight() async throws {
         let phone = try await Phone()

@@ -389,7 +389,7 @@ public struct ProposalEngine: Sendable {
 
         var result: [AlbumProposal] = drafts.map { d in
             let visited = Self.visitedTowns(d.places, labels: labels) ?? d.name
-            let maybe = leftOut.split(d.trip.inferredAssetIDs)
+            let maybe = leftOut.split(d.trip.inferredAssetIDs, beside: d.trip.albumAssetIDs, in: d.trip.id, facts: byID)
             return AlbumProposal(
                 id: d.trip.id,
                 kind: .trip,
@@ -489,23 +489,36 @@ public struct ProposalEngine: Sendable {
                     visits.append(StandIn(area: .trips, suggestion: id, dropped: tripID, assetIDs: visit, reason: .routineVisit))
                 }
             }
-            let own = leftOut.split(maybe)
+            let own = leftOut.split(maybe, beside: members, in: id, facts: byID)
             result.append(proposal.offering(own.offered, unoffered: own.unoffered))
         }
         return (result, visits)
     }
 
-    /// What "Vielleicht passend" does not offer of a trip's photos without a location: what came through a messenger (E30-117)
-    /// and what the user ignores or excluded.
+    /// What "Vielleicht passend" does not offer of a trip's photos without a location: what came through a messenger (E30-117),
+    /// what the user ignores or excluded, and a copy without its place of a photo the album has already (`SameShot`, Z711).
     struct LeftOut {
         var forwarded: Set<AssetID> = []
         var overrides = OverrideSet()
 
         func byTheUser(_ photo: AssetID) -> Bool { overrides.isExcluded(photo) || overrides.isIgnored(photo) }
 
-        func split(_ photos: some Sequence<AssetID>) -> (offered: Set<AssetID>, unoffered: Set<AssetID>) {
+        /// - Parameter members: the photos of the album of `suggestion`.
+        func split(_ photos: some Sequence<AssetID>, beside members: [AssetID], in suggestion: AlbumistID,
+                   facts: [AssetID: AssetFacts]) -> (offered: Set<AssetID>, unoffered: Set<AssetID>) {
             let all = Set(photos)
-            let unoffered = all.filter { forwarded.contains($0) || byTheUser($0) }
+            var unoffered = all.filter { forwarded.contains($0) || byTheUser($0) }
+            var copies: [Int: [AssetSnapshot]] = [:]
+            for photo in all.subtracting(unoffered) {
+                guard let asset = facts[photo]?.asset, asset.location == nil, let date = asset.creationDate else { continue }
+                copies[SameShot.second(of: date), default: []].append(asset)
+            }
+            if !copies.isEmpty {
+                for member in members where !byTheUser(member) && overrides.mayAdd(member, toSource: suggestion) {
+                    guard let original = facts[member]?.asset, let date = original.creationDate else { continue }
+                    for copy in copies[SameShot.second(of: date)] ?? [] where SameShot.isCopyWithoutPlace(copy, of: original) { unoffered.insert(copy.id) }
+                }
+            }
             return (all.subtracting(unoffered), unoffered)
         }
     }

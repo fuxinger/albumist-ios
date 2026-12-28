@@ -20,6 +20,19 @@ public enum ProposalDecision: Hashable, Sendable, Codable {
     case merge(target: CollectionID?, sources: [CollectionID], title: String?, folderPath: [String]?)
 }
 
+extension ProposalDecision {
+    /// With a name that is none (`UserTitle.stored`), as if none was given: a new album takes the suggestion's, one that is there keeps its own.
+    var withoutBlankName: ProposalDecision {
+        switch self {
+        case .createNew(let title?, let path) where UserTitle.stored(title) == nil: .createNew(title: nil, folderPath: path)
+        case .renameExisting(let id, let title, let extend) where UserTitle.stored(title) == nil: extend ? .extendExisting(id) : .keepExisting(id)
+        case .merge(let target, let sources, let title?, let path) where UserTitle.stored(title) == nil:
+            .merge(target: target, sources: sources, title: nil, folderPath: path)
+        default: self
+        }
+    }
+}
+
 /// A proposal together with the user's selection.
 public struct ConfirmedProposal: Hashable, Sendable, Codable {
     public var proposal: AlbumProposal
@@ -77,6 +90,18 @@ public struct OrganizationPlanner: Sendable {
             if !assets.isEmpty { wanted.append(AlbumWish(album: album, assets: assets, sourceID: source)) }
         }
 
+        var items = items
+        for index in items.indices { items[index].decision = items[index].decision.withoutBlankName }
+        // One whose photos are all taken out by now makes no album and no folder, nor does one without any name (BEFUNDE Z644).
+        items.removeAll { item in
+            switch item.decision {
+            case .createNew(let title, _):
+                UserTitle.stored(title ?? item.proposal.title) == nil || Self.photos(of: item, overrides: overrides).isEmpty
+            case .merge(nil, _, let title, _):
+                UserTitle.stored(title ?? item.proposal.title) == nil
+            default: false
+            }
+        }
         let named = Self.newAlbumTitles(items, inventory: inventory)
         // Detect duplicate titles among new albums before building.
         var newTitles: [String: [AlbumistID]] = [:]
@@ -103,7 +128,7 @@ public struct OrganizationPlanner: Sendable {
             optionalNotIncluded += item.proposal.optionalAssetIDs.subtracting(item.acceptedOptional).count
 
             func filtered(for album: CollectionID?) -> [AssetID] {
-                let candidates = item.selectedAssets.filter { overrides.mayAdd($0, toSource: sourceID) && !overrides.isIgnored($0) && !overrides.isExcluded($0) }
+                let candidates = Self.photos(of: item, overrides: overrides)
                 guard let album else { return candidates.sorted() }
                 let allowed = candidates.filter { overrides.mayAdd($0, toAlbum: album) }
                 respectedRemovals += candidates.count - allowed.count
@@ -208,6 +233,11 @@ public struct OrganizationPlanner: Sendable {
             resolvedKeys: [:],
             wanted: wanted
         )
+    }
+
+    /// The photos of `item` that may go into an album.
+    private static func photos(of item: ConfirmedProposal, overrides: OverrideSet) -> Set<AssetID> {
+        item.selectedAssets.filter { overrides.mayAdd($0, toSource: item.proposal.id) && !overrides.isIgnored($0) && !overrides.isExcluded($0) }
     }
 
     // MARK: - Builder

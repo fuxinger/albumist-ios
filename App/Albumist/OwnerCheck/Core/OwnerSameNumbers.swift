@@ -2,6 +2,7 @@
 import Foundation
 import AlbumistCore
 import AlbumistEngine
+import AlbumistMap
 
 /// The same photos of a trip on its page, in its album, on the map and in the count of the trips (`TakenOutCheck`), for the whole library as
 /// it is: without what the user took out, and with everything else.
@@ -23,6 +24,23 @@ enum OwnerSameNumbers {
             return .init(code: "T1 the photos of a trip, \(place.rawValue)", isFault: true, count: wrong.count, why: nil,
                          suggestions: wrong.compactMap { numbers.number(of: $0.trip) }.sorted(), seconds: seconds, how: how.isEmpty ? nil : Array(how),
                          tried: "\(trips.count) trips" + (unclear.isEmpty ? "" : ", \(unclear.count) left out"))
+        }
+    }
+
+    /// What the app's views say of each trip, the way each view takes it (`AppModel.tripFigures`, A229): its card, the map, the film, the passport
+    /// and Siri give it the same name and the same numbers. The report says which views stand apart, never a name.
+    static func views(_ views: [AlbumistID: [TripFigures]]?, numbers: OwnerNumbers) -> [OwnerReport.CheckResult] {
+        guard let views else { return [] }
+        let compared = views.filter { $0.value.count > 1 }
+        let found = compared.flatMap { trip, views in TripFigures.differences(views).map { (trip: numbers.number(of: trip), difference: $0) } }
+            .sorted { ($0.trip ?? .max) < ($1.trip ?? .max) }
+        let shown = TripFigures.View.allCases.map { view in "\(view.rawValue) \(views.values.count { $0.contains { $0.view == view } })" }
+        return TripFigures.What.allCases.map { what in
+            let wrong = found.filter { $0.difference.what == what }
+            let how = wrong.prefix(OwnerFilm.storiesKept).map { "\($0.trip.map(String.init) ?? "-"): \($0.difference)" }
+            return .init(code: "T2 a trip in two views, \(what.rawValue)", isFault: true, count: compared.isEmpty && !views.isEmpty ? nil : wrong.count,
+                         why: compared.isEmpty && !views.isEmpty ? "one view" : nil, suggestions: wrong.compactMap(\.trip), seconds: nil,
+                         how: how.isEmpty ? nil : Array(how), tried: "\(compared.count) trips: " + shown.joined(separator: ", "))
         }
     }
 

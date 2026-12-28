@@ -665,7 +665,7 @@ struct AddToAlbumSheet: View {
                                     .accessibilityHidden(true)
                             }
                         }
-                        .disabled(newTitle.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .disabled(UserTitle.stored(newTitle) == nil)
                         .accessibilityLabel(Text("Vorschau des neuen Albums ansehen"))
                         .accessibilityIdentifier("addToAlbum.create")
                     }

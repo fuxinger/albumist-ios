@@ -1547,6 +1547,20 @@ final class AppModel {
         await refreshDerived()
     }
 
+    /// An album that was missing for a while is there again, and with it its suggestion (new photos of the trip are offered for
+    /// it; Z678). `now`: not while a change is being planned, nor in the app's start before the user's choices are read; then the
+    /// suggestions are owed.
+    private func suggestAgainWithWhatIsBack(now: Bool) {
+        guard now, phase == .ready, restoreFailed == nil else {
+            _ = owedSuggestions.saved(free: false)
+            return
+        }
+        Task {
+            await remakeSuggestionsForSettings()
+            await refreshDerived()
+        }
+    }
+
     /// The suggestions owed to a change of the settings (`OwedSuggestions`), once what held
     /// them back has ended: an analysis, a plan, a remake or a change in "Dein Zuhause".
     private func makeOwedSuggestions() async {
@@ -3919,7 +3933,7 @@ final class AppModel {
         guard let current = await reconcileManagedAlbums() else { return nil }
         do {
             let title = newTitle ?? target.flatMap { current[$0]?.title } ?? ""
-            guard !title.trimmingCharacters(in: .whitespaces).isEmpty else { return nil }
+            guard !title.trimmingCharacters(in: .whitespaces).isEmpty, target != nil || UserTitle.stored(title) != nil else { return nil }
             let proposal = AlbumProposal(id: AlbumistID(), kind: .rule, title: title, assetIDs: Set(assets), reliability: .certain)
             let decision: ProposalDecision = target.map { .extendExisting($0) } ?? .createNew(title: title, folderPath: nil)
             let overrides = OverrideSet(try await store.overrides())
@@ -3957,6 +3971,7 @@ final class AppModel {
                 rememberAlbums()
             }
             managedAlbums = checked.managedAlbums
+            if checked.tookWordsBack { suggestAgainWithWhatIsBack(now: quiet) }
             // An album that was missing when Albumist was installed again is there now (A173).
             _ = await bringBackAlbums(visible: checked.inventory)
             return checked.inventory
@@ -4049,7 +4064,6 @@ final class AppModel {
             await keepInterruptedPlanAsIs()
             return
         }
-        // Keeping as it is changes nothing in Photos (above); taking back does.
         guard await changesHaveFullAccess() else { return }
         guard let store, let interrupted = interruptedPlan, claimExecution() else { return }
         defer { releaseExecution() }
@@ -4125,7 +4139,10 @@ final class AppModel {
     /// "So lassen" for an interrupted plan: what already happened stays and is recorded like
     /// a finished plan (Albumist's albums, history, undo later); the rest is dropped. An album
     /// without a photo yet is removed. If nothing happened yet, the plan simply goes away.
+    /// With full access only, as every other way out of it: what happened is read from the albums, and photos not shared would look taken
+    /// out by the user, so a later undo left the album (BEFUNDE Z644).
     func keepInterruptedPlanAsIs() async {
+        guard await changesHaveFullAccess() else { return }
         guard let store, let interrupted = interruptedPlan, claimExecution() else { return }
         defer { releaseExecution() }
         do {
@@ -4369,7 +4386,15 @@ final class AppModel {
         guard await storeWaitingResults(), let current = await reconcileManagedAlbums() else { return albumUndoRefused() }
         // The record may have changed with both (photos the user took out, an undo stored late).
         guard let fresh = managedAlbums.first(where: { $0.albumID == state.albumID }) else { return .nothingToDo }
-        let removal = ManagedAlbumTracker().removalPlan(for: fresh, current: current)
+        let removal: ChangePlan
+        do {
+            let folders = try await store?.folders(around: fresh.albumID)
+            removal = ManagedAlbumTracker().removalPlan(for: fresh, current: current, foldersByAlbumist: folders?.byAlbumist ?? [],
+                                                        madeIn: folders?.madeIn)
+        } catch {
+            message = .failure(error.localizedDescription)
+            return .notDone
+        }
         guard !removal.steps.isEmpty else { return .nothingToDo }
         guard PlanGate.refusal(for: removal, interrupted: interruptedPlan) == nil else {
             message = interruptedFirstMessage
@@ -4732,7 +4757,7 @@ final class AppModel {
         lastSearchRewrite = nil
         let direct = await plainSearch(query)
         let wordCount = query.split(whereSeparator: \.isWhitespace).count
-        // Sentences ("Fotos vom Grillen bei Oma letzten Sommer") get help from the on-device
+        // Sentences ("Fotos vom Strand in Italien letzten Sommer") get help from the on-device
         // model when the rule-based reading left words out or found nothing for all of them.
         let incomplete = direct.ids.isEmpty || direct.isRelaxed || direct.tokens.contains { $0.kind == .ignored }
         guard wordCount >= 3, incomplete, SmartAssistant.isAvailable,

@@ -20,6 +20,8 @@ extension StepState {
     public static let deletionUnverifiedReason = "deletion could not be verified"
     /// An undo was to bring back a deleted album, but the album is still there.
     public static let stillThereReason = "album is still there"
+    /// The photos for a new album have left the library since the preview: no empty album and no empty folder is made (BEFUNDE Z644).
+    public static let photosGoneReason = "photos no longer in the library"
     /// A folder of a deletion stays because something in it stays (`ChangeExecutor.foldersThatStay`):
     /// an album kept for the user's photos (the folder is skipped on purpose, Z204), or an album or
     /// folder that was not to go (the folder failed).

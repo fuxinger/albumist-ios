@@ -55,6 +55,7 @@ extension FilmGroundHold {
     /// higher or lower than their middle it lies (`FilmRelief`); as `point(_:apple:)` where the film does not know its height.
     public func point(_ place: GeoCoordinate, leg: Int, along: Double, relief: FilmRelief, apple: (x: Double, y: Double)?)
         -> (x: Double, y: Double)? {
+        if let ground { return onGround(place, height: ground.height(leg: leg, along: along)) }
         guard share > 0, !sheets.isEmpty else { return point(place, apple: apple) }
         return into(apple, from: onPictures(place, leg: leg, along: along, relief: relief))
     }

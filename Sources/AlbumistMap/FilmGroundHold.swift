@@ -17,12 +17,35 @@ public struct FilmGroundHold: Hashable, Sendable {
     public let share: Double
     /// Those pictures, the lowest first: what lies along a road goes by the ground they show (`FilmRoadPlace`).
     public let sheets: [FilmGroundSheet]
+    /// How high the ground lies that the film draws itself in place of Apple's map; nil with Apple's.
+    public let ground: FilmWorldGround?
 
-    public init(camera: FilmCamera, lens: FilmLens, share: Double, sheets: [FilmGroundSheet] = []) {
+    public init(camera: FilmCamera, lens: FilmLens, share: Double, sheets: [FilmGroundSheet] = [], ground: FilmWorldGround? = nil) {
         self.camera = camera
         self.lens = lens.apple
         self.share = min(max(share, 0), 1)
         self.sheets = sheets
+        self.ground = ground
+    }
+
+    /// Where the film's own ground shows `place`, `height` metres above the sea (`ground`); nil behind the camera.
+    public func onGround(_ place: GeoCoordinate, height: Double?) -> (x: Double, y: Double)? {
+        lens.project(FilmWorldGround.onSphere(place, around: camera.center), height: height ?? camera.aim, camera: camera)
+    }
+
+    /// The line of leg `index` on that ground between two shares of its way, up and down with it; each point nil behind the camera. Empty
+    /// without such a ground.
+    public func line(_ index: Int, of leg: FilmRoute.Leg, from start: Double, to end: Double) -> [(share: Double, at: (x: Double, y: Double)?)] {
+        guard let ground else { return [] }
+        let spacing = FilmRoute.Leg.drawnPoints * FilmRoute.Leg.scale(camera, lens: lens)
+        return ground.shares(leg: index, of: leg.way, from: start, to: end, spacing: spacing).map { ($0, linePoint(index, of: leg, along: $0)) }
+    }
+
+    /// Where that line lies at `along` of the way; nil behind the camera, and without such a ground.
+    public func linePoint(_ index: Int, of leg: FilmRoute.Leg, along: Double) -> (x: Double, y: Double)? {
+        guard let ground else { return nil }
+        let scale = FilmRoute.Leg.scale(camera, lens: lens), soft = leg.road.map { FilmRoute.Leg.softPoints * scale / max($0.length, 1) } ?? 0
+        return onGround(leg.shown(along: along, scale: scale), height: ground.height(leg: index, along: along, soft: soft))
     }
 
     /// Where `place` shows on the screen; nil behind the camera. `apple`: where Apple's map has it, nil where it does not say.

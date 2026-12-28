@@ -2,6 +2,20 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 28.12. Ein Album von Albumist, das in Fotos eine Zeit lang fehlt, gehört danach wieder Albumist (Z678): iCloud-Fotos aus- und wieder einschalten genügte,
+  und Verlauf, „Rückgängig“ und das Ergänzen kannten es nicht mehr. Jetzt gilt es ab dem Moment wieder, in dem Fotos es zeigt, auch nach Monaten,
+  mehrmals oder nach einer Neuinstallation. Was der Nutzer inzwischen darin geändert hat, bleibt seins.
+- 28.12. „Rückgängig“ für ein einzelnes Album nimmt den Ordner mit, wenn er dadurch leer ist und von Albumist stammt (Z644); nimmt man es zurück, kommen beide
+  wieder. Dazu vier kleine Punkte: Holt man ein Foto aus „Zuletzt gelöscht“ zurück, gehört es wieder zum Album von Albumist. Ein Name nur aus
+  Strichen gilt als keiner, auch beim Album von Hand. Ein Vorschlag ohne Fotos legt weder Album noch Ordner an. „So lassen“ fragt nach vollem Zugriff, wie „Rückgängig“.
+- 28.12. Dasselbe Foto mehrmals in der Mediathek zählt als eine Aufnahme (Z711): Drei Aufnahmen, je zweimal geladen, machten eine Reise. Das Album behält alle Kopien.
+- 28.12. Kein Film mehr für eine Reise, von der er kein einziges Foto zeigen dürfte, etwa nur Fotos von Unterlagen (Z721). Die Seite sagt warum.
+- 28.12. Teilt man eine gewählte Reise und ändert gleich danach „Dein Zuhause“, bleibt sie geteilt (Z564). Vorher kam sie ganz zurück, und die Hälfte
+  ihrer Fotos stand doppelt.
+- 28.12. Das Beispiel im Suchfeld findet auch etwas (Z712), und der Diagnosebericht zählt die Orte an Grenzen, die noch auf ihr Land warten (Z713).
+- 28.12. Drei Fehler, gefunden beim Bau des großen Selbsttests: Ein Foto mit kaputtem Datum (Jahr 32768 oder später) beendet die App nicht mehr, wenn
+  die Suche ihr Verzeichnis baut (Z718). Direkt nach einem Kaltstart wartet Albumist kurz, bis iOS sagt, ob WLAN da ist, statt es als „nicht da“ zu
+  nehmen (Z715). Und arbeitet zweierlei zugleich, sperrt sich das iPhone erst wieder von selbst, wenn beides fertig ist (Z716).
 - 28.12. Nur in Fuchs' eigenen Builds, ein Versuch vor dem richtigen Widget (A213, E30-181): zwei Widgets für den Home-Bildschirm. Ein Tipp auf
   das Fenster öffnet das Rollo, der nächste schließt es; „Vier Balken“ zeigt vier Arten der Bewegung mit Messwerten. Beide zeigen kein Foto des
   Nutzers, nur ein freies Beispielfoto. Ein Build für Tester oder den App Store enthält sie nicht.

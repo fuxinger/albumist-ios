@@ -336,8 +336,13 @@ struct VisionAnalyzer: ContentAnalyzing {
         guard let image = try await ImageLoader.image(for: asset.id, quality: .localPreview, allowNetwork: false) else {
             throw AnalysisError.unreadable
         }
+        return try await Self.content(of: image, classify: request.classify)
+    }
+
+    /// What Vision says about a small picture. `classify`: also what is on it.
+    static func content(of image: LoadedImage, classify: Bool) async throws -> ContentAnalysis {
         var labels: [LabelScore] = []
-        if request.classify {
+        if classify {
             let observations = try await ClassifyImageRequest().perform(on: image.cgImage, orientation: image.orientation)
             labels = observations.compactMap { observation in
                 // Vision's calibration per label (a raw confidence means something different for
@@ -370,9 +375,7 @@ struct VisionAnalyzer: ContentAnalyzing {
         PreviewCache.startAhead(upcoming.filter { $0.kind == .image || $0.kind == .video }.map(\.id))
     }
 
-    func contentEnded() {
-        PreviewCache.stopAll()
-    }
+    func contentEnded() { PreviewCache.stopAll() }
 
     func recognizeText(_ asset: AssetSnapshot, allowNetwork: Bool) async throws -> TextAnalysis {
         // OCR needs the full resolution. Screenshots are usually on the device anyway; other
@@ -391,10 +394,6 @@ struct VisionAnalyzer: ContentAnalyzing {
             source = .localPreview
         }
         guard let image = loaded else { throw AnalysisError.unreadable }
-        let lines = try await Self.textRequest().perform(on: image.cgImage, orientation: image.orientation)
-            .compactMap { $0.topCandidates(1).first?.string }
-        let codes = try? await DetectBarcodesRequest().perform(on: image.cgImage, orientation: image.orientation)
-        try Task.checkCancellation() // Stopped meanwhile: no answer, and no failed look for codes (Z595).
-        return TextAnalysis(text: lines.joined(separator: "\n"), codes: codes.map { $0.map(\.payloadString) }, source: source)
+        return try await Self.text(on: image, source: source)
     }
 }

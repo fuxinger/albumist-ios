@@ -30,7 +30,7 @@ struct Fenster: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        if art == "ruhig" || art == "eine" { Ruhig(foto: foto, offen: offen, groesse: groesse, eine: art == "eine") } else { voll }
+        if art.hasPrefix("ruhig") || art.hasPrefix("eine") { Ruhig(foto: foto, offen: offen, groesse: groesse, eine: art.hasPrefix("eine")) } else { voll }
     }
 
     private var voll: some View {

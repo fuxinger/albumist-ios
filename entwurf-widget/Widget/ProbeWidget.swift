@@ -83,10 +83,17 @@ struct Ansicht: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            if stand.platz.hasSuffix("B") {
-                Button(intent: Rollo(groesse: stand.platz, auf: !stand.offen)) { Flaeche(stand: stand, offen: stand.offen) }.buttonStyle(Still())
+            let kipp = Rollo(groesse: stand.platz, auf: !stand.offen)
+            if stand.art.hasSuffix("-frei") {
+                // The window lies free, a clear button on top of it takes the tap.
+                Flaeche(stand: stand, offen: stand.offen)
+                Button(intent: kipp) { Color.white.opacity(0.001) }.buttonStyle(Still()).accessibilityLabel(Text(verbatim: "Rollo"))
+            } else if stand.art.hasSuffix("-schlicht") {
+                Button(intent: kipp) { Flaeche(stand: stand, offen: stand.offen) }.buttonStyle(.plain)
+            } else if stand.platz.hasSuffix("B") {
+                Button(intent: kipp) { Flaeche(stand: stand, offen: stand.offen) }.buttonStyle(Still())
             } else {
-                Toggle(isOn: stand.offen, intent: Rollo(groesse: stand.platz, auf: !stand.offen)) { Text(verbatim: "Rollo") }.toggleStyle(Schalter(stand: stand))
+                Toggle(isOn: stand.offen, intent: kipp) { Text(verbatim: "Rollo") }.toggleStyle(Schalter(stand: stand))
             }
             // Open: only the strip with the grip closes the shade, everything below it leads into the trip.
             if stand.offen, let foto = stand.foto, let url = URL(string: "albumprobe://reise/\(foto.id)") {
@@ -117,7 +124,7 @@ struct Flaeche: View {
     var body: some View {
         let box = Masse.von(stand.groesse).box
         Group {
-            if stand.art == "einfach" {
+            if stand.art.hasPrefix("einfach") {
                 Einfach(offen: offen)
             } else if let foto = stand.foto {
                 if mode == .fullColor {

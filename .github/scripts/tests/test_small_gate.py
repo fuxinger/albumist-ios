@@ -1010,9 +1010,11 @@ class OwnerGateTests(tog.FilesTestCase):
         self.assertEqual(names[at - 2:at], ["Download the logs of the parts", "Whether all time limits held"])
         self.assertEqual(steps[at - 1][2].strip(),
                          "python3 .github/scripts/owner_gate.py held $(python3 .github/scripts/core_parts.py logs logs)")
-        self.assertEqual(steps[at - 1][1], "${{ !cancelled() }}")  # red parts: names what it can read, says held=false
+        # Red parts: it names what it can read and says held=false. No checkout: no step, not a red one (check of 013fd92c, M1).
+        self.assertEqual(steps[at - 1][1], "${{ !cancelled() && steps.scripts.outcome == 'success' }}")
         text = tw.read(os.path.join(tw.ROOT, ".github", "workflows", "ci.yml"))
-        self.assertIn("        id: limits\n        if: ${{ !cancelled() }}\n        run: python3 .github/scripts/owner_gate.py held", text)
+        self.assertIn(f"        id: limits\n        if: {steps[at - 1][1]}\n        run: python3 .github/scripts/owner_gate.py held", text)
+        self.assertRegex(tw.job_blocks(text)["core-linux"], r"- uses: actions/checkout@\w+\n        id: scripts\n        if: \$\{\{ !cancelled\(\) \}\}\n")
         self.assertEqual(text.count("name: " + owner_gate.LIMITS_HELD), 1)
 
     def test_a_limit_exceeded_in_a_part_that_a_push_stopped_counts(self):
@@ -1032,13 +1034,38 @@ class OwnerGateTests(tog.FilesTestCase):
                     self.before([self.merged(), self.pull_request_ci(), other, running], last=True, sleep=waited.append)
                     self.assertEqual(len(waited), owner_gate.LOAD_LOOKS)
 
+    def test_a_step_still_to_come_in_a_run_of_another_head_is_no_exceeded_limit(self):
+        # Check of 013fd92c, K2: GitHub lists the steps to come of a running job without a conclusion (run 52264458201).
+        for ended, handed in ((None, "core_green=30\n"), ("cancelled", "")):
+            with self.subTest(ended):
+                run, jobs = self.pull_request_ci(29, linux="cancelled", failed="", head="f" * 40)
+                run = dict(run, status="completed" if ended else "in_progress", conclusion=ended)
+                steps = [{"name": "Build and test", "conclusion": ended}, {"name": owner_gate.LIMIT_OVER, "conclusion": None}]
+                part = dict(jobs[0], conclusion=ended, steps=steps)
+                self.assertEqual(self.before([self.merged(), self.pull_request_ci(), (run, [part])])[1], handed)
+
+    def test_a_part_whose_container_did_not_start_is_no_red_core_test(self):
+        """Check of 013fd92c, M1: without its container every step of a job fails, also `true`. GitHub's own answers: there "Build and test"
+        is skipped, so the step that looks for an exceeded limit is too. With a failure there the owner's build would not go out."""
+        text = tw.read(os.path.join(tw.ROOT, ".github", "workflows", "ci.yml"))
+        self.assertIn("      - name: Build and test\n        id: tests\n", tw.job_blocks(text)["core-linux-part"])
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "fixtures", "earlier", "core-linux-no-python.json"), encoding="utf-8") as f:
+            jobs = json.load(f)["jobs"]
+        looks = "Whether this part exceeded a time limit"
+        for job in jobs:
+            with self.subTest(run=job["run_id"]):
+                self.assertEqual({s["name"]: s["conclusion"] for s in job["steps"]}["Build and test"], "skipped")
+                for conclusion, red in (("skipped", []), ("failure", [looks])):
+                    said = dict(job, steps=[*job["steps"], {"name": looks, "conclusion": conclusion}])
+                    self.assertEqual(earlier_attempts.red_steps(said), red)
+
     def test_the_step_that_says_a_limit_was_exceeded(self):
         steps = tw.job_steps(tw.read(os.path.join(tw.ROOT, ".github", "workflows", "ci.yml")), "core-linux-part")
         names = [name for name, _, _ in steps]
         at = names.index(owner_gate.LIMIT_OVER)
         self.assertEqual(names[at - 2:at], ["Time limits reported", "Whether this part exceeded a time limit"])
         self.assertEqual(steps[at][1], "${{ always() && steps.over.outputs.over == 'true' }}")
-        self.assertEqual(steps[at - 1][1], "${{ always() }}")
+        self.assertEqual(steps[at - 1][1], "${{ always() && steps.tests.outcome != 'skipped' }}")
         real = ("TIMING_OVER longest still while catching up (device): 14.815099265999999 seconds over 10.0 seconds at "
                 "AlbumistEngineTests/LoadTests+CatchUp.swift:38\n")
         for log, over in ((None, ""), ("LOAD_TIMING first-run 8842 ms\n", ""), ("✔ Test passed\n" + real, "over=true\n")):

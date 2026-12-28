@@ -327,7 +327,9 @@ def load_in_pull_request(call, history: list[tuple[dict, list[dict]]], linux: di
             # GitHub lists the job itself only once its parts have ended.
             summed = any(job.get("name") == LINUX_JOB for job in jobs)
             coming = not summed and run.get("status") != "completed" or any(not job.get("conclusion") for job in jobs)
-            over = any(step.get("name") == LIMIT_OVER and step.get("conclusion") != "skipped" for job in jobs for step in job.get("steps") or [])
+            # In a job still running a step to come has no conclusion yet, which says nothing; in one that has ended it says nothing good.
+            over = any(step.get("name") == LIMIT_OVER and step.get("conclusion") != "skipped" and (step.get("conclusion") or job.get("conclusion"))
+                       for job in jobs for step in job.get("steps") or [])
             if (over or any(earlier_attempts.red_steps(job) for job in jobs) or any(step.get("conclusion") != "success" for step in limits)
                     or run.get("head_sha") in heads and coming):
                 return None

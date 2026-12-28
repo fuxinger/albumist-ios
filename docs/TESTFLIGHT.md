@@ -615,6 +615,12 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   der Tabelle. „Re-run failed jobs“ wiederholt nur den Teil, dem ein Download fehlte, und die Summe.
   Bekommt ein Teil keinen Rechner, startet der Wächter den Lauf wie bisher neu (`requeue_no_runner.py only_judges`): Die Summe ist dann
   auch rot, urteilt aber nur.
+- **Höchstens acht Kerntests zugleich, auch auf Linux** (Z700, 28.12.2026; `core_parts.py`, `AT_ONCE`, und `nightly.yml`): Bis dahin
+  begannen alle 1.309 Tests der Analyse auf einmal. Jeder wartete minutenlang auf einen Thread, während seine Zeitgrenze schon lief; auf
+  einem langsamen Rechner wurde so jedes Mal ein anderer rot, ohne Fehler der App (fünf Jobs am 28.12.: Läufe 52203680179, 52207857782,
+  52207857810, 52217306355, 52230748720). Mit acht beginnt die Grenze eines Tests erst, wenn er an der Reihe ist; die gemeldete Dauer
+  zählt das Warten weiter mit. Der Lasttest läuft wie bisher allein. **Der Thread Sanitizer bleibt ohne Grenze**: Er sucht Zugriffe zur
+  selben Zeit, dort ist das Gedränge gewollt.
 - **Rote Kerntests auf dem Mac halten die App-Tests nicht auf** (Z505): In CI und TestFlight liefen sie nach einem Rot oder einem Stopp der
   Kerntests bisher gar nicht (Lauf 51405948142). Der Job bleibt rot, sagt aber jetzt beides.
 - **Zweiter App-Bau und Lasttest**: Der zweite App-Bau des Mac-Jobs ist nur der Release-Bau (unten, Z185).
@@ -1324,7 +1330,7 @@ average“ (`speed.py`):
 - **Acht Kerntests auf einmal** (Z589, 25.12.2026): Ohne Grenze beginnen alle 1.278 Tests der Analyse zugleich. Eine Analyse von 104 Fotos
   dauerte so auf dem Mac 350 s, mit acht Tests auf einmal 9 s. Der Nachtlauf auf dem Mac setzt darum
   `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=8`. Schneller fertig ist er damit nicht: rund 23 Minuten für alle Kerntests.
-  Der Mac-Job von `ci.yml` (Entwürfe, `main`, Builds für Tester) macht es seit Z590 (28.12.2026) genauso.
+  Der Mac-Job von `ci.yml` (Entwürfe, `main`, Builds für Tester) macht es seit Z590 (28.12.2026) genauso, Linux seit Z700 (am selben Tag).
 
 ## Nachtläufe pünktlich (A72, Fuchs 30.11.2026 „Ok“; Befund Z29)
 

@@ -80,9 +80,11 @@ jobs:
           # The two references' control over every answer to the open questions (about 12 s): until 22.12.2026 no workflow
           # set it, so it ran nowhere (A176).
           ALBUMIST_REFERENCE_ALL_ANSWERS: 1
+        # Eight at once, as in every pull request (core_parts.py AT_ONCE, BEFUNDE Z700): with all of them beside the 300 seeds a
+        # test gave up after 30 s that needs half a second alone (28.12.2026, run 52200842434).
         run: |
           set -o pipefail
-          swift test --parallel 2>&1 | tee core.log
+          swift test --parallel --experimental-maximum-parallelization-width 8 2>&1 | tee core.log
       - name: Load tests
         # Separately and after the other tests: their time limits assume an otherwise idle machine. One test at a time
         # (--no-parallel, BEFUNDE Z287): before, the suites "Journal load" and "Load test" ran side by side, and the

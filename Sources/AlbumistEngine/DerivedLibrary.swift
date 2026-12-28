@@ -89,6 +89,17 @@ public struct DerivedLibrary: Sendable {
         return removed
     }
 
+    /// `removed`, for `assets` as it is stored now: what was said of other photos meanwhile stays.
+    public static func removed(_ removed: [AlbumistID: Set<AssetID>], with assets: Set<AssetID>, as stored: [UserOverride])
+        -> [AlbumistID: Set<AssetID>] {
+        var result = removed.mapValues { $0.subtracting(assets) }.filter { !$0.value.isEmpty }
+        for (source, photos) in removedFromProposals(stored) {
+            let these = photos.intersection(assets)
+            if !these.isEmpty { result[source, default: []].formUnion(these) }
+        }
+        return result
+    }
+
     /// The overrides that took exactly `assets` out of the suggestion `source`: removed by "Rückgängig" after "Aus
     /// Vorschlag nehmen" (A159 point 7), so these photos are in it again; photos taken out of it before, the same photos
     /// in other suggestions and every other choice stay.

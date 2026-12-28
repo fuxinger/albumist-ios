@@ -76,6 +76,19 @@ struct StatusRowsTests {
         }
     }
 
+    /// The rows keep the ring's wide column only while it stands there: without it a small check mark stood indented over nothing (A229).
+    @Test func theRingsColumnGoesWithTheRing() throws {
+        let done = AnalysisDoneLine.all(photos: 244), held = RecountState(fully: 82, total: 176)
+        let ring = SortedCountCard.ring(.init(fully: 20, total: 129, partially: 0, notCounted: .init()))
+        for (count, hasRing) in [(ring, true), (.counting, true), (.recounting(held), true), (.recountWaiting(held), false), (.notCountedYet, false),
+                                 (.noMainAreaChosen, false), (.nothingToSort(.init()), false), (.nothingSortedYet, false)] {
+            #expect(StatusRows.make(count: count, card: nil, ended: false, done: done)?.hasRing == hasRing, "\(count)")
+        }
+        // Each state with a ring draws one, no other does, and the section says it to its rows.
+        let section = try AppSource.read("App/Albumist/Views/LibraryStatusSection.swift")
+        #expect(AppSource.code(section).contains(".environment(\\.ringCardHasRing, rows.hasRing)"))
+    }
+
     /// Nothing to say, no section: an empty library, the first start.
     @Test func noEmptySection() {
         #expect(StatusRows.make(count: .nothingSortedYet, card: nil, ended: false, done: nil) == nil)

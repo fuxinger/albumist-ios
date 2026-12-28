@@ -51,10 +51,11 @@ public struct TripFigures: Sendable, Equatable {
 }
 
 extension TripFigures {
+    /// What the views say of a trip.
+    public enum What: String, Sendable, CaseIterable { case name, days, places, photos, countries }
+
     /// One thing the views do not agree on.
     public struct Difference: Sendable, Equatable, CustomStringConvertible {
-        public enum What: String, Sendable, CaseIterable { case name, days, places, photos, countries }
-
         public var what: What
         /// Who says the same stands together, the largest group first, then in the views' order.
         public var groups: [[View]]
@@ -72,7 +73,7 @@ extension TripFigures {
 
     /// Where the views of one trip say different things; empty when they agree. A view that says nothing is left out.
     public static func differences(_ all: [TripFigures]) -> [Difference] {
-        let numbers: [(Difference.What, KeyPath<TripFigures, Int?>)] = [
+        let numbers: [(What, KeyPath<TripFigures, Int?>)] = [
             (.days, \.days), (.places, \.places), (.photos, \.photos), (.countries, \.countries)
         ]
         let names = groups(all, \.name).map { Difference(what: .name, groups: $0.map(\.views), numbers: []) }

@@ -6,6 +6,8 @@ extension TextMinimizer {
     /// 4 to 8 digits, also in groups ("123 456").
     private static let codeDigits = #"(?:\d ?){3,7}\d(?!\d)"#
     private static let codeLabel = #"(?:pin|tan|puk|m-?tan|sms-?tan|push-?tan|chip-?tan|pin2|puk2)"#
+    /// "Türcode 4711#", "door code is #4711", "Code: 471 108".
+    private static let codeAfterLabel = #" ?(?:[:=]|lautet|ist|is)? ?[#*]?(?:\d ?){2,7}\d"#
     private static let codeSuffix = #"(?:[- ]?code|[- ]?nummer|[- ]?nr\.?)"#
 
     /// The words of `namesSecret`, matched in lower case with single spaces. A leading `B` stands
@@ -14,7 +16,18 @@ extension TextMinimizer {
     /// The two marks are upper case and can never be part of a word (the text is lower case).
     static let secretWords: [String] = [
         // Passwords.
-        #"pa(?:ss|ß)w[oö]rt"#, #"kennw[oö]rt"#, "Bpassword", "Bpasscode", "Bpassphrase",
+        #"pa(?:ss|ß)w[oö]rt"#, #"kennw[oö]rt"#, "Bpassword", "Bpasscode", "Bpassphrase", #"B(?:pw|pwd|passwd)\.? ?[:=] ?\S"#,
+        // Other languages, also as the text reader writes them, which knows German and English: without accents (Z596).
+        #"Bcontrase[ñn]a"#, #"Bmots? de passe"#, #"Bmdp ?[:=]"#, #"Bparola d.ordine"#, #"Bpalavra[- ]?passe"#, "Bwachtwoord", #"Bl[öo]senord"#,
+        "Badgangskode", "Bpassord", "Blozinka", "Bsalasana", #"B(?:senha|has[łl]o|heslo|[şs]ifre(?:si)?|parol[aă]) ?[:=]"#, "Bпароль", #"Bκωδικ[όο][ςσ]"#,
+        // The key of a WLAN: on the router's label "WLAN-Netzwerkschlüssel (WPA2)", "WPA2-PSK: …", "SSID … Key: …"; "Clave WiFi", "Clé Wi-Fi".
+        #"(?:netzwerk|wlan|wi-?fi|wpa[23]?|wep|router|sicherheits)[- ]?schlüssel"#, #"B(?:network(?: security)?|wlan|wi-?fi|wpa[23]?|wep)[- ]keyE"#,
+        #"Bwpa[23]?(?:[-/ ]{1,3}(?:wpa[23]?|psk|personal|key))* ?[:=] ?\S"#, #"Bssid(?!\p{L}).{1,60}?(?:key|schlüssel|code|pw|pass) ?[:=]"#,
+        #"B(?:clave|senha|código|codigo|codice|code|chiave|cl[ée]|heslo|has[łl]o) (?:de la |de |do |del |du |di |k )?(?:red|rete|réseau|wi-?fi|wlan|wpa2?)E"#,
+        // The code of a door, a safe or a key box, with its number; the three digits on the back of a card.
+        #"(?:safe|tresor|tür|haustor|pforten|schließfach|schlüssel(?:box|kasten)|zugangs|zutritts|eingangs|alarm|garagen)[- ]?(?:code|pin)"# + codeAfterLabel,
+        #"B(?:key ?(?:box|safe)|lock ?box|door|gate|entry|entrance|access|building|alarm|safe)[- ](?:code|pin)"# + codeAfterLabel,
+        "Bkartenprüfnummer", #"Bsecurity code ?[:=]? ?\d{3,4}(?!\d)"#,
         // Recovery keys, backup codes, seed phrases, private keys.
         #"Brecovery[- ](?:key|code|phrase|sheet)"#, #"wiederherstellungs-?(?:schlüssel|code|phrase)"#,
         #"Bbackup[- ]?codes?E"#, #"Bsicherungscodes?E"#, #"Bseed[- ]?(?:phrase|words?)E"#, #"Bsecret[- ](?:phrase|key)E"#,

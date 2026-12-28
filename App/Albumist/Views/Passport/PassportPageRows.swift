@@ -104,3 +104,9 @@ struct PassportPageRows: View {
         Divider()
     }
 }
+
+struct PassportChevron: View {
+    var body: some View {
+        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).opacity(0.75).accessibilityHidden(true)
+    }
+}

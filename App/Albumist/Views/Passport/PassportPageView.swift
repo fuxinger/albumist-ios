@@ -250,12 +250,6 @@ private struct PassportMapPage: View {
     }
 }
 
-struct PassportChevron: View {
-    var body: some View {
-        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).opacity(0.75).accessibilityHidden(true)
-    }
-}
-
 // MARK: - Stamps
 
 /// Up to eight stamps in two loose columns, a little crooked, and room for the next one.

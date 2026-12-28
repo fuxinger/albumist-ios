@@ -84,10 +84,11 @@ final class TravelBookStage {
         self.measurement.version = book.map { $0.clock.score.version == .long ? "long" : "short" }
     }
 
-    /// The album that begins on the page, for the film that opens with it; „Nochmal“ makes its own.
+    /// The album that begins on the page, for the film that opens with it; „Nochmal“ makes its own, and so does a film whose album was
+    /// closed meanwhile, as memory ran low (Z614).
     func begun() -> TravelBookPlayer? {
         defer { isTaken = true }
-        return isTaken ? nil : book
+        return isTaken || book?.isOver == true ? nil : book
     }
 
     /// The page still has the canvas, or will get it.
@@ -152,13 +153,19 @@ final class TravelBookStage {
     /// The way begins with the album's first picture, which is the photo as it stands on the stage.
     private func begins() -> Bool {
         if let book {
-            guard !book.isOver, book.problem == nil else {
+            waits += 1
+            switch TravelStageWay.beforeIt(isOver: book.isOver || book.problem != nil, isShown: book.isShown, isHeld: !book.clock.isRunning,
+                                           waits: waits) {
+            case .waits: return false
+            case .begins: break
+            case .fades:
                 // There is no album after all: the film fades in with its title card.
                 measurement.problem = book.problem ?? "over"
                 way = TravelStageWay(isCalm: true)
-                return start()
+            case .isSkipped:
+                settle()
+                return false
             }
-            guard book.isShown else { return false }
         } else if let still {
             waits += 1
             // Its picture is there with the first one of the film's screen; if not, the film begins without it.
@@ -168,7 +175,7 @@ final class TravelBookStage {
     }
 
     private func start() -> Bool {
-        hasBegun = true
+        (hasBegun, waits) = (true, 0)
         measurement.firstPicture = CACurrentMediaTime() - tapped
         way.begin()
         return true

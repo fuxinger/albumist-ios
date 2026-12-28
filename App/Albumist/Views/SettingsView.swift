@@ -330,6 +330,8 @@ extension SettingsView {
                 }
                 .accessibilityIdentifier("settings.freeAlbums")
                 UnlockButton() // without a price: "Preis wird geladen …", not tappable (W7)
+                    // The line under it began at the words beside the spinner and stayed there once the price had come (A229).
+                    .alignmentGuide(.listRowSeparatorLeading) { $0[.leading] }
                 Button("Kauf wiederherstellen") { Task { await purchases.restore() } }
                     .disabled(purchases.isPurchasing)
                 Button("Code einlösen") { redeeming = true }

@@ -1,5 +1,6 @@
 """The second request for the Mac that uploads (testflight.yml, jobs release, release-more and release-again; A209,
-24.12.2026; Fuchs: "wir müssen den Github mac Runner Algorithmus knacken").
+24.12.2026; Fuchs: "wir müssen den Github mac Runner Algorithmus knacken"). Since A221 c (28.12.2026) this is the reserve: a
+build whose archive a Mac of the full UI run made is signed and uploaded on Linux (release-linux), and no Mac is asked for.
 
 GitHub looks for a free Mac at once, after 5 and after 10 minutes, and gives a request up after 15 (1,076 requests from 1.
 to 23.12.2026: 428 Macs in the first half minute, 64 between 5:00 and 5:20, 40 between 10:00 and 10:20). It draws lots: a
@@ -34,6 +35,9 @@ import mac_keep  # noqa: E402
 FIRST = "Archive and upload to TestFlight"
 SECOND = f"{FIRST} (asked for once more)"
 JOBS = (FIRST, SECOND)
+LINUX = "Sign on Linux and upload to TestFlight"  # release-linux (A221 c): it asks for no Mac, and once it uploaded the two above are skipped
+SENDS, HANDS_OVER = "Upload sent to Apple", "Upload handed to a Mac"  # its steps: the one that sends, and "Apple certainly has nothing"
+APPLE = "Apple's answer to the build"
 IDS = {"release": FIRST, "release-again": SECOND}  # GITHUB_JOB, the names above (test_upload_mac.py checks them)
 UPLOAD_STEP = "Upload to TestFlight"
 AFTER = 150  # half of the five minutes between two looks
@@ -81,7 +85,18 @@ def needed(jobs: list[dict]) -> list[dict]:
 def uploaded(jobs: list[dict]) -> bool:
     """Whether one of these jobs (of any attempts) uploaded the build."""
     return any(step.get("name") == UPLOAD_STEP and step.get("conclusion") == "success"
-               for job in jobs if job.get("name") in JOBS for step in job.get("steps") or [])
+               for job in jobs if job.get("name") in (*JOBS, LINUX) for step in job.get("steps") or [])
+
+
+def unclear(attempts: list[list[dict]]) -> bool:
+    """Whether Linux sent the build in one of these attempts (oldest first) and does not know what became of it, or Apple refused it.
+    The newest time it sent decides: a hand-over that came before it reached that step says nothing about the time before."""
+    for jobs in reversed(attempts):
+        for job in jobs:
+            steps = {step.get("name"): step.get("conclusion") for step in job.get("steps") or []}
+            if job.get("name") == LINUX and steps.get(SENDS) not in (None, "skipped"):
+                return not (steps[SENDS] == "success" and "success" in (steps.get(HANDS_OVER), steps.get(UPLOAD_STEP)))
+    return False
 
 
 def only_the_other_mac_missing(red: list[dict], jobs: list[dict]) -> bool:
@@ -103,8 +118,12 @@ def mine(read_attempt, me: str, attempt: int, tries: int = 6, pause: float = 10,
     if first != me:
         print(f"UPLOAD_MAC not needed: {first} began before {me}", flush=True)
         return False
-    if any(uploaded(jobs if n == attempt else read_attempt(n)) for n in range(1, attempt + 1)):
-        raise LookupError("a Mac of this run uploaded the build already; without its tag re-run only the job \"Tag the TestFlight build\"")
+    attempts = [jobs if n == attempt else read_attempt(n) for n in range(1, attempt + 1)]
+    if any(map(uploaded, attempts)):
+        raise LookupError("this run uploaded the build already; without its tag re-run only the job \"Tag the TestFlight build\"")
+    if unclear(attempts):
+        raise LookupError("Linux sent this build already, and Apple refused it or has not said that it has it: the same number never goes "
+                          "twice. linux-upload.yml, step check, shows Apple's state; start a new run")
     print(f"UPLOAD_MAC the upload is with {me}", flush=True)
     return True
 

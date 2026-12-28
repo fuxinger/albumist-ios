@@ -51,4 +51,9 @@ struct TripReminderNotificationsTests {
         #expect(!category.actions.contains { $0.options.contains(.foreground) })
         #expect(category.options.contains(.hiddenPreviewsShowTitle) && !category.hiddenPreviewsBodyPlaceholder.isEmpty)
     }
+
+    /// Z606: iOS looks for the methods by name. One written a little differently would compile, and no tap would arrive.
+    @Test func iOSFindsTheMethodThatAnswersATap() {
+        #expect(NotificationRouter.shared.responds(to: Selector(("userNotificationCenter:didReceiveNotificationResponse:withCompletionHandler:"))))
+    }
 }

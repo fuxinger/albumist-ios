@@ -761,9 +761,7 @@ struct ProposalDetailView: View {
         .toolbarVisibility(selecting ? .visible : .hidden, for: .bottomBar)
         .toolbar {
             ToolbarItem(placement: .principal) {
-                Text(verbatim: card.title)
-                    .font(.headline)
-                    .lineLimit(1)
+                barTitle(card.title)
                     .opacity(pastTitle ? 1 : 0)
                     .accessibilityHidden(!pastTitle)
             }
@@ -1125,6 +1123,26 @@ struct ProposalDetailView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+
+    /// The page's name in the bar once its large one has scrolled away: the place, and under it its time. In one line „Kyoto, Oktober 2024“ did
+    /// not fit between the bar's buttons and ended in "Okto…" (A229).
+    private func barTitle(_ title: String) -> some View {
+        let apart = NameSaysWhen.apart(title)
+        return VStack(spacing: 0) {
+            Text(verbatim: apart?.name ?? title)
+                .font(.headline)
+                .lineLimit(1)
+            if let apart {
+                Text(verbatim: apart.time)
+                    .font(.caption)
+                    .foregroundStyle(.noteText)
+                    .lineLimit(1)
+            }
+        }
+        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: title))
     }
 
     /// Why "Ja, hier bin ich öfter" on the question card (and during a change in "Dein

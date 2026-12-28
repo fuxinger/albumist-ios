@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""The app of an unsigned Release archive, handed from a Mac to Linux (A221 b, E30-156).
+"""The app of an unsigned Release archive, handed from a Mac to Linux (A221 b, E30-156; every build since A221 c, E30-170).
 
-  python3 unsigned_archive.py pack ARCHIVE OUT --commit SHA [--symbols DIR]
-      On the Mac, after `xcodebuild archive` without a signature and without a team. Writes OUT/app.tar (the app as
-      Payload/<name>.app and Apple's symbol files as Symbols/) and OUT/files.json (the commit it was built from; SHA-256,
-      size and mode of every file).
-      Prints HANDOVER lines: sizes, what is inside, and the SHA-256 of files.json, which names this app for whoever takes it.
-  python3 unsigned_archive.py unpack OUT TARGET --sha256 SHA --commit SHA
-      On Linux. files.json must have exactly that SHA-256 and name that commit, and app.tar exactly the files it names, no other, each with its
-      SHA-256, size and mode. Anything else (a link, a path outside, a file twice) is refused and TARGET stays empty.
+  python3 unsigned_archive.py build OUT --commit SHA [--facts]
+      On the Mac: archives that commit from a fresh working copy without a signature and without a team, as testflight.yml does
+      (test_unsigned_archive.py compares the two commands), with placeholders for the number and the commit, writes Apple's
+      symbol files and packs both into OUT. ui.yml (a Mac of the full run, after its tests) and mac-proof.yml (mode archive) use
+      it. --facts: also prints what is in the archive.
+  python3 unsigned_archive.py unpack OUT TARGET [--sha256 SHA] --commit SHA
+      On Linux. files.json must have exactly that SHA-256 (a probe, where a person names it; an archive that archive_source.py
+      found has GitHub's own SHA-256 of the artifact, which download-artifact checks) and name that commit, and app.tar exactly the
+      files it names, no other, each with its SHA-256, size and mode. Anything else (a link, a path outside, a file twice) is
+      refused and TARGET stays empty.
 
 An archive holds no secret as long as no team is in it: `pack` refuses one that names a team or carries a profile.
+Environment (build): RUNNER_TEMP.
 """
 from __future__ import annotations
 
@@ -22,11 +25,18 @@ import os
 import plistlib
 import shutil
 import stat
+import subprocess
 import sys
 import tarfile
+import time
 
 LIST, TAR = "files.json", "app.tar"
 BLOCK = 1 << 20
+# testflight.yml's own command (step "Archive (unsigned; signed for the App Store during export)") without the team.
+ARCHIVE = ("xcodebuild", "archive", "-project", "Albumist.xcodeproj", "-scheme", "Albumist", "-configuration", "Release",
+           "-destination", "generic/platform=iOS", "CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO", "CODE_SIGN_IDENTITY=")
+# Linux writes the real ones (linux_upload.py, write_info).
+PLACEHOLDERS = ("ALBUMIST_COMMIT=unsigned", "CURRENT_PROJECT_VERSION=1")
 
 
 class Refused(Exception):
@@ -79,6 +89,9 @@ def listing(root: str, prefix: str) -> dict[str, dict]:
 
 
 def pack(archive: str, out: str, commit: str, symbols: str | None) -> str:
+    """Writes OUT/app.tar (the app as Payload/<name>.app and Apple's symbol files as Symbols/) and OUT/files.json (the commit it was
+    built from; SHA-256, size and mode of every file). Prints HANDOVER lines: sizes, what is inside, and the SHA-256 of files.json,
+    which names this app for whoever takes it."""
     app = find_app(archive)
     if problems := team_problems(archive, app):
         raise Refused("; ".join(problems))
@@ -106,11 +119,59 @@ def pack(archive: str, out: str, commit: str, symbols: str | None) -> str:
     return name
 
 
-def unpack(source: str, target: str, name: str, commit: str) -> dict[str, dict]:
+def symbols_of(archive: str, folder: str, run=subprocess.run) -> None:
+    """Apple's symbol files, as Xcode's export writes them with uploadSymbols: one <UUID>.symbols per architecture, for the folder
+    Symbols of the ipa. Without them the app is the same: Linux compares with the last build and says what is missing."""
+    os.makedirs(folder, exist_ok=True)
+    app = find_app(archive)
+    done = run(["xcrun", "symbols", "-noTextInSOD", "-noDaemon", "-arch", "all", "-symbolsPackageDir", folder,
+                os.path.join(app, os.path.splitext(os.path.basename(app))[0]), *sorted(glob.glob(os.path.join(archive, "dSYMs", "*.dSYM")))],
+               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", check=False)
+    if done.returncode:
+        print("\n".join(done.stdout.splitlines()[-5:]))
+        print("::warning title=Unsigned archive::xcrun symbols failed")
+
+
+def facts(archive: str, run=subprocess.run) -> None:
+    app = find_app(archive)
+    binary = os.path.join(app, os.path.splitext(os.path.basename(app))[0])
+    dsyms = sorted(glob.glob(os.path.join(archive, "dSYMs", "*.dSYM")))
+    for word, command in (("UUID", ["xcrun", "dwarfdump", "--uuid", binary, *dsyms]), ("KB", ["du", "-sk", archive, app]),
+                          ("SIGNATURE", ["codesign", "-dv", binary]),
+                          ("APP_PLIST", ["plutil", "-convert", "xml1", "-o", "-", os.path.join(app, "Info.plist")]),
+                          ("PLIST", ["plutil", "-convert", "xml1", "-o", "-", os.path.join(archive, "Info.plist")])):
+        done = run(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", check=False)
+        print("\n".join(f"ARCHIVE_{word} {line}" for line in done.stdout.splitlines()), flush=True)
+
+
+def build(out: str, commit: str, tell: bool, run=subprocess.run, clock=time.monotonic) -> str:
+    """The archive of `commit`, packed into `out`. The working copy is a fresh one: what tests left in the checkout never gets in."""
+    temp = os.environ["RUNNER_TEMP"]
+    tree, archive, symbols = (os.path.join(temp, name) for name in ("archive-tree", "Unsigned.xcarchive", "Symbols"))
+    begun = clock()
+    run(["git", "worktree", "add", "--quiet", "--detach", tree, commit], check=True)
+    run(["xcodegen", "generate", "--quiet"], cwd=os.path.join(tree, "App"), check=True)
+    done = run([*ARCHIVE, "-archivePath", archive, *PLACEHOLDERS], cwd=os.path.join(tree, "App"), stdout=subprocess.PIPE,
+               stderr=subprocess.STDOUT, text=True, errors="replace", check=False)
+    lines = done.stdout.splitlines()
+    print("\n".join([line for line in lines if "error:" in line or "** ARCHIVE" in line][:40]))
+    print(f"ARCHIVE_SECONDS {clock() - begun:.0f}", flush=True)
+    if done.returncode:
+        print("\n".join(lines[-30:]))
+        raise Refused(f"xcodebuild archive ended with {done.returncode}")
+    symbols_of(archive, symbols, run)
+    if tell:
+        facts(archive, run)
+    name = pack(archive, out, commit, symbols)
+    print(f"ARCHIVE_READY after {(clock() - begun) / 60:.1f} min", flush=True)
+    return name
+
+
+def unpack(source: str, target: str, name: str | None, commit: str) -> dict[str, dict]:
     if os.path.exists(target) and os.listdir(target):
         raise Refused(f"{target} is not empty")
     got = sha256(os.path.join(source, LIST))
-    if got != name.lower():
+    if name is not None and got != name.lower():
         raise Refused(f"{LIST} has SHA-256 {got}, not {name}")
     with open(os.path.join(source, LIST), encoding="utf-8") as f:
         told = json.load(f)
@@ -147,23 +208,22 @@ def unpack(source: str, target: str, name: str, commit: str) -> dict[str, dict]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     commands = parser.add_subparsers(dest="command", required=True)
-    one = commands.add_parser("pack")
-    one.add_argument("archive")
+    one = commands.add_parser("build")
     one.add_argument("out")
     one.add_argument("--commit", required=True)
-    one.add_argument("--symbols")
+    one.add_argument("--facts", action="store_true")
     two = commands.add_parser("unpack")
     two.add_argument("out")
     two.add_argument("target")
-    two.add_argument("--sha256", required=True)
+    two.add_argument("--sha256")
     two.add_argument("--commit", required=True)
     args = parser.parse_args(argv)
     try:
-        if args.command == "pack":
-            pack(args.archive, args.out, args.commit, args.symbols)
+        if args.command == "build":
+            build(args.out, args.commit, args.facts)
         else:
             unpack(args.out, args.target, args.sha256, args.commit)
-    except (Refused, OSError, tarfile.TarError, ValueError, KeyError) as error:
+    except (Refused, OSError, tarfile.TarError, ValueError, KeyError, subprocess.SubprocessError) as error:
         print(f"::error title=Unsigned archive::{error}")
         return 1
     return 0

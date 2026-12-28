@@ -74,6 +74,8 @@ public struct FilmTimeline: Sendable {
     /// The user has tapped while the album closes: the film's time runs `hurried` times as fast to its end.
     public private(set) var isHurried = false
     static let hurried = 9.0
+    /// How fast the film's time runs now against the screen's, a tap included.
+    public var rate: Double { pace * (isHurried ? Self.hurried : 1) }
     /// The waits at reveals so far: how long each took and whether it ended because the map was drawn.
     public private(set) var waits: [Wait] = []
 
@@ -170,7 +172,7 @@ public struct FilmTimeline: Sendable {
             let change = step / Self.paceEase * (1 - Self.slowPace)
             pace = wanted < pace ? max(pace - change, wanted) : min(pace + change, wanted)
         }
-        var next = min(time + step * pace * (isHurried ? Self.hurried : 1), end)
+        var next = min(time + step * rate, end)
         if nextReveal < reveals.count, next >= reveals[nextReveal] {
             if isUnderTitle, mapDrawn { isLoaded = true }
             if mapDrawn, !(isHeld && isUnderTitle) {

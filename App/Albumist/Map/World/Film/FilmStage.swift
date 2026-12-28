@@ -20,6 +20,9 @@ struct FilmStage: View {
                 .opacity(isLeaving ? 0 : 1)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
+            #if ALBUMIST_OWNER
+            if let own = player.own, !isLeaving { OwnWorldLayer(world: own).ignoresSafeArea().accessibilityHidden(true) }
+            #endif
             // The new film's layers (E30-42) only: today's film shows main's layers alone.
             let journey = player.flight.edition == .journey && !isLeaving
             if journey {

@@ -1,0 +1,165 @@
+import Foundation
+import Testing
+@testable import AlbumistOwnWorld
+
+/// The file with the landscape (A244): taken whole and right, or not at all; and what its page may read afterwards.
+struct OwnWorldPackageTests {
+    /// A zip as Python and the shell write them, its files lying in it as they are.
+    static func zip(_ files: [(name: String, bytes: Data)], method: UInt16 = 0) -> Data {
+        func put(_ value: some FixedWidthInteger, into data: inout Data) { withUnsafeBytes(of: value.littleEndian) { data.append(contentsOf: $0) } }
+        var whole = Data(), list = Data()
+        for (name, bytes) in files {
+            let start = UInt32(whole.count), sum = OwnWorldArchive.checksum(bytes), title = Data(name.utf8)
+            func head(_ data: inout Data) {
+                for value in [UInt16(20), 0, method, 0, 0] { put(value, into: &data) }
+                for value in [sum, UInt32(bytes.count), UInt32(bytes.count)] { put(value, into: &data) }
+                for value in [UInt16(title.count), 0] { put(value, into: &data) }
+            }
+            put(UInt32(0x0403_4b50), into: &whole)
+            head(&whole)
+            whole.append(title + bytes)
+            put(UInt32(0x0201_4b50), into: &list)
+            put(UInt16(20), into: &list)
+            head(&list)
+            for value in [UInt16(0), 0, 0] { put(value, into: &list) }
+            for value in [UInt32(0), start] { put(value, into: &list) }
+            list.append(title)
+        }
+        let first = UInt32(whole.count)
+        whole.append(list)
+        put(UInt32(0x0605_4b50), into: &whole)
+        for value in [UInt16(0), 0, UInt16(files.count), UInt16(files.count)] { put(value, into: &whole) }
+        for value in [UInt32(list.count), first] { put(value, into: &whole) }
+        put(UInt16(0), into: &whole)
+        return whole
+    }
+
+    static let label = Data("""
+        {"nummer":2,"ort":"Bora Bora","quellen":["Höhen: Muster"],"fotos":[
+         {"datei":"fotos/a.jpg","halt":0,"wer":"Ana Muster","lizenz":"CC0","woher":"https://example.org/a"},
+         {"datei":"fotos/fehlt.jpg","halt":1,"wer":"","lizenz":"CC0","woher":""}]}
+        """.utf8)
+    static let files: [(name: String, bytes: Data)] = [
+        ("welt/index.html", Data("<!DOCTYPE html>".utf8)), ("welt/welt.js", Data("1".utf8)), ("welt/a0.webp", Data((0..<5_000).map { UInt8($0 % 251) })),
+        ("welt/fotos/a.jpg", Data([1, 2, 3])), ("welt/leer.json", Data()), ("welt/paket.json", label),
+    ]
+
+    struct Place {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("welt-\(UUID().uuidString)", isDirectory: true)
+        var shelf: OwnWorldShelf { OwnWorldShelf(folder: folder.appendingPathComponent("regal", isDirectory: true)) }
+
+        func load(_ data: Data) throws -> OwnWorldPackage {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent("datei.zip")
+            try data.write(to: file)
+            return try shelf.load(file)
+        }
+
+        func problem(_ data: Data) -> OwnWorldShelf.Problem? {
+            do { _ = try load(data) } catch { return error as? OwnWorldShelf.Problem }
+            return nil
+        }
+
+        func clear() { try? FileManager.default.removeItem(at: folder) }
+    }
+
+    @Test func aWholeFileIsTaken() throws {
+        let place = Place()
+        defer { place.clear() }
+        #expect(place.shelf.package() == nil)
+        let package = try place.load(Self.zip(Self.files))
+        #expect(package.number == 2 && package.place == "Bora Bora" && package.sources == ["Höhen: Muster"])
+        #expect(package.photos.map(\.file) == ["fotos/a.jpg"] && package.photos.first?.line == "Foto: Ana Muster, CC0")
+        #expect(package.files.count == Self.files.count && package.bytes == Self.files.map(\.bytes.count).reduce(0, +))
+        #expect(place.shelf.package() == package)
+        let files = place.shelf.files(of: package)
+        for (name, bytes) in Self.files { #expect(files.bytes(of: String(name.dropFirst(5))) == bytes) }
+        place.shelf.remove()
+        #expect(place.shelf.package() == nil && files.bytes(of: "index.html") == nil)
+    }
+
+    /// Wherever a download stops, the file is refused, and what was there before stays.
+    @Test func halfAFileIsRefused() throws {
+        let place = Place(), whole = Self.zip(Self.files)
+        defer { place.clear() }
+        let before = try place.load(whole)
+        for count in [0, 3, 4, 40, 200, whole.count / 2, whole.count - 23, whole.count - 1] {
+            let problem = place.problem(whole.prefix(count))
+            #expect(problem == .archive(count < 4 ? .noArchive : .cutOff), "\(count): \(String(describing: problem))")
+        }
+        #expect(place.shelf.package() == before)
+    }
+
+    @Test func oneWrongByteIsFound() throws {
+        let place = Place()
+        defer { place.clear() }
+        var broken = Self.zip(Self.files)
+        let at = try #require(broken.range(of: Self.files[2].bytes.prefix(40)))
+        broken[at.lowerBound + 900] ^= 1
+        #expect(place.problem(broken) == .archive(.damaged("welt/a0.webp")))
+        #expect(place.shelf.package() == nil)
+    }
+
+    @Test func otherFilesAreRefused() {
+        let place = Place()
+        defer { place.clear() }
+        #expect(place.problem(Data("ein Brief, kein Archiv".utf8)) == .archive(.noArchive))
+        #expect(place.problem(Self.zip([("welt/welt.js", Data([1]))])) == .noWorld)
+        #expect(place.problem(Self.zip(Self.files, method: 8)) == .archive(.otherwisePacked))
+        #expect(place.problem(Self.zip([])) == .archive(.noArchive))
+        for name in ["../index.html", "welt/../../x", "/index.html", "welt//x", "welt/.versteckt", "a\\b"] {
+            #expect(place.problem(Self.zip([("index.html", Data()), (name, Data([1]))])) == .archive(.unsafeName), "\(name)")
+        }
+        #expect(place.problem(Self.zip([("index.html", Data()), ("index.html", Data([1]))])) == .archive(.otherwisePacked))
+    }
+
+    /// The first edition says nothing about itself, and one without the folder around it is right as well.
+    @Test func aFileWithoutALabel() throws {
+        let place = Place()
+        defer { place.clear() }
+        let package = try place.load(Self.zip([("index.html", Data([1])), ("welt.js", Data([2]))]))
+        #expect(package.number == nil && package.photos.isEmpty && Set(package.files.keys) == ["index.html", "welt.js"])
+    }
+
+    /// iOS or a full iPhone took a file away: the landscape counts as not there.
+    @Test func aMissingFileLater() throws {
+        let place = Place()
+        defer { place.clear() }
+        let package = try place.load(Self.zip(Self.files)), script = place.shelf.files(of: package).root.appendingPathComponent("welt.js")
+        try Data().write(to: script)
+        #expect(place.shelf.package() == nil)
+        try FileManager.default.removeItem(at: script)
+        #expect(place.shelf.package() == nil)
+        _ = try place.load(Self.zip(Self.files))
+        #expect(place.shelf.package() == package)
+    }
+
+    @Test func thePageReadsItsOwnFilesOnly() throws {
+        let place = Place()
+        defer { place.clear() }
+        let files = place.shelf.files(of: try place.load(Self.zip(Self.files)))
+        func answer(_ address: String) throws -> OwnWorldFiles.Answer? { files.answer(to: try #require(URL(string: address))) }
+        #expect(try answer(OwnWorldFiles.start)?.type == "text/html; charset=utf-8")
+        #expect(try answer("welt://insel/welt.js?v=3")?.type == "text/javascript; charset=utf-8")
+        #expect(try answer("welt://insel/a0.webp")?.type == "image/webp")
+        #expect(try answer("welt://insel/fotos/a.jpg")?.type == "image/jpeg")
+        for address in ["welt://insel/fehlt.webp", "welt://insel/", "welt://insel/../datei.zip", "welt://insel/%2e%2e/datei.zip",
+                        "welt://insel/verzeichnis.json", "https://insel/index.html", "file:///etc/hosts"] {
+            #expect(try answer(address) == nil, "\(address)")
+        }
+    }
+
+    /// The real landscape (27 MB, never in this repository): run by hand with its file in ALBUMIST_WORLD.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["ALBUMIST_WORLD"] != nil))
+    func theRealLandscape() throws {
+        let place = Place(), file = URL(fileURLWithPath: ProcessInfo.processInfo.environment["ALBUMIST_WORLD"] ?? "")
+        defer { place.clear() }
+        let package = try place.shelf.load(file), files = place.shelf.files(of: package)
+        print("REAL files=\(package.files.count) bytes=\(package.bytes) number=\(package.number.map(String.init) ?? "-") photos=\(package.photos.count)")
+        #expect(package.files.count >= 108 && place.shelf.package() == package)
+        for (name, size) in package.files {
+            let address = try #require(URL(string: "welt://insel/\(name)")), answer = try #require(files.answer(to: address))
+            #expect(answer.type != "application/octet-stream" && files.bytes(of: name)?.count == size, "\(name)")
+        }
+    }
+}

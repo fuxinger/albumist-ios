@@ -21,6 +21,8 @@ final class TravelBookFarewellPlayer {
     private let map: FilmMap
     /// Apple's still of the film's last map, until it lies in the album.
     private var ground: CGImage?
+    /// The film stood on a ground of its own (`FilmMap.isOwn`): that one's last picture lies in the album instead of Apple's.
+    var lastPicture: CGImage?
     private var farewell: TravelBookFarewell?
     private var renderer: TravelBookRenderer?
     private var task: Task<Void, Never>?
@@ -154,11 +156,11 @@ final class TravelBookFarewellPlayer {
 
     /// The film's last picture lies in the album first; the map stands still by now.
     func take() {
-        guard let renderer, let ground, let picture = TravelBookStill.whole(ground, of: map) else { return }
+        guard let renderer, let ground = lastPicture ?? ground, let picture = TravelBookStill.whole(ground, of: map) else { return }
         renderer.film = try? book.land?.machine.press.drawn(picture.width, picture.height) { context in
             TravelBookPress.put(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height), of: context)
         }
-        self.ground = nil
+        (self.ground, lastPicture) = (nil, nil)
         #if DEBUG
         // One nobody can read counts as black: run 51310716013 said that all was well.
         book.log?("FILM_BOOK last picture=\(picture.width)x\(picture.height) black=\(TravelBookStill.isBlack(picture) == false ? 0 : 1)")

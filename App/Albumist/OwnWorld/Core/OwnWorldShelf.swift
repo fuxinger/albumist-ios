@@ -1,0 +1,189 @@
+#if ALBUMIST_OWNER
+import Foundation
+
+/// A landscape as it lies on the iPhone: what its page needs to know about it (`welt/paket.json` in the file it came from).
+struct OwnWorldPackage: Codable, Hashable, Sendable {
+    /// Which edition it is; nil: the file does not say.
+    var number: Int?
+    var place: String?
+    /// Whom the landscape and the photos come from.
+    var sources: [String] = []
+    var photos: [Photo] = []
+    /// Its page can show the wide view (`OwnWorldLook.wide`).
+    var hasWideView = false
+    /// Its files with their sizes: all of them have to be there, or none of it is used.
+    var files: [String: Int]
+
+    /// A photo for a stop of the sample film.
+    struct Photo: Codable, Hashable, Sendable {
+        var file: String
+        var stop: Int
+        var by: String
+        var licence: String
+        var from: String
+
+        enum CodingKeys: String, CodingKey { case file = "datei", stop = "halt", by = "wer", licence = "lizenz", from = "woher" }
+
+        /// „Foto: Ana Muster, CC0“.
+        var line: String { "Foto: " + [by, licence].filter { !$0.isEmpty }.joined(separator: ", ") }
+    }
+
+    var bytes: Int { files.values.reduce(0, +) }
+
+    /// What the file says of itself.
+    struct Label: Decodable {
+        var nummer: Int?
+        var ort: String?
+        var quellen: [String]?
+        var fotos: [Photo]?
+        var weit: Bool?
+    }
+
+    static let label = "paket.json"
+    static let page = "index.html"
+}
+
+/// Where the landscape lies: one folder of the app's own, filled from one file and emptied with one button. Nothing in it is ever changed;
+/// a new edition takes the place of the old one only once every file of it is there and right.
+struct OwnWorldShelf: Sendable {
+    enum Problem: Error, Hashable, Sendable {
+        case archive(OwnWorldArchive.Problem)
+        /// A right zip, but no landscape in it.
+        case noWorld
+        /// The iPhone could not read the file or write it down (no room).
+        case notStored
+    }
+
+    let folder: URL
+
+    private var place: URL { folder.appendingPathComponent("welt", isDirectory: true) }
+    private var fresh: URL { folder.appendingPathComponent("neu", isDirectory: true) }
+    private static let index = "verzeichnis.json"
+
+    /// Takes the landscape out of `file`: first every checksum, then every file, then it replaces the one before.
+    func load(_ file: URL) throws(Problem) -> OwnWorldPackage {
+        guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { throw .notStored }
+        do {
+            return try load(data)
+        } catch {
+            try? FileManager.default.removeItem(at: fresh)
+            throw error
+        }
+    }
+
+    private func load(_ data: Data) throws(Problem) -> OwnWorldPackage {
+        let archive: OwnWorldArchive, named: [(name: String, entry: OwnWorldArchive.Entry)]
+        var label: OwnWorldPackage.Label?
+        do throws(OwnWorldArchive.Problem) {
+            archive = try OwnWorldArchive(data)
+            named = Self.named(archive.entries)
+            for (name, entry) in named {
+                let bytes = try archive.contents(of: entry)
+                if name == OwnWorldPackage.label { label = try? JSONDecoder().decode(OwnWorldPackage.Label.self, from: bytes) }
+            }
+        } catch {
+            throw .archive(error)
+        }
+        let files = Dictionary(named.map { ($0.name, $0.entry.size) }, uniquingKeysWith: { first, _ in first })
+        guard files[OwnWorldPackage.page] != nil else { throw .noWorld }
+        // A photo the file names but does not hold is left out: that stop has one less.
+        let photos = (label?.fotos ?? []).filter { files[$0.file] != nil && $0.stop >= 0 }
+        let package = OwnWorldPackage(number: label?.nummer, place: label?.ort, sources: label?.quellen ?? [], photos: photos,
+                                      hasWideView: label?.weit ?? false, files: files)
+        do {
+            let manager = FileManager.default
+            try? manager.removeItem(at: fresh)
+            try manager.createDirectory(at: fresh, withIntermediateDirectories: true)
+            for (name, entry) in named {
+                let target = fresh.appendingPathComponent(name)
+                try manager.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try archive.contents(of: entry).write(to: target)
+            }
+            try JSONEncoder().encode(package).write(to: fresh.appendingPathComponent(Self.index))
+            if manager.fileExists(atPath: place.path) { try manager.removeItem(at: place) }
+            try manager.moveItem(at: fresh, to: place)
+        } catch {
+            throw .notStored
+        }
+        return package
+    }
+
+    /// The names below the one folder everything lies in („welt/index.html“ is „index.html“).
+    private static func named(_ entries: [OwnWorldArchive.Entry]) -> [(name: String, entry: OwnWorldArchive.Entry)] {
+        let first = entries[0].name.split(separator: "/").first.map { $0 + "/" } ?? ""
+        let isIn = !first.isEmpty && entries.allSatisfy { $0.name.hasPrefix(first) }
+        return entries.map { (isIn ? String($0.name.dropFirst(first.count)) : $0.name, $0) }
+    }
+
+    /// The landscape that is there, if every file of it still is.
+    func package() -> OwnWorldPackage? {
+        guard let data = try? Data(contentsOf: place.appendingPathComponent(Self.index)),
+              let package = try? JSONDecoder().decode(OwnWorldPackage.self, from: data), package.files[OwnWorldPackage.page] != nil else { return nil }
+        let isWhole = package.files.allSatisfy { name, size in
+            OwnWorldArchive.isSafe(name) && (try? FileManager.default.attributesOfItem(atPath: place.appendingPathComponent(name).path))
+                .flatMap { ($0[.size] as? NSNumber)?.intValue } == size
+        }
+        return isWhole ? package : nil
+    }
+
+    func remove() {
+        try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// Its files for the page.
+    func files(of package: OwnWorldPackage) -> OwnWorldFiles { OwnWorldFiles(root: place, names: Set(package.files.keys)) }
+}
+
+/// What the page of a landscape may read: its own files, nothing else on the iPhone.
+struct OwnWorldFiles: Hashable, Sendable {
+    /// The page's address: only the app itself answers it, so nothing of it needs the network.
+    static let scheme = "welt"
+    static let start = "welt://insel/index.html#film"
+
+    let root: URL
+    let names: Set<String>
+
+    init(root: URL, names: Set<String>) {
+        self.root = root
+        self.names = names
+    }
+
+    /// Every file below `root` (the invented island of the tests).
+    init(all root: URL) {
+        let inside = FileManager.default.enumerator(atPath: root.path)?.compactMap { $0 as? String } ?? []
+        self.init(root: root, names: Set(inside))
+    }
+
+    struct Answer: Hashable, Sendable {
+        var file: URL
+        var type: String
+    }
+
+    func answer(to address: URL) -> Answer? {
+        guard address.scheme == Self.scheme else { return nil }
+        let name = String(address.path.drop { $0 == "/" })
+        guard names.contains(name), OwnWorldArchive.isSafe(name) else { return nil }
+        return Answer(file: root.appendingPathComponent(name), type: Self.type(of: name))
+    }
+
+    /// A page with a wrong kind of its script does not start at all.
+    static func type(of name: String) -> String {
+        switch name.split(separator: ".").last?.lowercased() {
+        case "html": "text/html; charset=utf-8"
+        case "js", "mjs": "text/javascript; charset=utf-8"
+        case "json": "application/json; charset=utf-8"
+        case "css": "text/css; charset=utf-8"
+        case "webp": "image/webp"
+        case "png": "image/png"
+        case "jpg", "jpeg": "image/jpeg"
+        case "wasm": "application/wasm"
+        default: "application/octet-stream"
+        }
+    }
+
+    func bytes(of name: String) -> Data? {
+        guard names.contains(name), OwnWorldArchive.isSafe(name) else { return nil }
+        return try? Data(contentsOf: root.appendingPathComponent(name))
+    }
+}
+#endif

@@ -1,0 +1,108 @@
+#if ALBUMIST_OWNER
+import Foundation
+import Observation
+import UIKit
+import AlbumistCore
+import AlbumistMap
+
+/// The landscape on this iPhone and which ground the sample film stands on (A244), only in Fuchs' own builds (`ALBUMIST_OWNER`,
+/// `.github/hidden-switches.json`). The app brings no landscape: he picks the file himself in „Dateien“.
+@MainActor @Observable
+final class OwnWorldStore {
+    static let shared = OwnWorldStore()
+
+    /// Whether this run of the app has it at all.
+    static var isOffered: Bool { !(UITestSupport.isRunning || Purchases.hostsUnitTests) }
+
+    private(set) var package: OwnWorldPackage?
+    private(set) var isLoading = false
+    private(set) var problem: OwnWorldShelf.Problem?
+    /// The ground he chose; it counts for the next film, never for one that plays.
+    var chosen: OwnWorldLook { didSet { defaults.set(chosen.rawValue, forKey: Self.key) } }
+
+    @ObservationIgnored private let shelf: OwnWorldShelf
+    @ObservationIgnored private let defaults: UserDefaults
+    private static let key = "ownWorld.look"
+
+    /// `folder`, `defaults`: the tests' own.
+    init(folder: URL? = nil, defaults: UserDefaults = .standard) {
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
+        shelf = OwnWorldShelf(folder: folder ?? support.appendingPathComponent("Albumist Own World", isDirectory: true))
+        self.defaults = defaults
+        chosen = defaults.string(forKey: Self.key).flatMap(OwnWorldLook.init) ?? .own
+        package = shelf.package()
+    }
+
+    /// What can show: without the landscape only Apple's map, and the wide view only from an edition that has it.
+    func canShow(_ look: OwnWorldLook) -> Bool {
+        switch look {
+        case .apple: true
+        case .own: package != nil
+        case .wide: package?.hasWideView == true
+        }
+    }
+
+    var look: OwnWorldLook { canShow(chosen) ? chosen : .apple }
+
+    /// Takes the landscape out of the file he picked: all of it, or none, and then the one before stays.
+    func load(_ file: URL) async {
+        guard !isLoading else { return }
+        (isLoading, problem) = (true, nil)
+        defer { isLoading = false }
+        do {
+            package = try await Self.taken(file, to: shelf)
+        } catch {
+            problem = error as? OwnWorldShelf.Problem ?? .notStored
+        }
+    }
+
+    /// The picker was closed with an error of its own.
+    func couldNotPick() { problem = .notStored }
+
+    func remove() {
+        shelf.remove()
+        (package, problem) = (nil, nil)
+    }
+
+    @concurrent
+    nonisolated private static func taken(_ file: URL, to shelf: OwnWorldShelf) async throws -> OwnWorldPackage {
+        let isLent = file.startAccessingSecurityScopedResource()
+        defer { if isLent { file.stopAccessingSecurityScopedResource() } }
+        // One that is only in iCloud Drive comes down first.
+        var problem: NSError?, taken: Result<OwnWorldPackage, OwnWorldShelf.Problem> = .failure(.notStored)
+        NSFileCoordinator().coordinate(readingItemAt: file, options: .withoutChanges, error: &problem) { place in
+            do throws(OwnWorldShelf.Problem) { taken = .success(try shelf.load(place)) } catch { taken = .failure(error) }
+        }
+        let package = try taken.get()
+        // He has the file; the iPhone's backup needs no copy of it.
+        var folder = shelf.folder, values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
+        return package
+    }
+
+    /// The sample trip as a film on the ground that shows (`FilmRequest.ownSample`).
+    func film() async -> FilmRequest {
+        let photos = await photos()
+        var request = FilmRequest.ownSample(photos)
+        if look != .apple, let package {
+            request.ownWorld = OwnWorld.Asked(look: look, number: package.number, files: shelf.files(of: package))
+        }
+        return request
+    }
+
+    /// The landscape's own photos (CC0), by stop.
+    private func photos() async -> [[UIImage]] {
+        guard let package else { return [] }
+        let files = shelf.files(of: package)
+        return await Self.pictures(package.photos, from: files, stops: OwnWorldSample.places.count)
+    }
+
+    @concurrent
+    nonisolated private static func pictures(_ photos: [OwnWorldPackage.Photo], from files: OwnWorldFiles, stops: Int) async -> [[UIImage]] {
+        (0..<stops).map { stop in
+            photos.filter { $0.stop == stop }.compactMap { files.bytes(of: $0.file).flatMap { UIImage(data: $0)?.preparingForDisplay() } }
+        }
+    }
+}
+#endif

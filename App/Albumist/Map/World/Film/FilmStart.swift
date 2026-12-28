@@ -29,6 +29,18 @@ struct FilmRequest: Identifiable {
     var stage: TravelBookStage?
     /// What its sound needs to know of the trip (E30-146); nil: it is silent.
     var sound: FilmSoundSource?
+    #if ALBUMIST_OWNER
+    /// Our own landscape under it instead of Apple's map (A244); nil: Apple's.
+    var ownWorld: OwnWorld.Asked?
+    #endif
+    /// Whether it asks for a ground of its own: then no pictures of Apple's are taken.
+    var asksForOwnGround: Bool {
+        #if ALBUMIST_OWNER
+        ownWorld != nil
+        #else
+        false
+        #endif
+    }
 
     var edition: FilmEdition = .today
     private var journeyDraft = FilmJourneyProfile()

@@ -115,6 +115,10 @@ final class FilmPlayer {
     /// What it sounds like (E30-146); nil in a film without sound.
     @ObservationIgnored var sound: FilmSoundPlayer?
     @ObservationIgnored var hasNoFarewell = false
+    #if ALBUMIST_OWNER
+    /// Our own landscape in place of Apple's map (A244): only in the sample film of Fuchs' own builds.
+    @ObservationIgnored var own: OwnWorld?
+    #endif
     #if DEBUG
     /// What the film notes while it plays (the Mac proof: Apple's camera against the plan, where each photo starts,
     /// the waits for the map); nil in the app, and not in the app's release build at all (second check 2.12.2026, K9:
@@ -194,6 +198,9 @@ final class FilmPlayer {
         guard isRunning, !isFinished else { return }
         isRunning = false
         playback.pause(at: now)
+        #if ALBUMIST_OWNER
+        holdOwnWorld(now: now)
+        #endif
         measurement.paused()
         gauge.paused()
         link?.isPaused = true
@@ -218,6 +225,9 @@ final class FilmPlayer {
         record()
         book?.close()
         farewell?.close()
+        #if ALBUMIST_OWNER
+        closeOwnWorld()
+        #endif
         map.end()
     }
 
@@ -242,7 +252,7 @@ final class FilmPlayer {
         // Beginning A starts once the paper's line has its place on the map (`mayStart`); today's film at once, as main.
         let frame = playback.frame(at: now, drawn: drawn, ready: flight.edition == .today || mayStart, openAt: openFan,
                                    grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete,
-                                   isHeld: book.map { !$0.isAtCut } ?? false)
+                                   isHeld: book.map { !$0.isAtCut } ?? false, ownGround: ownGround)
         if let book, !book.filmIsReady, playback.isLoaded { book.filmIsReady = true }
         if playback.isWarm {
             if !isWarm {
@@ -253,9 +263,12 @@ final class FilmPlayer {
                 #endif
             }
             measurement.frame(at: screen, part: flight.part(at: playback.time), period: link.targetTimestamp - link.timestamp)
-            measurement.map(at: screen, seen: frame.mapShows, loading: map.isLoading, drawing: !map.isDrawn)
+            measurement.map(at: screen, seen: frame.mapShows, loading: !map.isOwn && map.isLoading, drawing: !map.isOwn && !map.isDrawn)
         }
         show(frame, screenTime: now)
+        #if ALBUMIST_OWNER
+        leadOwnWorld(now: now)
+        #endif
         sayGoodbye()
         noteForReport(frame, at: screen)
         #if DEBUG
@@ -320,10 +333,17 @@ final class FilmPlayer {
 // MARK: - Each frame
 
 extension FilmPlayer {
-    private func show(_ frame: FilmFrame, screenTime: Double?) {
+    /// The picture of this moment once more: what lies under a film that stands still has changed.
+    func showAgain() { show(flight.frame(at: playback.time), screenTime: nil) }
+
+    private func show(_ film: FilmFrame, screenTime: Double?) {
+        var frame = film
         // The new film's parts (E30-42); today's film has none of them, as main.
         if flight.edition == .journey { syncMapDrawBridge(frame) }
-        map.show(frame, camera: playback.appleCamera, time: playback.time)
+        #if ALBUMIST_OWNER
+        standOnOwnWorld(&frame)
+        #endif
+        map.show(frame, camera: map.isOwn ? frame.camera : playback.appleCamera, time: playback.time)
         showCards(frame)
         if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }
         // The photo grows out of its marker and goes back into it, frame by frame (`follow`); not while the map shows a
@@ -342,7 +362,7 @@ extension FilmPlayer {
         announce(frame.photo)
         let waits = screenTime.map { playback.waitsUnderTitle(at: $0) > Self.titleWaitShown } ?? false
         if waits != waitsForMap { waitsForMap = waits }
-        let share = (playback.loaded(grounds: FilmSnapshotGround.shared.share) * 20).rounded(.down) / 20
+        let share = ((ownProgress ?? playback.loaded(grounds: FilmSnapshotGround.shared.share)) * 20).rounded(.down) / 20
         if share != loaded { loaded = share }
     }
 

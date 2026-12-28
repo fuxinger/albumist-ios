@@ -178,7 +178,7 @@ struct TripFlightView: View {
         #if DEBUG
         FilmSnapshotGround.shared.log = log
         #endif
-        FilmSnapshotGround.shared.take(shots, scale: displayScale, drawn: plan?.mapLook == .drawn)
+        FilmSnapshotGround.shared.take(request.asksForOwnGround ? [] : shots, scale: displayScale, drawn: plan?.mapLook == .drawn)
         book?.film(flight, below: below, of: request)
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
         let tonesLine = plan?.lineTones == true
@@ -221,6 +221,9 @@ struct TripFlightView: View {
             made.map.solarTimeline = FilmSolarTimeline(anchors: anchors)
         }
         sound.join(made)
+        #if ALBUMIST_OWNER
+        made.goOnOwnWorld(request, fanCounts: fanCounts)
+        #endif
         player = made
         begin(made)
     }

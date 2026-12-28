@@ -61,6 +61,24 @@ extension FilmPlayer {
     static let longestLoad = FilmTimeline.longestLoad
     #endif
 
+    /// A ground of the film's own in place of Apple's map; nil in every film but the sample one of Fuchs' own builds (`OwnWorld`).
+    var ownGround: FilmOwnGround? {
+        #if ALBUMIST_OWNER
+        own?.state
+        #else
+        nil
+        #endif
+    }
+
+    /// How far that has loaded, for the title card's line.
+    var ownProgress: Double? {
+        #if ALBUMIST_OWNER
+        own?.state == nil ? nil : own?.progress
+        #else
+        nil
+        #endif
+    }
+
     func noteBecameWarm() {
         guard flight.edition == .journey, !flight.calm else { return }
         pictures.hasOpened = true
@@ -109,7 +127,7 @@ extension FilmPlayer {
         FilmSnapshotGround.shared.follow(playback.time)
         var covers = false
         map.hold = nil
-        if isWarm, frame.mapShows, !playback.isVisiting, map.lieFlightGround() {
+        if ownGround == nil, isWarm, frame.mapShows, !playback.isVisiting, map.lieFlightGround() {
             covers = ground.show(at: playback.time, camera: frame.camera, lens: map.lens, drawn: map.isDrawn)
             if ground.share > 0 {
                 let sheets = map.relief == nil ? [] : ground.sheets
@@ -296,7 +314,7 @@ extension FilmPlayer {
         if shown.stop != landedStop {
             landedStop = shown.stop
             let offset = marker.map { hypot(Double($0.x - size.width / 2), Double($0.y - size.height / 2)) }
-            if growing { measurement.landed(offset: offset, height: Double(size.height), drawing: !map.isDrawn) }
+            if growing { measurement.landed(offset: offset, height: Double(size.height), drawing: !map.isOwn && !map.isDrawn) }
         } else if let origin, let before = photoOrigin {
             measurement.photoMoved(by: hypot(Double(origin.x - before.x), Double(origin.y - before.y)) * (1 - shown.growth))
         }

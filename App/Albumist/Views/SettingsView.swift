@@ -259,6 +259,9 @@ struct SettingsView: View {
             #if ALBUMIST_OWNER
             OwnerCheckSection()
             #endif
+            #if ALBUMIST_OWNER
+            OwnWorldSection()
+            #endif
             // Hidden (E30-86): the test unlock of Fuchs' own builds; the film's switch went with E30-94, the drafts' with E30-100.
             TestUnlockSection()
         }

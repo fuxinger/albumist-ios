@@ -16,6 +16,9 @@ enum FilmSoundSwitch {
 struct FilmSoundSource: Sendable {
     let trip: @Sendable () async -> FilmSoundTrip
 
+    /// A trip nobody took: only its places are known (`FilmRequest.ownSample`).
+    init(trip: FilmSoundTrip) { self.trip = { trip } }
+
     init(journey: FilmJourney, stops: [TripFlight.Stop], photos: TripPhotos) { trip = { await Self.told(journey, stops, photos) } }
 
     @concurrent

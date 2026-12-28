@@ -14,6 +14,7 @@ extension FilmMap {
         guard flight.stops.indices.contains(index) else { return nil }
         let lead = flight.landing(at: index)
         if GeoMath.distance(lead, flight.stops[index].coordinate) < 15 { return point(ofStop: index) }
+        if isOwn, let hold { return hold.onGround(lead, height: hold.ground?.height(landing: index)).map { CGPoint(x: $0.x, y: $0.y) } }
         let cl = CLLocationCoordinate2D(latitude: lead.latitude, longitude: lead.longitude)
         let pt = view.convert(cl, toPointTo: view)
         return held(lead, apple: pt.x.isFinite && pt.y.isFinite ? pt : nil) ?? point(ofStop: index)
@@ -27,15 +28,15 @@ extension FilmMap {
         let legOffset = flight.home == nil ? 0 : 1
         let inLegIdx = index - 1 + legOffset
         let outLegIdx = index + legOffset
-        func screenPt(_ coord: GeoCoordinate) -> (x: Double, y: Double)? {
+        func screenPt(_ leg: Int, _ along: Double) -> (x: Double, y: Double)? {
+            guard flight.route.legs.indices.contains(leg) else { return nil }
+            if isOwn, let hold { return hold.linePoint(leg, of: flight.route.legs[leg], along: along) }
+            let coord = flight.route.legs[leg].point(along: along)
             let p = view.convert(CLLocationCoordinate2D(latitude: coord.latitude, longitude: coord.longitude), toPointTo: view)
             guard p.x.isFinite, p.y.isFinite else { return nil }
             return (Double(p.x), Double(p.y))
         }
-        let incoming = flight.route.legs.indices.contains(inLegIdx)
-            ? screenPt(flight.route.legs[inLegIdx].point(along: 0.78)) : nil
-        let outgoing = flight.route.legs.indices.contains(outLegIdx)
-            ? screenPt(flight.route.legs[outLegIdx].point(along: 0.22)) : nil
+        let incoming = screenPt(inLegIdx, 0.78), outgoing = screenPt(outLegIdx, 0.22)
         let normal = FilmStopFanLayout.convexFreeNormal(
             origin: (Double(origin.x), Double(origin.y)),
             incomingFrom: incoming,
@@ -63,7 +64,7 @@ extension FilmMap {
     /// How far below the point Apple's camera looks at the map draws the point the film's camera looks at, in points
     /// (`FilmFollow`): the invisible marker on it, lifted onto the map's ground; nil while the map shows none.
     func focusBelow() -> Double? {
-        guard let shownCamera, let marker = view.view(for: focus), marker.superview != nil else { return nil }
+        guard !isOwn, let shownCamera, let marker = view.view(for: focus), marker.superview != nil else { return nil }
         let point = view.convert(marker.center, from: marker.superview)
         let center = CLLocationCoordinate2D(latitude: shownCamera.center.latitude, longitude: shownCamera.center.longitude)
         let middle = view.convert(center, toPointTo: view)
@@ -89,7 +90,7 @@ extension FilmMap {
     var lens: FilmLens {
         var lens = flight.lens
         lens.below = Double(view.safeAreaInsets.top - view.safeAreaInsets.bottom) / 2
-        return lens.apple
+        return field.map(lens.seeing) ?? lens.apple
     }
 
     /// How far `lens` is off the map itself, in points: at two places on the ground beside the middle (the diagnosis report

@@ -98,13 +98,17 @@ struct OwnerReadPage: View {
     var body: some View { page.textRenderer(OwnerTextReader(watch: watch, isNow: time.isNow)) }
 }
 
+/// On a title of the app's own in the bar: one line there by design, as every title of a bar, so a "…" is no fault (Mac proof of
+/// 28.12.2026: each trip page told of two cut texts, the title that waits unseen in the bar until the page is scrolled).
+struct OwnerBarTitle: TextAttribute {}
+
 /// Draws a text as SwiftUI does and tells its shape.
 private struct OwnerTextReader: TextRenderer {
     let watch: OwnerTextWatch
     let isNow: Bool
 
     func draw(layout: Text.Layout, in context: inout GraphicsContext) {
-        if isNow { watch.saw(layout) }
+        if isNow, !layout.contains(where: { $0.contains { $0[OwnerBarTitle.self] != nil } }) { watch.saw(layout) }
         for line in layout { context.draw(line) }
     }
 }

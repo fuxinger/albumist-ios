@@ -129,6 +129,8 @@ struct OwnerScreensTests {
             let screen = OwnerScreen(stop: stop, opened: Date(), build: "1", seconds: 1, opening: opening, readings: readings)
             print("OWNERSCREENS_PAGE \(stop.page.rawValue) \(begun.duration(to: .now)): \(Self.line(screen)) | \(screen.faults.map(\.rule.rawValue))")
             #expect(opening.shown != nil && opening.ready != nil && readings.count == 2 && readings.allSatisfy { $0.texts > 0 }, "\(stop.page)")
+            // Its name waits unseen in the bar, on one line: no fault (`OwnerBarTitle`).
+            if stop.page == .trip { #expect(readings.allSatisfy { $0.cuts.isEmpty }, "\(Self.line(screen))") }
         }
         try await wholeScene(model, window)
         #expect(kinds.isSuperset(of: [.start, .suggestions, .trip, .albums, .unsorted, .history, .search, .settings, .passport, .globe]), "\(kinds)")

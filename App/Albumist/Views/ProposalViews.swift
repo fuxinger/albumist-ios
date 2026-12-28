@@ -762,6 +762,9 @@ struct ProposalDetailView: View {
         .toolbar {
             ToolbarItem(placement: .principal) {
                 Text(verbatim: card.title)
+                    #if ALBUMIST_OWNER
+                    .customAttribute(OwnerBarTitle())
+                    #endif
                     .font(.headline)
                     .lineLimit(1)
                     .opacity(pastTitle ? 1 : 0)

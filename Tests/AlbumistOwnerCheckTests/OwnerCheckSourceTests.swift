@@ -19,10 +19,11 @@ struct OwnerCheckSourceTests {
     }
 
     /// The rest of the app names it only behind the same condition: its row in the settings, the end of the night's work, and
-    /// where the trip's film tells how it went.
+    /// where the trip's film tells how it went, and the title in a bar that may end in "…".
     @Test func theAppNamesItOnlyBehindTheCondition() throws {
         var named: [String] = []
-        let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "OwnerAlbum", "request.check?", "keptFilm"]
+        let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "OwnerAlbum", "OwnerBar",
+                     "request.check?", "keptFilm"]
         for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) {
             var isInside = false
             for (index, line) in try Self.code(file).components(separatedBy: "\n").enumerated() {
@@ -32,7 +33,7 @@ struct OwnerCheckSourceTests {
                 #expect(isInside || !words.contains { line.contains($0) }, "\(file):\(index + 1)")
             }
         }
-        #expect(Set(named) == ["SettingsView.swift: OwnerCheckSection()",
+        #expect(Set(named) == ["SettingsView.swift: OwnerCheckSection()", "ProposalViews.swift: .customAttribute(OwnerBarTitle())",
                                "AppModel.swift: if succeeded, next == .nothing, !refinementHeldByPause { await OwnerCheckStore.shared.night(self) }",
                                "AppModel.swift: func changingPhotos(_ work: () async -> Void) async {",
                                "AppModel.swift: guard await changesHaveFullAccess(), claimExecution() else { return }",

@@ -154,7 +154,8 @@ struct RenamedPlacesRunTests {
         }
         let now = try await Decided.latest(s), decisions = try await Decided.decisions(s)
         let chosen = now.proposals.filter { decisions[$0.id] == Decided.made }
-        if [3, 4, 7, 9, 10, 12].contains(seed) { #expect(held > 0, "a region fell apart or was kept back") }
+        // Not 12: they moved near that town (`NewHome`, Z731), its album is the visits before, the same photos as the region chosen.
+        if [3, 4, 7, 9, 10].contains(seed) { #expect(held > 0, "a region fell apart or was kept back") }
         for p in first {
             #expect(chosen.contains { $0.id == p.id || Decided.almostSame($0, p) }, "\(p.title), \(p.assetIDs.count) photos")
         }

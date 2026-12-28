@@ -272,7 +272,10 @@ struct DecidedPlacesRunTests {
         for yes in saidYes {
             let same = after.proposals.filter { decisions[$0.id]?.isAccepted == true }
                 .filter { $0.id == yes.id ? $0.assetIDs.isSuperset(of: yes.assetIDs) : Self.almostSame($0, yes) }
-            #expect(same.count == 1, "\(yes.title), \(yes.assetIDs.count) photos, chosen: now \(same.map { "\($0.title) \($0.assetIDs.count)" })")
+            // A town and its region, both chosen, can hold the same photos once all towns are known (10): each stays as chosen.
+            let once = same.filter { s in s.id == yes.id || !saidYes.contains { $0.id == s.id } }
+            #expect(!same.isEmpty && once.count <= 1,
+                    "\(yes.title), \(yes.assetIDs.count) photos, chosen: now \(same.map { "\($0.title) \($0.assetIDs.count)" })")
         }
     }
 }

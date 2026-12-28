@@ -14,7 +14,8 @@ struct FilmAppleLensSourceTests {
     @Test func thePicturesLieByTheMapsLens() throws {
         let frame = try Self.code("FilmPlayer+Frame.swift"), points = try Self.code("FilmMap+Points.swift")
         #expect(frame.contains("ground.show(at:playback.time,camera:frame.camera,lens:map.lens,drawn:map.isDrawn)"))
-        #expect(points.contains("lens.below=Double(view.safeAreaInsets.top-view.safeAreaInsets.bottom)/2returnlens.apple"))
+        // Another field only on a ground of its own, never on Apple's map (`OwnWorldSourceTests.appleKeepsItsLens`).
+        #expect(points.contains("lens.below=Double(view.safeAreaInsets.top-view.safeAreaInsets.bottom)/2returnfield.map(lens.seeing)??lens.apple"))
         // Planned with the same middle, so they cover the screen there too.
         let view = try Self.code("TripFlightView.swift")
         #expect(view.contains("below=Self.mapMiddle") && view.contains("FilmLens(width:size.width,height:size.height,below:below)"))

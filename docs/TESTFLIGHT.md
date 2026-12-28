@@ -2290,6 +2290,11 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   mit Fotos, das nicht zählt, mit Grund, und wo Karte und gespeicherte Antwort nahe einer Grenze verschiedene Länder nennen
   (Z629, Z630), dazu die Zahl der Fotos auf See und auf Seen. Die Länder stehen nur in der verschlüsselten Datei.
   Kurzbeweis auf dem Mac am 28.12.2026 (Lauf 52204470320): 6 Tests in 22 s, davon ein ganzer Durchgang in 1 s, 703 s mit dem Bau.
+- **Eigene Landschaft im Film** (seit 28.12.2026, E30-186, A244): ganz unten in den Einstellungen lädt Fuchs eine Landschaft
+  aus einer Datei, die er selbst wählt, und spielt den heutigen Film einer erfundenen Reise darauf ab, abwechselnd mit Apples
+  Karte zum Vergleich. Die Kartendateien liegen nie im Repo und nie im Build. Code: `App/Albumist/OwnWorld` und die Zeilen im
+  Film hinter `ALBUMIST_OWNER`; geprüft von `OwnWorldSourceTests` (Linux). Der Beweis auf dem Mac läuft von Hand:
+  `mac-proof.yml`, Modus `filmbox`, `only_testing=welt`, mit einer erfundenen Insel (`.github/film-box/insel`) statt der Karten.
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

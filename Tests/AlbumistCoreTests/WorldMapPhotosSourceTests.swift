@@ -88,7 +88,7 @@ struct WorldMapFilmSourceTests {
         // Under its title it also waits for the pictures of its flights' ground (Fuchs 22.12.2026: „Von mir aus kann es auch
         // 10-15 Sekunden am Anfang vorladen“; at most `FilmTimeline.longestLoad`).
         #expect(tick.contains("grounds: flight.edition == .today || FilmSnapshotGround.shared.isComplete,")
-                && tick.contains("isHeld: book.map { !$0.isAtCut } ?? false)"))
+                && tick.contains("isHeld: book.map { !$0.isAtCut } ?? false, ownGround: ownGround)"))
         let frames = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer+Frame.swift"))
         let mayStart = try #require(AppSource.body(of: "var mayStart: Bool", in: frames))
         // Sprint A: the first photo may be the cold open's own; a photo the iPhone could not give does not hold the film.
@@ -110,8 +110,9 @@ struct WorldMapFilmSourceTests {
         let frame = try #require(tick.range(of: worked))
         #expect(tick.contains("let focus = map.focusBelow()") && focus.upperBound <= frame.lowerBound)
         #expect(tick.contains("show(frame, screenTime: now)"))
-        // The map gets the camera as Apple is to take it: the film's, lifted where Apple aims (`FilmPlayback.appleCamera`).
-        #expect(player.contains("map.show(frame, camera: playback.appleCamera, time: playback.time)"))
+        // The map gets the camera as Apple is to take it: the film's, lifted where Apple aims (`FilmPlayback.appleCamera`); on a ground of
+        // its own (only in Fuchs' own builds, `OwnWorldSourceTests`) the film's own.
+        #expect(player.contains("map.show(frame, camera: map.isOwn ? frame.camera : playback.appleCamera, time: playback.time)"))
         // The report counts the frames from the film's start on, not while building the map holds the screen.
         #expect(tick.contains("if playback.isWarm {"))
         #expect(player.contains("link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)"))
@@ -122,7 +123,7 @@ struct WorldMapFilmSourceTests {
         // The invisible marker stands on the point the film's own camera looks at, not the one given to Apple.
         #expect(show.contains("let center = frame.camera.center"))
         let points = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmMap+Points.swift"))
-        #expect(points.contains("guard let shownCamera, let marker = view.view(for: focus), marker.superview != nil else { return nil }"))
+        #expect(points.contains("guard !isOwn, let shownCamera, let marker = view.view(for: focus), marker.superview != nil else { return nil }"))
         #expect(map.contains("isDrawn = fullyRendered"))
         // The new film's line is a layer of its own over the map, drawn in every frame (Fable's idea 1 „Lichtlinie über
         // der Karte“, film demo 3.12.2026); today's film keeps the line MapKit draws, as main (E30-42, `FilmGroundLine`,

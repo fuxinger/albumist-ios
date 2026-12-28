@@ -39,7 +39,7 @@ struct FilmWorldGroundTests {
     }
 
     @Test("The line lies on its ground to less than a point, along roads and straight", arguments: [true, false])
-    func line(along roads: Bool) throws {
+    func theLineLiesOnItsOwnGround(along roads: Bool) throws {
         let flight = roads ? RoadTrip.film(seed: 2) : RoadTrip.film(roads: [])
         let ground = try Self.ground(flight), off = Self.farthest(flight, ground: ground)
         #expect(off < 1, "\(off)")
@@ -68,7 +68,7 @@ struct FilmWorldGroundTests {
     ]
 
     @Test("The page that draws the ground and the film reckon alike to half a point, from the equator to the Alps")
-    func page() throws {
+    func thePageAndTheFilmReckonAlike() throws {
         let lens = FilmLens(width: 402, height: 874, below: 14)
         for row in Self.page {
             let camera = FilmCamera(center: GeoCoordinate(latitude: row.latitude, longitude: row.longitude), distance: 9_000, pitch: 55, heading: 200, aim: 300)
@@ -79,14 +79,14 @@ struct FilmWorldGroundTests {
     }
 
     @Test("Without the ground's own heights it would lie far beside: the test sees it")
-    func flat() throws {
+    func flatHeightsLieFarBeside() throws {
         let flight = RoadTrip.film(seed: 2), places = FilmWorldGround.places(flight)
         let flat = try #require(FilmWorldGround(flight, heights: places.map { _ in 60 }))
         #expect(Self.farthest(flight, ground: flat) > 20)
     }
 
     @Test("Stops, landings, home and the ends of the legs have the heights of their places")
-    func places() throws {
+    func everyPlaceHasItsHeight() throws {
         let flight = RoadTrip.film(seed: 2), ground = try Self.ground(flight)
         for index in flight.stops.indices {
             #expect(ground.height(stop: index) == Self.height(flight.stops[index].coordinate))
@@ -102,7 +102,7 @@ struct FilmWorldGroundTests {
     }
 
     @Test("Heights that are missing or no heights make no ground")
-    func refused() {
+    func missingHeightsMakeNoGround() {
         let flight = RoadTrip.film(seed: 2), right = FilmWorldGround.places(flight).map(Self.height)
         #expect(FilmWorldGround(flight, heights: Array(right.dropLast())) == nil)
         #expect(FilmWorldGround(flight, heights: right + [0]) == nil)
@@ -112,7 +112,7 @@ struct FilmWorldGroundTests {
     }
 
     @Test("A point once drawn stays one as the camera comes closer, and the ends are always there")
-    func shares() throws {
+    func aPointOnceDrawnStaysOne() throws {
         let flight = RoadTrip.film(seed: 2), ground = try Self.ground(flight), way = flight.route.legs[1].way
         var before: Set<Double> = []
         for spacing in [way, way / 7, way / 40, way / 300, 0.01] {
@@ -127,7 +127,7 @@ struct FilmWorldGroundTests {
     }
 
     @Test("Apple's lens stays Apple's: the wide view is asked for")
-    func lens() {
+    func applesLensStaysApples() {
         let lens = RoadTrip.film(seed: 2).lens
         #expect(lens.field == nil && lens.apple.field == nil)
         #expect(lens.seeing(30).focal == lens.apple.focal && lens.seeing(52).focal < lens.apple.focal)
@@ -137,7 +137,7 @@ struct FilmWorldGroundTests {
 
     /// The hidden map draws nothing at all here: with a ground of its own the film does not ask it.
     @Test("The film waits for its own ground, not for Apple's map, and only so long")
-    func clock() {
+    func theFilmWaitsForItsOwnGround() {
         let flight = RoadTrip.film(seed: 2)
         func starts(_ readyAt: Double) -> (at: Double?, visits: Int) {
             var playback = FilmPlayback(flight), visits = 0
@@ -156,7 +156,7 @@ struct FilmWorldGroundTests {
     }
 
     @Test("While it shows, the camera is the film's own in every frame")
-    func camera() {
+    func theCameraIsTheFilmsOwn() {
         let flight = RoadTrip.film(seed: 2)
         var playback = FilmPlayback(flight), now = 0.0
         while !playback.isFinished, now < 200 {

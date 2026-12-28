@@ -94,6 +94,7 @@ struct TripReminderSourceTests {
             "PassportMomentView(": "App/Albumist/Views/Passport/PassportMomentView.swift",
             "PhotoStoryView(": "App/Albumist/Map/World/PhotoStoryView.swift", "WorldMapView(": "App/Albumist/Map/World/WorldMapView.swift",
             "TimeJourneyView(": "App/Albumist/Views/Journey/TimeJourneyView.swift",
+            "OwnWorldFilm(": "App/Albumist/OwnWorld/OwnWorldPage.swift",
         ]
         for (name, file) in fullScreens {
             #expect(try Self.body(["struct \(name.dropLast())", "var body"], in: file).contains(".closesForArrival"), "\(name) stays over the tabs")

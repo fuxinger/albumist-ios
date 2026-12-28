@@ -35,18 +35,21 @@ extension FilmPlayer {
         self.own = own
     }
 
-    /// Before the map shows its frame of `time`: the film stands on our own ground, by the camera the page has then; or on Apple's.
-    func standOnOwnWorld(_ frame: inout FilmFrame, at time: Double) {
+    /// Before the map shows its frame of `time`: the film stands on our own ground, by the camera the page has then, which it gives back
+    /// with the frame; or on Apple's.
+    func standingOnOwnWorld(_ film: FilmFrame, at time: Double) -> FilmFrame {
         guard let own, own.state == .shows, let ground = own.ground else {
             map.standsAlone(false)
-            return
+            return film
         }
+        var frame = film
         let view = own.camera(at: time, film: frame.camera)
         frame.camera = view.camera
         map.field = view.field
         map.hold = FilmGroundHold(camera: view.camera, lens: map.lens, share: 1, ground: ground)
         map.standsAlone(true)
         own.view.carry(map.marks)
+        return frame
     }
 
     /// After the film's frame: the page's clock stays with it, and the closing album gets the page's last picture.

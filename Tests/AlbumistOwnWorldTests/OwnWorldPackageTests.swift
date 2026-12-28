@@ -149,17 +149,31 @@ struct OwnWorldPackageTests {
         }
     }
 
-    /// The real landscape (27 MB, never in this repository): run by hand with its file in ALBUMIST_WORLD.
-    @Test(.enabled(if: ProcessInfo.processInfo.environment["ALBUMIST_WORLD"] != nil))
-    func theRealLandscape() throws {
-        let place = Place(), file = URL(fileURLWithPath: ProcessInfo.processInfo.environment["ALBUMIST_WORLD"] ?? "")
-        defer { place.clear() }
-        let package = try place.shelf.load(file), files = place.shelf.files(of: package)
-        print("REAL files=\(package.files.count) bytes=\(package.bytes) number=\(package.number.map(String.init) ?? "-") photos=\(package.photos.count)")
-        #expect(package.files.count >= 108 && place.shelf.package() == package)
-        for (name, size) in package.files {
-            let address = try #require(URL(string: "welt://insel/\(name)")), answer = try #require(files.answer(to: address))
-            #expect(answer.type != "application/octet-stream" && files.bytes(of: name)?.count == size, "\(name)")
+    /// The names of the real landscape's files (its second edition, 28.12.2026; its maps are never in this repository): every one of them
+    /// is taken, found and handed to the page as what it is.
+    @Test func everyFileOfTheRealLandscapeIsAnswered() throws {
+        var types: [String: String] = [:]
+        func add(_ type: String, _ names: [String]) { for name in names { types[name] = type } }
+        for kind in ["a", "f", "h"] {
+            add("image/webp", (0..<7).map { "\(kind)\($0).webp" })
+            add("image/webp", (0..<8).flatMap { ["b_\(kind)\($0).webp", "m_\(kind)\($0).webp"] })
         }
+        add("image/webp", (0..<8).map { "m_kd\($0).webp" } + ["bo.webp", "kd1.webp", "kd2.webp", "kd3.webp", "kt.webp", "ri.webp", "wk.webp"])
+        add("image/png", (0..<8).map { "m_ka\($0).png" } + (0..<4).map { "b_kr\($0).png" })
+        add("image/png", ["g3.png", "haus.png", "ka.png", "kr.png", "n2.png", "w2.png", "w3.png"])
+        add("text/javascript; charset=utf-8", ["kamera.js", "licht.js", "welt.js"])
+        add("application/json; charset=utf-8", ["angaben.json", "paket.json"])
+        add("text/html; charset=utf-8", ["index.html"])
+        #expect(types.count == 109)
+
+        let place = Place()
+        defer { place.clear() }
+        let bytes = types.keys.sorted().map { (name: "welt/\($0)", bytes: $0 == "paket.json" ? Self.label : Data("inhalt von \($0)".utf8)) }
+        let package = try place.load(Self.zip(bytes)), files = place.shelf.files(of: package)
+        #expect(package.files.count == 109 && package.number == 2)
+        for (name, type) in types {
+            #expect(files.answer(to: try #require(URL(string: "welt://insel/\(name)")))?.type == type, "\(name)")
+        }
+        #expect(files.answer(to: try #require(URL(string: "welt://insel/a7.webp"))) == nil)
     }
 }

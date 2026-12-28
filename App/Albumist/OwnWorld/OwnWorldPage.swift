@@ -24,6 +24,19 @@ struct OwnWorldSection: View {
     }
 }
 
+/// The sample film over the page; a tap that leads elsewhere closes it, as every film (`OpenCovers`).
+private struct OwnWorldFilm: View {
+    var request: FilmRequest
+    var onClose: () -> Void
+    var onAgain: () -> Void
+
+    var body: some View {
+        TripFlightView(request: request, onClose: onClose, onAgain: onAgain)
+            .id(request.id)
+            .closesForArrival(close: onClose)
+    }
+}
+
 /// The landscape's file, the ground under the film, and the film.
 struct OwnWorldPage: View {
     var store: OwnWorldStore
@@ -56,7 +69,7 @@ struct OwnWorldPage: View {
             }
         }
         .fullScreenCover(item: $playing) { request in
-            TripFlightView(request: request, onClose: { playing = nil }, onAgain: { play() }).id(request.id)
+            OwnWorldFilm(request: request, onClose: { playing = nil }, onAgain: { play() })
         }
     }
 

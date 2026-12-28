@@ -187,7 +187,7 @@ enum FilmBoxWelt {
         var frame = player.flight.frame(at: time)
         // The page's camera is the film's as it will play, turned after an open fan; this frame knows of none.
         let strays = own.measurement.strays
-        player.standOnOwnWorld(&frame, at: time)
+        frame = player.standingOnOwnWorld(frame, at: time)
         own.measurement.strays = strays
         player.map.show(frame, camera: frame.camera, time: time)
         let now = CACurrentMediaTime()

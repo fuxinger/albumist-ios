@@ -470,7 +470,8 @@
   wieder zeigen“ in den Einstellungen holt beide zurück, einen allein kann man dort nicht wählen. Teilt man sie selbst oder ändert man „Dein
   Zuhause“, wird der kleinere Teil vorgeschlagen, wie bisher; ebenso, wenn sie genau in dem Lauf nach „Analyse neu aufbauen“ oder nach dem
   Zurückholen der Sicherheitskopie zerfällt (Albumist weiß dann nicht mehr, was zuletzt zu sehen war) oder wenn man „Nicht jetzt“ in den Sekunden
-  antippt, in denen die neuen Vorschläge schon entstehen.
+  antippt, in denen die neuen Vorschläge schon entstehen. Umgekehrt bleibt eine offene Reise daneben mit weg, wenn ihre Fotos im Lauf davor nicht zu
+  sehen waren (begrenzter Zugriff) und die neuen Fotos gerade in diesem Moment die Lücke zu ihr schließen.
 - Albumist neu installiert, ohne Sicherheitskopie (A178): Hat der Nutzer das Album einer Reise umbenannt und hat sich die Reise
   seither deutlich verändert, erkennt Albumist beides nicht mehr als dasselbe und schlägt für die Reise ein neues Album vor.
 - Das Album regelmäßiger Besuche in einer Stadt, die zugleich Bundesland ist (Hamburg, Berlin, Wien; A178): Baut der Nutzer die

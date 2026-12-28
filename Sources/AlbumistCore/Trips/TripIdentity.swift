@@ -77,6 +77,8 @@ public struct TripIdentity: Hashable, Sendable, Codable {
     ///   - trips: as they are found now, with the ids of `carryOver`; not those the user split, merged or chose since: that is
     ///     another wish, and they are suggested as before.
     ///   - shown: the suggestions the user saw last.
+    /// - Returns: the words to store, with them that of the whole trip where an older build named no photos in it: taking a part back
+    ///   leaves the others of it (`UserOverride.takingBackNotNow`).
     public static func otherPartsDeclined(_ trips: [Trip], shown: [AlbumProposal], known: [TripIdentity], _ overrides: [UserOverride],
                                           albums: Set<AlbumistID>) -> [UserOverride] {
         var declined: [AlbumistID: Set<AssetID>] = [:], words: [AlbumistID: UserOverride] = [:]
@@ -86,21 +88,26 @@ public struct TripIdentity: Hashable, Sendable, Codable {
             if case .source(let id) = word.scope, words[id] == nil { words[id] = word }
         }
         let all = declined.values.reduce(into: Set<AssetID>()) { $0.formUnion($1) }
-        var seenIn: [AssetID: AlbumistID] = [:]
-        for proposal in shown where proposal.kind == .trip && declined[proposal.id] != nil {
-            for photo in proposal.assetIDs where all.contains(photo) { seenIn[photo] = proposal.id }
-        }
-        let onScreen = Set(shown.map(\.id))
-        return trips.compactMap { trip in
-            guard words[trip.id] == nil, !albums.contains(trip.id), !onScreen.contains(trip.id) else { return nil }
+        let seenIn = Self.seenIn(shown.filter { $0.kind == .trip && declined[$0.id] != nil }, all), onScreen = Set(shown.map(\.id))
+        return trips.flatMap { trip -> [UserOverride] in
+            guard words[trip.id] == nil, !albums.contains(trip.id), !onScreen.contains(trip.id) else { return [] }
             var parts: [AlbumistID: Int] = [:]
             for photo in trip.geotaggedAssetIDs { if let of = seenIn[photo] { parts[of, default: 0] += 1 } }
             guard parts.values.reduce(0, +) * 2 >= trip.geotaggedAssetIDs.count,
                   let of = parts.max(by: { $0.value == $1.value ? $1.key.rawValue < $0.key.rawValue : $0.value < $1.value })?.key,
-                  let word = words[of] else { return nil }
+                  var word = words[of] else { return [] }
             // „Nicht jetzt“ also where the album was deleted: this part never had one, and can be taken back.
-            return UserOverride(scope: .source(trip.id), decision: .rejectProposal, ruleID: word.ruleID, createdAt: word.createdAt,
-                                photos: trip.allAssetIDs.filter(all.contains).sorted(), partOf: word.id)
+            let part = UserOverride(scope: .source(trip.id), decision: .rejectProposal, ruleID: word.ruleID, createdAt: word.createdAt,
+                                    photos: trip.allAssetIDs.filter(all.contains).sorted(), partOf: word.id)
+            guard word.photos == nil else { return [part] }
+            word.photos = declined[of]?.sorted()
+            return [word, part]
+        }
+    }
+
+    private static func seenIn(_ trips: [AlbumProposal], _ photos: Set<AssetID>) -> [AssetID: AlbumistID] {
+        trips.reduce(into: [:]) { seenIn, trip in
+            for photo in trip.assetIDs where photos.contains(photo) { seenIn[photo] = trip.id }
         }
     }
 

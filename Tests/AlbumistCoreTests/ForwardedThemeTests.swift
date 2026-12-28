@@ -132,6 +132,39 @@ struct ForwardedThemeTests {
         #expect(open(more) == [Self.sea: 20])
     }
 
+    /// The photos of one's own were counted anew for every pair of suggestions: thirty times as long as without forwarded ones, half a
+    /// minute with 30 motifs (second check, N1). Compared with the same library on the same computer, so a slow one changes nothing.
+    @Test("50,000 photos in 300 trips and eight motifs: that every fifth was forwarded costs next to no time")
+    func aHugeLibrary() {
+        let photos = (0..<50_000).map { AssetID("photo\($0)") }, start = Fixture.date("2016-01-01 12:00"), engine = germanEngine()
+        func facts(forwarded: Bool) -> [AssetFacts] {
+            photos.enumerated().map { index, id in
+                let asset = AssetSnapshot(id: id, kind: .image, creationDate: start.addingTimeInterval(Double(index) * 3_600))
+                var facts = AssetFacts(asset: asset, contentKnown: true)
+                facts.isForwarded = forwarded && index % 5 == 0
+                return facts
+            }
+        }
+        let trips = (0..<300).map { trip in
+            AlbumProposal(id: AlbumistID("trip\(trip)"), kind: .trip, title: "Reise \(trip)", assetIDs: Set(photos[(trip * 160)..<(trip * 160 + 100)]))
+        }
+        let motifs = (0..<8).map { motif in
+            AlbumProposal(id: AlbumistID("motif\(motif)"), kind: .imageCategory("motif\(motif)"), title: "Motiv \(motif)",
+                          assetIDs: Set(photos.indices.filter { ($0 / 7 + motif) % 10 == 0 }.map { photos[$0] }))
+        }
+        func seconds(_ facts: [AssetFacts]) -> Double {
+            (0..<3).map { _ in
+                var standIns: [StandIn] = [], insideTrips: [AlbumProposal] = []
+                let began = ContinuousClock.now
+                #expect(engine.curated(trips + motifs, home: HomeContext(), standIns: &standIns, insideTrips: &insideTrips, facts: facts).count == 308)
+                return (ContinuousClock.now - began) / .seconds(1)
+            }.min()!
+        }
+        let without = seconds(facts(forwarded: false)), with = seconds(facts(forwarded: true))
+        print("FORWARDED_CURATION without=\(String(format: "%.2f", without)) with=\(String(format: "%.2f", with))")
+        #expect(with < without * 6 + 0.1)
+    }
+
     // MARK: An album there is already
 
     @Test("An album there is already, or one the user chose, stays and is filled as before")

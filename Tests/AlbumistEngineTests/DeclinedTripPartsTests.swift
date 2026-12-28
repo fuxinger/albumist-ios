@@ -197,16 +197,24 @@ struct DeclinedTripPartsTests {
     }
 
     /// The album was deleted in Photos: the other part is „Nicht jetzt“, which the user can take back („Abgelehnte Vorschläge wieder zeigen“),
-    /// also when the photos that made two of it are out of sight for a while (second check, M2).
-    @Test func anAlbumDeletedInPhotos() async throws {
+    /// also when the photos that made two of it are out of sight for a while (second check, M2). The same where an older build noticed it,
+    /// whose word names no photos (K3 of its second round).
+    @Test(arguments: [false, true]) func anAlbumDeletedInPhotos(_ olderBuild: Bool) async throws {
         let f = try await Self.fall(), w = f.w
         let trip = try #require(try await Base.trips(w).open.first)
         try await w.store.saveManagedAlbums([DeclinedPhotosTests.album(of: trip)])
         try await DeclinedPhotosTests.checkAlbums(w)
         #expect(try await w.store.overrides().map(\.decision) == [.doNotRecreateAlbum])
+        if olderBuild {
+            var word = try #require(try await w.store.overrides().first)
+            word.photos = nil
+            try await w.store.addOverride(word)
+        }
         await w.reader.set(assets: f.apart)
         #expect(try await Self.trips(w, runs: 2) == ([], [100, 120]))
-        #expect(Set(try await w.store.overrides().map(\.decision)) == [.doNotRecreateAlbum, .rejectProposal])
+        let words = try await w.store.overrides()
+        #expect(words.count == 2 && Set(words.map(\.decision)) == [.doNotRecreateAlbum, .rejectProposal])
+        #expect(words.first { $0.partOf == nil }?.photos?.count == 220)
         try await w.store.takeBackNotNow(nil)
         #expect(try await Self.trips(w).open.count == 1)
         let open = try await DeclinedPhotosTests.trips(w)
@@ -270,6 +278,12 @@ struct DeclinedTripPartsTests {
         let found = parts([first, second, other])
         #expect(found.map(\.partOf) == [word.id] && found.map(\.scope) == [.source(second.id)])
         #expect(found[0].photos == second.geotaggedAssetIDs.sorted() && found[0].createdAt == word.createdAt)
+        // The word of an older build gets the photos it was said of, else the part could not be taken back by itself.
+        var older = word
+        older.photos = nil
+        let both = parts([first, second, other], overrides: [older])
+        #expect(both.map(\.id).first == word.id && both.map(\.photos) == [whole.geotaggedAssetIDs.sorted(), found[0].photos])
+        #expect(both.map(\.partOf) == [nil, word.id])
         // As many photos the user never saw are still that trip, more are another one.
         #expect(parts([first, Reference.trip(Array(61..<141))]).first?.photos == second.geotaggedAssetIDs.sorted())
         #expect(parts([first, Reference.trip(Array(61..<142))]).isEmpty)

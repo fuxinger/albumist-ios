@@ -156,7 +156,7 @@ extension AlbumistStore {
         }
         if !parts.isEmpty {
             let there = Set(try overrides().map(\.id))
-            change.adding += parts.filter { $0.partOf.map(there.contains) == true }
+            change.adding += parts.filter { there.contains($0.partOf ?? $0.id) }
         }
         if !values.isEmpty || !removing.isEmpty || !change.adding.isEmpty || !change.removing.isEmpty {
             try setValues(values, removing: removing, adding: change.adding, lifting: change.removing)

@@ -190,6 +190,7 @@ extension ProposalEngine {
             }
         }
         let weights = list.map { weighed($0).count }
+        func weighsLess(_ offset: Int) -> Bool { weights[offset] != list[offset].assetIDs.count }
         let ranked = list.enumerated().compactMap { offset, p in preference(p).map { (offset, $0) } }
             .sorted { a, b in
                 let (pa, pb) = (list[a.0], list[b.0])
@@ -211,8 +212,17 @@ extension ProposalEngine {
         var onTrips = Set<AssetID>()
         for (offset, _) in ranked {
             let p = list[offset]
-            var shared: [Int: Int] = [:]
-            for id in p.assetIDs { for k in keptOf[id] ?? [] { shared[k, default: 0] += 1 } }
+            /// With each suggestion kept: the photos both have, and those of them that count in both (`weighed`). Counted in one go:
+            /// for every pair anew it took half a minute with 50,000 photos (second check, N1).
+            var shared: [Int: Int] = [:], sharedOwn: [Int: Int] = [:]
+            for id in p.assetIDs {
+                guard let holding = keptOf[id] else { continue }
+                let isForwarded = forwarded.contains(id)
+                for k in holding {
+                    shared[k, default: 0] += 1
+                    if !isForwarded || !(weighsLess(offset) || weighsLess(k)) { sharedOwn[k, default: 0] += 1 }
+                }
+            }
             /// The visits to a place are in its own album too, nearby photos aside (I-11).
             func isTownOfVisits(_ q: AlbumProposal) -> Bool {
                 isVisitsAlbum(p) && isPlaceAlbum(q) && !Set(q.placeKeys).isDisjoint(with: p.placeKeys)
@@ -257,10 +267,10 @@ extension ProposalEngine {
                 // one need only be mostly in the other (I-11: 632 of a town's 734 photos).
                 let sameName = other.kind.area == p.kind.area && AlbumTitle.normalized(other.title) == name
                 // Like with like: beside a motif of the user's all photos of both count, else the user's own (E30-187).
-                let isUsers = isTheme(other) && users.contains(other.id)
-                let mine = isUsers ? p.assetIDs : weighed(p), its = isUsers || users.contains(p.id) ? other.assetIDs : weighed(other)
-                let both = mine.count == p.assetIDs.count && its.count == other.assetIDs.count ? count : mine.intersection(its).count
-                return both > 0 && Double(both) >= Double(sameName ? mine.count : max(mine.count, its.count)) * Self.sameAlbumShare
+                let all = users.contains(p.id) || (isTheme(other) && users.contains(other.id))
+                let mine = all ? p.assetIDs.count : weights[offset], its = all ? other.assetIDs.count : weights[kept]
+                let both = all ? count : sharedOwn[kept, default: 0]
+                return both > 0 && Double(both) >= Double(sameName ? mine : max(mine, its)) * Self.sameAlbumShare
             }.max { isItsPlace($0.key) != isItsPlace($1.key) ? isItsPlace($1.key) : ($0.value, $1.key) < ($1.value, $0.key) }
             if let duplicate {
                 dropped.insert(offset)

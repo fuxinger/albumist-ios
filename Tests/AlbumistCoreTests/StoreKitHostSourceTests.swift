@@ -22,7 +22,8 @@ struct StoreKitHostSourceTests {
 
     /// Nothing else in the app asks for a product or a purchase, so no page can go around `Purchases`.
     @Test func onlyPurchasesAsks() throws {
-        let asks = ["Product.products(", "Transaction.currentEntitlements", "Transaction.latest(", "Transaction.updates", "Transaction.unfinished",
+        let asks = ["Product.products(", "Transaction.currentEntitlement", "Transaction.latest(", "Transaction.updates", "Transaction.unfinished",
+                    "Transaction.all", "AppTransaction.", "AppStore.sync(", "SKProductsRequest", "SKPaymentQueue",
                     "ProductView(", "StoreView(", ".storeProductTask(", ".storeProductsTask(", ".currentEntitlementTask(", "Storefront.current"]
         var others: [String] = []
         for file in AppSource.swiftFiles(under: "App/Albumist") where !file.hasSuffix("/Purchases.swift") {

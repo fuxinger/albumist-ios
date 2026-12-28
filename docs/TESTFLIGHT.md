@@ -607,8 +607,8 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   und hält an (Wort `core-linux`, „Viertes Tor“).
 - **Die Kerntests laufen in Teilen nebeneinander** (Z413, Z509, 23.12.2026): Bis dahin baute und prüfte ein einziger Rechner alles; das
   dauerte 17 bis 30 Minuten, und auf einem langsamen Rechner stoppte die Wache Tests, die alle noch liefen (Lauf 51433037777). Jetzt sind
-  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 15 Minuten
-  Wache (bis 28.12.2026: 10; auf einem langsamen Rechner reichten sie der Analyse nicht mehr). „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
+  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 20 Minuten
+  Wache (bis 28.12.2026: 10; auf einem langsamen Rechner reichten sie der Analyse nicht mehr, der längste grüne Lauf brauchte 12,9). „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
   das Urteil. **Rot kommt aus den Teilen, grün nur aus der Summe**: `linux_gate.py`, `owner_gate.py` und `earlier_attempts.py` lesen beides,
   auch über frühere Versuche und Läufe. Jeder Test läuft in genau einem Teil, und ein Teil, in dem kein Test lief, ist rot
   (`test_core_parts.py`). Eine neue Testreihe der Analyse läuft von selbst im Teil „engine“, ein neues Testprogramm braucht einen Eintrag in
@@ -650,8 +650,8 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Der Job darf darum 65 statt 50 Minuten laufen (grüne Jobs vom 10.–12.12.: 33,6–44,5 Minuten ohne ihn); Jobs der
   älteren `ui.yml` ohne den Schritt behalten ihre 50 (`ui_evidence.core_time_limit`, auch für `flaky_history.py`).
   Seit Z590 (28.12.2026) sind es 115: In der Nacht auf den 27.12. brauchte der Job grün 60 Minuten (Lauf 52043578495, neue Bilder für
-  Zeitreise, Weltkugel und Selbsttest), dazu kommen rund 8 für die dunklen Bilder in normaler Schrift (Z588, in beiden
-  Sprachen) und rund 10 für die Tests des großen Selbsttests (#279).
+  Zeitreise, Weltkugel und Selbsttest), dazu kommen rund 4 für die dunklen Bilder in normaler Schrift (Z588, nur im
+  englischen Durchgang) und rund 10 für die Tests des großen Selbsttests (#279).
   Grenze: Die UI-Tests gehören nicht zum Schlüssel des Jobs; ändert ein PR nur sie, übernimmt der Lauf ein früheres
   Grün, und ihr Release-Bau kommt erst im TestFlight-Lauf (sie haben keinen Code nur für Debug, Stand 13.12.).
 - **GitHub erzwingt es** (seit 30.11.2026, 23:45 Uhr deutscher Zeit; Regelsatz „main schützen“, von Fuchs
@@ -1264,7 +1264,7 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   (jeder Testschritt grün, `ui_evidence.CORE_TEST_STEPS`) und gibt es für ihn kein Rot, startet der Job nicht; das
   Urteil prüft dieses Grün noch einmal. Ein Rot wird nie übernommen: dann läuft der Job, und sein eigenes Ergebnis
   zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Ein Hänger bis zum Zeitlimit des Jobs (115 Minuten seit
-  Z590, 65 seit Z185, vorher 50; `ui_evidence.core_time_limit`) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet
+  Z590, 65 seit Z185, vorher 50; `ui_evidence.core_time_limit`, seit Z590 nennt der Job seine Grenze selbst als Schritt) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet
   (Job 141422545063). Was nur die Kerntests lesen (`docs/PRIVACY.md`
   für `PromiseWordingTests`, die Quelltexte der UI-Tests für die Quelltext-Tests), gehört nicht zum Schlüssel: Diese
   Tests laufen in jedem Lauf auch auf Linux („Core tests (Linux)“, jedes Urteil verlangt sie grün), und der

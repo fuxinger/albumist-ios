@@ -34,7 +34,7 @@ struct ScreenVariant: Sendable, CustomStringConvertible {
     /// size, English, Increase Contrast light and dark), English also at the largest size, and the
     /// largest iPhone (440 × 956, iPhone Pro Max), which no UI run had. Dark at the normal size and contrast, as most people see it
     /// in the evening: with more contrast the light behind the pages is off, with the largest text the start page's too, so nobody had
-    /// seen the reminders' card dark (BEFUNDE Z588). In English, where the pass has room: the German one takes 23 of its 25 minutes.
+    /// seen the reminders' card dark (BEFUNDE Z588). In English, where the pass has room: the German one took 23 minutes in the night of 27.12.2026.
     static let all: [ScreenVariant] = [
         ScreenVariant(name: "de-light-375"),
         ScreenVariant(name: "de-dark-375-xxxl", dark: true, largest: true),

@@ -494,8 +494,8 @@ jobs:
         timeout-minutes: 20
         run: python3 .github/scripts/core_parts.py build "$PART"
       - name: Build and test
-        timeout-minutes: 17
-        run: python3 .github/scripts/swift_test_watch.py --minutes 15 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
+        timeout-minutes: 22
+        run: python3 .github/scripts/swift_test_watch.py --minutes 20 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
       - name: Time limits reported
         if: ${{ always() }}
         run: python3 .github/scripts/timing_report.py "core-$PART.log" >> "$GITHUB_STEP_SUMMARY"
@@ -576,10 +576,14 @@ jobs:
     # green jobs of 10.-12.12. took 33.6-44.5 min without it; 44.5 + 9 + the steps after = about 56 (50 would stop the
     # slow ones, and ui_evidence.CORE_TIMEOUT_MINUTES reads a stopped job as a hang).
     # 115 since Z590 (28.12.2026): a green job of the night of 27.12. took 60 min (run 52043578495; the time journey, the globe
-    # and the self-check came with pictures of their own); the dark pictures of Z588 add about 4 to both languages and the
-    # tests of the big self-test (#279) about 10 (Mac proof 52301634833): 78 + 50 % = 117.
+    # and the self-check came with pictures of their own); the dark pictures of Z588 add about 4, in the English pass only, and the
+    # tests of the big self-test (#279) about 10 (Mac proof 52301634833): 74 + 50 % = 111.
     timeout-minutes: 115
     steps:
+      # The limit above, for the scripts that read a stopped job (ui_evidence.core_time_limit): GitHub's list of a job names its
+      # steps, never its limit.
+      - name: Time limit of 115 minutes
+        run: echo "JOB_LIMIT 115"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -658,6 +662,8 @@ jobs:
           echo "simulator $UDID erased and booted; StoreKit log recorded live (pid $!)"
       - name: Build and test app
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.fresh.outcome == 'success' }}
+        # As in ci.yml (Z590): a hang stops here and leaves the German pictures and the Release build their time.
+        timeout-minutes: 50
         run: |
           echo "LOAD at start: $(sysctl -n vm.loadavg)"
           ps -Ao pcpu=,state=,comm= -r | head -8 | cut -c1-160 | sed 's/^/SIM_TOP at start /'

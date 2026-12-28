@@ -140,6 +140,8 @@ jobs:
       - name: Select pinned Xcode
         run: |
           echo "START=$(date +%s)" >> "$GITHUB_ENV"
+          # A class named in vain would only be left out, and the proof green without it (#283, M1): before the Mac builds.
+          python3 .github/scripts/only_testing.py "$ONLY_TESTING"
           python3 .github/scripts/toolchain.py xcode --runtime
       - name: Install XcodeGen
         # Its own step: toolchain.py puts it on the PATH of the later steps only.

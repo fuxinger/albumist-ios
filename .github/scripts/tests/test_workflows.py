@@ -3041,6 +3041,11 @@ class CoreTimeLimitTests(unittest.TestCase):
         import ui_evidence
         ui = read(os.path.join(ROOT, ".github", "workflows", "ui.yml"))
         self.assertEqual(str(job_field(ui, "core-macos", "timeout-minutes")), str(ui_evidence.CORE_TIMEOUT_MINUTES))
+        # The job says it as its first step, whatever happens to it later (core_time_limit).
+        steps = [name for name, _, _ in job_steps(ui, "core-macos")]
+        said = [ui_evidence.CORE_LIMIT_STEP.fullmatch(name or "") for name in steps]
+        self.assertEqual([found and int(found[1]) for found in said if found], [ui_evidence.CORE_TIMEOUT_MINUTES])
+        self.assertTrue(said[0])
 
 
 class IosJobTimeLimitTests(unittest.TestCase):

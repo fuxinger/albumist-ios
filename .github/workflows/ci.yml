@@ -201,8 +201,8 @@ jobs:
     env:
       PART: ${{ matrix.part }}
     # Hang limits (20.11.2026: the core tests hung 30 min, until this job's limit of 30). A part builds in 2 to 5 min. The
-    # engine's tests took 4.2 to 9.7 min in 15 green runs of 27. and 28.12.2026, by the runner; at 10 the watchdog stopped tests
-    # that all passed (run 52217306355): watchdog 15, step 17. The job's 45 leave room for the container, apt's retries (11.6 min in the
+    # engine's tests took 4.2 to 12.9 min in 126 green runs of 28.12.2026, by the runner; at 10 the watchdog stopped tests
+    # that all passed (run 52217306355): watchdog 20 (the longest + 50 %), step 22. The job's 45 leave room for the container, apt's retries (11.6 min in the
     # mirror outage) and both steps, so the watchdog reports before the job's limit. swift_test_watch.py stops a part's
     # tests before the step's timeout-minutes and names the tests still running (TEST_HANG), so the log says which test
     # hung; a hang is red like any failing test, never re-run.
@@ -224,8 +224,8 @@ jobs:
       - name: Build and test
         id: tests
         # The part "load": 20,000 and 100,000 photos, time and memory limits.
-        timeout-minutes: 17
-        run: python3 .github/scripts/swift_test_watch.py --minutes 15 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
+        timeout-minutes: 22
+        run: python3 .github/scripts/swift_test_watch.py --minutes 20 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
       - name: Time limits reported
         if: ${{ always() }}
         run: python3 .github/scripts/timing_report.py "core-$PART.log" >> "$GITHUB_STEP_SUMMARY"
@@ -389,7 +389,7 @@ jobs:
     # + 50 % is 72 (rule of the tempo plan; before: 64 jobs since 16.11., longest 32.4, limit 50). Every long step
     # has a limit of its own (at least its longest + 50 %), so a hang stops in its step. Entries "Zeitgrenze
     # gelockert" in docs/IMPROVEMENTS.md; test_workflows.py IosJobTimeLimitTests.
-    # 75 -> 130 (Z590, 28.12.2026): since 22.12. no job of this size ran to its end, but its steps did, at night and in
+    # 75 -> 145 (Z590, 28.12.2026): since 22.12. no job of this size ran to its end, but its steps did, at night and in
     # ui.yml. Their usual times add up to about 86 min and 10 for the tests of the big self-test, + 50 % = 144; their
     # longest to 112.
     timeout-minutes: 145

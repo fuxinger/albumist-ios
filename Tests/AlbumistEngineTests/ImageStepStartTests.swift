@@ -74,13 +74,15 @@ struct ImageStepStartTests {
     /// Holds the work until `done`, and lets go once nothing has moved for `patience` looks of its own. Looks, not seconds: they wait for
     /// the same threads as the photos, so a slow or full machine takes longer without being taken for a standstill. Until 28.12.2026 the
     /// clock decided, and after 30 s the count was at 21, 25 or 29 of 30 and still moving (BEFUNDE Z698, Z663; night run 52200842434).
-    /// 30,000 looks are about 40 s on a free machine. Returns whether it was let go.
+    /// The longest standstill of a sound run is the half second a stopping run grants (431 looks on a free machine); 6,000 are about 8 s
+    /// there and a minute or two on a full one. The pause between two looks also lasts when this work is cancelled: a cancelled sleep ends
+    /// at once, and 30,000 looks were gone after 50 ms. Returns whether it was let go.
     @discardableResult
-    static func hold(until done: @Sendable () -> Bool, moving count: @Sendable () -> Int = { 0 }, patience: Int = 30_000) async -> Bool {
+    static func hold(until done: @Sendable () -> Bool, moving count: @Sendable () -> Int = { 0 }, patience: Int = 6_000) async -> Bool {
         var last = count(), still = 0
         while !done() {
             guard still < patience else { return true }
-            try? await Task.sleep(for: .milliseconds(1))
+            await Task.detached { try? await Task.sleep(for: .milliseconds(1)) }.value
             let now = count()
             still = now == last ? still + 1 : 0
             last = now

@@ -301,12 +301,14 @@ struct AnalysisCoverageTests {
         // ("SQLite error 5", 1 of 6 runs on main 31ec24c, 5 of 6 once the overview refresh
         // made the early set later).
         // Only a guard against a hang, not a measure of speed: alone this takes under a second,
-        // but in the whole parallel suite the load tests hold the shared threads, and the test's
-        // own loop was not resumed for 71.7 s (Linux, 4 cores, 20.11.; IMPROVEMENTS.md).
-        let clock = ContinuousClock()
-        let waitedFrom = clock.now
+        // but in the whole parallel suite the other tests hold the shared threads, and this loop and
+        // the first process wait minutes for a turn (146 to 303 s in eight green runs of 28.12.2026,
+        // 330 s in a red one on a slow machine; IMPROVEMENTS.md). So it counts its own looks, which
+        // wait for the same threads, and not the time: 60,000 are five minutes on a free machine.
+        var looks = 0
         while killed.contentCalls.withLock({ $0.count }) < 25 || !progress.withLock({ $0.contains(where: \.earlyProposals) }) {
-            try #require(clock.now - waitedFrom < .seconds(300), "the first process never got to the 25th photo with its early suggestions saved")
+            looks += 1
+            try #require(looks < 60_000, "the first process never got to the 25th photo with its early suggestions saved")
             try await Task.sleep(for: .milliseconds(5))
         }
         let markedBefore = try await firstStore.assetCount() - (try await firstStore.countNeedingAnalysis(version: AnalysisPipeline.contentVersion))

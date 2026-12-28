@@ -19,12 +19,18 @@ public struct AssetFacts: Hashable, Sendable, Identifiable {
     public var albumIDs: Set<CollectionID>
     /// Recognized text, kept only on device for search.
     public var recognizedText: String? {
-        didSet { textLooksSensitive = recognizedText.map(TextMinimizer.looksSensitive) ?? false }
+        didSet {
+            textLooksSensitive = recognizedText.map(TextMinimizer.looksSensitive) ?? false
+            isPersonalTicket = recognizedText.map(TextMinimizer.isPersonalTicket) ?? false
+        }
     }
     /// The stored text shows a bank card, a statement or another sensitive paper
     /// (`TextMinimizer.looksSensitive`). Worked out with the text, where the facts are assembled
     /// (off the main thread), so ranking a whole library for previews reads no text (`PreviewRank`).
     public private(set) var textLooksSensitive: Bool
+    /// The stored text is a boarding pass or a ticket with a readable name or code (`TextMinimizer.isPersonalTicket`, E30-177): no big tile and
+    /// no cover. Worked out with the text too.
+    public private(set) var isPersonalTicket: Bool
     public var keywords: Set<String>
     /// Taken where the user lives (`TripAnalysis.atHome`): no place album is made for it.
     public var atHome: Bool
@@ -98,6 +104,7 @@ public struct AssetFacts: Hashable, Sendable, Identifiable {
         self.contentKnown = contentKnown
         self.timeZone = timeZone
         textLooksSensitive = recognizedText.map(TextMinimizer.looksSensitive) ?? false
+        isPersonalTicket = recognizedText.map(TextMinimizer.isPersonalTicket) ?? false
     }
 
     public var id: AssetID { asset.id }

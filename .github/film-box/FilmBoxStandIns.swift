@@ -76,6 +76,12 @@ final class AppStateReporter {
     func film(appears: Bool) {}
 }
 
+/// Nor the self-test that plays every film (`OwnerFilms`): no film of the box has one watching.
+@MainActor
+final class OwnerFilmWatch {
+    func ended(_ film: FilmMeasurement) {}
+}
+
 @MainActor
 enum GeometryCycleWatch {
     static func note(_ site: StaticString, _ value: some Equatable) {}

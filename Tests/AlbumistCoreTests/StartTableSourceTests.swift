@@ -125,9 +125,10 @@ struct StartTableSourceTests {
         let passport = AppSource.code(try AppSource.read("App/Albumist/Views/Passport/PassportView.swift"))
         for (page, code) in [("globe", earth), ("passport", passport)] {
             let close = try #require(AppSource.body(of: "private func close()", in: code), "\(page)")
-            for part in ["still.isCurrent", "!reduceMotion", "return dismiss()", "navigator.leave(ifStill: mark) { showsTabBar = true }"] {
+            for part in ["still.isCurrent", "!reduceMotion", "return dismiss()"] {
                 #expect(close.contains(part), "\(page): \(part)")
             }
+            #expect(code.contains("navigator.leave(ifStill: mark, showBar: { showsTabBar = true })"), "\(page)")
             #expect(code.contains(".navigationTransition(.zoom(sourceID: Self.zoomSource, in: zoom))"), "\(page): iOS' own way when there is none")
         }
         #expect(earth.contains("Task.sleep(for: .seconds(3))") && earth.contains("earth.stopWaiting()") && !earth.contains("earth.arrive()"))
@@ -137,10 +138,53 @@ struct StartTableSourceTests {
         #expect(try #require(AppSource.body(of: "func stopWaiting()", in: way)).contains("if way?.goesBack == false { arrive() }"))
         let watch = AppSource.code(try AppSource.read("App/Albumist/Views/Passport/PassportWay.swift"))
         #expect(try #require(AppSource.body(of: "func watch(", in: watch)).contains("if !Task.isCancelled, done == nil { arrive(turner) }"))
-        #expect(passport.contains(".task { await way.watch(turner) }") && passport.contains(".allowsHitTesting(way.isOpen)"))
+        #expect(passport.contains(".task { await way.watch(turner) }") && passport.contains(".allowsHitTesting(way.isOpen && !way.isClosing)"))
         let stage = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthStage.swift"))
         #expect(stage.contains(".allowsHitTesting(earth.opening == nil)"))
         #expect(stage.components(separatedBy: ".modifier(EarthArrives(earth: earth))").count == 4)
+    }
+
+    /// X on the passport scrolled down, and a tap on a trip within the quarter of a second it scrolls up; or Siri, Spotlight or a shortcut opens
+    /// something during the way back of either: the page below stayed a picture of the start page that takes no tap, without an X and without
+    /// the tab bar (finding Z612). It takes no tap from the X on, looks once more before it flies, and opens again when it cannot go.
+    @Test func aPageThatCannotGoBackOpensAgain() throws {
+        let still = AppSource.code(try AppSource.read("App/Albumist/Views/Start/Tile/TileStill.swift"))
+        let leave = try #require(AppSource.body(of: "func leave(ifStill mark: Mark", in: still))
+        #expect(leave.components(separatedBy: "guard self.mark == mark else { return false }").count == 3, "before and after the pause: \(leave)")
+        let passport = AppSource.code(try AppSource.read("App/Albumist/Views/Passport/PassportView.swift"))
+        let close = try #require(AppSource.body(of: "private func close()", in: passport))
+        let marked = try #require(close.range(of: "way.isClosing = true")), scrolled = try #require(close.range(of: "scroll.scrollTo(edge: .top)"))
+        let asked = try #require(close.range(of: "guard navigator.mark == mark else { return way.isClosing = false }"))
+        let flies = try #require(close.range(of: "way.goBack(turner)")), opens = try #require(close.range(of: "way.open(turner)"))
+        #expect(marked.lowerBound < scrolled.lowerBound && scrolled.lowerBound < asked.lowerBound && asked.lowerBound < flies.lowerBound
+                && flies.lowerBound < opens.lowerBound)
+        let way = AppSource.code(try AppSource.read("App/Albumist/Views/Passport/PassportWay.swift"))
+        #expect(try #require(AppSource.body(of: "func open(_ turner: PassportTurner)", in: way)).contains("(isOpen, isClosing) = (true, false)"))
+        let earth = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthScreen.swift"))
+        #expect(try #require(AppSource.body(of: "private func leave(_ navigator: Navigator", in: earth)).contains("guard earth.stay() else { return }"))
+        #expect(try #require(AppSource.body(of: "private func close()", in: earth)).components(separatedBy: "leave(navigator, ifStill: mark)").count == 3)
+        for page in [passport, earth] { #expect(page.contains("showsTabBar = false")) }
+    }
+
+    /// iOS refuses an app in the background the graphics chip: left while the globe or its tile was drawn, Albumist said "lässt sich auf diesem
+    /// iPhone gerade nicht zeichnen", and the tile stayed blue until the next launch (finding Z613). Both ask whether the app was there all along.
+    @Test func whatFailedInTheBackgroundIsDrawnAgain() throws {
+        let model = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthModel.swift"))
+        let failed = try #require(AppSource.body(of: "func failed(_ message: String", in: model))
+        let asked = try #require(failed.range(of: "!BackOnScreen.shared.stayed(since: begun)")), told = try #require(failed.range(of: "problem = message"))
+        #expect(asked.lowerBound < told.lowerBound)
+        let renderer = AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthRenderer.swift"))
+        let load = try #require(AppSource.body(of: "func load()", in: renderer))
+        #expect(load.contains("begun = BackOnScreen.shared.times") && load.contains("model.failed(error.message, begun: begun)"))
+        // Also when the small pictures from the tile are there already.
+        #expect(try #require(AppSource.body(of: "private func loadAgain()", in: renderer)).contains("!isWhole, !inks.isEmpty, !isStopped, loading == nil"))
+        #expect(AppSource.code(try AppSource.read("App/Albumist/Map/Earth/EarthScreen.swift")).contains("if now == .active { earth.needsPicture() }"))
+        let store = AppSource.code(try AppSource.read("App/Albumist/Views/Start/Tile/TileGlobeStore.swift"))
+        let show = try #require(AppSource.body(of: "func show(_ globe: TileGlobe", in: store))
+        #expect(show.contains("begun = BackOnScreen.shared.times")
+            && show.contains("if BackOnScreen.shared.stayed(since: begun) { return EarthDiagnostics.store("))
+        let globe = AppSource.code(try AppSource.read("App/Albumist/Views/Start/Tile/StartGlobe.swift"))
+        #expect(globe.contains("tries: store.tries)") && globe.contains(".onChange(of: BackOnScreen.shared.times) { store.cameBack() }"))
     }
 
     /// Nothing on the table moves by itself but the globe once, to a new trip: only where one sees it, never with Reduce Motion, in UI runs or

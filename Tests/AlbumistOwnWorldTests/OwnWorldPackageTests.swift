@@ -122,6 +122,30 @@ struct OwnWorldPackageTests {
     }
 
     /// iOS or a full iPhone took a file away: the landscape counts as not there.
+    /// The trip it brings plays in its film, also after a new start of the app; one that cannot be played is left out alone.
+    @Test func theLandscapeBringsItsTrip() throws {
+        let halte = #"{"name":"A","ort":[10,20],"hoehe":4,"sehenswert":false},{"name":"B","ort":[10.02,20],"hoehe":2.5,"sehenswert":true}"#
+        func package(_ trip: String) throws -> (OwnWorldPackage, OwnWorldPackage?) {
+            let place = Place()
+            defer { place.clear() }
+            var files = Self.files.filter { $0.name != "welt/paket.json" }
+            files.append((name: "welt/paket.json", bytes: Data(#"{"nummer":3,"ort":"Insel","reise":\#(trip)}"#.utf8)))
+            return (try place.load(Self.zip(files)), place.shelf.package())
+        }
+        let (taken, kept) = try package(#"{"halte":[\#(halte)],"strassen":[[[10,20],[10.01,20.001],[10.02,20]]],"vorbei":[[[10.01,20.001]]]}"#)
+        let trip = try #require(taken.trip)
+        #expect(kept == taken && trip.places.map(\.name) == ["A", "B"] && trip.places.map(\.isSight) == [false, true])
+        #expect(trip.roads?.map(\.count) == [3] && trip.vias.map(\.count) == [1] && trip.stops[1].height == 2.5)
+        #expect(try package(#"{"halte":[\#(halte)]}"#).0.trip?.roads == nil)
+        #expect(try package(#"{"halte":[\#(halte)]}"#).0.trip?.places.count == 2)
+        for wrong in ["null", "7", "{}", #"{"halte":[]}"#, #"{"halte":[\#(halte)],"strassen":[[[10,20,3]]]}"#,
+                      #"{"halte":[\#(halte)],"strassen":[[[91,20]]]}"#, #"{"halte":[\#(halte)],"strassen":[[],[]]}"#,
+                      #"{"halte":[\#(halte)],"vorbei":[[[10]]]}"#, #"{"halte":[{"name":"A","ort":[10],"hoehe":4,"sehenswert":false},\#(halte)]}"#] {
+            let (taken, kept) = try package(wrong)
+            #expect(taken.trip == nil && kept == taken && taken.number == 3 && taken.place == "Insel", "\(wrong)")
+        }
+    }
+
     @Test func aMissingFileLater() throws {
         let place = Place()
         defer { place.clear() }
@@ -146,6 +170,24 @@ struct OwnWorldPackageTests {
         for address in ["welt://insel/fehlt.webp", "welt://insel/", "welt://insel/../datei.zip", "welt://insel/%2e%2e/datei.zip",
                         "welt://insel/verzeichnis.json", "https://insel/index.html", "file:///etc/hosts"] {
             #expect(try answer(address) == nil, "\(address)")
+        }
+    }
+
+    /// WebKit refuses a list as soon as one of its patterns holds what it does not know (it knows `. [a-b] (abc) + * ? ^ $`), and then no
+    /// page is shown at all.
+    @Test func theNetworkIsShutOffInWebKitsWords() throws {
+        struct Rule: Decodable {
+            var trigger: [String: String]
+            var action: [String: String]
+        }
+        let rules = try JSONDecoder().decode([Rule].self, from: Data(OwnWorldFiles.shutOff.utf8))
+        let patterns = try rules.map { try #require($0.trigger["url-filter"]) }
+        #expect(!rules.isEmpty && rules.allSatisfy { $0.action == ["type": "block"] && $0.trigger.count == 1 })
+        for pattern in patterns { #expect(!pattern.contains { "|{}\\".contains($0) }, "\(pattern)") }
+        func isShut(_ address: String) throws -> Bool { try patterns.contains { try address.firstMatch(of: Regex($0)) != nil } }
+        for address in ["http://a.de/", "https://a.de/b?c=welt:", "ws://a.de", "wss://a.de/x", "ftp://a.de"] { #expect(try isShut(address), "\(address)") }
+        for address in [OwnWorldFiles.start, "welt://insel/https.js", "blob:welt://insel/1", "data:image/png;base64,ftp"] {
+            #expect(try !isShut(address), "\(address)")
         }
     }
 

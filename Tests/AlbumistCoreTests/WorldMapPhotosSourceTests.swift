@@ -181,8 +181,9 @@ struct WorldMapFilmSourceTests {
         #expect(view.contains("onAgain: {}, onBand: { titlesTop = $0 })"))
         #expect(view.contains("let size = screen, calm = reduceMotion, stops = request.stops, home = request.home"))
         #expect(view.contains("if scenePhase != .active { player?.pause() }"))
-        // The album beside it stops too (A185).
-        #expect(view.filter { !$0.isWhitespace }.contains(".onDisappear{player?.stop()album.close()}"))
+        // The album beside it stops too (A185), and however it was closed, what only a film needs goes with it (Z618).
+        let closed = view.filter { !$0.isWhitespace }
+        #expect(closed.contains(".onDisappear{player?.stop()album.close()") && closed.contains("if!playsAgain{letGo()}}"))
         let world = AppSource.code(try AppSource.read("App/Albumist/Map/World/WorldMapView.swift"))
         #expect(world.contains("if playing == nil { map } else { Color.black }"))
         #expect(world.contains("TripFlightView(request: playing) {"))

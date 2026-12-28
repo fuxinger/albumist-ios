@@ -126,6 +126,13 @@ extension ProposalEngine {
             return false
         }
 
+        /// What a motif weighs: only the user's own photos. With a few forwarded ones, which lie in no trip, an afternoon at the sea would be
+        /// an album beside its trip (E30-187). One that is the user's stays as it was, and so does every other suggestion.
+        let forwarded = proposals.contains(where: isTheme) ? AnalysisSnapshot.forwarded(in: facts) : []
+        func weighed(_ p: AlbumProposal) -> Set<AssetID> {
+            isTheme(p) && !forwarded.isEmpty && !users.contains(p.id) ? p.assetIDs.subtracting(forwarded) : p.assetIDs
+        }
+
         // 1. Everyday places: the home of any time (the one the user chose, or the detected one).
         var list = proposals.filter { p in !(isPlaceAlbum(p) && p.placeKeys.contains(where: home.isHomeAtSomeTime)) }
 
@@ -137,9 +144,10 @@ extension ProposalEngine {
             list.removeAll { p in
                 guard isPlaceAlbum(p) || isTheme(p), !p.assetIDs.isEmpty else { return false }
                 var perTrip: [Int: Int] = [:]
-                for id in p.assetIDs { if let t = tripOf[id] { perTrip[t, default: 0] += 1 } }
+                let photos = weighed(p)
+                for id in photos { if let t = tripOf[id] { perTrip[t, default: 0] += 1 } }
                 guard let most = perTrip.max(by: { ($0.value, $1.key) < ($1.value, $0.key) }),
-                      Double(most.value) >= Double(p.assetIDs.count) * Self.nestedShare else { return false }
+                      Double(most.value) >= Double(photos.count) * Self.nestedShare else { return false }
                 let trip = trips[most.key]
                 standIns.append(StandIn(area: p.kind.area, suggestion: trip.id, dropped: p.id,
                                         assetIDs: p.assetIDs.intersection(trip.assetIDs), reason: .partOfTrip))
@@ -181,11 +189,13 @@ extension ProposalEngine {
             default: return nil
             }
         }
+        let weights = list.map { weighed($0).count }
+        func weighsLess(_ offset: Int) -> Bool { weights[offset] != list[offset].assetIDs.count }
         let ranked = list.enumerated().compactMap { offset, p in preference(p).map { (offset, $0) } }
             .sorted { a, b in
                 let (pa, pb) = (list[a.0], list[b.0])
                 if a.1 != b.1 { return a.1 < b.1 }
-                if pa.assetIDs.count != pb.assetIDs.count { return pa.assetIDs.count > pb.assetIDs.count }
+                if weights[a.0] != weights[b.0] { return weights[a.0] > weights[b.0] }
                 return pa.id.rawValue < pb.id.rawValue
             }
         /// The albums of routine visits (`routineAlbums`).
@@ -202,8 +212,17 @@ extension ProposalEngine {
         var onTrips = Set<AssetID>()
         for (offset, _) in ranked {
             let p = list[offset]
-            var shared: [Int: Int] = [:]
-            for id in p.assetIDs { for k in keptOf[id] ?? [] { shared[k, default: 0] += 1 } }
+            /// With each suggestion kept: the photos both have, and those of them that count in both (`weighed`). Counted in one go:
+            /// for every pair anew it took half a minute with 50,000 photos (second check, N1).
+            var shared: [Int: Int] = [:], sharedOwn: [Int: Int] = [:]
+            for id in p.assetIDs {
+                guard let holding = keptOf[id] else { continue }
+                let isForwarded = forwarded.contains(id)
+                for k in holding {
+                    shared[k, default: 0] += 1
+                    if !isForwarded || !(weighsLess(offset) || weighsLess(k)) { sharedOwn[k, default: 0] += 1 }
+                }
+            }
             /// The visits to a place are in its own album too, nearby photos aside (I-11).
             func isTownOfVisits(_ q: AlbumProposal) -> Bool {
                 isVisitsAlbum(p) && isPlaceAlbum(q) && !Set(q.placeKeys).isDisjoint(with: p.placeKeys)
@@ -247,8 +266,11 @@ extension ProposalEngine {
                 // One name in one area is one album to the user: the photos of the less telling
                 // one need only be mostly in the other (I-11: 632 of a town's 734 photos).
                 let sameName = other.kind.area == p.kind.area && AlbumTitle.normalized(other.title) == name
-                let base = sameName ? p.assetIDs.count : max(p.assetIDs.count, other.assetIDs.count)
-                return Double(count) >= Double(base) * Self.sameAlbumShare
+                // Like with like: beside a motif of the user's all photos of both count, else the user's own (E30-187).
+                let all = users.contains(p.id) || (isTheme(other) && users.contains(other.id))
+                let mine = all ? p.assetIDs.count : weights[offset], its = all ? other.assetIDs.count : weights[kept]
+                let both = all ? count : sharedOwn[kept, default: 0]
+                return both > 0 && Double(both) >= Double(sameName ? mine : max(mine, its)) * Self.sameAlbumShare
             }.max { isItsPlace($0.key) != isItsPlace($1.key) ? isItsPlace($1.key) : ($0.value, $1.key) < ($1.value, $0.key) }
             if let duplicate {
                 dropped.insert(offset)

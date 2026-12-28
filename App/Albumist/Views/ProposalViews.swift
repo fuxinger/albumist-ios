@@ -322,6 +322,8 @@ private struct ProposalListCard: View {
     // ("failed to produce diagnostic for expression", CI 44847306162).
     var body: some View {
         photoCard
+            // The empty ring stands on the photo: on a bright sky in its own light it could not be seen (1.1 to 1, Z662).
+            .environment(\.photoPlace, selecting ? .covered : nil)
             // Names the card's container (UI tests: the card, its body and its one button).
             .accessibilityIdentifier("suggestion.row")
             .overlay(alignment: .topTrailing) {
@@ -1141,6 +1143,9 @@ struct ProposalDetailView: View {
                     .lineLimit(1)
             }
         }
+        #if ALBUMIST_OWNER
+        .textRenderer(OwnerBarTitle())
+        #endif
         .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: title))

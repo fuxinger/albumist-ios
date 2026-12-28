@@ -68,6 +68,7 @@ struct CityDayFilmView: View {
         .environment(\.colorScheme, .dark)
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
+        .keepsScreenAwake(while: player.map { $0.isRunning && !$0.isFinished } ?? false)
         .onAppear { startPlayer() }
         .onDisappear { player?.stop() }
         .onChange(of: scenePhase) {

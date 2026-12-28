@@ -7,6 +7,8 @@ import Foundation
 extension TextMinimizer {
     /// Whether a stored text may be that of a card, an ID, a key or a code.
     static func mayShowSecret(_ storedText: String) -> Bool {
+        // "GeheimzahI", "PersonaIausweis": a capital I after a small letter is an l.
+        if let read = withLForI(storedText), SensitiveWords.all.occurs(in: read) || namesSecret(read) { return true }
         let bytes = SensitiveWords.normalized(Array(storedText.utf8))
         // Every pattern has digits or a colon: most signs have neither.
         guard bytes.contains(where: { $0 == 0x3A || 0x30...0x39 ~= $0 }) else { return false }
@@ -25,6 +27,8 @@ extension TextMinimizer {
         #"(?<![\p{L}\p{N}])(?:code|código|codigo|codice|kod) ?#?\d{4,8}(?!\d)"#,
         // The fields of a driving licence: "4a. 10.02.2015 4b. 09.02.2030".
         #"(?<![\p{L}\p{N}])4[a-d]\.? ?\d{2}[./ ]\d{2}[./ ]\d{2}"#,
+        // The same with only the years readable: 4a, 4b and the classes in 9.
+        #"(?<![\p{L}\p{N}])4a\.? .{1,40}?(?<![\p{L}\p{N}])4b\.? .{1,60}?(?<![\p{L}\p{N}])9\.? "#,
         // The number on a German health card: a letter and nine digits.
         #"(?<![\p{L}\p{N}])[a-z]\d{9}(?!\d)"#,
     ])
@@ -40,6 +44,9 @@ extension TextMinimizer {
     /// A run of ASCII letters and digits, and how many of them are letters.
     private struct Group {
         var start: Int, count = 0, letters = 0
+        /// An o among digits is a zero read wrong ("OOO5").
+        var os = 0
+        var misread: Int { count > letters ? letters - os : letters }
         /// The first digit, and the number the group is, while it is one.
         var first: UInt8 = 0, number = 0
 
@@ -62,17 +69,18 @@ extension TextMinimizer {
             if group.count > 0 { groups.removeLast() }
             group.count += 1
             group.letters += isDigit ? 0 : 1
+            group.os += byte == 0x6F ? 1 : 0
             if isDigit, group.count <= 4 { group.number = group.number * 10 + Int(byte - 0x30) }
             groups.append(group)
         }
         return groups
     }
 
-    /// From the group at `index` on: sixteen in one piece, four groups of four or 4-6-5 with at most two letters, or two or three groups
+    /// From the group at `index` on: sixteen in one piece, four groups of four, 4-8-4 or 4-6-5 with at most two letters, or two or three groups
     /// of four of which the first starts like a card (the rest is out of the picture). Years are none, and a phone number is none.
     private static func isLikeACard(_ index: Int, of groups: [Group], in text: [UInt8]) -> Bool {
         let first = groups[index]
-        if first.count == 16 { return first.letters <= 2 }
+        if first.count == 16 { return first.misread <= 2 }
         guard first.count == 4 else { return false }
         // The groups that follow with at most four bytes between them.
         var run = [first]
@@ -80,8 +88,9 @@ extension TextMinimizer {
             guard let last = run.last, next.start - last.start - last.count <= 4 else { break }
             run.append(next)
         }
-        if run.map(\.count).starts(with: [4, 6, 5]) { return run.prefix(3).reduce(0) { $0 + $1.letters } <= 2 }
-        let fours = run.prefix { $0.count == 4 }, letters = fours.reduce(0) { $0 + $1.letters }
+        let counts = run.map(\.count)
+        if counts.starts(with: [4, 6, 5]) || counts.starts(with: [4, 8, 4]) { return run.prefix(3).reduce(0) { $0 + $1.misread } <= 2 }
+        let fours = run.prefix { $0.count == 4 }, letters = fours.reduce(0) { $0 + $1.misread }
         if fours.count == 4 { return letters <= 2 && !fours.allSatisfy(\.isYear) }
         return fours.count >= 2 && letters <= 1 && 0x32...0x36 ~= first.first && !fours.contains(where: \.isYear) && !isPhone(index, of: groups, in: text)
     }
@@ -110,6 +119,17 @@ extension TextMinimizer {
     }
 
     // MARK: Words with digits in them
+
+    /// `text` with every capital I after a small letter as an l; `nil` when there is none.
+    private static func withLForI(_ text: String) -> String? {
+        var bytes = Array(text.utf8)
+        var changed = false
+        for index in bytes.indices.dropFirst() where bytes[index] == 0x49 && 0x61...0x7A ~= bytes[index - 1] {
+            bytes[index] = 0x6C
+            changed = true
+        }
+        return changed ? String(bytes: bytes, encoding: .utf8) : nil
+    }
 
     /// `text` with the digits inside longer words read as the letters they look like, a one as an i and as an l; empty when no word has any.
     private static func withoutDigitsInWords(_ text: String) -> [String] {

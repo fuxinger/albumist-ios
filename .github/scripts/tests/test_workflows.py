@@ -3431,10 +3431,10 @@ class UploadGateAgainTests(unittest.TestCase):
         steps = job_steps(self.text, "release")
         names = [n for n, _, _ in steps]
         order = [names.index(n) for n in ("Archive of the tested commit", self.AGAIN, "App Store Connect key",
-                                          "Upload to TestFlight")]
+                                          "Upload only to Fuchs when the app sends", "Upload to TestFlight")]
         self.assertEqual(order, sorted(order))
-        self.assertEqual(order[1] + 1, order[2])  # nothing between it and the key, and the key's step before the upload
-        self.assertEqual(order[2] + 1, order[3])
+        self.assertEqual(order[1] + 1, order[2])  # nothing between it and the key, then only the testers, then the upload
+        self.assertEqual(order[2:], list(range(order[2], order[2] + 3)))
         # No condition but that the upload is this Mac's (A209; the gate, the key and the upload ask for the same), and no
         # continue-on-error: a red or a failure stops the job before the key is on disk.
         self.assertEqual({steps[n][1] for n in order}, {"${{ steps.take.outputs.mine == 'true' }}", "${{ steps.still.outputs.mine == 'true' }}"})

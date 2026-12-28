@@ -65,7 +65,8 @@ struct QuickCreateSafeguardTests {
         #expect(roots.allSatisfy { $0.contains("quickCreate: true") }, "\(roots)")
         #expect(tabs.firstMatch(of: /NavigationRoot\s*\{/) == nil, "a tab's stack without quickCreate: true")
         #expect(tabs.components(separatedBy: ".showsQuickCreateBanner()").count - 1 == 4)
-        for path in AppSource.swiftFiles(under: "App/Albumist") where path != Self.tabs {
+        // The self-test of Fuchs' own builds draws the pages as the tabs do, and none of them can be tapped (`OwnerCheckSourceTests.itsPagesAreNotSeen`).
+        for path in AppSource.swiftFiles(under: "App/Albumist") where path != Self.tabs && !path.contains("/OwnerCheck/Screens/") {
             #expect(!(try Self.code(path)).contains("quickCreate: true"), "\(path) makes albums at once on a stack without the banner")
         }
     }

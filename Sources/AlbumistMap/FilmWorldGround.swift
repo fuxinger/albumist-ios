@@ -14,7 +14,7 @@ public enum FilmOwnGround: Sendable {
 public struct FilmWorldGround: Hashable, Sendable {
     /// A leg has a height about every so many metres of its way, and never more than so many.
     public static let step = 5.0
-    public static let mostSamples = 1_024
+    public static let mostSamples = 2_048
     static let fewestSamples = 8
 
     private let stops: [Double]

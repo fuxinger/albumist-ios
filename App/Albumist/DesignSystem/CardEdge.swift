@@ -31,8 +31,10 @@ extension UIColor {
 }
 
 extension View {
-    /// A list or form on the app's own ground (`Theme.background`) instead of the system's, which is black in dark mode.
+    /// A list or form on the app's own ground (`Theme.background`) instead of the system's, which is black in dark mode. Its rows have their
+    /// symbol above the words at the accessibility text sizes: beside it the system begins the words in what is left of the line and gives
+    /// the row too few lines, so „Dein Zuhause“ was one letter and „…“ (BEFUNDE Z701).
     func onPageGround() -> some View {
-        scrollContentBackground(.hidden).background(Theme.background)
+        labelStyle(WholeWordsLabelStyle(alignment: .leading)).scrollContentBackground(.hidden).background(Theme.background)
     }
 }

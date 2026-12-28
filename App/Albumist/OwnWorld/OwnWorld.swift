@@ -107,11 +107,17 @@ final class OwnWorld: NSObject {
 
     /// Every address of the network is refused before the page exists.
     private func shutOff() async -> Bool {
-        let rules = #"[{"trigger":{"url-filter":"^(https?|wss?|ftp)://"},"action":{"type":"block"}}]"#
-        guard let store = WKContentRuleListStore.default(),
-              let list = try? await store.compileContentRuleList(forIdentifier: "ownWorld", encodedContentRuleList: rules) else { return false }
-        web.configuration.userContentController.add(list)
-        return true
+        guard let store = WKContentRuleListStore.default() else { return false }
+        do {
+            let rules = OwnWorldFiles.shutOff
+            let list: WKContentRuleList? = try await store.compileContentRuleList(forIdentifier: "ownWorld", encodedContentRuleList: rules)
+            guard let list else { return false }
+            web.configuration.userContentController.add(list)
+            return true
+        } catch {
+            measurement.word = String((error as NSError).localizedDescription.prefix(120))
+            return false
+        }
     }
 
     fileprivate func hear(_ message: OwnWorldMessage) {
@@ -221,7 +227,7 @@ final class OwnWorld: NSObject {
     func fail(_ problem: OwnWorldMeasurement.Problem, _ word: String? = nil) {
         guard stage != .failed else { return }
         #if DEBUG
-        log?("OWN_WORLD failed \(problem.rawValue) \(word ?? "")")
+        log?("OWN_WORLD failed \(problem.rawValue) \(word ?? measurement.word ?? "")")
         #endif
         measurement.problem = problem
         if let word { measurement.word = word }

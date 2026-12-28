@@ -9,6 +9,8 @@ struct OwnWorldPackage: Codable, Hashable, Sendable {
     /// Whom the landscape and the photos come from.
     var sources: [String] = []
     var photos: [OwnWorldPhoto] = []
+    /// The trip its film shows, with the roads as the landscape has them; nil: it brings none (`OwnWorldTrip.sample`).
+    var trip: OwnWorldTrip?
     /// Its files with their sizes: all of them have to be there, or none of it is used.
     var files: [String: Int]
 
@@ -23,6 +25,11 @@ struct OwnWorldPackage: Codable, Hashable, Sendable {
         var ort: String?
         var quellen: [String]?
         var fotos: [OwnWorldPhoto]?
+    }
+
+    /// Read apart: one the film cannot play loses nothing else the file says.
+    struct TripLabel: Decodable {
+        var reise: OwnWorldTrip?
     }
 
     static let label = "paket.json"
@@ -73,13 +80,15 @@ struct OwnWorldShelf: Sendable {
 
     private func load(_ data: Data) throws(Problem) -> OwnWorldPackage {
         let archive: OwnWorldArchive, named: [(name: String, entry: OwnWorldArchive.Entry)]
-        var label: OwnWorldPackage.Label?
+        var label: OwnWorldPackage.Label?, trip: OwnWorldTrip?
         do throws(OwnWorldArchive.Problem) {
             archive = try OwnWorldArchive(data)
             named = Self.named(archive.entries)
             for (name, entry) in named {
                 let bytes = try archive.contents(of: entry)
-                if name == OwnWorldPackage.label { label = try? JSONDecoder().decode(OwnWorldPackage.Label.self, from: bytes) }
+                guard name == OwnWorldPackage.label else { continue }
+                label = try? JSONDecoder().decode(OwnWorldPackage.Label.self, from: bytes)
+                trip = (try? JSONDecoder().decode(OwnWorldPackage.TripLabel.self, from: bytes))?.reise
             }
         } catch {
             throw .archive(error)
@@ -88,7 +97,8 @@ struct OwnWorldShelf: Sendable {
         guard files[OwnWorldPackage.page] != nil else { throw .noWorld }
         // A photo the file names but does not hold is left out: that stop has one less.
         let photos = (label?.fotos ?? []).filter { files[$0.file] != nil && $0.stop >= 0 }
-        let package = OwnWorldPackage(number: label?.nummer, place: label?.ort, sources: label?.quellen ?? [], photos: photos, files: files)
+        if trip?.isRight == false { trip = nil }
+        let package = OwnWorldPackage(number: label?.nummer, place: label?.ort, sources: label?.quellen ?? [], photos: photos, trip: trip, files: files)
         do {
             let manager = FileManager.default
             try? manager.removeItem(at: fresh)
@@ -138,6 +148,13 @@ struct OwnWorldFiles: Hashable, Sendable {
     /// The page's address: only the app itself answers it, so nothing of it needs the network.
     static let scheme = "welt"
     static let start = "welt://insel/index.html#film"
+
+    /// WebKit's rules that shut the page off from the network. Their patterns know no "|": one rule for each kind of address (Mac run
+    /// 52279453923, 28.12.2026: the one pattern with "|" was refused, and Apple's map played every film).
+    static let shutOff: String = {
+        let rules = ["^https?:", "^wss?:", "^ftp:"].map { #"{"trigger":{"url-filter":"\#($0)"},"action":{"type":"block"}}"# }
+        return "[" + rules.joined(separator: ",") + "]"
+    }()
 
     let root: URL
     let names: Set<String>

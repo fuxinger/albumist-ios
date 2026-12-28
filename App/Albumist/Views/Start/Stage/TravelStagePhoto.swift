@@ -34,10 +34,11 @@ enum TravelStageFaces {
     private static let looking = OwnQueue(label: "app.albumist.stage.faces")
 
     /// None for a photo that does not stand upright: they would lie elsewhere. Nil when the caller went away before its turn.
-    static func found(in photo: UIImage) async -> [FilmNormalizedRect]? {
+    /// - Parameter unknown: What counts when Vision gives no answer.
+    static func found(in photo: UIImage, unknown: [FilmNormalizedRect] = []) async -> [FilmNormalizedRect]? {
         await looking.run {
             guard photo.imageOrientation == .up, let points = photo.cgImage else { return [] }
-            return FilmDepthExtractor.faces(in: points)
+            return FilmDepthExtractor.faces(in: points) ?? unknown
         }
     }
 }

@@ -44,7 +44,7 @@ struct TravelStageSourceTests {
         let cut = try Self.body(["enum TravelStageLoader", "private static func cut("], "TravelStagePhoto")
         #expect(cut.contains("await TravelStageFaces.found(in: image)"), "\(cut)")
         let swing = AppSource.code(try AppSource.read("App/Albumist/DesignSystem/PhotoTilt/PhotoDepth.swift"))
-        #expect(swing.contains("await TravelStageFaces.found(in: photo)") && swing.contains("guard faces.isEmpty else"), "\(swing)")
+        #expect(swing.contains("await TravelStageFaces.found(in: photo, unknown: [perhaps])") && swing.contains("guard faces.isEmpty else"), "\(swing)")
         let callers = try AppSource.swiftFiles(under: "App/Albumist").filter {
             let code = AppSource.code(try AppSource.read($0))
             return ["FilmDepthExtractor.analyzeScene(", "FilmDepthExtractor.faces(", "VNImageRequestHandler("].contains { code.contains($0) }

@@ -45,11 +45,20 @@ enum FilmBoxWelt {
         window.windowLevel = .alert + 1
         self.window = window
         window.makeKeyAndVisible()
-        try await wholeFilm(island)
-        try await endedPage(island)
-        try await wrongPage()
-        try await wideAndClosedEarly(island)
+        await part("whole film") { try await wholeFilm(island) }
+        await part("the page ended") { try await endedPage(island) }
+        await part("no page") { try await wrongPage() }
+        await part("wide, closed early") { try await wideAndClosedEarly(island) }
         window.isHidden = true
+    }
+
+    /// One film that fails does not hide what the others show: a Mac run is dear.
+    private static func part(_ name: String, _ play: () async throws -> Void) async {
+        note("begins: \(name)")
+        do { try await play() } catch {
+            FilmBoxChecks.failures.append("\(name): \(error)")
+            if let player = FilmPlayer.watched { try? await close(player) }
+        }
     }
 
     // MARK: The films
@@ -118,9 +127,22 @@ enum FilmBoxWelt {
         note("closed early, world gone=\(gone == nil)")
     }
 
+    /// The sample trip with winding roads, as a landscape brings them; the last way is too short for one.
+    private static var trip: OwnWorldTrip {
+        var trip = OwnWorldTrip.sample
+        trip.ways = zip(trip.places, trip.places.dropFirst()).map { from, to in
+            (0...240).map { step in
+                let along = Double(step) / 240, north = to.at[0] - from.at[0], east = to.at[1] - from.at[1]
+                let aside = 0.06 * sin(along * 6 * .pi) + 0.02 * sin(along * 26 * .pi)
+                return [from.at[0] + north * along - east * aside, from.at[1] + east * along + north * aside]
+            }
+        }
+        return trip
+    }
+
     private static func film(_ files: OwnWorldFiles, look: OwnWorldLook, album: Bool = false) async throws -> FilmPlayer {
         let names = [["lissabon-morgen", "lissabon-gasse"], ["montalcino", "pienza"], ["lissabon-abend", "lissabon-tram"], ["san-quirico", "siena"]]
-        var request = FilmRequest.ownSample(names.map { $0.compactMap { FilmProofTests.photo(named: $0) } })
+        var request = FilmRequest.ownSample(trip, title: "Insel", photos: names.map { $0.compactMap { FilmProofTests.photo(named: $0) } })
         // A recording has no sound; the album only once, in its short form.
         request.sound = nil
         if album { TravelBookSeen.insert(FilmRequest.tripID) } else { request.book = nil }
@@ -159,9 +181,11 @@ enum FilmBoxWelt {
         front.addSubview(own.view)
         rings.frame = window.bounds
         front.addSubview(rings)
+        defer {
+            home.addSubview(own.view)
+            front.removeFromSuperview()
+        }
         try await measure()
-        home.addSubview(own.view)
-        front.removeFromSuperview()
     }
 
     private static func measure(_ player: FilmPlayer, _ own: OwnWorld, _ kind: String, _ count: Int, planted: Bool) async throws {

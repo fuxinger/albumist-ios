@@ -22,7 +22,8 @@ APP = "App/Albumist/"
 FILM = APP + "Map/World/Film"
 # Read as they are.
 WHOLE = [APP + "Map/World/FilmTexts.swift", APP + "Map/World/WorldMapDiagnostics.swift", APP + "Resources/Localizable.xcstrings",
-         APP + "DesignSystem/PhotoLight/PhotoLightTexture.swift",
+         APP + "DesignSystem/PhotoLight/PhotoLightTexture.swift", APP + "Platform/ScreenAwake.swift",
+         APP + "Views/PhotoViewer/PhotoKitAnswer.swift",
          ".github/film-box/FilmBoxApp.swift", ".github/film-box/FilmBoxBook.swift", ".github/film-box/FilmBoxFilms.swift",
          ".github/film-box/FilmBoxLook.swift", ".github/film-box/FilmBoxRoads.swift",
          ".github/film-box/FilmBoxStage.swift", ".github/film-box/FilmBoxStageWay.swift",

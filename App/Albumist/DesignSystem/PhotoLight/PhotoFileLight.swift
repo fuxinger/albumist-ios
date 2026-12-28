@@ -15,6 +15,9 @@ enum PhotoFileLight {
         case ordinary
         /// Photos did not hand the file out (in iCloud, no answer in time) or it cannot be read: nothing is known.
         case unread
+        /// The user left the app while it was drawn: iOS refuses the graphics chip's work in the background, and what is drawn then is
+        /// undefined, mostly black (`FilmSmallerSizes`). It lay over the photo, and a cover's was kept (BEFUNDE Z661).
+        case refused
     }
 
     private static let turns = TakeTurns(most: 1)
@@ -38,6 +41,7 @@ enum PhotoFileLight {
         let area = CGRect(origin: small.extent.origin, size: CGSize(width: size.width, height: size.height))
         let drawn = CIContext(options: [.workingFormat: CIFormat.RGBAh, .cacheIntermediates: false])
             .createCGImage(small, from: area, format: .RGB10, colorSpace: colors)
+        guard PhotoLight.chipHasDrawn else { return .refused }
         return drawn.map { .picture(UIImage(cgImage: $0)) } ?? .unread
     }
 

@@ -386,6 +386,7 @@ extension SettingsView {
 /// so the switch shows off, greyed, and says why; the choice stays stored for when it is on.
 private struct PlaceAlbumSwitches: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         @Bindable var model = model
@@ -423,9 +424,10 @@ private struct PlaceAlbumSwitches: View {
         }
     }
 
-    /// The room of the area's icon, empty, so the switches read as part of "Länder und Orte".
-    private var spacer: some View {
-        Image(systemName: OrganizationArea.places.symbol).hidden()
+    /// The room of the area's icon, empty, so the switches read as part of "Länder und Orte". Not where the icon stands above the words
+    /// (`onPageGround`): there it would be an empty line.
+    @ViewBuilder private var spacer: some View {
+        if !typeSize.isAccessibilitySize { Image(systemName: OrganizationArea.places.symbol).hidden() }
     }
 }
 

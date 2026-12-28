@@ -64,6 +64,8 @@ final class TravelBookFarewellPlayer {
     func prepare(favourite: @escaping @MainActor (Int) -> UIImage?) {
         // The country may still be on its way: looked for again with every picture until the end begins (Z517, K5).
         guard task == nil, !isReady, problem == nil, book.land != nil else { return }
+        // Asked at the film's beginning only, it came to an iPhone that had got hot or short of memory on the way (E30-154, finding Z617).
+        if let obstacle = TravelBookPlayer.obstacle { return problem = obstacle }
         task = Task { [weak self] in await self?.load(favourite) }
     }
 

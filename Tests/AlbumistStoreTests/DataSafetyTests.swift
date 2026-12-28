@@ -408,6 +408,43 @@ struct DataSafetyTests {
         #expect(try Data(contentsOf: folders[2].appendingPathComponent("albumist.sqlite")) == Data("db 2".utf8))
     }
 
+    /// Only a broken file leaves "Neu aufbauen" alone on the start error screen (finding Z636); a full disk, a locked file or one that cannot
+    /// be read now is tried again.
+    @Test func onlyABrokenFileIsDamaged() {
+        for code: Int32 in [11, 26, 11 | 3 << 8] { #expect(SQLiteError(code: code, message: "").isDamaged, "\(code)") }
+        for code: Int32 in [5, 8, 10, 13, 14, 23] { #expect(!SQLiteError(code: code, message: "").isDamaged, "\(code)") }
+    }
+
+    /// "Analyse neu aufbauen" deletes everything the analysis found, so also what lies in a database set aside after a start error
+    /// (finding Z602: places and recognised texts stayed readable there); by itself it goes after 30 days.
+    @Test func whatWasSetAsideGoesWithTheAnalysisAndAfterAMonth() async throws {
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("albumist-quarantine-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let url = dir.appendingPathComponent("albumist.sqlite"), folder = dir.appendingPathComponent("Quarantine", isDirectory: true)
+        func names() -> Set<String> { Set((try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []) }
+        let day = 24 * 3600.0, then = Date(timeIntervalSince1970: 1_700_000_000)
+        try Data("old".utf8).write(to: url)
+        let first = try #require(AlbumistStore.quarantineDatabase(at: url, now: then)).lastPathComponent
+        let stray = DatabaseFile.strayFolder(in: dir, now: then.addingTimeInterval(day))
+        try FileManager.default.createDirectory(at: stray, withIntermediateDirectories: true)
+        try Data("new".utf8).write(to: url)
+        let second = try #require(AlbumistStore.quarantineDatabase(at: url, now: then.addingTimeInterval(20 * day))).lastPathComponent
+        try Data("user".utf8).write(to: folder.appendingPathComponent("notes.txt"))
+
+        // The start: only what is older than a month, and nothing that is not Albumist's.
+        AlbumistStore.forgetQuarantined(at: url, olderThan: AlbumistStore.quarantineStays, now: then.addingTimeInterval(30 * day - 60))
+        #expect(names() == [first, stray.lastPathComponent, second, "notes.txt"])
+        AlbumistStore.forgetQuarantined(at: url, olderThan: AlbumistStore.quarantineStays, now: then.addingTimeInterval(32 * day))
+        #expect(names() == [second, "notes.txt"])
+
+        // "Analyse neu aufbauen": all of it, and nothing beside it.
+        try Data("now".utf8).write(to: url)
+        AlbumistStore.forgetQuarantined(at: url)
+        #expect(names().isEmpty)
+        #expect(try Data(contentsOf: url) == Data("now".utf8))
+    }
+
     /// "Neu aufbauen" takes stray logs of the other name too (no database of that name): a
     /// stale log must not be replayed into the database built next (second review of prep/rename).
     @Test func theQuarantineTakesAStrayLogOfTheOtherNameButNotItsDatabase() throws {

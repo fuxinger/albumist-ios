@@ -379,7 +379,7 @@ struct TripChangeLedgerTests {
         let asksAgain = catchPart.contains("if tripChangeLedger.refreshFailed(call, newest: derivedCalls.isNewest(call), retry: afterFailure) {")
             && catchPart.contains("await refreshDerived(afterFailure: true)")
         #expect(asksAgain, "a failed refresh leaves the change off screen with the controls free")
-        let declared = AppSource.code(model).contains("func refreshDerived(afterFailure: Bool = false) async {")
+        let declared = AppSource.code(model).contains("func refreshDerived(afterFailure: Bool = false,")
         #expect(declared, "refreshDerived does not know whether it is the one more after a failure")
         // The sheet is done when the trips shown include the change, not when no run runs.
         let doneByTheLedger = workshop.contains(".onChange(of: model.tripChangeState)")

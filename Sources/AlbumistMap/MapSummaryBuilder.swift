@@ -322,9 +322,10 @@ extension MapSummary {
         switch rank {
         case .sensitive: 0
         case .document: 1
-        case .unfit: 2
-        case .photo: 3
-        case .unknown: 4
+        case .forwarded: 2
+        case .unfit: 3
+        case .photo: 4
+        case .unknown: 5
         }
     }
 }

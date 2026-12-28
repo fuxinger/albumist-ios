@@ -146,16 +146,17 @@ struct EarthScreen: View {
             if !Task.isCancelled { earth.stopWaiting() }
         }
         .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
-        .task(id: Moment(count: model.travelCount, map: model.travel.map.map(ObjectIdentifier.init))) { await load() }
+        .task(id: Moment(count: model.travelCount, map: model.travel.map.map(ObjectIdentifier.init), notToShow: notToShow)) { await load() }
         // A trip renamed on its page, which opens from its card: the card behind it has the new name.
         .onChange(of: model.userTitles) { cards = PassportTrip.make(model.travelCount.trips.reversed(), model: model) }
     }
 
     /// What the globe shows: again for every new count, and once the map made for it is there, with which the cards say their days and
-    /// places and the house stands at the new home (second check, round 2, M1).
+    /// places and the house stands at the new home (second check, round 2, M1). And without a photo that may not be shown any more.
     private struct Moment: Equatable {
         var count: TravelCount
         var map: ObjectIdentifier?
+        var notToShow: [AssetID]
     }
 
     /// The cards end as far above the lower edge as from the sides (A205, `EarthFrame.foot`).
@@ -178,15 +179,17 @@ struct EarthScreen: View {
 
     // MARK: Data
 
+    /// The photo of each trip as the lists show it (`CoverChoices`).
     private var covers: [AlbumistID: AssetID] {
-        Dictionary(cards.compactMap { card in card.covers.first.map { (card.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        Dictionary(cards.compactMap { card in CoverLoader.choices.shown(of: card.covers).map { (card.id, $0) } }, uniquingKeysWith: { first, _ in first })
     }
 
     private func load() async {
         guard let (counted, trips) = await content(), !Task.isCancelled else { return }
         cards = PassportTrip.make(trips.reversed(), model: model)
         // Near, on the map, each photo stands where it was taken.
-        let facts = model.factsByID, content = counted.standing(covers) { facts[$0]?.asset.location }
+        let facts = model.factsByID, ranks = model.previewRanks
+        let content = counted.standing(covers, mayShow: { ranks[$0].map { $0 < .document } ?? true }, at: { facts[$0]?.asset.location })
         // The trips first; the shapes of the countries take longer.
         earth.show(content, geography: nil)
         isLoaded = true
@@ -313,6 +316,14 @@ struct EarthScreen: View {
 // MARK: The unfolded card
 
 extension EarthScreen {
+    /// Photos here that the analysis, which goes on under the globe, has found to be a document or something sensitive since (E30-41):
+    /// they stayed on their pins until the next suggestions (BEFUNDE Z653).
+    private var notToShow: [AssetID] {
+        let ranks = model.previewRanks
+        return cards.flatMap(\.covers).filter { ranks[$0].map { $0 >= .document } ?? false }
+            + earth.content.trips.flatMap(\.places).compactMap(\.cover).filter { ranks[$0].map { $0 >= .document } ?? false }
+    }
+
     /// The card of the trip in the middle, unfolded. A trip put aside („Nicht jetzt“) counts but has no page: Apple's map shows it.
     private func unfolded(_ trip: EarthContent.Trip) -> some View {
         var onPage: (@MainActor () -> Void)?, onMap: (@MainActor () -> Void)?
@@ -348,11 +359,18 @@ extension EarthScreen {
         guard let still, let place = still.earth, still.isCurrent, !reduceMotion, earth.isOpen, earth.opening == nil, earth.problem == nil,
               earth.landing == 0, let navigator else { return dismiss() }
         let mark = navigator.mark
-        earth.goBack(still.opening, to: place) { Task { await navigator.leave(ifStill: mark) { showsTabBar = true } } }
+        earth.goBack(still.opening, to: place) { Task { await leave(navigator, ifStill: mark) } }
         Task {
             try? await Task.sleep(for: .seconds(2))
-            await navigator.leave(ifStill: mark) { showsTabBar = true }
+            await leave(navigator, ifStill: mark)
         }
+    }
+
+    private func leave(_ navigator: Navigator, ifStill mark: Navigator.Mark) async {
+        guard await !navigator.leave(ifStill: mark, showBar: { showsTabBar = true }) else { return }
+        // Something opened over the page on its way back: it lies open under it.
+        guard earth.stay() else { return }
+        showsTabBar = false
     }
 
     private func appeared() {

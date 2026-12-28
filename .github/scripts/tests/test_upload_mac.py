@@ -12,7 +12,10 @@ import io
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
@@ -91,10 +94,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(names[:4], ["App Store Connect secrets present", "actions/checkout", "Upload taken by this Mac",
                                      "Not uploaded by this run yet"])
         key = names.index("App Store Connect key")
-        self.assertEqual(names[key - 5:], [
-            "Archive of the tested commit", "Rights of the app into the archive",
+        self.assertEqual(names[key - 6:], [
+            "Archive of the tested commit", "Big self-test only in the owner's builds", "Rights of the app into the archive",
             "Upload still with this Mac", "Core tests of this app again right before the upload",
-            "UI gate again right before the upload", "App Store Connect key", upload_mac.UPLOAD_STEP,
+            "UI gate again right before the upload", "App Store Connect key", "Upload only to Fuchs when the app sends", upload_mac.UPLOAD_STEP,
             "Remove key"])
         again = key - 3
         take, still = steps[2], steps[again]
@@ -296,6 +299,31 @@ class LinuxWayTests(unittest.TestCase):
                 self.assertEqual("send" in ran, case.get("sends") == "mac=true")
                 self.assertEqual(self.run_after(result, outputs), ["release", "release-more"])
 
+    def test_no_mac_takes_over_an_app_with_an_extension(self):
+        """E30-181: the hand-over itself is red then, no Mac is asked, and a re-run stays possible. Its own lines, with both projects."""
+        for case in ({"found": "false"}, {"secrets": False}, {"sends": "mac=true"}, *({"red": (step,)} for step in self.HANDS_OVER)):
+            with self.subTest(case):
+                result, ran, outputs = self.play(**{**case, "red": (*case.get("red", ()), "mac")})
+                self.assertEqual((result, outputs["attempt"], outputs["mac"]), ("failure", "", ""))
+                self.assertEqual((ran[-1], self.run_after(result, outputs)), ("Remove keys", []))
+        self.assertTrue(earlier_attempts.is_machinery("Upload handed to a Mac"))
+        step = dict(self.steps())["Upload handed to a Mac"]
+        for kind, code in (("app-extension", 1), ("bundle.unit-test", 0)):
+            with self.subTest(kind), tempfile.TemporaryDirectory() as folder:
+                shutil.copytree(os.path.join(ROOT, ".github", "scripts"), os.path.join(folder, ".github", "scripts"), ignore=lambda *_: ["tests"])
+                shutil.copy(os.path.join(ROOT, ".github", "toolchain.json"), os.path.join(folder, ".github"))
+                os.mkdir(os.path.join(folder, "App"))
+                with open(os.path.join(folder, "App", "project.yml"), "w", encoding="utf-8") as f:
+                    f.write(f"targets:\n  Albumist:\n    type: application\n  More:\n    type: {kind}\n")
+                output = os.path.join(folder, "output")
+                open(output, "w").close()
+                done = subprocess.run(["bash", "--noprofile", "--norc", "-eo", "pipefail", "-c", step["run"]], cwd=folder, capture_output=True, text=True,
+                                      check=False, env={"PATH": os.environ["PATH"], "GITHUB_OUTPUT": output, "STEPS": '{"sign": {"outcome": "failure"}}'})
+                self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+                with open(output, encoding="utf-8") as f:
+                    self.assertEqual(f.read(), "" if code else "mac=true\n")
+                self.assertIn("(sign)", done.stdout)
+
     def test_red_is_no_upload_at_all(self):
         """A gate that is red, an upload Apple refused or whose fate is not known: no Mac may send this number again."""
         gates = ("Not uploaded by this run yet", "earlier", "Core tests of this app again right before the upload",
@@ -341,6 +369,8 @@ class LinuxWayTests(unittest.TestCase):
         self.assertNotIn("upload-artifact", json.dumps(self.LINUX))
         presence = next(step for _, step in steps if step.get("id") == "secrets")["env"]["PRESENT"]
         used = set(re.findall(r"(?<!steps\.)secrets\.(\w+)", json.dumps(self.LINUX)))
+        # Without OWNER_INBOX the build goes up all the same (test_owner_build.py).
+        used.remove("OWNER_INBOX")
         self.assertEqual(set(re.findall(r"secrets\.(\w+) != ''", presence)), used)
         self.assertEqual(used, {"ASC_KEY_ID", "ASC_ISSUER_ID", "ASC_KEY_P8", "APPLE_TEAM_ID", "DISTRIBUTION_KEY"})
         self.assertRegex(next(step for _, step in steps if step.get("id") == "keys")["run"], r"^umask 077\n")

@@ -47,6 +47,12 @@ struct OwnWorldSourceTests {
         #expect(!callers.isEmpty && callers.allSatisfy(Self.files.contains), "\(callers)")
     }
 
+    /// Every other film asks Apple's map for its roads (`FilmRoads.between`): only the sample film brings its own.
+    @Test func onlyTheSampleFilmBringsItsRoads() throws {
+        let setters = try AppSource.swiftFiles(under: "App/Albumist").filter { try Self.code($0).contains("ownRoads = ") }
+        #expect(setters == ["App/Albumist/OwnWorld/OwnWorldRequest.swift"], "\(setters)")
+    }
+
     /// The wide view's lens never stays on Apple's map: only the own world sets it, and going back onto the map takes it away.
     @Test func appleKeepsItsLens() throws {
         let film = try Self.code("App/Albumist/Map/World/Film/FilmMap.swift")

@@ -59,6 +59,25 @@ extension ContrastAndAccessibilitySourceTests {
         #expect(words.contains(".multilineTextAlignment(.leading)"), "\(words)")
     }
 
+    /// The rows of every list and form (`onPageGround`, `everyListStandsOnThePagesGround`) have their symbol above the words at the accessibility
+    /// sizes. Beside it 16 texts of the settings and of „Selbsttest“ were cut to a letter and „…“ (BEFUNDE Z701, Mac run 52244255655), which
+    /// no test here can measure: `OwnerScreensTests` reads the pages at the largest size on the Mac. A symbol that only keeps its room free
+    /// is no empty line above the words.
+    @Test func rowsWithASymbolAreNotCutAtTheLargestSizes() throws {
+        let ground = try Self.body(["func onPageGround("], in: try Self.code("App/Albumist/DesignSystem/CardEdge.swift"))
+        #expect(ground.contains("labelStyle(WholeWordsLabelStyle(alignment: .leading))"), "\(ground)")
+        var hidden = 0
+        for file in Self.appFiles where try Self.code(file).contains(".onPageGround()") {
+            let code = try Self.code(file)
+            for (number, line) in code.split(separator: "\n", omittingEmptySubsequences: false).enumerated()
+            where line.contains(/Image\(systemName: [^\n]*\)\.hidden\(\)/) {
+                hidden += 1
+                #expect(line.contains("if !typeSize.isAccessibilitySize {"), "\(file), line \(number + 1): \(line)")
+            }
+        }
+        #expect(hidden == 2, "\(hidden)")
+    }
+
     // MARK: Menus
 
     /// A menu that looks like a button has its look on its label. With `menuStyle(.button)` and a button style the system put a second button
@@ -67,7 +86,8 @@ extension ContrastAndAccessibilitySourceTests {
         for file in Self.appFiles {
             #expect(!(try Self.code(file)).contains(".menuStyle(.button)"), "\(file)")
         }
-        for (file, years) in [("App/Albumist/Map/Earth/EarthTools.swift", "func year("), ("App/Albumist/Views/Passport/PassportView.swift", "func yearMenu(")] {
+        for (file, years) in [("App/Albumist/Map/Earth/EarthTools.swift", "func year("),
+                              ("App/Albumist/Views/Passport/PassportYearMenu.swift", "var body: some View")] {
             let menu = try Self.body([years], in: Self.code(file, keepStrings: true))
             #expect(menu.contains(".accessibilityLabel(Text(\"Jahr\"))") && !menu.contains(".buttonStyle("), "\(file)")
         }

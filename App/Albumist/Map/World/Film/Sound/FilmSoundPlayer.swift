@@ -46,6 +46,8 @@ final class FilmSoundPlayer {
     @ObservationIgnored private var trip: FilmSoundTrip?
     @ObservationIgnored private var places = 0
     @ObservationIgnored private var hasListened = false
+    /// The stops whose recordings were listened to.
+    @ObservationIgnored private var heard: Set<Int> = []
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var observers: [any NSObjectProtocol] = []
@@ -114,6 +116,7 @@ final class FilmSoundPlayer {
         FilmSoundSwitch.isOn = isOn
         measurement.isOn = isOn
         guard isThere, !isOver else { return }
+        if isOn { askForOthers() }
         listenOnce()
         if !isOn {
             machine?.pause(forgets: true)
@@ -133,7 +136,8 @@ final class FilmSoundPlayer {
             await LiveAudio.settled()
             guard let self, !isOver, !Task.isCancelled else { return }
             guard LiveAudio.isReady else {
-                measurement.problem = "session"
+                // Nothing to go on with: "Ton an" begins anew (finding Z624).
+                (machine, measurement.problem) = (nil, "session")
                 return
             }
             made.start()
@@ -218,6 +222,7 @@ final class FilmSoundPlayer {
             conductor?.pause()
             machine?.pause(forgets: false)
         } else if isOn {
+            askForOthers()
             machine?.goOn()
         }
     }
@@ -233,6 +238,12 @@ final class FilmSoundPlayer {
     private func listen(_ trip: FilmSoundTrip, _ flight: TripFlight) async {
         for (index, stop) in trip.stops.enumerated() where !stop.recordings.isEmpty && flight.stops.indices.contains(index) {
             guard !Task.isCancelled, !isOver else { return }
+            // "Ton aus": the rest once it is on again.
+            guard isOn else {
+                hasListened = false
+                return
+            }
+            guard heard.insert(index).inserted else { continue }
             if let obstacle = FilmSoundListener.obstacle {
                 measurement.deaf = obstacle
                 return
@@ -255,10 +266,16 @@ final class FilmSoundPlayer {
 
     // MARK: Everything around it
 
+    /// Whether other music plays now. iOS tells of it only an app that is in front: paused, a song begun in Music, and back, the film's band
+    /// played over it; or it stayed silent for good beside music that had ended meanwhile (finding Z623).
+    private func askForOthers() {
+        happened(.otherMusic(plays: AVAudioSession.sharedInstance().secondaryAudioShouldBeSilencedHint))
+        if othersPlay { band = 0 }
+    }
+
     private func observe() {
         let session = AVAudioSession.sharedInstance()
-        othersPlay = session.secondaryAudioShouldBeSilencedHint
-        if othersPlay { (band, measurement.besideOwnMusic) = (0, true) }
+        askForOthers()
         func on(_ name: Notification.Name, _ read: @escaping @Sendable (Notification) -> FilmSoundRules.Event?) {
             observers.append(NotificationCenter.default.addObserver(forName: name, object: session, queue: .main) { [weak self] note in
                 guard let event = read(note) else { return }
@@ -288,6 +305,8 @@ final class FilmSoundPlayer {
         case .pauseFilm:
             measurement.interruptions += 1
             standStill?()
+            // Over, the film does not stand still any more: its last chord went on from the iPhone's own speaker (finding Z624).
+            if film?.isFinished == true { end(in: 0.1) }
         case .musicOff: (othersPlay, measurement.besideOwnMusic) = (true, true)
         case .musicOn: othersPlay = false
         case .nothing: break

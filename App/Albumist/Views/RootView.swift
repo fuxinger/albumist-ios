@@ -11,26 +11,8 @@ struct RootView: View {
             // Says what is loading, not only "In Bearbeitung" (design review N2).
             ProgressView().controlSize(.large)
                 .accessibilityLabel(Text("Albumist wird geladen"))
-        case .failed(let message):
-            ContentUnavailableView {
-                Label("Albumist konnte nicht starten", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(message)
-            } actions: {
-                // A damaged database is no dead end: Albumist's own data can always be rebuilt
-                // from the library. Photos, albums and the purchase are not affected.
-                // Its words in `Theme.onFill`: the system's white read 2.1:1 on the teal of dark mode (A144, D-64).
-                Button { Task { await model.rebuildAfterFailure() } } label: { Text("Neu aufbauen").onFillLabel() }
-                    .buttonStyle(.borderedProminent)
-                    .tint(Theme.fill)
-                if AppModel.safetyBackupDate() != nil {
-                    Text("Albumist beginnt dann neu und holt deine Entscheidungen aus der Sicherung zurück. Deine Fotos, Alben und dein Kauf bleiben, wie sie sind.")
-                        .font(.footnote).foregroundStyle(.noteText)
-                } else {
-                    Text("Albumist beginnt dann neu. Deine Fotos, Alben und dein Kauf bleiben, wie sie sind.")
-                        .font(.footnote).foregroundStyle(.noteText)
-                }
-            }
+        case .failed(let message, let isDamaged):
+            StartFailedView(message: message, isDamaged: isDamaged)
         case .onboarding:
             OnboardingView()
         case .noAccess:
@@ -288,4 +270,44 @@ struct RouteDestination: View {
             }
         }
     }
+}
+
+/// The start failed. Trying again comes first (finding Z636): most of what stops a start passes, a full iPhone above all, and then
+/// everything is there as before. Only a damaged database leaves nothing but "Neu aufbauen".
+private struct StartFailedView: View {
+    var message: String
+    var isDamaged: Bool
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        ContentUnavailableView {
+            Label("Albumist konnte nicht starten", systemImage: "exclamationmark.triangle")
+        } description: {
+            Text(message)
+        } actions: {
+            // Its words in `Theme.onFill`: the system's white read 2.1:1 on the teal of dark mode (A144, D-64).
+            if isDamaged {
+                Button { rebuild() } label: { Text("Neu aufbauen").onFillLabel() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.fill)
+            } else {
+                Button { Task { await model.startAgain() } } label: { Text("Erneut versuchen").onFillLabel() }
+                    .buttonStyle(.borderedProminent)
+                    .tint(Theme.fill)
+                Button("Neu aufbauen") { rebuild() }
+            }
+            // A damaged database is no dead end: Albumist's own data can always be rebuilt
+            // from the library. Photos, albums and the purchase are not affected.
+            Group {
+                if AppModel.safetyBackupDate() != nil {
+                    Text("Albumist beginnt dann neu und holt deine Entscheidungen aus der Sicherung zurück. Deine Fotos, Alben und dein Kauf bleiben, wie sie sind.")
+                } else {
+                    Text("Albumist beginnt dann neu. Deine Fotos, Alben und dein Kauf bleiben, wie sie sind.")
+                }
+            }
+            .font(.footnote).foregroundStyle(.noteText)
+        }
+    }
+
+    private func rebuild() { Task { await model.rebuildAfterFailure() } }
 }

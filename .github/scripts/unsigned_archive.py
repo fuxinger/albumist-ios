@@ -35,6 +35,9 @@ BLOCK = 1 << 20
 # testflight.yml's own command (step "Archive (unsigned; signed for the App Store during export)") without the team.
 ARCHIVE = ("xcodebuild", "archive", "-project", "Albumist.xcodeproj", "-scheme", "Albumist", "-configuration", "Release",
            "-destination", "generic/platform=iOS", "CODE_SIGNING_ALLOWED=NO", "CODE_SIGNING_REQUIRED=NO", "CODE_SIGN_IDENTITY=")
+# Linux takes no archive for testers or the App Store (testflight.yml, release-linux): Fuchs' own build, with the big self-test
+# (App/project.yml, E30-162). owner_build.py looks into the app before it is signed.
+OWN_BUILD = ("ALBUMIST_OWN_BUILD=ALBUMIST_OWNER",)
 # Linux writes the real ones (linux_upload.py, write_info).
 PLACEHOLDERS = ("ALBUMIST_COMMIT=unsigned", "CURRENT_PROJECT_VERSION=1")
 
@@ -151,7 +154,7 @@ def build(out: str, commit: str, tell: bool, run=subprocess.run, clock=time.mono
     begun = clock()
     run(["git", "worktree", "add", "--quiet", "--detach", tree, commit], check=True)
     run(["xcodegen", "generate", "--quiet"], cwd=os.path.join(tree, "App"), check=True)
-    done = run([*ARCHIVE, "-archivePath", archive, *PLACEHOLDERS], cwd=os.path.join(tree, "App"), stdout=subprocess.PIPE,
+    done = run([*ARCHIVE, *OWN_BUILD, "-archivePath", archive, *PLACEHOLDERS], cwd=os.path.join(tree, "App"), stdout=subprocess.PIPE,
                stderr=subprocess.STDOUT, text=True, errors="replace", check=False)
     lines = done.stdout.splitlines()
     print("\n".join([line for line in lines if "error:" in line or "** ARCHIVE" in line][:40]))

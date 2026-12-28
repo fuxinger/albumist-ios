@@ -49,4 +49,11 @@ extension WorldMapSheet {
         .accessibilityInputLabels([Text("Abspielen"), Text("\(trip.title) abspielen")])
         .accessibilityIdentifier("worldmap.trip.play")
     }
+    /// Under a trip without a film, the true reason (Z699): „Alles an einem Ort“ stood under round trips too.
+    func whyAStory(_ trip: MapTrip) -> some View {
+        Text(TripFilm.isAllInOnePlace(trip.geometry)
+             ? "Alles an einem Ort, deshalb siehst du die Fotos als Geschichte statt als Film."
+             : "Für einen Film gibt es zu wenige Orte mit genug Fotos, deshalb siehst du sie als Geschichte.")
+            .font(.subheadline).foregroundStyle(.noteText)
+    }
 }

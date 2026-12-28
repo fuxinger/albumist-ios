@@ -9,8 +9,8 @@ struct OwnWorldTrackTests {
     static let lens = FilmLens(width: 402, height: 874, below: 14)
 
     static func flight(_ lens: FilmLens = lens) -> TripFlight {
-        let direction = OwnWorldSample.direction
-        return TripFlight(stops: OwnWorldSample.stops, home: nil, lens: lens, bloom: FilmDirection.bloom, opening: .album, ending: .album,
+        let direction = OwnWorldTrip.sample.direction
+        return TripFlight(stops: OwnWorldTrip.sample.stops, home: nil, lens: lens, bloom: FilmDirection.bloom, opening: .album, ending: .album,
                           legLines: true, highlight: direction.highlight, lineupPhotos: true, ride: true, passing: direction.passing, combined: true,
                           beginning: FilmDirection.beginning, edition: .journey)
     }
@@ -44,6 +44,38 @@ struct OwnWorldTrackTests {
             }
         }
         #expect(worst < 0.6 && cuts < 12, "\(worst) points, \(cuts) in cuts")
+    }
+
+    /// The landscape brings its trip with its roads (its third edition, 28.12.2026): the light runs along them, once round a bay that only
+    /// the point it passes makes plausible, and that point is no place of the trip.
+    @Test func theLightRunsOnTheLandscapesRoads() throws {
+        func way(_ from: [Double], _ to: [Double], aside: Double) -> [[Double]] {
+            (0...200).map { step in
+                let along = Double(step) / 200, off = aside * sin(along * .pi)
+                return [from[0] + (to[0] - from[0]) * along + off, from[1] + (to[1] - from[1]) * along + off / 3]
+            }
+        }
+        var trip = OwnWorldTrip.sample
+        trip.places[3].at = [-16.553, -151.736]
+        let places = trip.places.map(\.at)
+        trip.ways = [way(places[0], places[1], aside: 0.032), way(places[1], places[2], aside: 0.004), way(places[2], places[3], aside: 0.001)]
+        trip.past = [[[-16.472, -151.732]], [], []]
+        #expect(trip.isRight)
+        let direction = trip.direction, roads = try #require(trip.roads)
+        let flight = TripFlight(stops: trip.stops, home: nil, lens: Self.lens, bloom: FilmDirection.bloom, opening: .album, ending: .album,
+                                legLines: true, highlight: direction.highlight, lineupPhotos: true, ride: true, passing: direction.passing,
+                                combined: true, beginning: FilmDirection.beginning, vias: trip.vias, places: trip.vias.map { _ in [] }, roads: roads,
+                                edition: .journey)
+        #expect(flight.route.legs.allSatisfy { $0.road != nil && $0.placeShares.isEmpty })
+        for (leg, road) in zip(flight.route.legs, roads) {
+            #expect(road.allSatisfy { point in (0...400).contains { GeoMath.distance(leg.point(along: Double($0) / 400), point) < 30 } })
+        }
+        let heights = FilmWorldGround.places(flight).map { 100 + $0.latitude }
+        #expect(heights.count < 6_500 && FilmWorldGround(flight, heights: heights) != nil)
+        #expect(trip.facts.kilometers == Int((flight.route.legs.reduce(0) { $0 + $1.length } / 1_000).rounded()) && trip.facts.places == 4)
+        // Without the point it passes the way round the bay is too long to be believed.
+        let doubted = FilmRoute(trip.stops.map(\.coordinate), roads: roads)
+        #expect(doubted.legs[0].road == nil && doubted.legs[1].road != nil)
     }
 
     @Test func theRowsAreTheFilms() {

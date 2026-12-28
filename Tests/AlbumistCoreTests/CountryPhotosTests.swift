@@ -83,4 +83,12 @@ struct CountryPhotosTests {
         #expect(italy.assetIDs == ["r1", "r2", "r3", "v1", "n1"])
         #expect(CountryPhotos.collect(countryCode: "ES", facts: facts, calendar: utc).years.isEmpty)
     }
+
+    /// Photos from the ship off a coast name no country: the passport asks about it, and its question and page show them (E30-174).
+    @Test func thePhotosOffItsCoast() {
+        let facts = [photo("a", "MC", "Monaco", year: 2024, day: 2), photo("ship", nil, nil, year: 2024, day: 3), photo("other", nil, nil, year: 2024)]
+        let monaco = CountryPhotos.collect(countryCode: "MC", facts: facts, offshore: ["ship"], calendar: utc)
+        #expect(monaco.photoCount == 2 && monaco.years.flatMap { $0.photos.map(\.id) } == ["ship", "a"] && monaco.withoutPlace == 1)
+        #expect(CountryPhotos.collect(countryCode: "MC", facts: facts, calendar: utc).photoCount == 1)
+    }
 }

@@ -315,3 +315,27 @@ struct HomePipelineTests {
         #expect(try await homeCount() == rome.count)
     }
 }
+
+extension HomePipelineTests {
+    /// Moved from Munich to Hamburg on 2 October: „Dein Zuhause“ names that day like the question on the start page, not one two months
+    /// before it (BEFUNDE Z646). Without a move there is no day to name.
+    @Test func theSettingsNameTheDayTheQuestionProposes() async throws {
+        let moved = try setup { lib in
+            lib.daily(from: "2024-01-01", to: "2025-10-01", at: Fixture.Places.munichHome, perDay: 2, everyNthDay: 3)
+            lib.daily(from: "2025-10-02", to: "2026-10-31", at: Self.hamburg, perDay: 2, everyNthDay: 3)
+        }
+        _ = try await moved.pipeline.run()
+        let home = try #require(try await moved.pipeline.detectedHome())
+        #expect(GeoMath.distance(home.center, Self.hamburg) < 1_000)
+        // Days count on the clock at home.
+        var clock = Fixture.calendar
+        clock.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
+        #expect(home.movedIn == HomeCandidates.stayStart(near: home.center, assets: moved.lib.assets, calendar: clock))
+        #expect(home.movedIn.map { clock.dateComponents([.month, .day], from: $0) } == DateComponents(month: 10, day: 2))
+        let since = try #require(home.since)
+        #expect(since < Fixture.date("2025-09-01"), "from when on Hamburg holds a quarter of the days around: \(since)")
+        let stayed = try setup(Self.munichAndRome)
+        _ = try await stayed.pipeline.run()
+        #expect(try await stayed.pipeline.detectedHome()?.movedIn == nil)
+    }
+}

@@ -83,8 +83,8 @@ final class OwnWorldStore {
 
     /// The sample trip as a film on the ground that shows (`FilmRequest.ownSample`).
     func film() async -> FilmRequest {
-        let photos = await photos()
-        var request = FilmRequest.ownSample(photos)
+        let trip = package?.trip ?? .sample
+        var request = FilmRequest.ownSample(trip, title: package?.place ?? "Bora Bora", photos: await photos(of: trip))
         if look != .apple, let package {
             request.ownWorld = OwnWorld.Asked(look: look, number: package.number, files: shelf.files(of: package))
         }
@@ -92,10 +92,10 @@ final class OwnWorldStore {
     }
 
     /// The landscape's own photos (CC0), by stop.
-    private func photos() async -> [[UIImage]] {
+    private func photos(of trip: OwnWorldTrip) async -> [[UIImage]] {
         guard let package else { return [] }
         let files = shelf.files(of: package)
-        return await Self.pictures(package.photos, from: files, stops: OwnWorldSample.places.count)
+        return await Self.pictures(package.photos, from: files, stops: trip.places.count)
     }
 
     @concurrent

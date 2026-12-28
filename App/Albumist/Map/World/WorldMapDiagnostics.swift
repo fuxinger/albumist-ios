@@ -39,6 +39,15 @@ enum WorldMapDiagnostics {
         save(film, filmKey)
     }
 
+    #if ALBUMIST_OWNER
+    /// The same as it is kept: the big self-test puts it back after the films it played itself (`OwnerFilms`), so the report still names the
+    /// one the user watched last.
+    static var keptFilm: Data? {
+        get { UserDefaults.standard.data(forKey: filmKey) }
+        set { UserDefaults.standard.set(newValue, forKey: filmKey) }
+    }
+    #endif
+
     /// What was looked for before the last film or story (`AlikePhotosFinder`): counts and the time the tap waited.
     static func store(alike found: AlikePhotos.Found, milliseconds: Int) {
         save([found.line(milliseconds: milliseconds)], alikeKey)

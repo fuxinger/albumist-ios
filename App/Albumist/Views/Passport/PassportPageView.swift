@@ -4,9 +4,13 @@ import AlbumistMap
 
 /// What a tap on a page asks for; the screen decides (`PassportView`).
 enum PassportAction: Equatable {
-    case country(String), transfer(String), home
+    case country(String), home
+    /// A country the passport asks about, with its photos, its trips and the answers (`PassportQuestion`).
+    case question(String)
     /// All countries one only changed planes in.
     case transfers
+    /// „Warst du hier?“: yes counts the country, no takes the question away, nil asks again (`AppModel.answer`).
+    case answer(String, wasThere: Bool?)
     case map, countries, continents, places, trips
     /// The map from Europe back to the whole world.
     case world
@@ -134,7 +138,7 @@ private struct PassportMapPage: View {
                                 switch target {
                                 case .country(let code): act(.country(code))
                                 case .home: act(.home)
-                                case .transfer(let code): act(.transfer(code))
+                                case .transfer(let code): act(.question(code))
                                 }
                             })
                             .offset(x: PassportGeography.box.minX, y: PassportGeography.box.minY)
@@ -233,7 +237,7 @@ private struct PassportMapPage: View {
                 .accessibilityHint(Text("Zeigt, wie dein Zuhause zählt"))
             }
             if let first = transfers.first {
-                Button { act(transfers.count == 1 ? .transfer(first) : .transfers) } label: {
+                Button { act(transfers.count == 1 ? .question(first) : .transfers) } label: {
                     HStack(spacing: 4) {
                         Circle().strokeBorder(PassportStyle.line, style: StrokeStyle(lineWidth: 1.1, dash: [2, 1.6])).frame(width: 10, height: 10)
                         transfers.count == 1 ? Text("\(PassportStyle.shortCountryName(first)): Umstieg") : Text("\(transfers.count) Umstiege")
@@ -247,62 +251,6 @@ private struct PassportMapPage: View {
         .font(.system(size: 12.6, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
         .foregroundStyle(PassportStyle.petrol)
         .buttonStyle(.plain)
-    }
-}
-
-// MARK: - Stamps
-
-/// Up to eight stamps in two loose columns, a little crooked, and room for the next one.
-private struct PassportStampsPage: View {
-    var passport: Passport
-    var index: Int
-    var isShared: Bool
-    var act: (PassportAction) -> Void
-
-    @Environment(\.passportPrinting) private var printing
-
-    var body: some View {
-        let stamps = printing?.page ?? passport.stamps(on: index), count = printing?.count ?? passport.countries.count
-        ZStack(alignment: .topLeading) {
-            PassportPageHead(title: Text("Stempel"), side: stamps.isEmpty || isShared && printing == nil ? nil : Text("\(count) Stempel"))
-            ForEach(Array(stamps.enumerated()), id: \.element.id) { place, country in
-                let spot = PassportStamp(country: country.code).spot(place), scale = CGFloat(spot.scale)
-                Group {
-                    if isShared {
-                        StampView(country: country, scale: scale).modifier(StampLanding(code: country.code))
-                    } else {
-                        Button { act(.country(country.code)) } label: { StampView(country: country, scale: scale).contentShape(Rectangle()) }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel(PassportWords.stamp(country))
-                            .accessibilityHint(Text("Öffnet die Seite des Landes"))
-                    }
-                }
-                .position(x: spot.x, y: spot.y)
-            }
-            if stamps.count < Passport.stampsPerPage, !isShared {
-                let spot = Self.next.spot(stamps.count)
-                next.scaleEffect(spot.scale).position(x: spot.x, y: spot.y)
-                if stamps.isEmpty, index == 0 {
-                    Text("Deine erste Reise ins Ausland stempelt hier, mit Monat und Jahr.")
-                        .font(.system(size: 15)).lineSpacing(3).multilineTextAlignment(.center).foregroundStyle(PassportStyle.note)
-                        .onPage(x: 34, y: 232, width: 277, alignment: .top)
-                }
-            }
-        }
-    }
-
-    /// The dashed ring has the round stamp's size.
-    private static let next = PassportStamp(form: .circle, ink: .petrol, tilt: 0)
-
-    private var next: some View {
-        ZStack {
-            Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.6, dash: [5, 6])).frame(width: 116, height: 116)
-            Text("DEIN NÄCHSTES", comment: "Empty stamp in the passport: your next one, two short words")
-                .font(.system(size: 11.5, weight: .bold)).tracking(1.4).multilineTextAlignment(.center).frame(width: 88)
-        }
-        .foregroundStyle(PassportStyle.note)
-        .rotationEffect(.degrees(-3))
-        .accessibilityHidden(true)
     }
 }
 

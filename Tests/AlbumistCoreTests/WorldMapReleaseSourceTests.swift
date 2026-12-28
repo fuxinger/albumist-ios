@@ -61,7 +61,8 @@ struct WorldMapReleaseSourceTests {
         let pushed = try AppSource.swiftFiles(under: Self.appFolder).filter {
             AppSource.code(try AppSource.read($0), keepStrings: true).contains(".world(WorldEntry(")
         }
-        #expect(pushed == ["App/Albumist/Views/Start/StartWorldTile.swift"])
+        // The self-test of Fuchs' own builds opens the globe too, which keeps the same guard.
+        #expect(pushed == ["App/Albumist/OwnerCheck/Screens/OwnerPages.swift", "App/Albumist/Views/Start/StartWorldTile.swift"])
 
         let source = try AppSource.read("App/Albumist/Map/Earth/EarthScreen.swift"), code = AppSource.code(source, keepStrings: true)
         let show = try #require(AppSource.body(of: "private func show(_ start: WorldMapView.Start)", in: source))
@@ -116,7 +117,7 @@ struct WorldMapReleaseSourceTests {
         #expect(!load.contains("travelCount") && load.contains("PassportTrip.make(trips.reversed(), model: model)"))
         // Again for every new count, and what an earlier one still loads is dropped wherever it waited.
         #expect(AppSource.code(screen).contains(
-            ".task(id: Moment(count: model.travelCount, map: model.travel.map.map(ObjectIdentifier.init))) { await load() }"))
+            ".task(id: Moment(count: model.travelCount, map: model.travel.map.map(ObjectIdentifier.init), notToShow: notToShow)) { await load() }"))
         #expect(load.contains("guard let (counted, trips) = await content(), !Task.isCancelled else { return }"))
         #expect(load.contains("guard !Task.isCancelled, let geography else { return }"))
         #expect(load.components(separatedBy: "await ").count == 3, "a new wait needs its own look at the cancellation")

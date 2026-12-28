@@ -86,7 +86,7 @@ extension FrameUITests {
     private func leaveKyoto() {
         guard UITestScreens.SuggestionPage.isShown(app) else { return }
         UITestScreens.back(app)
-        UITestWait.appears(app.tabBars.buttons["Alben"], "the tabs after Kyoto", timeout: 10)
+        UITestWait.until("back from Kyoto", timeout: 10) { !UITestScreens.SuggestionPage.isShown(app) }
     }
 
     /// The page of the trip to Kyoto, from "Deine Reisen".

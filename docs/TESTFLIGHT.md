@@ -1209,7 +1209,9 @@ Seit 24.12.2026, 18:20 deutscher Zeit, ist das der normale Weg zu einem Build f�
 geht auf „Ready“. Enthält er die anderen ganz, wird nur er zusammengeführt; die übrigen werden geschlossen, mit dem Beleg, dass ihr Kopf in seinem
 enthalten ist. So kamen #248, #251 und #252 mit #254 in Build 120. Ist „UI verdict (full)“ grün, folgen Zusammenführen und TestFlight-Start in einem
 Zug mit `zug.sh` (Projektlaufwerk, `sortly-review/bau-strecke/tools/`): Es prüft den vollen Kopf-Commit, die fünf Pflichtprüfungen und danach den Baum
-von `main`.
+von `main`. Seit 28.12.2026 hält es auch an, wenn in einem CI-Lauf des Pull Requests eine Zeitgrenze riss (nächster Abschnitt). Auf „Ready“ stellt
+`bereit.sh` (dort): erst, wenn der Rauchtest des letzten Pushs in der Liste der Läufe steht. Sonst entsteht er nach dem vollen Lauf, und GitHub lehnt
+den Merge trotz grünem Urteil ab (Z364: #199 und #276).
 
 Gemessen an 12 Builds bis 24.12.2026: vom Start des vollen Laufs bis hochgeladen im Median 108 Minuten, 9 von 10 unter 152. GitHubs Mac-Vergabe ist nur
 rund ein Viertel davon. Je Testgruppe kostet allein der Start des Simulators rund 6 Minuten (Läufe 51502963510, 51606529012, 51634982571).

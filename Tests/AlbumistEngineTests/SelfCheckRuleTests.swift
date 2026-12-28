@@ -78,6 +78,9 @@ struct SelfCheckRuleTests {
         let two = Self.snapshot([Self.album("town", nine), Self.album("village", ["p9"])], standIns: [standing("town"), standing("village")])
         #expect(Self.gaps(photos, in: two).isEmpty)
         #expect(Self.gaps(photos, in: Self.snapshot(standIns: [standing("gone")])).map(\.held) == [0])
+        // The town's album stays as the user chose it: it may lack a photo on purpose (Z650).
+        let town = Self.snapshot([Self.album("town", nine)], standIns: [standing("town")])
+        #expect(Self.gaps(photos, in: town, kept: ["town"]).isEmpty && Self.gaps(photos, in: town, kept: ["another"]).count == 1)
     }
 
     /// The town's album takes none of the photos the user ignored or excluded, so it lacks none of them: one weekend in Rome of

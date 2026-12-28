@@ -85,6 +85,6 @@ struct JourneySourceTests {
         let show = try Self.code(Self.show)
         #expect(try Self.body(["private func finish()"], in: show).contains("keepsAwake = false"))
         #expect(try Self.body(["func run(_ runs: Bool = true)"], in: show).contains("keepsAwake = false"))
-        #expect(show.components(separatedBy: "isIdleTimerDisabled").count == 2)
+        #expect(show.components(separatedBy: "screen.isOn").count == 2 && show.contains("didSet { screen.isOn = keepsAwake }"))
     }
 }

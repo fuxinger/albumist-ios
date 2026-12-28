@@ -38,6 +38,8 @@ struct PhotoTiltSourceTests {
         let tilts = try #require(AppSource.body(of: ["struct TravelStageTilts: ViewModifier", "func body(content: Content)"],
                                                 in: try Self.code(Self.stage + "TravelStageTilt.swift")))
         for rule in ["mayMove && stage.isAtTop && stage.run == nil", "!now.lowPower && !now.hot", "PhotoTiltReader.isAllowed",
+                     // Under a sheet, a film or the photo viewer the page stays in front of its tab, and nobody sees it (Z603).
+                     "stage.run == nil && CoverStack.shared.open.isEmpty &&",
                      "stage.run == nil && !flight.isPressed && !flight.isBusy", ".onDisappear { stage.tilt.reader.stop() }", "stage.tilt.release()"] {
             #expect(tilts.contains(rule), "\(rule): \(tilts)")
         }

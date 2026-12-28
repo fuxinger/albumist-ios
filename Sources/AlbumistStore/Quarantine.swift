@@ -1,6 +1,28 @@
 import Foundation
 
 extension AlbumistStore {
+    /// How long a database set aside is kept: 30 days.
+    public static let quarantineStays: TimeInterval = 30 * 24 * 3600
+
+    /// Deletes the databases and logs set aside next to `url`, those `olderThan` so many seconds, or all of them ("Analyse neu aufbauen"
+    /// deletes everything the analysis found, finding Z602: places and recognised texts stayed readable in there). A folder's name begins
+    /// with its time, so the names are compared; one that is not Albumist's own stays.
+    public static func forgetQuarantined(at url: URL, olderThan age: TimeInterval = 0, now: Date = Date()) {
+        let folder = url.deletingLastPathComponent().appendingPathComponent("Quarantine", isDirectory: true)
+        let limit = quarantineStamp(now.addingTimeInterval(-age))
+        for old in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        where age <= 0 || (old.lastPathComponent.first?.isNumber == true && old.lastPathComponent < limit) {
+            try? FileManager.default.removeItem(at: old)
+        }
+    }
+
+    /// "2026-12-28T01-30-00.000Z": milliseconds, and no colon in a file's name.
+    static func quarantineStamp(_ date: Date) -> String {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter.string(from: date).replacingOccurrences(of: ":", with: "-")
+    }
+
     /// "Neu aufbauen" after a start error: moves the database together with its write-ahead
     /// log and shared memory file into a dated folder `Quarantine/<time>` next to it. The log
     /// can hold the last saved changes, so it is never just deleted; the two newest
@@ -29,9 +51,7 @@ extension AlbumistStore {
         let folder = url.deletingLastPathComponent().appendingPathComponent("Quarantine", isDirectory: true)
         // Milliseconds and a running number: two rebuilds within a second never meet in one
         // folder (a file already there would stop the move).
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let stamp = formatter.string(from: now).replacingOccurrences(of: ":", with: "-")
+        let stamp = quarantineStamp(now)
         var target = folder.appendingPathComponent(stamp, isDirectory: true)
         var attempt = 1
         while fm.fileExists(atPath: target.path) {

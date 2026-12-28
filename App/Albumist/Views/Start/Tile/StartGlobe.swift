@@ -39,6 +39,8 @@ struct StartGlobe: View {
         var highContrast: Bool
         var scale: Double
         var displayScale: CGFloat
+        /// Drawn once more when the app was left meanwhile (`TileGlobeStore.cameBack`).
+        var tries: Int
     }
 
     var body: some View {
@@ -58,6 +60,7 @@ struct StartGlobe: View {
             }
         }
         .task(id: wanted) { await draw(wanted) }
+        .onChange(of: BackOnScreen.shared.times) { store.cameBack() }
         .onScrollVisibilityChange(threshold: 0.6) { isInSight = $0 }
         .task(id: opensSoon) {
             guard opensSoon, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
@@ -88,7 +91,7 @@ struct StartGlobe: View {
         let trips = count.trips.suffix(Self.mostTrips).map(\.id.rawValue)
         return Wanted(mark: (trips + [count.homeCountry ?? ""] + codes).joined(separator: "|"),
                       isSettled: model.travel.facts != nil || !model.analysedOnce, map: model.travel.map.map(ObjectIdentifier.init),
-                      isDark: scheme == .dark, highContrast: contrast == .increased, scale: scale, displayScale: displayScale)
+                      isDark: scheme == .dark, highContrast: contrast == .increased, scale: scale, displayScale: displayScale, tries: store.tries)
     }
 
     /// The countries in the passport: home is not one of them, so with trips at home alone no country has its colour.

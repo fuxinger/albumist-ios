@@ -42,10 +42,14 @@ enum EarthWords {
         switch land {
         case .known(let code, let trips, let isHome):
             let line = Counted.join([isHome ? String(localized: "Zuhause") : nil, trips > 0 ? String(localized: "\(trips) Reisen") : nil].compactMap { $0 })
-            return Land(name: PassportStyle.countryName(code), line: line, country: isHome ? nil : code)
+            // Counted by the user's yes in the passport, though no trip led there.
+            return Land(name: PassportStyle.countryName(code), line: line.isEmpty ? String(localized: "zählt mit") : line, country: isHome ? nil : code)
         case .transfer(let code, let counted):
             let line = counted ? String(localized: "nur umgestiegen, zählt mit") : String(localized: "nur umgestiegen")
             return Land(name: PassportStyle.countryName(code), line: line, country: counted ? code : nil)
+        case .asked(let code, let isDeclined):
+            let line = isDeclined ? String(localized: "zählt nicht mit") : String(localized: "Warst du hier? Dein Reisepass fragt danach.")
+            return Land(name: PassportStyle.countryName(code), line: line)
         case .unknown(let code):
             return Land(name: PassportStyle.countryName(code), line: String(localized: "hier warst du noch nicht"))
         case .disputed(let key):

@@ -256,8 +256,8 @@ struct SelfCheckPipelineTests {
         let photo = AssetFacts(asset: SelfCheckTests.library()[0], place: PlaceComponents())
         let fields = { (value: Any) in Mirror(reflecting: value).children.compactMap(\.label).sorted() }
         #expect(fields(photo) == ["aestheticsScore", "albumIDs", "asset", "atHome", "categories", "contentKnown", "countryOutOfReach", "document",
-                                  "frequentPlaceID", "groupIDs", "isForwarded", "keywords", "looksLikeDocument", "messenger", "nothingToRead", "place",
-                                  "placeSource", "recognizedText", "textCategories", "textLooksSensitive", "timeZone", "tripID"])
+                                  "frequentPlaceID", "groupIDs", "isForwarded", "isPersonalTicket", "keywords", "looksLikeDocument", "messenger",
+                                  "nothingToRead", "place", "placeSource", "recognizedText", "textCategories", "textLooksSensitive", "timeZone", "tripID"])
         #expect(fields(photo.asset) == ["burstIdentifier", "creationDate", "duration", "id", "isFavorite", "kind", "location", "locationAccuracy",
                                         "modificationDate", "originalFilename", "pixelHeight", "pixelWidth", "subtypes", "uniformTypeIdentifier"])
         #expect(fields(PlaceComponents()) == ["administrativeArea", "administrativeAreaKey", "areaOfInterest", "country", "disputedArea",

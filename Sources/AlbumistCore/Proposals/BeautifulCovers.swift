@@ -92,6 +92,7 @@ public enum BeautifulCovers {
         var best: Best
         var unseen: Best
         var unfit: Best
+        var forwarded: Best
         var ofTrips: [AlbumistID: Entry] = [:]
         /// The newest good one.
         var newest: Entry?
@@ -101,6 +102,7 @@ public enum BeautifulCovers {
             best = Best(room: own == nil ? count : max(count, BeautifulCovers.among), before: { $0.precedes($1) })
             unseen = Best(room: count) { a, b in a.look.isFavorite != b.look.isFavorite ? a.look.isFavorite : a.isNewer(than: b) }
             unfit = Best(room: count, before: { $0.precedes($1) })
+            forwarded = unfit
         }
 
         mutating func offer(_ entry: Entry, _ rank: PreviewRank) {
@@ -110,6 +112,7 @@ public enum BeautifulCovers {
                 offerOrdinary(entry)
             case .unknown: unseen.offer(entry)
             case .unfit: unfit.offer(entry)
+            case .forwarded: forwarded.offer(entry)
             default: break
             }
         }
@@ -142,6 +145,7 @@ public enum BeautifulCovers {
     ///    newest photos on the iPhone the longest.
     /// 2. Photos the analysis has not looked at yet, favourites first, then the newest.
     /// 3. Unfit ones (`PreviewRank.unfit`, E30-117) only when there is nothing else at all, the least bad first.
+    /// 4. Forwarded ones (`PreviewRank.forwarded`, E30-187) only when all are.
     /// Never a screenshot, a document or a sensitive photo. The same whatever the order of `ids`.
     ///
     /// - Parameters:
@@ -173,7 +177,7 @@ public enum BeautifulCovers {
             photos.insert(newest, at: count - 1)
         }
         let found = (photos + choice.unseen.kept).prefix(count).map(\.id)
-        return found.isEmpty ? choice.unfit.kept.map(\.id) : found
+        return found.isEmpty ? (choice.unfit.kept.isEmpty ? choice.forwarded : choice.unfit).kept.map(\.id) : found
     }
 
     private static func put(_ entry: Entry, first entries: inout [Entry]) {

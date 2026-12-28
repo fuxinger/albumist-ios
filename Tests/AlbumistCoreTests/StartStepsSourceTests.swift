@@ -16,7 +16,7 @@ struct StartStepsSourceTests {
         let model = try AppSource.read("App/Albumist/Model/AppModel.swift")
         let load = AppSource.code(try #require(AppSource.body(of: "private func load() async", in: model)), keepStrings: true)
         #expect(load.contains("let step = MainThreadWatch.shared.noteStartStep"), "\(load)")
-        let refresh = AppSource.code(try #require(AppSource.body(of: "func refreshDerived(afterFailure: Bool = false) async", in: model)),
+        let refresh = AppSource.code(try #require(AppSource.body(of: "func refreshDerived(", in: model)),
                                      keepStrings: true)
         #expect(refresh.contains("let starting = phase == .loading")
                 && refresh.contains("if starting { MainThreadWatch.shared.noteStartStep(name) }"), "\(refresh)")

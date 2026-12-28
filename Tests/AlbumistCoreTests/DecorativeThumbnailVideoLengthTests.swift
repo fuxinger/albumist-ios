@@ -35,6 +35,7 @@ struct DecorativeThumbnailVideoLengthTests {
             "App/Albumist/Views/SearchView.swift",                 // the search's hits
             "App/Albumist/Views/CountryPhotosView.swift",          // a country's photos
             "App/Albumist/Views/Passport/PassportCountrySection.swift", // the same under its page in the passport
+            "App/Albumist/Views/Passport/PassportQuestion.swift",  // the photos behind „Warst du hier?“
             "App/Albumist/Views/Trips/TripTimelineViews.swift",    // a day's photos on a trip's timeline
             "App/Albumist/Views/SelfCheck/SelfCheckTripView.swift", // a day's photos of a trip beside those at home
             "App/Albumist/Map/Earth/EarthTripSheet.swift",         // a trip's photos in its unfolded card on the globe

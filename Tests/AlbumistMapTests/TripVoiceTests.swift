@@ -158,11 +158,22 @@ struct TripVoiceTests {
 
     /// Never a free film without a yes, never round the lock: for every decision of the one gate.
     @Test func aFreeFilmIsNeverTakenSilently() {
-        #expect(TripVoice.step(beforeFilm: .play(claims: false), left: 0) == .play)
-        #expect(TripVoice.step(beforeFilm: .play(claims: true), left: 3) == .ask(left: 3))
-        for decision in [FilmDecision.unlock, .waitForPurchase, nil] {
-            #expect(TripVoice.step(beforeFilm: decision, left: 0) == .leaveToTheApp)
+        for known in [true, false] {
+            #expect(TripVoice.step(beforeFilm: .play(claims: false), knowsPurchase: known, left: 0) == .play)
+            for decision in [FilmDecision.unlock, .waitForPurchase, nil] {
+                #expect(TripVoice.step(beforeFilm: decision, knowsPurchase: known, left: 0) == .leaveToTheApp)
+            }
         }
+        #expect(TripVoice.step(beforeFilm: .play(claims: true), knowsPurchase: true, left: 3) == .ask(left: 3))
+    }
+
+    /// Z597: someone who bought the unlock is not asked for a free film because the App Store has not answered yet. A trip with photos and
+    /// no slot, as the gate decides it for each state of the purchase.
+    @Test(arguments: [PurchaseState.unknown, .locked, .unlocked]) func aBuyerIsNeverAskedForAFreeFilm(_ purchase: PurchaseState) {
+        let trip = FilmTrip(id: AlbumistID("rome"), assets: ["a", "b"]), trips = FilmTrips([trip])
+        let decision = FilmGate.decide(trip, in: trips, ledger: FreeFilmLedger(), device: "phone", purchase: purchase)
+        let step = TripVoice.step(beforeFilm: decision, knowsPurchase: purchase != .unknown, left: 3)
+        #expect(step == (purchase == .locked ? .ask(left: 3) : purchase == .unlocked ? .play : .leaveToTheApp))
     }
 
     // MARK: The answer

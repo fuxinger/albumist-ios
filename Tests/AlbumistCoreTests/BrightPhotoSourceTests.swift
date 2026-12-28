@@ -85,6 +85,26 @@ struct BrightPhotoSourceTests {
         for (path, code) in try Self.appCode() where code.contains("PhotoFileLight.") { #expect(path == Self.copies, "\(path)") }
     }
 
+    /// Core Image draws with the graphics chip, which iOS refuses to an app just left; it does not say so, and the picture is mostly black
+    /// (BEFUNDE Z661). Such a picture is never shown or kept: after every drawing the chip is asked whether it still worked.
+    @Test func nothingDrawnInTheBackgroundLiesOnAPhoto() throws {
+        let file = Self.squeezed(try Self.code("\(Self.folder)/PhotoFileLight.swift"))
+        let drawn = try #require(file.range(of: ".createCGImage(")), asked = try #require(file.range(of: "guardPhotoLight.chipHasDrawnelse{return.refused}"))
+        #expect(drawn.upperBound < asked.lowerBound)
+        #expect(file[asked.upperBound...].hasPrefix("returndrawn.map"), "nothing is handed out before the chip was asked")
+        let texture = Self.squeezed(try Self.code(Self.texture))
+        let rendered = try #require(texture.range(of: ".render(small,toBitmap:"))
+        let again = try #require(texture.range(of: "guardPhotoLight.chipHasDrawnelse{returnnil}"))
+        #expect(rendered.upperBound < again.lowerBound)
+        let copies = Self.squeezed(try Self.code(Self.copies))
+        #expect(copies.contains("case.refused:return.refused"))
+        // Nothing is remembered of such a photo, neither a picture nor "ordinary": it is asked for again.
+        #expect(copies.contains("case.refused:tally.refused(kind)}"))
+        for (path, code) in try Self.appCode() where code.contains("CIContext(") && !code.contains("chipHasDrawn") {
+            #expect(!Self.squeezed(code).contains("expandToHDR"), "\(path) draws a photo's light and never asks the chip")
+        }
+    }
+
     /// Every store of pictures counts what a picture really takes: an HDR one can take eight bytes a pixel, and counted as
     /// four the store would hold twice its limit.
     @Test func picturesCountWithTheirRealBytes() throws {

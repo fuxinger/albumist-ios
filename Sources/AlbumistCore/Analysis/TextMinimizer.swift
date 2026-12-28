@@ -112,15 +112,16 @@ public enum TextMinimizer {
     /// 7: an ID, a medical document or a text naming a secret keeps only its classification, not
     /// the date, sender, numbers, amount and words read from it (`DocumentInfo.classificationOnly`,
     /// audit 9.12.2026, PRIV-01). 8: the keys of a WLAN, codes of doors and safes, passwords in the languages of travel (Z596).
-    public static let maskVersion = 8
+    /// 9: recovery codes, the keys of a WLAN and a card's PIN in the languages of travel.
+    public static let maskVersion = 9
 
     /// The last mask version that changed what a text keeps, in the database or in the search
-    /// index: 8, more secrets (Z596). Version 7 changed only the facts of
+    /// index: 9, more secrets (Z596). Version 7 changed only the facts of
     /// documents (audit 9.12.2026, PRIV-01). A database at this version or later has its texts
     /// masked as now, so the one-time pass of a newer version reads only the rows with document
     /// facts (`AnalysisPipeline.remaskStoredTexts`). Raise it to `maskVersion` whenever a mask of
     /// the text itself changes.
-    public static let textMasksVersion = 8
+    public static let textMasksVersion = 9
 
     /// IBAN shape in any letter case. Between groups: up to four spaces of any kind, a line
     /// break (OCR splits long lines), nothing, or one dot, hyphen, slash or underscore with a
@@ -260,7 +261,8 @@ struct SensitiveWords: Sendable {
     }
 
     /// Masked numbers, every sensitivity word of `DocumentAnalyzer` and the card words.
-    static let all = SensitiveWords(DocumentAnalyzer.plainSensitivityWords + DocumentAnalyzer.paymentCardKeywords + DocumentAnalyzer.idCardKeywords,
+    static let all = SensitiveWords(DocumentAnalyzer.plainSensitivityWords + DocumentAnalyzer.paymentCardKeywords + DocumentAnalyzer.idCardKeywords
+                                        + DocumentAnalyzer.foreignPaperKeywords,
                                     exact: [TextMinimizer.cardMask, TextMinimizer.ibanMask])
     static let cards = SensitiveWords(DocumentAnalyzer.paymentCardKeywords)
 
@@ -291,6 +293,11 @@ struct SensitiveWords: Sendable {
             switch b {
             case 0xC2 where b1 == 0xA0:
                 space = true; width = 2
+            // Turkish Ğ, Ş and İ to ğ, ş and i; its ı is written as an i in capitals, so it counts as one.
+            case 0xC4 where b1 == 0x9E, 0xC5 where b1 == 0x9E:
+                out.append(b); out.append(b1 + 1); i += 2; continue
+            case 0xC4 where b1 == 0xB0 || b1 == 0xB1:
+                out.append(0x69); i += 2; continue
             case 0xC3 where b1 >= 0x80 && b1 <= 0x9E && b1 != 0x97:
                 // À–Þ (not ×) to à–þ: "Ü" C3 9C → "ü" C3 BC.
                 out.append(b); out.append(b1 + 0x20); i += 2; continue

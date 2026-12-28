@@ -31,6 +31,7 @@ final class OwnerScreens {
     @ObservationIgnored private var timesLeft = 0
 
     @ObservationIgnored private var run: Task<Void, Never>?
+    @ObservationIgnored private let screen = ScreenHold()
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "ownerCheck.screens"
 
@@ -69,7 +70,7 @@ final class OwnerScreens {
         guard run == nil, !stops.isEmpty, let window = OwnerScreensWindow() else { return done(false) }
         (place, isOpen) = ((0, stops.count), true)
         window.covers(with: OwnerScreensBar(screens: self))
-        UIApplication.shared.isIdleTimerDisabled = true
+        screen.isOn = true
         run = Task {
             let seen = OwnerPages.Seen()
             for stop in stops where !Task.isCancelled {
@@ -78,7 +79,7 @@ final class OwnerScreens {
                 seen.forget()
             }
             window.close()
-            UIApplication.shared.isIdleTimerDisabled = false
+            screen.isOn = false
             let isDone = !Task.isCancelled
             (isOpen, wait, run) = (false, nil, nil)
             done(isDone)

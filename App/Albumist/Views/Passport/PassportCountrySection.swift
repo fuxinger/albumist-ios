@@ -4,7 +4,7 @@ import AlbumistMap
 
 /// Under the page of a country: its trips as on the start page, then all its photos by year, narrowed to one place by a tap
 /// (D-33, D-38: the page of a country opens here, no second screen). For a country counted though one only changed planes there:
-/// the trip that led through it, and the way to take the tap back.
+/// the trip that led through it. For each the user counted with a tap: the way to take it back.
 struct PassportCountrySection: View {
     @Environment(AppModel.self) private var model
     var country: Passport.Country
@@ -17,26 +17,25 @@ struct PassportCountrySection: View {
         if country.isStopover {
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 Text("Auf dieser Reise bist du hier umgestiegen").font(.headline).foregroundStyle(PassportStyle.ink)
-                ForEach(PassportTrip.make(passport.trips(transferringIn: country.code), model: model)) { trip in
+                ForEach(PassportTrip.make(passport.trips(askedIn: country.code), model: model)) { trip in
                     Button { act(.trip(trip.id)) } label: {
                         PassportTripRow(trip: trip).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .disabled(trip.proposal == nil)
                 }
-                Button { act(.transfer(country.code)) } label: {
-                    Text("\(PassportStyle.countryName(country.code)) nicht mehr mitzählen").frame(minHeight: 44)
-                }
-                .foregroundStyle(PassportStyle.petrol)
-                .accessibilityIdentifier("passport.transfer.undo")
+                undo
             }
             .padding(.horizontal, Theme.Spacing.l)
             .padding(.top, Theme.Spacing.l)
         } else {
             VStack(alignment: .leading, spacing: 26) {
-                PassportTripsSection(title: country.tripIDs.count == 1 ? Text("Deine Reise") : Text("Deine Reisen"),
-                                     trips: PassportTrip.make(country.tripIDs.compactMap(passport.trip), model: model), travel: travel,
-                                     onOpen: { act(.trip($0)) }, onPlay: onPlay)
+                if !country.tripIDs.isEmpty {
+                    PassportTripsSection(title: country.tripIDs.count == 1 ? Text("Deine Reise") : Text("Deine Reisen"),
+                                         trips: PassportTrip.make(country.tripIDs.compactMap(passport.trip), model: model), travel: travel,
+                                         onOpen: { act(.trip($0)) }, onPlay: onPlay)
+                }
+                if country.isTapped { undo.padding(.horizontal, Theme.Spacing.l) }
                 VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                     let photos = model.countryPhotos(country.code)
                     PassportSectionTitle(title: Text("Alle Fotos"), side: Text(photos.photoCount.formatted()))
@@ -45,6 +44,14 @@ struct PassportCountrySection: View {
             }
             .padding(.top, 14)
         }
+    }
+
+    private var undo: some View {
+        Button { act(.question(country.code)) } label: {
+            Text("\(PassportStyle.countryName(country.code)) nicht mehr mitzählen").frame(minHeight: 44)
+        }
+        .foregroundStyle(PassportStyle.petrol)
+        .accessibilityIdentifier("passport.transfer.undo")
     }
 }
 

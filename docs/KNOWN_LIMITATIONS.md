@@ -61,7 +61,8 @@
   Album, wie es ist, und „Fulda“ wird als eigener Vorschlag angeboten (seit E30-116 so, Prüfung vom 23.12.2026, K5).
   Was der Nutzer antippt oder zurücknimmt, während die neuen Vorschläge entstehen, geht ebenso mit (`RenamedPlaces`, 24.12.2026).
   Grenzen: Wählt er „Hessen“ genau in den Sekunden aus, in denen es in zwei Städte zerfällt, sieht er danach die beiden offen.
-  Kommen neue Fotos und Städte mit demselben Lauf, wächst ein ausgewählter Ort um die neuen Fotos wie jeder andere.
+  Kommen neue Fotos und Städte mit demselben Lauf, wächst ein ausgewählter Ort um die neuen Fotos wie jeder andere. Ebenso,
+  wenn ihm durch die neuen Städtenamen weitere Fotos zufallen: Festgehalten wird nur, was sonst Fotos verlöre (Z650, 28.12.2026).
 - Liegt ein gewähltes Zuhause zwischen zwei Städten, heißt es nachträglich nach der, deren Name zuerst kommt, und wird danach
   nicht mehr umbenannt (K1). Ändern lässt es sich unter „Dein Zuhause“.
 - „Dein Zuhause“ und die Wahl eines Ortes fragen beim Öffnen nur das Feld mit den meisten Fotos um den Ort, die Wahl für
@@ -315,6 +316,12 @@
   eigene Reise vor, auch wenn bis zur Hälfte seiner Fotos im Heimatland abseits eines Flughafens entstand. Mit weniger Fotos
   ist er keine Reise, und die Fotos zählen für das Album ihres Orts wie andere. Wer auf einer längeren Reise umsteigt, kann
   für die Stadt am Flughafen selten noch ein Stadtalbum bekommen.
+- „Warst du hier?“ (E30-173, E30-174, 28.12.2026): Jedes Land mit einem Foto am Boden, das nicht von selbst zählt, steht als blasser Stempel
+  im Reisepass: zu wenige Fotos, keine Reise, nur ein Umstieg oder nur vom Wasser aus. Ein Tipp zählt es überall, eine Reise entsteht dadurch
+  nicht; in der Liste der Orte und im Film ändert sich nichts. Vom Wasser aus gilt ein Land bis zwölf Seemeilen vor seiner Küste, nach der
+  Karte im iPhone und nur, wenn für das Foto feststeht, dass es in keinem Land liegt. Nie gefragt wird nach dem Land deines Zuhauses, auch
+  eines früheren, nach umstrittenen Gebieten, Bildschirmfotos und Fotos aus dem Flugzeug. Ein falscher Ort in einem Foto (etwa aus einer
+  Nachricht) fragt also auch; „Nein“ nimmt die Frage weg.
 - Fotos ohne Ort einer Reise („Vielleicht passend“) in eigenen Alben (A160 F13, Befund Z297): Sie zählen in einem Album
   nur bis zur Zahl seiner Reisefotos als Teil der Reise. Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort
   (eine Feier, ein Chat) bleibt darum ein fremdes Album, und die Reise bekommt ihr eigenes. Hält ein eigenes Album die
@@ -455,6 +462,16 @@
   der Ort wieder welche hat, die zu keiner Reise gehören. Eine Reise mit „Nicht jetzt“ zählt dabei weiter als Reise: Wer
   sie zurückstellt, bekommt auch kein Album ihrer Stadt. Das gilt auch für einen häufigen Ort ohne Namen, dessen Fotos alle
   in Reisen liegen („Häufiger Ort in Rom“, ein Ferienhaus); hat der Nutzer ihn benannt oder gewählt, bleibt er.
+- „Nicht jetzt“ aus einem älteren Build (Z648, 28.12.2026): Es merkte sich nicht, zu welchen Fotos es gesagt wurde. Hat es damals schon einen
+  ganzen Urlaub mit versteckt, dessen Fotos erst später kamen, bleibt der versteckt, bis man „Abgelehnte Vorschläge wieder zeigen“ antippt.
+  Dasselbe gilt für ein damals gelöschtes Album; das lässt sich nicht zurückholen. Seitdem gelten beide nur für die Fotos, die der
+  Vorschlag oder das Album hatte.
+- Eine abgelehnte Reise zerfällt in zwei (Z703, 28.12.2026): Kommen Fotos dazu, die sie teilen, bleiben beide Teile weg. „Abgelehnte Vorschläge
+  wieder zeigen“ in den Einstellungen holt beide zurück, einen allein kann man dort nicht wählen. Teilt man sie selbst oder ändert man „Dein
+  Zuhause“, wird der kleinere Teil vorgeschlagen, wie bisher; ebenso, wenn sie genau in dem Lauf nach „Analyse neu aufbauen“ oder nach dem
+  Zurückholen der Sicherheitskopie zerfällt (Albumist weiß dann nicht mehr, was zuletzt zu sehen war) oder wenn man „Nicht jetzt“ in den Sekunden
+  antippt, in denen die neuen Vorschläge schon entstehen. Umgekehrt bleibt eine offene Reise daneben mit weg, wenn ihre Fotos im Lauf davor nicht zu
+  sehen waren (begrenzter Zugriff) und die neuen Fotos gerade in diesem Moment die Lücke zu ihr schließen.
 - Albumist neu installiert, ohne Sicherheitskopie (A178): Hat der Nutzer das Album einer Reise umbenannt und hat sich die Reise
   seither deutlich verändert, erkennt Albumist beides nicht mehr als dasselbe und schlägt für die Reise ein neues Album vor.
 - Das Album regelmäßiger Besuche in einer Stadt, die zugleich Bundesland ist (Hamburg, Berlin, Wien; A178): Baut der Nutzer die
@@ -760,7 +777,16 @@
   Schlüsselkasten, einer Kartenprüfnummer oder „Passwort“ in einer anderen Sprache nicht gespeichert. Ein Text, der nach einer Karte, einem
   Ausweis oder einem Zugang nur aussieht (12 bis 19 Ziffern in Kartenform mit verlesenen Stellen, zwei Daten mit mindestens zehn Jahren
   dazwischen, „Code: 4711“), bleibt durchsuchbar, das Foto ist aber kein Titelbild und nicht im Film. Das trifft auch Harmloses: einen
-  Automaten mit langer Seriennummer in Vierergruppen, eine Tafel mit zwei vollen Daten, das zweite nach dem Jahr 2000.
+  Automaten mit langer Seriennummer in Vierergruppen, eine Tafel mit zwei vollen Daten, das zweite nach dem Jahr 2000. Seit
+  Masken-Version 9 gilt das auch für WLAN-Schlüssel, Wiederherstellungscodes und Geheimzahlen auf Spanisch, Französisch, Italienisch,
+  Türkisch, Portugiesisch und Japanisch; andere Sprachen nur, soweit ihre Wörter in der Liste stehen.
+- Bordkarten und Eintrittskarten (E30-177, 28.12.2026) sind nie Kachel, Titelbild oder groß im Film, sobald ein Name oder ein Code darauf zu
+  lesen ist. Erkannt werden sie an Wörtern wie „Bordkarte“, „Ticket“, „billete“ oder „搭乗券“ zusammen mit einem Namen hinter seinem Feld
+  („Passagier“, „Name“), in der Form „MUSTER/ERIKA“, einer eigenen Zeile wie „Erika Muster“ oder einem Code. Ohne eines dieser Wörter
+  reichen „Gate“, „Sitzplatz“, „Gleis“ oder „Boarding“ mit einem Namen hinter seinem Feld, in der Form „MUSTER/ERIKA“ oder einem Code. Im
+  Zweifel ist es ein Ticket: „München / Frankfurt“ neben „Ticket“ liest sich wie ein Name, eine solche Tafel ist dann kein Titelbild. Ein
+  Name in einer Zeile mit anderen Wörtern oder in anderer Schrift ohne Feld davor bleibt unerkannt. Gate, Uhrzeit, Preis oder ein
+  Kennzeichen allein stören nicht.
 - Nicht maskiert und nicht versprochen: Telefonnummern, E-Mail-Adressen, die Nummer der
   Gesundheitskarte. Der Text bleibt auf dem Gerät.
 - Vorschauen und Titelbilder lassen sensible Dokumente weg (`PreviewRank`), erkennen sie aber
@@ -857,6 +883,13 @@ WhatsApp, Telegram oder Signal vergeben, oder das Album „WhatsApp“ oder „T
 - Ein Foto, dessen Dateinamen Fotos noch nicht genannt hat, bleibt angeboten, bis Albumist die Mediathek das nächste Mal ganz
   liest, spätestens nach einer Woche.
 - Gespeicherte Vorschläge ändern sich erst mit der nächsten Analyse.
+
+In Themen-Alben („Meer“, „Essen“) sind dieselben Bilder nur Beigabe: Sie zählen nicht für ein neues Album und sind nie Titelbild (E30-187, Z710).
+Was offen bleibt:
+- Was Albumist nicht sicher erkennt (oben), zählt wie ein eigenes Foto, auch ein Bild, dessen Dateinamen Fotos noch nicht genannt hat.
+- Das Titelbild eines Albums in der Fotos-App wählt Fotos selbst; Albumist bestimmt nur, was in Albumist zu sehen ist.
+- Hat ein eigenes Album genau den Namen eines Themas, das nur mit solchen Bildern groß genug wäre, zählen seine Fotos als sortiert, aber Albumist
+  bietet ihm keine neuen an.
 
 ## Ring und Listen der Mediathek
 - Ring und Liste „Sortiert“ folgen derselben Regel (`OrganizationStatusResolver.ringPart`,

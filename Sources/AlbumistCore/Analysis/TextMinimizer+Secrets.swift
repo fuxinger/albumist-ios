@@ -24,12 +24,16 @@ extension TextMinimizer {
         #"(?:netzwerk|wlan|wi-?fi|wpa[23]?|wep|router|sicherheits)[- ]?schlüssel"#, #"B(?:network(?: security)?|wlan|wi-?fi|wpa[23]?|wep)[- ]keyE"#,
         #"Bwpa[23]?(?:[-/ ]{1,3}(?:wpa[23]?|psk|personal|key))* ?[:=] ?\S"#, #"Bssid(?!\p{L}).{1,60}?(?:key|schlüssel|code|pw|pass) ?[:=]"#,
         #"B(?:clave|senha|código|codigo|codice|code|chiave|cl[ée]|heslo|has[łl]o) (?:de la |de |do |del |du |di |k )?(?:red|rete|réseau|wi-?fi|wlan|wpa2?)E"#,
+        #"B(?:cl[ée] de s[ée]curit[ée]|chiave di (?:accesso|sicurezza)|clave de seguridad|ağ (?:güvenlik )?anahtarı)"#,
+        #"(?:暗号化|ネットワーク|セキュリティ|wi-?fi)キー"#,
         // The code of a door, a safe or a key box, with its number; the three digits on the back of a card.
         #"(?:safe|tresor|tür|haustor|pforten|schließfach|schlüssel(?:box|kasten)|zugangs|zutritts|eingangs|alarm|garagen)[- ]?(?:code|pin)"# + codeAfterLabel,
         #"B(?:key ?(?:box|safe)|lock ?box|door|gate|entry|entrance|access|building|alarm|safe)[- ](?:code|pin)"# + codeAfterLabel,
         "Bkartenprüfnummer", #"Bsecurity code ?[:=]? ?\d{3,4}(?!\d)"#,
         // Recovery keys, backup codes, seed phrases, private keys.
         #"Brecovery[- ](?:key|code|phrase|sheet)"#, #"wiederherstellungs-?(?:schlüssel|code|phrase)"#,
+        #"Bc[óo]digos? de (?:recupera(?:ci[óo]n|ç[ãa]o)|respaldo)"#, #"Bcodes? de (?:r[ée]cup[ée]ration|secours)"#, #"Bcodic[ei] di (?:recupero|backup)"#,
+        #"Bkurtarma (?:kod|anahtar)"#, #"(?:リカバリー|復旧|回復|バックアップ)(?:コード|キー)"#,
         #"Bbackup[- ]?codes?E"#, #"Bsicherungscodes?E"#, #"Bseed[- ]?(?:phrase|words?)E"#, #"Bsecret[- ](?:phrase|key)E"#,
         #"Bmnemonic[- ](?:phrase|words?|seed)E"#, #"Bprivate[- ]key"#, #"Bprivater schlüssel"#, #"Bgeheime(?:r schlüssel| phrase)"#,
         // A PIN, TAN or PUK with its number after a colon, "lautet", "is" or "PIN-Code"; a bare
@@ -38,7 +42,7 @@ extension TextMinimizer {
         "B" + codeLabel + codeSuffix + #"? (?:lautet|ist|is)(?: die| der)?:? "# + codeDigits,
         "B" + codeLabel + codeSuffix + #"(?!\p{L}) "# + codeDigits,
         #"B(?:m-?tan|sms-?tan|push-?tan|chip-?tan)(?!\p{L}) "# + codeDigits,
-        #"Bgeheimzahl"#,
+        #"Bgeheimzahl"#, #"Bclave secreta"#, #"Bcode (?:confidentiel|secret)E"#, #"Bcodice segreto"#, #"Bşifreniz"#, "暗証番号",
         // Tax and social security numbers. "Identifikationsnummer" only with "Steuer": the
         // creditor, VAT, vehicle and business ones stand on every SEPA invoice or car paper.
         #"Bsteuer[- ]?id(?:[- ]?nr\.?)?E"#, #"Bsteuer-?identifikationsnummer"#, #"Bsteuerliche identifikationsnummer"#,

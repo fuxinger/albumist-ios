@@ -1,6 +1,5 @@
 #if ALBUMIST_OWNER
 import SwiftUI
-import UIKit
 import AlbumistCore
 
 /// The part of the big self-test's page that plays every trip's film (`OwnerFilms`). `done`: all of them have played.
@@ -53,9 +52,8 @@ struct OwnerFilmsStage: View {
         }
         .environment(\.colorScheme, .dark)
         .onChange(of: scenePhase, initial: true) { films.isActive = scenePhase == .active }
-        // Nobody touches it for an hour.
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        // Nobody touches it for an hour, and each film lets the screen go when it ends.
+        .keepsScreenAwake(while: true)
         .closesForArrival(close: films.stop)
         .accessibilityIdentifier("ownerCheck.filmsStage")
     }

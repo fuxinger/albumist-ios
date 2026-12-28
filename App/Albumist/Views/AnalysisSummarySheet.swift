@@ -144,7 +144,9 @@ private struct GivenUpPhotos: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("analysis.unread.title")
-            Text("Albumist versucht es jede Woche noch einmal.")
+            // What is only in iCloud is tried every day (`ContentAnalysis.inCloudRetrySpacing`), a file that cannot be read once a week.
+            (photos.contains { $0.onlyInCloud == true }
+                ? Text("Albumist versucht es jeden Tag noch einmal.") : Text("Albumist versucht es jede Woche noch einmal."))
                 .font(.footnote)
                 .foregroundStyle(.noteText)
                 .fixedSize(horizontal: false, vertical: true)

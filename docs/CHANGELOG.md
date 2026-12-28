@@ -1059,6 +1059,9 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 28.12. Nach einem Umzug schlägt Albumist die neue Heimatstadt nicht mehr als Album vor (Z731). Als Zuhause galt dort nur eine Stadt mit einem
+  Viertel aller Alltagsfotos; das fehlte monatelang, und an einer Landesgrenze teilten sich mehrere Städte die Fotos („Basel“ mit 277 Alltagsfotos).
+  Jetzt zählt, ob die meisten Fotos eines Ortes zu Hause entstanden sind. Ein Album, das man schon hat, bleibt.
 - 25.12. Zwei Beschreibungen von Kurzbefehlen nennen Siri nicht mehr (Z580): „Warst du dort mehrmals, wählst du die Reise aus.“ Apple nimmt
   keinen Build an, in dem die Beschreibung einer Aktion „Siri“ oder „Apple“ sagt. Build 123 war hochgeladen und erschien nie in TestFlight.
 - 24.12. Zwei Städte mit gleichem Namen stehen im Namen einer Reise nur noch einmal: „Victoria & Seattle“ statt „Victoria, Victoria &

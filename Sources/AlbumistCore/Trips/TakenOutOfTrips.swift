@@ -36,16 +36,18 @@ public enum TakenOutOfTrips {
         }
     }
 
-    /// What holds against a plan made for a trip that is none any more: it was cut off before its album was made, and the trip was
-    /// merged since. A photo taken out of the trip it is in now is not to come into the old one's album either.
+    /// What holds against a plan made before the trips became others (cut off before its album was made, or refused by Photos): a photo
+    /// that is no longer in the plan's trip, but in another one the user took it out of, is not to come into the old one's album either.
+    /// One still in the plan's trip follows what is said of that trip alone: a photo without a place is offered in two.
     /// - Returns: entries for `ChangePlan.respecting` alone, not to be stored.
     public static func heldAgainst(_ plan: ChangePlan, _ overrides: [UserOverride], trips: [Trip], known: Set<AlbumistID>) -> [UserOverride] {
-        let now = Set(trips.map(\.id)), gone = Set(plan.steps.compactMap(\.sourceID)).intersection(known).subtracting(now)
-        guard !gone.isEmpty else { return [] }
-        let tripIDs = known.union(now)
+        let tripIDs = known.union(trips.map(\.id)), planned = Set(plan.steps.compactMap(\.sourceID)).intersection(tripIDs)
+        guard !planned.isEmpty else { return [] }
+        let now = trips.filter { planned.contains($0.id) }.reduce(into: [AlbumistID: Set<AssetID>]()) { $0[$1.id, default: []].formUnion($1.allAssetIDs) }
         return overrides.flatMap { override -> [UserOverride] in
             guard override.decision == .neverAdd, case .assetInSource(let photo, let source) = override.scope, tripIDs.contains(source) else { return [] }
-            return gone.subtracting([source]).map { UserOverride(scope: .assetInSource(photo, $0), decision: .neverAdd) }
+            return planned.filter { $0 != source && now[$0]?.contains(photo) != true }
+                .map { UserOverride(scope: .assetInSource(photo, $0), decision: .neverAdd) }
         }
     }
 

@@ -23,7 +23,7 @@ public enum TakenOutCheck {
     public struct Surroundings: Sendable {
         /// The albums in Photos.
         public var albums: CollectionInventory
-        /// Where home is. A trip whose last photos are next to it (at its airport) is none to count.
+        /// Where home is. A trip whose last photos are next to it (at its airport) is none to count; nil: none known, every photo is away.
         public var home: GeoCoordinate?
         public var calendar: Calendar
 
@@ -61,8 +61,8 @@ public enum TakenOutCheck {
             guard suggested.contains(trip.id) else { continue }
             let trips = derived.travelCount.trips.filter { $0.id == trip.id }, counted = trips.first?.photoCount ?? 0, left = all.subtracting(out).count
             let isAway = (drawn[trip.id] ?? []).contains { photo in
-                guard let home = surroundings.home, let place = photo.asset.usableLocation else { return false }
-                return GeoMath.distance(home, place) > MapHome.maximumRoundingMeters
+                guard let place = photo.asset.usableLocation else { return false }
+                return surroundings.home.map { GeoMath.distance($0, place) > MapHome.maximumRoundingMeters } ?? true
             }
             if counted != left, !trips.isEmpty || isAway {
                 differences.append(Difference(place: .count, trip: trip.id, back: max(0, counted - left), missing: max(0, left - counted)))

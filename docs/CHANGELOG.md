@@ -5,9 +5,10 @@
 - 28.12. Herausgenommene Fotos bleiben draußen (Z594, Befund der nachgeholten Prüfung): Nahm man ein Foto aus einer Reise und teilte die
   Reise danach, legte sie mit einer anderen zusammen oder machte das rückgängig, war das Foto wieder in Film, Karte und Album. Jetzt gilt
   „herausgenommen“ für jede Reise, in der das Foto danach liegt, auch nach einem Neustart und mehrmals hintereinander, und auch, wenn die
-  ganze Reise in Fotos gelöscht und wiederhergestellt wurde. „Rückgängig“ holt es überall zurück. Solange ein unterbrochener Vorgang noch
-  ein Album für eine Reise anlegt, lässt sie sich nicht teilen oder zusammenlegen. Die Reise-Werkstatt zählt dieselben Fotos wie die Reise. Bestehende Alben ändern sich nicht von
-  selbst; was dazukäme oder fehlte, steht wie immer zuerst im Plan.
+  ganze Reise in Fotos gelöscht und wiederhergestellt wurde. „Rückgängig“ holt es überall zurück. Auch „Rest anlegen“
+  und „Fehlendes erneut versuchen“ legen es nicht mehr ins Album; solange ein unterbrochener Vorgang noch ein Album für eine Reise anlegt,
+  lässt sie sich nicht teilen oder zusammenlegen. Die Reise-Werkstatt zählt dieselben Fotos wie die Reise. Bestehende Alben ändern sich
+  nicht von selbst; was dazukäme oder fehlte, steht wie immer zuerst im Plan.
 - 28.12. Fotos, die nur in iCloud liegen (Z595): Konnte Albumist nur die kleine Vorschau lesen, hieß es „es steht nichts darauf“, auch bei
   einem Ausweis. Jetzt bleibt ein solches Foto verborgen, bis das Original gelesen ist. Dafür muss nichts neu analysiert werden.
 - 28.12. Karten, Ausweise und WLAN-Schlüssel im Zweifel verborgen (Z596): Eine Bankkarte mit einer verlesenen Ziffer, ein Ausweis ohne lesbare

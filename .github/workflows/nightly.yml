@@ -206,7 +206,9 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1
           status=$?
           grep -E "error:|Test Suite|Executed|\*\* |✘|recorded an issue|Test run with|Testing failed|Fatal error|crashed" ../build-log.txt | grep -v "/SourcePackages/" | head -2000
-          exit $status
+          # A green without a single test is none (Z631).
+          python3 ../.github/scripts/tests_ran.py ../build-log.txt --status "$status"
+          exit $?
       - name: Job summary
         if: always()
         run: |

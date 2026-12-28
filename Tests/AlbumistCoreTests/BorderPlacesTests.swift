@@ -180,7 +180,7 @@ struct BorderPlacesTests {
         }
     }
 
-    /// BEFUNDE Z737: the map draws Monaco with 30 km² instead of 2 and is sure of it in the French town Cap-d'Ail, more than 3 km from the
+    /// BEFUNDE Z737: the map draws Monaco at many times its size and is sure of it in the French town Cap-d'Ail, more than 3 km from the
     /// drawn border. On Cyprus it is sure of the British base Dhekelia, which has no code of its own; people there are on Cyprus.
     @Test(arguments: [(spot(43.7213, 7.4056), "FR", "MC"), (spot(34.9918, 33.7772), "CY", ""), (spot(19.9158, -75.1439), "CU", "")])
     func whereTheMapDrawsACountryTooLargeTheLookupDecides(_ town: GeoCoordinate, _ country: String, _ drawn: String) async throws {
@@ -193,6 +193,23 @@ struct BorderPlacesTests {
         // Without an answer the map's word stays, but never an empty code.
         let (unanswered, _) = try await Self.resolve(requests, Truth { _ in nil })
         #expect(unanswered.values.allSatisfy { $0.components.isoCountryCode == (drawn.isEmpty ? nil : drawn) })
+    }
+
+    /// The country that runs the base is not where the photo was taken, and an empty code is none, wherever it comes from.
+    @Test(arguments: [(spot(34.9918, 33.7772), "GB"), (spot(19.9158, -75.1439), "US"), (spot(34.9918, 33.7772), ""), (spot(43.7213, 7.4056), "")])
+    func aFarCountryOrAnEmptyCodeIsNoAnswer(_ place: GeoCoordinate, _ answer: String) async throws {
+        let requests = (0..<4).map { Request(assetID: AssetID("p\($0)"), coordinate: Fixture.jitter(place, seed: $0, meters: 20)) }
+        let (places, _) = try await Self.resolve(requests, Truth { _ in answer })
+        let own = try #require(Self.map.lookup(place).country)
+        #expect(places.count == 4)
+        #expect(places.values.allSatisfy { $0.components.isoCountryCode == (own.isoCode.isEmpty ? nil : own.isoCode) }, "\(places.values.map(\.components))")
+        #expect(places.values.allSatisfy { $0.components.country == own.name(.german) })
+        #expect(Self.map.country(code: "") == nil)
+    }
+
+    /// Off a base on Cyprus a ship's photo asks about Cyprus.
+    @Test(arguments: [spot(34.600, 33.090), spot(34.520, 32.960)]) func offABaseTheCountryBesideItCounts(_ ship: GeoCoordinate) {
+        #expect(Self.map.countryOffshore(ship)?.isoCode == "CY")
     }
 
     /// Only the few countries the map draws this small are asked about from farther away; in Andorra or Luxembourg nothing changes.

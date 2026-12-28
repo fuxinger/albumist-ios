@@ -250,7 +250,8 @@ public struct OfflineWorldMap: Sendable {
     /// ship is no visit there (E30-106 rule 4), but a reason to ask (E30-174).
     public func countryOffshore(_ coordinate: GeoCoordinate, coastMeters: Double = 3_000, seaMeters: Double = 22_224) -> Region? {
         var work = LookupWork()
-        let countries = regions.lazy.filter { $0.level == .country }.map(\.index)
+        // Off a base without a code (Akrotiri on Cyprus) it is the country beside it (BEFUNDE Z737).
+        let countries = regions.lazy.filter { $0.level == .country && !$0.isoCode.isEmpty }.map(\.index)
         guard let nearest = evaluate(coordinate, among: countries, within: seaMeters, work: &work).first, !nearest.inside,
               nearest.distance > coastMeters, nearest.distance <= seaMeters,
               DisputedAreas.area(outlineContaining: coordinate, mapCountry: nil) == nil else { return nil }
@@ -288,8 +289,15 @@ public struct OfflineWorldMap: Sendable {
         countryOfCode[code.uppercased()].map { regions[$0] }
     }
 
+    /// Whether land of the country with this code lies here or within `meters`.
+    func isNear(_ coordinate: GeoCoordinate, countryCode: String, within meters: Double) -> Bool {
+        guard let country = country(code: countryCode) else { return false }
+        var work = LookupWork()
+        return evaluate(coordinate, among: [country.index], within: meters, work: &work).contains { $0.inside || $0.distance <= meters }
+    }
+
     private static func countryOfCode(in regions: [Region]) -> [String: Int] {
-        Dictionary(grouping: regions.filter { $0.level == .country }) { $0.isoCode.uppercased() }.compactMapValues { matches in
+        Dictionary(grouping: regions.filter { $0.level == .country && !$0.isoCode.isEmpty }) { $0.isoCode.uppercased() }.compactMapValues { matches in
             let undisputed = matches.filter { DisputedAreas.area(mapCountry: $0.nameEN, mapRegion: nil) == nil }
             return (undisputed.isEmpty ? matches : undisputed).max { ($0.span, $1.index) < ($1.span, $0.index) }?.index
         }

@@ -106,6 +106,38 @@ struct BorderPlacesRunTests {
         #expect(phone.atTheCastle.allSatisfy { refined[$0]?.components.locality == "Rom" })
     }
 
+    /// BEFUNDE Z737: a build with Z630 has looked over the library already and noted nothing beside tiny countries and in areas without a
+    /// code. The next build looks once more, also where a night had asked for 1 km.
+    @Test(arguments: [5_000.0, 1_000]) func aBuildThatKnewFewerBordersIsCaughtUp(_ precision: Double) async throws {
+        let capDail = GeoCoordinate(latitude: 43.7213, longitude: 7.4056), base = GeoCoordinate(latitude: 34.9918, longitude: 33.7772)
+        var library = LibraryBuilder()
+        let inFrance = Set(library.daily(from: "2025-04-10", to: "2025-04-12", at: capDail, perDay: 3, hour: 9))
+        let onCyprus = Set(library.daily(from: "2025-05-10", to: "2025-05-12", at: base, perDay: 3, hour: 9))
+        let geocoder = FakeGeocoder(answers: [(capDail, PlaceComponents(isoCountryCode: "FR", country: "France", locality: "Cap-d'Ail")),
+                                              (base, PlaceComponents(isoCountryCode: "CY", country: "Cyprus", locality: "Xylotymbou"))])
+        let s = try AnalysisReliabilityTests().setup(photos: 1, geocoder: geocoder)
+        await s.reader.set(assets: library.assets)
+        geocoder.failures = [.offline]
+        _ = try await s.pipeline.run()
+        geocoder.failures = []
+        var empty = PlaceComponents(country: "Dekelia")
+        empty.isoCountryCode = ""   // as that build stored it
+        try await s.store.setPlaces(Dictionary(uniqueKeysWithValues: library.assets.map { asset in
+            (asset.id, ResolvedPlace(components: onCyprus.contains(asset.id) ? empty : .init(isoCountryCode: "MC", country: "Monaco", locality: "Monaco"),
+                                     source: .gpsReverseGeocoded, resolvedAt: Fixture.date("2025-07-01"), precisionMeters: precision))
+        }))
+        try await s.store.removeValue(forKey: AnalysisPipeline.Key.borderCells)
+        try await s.store.setValue(Set<GeoCell>(), forKey: AnalysisPipeline.Key.earlierBorderCells)
+        geocoder.lock.withLock { $0 = [] }
+        _ = try await s.pipeline.run()
+        let places = try await s.store.places(), asked = geocoder.calls.count
+        #expect(inFrance.allSatisfy { places[$0]?.components.isoCountryCode == "FR" })
+        #expect(onCyprus.allSatisfy { places[$0]?.components.isoCountryCode == "CY" })
+        #expect(try await s.store.value(Set<GeoCell>.self, forKey: AnalysisPipeline.Key.earlierBorderCells) == nil)
+        _ = try await s.pipeline.run()
+        #expect(asked > 0 && geocoder.calls.count == asked, "\(asked), then \(geocoder.calls.count)")
+    }
+
     /// Two countries, one trip, named as before.
     @Test func theTripStaysOne() async throws {
         let phone = try await Phone()

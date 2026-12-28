@@ -371,7 +371,10 @@ public actor AnalysisPipeline {
         /// with all photos they are asked anew, once (`cellsToAskAnew`, Z455).
         static let selectionCells = "analysis.selectionCells"
         /// The small raster cells at a border whose photos have their place from a larger one (`Set<GeoCell>`, `borderCellsToAsk`).
-        static let borderCells = "analysis.borderCells"
+        /// A new name whenever more places count as at a border: the look over the library is done once per name (the first one, Z630, knew
+        /// neither the surroundings of tiny countries nor areas without a code, Z737).
+        static let borderCells = "analysis.borderCells.2"
+        static let earlierBorderCells = "analysis.borderCells"
         /// The splits and merges the stored suggestions were made with (`TripCorrections`, `outdatedTrips(in:)`).
         static let suggestedCorrections = "analysis.suggestedCorrections"
         /// Since when a large part of the photos is missing from Photos' list (`Date`, `removeMissing`).

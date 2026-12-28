@@ -149,8 +149,9 @@
   auch wenn der Nutzer noch nichts entschieden hat. Offen: Eine Region, die die Offline-Karte nicht kennt (Apple nennt sie anders
   als die Karte), behält ihren Namen als Schlüssel; bei ihr entsteht nach Sprachwechsel und Neuaufbau eine neue Kennung.
 - Fotos an einer Grenze (Z630, 28.12.2026): Bis 3 km neben der Grenzlinie der Karte im iPhone, in winzigen Ländern wie Monaco bis 10 km
-  und in Gebieten ohne eigenes Länderkürzel immer (Z737), fragt Albumist Apple je Feld von 100 m statt 5 km, und Apples Antwort bestimmt das Land. Im selben Feld von 100 m kann weiter ein Foto von der anderen Seite das Land
-  bestimmen. Die Linie der Karte liegt an manchen Grenzen über 3 km daneben (gemessen an europäischen Landgrenzen: 1 von 100
+  und in Gebieten ohne eigenes Länderkürzel immer (Z737), fragt Albumist Apple je Feld von 100 m statt 5 km, und Apples Antwort bestimmt das
+  Land. In einem Gebiet ohne Kürzel (Dhekelia auf Zypern, Guantánamo) zählt nur ein Land, das höchstens 30 km entfernt ist, nicht das, dem
+  der Stützpunkt gehört. Im selben Feld von 100 m kann weiter ein Foto von der anderen Seite das Land bestimmen. Die Linie der Karte liegt an manchen Grenzen über 3 km daneben (gemessen an europäischen Landgrenzen: 1 von 100
   Stellen); dort bekommen Fotos das falsche Land. Ohne „Orte online genauer bestimmen“ gilt die Karte allein: bis 1,5 km neben
   ihrer Linie haben Fotos kein Land, dahinter an manchen Grenzen das falsche. Antworten von vor diesem Stand fragt
   der nächste Lauf dort einmal neu; der Ort ändert sich dabei nur, wo das Land falsch war. Bis Apple geantwortet hat (spätestens
@@ -158,7 +159,7 @@
   der ersten Analyse noch warteten. Kurz kann der Pass also ein Land zu viel zeigen, und ein Länder-Album, das in dieser Zeit angelegt
   wird, ein Foto von nebenan enthalten; nennt Apple danach ein anderes Land, nimmt Albumist es nicht von
   selbst aus dem Album. Wer die Online-Bestimmung vor der Antwort ausschaltet, behält das Land der Karte (Z675). Sind nur Länder
-  gewählt, haben diese Fotos bis zur Antwort keins. Ebenso fragt Albumist auf Wasser
+  gewählt, haben Fotos bis 1,5 km neben der Linie bis zur Antwort keins, die übrigen das der Karte. Ebenso fragt Albumist auf Wasser
   ohne Land der Karte, wenn zwei Länder höchstens 10 km entfernt sind (Bodensee, Genfersee, Öresund, Gibraltar). Auf offener
   See gilt eine Antwort weiter für 5 km (E30-106, Regel 4).
 - Der Ort eines Feldes (Z455, 23.12.2026): Apple wird je Feld von 5 km (über Nacht 1 km) einmal gefragt, für das Foto in der Mitte

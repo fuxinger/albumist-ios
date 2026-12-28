@@ -15,7 +15,7 @@ public struct PlaceRaster: Sendable {
     /// How near a border counts as one. Of the photos the map calls certain, 30 of 211 lie in another country 1.5 to 2 km from its
     /// nearest border, none of 104,000 farther away; at random points of Europe's borders 5 of 100 did up to 3 km, 1 of 100 beyond.
     private static let borderMeters = 3_000.0
-    /// Where the map draws a country as tiny, it may draw it far too large: Monaco with 30 km² instead of 2, the French town Cap-d'Ail in it
+    /// Where the map draws a country as tiny, it may draw it far too large: Monaco at many times its size, the French town Cap-d'Ail in it
     /// and more than 3 km from the drawn border (BEFUNDE Z737). There a border counts from farther away.
     private static let tinyCountryBorderMeters = 10_000.0
     /// On water that belongs to no country of the map: how near the land of two has to be. A lake or strait between them is up to 14 km

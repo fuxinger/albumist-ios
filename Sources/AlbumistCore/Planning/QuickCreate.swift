@@ -27,9 +27,12 @@ public enum QuickCreate {
     /// user's gets photos, is renamed, moved, emptied or deleted). And the planner found nothing
     /// to point out: an album of the same name in the same folder is said in the preview, never
     /// made beside it unseen. `said`: the album's name on the card. A plan that names it otherwise (an album of that name came
-    /// into Photos meanwhile, so the new one says its period) is looked at first.
-    public static func mayRunWithoutPreview(_ plan: ChangePlan, said: String?) -> Bool {
-        guard plan.conflicts.isEmpty, plan.reverts == nil, plan.retries == nil, albumTitle(of: plan) == said else { return false }
+    /// into Photos meanwhile, so the new one says its period) is looked at first. `folders`: the new folders the card named
+    /// (`ProposalCardText.newFolders`); a plan that makes one more (it went from Photos meanwhile) is looked at first too, for nothing
+    /// is made that the user has not read before (A229).
+    public static func mayRunWithoutPreview(_ plan: ChangePlan, said: String?, folders: [String]) -> Bool {
+        guard plan.conflicts.isEmpty, plan.reverts == nil, plan.retries == nil, albumTitle(of: plan) == said,
+              isNamed(newFolders(of: plan), in: folders) else { return false }
         var albums = 0
         var photos = 0
         for step in plan.steps {
@@ -52,6 +55,18 @@ public enum QuickCreate {
             return nil
         }
         return titles.count == 1 ? titles[0] : nil
+    }
+
+    /// Whether the card named the folders `made`, as often and in that order: one that came into Photos meanwhile is no longer made, so
+    /// they are the end of the way it said. „Reisen“ said once is not „Reisen › Reisen“.
+    private static func isNamed(_ made: [String], in said: [String]) -> Bool { said.suffix(made.count).elementsEqual(made) }
+
+    /// The folders the plan makes, in the order of its steps: from the top down.
+    public static func newFolders(of plan: ChangePlan) -> [String] {
+        plan.steps.compactMap { step in
+            if case .createFolder(_, let title, _) = step.operation { return title }
+            return nil
+        }
     }
 
     /// How the run of such a plan ended, by what Photos confirmed (`PlanReceipt`, the numbers
@@ -92,6 +107,8 @@ public struct QuickCreateBanner: Identifiable, Hashable, Sendable {
     public let proposalID: AlbumistID
     /// The album's name in Photos.
     public let title: String
+    /// The folders made with it: named in the note too, and taken back with it while they are empty.
+    public let newFolders: [String]
     public var phase: Phase
 
     public var id: AlbumistID { plan.id }
@@ -102,6 +119,11 @@ public struct QuickCreateBanner: Identifiable, Hashable, Sendable {
         self.plan = plan
         self.proposalID = proposalID
         self.title = title
+        newFolders = plan.steps.compactMap { step in
+            // Only what Photos confirmed.
+            if case .createFolder(_, let title, _) = step.operation, case .succeeded = step.state { return title }
+            return nil
+        }
         phase = .shown
     }
 

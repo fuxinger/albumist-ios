@@ -93,4 +93,17 @@ struct NameSaysWhenTests {
     func aNameWithoutATimeStays(_ title: String) {
         #expect(NameSaysWhen.ending(of: title) == nil, "\(title): \(String(describing: NameSaysWhen.ending(of: title)))")
     }
+
+    /// The bar of a trip's and an album's page: the place over the time, and together they are the whole name (A229).
+    @Test func placeAndTimeStandApartOnlyAsAlbumistNamesThem() {
+        for (title, place, time) in [("Meran, September 2026", "Meran", "September 2026"), ("Rom, 3.–5. Mai 2025", "Rom", "3.–5. Mai 2025"),
+                                     ("Japan, Juli–August 2025", "Japan", "Juli–August 2025"), ("Kyoto, October 2024", "Kyoto", "October 2024")] {
+            let apart = NameSaysWhen.apart(title)
+            #expect(apart?.name == place && apart?.time == time, "\(title): \(String(describing: apart))")
+        }
+        // Given by the user in other words: in one piece, nothing of it is dropped.
+        for title in ["Roma 2024", "Lissabon – Mai 2025", "Hochzeit, ein Fest am See", "Mit Oma über die Alpen", "Rom,  Mai 2025", ""] {
+            #expect(NameSaysWhen.apart(title) == nil, "\(title)")
+        }
+    }
 }

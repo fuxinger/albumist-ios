@@ -78,6 +78,37 @@ public struct PassportStamp: Sendable, Equatable {
         }
     }
 
+    /// Width and height of what it fills on the page turned by `degrees`, its own `tilt` when none are given.
+    public func turned(by degrees: Double? = nil) -> (width: Double, height: Double) {
+        let angle = (degrees ?? tilt) * .pi / 180, across = abs(cos(angle)), up = abs(sin(angle)), (width, height) = size
+        switch form {
+        case .circle: return size
+        case .oval: return (hypot(width * across, height * up), hypot(width * up, height * across))
+        case .octagon:
+            // Its corners, 22.5° from the middle of each side.
+            let corner = width / cos(.pi / 8) * cos(.pi / 8 - min(abs(angle), .pi / 8))
+            return (corner, corner)
+        case .rectangle, .ticket: return (width * across + height * up, width * up + height * across)
+        }
+    }
+
+    /// Where a stamp sits on the page of the stamps, and how large.
+    public struct Spot: Sendable, Equatable {
+        public var x: Double
+        public var y: Double
+        public var scale: Double
+    }
+
+    /// The `place`th of the eight on a page 345 by 483 points: two columns of four, each a little off its line, as large as its row lets it
+    /// be. None lies on another, on the line at the top, over the edge or, at the right, on the page's number (A229: Japan's stamp was cut
+    /// at the bottom, Denmark's rim ran through its name and Italy's lay on the number). It hangs on the place alone, never on the others:
+    /// no stamp moves when a new one lands.
+    public func spot(_ place: Int) -> Spot {
+        let isRight = place % 2 == 1, row = Double(place / 2), pitch = isRight ? 104.5 : 109.0, box = turned()
+        let x: Double = (isRight ? [255, 250, 256, 251] : [90, 95, 89, 93])[place / 2 % 4]
+        return Spot(x: x, y: (isRight ? 34 : 36) + pitch * (row + 0.5), scale: min(1, (pitch - 3) / box.height, 158 / box.width))
+    }
+
     public init(form: Form, ink: Ink, tilt: Double) {
         self.form = form
         self.ink = ink

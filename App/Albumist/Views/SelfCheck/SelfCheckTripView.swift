@@ -39,7 +39,7 @@ struct SelfCheckTripView: View {
             }
         }
         .onPageGround()
-        .navigationTitle(model.userTitles[proposal.id] ?? proposal.title)
+        .navigationTitle(model.name(of: proposal))
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom, spacing: 0) {
             SelfCheckBar {

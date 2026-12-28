@@ -131,19 +131,28 @@ struct OwnerPictures: Sendable {
         return kept
     }
 
+    /// What reading them found.
+    struct Looked {
+        var checks: [OwnerReport.CheckResult] = [], found: [OwnerReport.Picture] = []
+    }
+
+    private struct Broken {
+        var suggestion: Int?, photo: Int?, place: OwnerPicture.Place
+    }
+
     /// One line for each rule over the photos looked at, and those with something wrong; none if none is shown.
     static func checks(_ shown: [OwnerPicture.Shown], _ kept: OwnerKept<OwnerPicture>, facts: [AssetFacts],
-                       numbers: OwnerNumbers) -> (checks: [OwnerReport.CheckResult], found: [OwnerReport.Picture]) {
-        guard !shown.isEmpty else { return ([], []) }
+                       numbers: OwnerNumbers) -> Looked {
+        guard !shown.isEmpty else { return .init() }
         let ranks = PreviewRank.ranks(of: facts), pictures = Dictionary(kept.items.map { ($0.photo, $0) }, uniquingKeysWith: { $1 })
         let photos = Set(shown.map(\.photo)), looked = photos.count { pictures[$0.rawValue] != nil }
-        var found: [OwnerReport.Picture] = [], faults: [OwnerPicture.Rule: [(suggestion: Int?, photo: Int?, place: OwnerPicture.Place)]] = [:]
+        var found: [OwnerReport.Picture] = [], faults: [OwnerPicture.Rule: [Broken]] = [:]
         for one in Set(shown).sorted(by: { ($0.place.rawValue, $0.suggestion.rawValue, $0.photo) < ($1.place.rawValue, $1.suggestion.rawValue, $1.photo) }) {
             guard let picture = pictures[one.photo.rawValue] else { continue }
             let wrong = picture.faults(ranks[one.photo] ?? .photo)
             guard !wrong.isEmpty else { continue }
             let photo = numbers.number(of: one.photo), suggestion = numbers.number(of: one.suggestion)
-            for rule in wrong { faults[rule, default: []].append((suggestion, photo, one.place)) }
+            for rule in wrong { faults[rule, default: []].append(.init(suggestion: suggestion, photo: photo, place: one.place)) }
             found.append(.init(photo: photo, suggestion: suggestion, place: one.place, rules: wrong.map(\.rawValue), look: picture.look))
         }
         let checks = OwnerPicture.Rule.allCases.map { rule in
@@ -156,7 +165,7 @@ struct OwnerPictures: Sendable {
                                            why: looked == 0 ? SelfCheckKind.Skip.stopped.rawValue : nil, suggestions: Array(numbers), seconds: nil,
                                            how: how.isEmpty ? nil : Array(how), tried: "\(looked) of \(photos.count) photos")
         }
-        return (checks, found)
+        return .init(checks: checks, found: found)
     }
 }
 

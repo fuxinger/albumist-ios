@@ -38,6 +38,8 @@ final class OwnerFilms {
     var left: [AlbumistID] { kept.left(of: (trips ?? []).map(\.rawValue)).map { AlbumistID($0) } }
     /// A film with its album, before one was measured, and the pause after each, seconds.
     static let usual = 110.0, between = 6.0
+    /// What is left, or all of it again when nothing is: how long it takes, seconds.
+    var secondsLeft: Double { kept.seconds(for: left.isEmpty ? trips?.count ?? 0 : left.count, usual: Self.usual, between: Self.between) }
 
     init(defaults: UserDefaults = .standard, build: String = AppInfo.version) {
         self.defaults = defaults
@@ -51,14 +53,15 @@ final class OwnerFilms {
             .sorted { ($0.dateRange?.start ?? .distantPast) > ($1.dateRange?.start ?? .distantPast) }.map(\.id)
     }
 
-    /// Plays the films that are left, or all of them again. `done`: the last one has played.
-    func play(_ model: AppModel, again: Bool = false, done: @escaping @MainActor () -> Void = {}) {
+    /// Plays the films that are left, or all of them again. `done`: true when the last one has played, false when it was stopped before.
+    func play(_ model: AppModel, again: Bool = false, done: @escaping @MainActor (_ isWhole: Bool) -> Void = { _ in }) {
         if again { change { $0 = .init(build: $0.build) } }
+        if left.isEmpty { return done(true) }
         play(left, request: { await Self.request($0, model) }, done: done)
     }
 
-    func play(_ trips: [AlbumistID], request: @escaping @MainActor (AlbumistID) async -> FilmRequest?, done: @escaping @MainActor () -> Void = {}) {
-        guard run == nil, !trips.isEmpty else { return }
+    func play(_ trips: [AlbumistID], request: @escaping @MainActor (AlbumistID) async -> FilmRequest?, done: @escaping @MainActor (Bool) -> Void = { _ in }) {
+        guard run == nil, !trips.isEmpty else { return done(false) }
         place = (0, trips.count)
         stage = .between(nil)
         run = Task {
@@ -70,7 +73,7 @@ final class OwnerFilms {
             WorldMapDiagnostics.keptFilm = watched
             let isDone = !Task.isCancelled
             (stage, run) = (.closed, nil)
-            if isDone { done() }
+            done(isDone)
         }
     }
 

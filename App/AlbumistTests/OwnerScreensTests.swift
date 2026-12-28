@@ -138,7 +138,7 @@ struct OwnerScreensTests {
 
         let next = OwnerScreens(defaults: defaults, build: "1"), all = LockedBox(false)
         #expect(next.kept.left(of: stops.map(\.id)) == ["search", "history"])
-        next.open(stops.suffix(2), page: { _ in Self.list { Text(verbatim: "Da") } }, done: { all.value = true })
+        next.open(stops.suffix(2), page: { _ in Self.list { Text(verbatim: "Da") } }, done: { all.value = $0 })
         while next.isOpen { try await Task.sleep(for: .milliseconds(100)) }
         #expect(all.value && next.kept.left(of: stops.map(\.id)).isEmpty && UIApplication.shared.isIdleTimerDisabled == false)
 

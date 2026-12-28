@@ -2206,7 +2206,8 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   die Prüfung ihn erkennt). Ein späterer Schalter braucht nur einen Eintrag; ohne Schalter steht dort `"switches": []`.
   Der dritte, „Entwurf (Test)“ vom 17.12.2026 (E30-84), ging mit Fuchs' Wahl am 21.12.2026: „Es wird Entwurf A“
   (E30-100).
-- **Großer Selbsttest** (seit 28.12.2026, E30-161, E30-162, E30-164): ganz unten in den Einstellungen prüft ein Knopf alles,
+- **Großer Selbsttest** (seit 28.12.2026, E30-161, E30-162, E30-164): ganz unten in den Einstellungen prüft ein Knopf alles (jeden Bildschirm, jeden
+  Film, dann alle Regeln; ein zweiter prüft nur kurz),
   was Albumist aus Fuchs' Mediathek gemacht hat, und packt Ergebnis, Diagnose und je Foto Zeit, Ort und Art in eine
   verschlüsselte Datei, die er selbst teilt; nie Bilder, erkannten Text, Personen, Dateinamen oder Namen von Alben. Der
   ganze Code (`App/Albumist/OwnerCheck`) steckt nur mit der Bau-Bedingung `ALBUMIST_OWNER` in der App (`App/project.yml`);
@@ -2222,6 +2223,11 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   Ein dritter Knopf öffnet jeden Bildschirm von selbst, hell und dunkel mit größter Schrift, und misst Ladezeit, Ruckler,
   leere Seiten, Titelbilder und abgeschnittene Texte (`OwnerScreens`, `OwnerScreen`, `OwnerScreenTests`, `OwnerScreensTests`).
   In den Bericht kommen nur die Art des Bildschirms und seine Nummer.
+  Jeder Durchgang sucht außerdem jedes Land, jeden Ort, Monat und jedes Jahr (`OwnerSearches`), vergleicht die Fotos jeder Reise an
+  allen Stellen (`OwnerSameNumbers`) und liest Titelbilder und Filmfotos noch einmal groß (`OwnerPicture`, `OwnerPictureReader`): In den
+  Bericht kommen Regel und Nummer, nie Bild oder Text. Nach dem Durchgang stellt die Seite höchstens zehn kurze Fragen (`OwnerQuestions`).
+  **Echte Alben** legt er nur nach einem eigenen Tipp und einer Bestätigung an, im Ordner „Albumist Test“, und entfernt sie sofort wieder;
+  der Plan wird vor jeder Änderung gelesen und darf nur Neues anlegen oder nur dieses entfernen (`OwnerAlbumTrial`, G101).
   **Senden (E30-162):** Nach dem ersten Tipp schickt er den verschlüsselten Bericht selbst an ein Postfach bei Oracle, das Dateien
   nur annimmt und nie herausgibt, danach je Build einmal von selbst (nachts am Strom); ein Schalter stellt das ab, „Teilen“ bleibt
   der Ausweg (`OwnerInbox`, `OwnerSending`). Netz-Code steht nur in `OwnerInbox.swift`, und es geht nur eine Datei hinaus, die mit

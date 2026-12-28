@@ -13,7 +13,7 @@ struct OwnerFilmsSection: View {
         if let trips = films.trips, !trips.isEmpty {
             let counts = films.kept.counts(of: trips.map(\.rawValue)), left = films.left.count
             Section {
-                Button { films.play(model, again: left == 0, done: done) } label: { Text(verbatim: OwnerFilmsText.start(left: left, of: trips.count)) }
+                Button { films.play(model, again: left == 0) { if $0 { done() } } } label: { Text(verbatim: OwnerFilmsText.start(left: left, of: trips.count)) }
                     .disabled(model.analysis.isRunning)
                     .accessibilityIdentifier("ownerCheck.films")
                 if counts.done > 0 {
@@ -23,8 +23,7 @@ struct OwnerFilmsSection: View {
             } header: {
                 Text(verbatim: "Filme")
             } footer: {
-                Text(verbatim: OwnerFilmsText.about(seconds: films.kept.seconds(for: left == 0 ? trips.count : left, usual: OwnerFilms.usual,
-                                                                                between: OwnerFilms.between)))
+                Text(verbatim: OwnerFilmsText.about(seconds: films.secondsLeft))
             }
         }
     }

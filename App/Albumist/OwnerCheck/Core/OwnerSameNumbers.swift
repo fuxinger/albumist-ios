@@ -17,7 +17,9 @@ enum OwnerSameNumbers {
         let seconds = (begun.duration(to: .now) / .milliseconds(1)).rounded() / 1_000
         return TakenOutCheck.Place.allCases.map { place in
             let wrong = found.filter { $0.place == place }
-            let how = wrong.prefix(OwnerFilm.storiesKept).map { "\(numbers.number(of: $0.trip).map(String.init) ?? "-"): \($0.back) back, \($0.missing) missing" }
+            let how = wrong.prefix(OwnerFilm.storiesKept).map {
+                "\(numbers.number(of: $0.trip).map(String.init) ?? "-"): \($0.back) back, \($0.missing) missing"
+            }
             return .init(code: "T1 the photos of a trip, \(place.rawValue)", isFault: true, count: wrong.count, why: nil,
                          suggestions: wrong.compactMap { numbers.number(of: $0.trip) }.sorted(), seconds: seconds, how: how.isEmpty ? nil : Array(how),
                          tried: "\(trips.count) trips" + (unclear.isEmpty ? "" : ", \(unclear.count) left out"))

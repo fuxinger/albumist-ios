@@ -62,7 +62,9 @@ extension OwnerPictures {
     static func shown(_ model: AppModel) async -> [OwnerPicture.Shown] {
         await model.travel.load(model, for: model.startTravelKey)
         var shown = model.proposals.compactMap { suggestion in
-            CoverLoader.choices.shown(of: model.proposalCoverIDs(for: suggestion)).map { OwnerPicture.Shown(photo: $0, suggestion: suggestion.id, place: .cover) }
+            CoverLoader.choices.shown(of: model.proposalCoverIDs(for: suggestion)).map {
+                OwnerPicture.Shown(photo: $0, suggestion: suggestion.id, place: .cover)
+            }
         }
         guard let map = model.travel.map else { return shown }
         for trip in model.proposals where trip.kind == .trip && model.travel.plays(trip.id) {

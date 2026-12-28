@@ -72,7 +72,7 @@ struct OwnerPicturesTests {
         #expect(secret.how == ["cover of suggestion \(number): photo \(its)"])
         #expect(line(.kind)?.count == 1 && line(.eyes)?.count == 0 && report.pictures?.count == 2)
         #expect(report.pictures?.first?.look?.lines == 12 && report.pictures?.first?.rules == [OwnerPicture.Rule.secret.rawValue])
-        let json = String(decoding: try report.encoded(), as: UTF8.self)
+        let json = try #require(String(bytes: try report.encoded(), encoding: .utf8))
         #expect(!OwnerCheckWorld.secrets.contains { json.contains($0) })
         let without = try await world.report()
         #expect(without.pictures == nil && !without.checks.contains { $0.code.hasPrefix("C1") })

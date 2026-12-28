@@ -31,6 +31,9 @@ struct OwnerCheckWork: Sendable {
         var screens: [OwnerScreen]?
         /// The covers and film photos to read again; nil: none, and the report says nothing of them.
         var pictures: OwnerPictures?
+        /// What the last trial with real albums found; nil: this build made none.
+        var albums: OwnerAlbumTrial.Outcome?
+        var answers = OwnerAnswers()
     }
 
     /// Which edits are tried and how long.
@@ -98,7 +101,9 @@ struct OwnerCheckWork: Sendable {
         let input = SelfCheckInput(library, snapshot: snapshot, settings: surroundings.settings, kept: Self.kept(snapshot, trips: library.trips),
                                    calendar: calendar)
         let trips = library.trips, tooHot = tooHot, count = library.travelCount, store = store
-        let around = TakenOutCheck.Surroundings(albums: library.inventory, home: Self.home(owned.home, detected: owned.detectedHome, at: made), calendar: calendar)
+        let home = Self.home(owned.home, detected: owned.detectedHome, at: made)
+        let around = TakenOutCheck.Surroundings(albums: library.inventory, home: home, calendar: calendar)
+        let stop: @Sendable () -> Bool = { Task.isCancelled || tooHot() }
         let work = Task.detached(priority: .utility) { () async throws -> OwnerReport in
             let numbers = OwnerNumbers(owned)
             progress(.rules, 0)
@@ -106,29 +111,16 @@ struct OwnerCheckWork: Sendable {
             guard let found = SelfCheck.findings(in: input, stoppingWhen: { Task.isCancelled }) else { throw CancellationError() }
             var checks = OwnerChecks.rules(found, numbers: numbers, seconds: (started.duration(to: .now) / .milliseconds(1)).rounded() / 1_000)
             checks += OwnerSameNumbers.checks(library, snapshot, with: around, numbers: numbers)
-            // As the search page has it (`AppModel.searchIndex`).
-            let index = SearchIndex(facts: library.facts, inventory: library.inventory, namedPlaces: surroundings.placeNames, home: owned.home)
-            checks += OwnerSearches(library.facts, calendar: .albumistDefault).checks(in: index, now: made, stoppingWhen: { Task.isCancelled || tooHot() })
+            checks += Self.searches(library, names: surroundings.placeNames, home: owned.home, now: made, stoppingWhen: stop)
             try Task.checkCancellation()
             progress(.detection, 0)
-            if let detection {
-                checks += OwnerChecks.detection(detection, stored: Set(trips.map { Set($0.geotaggedAssetIDs) }), stoppingWhen: { Task.isCancelled || tooHot() },
-                                                progress: { progress(.detection, Double($0) / Double(OwnerChecks.changes.count + 1)) })
-            } else {
-                checks += OwnerChecks.noDetection(because: .tripsOff)
-            }
+            checks += Self.detected(detection, trips: trips, stoppingWhen: stop, progress: { progress(.detection, $0) })
             try Task.checkCancellation()
-            var pictures: [OwnerReport.Picture] = []
-            if let shown = surroundings.pictures {
-                progress(.pictures, 0)
-                let kept = await shown.looked(stoppingWhen: { Task.isCancelled || tooHot() }, progress: { progress(.pictures, $0) })
-                let looked = OwnerPictures.checks(shown.shown, kept, facts: owned.facts, numbers: numbers)
-                checks += looked.checks
-                pictures = looked.found
-            }
+            let pictures = await Self.pictures(surroundings.pictures, facts: owned.facts, numbers: numbers, stoppingWhen: stop,
+                                               progress: { progress(.pictures, $0) })
+            checks += pictures.checks
             try Task.checkCancellation()
-            if let tried = await Self.tried(on: store, surroundings, trips: trips, stoppingWhen: { Task.isCancelled || tooHot() },
-                                            progress: { progress(.edits, $0) }) {
+            if let tried = await Self.tried(on: store, surroundings, trips: trips, stoppingWhen: stop, progress: { progress(.edits, $0) }) {
                 checks += tried.outcome.checks(numbers, seconds: tried.seconds)
             }
             try Task.checkCancellation()
@@ -138,11 +130,36 @@ struct OwnerCheckWork: Sendable {
                                            map: surroundings.map)
             let films = surroundings.films ?? [], screens = surroundings.screens ?? []
             checks += OwnerFilm.checks(films, numbers: numbers) + OwnerScreen.checks(screens, numbers: numbers)
+            checks += (surroundings.albums?.checks ?? []) + [surroundings.answers.check(numbers)].compactMap { $0 }
             return OwnerReport(owned, numbers: numbers, checks: checks, countries: countries, films: OwnerReport.Film.all(films, numbers: numbers),
-                               screens: OwnerReport.Screen.all(screens, numbers: numbers), pictures: pictures, diagnosis: surroundings.diagnosis,
+                               screens: OwnerReport.Screen.all(screens, numbers: numbers), pictures: pictures.found, diagnosis: surroundings.diagnosis,
                                app: surroundings.app, made: made)
         }
         return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+    }
+
+    /// The search page's own index (`AppModel.searchIndex`), asked for each country, town, month and year.
+    private static func searches(_ library: DerivedLibrary, names: [NamedPlace], home: HomeSettings, now: Date,
+                                 stoppingWhen stop: @Sendable () -> Bool) -> [OwnerReport.CheckResult] {
+        let index = SearchIndex(facts: library.facts, inventory: library.inventory, namedPlaces: names, home: home)
+        return OwnerSearches(library.facts, calendar: .albumistDefault).checks(in: index, now: now, stoppingWhen: stop)
+    }
+
+    /// The trips found once more; nil: „Reisen“ is off.
+    private static func detected(_ detection: SelfCheckDetection?, trips: [Trip], stoppingWhen stop: @Sendable () -> Bool,
+                                 progress: @Sendable (Double) -> Void) -> [OwnerReport.CheckResult] {
+        guard let detection else { return OwnerChecks.noDetection(because: .tripsOff) }
+        return OwnerChecks.detection(detection, stored: Set(trips.map { Set($0.geotaggedAssetIDs) }), stoppingWhen: stop,
+                                     progress: { progress(Double($0) / Double(OwnerChecks.changes.count + 1)) })
+    }
+
+    /// The covers and film photos read large; nil: none to read.
+    private static func pictures(_ pictures: OwnerPictures?, facts: [AssetFacts], numbers: OwnerNumbers, stoppingWhen stop: @escaping @Sendable () -> Bool,
+                                 progress: @escaping @Sendable (Double) -> Void) async -> OwnerPictures.Looked {
+        guard let pictures else { return .init() }
+        progress(0)
+        let kept = await pictures.looked(stoppingWhen: stop, progress: progress)
+        return OwnerPictures.checks(pictures.shown, kept, facts: facts, numbers: numbers)
     }
 
     /// The library with what the user decided, as the report tells it.

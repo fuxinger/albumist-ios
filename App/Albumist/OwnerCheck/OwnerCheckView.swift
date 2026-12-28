@@ -23,12 +23,13 @@ struct OwnerCheckSection: View {
     }
 }
 
-/// One button, what the last pass found, and the report to hand on.
+/// One button for everything, one for the short pass, what the last one found, and the report to hand on.
 struct OwnerCheckView: View {
     @Environment(AppModel.self) private var model
     var store: OwnerCheckStore
     var films = OwnerFilms.shared
     var screens = OwnerScreens.shared
+    var albums = OwnerAlbums.shared
 
     var body: some View {
         List {
@@ -39,8 +40,13 @@ struct OwnerCheckView: View {
                     Button { store.cancel() } label: { Text(verbatim: "Abbrechen") }
                         .accessibilityIdentifier("ownerCheck.cancel")
                 } else {
-                    Button { store.start(model) } label: { Text(verbatim: OwnerCheckText.start(sends: store.inbox != nil)) }
-                        .disabled(model.analysis.isRunning || store.isSending)
+                    Button { store.everything(model, screens: screens, films: films) } label: {
+                        Text(verbatim: OwnerCheckText.everything(sends: store.inbox != nil)).fontWeight(.semibold)
+                    }
+                    .disabled(isBusy || screens.plan == nil || films.trips == nil)
+                    .accessibilityIdentifier("ownerCheck.everything")
+                    Button { store.start(model) } label: { Text(verbatim: "Nur kurz prüfen, ohne Bildschirme und Filme") }
+                        .disabled(isBusy)
                         .accessibilityIdentifier("ownerCheck.start")
                     if case .failed(let problem) = store.state {
                         Text(verbatim: OwnerCheckText.failed(problem)).foregroundStyle(.noteText)
@@ -48,11 +54,13 @@ struct OwnerCheckView: View {
                 }
             } footer: {
                 Text(verbatim: model.analysis.isRunning ? "Geht erst, wenn die Analyse fertig ist."
-                     : "Schaut nur nach. An deinen Fotos und Alben ändert sich nichts.")
+                     : OwnerCheckText.about(seconds: screens.secondsLeft + films.secondsLeft + OwnerCheckText.shortPass))
             }
+            if let last = store.last, !isBusy { OwnerQuestionsSection(store: store, build: last.version) }
             if store.inbox != nil { OwnerSendingSection(store: store) }
             OwnerScreensSection(screens: screens) { store.start(model) }
             OwnerFilmsSection(films: films) { store.start(model) }
+            OwnerAlbumsSection(albums: albums)
             if let last = store.last { results(last) }
             if store.hasReport, let last = store.last { report(last) }
             Section {
@@ -63,6 +71,7 @@ struct OwnerCheckView: View {
                 Text(verbatim: "Wie die Bildschirme geöffnet haben und die Filme gelaufen sind")
                 Text(verbatim: "Welches Titelbild oder Filmfoto nicht passt, nur als Nummer")
                 Text(verbatim: "Dein Zuhause und was du an Reisen geändert hast")
+                Text(verbatim: "Deine Antworten und wie die Testalben geklappt haben")
             } header: {
                 Text(verbatim: "Das steht im Bericht")
             } footer: {
@@ -77,6 +86,8 @@ struct OwnerCheckView: View {
         .knowsOwnerScreens(screens, model)
         .playsOwnerFilms(films, model)
     }
+
+    private var isBusy: Bool { model.analysis.isRunning || store.isRunning || store.isSending || albums.state != .resting }
 
     private func results(_ last: OwnerCheckSummary) -> some View {
         Section {
@@ -138,7 +149,16 @@ struct OwnerSendingSection: View {
 
 /// The words of the page.
 enum OwnerCheckText {
-    static func start(sends: Bool) -> String { sends ? "Jetzt alles prüfen und senden" : "Jetzt alles prüfen" }
+    static func everything(sends: Bool) -> String { sends ? "Alles prüfen und senden" : "Alles prüfen" }
+
+    /// A pass without pages and films, seconds: a guess until it was measured on his iPhone.
+    static let shortPass = 480.0
+
+    static func about(seconds: Double) -> String {
+        "Öffnet jeden Bildschirm, spielt jeden Film und prüft dann alles, zusammen etwa \(OwnerFilmsText.length(seconds)). Leg das iPhone dafür ans "
+            + "Ladegerät und lass Albumist offen. Du kannst jederzeit aufhören: Was bis dahin geprüft ist, zählt, und beim nächsten Mal geht es dort weiter. "
+            + "An deinen Fotos und Alben ändert sich nichts."
+    }
 
     static func whenItSends(_ sending: OwnerSending) -> String {
         guard sending.isOn else { return "Aus: Es wird nur geprüft und gesendet, wenn du oben tippst." }

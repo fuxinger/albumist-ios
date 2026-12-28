@@ -13,7 +13,9 @@ struct OwnerScreensSection: View {
         if let plan = screens.plan, !plan.isEmpty, model.analysedOnce {
             let counts = screens.kept.counts(of: plan.map(\.id)), left = screens.left.count
             Section {
-                Button { screens.open(model, again: left == 0, done: done) } label: { Text(verbatim: OwnerScreensText.start(left: left, of: plan.count)) }
+                Button { screens.open(model, again: left == 0) { if $0 { done() } } } label: {
+                    Text(verbatim: OwnerScreensText.start(left: left, of: plan.count))
+                }
                     .disabled(model.analysis.isRunning || screens.isOpen)
                     .accessibilityIdentifier("ownerCheck.screens")
                 if counts.done > 0 {
@@ -27,8 +29,7 @@ struct OwnerScreensSection: View {
             } header: {
                 Text(verbatim: "Bildschirme")
             } footer: {
-                Text(verbatim: OwnerScreensText.about(seconds: screens.kept.seconds(for: left == 0 ? plan.count : left, usual: OwnerScreens.usual,
-                                                                                    between: OwnerScreens.between)))
+                Text(verbatim: OwnerScreensText.about(seconds: screens.secondsLeft))
             }
             .onChange(of: scenePhase, initial: true) { screens.isActive = scenePhase == .active }
         }

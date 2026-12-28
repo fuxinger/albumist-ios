@@ -32,6 +32,9 @@ final class OwnerScreens {
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "ownerCheck.screens"
 
+    /// What is left, or all of it again when nothing is: how long it takes, seconds.
+    var secondsLeft: Double { kept.seconds(for: left.isEmpty ? plan?.count ?? 0 : left.count, usual: Self.usual, between: Self.between) }
+
     /// How many suggestions other than trips and how many albums are opened: they are all the same page.
     static let suggestions = 30, albums = 10
     /// One page before any was measured, and the pause after each, seconds.
@@ -53,14 +56,15 @@ final class OwnerScreens {
         plan = OwnerPages.all(model)
     }
 
-    /// Opens the pages that are left, or all of them again. `done`: the last one was read.
-    func open(_ model: AppModel, again: Bool = false, done: @escaping @MainActor () -> Void = {}) {
+    /// Opens the pages that are left, or all of them again. `done`: true when the last one was read, false when it was stopped before.
+    func open(_ model: AppModel, again: Bool = false, done: @escaping @MainActor (_ isWhole: Bool) -> Void = { _ in }) {
         if again { change { $0 = .init(build: $0.build) } }
+        if left.isEmpty { return done(true) }
         open(left, page: { OwnerPages.page($0, model) }, done: done)
     }
 
-    func open(_ stops: [Stop], page: @escaping @MainActor (Stop) -> OwnerPage?, done: @escaping @MainActor () -> Void = {}) {
-        guard run == nil, !stops.isEmpty, let window = OwnerScreensWindow() else { return }
+    func open(_ stops: [Stop], page: @escaping @MainActor (Stop) -> OwnerPage?, done: @escaping @MainActor (Bool) -> Void = { _ in }) {
+        guard run == nil, !stops.isEmpty, let window = OwnerScreensWindow() else { return done(false) }
         (place, isOpen) = ((0, stops.count), true)
         window.covers(with: OwnerScreensBar(screens: self))
         UIApplication.shared.isIdleTimerDisabled = true
@@ -75,7 +79,7 @@ final class OwnerScreens {
             UIApplication.shared.isIdleTimerDisabled = false
             let isDone = !Task.isCancelled
             (isOpen, wait, run) = (false, nil, nil)
-            if isDone { done() }
+            done(isDone)
         }
     }
 

@@ -26,7 +26,7 @@ extension FilmProofTests {
         defer { window.isHidden = true }
 
         var isDone = false
-        films.play(trips, request: { trip in Self.shortFilm(trip, lacking: trip == trips[1]) }, done: { isDone = true })
+        films.play(trips, request: { trip in Self.shortFilm(trip, lacking: trip == trips[1]) }, done: { isDone = $0 })
         let begun = Date()
         while films.isOpen, Date().timeIntervalSince(begun) < 900 {
             try await Task.sleep(for: .seconds(2))

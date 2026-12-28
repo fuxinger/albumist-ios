@@ -45,6 +45,8 @@ final class OwnerCheckStore {
         didSet { if sending != oldValue { defaults.set(try? JSONEncoder().encode(sending), forKey: Self.sendingKey) } }
     }
     private(set) var isSending = false
+    /// What he said to the short questions.
+    private(set) var answers: OwnerAnswers
     /// Where the reports go; nil: this build only shares them.
     @ObservationIgnored let inbox: OwnerInbox?
     @ObservationIgnored private let carrier: OwnerInbox.Carrier
@@ -63,7 +65,7 @@ final class OwnerCheckStore {
     @ObservationIgnored private let recipient: String
     /// How many passes there were: each tries edits the ones before did not.
     private static let passesKey = "ownerCheck.passes"
-    private static let key = "ownerCheck.last", sendingKey = "ownerCheck.sending", picturesKey = "ownerCheck.pictures"
+    private static let key = "ownerCheck.last", sendingKey = "ownerCheck.sending", picturesKey = "ownerCheck.pictures", answersKey = "ownerCheck.answers"
 
     var isRunning: Bool { if case .running = state { true } else { false } }
 
@@ -81,6 +83,7 @@ final class OwnerCheckStore {
         self.inbox = inbox
         self.carrier = carrier
         sending = defaults.data(forKey: Self.sendingKey).flatMap { try? JSONDecoder().decode(OwnerSending.self, from: $0) } ?? OwnerSending()
+        answers = OwnerAnswers(defaults.data(forKey: Self.answersKey))
         last = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(OwnerCheckSummary.self, from: $0) }
         hasReport = file.isThere
         // A share sheet, or a pass, the app ended under.
@@ -100,6 +103,32 @@ final class OwnerCheckStore {
     /// AlbumistTests only: until the pass that runs has ended.
     func ended() async { await pass?.value }
     #endif
+
+    // MARK: Everything
+
+    /// The tap „Alles prüfen“: every page and every film that is left, then the pass and its report. Stopped in between, by „Aufhören“ or the X of a
+    /// film, it goes straight to the pass, so what was measured until then is never lost.
+    func everything(_ model: AppModel, screens: OwnerScreens = .shared, films: OwnerFilms = .shared) {
+        guard !isRunning, !isSending, !model.analysis.isRunning, !screens.isOpen, !films.isOpen else { return }
+        if inbox != nil { sending.hasBegun = true }
+        let again = screens.left.isEmpty && films.left.isEmpty
+        screens.open(model, again: again) { [weak self] isWhole in
+            guard isWhole else { self?.start(model); return }
+            films.play(model, again: again) { _ in self?.start(model) }
+        }
+    }
+
+    /// An answer to one of the short questions; after the last one a pass brings them on their way.
+    func answer(_ question: OwnerQuestion, _ isRight: Bool, _ model: AppModel) {
+        answers.answer(question, isRight, build: AppInfo.version)
+        defaults.set(try? JSONEncoder().encode(answers), forKey: Self.answersKey)
+        if questions(model).isEmpty { start(model) }
+    }
+
+    func questions(_ model: AppModel) -> [OwnerQuestion] {
+        let films = OwnerFilms.shared.trips ?? []
+        return answers.questions(trips: model.openProposals, hasFilm: !films.isEmpty, build: AppInfo.version)
+    }
 
     // MARK: One pass
 
@@ -124,6 +153,8 @@ final class OwnerCheckStore {
                 var surroundings = await Self.surroundings(of: model)
                 surroundings.edits = self?.edits(on: model)
                 surroundings.pictures = await self?.pictures(of: model)
+                surroundings.albums = OwnerAlbums.shared.last.flatMap { $0.build == AppInfo.version ? $0 : nil }
+                surroundings.answers = self?.answers ?? .init()
                 let films = OwnerFilms.shared.kept.items
                 surroundings.films = films.isEmpty ? nil : films
                 let screens = OwnerScreens.shared.kept.items

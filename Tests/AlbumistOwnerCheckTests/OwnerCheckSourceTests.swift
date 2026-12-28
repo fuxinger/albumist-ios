@@ -86,15 +86,35 @@ struct OwnerCheckSourceTests {
         #expect(has.isEmpty == (target == "AlbumistUITests"))
     }
 
-    /// It only looks: no call that changes Photos, and none that writes into Albumist's database. Only the hand
-    /// that edits the copy writes, and it knows no other database than the copy's (`onlyTheCopyIsEdited`).
+    /// It only looks: no call that changes Photos, and none that writes into Albumist's database. Only the hand that edits the copy
+    /// writes, and it knows no other database than the copy's (`onlyTheCopyIsEdited`); only the trial he taps for makes albums
+    /// (`onlyHisTapMakesAlbums`).
     @Test func itOnlyLooks() throws {
         let never = ["PHPhotoLibrary", "PHAssetChangeRequest", "PHAssetCollectionChangeRequest", "performChanges", "InMemoryPhotoLibrary",
                      "OrganizationPlanner"]
         for file in Self.files {
             let code = try Self.code(file)
-            for word in never + (file.hasSuffix("/OwnerEditor.swift") ? [] : Self.writing) { #expect(!code.contains(word), "\(file): \(word)") }
+            let mayWrite = file.hasSuffix("/OwnerEditor.swift") ? Self.writing : file.hasSuffix("/OwnerAlbumTrial.swift") ? ["OrganizationPlanner"] : []
+            for word in never + Self.writing where !mayWrite.contains(word) { #expect(!code.contains(word), "\(file): \(word)") }
         }
+    }
+
+    /// Real albums (E30-164): two files know Photos' writing side, the way to them starts at one button and its question, and what is
+    /// carried out was looked at before: a plan that only makes, or one that only removes what this trial made.
+    @Test func onlyHisTapMakesAlbums() throws {
+        let words = ["PhotoLibraryWriting", "ChangeExecutor", "UndoPlanner", "OwnerAlbumTrial("]
+        let writing = try Self.files.filter { file in
+            let code = try Self.code(file)
+            return words.contains { code.contains($0) }
+        }
+        #expect(writing == ["App/Albumist/OwnerCheck/Core/OwnerAlbumTrial.swift", "App/Albumist/OwnerCheck/OwnerAlbums.swift"], "\(writing)")
+        let starts = try Self.files.flatMap { file in
+            try Self.code(file).components(separatedBy: "\n").filter { $0.contains("albums.run(") || $0.contains("albums.tidyUp(") }
+                .map { "\(file.components(separatedBy: "/").last ?? file): \($0.trimmingCharacters(in: .whitespaces))" }
+        }
+        #expect(starts.count == 2 && starts.allSatisfy { $0.hasPrefix("OwnerCheckView+Asks.swift: ") }, "\(starts)")
+        let trial = try Self.code("App/Albumist/OwnerCheck/Core/OwnerAlbumTrial.swift")
+        for wrong in ["deleteAssets", "PHAsset", "model."] { #expect(!trial.contains(wrong), "\(wrong)") }
     }
 
     static let writing = [".setValue(", ".saveResult(", ".addOverride(", ".removeOverride(", ".changeOverrides(", ".ignoreAssets(", ".unignoreAssets(",

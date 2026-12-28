@@ -21,6 +21,8 @@ struct OwnerPicture: Codable, Equatable, Sendable {
     /// nil: it could not be read, as one that is only in iCloud.
     var look: Look?
     var seconds: Double
+    /// Read while the app was in the background: iOS 27 keeps the Neural Engine from it there (Z670), and it may take longer.
+    var isBehind = false
 
     struct Look: Codable, Equatable, Sendable {
         /// Its longer side, pixels.
@@ -99,6 +101,7 @@ struct OwnerPictures: Sendable {
     /// How long this pass may read; the next one goes on with what is left.
     var seconds: Double
     var look: @Sendable (AssetID) async throws -> OwnerPicture.Look?
+    var isBehind: @Sendable () async -> Bool = { false }
     /// Keeps what was read so far.
     var keep: @Sendable (OwnerKept<OwnerPicture>) async -> Void
 
@@ -116,8 +119,8 @@ struct OwnerPictures: Sendable {
             let started = ContinuousClock.now
             guard !stop(), begun.duration(to: started) < .seconds(seconds) else { break }
             do {
-                let look = try await look(AssetID(photo))
-                kept.keep(.init(photo: photo, build: kept.build, look: look, seconds: (started.duration(to: .now) / .milliseconds(1)).rounded() / 1_000))
+                let look = try await look(AssetID(photo)), seconds = (started.duration(to: .now) / .milliseconds(1)).rounded() / 1_000
+                kept.keep(.init(photo: photo, build: kept.build, look: look, seconds: seconds, isBehind: await isBehind()))
             } catch {
                 // Stopped meanwhile: that says nothing about the photo.
                 break
@@ -163,9 +166,20 @@ struct OwnerPictures: Sendable {
             let numbers = Array(Set(broken.compactMap(\.suggestion))).sorted().prefix(OwnerReport.subjectsKept)
             return OwnerReport.CheckResult(code: rule.rawValue, isFault: rule.isFault, count: looked == 0 ? nil : broken.count,
                                            why: looked == 0 ? SelfCheckKind.Skip.stopped.rawValue : nil, suggestions: Array(numbers), seconds: nil,
-                                           how: how.isEmpty ? nil : Array(how), tried: "\(looked) of \(photos.count) photos")
+                                           how: how.isEmpty ? nil : Array(how),
+                                           tried: "\(looked) of \(photos.count) photos" + (rule == .unread ? pace(kept.items) : ""))
         }
         return .init(checks: checks, found: found)
+    }
+
+    /// How long reading one took, in front and in the background.
+    static func pace(_ pictures: [OwnerPicture]) -> String {
+        [false, true].map { isBehind in
+            let took = pictures.filter { $0.isBehind == isBehind }.compactMap(\.took)
+            guard !took.isEmpty else { return "" }
+            let mean = Int((took.reduce(0, +) / Double(took.count) * 1_000).rounded())
+            return ", \(isBehind ? "in the background" : "in front") \(took.count) at \(mean) ms each"
+        }.joined()
     }
 }
 

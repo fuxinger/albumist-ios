@@ -10,6 +10,16 @@ import AlbumistTestSupport
 struct OwnerPicturesTests {
     typealias Look = OwnerPicture.Look
 
+    /// iOS 27 may hold back the reading behind (Z670): both paces stand in the report, of what could be read.
+    @Test func howLongItTookInFrontAndBehind() {
+        func read(_ seconds: Double, _ isBehind: Bool, _ look: Look? = Look(pixels: 9)) -> OwnerPicture {
+            .init(photo: "\(seconds)", build: "7", look: look, seconds: seconds, isBehind: isBehind)
+        }
+        #expect(OwnerPictures.pace([]).isEmpty && OwnerPictures.pace([read(9, false, nil)]).isEmpty)
+        #expect(OwnerPictures.pace([read(0.3, false), read(0.5, false), read(9, false, nil)]) == ", in front 2 at 400 ms each")
+        #expect(OwnerPictures.pace([read(0.3, false), read(2, true)]) == ", in front 1 at 300 ms each, in the background 1 at 2000 ms each")
+    }
+
     private static func picture(_ look: Look?) -> OwnerPicture { .init(photo: "a", build: "7", look: look, seconds: 0.4) }
 
     @Test func eachKindOfFaultIsNamed() {

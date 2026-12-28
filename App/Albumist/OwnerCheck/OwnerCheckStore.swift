@@ -189,7 +189,8 @@ final class OwnerCheckStore {
     private func pictures(of model: AppModel) async -> OwnerPictures? {
         guard pictureSeconds > 0, case let shown = await OwnerPictures.shown(model), !shown.isEmpty else { return nil }
         return .init(shown: shown, kept: .init(defaults.data(forKey: Self.picturesKey), build: AppInfo.version), seconds: pictureSeconds,
-                     look: { try await OwnerPictureReader.look($0) }, keep: { [weak self] kept in await self?.keep(kept) })
+                     look: { try await OwnerPictureReader.look($0) }, isBehind: { [weak model] in await model?.isOnScreen == false },
+                     keep: { [weak self] kept in await self?.keep(kept) })
     }
 
     private func keep(_ pictures: OwnerKept<OwnerPicture>) { defaults.set(try? JSONEncoder().encode(pictures), forKey: Self.picturesKey) }

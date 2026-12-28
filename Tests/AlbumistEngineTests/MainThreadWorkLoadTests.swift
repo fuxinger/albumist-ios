@@ -255,14 +255,14 @@ extension LoadTests {
         #expect(TimingLimit.holds(nameTook, under: .milliseconds(800) * scale, "DerivedLibrary.namedHome"),
                 "DerivedLibrary.namedHome took \(nameTook)")
         // measured 40-54 / 89-96 ms on Linux, 110-140 / 172-401 ms on GitHub's Macs (23. and 25.12.2026), so with the room of the
-        // machine (`machinePace`, also on a slow Linux runner: 375 ms at 100,000 photos on one at 1.55, 28.12.2026)
+        // machine (`machinePace`, at 100,000 photos 142 ms on a fast and 216 ms on a slow Linux runner, 28.12.2026)
         #expect(TimingLimit.holds(byIDTook, under: .milliseconds(200) * scale * LoadTests.machinePace, "FactsByID"), "FactsByID took \(byIDTook)")
         #expect(TimingLimit.holds(lookupTook, under: .milliseconds(5), "1,000 lookups"), "1,000 lookups took \(lookupTook)") // measured 0.5-0.8 ms
         // measured 643-852 / 1,410-1,889 ms on Linux, 1,062-1,206 / 2,234-3,020 ms on GitHub's Macs (22.12.2026, BEFUNDE Z368:
         // the limit was 1.4 times the first Linux measurement, not three times, and the first night with the count was red on
         // the Mac). There half of it is `AirborneFilter.judge`, and the profile shows only the debug build's copies of the
         // facts: the same work takes 389-402 ms at 100,000 photos as the app is built, off the main actor.
-        // On a Mac and on a slow Linux runner the room they need (`machinePace`; 3.59 s at 100,000 photos on one at 1.55).
+        // On a Mac and on a slow Linux runner the room they need (`machinePace`; 1.51 s on a fast and 2.02 s on a slow one).
         #expect(TimingLimit.holds(countTook, under: .milliseconds(2_000) * scale * LoadTests.machinePace, "TravelCount.make"),
                 "TravelCount.make took \(countTook)")
         // measured 667 / 1,978 ms on Linux beside a TravelCount.make of 1,198 / 2,814 ms (22.12.2026)

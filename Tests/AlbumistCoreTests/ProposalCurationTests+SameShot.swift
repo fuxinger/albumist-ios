@@ -107,9 +107,9 @@ struct SameShotTests {
         var random = SeededRandom(seed: 711)
         for _ in 0..<300 {
             let photos = (0..<Int.random(in: 0...40, using: &random)).map { number in
-                AssetSnapshot(id: AssetID("p\(number)"), kind: Int.random(in: 0..<9, using: &random) == 0 ? .video : .image,
-                              creationDate: Int.random(in: 0..<9, using: &random) == 0 ? nil
-                                  : Date(timeIntervalSinceReferenceDate: Double(Int.random(in: 0..<4, using: &random)) + [0, 0.25, 0.999_7].randomElement(using: &random)!),
+                let taken = Double(Int.random(in: 0..<4, using: &random)) + ([0, 0.25, 0.999_7].randomElement(using: &random) ?? 0)
+                return AssetSnapshot(id: AssetID("p\(number)"), kind: Int.random(in: 0..<9, using: &random) == 0 ? .video : .image,
+                              creationDate: Int.random(in: 0..<9, using: &random) == 0 ? nil : Date(timeIntervalSinceReferenceDate: taken),
                               location: Int.random(in: 0..<9, using: &random) == 0 ? nil
                                   : GeoCoordinate(latitude: 10 + Double(Int.random(in: 0..<2, using: &random)), longitude: 20),
                               pixelWidth: [4_032, 2_016].randomElement(using: &random)!, pixelHeight: [3_024, 1_512].randomElement(using: &random)!)

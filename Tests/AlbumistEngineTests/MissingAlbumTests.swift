@@ -156,6 +156,24 @@ struct MissingAlbumTests {
         try await reference.checkClean(world, "taken back")
     }
 
+    @Test("1.19: there again before some of its photos are (iCloud loads)")
+    func thereAgainBeforeItsPhotos() async throws {
+        let world = try await ReinstallWorld()
+        let rome = try await world.make([NewAlbum("Rom", photos(0..<10))])
+        try await world.photosHides("Rom", true)
+        try await world.open()
+        try await world.userDeletesPhotos(photos(4..<10))
+        try await world.photosHides("Rom", false)
+        try await world.open()
+        try await reference.checkAlbumist(world, history: [Line(rome, ["Rom"], 4)], own: ["Rom"], "the album only")
+        #expect(try await world.store.overrides().isEmpty, "nobody took 4 to 9 out")
+        try await world.userBringsBack(photos(4..<10), to: "Rom")
+        try await world.open()
+        try await reference.checkAlbumist(world, history: [Line(rome, ["Rom"], 10)], own: ["Rom"], "all of them")
+        try await world.undo(rome)
+        try await reference.checkClean(world, "taken back")
+    }
+
     @Test("1.21: an album of the user's that Albumist added photos to")
     func anAlbumOfTheUsers() async throws {
         let world = try await ReinstallWorld()
@@ -216,6 +234,11 @@ struct MissingAlbumTests {
         try await reference.checkClean(world, "taken back")
     }
 
+}
+
+// MARK: What stays as it is
+
+extension MissingAlbumTests {
     @Test("1.30, 1.31: nothing is decided without full access", arguments: [LibraryAccess.limited, .denied])
     func withoutFullAccess(access: LibraryAccess) async throws {
         let world = try await ReinstallWorld()
@@ -273,6 +296,11 @@ struct MissingAlbumTests {
         try await reference.checkPhotos(world, albums: ["Rom": [3]], folders: [], "taken back")
     }
 
+}
+
+// MARK: Random histories
+
+extension MissingAlbumTests {
     /// The main rule with random histories (`ReinstallCampaignTests`): two iPhones where the same happens; on one, albums are missing
     /// now and then while Albumist is opened, and are there again. All else is the same: albums, folders, what is Albumist's, the
     /// history, every "Rückgängig" and what the user said.

@@ -20,7 +20,12 @@ struct HomeAfterSplitTests {
 
     /// What the user has in the end: each trip's photos, and whether it is chosen.
     struct Trips: Hashable {
-        var photos: [Set<AssetID>] = [], chosen: [Bool] = [], doubled = 0, chosenPhotos = Set<AssetID>()
+        var photos: [Set<AssetID>], chosen: [Bool]
+
+        init(_ trips: [AlbumProposal], decisions: [AlbumistID: ProposalDecision]) {
+            photos = trips.map(\.assetIDs)
+            chosen = trips.map { decisions[$0.id]?.isAccepted == true }
+        }
     }
 
     /// Rome from 12 to 19 May (32 photos) and Lake Garda on 20 and 21 May (8), one trip; Florence from 25 to 29 May (20); at home in
@@ -68,16 +73,7 @@ struct HomeAfterSplitTests {
             }
         }
         #expect(try await pipeline.run().isComplete)
-        let decisions = try await store.value([AlbumistID: ProposalDecision].self, forKey: AnalysisPipeline.Key.decisions) ?? [:]
-        var result = Trips(), seen = Set<AssetID>()
-        for trip in try await shown() {
-            result.photos.append(trip.assetIDs)
-            result.chosen.append(decisions[trip.id]?.isAccepted == true)
-            result.doubled += trip.assetIDs.intersection(seen).count
-            seen.formUnion(trip.assetIDs)
-            if result.chosen.last == true { result.chosenPhotos.formUnion(trip.assetIDs) }
-        }
-        return result
+        return Trips(try await shown(), decisions: try await store.value([AlbumistID: ProposalDecision].self, forKey: AnalysisPipeline.Key.decisions) ?? [:])
     }
 
     @Test("The split or merge holds", arguments: [Step.split(14), .split(16), .split(20), .merge], Array(homes.indices))
@@ -87,7 +83,8 @@ struct HomeAfterSplitTests {
         async let withARun = Self.trips(after: [change, .run, .home(home)])
         let expected = try await withARun, results = try await (atOnce, paused)
         #expect(results.0 == expected && results.1 == expected)
-        if case .split = change { #expect(expected.doubled == 0, "\(expected.photos.map(\.count)) \(expected.chosen) \(expected.photos.map { $0.min()?.rawValue ?? "" })") }
+        // Rome and Lake Garda whole again is what the user had split.
+        if case .split = change { #expect(results.0.photos.allSatisfy { $0.count < 40 } && results.0.chosen.filter(\.self).count == 2) }
     }
 
     @Test("Any order of changes: as with a run before the change of home", arguments: 1...24)

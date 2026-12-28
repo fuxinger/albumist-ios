@@ -207,9 +207,9 @@ extension TripGeometryBuilder {
         var days: [LocalDay] = []
         for day in dayPlaces.map({ $0.day }).sorted() where days.last != day { days.append(day) }
 
+        let shots = altitudes.isEmpty ? [] : members.compactMap { photos[$0].isCopy ? nil : sources[photos[$0].source].id }
         return TripPlace(coordinate: coordinate, name: name, countryKey: countryKeys.top?.name, photoCount: members.count, days: days,
-                         coverCandidates: covers.ids,
-                         altitude: altitudes.isEmpty ? nil : altitude(of: members.compactMap { photos[$0].isCopy ? nil : sources[photos[$0].source].id }, altitudes: altitudes))
+                         coverCandidates: covers.ids, altitude: altitudes.isEmpty ? nil : altitude(of: shots, altitudes: altitudes))
     }
 
     /// The place's height (`TripPlace.altitude`): the mean of its highest photos that agree, those

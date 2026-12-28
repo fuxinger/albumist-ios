@@ -8,8 +8,8 @@ import Testing
 @Suite("A film needs a photo to show")
 struct FilmWithoutPhotosTests {
     static let id = AlbumistID("reise")
-    static let towns = [("Florenz", MapFixture.at(43.7696, 11.2558)), ("Bologna", MapFixture.at(44.4949, 11.3426)), ("Venedig", MapFixture.at(45.4384, 12.3358)),
-                        ("Triest", MapFixture.at(45.6495, 13.7768))]
+    static let towns = [("Florenz", MapFixture.at(43.7696, 11.2558)), ("Bologna", MapFixture.at(44.4949, 11.3426)),
+                        ("Venedig", MapFixture.at(45.4384, 12.3358)), ("Triest", MapFixture.at(45.6495, 13.7768))]
 
     static func roundTrip(perTown count: Int, towns: Int = 3) -> [AssetFacts] {
         MapFixture.members(Self.towns.prefix(towns).enumerated().flatMap { index, town in

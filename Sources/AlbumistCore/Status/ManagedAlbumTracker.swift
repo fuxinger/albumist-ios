@@ -54,6 +54,35 @@ public struct ManagedAlbumState: Hashable, Sendable, Codable {
 }
 
 extension ManagedAlbumState {
+    /// Takes over which photos `album` holds now (`ManagedAlbumTracker.reconcile` says what the others are): what the user changed in
+    /// it, and the photos they took out by hand.
+    mutating func follow(_ album: CollectionSnapshot, unseen: Set<AssetID>, gone: Set<AssetID>,
+                         broughtBack: Set<AssetID>) -> (changes: [ExternalAlbumChange], takenOut: Set<AssetID>) {
+        var changes: [ExternalAlbumChange] = []
+        let kept = unseen.isEmpty ? [] : lastKnownMembers.intersection(unseen).subtracting(album.assetIDs)
+        let left = lastKnownMembers.subtracting(album.assetIDs).subtracting(kept)
+        let deleted = left.intersection(gone), takenOut = left.subtracting(deleted)
+        let back = (deletedPhotos ?? []).intersection(broughtBack.union(album.assetIDs))
+        let added = album.assetIDs.subtracting(lastKnownMembers).subtracting(back)
+        if !deleted.isEmpty || !back.isEmpty {
+            let waiting = (deletedPhotos ?? []).subtracting(back).union(deleted.intersection(addedByAlbumist))
+            deletedPhotos = waiting.isEmpty ? nil : waiting
+            addedByAlbumist.subtract(deleted)
+            // Back in the library, but not in the album: a photo like any other.
+            addedByAlbumist.formUnion(back.intersection(album.assetIDs))
+        }
+        if !deleted.isEmpty { changes.append(.assetsDeletedByUser(albumID: album.id, assets: deleted)) }
+        if !back.isEmpty { changes.append(.assetsBroughtBack(albumID: album.id, assets: back)) }
+        if !takenOut.isEmpty {
+            changes.append(.assetsRemovedByUser(albumID: album.id, assets: takenOut))
+            addedByAlbumist.subtract(takenOut)
+            emptiedByUser = album.assetIDs.isEmpty ? true : nil
+        }
+        if !added.isEmpty { changes.append(.assetsAddedByUser(albumID: album.id, assets: added)) }
+        lastKnownMembers = album.assetIDs.union(kept)
+        return (changes, takenOut)
+    }
+
     /// Records saved before `otherSourceIDs` existed still load.
     public init(from decoder: any Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -155,32 +184,9 @@ public struct ManagedAlbumTracker: Sendable {
                 changes.append(.moved(albumID: album.id, from: state.lastKnownParentID, to: album.parentID))
                 state.lastKnownParentID = album.parentID
             }
-            let kept = unseen.isEmpty ? [] : state.lastKnownMembers.intersection(unseen).subtracting(album.assetIDs)
-            let left = state.lastKnownMembers.subtracting(album.assetIDs).subtracting(kept)
-            let deleted = left.intersection(gone), removed = left.subtracting(deleted)
-            let back = (state.deletedPhotos ?? []).intersection(broughtBack.union(album.assetIDs))
-            let added = album.assetIDs.subtracting(state.lastKnownMembers).subtracting(back)
-            if !deleted.isEmpty || !back.isEmpty {
-                let waiting = (state.deletedPhotos ?? []).subtracting(back).union(deleted.intersection(state.addedByAlbumist))
-                state.deletedPhotos = waiting.isEmpty ? nil : waiting
-                state.addedByAlbumist.subtract(deleted)
-                // Back in the library, but not in the album: a photo like any other.
-                state.addedByAlbumist.formUnion(back.intersection(album.assetIDs))
-                if !deleted.isEmpty { changes.append(.assetsDeletedByUser(albumID: album.id, assets: deleted)) }
-                if !back.isEmpty { changes.append(.assetsBroughtBack(albumID: album.id, assets: back)) }
-            }
-            if !removed.isEmpty {
-                changes.append(.assetsRemovedByUser(albumID: album.id, assets: removed))
-                for asset in removed {
-                    overrides.append(UserOverride(scope: .assetInAlbum(asset, album.id), decision: .neverAdd, createdAt: now))
-                }
-                state.addedByAlbumist.subtract(removed)
-                state.emptiedByUser = album.assetIDs.isEmpty ? true : nil
-            }
-            if !added.isEmpty {
-                changes.append(.assetsAddedByUser(albumID: album.id, assets: added))
-            }
-            state.lastKnownMembers = album.assetIDs.union(kept)
+            let (seen, takenOut) = state.follow(album, unseen: unseen, gone: gone, broughtBack: broughtBack)
+            changes += seen
+            overrides += takenOut.map { UserOverride(scope: .assetInAlbum($0, album.id), decision: .neverAdd, createdAt: now) }
             updated.append(state)
         }
         return Reconciliation(changes: changes, updatedStates: updated, newOverrides: overrides, missing: missing)

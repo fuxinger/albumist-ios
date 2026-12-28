@@ -81,6 +81,21 @@ public struct ManagedAlbumCheck: Sendable {
                      broughtBack: deleted.intersection(there))
     }
 
+    /// The albums as Photos shows them against `known`: those recorded, and those that are there again.
+    private func compared(_ known: [ManagedAlbumState], recorded: Set<CollectionID>, listed: CollectionInventory, changing: Set<CollectionID>,
+                          now: Date) async throws -> (reconciliation: ManagedAlbumTracker.Reconciliation, inventory: CollectionInventory) {
+        var checked = try await ManagedAlbumTracker().reconcile(known, listed: listed, in: library, changing: changing, pause: pause, now: now)
+        let doubt = try await doubt(about: checked.reconciliation.changes, of: known)
+        // One that is gone again already, before it was recorded, stays noted as it is.
+        let goneAgain = Set(checked.reconciliation.missing.map(\.state.albumID)).subtracting(recorded)
+        if !doubt.isEmpty || !goneAgain.isEmpty {
+            checked.reconciliation = ManagedAlbumTracker().reconcile(known.filter { !goneAgain.contains($0.albumID) }, with: checked.inventory,
+                                                                     changing: changing.union(doubt.albums), unseen: doubt.unseen,
+                                                                     gone: doubt.gone, broughtBack: doubt.broughtBack, now: now)
+        }
+        return checked
+    }
+
     /// Nil when the records changed while it ran.
     private func attempt(access: LibraryAccess, now: Date) async throws -> Outcome? {
         let stored = try await store.managedAlbums()
@@ -101,16 +116,8 @@ public struct ManagedAlbumCheck: Sendable {
         let back = try await store.missingAlbums(missing.filter { listed[$0]?.kind == .userAlbum && !changing.contains($0) })
         let recorded = Set(stored.map(\.albumID))
         let known = stored + back.map(\.state).filter { !recorded.contains($0.albumID) }
-        let checked = try await ManagedAlbumTracker().reconcile(known, listed: listed, in: library, changing: changing, pause: pause, now: now)
+        let checked = try await compared(known, recorded: recorded, listed: listed, changing: changing, now: now)
         var result = checked.reconciliation
-        let doubt = try await doubt(about: result.changes, of: known)
-        // One that is gone again already, before it was recorded, stays noted as it is.
-        let goneAgain = Set(result.missing.map(\.state.albumID)).subtracting(recorded)
-        if !doubt.isEmpty || !goneAgain.isEmpty {
-            result = ManagedAlbumTracker().reconcile(known.filter { !goneAgain.contains($0.albumID) }, with: checked.inventory,
-                                                     changing: changing.union(doubt.albums), unseen: doubt.unseen, gone: doubt.gone,
-                                                     broughtBack: doubt.broughtBack, now: now)
-        }
         if result.newOverrides.contains(where: { $0.decision == .doNotRecreateAlbum }) {
             result.notePhotos(ofDeleted: known, trips: try await store.tripsEver(), before: OverrideSet(try await store.overrides()))
         }

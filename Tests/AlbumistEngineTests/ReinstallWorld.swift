@@ -261,6 +261,9 @@ actor ReinstallWorld {
         await library.userDeletesAssets(Set(photos.map(Self.photo)))
     }
 
+}
+
+extension ReinstallWorld {
     /// From "Zuletzt gelöscht", also into the album they were in.
     func userBringsBack(_ photos: [Int], to path: String? = nil) async throws {
         await library.userBringsBack(Set(photos.map(Self.photo)))

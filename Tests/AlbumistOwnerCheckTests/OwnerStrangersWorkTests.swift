@@ -18,11 +18,14 @@ struct OwnerStrangersWorkTests {
     }
 
     @Test func eachLibraryIsWorkedOutByItself() async throws {
-        let told = Locked<[Double]>([])
+        let told = Locked<[Double]>([]), begun = Locked<[Int]>([])
         let stretch = OwnerStrangersStretch(place: .front, began: OwnerStrangersWorld.before, seconds: 60, photos: 100)
-        let result = try await work().run(made: OwnerCheckWorld.made, stretches: [stretch]) { part in told.withLock { $0.append(part) } }
+        var work = try work()
+        // Each is a part of its own in the log of the memory, by its number only.
+        work.begins = { number in begun.withLock { $0.append(number) } }
+        let result = try await work.run(made: OwnerCheckWorld.made, stretches: [stretch]) { part in told.withLock { $0.append(part) } }
         #expect(result.schema == "albumist-strangers-result/1" && result.id == "made-up" && result.stretches == [stretch])
-        #expect(result.libraries.map(\.id) == ["m01", "m02"])
+        #expect(result.libraries.map(\.id) == ["m01", "m02"] && begun.withLock { $0 } == [1, 2])
         #expect(told.withLock { $0 == $0.sorted() && ($0.last ?? 0) > 0.9 && $0.allSatisfy { (0...1).contains($0) } })
         for (library, own) in zip(result.libraries, [OwnerStrangersWorld.traveller(), OwnerStrangersWorld.neighbour()]) {
             #expect(library.photos == own.map(\.id.rawValue) && library.looks.count == own.count - 1)

@@ -22,7 +22,15 @@ extension OwnerMemory {
     /// The self-test needs a fresh start of the app first: little is left, or the own landscape was open since the last one. Its page takes about 1,800 MB
     /// of addresses that only a new start gives back (Mac run 52369436314), about a quarter of what an iPhone gives an app; WebKit was there when Build 133
     /// crashed.
-    @MainActor static func needsNewStart() -> Bool { OwnWorld.opened > 0 || now()?.isShort == true }
+    @MainActor static func needsNewStart() -> Bool {
+        guard OwnWorld.opened == 0 else { return true }
+        guard now()?.isShort == true else { return false }
+        relieve()
+        return now()?.isShort == true
+    }
+
+    /// malloc gives back what it keeps for later.
+    static func relieve() { malloc_zone_pressure_relief(nil, 0) }
 }
 
 extension OwnerMemoryWatch {
@@ -31,6 +39,7 @@ extension OwnerMemoryWatch {
         let key = "ownerCheck.memory", defaults = UserDefaults.standard
         let watch = OwnerMemoryWatch(defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(OwnerMemoryLog.self, from: $0) } ?? .init(),
                                      launched: Date(), build: AppInfo.version, read: { OwnerMemory.now() }, glance: { OwnerMemory.glance() },
+                                     relieve: { OwnerMemory.relieve() },
                                      keep: { UserDefaults.standard.set(try? JSONEncoder().encode($0), forKey: key) })
         Task { @MainActor in MemoryPressure.shared.register("big self-test", owner: watch) { $0.warned() } }
         return watch

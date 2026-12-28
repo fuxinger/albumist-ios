@@ -49,6 +49,8 @@ struct OwnerMemoryLog: Codable, Equatable, Sendable {
         var seen: Date
         /// iOS had little memory left, or warned.
         var wasShort = false
+        /// Addresses that came back when malloc was asked for what it still kept of pieces given back long ago; nil: it was never asked.
+        var relieved: Int?
         /// What single questions to Apple took and did not give back.
         var asked: [Asked] = []
 
@@ -79,7 +81,7 @@ struct OwnerMemoryLog: Codable, Equatable, Sendable {
     /// Every line begins with it.
     static let mark = "self-test memory"
     /// Starts of the app, and parts of one, that are kept.
-    static let kept = 3, partsKept = 40
+    static let kept = 3, partsKept = 80
 
     mutating func begins(_ name: String, _ memory: OwnerMemory, at now: Date, launched: Date, build: String) {
         if starts.last?.launched != launched {
@@ -98,6 +100,8 @@ struct OwnerMemoryLog: Codable, Equatable, Sendable {
             if ends { (part.ended, part.space) = (now, nil) }
         }
     }
+
+    mutating func relieved(_ addresses: Int, in name: String) { change(name) { $0.relieved = ($0.relieved ?? 0) + addresses } }
 
     mutating func asked(_ what: String, _ before: OwnerMemory.Glance, _ after: OwnerMemory.Glance, in name: String) {
         change(name) { part in
@@ -131,6 +135,7 @@ struct OwnerMemoryLog: Codable, Equatable, Sendable {
         if let left = part.left { words += ", left at least \(left)" }
         if let change = part.change { words += ", addresses \(change)" }
         for one in part.asked { words += ", asked \(one.what) \(one.times) times \(signed(one.used)) MB, addresses \(signed(one.addresses))" }
+        if let relieved = part.relieved { words += ", malloc gave back \(relieved) MB" }
         return words + (part.wasShort ? ", memory ran short" : "")
     }
 
@@ -156,23 +161,24 @@ final class OwnerMemoryWatch: Sendable {
     private let build: String
     private let read: @Sendable () -> OwnerMemory?
     private let glance: @Sendable () -> OwnerMemory.Glance?
+    private let relieve: @Sendable () -> Void
     private let keep: @Sendable (OwnerMemoryLog) -> Void
     /// Asked all the time by the checks: the iPhone itself is asked at most this often, and the log is kept at most that often.
     private let looksEvery: Duration, keepsEvery: Duration
 
     init(_ log: OwnerMemoryLog = .init(), launched: Date, build: String, looksEvery: Duration = .milliseconds(500), keepsEvery: Duration = .seconds(1),
          read: @escaping @Sendable () -> OwnerMemory?, glance: @escaping @Sendable () -> OwnerMemory.Glance? = { nil },
-         keep: @escaping @Sendable (OwnerMemoryLog) -> Void = { _ in }) {
+         relieve: @escaping @Sendable () -> Void = {}, keep: @escaping @Sendable (OwnerMemoryLog) -> Void = { _ in }) {
         state = Mutex(State(log: log))
         (self.launched, self.build, self.looksEvery, self.keepsEvery) = (launched, build, looksEvery, keepsEvery)
-        (self.read, self.glance, self.keep) = (read, glance, keep)
+        (self.read, self.glance, self.relieve, self.keep) = (read, glance, relieve, keep)
     }
 
     var lines: [String] { state.withLock { $0.log.lines(running: launched) } }
 
-    /// The next part; the one before is over. The same one again is no news.
+    /// The next part; the one before is over, and what malloc still keeps of it goes back. The same one again is no news.
     func enters(_ part: String) {
-        guard state.withLock({ $0.part != part }), let memory = read() else { return }
+        guard state.withLock({ $0.part != part }), let memory = relieved(read()) else { return }
         change { state in
             guard state.part != part else { return false }
             if let before = state.part { state.log.sees(memory, at: Date(), in: before, ends: true) }
@@ -182,9 +188,10 @@ final class OwnerMemoryWatch: Sendable {
         }
     }
 
-    /// Everything is over: finished, stopped or failed.
+    /// Everything is over: finished, stopped or failed. What malloc still keeps goes back, so the app has its room again.
     func ends() {
-        let memory = read()
+        guard state.withLock({ $0.part != nil }) else { return }
+        let memory = relieved(read())
         change { state in
             if let part = state.part, let memory { state.log.sees(memory, at: Date(), in: part, ends: true) }
             (state.part, state.isShort, state.looked) = (nil, false, nil)
@@ -210,8 +217,19 @@ final class OwnerMemoryWatch: Sendable {
             state.looked = now
             return true
         }
-        guard isDue, let memory = read() else { return state.withLock { $0.isShort } }
+        guard isDue, var memory = read() else { return state.withLock { $0.isShort } }
+        if memory.isShort { memory = relieved(memory) ?? memory }
         return hears(memory, isShort: memory.isShort)
+    }
+
+    /// Each photo read large leaves a piece of 16 MB behind that is empty and still counts as taken: up to 840 MB of addresses in the simulator (Mac run
+    /// 52378533526). Asked for, malloc gives such pieces back.
+    private func relieved(_ memory: OwnerMemory?) -> OwnerMemory? {
+        guard let memory, let part = state.withLock({ $0.part }) else { return memory }
+        relieve()
+        guard let after = read() else { return memory }
+        if let before = memory.space?.free, let free = after.space?.free { state.withLock { $0.log.relieved(free - before, in: part) } }
+        return after
     }
 
     /// iOS warned that memory runs low.

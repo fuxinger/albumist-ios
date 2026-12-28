@@ -24,6 +24,8 @@ struct OwnerMemoryTests {
         let memory = Locked<OwnerMemory?>(OwnerMemory(used: 300, left: 2_800, space: OwnerMemoryTests.space()))
         let glance = Locked<OwnerMemory.Glance?>(.init(used: 300 << 20, addresses: 1_000 << 20))
         let kept = Locked<OwnerMemoryLog?>(nil)
+        /// What malloc gives back when it is asked.
+        let relief = Locked<AddressSpace?>(nil)
         let asked = Locked(0)
 
         func watch(_ log: OwnerMemoryLog = .init(), looksEvery: Duration = .zero, keepsEvery: Duration = .zero, launched: Date = OwnerMemoryTests.launched,
@@ -31,7 +33,9 @@ struct OwnerMemoryTests {
             OwnerMemoryWatch(log, launched: launched, build: build, looksEvery: looksEvery, keepsEvery: keepsEvery, read: {
                 self.asked.withLock { $0 += 1 }
                 return self.memory.withLock { $0 }
-            }, glance: { self.glance.withLock { $0 } }, keep: { log in self.kept.withLock { $0 = log } })
+            }, glance: { self.glance.withLock { $0 } }, relieve: {
+                if let space = self.relief.withLock({ $0 }) { self.memory.withLock { $0?.space = space } }
+            }, keep: { log in self.kept.withLock { $0 = log } })
         }
 
         func has(_ used: Int, left: Int? = 2_800, space: AddressSpace? = OwnerMemoryTests.space()) {
@@ -98,11 +102,11 @@ struct OwnerMemoryTests {
     @Test func onlyTheLastStartsAndPartsStay() {
         var log = OwnerMemoryLog()
         for start in 0..<5 {
-            for part in 0..<50 { log.begins("part \(part)", .init(used: part), at: Self.at(0), launched: Self.at(Double(start)), build: "\(start)") }
+            for part in 0..<100 { log.begins("part \(part)", .init(used: part), at: Self.at(0), launched: Self.at(Double(start)), build: "\(start)") }
         }
         #expect(log.starts.map(\.build) == ["2", "3", "4"])
-        #expect(log.starts.allSatisfy { $0.parts.count == OwnerMemoryLog.partsKept && $0.parts.last?.name == "part 49" })
-        #expect(log.lines(running: Self.at(4)).allSatisfy { $0.contains("build") && $0.contains(": part 10 0 s") })
+        #expect(log.starts.allSatisfy { $0.parts.count == OwnerMemoryLog.partsKept && $0.parts.last?.name == "part 99" })
+        #expect(log.lines(running: Self.at(4)).allSatisfy { $0.contains("build") && $0.contains(": part 20 0 s") })
     }
 
     /// Kept at once, or a crash would take it along; and read again after the crash.
@@ -140,6 +144,23 @@ struct OwnerMemoryTests {
         // iOS warned: it knows better than the numbers.
         watch.warned()
         #expect(watch.isShort() && watch.lines[0].contains("memory ran short"))
+    }
+
+    /// Photos read large leave empty pieces behind that malloc keeps (Mac run 52378533526): it is asked for them before anything stops, and after each part.
+    @Test func whatMallocKeepsComesBackFirst() {
+        let iphone = Iphone(), watch = iphone.watch()
+        watch.enters("pass pictures")
+        iphone.has(900, space: Self.space(web: 1_800, eaten: 5_900))
+        iphone.relief.withLock { $0 = Self.space(web: 1_800, eaten: 5_100) }
+        #expect(!watch.isShort(), "300 MB are too little, 1100 are enough")
+        iphone.has(900, space: Self.space(web: 1_800, eaten: 5_600))
+        watch.enters("pass edits")
+        #expect(watch.lines[0].contains("; malloc +5100, JavaScript +1800, malloc gave back 1300 MB | pass edits"), "\(watch.lines)")
+        // Nothing comes back any more: now it is short.
+        iphone.relief.withLock { $0 = nil }
+        iphone.has(900, space: Self.space(web: 1_800, eaten: 5_900))
+        #expect(watch.isShort() && watch.lines[0].contains("malloc gave back 0 MB, memory ran short"), "\(watch.lines)")
+        watch.ends()
     }
 
     /// The checks ask at each photo; the iPhone is asked, and the log written, only now and then.

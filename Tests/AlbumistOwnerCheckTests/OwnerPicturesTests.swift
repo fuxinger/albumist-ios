@@ -74,6 +74,7 @@ struct OwnerPicturesTests {
             shown: [.init(photo: photo, suggestion: trip.id, place: .cover), .init(photo: letter, suggestion: trip.id, place: .film)],
             kept: .init(build: "7"), seconds: 60, look: { $0 == photo ? Look(pixels: 2_400, lines: 12, textShare: 30, isSecret: true) : Look(pixels: 2_400) },
             keep: { _ in })
+        surroundings.readsPaper = { $0.kind.lines.joined(separator: "\n") }
         let report = try await world.work.run(surroundings, made: OwnerCheckWorld.made)
         func line(_ rule: OwnerPicture.Rule) -> OwnerReport.CheckResult? { report.checks.first { $0.code == rule.rawValue } }
         let numbers = OwnerNumbers(OwnerLibrary(facts: try await world.facts(), snapshot: try await world.pipeline.latestProposals()))
@@ -84,8 +85,10 @@ struct OwnerPicturesTests {
         #expect(report.pictures?.first?.look?.lines == 12 && report.pictures?.first?.rules == [OwnerPicture.Rule.secret.rawValue])
         let json = try #require(String(bytes: try report.encoded(), encoding: .utf8))
         #expect(!OwnerCheckWorld.secrets.contains { json.contains($0) })
+        // The made-up papers are in it as well, without a word of theirs.
+        #expect(report.checks.filter { $0.code.hasPrefix("W") }.map(\.count) == [0, 0] && !json.contains("MUSTERMANN") && !json.contains("sonne-am-see"))
         let without = try await world.report()
-        #expect(without.pictures == nil && !without.checks.contains { $0.code.hasPrefix("C1") })
+        #expect(without.pictures == nil && !without.checks.contains { $0.code.hasPrefix("C1") || $0.code.hasPrefix("W") })
     }
 
     /// Nothing read is no sound photo.

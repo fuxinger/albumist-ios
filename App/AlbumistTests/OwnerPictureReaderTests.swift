@@ -26,6 +26,14 @@ struct OwnerPictureReaderTests {
         return try #require(LoadedImage(image))
     }
 
+    /// What Vision makes of the papers drawn for the check, on this iOS: the same lines stand in the report from Fuchs' iPhone (Z692).
+    @Test func theMadeUpPapersAreRead() async throws {
+        let checks = await OwnerPaper.checks(reading: { try await OwnerPictureReader.text(on: $0) }, stoppingWhen: { false })
+        for line in checks.last?.how ?? [] { print("OWNERPAPERS_READ \(line)") }
+        #expect(checks.map(\.code) == [OwnerPaper.unknown, OwnerPaper.lost] && checks.first?.count == 0, "\(checks.first?.how ?? [])")
+        #expect(checks.last?.how?.count == OwnerPaper.all.count)
+    }
+
     @Test func itReadsWhatIsThere() async throws {
         let landscape = try await OwnerPictureReader.read(SecondLookReadingTests.picture(.landscape, width: 2_000))
         let letter = try await OwnerPictureReader.read(SecondLookReadingTests.picture(.page, width: 2_000))

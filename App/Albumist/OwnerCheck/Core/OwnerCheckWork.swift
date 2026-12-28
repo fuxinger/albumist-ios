@@ -31,6 +31,8 @@ struct OwnerCheckWork: Sendable {
         var screens: [OwnerScreen]?
         /// The covers and film photos to read again; nil: none, and the report says nothing of them.
         var pictures: OwnerPictures?
+        /// Draws a made-up paper and reads it as the analysis does; nil: the report says nothing of it.
+        var readsPaper: (@Sendable (OwnerPaper) async throws -> String)?
         /// What the last trial with real albums found; nil: this build made none.
         var albums: OwnerAlbumTrial.Outcome?
         var answers = OwnerAnswers()
@@ -116,7 +118,7 @@ struct OwnerCheckWork: Sendable {
             progress(.detection, 0)
             checks += Self.detected(detection, trips: trips, stoppingWhen: stop, progress: { progress(.detection, $0) })
             try Task.checkCancellation()
-            let pictures = await Self.pictures(surroundings.pictures, facts: owned.facts, numbers: numbers, stoppingWhen: stop,
+            let pictures = await Self.pictures(surroundings, facts: owned.facts, numbers: numbers, stoppingWhen: stop,
                                                progress: { progress(.pictures, $0) })
             checks += pictures.checks
             try Task.checkCancellation()
@@ -153,13 +155,17 @@ struct OwnerCheckWork: Sendable {
                                      progress: { progress(Double($0) / Double(OwnerChecks.changes.count + 1)) })
     }
 
-    /// The covers and film photos read large; nil: none to read.
-    private static func pictures(_ pictures: OwnerPictures?, facts: [AssetFacts], numbers: OwnerNumbers, stoppingWhen stop: @escaping @Sendable () -> Bool,
+    /// The made-up papers, then the covers and film photos read large; nil: none to read.
+    private static func pictures(_ surroundings: Surroundings, facts: [AssetFacts], numbers: OwnerNumbers, stoppingWhen stop: @escaping @Sendable () -> Bool,
                                  progress: @escaping @Sendable (Double) -> Void) async -> OwnerPictures.Looked {
-        guard let pictures else { return .init() }
         progress(0)
+        var papers: [OwnerReport.CheckResult] = []
+        if let read = surroundings.readsPaper { papers = await OwnerPaper.checks(reading: read, stoppingWhen: stop) }
+        guard let pictures = surroundings.pictures else { return .init(checks: papers) }
         let kept = await pictures.looked(stoppingWhen: stop, progress: progress)
-        return OwnerPictures.checks(pictures.shown, kept, facts: facts, numbers: numbers)
+        var looked = OwnerPictures.checks(pictures.shown, kept, facts: facts, numbers: numbers)
+        looked.checks = papers + looked.checks
+        return looked
     }
 
     /// The library with what the user decided, as the report tells it.

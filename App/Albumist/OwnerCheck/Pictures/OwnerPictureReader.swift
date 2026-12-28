@@ -1,6 +1,7 @@
 #if ALBUMIST_OWNER
 import CoreImage
 import Foundation
+import UIKit
 import Vision
 import AlbumistCore
 import AlbumistMap
@@ -38,6 +39,35 @@ enum OwnerPictureReader {
         (look.faces, look.eyesClosed) = eyes(picture, orientation)
         try Task.checkCancellation()
         return look
+    }
+
+    /// What the analysis reads on a paper made up for the check (`VisionAnalyzer.recognizeText`).
+    static func text(on paper: OwnerPaper) async throws -> String {
+        guard let image = LoadedImage(draw(paper)) else { throw AnalysisError.unreadable }
+        let lines = try await VisionAnalyzer.textRequest().perform(on: image.cgImage, orientation: image.orientation)
+        try Task.checkCancellation()
+        return lines.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n")
+    }
+
+    /// The paper white on a grey table.
+    static func draw(_ paper: OwnerPaper) -> UIImage {
+        let size = CGSize(width: OwnerPaper.picture.width, height: OwnerPaper.picture.height), format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor(white: 0.45, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            context.cgContext.translateBy(x: size.width / 2, y: size.height / 2)
+            context.cgContext.rotate(by: paper.pose.degrees * .pi / 180)
+            context.cgContext.translateBy(x: -paper.width / 2, y: -paper.height / 2)
+            UIColor.white.setFill()
+            context.fill(CGRect(x: 0, y: 0, width: paper.width, height: paper.height))
+            let font = paper.kind == .zone ? UIFont.monospacedSystemFont(ofSize: paper.pose.letters, weight: .regular)
+                : UIFont.systemFont(ofSize: paper.pose.letters)
+            for (index, line) in paper.kind.lines.enumerated() {
+                (line as NSString).draw(at: CGPoint(x: paper.pose.letters, y: paper.lineHeight * Double(index + 1)),
+                                        withAttributes: [.font: font, .foregroundColor: UIColor.black])
+            }
+        }
     }
 
     private static let surePaper: Float = 0.8

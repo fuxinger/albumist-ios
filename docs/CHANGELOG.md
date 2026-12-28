@@ -6,7 +6,7 @@
   Reisepass, Film, Album, Siri und Suche nehmen den Namen jetzt aus einer Regel; ein selbst gegebener Name gilt sofort überall, auch im Film
   und auf der Weltkugel. „Reise anpassen“ sagt „5 Tage, 4 mit Fotos“, wo ein Tag ohne Foto dazwischenliegt. Auf der Weltkugel hat dein
   Zuhause eine eigene, ruhige Farbe und zählt sichtbar nicht zu den besuchten Ländern. Legt ein Tipp auch neue Ordner an, steht das vorher
-  da („Album + Ordner „Italien““), und ohne diesen Hinweis legt Albumist nichts ohne Vorschau an. Ein Test vergleicht Name und Zahlen jeder
+  da („Neu: Ordner „Italien““), und ohne diesen Hinweis legt Albumist nichts ohne Vorschau an. Ein Test vergleicht Name und Zahlen jeder
   Reise über alle Ansichten.
 - 28.12. Schönheitsfehler aus der großen Prüfung (A229): Stempel im Reisepass überlappen nicht mehr und lassen Seitenzahl und Ländernamen
   frei, die Listen dort halten die Ränder ein; im Fotoalbum des Films steht das Datum nur einmal, die Fotos haben einen sauberen Rand, und

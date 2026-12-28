@@ -20,7 +20,7 @@ struct PhotoCardWordsTests {
                     .shorterSubtitles
                 let fits = try #require(lines.firstIndex { width($0) <= room }, "\(lines.map(width)) in \(room)")
                 print("SCREEN_FACT new folders \(path.count): \(lines.map { Int(width($0)) }) pt in \(Int(room)), line \(fits)")
-                if path.count < 3 { #expect(fits < 2, "a common way is not named: \(lines.map(width)) in \(room)") }
+                if path.count < 3 { #expect(fits < lines.count - 1, "a common way is not named: \(lines.map(width)) in \(room)") }
             }
         }
     }

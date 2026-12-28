@@ -110,21 +110,22 @@ struct NewFolderHintTests {
 
     @Test func theCardNamesThemFirst() {
         let none = Cards.card(Self.italy, inventory: Self.folders([])), one = Cards.card(Self.italy, inventory: Self.folders(["Reisen"]))
-        #expect(none.newFolders == ["Reisen", "Italien"] && none.subtitle == "Album + Ordner „Reisen › Italien“ · 16 Fotos")
-        #expect(one.newFolders == ["Italien"] && one.subtitle == "Album + Ordner „Italien“ · 16 Fotos")
-        #expect(one.accessibilityLabel == "Rom, Mai 2023, Album + Ordner „Italien“, 16 Fotos")
+        #expect(none.newFolders == ["Reisen", "Italien"] && none.subtitle == "Neu: „Reisen › Italien“ · 16 Fotos")
+        #expect(one.newFolders == ["Italien"] && one.subtitle == "Neu: Ordner „Italien“ · 16 Fotos")
+        #expect(one.accessibilityLabel == "Rom, Mai 2023, Neues Album mit neuem Ordner „Italien“, 16 Fotos")
+        #expect(none.spokenStatus == "Neues Album mit neuen Ordnern „Reisen › Italien“, 16 Fotos")
         let there = Cards.card(Self.italy, inventory: Self.folders(["Reisen", "Italien"]))
         #expect(there.newFolders.isEmpty && there.subtitle == "16 Fotos · Neues Album")
-        #expect(Cards.card(Self.italy, inventory: Self.folders(["Reisen"]), words: .english).subtitle == "Album + folder “Italien” · 16 photos")
-        #expect(Cards.card(Self.italy, inventory: Self.folders([]), words: .english).subtitle == "Album + folders “Reisen › Italien” · 16 photos")
+        #expect(Cards.card(Self.italy, inventory: Self.folders(["Reisen"]), words: .english).subtitle == "New: folder “Italien” · 16 photos")
+        #expect(Cards.card(Self.italy, inventory: Self.folders([]), words: .english).subtitle == "New: “Reisen › Italien” · 16 photos")
     }
 
     /// Under a name of two lines the card has one line for them: shorter words there, never the cut end of a folder "Anlegen" makes too.
     @Test func aNarrowCardSaysThemShorter() {
         let none = Cards.card(Self.italy, inventory: Self.folders([])), one = Cards.card(Self.italy, inventory: Self.folders(["Reisen"]))
-        #expect(none.shorterSubtitles == ["Album + Ordner „Reisen › Italien“", "Neu: „Reisen › Italien“", "Album + 2 neue Ordner"])
-        #expect(one.shorterSubtitles == ["Album + Ordner „Italien“", "Neu: „Italien“", "Album + neuer Ordner"])
-        #expect(Cards.card(Self.italy, inventory: Self.folders([]), words: .english).shorterSubtitles.dropFirst()
+        #expect(none.shorterSubtitles == ["Neu: „Reisen › Italien“", "Album + 2 neue Ordner"])
+        #expect(one.shorterSubtitles == ["Neu: Ordner „Italien“", "Neu: „Italien“", "Album + neuer Ordner"])
+        #expect(Cards.card(Self.italy, inventory: Self.folders([]), words: .english).shorterSubtitles
             == ["New: “Reisen › Italien”", "Album + 2 new folders"])
         #expect(Cards.card(Self.italy, inventory: Self.folders(["Reisen", "Italien"])).shorterSubtitles.isEmpty)
         let florence = Cards.florence()

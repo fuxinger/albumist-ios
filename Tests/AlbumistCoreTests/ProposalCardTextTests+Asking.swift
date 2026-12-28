@@ -97,7 +97,7 @@ extension ProposalCardTextTests {
         #expect(Self.card(proposal, words: .english).subtitle == "16 photos · \(english) · Please take a look")
         // Created by the user's choice in the suggestion: no second look.
         let chosen = Self.card(proposal, decision: .createNew(title: nil, folderPath: nil))
-        #expect(chosen.subtitle == "Album + Ordner „Themen“ · 16 Fotos")
+        #expect(chosen.subtitle == "Neu: Ordner „Themen“ · 16 Fotos")
         #expect(chosen.action == .create)
     }
 

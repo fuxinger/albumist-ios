@@ -60,19 +60,26 @@ public struct ProposalWords: Equatable, Sendable {
 
     var newAlbum: String { t("Neues Album", "New album") }
 
-    /// "Album + Ordner „Italien“": the album's folder is not in Photos yet and is made with it. Short, for a narrow card has one line for it.
+    /// "Neu: Ordner „Italien“", "Neu: „Reisen › Italien“": the album's folders are not in Photos yet and are made with it. The same words
+    /// on every card, whether its name leaves one line or two (seen on the Mac, 28.12.2026: two wordings side by side in one list).
     func newAlbum(inNew folders: [String]) -> String {
         let names = quoted(folder(folders))
-        return folders.count == 1 ? t("Album + Ordner \(names)", "Album + folder \(names)") : t("Album + Ordner \(names)", "Album + folders \(names)")
+        return folders.count == 1 ? t("Neu: Ordner \(names)", "New: folder \(names)") : t("Neu: \(names)", "New: \(names)")
     }
 
     /// The same shorter and shorter, for the one line under a name of two lines: the end of „Reisen › Italien“ is never cut there
     /// unsaid, for "Anlegen" beneath makes that folder too. The last says only that folders are made; it always fits.
     func newAlbumShorter(inNew folders: [String]) -> [String] {
         let names = quoted(folder(folders))
-        return [newAlbum(inNew: folders), t("Neu: \(names)", "New: \(names)"),
-                folders.count == 1 ? t("Album + neuer Ordner", "Album + new folder")
-                    : t("Album + \(folders.count) neue Ordner", "Album + \(folders.count) new folders")]
+        return folders.count == 1 ? [newAlbum(inNew: folders), t("Neu: \(names)", "New: \(names)"), t("Album + neuer Ordner", "Album + new folder")]
+            : [newAlbum(inNew: folders), t("Album + \(folders.count) neue Ordner", "Album + \(folders.count) new folders")]
+    }
+
+    /// The same as VoiceOver says it, whole: "Neues Album mit neuem Ordner „Italien“".
+    func spokenNewAlbum(inNew folders: [String]) -> String {
+        let names = quoted(folder(folders))
+        return folders.count == 1 ? t("Neues Album mit neuem Ordner \(names)", "New album with a new folder \(names)")
+            : t("Neues Album mit neuen Ordnern \(names)", "New album with new folders \(names)")
     }
 
     /// "Mit neuem Ordner „Reisen“": the same under "Anlegen" in a card's menu, and in the note after it.

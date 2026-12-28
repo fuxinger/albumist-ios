@@ -108,7 +108,8 @@ public struct ProposalCardText: Equatable, Sendable {
         self.photoCount = count
         self.isPersonal = personal
         self.hidesPreview = hidesPreview
-        let spoken = parts + (hidesPreview ? [words.previewHidden] : [])
+        let said = status == .newAlbum && !folders.isEmpty ? [words.spokenNewAlbum(inNew: folders), words.photos(count)] : parts
+        let spoken = said + (hidesPreview ? [words.previewHidden] : [])
         self.spokenStatus = spoken.joined(separator: ", ")
         self.accessibilityLabel = ([self.title] + spoken).joined(separator: ", ")
     }

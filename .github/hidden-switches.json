@@ -64,6 +64,24 @@
           "final class OwnerStrangersStore"
         ]
       }
+    },
+    {
+      "name": "Eigene Landschaft im Film",
+      "decision": "E30-186",
+      "date": "2026-12-28",
+      "what": "Settings, row „Eigene Landschaft im Film“ at the end: Fuchs loads a landscape of our own (Bora Bora) from a file he picks and plays today's film of an invented trip on it, by turns with Apple's map to compare. The app brings no landscape; without the file, or when its page does not answer, the film has Apple's map. No other film changes. App/Albumist/OwnWorld and the lines behind the same condition ALBUMIST_OWNER in the film.",
+      "remove": "At the latest before the first build for testers, or once Fuchs has chosen how the film's own world goes on: delete App/Albumist/OwnWorld with every block `#if ALBUMIST_OWNER` that names it (OwnWorldSourceTests lists the files), FilmMap.standsAlone and isOwn, FilmWorldGround.swift, its lines in Package.swift and .github/scripts/core_parts.py, the probe `welt` of the film box, its tests and its rows in docs/TEST_PLAN.md and docs/TEST_COVERAGE_MAP.txt.",
+      "marks": {
+        "App/Albumist/Views/SettingsView.swift": [
+          "OwnWorldSection()"
+        ],
+        "App/Albumist/OwnWorld/OwnWorldStore.swift": [
+          "final class OwnWorldStore"
+        ],
+        "App/Albumist/Map/World/Film/TripFlightView.swift": [
+          "goOnOwnWorld("
+        ]
+      }
     }
   ]
 }

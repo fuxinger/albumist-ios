@@ -56,7 +56,7 @@ public struct FilmTimeline: Sendable {
     /// The film loads its whole way at the start: at most `loads` from its first frame, not `longestTitle`.
     public let loadsAhead: Bool
     /// `longestLoad`; longer only where a recording shall show the film as it plays with everything loaded.
-    private let loads: Double
+    private var loads: Double
     /// The film's time now.
     public private(set) var time: Double
     /// How fast the film's time runs now against the screen's: 1, or slower in `slowWindow` while the map loads.
@@ -74,6 +74,8 @@ public struct FilmTimeline: Sendable {
     /// The user has tapped while the album closes: the film's time runs `hurried` times as fast to its end.
     public private(set) var isHurried = false
     static let hurried = 9.0
+    /// How fast the film's time runs now against the screen's, a tap included.
+    public var rate: Double { pace * (isHurried ? Self.hurried : 1) }
     /// The waits at reveals so far: how long each took and whether it ended because the map was drawn.
     public private(set) var waits: [Wait] = []
 
@@ -130,6 +132,9 @@ public struct FilmTimeline: Sendable {
     /// How long the film has stood at the current reveal, at `now`.
     public func waited(at now: Double) -> Double { waitingSince.map { max(now - $0, 0) } ?? 0 }
 
+    /// The title card stays for up to `seconds` instead, never shorter than before.
+    mutating func load(for seconds: Double) { loads = max(loads, seconds) }
+
     /// The most the title card still stays: the rest of `longestTitle`, or of `longestLoad`.
     private var titleLeft: Double {
         max(loadsAhead ? loads - (titleSeconds - titleBefore) : Self.longestTitle - titleSeconds, 0)
@@ -170,7 +175,7 @@ public struct FilmTimeline: Sendable {
             let change = step / Self.paceEase * (1 - Self.slowPace)
             pace = wanted < pace ? max(pace - change, wanted) : min(pace + change, wanted)
         }
-        var next = min(time + step * pace * (isHurried ? Self.hurried : 1), end)
+        var next = min(time + step * rate, end)
         if nextReveal < reveals.count, next >= reveals[nextReveal] {
             if isUnderTitle, mapDrawn { isLoaded = true }
             if mapDrawn, !(isHeld && isUnderTitle) {

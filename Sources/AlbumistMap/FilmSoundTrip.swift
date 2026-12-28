@@ -19,6 +19,14 @@ public struct FilmSoundTrip: Hashable, Sendable {
 
     public init(stops: [Stop]) { self.stops = stops }
 
+    /// A trip nobody took, of which only the places are known.
+    public init(places: [TripFlight.Stop]) {
+        stops = places.map {
+            Stop(scene: FilmSoundScene(coordinate: $0.coordinate, altitude: $0.height == 0 ? nil : $0.height, taken: nil, looks: []), shown: [],
+                 recordings: [])
+        }
+    }
+
     public init(journey: FilmJourney, stops: [TripFlight.Stop], photos: TripPhotos) {
         let taken = photos.taken(ofStations: journey.stations.map(\.placeIndices))
         self.stops = stops.enumerated().map { index, stop in

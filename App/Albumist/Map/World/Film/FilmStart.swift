@@ -30,11 +30,19 @@ struct FilmRequest: Identifiable {
     /// What its sound needs to know of the trip (E30-146); nil: it is silent.
     var sound: FilmSoundSource?
     #if ALBUMIST_OWNER
+    /// Our own landscape under it instead of Apple's map (A244); nil: Apple's.
+    var ownWorld: OwnWorld.Asked?
+    /// Whether it asks for a ground of its own: then no pictures of Apple's are taken.
+    var asksForOwnGround: Bool { ownWorld != nil }
+    /// The roads between its stops as that landscape has them; nil: Apple's map is asked.
+    var ownRoads: [[GeoCoordinate]]?
     /// The big self-test of Fuchs' own builds plays it and hears how it went (`OwnerFilms`).
     var check: OwnerFilmWatch?
     /// Nobody watches it: it does not count as a film the user saw.
     var isCheck: Bool { check != nil }
     #else
+    var asksForOwnGround: Bool { false }
+    var ownRoads: [[GeoCoordinate]]? { nil }
     var isCheck: Bool { false }
     #endif
 

@@ -19,13 +19,29 @@ struct OwnerCheckSourceTests {
         }
     }
 
+    /// The lines of the other part only Fuchs' own builds have, our own landscape under the film (`OwnWorldSourceTests` looks at them).
+    static let ownWorld: Set<String> = [
+        "TravelBookRequest.swift: init(sample: TravelBookRequest) { make = { sample } }",
+        "FilmPlayer+Frame.swift: own?.state", "FilmPlayer+Frame.swift: own?.state == nil ? nil : own?.progress",
+        "FilmPlayer.swift: @ObservationIgnored var own: OwnWorld?", "FilmPlayer.swift: holdOwnWorld(now: now)",
+        "FilmPlayer.swift: closeOwnWorld()", "FilmPlayer.swift: leadOwnWorld(now: now)",
+        "FilmPlayer.swift: let frame = standingOnOwnWorld(frame, at: playback.time)",
+        "FilmStage.swift: if let own = player.own, !isLeaving { OwnWorldLayer(world: own).ignoresSafeArea().accessibilityHidden(true) }",
+        "FilmStart.swift: var ownWorld: OwnWorld.Asked?", "FilmStart.swift: var asksForOwnGround: Bool { ownWorld != nil }",
+        "FilmStart.swift: var ownRoads: [[GeoCoordinate]]?", "TripFlightView.swift: made.goOnOwnWorld(request, fanCounts: fanCounts)",
+        "WorldMapDiagnostics.swift: private static let ownWorldKey = \"map.film.ownWorld\"",
+        "WorldMapDiagnostics.swift: static func store(ownWorld: OwnWorldMeasurement) { save(ownWorld, ownWorldKey) }",
+        "WorldMapDiagnostics.swift: private static var ownWorld: [String] { load(OwnWorldMeasurement.self, ownWorldKey)?.lines ?? [] }",
+        "SettingsView.swift: OwnWorldSection()",
+    ]
+
     /// The rest of the app names it only behind the same condition: its row in the settings, the end of the night's work, and
     /// where the trip's film tells how it went, and the title in a bar that may end in "…".
     @Test func theAppNamesItOnlyBehindTheCondition() throws {
         var named: [String] = []
         let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "OwnerAlbum", "OwnerBar", "OwnerStrangers",
                      "request.check?", "keptFilm"]
-        for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) {
+        for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) && !file.hasPrefix("App/Albumist/OwnWorld/") {
             var isInside = false
             for (index, line) in try Self.code(file).components(separatedBy: "\n").enumerated() {
                 let word = line.trimmingCharacters(in: .whitespaces)
@@ -34,7 +50,7 @@ struct OwnerCheckSourceTests {
                 #expect(isInside || !words.contains { line.contains($0) }, "\(file):\(index + 1)")
             }
         }
-        #expect(Set(named) == ["SettingsView.swift: OwnerCheckSection()", "ProposalViews.swift: .textRenderer(OwnerBarTitle())",
+        #expect(Set(named).subtracting(Self.ownWorld) == ["SettingsView.swift: OwnerCheckSection()", "ProposalViews.swift: .textRenderer(OwnerBarTitle())",
                                "AppModel.swift: if succeeded, next == .nothing, !refinementHeldByPause { await OwnerCheckStore.shared.night(self) }",
                                "AppModel.swift: func changingPhotos(_ work: () async -> Void) async {",
                                "AppModel.swift: guard await changesHaveFullAccess(), claimExecution() else { return }",

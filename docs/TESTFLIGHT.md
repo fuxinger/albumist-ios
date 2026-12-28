@@ -2389,6 +2389,14 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   Archiv für die Tore small, fast und owner setzt sie (`unsigned_archive.py`, `testflight.yml`). Vor dem Signieren liest
   `owner_build.py check` die fertige App: Beim großen Tor dürfen weder die Marke des Selbsttests noch die Adresse darin sein,
   sonst wird nichts hochgeladen (`test_owner_build.py`).
+- **Eigene Landschaft im Film** (seit 28.12.2026, E30-186, A244): ganz unten in den Einstellungen lädt Fuchs eine Landschaft
+  aus einer Datei, die er selbst wählt, und spielt den heutigen Film einer erfundenen Reise darauf ab, abwechselnd mit Apples
+  Karte zum Vergleich. Die Datei bringt auch die Reise mit ihren Straßen mit (`reise` in `paket.json`). Die Kartendateien liegen nie im Repo und nie im Build. Code: `App/Albumist/OwnWorld` und die Zeilen im
+  Film hinter `ALBUMIST_OWNER`; geprüft von `OwnWorldSourceTests` (Linux). Der Beweis auf dem Mac läuft von Hand:
+  `mac-proof.yml`, Modus `filmbox`, `only_testing=welt`, mit einer erfundenen Insel (`.github/film-box/insel`) statt der Karten.
+  Der Mac nimmt nur auf, der Job „Film on its own ground, measured“ misst danach auf Linux. Der Anhang `welt-<Lauf>` lässt sich 5 Tage
+  lang ohne Mac neu messen: `python3 .github/scripts/own_world_proof.py measure <ordner>` (braucht ffmpeg). Apples Karte ist darin nie
+  zu sehen: Darüber liegt Schwarz, und nimmt sie im Film doch einmal das Bild, wird die Aufnahme gelöscht.
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

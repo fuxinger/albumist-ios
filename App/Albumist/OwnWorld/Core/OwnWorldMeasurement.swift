@@ -1,0 +1,101 @@
+#if ALBUMIST_OWNER
+import Foundation
+
+/// How the own world did under the last film that had it, for the diagnosis report: numbers and fixed words only, no place.
+struct OwnWorldMeasurement: Codable, Hashable, Sendable {
+    /// Why Apple's map showed instead, or came back.
+    enum Problem: String, Codable, Sendable {
+        case reduceMotion = "Reduce Motion"
+        case noPackage = "no landscape on the iPhone"
+        case page = "the page stopped with an error"
+        case wrongPicture = "the page's own check failed"
+        case heights = "no heights"
+        case way = "the flight was refused"
+        case late = "not ready in time"
+        case ended = "iOS ended the page"
+        case silent = "the page drew no more"
+        case network = "the network could not be shut off"
+    }
+
+    struct Memory: Codable, Hashable, Sendable {
+        var before: Int?
+        /// The most while both maps were there, and while only ours was shown.
+        var both: Int?
+        var most: Int?
+        var after: Int?
+    }
+
+    var look: OwnWorldLook
+    var number: Int?
+    /// Milliseconds from the film's making to the page's first right picture, and to the finished flight.
+    var ready: Int?
+    var flight: Int?
+    /// The film's time from which it showed, and until when, where Apple's map came back.
+    var from: Double?
+    var until: Double?
+    var problem: Problem?
+    /// What the page said as it failed.
+    var word: String?
+    var ends = 0
+    var beats: [OwnWorldMessage.Beat] = []
+    /// Milliseconds the page's picture was off the film's clock.
+    var offsets: [Double] = []
+    var corrections = 0
+    var farthest = 0.0
+    /// Pictures of the film whose camera the page could not know: a fan guessed wrong.
+    var strays = 0
+    var memory = Memory()
+    var heat: [Int] = []
+    var lowPower = false
+    /// The closing album got the page's picture, not Apple's.
+    var hasLastPicture: Bool?
+
+    /// A film of ten minutes at most; the page beats once a second.
+    static let mostBeats = 600
+
+    mutating func take(_ beat: OwnWorldMessage.Beat, off: Double?) {
+        guard beats.count < Self.mostBeats else { return }
+        beats.append(beat)
+        if let off { offsets.append(off * 1_000) }
+    }
+
+    var lines: [String] {
+        func say(_ value: Int?) -> String { value.map(String.init) ?? "?" }
+        func say(_ value: Double?, _ places: Int = 1) -> String { value.map { String(format: "%.\(places)f", $0) } ?? "?" }
+        var lines = ["own world: look \(look.rawValue), edition \(say(number)), page ready after \(say(ready)) ms, flight after \(say(flight)) ms, "
+                     + "shown from \(say(from)) s" + (until.map { " until \(say($0)) s" } ?? "")]
+        if let problem { lines.append("own world: Apple's map instead, \(problem.rawValue)" + (word.map { ": \(Self.plain($0))" } ?? "")) }
+        if !beats.isEmpty {
+            let steps = beats.map(\.step), graphics = beats.compactMap(\.graphics).max()
+            lines.append("own world: \(beats.count) beats, "
+                         + "pictures a second \(say(Self.middle(beats.map(\.pictures)))) (least \(say(beats.map(\.pictures).min()))), "
+                         + "ms between them \(say(Self.middle(beats.map(\.milliseconds)))), slowest twentieth \(say(Self.middle(beats.map(\.slowest)))) "
+                         + "(most \(say(beats.map(\.slowest).max()))), sharpness step \(steps.min() ?? 0) to \(steps.max() ?? 0), "
+                         + "scale \(say(beats.map(\.scale).min(), 2))" + (graphics.map { ", graphics about \(Int($0)) MB" } ?? ""))
+        }
+        let hitches = beats.compactMap(\.hitches)
+        if !hitches.isEmpty {
+            let worst = beats.compactMap(\.worst).max { $0.milliseconds < $1.milliseconds }
+            lines.append("own world: \(hitches.reduce(0, +)) hitches" + (worst.map {
+                ", the longest \(say($0.milliseconds, 0)) ms at \(say($0.time)) s" + ($0.cause.isEmpty ? "" : ": \(Self.plain($0.cause))")
+            } ?? ""))
+        }
+        lines.append("own world: clock set right \(corrections) times, at most \(say(farthest * 1_000, 0)) ms"
+                     + (offsets.isEmpty ? "" : ", off by \(say(Self.middle(offsets.map(abs)))) ms (most \(say(offsets.map(abs).max())))")
+                     + ", strayed pictures \(strays)" + (hasLastPicture.map { ", last picture \($0 ? "ours" : "Apple's")" } ?? ""))
+        lines.append("own world: app memory \(say(memory.before)) MB before, \(say(memory.both)) with both maps, \(say(memory.most)) most, "
+                     + "\(say(memory.after)) after; page ended \(ends) times; heat \(say(heat.min())) to \(say(heat.max())), low power \(lowPower ? 1 : 0)")
+        return lines
+    }
+
+    private static func middle(_ values: [Double]) -> Double? {
+        let sorted = values.sorted()
+        return sorted.isEmpty ? nil : sorted[sorted.count / 2]
+    }
+
+    /// The page's own words come into the report as plain letters on one line.
+    private static func plain(_ word: String) -> String {
+        String(word.unicodeScalars.filter { $0.isASCII && $0.value >= 32 }.map(Character.init))
+    }
+}
+#endif

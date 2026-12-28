@@ -20,6 +20,7 @@ extension FilmMap {
     /// The line of leg `index` between two shares of its way, as the screen has it: along a road close together, else at its markers.
     func line(_ index: Int, from start: Double, to end: Double, camera: FilmCamera, now: Double) -> [FilmLightTrace.Point?] {
         let leg = flight.route.legs[index]
+        if isOwn, let hold { return hold.line(index, of: leg, from: start, to: end).map { onScreen($0.at, share: $0.share) } }
         if let road = road(index, camera: camera, now: now) {
             return leg.roadShares(from: start, to: end, camera: hold?.camera ?? camera, lens: lens).map { onScreen(road.point($0), share: $0) }
         }
@@ -32,6 +33,7 @@ extension FilmMap {
 
     /// Where the line of leg `index` lies at `along` of its way.
     func linePoint(_ index: Int, along: Double, camera: FilmCamera, now: Double) -> FilmLightTrace.Point? {
+        if isOwn, let hold { return onScreen(hold.linePoint(index, of: flight.route.legs[index], along: along), share: along) }
         if let road = road(index, camera: camera, now: now) { return onScreen(road.point(along), share: along) }
         let shares = supports.shares[index], lifts = FilmLight.lifted(supports.freshLifts(index, now: now), shares: shares)
         return spot(flight.route.legs[index].point(along: along), lift: FilmLight.lift(at: along, lifts: lifts, shares: shares), share: along,
@@ -46,6 +48,7 @@ extension FilmMap {
     /// Where stop `index` shows, home without one: at the end of its road, so the light ends at its dot, on the pictures of the ground
     /// as `held(_:apple:)` where none leads there.
     func held(stop index: Int?, at place: GeoCoordinate, apple: @autoclosure () -> CGPoint?) -> CGPoint? {
+        if isOwn, let hold { return hold.onGround(place, height: hold.ground?.height(stop: index)).map { CGPoint(x: $0.x, y: $0.y) } }
         guard let hold, let relief = relief?.relief, let end = flight.roadEnd(atStop: index) else { return held(place, apple: apple()) }
         let map = hold.share < 1 ? apple() : nil
         return hold.point(place, leg: end.leg, along: end.along, relief: relief, apple: map.map { (x: Double($0.x), y: Double($0.y)) })
@@ -54,7 +57,7 @@ extension FilmMap {
 
     /// The line in the frame shown last, at the same few places of its last two legs, for the report (`FilmLineWatch`).
     func lineSpots(_ frame: FilmFrame) -> [FilmLineWatch.Place: FilmLineWatch.Spot] {
-        guard let camera = shownCamera, let last = frame.lineTips.lastIndex(where: { $0 > 0 }) else { return [:] }
+        guard !isOwn, let camera = shownCamera, let last = frame.lineTips.lastIndex(where: { $0 > 0 }) else { return [:] }
         let lens = lens.apple, across = FilmRoute.Leg.scale(frame.camera, lens: lens) * lens.width, now = shownAt
         var spots: [FilmLineWatch.Place: FilmLineWatch.Spot] = [:]
         for index in max(last - 1, 0)...last where flight.route.legs.indices.contains(index) && supports.shares.indices.contains(index)

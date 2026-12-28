@@ -177,7 +177,9 @@ struct TripFlightView: View {
             stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
         )
         let landings = journey && !calm ? plan?.landings(enrichedStops) : nil
-        let roads = await FilmRoads.between(landings, seen: plan?.seen ?? [], homes: request.homes)
+        let roads = if let own = request.ownRoads { own } else {
+            await FilmRoads.between(landings, seen: plan?.seen ?? [], homes: request.homes)
+        }
         let book = await album.begun()
         guard !Task.isCancelled, player == nil else { return }
         let filmed = book == nil ? resolved : resolved.withAlbum()
@@ -193,7 +195,7 @@ struct TripFlightView: View {
         #if DEBUG
         FilmSnapshotGround.shared.log = log
         #endif
-        FilmSnapshotGround.shared.take(shots, scale: displayScale, drawn: plan?.mapLook == .drawn)
+        FilmSnapshotGround.shared.take(request.asksForOwnGround ? [] : shots, scale: displayScale, drawn: plan?.mapLook == .drawn)
         film = FilmSnapshotGround.shared.film
         book?.film(flight, below: below, of: request)
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
@@ -237,6 +239,9 @@ struct TripFlightView: View {
             made.map.solarTimeline = FilmSolarTimeline(anchors: anchors)
         }
         sound.join(made)
+        #if ALBUMIST_OWNER
+        made.goOnOwnWorld(request, fanCounts: fanCounts)
+        #endif
         player = made
         begin(made)
     }

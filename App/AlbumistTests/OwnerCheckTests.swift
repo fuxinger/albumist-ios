@@ -107,6 +107,26 @@ struct OwnerCheckTests {
         store.start(model)
         await store.ended()
         #expect(store.state == .failed(.nothingToCheck) && !store.hasReport)
+        // The own landscape was open, or little memory is left: no pass before the next start of the app (the crash of Build 133).
+        let full = OwnerCheckStore(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), needsNewStart: { true })
+        full.start(model)
+        full.everything(model)
+        #expect(full.state == .resting && !OwnerScreens.shared.isOpen && !OwnerFilms.shared.isOpen)
+    }
+
+    /// What the iPhone says of itself, in the simulator: it answers, quickly, and enough is there.
+    @Test func theMemoryIsRead() throws {
+        let begun = ContinuousClock.now, now = try #require(OwnerMemory.now())
+        #expect(now.used > 0 && now.space != nil && !now.isShort && !OwnerMemory.needsNewStart(), "\(now)")
+        #expect(begun.duration(to: .now) < .seconds(1))
+        // Other tests run beside it, so it may take more than one try to see only this piece.
+        let isSeen = (1...5).contains { _ in
+            var address = vm_address_t()
+            guard let before = OwnerMemory.glance(), vm_allocate(mach_task_self_, &address, 64 << 20, VM_FLAGS_ANYWHERE) == KERN_SUCCESS else { return false }
+            defer { vm_deallocate(mach_task_self_, address, 64 << 20) }
+            return OwnerMemory.glance().map { (60 << 20...68 << 20).contains($0.addresses - before.addresses) } ?? false
+        }
+        #expect(isSeen)
     }
 
     /// The report goes from the iPhone only when the inbox said it has it; until then it waits, and each build looks once by itself.

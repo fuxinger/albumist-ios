@@ -1,48 +1,76 @@
 #if ALBUMIST_OWNER
 import Foundation
 import Synchronization
+import AlbumistCore
 
 /// How much memory and how many addresses the app has while a part of the big self-test runs, and whether iOS has little left for it. Build 133
 /// crashed in the middle of a pass (28.12.2026, 19:23): the app asked for 10 MB more and got none, and nothing said who had taken it all. Since then
 /// every part writes down what it found, had at most and left behind, on the iPhone at once, so that it is there after a crash too.
-struct OwnerMemory: Codable, Equatable, Sendable {
+struct OwnerMemory: Sendable {
     /// What iOS counts against the app's limit, MB.
     var used: Int
     /// What iOS still gives before it ends the app; nil: it does not say.
     var left: Int?
-    /// The addresses that are taken, MB. Only what comes and goes says something: an app begins with hundreds of GB of them taken and has about 7 GB left
-    /// (measured by others on iOS 27), and web pages, maps and graphics take them in large pieces.
-    var addresses: Int?
-    /// Whether one piece of `room` MB of them is still free.
-    var hasRoom = true
+    /// The addresses, and who has them; nil: the system does not say.
+    var space: AddressSpace?
 
-    /// A pass needs about 270 MB on top with 50,000 photos (`OwnerCheckLoadTests`), and the app beside it as much again.
+    /// A pass needs about 270 MB on top with 50,000 photos (`OwnerCheckLoadTests`), and the app beside it as much again: `room` is the largest piece of
+    /// addresses that has to be free for it.
     static let leastLeft = 600, room = 512
 
-    var isShort: Bool { !hasRoom || (left ?? .max) < Self.leastLeft }
+    var isShort: Bool { (left ?? .max) < Self.leastLeft || (space?.largest ?? .max) < Self.room }
+
+    /// What the app has taken, in bytes: read in microseconds, before and after a single question to Apple (`OwnerMemoryWatch.measures`).
+    struct Glance: Sendable {
+        var used: Int
+        var addresses: Int
+    }
 }
 
 /// What the parts of the big self-test found and left of the memory, for the last few starts of the app: in the diagnostic report. Numbers only.
 struct OwnerMemoryLog: Codable, Equatable, Sendable {
-    /// One part, from its beginning to its end.
+    /// One part, from its beginning to its end; megabytes.
     struct Part: Codable, Equatable, Sendable {
         var name: String
         var begun: Date
         /// nil: it runs, or the app ended in the middle of it.
         var ended: Date?
-        var first: OwnerMemory
-        /// With the most memory used.
-        var most: OwnerMemory
-        var last: OwnerMemory
-        /// When `last` was.
+        /// Used as it began, at most, and last.
+        var first: Int
+        var most: Int
+        var last: Int
+        /// The least that iOS still gave.
+        var left: Int?
+        /// The addresses as it began, only while it runs.
+        var space: AddressSpace?
+        /// Whose addresses became more or fewer since then (`AddressSpace.change`).
+        var change: String?
+        /// When all this was last read.
         var seen: Date
         /// iOS had little memory left, or warned.
         var wasShort = false
+        /// What single questions to Apple took and did not give back.
+        var asked: [Asked] = []
+
+        init(_ name: String, _ memory: OwnerMemory, at now: Date) {
+            (self.name, begun, seen) = (name, now, now)
+            (first, most, last, left, space) = (memory.used, memory.used, memory.used, memory.left, memory.space)
+        }
+    }
+
+    /// The same question again and again; bytes, all of them together.
+    struct Asked: Codable, Equatable, Sendable {
+        var what: String
+        var times = 0
+        var used = 0
+        var addresses = 0
     }
 
     struct Start: Codable, Equatable, Sendable {
         var launched: Date
         var build: String
+        /// The addresses as the first part began, and who had them (`AddressSpace.line`): also what was there before the self-test.
+        var addresses: String?
         var parts: [Part] = []
     }
 
@@ -54,39 +82,61 @@ struct OwnerMemoryLog: Codable, Equatable, Sendable {
     static let kept = 3, partsKept = 40
 
     mutating func begins(_ name: String, _ memory: OwnerMemory, at now: Date, launched: Date, build: String) {
-        if starts.last?.launched != launched { starts = starts.suffix(Self.kept - 1) + [Start(launched: launched, build: build)] }
-        let part = Part(name: name, begun: now, first: memory, most: memory, last: memory, seen: now)
+        if starts.last?.launched != launched {
+            starts = starts.suffix(Self.kept - 1) + [Start(launched: launched, build: build, addresses: memory.space?.line)]
+        }
         let index = starts.count - 1
-        starts[index].parts = starts[index].parts.suffix(Self.partsKept - 1) + [part]
+        starts[index].parts = starts[index].parts.suffix(Self.partsKept - 1) + [Part(name, memory, at: now)]
     }
 
     mutating func sees(_ memory: OwnerMemory, at now: Date, in name: String, ends: Bool = false, isShort: Bool = false) {
-        guard let start = starts.indices.last, let index = starts[start].parts.lastIndex(where: { $0.name == name && $0.ended == nil }) else { return }
-        var part = starts[start].parts[index]
-        (part.last, part.seen) = (memory, now)
-        if memory.used > part.most.used { part.most = memory }
-        if isShort { part.wasShort = true }
-        if ends { part.ended = now }
-        starts[start].parts[index] = part
+        change(name) { part in
+            (part.last, part.most, part.seen) = (memory.used, max(part.most, memory.used), now)
+            if let left = memory.left { part.left = min(part.left ?? left, left) }
+            if let space = memory.space, let first = part.space { part.change = space.change(since: first) }
+            if isShort { part.wasShort = true }
+            if ends { (part.ended, part.space) = (now, nil) }
+        }
     }
 
-    /// "self-test memory 2026-12-28 18:12 build 133: pictures 212 s, 377 to 690 MB, at most 812, left at least 2100, addresses +310 MB; edits … (the app
-    /// ended here)". The start that runs is the last.
+    mutating func asked(_ what: String, _ before: OwnerMemory.Glance, _ after: OwnerMemory.Glance, in name: String) {
+        change(name) { part in
+            let index = part.asked.firstIndex { $0.what == what } ?? part.asked.endIndex
+            if index == part.asked.endIndex { part.asked.append(.init(what: what)) }
+            part.asked[index].times += 1
+            part.asked[index].used += after.used - before.used
+            part.asked[index].addresses += after.addresses - before.addresses
+        }
+    }
+
+    private mutating func change(_ name: String, _ step: (inout Part) -> Void) {
+        guard let start = starts.indices.last, let index = starts[start].parts.lastIndex(where: { $0.name == name && $0.ended == nil }) else { return }
+        step(&starts[start].parts[index])
+    }
+
+    /// "self-test memory, start 2026-12-28T18:12:59Z build 133, addresses free 5120 MB, …: pass pictures 212 s, 377 to 690 MB, at most 812, left at least
+    /// 2265, addresses free -2300 MB, …, asked text 212 times +3 MB, addresses +2100; pass edits … (the app ended here)". The start that runs is the last.
     func lines(running launched: Date) -> [String] {
         let day = ISO8601DateFormatter()
         return starts.filter { !$0.parts.isEmpty }.map { start in
-            let parts = start.parts.map { part in
-                let seconds = Int((part.ended ?? part.seen).timeIntervalSince(part.begun).rounded())
-                var words = "\(part.name) \(seconds) s, \(part.first.used) to \(part.last.used) MB, at most \(part.most.used)"
-                if let left = [part.first.left, part.most.left, part.last.left].compactMap({ $0 }).min() { words += ", left at least \(left)" }
-                if let first = part.first.addresses, let last = part.last.addresses { words += ", addresses \(last < first ? "" : "+")\(last - first) MB" }
-                if !part.last.hasRoom { words += ", no large piece free" }
-                if part.wasShort { words += ", memory ran short" }
-                if part.ended == nil { words += start.launched == launched ? " (runs)" : " (the app ended here)" }
-                return words
-            }
-            return "\(Self.mark), start \(day.string(from: start.launched)) build \(start.build): " + parts.joined(separator: "; ")
+            "\(Self.mark), start \(day.string(from: start.launched)) build \(start.build)\(start.addresses.map { ", addresses \($0)" } ?? ""): "
+                + start.parts.map { Self.words($0) + ($0.ended == nil ? start.launched == launched ? " (runs)" : " (the app ended here)" : "") }
+                .joined(separator: " | ")
         }
+    }
+
+    private static func words(_ part: Part) -> String {
+        let seconds = Int((part.ended ?? part.seen).timeIntervalSince(part.begun).rounded())
+        var words = "\(part.name) \(seconds) s, \(part.first) to \(part.last) MB, at most \(part.most)"
+        if let left = part.left { words += ", left at least \(left)" }
+        if let change = part.change { words += ", addresses \(change)" }
+        for one in part.asked { words += ", asked \(one.what) \(one.times) times \(signed(one.used)) MB, addresses \(signed(one.addresses))" }
+        return words + (part.wasShort ? ", memory ran short" : "")
+    }
+
+    private static func signed(_ bytes: Int) -> String {
+        let megabytes = bytes / 1_048_576
+        return megabytes < 0 ? "\(megabytes)" : "+\(megabytes)"
     }
 }
 
@@ -105,14 +155,17 @@ final class OwnerMemoryWatch: Sendable {
     private let launched: Date
     private let build: String
     private let read: @Sendable () -> OwnerMemory?
+    private let glance: @Sendable () -> OwnerMemory.Glance?
     private let keep: @Sendable (OwnerMemoryLog) -> Void
     /// Asked all the time by the checks: the iPhone itself is asked at most this often, and the log is kept at most that often.
     private let looksEvery: Duration, keepsEvery: Duration
 
-    init(_ log: OwnerMemoryLog = .init(), launched: Date, build: String, looksEvery: Duration = .milliseconds(100), keepsEvery: Duration = .seconds(1),
-         read: @escaping @Sendable () -> OwnerMemory?, keep: @escaping @Sendable (OwnerMemoryLog) -> Void = { _ in }) {
+    init(_ log: OwnerMemoryLog = .init(), launched: Date, build: String, looksEvery: Duration = .milliseconds(500), keepsEvery: Duration = .seconds(1),
+         read: @escaping @Sendable () -> OwnerMemory?, glance: @escaping @Sendable () -> OwnerMemory.Glance? = { nil },
+         keep: @escaping @Sendable (OwnerMemoryLog) -> Void = { _ in }) {
         state = Mutex(State(log: log))
-        (self.launched, self.build, self.looksEvery, self.keepsEvery, self.read, self.keep) = (launched, build, looksEvery, keepsEvery, read, keep)
+        (self.launched, self.build, self.looksEvery, self.keepsEvery) = (launched, build, looksEvery, keepsEvery)
+        (self.read, self.glance, self.keep) = (read, glance, keep)
     }
 
     var lines: [String] { state.withLock { $0.log.lines(running: launched) } }
@@ -137,6 +190,16 @@ final class OwnerMemoryWatch: Sendable {
             (state.part, state.isShort, state.looked) = (nil, false, nil)
             return true
         }
+    }
+
+    /// Asks one question and writes down what is still taken after its answer. Apple's own work goes on beside the app's, so a single number says little; the
+    /// sum over hundreds of photos says who does not give back. It is kept with the next look (`isShort`).
+    nonisolated(nonsending) func measures<Answer>(_ what: String, _ question: () async throws -> Answer) async rethrows -> Answer {
+        guard state.withLock({ $0.part != nil }), let before = glance() else { return try await question() }
+        defer {
+            if let after = glance() { state.withLock { state in if let part = state.part { state.log.asked(what, before, after, in: part) } } }
+        }
+        return try await question()
     }
 
     /// Whether what runs has to stop: iOS has little memory left for the app, or it warned (`warned`). Cheap enough to be asked at each photo.

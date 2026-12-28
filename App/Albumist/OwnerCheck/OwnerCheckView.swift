@@ -31,6 +31,7 @@ struct OwnerCheckView: View {
     var screens = OwnerScreens.shared
     var albums = OwnerAlbums.shared
     var strangers = OwnerStrangersStore.shared
+    @State private var needsNewStart = false
 
     var body: some View {
         List {
@@ -41,13 +42,17 @@ struct OwnerCheckView: View {
                     Button { store.cancel() } label: { Text(verbatim: "Abbrechen") }
                         .accessibilityIdentifier("ownerCheck.cancel")
                 } else {
+                    if needsNewStart {
+                        Text(verbatim: OwnerCheckText.newStart).foregroundStyle(.noteText)
+                            .accessibilityIdentifier("ownerCheck.newStart")
+                    }
                     Button { store.everything(model, screens: screens, films: films) } label: {
                         Text(verbatim: OwnerCheckText.everything(sends: store.inbox != nil)).fontWeight(.semibold)
                     }
-                    .disabled(isBusy || screens.plan == nil || films.trips == nil)
+                    .disabled(isBusy || needsNewStart || screens.plan == nil || films.trips == nil)
                     .accessibilityIdentifier("ownerCheck.everything")
                     Button { store.start(model) } label: { Text(verbatim: "Nur kurz prüfen, ohne Bildschirme und Filme") }
-                        .disabled(isBusy)
+                        .disabled(isBusy || needsNewStart)
                         .accessibilityIdentifier("ownerCheck.start")
                     if case .failed(let problem) = store.state {
                         Text(verbatim: OwnerCheckText.failed(problem)).foregroundStyle(.noteText)
@@ -85,6 +90,8 @@ struct OwnerCheckView: View {
         .navigationTitle(Text(verbatim: "Großer Selbsttest"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("ownerCheck.page")
+        .onAppear { needsNewStart = store.needsNewStart() }
+        .onChange(of: isBusy) { needsNewStart = store.needsNewStart() }
         .knowsOwnerScreens(screens, model)
         .playsOwnerFilms(films, model)
     }
@@ -159,6 +166,9 @@ struct OwnerSendingSection: View {
 
 /// The words of the page.
 enum OwnerCheckText {
+    /// Only a new start of the app gives back what web pages took (`OwnerMemory.needsNewStart`).
+    static let newStart = "Für den Selbsttest ist gerade zu wenig Speicher frei. Schließ Albumist ganz und öffne es neu."
+
     static func everything(sends: Bool) -> String { sends ? "Alles prüfen und senden" : "Alles prüfen" }
 
     /// A pass without pages and films, seconds: a guess until it was measured on his iPhone.
@@ -228,7 +238,7 @@ enum OwnerCheckText {
             Line(title: "Fehler", value: faults.isEmpty ? "keine" : faults),
             Line(title: "Auffällig", value: last.worthALook.formatted()),
             Line(title: "Dauer", value: Duration.seconds(last.seconds).formatted(.units(allowed: [.minutes, .seconds], width: .wide))),
-        ] + (last.wasShort == true ? [Line(title: "Ausgelassen", value: "ein Teil, der Speicher war fast voll")] : [])
+        ] + (last.wasShort == true ? [Line(title: "Ausgelassen", value: "ein Teil, weil der Speicher fast voll war")] : [])
     }
 }
 

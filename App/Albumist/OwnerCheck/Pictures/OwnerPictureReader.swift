@@ -12,7 +12,8 @@ enum OwnerPictureReader {
     /// The photo in the size the analysis reads papers in, never fetched from iCloud; a photo that is not on the iPhone as its stored
     /// preview; nil: neither could be had. Throws only when it was stopped.
     static func look(_ photo: AssetID) async throws -> OwnerPicture.Look? {
-        var image = try? await ImageLoader.image(for: photo, quality: .original, allowNetwork: false)
+        let memory = OwnerMemoryWatch.shared
+        var image = try? await memory.measures("loading") { try await ImageLoader.image(for: photo, quality: .original, allowNetwork: false) }
         try Task.checkCancellation()
         if image == nil { image = try? await ImageLoader.image(for: photo, quality: .localPreview, allowNetwork: false) }
         try Task.checkCancellation()
@@ -24,19 +25,21 @@ enum OwnerPictureReader {
     }
 
     static func read(_ image: LoadedImage) async throws -> OwnerPicture.Look {
-        let picture = image.cgImage, orientation = image.orientation
+        let picture = image.cgImage, orientation = image.orientation, memory = OwnerMemoryWatch.shared
         var look = OwnerPicture.Look(pixels: max(picture.width, picture.height))
-        let lines = try await VisionAnalyzer.textRequest().perform(on: picture, orientation: orientation)
+        let lines = try await memory.measures("text") { try await VisionAnalyzer.textRequest().perform(on: picture, orientation: orientation) }
         look.lines = lines.count
         look.textShare = hundredths(lines.reduce(0) { $0 + $1.boundingBox.width * $1.boundingBox.height })
         look.isSecret = TextMinimizer.looksSensitive(lines.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n"))
-        look.codes = (try? await DetectBarcodesRequest().perform(on: picture, orientation: orientation).count) ?? 0
-        let paper = try? await DetectDocumentSegmentationRequest().perform(on: picture, orientation: orientation)
+        look.codes = (try? await memory.measures("codes") { try await DetectBarcodesRequest().perform(on: picture, orientation: orientation).count }) ?? 0
+        let paper = try? await memory.measures("paper") { try await DetectDocumentSegmentationRequest().perform(on: picture, orientation: orientation) }
         if let paper, paper.confidence >= surePaper { look.paper = hundredths(paper.boundingBox.width * paper.boundingBox.height) }
-        let rating = try? await CalculateImageAestheticsScoresRequest().perform(on: picture, orientation: orientation)
+        let rating = try? await memory.measures("beauty") {
+            try await CalculateImageAestheticsScoresRequest().perform(on: picture, orientation: orientation)
+        }
         look.beauty = rating.map { Double($0.overallScore) }
         look.isUtility = rating?.isUtility ?? false
-        (look.faces, look.eyesClosed) = eyes(picture, orientation)
+        (look.faces, look.eyesClosed) = await memory.measures("eyes") { eyes(picture, orientation) }
         try Task.checkCancellation()
         return look
     }

@@ -11,9 +11,18 @@ struct OwnerMemoryTests {
 
     private static func at(_ seconds: Double) -> Date { launched.addingTimeInterval(seconds) }
 
+    /// 8,000 MB of addresses: `web` of them WebKit's in one piece from the start, `eaten` malloc's after it.
+    private static func space(web: Int = 0, eaten: Int = 0) -> AddressSpace {
+        let mb = UInt64(1_048_576), start = 4_000 * mb
+        let regions = [AddressSpace.Region(start: start, size: UInt64(web) * mb, tag: 63),
+                       .init(start: start + UInt64(web) * mb, size: UInt64(eaten) * mb, tag: 1)]
+        return AddressSpace(regions.filter { $0.size > 0 }, in: start..<(start + 8_000 * mb))
+    }
+
     /// An iPhone whose memory the test decides.
     private final class Iphone: Sendable {
-        let memory = Locked<OwnerMemory?>(OwnerMemory(used: 300, left: 2_800, addresses: 1_000))
+        let memory = Locked<OwnerMemory?>(OwnerMemory(used: 300, left: 2_800, space: OwnerMemoryTests.space()))
+        let glance = Locked<OwnerMemory.Glance?>(.init(used: 300 << 20, addresses: 1_000 << 20))
         let kept = Locked<OwnerMemoryLog?>(nil)
         let asked = Locked(0)
 
@@ -22,40 +31,68 @@ struct OwnerMemoryTests {
             OwnerMemoryWatch(log, launched: launched, build: build, looksEvery: looksEvery, keepsEvery: keepsEvery, read: {
                 self.asked.withLock { $0 += 1 }
                 return self.memory.withLock { $0 }
-            }, keep: { log in self.kept.withLock { $0 = log } })
+            }, glance: { self.glance.withLock { $0 } }, keep: { log in self.kept.withLock { $0 = log } })
         }
 
-        func has(_ used: Int, left: Int? = 2_800, addresses: Int? = 1_000, hasRoom: Bool = true) {
-            memory.withLock { $0 = OwnerMemory(used: used, left: left, addresses: addresses, hasRoom: hasRoom) }
+        func has(_ used: Int, left: Int? = 2_800, space: AddressSpace? = OwnerMemoryTests.space()) {
+            memory.withLock { $0 = OwnerMemory(used: used, left: left, space: space) }
         }
+
+        func takes(_ used: Int, _ addresses: Int) { glance.withLock { $0?.used += used << 20; $0?.addresses += addresses << 20 } }
     }
 
     @Test func littleMemoryOrNoRoomIsShort() {
         #expect(!OwnerMemory(used: 900, left: OwnerMemory.leastLeft).isShort)
         #expect(OwnerMemory(used: 900, left: OwnerMemory.leastLeft - 1).isShort)
         // Of the 10 MB that Build 133 did not get, `left` said nothing: there was memory, only no place for it.
-        #expect(OwnerMemory(used: 900, left: 2_400, hasRoom: false).isShort)
+        #expect(!OwnerMemory(used: 900, left: 2_400, space: Self.space(web: 7_488)).isShort)
+        #expect(OwnerMemory(used: 900, left: 2_400, space: Self.space(web: 7_489)).isShort)
         // The simulator sets no limit.
         #expect(!OwnerMemory(used: 9_000).isShort)
     }
 
     @Test func eachPartSaysWhatItTookAndLeft() {
         var log = OwnerMemoryLog()
-        log.begins("pictures", .init(used: 377, left: 2_700, addresses: 1_000), at: Self.at(60), launched: Self.launched, build: "133")
-        log.sees(.init(used: 812, left: 2_265, addresses: 1_900), at: Self.at(100), in: "pictures")
-        log.sees(.init(used: 690, left: 2_387, addresses: 1_310), at: Self.at(272), in: "pictures", ends: true)
-        log.begins("edits", .init(used: 690, left: 2_387, addresses: 1_310), at: Self.at(272), launched: Self.launched, build: "133")
-        log.sees(.init(used: 700, left: 2_300, addresses: 7_300, hasRoom: false), at: Self.at(300), in: "edits", isShort: true)
-        let parts = "pictures 212 s, 377 to 690 MB, at most 812, left at least 2265, addresses +310 MB; "
-            + "edits 28 s, 690 to 700 MB, at most 700, left at least 2300, addresses +5990 MB, no large piece free, memory ran short"
-        #expect(log.lines(running: Self.launched) == ["self-test memory, start 2026-12-28T18:12:59Z build 133: \(parts) (runs)"])
+        log.begins("pictures", .init(used: 377, left: 2_700, space: Self.space(web: 1_800)), at: Self.at(60), launched: Self.launched, build: "133")
+        for _ in 0..<212 { log.asked("text", .init(used: 5, addresses: 5), .init(used: 5, addresses: 5 + (10 << 20)), in: "pictures") }
+        log.asked("eyes", .init(used: 9 << 20, addresses: 9), .init(used: 5 << 20, addresses: 9), in: "pictures")
+        log.sees(.init(used: 812, left: 2_265, space: Self.space(web: 1_800, eaten: 2_120)), at: Self.at(100), in: "pictures")
+        log.sees(.init(used: 690, left: 2_387, space: Self.space(web: 1_800, eaten: 2_120)), at: Self.at(272), in: "pictures", ends: true)
+        log.begins("edits", .init(used: 690, left: 2_387), at: Self.at(272), launched: Self.launched, build: "133")
+        log.sees(.init(used: 700, left: 2_300), at: Self.at(300), in: "edits", isShort: true)
+        let start = "self-test memory, start 2026-12-28T18:12:59Z build 133, addresses free 6200 MB, largest piece 6200, 1 regions; most: JavaScript 1800: "
+        let parts = "pictures 212 s, 377 to 690 MB, at most 812, left at least 2265, addresses free -2120 MB, largest piece -2120; malloc +2120, "
+            + "asked text 212 times +0 MB, addresses +2120, asked eyes 1 times -4 MB, addresses +0 | "
+            + "edits 28 s, 690 to 700 MB, at most 700, left at least 2300, memory ran short"
+        #expect(log.lines(running: Self.launched) == ["\(start)\(parts) (runs)"])
         // The next start of the app: that part never ended, the app ended in it.
-        #expect(log.lines(running: Self.at(630)) == ["self-test memory, start 2026-12-28T18:12:59Z build 133: \(parts) (the app ended here)"])
+        #expect(log.lines(running: Self.at(630)) == ["\(start)\(parts) (the app ended here)"])
+        // Who had which address is kept only while a part runs: it would be most of the log.
+        #expect(log.starts[0].parts.allSatisfy { $0.space == nil })
         // A part that is over, or was never there, hears nothing more.
         var same = log
         same.sees(.init(used: 9_000), at: Self.at(400), in: "pictures")
         same.sees(.init(used: 9_000), at: Self.at(400), in: "films")
+        same.asked("text", .init(used: 0, addresses: 0), .init(used: 1, addresses: 1), in: "pictures")
         #expect(same == log)
+    }
+
+    /// Each question to Apple is asked once, answered or not, and only what a part asks is written down.
+    @Test func whatAQuestionKeepsIsWrittenDown() async throws {
+        struct Refused: Error {}
+        let iphone = Iphone(), watch = iphone.watch()
+        #expect(await watch.measures("text") { iphone.takes(50, 50); return 7 } == 7)
+        watch.enters("pass pictures")
+        for _ in 0..<3 { await watch.measures("text") { iphone.takes(1, 12) } }
+        await #expect(throws: Refused.self) { try await watch.measures("codes") { iphone.takes(0, 2); throw Refused() } }
+        // It is kept with the next look, so a crash after it does not take it along.
+        _ = watch.isShort()
+        let left = try #require(iphone.kept.withLock { $0 })
+        #expect(left.starts.last?.parts.last?.asked == [.init(what: "text", times: 3, used: 3 << 20, addresses: 36 << 20),
+                                                        .init(what: "codes", times: 1, used: 0, addresses: 2 << 20)])
+        iphone.glance.withLock { $0 = nil }
+        #expect(await watch.measures("text") { 8 } == 8)
+        #expect(watch.lines[0].contains("asked text 3 times +3 MB, addresses +36"))
     }
 
     @Test func onlyTheLastStartsAndPartsStay() {
@@ -65,6 +102,7 @@ struct OwnerMemoryTests {
         }
         #expect(log.starts.map(\.build) == ["2", "3", "4"])
         #expect(log.starts.allSatisfy { $0.parts.count == OwnerMemoryLog.partsKept && $0.parts.last?.name == "part 49" })
+        #expect(log.lines(running: Self.at(4)).allSatisfy { $0.contains("build") && $0.contains(": part 10 0 s") })
     }
 
     /// Kept at once, or a crash would take it along; and read again after the crash.

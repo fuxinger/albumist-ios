@@ -26,11 +26,14 @@ enum OwnerStrangersEyes {
         guard let source = CGImageSourceCreateWithData(picture as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let small = image(source, preview) else { return .init(photo: photo, problem: .unreadable) }
         var answer = OwnerStrangersAnswer(photo: photo, width: small.cgImage.width, height: small.cgImage.height)
-        let content = try await VisionAnalyzer.content(of: small, classify: true)
+        let memory = OwnerMemoryWatch.shared
+        let content = try await memory.measures("motif") { try await VisionAnalyzer.content(of: small, classify: true) }
         answer.labels = content.labels.map { .init(name: $0.identifier, confidence: $0.confidence, isPrecise: $0.isPrecise == true) }
         (answer.beauty, answer.isUtility) = (content.aestheticsScore, content.isUtility)
         // Every photo of the list is a camera's (`OwnerStrangersWork.assets`): no screenshot among them.
-        if content.needsTextRecognition(for: AssetSnapshot(id: AssetID(photo.id))) { answer.text = try await text(source, small) }
+        if content.needsTextRecognition(for: AssetSnapshot(id: AssetID(photo.id))) {
+            answer.text = try await memory.measures("text") { try await text(source, small) }
+        }
         answer.milliseconds = Int(begun.duration(to: .now) / .milliseconds(1))
         return answer
     }

@@ -3,8 +3,8 @@
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
 - 28.12. Nur in Fuchs' eigenen Builds: Der große Selbsttest hört mit den schweren Teilen auf, wenn iOS der App wenig Speicher lässt, und schreibt für jeden
-  Teil sofort auf, wie viel er brauchte. Der Diagnosebericht sagt zu den letzten drei Abstürzen Uhrzeit, Build, Art und Stelle im Programm (Absturz
-  von Build 133).
+  Teil sofort auf, wie viel er brauchte und was davon blieb. Wurde die eigene Landschaft angesehen, bittet er vorher um einen Neustart der App. Der
+  Diagnosebericht sagt zu den letzten drei Abstürzen Uhrzeit, Build, Art und Stelle im Programm (Absturz von Build 133).
 - 28.12. Der Diagnosebericht nennt, wie viele freie Adressen die App noch hat, wie groß das größte Stück ist und wer sie belegt. Anlass ist der Absturz
   von Build 133: Der App fehlte Platz für 10 MB, obwohl iOS noch über 2.400 MB Speicher frei hatte. Nur in Fuchs' eigenen Builds: Ist kein großes Stück
   mehr frei, spielt der Film mit der eigenen Landschaft auf Apples Karte, statt die App zu gefährden (A244).

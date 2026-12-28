@@ -136,7 +136,7 @@ final class OwnerFilms {
         UIDevice.current.isBatteryMonitoringEnabled = true
         let battery = UIDevice.current.batteryState, info = ProcessInfo.processInfo
         return .init(isActive: isActive, isOnPower: battery == .unknown ? nil : battery != .unplugged, savesPower: info.isLowPowerModeEnabled,
-                     isHot: [.serious, .critical].contains(info.thermalState), isShort: OwnerMemory.now()?.isShort ?? false)
+                     isHot: [.serious, .critical].contains(info.thermalState), isShort: OwnerMemory.needsNewStart())
     }
 
     /// The film as the start page plays it (`StartTravel.film`), without counting for the free films.

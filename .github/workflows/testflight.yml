@@ -978,10 +978,12 @@ jobs:
         if: ${{ steps.keys.outcome == 'success' }}
         continue-on-error: true
         timeout-minutes: 10
-        env: &apple-env
+        env:
           KEY_ID: ${{ secrets.ASC_KEY_ID }}
           ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          # Where the big self-test of his own builds sends its report (owner_build.py, E30-162); not set: it only offers „Teilen“.
+          OWNER_INBOX: ${{ secrets.OWNER_INBOX }}
         run: >-
           python3 .github/scripts/linux_upload.py sign "$RUNNER_TEMP/tree" "$RUNNER_TEMP/Albumist.ipa"
           --build "$GITHUB_RUN_NUMBER" --commit "$GITHUB_SHA"
@@ -1026,7 +1028,10 @@ jobs:
         id: send
         if: ${{ steps.sign.outcome == 'success' }}
         timeout-minutes: 40
-        env: *apple-env
+        env: &apple-env
+          KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: python3 .github/scripts/linux_upload.py send "$RUNNER_TEMP/Albumist.ipa" --build "$GITHUB_RUN_NUMBER"
       - name: Upload to TestFlight
         # The step every reader of a run looks for (upload_mac.py, UPLOAD_STEP): green only when the build is at Apple.
@@ -1183,8 +1188,10 @@ jobs:
       # The build number is this workflow's run number: it only grows (build 27 was run 27).
       - name: Archive (unsigned; signed for the App Store during export)
         if: ${{ steps.take.outputs.mine == 'true' }}
+        # The big self-test only in Fuchs' own builds (E30-162; App/project.yml): the gate big, and any gate unknown here, builds without it.
         env:
           TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          OWN_BUILD: ${{ contains(fromJSON('["small", "fast", "owner"]'), needs.check.outputs.gate) && 'ALBUMIST_OWNER' || '' }}
         run: |
           cd App
           set +e
@@ -1198,6 +1205,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
+            ALBUMIST_OWN_BUILD="$OWN_BUILD" \
             ALBUMIST_COMMIT="$GITHUB_SHA" \
             CURRENT_PROJECT_VERSION="${{ github.run_number }}" > ../archive-log.txt 2>&1
           status=$?
@@ -1211,6 +1219,18 @@ jobs:
         run: |
           [ "$(git rev-parse HEAD)" = "$GITHUB_SHA" ] || { echo "::error::checkout is not $GITHUB_SHA"; exit 1; }
           python3 .github/scripts/archive_check.py "$ARCHIVE" --sha "$GITHUB_SHA" --build "${{ github.run_number }}" --pinned-xcode
+      - name: Big self-test only in the owner's builds
+        if: ${{ steps.take.outputs.mine == 'true' }}
+        # E30-162, promised to Fuchs: what the self-test sends is in no build for testers or the App Store. Read in the finished app, before
+        # the export signs it: with the gate big neither the self-test nor the address of its inbox may be there, or nothing is uploaded.
+        env:
+          GATE: ${{ needs.check.outputs.gate }}
+          OWNER_INBOX: ${{ needs.check.outputs.gate != 'big' && secrets.OWNER_INBOX || '' }}
+        run: |
+          apps=("$ARCHIVE"/Products/Applications/*.app)
+          [ "${#apps[@]}" = 1 ] || { echo "::error title=Big self-test::${#apps[@]} apps in the archive"; exit 1; }
+          python3 .github/scripts/owner_build.py stamp "${apps[0]}" --gate "$GATE"
+          python3 .github/scripts/owner_build.py check "${apps[0]}" --gate "$GATE"
       - name: Upload still with this Mac
         # The same question once more, minutes later and before the last gates and the key: two Macs that began in the same seconds may each have
         # been alone in GitHub's list at first. Now both stand in it, and the order is the same for both.

@@ -2347,6 +2347,9 @@ final class AppModel {
         NightRunStore.end(succeeded: succeeded, heldByPause: refinementHeldByPause)
         // With nothing left to do in this window: whether the trips stay when nothing that matters changes (A157).
         if succeeded, next == .nothing, !refinementHeldByPause, let pipeline { await selfCheck.lookAtNight(pipeline) }
+        #if ALBUMIST_OWNER
+        if succeeded, next == .nothing, !refinementHeldByPause { await OwnerCheckStore.shared.night(self) }
+        #endif
         // What the end of the refinement asked for, once it has ended (`analysis.isRunning` is
         // false again): changes in Photos meanwhile get their pass. Before, only runs in the app
         // took that request, and a change during the refinement waited for some later run

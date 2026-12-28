@@ -23,15 +23,23 @@ extension OwnerCheckTests {
         report.checks = (0..<39).map { .init(code: "S\($0)", isFault: true, count: $0 == 4 ? 2 : 0, why: nil, suggestions: [], seconds: 0.1) }
         var last = OwnerCheckSummary(report, seconds: 74, bytes: 2_140_000)
         last.photos = 34_120
-        for name in ["first", "running", "done"] {
-            let state = name == "running" ? OwnerCheckStore.State.running(.detection, 0.42) : .resting, summary = name == "done" ? last : nil
+        // „done“: a build that only shares; „sent“ and „waiting“: one that knows the inbox.
+        let inbox = OwnerInbox("https://x.oraclecloud.com/p/made-up/n/space/b/inbox/o/")
+        for name in ["first", "running", "done", "sent", "waiting"] {
+            let state = name == "running" ? OwnerCheckStore.State.running(.detection, 0.42) : .resting
+            let summary = ["done", "sent", "waiting"].contains(name) ? last : nil
+            var sending = OwnerSending(hasBegun: true, checked: last.version, sent: .init(date: last.made, version: last.version, bytes: last.bytes))
+            if name == "waiting" { sending.failure = .offline }
             let expected = switch name {
             case "running": ["ownerCheck.progress", "ownerCheck.cancel"]
             case "done": ["ownerCheck.start", "ownerCheck.share"]
+            case "sent": ["ownerCheck.start", "ownerCheck.byItself"]
+            case "waiting": ["ownerCheck.start", "ownerCheck.byItself", "ownerCheck.send", "ownerCheck.share"]
             default: ["ownerCheck.start"]
             }
-            let store = OwnerCheckStore(folder: FileManager.default.temporaryDirectory.appendingPathComponent("owner-check-pictures"))
-            store.showForTesting(state, last: summary, hasReport: summary != nil)
+            let store = OwnerCheckStore(folder: FileManager.default.temporaryDirectory.appendingPathComponent("owner-check-pictures"),
+                                        inbox: ["sent", "waiting"].contains(name) ? inbox : nil)
+            store.showForTesting(state, last: summary, hasReport: ["done", "waiting"].contains(name), sending: sending)
             // As tall as it takes to the button for the report: a list only makes the rows on the screen.
             let height: CGFloat = variant.largest ? 2_600 : 1_500
             let shown = try await ScreenRendering.render(NavigationRoot { OwnerCheckView(store: store) }, variant, height: height,

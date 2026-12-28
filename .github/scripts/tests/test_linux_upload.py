@@ -31,6 +31,7 @@ FIXTURE = os.path.join(HERE, "fixtures", "linux_upload")
 sys.path.insert(0, os.path.dirname(HERE))
 import ios_signature  # noqa: E402
 import linux_upload as linux  # noqa: E402
+import owner_build  # noqa: E402
 
 REAL_PINS = linux.pins
 TEAM, PERSON, COMMIT = "TEST123456", "Test Pérson", "a" * 40
@@ -253,6 +254,32 @@ class SigningTests(Folder):
         linux.write_info(self.app, "120.1", COMMIT)
         with self.assertRaisesRegex(linux.Stop, "not the app of an unsigned archive"):
             linux.write_info(self.app, "120.2", COMMIT)
+
+    def test_his_build_holds_the_self_test_and_its_inbox(self):
+        inbox = "https://objectstorage.eu-frankfurt-1.oraclecloud.com/p/made-up_SECRET/n/space/b/inbox/o/"
+        linux.write_info(self.app, "120.1", COMMIT)
+        before = self.info()
+        with mock.patch.dict(os.environ, {"OWNER_INBOX": inbox}):
+            problem, _ = self.quietly(linux.own_build, self.app)
+            self.assertIn("big self-test: the app holds no self-test", str(problem))
+            with open(os.path.join(self.app, "Albumist"), "ab") as f:
+                f.write(owner_build.MARK)
+            problem, said = self.quietly(linux.own_build, self.app)
+        self.assertIsNone(problem)
+        self.assertEqual(self.info(), {**before, owner_build.KEY: inbox})
+        self.assertIn("sends its report", said)
+        self.assertNotIn("SECRET", said)
+
+    def test_his_build_without_an_inbox_only_shares(self):
+        with open(os.path.join(self.app, "Albumist"), "ab") as f:
+            f.write(owner_build.MARK)
+        before = self.info()
+        for address in ("", "https://example.org/SECRET"):
+            with mock.patch.dict(os.environ, {"OWNER_INBOX": address}):
+                problem, said = self.quietly(linux.own_build, self.app)
+            self.assertEqual((problem, self.info()), (None, before))
+            self.assertIn("only shares its report", said)
+            self.assertNotIn("SECRET", said)
 
     def test_signed_and_read_again(self):
         linux.write_info(self.app, "120.1", COMMIT)
@@ -668,10 +695,13 @@ class AppleTests(AppleCase):
         # The pinned Xcode moves on; the fixture says 27B52 for good.
         if linux.pins is REAL_PINS:
             self.enterContext(mock.patch.object(linux, "pins", lambda: {"xcode": {"version": "27.2", "build": "27B52"}}))
-        with mock.patch.object(linux, "write_info", lambda app, number, commit: "0.1.0"), \
-                mock.patch.object(linux, "sign_app") as signed:
+        steps = mock.Mock()
+        steps.write_info.return_value = "0.1.0"
+        with mock.patch.multiple(linux, write_info=steps.write_info, own_build=steps.own_build, sign_app=steps.sign_app):
             code, out = self.run_it("sign", os.path.join(self.folder, "tree"), ipa, "--build", "120.1", "--commit", COMMIT)
-        self.assertEqual(signed.call_args.args[4], linux.APPLE_ROOT)
+        # The self-test and the address of its inbox before the signature seals the app.
+        self.assertEqual([call[0] for call in steps.method_calls], ["write_info", "own_build", "sign_app"])
+        self.assertEqual(steps.sign_app.call_args.args[4], linux.APPLE_ROOT)
         return code, out, ipa
 
     def test_a_probe_unlike_the_newest_build_stops_before_anything_is_sent(self):

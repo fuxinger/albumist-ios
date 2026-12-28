@@ -39,8 +39,8 @@ struct OwnerCheckView: View {
                     Button { store.cancel() } label: { Text(verbatim: "Abbrechen") }
                         .accessibilityIdentifier("ownerCheck.cancel")
                 } else {
-                    Button { store.start(model) } label: { Text(verbatim: "Jetzt alles prüfen") }
-                        .disabled(model.analysis.isRunning)
+                    Button { store.start(model) } label: { Text(verbatim: OwnerCheckText.start(sends: store.inbox != nil)) }
+                        .disabled(model.analysis.isRunning || store.isSending)
                         .accessibilityIdentifier("ownerCheck.start")
                     if case .failed(let problem) = store.state {
                         Text(verbatim: OwnerCheckText.failed(problem)).foregroundStyle(.noteText)
@@ -50,6 +50,7 @@ struct OwnerCheckView: View {
                 Text(verbatim: model.analysis.isRunning ? "Geht erst, wenn die Analyse fertig ist."
                      : "Schaut nur nach. An deinen Fotos und Alben ändert sich nichts.")
             }
+            if store.inbox != nil { OwnerSendingSection(store: store) }
             OwnerScreensSection(screens: screens) { store.start(model) }
             OwnerFilmsSection(films: films) { store.start(model) }
             if let last = store.last { results(last) }
@@ -97,13 +98,62 @@ struct OwnerCheckView: View {
             }
             .accessibilityIdentifier("ownerCheck.share")
         } footer: {
-            Text(verbatim: "Verschlüsselt, \(last.bytes.formatted(.byteCount(style: .file))). Nach dem Teilen löscht Albumist ihn vom iPhone.")
+            Text(verbatim: "Verschlüsselt, \(last.bytes.formatted(.byteCount(style: .file))). Nach dem "
+                 + (store.inbox == nil ? "Teilen" : "Senden oder Teilen") + " löscht Albumist ihn vom iPhone.")
+        }
+    }
+}
+
+/// Only in a build that knows the inbox: the switch, when a report arrived last, and what became of the one that waits.
+struct OwnerSendingSection: View {
+    var store: OwnerCheckStore
+
+    var body: some View {
+        Section {
+            Toggle(isOn: Binding { store.sending.isOn } set: { store.sendsByItself($0) }) { Text(verbatim: "Von selbst senden") }
+                .accessibilityIdentifier("ownerCheck.byItself")
+            LabeledContent {
+                Text(verbatim: store.sending.sent.map { $0.date.formatted(date: .abbreviated, time: .shortened) } ?? "noch nie")
+            } label: {
+                Text(verbatim: "Zuletzt gesendet")
+            }
+            if store.isSending {
+                Text(verbatim: "Der Bericht wird gesendet …")
+            } else if store.hasReport {
+                if let failure = store.sending.failure {
+                    Text(verbatim: OwnerCheckText.notSent(failure, again: store.sending.isOn)).foregroundStyle(.noteText)
+                }
+                Button { Task { await store.send() } } label: { Text(verbatim: "Bericht jetzt senden") }
+                    .disabled(store.isRunning)
+                    .accessibilityIdentifier("ownerCheck.send")
+            }
+        } header: {
+            Text(verbatim: "Senden")
+        } footer: {
+            Text(verbatim: OwnerCheckText.whenItSends(store.sending))
         }
     }
 }
 
 /// The words of the page.
 enum OwnerCheckText {
+    static func start(sends: Bool) -> String { sends ? "Jetzt alles prüfen und senden" : "Jetzt alles prüfen" }
+
+    static func whenItSends(_ sending: OwnerSending) -> String {
+        guard sending.isOn else { return "Aus: Es wird nur geprüft und gesendet, wenn du oben tippst." }
+        return (sending.hasBegun ? "Jeder neue Build" : "Nach deinem ersten Tipp: Jeder neue Build")
+            + " prüft und sendet einmal von selbst, nachts am Strom."
+    }
+
+    static func notSent(_ failure: OwnerInbox.Failure, again: Bool) -> String {
+        let why = switch failure {
+        case .offline: "Der Bericht kam nicht an, wahrscheinlich ohne Internet."
+        case .refused(let status): "Die Ablage hat den Bericht nicht angenommen (\(status))."
+        case .notEncrypted: "Der Bericht ist beschädigt und wurde nicht gesendet. Prüfe noch einmal."
+        }
+        return failure == .notEncrypted ? why : why + " Er liegt weiter verschlüsselt hier" + (again ? ", heute Nacht kommt der nächste Versuch." : ".")
+    }
+
     static func step(_ stage: OwnerCheckWork.Stage) -> String {
         switch stage {
         case .reading: "Mediathek wird gelesen"

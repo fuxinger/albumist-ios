@@ -100,6 +100,61 @@ struct OwnerCheckTests {
         #expect(store.state == .failed(.nothingToCheck) && !store.hasReport)
     }
 
+    /// The report goes from the iPhone only when the inbox said it has it; until then it waits, and each build looks once by itself.
+    @Test func itSendsItselfOnceForEachBuild() async throws {
+        let key = try #require(Self.key), folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let name = "owner-check-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name))
+        defer { defaults.removePersistentDomain(forName: name) }
+        let inbox = try #require(OwnerInbox("https://x.oraclecloud.com/p/made-up/n/space/b/inbox/o/")), arrived = Arrived()
+        let store = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(), inbox: inbox,
+                                    carrier: { request, body in await arrived.take(request, body) })
+        let model = try await Self.analysedModel()
+
+        await store.doWhatIsOwed(model)
+        #expect(await arrived.files.isEmpty && store.last == nil, "nothing before the first tap")
+
+        await arrived.answer(503)
+        store.start(model)
+        await store.ended()
+        #expect(store.hasReport && store.sending.failure == .refused(503) && store.sending.sent == nil)
+        await arrived.answer(200)
+        await store.doWhatIsOwed(model)
+        #expect(!store.hasReport && store.sending.failure == nil && store.sending.sent?.version == AppInfo.version)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: folder.path).isEmpty)
+        let files = await arrived.files
+        #expect(files.count == 2 && files[0] == files[1], "the same report again, no new pass")
+        #expect(try OwnerReport.decoded(OwnerEnvelope.open(#require(files.last), with: key)).library.assets.count == Self.photos.count)
+        await store.doWhatIsOwed(model)
+        #expect(await arrived.files.count == 2, "this build has looked")
+
+        // The next build: once by itself, unless it is switched off. (What was kept is read again as by a new start.)
+        var kept = store.sending
+        kept.checked = "0 (0)"
+        defaults.set(try JSONEncoder().encode(kept), forKey: "ownerCheck.sending")
+        let next = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(), inbox: inbox,
+                                   carrier: { request, body in await arrived.take(request, body) })
+        next.sendsByItself(false)
+        await next.doWhatIsOwed(model)
+        #expect(await arrived.files.count == 2)
+        next.sendsByItself(true)
+        await next.doWhatIsOwed(model)
+        #expect(await arrived.files.count == 3 && next.sending.checked == AppInfo.version && !next.hasReport)
+    }
+
+    /// What the inbox of the test got, and what it answers.
+    private actor Arrived {
+        var files: [Data] = []
+        private var status = 200
+
+        func answer(_ status: Int) { self.status = status }
+
+        func take(_ request: URLRequest, _ body: Data) -> Int {
+            files.append(body)
+            return request.httpMethod == "PUT" && request.url?.pathExtension == "albumist" ? status : 400
+        }
+    }
+
     /// Never in a test's own app: neither the row nor a pass by itself.
     @Test func theTestHostDoesNotOfferIt() { #expect(!OwnerCheckStore.isOffered) }
 

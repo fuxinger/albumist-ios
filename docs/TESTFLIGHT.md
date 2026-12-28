@@ -2222,6 +2222,15 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   Ein dritter Knopf öffnet jeden Bildschirm von selbst, hell und dunkel mit größter Schrift, und misst Ladezeit, Ruckler,
   leere Seiten, Titelbilder und abgeschnittene Texte (`OwnerScreens`, `OwnerScreen`, `OwnerScreenTests`, `OwnerScreensTests`).
   In den Bericht kommen nur die Art des Bildschirms und seine Nummer.
+  **Senden (E30-162):** Nach dem ersten Tipp schickt er den verschlüsselten Bericht selbst an ein Postfach bei Oracle, das Dateien
+  nur annimmt und nie herausgibt, danach je Build einmal von selbst (nachts am Strom); ein Schalter stellt das ab, „Teilen“ bleibt
+  der Ausweg (`OwnerInbox`, `OwnerSending`). Netz-Code steht nur in `OwnerInbox.swift`, und es geht nur eine Datei hinaus, die mit
+  der Marke der Verschlüsselung beginnt. Die Adresse steht nie im Repo: Sie liegt als Secret `OWNER_INBOX` in der Umgebung
+  `testflight-upload` und kommt erst beim Hochladen in die App (`owner_build.py stamp`); fehlt sie, bietet der Build nur „Teilen“.
+  **Nur in Fuchs' Builds:** Ein Release-Bau hat die Bedingung nicht von selbst (`ALBUMIST_OWN_BUILD` in `App/project.yml`); nur das
+  Archiv für die Tore small, fast und owner setzt sie (`unsigned_archive.py`, `testflight.yml`). Vor dem Signieren liest
+  `owner_build.py check` die fertige App: Beim großen Tor dürfen weder die Marke des Selbsttests noch die Adresse darin sein,
+  sonst wird nichts hochgeladen (`test_owner_build.py`).
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

@@ -4,7 +4,7 @@ import AlbumistTestSupport
 
 /// The big self-test is only in Fuchs' own builds (promised to him on 27.12.2026, E30-162, E30-164), read in the app's source, as the app
 /// is not built on Linux: every line of it stands behind `ALBUMIST_OWNER`, nothing of it changes the library or Albumist's database, and
-/// it sends nothing. That the gate big refuses a build with it is `test_hidden_switches.py`.
+/// one file of it has network code, which sends only encrypted reports. That the gate big refuses a build with it is `test_hidden_switches.py`.
 struct OwnerCheckSourceTests {
     static let files = AppSource.swiftFiles(under: "App/Albumist/OwnerCheck")
 
@@ -18,7 +18,8 @@ struct OwnerCheckSourceTests {
         }
     }
 
-    /// The rest of the app names it only behind the same condition: its row in the settings, and where the trip's film tells how it went.
+    /// The rest of the app names it only behind the same condition: its row in the settings, the end of the night's work, and
+    /// where the trip's film tells how it went.
     @Test func theAppNamesItOnlyBehindTheCondition() throws {
         var named: [String] = []
         let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "request.check?", "keptFilm"]
@@ -32,6 +33,7 @@ struct OwnerCheckSourceTests {
             }
         }
         #expect(Set(named) == ["SettingsView.swift: OwnerCheckSection()",
+                               "AppModel.swift: if succeeded, next == .nothing, !refinementHeldByPause { await OwnerCheckStore.shared.night(self) }",
                                "CoverPhoto.swift: let heard = OwnerCoverWatch.current?.asks()", "CoverPhoto.swift: defer { heard?.ends(nil) }",
                                "CoverPhoto.swift: heard?.ends(outcome)",
                                "FilmStart.swift: var check: OwnerFilmWatch?", "FilmStart.swift: var isCheck: Bool { check != nil }",
@@ -77,17 +79,18 @@ struct OwnerCheckSourceTests {
         let project = try AppSource.read("App/project.yml").components(separatedBy: "\n")
         let start = try #require(project.firstIndex(of: "  \(target):"))
         let section = project[(start + 1)...].prefix { $0.isEmpty || $0.hasPrefix("   ") }
-        let isBuiltWithIt = section.contains("        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) ALBUMIST_OWNER")
+        let isBuiltWithIt = section.contains("        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(ALBUMIST_OWN_BUILD)")
+            && section.contains("          ALBUMIST_OWN_BUILD: ALBUMIST_OWNER")
         let has = try AppSource.swiftFiles(under: "App/\(target)").filter { try AppSource.read($0).contains("#if ALBUMIST_OWNER") }
         #expect(isBuiltWithIt == !has.isEmpty, "\(target): \(has)")
         #expect(has.isEmpty == (target == "AlbumistUITests"))
     }
 
-    /// It only looks: no call that changes Photos, and none that writes into Albumist's database. It has no network code. Only the hand
+    /// It only looks: no call that changes Photos, and none that writes into Albumist's database. Only the hand
     /// that edits the copy writes, and it knows no other database than the copy's (`onlyTheCopyIsEdited`).
     @Test func itOnlyLooks() throws {
         let never = ["PHPhotoLibrary", "PHAssetChangeRequest", "PHAssetCollectionChangeRequest", "performChanges", "InMemoryPhotoLibrary",
-                     "OrganizationPlanner", "URLSession", "NWConnection", "CFNetwork"]
+                     "OrganizationPlanner"]
         for file in Self.files {
             let code = try Self.code(file)
             for word in never + (file.hasSuffix("/OwnerEditor.swift") ? [] : Self.writing) { #expect(!code.contains(word), "\(file): \(word)") }
@@ -110,6 +113,21 @@ struct OwnerCheckSourceTests {
         for file in Self.files where !file.hasSuffix("/OwnerCopy.swift") {
             #expect(!(try Self.code(file)).contains("OwnerCopy.Opened("), "\(file)")
         }
+    }
+
+    /// One file talks to the network, and what it sends began with the envelope's mark: `send` is the only way to its carrier.
+    @Test func onlyTheInboxSends() throws {
+        let network = ["URLSession", "NWConnection", "CFNetwork", "URLRequest", "http"]
+        let speaking = try Self.files.filter { file in
+            let code = try Self.code(file)
+            return network.contains { code.contains($0) }
+        }
+        #expect(speaking == ["App/Albumist/OwnerCheck/Core/OwnerInbox.swift"], "\(speaking)")
+        let inbox = try Self.code("App/Albumist/OwnerCheck/Core/OwnerInbox.swift")
+        #expect(inbox.components(separatedBy: "carry(").count == 2)
+        #expect(inbox.contains("starts(with: Data(OwnerEnvelope.mark.utf8)) else { throw .notEncrypted }"))
+        // The address is never in the public code.
+        for file in Self.files { #expect(try !Self.code(file).contains("/p/"), "\(file)") }
     }
 
     /// Neither a UI run nor the unit tests' host shows it.

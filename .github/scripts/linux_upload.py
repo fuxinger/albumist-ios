@@ -52,6 +52,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ios_signature  # noqa: E402
+import owner_build  # noqa: E402
 import upload_approval  # noqa: E402
 from archive_check import xcode_problems  # noqa: E402
 from pick_simulator import pins  # noqa: E402
@@ -406,6 +407,16 @@ def write_info(app: str, number: str, commit: str) -> str:
     return before["CFBundleShortVersionString"]
 
 
+def own_build(app: str) -> None:
+    """The app of an archive for Fuchs alone holds the big self-test (E30-162) and gets the address of its inbox, before the signature
+    seals both. An archive without it is not his build: then a Mac builds."""
+    try:
+        for said in (owner_build.stamp(app, "small", os.environ.get("OWNER_INBOX", "")), owner_build.check(app, "small")):
+            summary(said if said.startswith("::") else f"- {said}")
+    except owner_build.Problem as problem:
+        raise Stop(f"big self-test: {problem}") from problem
+
+
 def nested_code(app: str) -> list[str]:
     """Programs beside the app's own: extensions, frameworks, libraries. Each would need its own signature, some a profile."""
     executable = plistlib.loads(ios_signature.read(os.path.join(app, "Info.plist")))["CFBundleExecutable"]
@@ -462,6 +473,7 @@ def sign(tree: str, ipa: str, number: str, commit: str) -> None:
     last = newest(app_id(), valid=bool(WHOLE.fullmatch(number)))
     begun = time.monotonic()
     version = write_info(app, number, commit)
+    own_build(app)
     sign_app(app, key, read_certificate(mine)[0], base64.b64decode(profile["attributes"]["profileContent"]), APPLE_ROOT)
     folder = os.path.join(tree, "Symbols")
     symbols = os.path.isdir(folder) and any(name.endswith(".symbols") for name in os.listdir(folder))
@@ -788,6 +800,7 @@ def main(argv: list[str] | None = None) -> int:
     four.add_argument("--internal", action="store_true")
     args = parser.parse_args(argv)
     hide(os.environ.get("APPLE_TEAM_ID"), "team")
+    hide(os.environ.get("OWNER_INBOX"), "inbox")
     try:
         if args.command in ("source", "upload") and not NUMBER.fullmatch(args.build):
             raise Stop("a probe is numbered <newest build>.<n>")

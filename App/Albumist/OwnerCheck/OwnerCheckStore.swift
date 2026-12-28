@@ -8,7 +8,9 @@ import AlbumistStore
 
 /// The big self-test in Fuchs' own builds (A226, A228, E30-164): one tap looks at everything Albumist made of his library and packs
 /// what it found with the diagnostic report and one line for each photo (time, place, kind) into one encrypted file
-/// (`OwnerReport`, `OwnerEnvelope`), which he hands on with the share sheet. It only reads: no photo, album or suggestion changes.
+/// (`OwnerReport`, `OwnerEnvelope`), which goes to the project's inbox (`OwnerInbox`) or, where a build has none or it does not answer,
+/// out with the share sheet. After the first tap each new build does it once by itself, at night on power (`OwnerSending`). It only
+/// reads: no photo, album or suggestion changes.
 ///
 /// It is in no build for testers or the App Store: the code is compiled only with `ALBUMIST_OWNER` (`App/project.yml`), and the gate big
 /// stops while the app holds it (`.github/hidden-switches.json`). A UI run and the unit tests' host never show or start it.
@@ -38,6 +40,15 @@ final class OwnerCheckStore {
     /// Whether its report waits to be handed on.
     private(set) var hasReport = false
 
+    /// Whether and when it sends by itself, and what became of it.
+    private(set) var sending = OwnerSending() {
+        didSet { if sending != oldValue { defaults.set(try? JSONEncoder().encode(sending), forKey: Self.sendingKey) } }
+    }
+    private(set) var isSending = false
+    /// Where the reports go; nil: this build only shares them.
+    @ObservationIgnored let inbox: OwnerInbox?
+    @ObservationIgnored private let carrier: OwnerInbox.Carrier
+
     @ObservationIgnored private var pass: Task<Void, Never>?
     /// Which pass runs: a late word of an earlier one says nothing.
     @ObservationIgnored private var number = 0
@@ -50,18 +61,23 @@ final class OwnerCheckStore {
     @ObservationIgnored private let recipient: String
     /// How many passes there were: each tries edits the ones before did not.
     private static let passesKey = "ownerCheck.passes"
-    private static let key = "ownerCheck.last"
+    private static let key = "ownerCheck.last", sendingKey = "ownerCheck.sending"
 
     var isRunning: Bool { if case .running = state { true } else { false } }
 
-    /// `folder`, `defaults`, `recipient`, `editSeconds`: the tests' own.
-    init(folder: URL? = nil, defaults: UserDefaults = .standard, recipient: String = OwnerEnvelope.recipient, editSeconds: Double = 90) {
+    /// `folder`, `defaults`, `recipient`, `editSeconds`, `inbox`, `carrier`: the tests' own.
+    init(folder: URL? = nil, defaults: UserDefaults = .standard, recipient: String = OwnerEnvelope.recipient, editSeconds: Double = 90,
+         inbox: OwnerInbox? = OwnerInbox(Bundle.main.object(forInfoDictionaryKey: OwnerInbox.infoKey) as? String),
+         carrier: @escaping OwnerInbox.Carrier = OwnerInbox.network) {
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
         file = OwnerReportFile(folder: folder ?? support.appendingPathComponent("Albumist Owner Check", isDirectory: true))
         self.defaults = defaults
         self.recipient = recipient
         self.editSeconds = editSeconds
         copies = folder.map { $0.deletingLastPathComponent().appendingPathComponent($0.lastPathComponent + "-copy") } ?? OwnerCopy.usualFolder
+        self.inbox = inbox
+        self.carrier = carrier
+        sending = defaults.data(forKey: Self.sendingKey).flatMap { try? JSONDecoder().decode(OwnerSending.self, from: $0) } ?? OwnerSending()
         last = defaults.data(forKey: Self.key).flatMap { try? JSONDecoder().decode(OwnerCheckSummary.self, from: $0) }
         hasReport = file.isThere
         // A share sheet, or a pass, the app ended under.
@@ -71,8 +87,9 @@ final class OwnerCheckStore {
 
     #if DEBUG
     /// AlbumistTests only: a page as it stands after a pass.
-    func showForTesting(_ state: State, last: OwnerCheckSummary?, hasReport: Bool) {
+    func showForTesting(_ state: State, last: OwnerCheckSummary?, hasReport: Bool, sending: OwnerSending = OwnerSending()) {
         self.state = state
+        self.sending = sending
         self.last = last
         self.hasReport = hasReport
     }
@@ -83,16 +100,22 @@ final class OwnerCheckStore {
 
     // MARK: One pass
 
-    /// Starts a pass; nothing while one runs or the analysis works.
+    /// The tap: a pass now, its report to the inbox, and from now on once by itself for each new build.
     func start(_ model: AppModel) {
-        guard !isRunning, !model.analysis.isRunning, let pipeline = model.pipeline, let store = model.store else { return }
+        if inbox != nil { sending.hasBegun = true }
+        look(at: model, priority: .userInitiated)
+    }
+
+    /// Starts a pass; nothing while one runs or the analysis works.
+    private func look(at model: AppModel, priority: TaskPriority) {
+        guard !isRunning, !isSending, !model.analysis.isRunning, let pipeline = model.pipeline, let store = model.store else { return }
         state = .running(.reading, 0)
         number += 1
         let number = number, recipient = recipient
         let work = OwnerCheckWork(pipeline: pipeline, store: store, tooHot: {
             [.serious, .critical].contains(ProcessInfo.processInfo.thermalState)
         })
-        pass = Task(priority: .userInitiated) { [weak self] in
+        pass = Task(priority: priority) { [weak self] in
             let begun = ContinuousClock.now
             do {
                 var surroundings = await Self.surroundings(of: model)
@@ -104,9 +127,10 @@ final class OwnerCheckStore {
                 let report = try await work.run(surroundings) { stage, part in
                     Task { @MainActor in self?.moved(to: stage, stage.fraction(part), of: number) }
                 }
-                let sealed = try await Task.detached(priority: .userInitiated) { try OwnerEnvelope.seal(report.encoded(), for: recipient) }.value
+                let sealed = try await Task.detached(priority: priority) { try OwnerEnvelope.seal(report.encoded(), for: recipient) }.value
                 try Task.checkCancellation()
                 self?.ended(report, sealed, seconds: begun.duration(to: .now) / .seconds(1))
+                await self?.send()
             } catch is CancellationError {
                 self?.state = .resting
             } catch is OwnerCheckWork.NothingToCheck {
@@ -145,7 +169,49 @@ final class OwnerCheckStore {
         last = summary
         hasReport = true
         defaults.set(try? JSONEncoder().encode(summary), forKey: Self.key)
+        sending.checked = report.app.version
+        sending.failure = nil
         state = .resting
+    }
+
+    // MARK: Sending it
+
+    /// The switch „Von selbst senden“.
+    func sendsByItself(_ isOn: Bool) { sending.isOn = isOn }
+
+    /// Sends the report that waits; it goes from the iPhone only when the inbox said it has it.
+    func send() async {
+        guard let inbox, hasReport, !isSending, let last, let report = try? file.read() else { return }
+        isSending = true
+        defer { isSending = false }
+        do throws(OwnerInbox.Failure) {
+            try await inbox.send(report, named: OwnerInbox.name(made: last.made, version: last.version), by: carrier)
+        } catch {
+            sending.failure = error
+            return
+        }
+        sending.failure = nil
+        sending.sent = .init(date: Date(), version: last.version, bytes: report.count)
+        try? file.remove()
+        hasReport = file.isThere
+    }
+
+    /// The charging window of the night, after everything else: the pass a new build owes, or a report that did not arrive yet. It ends
+    /// with the window.
+    func night(_ model: AppModel) async {
+        if Self.isOffered { await doWhatIsOwed(model) }
+    }
+
+    /// `night`, which the tests' host never does by itself.
+    func doWhatIsOwed(_ model: AppModel) async {
+        guard inbox != nil, !Task.isCancelled else { return }
+        switch sending.next(version: AppInfo.version, hasReport: hasReport) {
+        case .nothing: return
+        case .sendAgain: await send()
+        case .check:
+            look(at: model, priority: .utility)
+            await withTaskCancellationHandler { await pass?.value } onCancel: { Task { @MainActor in self.cancel() } }
+        }
     }
 
     /// What only the app knows, taken at the tap.

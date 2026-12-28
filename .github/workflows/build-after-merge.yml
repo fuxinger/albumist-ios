@@ -22,9 +22,11 @@ jobs:
     name: Build for the merged pull request
     if: ${{ github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'build') }}
     # The daily build's group: one looks after the other, never both at once. A waiting one is replaced by the next, which
-    # builds the newest main and so both changes. On the job, so that a pull request without the label replaces nothing.
+    # builds the newest main and so both changes. A pull request that asks for nothing has a group of its own: it replaces nothing.
     concurrency:
-      group: daily-build
+      group: >-
+        ${{ github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'build')
+        && 'daily-build' || format('build-after-merge-{0}', github.run_id) }}
       cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 10

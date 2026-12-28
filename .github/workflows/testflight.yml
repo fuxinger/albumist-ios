@@ -172,9 +172,10 @@ run-name: >-
 #
 # Started by hand: Actions > TestFlight > Run workflow on main (gh workflow run testflight.yml
 # --ref main; -f gate=small for an internal build), and with the small gate by daily-build.yml
-# once a day when the app changed (it starts no run while one runs or waits), and by build-after-merge.yml
-# after the merge of a pull request with the label "build". No push and no other merge starts a build. On another branch the first job is skipped and with it the whole run, and the
-# environment may be used from main only, too. The old
+# once a day when the app changed (it starts no run while one runs or waits), and by
+# build-after-merge.yml after the merge of a pull request with the label "build". No push and no
+# other merge starts a build. On another branch the first job is skipped and with it the whole run,
+# and the environment may be used from main only, too. The old
 # release branch claude/sortly-app uploads nothing any more: since 1358f7f (the owner's decision
 # 18.11., branch kept) its testflight.yml can only be started by hand and stops at once, with no
 # secret, no Mac and no push trigger.

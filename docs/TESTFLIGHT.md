@@ -1544,14 +1544,15 @@ Mac, während der frühere 46748528487 auch noch wartete.
   App mit genau den Schlüsselbund-Aufrufen von Albumist (`AlbumMemoryItems.swift`) schreibt 500 Einträge, wird gelöscht und
   neu installiert und liest sie wieder; rund 7 Minuten auf einem Mac. Apple verspricht es nicht, darum mit jeder neuen
   iOS-Version einmal (A173).
-- **Ist die Kopie eines Simulators schneller bereit als ein frischer?** (`mac-proof.yml`, Modus `sim-copy`;
-  `sim_copy_proof.py`, A221): Jede Testgruppe wartet 5 bis 6,5 Minuten, bis ihr frischer Simulator sich eingerichtet hat
-  (gemessen 24.12.2026). Der Beweis startet einen frischen, zwei Kopien davon und den gelöschten nacheinander und packt das
-  Gerät ein; ein zweiter Lauf mit `products_run` startet das eingepackte Gerät auf einem anderen Mac. Nur messen, kein Tor.
 - **Grün ohne einen einzigen Test gibt es nicht** (`tests_ran.py`, Befund Z631, 28.12.2026): `xcodebuild` meldet „TEST
   SUCCEEDED“ auch dann, wenn die genannte Testklasse gar nicht existiert (Mac-Beweis 52189543838). Jeder Schritt, der
   App-Tests startet (`mac-proof.yml`, `ui.yml`, `ci.yml`, `nightly.yml`, `sanitize.yml`), wird deshalb rot, wenn weder „Test
   run with 1 …“ noch „Executed 1 …“ oder mehr im Log steht. Die Bedienungstests prüfen das schon in `ui_tests.py`.
+- **Versucht und verworfen: Kopien eines vorbereiteten Simulators** (A221, 28.12.2026, Mac-Beweis 52201028205, ein Mac): Bis die Tests
+  beginnen können, braucht ein frischer Simulator 268 s, ein gelöschter 264 s, eine Kopie (`simctl clone`, 6 bis 8 s) 100 bis 113 s.
+  Kopieren lässt sich aber nur ein ausgeschaltetes Gerät: Die erste Gruppe müsste noch einmal starten (rund 100 s mehr). Gewonnen wären
+  höchstens 50 s, und nur, wenn ein Mac beide Gruppen macht. Das eingepackte Gerät (733 MB) für andere Macs bereitzulegen, brächte rund
+  1,5 Minuten je Mac, legte aber Apples Simulator-Dateien öffentlich ab. Das Messprogramm steht in 52d8e50.
 - **Versucht und verworfen: Dienste im Simulator abschalten** (Widgets über `com.apple.chronod`, Push über
   `com.apple.apsd`, Sperrbildschirm-Motive über `com.apple.PosterBoard`, die nach dem Start zu den fleißigsten Prozessen
   gehören). Von innen nach dem Start antwortete `launchctl list` über `simctl spawn` nicht binnen 30 s (Mac-Beweis
@@ -1968,7 +1969,8 @@ jetzt ohne einen Strang, der gerade hinsieht, aber nur für einen Pull Request, 
 2. **Bauen:** Hat der Pull Request beim Merge das Label `build`, startet `build-after-merge.yml` danach TestFlight mit dem kleinen
    Tor, nach denselben Regeln wie morgens (`daily_build.py`: kein zweiter Lauf neben einem laufenden, kein zweiter Build derselben
    App). Zwei solche Merges und der Morgenlauf gehen nacheinander (eine Gruppe, `daily-build`), beurteilt wird immer das neueste
-   `main`. Startet nichts, steht der Grund als Warnung am Lauf; antwortet GitHub nicht, ist er rot. Ohne das Label startet ein
+   `main`. Startet nichts (zum Beispiel, weil der Build davor noch läuft), steht der Grund als Warnung am Lauf „Build after
+   a merge“; antwortet GitHub nicht, ist er rot. Der Strang sieht nach dem Merge darum einmal dort nach. Ohne das Label startet ein
    Merge nichts. Der Auslöser ist `pull_request_target`, nicht `push`: Eine Squash-Nachricht enthält alle Commit-Texte, und ein
    `[skip ci]` darin hält jeden Push-Ablauf auf (so bei #253, #257 und #263).
 

@@ -52,7 +52,7 @@ class TestsRanTests(unittest.TestCase):
         # Swift 6.4.3 counts them ("with 5 tests") and names each; a skipped suite names its tests too. The second check's K1: a
         # proof whose environment is missing skips everything.
         skipped = ("➜ Suite Two skipped.\n◇ Suite One started.\n➜ Test q(_:) skipped.\n➜ Test p() skipped.\n"
-                   "➜ Test x() skipped.\n➜ Test y() skipped: \"why, with 1 test\"\n")
+                   "➜ Test x() skipped.\n➜ Test \"A \"quoted\" name skipped: twice\" skipped: \"why, with 1 test\"\n")
         ran = "◇ Test \"A name skipped: twice\" started.\n✔ Test \"A name skipped: twice\" passed after 0.001 seconds.\n"
         end = "✔ Test run with {} tests in 2 suites passed after 0.001 seconds.\n** TEST SUCCEEDED **\n"
         self.assertEqual(tests_ran.counts(skipped + end.format(4)), [0])

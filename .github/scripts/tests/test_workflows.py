@@ -341,14 +341,17 @@ class TestFlightWiringTests(unittest.TestCase):
         self.assertEqual(trigger, "  pull_request_target:\n    types: [closed]\n    branches: [main]")
         self.assertEqual(job_field(text, "start", "if").strip(),
                          "${{ github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'build') }}")
-        # One after the other with the daily build, and the group on the job: a skipped one replaces nothing.
+        # One after the other with the daily build; a pull request without the label has a group of its own and replaces nothing.
         self.assertIn("concurrency:\n  group: daily-build\n  cancel-in-progress: false\n", daily)
         self.assertNotIn("\nconcurrency:", text)
-        self.assertIn("    concurrency:\n      group: daily-build\n      cancel-in-progress: false\n", text)
+        self.assertIn("    concurrency:\n      group: >-\n"
+                      "        ${{ github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'build')\n"
+                      "        && 'daily-build' || format('build-after-merge-{0}', github.run_id) }}\n"
+                      "      cancel-in-progress: false\n", text)
         # Nothing of the pull request is checked out or run, and none of its words reach a command.
         job = "\n".join(strip_comment(line) for line in text.split("\njobs:\n", 1)[1].splitlines())
         self.assertEqual(re.findall(r"^ +ref: (.+)$", job, re.M), ["main"])
-        self.assertEqual(len(re.findall(r"github\.event\b", job)), 2)
+        self.assertNotIn("github.event", job.split("    steps:\n", 1)[1])
         self.assertNotIn("head", job)
         # The same question and the same start as the daily build.
         steps = "      - name: Something new for TestFlight\n"

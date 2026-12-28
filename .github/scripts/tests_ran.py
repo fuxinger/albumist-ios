@@ -18,7 +18,7 @@ import sys
 
 XCTEST = re.compile(r"Executed (\d+) tests?\b(?:, with (\d+) tests? skipped)?")
 SWIFT = re.compile(r"Test run with (\d+) tests?\b")
-SWIFT_SKIPPED = re.compile(r"^\S+ Test (?:\"(?:[^\"\\]|\\.)*\"|\S+) skipped(?:\.$|: )", re.M)
+SWIFT_SKIPPED = re.compile(r'^\S+ Test (?:".*"|\S+) skipped(?:\.$|: )', re.M)
 # The last line of each run of xcodebuild.
 END = re.compile(r"^\*\* TEST (?:EXECUTE )?SUCCEEDED \*\*", re.M)
 

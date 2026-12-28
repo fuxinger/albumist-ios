@@ -558,6 +558,11 @@ class TestFlightWiringTests(unittest.TestCase):
         self.assertIn("      ALBUMIST_TIMING: hard\n", core)
         self.assertIn("    types: [opened, synchronize, reopened, ready_for_review]\n", text)
         self.assertIn("TEST_RUNNER_ALBUMIST_UI_QUICK: ${{ matrix.quick && '1' || '' }}", text)
+        # The audits that only print are left out on the Macs of a pull request's run with the small gate and nowhere else
+        # (28.12.2026): the night, a run by hand and TestFlight have them.
+        self.assertEqual(text.count("TEST_RUNNER_ALBUMIST_PRINTED_AUDITS"), 1)
+        kept = text.split("    env: &mac-env\n", 1)[1].split("    steps: &mac-steps\n", 1)[0]
+        self.assertIn("      TEST_RUNNER_ALBUMIST_PRINTED_AUDITS: night\n", kept)
         testflight = read(os.path.join(ROOT, ".github", "workflows", "testflight.yml"))
         # Full, never --quick; the stress pass of 10,000 photos too (decision 20.11.2026, 17:20). The big gate
         # builds for testers and the App Store, so report-only entries need the owner's release (E30-15).

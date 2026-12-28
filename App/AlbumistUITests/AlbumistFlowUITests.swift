@@ -319,7 +319,13 @@ final class AlbumistFlowUITests: XCTestCase {
         app.swipeDown(); app.swipeDown(); app.swipeDown()
     }
 
-    private func audit(_ screen: String) {
+    /// Apple's audit of a screen, whose findings are only printed (`A11Y_ISSUE`): nothing here turns red by them; what may
+    /// not be there is `AccessibilityUITests`' to find. `everyRun`: the check after it needs the time the audit takes.
+    private func audit(_ screen: String, everyRun: Bool = false) {
+        guard everyRun || UITestOnboarding.auditsThatOnlyPrint else {
+            print("UI_FACT audit of '\(screen)' left to the night run")
+            return
+        }
         UITestOnboarding.clock("audit start \(screen)")
         defer { UITestOnboarding.clock("audit end \(screen)") }
         // The screen first comes to rest (a ring or count still moving after an analysis):
@@ -1722,7 +1728,7 @@ final class AlbumistFlowUITests: XCTestCase {
             XCTAssertTrue(shown, "No \"2 Fotos ignoriert\" note after ignoring again")
             if shown {
                 shot("16a-ignore-note")
-                audit("ignore note")
+                audit("ignore note", everyRun: true)
                 let stays = note.exists
                 print(stays ? "UI_STEP_OK ignore note stays after the audit" : "UI_STEP_MISSING ignore note stays after the audit")
                 XCTAssertTrue(stays, "The ignore note went away by itself")

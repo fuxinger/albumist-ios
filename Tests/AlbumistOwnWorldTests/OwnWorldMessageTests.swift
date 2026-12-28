@@ -73,5 +73,9 @@ struct OwnWorldMessageTests {
         #expect(lines.allSatisfy { $0.unicodeScalars.allSatisfy(\.isASCII) })
         let again = try JSONDecoder().decode(OwnWorldMeasurement.self, from: JSONEncoder().encode(measurement))
         #expect(again == measurement)
+        // Refused by WebKit, the lock keeps the page out of the film, and the report says so (Mac run 52279453923).
+        var locked = OwnWorldMeasurement(look: .own)
+        (locked.problem, locked.word) = (.network, "Invalid or unsupported regular expression.")
+        #expect(locked.lines.contains("own world: Apple's map instead, the network could not be shut off: Invalid or unsupported regular expression."))
     }
 }

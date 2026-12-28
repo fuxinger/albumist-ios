@@ -183,7 +183,10 @@ struct OwnWorldPackageTests {
         let rules = try JSONDecoder().decode([Rule].self, from: Data(OwnWorldFiles.shutOff.utf8))
         let patterns = try rules.map { try #require($0.trigger["url-filter"]) }
         #expect(!rules.isEmpty && rules.allSatisfy { $0.action == ["type": "block"] && $0.trigger.count == 1 })
-        for pattern in patterns { #expect(!pattern.contains { "|{}\\".contains($0) }, "\(pattern)") }
+        func isTaken(_ pattern: String) -> Bool { !pattern.contains { "|{}\\".contains($0) } }
+        #expect(patterns.allSatisfy(isTaken), "\(patterns)")
+        // The one the Mac run saw refused; WebKitGTK says "Disjunctions are not supported yet" to it and takes today's.
+        #expect(!isTaken("^(https?|wss?|ftp)://"))
         func isShut(_ address: String) throws -> Bool { try patterns.contains { try address.firstMatch(of: Regex($0)) != nil } }
         for address in ["http://a.de/", "https://a.de/b?c=welt:", "ws://a.de", "wss://a.de/x", "ftp://a.de"] { #expect(try isShut(address), "\(address)") }
         for address in [OwnWorldFiles.start, "welt://insel/https.js", "blob:welt://insel/1", "data:image/png;base64,ftp"] {

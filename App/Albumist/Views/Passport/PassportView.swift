@@ -109,7 +109,7 @@ struct PassportScreen: View {
                     PassportPager(turner: turner, title: PassportWords.title(page(at: turner.position))) { trail.clear() }
                     controls
                     if typeSize.isAccessibilitySize {
-                        PassportPageRows(page: settled, passport: passport, year: year, act: act)
+                        PassportPageRows(page: settled, passport: passport, year: year, tripNames: tripNames, act: act)
                             .padding(.horizontal, Theme.Spacing.l)
                     }
                     more
@@ -160,12 +160,20 @@ struct PassportScreen: View {
         return min(1.1, across < 402 ? 1 - (402 - across) / 675 : 1 + (across - 402) / 402)
     }
 
+    /// The names of the trips the overview tells of (`PassportFact.make`).
+    private var tripNames: [AlbumistID: String] {
+        let shown = passport.overview(year: year), told = Set([shown.longestTrip?.id, shown.mostPhotographedTrip?.id].compactMap(\.self))
+        return PassportTrip.names(passport.trips(year: year).filter { told.contains($0.id) }, model: model)
+    }
+
     private var book: some View {
-        PassportBook(turner: turner, tapTurns: settled != .map, onTurn: { trail.clear() },
+        let names = tripNames
+        return PassportBook(turner: turner, tapTurns: settled != .map, onTurn: { trail.clear() },
                      label: { position in Text("Seite \(position) von \(pages.count): \(PassportWords.title(page(at: position)))") },
                      page: { position in
             PassportPageView(page: page(at: position), number: position, passport: passport, year: year, showsEurope: showsEurope,
-                             isCovered: turner.settled == 0, showsLightHint: !lightUsed, onLight: { lightUsed = true }, act: act)
+                             isCovered: turner.settled == 0, showsLightHint: !lightUsed, onLight: { lightUsed = true }, tripNames: names,
+                             act: act)
         })
         .scaleEffect(scale, anchor: .top)
         .frame(height: 504 * scale, alignment: .top)
@@ -265,7 +273,7 @@ extension PassportScreen {
         layout {
             switch settled {
             case .overview where !passport.countries.isEmpty && turner.settled > 0:
-                yearMenu
+                yearMenu()
             case .map:
                 if hasEurope {
                     Picker("Kartenausschnitt", selection: Binding(get: { showsEurope }, set: { europe = $0 })) {
@@ -275,7 +283,7 @@ extension PassportScreen {
                     .pickerStyle(.segmented)
                     .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 190)
                 }
-                yearMenu
+                yearMenu(isBeside: hasEurope && !typeSize.isAccessibilitySize)
             case .stamps(let index) where !passport.asked(on: index).isEmpty && !typeSize.isAccessibilitySize:
                 PassportHint(text: Text("Blasser Stempel: Tippen zählt das Land mit. Halten zeigt die Fotos und „Nein“."))
             case .stamps where !stampTapped && !passport.countries.isEmpty && !typeSize.isAccessibilitySize:
@@ -294,7 +302,8 @@ extension PassportScreen {
     }
 
     /// The year of the overview, the map and the list of countries: „Mein Reisejahr“. Its look lies on its label, as in `EarthTools.year`.
-    private var yearMenu: some View {
+    /// `isBeside`: next to „Welt, Europa“ it is as high as that; the finger has 44 points of height there too.
+    private func yearMenu(isBeside: Bool = false) -> some View {
         Menu {
             Picker("Jahr", selection: Binding(get: { year }, set: { (year, europe) = ($0, nil) })) {
                 Text("Alle Jahre").tag(Int?.none)
@@ -306,12 +315,14 @@ extension PassportScreen {
                 year.map { Text(verbatim: String($0)) } ?? Text("Alle Jahre")
                 Image(systemName: "chevron.down").imageScale(.small)
             }
+            .font(isBeside ? .subheadline : .body)
             .fontWeight(.medium)
             .foregroundStyle(PassportStyle.petrol)
-            .padding(.horizontal, 20)
-            .frame(minHeight: Theme.buttonHeight)
-            .contentShape(.capsule)
+            .padding(.horizontal, isBeside ? 16 : 20)
+            .frame(minHeight: isBeside ? 32 : Theme.buttonHeight)
             .glassEffect(.regular.interactive(), in: .capsule)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
         }
         .accessibilityLabel(Text("Jahr"))
         .accessibilityValue(year.map { Text(verbatim: String($0)) } ?? Text("Alle Jahre"))

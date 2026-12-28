@@ -48,6 +48,14 @@ public struct StatusRows: Equatable, Sendable {
     public var count: SortedCountCard?
     public var analysis: Analysis?
 
+    /// The count's row shows the ring, full, empty or turning. Without it both rows have a symbol only, in a narrower column (A229).
+    public var hasRing: Bool {
+        switch count {
+        case .counting?, .recounting?, .ring?: true
+        case .notCountedYet?, .recountWaiting?, .noMainAreaChosen?, .nothingToSort?, .nothingSortedYet?, nil: false
+        }
+    }
+
     public static func make(count: SortedCountCard, card: AnalysisCardState?, ended: Bool, done: AnalysisDoneLine?) -> StatusRows? {
         let analysis: Analysis? = switch card {
         case .running?, .waiting?, .pausing?: .working

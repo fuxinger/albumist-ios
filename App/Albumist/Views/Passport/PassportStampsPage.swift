@@ -2,7 +2,7 @@ import SwiftUI
 import AlbumistCore
 import AlbumistMap
 
-/// Up to eight stamps in two loose columns, a little crooked, sometimes touching, after them the pale ones that ask „Warst du hier?“
+/// Up to eight stamps in two loose columns, a little crooked, after them the pale ones that ask „Warst du hier?“
 /// (E30-173), and room for the next one.
 struct PassportStampsPage: View {
     var passport: Passport
@@ -12,34 +12,32 @@ struct PassportStampsPage: View {
 
     @Environment(\.passportPrinting) private var printing
 
-    /// The middle of each stamp: two columns, four rows, each a little off (draft 3).
-    static let places = [CGPoint(x: 90, y: 108), CGPoint(x: 262, y: 92), CGPoint(x: 96, y: 224), CGPoint(x: 242, y: 208),
-                         CGPoint(x: 104, y: 326), CGPoint(x: 246, y: 312), CGPoint(x: 104, y: 426), CGPoint(x: 246, y: 428)]
-
     var body: some View {
         let stamps = printing?.page ?? passport.stamps(on: index), count = printing?.count ?? passport.countries.count
         let asked = isShared || printing != nil ? [] : passport.asked(on: index), taken = stamps.count + asked.count
         ZStack(alignment: .topLeading) {
             PassportPageHead(title: Text("Stempel"), side: stamps.isEmpty || isShared && printing == nil ? nil : Text("\(count) Stempel"))
             ForEach(Array(stamps.enumerated()), id: \.element.id) { place, country in
-                let middle = Self.places[place]
+                let spot = PassportStamp(country: country.code).spot(place), scale = CGFloat(spot.scale)
                 Group {
                     if isShared {
-                        StampView(country: country).modifier(StampLanding(code: country.code))
+                        StampView(country: country, scale: scale).modifier(StampLanding(code: country.code))
                     } else {
-                        Button { act(.country(country.code)) } label: { StampView(country: country).contentShape(Rectangle()) }
+                        Button { act(.country(country.code)) } label: { StampView(country: country, scale: scale).contentShape(Rectangle()) }
                             .buttonStyle(.plain)
                             .accessibilityLabel(PassportWords.stamp(country))
                             .accessibilityHint(Text("Öffnet die Seite des Landes"))
                     }
                 }
-                .position(middle)
+                .position(x: spot.x, y: spot.y)
             }
             ForEach(Array(asked.enumerated()), id: \.element.id) { place, country in
-                PassportAskedStamp(country: country, act: act).position(Self.places[stamps.count + place])
+                let spot = PassportStamp(country: country.code).spot(stamps.count + place)
+                PassportAskedStamp(country: country, scale: CGFloat(spot.scale), act: act).position(x: spot.x, y: spot.y)
             }
             if taken < Passport.stampsPerPage, !isShared {
-                next.position(Self.places[taken])
+                let spot = Self.next.spot(taken)
+                next.scaleEffect(spot.scale).position(x: spot.x, y: spot.y)
                 if taken == 0, index == 0 {
                     Text("Deine erste Reise ins Ausland stempelt hier, mit Monat und Jahr.")
                         .font(.system(size: 15)).lineSpacing(3).multilineTextAlignment(.center).foregroundStyle(PassportStyle.note)
@@ -48,6 +46,9 @@ struct PassportStampsPage: View {
             }
         }
     }
+
+    /// The dashed ring has the round stamp's size.
+    private static let next = PassportStamp(form: .circle, ink: .petrol, tilt: 0)
 
     private var next: some View {
         ZStack {
@@ -65,13 +66,14 @@ struct PassportStampsPage: View {
 /// tap says yes and presses it. Held, or as VoiceOver's actions, its photos and the no.
 private struct PassportAskedStamp: View {
     var country: TravelCount.OpenCountry
+    var scale: CGFloat
     var act: (PassportAction) -> Void
 
     var body: some View {
         let name = PassportStyle.countryName(country.code)
         Button { act(.answer(country.code, wasThere: true)) } label: {
             ZStack {
-                StampView(asked: country)
+                StampView(asked: country, scale: scale)
                 VStack(spacing: 0) {
                     Text(verbatim: PassportStyle.shortCountryName(country.code)).font(.system(size: 13, weight: .semibold))
                     Text("Warst du hier?").font(.system(size: 11.5, weight: .medium))

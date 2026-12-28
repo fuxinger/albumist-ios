@@ -81,6 +81,11 @@ public struct KnownFolders: Sendable {
         }
     }
 
+    /// The folders of `path` (with the root folder) that are not in Photos yet, from the top down: an album there makes them too.
+    func missing(_ path: [String], root: String, in inventory: CollectionInventory) -> [String] {
+        Array(((root.isEmpty ? [] : [root]) + path).dropFirst(existing(path, root: root, in: inventory).count))
+    }
+
     /// `path` with the root folder first, as Photos will show it: the folders that are there by their own names, the rest as
     /// they will be made.
     func shown(_ path: [String], root: String, in inventory: CollectionInventory) -> [String] {

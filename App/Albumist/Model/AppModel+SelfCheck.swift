@@ -30,7 +30,7 @@ extension AppModel {
         let before = selfCheck.confirmed
         var confirmed = before
         confirmed.trips.insert(proposal.id)
-        let title = userTitles[proposal.id] ?? proposal.title
+        let title = name(of: proposal)
         await confirmInSelfCheck(confirmed, before: before, note: String(localized: "Kein Hinweis mehr zu „\(title)“"))
     }
 

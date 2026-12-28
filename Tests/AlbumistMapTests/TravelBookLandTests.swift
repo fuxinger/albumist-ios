@@ -182,6 +182,35 @@ struct TravelBookLandTests {
         #expect(TravelBookGround(rgba: [1, 2, 3]) == nil)
     }
 
+    /// The trip's name stood white on the paper country (1.5 to 2.4 : 1, the big review, A229): the letters are dark there, and over snow and
+    /// sand. Large words need 3 : 1 on every ground.
+    @Test("The trip's name stands out on every ground, light or dark")
+    func lettersStandOut() throws {
+        #expect(Self.country(Self.six).lettersAreDark, "the country without a picture is light paper")
+        func front(_ country: TravelBookCountry) throws -> SIMD4<Float> {
+            let drawn = country.draws(5, turn: 0, gone: 1, falls: 0) { _ in 1 }.first { $0.picture == .letters }
+            return try #require(drawn?.items.last).colour // the last letter's front layer
+        }
+        func luminance(_ colour: SIMD4<Float>) -> Double { 0.2126 * Double(colour.x) + 0.7152 * Double(colour.y) + 0.0722 * Double(colour.z) }
+        let light: [String: [UInt8]] = ["snow": [235, 238, 242, 255], "sand": [205, 178, 138, 255]]
+        let dark: [String: [UInt8]] = ["forest": [62, 92, 44, 255], "sea": [12, 40, 78, 255], "rock": [120, 112, 100, 255]]
+        for (name, colour) in light.merging(dark, uniquingKeysWith: { first, _ in first }) {
+            let ground = try #require(Self.ground(colour)), country = Self.country(Self.six, ground: ground), paper = try front(country)
+            #expect(country.lettersAreDark == (light[name] != nil), "\(name)")
+            let under = TravelBookCountry.seen(ground.luminance(x: 0, z: 0), lit: TravelBookCountry.groundLit)
+            let letter = TravelBookCountry.seen(luminance(paper), lit: TravelBookCountry.frontLit + Double(paper.w))
+            let contrast = (max(under, letter) + 0.05) / (min(under, letter) + 0.05)
+            #expect(contrast >= 3, "\(name): \(contrast)")
+        }
+        // Every grey between black and white, so also where white turns into dark.
+        for grey in stride(from: 0, through: 255, by: 5) {
+            let ground = try #require(Self.ground([UInt8(grey), UInt8(grey), UInt8(grey), 255])), paper = try front(Self.country(Self.six, ground: ground))
+            let under = TravelBookCountry.seen(ground.luminance(x: 0, z: 0), lit: TravelBookCountry.groundLit)
+            let letter = TravelBookCountry.seen(luminance(paper), lit: TravelBookCountry.frontLit + Double(paper.w))
+            #expect((max(under, letter) + 0.05) / (min(under, letter) + 0.05) >= 3, "grey \(grey)")
+        }
+    }
+
     @Test("Any number of places and photos: at most five photos, none over another, all within the screen", arguments: [0, 1, 2, 6, 30])
     func anyCount(count: Int) {
         let stops = (0..<count).map { index in (x: -150 + Double(index * 67 % 300), z: -200 + Double(index * 41 % 300)) }

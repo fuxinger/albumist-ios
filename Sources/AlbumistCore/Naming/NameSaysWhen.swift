@@ -55,6 +55,12 @@ public enum NameSaysWhen {
         return nil
     }
 
+    /// Place and time of a name as Albumist gives them, with a comma between ("Kyoto, Oktober 2024"): the bar of a page has them under each
+    /// other, where the whole name would end in "Okto…" (A229). Nil for every other name: it stays in one piece ("Roma 2024").
+    public static func apart(_ name: String) -> Ending? {
+        ending(of: name).flatMap { "\($0.name), \($0.time)" == name ? $0 : nil }
+    }
+
     private static func isMonth(_ token: String) -> Bool { monthNames.contains { $0.contains(token) } }
 
     /// The words and the numbers of `text` in order, folded as `monthNames`.

@@ -172,4 +172,16 @@ enum PassportFixture {
         app.setTripsForTesting(made.trips)
         return app
     }
+
+    /// Only these trips, each suggested with exactly its own photos and named as Albumist names it, on a database of its own in `folder`:
+    /// what a trip is called and counted can be compared from view to view (`TripFiguresAppTests`).
+    static func modelOfTrips(in folder: URL) throws -> AppModel {
+        let app = try modelWithMap(in: folder), made = make(only: nil, countedTransfers: [])
+        app.setFactsForTesting(made.facts)
+        app.snapshot = ProposalSnapshot(generatedAt: .now, scope: .all, proposals: made.trips.map { trip in
+            AlbumProposal(id: trip.id, kind: .trip, title: "\(trip.id.rawValue.capitalized), Mai \(calendar.component(.year, from: trip.start))",
+                          folderPath: ["Reisen"], assetIDs: Set(trip.geotaggedAssetIDs), reliability: .certain)
+        }, matches: [:])
+        return app
+    }
 }

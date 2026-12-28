@@ -140,6 +140,7 @@ final class StartTravel {
     /// film leaves out is looked for first (`WorldMapData.leaveOutAlike`).
     func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest? {
         if loadedFor?.home != model.homes || loadedFor?.takenOut != model.removedFromProposals { await load(model, for: model.startTravelKey) }
+        map?.name(as: model.tripNames)
         if let map, let trip = map.trip(id), map.film(trip).kind == .film { await map.leaveOutAlike(trip) }
         return film(id, home: model.homes)
     }

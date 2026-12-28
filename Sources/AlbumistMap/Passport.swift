@@ -60,7 +60,8 @@ public struct Passport: Sendable, Equatable {
         case next
     }
 
-    /// A trip named on the overview: the longest and the one with the most photos.
+    /// A trip named on the overview: the longest and the one with the most photos. The app says its name (`TripName`); the count knows only
+    /// where it mostly went, which stands for a trip without one.
     public struct NamedTrip: Sendable, Equatable {
         public var id: AlbumistID
         public var place: String

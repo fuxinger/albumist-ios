@@ -36,7 +36,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu, deine Weltkugel: Wächst sie weich aus ihrer Kachel und zurück? Drehe sie, hole einen Ort vom Rand heran, tippe unten eine Reise an. Flüssig?
 - Neu: Lege ein Album an, lösche Albumist, installiere es neu und erlaube alle Fotos. Sind Alben, Verlauf und „Rückgängig“ ohne Frage wieder da?
 - Neu, dein Reisepass: Er liegt mit deinen Fotos auf dem Tisch und klappt beim Tippen auf. Blättere, tippe Stempel an. Stimmen Länder und Monate? Würdest du ihn jemandem zeigen?
-- Karte: Nennt das Blatt so viele Länder wie dein Reisepass?
+- Neu: Sind Name und Zahlen jeder Reise überall gleich?
 - Einstellungen: Oben steht neu, wie viel sortiert ist. Hat der „Selbsttest“ recht?
 - Größte Schrift, dunkles Aussehen, VoiceOver: Alles lesbar?
 - Neu: Einstellungen › Mitteilungen: Erinnert dich Albumist an frühere Reisen?

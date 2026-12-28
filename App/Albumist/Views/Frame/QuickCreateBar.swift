@@ -24,8 +24,17 @@ struct QuickCreateBar: View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             AdaptiveStack(spacing: Theme.Spacing.m) {
                 Label {
-                    Text("„\(banner.title)“ angelegt")
-                        .compactLineLimit(2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("„\(banner.title)“ angelegt")
+                            .compactLineLimit(2)
+                        // Made besides the album, as its card said before the tap (A229).
+                        if !banner.newFolders.isEmpty {
+                            Text(verbatim: model.proposalWords.withNew(banner.newFolders))
+                                .font(.footnote)
+                                .foregroundStyle(.noteText)
+                                .compactLineLimit(2)
+                        }
+                    }
                 } icon: {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Theme.accent)

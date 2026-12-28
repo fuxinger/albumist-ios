@@ -366,7 +366,7 @@ extension FilmSwitchSourceTests {
         #expect(data.contains("letfacts=model.facts,takenOut=model.removedFromProposals,now=MadeWith(model)asyncletgrouped"))
         #expect(data.contains("madeWith=nowloaded=true}"))
         #expect(data.contains("(homes,takenOut,counted)=(model.homes,model.removedFromProposals,model.countedWithout)"))
-        #expect(data.contains("ifmadeWith==MadeWith(model){returnself}letanew=WorldMapData()awaitanew.load(model)returnanew}"))
+        #expect(data.contains("ifmadeWith==MadeWith(model){name(as:model.tripNames)returnself}letanew=WorldMapData()awaitanew.load(model)returnanew}"))
     }
 
     /// Both ways a trip's film starts play the new film on the satellite map (E30-94; Fuchs 18.12.2026: Satellit), and

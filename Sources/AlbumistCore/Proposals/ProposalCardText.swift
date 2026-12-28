@@ -4,8 +4,8 @@ import Foundation
 /// one line of status as a sentence with the album's name (Punkt 3), and its one action.
 ///
 /// - The title is exactly the name of the album that creating it makes in Photos
-///   (`ProposalOutcome`); a suggestion for the user's own album keeps its own title, and the
-///   status names the album.
+///   (`ProposalOutcome`); a trip in an album of the user's has the album's name, as everywhere
+///   (`TripName`), any other suggestion for the user's own album keeps its own title. The status names the album.
 /// - "16 Fotos · Neues Album"; "Kommt in dein Album „Toskana“ · +12 Fotos"; "Schon in deinem
 ///   Album „Island“"; "Name fehlt · 38 Fotos"; "9 Fotos · Persönlicher Inhalt"; "Benennt dein
 ///   Album „Sommer“ um"; "Verschiebt dein Album „Garten“".
@@ -41,6 +41,9 @@ public struct ProposalCardText: Equatable, Sendable {
 
     public let status: Status
     public let outcome: ProposalOutcome
+    /// The folders a new album makes besides, from the top down (`ProposalOutcome.newFolders`): "Anlegen" makes them at once too, so the
+    /// status names them (A229; „Keine stillen Änderungen an der Mediathek“). Empty where the way is there already, as for most.
+    public let newFolders: [String]
     /// The photos of the suggestion without those the user took out of it.
     public let photoCount: Int
     /// Personal or sensitive content (`AlbumProposal.isSensitive`, or every photo is a sensitive
@@ -49,6 +52,9 @@ public struct ProposalCardText: Equatable, Sendable {
     public let isPersonal: Bool
     /// Every photo is a sensitive document: the card shows "Vorschau ausgeblendet" instead of a cover.
     public let hidesPreview: Bool
+    /// `subtitle` shorter and shorter, for a card with one line left for it: only where its cut end would be a folder nobody has read
+    /// before it is made (`newFolders`), else empty.
+    public let shorterSubtitles: [String]
     /// The parts of `subtitle`, in order: "Name fehlt" is the first part of `.nameMissing`.
     public let subtitleParts: [String]
     /// What VoiceOver says after the name: the status line's parts in words, never a symbol
@@ -78,7 +84,7 @@ public struct ProposalCardText: Equatable, Sendable {
                 hidesPreview: Bool = false, rootFolderTitle: String = "", knownFolders: KnownFolders = KnownFolders(),
                 words: ProposalWords = .german) {
         let chosen = decision?.isAccepted == true
-        let effective = chosen ? decision! : ProposalDecision.recommended(for: proposal, match: match, userTitle: userTitle)
+        let effective = ProposalDecision.shown(decision, for: proposal, match: match, userTitle: userTitle)
         let outcome = ProposalOutcome(proposal: proposal, decision: effective, userTitle: userTitle, match: match,
                                       inventory: inventory, removed: removed, overrides: overrides,
                                       rootFolderTitle: rootFolderTitle, knownFolders: knownFolders)
@@ -87,18 +93,23 @@ public struct ProposalCardText: Equatable, Sendable {
 
         let (status, action) = Self.statusAndAction(of: outcome)
             ?? Self.newAlbum(proposal, chosen: chosen, personal: personal, match: match, count: count)
-        let parts = Self.parts(of: status, count: count, words: words)
-        self.title = Self.title(of: outcome, proposal: proposal, userTitle: userTitle)
+        let folders = ProposalOutcome.newFolders(of: proposal, decision: effective, inventory: inventory, rootFolderTitle: rootFolderTitle,
+                                                 knownFolders: knownFolders)
+        self.title = TripName.of(proposal, outcome: outcome, userTitle: userTitle, match: match, inventory: inventory)
+        let parts = Self.parts(of: status, title: title, count: count, folders: folders, words: words)
         self.subtitle = parts.joined(separator: " · ")
         self.subtitleParts = parts
         self.action = action
         self.needsLook = { if case .pleaseLook = status { true } else { false } }()
         self.status = status
         self.outcome = outcome
+        self.newFolders = folders
+        self.shorterSubtitles = status == .newAlbum && !folders.isEmpty ? words.newAlbumShorter(inNew: folders) : []
         self.photoCount = count
         self.isPersonal = personal
         self.hidesPreview = hidesPreview
-        let spoken = parts + (hidesPreview ? [words.previewHidden] : [])
+        let said = status == .newAlbum && !folders.isEmpty ? [words.spokenNewAlbum(inNew: folders), words.photos(count)] : parts
+        let spoken = said + (hidesPreview ? [words.previewHidden] : [])
         self.spokenStatus = spoken.joined(separator: ", ")
         self.accessibilityLabel = ([self.title] + spoken).joined(separator: ", ")
     }
@@ -131,30 +142,19 @@ public struct ProposalCardText: Equatable, Sendable {
     }
 
     /// The parts of the status line, in order.
-    private static func parts(of status: Status, count: Int, words: ProposalWords) -> [String] {
+    private static func parts(of status: Status, title: String, count: Int, folders: [String], words: ProposalWords) -> [String] {
         switch status {
-        case .newAlbum: [words.photos(count), words.newAlbum]
+        // The folder first: under a name of two lines the status has one, and its end is cut.
+        case .newAlbum: folders.isEmpty ? [words.photos(count), words.newAlbum] : [words.newAlbum(inNew: folders), words.photos(count)]
         case .addsTo(let album, let newPhotos): [words.addsTo(album: album), words.addedPhotos(newPhotos)]
-        case .alreadyIn(let album): [words.alreadyIn(album: album)]
+        // Under the album's own name nothing is left to name: twice, the line is cut in the middle of it.
+        case .alreadyIn(let album): [words.alreadyIn(album: album == title ? "" : album)]
         case .nameMissing: [words.nameMissing, words.photos(count)]
         case .personal: [words.photos(count), words.personal]
         case .renames(let album): [words.renames(album: album)]
         case .moves(let album): [words.moves(album: album)]
         case .pleaseLook(let reliability):
             [words.photos(count)] + (reliability.map { [words.reliability($0)] } ?? []) + [words.pleaseLook]
-        }
-    }
-
-    /// The card's title: the album's name the outcome gives, else the user's name for it or the
-    /// suggestion's title.
-    private static func title(of outcome: ProposalOutcome, proposal: AlbumProposal, userTitle: String?) -> String {
-        switch outcome {
-        case .newAlbum(let title, _): title
-        // The name the plan gives the user's album; the status names it as it is called now.
-        case .renames(_, _, let title): title
-        // The place's own title ("Häufiger Ort in Lindau") until it has a name.
-        case .needsName: proposal.title
-        default: userTitle.flatMap(UserTitle.stored) ?? proposal.title
         }
     }
 }
@@ -250,6 +250,20 @@ public enum ProposalOutcome: Equatable, Sendable {
                 self = .newAlbum(title: AlbumTitle.sanitize(title ?? proposal.title), folderPath: folder(path))
             }
         }
+    }
+
+    /// The folders the plan makes for `decision` with the new album, from the top down (`OrganizationPlanner`'s `folder(for:)`); empty when
+    /// they are all there, or when it makes no album.
+    public static func newFolders(of proposal: AlbumProposal, decision: ProposalDecision, inventory: CollectionInventory,
+                                  rootFolderTitle: String = "", knownFolders: KnownFolders = KnownFolders()) -> [String] {
+        let path: [String]?
+        switch decision {
+        case .createNew(_, let own): path = own
+        case .merge(nil, _, _, let own): path = own
+        default: return []
+        }
+        let root = OrganizationPlanner(rootFolderTitle: rootFolderTitle).rootFolderTitle
+        return knownFolders.missing(path ?? proposal.folderPath, root: root, in: inventory)
     }
 
     /// The name the planner gives a new album nobody named (`AlbumProposal.newAlbumTitle`). Other albums are read

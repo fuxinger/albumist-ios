@@ -264,6 +264,8 @@ struct AlbumScreen: View {
         // Sorted once per album and album list (`AlbumTabCache`), not each time the screen is drawn.
         let ids = AlbumTabCache.shared.photos(of: album, model: model)
         let managed = model.managedAlbums.first { $0.albumID == album.id }
+        // „Kyoto, Oktober 2024“ does not fit between the bar's buttons: the time stands under the place (A229).
+        let title = NameSaysWhen.apart(album.title)
         return ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 AlbumTile.line(album, managed: managed)
@@ -274,16 +276,27 @@ struct AlbumScreen: View {
                     Label("Dieses Album kann Albumist nicht verändern.", systemImage: "lock")
                         .font(.footnote).foregroundStyle(.noteText)
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 3)], spacing: 3) {
+                PhotoTileGrid(count: ids.count) {
                     ForEach(ids, id: \.self) { photo in
                         tile(photo, ids: ids)
                     }
                 }
-                .clipShape(RoundedRectangle(cornerRadius: Theme.Radius.tile, style: .continuous))
             }
             .padding(Theme.Spacing.l)
         }
-        .navigationTitle(album.title)
+        .navigationTitle(title?.name ?? album.title)
+        .toolbar {
+            // Not `navigationSubtitle`: its grey is too light (`EarthScreen`).
+            if let title {
+                ToolbarItem(placement: .subtitle) {
+                    Text(verbatim: title.time)
+                        .font(.caption)
+                        .foregroundStyle(.noteText)
+                        .lineLimit(1)
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                }
+            }
+        }
     }
 
     /// What "Rückgängig" above does, said before the tap: nothing asks after it but iOS, and only

@@ -24,6 +24,7 @@ struct LibraryStatusSection: View {
                     analysisRow(analysis).listRowInsets(EdgeInsets())
                 }
             }
+            .environment(\.ringCardHasRing, rows.hasRing)
         }
     }
 

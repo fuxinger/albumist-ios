@@ -41,6 +41,8 @@ struct PassportPageView: View {
     /// The hint how to light the photo up, until it was done once.
     var showsLightHint = false
     var onLight: () -> Void = {}
+    /// The names of the trips on the overview; a shared picture names none (`PassportFact.make`).
+    var tripNames: [AlbumistID: String] = [:]
     var act: (PassportAction) -> Void = { _ in }
 
     var body: some View {
@@ -73,7 +75,7 @@ struct PassportPageView: View {
     private var content: some View {
         switch page {
         case .overview:
-            PassportOverviewPage(passport: passport, year: year, isShared: isShared, isCovered: isCovered, act: act)
+            PassportOverviewPage(passport: passport, year: year, isShared: isShared, isCovered: isCovered, tripNames: tripNames, act: act)
         case .map:
             PassportMapPage(passport: passport, year: year, showsEurope: showsEurope, isShared: isShared, act: act)
         case .stamps(let index):
@@ -140,7 +142,7 @@ private struct PassportMapPage: View {
                                 }
                             })
                             .offset(x: PassportGeography.box.minX, y: PassportGeography.box.minY)
-            if !isShared, showsEurope, far > 0 { farther(far).onPage(x: 17, y: 174, height: 44) }
+            if !isShared, showsEurope, far > 0 { farther(far).onPage(x: 24, y: 174, height: 44) }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(countries.count.formatted()).font(PassportStyle.serif(30)).foregroundStyle(PassportStyle.petrol)
                 Text(verbatim: line(countries, shown)).font(.system(size: 14)).foregroundStyle(PassportStyle.note)
@@ -149,8 +151,8 @@ private struct PassportMapPage: View {
             .accessibilityElement(children: .combine)
             .onPage(x: 24, y: 214, width: 303)
             list(countries)
-                .onPage(x: 17, y: 260, width: 317)
-            if !isShared, year == nil { key(transfers).onPage(x: 17, y: 434, width: 292, height: 44, alignment: .leading) }
+                .onPage(x: 24, y: 260, width: 301)
+            if !isShared, year == nil { key(transfers).onPage(x: 24, y: 434, width: 285, height: 44, alignment: .leading) }
         }
     }
 
@@ -252,12 +254,6 @@ private struct PassportMapPage: View {
     }
 }
 
-struct PassportChevron: View {
-    var body: some View {
-        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).opacity(0.75).accessibilityHidden(true)
-    }
-}
-
 // MARK: - Country
 
 /// A country's page: the user's photo engraved in its ink, the stamp across it, and what stands behind the number.
@@ -271,7 +267,10 @@ private struct PassportCountryPage: View {
 
     var body: some View {
         let stamp = PassportStamp(country: country.code), ink = PassportStyle.color(stamp.ink), size = stamp.size
-        let x = min(256 - size.width / 2, 331 - size.width), y = 262 - size.height / 2
+        let turn = stamp.tilt + (stamp.tilt > 0 ? -3 : 3)
+        // Over the picture's edge, and with its lower rim above the country's name, however long that is (A229: it lay on the "h" of
+        // "Österreich").
+        let x = min(256 - size.width / 2, 331 - size.width), y = 290 - (stamp.turned(by: turn).height + size.height) / 2
         ZStack(alignment: .topLeading) {
             PassportPageHead(title: Text("Dein \(PassportWords.ordinal(country.number)) Land"),
                              side: country.continent.map { Text(verbatim: PassportStyle.continentName($0)) })
@@ -287,7 +286,6 @@ private struct PassportCountryPage: View {
             VStack(alignment: .leading, spacing: 0) {
                 Text(verbatim: PassportStyle.countryName(country.code))
                     .font(PassportStyle.serif(34)).foregroundStyle(ink).lineLimit(2).minimumScaleFactor(0.6)
-                    .padding(.trailing, 104)
                     .accessibilityAddTraits(.isHeader)
                 Text(country.isStopover ? "Zwischenstopp: \(month)" : "Erster Besuch: \(month)")
                     .font(.system(size: 15)).foregroundStyle(PassportStyle.note).padding(.top, 6)

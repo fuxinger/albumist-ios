@@ -177,6 +177,41 @@ struct PassportStampTests {
         #expect(stamps.contains { $0.tilt < 0 } && stamps.contains { $0.tilt > 0 })
     }
 
+    /// The page of the stamps with every form at every tilt in every place (A229): none reaches over the edge, into the line at the top or
+    /// onto the page's number, and none lies on another. No place asks for the others, so no stamp moves when a new one lands.
+    @Test func noStampLiesOnAnotherOrOnThePagesNumber() {
+        let tilts = [-10, -9, -7, -4, 4, 6, 9, 10].map(Double.init)
+        let stamps = PassportStamp.Form.allCases.flatMap { form in tilts.map { PassportStamp(form: form, ink: .plum, tilt: $0) } }
+        struct Box { var left = 999.0, right = -999.0, top = 999.0, bottom = -999.0 }
+        var boxes = [Box](repeating: Box(), count: Passport.stampsPerPage)
+        for place in boxes.indices {
+            for stamp in stamps {
+                let spot = stamp.spot(place), size = stamp.turned(), width = size.width * spot.scale, height = size.height * spot.scale
+                #expect(spot.scale > 0.75 && spot.scale <= 1, "\(stamp) \(spot): too small to read")
+                boxes[place].left = min(boxes[place].left, spot.x - width / 2)
+                boxes[place].right = max(boxes[place].right, spot.x + width / 2)
+                boxes[place].top = min(boxes[place].top, spot.y - height / 2)
+                boxes[place].bottom = max(boxes[place].bottom, spot.y + height / 2)
+            }
+        }
+        for (place, box) in boxes.enumerated() {
+            #expect(box.left >= 8 && box.right <= 337 && box.top >= 30 && box.bottom <= 474, "\(place): \(box)")
+            // The number of the page stands at the bottom right, from 24 points above the edge.
+            if place % 2 == 1 { #expect(box.bottom <= 453, "\(place): \(box)") }
+            if place + 2 < boxes.count { #expect(box.bottom < boxes[place + 2].top, "\(place) lies on the one under it") }
+            if place % 2 == 0 { #expect(box.right < boxes[place + 1].left + 6, "\(place) lies on the one beside it") }
+        }
+    }
+
+    /// Turned, a round stamp fills no more, an oval a little more, one with corners the most.
+    @Test func aTurnedStampFillsWhatItsFormFills() {
+        #expect(PassportStamp(form: .circle, ink: .plum, tilt: 9).turned() == (128, 128))
+        let oval = PassportStamp(form: .oval, ink: .plum, tilt: 7).turned(), octagon = PassportStamp(form: .octagon, ink: .plum, tilt: 10).turned()
+        #expect((104...107).contains(oval.height) && (148...150).contains(oval.width) && (130...132).contains(octagon.height))
+        let ticket = PassportStamp(form: .ticket, ink: .plum, tilt: 9)
+        #expect((115...116).contains(ticket.turned().height) && ticket.turned(by: 0) == ticket.size)
+    }
+
     /// Month, year and country stay readable: 4.5 : 1 for every ink on the light page and its bright kind on the dark one.
     @Test(arguments: PassportStamp.Ink.allCases)
     func theInksAreReadable(ink: PassportStamp.Ink) {

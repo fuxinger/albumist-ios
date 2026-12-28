@@ -48,6 +48,13 @@ public struct TravelBookGround: Sendable {
         let at = colour(x, z)
         return !isWater(x: x, z: z) && at.green > at.red + 2 && at.green > at.blue + 8
     }
+
+    /// How light the picture is there: its luminance on linear light, 0 to 1.
+    func luminance(x: Double, z: Double) -> Double {
+        func linear(_ value: Double) -> Double { value <= 10.3 ? value / 255 / 12.92 : pow((value / 255 + 0.055) / 1.055, 2.4) }
+        let at = colour(x, z)
+        return 0.2126 * linear(at.red) + 0.7152 * linear(at.green) + 0.0722 * linear(at.blue)
+    }
 }
 
 /// A word that stands up in the country as paper letters: its letters' widths, for a height of 1, as the app's typeface has them.
@@ -122,6 +129,8 @@ public struct TravelBookCountry: Sendable {
     let trees: [Tree]
     let prints: [Print]
     let letters: [Letter]
+    /// The letters are cut from dark paper (`isLight(under:ground:)`).
+    let lettersAreDark: Bool
     let clouds: [Cloud]
 
     /// How many things stand in it (the Mac proof's notes).
@@ -152,6 +161,7 @@ public struct TravelBookCountry: Sendable {
         trees = ground.map { Self.trees(along: way, towns: stops, ground: $0, latitude: latitude, dice: &dice) } ?? []
         prints = Self.prints(photos, towns: towns)
         letters = Self.words(name: name, date: date, relief: relief)
+        lettersAreDark = Self.isLight(under: letters, ground: ground)
         clouds = Self.clouds(dice: &dice)
     }
 

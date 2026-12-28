@@ -227,8 +227,8 @@ private struct PassportCountryList: View {
         let month = country.firstMonth.formatted(.dateTime.month(.wide).year())
         if country.isStopover { return String(localized: "Zwischenstopp: \(month)") }
         if let year {
-            let places = passport.trips(year: year).filter { country.tripIDs.contains($0.id) }.compactMap(\.mainPlace)
-            if !places.isEmpty { return places.joined(separator: ", ") }
+            let towns = passport.towns(of: country, year: year)
+            if !towns.isEmpty { return towns.joined(separator: ", ") }
         }
         guard country.tripIDs.count > 1 else { return month }
         return [String(localized: "seit \(month)"), String(localized: "\(country.tripIDs.count) Reisen")].joined(separator: " · ")

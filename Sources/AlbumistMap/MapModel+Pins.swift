@@ -230,4 +230,18 @@ public struct MapSummary: Hashable, Sendable, Codable {
         }
         return summary
     }
+
+    /// The summary with the trips named `names` (`MapInput.tripTitles`), on their pins too: a trip renamed since the map was made has its
+    /// new name in the next film, without the map being made anew (A229: its film still began with the old one). One not in `names` keeps
+    /// its own.
+    public func named(_ names: [AlbumistID: String]) -> MapSummary {
+        var summary = self
+        for index in summary.trips.indices {
+            if let name = names[summary.trips[index].id] { summary.trips[index].title = name }
+        }
+        for index in summary.pins.indices where summary.pins[index].level == .trip {
+            if let name = summary.pins[index].tripID.flatMap({ names[$0] }) { summary.pins[index].title = name }
+        }
+        return summary
+    }
 }

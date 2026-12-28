@@ -34,6 +34,17 @@ extension Passport {
         Self.newestFirst(year.map { count.only(year: $0) }?.trips ?? count.trips)
     }
 
+    /// Under a country in the list of one year: of each of its trips that year the town there with the most photos, the newest trip first,
+    /// each town once. The trip's own main place could lie in another country ("Italien" over "Innsbruck", A229).
+    public func towns(of country: Country, year: Int) -> [String] {
+        var towns: [String] = []
+        for trip in trips(year: year) where country.tripIDs.contains(trip.id) {
+            let there = trip.towns.filter { $0.key.country == country.code }.max { ($0.value, $1.key.name) < ($1.value, $0.key.name) }
+            if let name = there?.key.name, !towns.contains(name) { towns.append(name) }
+        }
+        return towns
+    }
+
     /// The trips in the home country alone: they count as trips, their country does not (P4-R4).
     public var homeTrips: [TravelCount.CountedTrip] {
         guard let homeCountry else { return [] }

@@ -74,6 +74,7 @@ struct TripReminderSourceTests {
         for path in AppSource.swiftFiles(under: "App/Albumist") {
             let flat = try Self.code(path).filter { !$0.isWhitespace }
             #expect(!flat.contains("didReceiveresponse:UNNotificationResponse)async"), "\(path)")
+            #expect(!flat.contains("willPresentnotification:UNNotification)async"), "\(path)") // Z665
         }
         let tap = try Self.body(["withCompletionHandler completionHandler: @escaping () -> Void)"], in: Self.router)
         let task = try #require(tap.range(of: "Task { @MainActor in"))

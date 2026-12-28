@@ -17,12 +17,19 @@ enum WorldMapSelection: Hashable {
 /// map opens (off the main thread), and each trip's film worked out on first use.
 @MainActor @Observable
 final class WorldMapData {
+    /// `counted`: the photos taken out as the count knows them (`AppModel.countedWithout`).
+    private struct MadeWith: Equatable {
+        var homes: StartTravel.Homes, takenOut: [AlbumistID: Set<AssetID>], counted: [AlbumistID: Set<AssetID>]
+
+        @MainActor init(_ model: AppModel) { (homes, takenOut, counted) = (model.homes, model.removedFromProposals, model.countedWithout) }
+    }
+
     private(set) var summary: MapSummary?
     /// The count the summary was made with.
     @ObservationIgnored private(set) var count: TravelCount?
     private(set) var loaded = false
     /// The home and the photos taken out of trips it was made with.
-    @ObservationIgnored private var madeWith: (homes: StartTravel.Homes, takenOut: [AlbumistID: Set<AssetID>])?
+    @ObservationIgnored private var madeWith: MadeWith?
     /// The facts of each trip's photos, without those the user took out of it (`MapSummary.factsByTrip`).
     @ObservationIgnored private(set) var factsByTrip: [AlbumistID: [AssetFacts]] = [:]
     @ObservationIgnored private var films: [AlbumistID: TripFilm] = [:]
@@ -43,7 +50,7 @@ final class WorldMapData {
 
     func load(_ model: AppModel) async {
         guard !loaded else { return }
-        let facts = model.facts, takenOut = model.removedFromProposals, homes = model.homes
+        let facts = model.facts, takenOut = model.removedFromProposals, now = MadeWith(model)
         async let grouped = Task.detached(priority: .userInitiated) {
             // Each photo once, in the state the map draws (`MapSummary.make`): a film knows no other place of it. The free films
             // count a trip by all its photos, so taking some out makes no other trip of it.
@@ -59,7 +66,7 @@ final class WorldMapData {
         summary = made?.work.summary.showing(covers)
         drawn = made?.work.drawn
         pinsByID = Dictionary((summary?.pins ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        madeWith = (homes, takenOut)
+        madeWith = now
         loaded = true
     }
 
@@ -72,7 +79,7 @@ final class WorldMapData {
 
     /// This map, or one made anew when the home or the photos taken out of trips changed since: only from such a one a film may start.
     func upToDate(_ model: AppModel) async -> WorldMapData {
-        if let madeWith, madeWith.homes == model.homes, madeWith.takenOut == model.removedFromProposals {
+        if madeWith == MadeWith(model) {
             name(as: model.tripNames)
             return self
         }
@@ -157,9 +164,9 @@ final class WorldMapData {
         FreeFilm(trip: filmTrips.trip(trip.id) ?? FilmTrip(id: trip.id, assets: photos(trip).all), trips: filmTrips)
     }
 
-    /// The trips with photos in a country, newest first.
+    /// The trips of a country, newest first: those the pin and the passport count (`MapSummary.trips(inCountry:)`).
     func trips(inCountry key: String) -> [MapTrip] {
-        trips.filter { ($0.geometry.countryPhotos[key] ?? 0) > 0 || $0.geometry.mainCountryKey == key }
+        (summary?.trips(inCountry: key) ?? []).sorted { $0.geometry.start > $1.geometry.start }
     }
 
     /// Where the map's pins of a country or world region stand (to zoom in on them).

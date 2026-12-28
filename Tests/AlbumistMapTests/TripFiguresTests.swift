@@ -98,13 +98,7 @@ struct TripFiguresTests {
         for (trip, all) in figures {
             #expect(all.count == 5 && Set(all.map(\.view)).count == 5, "\(what), \(trip): a view says nothing")
             let differences = TripFigures.differences(all)
-            // Z599, found by this test: photos taken out leave the trip's country in the passport and with Siri, no longer on the map and in
-            // the film. E30-168 decides it (a country without a photo left goes everywhere); this fails once that is in: then it goes too.
-            if library.takenOut[trip] != nil, differences.map(\.what) == [.countries] {
-                withKnownIssue("Z599") { #expect(differences.isEmpty, "\(what), \(trip): \(differences)") }
-            } else {
-                #expect(differences.isEmpty, "\(what), \(trip): \(differences) \(all)")
-            }
+            #expect(differences.isEmpty, "\(what), \(trip): \(differences) \(all)")
         }
     }
 

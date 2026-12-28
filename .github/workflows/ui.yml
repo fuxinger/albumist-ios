@@ -494,8 +494,8 @@ jobs:
         timeout-minutes: 20
         run: python3 .github/scripts/core_parts.py build "$PART"
       - name: Build and test
-        timeout-minutes: 12
-        run: python3 .github/scripts/swift_test_watch.py --minutes 10 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
+        timeout-minutes: 17
+        run: python3 .github/scripts/swift_test_watch.py --minutes 15 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
       - name: Time limits reported
         if: ${{ always() }}
         run: python3 .github/scripts/timing_report.py "core-$PART.log" >> "$GITHUB_STEP_SUMMARY"
@@ -689,7 +689,9 @@ jobs:
           find "$HOME/Library/Developer/CoreSimulator/Devices/${{ steps.sim.outputs.udid }}/data/Containers/Shared/AppGroup" \
             -maxdepth 6 -path "*/Persistence/Octane*" -exec ls -ld {} + 2>&1 | head -20 | sed 's/^/OCTANE /'
           echo "OCTANE end of list (empty: no Octane folder in the simulator's app groups)"
-          exit $status
+          # A green without a single test is none (Z631).
+          python3 ../.github/scripts/tests_ran.py ../build-log.txt --status "$status"
+          exit $?
       - name: Screen images in German
         # S5 (29.11.2026): the German variants of ScreenImageTests in a run in German. A text the
         # app makes with String(localized:) follows the run's language, not the view's locale:

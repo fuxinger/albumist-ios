@@ -65,6 +65,12 @@ public struct FactsByID: Sendable {
         return days
     }
 
+    /// The first and the last day of a trip as the user has it, without the photos they took out of it (`takenOut`): what the start page,
+    /// the reminders and Siri say of it (BEFUNDE Z598, B5). Nil when no photo with a date is left.
+    public func days(of trip: AlbumProposal, leavingOut takenOut: Set<AssetID>, zone: TimeZone = .current) -> ClosedRange<Int>? {
+        takenOut.isEmpty ? tripDays[trip.id] : days(of: trip.assetIDs.subtracting(takenOut), zone: zone)
+    }
+
     /// The day of a photo on its own clock; none without a date.
     private static func day(of fact: AssetFacts, zone: TimeZone) -> Int? { fact.wallClock(or: zone).map { LocalTime.day($0) } }
 

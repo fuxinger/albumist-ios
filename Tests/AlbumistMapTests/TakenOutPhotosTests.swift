@@ -6,7 +6,8 @@ import AlbumistTestSupport
 
 /// BEFUNDE Z350 (A201 b, E30-136): photos the user took out of a trip („Aus Vorschlag entfernen“) are none of its photos on the map
 /// and in its film either, as on its page since #198. The numbers are the target values worked out by hand before this was built
-/// (sortly-review/bau-z350/SOLLWERTE.md, cases 1 to 14; rules R1 to R8 in REGEL.md there).
+/// (sortly-review/bau-z350/SOLLWERTE.md, cases 1 to 14; rules R1 to R8 in REGEL.md there). Since 28.12.2026 a country or a town without
+/// any photo left goes from the passport too (Fuchs, E30-168; sortly-review/z599/SOLLWERTE.md, cases A to K).
 @Suite("Photos taken out of a trip")
 struct TakenOutPhotosTests {
     typealias Places = MapFixture.Places
@@ -123,51 +124,69 @@ struct TakenOutPhotosTests {
         #expect(seen.photos("lisbon")?.film.count == 15)
     }
 
-    /// Case 2: all photos of one of its places. The place goes from the map and the film, the town stays in the passport (R2).
+    /// Case 2: all photos of one of its places. The place goes from the map, the film and the passport (E30-168, case G).
     @Test func aWholePlace() {
         let library = Library(trips: [Self.portugal]), seen = library.seen(library.out(of: "portugal", "portugal-2023-06-13"))
         #expect(seen.onTheMap("portugal") == "16 Fotos, 2023-06-10 bis 2023-06-11; Lissabon 16; photoStory; Länder -")
-        #expect(seen.inThePassport("portugal") == "16 Fotos, 2 Tage ab 2023-06-10 10:00; PT; Lissabon, Porto")
+        #expect(seen.inThePassport("portugal") == "16 Fotos, 2 Tage ab 2023-06-10 10:00; PT; Lissabon")
         #expect(Self.near(seen.onSiteKilometers, 0, within: 0.3) && Self.near(seen.traveledKilometers, 4_081))
         #expect(seen.map.numbers.record(.northernmost)?.placeName == "Lissabon")
         #expect(seen.counted("portugal")?.covers.keys.map(\.name) == ["Lissabon"], "a photo taken out for the picture to share")
-        #expect(seen.map.numbers.cities == 2)
+        #expect(seen.map.numbers.cities == 1 && seen.counted("portugal")?.towns.values.sorted() == [16])
     }
 
-    /// Case 3: all photos of its first day: the trip begins a day later, what one saw of the country does not (O3).
+    /// Case 3: all photos of its first day: the trip begins a day later, and so does the visit to the country (case H).
     @Test func theWholeFirstDay() {
         let library = Library(trips: [Self.portugal]), seen = library.seen(library.out(of: "portugal", "portugal-2023-06-10"))
         #expect(seen.onTheMap("portugal") == "16 Fotos, 2023-06-11 bis 2023-06-13; Lissabon 8, Porto 8; film; Länder -")
         #expect(seen.inThePassport("portugal") == "16 Fotos, 3 Tage ab 2023-06-11 10:00; PT; Lissabon, Porto")
         #expect(seen.trip("portugal")?.geometry.destinationName == "Lissabon")
         let country = Passport(count: seen.count).country("PT")
-        #expect(country?.firstDay.description == "2023-06-10" && country?.days == 4)
+        #expect(country?.firstDay.description == "2023-06-11" && country?.days == 3)
+        #expect(seen.count.countries.first?.photoCount == 16)
         #expect(seen.map.years.first?.daysAway == 3)
     }
 
-    /// Case 4: all photos of one of two countries. No pin and no film there any more; the passport keeps the country and its number.
+    /// Case 4: all photos of one of two countries: it is nowhere any more, and the numbers of the others move up (cases A and B).
     @Test func aWholeCountry() {
         let library = Library(trips: [Self.south])
         let noRome = library.seen(library.out(of: "sued", "sued-2023-06-13"))
         #expect(noRome.onTheMap("sued") == "16 Fotos, 2023-06-10 bis 2023-06-11; Lissabon 16; photoStory; Länder -")
-        #expect(noRome.inThePassport("sued") == "16 Fotos, 2 Tage ab 2023-06-10 10:00; IT, PT; Lissabon, Rom")
-        #expect(noRome.countryPins == ["PT": 1] && noRome.map.numbers.countries == 2 && noRome.map.countries.map(\.code) == ["PT", "IT"])
+        #expect(noRome.inThePassport("sued") == "16 Fotos, 2 Tage ab 2023-06-10 10:00; PT; Lissabon")
+        #expect(noRome.countryPins == ["PT": 1] && noRome.map.numbers.countries == 1 && noRome.map.countries.map(\.code) == ["PT"])
         #expect(Self.near(noRome.traveledKilometers, 4_081) && noRome.map.numbers.record(.easternmost)?.placeName == "Lissabon")
-        let passport = Passport(count: noRome.count)
-        #expect(passport.countries.map(\.code) == ["PT", "IT"] && passport.country("IT")?.number == 2 && passport.country("IT")?.cover == nil)
+        #expect(Passport(count: noRome.count).countries.map(\.code) == ["PT"] && noRome.count.countries.first?.photoCount == 16)
 
         let noLisbon = library.seen(library.out(of: "sued", "sued-2023-06-10", "sued-2023-06-11"))
         #expect(noLisbon.onTheMap("sued") == "8 Fotos, 2023-06-13 bis 2023-06-13; Rom 8; photoStory; Länder -")
-        #expect(noLisbon.inThePassport("sued") == "8 Fotos, 1 Tage ab 2023-06-13 10:00; IT, PT; Lissabon, Rom")
+        #expect(noLisbon.inThePassport("sued") == "8 Fotos, 1 Tage ab 2023-06-13 10:00; IT; Rom")
         #expect(noLisbon.countryPins == ["IT": 1] && Self.near(noLisbon.traveledKilometers, 1_583))
-        #expect(Passport(count: noLisbon.count).countries.map(\.code) == ["PT", "IT"], "the stamps changed places")
+        let italy = Passport(count: noLisbon.count).countries
+        #expect(italy.map(\.code) == ["IT"] && italy.first?.number == 1 && italy.first?.days == 1)
         #expect(noLisbon.counted("sued")?.mainPlace == "Rom", "the passport names a place the trip has no photo of")
 
-        let twoLeft = library.seen(library.out(of: "sued", "sued-2023-06-13-2", "sued-2023-06-13-3", "sued-2023-06-13-4", "sued-2023-06-13-5",
-                                               "sued-2023-06-13-6", "sued-2023-06-13-7"))
-        #expect(twoLeft.onTheMap("sued") == "18 Fotos, 2023-06-10 bis 2023-06-13; Lissabon 16; photoStory; Länder -")
-        #expect(twoLeft.inThePassport("sued") == "18 Fotos, 4 Tage ab 2023-06-10 10:00; IT, PT; Lissabon, Rom")
-        #expect(twoLeft.countryPins == ["PT": 1])
+    }
+
+    /// Cases C, D and E: as long as one photo of the country is left, it is in the passport, coloured on the map and in the film's number,
+    /// with that photo's day. A pin needs a place of three photos as ever.
+    @Test(arguments: [2, 1]) func theLastPhotosOfACountry(left: Int) {
+        let library = Library(trips: [Self.south]), before = library.seen()
+        let seen = library.seen([AlbumistID("sued"): Set((left..<8).map { AssetID("sued-2023-06-13-\($0)") })])
+        #expect(seen.onTheMap("sued") == "\(16 + left) Fotos, 2023-06-10 bis 2023-06-13; Lissabon 16; photoStory; Länder 2")
+        #expect(seen.inThePassport("sued") == "\(16 + left) Fotos, 4 Tage ab 2023-06-10 10:00; IT, PT; Lissabon, Rom")
+        #expect(seen.countryPins == ["PT": 1] && seen.map.countries.map(\.code) == ["PT", "IT"] && seen.map.numbers.countries == 2)
+        let italy = Passport(count: seen.count).country("IT")
+        #expect(italy?.number == 2 && italy?.firstDay.description == "2023-06-13" && italy?.days == 1)
+        #expect(seen.count.countries.map(\.photoCount) == [16, left] && seen.counted("sued")?.towns.values.sorted() == [left, 16].sorted())
+        #expect(before.count.countries.map(\.code) == seen.count.countries.map(\.code))
+    }
+
+    /// Case I: three photos made it a visit; of two from the start (case J) none is one.
+    @Test func whetherItWasAVisitIsToldByAllPhotos() {
+        func library(_ count: Int) -> Library { Library(trips: [Self.trip("tag", Self.day("tag", "2023-06-13", Places.rome, "IT", "Rom", count: count))]) }
+        let three = library(3)
+        #expect(three.seen(three.out(of: "tag", "tag-2023-06-13-1", "tag-2023-06-13-2")).inThePassport("tag") == "1 Fotos, 1 Tage ab 2023-06-13 10:00; IT; Rom")
+        #expect(library(2).seen().inThePassport("tag") == "2 Fotos, 1 Tage ab 2023-06-13 10:00; ; ")
     }
 
     /// Case 4d: another trip still has photos in the country: its pin stands there and counts that trip alone.
@@ -179,8 +198,9 @@ struct TakenOutPhotosTests {
         #expect(pin.map { GeoMath.distance($0.coordinate, Places.porto) < 5_000 } == true && pin?.years == [2024])
         #expect(seen.onTheMap("porto2") == whole.onTheMap("porto2"))
         let passport = Passport(count: seen.count)
-        #expect(passport.overview().tripCount == 2 && passport.overview().photoCount == 24 && passport.overview().townCount == 3)
-        #expect(passport.country("PT")?.firstDay.description == "2023-06-10")
+        #expect(passport.overview().tripCount == 2 && passport.overview().photoCount == 24 && passport.overview().townCount == 2)
+        #expect(passport.country("PT")?.firstDay.description == "2024-05-05" && passport.country("PT")?.days == 2)
+        #expect(passport.countries.map(\.code) == ["IT", "PT"])
     }
 
     /// Case 5: all photos of a trip: it is on no map, plays no film and does not count (R4).
@@ -287,8 +307,8 @@ extension TakenOutPhotosTests {
         #expect(MapSummary.build(twice) == once && TravelCount.make(twice.countInput) == TravelCount.make(input.countInput))
     }
 
-    /// Case 12: too few photos left for a place: the trip stays, without a place; the country it has been in stays in the passport,
-    /// where a trip of two photos from the start brings none.
+    /// Case 12: too few photos left for a place: the trip stays, without a place; the country it has been in stays in the passport as
+    /// long as one is left, where a trip of two photos from the start brings none.
     @Test func tooFewForAPlace() {
         func library(_ count: Int) -> Library {
             Library(trips: [Self.trip("tag", Self.day("tag", "2023-06-10", Places.lisbon, "PT", "Lissabon", count: count))])
@@ -300,7 +320,7 @@ extension TakenOutPhotosTests {
         #expect(library(2).seen().inThePassport("tag") == "2 Fotos, 1 Tage ab 2023-06-10 10:00; ; ")
     }
 
-    /// Case 13: a trip over New Year without its first day is one of the new year; the stamp keeps its month.
+    /// Case 13: a trip over New Year without its first day is one of the new year, and so is its stamp.
     @Test func aTripOverNewYear() {
         let library = Library(trips: [Self.trip("silvester", Self.day("silvester", "2023-12-31", Places.lisbon, "PT", "Lissabon")
             + Self.day("silvester", "2024-01-01", Places.lisbon, "PT", "Lissabon"))])
@@ -309,10 +329,11 @@ extension TakenOutPhotosTests {
         #expect(seen.onTheMap("silvester") == "8 Fotos, 2024-01-01 bis 2024-01-01; Lissabon 8; photoStory; Länder -")
         #expect(seen.inThePassport("silvester") == "8 Fotos, 1 Tage ab 2024-01-01 10:00; PT; Lissabon")
         #expect(seen.map.years.filter { !$0.tripIDs.isEmpty }.map(\.year) == [2024] && seen.count.years == [2024])
-        #expect(Passport(count: seen.count).country("PT")?.firstDay.description == "2023-12-31")
+        #expect(Passport(count: seen.count).country("PT")?.firstDay.description == "2024-01-01")
     }
 
-    /// Case 14: only the change of planes is left: whether it was one is told by all photos (R2), so Qatar is no visited country.
+    /// Case 14: only the change of planes is left: whether it was one is told by all photos (R2, L1), so Qatar is no visited country, and
+    /// Thailand is none any more.
     @Test func onlyTheChangeOfPlanesIsLeft() {
         let doha = MapFixture.at(25.2731, 51.6081), bangkok = MapFixture.at(13.7563, 100.5018)
         let photos = MapFixture.burst("doh", count: 3, at: doha, day: "2024-02-10", hour: 18, minutes: 30, country: "QA", town: "Doha")
@@ -320,7 +341,7 @@ extension TakenOutPhotosTests {
             + MapFixture.burst("bkk-2", count: 8, at: bangkok, day: "2024-02-18", country: "TH", town: "Bangkok")
         let library = Library(trips: [Self.trip("bangkok", photos)]), seen = library.seen(library.out(of: "bangkok", "bkk-"))
         #expect(seen.onTheMap("bangkok") == "3 Fotos, 2024-02-10 bis 2024-02-10; Doha 3; photoStory; Länder -")
-        #expect(seen.inThePassport("bangkok") == "3 Fotos, 1 Tage ab 2024-02-10 18:00; TH; Bangkok")
+        #expect(seen.inThePassport("bangkok") == "3 Fotos, 1 Tage ab 2024-02-10 18:00; ; ")
         #expect(seen.count.transferCountries == ["QA"] && seen.map.transferCountries == ["QA"] && seen.countryPins.isEmpty)
         #expect(seen.counted("bangkok")?.mainPlace == "Doha" && Self.near(seen.traveledKilometers, 8_618))
     }
@@ -337,7 +358,8 @@ extension TakenOutPhotosTests {
     }
 
     /// Any photos of any trips of a made-up library taken out: map, film and passport agree on the trip's photos and days, no photo
-    /// taken out is anywhere on them, the visited countries stay as long as every trip has photos left, and put back all is as before.
+    /// taken out is anywhere on them, a country and a town are there exactly while the trip has a photo of them left, and put back all is as
+    /// before.
     @Test(arguments: 1...12) func anyPhotosOfAnyTrips(seed: Int) {
         var random = MapRandom(seed: UInt64(seed))
         let library = Library(trips: [Self.portugal, Self.south, Self.rome, Self.porto])
@@ -349,7 +371,7 @@ extension TakenOutPhotosTests {
         }
         let before = library.seen(), seen = library.seen(out), gone = out.values.reduce(into: Set<AssetID>()) { $0.formUnion($1) }
         for (trip, facts) in library.trips {
-            let left = facts.filter { !gone.contains($0.id) }.map(\.id), id = trip.id.rawValue
+            let still = facts.filter { !gone.contains($0.id) }, left = still.map(\.id), id = trip.id.rawValue
             guard !left.isEmpty else {
                 #expect(seen.trip(id) == nil && seen.counted(id) == nil)
                 continue
@@ -357,7 +379,11 @@ extension TakenOutPhotosTests {
             #expect(seen.trip(id)?.geometry.photoCount == left.count && seen.counted(id)?.photoCount == left.count, "\(id)")
             #expect(seen.trip(id)?.geometry.days == seen.counted(id)?.days, "\(id)")
             #expect(Set(seen.photos(id)?.all ?? []) == Set(left), "\(id)")
-            #expect(seen.counted(id)?.countries == before.counted(id)?.countries && seen.counted(id)?.towns == before.counted(id)?.towns, "\(id)")
+            func count<Key: Hashable>(_ keys: [Key?]) -> [Key: Int] { keys.compactMap { $0 }.reduce(into: [:]) { $0[$1, default: 0] += 1 } }
+            #expect(seen.counted(id)?.countries.mapValues(\.photos) == count(still.map { $0.gpsPlace?.isoCountryCode }), "\(id)")
+            let towns = Dictionary(uniqueKeysWithValues: (seen.counted(id)?.towns ?? [:]).map { ($0.key.name, $0.value) })
+            #expect(towns == count(still.map { $0.gpsPlace?.locality }), "\(id)")
+            #expect(seen.trip(id)?.countries == seen.counted(id)?.countries.keys.sorted(), "\(id): the film's end")
         }
         let shown = seen.map.pins.compactMap(\.cover) + seen.map.trips.flatMap { $0.geometry.places.flatMap(\.coverCandidates) }
             + seen.count.trips.flatMap { $0.covers.values.map(\.id) }

@@ -54,20 +54,25 @@ extension TravelReference {
             // ohne die Regel besucht wäre (alle Fotos in C zusammen, C31). Ein Tipp zählt es doch, seine Fotos dann wie
             // gewöhnliche (A4). Fotos in C ohne Koordinaten gehören zu keinem Aufenthalt und zählen immer.
             let umstieg = umstiege(reise, Set(kandidaten.keys), heimat: heimat)
-            let genug = Set(kandidaten.filter { $0.value.count >= antworten.minLand }.keys)
+            // E30-168 (L1, L2): Ob man dort war, sagen alle Fotos; gezeigt wird das Land nur, solange noch eins davon in der Reise ist.
+            func zaehlt(_ fotos: [Foto], _ mindestens: Int) -> Bool {
+                fotos.count >= mindestens && fotos.contains { !reise.herausgenommen.contains($0.id) }
+            }
+            let genug = Set(kandidaten.filter { zaehlt($0.value, antworten.minLand) }.keys)
             let besucht = Set(kandidaten.filter { _, fotos in
-                fotos.filter { !umstieg.fotoIds.contains($0.id) }.count >= antworten.minLand
+                zaehlt(fotos.filter { !umstieg.fotoIds.contains($0.id) }, antworten.minLand)
             }.keys)
             // P4-R7: Städte aus denselben Fotos (ohne reinen Umstieg), Heimatland eingeschlossen, der Ort des Zuhauses nie.
-            var jeStadt: [String: Int] = [:]
+            var jeStadt: [String: [Foto]] = [:]
             for foto in boden where !umstieg.fotoIds.contains(foto.id) {
                 guard let ort = foto.ort, !ort.isEmpty else { continue }
                 if let damals = zuhause(am: vorbereitung.datum[foto.id]), damals.land == foto.land, damals.ort == ort { continue }
-                jeStadt["\(foto.land ?? foto.gebiet ?? "?")/\(ort)", default: 0] += 1
+                jeStadt["\(foto.land ?? foto.gebiet ?? "?")/\(ort)", default: []].append(foto)
             }
-            let staedte = Set(jeStadt.filter { $0.value >= antworten.minStadt }.keys)
+            let staedte = Set(jeStadt.filter { zaehlt($0.value, antworten.minStadt) }.keys)
+            let uebrig = boden.filter { !reise.herausgenommen.contains($0.id) }
             return ReiseLaender(besucht: besucht, waereBesucht: genug.intersection(umstieg.laender).subtracting(besucht),
-                                staedte: staedte, heimat: heimat, ordner: ordner(boden, besucht), aufenthalte: umstieg.texte)
+                                staedte: staedte, heimat: heimat, ordner: ordner(uebrig, besucht), aufenthalte: umstieg.texte)
         }
 
         /// P4-R5 (neu) für die Länder `kandidaten` (nicht Heimatland) einer Reise: reine Umstiege (nicht angetippt), ihre

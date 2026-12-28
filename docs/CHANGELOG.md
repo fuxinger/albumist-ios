@@ -13,6 +13,20 @@
   der Name der Reise ist auch auf heller Landschaft gut zu lesen; lange Titel von Reisen und Alben stehen in der Leiste auf zwei Zeilen
   statt mit „Septe…“; „Alle 244 Fotos analysiert“ steht auf einer Linie mit den übrigen Einstellungen; ein einzelner Suchtreffer ist rundum
   gerundet.
+- 28.12. Alben und Vorschau stimmen mit Fotos überein (Z641 bis Z643, Befunde der nachgeholten Prüfung): „Rückgängig“ an einem einzelnen Album gibt
+  dessen Gratis-Platz zurück, genau einmal. Teilt man eine Reise, legt zwei zusammen oder sagt „Keine Reise“, während eine Vorschau offen ist, rechnet
+  Albumist sie neu, statt den alten Stand anzulegen, auch wenn die App dazwischen neu startet. Und „Nur Erledigtes behalten“ lässt kein leeres Album
+  mehr zurück; iOS fragt vorher wie immer.
+- 28.12. Nennt Fotos auf einmal keine oder viel zu wenige Fotos (Z632), bleiben Analyse, Alben und Entscheidungen. Vorher galten alle anderen als
+  gelöscht, und Albumist begann von vorn. Das gilt auch, wenn die Liste sich nur nach und nach füllt. Wirklich gelöschte Fotos verschwinden
+  wie bisher sofort.
+- 28.12. Fotos an Grenzen, auf Grenzseen und in Meerengen bekommen das Land, in dem sie entstanden (Z630): Vorher galt dort eine Antwort von Apple
+  für 5 km auf beiden Seiten. Schon gespeicherte Orte an einer Grenze fragt der nächste Lauf einmal neu. Bis die Antwort da ist, gilt dort das
+  Land der Karte im iPhone, damit im Pass keins fehlt.
+- 28.12. Eine Zählung für alles (Z598, Z599, Z600, Z621, Z622; E30-168): Nimmt man das letzte Foto aus einem Land heraus, verschwindet das Land aus Pass,
+  Karte und Zahlen und kommt mit dem Foto zurück. Siri und die Erinnerungen rechnen ohne herausgenommene Fotos. Alle Seiten nennen gleich viele
+  Reisen. Häfen einer Kreuzfahrt zählen als besucht, auch wenn der nächste weit weg liegt.
+- 28.12. Kommt eine Mitteilung bei offener App an, antwortet Albumist iOS auf dem Haupt-Thread, wie seit Z606 beim Tippen (Z665).
 - 28.12. Herausgenommene Fotos bleiben draußen (Z594, Befund der nachgeholten Prüfung): Nahm man ein Foto aus einer Reise und teilte die
   Reise danach, legte sie mit einer anderen zusammen oder machte das rückgängig, war das Foto wieder in Film, Karte und Album. Jetzt gilt
   „herausgenommen“ für jede Reise, in der das Foto danach liegt, auch nach einem Neustart und mehrmals hintereinander, und auch, wenn die

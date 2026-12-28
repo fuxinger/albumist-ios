@@ -529,6 +529,8 @@ struct InterruptedPlanCard: View {
                     // Albumist"): iOS asks right after the button (P3-07).
                     if plan.deletesCollections {
                         DeleteQuestionNote.text(albums: plan.albumsThatMayGo(in: model.inventory))
+                    } else if plan.keepingLeavesAnEmptyAlbum {
+                        DeleteQuestionNote.emptyAlbum
                     } else {
                         Text("Deine Fotos bleiben in jedem Fall unverändert.")
                     }

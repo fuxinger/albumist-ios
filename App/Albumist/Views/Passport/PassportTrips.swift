@@ -40,7 +40,7 @@ struct PassportTrip: Identifiable {
         return trips.map { trip in
             guard let proposal = proposals[trip.id] else {
                 let photos = String(localized: "\(trip.photoCount) \(trip.photoCount.formatted()) Fotos")
-                let month = trip.start.formatted(.dateTime.month(.wide).year())
+                let month = TripTime.monthAndYear(trip.firstDay)
                 let known = aside ?? Dictionary((model.snapshot?.dismissed ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
                 aside = known
                 let place = known[trip.id].map { name(of: $0, trip, model: model) } ?? trip.mainPlace ?? trip.areaName

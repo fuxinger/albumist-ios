@@ -219,6 +219,9 @@ jobs:
           # The log is public: Apple's camera values stay in the encrypted marks of mode film only (decision 12, 4.12.2026).
           grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" \
             | sed -E 's/ apple=[^ ]*//g' | head -3000
+          # A green without a single test is none (Z631); in English and, with it, in German.
+          python3 .github/scripts/tests_ran.py proof-log.txt --status "$status" --runs "$([ "$GERMAN" = true ] && echo 2 || echo 1)"
+          status=$?
           if [ "$status" != 0 ]; then
             # A test host that crashed or hung reports no ✘ line of its own: what it said last.
             grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \
@@ -315,6 +318,9 @@ jobs:
           # The log is public: Apple's camera values stay in the encrypted marks only (decision 12, 4.12.2026).
           grep -E "error:|$MARKER|✘|recorded an issue|Test run with|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" \
             | sed -E 's/ apple=[^ ]*//g' | head -400
+          # A green without a single test is none (Z631).
+          python3 .github/scripts/tests_ran.py proof-log.txt --status "$status"
+          status=$?
           if [ "$status" != 0 ]; then
             # A test host that crashed or hung reports no ✘ line of its own: what it said last.
             grep -n -iE "crash|restarting after|unexpected exit|signal [0-9]|EXC_|fatal error|precondition|terminated|timed out|hang" proof-log.txt \
@@ -664,6 +670,8 @@ jobs:
             CODE_SIGNING_ALLOWED=NO > ../test-log.txt 2>&1
           status=$?
           grep -E "error:|✘|Test run with|\*\* TEST" ../test-log.txt | grep -v "/SourcePackages/" | head -40
+          python3 ../.github/scripts/tests_ran.py ../test-log.txt --status "$status"
+          status=$?
           echo "ARCHIVE_TESTS_FIRST $(( $(date +%s) - begun )) s"
           df -k "$RUNNER_TEMP" | tail -1 | sed 's/^/ARCHIVE_DISK /'
           exit $status

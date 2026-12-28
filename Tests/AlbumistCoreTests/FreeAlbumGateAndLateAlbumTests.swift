@@ -99,7 +99,8 @@ struct FreeAlbumGateAndLateAlbumTests {
         let retry = try #require(RetryPlanner().retryPlan(for: kept, current: try await lib.currentInventory(), id: AlbumistID("retry")))
         #expect(retry.albumsFromRetriedPlan?.contains("late-1") == true)
         #expect(retry.freeAlbumUse(applied: false) == 0)
-        #expect(retry.freeAlbums(applied: false) == FreeAlbumUse())
+        #expect(retry.freeAlbums(applied: false).count == 0)
+        #expect(FreeAlbumLedger().cost(of: retry.freeAlbums(applied: false)) == 0, "until the first run gives it back")
     }
 
     // MARK: KAUF-01: one rule for a refund, "Kauf wiederherstellen" asks afresh

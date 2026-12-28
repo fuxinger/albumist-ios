@@ -31,6 +31,7 @@ struct DeleteQuestionNoteTests {
         "iOS fragt nur, ob das Album weg darf.": "iOS only asks whether the album may go.",
         "iOS fragt nur, ob die Alben weg dürfen.": "iOS only asks whether the albums may go.",
         "Leere Ordner von Albumist gehen mit.": "Albumist’s empty folders go, too.",
+        "„Nur Erledigtes behalten“ entfernt das noch leere Album.": "“Keep only what’s done” removes the album that is still empty.",
     ]
     /// What the views use to say it.
     static let note = "DeleteQuestionNote"
@@ -528,6 +529,52 @@ struct DeleteQuestionNoteTests {
             }
         }
         #expect(checked.count >= 3, "\(checked)")
+    }
+
+    /// "Nur Erledigtes behalten" removes an album it made and did not fill (E30-92 T2-F6, Z643): wherever the button is, the view says
+    /// so before the tap, on the same condition as the change (`ChangePlan.keepingLeavesAnEmptyAlbum`).
+    @Test func keepingOnlyWhatIsDoneAnnouncesTheIOSQuestion() throws {
+        var checked = 0
+        for file in AppSource.swiftFiles(under: "App/Albumist/Views") {
+            let source = try AppSource.read(file)
+            for site in AppSource.callSites(of: "model.keepInterruptedPlanAsIs(", in: source) {
+                let code = Self.scalars(AppSource.code(source))
+                let body = try #require(Self.enclosingType(of: site.offset, in: source).map { Self.string(code[$0]) }, "\(file)")
+                #expect(body.contains("else if plan.keepingLeavesAnEmptyAlbum {"), "\(file)")
+                #expect(body.contains("\(Self.note).emptyAlbum"), "\(file)")
+                checked += 1
+            }
+        }
+        #expect(checked == 2)
+        let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel.swift"))
+        #expect(model.contains("if kept.reverts == nil, await library.access() == .full || UITestSupport.isRunning {"))
+        #expect(model.contains("kept = await executor.removingLeftEmpty(of: kept)"))
+    }
+
+    /// Which cut-off changes that is: an album made whose photos never came, not one with a photo, one found by its name, or an undo.
+    @Test func onlyAnAlbumWithoutPhotosIsAnnounced() {
+        func cutOff(_ fill: StepState, media: [AssetID] = [], adopted: Set<String> = [], noted: Bool = false, reverts: AlbumistID? = nil) -> ChangePlan {
+            var record = ExecutionRecord()
+            record.adoptedKeys = adopted
+            if noted { record.maybeCreated["A"] = "a1" }
+            if !media.isEmpty { record.media["1"] = media }
+            var plan = Self.plan([
+                PlanStep(id: "0", operation: .createAlbum(key: "A", title: "Rom", parent: .topLevel), sourceID: nil,
+                         state: noted ? .running(startedAt: Date()) : Self.done),
+                PlanStep(id: "1", operation: .addAssets(album: .planned("A"), assets: ["x"]), sourceID: nil, state: fill),
+            ], resolved: noted ? [:] : ["A": "a1"], record: record)
+            plan.reverts = reverts
+            return plan
+        }
+        #expect(cutOff(.pending).keepingLeavesAnEmptyAlbum)
+        #expect(cutOff(.pending, noted: true).keepingLeavesAnEmptyAlbum)
+        // Photos had refused its photos before the change was cut off at a later one.
+        #expect(cutOff(.failed(reason: "Error Domain=PHPhotosErrorDomain Code=3300")).keepingLeavesAnEmptyAlbum)
+        #expect(!cutOff(.failed(reason: "added media could not be verified"), media: ["x"]).keepingLeavesAnEmptyAlbum)
+        #expect(!cutOff(Self.done).keepingLeavesAnEmptyAlbum)
+        #expect(!cutOff(.running(startedAt: Date()), media: ["x"]).keepingLeavesAnEmptyAlbum)
+        #expect(!cutOff(.pending, adopted: ["A"]).keepingLeavesAnEmptyAlbum)
+        #expect(!cutOff(.pending, reverts: AlbumistID("earlier")).keepingLeavesAnEmptyAlbum)
     }
 
     /// Every other undo runs at the tap, without a question of Albumist's own (Fuchs 22.12.2026,

@@ -20,6 +20,14 @@ enum DeleteQuestionNote {
         albums > 1 ? Text("iOS fragt nur, ob die Alben weg dürfen.") : Text("iOS fragt nur, ob das Album weg darf.")
     }
 
+    /// With "Nur Erledigtes behalten" where the cut-off change made an album and nothing is in it yet: the album goes again (E30-92
+    /// T2-F6, `ChangePlan.keepingLeavesAnEmptyAlbum`).
+    static var emptyAlbum: Text {
+        let photosStay = Text("Deine Fotos bleiben in jedem Fall unverändert.")
+        let goes = Text("„Nur Erledigtes behalten“ entfernt das noch leere Album.")
+        return Text("\(photosStay) \(goes) \(question(albums: 1))")
+    }
+
     /// `sentence` says what the undo does and that the photos stay; the iOS question follows it
     /// when `deletes`, in the same paragraph. `olderFolders`: a folder of Albumist's from an earlier
     /// change is empty then and goes too (`ChangePlan.emptiesOlderFolder`, E30-23).

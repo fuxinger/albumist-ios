@@ -246,10 +246,10 @@ struct WorldMapSheet: View {
 extension WorldMapSheet {
     @ViewBuilder private var home: some View {
         let trips = data.trips
-        // Every country with photos, as start page and passport (Z41): the one count the map was made with, so both numbers
-        // come from one state (Fable B1-W1).
-        let countries = data.summary?.countries.count ?? 0
-        let subtitle = [String(localized: "\(countries) Länder"), String(localized: "\(trips.count) Reisen")].joined(separator: ", ")
+        // Every country with photos and every trip, as start page and passport (Z41): the one count the map was made with (Fable
+        // B1-W1). The map draws no photo near today's home: a trip to that town is in the number, not in the list below (Z598, B10).
+        let countries = data.summary?.countries.count ?? 0, tripCount = data.count?.trips.count ?? trips.count
+        let subtitle = [String(localized: "\(countries) Länder"), String(localized: "\(tripCount) Reisen")].joined(separator: ", ")
         // The map's one name, as the start page's heading above it (A159 point 9: the sheet said "Deine Reisen", the title of
         // the trips' own page too).
         header(String(localized: "Deine Welt"), trips.isEmpty ? nil : subtitle, closable: false)
@@ -283,7 +283,7 @@ extension WorldMapSheet {
     @ViewBuilder private func country(_ key: String) -> some View {
         let trips = data.trips(inCountry: key)
         let name = WorldMapText.countryName(key)
-        let photos = trips.reduce(0) { $0 + ($1.geometry.countryPhotos[key] ?? 0) }
+        let photos = data.summary?.countries.first { $0.code == key }?.photoCount ?? trips.reduce(0) { $0 + ($1.geometry.countryPhotos[key] ?? 0) }
         let photoCount = String(localized: "\(photos) \(photos.formatted()) Fotos")
         header(name, [String(localized: "\(trips.count) Reisen"), photoCount].joined(separator: " · "), closable: true)
         mainButton("Alle Fotos ansehen", systemImage: "photo.on.rectangle", identifier: "worldmap.country.photos") {

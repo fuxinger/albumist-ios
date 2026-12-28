@@ -3,6 +3,7 @@ import Testing
 import AlbumistStore
 @testable import AlbumistEngine
 @testable import AlbumistCore
+@testable import AlbumistMap
 
 /// The rules of the analysis card (progress display v3, cases P1–P18 in docs/TEST_PLAN.md).
 @Suite("Analysis card: steps, widths, finish time, gliding bar, states")
@@ -1006,15 +1007,17 @@ struct AnalysisDisplayTests {
     }
 
     @Test func alreadyDoneCounts() {
-        func proposal(_ kind: ProposalKind, _ n: Int) -> AlbumProposal {
-            AlbumProposal(id: AlbumistID("p\(n)"), kind: kind, title: "P\(n)", assetIDs: [])
+        // The numbers of "Deine Welt" on the same page (Z598, B6), whatever the user decided about the trips' suggestions.
+        var count = TravelCount()
+        let day = LocalDay(year: 2024, month: 5, day: 1), rome = TravelCount.Town(country: "IT", name: "Rom")
+        count.trips = ["a", "b"].map { id in
+            TravelCount.CountedTrip(id: AlbumistID(id), start: .distantPast, countries: [:], transfers: [], towns: [rome: 5], firstDay: day, lastDay: day,
+                                    firstPhoto: TravelCount.Visit(date: .distantPast, year: 2024), photoCount: 5)
         }
-        let proposals = [proposal(.trip, 1), proposal(.trip, 2), proposal(.placeCollection(.country), 3),
-                         proposal(.frequentPlace, 4), proposal(.imageCategory("dog"), 5)]
-        #expect(AlreadyDone.counts(proposals: proposals, step: .places).isEmpty)
-        #expect(AlreadyDone.counts(proposals: proposals, step: nil).isEmpty)
-        #expect(AlreadyDone.counts(proposals: proposals, step: .content) == AlreadyDone(trips: 2, places: 2))
-        #expect(AlreadyDone.counts(proposals: [], step: .text).isEmpty)
+        #expect(AlreadyDone.counts(count, step: .places).isEmpty)
+        #expect(AlreadyDone.counts(count, step: nil).isEmpty)
+        #expect(AlreadyDone.counts(count, step: .content) == AlreadyDone(trips: 2, places: 1))
+        #expect(AlreadyDone.counts(TravelCount(), step: .text).isEmpty)
     }
 
     // MARK: Mailbox (S2)

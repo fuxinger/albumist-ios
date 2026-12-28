@@ -235,6 +235,8 @@ public struct DerivedRefresh: Sendable {
     /// they ask (`DerivedLibrary.namedHome`, a pass over all photos).
     public var detectedHome: DetectedHome?
     public var homeNotice: HomeChangeNotice?
+    /// The trips among them that were split or merged since (`outdatedTrips(in:)`).
+    public var outdatedTrips: Set<AlbumistID> = []
     /// The newest plans the history shows (no undo plans), and whether there are more than `historyLimit`.
     public var history: [ChangePlan] = []
     public var historyHasMore = false
@@ -287,6 +289,7 @@ extension AnalysisPipeline {
         result.recurringReport = try await recurringPlaceReport()
         result.detectedHome = try await detectedHome()
         result.homeNotice = try await homeChangeNotice()
+        result.outdatedTrips = try await outdatedTrips(in: refresh.snapshot)
         let plans = try await store.planHistory(limit: historyLimit + 1)
         result.historyHasMore = plans.count > historyLimit
         result.history = plans.prefix(historyLimit).filter { $0.reverts == nil }

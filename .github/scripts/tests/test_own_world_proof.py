@@ -243,6 +243,11 @@ class OwnWorldProofTests(unittest.TestCase):
         # Nothing with Apple's map behind it is recorded.
         order = [probe.index(f'await part("{name}') for name in ("whole film", "wide", "the page ended", "no page")]
         self.assertTrue(order[1] < probe.index('print("WELT_RECORDED")') < order[2])
+        # Both cost run 52302971757 its measuring: the first page took longer than the title card stays on an iPhone, and the film's own markers
+        # lay over the crosses of their stops (`placeMarks` shows them again as soon as they are hidden, so they are seen through instead).
+        self.assertIn("FilmPlayer.longestLoad = patience", probe)
+        self.assertGreaterEqual(float(re.search(r"patience = ([\d.]+)", probe).group(1)), 60)
+        self.assertIn("player.map.marks.alpha = 0", probe.split("func inFront(", 1)[1].split("try await measure()", 1)[0])
         with open(os.path.join(ROOT, "App", "AlbumistTests", "FilmProof", "FilmProofSlate.swift"), encoding="utf-8") as f:
             clock = f.read()
         for word in (f"side: CGFloat = {proof.SIDE}", f"left: CGFloat = {proof.LEFT}", f"bits = {proof.BITS}", "[true, false] + data +"):

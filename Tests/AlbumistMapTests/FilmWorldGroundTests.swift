@@ -139,9 +139,9 @@ struct FilmWorldGroundTests {
     @Test("The film waits for its own ground, not for Apple's map, and only so long")
     func theFilmWaitsForItsOwnGround() {
         let flight = RoadTrip.film(seed: 2)
-        func starts(_ readyAt: Double) -> (at: Double?, visits: Int) {
-            var playback = FilmPlayback(flight), visits = 0
-            for frame in 0..<(40 * 60) {
+        func starts(_ readyAt: Double, longestLoad: Double = FilmTimeline.longestLoad) -> (at: Double?, visits: Int) {
+            var playback = FilmPlayback(flight, longestLoad: longestLoad), visits = 0
+            for frame in 0..<(70 * 60) {
                 let now = Double(frame) / 60
                 _ = playback.frame(at: now, drawn: false, ownGround: now < readyAt ? .awaited : .shows)
                 if playback.isVisiting { visits += 1 }
@@ -153,6 +153,9 @@ struct FilmWorldGroundTests {
         #expect(quick.visits + slow.visits + never.visits == 0)
         #expect((1...11).contains(quick.at ?? 0) && (later...(later + 1.5)).contains(slow.at ?? 0), "\(quick) \(slow)")
         #expect((15...17).contains(never.at ?? 0), "\(never)")
+        // The Mac's simulator needed longer for its first page (run 52302971757): its recording waits longer (`FilmPlayer.longestLoad`).
+        let late = starts(28), waited = starts(28, longestLoad: 60)
+        #expect((15...17).contains(late.at ?? 0) && (28...29.5).contains(waited.at ?? 0), "\(late) \(waited)")
     }
 
     @Test("While it shows, the camera is the film's own in every frame")

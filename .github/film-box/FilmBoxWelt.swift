@@ -31,6 +31,8 @@ enum FilmBoxWelt {
     }
 
     private static let stills = 36, wideStills = 10, runs = 14
+    /// How long the title card stays for the page, in seconds, and how long the probe waits for it.
+    private static let patience = 60.0, longest = patience + 15
     private static var number = 0
     private static let rings = Rings(frame: .zero)
     private static var front: Front?
@@ -48,6 +50,9 @@ enum FilmBoxWelt {
         self.window = window
         window.makeKeyAndVisible()
         front = Front(scene)
+        // As in the film's other recordings: the simulator reckons the page's pictures without a graphics chip, and the very first page after
+        // the app's start took longer than the title card stays on an iPhone (run 52302971757: more than 15 s, the film's later pages 6 to 8).
+        FilmPlayer.longestLoad = patience
         await part("whole film") { try await wholeFilm(island) }
         await part("wide, closed early") { try await wideAndClosedEarly(island) }
         front?.end()
@@ -71,11 +76,11 @@ enum FilmBoxWelt {
 
     private static func wholeFilm(_ island: URL) async throws {
         let player = try await film(OwnWorldFiles(all: island), look: .own, album: true), own = try XCTUnwrap(player.own)
-        try await until("the own ground shows", 60) { own.state == .shows && player.playback.time > 0 }
+        try await until("the own ground shows", longest) { own.state == .shows && player.playback.time > 0 }
         note("ready=\(own.measurement.ready ?? -1) flight=\(own.measurement.flight ?? -1) legs=\(player.flight.route.legs.count)")
         try await network(own)
         player.pause()
-        try await inFront(own) {
+        try await inFront(player, own) {
             try await measure(player, own, "still", stills, planted: true)
             player.resume()
             try await measureRunning(player, own)
@@ -98,7 +103,7 @@ enum FilmBoxWelt {
     /// iOS ends the page's process while it shows: Apple's map plays the film on.
     private static func endedPage(_ island: URL) async throws {
         let player = try await film(OwnWorldFiles(all: island), look: .own), own = try XCTUnwrap(player.own)
-        try await until("the second film's ground shows", 40) { own.state == .shows && player.playback.time > 2 }
+        try await until("the second film's ground shows", longest) { own.state == .shows && player.playback.time > 2 }
         print("WELT_KILL")
         try await until("Apple's map comes back", 12) { own.state == nil && !player.map.isOwn && !player.map.view.isHidden }
         let before = player.playback.time
@@ -120,17 +125,23 @@ enum FilmBoxWelt {
     }
 
     private static func wideAndClosedEarly(_ island: URL) async throws {
-        let player = try await film(OwnWorldFiles(all: island), look: .wide)
-        try await until("the wide ground shows", 40) { player.own?.state == .shows && player.playback.time > 0 }
-        player.pause()
-        if let own = player.own { try await inFront(own) { try await measure(player, own, "weit", wideStills, planted: false) } }
-        player.resume()
-        weak let gone = player.own
-        try await close(player)
+        weak let gone = try await wide(island)
         FilmPlayer.watched = nil
         window?.rootViewController = UIViewController()
-        try await Task.sleep(for: .seconds(5))
+        try? await until("the page's world is let go", 10) { gone == nil }
         note("closed early, world gone=\(gone == nil)")
+    }
+
+    /// Apart from the look afterwards, which would find the film's player held by its own name for it.
+    private static func wide(_ island: URL) async throws -> OwnWorld? {
+        let player = try await film(OwnWorldFiles(all: island), look: .wide)
+        try await until("the wide ground shows", longest) { player.own?.state == .shows && player.playback.time > 0 }
+        player.pause()
+        let own = try XCTUnwrap(player.own)
+        try await inFront(player, own) { try await measure(player, own, "weit", wideStills, planted: false) }
+        player.resume()
+        try await close(player)
+        return own
     }
 
     /// The sample trip with winding roads, as a landscape brings them; the last way is too short for one.
@@ -181,15 +192,18 @@ enum FilmBoxWelt {
 
     // MARK: Measuring
 
-    /// Only the page and the app's rings, without the film's cards over them.
-    private static func inFront(_ own: OwnWorld, _ measure: () async throws -> Void) async throws {
+    /// Only the page and the app's rings, without the film's cards over them. The film's markers lie on the page, just over the crosses of
+    /// their stops: unseen meanwhile (run 52302971757 missed every such cross). `placeMarks` puts them where the rings are.
+    private static func inFront(_ player: FilmPlayer, _ own: OwnWorld, _ measure: () async throws -> Void) async throws {
         guard let window, let home = own.view.superview else { throw FilmBoxMissing(line: #line) }
         let front = UIView(frame: window.bounds)
         window.addSubview(front)
         front.addSubview(own.view)
         rings.frame = window.bounds
         front.addSubview(rings)
+        player.map.marks.alpha = 0
         defer {
+            player.map.marks.alpha = 1
             home.addSubview(own.view)
             front.removeFromSuperview()
         }

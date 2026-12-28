@@ -88,6 +88,10 @@ final class LibraryChangeWatcher: NSObject, PHPhotoLibraryChangeObserver {
         // 43833158673: 33 min for 50,000 photos, and a run cut off at step 4 by the app's end).
         if UITestSupport.createsOnly { return false }
         #endif
+        #if ALBUMIST_OWNER
+        // The test albums are there only for moments; one check follows them (`OwnerAlbums`).
+        if OwnerAlbums.shared.state != .resting { return false }
+        #endif
         // The sample photos start one analysis after the last chunk, and after a removal.
         if SamplePhotos.shared.isAdding || SamplePhotos.shared.isRemoving { return false }
         // During a change in "Dein Zuhause" startAnalysis queues the run behind it.

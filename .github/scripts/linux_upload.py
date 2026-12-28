@@ -13,6 +13,9 @@ testflight.yml, jobs release-linux and apple, for the builds only the owner gets
                              reasons when it refused it (Build 123, 25.12.2026: a green upload job, and no build, Z579)
   accepted                   waits until the build is VALID; with --internal it must be for internal testers only. Warns when
                              Apple reads fewer rights in it than the app asks for (own_rights)
+  testers APP                for the Mac way, before Xcode's export sends the app; `send` and `upload` ask the same by themselves: an
+                             app that holds the address of the inbox (E30-162) goes to Apple only while the app has exactly one
+                             internal tester. Reads, and prints the number alone
 
 The probe Fuchs allowed on 24.12.2026 ("Ja, testen"): one distribution certificate with its profile and one internal build.
 linux-upload.yml runs it, by hand and on main only. Each command does what the ones before it do not, then `sign` as above and:
@@ -22,7 +25,8 @@ linux-upload.yml runs it, by hand and on main only. Each command does what the o
   quiet                      for the job without secrets: that no run of testflight.yml is under way (GitHub only)
   check                      only reads: may the key make a certificate, how many there are, the newest build and its rights, and
                              every probe there is, compared with its build from Xcode; what became of the last five uploads,
-                             with Apple's reasons (a build Apple refuses never shows up among the builds)
+                             with Apple's reasons (a build Apple refuses never shows up among the builds); how many internal
+                             testers there are
   certificate                the distribution certificate for our own private key and a profile with it; what exists is taken
   profile                    our one profile anew, for the same certificate, when it does not give the right of E30-176 (Fuchs 28.12.2026:
                              "Ja, einbauen"). A capability switched on at Apple makes the profiles of the identifier invalid, and
@@ -63,6 +67,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ios_signature  # noqa: E402
+import owner_build  # noqa: E402
 import upload_approval  # noqa: E402
 from archive_check import xcode_problems  # noqa: E402
 from pick_simulator import pins  # noqa: E402
@@ -103,7 +108,7 @@ class Stop(Exception):
 
 
 class There(Stop):
-    """Apple has a build of this number or a newer one: nothing may be sent any more, on any way."""
+    """Nothing may be sent, on any way: Apple has a build of this number or a newer one, or the build is not for Fuchs alone."""
 
 
 class Unclear(Stop):
@@ -173,7 +178,7 @@ def pages(path: str, **params) -> list[dict]:
     """Every entry of a list. One page holds 200; more than that is more than this account can have."""
     found = call("GET", path, limit="200", **params)
     if (found.get("links") or {}).get("next"):
-        raise Stop(f"{path}: more than 200 entries")
+        raise Stop(f"{path.split('/')[0]}: more than 200 entries")
     return found["data"]
 
 
@@ -233,6 +238,52 @@ def uploads(app: str) -> list[dict]:
     """What was sent, newest first: here a build stands at once, among `builds` only minutes later, and never if Apple refused it."""
     return call("GET", f"apps/{app}/buildUploads", **{"sort": "-uploadedDate", "limit": "200",
                                                       "fields[buildUploads]": "cfBundleVersion,state"})["data"]
+
+
+def internal_testers(app: str) -> int:
+    """How many people can get a build for internal testers only: whoever is in an internal group, each counted once. By their ids; no name
+    or address is asked for. A group counts unless Apple says that it is not internal and does not get every build by itself."""
+    try:
+        groups = [g["id"] for g in complete("betaGroups", **{"filter[app]": app, "fields[betaGroups]": "isInternalGroup,hasAccessToAllBuilds"})
+                  if g["attributes"]["isInternalGroup"] is not False or g["attributes"].get("hasAccessToAllBuilds")]
+        return len({t["id"] for group in groups for t in complete(f"betaGroups/{group}/relationships/betaTesters")})
+    except (KeyError, TypeError, AttributeError) as error:
+        raise Stop(f"betaGroups: an answer nobody can read ({type(error).__name__})") from None
+
+
+def complete(path: str, **params) -> list[dict]:
+    """`pages`, where a missing entry would let something out: each has its id, and there are as many as Apple says."""
+    found = call("GET", path, limit="200", **params)
+    entries, said = found["data"], ((found.get("meta") or {}).get("paging") or {}).get("total", len(found["data"]))
+    if (found.get("links") or {}).get("next") or said != len(entries) or not all(isinstance(e["id"], str) and e["id"] for e in entries):
+        raise Stop(f"{path.split('/')[0]}: not the whole list")
+    return entries
+
+
+def only_one_tester(app: str) -> None:
+    """Before an app that sends its report (E30-162, promised to Fuchs: only his own builds do) goes to Apple: exactly one internal
+    tester. Without an answer nothing is sent either, and no other way may send it."""
+    try:
+        count = internal_testers(app)
+    except Stop as problem:
+        raise There(f"this app sends its report, and Apple does not say how many internal testers it has ({problem}): nothing was sent") from problem
+    if count != 1:
+        help = "Take the others out of" if count else "Put Fuchs into one of"
+        raise There(f"this app sends its report, so exactly one internal tester may get it, and there are {count}: nothing was sent. {help} the "
+                    "internal groups in App Store Connect, then re-run the failed jobs; without the secret OWNER_INBOX a build only offers „Teilen“")
+    summary("- this app sends its report, and there is exactly one internal tester")
+
+
+def testers(app: str) -> None:
+    """`only_one_tester` for the finished app of an archive."""
+    try:
+        sends = owner_build.KEY in owner_build.read_info(app)
+    except (owner_build.Problem, ValueError, OSError) as problem:
+        raise Stop(f"the app cannot be read: {problem}") from problem
+    if sends:
+        only_one_tester(app_id())
+    else:
+        summary("- this app sends nothing: nobody asks for its testers")
 
 
 def say_details(state: dict) -> None:
@@ -501,6 +552,10 @@ def check() -> None:
     last = newest(app)
     summary(f"- newest build {last['version']}: {last['processingState']}, " + told(facts(last)))
     try:
+        summary(f"- internal testers: {internal_testers(app)}")
+    except Stop as problem:
+        summary(f"- internal testers: {problem}")
+    try:
         _, public = own_key()
         summary("- distribution key: there, " + ("its certificate too" if ours(public, listed) else "no certificate for it yet"))
     except Stop as problem:
@@ -594,6 +649,16 @@ def extension_of(app: str) -> str | None:
     return folder
 
 
+def own_build(app: str) -> None:
+    """The app of an archive for Fuchs alone holds the big self-test (E30-162) and gets the address of its inbox, before the signature
+    seals both. An archive without it is not his build: then a Mac builds."""
+    try:
+        for said in (owner_build.stamp(app, "small", os.environ.get("OWNER_INBOX", "")), owner_build.check(app, "small")):
+            summary(said if said.startswith("::") else f"- {said}")
+    except owner_build.Problem as problem:
+        raise Stop(f"big self-test: {problem}") from problem
+
+
 def nested_code(app: str) -> list[str]:
     """Programs beside the app's own: extensions, frameworks, libraries. Each would need its own signature, some a profile."""
     executable = info_in(app)["CFBundleExecutable"]
@@ -658,6 +723,7 @@ def sign(tree: str, ipa: str, number: str, commit: str) -> None:
     last = newest(app_id(), valid=bool(WHOLE.fullmatch(number)))
     begun = time.monotonic()
     version = write_info(app, number, commit)
+    own_build(app)
     sign_app(app, key, read_certificate(mine)[0], base64.b64decode(profile["attributes"]["profileContent"]), APPLE_ROOT,
              widget=base64.b64decode(widget["attributes"]["profileContent"]) if widget else None)
     folder = os.path.join(tree, "Symbols")
@@ -736,10 +802,12 @@ def wait(what: str, minutes: float, look) -> dict:
 
 def deliver(app: str, ipa: str, number: str) -> str:
     """The file to Apple, up to the last step; returns the id of the upload. Stop: Apple has nothing of it and its number is free
-    again. Unclear: neither is known."""
+    again. Unclear: neither is known. There: it may go to Apple on no way."""
     info = info_of(ipa)
     if info["CFBundleVersion"] != number or info.get(INTERNAL_KEY) is not True:
         raise Stop(f"this file is not build {number} for internal testers only")
+    if owner_build.KEY in info:
+        only_one_tester(app)
     begun, size = time.monotonic(), os.path.getsize(ipa)
     made = call("POST", "buildUploads", {"data": {"type": "buildUploads", "attributes": {
         "cfBundleShortVersionString": info["CFBundleShortVersionString"], "cfBundleVersion": number, "platform": "IOS"},
@@ -858,7 +926,7 @@ def send(ipa: str, number: str) -> None:
             raise Unclear(f"an upload of build {number} is still open at Apple ({state}) and could not be taken away: {problem}") from problem
     try:
         made = deliver(app, ipa, number)
-    except Unclear:
+    except (There, Unclear):
         raise
     except Stop as problem:  # certainly nothing at Apple: the Mac way may build this number
         summary(f"::warning title=Upload from Linux::Apple has nothing of build {number} ({problem}); a Mac builds and uploads it")
@@ -988,12 +1056,14 @@ def main(argv: list[str] | None = None) -> int:
     three = commands.add_parser("send")
     three.add_argument("ipa")
     three.add_argument("--build", required=True)
+    commands.add_parser("testers").add_argument("app")
     commands.add_parser("arrived").add_argument("--build", required=True)
     four = commands.add_parser("accepted")
     four.add_argument("--build", required=True)
     four.add_argument("--internal", action="store_true")
     args = parser.parse_args(argv)
     hide(os.environ.get("APPLE_TEAM_ID"), "team")
+    hide((os.environ.get("OWNER_INBOX") or "").strip(), "inbox")
     try:
         if args.command in ("source", "upload") and not NUMBER.fullmatch(args.build):
             raise Stop("a probe is numbered <newest build>.<n>")
@@ -1017,6 +1087,9 @@ def main(argv: list[str] | None = None) -> int:
             raise Stop(f"the environment gives no {' and no '.join(missing)}")
         if not os.path.exists(os.environ.get("KEY_PATH", "")) or os.path.getsize(os.environ["KEY_PATH"]) < 10:
             raise Stop("the environment gives no App Store Connect key")
+        if args.command == "testers":  # on a Mac, whose openssl is another one: it needs no certificate
+            testers(args.app)
+            return 0
         # First of all the names in the certificates: Apple's words about a signature may hold them (read_certificate hides them).
         for entry in certificates():
             read_certificate(entry)

@@ -90,6 +90,12 @@ struct OwnerCheckWorld {
         guard try await pipeline.run().isComplete else { throw NotAnalysed() }
     }
 
+    /// The photos as a pass has them.
+    func facts() async throws -> [AssetFacts] {
+        try await pipeline.derivedLibrary(snapshot: Self.found(try await pipeline.latestProposals()), settings: settings, managed: [], scope: .all,
+                                          ownAlbums: []).facts
+    }
+
     func trips() async throws -> [AlbumProposal] {
         let trips = try await pipeline.latestProposals()?.proposals.filter { $0.kind == .trip } ?? []
         return trips.sorted { ($0.dateRange?.start ?? .distantPast) < ($1.dateRange?.start ?? .distantPast) }

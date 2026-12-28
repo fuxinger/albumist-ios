@@ -91,7 +91,7 @@ struct TravelStageFlightSourceTests {
         let close = try #require(AppSource.body(of: "private func close()", in: film))
         #expect(Self.inOrder(["closing = true", "!stage.isClosed { return stage.close(player, book: album.book) { close() } }", "player?.stop()", "onClose()"],
                              in: close))
-        #expect(film.contains("if begins, !closing, let trip = request.tripID { TravelBookSeen.insert(trip) }"))
+        #expect(film.contains("if begins, !closing, !request.isCheck, let trip = request.tripID { TravelBookSeen.insert(trip) }"))
         let again = try #require(AppSource.body(of: "private func playAgain()", in: try Self.code("App/Albumist/Views/Start/StartTravel.swift")))
         #expect(Self.inOrder(["next.stage = request.stage", "films.start(next"], in: again))
         // The way back is worked out from the stage's own clock, and whatever takes the film's screen away leaves the page whole.

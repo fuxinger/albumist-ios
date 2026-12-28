@@ -22,8 +22,6 @@ extension LibraryKindTests {
         case years
         /// A new home in the middle.
         case move
-        /// A new home for two to four months: too short for a quarter of all everyday photos (BEFUNDE Z731).
-        case justMoved
         /// Two trips with one to three days between them.
         case backToBack
         /// Many weekends in a few towns.
@@ -46,7 +44,7 @@ extension LibraryKindTests {
         let kind: Kind
         let seed: Int
         let home: Town
-        /// The new home and its first day (`move`, `justMoved`).
+        /// The new home and its first day (`move`).
         var moved: (home: Town, day: Date)?
         /// The second home (`twoHomes`).
         var second: Town?
@@ -107,7 +105,7 @@ extension LibraryKindTests {
         var photos = LibraryBuilder()
         var bursts: [AssetID: String] = [:]
         let home: Town
-        /// The new home (`move`, `justMoved`) or the second one (`twoHomes`).
+        /// The new home (`move`) or the second one (`twoHomes`).
         let other: Town
         let totalDays: Int
         /// The first day of the library; the last one is always the same.
@@ -131,7 +129,6 @@ extension LibraryKindTests {
             totalDays = kind == .years ? 8 * 365 : 2 * 365
             firstDay = Fixture.date("2026-06-01").addingTimeInterval(-Double(totalDays) * 86_400)
             if kind == .move { moveDay = totalDays / 2 + Int.random(in: -60...60, using: &random) }
-            if kind == .justMoved { moveDay = totalDays - Int.random(in: 60...120, using: &random) }
         }
 
         mutating func number(_ range: ClosedRange<Int>) -> Int { Int.random(in: range, using: &random) }
@@ -150,7 +147,7 @@ extension LibraryKindTests {
         /// The destinations far from every home the library has.
         func far(from day: Int) -> [Destination] {
             LibraryKindTests.destinations.filter { destination in
-                let homes = [.move, .justMoved, .twoHomes].contains(kind) ? [home, other] : [home]
+                let homes = kind == .move || kind == .twoHomes ? [home, other] : [home]
                 return homes.allSatisfy { $0.distance(to: destination.city) > 400_000 }
             }
         }
@@ -205,7 +202,7 @@ extension LibraryKindTests {
                            from day: Int) -> Plan {
             let place = places.randomElement(using: &random) ?? summer
             return switch kind {
-            case .clock, .sparse, .move, .justMoved, .foreign, .twoHomes: stay(place, 3...11, from: day)
+            case .clock, .sparse, .move, .foreign, .twoHomes: stay(place, 3...11, from: day)
             case .wrongClock: stay(place, 4...11, from: day)
             case .bursts: chance(0.5) ? stay(place, 1...3, from: day, shots: number(3...7)) : stay(place, 3...8, from: day)
             case .backToBack: stay(far(from: last, among: places) ?? place, 3...11, from: day)

@@ -37,6 +37,9 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
 ## Marke und Recht
 - [ ] Markenprüfung „Albumist“ (EUIPO, DPMA, USPTO) und Domain.
 - [ ] Webseite mit Datenschutz, Support und Impressum online (PR 2, GitHub Pages).
+- [ ] **Neue Fassung der Webseite veröffentlichen** (A191; Fuchs 28.12.2026: „Erst vor dem App Store“): Die
+      Datenschutz-Seite nennt dann auch die Wege und Look Around des Reise-Films, die an Apple gehen, und die Startseite
+      die 3 Filme gratis. Vorher noch einmal gegen die App prüfen. Ein Merge von `website/` nach `main` veröffentlicht sofort.
 - [ ] **EU-Händlerstatus** (Gesetz über digitale Dienste, R-03): In App Store Connect › Business den
       Status als Händler angeben, **früh**, denn Apple prüft die Angaben, und das kann dauern. Ohne
       bestätigten Status bietet Apple die App in der EU nicht an. Als Händler zeigt Apple Anschrift,

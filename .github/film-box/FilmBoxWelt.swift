@@ -5,10 +5,10 @@ import AlbumistMap
 
 /// The film on a ground of its own (A244): the sample film of Fuchs' own builds over the invented island (`insel`), whose page speaks and
 /// reckons like the real landscape's. The page draws a magenta cross where a place lies on its ground, the app a green ring where the
-/// film puts its line or marker for that place; the Mac's script photographs the screen and measures how far apart they are
-/// (`own_world_proof.py`): first while the film stands still at many moments, once with a mistake of three points planted, then while it
-/// runs. After that what may go wrong: the page's process ends in the film, the page does not load, the film closes early and the next
-/// one comes at once.
+/// film puts its line or marker for that place. The screen is recorded, and `own_world_proof.py` measures in the recording how far apart
+/// they are: first while the film stands still at many moments, a few times with a mistake of three points planted, then while it runs,
+/// then on the wide ground. The recording ends there. After it what may go wrong: the page's process ends in the film, the page does not
+/// load. The recording leaves the Mac readable, so a black screen lies over everything while Apple's map could be seen (`Front`).
 @MainActor
 enum FilmBoxWelt {
     private struct Spot {
@@ -17,7 +17,8 @@ enum FilmBoxWelt {
         var at: CGPoint
     }
 
-    /// One picture for the script: what it is of, and where the app put its rings, in points.
+    /// One picture for the script: what it is of, and where the app put its rings, in points. Its name ends with the number the film
+    /// clock's squares show meanwhile.
     private struct Shot: Encodable {
         var name: String
         var time: Double
@@ -32,6 +33,7 @@ enum FilmBoxWelt {
     private static let stills = 36, wideStills = 10, runs = 14
     private static var number = 0
     private static let rings = Rings(frame: .zero)
+    private static var front: Front?
     private static var closed = false
     private static var width: Double { Double(window?.bounds.width ?? 0) }
     private static var window: UIWindow?
@@ -45,10 +47,14 @@ enum FilmBoxWelt {
         window.windowLevel = .alert + 1
         self.window = window
         window.makeKeyAndVisible()
+        front = Front(scene)
         await part("whole film") { try await wholeFilm(island) }
+        await part("wide, closed early") { try await wideAndClosedEarly(island) }
+        front?.end()
+        print("WELT_RECORDED")
+        fflush(nil)
         await part("the page ended") { try await endedPage(island) }
         await part("no page") { try await wrongPage() }
-        await part("wide, closed early") { try await wideAndClosedEarly(island) }
         window.isHidden = true
     }
 
@@ -77,14 +83,14 @@ enum FilmBoxWelt {
         _ = await own.look("window.welt.probe([]); return 1")
         // Pictures of the film as it is, to be looked at.
         while !player.isFinished, !closed {
-            look("film", player)
-            try await Task.sleep(for: .seconds(3))
+            try await look("film", player)
+            try await Task.sleep(for: .seconds(2.5))
         }
         XCTAssertEqual(own.measurement.problem, nil, "the own ground failed")
         XCTAssertEqual(own.lastPicture != nil, true, "no last picture for the closing album")
         XCTAssertEqual(own.measurement.strays, 0, "the film's camera strayed from the page's")
         try await Task.sleep(for: .seconds(3))
-        look("ende", player)
+        try await look("ende", player)
         try await close(player)
         for line in WorldMapDiagnostics.lines() where line.contains("own world") { note(line) }
     }
@@ -153,11 +159,13 @@ enum FilmBoxWelt {
             if line.hasPrefix("OWN_WORLD"), !line.contains("beat") { print("FILM_\(line.prefix(200))") }
         }, onFrame: { _ in follow() })
         window?.rootViewController = UIHostingController(rootView: view.environment(\.scenePhase, .active).id(request.id))
+        front?.isClosing = false
         try await until("the film is made", 60) { FilmPlayer.watched != nil }
         return try XCTUnwrap(FilmPlayer.watched)
     }
 
     private static func close(_ player: FilmPlayer) async throws {
+        front?.isClosing = true
         player.stop()
         window?.rootViewController = UIViewController()
         try await Task.sleep(for: .seconds(1))
@@ -197,7 +205,8 @@ enum FilmBoxWelt {
             rings.show(spots.map(\.at))
             let names = spots.map(\.name)
             try await photograph(Shot(name: name(kind), time: time, width: width, spots: spots.map { numbers($0.at) }, names: names))
-            if planted, index == count / 2 {
+            // More than once: a recording may leave out a moment.
+            if planted, index % 12 == 6 {
                 let wrong = spots.map { CGPoint(x: $0.at.x + 1.8, y: $0.at.y + 2.4) }
                 rings.show(wrong)
                 try await photograph(Shot(name: name("fehler"), time: time, width: width, spots: wrong.map(numbers), names: names))
@@ -253,7 +262,7 @@ enum FilmBoxWelt {
     private static func measureRunning(_ player: FilmPlayer, _ own: OwnWorld) async throws {
         for _ in 0..<runs {
             let time = player.playback.time
-            guard time < (player.flight.farewell ?? player.flight.duration) - 4 else { break }
+            guard time < (player.flight.farewell ?? player.flight.duration) - 6 else { break }
             // The point of the line that comes nearest to the upper middle in half a second, where the ground runs fastest.
             var best: (leg: Int, along: Double, off: Double)?
             for leg in player.flight.route.legs.indices {
@@ -267,13 +276,13 @@ enum FilmBoxWelt {
                 try await draw([Spot(name: "", place: place, at: .zero)], own)
                 followed = (best.leg, best.along)
                 let start = player.playback.time
-                let way = stride(from: 0.0, through: 2.5, by: 1.0 / 60).compactMap { later in
+                let way = stride(from: 0.0, through: 5, by: 1.0 / 60).compactMap { later in
                     self.place(player, own, best.leg, best.along, at: start + later).map { [start + later] + numbers($0) }
                 }
                 try await photograph(Shot(name: name("lauf"), time: start, width: width, spots: [], names: [], way: way))
                 followed = nil
             }
-            try await Task.sleep(for: .seconds(1.2))
+            try await Task.sleep(for: .seconds(0.7))
         }
         rings.show([])
     }
@@ -307,28 +316,24 @@ enum FilmBoxWelt {
 
     private static func numbers(_ at: CGPoint) -> [Double] { [Double(at.x), Double(at.y)] }
 
-    /// The film as it is; never a picture of Apple's map.
-    private static func look(_ kind: String, _ player: FilmPlayer) {
+    /// The film as it is, to be looked at.
+    private static func look(_ kind: String, _ player: FilmPlayer) async throws {
         guard player.map.isOwn else { return }
-        shoot(Shot(name: name(kind), time: player.playback.time, width: width, spots: [], names: []))
+        try await photograph(Shot(name: name(kind), time: player.playback.time, width: width, spots: [], names: []))
     }
 
-    private static func shoot(_ shot: Shot) {
-        do {
-            try JSONEncoder().encode(shot).write(to: folder.appendingPathComponent(shot.name + ".json"))
-            print("WELT_SHOT \(shot.name)")
-            fflush(nil)
-        } catch {
-            FilmBoxChecks.failures.append("\(shot.name) could not be written down")
-        }
-    }
-
+    /// The recording gets at least `Front.enough` pictures with the shot's number: a recording takes what changes, and the squares change
+    /// with every picture of the screen, also while the film stands.
     private static func photograph(_ shot: Shot) async throws {
+        try JSONEncoder().encode(shot).write(to: folder.appendingPathComponent(shot.name + ".json"))
+        print("WELT_SHOT \(shot.name)")
+        fflush(nil)
         CATransaction.flush()
         try await Task.sleep(for: .milliseconds(60))
-        shoot(shot)
-        let done = folder.appendingPathComponent(shot.name + ".done").path
-        try await until("the picture \(shot.name)", 30, every: 0.03) { FileManager.default.fileExists(atPath: done) }
+        front?.show(number)
+        defer { front?.show(0) }
+        try await Task.sleep(for: .seconds(0.4))
+        try await until("the screen's pictures of \(shot.name)", 10, every: 0.03) { front.map { $0.pictures >= Front.enough } ?? true }
     }
 
     private static func until(_ what: String, _ seconds: Double, every pause: Double = 0.1, _ isSo: () -> Bool) async throws {
@@ -336,6 +341,60 @@ enum FilmBoxWelt {
         while !isSo() {
             guard Date() < end else { throw XCTSkip("waited \(seconds) s: \(what)") }
             try await Task.sleep(for: .seconds(pause))
+        }
+    }
+
+    /// Over the film's window: the squares with the picture's number, and black wherever Apple's map could be seen.
+    @MainActor
+    private final class Front: NSObject {
+        static let enough = 15
+        /// A film that closes lets its ground go: black at once, and no word about it.
+        var isClosing = false { didSet { black.isHidden = black.isHidden && !isClosing } }
+        private(set) var pictures = 0
+        private let window: UIWindow, black = UIView(), strip = FilmClockStrip()
+        private var link: CADisplayLink?
+        private var number = 0
+
+        init(_ scene: UIWindowScene) {
+            window = UIWindow(windowScene: scene)
+            super.init()
+            window.windowLevel = .alert + 2
+            window.isUserInteractionEnabled = false
+            window.backgroundColor = .clear
+            window.rootViewController = UIViewController()
+            window.rootViewController?.view.backgroundColor = .clear
+            black.frame = window.bounds
+            black.backgroundColor = .black
+            window.addSubview(black)
+            window.addSubview(strip)
+            window.isHidden = false
+            show(0)
+            let link = CADisplayLink(target: self, selector: #selector(tick))
+            link.add(to: .main, forMode: .common)
+            self.link = link
+        }
+
+        /// 0: between two pictures.
+        func show(_ number: Int) {
+            (self.number, pictures) = (number, 0)
+            strip.show(Double(number))
+        }
+
+        /// The recording's end: nothing of the film shows any more.
+        func end() {
+            link?.invalidate()
+            link = nil
+            (black.isHidden, number) = (false, 0)
+            strip.show(0)
+        }
+
+        @objc private func tick() {
+            let isOwn = !isClosing && FilmPlayer.watched?.map.isOwn == true
+            if black.isHidden, !isOwn, FilmPlayer.watched != nil { note("Apple's map took over") }
+            black.isHidden = isOwn
+            guard number > 0 else { return }
+            pictures += 1
+            strip.show(Double(number) + Double(min(pictures, 999)) / 1_000)
         }
     }
 

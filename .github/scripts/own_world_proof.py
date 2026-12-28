@@ -1,19 +1,27 @@
 #!/usr/bin/env python3
 """The Mac proof of a film ground of our own (A244): do the light line and the markers lie on it?
 
-Usage: python3 .github/scripts/own_world_proof.py run <simulator> <bundle id> <folder>     plays the film box's probe `welt`, takes
-                                                                                            the pictures it asks for, measures them
-       python3 .github/scripts/own_world_proof.py measure <folder>                          measures pictures (.bmp) that are there
+Usage: python3 .github/scripts/own_world_proof.py run <simulator> <bundle id> <folder>     on the Mac: plays the film box's probe `welt`
+                                                                                            and records the screen
+       python3 .github/scripts/own_world_proof.py measure <folder>                          anywhere with ffmpeg: takes the probe's pictures
+                                                                                            out of the recording and measures them
 
 The page draws a magenta cross where a place lies on its ground, the app four green squares round the point where the film puts that
 place (FilmBoxWelt.swift). Each picture comes with a .json: `spots` are the app's places in points, `width` the screen's. Measured is how far the middle of
 the cross lies from the middle of its ring. Limits (Fragen, 28.12.2026): one point while the film stands; a planted mistake of three
 points has to be found, or the measuring itself is worth nothing. While the film runs the distance is reported, no limit: the simulator
 puts the two processes' pictures together in its own way, the delay on the iPhone is another.
+
+The pictures come from a recording, not from `simctl io screenshot`: that did not come back within 30 seconds at the first picture
+(run 52287130663, 28.12.2026), while every recording of the film box did its work. The app writes a picture's number into the squares of the film clock
+(`FilmClockStrip`) while it stands. The recording stays with the run, so the measuring can be done again without a Mac. What it adds of its own,
+tried with crosses at known places on a picture of the island, recorded as large as the iPhones' screens: at most 0.3 points on the large one, 0.4 on
+the small one, 0.1 as a rule.
 """
 import json
 import os
 import re
+import signal
 import struct
 import subprocess
 import sys
@@ -26,6 +34,10 @@ PLANTED = 3.0
 CROSS, RING = 13 * 3 + 2 * 5 * 3, 4 * 16
 REACH = 19
 LONGEST = 660
+RECORDING = "aufnahme.mov"
+KINDS = ("still", "weit", "fehler", "lauf")
+# The film clock's squares in points (FilmProofSlate.swift): the first one's left edge, their side, the number's bits.
+LEFT, SIDE, BITS = 30, 6, 18
 
 
 class Picture:
@@ -46,34 +58,37 @@ class Picture:
         self.first = start + row * (self.height - 1) if height > 0 else start
         self.row = -row if height > 0 else row
 
-    def middle(self, is_colour, x, y, reach):
-        """Middle and number of the pixels of a colour round (x, y), all in pixels."""
+    def middle(self, share, x, y, reach):
+        """Middle and size of what has a colour round (x, y), all in pixels. A pixel at an edge counts with its share: a recording keeps
+        colours only for every second pixel, a yes or no would be off by up to half a point."""
         left, right = max(int(x - reach), 0), min(int(x + reach) + 1, self.width)
         total = sum_x = sum_y = 0
         for line in range(max(int(y - reach), 0), min(int(y + reach) + 1, self.height)):
             at = self.first + line * self.row + left * self.step
             for column in range(left, right):
-                if is_colour(self.data[at + 2], self.data[at + 1], self.data[at]):
-                    total, sum_x, sum_y = total + 1, sum_x + column, sum_y + line
+                part = share(self.data[at + 2], self.data[at + 1], self.data[at])
+                if part > 0:
+                    part = min(part, 1)
+                    total, sum_x, sum_y = total + part, sum_x + part * column, sum_y + part * line
                 at += self.step
         return (sum_x / total + 0.5, sum_y / total + 0.5, total) if total else (None, None, 0)
 
 
-# Also as a wide colour screen has them: (234, 51, 247) and (117, 251, 76).
-def is_magenta(red, green, blue):
-    return red > 190 and blue > 190 and green < 110
+# Whole also as a wide colour screen has them: (234, 51, 247) and (117, 251, 76). The island's own colours have none of either.
+def magenta(red, green, blue):
+    return (min(red, blue) - green - 40) / 80
 
 
-def is_green(red, green, blue):
-    return green > 190 and red < 160 and blue < 130
+def green(red, green, blue):
+    return (green - max(red, blue) - 40) / 80
 
 
 def spots(picture, shot):
     """Per place of a still picture: how far apart cross and ring are in points, None where one of them is missing."""
     scale, out = picture.width / shot["width"], []
     for x, y in shot["spots"]:
-        cross = picture.middle(is_magenta, x * scale, y * scale, REACH * scale)
-        ring = picture.middle(is_green, x * scale, y * scale, REACH * scale)
+        cross = picture.middle(magenta, x * scale, y * scale, REACH * scale)
+        ring = picture.middle(green, x * scale, y * scale, REACH * scale)
         seen = cross[2] > CROSS * scale * scale / 2 and ring[2] > RING * scale * scale / 2
         out.append(((cross[0] - ring[0]) ** 2 + (cross[1] - ring[1]) ** 2) ** 0.5 / scale if seen else None)
     return out
@@ -82,14 +97,17 @@ def spots(picture, shot):
 def running(picture, shot):
     """The one cross and the one ring of a picture of the running film: their distance in points and the page's delay in milliseconds, by
     where the film has that place when (`way`)."""
-    scale = picture.width / shot["width"]
-    found = []
-    for colour, least in ((is_magenta, CROSS), (is_green, RING)):
-        x, y, number = picture.middle(colour, picture.width / 2, picture.height / 2, picture.height)
-        if number < least * scale * scale / 2:
+    scale, way, found = picture.width / shot["width"], shot["way"], []
+    if not way:
+        return None
+    (left, right), (top, low) = ((min(row[at] for row in way), max(row[at] for row in way)) for at in (1, 2))
+    reach = max(right - left, low - top) / 2 + 40
+    for colour, least in ((magenta, CROSS), (green, RING)):
+        x, y, count = picture.middle(colour, (left + right) / 2 * scale, (top + low) / 2 * scale, reach * scale)
+        if count < least * scale * scale / 2:
             return None
         found.append((x / scale, y / scale))
-    (cross, ring), way = found, shot["way"]
+    cross, ring = found
 
     def when(point):
         return min(way, key=lambda row: (row[1] - point[0]) ** 2 + (row[2] - point[1]) ** 2)[0]
@@ -98,10 +116,17 @@ def running(picture, shot):
 
 
 def judge(shots):
-    """`shots`: (name, shot, picture). Lines for the log and whether the proof holds."""
+    """`shots`: (name, shot, picture or None). Lines for the log and whether the proof holds."""
     lines, right, planted, stills, runs = [], True, [], [], []
+    lost = [name for name, _, picture in shots if picture is None]
+    if lost:
+        lines.append(f"{len(lost)} of {len(shots)} pictures are not in the recording: {', '.join(lost)}")
+        # A recording may leave out a moment; more than that, and it shows too little of the film.
+        right = len(lost) * 4 <= len(shots)
     for name, shot, picture in shots:
         kind = name.split("-")[0]
+        if picture is None:
+            continue
         if kind in ("still", "weit"):
             offs = spots(picture, shot)
             missing = [n for n, off in zip(shot["names"], offs) if off is None]
@@ -137,19 +162,62 @@ def judge(shots):
     return lines, right
 
 
+def number(row, scale):
+    """The film clock's number in the grey pixels of one row through its squares; None if it cannot be read."""
+    white = [row[int((LEFT + n * SIDE + SIDE / 2) * scale)] > 127 for n in range(BITS + 4)]
+    bits = white[2:BITS + 2]
+    if not white[0] or white[1] or not white[-1] or (sum(bits) % 2 == 1) != white[BITS + 2]:
+        return None
+    return int("".join("1" if bit else "0" for bit in bits), 2) / 1000 - 100
+
+
+def last_of_each(numbers):
+    """{picture's number: the last frame that shows it}. 0 stands between the pictures; behind the point the screen's own frames are counted."""
+    return {int(n + 0.0005): frame for frame, n in enumerate(numbers) if n is not None and n >= 1}
+
+
+def take(folder, width):
+    """The probe's pictures out of the recording: {number: path of the .bmp}. `width`: the screen's, in points."""
+    recording, still = os.path.join(folder, RECORDING), os.path.join(folder, "bilder")
+    size = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "csv=p=0", recording],
+                          check=True, capture_output=True, text=True).stdout.strip().strip(",").split(",")
+    scale = int(size[0]) / width
+    wide, line = int((LEFT + (BITS + 4) * SIDE) * scale), int(SIDE / 2 * scale)
+    read = ["ffmpeg", "-nostdin", "-y", "-v", "error", "-i", recording, "-fps_mode", "passthrough"]
+    rows = subprocess.run(read + ["-vf", f"format=gray,crop={wide}:1:0:{line}", "-f", "rawvideo", "-"], check=False, capture_output=True)
+    numbers = [number(rows.stdout[at:at + wide], scale) for at in range(0, len(rows.stdout) - wide + 1, wide)]
+    last = last_of_each(numbers)
+    print(f"OWN_WORLD_PROOF recording {size[0]}x{size[1]} frames={len(numbers)} unreadable={numbers.count(None)} pictures={len(last)}"
+          + (f" ffmpeg: {rows.stderr.decode(errors='replace').strip()[:200]}" if rows.stderr else ""))
+    if not last:
+        return {}
+    os.makedirs(still, exist_ok=True)
+    wanted = sorted(last, key=last.get)
+    select = "+".join(f"eq(n\\,{last[n]})" for n in wanted)
+    subprocess.run(read + ["-vf", f"select={select}", os.path.join(still, "%04d.bmp")], check=False)
+    return {n: os.path.join(still, f"{at + 1:04d}.bmp") for at, n in enumerate(wanted)}
+
+
 def measure(folder):
-    shots = []
+    asked = []
     for file in sorted(os.listdir(folder)):
         name, kind = os.path.splitext(file)
-        if kind == ".json" and name.split("-")[0] in ("still", "weit", "fehler", "lauf"):
+        if kind == ".json" and re.fullmatch(r"[a-z]+-\d+", name):
             with open(os.path.join(folder, file), encoding="utf-8") as f:
-                shot = json.load(f)
-            try:
-                with open(os.path.join(folder, name + ".bmp"), "rb") as f:
-                    shots.append((name, shot, Picture(f.read())))
-            except (OSError, ValueError) as error:
-                print(f"OWN_WORLD_PROOF {name} has no picture: {error}")
-                return False
+                asked.append((name, json.load(f)))
+    if not asked:
+        print("OWN_WORLD_PROOF the probe asked for no picture")
+        return False
+    taken, shots = take(folder, asked[0][1]["width"]), []
+    for name, shot in asked:
+        path = taken.get(int(name.split("-")[1]))
+        if name.split("-")[0] not in KINDS:
+            continue
+        try:
+            with open(path or "", "rb") as f:
+                shots.append((name, shot, Picture(f.read())))
+        except (OSError, ValueError):
+            shots.append((name, shot, None))
     lines, right = judge(shots)
     for line in lines:
         print("OWN_WORLD_PROOF " + line)
@@ -157,48 +225,75 @@ def measure(folder):
     return right
 
 
-def answer(line, simulator, folder):
-    """What the probe asks for in a line of its output."""
-    shot = re.match(r"WELT_SHOT ([a-z]+-\d+)\s*$", line)
-    if shot:
-        name = shot.group(1)
-        path = os.path.join(folder, name)
-        subprocess.run(["xcrun", "simctl", "io", simulator, "screenshot", "--type=png", path + ".png"], check=False, capture_output=True, timeout=30)
-        open(path + ".done", "w").close()
-    elif re.match(r"WELT_KILL\s*$", line):
-        # The simulator's processes are the Mac's: the page's own, nothing else runs one here.
-        killed = subprocess.run(["pkill", "-f", "com.apple.WebKit.WebContent"], check=False).returncode
-        print(f"OWN_WORLD_PROOF ended the page's process: {'yes' if killed == 0 else 'there was none'}", flush=True)
+class Recording:
+    """The simulator's screen, recorded as the film box's other probes are."""
+
+    def __init__(self, simulator, folder, patience=60):
+        self.path, begun, words = os.path.join(folder, RECORDING), time.time(), os.path.join(folder, "aufnahme.txt")
+        with open(words, "w", encoding="utf-8") as log:
+            self.child = subprocess.Popen(["xcrun", "simctl", "io", simulator, "recordVideo", "--codec=h264", "--force", self.path],
+                                          stdout=log, stderr=subprocess.STDOUT)
+        self.runs = False
+        while not self.runs and self.child.poll() is None and time.time() - begun < patience:
+            time.sleep(0.1)
+            with open(words, encoding="utf-8", errors="replace") as log:
+                self.runs = "Recording started" in log.read()
+        print(f"OWN_WORLD_PROOF recording {'began' if self.runs else 'did NOT begin'} after {time.time() - begun:.1f} s", flush=True)
+
+    def stop(self, patience=90):
+        if self.child.poll() is None:
+            self.child.send_signal(signal.SIGINT)
+            try:
+                self.child.wait(patience)
+            except subprocess.TimeoutExpired:
+                self.child.kill()
+                self.child.wait()
+        size = os.path.getsize(self.path) if os.path.exists(self.path) else 0
+        print(f"OWN_WORLD_PROOF recording bytes={size}", flush=True)
+        return size > 0
 
 
 def run(simulator, bundle, folder):
+    """Plays the probe and records it up to its last picture. Whether both came to a good end."""
     os.makedirs(folder, exist_ok=True)
     environment = dict(os.environ, SIMCTL_CHILD_FILM_BOX_FOLDER=os.path.abspath(folder), SIMCTL_CHILD_FILM_BOX_PROBE="welt")
-    started, ended = time.time(), False
+    recording = Recording(simulator, folder)
+    if not recording.runs:
+        recording.stop(5)
+        return False
+    started, ended, recorded, clean = time.time(), False, None, True
     child = subprocess.Popen(["xcrun", "simctl", "launch", "--console-pty", simulator, bundle, "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"],
                              env=environment, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     guard = threading.Timer(LONGEST, child.kill)
     guard.start()
-    for line in child.stdout:
-        line = line.strip()
-        if re.match(r"(FILM_|WELT_)|.*(rror:|atal)", line):
-            print(f"{time.time() - started:6.1f} {line[:400]}", flush=True)
-        ended = ended or line.startswith("FILM_BOX end failures=0")
-        answer(line, simulator, folder)
-    child.wait()
-    guard.cancel()
-    for file in sorted(os.listdir(folder)):
-        name, kind = os.path.splitext(file)
-        if kind == ".png" and name.split("-")[0] in ("still", "weit", "fehler", "lauf"):
-            path = os.path.join(folder, name)
-            subprocess.run(["sips", "-s", "format", "bmp", path + ".png", "--out", path + ".bmp"], check=False, capture_output=True)
-    right = measure(folder)
-    for file in os.listdir(folder):
-        if file.endswith((".bmp", ".done")):
-            os.remove(os.path.join(folder, file))
+    try:
+        for line in child.stdout:
+            line = line.strip()
+            if re.match(r"(FILM_|WELT_)|.*(rror:|atal)", line):
+                print(f"{time.time() - started:6.1f} {line[:400]}", flush=True)
+            ended = ended or line.startswith("FILM_BOX end failures=0")
+            if line == "WELT_RECORDED" and recorded is None:
+                recorded = recording.stop()
+            elif line == "WELT_KILL":
+                # The simulator's processes are the Mac's: the page's own, nothing else runs one here.
+                killed = subprocess.run(["pkill", "-f", "com.apple.WebKit.WebContent"], check=False).returncode
+                print(f"OWN_WORLD_PROOF ended the page's process: {'yes' if killed == 0 else 'there was none'}", flush=True)
+            elif line.startswith("FILM_WELT Apple's map"):
+                clean = False
+    finally:
+        guard.cancel()
+        child.kill()
+        child.wait()
+        child.stdout.close()
+        if recorded is None:
+            recorded = recording.stop()
+    if not clean:
+        # The run's attachments are public, and Apple's map is in none of them.
+        os.remove(recording.path)
+        print("OWN_WORLD_PROOF Apple's map was on the screen: the recording is not kept")
     if not ended:
         print("OWN_WORLD_PROOF the probe did not end well")
-    return right and ended
+    return recorded and clean and ended
 
 
 if __name__ == "__main__":

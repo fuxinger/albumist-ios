@@ -2393,6 +2393,9 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   Karte zum Vergleich. Die Datei bringt auch die Reise mit ihren Straßen mit (`reise` in `paket.json`). Die Kartendateien liegen nie im Repo und nie im Build. Code: `App/Albumist/OwnWorld` und die Zeilen im
   Film hinter `ALBUMIST_OWNER`; geprüft von `OwnWorldSourceTests` (Linux). Der Beweis auf dem Mac läuft von Hand:
   `mac-proof.yml`, Modus `filmbox`, `only_testing=welt`, mit einer erfundenen Insel (`.github/film-box/insel`) statt der Karten.
+  Der Mac nimmt nur auf, der Job „Film on its own ground, measured“ misst danach auf Linux. Der Anhang `welt-<Lauf>` lässt sich 5 Tage
+  lang ohne Mac neu messen: `python3 .github/scripts/own_world_proof.py measure <ordner>` (braucht ffmpeg). Apples Karte ist darin nie
+  zu sehen: Darüber liegt Schwarz, und nimmt sie im Film doch einmal das Bild, wird die Aufnahme gelöscht.
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

@@ -8,7 +8,9 @@ import io
 import json
 import os
 import re
+import shutil
 import struct
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -24,8 +26,15 @@ MAGENTA, GREEN = (255, 0, 255), (0, 255, 0)
 WIDE = ((234, 51, 247), (117, 251, 76))
 
 
-def picture(crosses, rings, colours=(MAGENTA, GREEN), bits=32, upside=True):
-    """A .bmp with crosses and rings at places in points, on ground of the island's colours."""
+def squares(number):
+    """The film clock's squares as `FilmClockStrip.show` has them, white or not."""
+    value = min(max(round((number + 100) * 1000), 0), (1 << 18) - 1)
+    bits = [value >> (17 - n) & 1 == 1 for n in range(18)]
+    return [True, False] + bits + [sum(bits) % 2 == 1, True]
+
+
+def picture(crosses, rings, colours=(MAGENTA, GREEN), bits=32, upside=True, number=None):
+    """A .bmp with crosses and rings at places in points, on ground of the island's colours; `number`: in the film clock's squares."""
     width, height, step = WIDTH * SCALE, HEIGHT * SCALE, bits // 8
     stride = (width * bits + 31) // 32 * 4
     rows = [bytearray(b"\x46\x5a\x50\xff"[:step] * width + bytes(stride - width * step)) for _ in range(height)]
@@ -42,6 +51,8 @@ def picture(crosses, rings, colours=(MAGENTA, GREEN), bits=32, upside=True):
     for x, y in rings:
         for a, b in ((12, 0), (-12, 0), (0, 12), (0, -12)):
             paint(x + a, y + b, 4, 4, colours[1])
+    for at, white in enumerate(squares(number) if number is not None else []):
+        paint(33 + 6 * at, 3, 6, 6, (255, 255, 255) if white else (0, 0, 0))
     head = b"BM" + struct.pack("<IHHI", 54 + stride * height, 0, 0, 54)
     head += struct.pack("<IiiHHIIiiII", 40, width, height if upside else -height, 1, bits, 0, stride * height, 0, 0, 0, 0)
     return head + b"".join(reversed(rows) if upside else rows)
@@ -119,49 +130,121 @@ class OwnWorldProofTests(unittest.TestCase):
         lines, right = self.judged(("lauf-300", shot("lauf", [], way), gone))
         self.assertTrue(right and any("left the picture" in line for line in lines))
 
-    def test_a_folder_of_pictures(self):
+    def test_a_recording_that_leaves_out_more_than_a_moment_proves_nothing(self):
+        lines, right = self.judged(("still-900", shot("still"), None), ("lauf-901", shot("lauf", [], []), None))
+        self.assertTrue(right, lines)
+        self.assertEqual(lines[0], "2 of 28 pictures are not in the recording: still-900, lauf-901")
+        self.assertFalse(self.judged(*[(f"weit-{n}", shot("weit"), None) for n in range(900, 910)])[1])
+
+    def test_the_squares_are_read_as_the_film_clock_writes_them(self):
+        for scale in (2, 3):
+            for number in (-100, 0, 1, 1.015, 82.999, 162):
+                with self.subTest(scale=scale, number=number):
+                    row = bytearray(200 * scale)
+                    for at, white in enumerate(squares(number)):
+                        # As a recording has black and white, with edges that are neither.
+                        for x in range((30 + 6 * at) * scale, (36 + 6 * at) * scale):
+                            row[x] = 225 if white else 24
+                    self.assertAlmostEqual(proof.number(row, scale), number, places=6)
+                    row[(30 + 6 * 9) * scale:(36 + 6 * 9) * scale] = bytes([255 - row[(33 + 6 * 9) * scale]]) * 6 * scale
+                    self.assertIsNone(proof.number(row, scale))
+        self.assertIsNone(proof.number(bytes(200 * 3), 3))
+        self.assertIsNone(proof.number(b"\xff" * 600, 3))
+        # The last frame of each picture; none for what stands between them or cannot be read.
+        self.assertEqual(proof.last_of_each([None, 0, 1.0, 1.001, None, 1.002, 0, 2.0, 0, 3.001, -100]), {1: 5, 2: 7, 3: 9})
+
+    @unittest.skipUnless(shutil.which("ffmpeg"), "without ffmpeg only where the measuring itself runs (mac-proof.yml, welt-measured)")
+    def test_a_recording(self):
+        rings = moved(PLACES, 1.8, 2.4)
+        asked = [("still", PLACES, PLACES)] * 21 + [("fehler", PLACES, rings), ("film", [], [])]
         with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:
-            def put(name, data, words):
-                with open(os.path.join(folder, name + ".json"), "w", encoding="utf-8") as f:
-                    json.dump(words, f)
-                if data:
-                    with open(os.path.join(folder, name + ".bmp"), "wb") as f:
-                        f.write(data)
+            frames = [picture([], [], number=0)]
+            for n, (kind, crosses, around) in enumerate(asked, 1):
+                with open(os.path.join(folder, f"{kind}-{n:03d}.json"), "w", encoding="utf-8") as f:
+                    json.dump(shot(kind, around), f)
+                # A moment before its number and right after it the picture is another.
+                frames += [picture(moved(crosses, 9, 0), around, number=0)]
+                frames += [picture(crosses, around, number=n + beat / 1000) for beat in range(4)]
+                frames += [picture(moved(crosses, 0, 9), around, number=0)]
 
-            good, rings = picture(PLACES, PLACES), moved(PLACES, 1.8, 2.4)
-            for n in range(22):
-                put(f"still-{n:03d}", good, shot("still"))
-            put("fehler-050", picture(PLACES, rings), shot("fehler", rings))
-            put("film-060", None, shot("film", []))
+            def record(frames):
+                subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "bmp_pipe", "-framerate", "60", "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+                                "-crf", "23", os.path.join(folder, proof.RECORDING)], input=b"".join(frames), check=True)
+
+            record(frames)
             self.assertTrue(proof.measure(folder), out.getvalue())
-            self.assertIn("OWN_WORLD_PROOF verdict=right", out.getvalue())
-            # A picture the Mac could not take, or only half of it.
-            put("still-030", good[:9_000], shot("still"))
+            self.assertIn(f"recording 804x600 frames={len(frames)} unreadable=0 pictures=23", out.getvalue())
+            self.assertRegex(out.getvalue(), r"STANDING places=63 middle=0\.\d+ most=0\.[0-3]\d points, limit 1\.0; planted mistake of 3 measured as 3\.[0-4]")
+            # The recording ends in the middle of the film, or is no recording.
+            record(frames[:60])
             self.assertFalse(proof.measure(folder))
-            os.remove(os.path.join(folder, "still-030.bmp"))
-            self.assertFalse(proof.measure(folder))
-            self.assertIn("still-030 has no picture", out.getvalue())
+            self.assertIn("12 of 22 pictures are not in the recording", out.getvalue())
+            with open(os.path.join(folder, proof.RECORDING), "wb") as f:
+                f.write(b"nothing")
+            with self.assertRaises(subprocess.CalledProcessError):
+                proof.measure(folder)
 
-    def test_what_the_probe_asks_for(self):
-        with tempfile.TemporaryDirectory() as folder, mock.patch.object(proof.subprocess, "run") as run, contextlib.redirect_stdout(io.StringIO()):
-            proof.answer("WELT_SHOT still-007", "SIM", folder)
-            self.assertEqual(run.call_args.args[0][:5], ["xcrun", "simctl", "io", "SIM", "screenshot"])
-            self.assertTrue(os.path.exists(os.path.join(folder, "still-007.done")))
-            proof.answer("WELT_KILL", "SIM", folder)
-            self.assertEqual(run.call_args.args[0], ["pkill", "-f", "com.apple.WebKit.WebContent"])
-            for line in ("FILM_WELT WELT_SHOT still-008", "WELT_SHOT ../still-9", "WELT_KILL9"):
-                run.reset_mock()
-                proof.answer(line, "SIM", folder)
-                run.assert_not_called()
+    def test_a_folder_without_a_picture(self):
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(proof.measure(folder))
+
+    def played(self, lines, recorder="echo 'Recording started'; trap 'echo film > \"$file\"; exit 0' INT; while :; do sleep 0.05; done", patience=5):
+        """`run` with a simctl that plays these lines: (its verdict, what it said, is the recording there)."""
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:
+            words = os.path.join(folder, "words.txt")
+            with open(words, "w", encoding="utf-8") as f:
+                f.write("\n".join(lines) + "\n")
+            for name, text in (("xcrun", f'if [ "$2" = io ]; then for file; do :; done; {recorder}; else cat "{words}"; fi'),
+                               ("pkill", f'echo "$@" >> "{folder}/killed.txt"')):
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                    f.write("#!/bin/bash\n" + text + "\n")
+                os.chmod(os.path.join(folder, name), 0o755)
+            made = proof.Recording
+            with mock.patch.dict(os.environ, PATH=folder + os.pathsep + os.environ["PATH"]), \
+                    mock.patch.object(proof, "Recording", lambda *a: made(*a, patience=patience)):
+                right = proof.run("SIM", "app", os.path.join(folder, "welt"))
+            killed = os.path.exists(os.path.join(folder, "killed.txt"))
+            return right, out.getvalue(), os.path.exists(os.path.join(folder, "welt", proof.RECORDING)), killed
+
+    def test_the_mac_records_what_the_probe_plays(self):
+        good = ["FILM_WELT begins", "WELT_SHOT still-001", "WELT_RECORDED", "WELT_KILL", "FILM_BOX end failures=0"]
+        right, said, kept, killed = self.played(good)
+        self.assertTrue(right and kept and killed, said)
+        self.assertLess(said.index("recording bytes=5"), said.index("ended the page's process: yes"))
+        # The probe found something, or ended before its last picture: the recording is kept all the same.
+        for lines in (good[:-1] + ["FILM_BOX end failures=1"], good[:2]):
+            right, said, kept, _ = self.played(lines)
+            self.assertFalse(right)
+            self.assertTrue(kept)
+            self.assertIn("did not end well", said)
+        # Apple's map in a public attachment: never.
+        right, said, kept, _ = self.played(good[:2] + ["FILM_WELT Apple's map took over"] + good[2:])
+        self.assertFalse(right or kept)
+        self.assertIn("is not kept", said)
+
+    def test_a_recording_that_does_not_begin_ends_the_run_at_once(self):
+        for recorder in ("sleep 30", "echo 'no such device'; exit 1"):
+            with self.subTest(recorder=recorder):
+                right, said, _, _ = self.played(["FILM_BOX end failures=0"], "exec " + recorder if "exit" not in recorder else recorder, patience=1)
+                self.assertFalse(right)
+                self.assertIn("did NOT begin", said)
+                self.assertNotIn("FILM_BOX", said)
 
     def test_probe_and_script_speak_the_same_words(self):
         with open(os.path.join(ROOT, ".github", "film-box", "FilmBoxWelt.swift"), encoding="utf-8") as f:
             probe = f.read()
-        for word in ("WELT_SHOT ", "WELT_KILL", '"FILM_BOX_FOLDER"', '".done"', '".json"'):
+        for word in ('print("WELT_RECORDED")', 'print("WELT_KILL")', '"FILM_BOX_FOLDER"', '".json"', "Apple's map took over", '"FILM_WELT \\(line)"'):
             self.assertIn(word, probe)
+        # Nothing with Apple's map behind it is recorded.
+        order = [probe.index(f'await part("{name}') for name in ("whole film", "wide", "the page ended", "no page")]
+        self.assertTrue(order[1] < probe.index('print("WELT_RECORDED")') < order[2])
+        with open(os.path.join(ROOT, "App", "AlbumistTests", "FilmProof", "FilmProofSlate.swift"), encoding="utf-8") as f:
+            clock = f.read()
+        for word in (f"side: CGFloat = {proof.SIDE}", f"left: CGFloat = {proof.LEFT}", f"bits = {proof.BITS}", "[true, false] + data +"):
+            self.assertIn(word, clock)
         kinds = set(re.findall(r'name\("([a-z]+)"\)|"(still|weit)", ', probe))
-        self.assertEqual({a or b for a, b in kinds}, {"still", "weit", "fehler", "lauf"})
-        self.assertIn("index == count / 2", probe)
+        self.assertEqual({a or b for a, b in kinds}, set(proof.KINDS))
+        self.assertIn("index % 12 == 6", probe)
         self.assertEqual(proof.PLANTED, (1.8 ** 2 + 2.4 ** 2) ** 0.5)
         self.assertIn("$0.at.x + 1.8, y: $0.at.y + 2.4", probe)
         fields = set(re.findall(r"^        var (\w+): ", probe.split("struct Shot", 1)[1].split("\n    }", 1)[0], re.M))

@@ -153,7 +153,9 @@ class ProofWorkflowTests(unittest.TestCase):
         self.assertTrue(step["continue-on-error"])  # never red: a proof is not lost over it
         self.assertEqual(step["run"], "python3 .github/scripts/mac_places.py wait")
         macs = {name for name, body in jobs.items() if str(body["runs-on"]).startswith(("xcode-", "macos"))}
-        self.assertEqual(macs, set(jobs) - {"places"})
+        # One job measures a Mac's recording on Linux, after it (A244).
+        self.assertEqual(macs, set(jobs) - {"places", "welt-measured"})
+        self.assertEqual(jobs["welt-measured"]["needs"], "film-box")
         for name in macs:
             self.assertEqual(jobs[name]["needs"], "places")
             self.assertTrue(jobs[name]["if"].startswith("${{ !cancelled() && "))

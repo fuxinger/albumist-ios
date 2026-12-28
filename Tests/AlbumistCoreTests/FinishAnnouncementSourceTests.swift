@@ -125,7 +125,7 @@ struct FinishAnnouncementSourceTests {
                                                "nonisolated private static func notificationsAllowedNow() async -> Bool"], in: card))
         #expect(now == "{awaitUNUserNotificationCenter.current().notificationSettings().authorizationStatus==.authorized}", "\(now)")
         // What the rule rests on: in front, Albumist's notifications show nothing.
-        let platform = try Self.code("App/Albumist/Platform/ContinuedAnalysis.swift")
+        let platform = try Self.code("App/Albumist/Platform/NotificationRouter.swift")
         let present = Self.squeezed(try Self.body(["final class NotificationRouter", "willPresent notification: UNNotification"], in: platform))
         #expect(present == "{[]}", "notifications show in front of Albumist: \(present)")
     }

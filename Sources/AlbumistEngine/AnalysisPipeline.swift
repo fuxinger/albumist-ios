@@ -1722,9 +1722,10 @@ public actor AnalysisPipeline {
         // goes into the safety copy, and a fresh database gets the decisions of a copy only
         // while it holds nothing of its own.
         if clock.store { try await store.setValue(clock.zone.identifier, forKey: Key.homeTimeZone) }
-        try await store.setValue(Self.mergedIdentities(known, trips, library: Set(all.map(\.id)).union(setAside), setAside: setAside),
-                                 forKey: Key.tripIdentities)
+        try await rememberIdentities(known, trips, library: Set(all.map(\.id)).union(setAside), setAside: setAside)
         try await store.setValue(RecurringPlaceReport(tripAnalysis, trips: trips, answers: answers), forKey: Key.recurringPlaceReport)
+        // Before the trips: cut off in between, the app shows no trip with a photo that was taken out.
+        try await keepTakenOutPhotosOut(of: trips)
         try await store.setValue(trips, forKey: Key.trips)
         try await store.setValue(frequent, forKey: Key.frequentPlaces)
         if placesOutOfView.isEmpty {
@@ -2470,14 +2471,14 @@ public actor AnalysisPipeline {
                     // Analysis used the full text; only a minimized copy is kept on disk.
                     var stored = text
                     stored.text = TextMinimizer.storable(text.text)
-                    result.nothingOnIt = text.text.isEmpty && text.barcodePayloads.isEmpty
+                    result.nothingOnIt = Self.nothingStands(on: text)
                     // A text withheld for a secret still tells a messenger screenshot (S-10, review).
                     if stored.text.isEmpty, TextMinimizer.sensitivity(of: text.text) < .identity {
                         result.messengerTerms = MessengerClassifier.uiTermsFound(in: text.text)
                     }
                     // Barcode contents (boarding passes, payment codes with IBAN, tickets with
                     // names) only serve the classification above and are never kept.
-                    stored.barcodePayloads = []
+                    (stored.barcodePayloads, stored.openCode) = ([], nil)
                     result.text = stored
                     // The search index follows the new text; empty or withheld text removes the old one.
                     if stored.text.isEmpty {
@@ -2942,6 +2943,7 @@ public actor AnalysisPipeline {
         let stop = WorkStop(control: control, whenCancelled: abandonable)
         func checkStop() throws { if stop.now { throw CancellationError() } }
         try await followRenamedPlaces()
+        try await keepTakenOutPhotosOut()
         let pending = try await pendingHomeChange()
         // The albums are read again: a plan applied while this run was busy (minutes or hours
         // on a large library) created albums the matching must see, or it would suggest them
@@ -3389,8 +3391,10 @@ public actor AnalysisPipeline {
     /// photos of its identity that are set aside too: detected from the shared photos it is only
     /// a part of itself, and a second selection with the other part must find the id again
     /// (third review of P1-07). With full access nothing is set aside: the trip's photos.
+    /// `spokenOf`: the IDs of trips the user took photos out of. Deleted as a whole and put back in Photos, such a trip finds its ID
+    /// again, and the photos stay out (Z594).
     static func mergedIdentities(_ known: [TripIdentity], _ trips: [Trip], library: Set<AssetID>,
-                                 setAside: Set<AssetID> = []) -> [TripIdentity] {
+                                 setAside: Set<AssetID> = [], spokenOf: Set<AlbumistID> = []) -> [TripIdentity] {
         let current = Set(trips.map(\.id))
         let before = Dictionary(known.map { ($0.id, $0.members) }, uniquingKeysWith: { first, _ in first })
         return trips.map { trip in
@@ -3401,7 +3405,7 @@ public actor AnalysisPipeline {
             }
             return identity
         } + known.filter { identity in
-            !current.contains(identity.id) && identity.members.contains(where: library.contains)
+            !current.contains(identity.id) && (spokenOf.contains(identity.id) || identity.members.contains(where: library.contains))
         }
     }
 
@@ -3475,6 +3479,7 @@ public actor AnalysisPipeline {
         albumGeneration += 1
         guard var snapshot = try await latestProposals() else { return nil }
         let inventory = try await store.loadInventory()
+        try await keepTakenOutPhotosOut()
         let overrides = OverrideSet(try await store.overrides())
         let trips = (try await store.value([Trip].self, forKey: Key.trips) ?? []).map { Set($0.allAssetIDs) }
         let unlocated = try await unlocatedInPlaceAlbums(snapshot.proposals + snapshot.unshown, inventory: inventory)

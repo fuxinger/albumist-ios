@@ -167,7 +167,7 @@ Actions > **TestFlight feedback** > Run workflow.
   hoch, wenn einer in einem Test, einer Regel, einem Bau oder beim Archiv scheiterte
   (`.github/scripts/earlier_attempts.py`). **Re-run failed jobs** hilft nur, wenn die Technik
   versagt hat: Runner oder Container nicht gestartet, Simulator nicht hochgefahren, gebaute Tests,
-  Checkout oder XcodeGen (festgelegte Version 2.46.0 aus `.github/toolchain.json`, mit Prüfsumme, Schritt „Install XcodeGen“) nicht angekommen, Hochladen zu
+  Checkout oder XcodeGen (festgelegte Version aus `.github/toolchain.json`, mit Prüfsumme, Schritt „Install XcodeGen“) nicht angekommen, Hochladen zu
   App Store Connect abgebrochen. Maßgeblich ist der Schritt, nicht die Ursache: geht der Runner
   mitten in einem Testschritt verloren (etwa „Run UI tests“), wird der Lauf dort abgebrochen
   oder hakt „Select pinned Xcode“ oder „Generate Xcode project“, braucht es ebenfalls einen
@@ -1547,6 +1547,11 @@ Mac, während der frühere 46748528487 auch noch wartete.
   App mit genau den Schlüsselbund-Aufrufen von Albumist (`AlbumMemoryItems.swift`) schreibt 500 Einträge, wird gelöscht und
   neu installiert und liest sie wieder; rund 7 Minuten auf einem Mac. Apple verspricht es nicht, darum mit jeder neuen
   iOS-Version einmal (A173).
+- **Neues iOS, bevor GitHubs Abbild es hat** (`mac-proof.yml`, Eingabe `fetch_runtime`; `toolchain.py xcode --runtime
+  --fetch`, A147): Ein neues Xcode kommt zuerst ohne seinen Simulator ins Abbild (`install_runtimes: none`), der Simulator
+  erst mit einem späteren Abbild (bei 27.1 und 27.2 zehn bis dreizehn Tage nach dem Release Candidate; bei 27.3 fehlte er am
+  28.12.2026 noch). Der Mac-Beweis lädt ihn dann selbst von Apple und legt die festgelegten iPhones an. Nur dort: Jeder
+  andere Mac-Job müsste mehrere Gigabyte laden, darum wartet der Umstieg auf das Abbild (`test_toolchain.py` hält das fest).
 - **Grün ohne einen einzigen Test gibt es nicht** (`tests_ran.py`, Befund Z631, 28.12.2026): `xcodebuild` meldet „TEST
   SUCCEEDED“ auch dann, wenn die genannte Testklasse gar nicht existiert (Mac-Beweis 52189543838). Jeder Schritt, der
   App-Tests startet (`mac-proof.yml`, `ui.yml`, `ci.yml`, `nightly.yml`, `sanitize.yml`), wird deshalb rot, wenn weder „Test
@@ -1607,6 +1612,10 @@ ersetzt, sobald es einen stabilen Nachfolger gibt. Damit das niemand übersieht,
   `DEPRECATED_COUNT 2 known 2 new 0`, der Schritt rund 1 s). Der Mac-Beweis 47343442842 zeigte außerhalb dieses Baus
   noch die Unit-Tests der Käufe (`buyProduct(productIdentifier:)` viermal, veraltet seit iOS 17) und eine Warnung aus
   Apples eigenem StoreKitTest; die zählt der Wächter nicht (Befunde-Liste, Z116).
+- **Was er nicht sieht:** Der Compiler warnt erst, wenn die Mindestversion der App so neu ist wie das iOS, das eine
+  Schnittstelle für veraltet erklärt (nachgestellt mit Swift 6.4, 28.12.2026). Was Apple ab iOS 27.x abkündigt, meldet er
+  bei Mindestversion iOS 26 also nicht. Darum mit jedem neuen Xcode Apples Seiten der benutzten Schnittstellen nachlesen;
+  Fundstellen stehen in `docs/KNOWN_LIMITATIONS.md` (seit iOS 27.3: die `MX…`-Klassen von MetricKit).
 - **Noch Ziel:** dass der Wächter neue Felder von Apples Nachfolger für Ortsnamen je Xcode-Version meldet (A79,
   `docs/KNOWN_LIMITATIONS.md`); das kann ein Zählen von Warnungen nicht.
 

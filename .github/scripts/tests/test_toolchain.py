@@ -131,6 +131,66 @@ class RuntimeTests(unittest.TestCase):
         self.assertIsNotNone(toolchain.runtime_problem(self.runtime(buildversion="24B9000"), self.PIN))
 
 
+class FetchRuntimeTests(unittest.TestCase):
+    """`xcode --runtime --fetch` (A147): the runtime of a new Xcode, before GitHub's image brings it. Image 20261216.0451 had
+    Xcode 27.3 and the runtimes 27.0 to 27.2 (its README)."""
+
+    PIN = {"identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-3", "version": "27.3", "build": "24C69"}
+    TOOLS = {"runtime": PIN, "simulators": {"default": {"name": "iPhone 17e"}, "pro": {"name": "iPhone 18 Pro"},
+                                            "small": {"name": "Albumist SE", "create": "SE-3"}}}
+    KINDS = {"devicetypes": [{"name": "iPhone 17e", "identifier": "T17e"}, {"name": "iPhone 18 Pro", "identifier": "T18"}]}
+
+    def fetch(self, runtimes, devices=(), status=0, slow=False, kinds=None, create=0):
+        """(reason or None, the commands run) of fetch_runtime on a Mac with these runtimes and devices."""
+        import contextlib
+        import io
+        import json
+        import subprocess
+        from unittest import mock
+        ran = []
+        answers = {"runtimes": {"runtimes": [{"identifier": i} for i in runtimes]}, "devicetypes": kinds or self.KINDS,
+                   "devices": {"devices": {self.PIN["identifier"]: [device(n, n) for n in devices]}}}
+
+        def run(command, **options):
+            ran.append(command)
+            if command[:3] == ["xcrun", "simctl", "list"]:
+                return subprocess.CompletedProcess(command, 0, json.dumps(answers[command[3]]), "")
+            if command[:3] == ["xcrun", "simctl", "create"]:
+                return subprocess.CompletedProcess(command, create, "UDID", "Invalid runtime" if create else "")
+            if slow:
+                raise subprocess.TimeoutExpired(command, options["timeout"])
+            return subprocess.CompletedProcess(command, status, "Downloading: 1%\rDownloading: 99%\n", "No space left" if status else "")
+
+        with mock.patch.object(toolchain.subprocess, "run", run), contextlib.redirect_stdout(io.StringIO()):
+            reason = toolchain.fetch_runtime(self.TOOLS)
+        return reason, [c for c in ran if c[2] != "list"]
+
+    def test_an_image_with_the_runtime_downloads_nothing(self):
+        self.assertEqual(self.fetch([self.PIN["identifier"]], ["iPhone 17e", "iPhone 18 Pro"]), (None, []))
+
+    def test_a_missing_runtime_is_downloaded_and_gets_the_pinned_simulators(self):
+        reason, ran = self.fetch(["com.apple.CoreSimulator.SimRuntime.iOS-27-2"], ["iPhone 18 Pro"])
+        self.assertIsNone(reason)
+        self.assertEqual(ran, [["xcodebuild", "-downloadPlatform", "iOS", "-buildVersion", "27.3"],
+                               ["xcrun", "simctl", "create", "iPhone 17e", "T17e", self.PIN["identifier"]]])
+
+    def test_a_failed_slow_or_unusable_download_names_its_reason(self):
+        self.assertIn("No space left", self.fetch([], status=70)[0])
+        self.assertIn("25 minutes", self.fetch([], slow=True)[0])
+        self.assertIn("Invalid runtime", self.fetch([], create=1)[0])
+        with self.assertRaisesRegex(ValueError, "iPhone 18 Pro"):
+            self.fetch([], kinds={"devicetypes": self.KINDS["devicetypes"][:1]})
+
+    def test_only_the_mac_proof_ever_downloads(self):
+        # Several gigabytes on every Mac of a run: the jobs that gate a merge or an upload wait for the image instead.
+        folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "workflows")
+        for name in sorted(os.listdir(folder)):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                text = f.read()
+            with self.subTest(workflow=name):
+                self.assertEqual("--fetch" in text or "downloadPlatform" in text, name == "mac-proof.yml")
+
+
 class XcodeGenTests(unittest.TestCase):
     """The pinned XcodeGen: downloaded, checked against its sha256, unpacked."""
 

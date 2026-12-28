@@ -294,7 +294,7 @@ ein Mac, nur eine Testklasse, keine Tore), seine Minuten stehen im PR.
 ## Zielgeräte und iOS (Fuchs 4.12.2026, E30-39)
 
 Albumist baut für das aktuelle iOS. Welches Xcode, welches iOS und welche Geräte gelten, steht nur in
-`.github/toolchain.json`; Stand 4.12.2026: Xcode 27.2 mit iOS 27.2, das iPhone 18 Pro als großes Gerät, das iPhone SE
+`.github/toolchain.json`; Stand 28.12.2026: Xcode 27.3 mit iOS 27.3, das iPhone 18 Pro als großes Gerät, das iPhone SE
 (3. Generation, 375 × 667 Punkte) als kleines, dazu das iPhone 17e, alle mit iOS 27; Mindestversion iOS 26 (Fuchs
 4.12.2026: „Aber wir haben ios 27.x und iPhone 18“, „Warum ist das nciht von Anfang an Vorgabe?“).
 

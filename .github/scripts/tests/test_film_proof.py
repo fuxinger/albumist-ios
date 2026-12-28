@@ -150,7 +150,7 @@ class MacProofFilmModeTests(unittest.TestCase):
                          "&& inputs.mode != 'archive' && inputs.mode != 'test-archive' }}")
         self.assertEqual(self.data["jobs"]["ui-proof"]["if"], "${{ !cancelled() && inputs.mode == 'ui' }}")
         self.assertEqual(self.data["jobs"]["proof"]["timeout-minutes"], 
-                         "${{ inputs.mode == 'film' && 120 || inputs.german == 'false' && 25 || 40 }}")
+                         "${{ inputs.mode == 'film' && 120 || inputs.fetch_runtime == 'true' && 60 || inputs.german == 'false' && 25 || 40 }}")
         record = self.steps["Build, record and run the proof"]["run"]
         self.assertIn('xcrun simctl io "$UDID" recordVideo', record)
         self.assertIn("-testLanguage de -testRegion DE", record)

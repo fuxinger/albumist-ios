@@ -2,6 +2,8 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 28.12. Umstieg auf Xcode 27.3 und iOS 27.3 (A147, E30-104): Die App wird mit dem neuen Xcode gebaut und auf iOS 27.3 geprüft. An der App
+  ändert sich nichts, die Mindestversion bleibt iOS 26. XcodeGen 2.49.1 schreibt dasselbe Projekt wie vorher 2.46.0.
 - 28.12. Englisch, Angaben zu Apple und Store-Texte (A191, S-24): 74 englische Texte sagen jetzt, was die deutschen sagen (Fotozugriff ist
   kein „Teilen“, „gemeinsame Fotos“ sind keine geteilten, beim Löschen eines Albums geht es nicht um Fotos). Der Schalter für Apples
   Kartendienst heißt englisch „Look up places online“. Ein iPhone, das weder Deutsch noch Englisch spricht, zeigt Albumist auf Englisch statt

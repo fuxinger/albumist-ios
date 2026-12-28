@@ -122,7 +122,7 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       Adresse wird gelesen (auch den Spam-Ordner einmal prüfen).
 - [ ] **Nur bei Einreichung ab April 2027: Bildschirmfotos für „iPhone Duo“** (F-16). Laut Apples
       Seite „Screenshot specifications“ (gelesen in der Featuring-Prüfung 30.11.2026) sind sie ab April
-      2027 Pflicht für Apps mit iOS-27.1-SDK oder neuer; Albumist baut mit Xcode 27.2
+      2027 Pflicht für Apps mit iOS-27.1-SDK oder neuer; Albumist baut mit Xcode 27.3
       (`.github/toolchain.json`). Vor dem Einreichen die Seite erneut lesen. Albumist ist nur für
       iPhone hochkant gebaut, läuft aber seit Build 63 (Xcode 27.2) auf dem Duo schon über das ganze Display,
       und geprüft hat das noch niemand. Ob, was dort kaputt aussieht, als Fehler von 1.0 gilt (Empfehlung, nach

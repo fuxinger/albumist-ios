@@ -6,9 +6,9 @@ options:
   developmentLanguage: de
   createIntermediateGroups: true
   # The Xcode of .github/toolchain.json (test_toolchain.py checks both name the same). XcodeGen writes it into the
-  # project and its schemes as the version they were last upgraded with, nothing else (Aktualität 4.12.2026: was
-  # 26.0; LastUpgradeCheck 2600 to 2720, Mac proof 47343442842 with project_diff).
-  xcodeVersion: "27.2"
+  # project and its schemes as the version they were last upgraded with, nothing else (28.12.2026: 27.2 to 27.3 is
+  # LastUpgradeCheck 2720 to 2730, both projects generated on Linux and compared, A147).
+  xcodeVersion: "27.3"
 packages:
   AlbumistKit:
     path: ..
@@ -170,8 +170,11 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: Albumist
 schemes:
+  # buildArchitectures: which processors a build is for stays with the targets' settings. XcodeGen 2.47 and later would write
+  # "the one of the chosen device" into every scheme; with this line 2.49.1 writes byte for byte the project of 2.46.0 (A147).
   Albumist:
     build:
+      buildArchitectures: useTargetSettings
       targets:
         Albumist: all
         AlbumistTests: [test]
@@ -181,6 +184,7 @@ schemes:
       gatherCoverageData: false
   AlbumistUI:
     build:
+      buildArchitectures: useTargetSettings
       targets:
         Albumist: all
         AlbumistUITests: [test]

@@ -32,6 +32,8 @@ struct Probe: Codable {
     /// How each widget is built, to find out what iOS moves: "voll", "ruhig" (no layer of its own identity), "eine" (one movement for all),
     /// "einfach" (a bar and a word, no pictures).
     var art: [String: String]?
+    /// 1: the shade goes up and down by itself at `beginn` and every `schritt` seconds after it, without a tap.
+    var wippe: Double?
 
     private func nummer(_ date: Date) -> Int {
         let t = date.timeIntervalSince1970

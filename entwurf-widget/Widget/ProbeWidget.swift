@@ -32,6 +32,15 @@ struct Geber: TimelineProvider {
             let found = probe.foto(date.addingTimeInterval(0.01), kurz)
             return Stand(date: date, foto: found?.0, nr: found?.1 ?? 0, offen: offen, platz: platz, art: probe.art?[platz] ?? "voll", size: context.displaySize)
         }
+        if let wippe = probe.wippe, wippe > 0, let found = probe.foto(now, kurz) {
+            let steps = [now] + (0..<8).map { Date(timeIntervalSince1970: probe.beginn + Double($0) * probe.schritt) }
+            let up = steps.enumerated().map { i, date in
+                Stand(date: date, foto: found.0, nr: found.1, offen: i % 2 == 1, platz: platz, art: probe.art?[platz] ?? "voll", size: context.displaySize)
+            }
+            completion(Timeline(entries: up, policy: .never))
+            Ablage.notiere("timeline \(platz) wippt")
+            return
+        }
         completion(Timeline(entries: entries, policy: .never))
         Ablage.notiere("timeline \(platz) fertig, \(entries.count) Bilder")
     }

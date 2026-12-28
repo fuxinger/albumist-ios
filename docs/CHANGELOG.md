@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 28.12. Nur in Fuchs' eigenen Builds, ein Versuch vor dem richtigen Widget (A213, E30-181): zwei Widgets für den Home-Bildschirm. Ein Tipp auf
+  das Fenster öffnet das Rollo, der nächste schließt es; „Vier Balken“ zeigt vier Arten der Bewegung mit Messwerten. Beide zeigen kein Foto des
+  Nutzers, nur ein freies Beispielfoto. Ein Build für Tester oder den App Store enthält sie nicht.
 - 28.12. Weltkarte: „Alles an einem Ort“ steht unter einer Reise ohne Film nur noch, wenn ihre Fotos wirklich beieinander liegen (höchstens rund
   25 km); sonst steht dort, dass es zu wenige Orte mit genug Fotos gibt. Auch Siri und die Startseite nennen jetzt den genauen Grund: Ein Film braucht
   mehrere Fotos von mindestens zwei Orten (Z699).

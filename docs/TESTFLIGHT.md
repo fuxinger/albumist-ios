@@ -1979,7 +1979,9 @@ Ein weiteres Recht braucht Fuchs' Wort und eine Zeile in `linux_upload.py`, `SWI
 
 **Warum**: Ein Widget ist ein eigenes Programm in der App (`PlugIns/AlbumistWidget.appex`, Ziel `AlbumistWidget` in `App/project.yml`, Quelltext in
 `App/Albumist/OwnerWidget`). Es braucht bei Apple eine eigene Kennung und ein eigenes Profil und wird für sich signiert. Fuchs' Ja gilt dieser einen
-Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gruppe, das Profil der App bleibt, wie es ist.
+Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gruppe, das Profil der App bleibt, wie es ist. **Die Erweiterung selbst
+kommt erst mit Schritt 4 der Reihenfolge unten**: ihr Ziel, ihr Quelltext, ihr Eintrag in `hidden-switches.json` und ihre eigenen Tests. Bis dahin steht
+hier, was das Hochladen schon kann.
 
 - **Linux nimmt genau diese eine** (`linux_upload.py`, `EXTENSION`): zuerst wird sie signiert, dann die App, danach liest unser eigener Prüfer beide
   Signaturen nach. Vor dem Signieren stoppt jede andere: eine zweite Erweiterung, auch eine leere, ein Framework, eine App für die Uhr, eine
@@ -1991,11 +1993,11 @@ Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gru
   nur über den Mac, der keine Erweiterung nimmt; und was Linux signiert, ist immer nur für interne Tester. `test_hidden_switches.py` verlangt für jede
   Erweiterung in `App/project.yml` einen Eintrag mit ihrem Startpunkt (`@main`).
 
-**Reihenfolge**, damit `main` immer hochladbar bleibt: (1) Die Bau-Strecke zur Erweiterung kommt nach `main`, noch ohne die Erweiterung und ohne
-`unsigned_archive.py`: So ändert sich kein Fingerabdruck, und kein Mac läuft. (2) `widget-look`, dann `widget`: Scheitert das, betrifft es keinen Build.
-(3) Ein Build ohne Erweiterung ist über Linux bei Apple gültig geworden, mit allen Rechten der App (E30-176) und dem heutigen Xcode; ein neues braucht zuerst
-den Mac-Weg. (4) Erst dann kommt die Erweiterung selbst nach `main`, wenn das Archiv ihres vollen Laufs da ist (`unsigned-app-…`), danach der Build. Bis
-Apple ihn gültig nennt, kommt keine andere Änderung der App nach `main`.
+**Reihenfolge**, damit `main` immer hochladbar bleibt: (1) Die Bau-Strecke zur Erweiterung kommt nach `main`, noch ohne die Erweiterung und ohne deren Zeilen in
+`unsigned_archive.py`: Diese Änderung berührt keinen Fingerabdruck, sie braucht also keinen Mac. (2) `widget-look`, dann `widget`: Scheitert das, betrifft es
+keinen Build. (3) Ein Build ohne Erweiterung ist über Linux bei Apple gültig geworden, mit allen Rechten der App (E30-176) und dem heutigen Xcode; ein neues
+braucht zuerst den Mac-Weg. (4) Erst dann kommt die Erweiterung selbst nach `main`, wenn das Archiv ihres vollen Laufs da ist (`unsigned-app-…`), danach der
+Build. Bis Apple ihn gültig nennt, kommt keine andere Änderung der App nach `main`.
 
 **Rückweg**, wenn der Build mit ihr scheitert: diesen zweiten Pull Request ganz zurücknehmen, die Bau-Strecke aus dem ersten bleibt. App und Testgruppen
 haben dann wieder genau ihre alten Fingerabdrücke, also zählen der grüne volle Lauf davor und 7 Tage lang sein Archiv, und der Mac-Weg steht wieder offen.
@@ -2332,9 +2334,6 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   mit Fotos, das nicht zählt, mit Grund, und wo Karte und gespeicherte Antwort nahe einer Grenze verschiedene Länder nennen
   (Z629, Z630), dazu die Zahl der Fotos auf See und auf Seen. Die Länder stehen nur in der verschlüsselten Datei.
   Kurzbeweis auf dem Mac am 28.12.2026 (Lauf 52204470320): 6 Tests in 22 s, davon ein ganzer Durchgang in 1 s, 703 s mit dem Bau.
-- **Fenster-Widget (Test)** (seit 28.12.2026, E30-181): zwei Widgets für den Home-Bildschirm, „Fenster (Test)“ und „Vier Balken (Test)“, die auf Fuchs'
-  iPhone zeigen, ob iOS das Rollo bewegt oder springen lässt. Ein freies Beispielfoto, nichts aus der Mediathek. Sie sind ein eigenes Programm in der
-  App; warum auch ein leeres nie zu Testern kommt, steht in „Eine Erweiterung in der App“.
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

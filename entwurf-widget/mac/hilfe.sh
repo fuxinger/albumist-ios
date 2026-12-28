@@ -60,11 +60,15 @@ neu() { # neu UDID: loads the widget anew (the app asks for it when it comes to 
 fahrer() { # the remote control, alive for all rounds
   if [ -f "$P/fahrer.pid" ] && kill -0 "$(cat "$P/fahrer.pid")" 2> /dev/null; then return; fi
   rm -f "$P/bereit" "$P/schluss"; [ -f "$P/n" ] || echo 1 > "$P/n"
-  nohup xcodebuild test-without-building -project "$W/Widgetprobe.xcodeproj" -scheme Probe -destination "id=$1" -derivedDataPath "$DD" \
+  nohup xcodebuild test-without-building -project "$W/Widgetprobe.xcodeproj" -scheme Probe -destination "id=$1" -configuration Release -derivedDataPath "$DD" \
     -test-timeouts-enabled NO -only-testing:ProbeUITests > "$P/fahrer.log" 2>&1 &
   echo $! > "$P/fahrer.pid"
-  for _ in $(seq 1 240); do [ -f "$P/bereit" ] && return; sleep 0.5; done
-  echo "Fernbedienung nicht bereit"; tail -20 "$P/fahrer.log"
+  for _ in $(seq 1 480); do
+    [ -f "$P/bereit" ] && { echo "Fernbedienung da $(date +%s)"; return; }
+    kill -0 "$(cat "$P/fahrer.pid")" 2> /dev/null || break
+    sleep 0.5
+  done
+  echo "Fernbedienung nicht bereit"; grep -v IDETest "$P/fahrer.log" | tail -12
 }
 fahrer_aus() { touch "$P/schluss"; [ -f "$P/fahrer.pid" ] && for _ in $(seq 1 60); do kill -0 "$(cat "$P/fahrer.pid")" 2> /dev/null || break; sleep 0.5; done; rm -f "$P/fahrer.pid"; }
 schritte() { # schritte UDID < steps: does them and waits until they are done
@@ -72,7 +76,7 @@ schritte() { # schritte UDID < steps: does them and waits until they are done
   local n; n=$(cat "$P/n"); cat > "$P/auftrag.neu"; echo $((n + 1)) > "$P/n"; mv "$P/auftrag.neu" "$P/auftrag-$n.txt"
   for _ in $(seq 1 2400); do
     [ -f "$P/auftrag-$n.fertig" ] && break
-    kill -0 "$(cat "$P/fahrer.pid")" 2> /dev/null || { echo "Fernbedienung weg"; tail -30 "$P/fahrer.log"; break; }
+    kill -0 "$(cat "$P/fahrer.pid")" 2> /dev/null || { echo "Fernbedienung weg"; grep -v IDETest "$P/fahrer.log" | tail -12; break; }
     sleep 0.1
   done
   cp "$OUT/schritte-log.txt" "$OUT/schritte-$n.txt" 2> /dev/null; cat "$OUT/schritte-log.txt" 2> /dev/null

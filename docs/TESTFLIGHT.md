@@ -2002,8 +2002,9 @@ jetzt ohne einen Strang, der gerade hinsieht, aber nur für einen Pull Request, 
    App). Zwei solche Merges und der Morgenlauf gehen nacheinander (eine Gruppe, `daily-build`), beurteilt wird immer das neueste
    `main`. Startet nichts (zum Beispiel, weil der Build davor noch läuft), steht der Grund als Warnung am Lauf „Build after
    a merge“; antwortet GitHub nicht, ist er rot. Der Strang sieht nach dem Merge darum einmal dort nach. Ohne das Label startet ein
-   Merge nichts. Der Auslöser ist `pull_request_target`, nicht `push`: Eine Squash-Nachricht enthält alle Commit-Texte, und ein
-   `[skip ci]` darin hält jeden Push-Ablauf auf (so bei #253, #257 und #263).
+   Merge nichts. Der Auslöser ist `pull_request` (geschlossen), nicht `push`: Eine Squash-Nachricht enthält alle Commit-Texte, und ein
+   `[skip ci]` darin hält jeden Push-Ablauf auf (so bei #253, #257 und #263); hier zählt nur der Kopf-Commit. `pull_request_target`
+   geht nicht: GitHub blockiert es seit 2.12.2026 in öffentlichen Repositories, der Lauf endet rot ohne einen Job (28.12.2026, nach #277).
 
 Ein Strang ohne Zweitprüfung, die CLAUDE.md verlangt, meldet nichts an: GitHub prüft das nicht. Das große Tor startet immer von Hand.
 

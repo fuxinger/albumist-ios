@@ -6,11 +6,14 @@ name: Build after a merge
 # nothing. The label is set beforehand, for this one pull request, by the strand that merges (docs/TESTFLIGHT.md, "Von selbst
 # zusammenführen und bauen").
 #
-# pull_request_target, not push: a squash carries the messages of all its commits, and one "[skip ci]" of a saved state among
-# them kept every push workflow of main from starting (#253, #257, #263). It runs the file of main, and this job checks out main
-# only: nothing of the pull request is run.
+# Not push: a squash carries the messages of all its commits, and one "[skip ci]" of a saved state among them kept every push
+# workflow of main from starting (#253, #257, #263); for pull_request only the head commit counts, and that never carries it (the
+# full run would not have started either). Not pull_request_target: GitHub starts it in no public repository since 2.12.2026
+# unless a policy allows it (its changelog of 2.11.2026; the runs of #277 and #278 failed without a job). The token may start a
+# run only when the branch lies in this repository: after the merge of a fork's pull request the start is red, and goes by hand.
+# This job checks out main only: nothing of the pull request is run.
 on:
-  pull_request_target:
+  pull_request:
     types: [closed]
     branches: [main]
 

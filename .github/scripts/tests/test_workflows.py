@@ -335,13 +335,21 @@ class TestFlightWiringTests(unittest.TestCase):
                     self.assertNotIn("pull_request", events)
                     self.assertNotIn("pull_request_target", events)
 
+    def test_no_workflow_waits_for_an_event_that_github_blocks(self):
+        # Since 2.12.2026 GitHub fails every run of pull_request_target in a public repository before its first job (28.12.2026:
+        # "Build after a merge" never started after #277). No local check knows that: the file itself is right.
+        for path in WORKFLOWS:
+            with self.subTest(workflow=os.path.basename(path)):
+                code = "\n".join(strip_comment(line) for line in read(path).splitlines())
+                self.assertNotIn("pull_request_target", code)
+
     def test_only_the_merge_of_a_pull_request_with_the_label_starts_the_owners_build(self):
         # A221 (28.12.2026). Second check of the first version: a push trigger never came when a squash carried "[skip ci]" of one
         # of its commits, and two merges at once could both start the same app.
         path = os.path.join(ROOT, ".github", "workflows")
         text, daily = (read(os.path.join(path, name)) for name in ("build-after-merge.yml", "daily-build.yml"))
         trigger = text.split("\non:\n", 1)[1].split("\n\n", 1)[0]
-        self.assertEqual(trigger, "  pull_request_target:\n    types: [closed]\n    branches: [main]")
+        self.assertEqual(trigger, "  pull_request:\n    types: [closed]\n    branches: [main]")
         self.assertEqual(job_field(text, "start", "if").strip(),
                          "${{ github.event.pull_request.merged && contains(github.event.pull_request.labels.*.name, 'build') }}")
         # One after the other with the daily build; a pull request without the label has a group of its own and replaces nothing.

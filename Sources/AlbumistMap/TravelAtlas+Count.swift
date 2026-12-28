@@ -23,8 +23,10 @@ extension TravelAtlas {
         self.year = year
         if let year {
             let tripYears = Dictionary(all.trips.map { ($0.id, $0.firstPhoto.year) }, uniquingKeysWith: min)
-            let firstYears = Dictionary(all.countries.map { country in (country.code, country.tripIDs.compactMap { tripYears[$0] }.min()) },
-                                        uniquingKeysWith: { $0 ?? $1 })
+            // One the user counts though no trip led there is new in the year of its photo.
+            let firstYears = Dictionary(all.countries.map { country in
+                (country.code, country.tripIDs.isEmpty ? country.firstVisit.year : country.tripIDs.compactMap { tripYears[$0] }.min())
+            }, uniquingKeysWith: { $0 ?? $1 })
             newCountryCodes = countryCodes.filter { firstYears[$0] == year }
         }
     }

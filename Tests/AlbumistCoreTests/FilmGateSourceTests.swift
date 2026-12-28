@@ -18,9 +18,8 @@ struct FilmGateSourceTests {
     static func assignments(to name: String, in code: String) throws -> [String] {
         let regex = try NSRegularExpression(pattern: "(?<![\\w$])(?<!let )(?<!var )\(name) = ([^\\n;}]*)")
         let text = code as NSString
-        return regex.matches(in: code, range: NSRange(location: 0, length: text.length)).map {
-            text.substring(with: $0.range(at: 1)).trimmingCharacters(in: .whitespaces)
-        }
+        return regex.matches(in: code, range: NSRange(location: 0, length: text.length))
+            .map { text.substring(with: $0.range(at: 1)).trimmingCharacters(in: .whitespaces) }
     }
 
     /// Every film request of the app is made with the trip as the free films count it and the homes nothing near goes to Apple
@@ -272,7 +271,10 @@ struct FilmGateSourceTests {
         #expect(watching.contains("let playing = player.map { $0.isRunning && !$0.isFinished && !$0.waitsForMap } ?? (pausedEarly == nil)"))
         // A185: and while the album before the film still plays; closed there, the film has not been played. Z514: nor while a skipped
         // album's clouds cover the film, which is not there yet or whose map still warms up.
-        #expect(watching.contains("let begun = !showsBook || album.book?.isAtCut == true && player?.isWarm == true"))
+        // Z624: nor while the still album lies there without motion.
+        #expect(watching.contains("""
+            let begun = (!showsBook || album.book?.isAtCut == true && player?.isWarm == true) && (request.stage?.standing ?? 0) < 1
+            """))
         #expect(watching.contains(
             "return FilmWatching(playing: playing && begun && scenePhase == .active && !closing, finished: player?.isFinished ?? false)"))
         // Closed before the ten seconds: the clock stands from the tap on, while the film fades out (K4).

@@ -15,12 +15,16 @@ public struct ManagedAlbumState: Hashable, Sendable, Codable {
     public var createdByAlbumist: Bool
     /// Further suggestions that were applied to this album (two suggestions put into one album).
     public var otherSourceIDs: Set<AlbumistID> = []
+    /// The user took the last photo out of it in Photos: it is empty, but not because Albumist never filled it (Z672).
+    public var emptiedByUser: Bool?
+
+    var wasNeverFilled: Bool { lastKnownMembers.isEmpty && addedByAlbumist.isEmpty && emptiedByUser != true }
 
     /// Every suggestion this album stands for.
     public var allSourceIDs: Set<AlbumistID> { otherSourceIDs.union([sourceID]) }
 
     enum CodingKeys: String, CodingKey {
-        case albumID, sourceID, lastKnownTitle, lastKnownParentID, lastKnownMembers, otherSourceIDs
+        case albumID, sourceID, lastKnownTitle, lastKnownParentID, lastKnownMembers, otherSourceIDs, emptiedByUser
         // Stored keys (database and safety backup) keep the old working name: records on devices
         // carry them.
         case addedByAlbumist = "addedBySortly"
@@ -58,6 +62,7 @@ extension ManagedAlbumState {
         addedByAlbumist = try c.decode(Set<AssetID>.self, forKey: .addedByAlbumist)
         createdByAlbumist = try c.decode(Bool.self, forKey: .createdByAlbumist)
         otherSourceIDs = try c.decodeIfPresent(Set<AlbumistID>.self, forKey: .otherSourceIDs) ?? []
+        emptiedByUser = try c.decodeIfPresent(Bool.self, forKey: .emptiedByUser)
     }
 }
 
@@ -103,9 +108,9 @@ public struct ManagedAlbumTracker: Sendable {
                 // Deleted on purpose by the user: never silently re-create it (for any of the
                 // suggestions it stood for).
                 changes.append(.deleted(albumID: state.albumID, sourceID: state.sourceID))
-                // An album that never held a photo says nothing about the suggestion: Photos may have carried out Albumist's own request to
-                // delete it only now (`ChangeExecutor.removingLeftEmpty`, Z643).
-                if state.lastKnownMembers.isEmpty, state.addedByAlbumist.isEmpty { continue }
+                // An album that never held a photo, not one the user emptied, says nothing about the suggestion: Photos may have carried
+                // out Albumist's own request to delete it only now (`ChangeExecutor.removingLeftEmpty`, Z643).
+                if state.wasNeverFilled { continue }
                 for source in state.allSourceIDs.sorted(by: { $0.rawValue < $1.rawValue }) {
                     overrides.append(UserOverride(scope: .source(source), decision: .doNotRecreateAlbum, createdAt: now))
                 }
@@ -128,6 +133,7 @@ public struct ManagedAlbumTracker: Sendable {
                     overrides.append(UserOverride(scope: .assetInAlbum(asset, album.id), decision: .neverAdd, createdAt: now))
                 }
                 state.addedByAlbumist.subtract(removed)
+                state.emptiedByUser = album.assetIDs.isEmpty ? true : nil
             }
             if !added.isEmpty {
                 changes.append(.assetsAddedByUser(albumID: album.id, assets: added))

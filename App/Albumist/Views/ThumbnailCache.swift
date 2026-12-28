@@ -100,10 +100,10 @@ final class ThumbnailCache {
         return .image(image, screenshot: screenshot)
     }
 
-    /// Photos knows it, and the user has not put it into „Ausgeblendet“ („Deine Zeitreise“, A195).
+    /// Photos knows it, and the user has not put it into „Ausgeblendet“ („Deine Zeitreise“, A195). Asked anew (finding Z620).
     func isInSight(_ id: AssetID) async -> Bool {
-        guard case .found(let asset) = await lookUpAsset(id) else { return false }
-        return !asset.value.isHidden
+        assets.removeObject(forKey: id.rawValue as NSString)
+        return if case .found(let asset) = await lookUpAsset(id) { !asset.value.isHidden } else { false }
     }
 
     /// The kept thumbnail of `id` at `side` points, if there is one, from memory only: what a

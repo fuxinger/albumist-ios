@@ -29,17 +29,14 @@ public struct EarthContent: Hashable, Sendable {
         public var isMain: Bool
     }
 
-    struct Counted: Hashable, Sendable {
-        var year: Int
-        var countries: Set<String>
-    }
-
     /// What a tap on a country says.
     public enum Land: Hashable, Sendable {
         /// „Italien · 3 Reisen“, „Deutschland · Zuhause · 2 Reisen“
         case known(code: String, trips: Int, isHome: Bool)
         /// Only a change of planes, `counted` with the user's tap.
         case transfer(code: String, counted: Bool)
+        /// Photos the passport asks about („Warst du hier?“); after a no only `isDeclined`.
+        case asked(code: String, isDeclined: Bool)
         /// „hier warst du noch nicht“
         case unknown(code: String)
         /// A disputed area by its own neutral name, nobody's country (Fuchs 18.11.2026): its key, "disputed-<id>" (`DisputedAreas.area`).
@@ -55,8 +52,12 @@ public struct EarthContent: Hashable, Sendable {
     /// The countries by their first visit, all years.
     public var story = EarthStory(visits: [])
     public var sinceYear: Int?
-    /// Every counted trip, also one without a place.
-    var counted: [Counted] = []
+    /// The year of every counted trip, also of one without a place.
+    var tripYears: [Int] = []
+    /// By year with a trip, its countries as the passport shows them, also one on no trip.
+    var countriesOfYear: [Int: Set<String>] = [:]
+    /// By country the passport asks about, whether the user said no.
+    var asked: [String: Bool] = [:]
     /// By country how many trips led there, as its page of the passport says, and how many stayed in the home country.
     var visited: [String: Int] = [:]
     var homeTrips = 0
@@ -76,7 +77,9 @@ public struct EarthContent: Hashable, Sendable {
                      places: Self.places(map.geometry))
             }
         }
-        counted = count.trips.map { Counted(year: $0.firstPhoto.year, countries: Set($0.countries.keys)) }
+        tripYears = count.trips.map(\.firstPhoto.year)
+        countriesOfYear = Dictionary(uniqueKeysWithValues: count.years.map { ($0, Set(count.only(year: $0).countryCodes)) })
+        asked = Dictionary(count.openCountries.map { ($0.code, $0.isDeclined) }, uniquingKeysWith: { first, _ in first })
         let shown = Set(trips.map(\.year))
         years = count.years.filter(shown.contains)
         visited = Dictionary(passport.countries.map { ($0.code, $0.tripIDs.count) }, uniquingKeysWith: +)
@@ -103,13 +106,16 @@ public struct EarthContent: Hashable, Sendable {
 
     /// Near, each photo stands where it was taken (E30-133): down to a street the middle of its place, up to three kilometres away, would be
     /// three screens beside it. `covers`: the photos on the trips' cards; one taken somewhere else on its trip stays out of the street, and the
-    /// main place shows its own there. `location`: where a photo was taken.
-    public func standing(_ covers: [AlbumistID: AssetID], at location: (AssetID) -> GeoCoordinate?) -> EarthContent {
+    /// main place shows its own there. `location`: where a photo was taken. `mayShow`: a place's own photo may be known as a document since
+    /// the map was made; it shows none then (BEFUNDE Z653).
+    public func standing(_ covers: [AlbumistID: AssetID], mayShow: (AssetID) -> Bool = { _ in true },
+                         at location: (AssetID) -> GeoCoordinate?) -> EarthContent {
         var content = self
         for trip in trips.indices {
             for place in trips[trip].places.indices {
-                let known = trips[trip].places[place]
-                for photo in [known.isMain ? covers[trips[trip].id] : nil, known.cover].compactMap({ $0 }) {
+                let known = trips[trip].places[place], own = known.cover.flatMap { mayShow($0) ? $0 : nil }
+                content.trips[trip].places[place].cover = own
+                for photo in [known.isMain ? covers[trips[trip].id] : nil, own].compactMap({ $0 }) {
                     guard let taken = location(photo), taken.isPlausible,
                           GeoMath.distance(taken, known.coordinate) < TripGeometry.placeRadiusMeters * 2 else { continue }
                     (content.trips[trip].places[place].coordinate, content.trips[trip].places[place].cover) = (taken, photo)
@@ -135,13 +141,13 @@ public struct EarthContent: Hashable, Sendable {
 
     /// How many trips, as on every other screen.
     public func tripCount(year: Int?) -> Int {
-        year.map { year in counted.filter { $0.year == year }.count } ?? counted.count
+        year.map { year in tripYears.count { $0 == year } } ?? tripYears.count
     }
 
     /// The countries visited, without home: what the title counts.
     public func countries(year: Int?) -> Set<String> {
         guard let year else { return Set(visited.keys) }
-        return counted.filter { $0.year == year }.reduce(into: []) { $0.formUnion($1.countries) }
+        return countriesOfYear[year] ?? []
     }
 
     /// The countries in colour: those visited, and home, where all began; of one year those of its trips, home when one went there.
@@ -159,7 +165,8 @@ public struct EarthContent: Hashable, Sendable {
         if key == homeCountry { return .known(code: key, trips: homeTrips, isHome: true) }
         if countedTransfers.contains(key) { return .transfer(code: key, counted: true) }
         if let trips = visited[key] { return .known(code: key, trips: trips, isHome: false) }
-        return transfers.contains(key) ? .transfer(code: key, counted: false) : .unknown(code: key)
+        if transfers.contains(key) { return .transfer(code: key, counted: false) }
+        return asked[key].map { .asked(code: key, isDeclined: $0) } ?? .unknown(code: key)
     }
 
     /// What a finger on the globe means at `place`: a disputed area by itself, else the country there; beside the coast the nearest

@@ -47,7 +47,8 @@ public enum PreviewRank: Int, Comparable, Sendable {
     ///   document facts, as an older version stored ID and medical screenshots (third review);
     ///   and a screenshot whose text is not read yet or never (text reading off) and that
     ///   nothing else explains.
-    /// - document: screenshots, and documents their text explains; and a recipe screenshot
+    /// - document: screenshots, and documents their text explains, but not a photo with a ticket's words and nobody's name or code
+    ///   (`isSignAtTheGate`, E30-177), and every ticket with one (`AssetFacts.isPersonalTicket`); and a recipe screenshot
     ///   (`isRecipeScreenshot`), which "Rezept" made a medical paper without stored text.
     /// - unknown: not looked at by the image analysis yet.
     /// - unfit: looked at, no document, and rated below `unfitBelow`, unless it is a favourite.
@@ -66,8 +67,7 @@ public enum PreviewRank: Int, Comparable, Sendable {
             self = .sensitive
         } else if !explained && facts.looksLikeDocument && !facts.asset.isScreenshotLike {
             self = .sensitive
-        } else if facts.asset.isScreenshotLike || facts.looksLikeDocument || facts.document != nil
-                    || !facts.textCategories.isEmpty {
+        } else if facts.asset.isScreenshotLike || facts.looksLikeDocument || facts.isPersonalTicket || explained && !Self.isSignAtTheGate(facts) {
             self = .document
         } else if !facts.contentKnown {
             self = .unknown
@@ -76,6 +76,12 @@ public enum PreviewRank: Int, Comparable, Sendable {
         } else {
             self = .photo
         }
+    }
+
+    /// A picture the image analysis takes for a photo and whose text only has the words of a ticket, with nobody's name and no code: the board at
+    /// the gate, the prices at the till (E30-177: „Gate, Uhrzeit, Preis oder ein Kennzeichen allein stören nicht“).
+    private static func isSignAtTheGate(_ facts: AssetFacts) -> Bool {
+        !facts.isPersonalTicket && facts.document.map { $0.type == .ticket } != false && facts.textCategories.isSubset(of: [ScreenshotCategory.ticket.rawValue])
     }
 
     /// The ranks a preview takes from, best first: sensitive documents never.

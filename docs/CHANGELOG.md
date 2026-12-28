@@ -2,6 +2,38 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 28.12. „Warst du hier?“ (E30-173, E30-174; Z629): Kein Land mit einem Foto am Boden fällt mehr still weg. Gibt es davon nur wenige Fotos, keine
+  Reise, nur einen Umstieg oder nur Fotos vom Wasser aus, steht es als blasser Stempel im Reisepass. Ein Tipp darauf zählt das Land überall mit;
+  Halten zeigt die Fotos und „Nein“. Beides lässt sich zurücknehmen, auch in „Alle Länder“.
+- 28.12. Tage im Reisepass: Ein Tag, an dem es nur Fotos aus einem anderen Land gibt, zählt nicht mehr mit (Paris, Rom, Paris sind nicht drei Tage
+  Frankreich); Tage ganz ohne Foto dazwischen zählen weiter.
+- 28.12. Bordkarten und Eintrittskarten mit lesbarem Namen oder Code sind nie Kachel oder Titelbild (E30-177), ebenso Zettel mit WLAN-Schlüsseln,
+  Wiederherstellungscodes oder Geheimzahlen in sieben Sprachen (Masken-Version 9; der gespeicherte Text wird einmal nachgeprüft, kein Foto neu
+  gelesen).
+- 28.12. Reisen im eigenen Land heißen nach ihren Orten statt „Deutschland“ (E30-171, Z611): nach einem Ort, wenn er mindestens zwei Drittel der Fotos
+  hat, sonst nach den zwei mit den meisten in der Reihenfolge des Besuchs („Trier & Koblenz“), höchstens 24 Zeichen. Eigene Namen bleiben.
+- 28.12. Rund vierzig kleinere Befunde der nachgeholten Prüfung (Z597 bis Z662), das meiste davon selten:
+  - Film: Der Bildschirm bleibt wach, solange einer läuft (Z628). Wer in der Pause eigene Musik startet, hört nach „Fortsetzen“ nur diese (Z623).
+    Wird das iPhone mitten im Film heiß, endet er einfacher (Z617), und jedes Schließen räumt den Speicher auf (Z618). Antwortet Fotos bei einem
+    Porträt nie, wartet kein Film mehr darauf (Z616).
+  - Weltkugel: Mit zwei Fingern auf einen Ort am Rand der ganzen Erde dreht sie sich ruhig dorthin, statt über den Pol zu springen (Z656). Sie
+    zeichnet nach einem App-Wechsel wieder (Z613) und fliegt ohne Netz nur so tief, wie es Bilder gibt (Z658). Ihre Fotos sind dieselben geprüften
+    wie in den Listen (Z653).
+  - Startseite: Kein totes Bild mehr, wenn man beim Schließen des Reisepasses schon die nächste Reise antippt (Z612). Das große Foto kommt nach,
+    sobald es auf dem iPhone ist (Z615), und die Bewegungssensoren ruhen, solange etwas darüber liegt (Z603).
+  - Analyse: Die Nachtarbeit ist schon während der ersten Analyse angemeldet (Z633), eine geöffnete App rechnet danach weiter (Z634), und läuft die
+    Zeit ab, hören auch die letzten Schritte auf (Z635). Nach einem Startfehler gibt es „Erneut versuchen“ vor „Neu aufbauen“ (Z636). Balken, Prozent
+    und „Fertig“ stimmen nach Pause, kurzem Öffnen und einer angehaltenen Nacht (Z637, Z638, Z657, Z659), und die Mitteilungen dazu auch (Z639, Z640).
+    Fotos, die sich nicht lesen lassen, halten die übrigen nicht mehr auf (Z619).
+  - Vorschläge: Ein ausgewählter Ort oder eine ausgewählte Reise wächst mit, wenn Städtenamen nachkommen (Z650), und eine offene Seite wechselt
+    darunter nicht mehr (Z651).
+  - Siri fragt Käufer nicht mehr nach einem kostenlosen Film und öffnet nichts bei gesperrtem iPhone (Z597, Z601). Eine ausgeblendete Aufnahme
+    erscheint auch in „Zeitreise ansehen“ nicht (Z620). Die beiseitegelegte alte Datenbank wird nach einer Frist gelöscht (Z602). Ein Foto, das genau
+    beim Verlassen der App aufleuchtet, wird nicht mehr schwarz (Z661).
+- 28.12. „Nicht jetzt“ zu einem kleinen Ausflug versteckt nicht mehr den ganzen Urlaub, dessen übrige Fotos erst später dazukommen (Z648): Es gilt für
+  die Fotos, die man gesehen hat. Ein Album, das man in Fotos leert und später löscht, wird nicht wieder vorgeschlagen (Z672). „Dein Zuhause“ nennt
+  nach einem Umzug den Monat, den auch die Frage auf der Startseite nennt, statt zwei Monate früher (Z646). Fotos an einer Grenze, die in einem
+  pausierten Lauf zurückkommen, bekommen ihr Land (Z673).
 - 28.12. Alben und Vorschau stimmen mit Fotos überein (Z641 bis Z643, Befunde der nachgeholten Prüfung): „Rückgängig“ an einem einzelnen Album gibt
   dessen Gratis-Platz zurück, genau einmal. Teilt man eine Reise, legt zwei zusammen oder sagt „Keine Reise“, während eine Vorschau offen ist, rechnet
   Albumist sie neu, statt den alten Stand anzulegen, auch wenn die App dazwischen neu startet. Und „Nur Erledigtes behalten“ lässt kein leeres Album
@@ -12,6 +44,8 @@
 - 28.12. Fotos an Grenzen, auf Grenzseen und in Meerengen bekommen das Land, in dem sie entstanden (Z630): Vorher galt dort eine Antwort von Apple
   für 5 km auf beiden Seiten. Schon gespeicherte Orte an einer Grenze fragt der nächste Lauf einmal neu. Bis die Antwort da ist, gilt dort das
   Land der Karte im iPhone, damit im Pass keins fehlt.
+- 28.12. Beim Schritt „Orte“ steht der Balken nicht mehr still, während Albumist nach Grenzen sieht (Z695): Es sieht einmal statt zweimal nach und
+  zählt dabei mit. Bei 50.000 Fotos im Test höchstens 4,1 statt 10,5 Sekunden ohne Bewegung.
 - 28.12. Eine Zählung für alles (Z598, Z599, Z600, Z621, Z622; E30-168): Nimmt man das letzte Foto aus einem Land heraus, verschwindet das Land aus Pass,
   Karte und Zahlen und kommt mit dem Foto zurück. Siri und die Erinnerungen rechnen ohne herausgenommene Fotos. Alle Seiten nennen gleich viele
   Reisen. Häfen einer Kreuzfahrt zählen als besucht, auch wenn der nächste weit weg liegt.

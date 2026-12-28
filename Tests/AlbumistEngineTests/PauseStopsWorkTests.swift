@@ -126,6 +126,38 @@ struct PauseStopsWorkTests {
         #expect(try await pipeline.latestProposals()?.isEarly != false, "the full set was saved after the Pause")
     }
 
+    /// iOS ends the charging window (finding Z635): like a Pause, no more of the trips or the suggestions is worked out and nothing of them
+    /// is saved, but the run was cut off, not paused by the user.
+    @Test(arguments: [AnalysisPipeline.StopPoint.tripsClockChosen, .tripsDetected, .tripsBeforeStoring, .suggestionsBeforeSaving])
+    func aRunCutOffStopsThereToo(_ point: AnalysisPipeline.StopPoint) async throws {
+        let (store, pipeline) = try pipeline()
+        let control = AnalysisRunControl(), points = Locked<[AnalysisPipeline.StopPoint]>([]), begun = Locked(0), inProposals = Locked(false)
+        await pipeline.setStopPointProbe { reached in
+            // The early set of the first run is saved by a task of its own.
+            if reached == .suggestionsBeforeSaving, !inProposals.withLock({ $0 }) { return }
+            let isAfter = points.withLock { points in
+                defer { points.append(reached) }
+                return points.contains(point)
+            }
+            if !isAfter, reached == point { withUnsafeCurrentTask { $0?.cancel() } }
+        }
+        await pipeline.setOffActorProbe { if points.withLock({ $0.contains(point) }) { begun.withLock { $0 += 1 } } }
+        let run = Task {
+            try await pipeline.run(mode: .refinement, control: control) { if $0.stage == .proposals { inProposals.withLock { $0 = true } } }
+        }
+        await #expect(throws: CancellationError.self) { _ = try await run.value }
+        #expect(!control.isPaused)
+        #expect(points.withLock { $0 }.last == point, "\(points.withLock { $0 })")
+        #expect(begun.withLock { $0 } == 0, "work begun after the end of the window")
+        #expect(try await pipeline.latestProposals()?.isEarly != false)
+        if point != .suggestionsBeforeSaving { #expect(try await store.value([Trip].self, forKey: "analysis.trips") == nil) }
+        // The next window makes all of it.
+        await pipeline.setStopPointProbe(nil)
+        await pipeline.setOffActorProbe(nil)
+        #expect(try await pipeline.run(mode: .refinement).isComplete)
+        #expect(try await pipeline.latestProposals()?.isEarly == false)
+    }
+
     /// Runs `pipeline` with `control`, pauses once the analyzer has begun its first gated
     /// analysis, waits up to `grace` for the run to end, then opens the gate. `grace` is only a
     /// fallback for the old behaviour (the run waited for the gate); a run that cancels its

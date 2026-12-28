@@ -50,7 +50,7 @@ struct PassportPageRows: View {
         if year == nil {
             home
             ForEach(passport.openTransfers, id: \.self) { code in
-                row(Text(verbatim: PassportStyle.countryName(code)), Text("nur umgestiegen, zählt nicht mit"), .transfer(code))
+                row(Text(verbatim: PassportStyle.countryName(code)), Text("nur umgestiegen, zählt nicht mit"), .question(code))
             }
         }
     }
@@ -58,9 +58,12 @@ struct PassportPageRows: View {
     @ViewBuilder
     private func stamps(_ index: Int) -> some View {
         let stamps = passport.stamps(on: index)
-        if stamps.isEmpty { row(Text("Noch kein Stempel"), Text("Er kommt mit deiner ersten Reise ins Ausland.")) }
+        if stamps.isEmpty, passport.asked.isEmpty { row(Text("Noch kein Stempel"), Text("Er kommt mit deiner ersten Reise ins Ausland.")) }
         ForEach(stamps) { country in
             row(Text(verbatim: PassportStyle.countryName(country.code)), Text("erster Besuch \(month(country))"), .country(country.code))
+        }
+        ForEach(passport.asked(on: index)) { country in
+            row(Text(verbatim: PassportStyle.countryName(country.code)), Text("Warst du hier?"), .question(country.code))
         }
     }
 

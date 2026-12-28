@@ -66,7 +66,7 @@ extension ScreenImageTests {
             case .places: .places
             case .trips: .trips
             case .home: .home
-            case .transfer: .transfer("QA")
+            case .transfer: .question("QA")
             case .share: .share
             default: nil
             }

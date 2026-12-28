@@ -122,3 +122,33 @@ extension Suggestions {
         dismissed = Array(all.dropFirst(open.count))
     }
 }
+
+// MARK: A trip through the home country (E30-171)
+
+extension ProposalEngine {
+    /// A name of two towns is at most this long; else it is the main town alone.
+    static let homeTownsLength = 24
+
+    /// The name of a trip through the user's own country, whose name says nothing to them („Deutschland, Juni“; Fuchs 28.12.2026, E30-171,
+    /// BEFUNDE Z611): the town with at least two thirds of the photos; else the two towns with the most, in the order they were
+    /// visited, of as many photos the earlier one. „Freiburg im Breisgau & Baden-Baden“ is too long and becomes „Freiburg &
+    /// Baden-Baden“. Only photos whose town is known count; nil while that is less than half of them: the region or country names it.
+    static func homeTowns(_ places: [PlaceComponents]) -> String? {
+        let towns = rankedTowns(places), known = towns.reduce(0) { $0 + $1.count }
+        guard let main = towns.first, known * 2 >= places.count else { return nil }
+        let two = towns.prefix(2).sorted { $0.first < $1.first }.map(\.name)
+        guard main.count * 3 < known * 2, saidOnce(two).count == 2 else { return main.name }
+        for names in [two, two.map(shortTown)] {
+            let name = names.joined(separator: " & ")
+            if name.count <= homeTownsLength { return name }
+        }
+        return main.name
+    }
+
+    /// „Freiburg im Breisgau“ as people say it. Only German names add where the town lies with words of their own.
+    static func shortTown(_ name: String) -> String {
+        let words = name.split(separator: " ")
+        guard let cut = words.dropFirst().firstIndex(where: { ["am", "an", "auf", "bei", "im", "in", "ob", "vor"].contains($0) }) else { return name }
+        return words[..<cut].joined(separator: " ")
+    }
+}

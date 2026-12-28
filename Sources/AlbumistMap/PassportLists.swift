@@ -42,9 +42,10 @@ extension Passport {
 
     public func trip(_ id: AlbumistID) -> TravelCount.CountedTrip? { count.trips.first { $0.id == id } }
 
-    /// The trips on which one only changed planes in `country`, the newest first.
-    public func trips(transferringIn country: String) -> [TravelCount.CountedTrip] {
-        Self.newestFirst(count.trips.filter { $0.transfers.contains(country) || $0.countedTransfers.contains(country) })
+    /// The trips with the photos the passport asks about in `country`, or that the user said yes to: a change of planes, two photos on the
+    /// way. The newest first.
+    public func trips(askedIn country: String) -> [TravelCount.CountedTrip] {
+        Self.newestFirst(count.trips.filter { $0.few[country] != nil || $0.tapped.contains(country) })
     }
 
     /// Every place of the trips by country, the newest country first, home last. `photos`: how many each town has

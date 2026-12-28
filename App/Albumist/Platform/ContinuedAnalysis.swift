@@ -133,6 +133,7 @@ enum ContinuedAnalysis {
     /// Called with every scene change (`AlbumistApp`).
     static func sceneChanged(onScreen: Bool) {
         shared.withLock { $0.onScreen = onScreen }
+        if onScreen { forgetPausedNotification() }
         BatteryLog.sceneChanged(onScreen: onScreen)
     }
 
@@ -320,27 +321,37 @@ enum ContinuedAnalysis {
 
     // MARK: Notification
 
+    private static let pausedIdentifier = "analysis.paused"
+
+    /// "Analyse wartet auf dich" goes once it no longer does: the app is on screen again, or the analysis is finished (finding Z640: it
+    /// stood beside "Analyse fertig").
+    private static func forgetPausedNotification() {
+        UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: [pausedIdentifier])
+    }
+
     /// iOS ended the background time while the analysis was busy and Albumist was not on
     /// screen: says that nothing is lost and how it goes on.
     nonisolated private static func postPausedNotification(body: String) {
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Analyse wartet auf dich")
         content.body = body.isEmpty ? String(localized: "Öffne Albumist, dann geht es genau dort weiter.") : body
-        let request = UNNotificationRequest(identifier: "analysis.paused", content: content, trigger: nil)
+        let request = UNNotificationRequest(identifier: pausedIdentifier, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)
     }
 
     /// Only when the app is not on screen; inside the app the overview shows the result.
     /// With suggestions it carries the button "Vorschläge prüfen" (point 4), which opens them
     /// directly, like a tap on the notification itself (`NotificationRouter`).
-    static func notifyFinished(openSuggestions: Int) {
+    /// `quietly`: it lies in the notification centre and neither sounds nor lights the screen (finished in the night, finding Z639).
+    static func notifyFinished(openSuggestions: Int, quietly: Bool = false) {
         guard UIApplication.shared.applicationState != .active else { return }
+        forgetPausedNotification()
         let content = UNMutableNotificationContent()
         content.title = String(localized: "Analyse fertig")
         content.body = openSuggestions > 0
             ? String(localized: "\(openSuggestions) Vorschläge warten auf dich.")
             : String(localized: "Deine Fotos sind analysiert.")
-        content.sound = .default
+        if quietly { content.interruptionLevel = .passive } else { content.sound = .default }
         if openSuggestions > 0 { content.categoryIdentifier = NotificationRouter.finishedCategory }
         let request = UNNotificationRequest(identifier: NotificationRouter.finishedIdentifier, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(request)

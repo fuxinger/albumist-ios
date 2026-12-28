@@ -24,6 +24,10 @@ struct TripFlightView: View {
     @State private var clock = FilmWatchClock()
     @State private var watched = false
     @State private var closing = false
+    /// "Nochmal" was tapped: map and ground stay for the same film.
+    @State private var playsAgain = false
+    /// Its number among the films the ground was made for (`FilmSnapshotGround.film`).
+    @State private var film: Int?
     /// The app's memory before anything of the film was there.
     @State private var before: FilmMemoryMeasurement.Reading?
     @State private var holdingInspect = false
@@ -93,6 +97,7 @@ struct TripFlightView: View {
         // From the start page's stage it lies over the page unseen until the album goes over into it (A204).
         .modifier(TravelBookStageScreen(stage: request.stage, close: close))
         .persistentSystemOverlays(.hidden)
+        .keepsScreenAwake(while: player.map { $0.isRunning && !$0.isFinished } ?? false)
         .task(id: FilmScreen(size: screen, titles: titlesTop)) { await prepare() }
         .task(id: watching) { await watch(watching) }
         // The next time the trip's film begins with the short album, unless this one was closed before it was over.
@@ -117,6 +122,8 @@ struct TripFlightView: View {
         .onDisappear {
             player?.stop()
             album.close()
+            // Closed by a notification, Siri or VoiceOver's gesture, not by the X: up to 240 MB of the ground stayed (finding Z618).
+            if !playsAgain { letGo() }
         }
     }
 
@@ -179,6 +186,7 @@ struct TripFlightView: View {
         FilmSnapshotGround.shared.log = log
         #endif
         FilmSnapshotGround.shared.take(shots, scale: displayScale, drawn: plan?.mapLook == .drawn)
+        film = FilmSnapshotGround.shared.film
         book?.film(flight, below: below, of: request)
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
         let tonesLine = plan?.lineTones == true
@@ -252,7 +260,8 @@ struct TripFlightView: View {
         let playing = player.map { $0.isRunning && !$0.isFinished && !$0.waitsForMap } ?? (pausedEarly == nil)
         // The album is not the film yet: closed during it, none of the free films is used (E30-28: „echte Wiedergabe“). Nor are
         // the clouds of a skipped album while the film is worked out and its map warms up (Z514).
-        let begun = !showsBook || album.book?.isAtCut == true && player?.isWarm == true
+        // Nor is the still album that lies there first without motion (finding Z624).
+        let begun = (!showsBook || album.book?.isAtCut == true && player?.isWarm == true) && (request.stage?.standing ?? 0) < 1
         return FilmWatching(playing: playing && begun && scenePhase == .active && !closing, finished: player?.isFinished ?? false)
     }
 
@@ -291,7 +300,14 @@ struct TripFlightView: View {
         player?.map.keepMapWarm = true
         player?.stop()
         album.close()
+        playsAgain = true
         onAgain()
+    }
+
+    /// What only a film needs. The ground may be the next film's already.
+    private func letGo() {
+        FilmWarmMapPool.shared.purge()
+        if film == FilmSnapshotGround.shared.film { FilmSnapshotGround.shared.rest() }
     }
 }
 

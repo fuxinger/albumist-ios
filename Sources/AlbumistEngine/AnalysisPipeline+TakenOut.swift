@@ -37,6 +37,14 @@ extension AnalysisPipeline {
 extension AlbumistStore {
     fileprivate typealias Key = AnalysisPipeline.Key
 
+    /// The remembered trips with the photos of those the user did not want („Nicht jetzt“, or the album deleted in Photos): a trip
+    /// that has grown far beyond them is another one (Z648). Not one whose album is still there: album and trip stay together.
+    func withWhatTheUserDeclined(_ known: [TripIdentity]) throws -> [TripIdentity] {
+        let said = OverrideSet(try overrides()), albums = try managedAlbums().reduce(into: Set()) { $0.formUnion($1.allSourceIDs) }
+        let declined = Set(known.map(\.id).filter { (said.isRejected($0) || said.mustNotRecreate($0)) && !albums.contains($0) })
+        return known.map { $0.declined(in: declined) }
+    }
+
     fileprivate func keepTakenOutPhotosOut(of trips: [Trip]?) throws {
         let overrides = try overrides()
         // Mostly none: then the trips are not read.

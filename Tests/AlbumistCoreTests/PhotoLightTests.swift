@@ -68,6 +68,9 @@ struct PhotoLightTests {
         // Cut or turned in Photos in between: another shape.
         #expect(!PhotoLight.mayCover(size(402, 402), ordinary: size(536, 402), at: tile, fills: true))
         #expect(!PhotoLight.mayCover(size(402, 536), ordinary: size(536, 402), at: tile, fills: true))
+        // The original where a small one was asked for is not held as large as it is (Z662).
+        #expect(PhotoLight.isTooLarge(size(4032, 3024), at: tile, fills: true) && !PhotoLight.isTooLarge(size(1024, 768), at: tile, fills: true))
+        #expect(!PhotoLight.isTooLarge(size(4032, 3024), at: screen, fills: false) && !PhotoLight.isTooLarge(size(0, 0), at: tile, fills: true))
         for none in [size(0, 0), size(.nan, 10)] {
             #expect(!PhotoLight.mayCover(none, ordinary: tile, at: tile, fills: true))
             #expect(!PhotoLight.mayCover(tile, ordinary: none, at: tile, fills: true))
@@ -172,5 +175,10 @@ struct PhotoLightTests {
             "photo light photo view: 2 loaded, 1 HDR (1 from the file), 75 ms each, slowest 100 ms, 40 kB each HDR",
             "photo light thumbnails: 1 loaded, 0 HDR (0 from the file), 0 ms each, slowest 0 ms, 0 kB each HDR",
         ])
+        // Drawn while the user left the app (Z661): the report says how often that really happens.
+        tally.loaded(.cover, bright: false, fromFile: true, milliseconds: 30, bytes: 0)
+        tally.refused(.cover)
+        #expect(tally.lines(headroom: 8, now: .full).contains(
+            "photo light covers: 1 loaded, 0 HDR (0 from the file), 30 ms each, slowest 30 ms, 0 kB each HDR, 1 thrown away in the background"))
     }
 }

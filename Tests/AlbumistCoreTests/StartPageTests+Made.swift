@@ -219,6 +219,16 @@ extension StartPageTests {
         #expect(AnalysisDoneLine.make(photos: 14_381, analyzed: 14_380, givenUp: 0, later: 0, wentThrough: true) == .partly(analyzed: 14_380, photos: 14_381))
         #expect(AnalysisDoneLine.make(photos: 14_381, analyzed: 14_381, givenUp: 0, later: 998, wentThrough: true) == .restLater)
         #expect(AnalysisDoneLine.make(photos: 1, analyzed: 1, givenUp: 0, later: 0, wentThrough: true) == .all(photos: 1))
+        // A few that cannot be read do not hold it back (Z490); a new iPhone with most photos still in iCloud is not done (Z659).
+        func ended(_ photos: Int, givenUp: Int) -> AnalysisDoneLine? {
+            .make(photos: photos, analyzed: photos - givenUp, givenUp: givenUp, later: 0, wentThrough: true)
+        }
+        for (photos, few) in [(2, 1), (30, 3), (299, 3), (9_000, 90), (50_000, 500)] {
+            #expect(ended(photos, givenUp: few) == .unreadable(photos: few), "\(few) of \(photos)")
+            #expect(ended(photos, givenUp: photos - 1) == (photos == 2 ? .unreadable(photos: 1) : .partly(analyzed: 1, photos: photos)), "\(photos)")
+        }
+        #expect(ended(9_000, givenUp: 91) == .partly(analyzed: 8_909, photos: 9_000) && ended(9_000, givenUp: 91)?.isDone == false)
+        #expect(ended(3, givenUp: 3) == .partly(analyzed: 0, photos: 3), "nothing read is not done")
         // "Den Rest holt Albumist später nach" under the line, or when Albumist last looked.
         #expect(AnalysisDoneLine.partly(analyzed: 58, photos: 246).restFollows)
         #expect(AnalysisDoneLine.restLater.restFollows)

@@ -32,17 +32,16 @@ public struct Passport: Sendable, Equatable {
         public var cover: AssetID?
         /// On every trip only a change of planes, counted by the user's tap.
         public var isStopover: Bool
+        /// Counted only because the user said yes to „Warst du hier?“, also a change of planes; the page has the way back.
+        public var isTapped: Bool
 
         public var id: String { code }
         /// The trip that brought it into the passport; nil for a change of planes.
         public var firstTrip: AlbumistID? { isStopover ? nil : tripIDs.last }
         public var continent: Continent? { Continent.forCountryCode(code) }
 
-        /// A moment in the month its stamp says, for a date's words.
-        public var firstMonth: Date {
-            let day = DateComponents(year: firstDay.year, month: firstDay.month, day: 15, hour: 12)
-            return Calendar(identifier: .gregorian).date(from: day) ?? .distantPast
-        }
+        /// A moment in the month its stamp says, for a date's words (`LocalDay.middleOfMonth`).
+        public var firstMonth: Date { firstDay.middleOfMonth }
     }
 
     /// The countries by the trip that brought them; of several on one trip the newest.
@@ -94,6 +93,9 @@ public struct Passport: Sendable, Equatable {
     public var homeCountry: String?
     /// Countries only hatched on the map: a tap counts them.
     public var openTransfers: [String]
+    /// The countries shown pale after the stamps, each with its question („Warst du hier?“, E30-173, E30-174), and those with a no.
+    public var asked: [TravelCount.OpenCountry]
+    public var declined: [TravelCount.OpenCountry]
     /// The years with a trip, newest first.
     public var years: [Int]
     let count: TravelCount
@@ -102,28 +104,33 @@ public struct Passport: Sendable, Equatable {
         self.count = count
         homeCountry = count.homeCountry
         openTransfers = count.transferCountries
+        asked = count.openCountries.filter { !$0.isDeclined }
+        declined = count.openCountries.filter(\.isDeclined)
         years = count.years
         let trips = Dictionary(count.trips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         countries = count.countries.enumerated().map { index, country in
-            Self.country(country, number: index + 1, trips: country.tripIDs.compactMap { trips[$0] })
+            Self.country(country, number: index + 1, trips: country.tripIDs.compactMap { trips[$0] }, loose: count.loose[country.code])
         }
     }
 
-    private static func country(_ country: TravelCount.Country, number: Int, trips: [TravelCount.CountedTrip]) -> Country {
+    private static func country(_ country: TravelCount.Country, number: Int, trips: [TravelCount.CountedTrip], loose: TravelCount.Loose?) -> Country {
         let code = country.code
         let newestFirst = trips.sorted { ($0.start, $0.id.rawValue) > ($1.start, $1.id.rawValue) }
         var photos: [String: Int] = [:]
         for trip in trips {
             for (town, count) in trip.towns where town.country == code { photos[town.name, default: 0] += count }
         }
-        let first = trips.compactMap { $0.countryDays[code]?.lowerBound }.min()
+        // A yes is to all photos the passport asked about, also those on no trip.
+        let isTapped = trips.allSatisfy { $0.tapped.contains(code) }
+        let days = trips.reduce(into: isTapped ? loose?.days ?? [] : []) { $0.formUnion($1.countryDays[code] ?? []) }
         return Country(
-            code: code, number: number, firstDay: first ?? LocalDay(year: country.firstVisit.year, month: 1, day: 1),
+            code: code, number: number, firstDay: days.min() ?? LocalDay(year: country.firstVisit.year, month: 1, day: 1),
             tripIDs: newestFirst.map(\.id),
-            days: trips.reduce(0) { sum, trip in sum + (trip.countryDays[code].map { $0.lowerBound.days(to: $0.upperBound) + 1 } ?? 0) },
+            // One day of two trips is one day there.
+            days: days.count,
             towns: photos.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map(\.key),
             cover: trips.flatMap { $0.covers.filter { $0.key.country == code }.values }.max()?.id,
-            isStopover: !trips.isEmpty && trips.allSatisfy { $0.countedTransfers.contains(code) })
+            isStopover: !trips.isEmpty && trips.allSatisfy { $0.countedTransfers.contains(code) }, isTapped: isTapped)
     }
 
     /// Nothing to show yet: no counted trip. The start page then says how the passport fills, and no passport opens.
@@ -132,7 +139,7 @@ public struct Passport: Sendable, Equatable {
     /// The pages: without a country (trips in the home country alone) the overview and one page waiting for the first stamp, and the
     /// map only where it shows a change of planes: there, and nowhere else, the user can count it.
     public var pages: [Page] {
-        let stamps = (0..<max(1, (countries.count + Self.stampsPerPage - 1) / Self.stampsPerPage)).map(Page.stamps)
+        let stamps = (0..<max(1, (countries.count + asked.count + Self.stampsPerPage - 1) / Self.stampsPerPage)).map(Page.stamps)
         guard !countries.isEmpty else { return (openTransfers.isEmpty ? [.overview] : [.overview, .map]) + stamps }
         return [.overview, .map] + stamps + countries.map { .country($0.code) } + [.next]
     }
@@ -140,6 +147,12 @@ public struct Passport: Sendable, Equatable {
     /// The stamps of one page, by number.
     public func stamps(on page: Int) -> [Country] {
         Array(countries.dropFirst(page * Self.stampsPerPage).prefix(Self.stampsPerPage))
+    }
+
+    /// The pale stamps of one page, after its countries.
+    public func asked(on page: Int) -> [TravelCount.OpenCountry] {
+        let first = page * Self.stampsPerPage - countries.count
+        return Array(asked.dropFirst(max(0, first)).prefix(min(Self.stampsPerPage, max(0, first + Self.stampsPerPage))))
     }
 
     public func country(_ code: String) -> Country? { countries.first { $0.code == code } }
@@ -175,6 +188,13 @@ public struct Passport: Sendable, Equatable {
             mostPhotographedTrip: part.trips.max { ($0.photoCount, $0.start) < ($1.photoCount, $1.start) }.flatMap(named),
             newCountryCodes: year.map { year in TravelAtlas(count: count, year: year).newCountryCodes }
                 .map { new in countries.map(\.code).filter(new.contains) } ?? [])
+    }
+}
+
+extension LocalDay {
+    /// Noon in the middle of its month: a date's words say that month in every time zone.
+    public var middleOfMonth: Date {
+        Calendar(identifier: .gregorian).date(from: DateComponents(year: year, month: month, day: 15, hour: 12)) ?? .distantPast
     }
 }
 

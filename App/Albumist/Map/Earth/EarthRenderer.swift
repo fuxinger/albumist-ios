@@ -43,6 +43,8 @@ final class EarthRenderer: NSObject {
     private var isStopped = false
     private var pipeline: (any MTLRenderPipelineState)?
     private var textures: EarthTextures?
+    /// `textures` are the whole ones, not the small ones the earth comes out of its tile with.
+    private var isWhole = false
     /// Reading the pictures and building the shader; ended when the page closes meanwhile.
     private var loading: Task<Void, Never>?
     private var warning: (any NSObjectProtocol)?
@@ -109,7 +111,7 @@ final class EarthRenderer: NSObject {
         }
         guard inks.count == Self.picturesInFlight else { return model.failed("Metal buffer") }
         isStopped = false
-        let box = EarthDevice(device: device), began = CACurrentMediaTime()
+        let box = EarthDevice(device: device), began = CACurrentMediaTime(), begun = BackOnScreen.shared.times
         loading?.cancel()
         loading = Task { [weak self] in
             // Out of its tile the earth is small at first: smaller pictures are there sooner, and the whole ones take their place.
@@ -123,11 +125,11 @@ final class EarthRenderer: NSObject {
             loading = nil
             switch (textures, pipeline) {
             case (.success(let textures), .success(let pipeline)):
-                (self.textures, self.pipeline) = (textures, pipeline.state)
+                (self.textures, self.pipeline, isWhole) = (textures, pipeline.state, true)
                 model.ready(milliseconds: Int((CACurrentMediaTime() - began) * 1_000), megabytes: textures.megabytes)
                 needsPicture()
             case (.failure(let error), _), (_, .failure(let error)):
-                model.failed(error.message)
+                model.failed(error.message, begun: begun)
             }
         }
     }
@@ -143,7 +145,7 @@ final class EarthRenderer: NSObject {
     /// up from the ground (`needsPicture`).
     private func memoryIsShort() {
         guard model.isCovered || model.isOnGround || view?.window == nil, textures != nil else { return }
-        (textures, appear) = (nil, 0)
+        (textures, isWhole, appear) = (nil, false, 0)
     }
 
     struct Pipeline: @unchecked Sendable {
@@ -180,9 +182,9 @@ final class EarthRenderer: NSObject {
         view.isPaused = false
     }
 
-    /// The pictures went while nobody saw the earth (`memoryIsShort`).
+    /// The pictures went while nobody saw the earth (`memoryIsShort`), or could not be read while the app was away (`EarthModel.failed`).
     private func loadAgain() {
-        if textures == nil, pipeline != nil, loading == nil, !model.isCovered, !model.isOnGround, model.problem == nil { load() }
+        if !isWhole, !inks.isEmpty, !isStopped, loading == nil, !model.isCovered, !model.isOnGround, model.problem == nil { load() }
     }
 
     private func rest() {

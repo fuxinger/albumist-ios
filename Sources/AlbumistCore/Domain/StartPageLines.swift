@@ -63,6 +63,7 @@ public enum AnalysisDoneLine: Equatable, Sendable {
     /// "Fertig, 1 Foto ließ sich nicht lesen": all that is open are photos given up (read three times, then once a week,
     /// `ContentAnalysis.isGivenUp`). Done, with its check mark: one photo kept the hourglass and "Den Rest holt Albumist
     /// später nach" for five weeks (Z490, Fuchs 23.12.2026). Town names still open do not hold it back; the sheet says them.
+    /// Only for a few (`isFew`): on a new iPhone, with most photos still in iCloud, it said "Fertig" over a tenth of them (Z659).
     case unreadable(photos: Int)
     /// "Analyse fertig" / "Den Rest holt Albumist später nach": every photo analysed, and a
     /// photo that could not be read yet, places without a city name, documents only in iCloud
@@ -79,12 +80,15 @@ public enum AnalysisDoneLine: Equatable, Sendable {
     public static func make(photos: Int, analyzed: Int, givenUp: Int, later: Int, wentThrough: Bool) -> AnalysisDoneLine? {
         if photos == 0 { return nil }
         if analyzed < photos {
-            if wentThrough, givenUp > 0, analyzed + givenUp >= photos { return .unreadable(photos: givenUp) }
+            if wentThrough, givenUp > 0, analyzed > 0, analyzed + givenUp >= photos, isFew(givenUp, of: photos) { return .unreadable(photos: givenUp) }
             return .partly(analyzed: analyzed, photos: photos)
         }
         guard wentThrough else { return nil }
         return later == 0 ? .all(photos: photos) : .restLater
     }
+
+    /// So few that the library counts as read: one in a hundred, and three in a small one.
+    static func isFew(_ givenUp: Int, of photos: Int) -> Bool { givenUp <= max(3, photos / 100) }
 
     /// Something follows: the line below says "Den Rest holt Albumist später nach" instead of
     /// when Albumist last looked.

@@ -15,12 +15,12 @@ extension AppModel {
     /// The photos behind these hints, by trip; a trip nothing is unusual about any more is not in it.
     func selfCheckComparisons(of ids: [AlbumistID]) async -> [AlbumistID: SelfCheckComparison] {
         guard !ids.isEmpty, let trips = tripsOfCount else { return [:] }
-        let facts = facts, byID = factsByID, words = proposalWords, zone = await homeTimeZone() ?? .current
+        let facts = facts, byID = factsByID, words = proposalWords, takenOut = removedFromProposals, zone = await homeTimeZone() ?? .current
         return await Task.detached(priority: .userInitiated) {
             let suspicions = SelfCheckSuspicions(facts: facts, trips: trips, zone: zone), wanted = Set(ids)
             return trips.reduce(into: [:]) { found, trip in
                 guard wanted.contains(trip.id) else { return }
-                found[trip.id] = SelfCheckComparison(of: trip, in: suspicions, facts: byID, fallback: zone, words: words)
+                found[trip.id] = SelfCheckComparison(of: trip, in: suspicions, facts: byID, fallback: zone, words: words, takenOut: takenOut[trip.id] ?? [])
             }
         }.value
     }

@@ -43,13 +43,14 @@ extension AppModel {
         }.value
     }
 
-    /// A country the user only changed planes in counts from now on, or no longer (rule P4-R5: hatched until a tap counts it; the
-    /// passport asks, E30-109). Kept with the settings, so it is in their backup too; every number of the app follows with the
-    /// one count (`saveSettings` refreshes it), no album and no suggestion does.
-    func countTransfer(_ code: String, counts: Bool) {
-        let code = code.uppercased()
-        guard settings.countedTransfers.contains(code) != counts else { return }
-        if counts { settings.countedTransfers.insert(code) } else { settings.countedTransfers.remove(code) }
+    /// What the user says where the passport asks „Warst du hier?“ (E30-173, E30-174) or shows a change of planes (rule P4-R5, E30-109):
+    /// yes counts the country, no takes the question away, nil asks again. Kept with the settings, so it is in their backup too; every
+    /// number of the app follows with the one count (`saveSettings` refreshes it), no album and no suggestion does.
+    func answer(_ code: String, wasThere: Bool?) {
+        var answered = settings
+        answered.answer(code, wasThere: wasThere)
+        guard answered != settings else { return }
+        settings = answered
         saveSettings()
     }
 }

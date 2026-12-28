@@ -7,6 +7,8 @@ import Foundation
 public struct TripIdentity: Hashable, Sendable, Codable {
     public var id: AlbumistID
     public var members: [AssetID]
+    /// The photos it had when the user did not want it („Nicht jetzt“, or its album deleted in Photos); nil: the user did not say so.
+    public var declined: [AssetID]?
 
     public init(id: AlbumistID, members: [AssetID]) {
         self.id = id
@@ -15,6 +17,21 @@ public struct TripIdentity: Hashable, Sendable, Codable {
 
     public init(_ trip: Trip) {
         self.init(id: trip.id, members: trip.geotaggedAssetIDs)
+    }
+
+    /// With the photos the user did not want, for the trips in `ids`: those it has now, unless they are known from before. Not in
+    /// `ids` any more: the user thought better of it.
+    public func declined(in ids: Set<AlbumistID>) -> TripIdentity {
+        var identity = self
+        identity.declined = ids.contains(id) ? declined ?? members : nil
+        return identity
+    }
+
+    /// Whether what the user said of the trip is also said of `trip`: what they did not want is at least half of it. Six photos of an
+    /// excursion do not speak for the holiday of 366 whose other photos came later, which the user never saw (BEFUNDE Z648).
+    private func speaks(for trip: Trip) -> Bool {
+        guard let declined = declined.map(Set.init) else { return true }
+        return trip.geotaggedAssetIDs.count(where: declined.contains) * 2 >= trip.geotaggedAssetIDs.count
     }
 
     /// Gives each newly detected trip the id of the remembered trip it mostly is. A pair
@@ -30,6 +47,9 @@ public struct TripIdentity: Hashable, Sendable, Codable {
     /// come apart again get back the ids they had. Until 21.12.2026 they counted for the last
     /// one remembered: with more than half of the trip's photos it took the id, the next
     /// analysis gave it back, and the trip lost its album and decisions (B12, Z326).
+    ///
+    /// One the user did not want (`declined`) gives its id only to a trip that is mostly those photos. Another one is a new
+    /// trip, with an id of its own, so it is suggested; what the user said stays with the photos it was said of.
     public static func carryOver(_ trips: [Trip], from previous: [TripIdentity]) -> [Trip] {
         guard !previous.isEmpty, !trips.isEmpty else { return trips }
         var holders: [AssetID: [Int]] = [:]
@@ -54,7 +74,7 @@ public struct TripIdentity: Hashable, Sendable, Codable {
             }
             for (p, shared) in counts {
                 let smaller = min(trip.geotaggedAssetIDs.count, previous[p].members.count)
-                if shared * 2 >= smaller { pairs.append(Pair(overlap: shared, current: c, previous: p)) }
+                if shared * 2 >= smaller, previous[p].speaks(for: trip) { pairs.append(Pair(overlap: shared, current: c, previous: p)) }
             }
         }
         pairs.sort { a, b in
@@ -72,7 +92,8 @@ public struct TripIdentity: Hashable, Sendable, Codable {
         }
         // A trip that kept its own id must not collide with an id carried over to another one
         // (after a split the first photo can end up in the smaller part).
-        var taken = Set(carried.map { result[$0].id })
+        // Nor with that of a trip the user did not want, which is this one's when both begin with the same photo.
+        var taken = Set(carried.map { result[$0].id }).union(previous.filter { $0.declined != nil }.map(\.id))
         for index in result.indices where !carried.contains(index) {
             var id = result[index].id
             var salt = 1

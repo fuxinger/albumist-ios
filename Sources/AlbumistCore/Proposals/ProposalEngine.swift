@@ -330,6 +330,8 @@ public struct ProposalEngine: Sendable {
         struct Draft {
             var trip: Trip
             var name: String
+            /// The name of `key`, for the album of the place: other than `name` for a trip through the home country.
+            var place: String
             var key: PlaceKey?
             var country: String?
             var places: [PlaceComponents]
@@ -355,8 +357,10 @@ public struct ProposalEngine: Sendable {
             if held.contains(trip.id) { continue }
             let located = trip.geotaggedAssetIDs.compactMap { id in byID[id].flatMap { f in f.gpsPlace.map { ($0, f.asset.usableLocation) } } }
             let places = located.map(\.0)
-            let (name, key, country) = Self.primaryPlaceName(places, coordinates: located.map(\.1), kind: trip.kind, labels: labels,
-                                                             isHome: { home.isHome($0, at: trip.start) })
+            let isHome = { home.isHome($0, at: trip.start) }
+            let (place, key, country) = Self.primaryPlaceName(places, coordinates: located.map(\.1), kind: trip.kind, labels: labels, isHome: isHome)
+            // At home its towns name it (E30-171). The place it is of stays, with the album beside it.
+            let name = Self.primaryPlaceName(places, coordinates: located.map(\.1), kind: trip.kind, labels: labels, atHomeByTowns: true, isHome: isHome).0
             // The first day where the first photo was taken, the last day where the last one was
             // (the photos are in time order): Munich – New York – Tokyo ends on Tokyo's date. The
             // zones the places tell: online their own, offline their country's (review P1-15).
@@ -366,7 +370,8 @@ public struct ProposalEngine: Sendable {
             // One folder per country, the trips in it (E30-23; the year folders before).
             let path = tripFolder(places)
             let placeLabel = name ?? labels.unknownPlace
-            drafts.append(Draft(trip: trip, name: placeLabel, key: key, country: country, places: places, formatter: formatter, path: path,
+            drafts.append(Draft(trip: trip, name: placeLabel, place: place ?? placeLabel, key: key, country: country, places: places,
+                                formatter: formatter, path: path,
                                 title: renderTripTitle(placeLabel, country: country, places: places, trip: trip, formatter: formatter, precise: false),
                                 shots: profile.shots(in: trip.geotaggedAssetIDs)))
         }
@@ -417,7 +422,7 @@ public struct ProposalEngine: Sendable {
             let id = PlaceAlbums.id(ofVisitsTo: key)
             guard made.insert(id).inserted else { continue }
             let members = repeated.flatMap(\.trip.geotaggedAssetIDs)
-            result.append(collection(id: id, name: repeated[0].name, key: key, members: members, facts: byID))
+            result.append(collection(id: id, name: repeated[0].place, key: key, members: members, facts: byID))
         }
         return result.sorted(by: Self.byStart)
     }
@@ -701,6 +706,7 @@ public struct ProposalEngine: Sendable {
     /// 6. the countries, the one with the most photos first ("Portugal & Spanien"): it is also
     ///    the trip's folder (`countriesByPhotos`, E30-23; before 2.12.2026 in visiting order).
     /// Regions and countries (3, 4) only name a trip that stayed (almost) in one country.
+    /// A trip through the home country is named after its one or two towns before all that but the lake (`homeTowns`, E30-171).
     static func primaryPlaceName(_ places: [PlaceComponents], kind: TripKind, labels: Labels,
                                  profile: LibraryProfile = LibraryProfile()) -> (String?, PlaceKey?, String?) {
         primaryPlaceName(places, kind: kind, labels: labels, isHome: profile.isEveryday)
@@ -709,8 +715,9 @@ public struct ProposalEngine: Sendable {
     /// - Parameter isHome: whether a country or region is home at the trip's time
     ///   (`HomeContext.isHome(_:at:)`).
     /// - Parameter coordinates: where each of `places` was taken (same order), if known.
+    /// - Parameter atHomeByTowns: only the name is asked for, and `places` are those of a trip, not of one spot the user is often at.
     static func primaryPlaceName(_ places: [PlaceComponents], coordinates: [GeoCoordinate?]? = nil, kind: TripKind, labels: Labels,
-                                 isHome: (PlaceKey) -> Bool) -> (String?, PlaceKey?, String?) {
+                                 atHomeByTowns: Bool = false, isHome: (PlaceKey) -> Bool) -> (String?, PlaceKey?, String?) {
         guard !places.isEmpty else { return (nil, nil, nil) }
         /// Nearly all photos lie near the town with this key (`townShare`, `townRadiusMeters`).
         func nearlyAllNear(_ town: PlaceKey) -> Bool {
@@ -738,17 +745,18 @@ public struct ProposalEngine: Sendable {
            Double(places.filter { $0.inlandWater == area }.count) / Double(places.count) >= 0.6 {
             return (area, places.first { $0.inlandWater == area }?.key(at: .pointOfInterest), country?.0)
         }
-        let town = kind != .roadTrip ? dominant(.locality) : nil
-        if let town, nearlyAllNear(town.1) { return (town.0, town.1, country?.0) }
-        // A town too far from the rest names nothing; then a region only with nearly all photos
-        // in it (second review 30.11.2026: "Sevilla, Madrid, Barcelona" became "Andalusien").
-        let regionShare = town != nil ? Self.townShare : 0.6
         // A region or a country names a trip that stayed there: a tour from Lisbon to Granada is
         // neither an "Andalusien-Roadtrip" nor a "Spanien-Roadtrip" because most photos were
         // taken in Spain.
         let oneCountry = country.map { c in
             Double(places.filter { $0.key(at: .country) == c.1 }.count) >= Double(places.count) * Self.oneCountryShare
         } ?? true
+        if atHomeByTowns, atHome, oneCountry, let towns = homeTowns(places) { return (towns, nil, country?.0) }
+        let town = kind != .roadTrip ? dominant(.locality) : nil
+        if let town, nearlyAllNear(town.1) { return (town.0, town.1, country?.0) }
+        // A town too far from the rest names nothing; then a region only with nearly all photos
+        // in it (second review 30.11.2026: "Sevilla, Madrid, Barcelona" became "Andalusien").
+        let regionShare = town != nil ? Self.townShare : 0.6
         if oneCountry, let region = dominant(.administrativeArea, share: regionShare), !isHome(region.1),
            country == nil || atHome || !region.0.contains("-") {
             return (kind == .roadTrip ? labels.roadTrip(region.0) : region.0, region.1, country?.0)

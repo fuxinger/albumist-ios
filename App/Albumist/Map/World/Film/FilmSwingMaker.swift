@@ -25,7 +25,8 @@ actor FilmSwingMaker {
     private var isMissing = false
 
     /// The model takes some of the memory, so it stays only while a film needs it.
-    func rest() { model = nil }
+    /// The model may have found no memory for a moment: the next film tries again (finding Z624).
+    func rest() { (model, isMissing) = (nil, false) }
 
     /// `window`, `focus`: the part of the photo on its card and what it is about, in shares of the whole photo. `wanted`: a landing that
     /// takes its time.

@@ -109,7 +109,8 @@ struct TravelStageFlightSourceTests {
         let begins = try #require(AppSource.body(of: "private func begins() -> Bool", in: try Self.code(Self.book + "TravelBookStage.swift")))
             .filter { !$0.isWhitespace }
         #expect(begins.contains("isShown:book.isShown,isHeld:!book.clock.isRunning,waits:waits)"))
-        #expect(begins.contains("case.isSkipped:settle()returnfalse"))
+        let skipped = try #require(begins.range(of: "case.isSkipped:"))
+        #expect(begins[skipped.upperBound...].contains("settle()returnfalse}"))
         #expect(flight.contains("UIApplication.didReceiveMemoryWarningNotification)) { _ in flight.release() }"))
         #expect(flight.contains("isWanted: isOnPage && scenePhase == .active && flight.stage == nil && film == nil && !isLocked"))
         #expect(flight.contains("guard wanted.isWanted else { return flight.release() }"))

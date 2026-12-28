@@ -74,6 +74,8 @@ struct PassportScreen: View {
     /// Where the page gone back to was scrolled.
     @State private var returnsTo: Double?
     @State private var width: CGFloat = CardShelfMetrics.lastShelfWidth
+    /// The country just counted on its pale stamp.
+    @State private var pressed: String?
     /// Hints that go once they were followed.
     @AppStorage("passport.lightUsed") private var lightUsed = false
     @AppStorage("passport.stampTapped") private var stampTapped = false
@@ -96,6 +98,7 @@ struct PassportScreen: View {
     private func page(at position: Int) -> Passport.Page { pages.indices.contains(position - 1) ? pages[position - 1] : .overview }
     /// The page whose things stand under the book.
     private var settled: Passport.Page { page(at: turner.settled) }
+    private var stamped: [String] { passport.countries.map(\.code) + passport.asked.map(\.code) } // pale ones too: their outlines
     private var showsEurope: Bool { europe ?? passport.opensOnEurope(year: year) }
 
     var body: some View {
@@ -116,7 +119,7 @@ struct PassportScreen: View {
             }
             .padding(.bottom, Theme.Spacing.xl)
         }
-        .allowsHitTesting(way.isOpen)
+        .allowsHitTesting(way.isOpen && !way.isClosing)
         .scrollPosition($scroll)
         .onScrollGeometryChange(for: Double.self) { ($0.contentOffset.y + $0.contentInsets.top).rounded() } action: { _, y in
             offset.y = y
@@ -138,14 +141,14 @@ struct PassportScreen: View {
         .fullScreenCover(item: $film) { request in
             StartFilm(request: request, again: { model.travel.film($0, home: model.homes) }, onClose: { film = nil })
         }
-        .task(id: passport.countries.map(\.code)) {
-            await geography.load(from: model.worldMap, countries: passport.countries.map(\.code))
-        }
+        .task(id: stamped) { await geography.load(from: model.worldMap, countries: stamped) }
+        .sensoryFeedback(.impact(weight: .medium), trigger: pressed) { _, new in new != nil }
         .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
         .task { await openCover() }
         .task { await way.watch(turner) }
         .onChange(of: turner.settled) { landed() }
         .onChange(of: passport.pages) { old, new in follow(old, new) }
+        .onChange(of: passport.countries.map(\.code)) { showPressed() }
     }
 
     // MARK: The book
@@ -183,15 +186,25 @@ struct PassportScreen: View {
 
     /// Back onto the table, while the start page still looks as it did; otherwise as iOS closes a page.
     private func close() {
+        guard !way.isClosing else { return }
         guard let still = way.still, still.isCurrent, !reduceMotion, way.isOpen, turner.lifted == nil, turner.position > 0,
               let navigator else { return dismiss() }
         let mark = navigator.mark
+        way.isClosing = true
         Task {
             if offset.y > 1 {
                 withAnimation(.snappy(duration: 0.25)) { scroll.scrollTo(edge: .top) }
                 try? await Task.sleep(for: .milliseconds(270))
             }
-            await way.goBack(turner) { Task { await navigator.leave(ifStill: mark) { showsTabBar = true } } }
+            // Something was opened over it meanwhile: it stays as it is.
+            guard navigator.mark == mark else { return way.isClosing = false }
+            await way.goBack(turner) {
+                Task {
+                    guard await !navigator.leave(ifStill: mark, showBar: { showsTabBar = true }) else { return }
+                    showsTabBar = false
+                    way.open(turner)
+                }
+            }
         }
     }
 
@@ -263,10 +276,10 @@ extension PassportScreen {
                     .frame(maxWidth: typeSize.isAccessibilitySize ? .infinity : 190)
                 }
                 yearMenu
+            case .stamps(let index) where !passport.asked(on: index).isEmpty && !typeSize.isAccessibilitySize:
+                PassportHint(text: Text("Blasser Stempel: Tippen zählt das Land mit. Halten zeigt die Fotos und „Nein“."))
             case .stamps where !stampTapped && !passport.countries.isEmpty && !typeSize.isAccessibilitySize:
-                Text("Tippe auf einen Stempel, dann öffnet sich die Seite des Landes.")
-                    .font(.subheadline).foregroundStyle(PassportStyle.deskNote).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
+                PassportHint(text: Text("Tippe auf einen Stempel, dann öffnet sich die Seite des Landes."))
             default:
                 EmptyView()
             }
@@ -328,7 +341,10 @@ extension PassportScreen {
             jump(to: .country(code))
         case .map: jump(to: .map)
         case .world: europe = false
-        case .countries, .continents, .places, .trips, .home, .transfers, .transfer: sheet = PassportSheet(action)
+        case .countries, .continents, .places, .trips, .home, .transfers, .question: sheet = PassportSheet(action)
+        case .answer(let code, let wasThere):
+            pressed = wasThere == true ? code : nil
+            model.answer(code, wasThere: wasThere)
         case .photos(let country, let place):
             sheet = nil
             Navigator.push(place.map { .passportPlace(country: country, place: $0) } ?? .country(code: country), on: navigator)
@@ -369,6 +385,13 @@ extension PassportScreen {
         let open = old.indices.contains(turner.position - 1) ? old[turner.position - 1] : .overview
         turner.place(at: (new.firstIndex(of: passport.nearest(to: open)) ?? 0) + 1, last: new.count)
         if let chosen = year, !passport.years.contains(chosen) { year = nil }
+    }
+
+    /// The stamp just pressed is seen: on another page of stamps the book turns there.
+    private func showPressed() {
+        guard let code = pressed, let index = passport.countries.firstIndex(where: { $0.code == code }) else { return }
+        pressed = nil
+        if case .stamps = settled { jump(to: .stamps(index / Passport.stampsPerPage)) }
     }
 
     private func play(_ id: AlbumistID) {

@@ -166,6 +166,15 @@ public struct DocumentAnalyzer: Sendable {
         "fecha de nacimiento", "data de nascimento", "geboortedatum",
     ]
 
+    /// The fields of an ID and of a doctor's papers in the languages of travel (Z596). Fields rather than names of papers: „処方せん“ stands on
+    /// every pharmacy, and "né le" on every memorial. They only keep a picture out of previews too.
+    static let foreignPaperKeywords = [
+        "nationalité", "nacionalidad", "nazionalità", "nacionalidade", "nationality", "doğum tarihi", "kimlik no", "kimlik n", "生年月日", "個人番号",
+        "免許の条件", "運転免許証", "在留カード",
+        "receta médica", "receta medica", "ricetta medica", "ordonnance médicale", "nombre del paciente", "nome del paziente", "nom du patient",
+        "hasta adı", "tetkik sonucu", "患者氏名", "患者番号", "診断名", "診断書", "検査結果報告",
+    ]
+
     static let knownMerchants = [
         "amazon", "ikea", "mediamarkt", "media markt", "saturn", "zalando", "otto", "lidl", "aldi", "rewe", "edeka", "dm", "rossmann",
         "obi", "bauhaus", "hornbach", "apple", "deutsche bahn", "db fernverkehr", "lufthansa", "ryanair", "easyjet", "booking.com",

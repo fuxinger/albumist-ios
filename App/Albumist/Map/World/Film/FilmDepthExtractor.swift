@@ -111,10 +111,10 @@ enum FilmDepthExtractor {
         return vnModel
     }
 
-    /// Only the faces. Vision holds the thread it is asked on (`OwnQueue`).
-    nonisolated static func faces(in uprightCG: CGImage) -> [FilmNormalizedRect] {
+    /// Only the faces. Vision holds the thread it is asked on (`OwnQueue`). Nil: no answer, which is not „no face“ (Z624).
+    nonisolated static func faces(in uprightCG: CGImage) -> [FilmNormalizedRect]? {
         let request = VNDetectFaceRectanglesRequest()
-        try? VNImageRequestHandler(cgImage: uprightCG, orientation: .up, options: [:]).perform([request])
+        guard (try? VNImageRequestHandler(cgImage: uprightCG, orientation: .up, options: [:]).perform([request])) != nil else { return nil }
         return rects(of: request)
     }
 
@@ -246,13 +246,17 @@ enum FilmDepthExtractor {
         options.isNetworkAccessAllowed = false
         options.deliveryMode = .highQualityFormat
         options.version = .current
-        return await withCheckedContinuation { continuation in
-            let resumed = OSAllocatedUnfairLock(initialState: false)
-            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: options) { data, _, _, _ in
-                if resumed.withLock({ done -> Bool in if done { return false }; done = true; return true }) {
-                    continuation.resume(returning: data)
-                }
+        // Photos may never answer: without a limit this held the film's one place for pictures until the next launch (finding Z616).
+        let answer = PhotoKitAnswer.image(fallback: Data?.none)
+        answer.limit(.seconds(8))
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard answer.begin(continuation) else { return }
+                let manager = PHImageManager.default()
+                answer.started(manager.requestImageDataAndOrientation(for: asset, options: options) { data, _, _, _ in answer.finish(data) })
             }
+        } onCancel: {
+            answer.cancel()
         }
     }
 

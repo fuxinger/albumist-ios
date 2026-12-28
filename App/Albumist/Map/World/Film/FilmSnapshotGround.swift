@@ -158,6 +158,8 @@ final class FilmSnapshotGround {
     private var scale = 1.0
     /// Counts up with every new film: what comes for the one before is dropped.
     private var round = 0
+    /// The film the pictures are for, by its number: one that closes late never rests the next one's (`TripFlightView`).
+    private(set) var film = 0
     /// How long the pictures took together, seconds.
     private var spent = 0.0
     #if DEBUG
@@ -192,7 +194,9 @@ final class FilmSnapshotGround {
     /// Memory is short. Pictures on the iPhone's storage take none, only the few unpacked ones do, and those the film needs now: until
     /// 24.12.2026 all of them went, and every later flight of that film showed Apple's map alone, grey where it had not loaded.
     private func makeRoom() {
-        guard !pictures.isEmpty, pictures.values.allSatisfy(\.isAside) else { return clear() }
+        // In its first second the film has none yet: there is nothing to give, and what it ordered stays ordered (finding Z624).
+        guard !pictures.isEmpty else { return }
+        guard pictures.values.allSatisfy(\.isAside) else { return clear() }
         follow(time)
     }
 
@@ -224,6 +228,7 @@ final class FilmSnapshotGround {
     /// Begins to take `shots`; those of the same film taken before stay („Nochmal“).
     func take(_ shots: [FilmGroundShot], scale: Double, drawn: Bool) {
         time = 0
+        film += 1
         if self.shots != shots || self.drawn != drawn || self.scale != scale { clear() }
         self.shots = shots
         self.scale = scale

@@ -184,9 +184,12 @@ private enum TripVoiceRun {
     /// gate on the trip's page decides again, and there the purchase sheet comes if it is locked: nothing here lets a film through.
     private static func askForFreeFilm(_ trip: SpokenTrip, by intent: some AppIntent) async throws {
         let purchases = Purchases.shared
+        // Asked with Albumist closed, no window has started it yet, and every buyer looks locked (Z597).
+        purchases.start()
         await purchases.ready()
         let decision = AppModel.shared.travel.freeFilm(trip.id).map { purchases.filmDecision($0.trip, in: $0.trips) }
-        guard case .ask(let left) = TripVoice.step(beforeFilm: decision, left: purchases.remainingFreeFilms) else { return }
+        let step = TripVoice.step(beforeFilm: decision, knowsPurchase: purchases.purchaseState != .unknown, left: purchases.remainingFreeFilms)
+        guard case .ask(let left) = step else { return }
         try await intent.requestConfirmation(actionName: .play, dialog: left == 1
             ? "Du hast noch einen kostenlosen Film. Soll ich ihn für „\(trip.title)“ nehmen?"
             : "Du hast noch \(left) kostenlose Filme. Soll ich einen davon für „\(trip.title)“ nehmen?")

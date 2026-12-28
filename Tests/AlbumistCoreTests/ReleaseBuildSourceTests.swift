@@ -22,13 +22,20 @@ import AlbumistTestSupport
 ///   is not seen: the Release smoke test of the TestFlight run stays the real check.
 @Suite("The app built for the iPhone names nothing that only the test build declares")
 struct ReleaseBuildSourceTests {
-    @Test("No line of the app's Release builds names a declaration of the test build only", arguments: [true, false])
-    func theAppBuildsInRelease(simulator: Bool) throws {
-        let files = try AppSource.swiftFiles(under: "App/Albumist").map { (path: $0, code: AppSource.code(try AppSource.read($0))) }
+    @Test("No line of the app's Release builds names a declaration of the test build only", arguments: Build.allCases)
+    func theAppBuildsInRelease(_ build: Build) throws {
+        let files = try AppSource.swiftFiles(under: "App/Albumist").map { path in
+            let code = AppSource.code(try AppSource.read(path))
+            return (path: path, code: code.replacingOccurrences(of: "#if ALBUMIST_OWNER", with: build == .others ? "#if DEBUG" : "#if os(iOS)"))
+        }
         #expect(files.count > 100)
-        let problems = ShippedBuild.problems(in: files, simulator: simulator)
-        #expect(problems.isEmpty, "Release build (\(simulator ? "simulator" : "device")):\n\(problems.joined(separator: "\n"))")
+        let problems = ShippedBuild.problems(in: files, simulator: build == .simulator)
+        #expect(problems.isEmpty, "Release build (\(build)):\n\(problems.joined(separator: "\n"))")
     }
+
+    /// `owner`: Fuchs' own build with the big self-test (`ALBUMIST_OWNER`, App/Albumist/OwnerCheck); `others`: a build for testers and the
+    /// App Store, which has nothing of it.
+    enum Build: CaseIterable { case simulator, owner, others }
 
     /// The broken line of 13.12.2026 and its fix, in short (red and green case).
     @Test("The check finds the line that broke the daily build of 13.12.2026, and not its fix")

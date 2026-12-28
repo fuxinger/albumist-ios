@@ -83,13 +83,13 @@ class TimingReportTests(unittest.TestCase):
         # JournalLoadTests skip themselves and the step stays green (second review of 1e, K5).
         import core_parts
         runs = core_parts.PARTS["load"]
-        self.assertEqual(sorted(product for product, _ in runs), ["AlbumistEngineTests", "AlbumistMapTests"])
+        self.assertEqual(sorted(product for product, _ in runs), ["AlbumistEngineTests", "AlbumistMapTests", "AlbumistOwnerCheckTests"])
         for product, arguments in runs:
             self.assertEqual(arguments, ("--filter", "LoadTests"), product)
         switched = []
         with redirect_stdout(io.StringIO()):
             core_parts.test("load", run=lambda command, env: (switched.append(env.get("ALBUMIST_LOAD_TEST")), (0, 9))[1])
-        self.assertEqual(switched, ["1", "1"])
+        self.assertEqual(switched, ["1", "1", "1"])
         load = next(s for s in linux.split("\n      - ")[1:] if "core_parts.py test" in s)
         self.assertNotIn("\n        if:", load)
         self.assertNotIn("continue-on-error", load)  # a red load step must stay red (second review of 1e, round 2, K-R2-1)

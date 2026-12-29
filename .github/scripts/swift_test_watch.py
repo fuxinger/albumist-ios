@@ -35,9 +35,12 @@ from collections import Counter
 # Swift Testing: "◇ Test rebuildAfterCompleteRun() started." / "✔ Test x() passed after 0.1
 # seconds." / "✘ Test x() failed after ..." / "➜ Test x() skipped."; XCTest: "Test Case
 # '-[Suite test]' started." / "... passed (0.1 seconds)." / "... failed (...)." / "... skipped".
+# A test with arguments also says "◇ Test case passing 1 argument seed → 7 to x(seed:) started." for each, but never when that case
+# ends, and it ends "✔ Test x(seed:) with 3 test cases passed after ...": named without the count.
 STARTED = re.compile(r"\bTest (?P<name>.+?) started\.?\s*$")
 # "recorded an issue" is not an end: such a test may still be running (and hang).
-FINISHED = re.compile(r"\bTest (?P<name>.+?) (?:passed|failed|skipped)\b")
+FINISHED = re.compile(r"\bTest (?P<name>\"(?:[^\"\\]|\\.)*\"|.+?)(?: with \d+ test cases?)? (?:passed|failed|skipped)\b")
+CASE = "case passing "
 
 
 class Tracker:
@@ -55,16 +58,22 @@ class Tracker:
             started = STARTED.search(line)
             if started:
                 name = started.group("name")
+                if name == "run":  # "Test run started.": no test
+                    return
                 self.open[name] += 1
                 self.since.setdefault(name, self.clock())
                 return
             finished = FINISHED.search(line)
-            if finished and self.open[finished.group("name")] > 0:
-                name = finished.group("name")
+            if not finished:
+                return
+            name = finished.group("name")
+            if self.open[name] > 1:
                 self.open[name] -= 1
-                if self.open[name] == 0:
-                    del self.open[name]
-                    self.since.pop(name, None)
+                return
+            # With all its cases, also when its own start was not seen (a line now and then is missing in the output).
+            for one in [n for n in self.open if n == name or n.startswith(CASE) and n.endswith(f" to {name}")]:
+                del self.open[one]
+                self.since.pop(one, None)
 
     def running(self) -> list[tuple[str, float]]:
         """[(test, seconds running)], the longest first."""
@@ -85,6 +94,8 @@ def report(tracker: Tracker, limit_s: float, out=None, log=None) -> list[str]:
     hung to the deadline: no", BEFUNDE Z414)."""
     out = out or sys.stdout
     running = tracker.running()
+    # Which cases of a test are done nobody says, so the tests come first.
+    running.sort(key=lambda item: item[0].startswith(CASE))
     names = [name for name, _ in running]
     lines = [f"TEST_HANG {name} running for {int(seconds)} s" for name, seconds in running]
     lines = lines or [f"TEST_HANG (no test reported as started) after {int(limit_s)} s"]
@@ -149,7 +160,10 @@ def line_by_line(command: list[str]) -> list[str]:
     if not sys.platform.startswith("linux") or any(part.startswith("--sanitize") for part in command):
         return command
     stdbuf = shutil.which("stdbuf")
-    return [stdbuf, "-oL", *command] if stdbuf else command
+    if not stdbuf:
+        print("swift_test_watch: no stdbuf here, so a hang may be reported under the name of a test that has long passed")
+        return command
+    return [stdbuf, "-oL", *command]
 
 
 def run(command: list[str], limit_s: float, log_path: str | None, quiet: bool, grace_s: float) -> int:

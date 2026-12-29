@@ -83,9 +83,12 @@ jobs:
           ALBUMIST_REFERENCE_ALL_ANSWERS: 1
         # Eight at once, as in every pull request (core_parts.py AT_ONCE, BEFUNDE Z700): with all of them beside the 300 seeds a
         # test gave up after 30 s that needs half a second alone (28.12.2026, run 52200842434).
+        # Watched: 22 to 45 min with the build (25. to 29.12.2026); a hang is named here instead of holding the job until its end.
+        timeout-minutes: 64
         run: |
-          set -o pipefail
-          swift test --parallel --experimental-maximum-parallelization-width 8 2>&1 | tee core.log
+          swift build --build-tests
+          python3 .github/scripts/swift_test_watch.py --minutes 50 --log core.log -- \
+            swift test --parallel --experimental-maximum-parallelization-width 8 --skip-build
       - name: Load tests
         # Separately and after the other tests: their time limits assume an otherwise idle machine. One test at a time
         # (--no-parallel, BEFUNDE Z287): before, the suites "Journal load" and "Load test" ran side by side, and the
@@ -164,10 +167,12 @@ jobs:
         env:
           SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "8"
         if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
+        # Watched: 19 to 24 min (25. to 28.12.2026).
+        timeout-minutes: 42
         run: |
-          set -o pipefail
           mkdir -p build
-          swift test --skip-build --parallel --skip RandomLibraryTests 2>&1 | tee build/core.log
+          python3 .github/scripts/swift_test_watch.py --minutes 40 --log build/core.log -- \
+            swift test --skip-build --parallel --skip RandomLibraryTests
       - name: Stress test with ${{ env.ALBUMIST_STRESS_SEEDS }} seeds
         # After the core tests and alone (Z148); it has no wall-clock limit of its own. 300 seeds took 349-360 s next
         # to the other tests (11. and 12.12.2026), 152 s alone (step 2:37 min, proof 48943420363), about 0.5 s a seed:
@@ -504,7 +509,7 @@ jobs:
 
   tsan:
     name: Thread Sanitizer
-    # Data races in the app's unit tests (Mac, about 30 min), owner's decision 16.11.2026; red on any report
+    # Data races in the app's unit tests (Mac, about 40 min), owner's decision 16.11.2026; red on any report
     # (sanitize.yml). The core's (Linux) only by hand: at night they run in sanitize.yml's own run, which no waiting Mac
     # cancels (A189).
     if: ${{ !inputs.only_speed && !inputs.only_core }}

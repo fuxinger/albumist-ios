@@ -132,7 +132,7 @@ struct OwnerCheckTests {
     }
 
     /// The report goes from the iPhone only when the inbox said it has it; until then it waits, and each build looks once by itself.
-    @Test(.disabled(if: SanitizerRun.isOn, "`oneWholePass`, four times")) func itSendsItselfOnceForEachBuild() async throws {
+    @Test(.disabled(if: TimingLimit.isSanitized, "four whole passes; sends on the main thread")) func itSendsItselfOnceForEachBuild() async throws {
         let key = try #require(Self.key), folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let name = "owner-check-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name))

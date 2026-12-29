@@ -119,10 +119,8 @@ struct PlaceResolutionTests {
         let first = Log()
         let isPaused = Locked(false)
         _ = try await service(level: .locality, geocoder: FakeGeocoder(failures: [.offline]))
-            .resolve(all, checked: { count in
-                await first.add(count)
-                if count > PlaceResolutionService.offlineChunk { isPaused.withLock { $0 = true } }
-            }, paused: { isPaused.withLock { $0 } }) { _ in }
+            .resolve(all, checked: { count in await first.add(count); isPaused.withLock { $0 = count > PlaceResolutionService.offlineChunk } },
+                     paused: { isPaused.withLock { $0 } }) { _ in }
         let lastShown = try #require(await first.counts.last)
         #expect(lastShown == 2 * PlaceResolutionService.offlineChunk)
         // Next run: what has its country is passed on as such.

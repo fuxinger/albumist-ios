@@ -88,6 +88,33 @@ class RunTests(unittest.TestCase):
         self.assertIn("TEST_HANG slow() running for", out.getvalue())
         self.assertNotIn("TEST_HANG quick()", out.getvalue())
 
+    def test_a_test_with_arguments_ends_with_all_its_cases(self):
+        # Lines of a real run (Swift 6.4.3, second check of #303): every such test stayed open for ever and hid the one that hung.
+        tracker = swift_test_watch.Tracker()
+        tracker.feed("◇ Test run started.")
+        for number in range(12):
+            if number:  # a start line now and then is missing
+                tracker.feed(f"◇ Test done{number}(seed:) started.")
+            for seed in 1, 2:
+                tracker.feed(f"◇ Test case passing 1 argument seed → {seed} to done{number}(seed:) started.")
+        tracker.feed('◇ Test "A day, passed or not" started.')
+        tracker.feed("◇ Test hangs(_:) started.")
+        tracker.feed("◇ Test case passing 1 argument kind → 3 to hangs(_:) started.")
+        tracker.feed("◇ Test alsoHangs() started.")
+        for number in range(12):
+            tracker.feed(f"✔ Test done{number}(seed:) with 2 test cases passed after 1.529 seconds.")
+        tracker.feed('✔ Test "A day, passed or not" passed after 0.001 seconds.')
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            names = swift_test_watch.report(tracker, 60)
+        self.assertEqual(names, ["hangs(_:)", "alsoHangs()", "case passing 1 argument kind → 3 to hangs(_:)"])
+        self.assertIn("still running: hangs(_:), alsoHangs(), case passing", out.getvalue())
+
+    def test_without_stdbuf_it_says_so(self):
+        with mock.patch.object(sys, "platform", "linux"), mock.patch.object(shutil, "which", return_value=None), \
+                contextlib.redirect_stdout(io.StringIO()) as out:
+            self.assertEqual(swift_test_watch.line_by_line(["swift", "test"]), ["swift", "test"])
+        self.assertIn("no stdbuf", out.getvalue())
+
     def test_the_sanitizer_and_the_mac_start_as_before(self):
         sanitized = ["swift", "test", "--sanitize=thread", "--parallel"]
         self.assertEqual(swift_test_watch.line_by_line(sanitized), sanitized)

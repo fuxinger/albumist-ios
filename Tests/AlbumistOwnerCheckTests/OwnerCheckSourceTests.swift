@@ -33,6 +33,23 @@ struct OwnerCheckSourceTests {
         "WorldMapDiagnostics.swift: static func store(ownWorld: OwnWorldMeasurement) { save(ownWorld, ownWorldKey) }",
         "WorldMapDiagnostics.swift: private static var ownWorld: [String] { load(OwnWorldMeasurement.self, ownWorldKey)?.lines ?? [] }",
         "SettingsView.swift: OwnWorldSection()",
+        // The album's double page at the film's end, printed from the landscape's own picture from above.
+        "TravelBookFarewellPlayer.swift: private var ownLand: TravelBookPlayer.Land?", "TravelBookFarewellPlayer.swift: private(set) var hasOwnPage = false",
+        "TravelBookFarewellPlayer.swift: ownLand = await book.ownLand()", "TravelBookFarewellPlayer.swift: guard !Task.isCancelled else { return }",
+        "TravelBookFarewellPlayer.swift: if lastPicture != nil, let ownLand {",
+        "TravelBookFarewellPlayer.swift: (renderer.relief, renderer.way, renderer.ground) = (ownLand.relief, ownLand.way, ownLand.ground)",
+        "TravelBookFarewellPlayer.swift: farewell?.country = ownLand.country", "TravelBookFarewellPlayer.swift: hasOwnPage = true",
+        "TravelBookFarewellPlayer.swift: }", "TravelBookFarewellPlayer.swift: ownLand = nil", "TravelBookPlayer.swift: @ObservationIgnored var parts: Parts?",
+        "TravelBookPlayer+Country.swift: if request.ownPage != nil { self.parts = parts }", "TravelBookPlayer+Country.swift: func ownLand() async -> Land? {",
+        "TravelBookPlayer+Country.swift: guard let page = request.ownPage, let parts, let land, let image = await page(parts.sheet),",
+        "TravelBookPlayer+Country.swift: let colours = await TravelBookLand.colours(image, press: land.machine.press) else { return nil }",
+        "TravelBookPlayer+Country.swift: let made = await TravelBookLand.withLakes(parts.shape, colours.ground)",
+        "TravelBookPlayer+Country.swift: guard let field = await TravelBookLand.field(made, press: land.machine.press) else { return nil }",
+        "TravelBookPlayer+Country.swift: let country = await Self.country(made, ground: colours.ground, words: nil, photos: parts.photos?.photos ?? [])",
+        "TravelBookPlayer+Country.swift: return Land(machine: land.machine, sheet: parts.sheet, country: country, "
+            + "relief: field.relief, way: field.way, ground: colours.texture,",
+        "TravelBookPlayer+Country.swift: prints: land.prints, cover: land.cover)", "TravelBookPlayer+Country.swift: }",
+        "TravelBookRequest.swift: var ownPage: OwnPage?", "TravelBookRequest.swift: typealias OwnPage = @Sendable (TravelBookSheet) async -> CGImage?",
     ]
 
     /// The rest of the app names it only behind the same condition: its row in the settings, the end of the night's work, and

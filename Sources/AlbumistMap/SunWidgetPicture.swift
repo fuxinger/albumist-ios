@@ -24,12 +24,12 @@ public struct SunWidgetPicture: Sendable {
         public var to: SunWidgetLight.Look
         public var share: Double
         public var place: SunWidgetSpot.Place
-        /// Where the sun comes from or goes to with a tap: the front layer covers its way.
-        public var other: SunWidgetSpot.Place?
+        /// Where the sun may come from or go to with a tap: the front layer covers every way there.
+        public var others: [SunWidgetSpot.Place]
 
         public init(_ from: SunWidgetLight.Look, to: SunWidgetLight.Look? = nil, share: Double = 0, at place: SunWidgetSpot.Place,
-                    other: SunWidgetSpot.Place? = nil) {
-            (self.from, self.to, self.share, self.place, self.other) = (from, to ?? from, share, place, other)
+                    others: [SunWidgetSpot.Place] = []) {
+            (self.from, self.to, self.share, self.place, self.others) = (from, to ?? from, share, place, others)
         }
     }
 
@@ -268,9 +268,9 @@ private struct SunWidgetPainter {
 
     func picture() -> SunWidgetPicture {
         let soft = soft(), width = photo.width, height = photo.height, disc = box(x, y)
-        let other = moment.other.map { box(Float($0.x), Float($0.y)) } ?? disc
-        let way = Box(left: min(disc.left, other.left), top: min(disc.top, other.top), right: max(disc.right, other.right),
-                      bottom: max(disc.bottom, other.bottom))
+        let way = moment.others.map { box(Float($0.x), Float($0.y)) }.reduce(disc) { way, other in
+            Box(left: min(way.left, other.left), top: min(way.top, other.top), right: max(way.right, other.right), bottom: max(way.bottom, other.bottom))
+        }
         let across = disc.right - disc.left, wide = way.right - way.left
         var back = [UInt8](repeating: 255, count: width * height * 4)
         var sun = [UInt8](repeating: 0, count: across * (disc.bottom - disc.top) * 4), front = [UInt8](repeating: 0, count: wide * (way.bottom - way.top) * 4)

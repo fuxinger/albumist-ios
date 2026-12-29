@@ -87,6 +87,13 @@ struct SunWidgetChoiceTests {
         for picture in pictures[..<8] {
             #expect(picture.front.y + picture.front.height > pictures[8].y, "The land does not reach to where the sun sets.")
         }
+        // The land of the time of the tap stays below the evening's: at the Mac proof of 29 December 2026 a pale stripe of it looked out.
+        for number in 0..<SunWidgetPlan.dayPictures {
+            let day = pictures[number].front, evening = pictures[pictures[number].isNight ? SunWidgetPlan.sunkByNight : SunWidgetPlan.sunkByDay].front
+            let left = day.x - evening.x, right = evening.x + evening.width - day.x - day.width
+            let above = day.y - evening.y, below = evening.y + evening.height - day.y - day.height
+            #expect(min(left, right, above, below) > -1e-9, "The land of picture \(number) looks out.")
+        }
         let none = work.pictures(part: ready.photo, moon: moon, night: .now) { number, _, _ in number < 1 }
         #expect(none == nil, "Told to stop, it went on.")
     }

@@ -5,8 +5,11 @@ import Foundation
 public enum SunWidgetMoon {
     /// Days from one full moon to the next.
     static let month = 29.530589
-    /// How bright the side lit by the earth alone is.
-    static let earthshine = 0.085
+    /// How bright the side lit by the earth alone is: just enough that the moon stays round. At 0.085 it was so bright that a date half dark and
+    /// half light looked like a mistake (Mac proof 52577904335).
+    static let earthshine = 0.02
+    /// Where the date changes from dark to light: there both can be read equally well.
+    static let edge = 0.14
 
     /// Days since the last full moon (0 up to `month`), from the full moon of 24 December 2026, 01:28 UTC. The mean month: up to about
     /// 14 hours off, which nobody sees.
@@ -52,7 +55,7 @@ public enum SunWidgetMoon {
     static func ink(age: Double, points: Int, tilt: Double = -14) -> FilmPlane {
         let turn = age / month * 2 * .pi, soft = 3 / Double(points)
         var dark = [Float](repeating: 0, count: points * points)
-        disc(points, tilt: tilt) { at, x, _, z in dark[at] = Float(min(max((lit(x, z, turn: turn) - 0.20) / soft * 0.5 + 0.5, 0), 1)) }
+        disc(points, tilt: tilt) { at, x, _, z in dark[at] = Float(min(max((lit(x, z, turn: turn) - edge) / soft * 0.5 + 0.5, 0), 1)) }
         return FilmPlane(width: points, height: points, values: dark)
     }
 }

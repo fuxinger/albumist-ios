@@ -62,6 +62,9 @@ private enum SunMoves {
     static func date(_ isSunk: Bool) -> Animation { isSunk ? .easeOut(duration: 0.5) : .easeIn(duration: 0.6).delay(1.1) }
     static func play(_ isSunk: Bool) -> Animation { isSunk ? .easeOut(duration: 0.5).delay(1.3) : .easeOut(duration: 0.3) }
     static let calm = Animation.easeInOut(duration: 0.8)
+    /// How much is left of what has faded: nothing the eye sees. At 0 iOS seems to leave a picture out of the new state altogether, and then it
+    /// went at once instead of fading (his iPhone, 28 December 2026, Z744).
+    static let gone = 0.01
 }
 
 /// Everything of a prepared photo, on the stage its places are worked out for.
@@ -82,6 +85,7 @@ private struct SunScene: View {
             SunLayer(scene: scene, layer: "back", number: now.sunkPicture, box: nil, size: size).transition(.opacity.animation(light))
         }
         disc
+        // Stays when the sun has set: until the evening's land is there, it alone hides the sun. That one covers it then, on every side.
         SunLayer(scene: scene, layer: "front", number: now.picture, box: day.front, size: size)
         if now.isSunk {
             SunLayer(scene: scene, layer: "front", number: now.sunkPicture, box: evening.front, size: size).transition(.opacity.animation(light))
@@ -108,17 +112,22 @@ private struct SunScene: View {
     }
 
     @ViewBuilder private var byDay: some View {
-        sun(day, now.picture).opacity(now.isSunk ? 0 : 1).animation(isCalm ? SunMoves.calm : SunMoves.light, value: now.isSunk)
+        if isCalm {
+            sun(day, now.picture).opacity(now.isSunk ? SunMoves.gone : 1).animation(SunMoves.calm, value: now.isSunk)
+        } else {
+            // On the way down the evening's sun comes over it, so that there is a sun at every moment; a little smaller it does not look out.
+            sun(day, now.picture).scaleEffect(now.isSunk ? 0.92 : 1, anchor: .topLeading).animation(SunMoves.light, value: now.isSunk)
+        }
         SunDate(date: now.date, words: words, radius: size.radius, ink: day.isNight ? ink(day, now.picture) : nil)
-            .opacity(now.isSunk ? 0 : 1)
+            .opacity(now.isSunk ? SunMoves.gone : 1)
             .animation(isCalm ? SunMoves.calm : SunMoves.date(now.isSunk), value: now.isSunk)
     }
 
     @ViewBuilder private var byEvening: some View {
         if scene.trip != nil {
-            sun(evening, now.sunkPicture).opacity(now.isSunk ? 1 : 0).animation(isCalm ? SunMoves.calm : SunMoves.light, value: now.isSunk)
+            sun(evening, now.sunkPicture).opacity(now.isSunk ? 1 : SunMoves.gone).animation(isCalm ? SunMoves.calm : SunMoves.light, value: now.isSunk)
             SunPlay(radius: size.radius, ink: evening.isNight ? ink(evening, now.sunkPicture) : nil)
-                .opacity(now.isSunk ? 1 : 0)
+                .opacity(now.isSunk ? 1 : SunMoves.gone)
                 .animation(isCalm ? SunMoves.calm : SunMoves.play(now.isSunk), value: now.isSunk)
         }
     }

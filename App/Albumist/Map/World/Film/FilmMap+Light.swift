@@ -49,6 +49,7 @@ extension FilmMap {
         let dim = editorialFinale.constellationDim(at: time, lineupStart: flight.lineupStart)
         atmosphere.update(solar: solarFrame, isLightMap: isLight, constellationDim: dim,
                           safeBottom: view.safeAreaInsets.bottom)
+        guard !groundDrawsLine else { return light.clearIfHidden() }
 
         roads = [:]
         var legs = FilmLightLegs(offset: light.convert(CGPoint.zero, from: view))

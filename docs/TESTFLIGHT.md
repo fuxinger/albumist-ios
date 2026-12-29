@@ -2429,13 +2429,17 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   sonst wird nichts hochgeladen (`test_owner_build.py`).
 - **Eigene Landschaft im Film** (seit 28.12.2026, E30-186, A244): ganz unten in den Einstellungen lädt Fuchs eine Landschaft
   aus einer Datei, die er selbst wählt, und spielt den heutigen Film einer erfundenen Reise darauf ab, abwechselnd mit Apples
-  Karte zum Vergleich. Die Datei bringt auch die Reise mit ihren Straßen mit (`reise` in `paket.json`). Die Kartendateien liegen nie im Repo und nie im Build. Code: `App/Albumist/OwnWorld` und die Zeilen im
-  Film hinter `ALBUMIST_OWNER`; geprüft von `OwnWorldSourceTests` (Linux). Der Beweis auf dem Mac läuft von Hand:
+  Karte zum Vergleich. Die Datei bringt auch die Reise mit ihren Straßen mit (`reise` in `paket.json`) und, ab Fassung 5, die Linie, die ihre Seite selbst
+  zeichnet (`faden.js`, `welt.linie`). Die Kartendateien liegen nie im Repo und nie im Build. Code: `App/Albumist/OwnWorld` und die Zeilen im
+  Film hinter `ALBUMIST_OWNER`; geprüft von `OwnWorldSourceTests` und `OwnWorldThreadTests` (Linux). Ob die Seite die Linie auch auf die Straßen zeichnet,
+  misst `fadenlage.js` mit `fadenlage.py` an ihren echten Bildern, vor jeder neuen Fassung von Hand auf Linux; die beiden liegen wie die Karten nur auf
+  dem Projektlaufwerk (`film-eigene-welt-a244/werkzeuge`) und müssen eine um 3 Punkte versetzte Linie finden. Der Beweis auf dem Mac läuft von Hand:
   `mac-proof.yml`, Modus `filmbox`, `only_testing=welt`, mit einer erfundenen Insel (`.github/film-box/insel`) statt der Karten.
   Der Mac nimmt nur auf, der Job „Film on its own ground, measured“ misst danach auf Linux. Der Anhang `welt-<Lauf>` lässt sich 5 Tage
   lang ohne Mac neu messen: `python3 .github/scripts/own_world_proof.py measure <ordner>` (braucht ffmpeg). Apples Karte ist darin nie
   zu sehen: Darüber liegt Schwarz, und nimmt sie im Film doch einmal das Bild, wird die Aufnahme gelöscht. Die Seite des Albums, auf die
-  die App sonst Apples Bild des Landes druckt, ist im Beweis gezeichnet (seit Lauf 52346474450).
+  die App sonst Apples Bild des Landes druckt, ist im Beweis gezeichnet (seit Lauf 52346474450). Auch die Insel zeichnet die Linie selbst; zuletzt gemessen in
+  Lauf 52425839404 (29.12.2026, großes iPhone, 24 Minuten): 276 Stellen, höchstens 0,47 Punkte daneben, der eingebaute Fehler von 3 Punkten 20 von 20 Mal erkannt.
 - **Fenster-Widget (Test)** (seit 28.12.2026, E30-181): zwei Widgets für den Home-Bildschirm, „Fenster (Test)“ und „Vier Balken (Test)“, die auf Fuchs'
   iPhone zeigen, ob iOS das Rollo bewegt oder springen lässt. Ein freies Beispielfoto, nichts aus der Mediathek. Sie sind ein eigenes Programm in der
   App; warum auch ein leeres nie zu Testern kommt, steht in „Eine Erweiterung in der App“.

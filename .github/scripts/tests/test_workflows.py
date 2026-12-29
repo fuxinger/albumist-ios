@@ -1044,7 +1044,8 @@ class HangLimitTests(unittest.TestCase):
                 self.assertIn("swift test --skip-build", runs[i])
                 # Every pass either leaves the stress test out or names what it runs: never all tests at once.
                 self.assertTrue("--skip RandomLibraryTests" in runs[i] or "--filter " in runs[i])
-        self.assertIn("swift test --skip-build --parallel --skip RandomLibraryTests 2>&1 | tee build/core.log", runs[core])
+        self.assertIn("swift_test_watch.py --minutes 40 --log build/core.log -- \\\nswift test --skip-build --parallel --skip RandomLibraryTests",
+                      runs[core])
         self.assertIn("swift test --skip-build --parallel --filter RandomLibraryTests", runs[stress])
         self.assertIn("python3 .github/scripts/swift_test_watch.py --minutes", runs[stress])
         self.assertIn("--log build/stress.log", runs[stress])

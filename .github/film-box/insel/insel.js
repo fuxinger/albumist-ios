@@ -2,6 +2,7 @@
 // real landscape's page, but no map of anybody: every height is a formula. Its peak is steep, so a line or a marker that takes a wrong
 // height lies far beside its place. The real landscape never lies in this repository.
 import {ortLokal,filmZeilen,filmZwischen,filmBlick,filmStelle} from './kamera.js';
+import {fadenBau,fadenMalen} from './faden.js';
 
 const ort={lon0:-153,sued:1,x:0,y:0};
 { const m=ortLokal(ort,-16.5145,-151.7405); ort.x=m[0]; ort.y=m[1]; }
@@ -44,13 +45,14 @@ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,
 gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,dreiecke,gl.STATIC_DRAW);
 gl.useProgram(P); { const o=gl.getAttribLocation(P,'o'); gl.enableVertexAttribArray(o); gl.vertexAttribPointer(o,3,gl.FLOAT,false,0,0); } gl.enable(gl.DEPTH_TEST);
 
-let kreuze=[],F=null,zeiten=[],letzte=0;
-function bild(k){
+let kreuze=[],F=null,zeiten=[],letzte=0,Faden=null;
+function bild(k,t=0){
   const dichte=devicePixelRatio||1,W=Math.round(innerWidth*dichte),H=Math.round(innerHeight*dichte);
   if(canvas.width!==W||canvas.height!==H){ canvas.width=W; canvas.height=H; }
   gl.viewport(0,0,W,H); gl.disable(gl.SCISSOR_TEST); gl.clearColor(.10,.13,.17,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform3fv(U.p,k.p); gl.uniform3fv(U.r,k.r); gl.uniform3fv(U.u,k.u); gl.uniform3fv(U.f,k.f); gl.uniform2f(U.s,H/W/k.tan,1/k.tan);
   gl.drawElements(gl.TRIANGLES,dreiecke.length,gl.UNSIGNED_INT,0);
+  if(Faden){ fadenMalen(gl,Faden,k,[H/W/k.tan,1/k.tan],3*dichte,t); gl.useProgram(P); gl.bindVertexArray(null); }
   // The crosses of the proof: 13 points, in the same picture as the ground.
   if(!kreuze.length) return;
   gl.enable(gl.SCISSOR_TEST); gl.clearColor(1,0,1,1);
@@ -61,7 +63,7 @@ const kameraBei=t=>filmBlick(filmZwischen(F.z,F.ab,F.takt,t),F.unten,F.hoehe);
 function takt(n){
   requestAnimationFrame(takt); if(!F) return;
   const jetzt=performance.timeOrigin+n+F.vorlauf,t=Math.max(F.ab,Math.min(F.ende,F.steht??F.t0+(jetzt-F.uhr)/1000*F.tempo));
-  bild(kameraBei(t)); F.t=t; F.bilder++;
+  bild(kameraBei(t),t); F.t=t; F.bilder++;
   if(letzte) zeiten.push(n-letzte); letzte=n; if(zeiten.length>120) zeiten.shift();
   if(n-F.gemeldet>=1000){ const q=[...zeiten].sort((a,b)=>a-b);
     melden({art:'takt',t,uhr:performance.timeOrigin+n,vorlauf:F.vorlauf,bilder:F.bilder*1000/(n-F.gemeldet),ms:q[q.length>>1]||0,ms95:q[Math.floor(q.length*.95)]||0,stufe:0,skala:1,speicher:8});
@@ -74,12 +76,14 @@ window.welt={
   fahrt:async q=>{
     const kamera=q.werte.map(w=>q.blick==='weit'?[w[0],w[1],w[2],w[3]*.7,w[4],w[5],46]:[...w.slice(0,6),30]);
     F={z:filmZeilen(ort,kamera),ab:q.ab||0,takt:q.takt||60,unten:q.unten||0,hoehe:q.hoehe||innerHeight,vorlauf:q.vorlauf||0,steht:q.ab||0,t0:0,uhr:0,tempo:1,t:q.ab||0,bilder:0,gemeldet:performance.now()};
-    F.ende=F.ab+(F.z.length-1)/F.takt; bild(kameraBei(F.ab)); melden({art:'fahrt'}); return {art:'fahrt',halte:[],licht:[],kamera};
+    F.ende=F.ab+(F.z.length-1)/F.takt; bild(kameraBei(F.ab),F.ab); melden({art:'fahrt'}); return {art:'fahrt',halte:[],licht:[],kamera};
   },
   spiele:q=>{ F.t0=q.t; F.uhr=q.uhr??performance.timeOrigin+performance.now(); F.tempo=q.tempo??1; if(q.vorlauf!==undefined) F.vorlauf=q.vorlauf; F.steht=null; },
   halt:t=>{ F.steht=t; },
   orte:l=>l.map(zuOrt),
   stelle:(t,x,y,z)=>filmStelle(kameraBei(t),x,y,z,innerWidth,F.hoehe),
+  // The film's line in the page's own picture, as the real page draws its thread; answers with the number of roads.
+  linie:q=>{ Faden=q&&fadenBau(gl,{...q,wege:q.wege.map(w=>w.map(zuOrt))}); return Faden&&q.wege.length; },
   probe:l=>{ kreuze=(l||[]).map(zuOrt); },
   stand:()=>({ort,quellen:'Erfundene Insel',film:F&&{t:F.t,steht:F.steht!==null}}),
 };

@@ -64,7 +64,8 @@ jobs:
     name: Stress and load tests (Linux)
     runs-on: ubuntu-24.04
     container: swift:6.4-noble
-    timeout-minutes: 60
+    # 28 and 29 min on usual machines (26.12., 28.12.2026), 55 on the slow one of 29.12., where the load tests were cut off (Z757).
+    timeout-minutes: 90
     defaults:
       run:
         shell: bash
@@ -82,21 +83,25 @@ jobs:
           ALBUMIST_REFERENCE_ALL_ANSWERS: 1
         # Eight at once, as in every pull request (core_parts.py AT_ONCE, BEFUNDE Z700): with all of them beside the 300 seeds a
         # test gave up after 30 s that needs half a second alone (28.12.2026, run 52200842434).
+        # Watched: 22 to 45 min with the build (25. to 29.12.2026); a hang is named here instead of holding the job until its end.
+        timeout-minutes: 64
         run: |
-          set -o pipefail
-          swift test --parallel --experimental-maximum-parallelization-width 8 2>&1 | tee core.log
+          swift build --build-tests
+          python3 .github/scripts/swift_test_watch.py --minutes 50 --log core.log -- \
+            swift test --parallel --experimental-maximum-parallelization-width 8 --skip-build
       - name: Load tests
         # Separately and after the other tests: their time limits assume an otherwise idle machine. One test at a time
         # (--no-parallel, BEFUNDE Z287): before, the suites "Journal load" and "Load test" ran side by side, and the
         # catch-up's limit was measured next to the journal's 100,000 photos every night (container, 3 cores: longest
         # still 6.0 s side by side, 5.6 s alone, twice each; the step 264-277 s before, 285-294 s after).
-        # Watched (swift_test_watch.py, BEFUNDE Z72): 2.7-4.3 min in the nightly runs of 25.11.-1.12.; a hang is
-        # named before the step's limit instead of holding the job until its own.
+        # Watched (swift_test_watch.py, BEFUNDE Z72): a hang is named before the step's limit instead of holding the job until
+        # its own. 4.7 min on 26.12.2026; since the big self-test's own load test (#279) about 7 min on a usual machine and 10.7
+        # on the slow one of 29.12. (1.5 times as long), where the old 9 min cut the last suite off (BEFUNDE Z757).
         # twoThousandPhotosOneByOneAndSideBySide (A176): its switch was on here, the filter left it out, so it ran nowhere.
-        timeout-minutes: 11
+        timeout-minutes: 22
         run: |
           set +e
-          ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 9 --quiet --log load.log -- \
+          ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 20 --quiet --log load.log -- \
             swift test --skip-build --no-parallel --filter "LoadTests|JournalLoadTests|twoThousandPhotosOneByOneAndSideBySide"
           status=$?
           grep -E "LOAD_|TIMING_|passed|failed|error" load.log
@@ -126,8 +131,8 @@ jobs:
     runs-on: xcode-27
     # 75 were too few: 10 min build, 23 core, 4 stress, 8 load (51758017752, 25.12.2026) and 29 app tests (51698181425).
     # 100 -> 120 (Z590, 28.12.2026): 64 when green (51874415670), and the dark pictures of Z588 and the tests of the big
-    # self-test (#279) add about 14: 78 + 50 % = 117.
-    timeout-minutes: 120
+    # self-test (#279) add about 14: 78 + 50 % = 117. 120 -> 145 (Z757): it took 96 on 29.12.2026 (52421439458).
+    timeout-minutes: 145
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -162,15 +167,17 @@ jobs:
         env:
           SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "8"
         if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
+        # Watched: 19 to 24 min (25. to 28.12.2026).
+        timeout-minutes: 42
         run: |
-          set -o pipefail
           mkdir -p build
-          swift test --skip-build --parallel --skip RandomLibraryTests 2>&1 | tee build/core.log
+          python3 .github/scripts/swift_test_watch.py --minutes 40 --log build/core.log -- \
+            swift test --skip-build --parallel --skip RandomLibraryTests
       - name: Stress test with ${{ env.ALBUMIST_STRESS_SEEDS }} seeds
         # After the core tests and alone (Z148); it has no wall-clock limit of its own. 300 seeds took 349-360 s next
         # to the other tests (11. and 12.12.2026), 152 s alone (step 2:37 min, proof 48943420363), about 0.5 s a seed:
         # the watchdog's 15 min hold well over 1,000 seeds. Watched like the load tests (swift_test_watch.py, BEFUNDE
-        # Z72): a hang is named before the step's limit, not at the job's 120 min.
+        # Z72): a hang is named before the step's limit, not at the job's.
         if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
         timeout-minutes: 17
         run: |
@@ -183,12 +190,13 @@ jobs:
         # here (`LoadTests.machinePace`: GitHub's Macs take about 1.5 times as long). Also after a red core or stress
         # test (BEFUNDE Z288), as the stress test runs after a red core test.
         # Since A100 1e (2.12.2026) the only load test on a Mac. Watched (swift_test_watch.py, BEFUNDE Z72): 4.7-6.2
-        # min in the nightly runs of 25.11.-1.12.; a hang is named before the step's limit, not at the job's 120 min.
+        # min in the nightly runs of 25.11.-1.12., 9.0 on 29.12.2026 with the big self-test's (#279); a hang is named before
+        # the step's limit, not at the job's.
         if: ${{ !cancelled() && steps.corebuild.outcome == 'success' }}
-        timeout-minutes: 15
+        timeout-minutes: 20
         run: |
           set +e
-          ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 13 --quiet --log build/load.log -- \
+          ALBUMIST_LOAD_TEST=1 python3 .github/scripts/swift_test_watch.py --minutes 18 --quiet --log build/load.log -- \
             swift test --skip-build --no-parallel --filter "LoadTests|JournalLoadTests"
           status=$?
           grep -E "LOAD_|TIMING_|passed|failed|error" build/load.log
@@ -501,7 +509,7 @@ jobs:
 
   tsan:
     name: Thread Sanitizer
-    # Data races in the app's unit tests (Mac, about 30 min), owner's decision 16.11.2026; red on any report
+    # Data races in the app's unit tests (Mac, about 40 min), owner's decision 16.11.2026; red on any report
     # (sanitize.yml). The core's (Linux) only by hand: at night they run in sanitize.yml's own run, which no waiting Mac
     # cancels (A189).
     if: ${{ !inputs.only_speed && !inputs.only_core }}

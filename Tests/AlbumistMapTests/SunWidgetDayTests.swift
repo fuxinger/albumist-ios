@@ -18,8 +18,10 @@ struct SunWidgetDayTests {
         try #require(calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)))
     }
 
-    @Test("Sunrise and sunset are right to two minutes", arguments: [(12, 29, 8 * 60 + 17, 16 * 60), (6, 21, 4 * 60 + 43, 21 * 60 + 33)])
-    func times(_ month: Int, _ day: Int, _ rise: Int, _ set: Int) throws {
+    @Test("Sunrise and sunset are right to two minutes", arguments: [[12, 29, 497, 960], [6, 21, 283, 1293]])
+    func times(_ table: [Int]) throws {
+        // Month, day, and the minutes of the clock at sunrise and sunset in Berlin.
+        let (month, day, rise, set) = (table[0], table[1], table[2], table[3])
         let calendar = try Self.calendar("Europe/Berlin"), noon = try Self.date(calendar, 2026, month, day)
         let today = SunWidgetDay(holding: noon, home: Self.berlin, calendar: calendar)
         func minutes(_ date: Date?) throws -> Double { try #require(date).timeIntervalSince(calendar.startOfDay(for: noon)) / 60 }
@@ -64,10 +66,10 @@ struct SunWidgetDayTests {
         #expect(summer.steps.allSatisfy { $0.starts >= summer.start })
     }
 
-    @Test("Without a home, or far away from it, the sun shines from seven to seven and no time is named", arguments: ["Asia/Tokyo", "America/New_York", nil])
-    func away(_ zone: String?) throws {
-        let calendar = try Self.calendar(zone ?? "Europe/Berlin"), noon = try Self.date(calendar, 2026, 12, 29)
-        let today = SunWidgetDay(holding: noon, home: zone == nil ? nil : Self.berlin, calendar: calendar)
+    @Test("Without a home, or far away from it, the sun shines from seven to seven and no time is named", arguments: ["Asia/Tokyo", "America/New_York", ""])
+    func away(_ zone: String) throws {
+        let calendar = try Self.calendar(zone.isEmpty ? "Europe/Berlin" : zone), noon = try Self.date(calendar, 2026, 12, 29)
+        let today = SunWidgetDay(holding: noon, home: zone.isEmpty ? nil : Self.berlin, calendar: calendar)
         #expect(today.sunrise == nil && today.words(at: noon) == nil)
         #expect(today.step(at: try Self.date(calendar, 2026, 12, 29, 6, 59)).picture == 0)
         #expect(today.step(at: try Self.date(calendar, 2026, 12, 29, 7, 0)).picture == 1)

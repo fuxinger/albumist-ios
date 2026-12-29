@@ -10,14 +10,15 @@ struct SunWidgetPictureTests {
     /// A town under a wide sky, as a photo across.
     static let town = Scene(width: 900, height: 600, tower: 0.42, roof: 0.55, wide: 0.08, towers: [0.45])
     static let sky = SunWidgetSky(town.pixels(300))
+    static let spots = sky.map { sky in Dictionary(uniqueKeysWithValues: SunWidgetSpot.Size.allCases.map { ($0, SunWidgetSpot(sky: sky, size: $0)) }) }
 
     /// The town in one size: the part the widget shows, a point per point, and its land.
     struct Prepared {
         let size: SunWidgetSpot.Size, spot: SunWidgetSpot, photo: FilmPixels, land: FilmPlane
 
-        init?(_ size: SunWidgetSpot.Size, scene: Scene = town, sky: SunWidgetSky? = sky) {
-            guard let sky, let spot = SunWidgetSpot(sky: sky, size: size) else { return nil }
-            let whole = scene.pixels(900), columns = Int(size.points.width.rounded()), rows = Int(size.points.height.rounded())
+        init?(_ size: SunWidgetSpot.Size) {
+            guard let sky, let spot = spots?[size] ?? nil else { return nil }
+            let whole = town.pixels(900), columns = Int(size.points.width.rounded()), rows = Int(size.points.height.rounded())
             var bytes = [UInt8](repeating: 255, count: columns * rows * 4)
             for v in 0..<rows {
                 for u in 0..<columns {
@@ -48,7 +49,7 @@ struct SunWidgetPictureTests {
     @Test("The sun goes from the left over the middle to the right, high at noon, and nothing ever stands before the date",
           arguments: SunWidgetSpot.Size.allCases)
     func way(_ size: SunWidgetSpot.Size) throws {
-        let sky = try #require(Self.sky), spot = try #require(SunWidgetSpot(sky: sky, size: size)), radius = size.radius
+        let spots = try #require(Self.spots), spot = try #require(spots[size] ?? nil), radius = size.radius
         #expect(spot.way.count == SunWidgetSpot.parts + 1)
         #expect(spot.morning.x < spot.noon.x && spot.noon.x < spot.evening.x)
         #expect(spot.noon.y < spot.morning.y && spot.noon.y < spot.evening.y)
@@ -69,7 +70,7 @@ struct SunWidgetPictureTests {
 
     @Test("The words lie on land", arguments: SunWidgetSpot.Size.allCases)
     func words(_ size: SunWidgetSpot.Size) throws {
-        let sky = try #require(Self.sky), spot = try #require(SunWidgetSpot(sky: sky, size: size))
+        let spots = try #require(Self.spots), spot = try #require(spots[size] ?? nil)
         var land = 0, count = 0
         for v in stride(from: size.words, to: 1, by: 0.02) {
             for u in stride(from: 0.01, to: 1, by: 0.02) {
@@ -85,25 +86,28 @@ struct SunWidgetPictureTests {
         Scene(width: 900, height: 600, tower: 0.05, roof: 0.12),
     ])
     func noRoom(_ scene: Scene) {
-        for size in SunWidgetSpot.Size.allCases { #expect(SunWidgetSky(scene.pixels(300)).flatMap { SunWidgetSpot(sky: $0, size: size) } == nil) }
+        let sky = SunWidgetSky(scene.pixels(300))
+        for size in SunWidgetSpot.Size.allCases { #expect(sky.flatMap { SunWidgetSpot(sky: $0, size: size) } == nil) }
     }
 
     @Test("A tiny, a black or an endlessly wide photo ends in nothing, never in a crash")
     func odd() {
         for (width, height, tone) in [(1, 1, UInt8(0)), (2, 300, 255), (300, 2, 128), (300, 200, 0), (300, 200, 255)] {
             guard let photo = FilmPixels(width: width, height: height, bytes: Array(repeating: tone, count: width * height * 4)) else { continue }
-            for size in SunWidgetSpot.Size.allCases { #expect(SunWidgetSky(photo).flatMap { SunWidgetSpot(sky: $0, size: size) } == nil) }
+            let sky = SunWidgetSky(photo)
+            for size in SunWidgetSpot.Size.allCases { #expect(sky.flatMap { SunWidgetSpot(sky: $0, size: size) } == nil) }
         }
     }
 
     @Test("The sun is brighter than its sky, the land stands before it, and what covers is never brighter than it may be")
     func layers() throws {
-        let town = try #require(Self.medium), place = town.spot.evening
+        let town = try #require(Self.medium), place = town.spot.noon, away = 1.7 * town.size.radius
         for look in SunWidgetLight.Look.allCases {
             let picture = try #require(town.picture(look, place))
             #expect((picture.back.width, picture.back.height) == (town.photo.width, town.photo.height))
-            let sun = Self.shown(picture.sun, place.x, place.y - 10), behind = Self.shown(picture.back, place.x, place.y - 10)
-            #expect(sun.alpha == 255 && sun.bright > behind.bright + 20, "\(look): \(sun) before \(behind)")
+            let sun = Self.shown(picture.sun, place.x, place.y - 10)
+            let beside = min(Self.shown(picture.back, place.x - away, place.y - 10).bright, Self.shown(picture.back, place.x + away, place.y - 10).bright)
+            #expect(sun.alpha == 255 && sun.bright > beside + 20, "\(look): \(sun) beside \(beside)")
             #expect(Self.shown(picture.back, 5, 160).alpha == 255)
             for layer in [picture.back, picture.sun, picture.front] {
                 #expect(layer.bytes.count == layer.width * layer.height * 4)

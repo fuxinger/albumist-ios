@@ -8,8 +8,9 @@ public struct SunWidgetRecord: Codable, Hashable, Sendable {
         /// The tap that let the sun set; nil: it is up.
         var sunkAt: Date?
         var taps = 0
-        /// The last tap whose picture is not drawn yet, and how long the one before it took.
+        /// The last tap, until its picture has given way to the next; whether iOS has asked for that picture; and how long its last layer took.
         var tappedAt: Date?
+        var answersTap = false
         var seconds: Double?
         /// iOS asked for this size, and nothing of it is drawn yet.
         var isLoading = false
@@ -53,17 +54,18 @@ public struct SunWidgetRecord: Codable, Hashable, Sendable {
         }
     }
 
-    /// `sinks` is what the tapped picture promised, so a second tap on the same picture changes nothing.
-    public mutating func tapped(_ size: SunWidgetSize, sinks: Bool, at now: Date) {
-        guard (self[size].sunkAt != nil) != sinks || sinks else { return }
-        self[size].sunkAt = sinks ? now : nil
+    /// The sun sets; it rises by itself (`SunWidgetTimeline.sunkFor`).
+    public mutating func tapped(_ size: SunWidgetSize, at now: Date) {
+        self[size].sunkAt = now
         self[size].taps += 1
-        self[size].tappedAt = now
+        (self[size].tappedAt, self[size].answersTap) = (now, false)
     }
 
     public mutating func loading(_ size: SunWidgetSize, isPrepared: Bool, readsCalendar: Bool?, memory: Memory?) {
         self[size].loads += 1
         self[size].isLoading = true
+        if self[size].answersTap { self[size].tappedAt = nil }
+        self[size].answersTap = self[size].tappedAt != nil
         if !isPrepared { self[size].empty += 1 }
         self.readsCalendar = readsCalendar ?? self.readsCalendar
         note(memory)
@@ -72,9 +74,8 @@ public struct SunWidgetRecord: Codable, Hashable, Sendable {
     public mutating func drew(_ size: SunWidgetSize, at now: Date, memory: Memory?) {
         self[size].isLoading = false
         note(memory)
-        guard let tapped = self[size].tappedAt else { return }
+        guard let tapped = self[size].tappedAt, self[size].answersTap else { return }
         let seconds = now.timeIntervalSince(tapped)
-        self[size].tappedAt = nil
         if (0...Self.longest).contains(seconds) { self[size].seconds = seconds }
     }
 

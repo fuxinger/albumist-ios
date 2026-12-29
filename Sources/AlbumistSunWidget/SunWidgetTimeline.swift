@@ -12,6 +12,9 @@ public enum SunWidgetTimeline {
         public var isSunk = false
         public var line: SunWidgetAppointments.Line?
         public var sun: Sun?
+
+        /// The picture after a tap: the same night, or the evening of the day.
+        public var sunkPicture: Int { scene?.pictures[picture].isNight == true ? SunWidgetPlan.sunkByNight : SunWidgetPlan.sunkByDay }
     }
 
     /// What is said about the sun.
@@ -35,12 +38,14 @@ public enum SunWidgetTimeline {
     /// - Parameter sunk: when the last tap let the sun set; nil: it is up.
     public static func answer(at now: Date, size: SunWidgetSize, plan: SunWidgetPlan?, sunk: Date?, events: [SunWidgetAppointments.Event],
                               calendar: Calendar) -> Answer {
-        guard let plan, plan.version == SunWidgetPlan.version, plan.scene(size, at: now, calendar: calendar) != nil, let today = plan.day(at: now) else {
+        guard let plan, plan.version == SunWidgetPlan.version, let today = plan.day(at: now),
+              plan.scene(size, at: now, calendar: calendar) != nil else {
             return Answer(entries: [Entry(date: now)], again: now + patience)
         }
         // A tap in the future is a clock set back.
         let rises = sunk.flatMap { $0 <= now && now < $0 + sunkFor ? $0 + sunkFor : nil }
-        let steps = today.steps.map(\.starts).filter { $0 > now }, talks = SunWidgetAppointments.changes(of: events, after: now, before: today.ends)
+        let steps = today.steps.map(\.starts).filter { $0 > now }
+        let talks = SunWidgetAppointments.changes(of: events, after: now, before: today.ends)
         let changes = Set(steps + talks + [today.ends] + (rises.map { [$0] } ?? [])).sorted()
         // The new day is asked for anew: it has another photo, and tomorrow's appointments come from the calendar then.
         let shown = changes.prefix(most - 1).filter { $0 < today.ends }
@@ -53,9 +58,11 @@ public enum SunWidgetTimeline {
     private static func entry(at date: Date, size: SunWidgetSize, plan: SunWidgetPlan, isSunk: Bool, events: [SunWidgetAppointments.Event],
                               calendar: Calendar) -> Entry {
         let day = plan.day(at: date), step = day?.steps.last { $0.starts <= date }?.picture ?? 0
-        let sinks = isSunk && size.showsPhotos
-        return Entry(date: date, scene: plan.scene(size, at: date, calendar: calendar), picture: min(max(step, 0), SunWidgetPlan.dayPictures - 1),
-                     isSunk: sinks, line: size == .small ? nil : SunWidgetAppointments.next(of: events, at: date, calendar: calendar),
+        let scene = plan.scene(size, at: date, calendar: calendar)
+        let line = size == .small ? nil : SunWidgetAppointments.next(of: events, at: date, calendar: calendar)
+        // A landscape of the app has no film to play.
+        return Entry(date: date, scene: scene, picture: min(max(step, 0), SunWidgetPlan.dayPictures - 1),
+                     isSunk: isSunk && size.showsPhotos && scene?.trip != nil, line: line,
                      sun: day.flatMap { sun(at: date, on: $0) })
     }
 

@@ -8,7 +8,7 @@ public struct SunWidgetChoice: Sendable {
     public struct Candidate: Hashable, Sendable {
         public var photo: AssetID
         public var trip: AlbumistID
-        /// The day it was taken, on its own clock, counted from 1 January 1970.
+        /// The day it was taken, on its own clock (`LocalTime.day`).
         public var day: Int
         /// Larger is better.
         public var rank: Double
@@ -55,7 +55,7 @@ public struct SunWidgetChoice: Sendable {
     public var count: Int { trips.reduce(0) { $0 + $1.count } }
     public var tripCount: Int { trips.count }
 
-    /// The photos for the day `day` (counted from 1 January 1970) in the order they are to be tried; `most` at the most.
+    /// The photos for the day `day` (`LocalTime.day`) in the order they are to be tried; `most` at the most.
     public func order(for day: Int, most: Int = 24) -> [Candidate] {
         guard !trips.isEmpty else { return [] }
         var order = (anniversaries[Self.yearDay(day)] ?? []).filter { $0.day < day }
@@ -69,11 +69,11 @@ public struct SunWidgetChoice: Sendable {
         return Array(order.filter { seen.insert($0.photo).inserted }.prefix(most))
     }
 
-    /// Month and day of a day counted from 1 January 1970, as one number.
+    /// Month and day of a day (`LocalTime.day`), as one number.
     static func yearDay(_ day: Int) -> Int {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
-        let parts = calendar.dateComponents([.month, .day], from: Date(timeIntervalSince1970: Double(day) * 86_400 + 43_200))
+        let parts = calendar.dateComponents([.month, .day], from: Date(timeIntervalSinceReferenceDate: Double(day) * 86_400 + 43_200))
         return (parts.month ?? 0) * 100 + (parts.day ?? 0)
     }
 }

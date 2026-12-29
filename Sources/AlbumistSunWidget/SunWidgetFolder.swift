@@ -7,6 +7,17 @@ public struct SunWidgetFolder: Sendable {
 
     public init(_ root: URL) { self.root = root }
 
+    /// The name of the folder at Apple; both programs have the right to it (`App/Signing`).
+    public static let group = "group.app.albumist.ios"
+
+    #if canImport(Darwin)
+    /// Nil where the program lacks the right to the folder.
+    public static let shared = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
+        .map { SunWidgetFolder($0.appending(path: "sun-widget")) }
+    #else
+    public static let shared: SunWidgetFolder? = nil
+    #endif
+
     /// Encrypted by iOS and readable after the first unlocking since the iPhone was switched on: at midnight the widget needs the new
     /// day's picture while the iPhone lies locked, as otherwise yesterday's date would greet its user.
     #if canImport(Darwin)
@@ -16,6 +27,7 @@ public struct SunWidgetFolder: Sendable {
     #endif
 
     private var plan: URL { root.appending(path: "plan.json") }
+    private var notes: URL { root.appending(path: "notes.json") }
     private var record: URL { root.appending(path: "record.json") }
     private var scenes: URL { root.appending(path: "scenes") }
 
@@ -68,10 +80,10 @@ public struct SunWidgetFolder: Sendable {
         #endif
     }
 
-    /// Takes everything away that came from the library; the widget's numbers stay.
+    /// Takes everything away that came from the library; the widget's own numbers stay.
     public func clear() throws {
         let manager = FileManager.default
-        for url in [plan, scenes] where manager.fileExists(atPath: url.path) { try manager.removeItem(at: url) }
+        for url in [plan, scenes, notes] where manager.fileExists(atPath: url.path) { try manager.removeItem(at: url) }
         clean(keeping: [])
     }
 
@@ -86,6 +98,15 @@ public struct SunWidgetFolder: Sendable {
             sum += values.fileSize ?? 0
         }
         return sum
+    }
+
+    public func readNotes() -> SunWidgetNotes {
+        (try? Data(contentsOf: notes)).flatMap { try? JSONDecoder().decode(SunWidgetNotes.self, from: $0) } ?? SunWidgetNotes()
+    }
+
+    public func write(_ new: SunWidgetNotes) {
+        try? prepare()
+        try? JSONEncoder().encode(new).write(to: notes, options: Self.options)
     }
 
     // MARK: The widget reads

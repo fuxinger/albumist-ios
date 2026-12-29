@@ -3,6 +3,8 @@ import Foundation
 /// The way from the widget into the app: which trip's film a tap on the sunken sun plays.
 public enum SunWidgetLink {
     static let scheme = "albumist-widget"
+    /// The widget's name for iOS: Albumist asks by it which sizes are in use and to draw them anew.
+    public static let kind = "AlbumistSun"
 
     public static func film(of trip: SunWidgetPlan.Trip) -> URL? {
         var parts = URLComponents()

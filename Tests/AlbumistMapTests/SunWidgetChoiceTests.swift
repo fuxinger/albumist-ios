@@ -34,11 +34,11 @@ struct SunWidgetChoiceTests {
     /// `trips` trips with `photos` photos each, one a day.
     static func library(_ trips: Int, _ photos: Int) -> [SunWidgetChoice.Candidate] {
         (0..<trips).flatMap { trip in
-            (0..<photos).map { .init(photo: AssetID("\(trip)-\($0)"), trip: AlbumistID("t\(trip)"), day: 18_000 + trip * 40 + $0, rank: Double($0)) }
+            (0..<photos).map { .init(photo: AssetID("\(trip)-\($0)"), trip: AlbumistID("t\(trip)"), day: 6_000 + trip * 40 + $0, rank: Double($0)) }
         }
     }
     /// 29 December 2026.
-    static let today = 20_816
+    static let today = LocalTime.day(Date(timeIntervalSince1970: 1_798_545_600))
 
     @Test("Every day another trip, and none twice before all had their turn")
     func turns() {

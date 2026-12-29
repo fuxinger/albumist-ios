@@ -51,6 +51,8 @@ from pick_simulator import pins  # noqa: E402
 
 # A runtime is several gigabytes; longer than this and the proof's Mac is better given back.
 FETCH_SECONDS = 25 * 60
+# How long CoreSimulator may take to make the simulators of a runtime just downloaded.
+SIMULATOR_SECONDS = 60
 LINT_TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lint-tools.json")
 
 
@@ -115,7 +117,14 @@ def fetch_runtime(toolchain: dict) -> str | None:
         print(f"RUNTIME_FETCH iOS {pin['version']} status {done.returncode} seconds {round(time.time() - began)}", flush=True)
         if done.returncode != 0:
             return f"{' '.join(command)} ended with {done.returncode}: {said[-1][:200] if said else 'no output'}"
-    for name, kind in missing_simulators(simctl("devices"), simctl("devicetypes"), toolchain):
+    # CoreSimulator makes the usual simulators of a new runtime by itself, some seconds after the download. One made here in the
+    # meantime stood twice, and the proof ended with "2 simulators named" (run 52528543012, 29.12.2026): it gets its time first.
+    kinds, waited = simctl("devicetypes"), 0
+    while (missing := missing_simulators(simctl("devices"), kinds, toolchain)) and waited < SIMULATOR_SECONDS:
+        time.sleep(5)
+        waited += 5
+    print(f"RUNTIME_FETCH waited {waited} s for the simulators, missing: {', '.join(name for name, _ in missing) or 'none'}")
+    for name, kind in missing:
         made = subprocess.run(["xcrun", "simctl", "create", name, kind, pin["identifier"]], capture_output=True, text=True)
         print(f"RUNTIME_FETCH simulator {name} status {made.returncode}")
         if made.returncode != 0:

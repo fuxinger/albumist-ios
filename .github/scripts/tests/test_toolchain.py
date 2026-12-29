@@ -140,19 +140,23 @@ class FetchRuntimeTests(unittest.TestCase):
                                             "small": {"name": "Albumist SE", "create": "SE-3"}}}
     KINDS = {"devicetypes": [{"name": "iPhone 17e", "identifier": "T17e"}, {"name": "iPhone 18 Pro", "identifier": "T18"}]}
 
-    def fetch(self, runtimes, devices=(), status=0, slow=False, kinds=None, create=0):
-        """(reason or None, the commands run) of fetch_runtime on a Mac with these runtimes and devices."""
+    def fetch(self, runtimes, devices=(), status=0, slow=False, kinds=None, create=0, later=()):
+        """(reason or None, the commands run) of fetch_runtime on a Mac with these runtimes and devices. `later`: the devices at each
+        further look, as CoreSimulator makes them by itself; the last one stays."""
         import contextlib
         import io
         import json
         import subprocess
         from unittest import mock
         ran = []
-        answers = {"runtimes": {"runtimes": [{"identifier": i} for i in runtimes]}, "devicetypes": kinds or self.KINDS,
-                   "devices": {"devices": {self.PIN["identifier"]: [device(n, n) for n in devices]}}}
+        answers = {"runtimes": {"runtimes": [{"identifier": i} for i in runtimes]}, "devicetypes": kinds or self.KINDS}
+        looks, self.slept = [devices, *later], []
 
         def run(command, **options):
             ran.append(command)
+            if command[:4] == ["xcrun", "simctl", "list", "devices"]:
+                names = looks.pop(0) if len(looks) > 1 else looks[0]
+                return subprocess.CompletedProcess(command, 0, json.dumps({"devices": {self.PIN["identifier"]: [device(n, n) for n in names]}}), "")
             if command[:3] == ["xcrun", "simctl", "list"]:
                 return subprocess.CompletedProcess(command, 0, json.dumps(answers[command[3]]), "")
             if command[:3] == ["xcrun", "simctl", "create"]:
@@ -161,7 +165,8 @@ class FetchRuntimeTests(unittest.TestCase):
                 raise subprocess.TimeoutExpired(command, options["timeout"])
             return subprocess.CompletedProcess(command, status, "Downloading: 1%\rDownloading: 99%\n", "No space left" if status else "")
 
-        with mock.patch.object(toolchain.subprocess, "run", run), contextlib.redirect_stdout(io.StringIO()):
+        with mock.patch.object(toolchain.subprocess, "run", run), mock.patch.object(toolchain.time, "sleep", self.slept.append), \
+                contextlib.redirect_stdout(io.StringIO()):
             reason = toolchain.fetch_runtime(self.TOOLS)
         return reason, [c for c in ran if c[2] != "list"]
 
@@ -173,6 +178,19 @@ class FetchRuntimeTests(unittest.TestCase):
         self.assertIsNone(reason)
         self.assertEqual(ran, [["xcodebuild", "-downloadPlatform", "iOS", "-buildVersion", "27.3"],
                                ["xcrun", "simctl", "create", "iPhone 17e", "T17e", self.PIN["identifier"]]])
+
+    def test_a_simulator_that_xcode_makes_a_moment_later_is_not_made_twice(self):
+        # Run 52528543012: the 17e was there, the Pro came just after the look, and one made here stood beside it.
+        reason, ran = self.fetch([], [], later=[["iPhone 17e"], ["iPhone 17e", "iPhone 18 Pro"]])
+        self.assertIsNone(reason)
+        self.assertEqual([c[0] for c in ran], ["xcodebuild"])
+        self.assertEqual(self.slept, [5, 5])
+
+    def test_what_never_comes_is_made_after_a_minute(self):
+        reason, ran = self.fetch([], [], later=[["iPhone 17e"]])
+        self.assertIsNone(reason)
+        self.assertEqual(ran[1:], [["xcrun", "simctl", "create", "iPhone 18 Pro", "T18", self.PIN["identifier"]]])
+        self.assertEqual(sum(self.slept), toolchain.SIMULATOR_SECONDS)
 
     def test_a_failed_slow_or_unusable_download_names_its_reason(self):
         self.assertIn("No space left", self.fetch([], status=70)[0])

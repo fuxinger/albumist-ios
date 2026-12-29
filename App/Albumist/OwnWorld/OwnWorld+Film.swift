@@ -66,6 +66,7 @@ extension FilmPlayer {
             // The camera stands still from `FilmPlanner`'s last run on, 0.6 s before the album comes.
             if playback.time > ends - 0.55 { own.keepPicture() }
             if isInAlbum, playback.time > ends + 1 { own.rest() }
+            if isInAlbum, own.measurement.hasOwnPage == nil { own.measurement.hasOwnPage = farewell.hasOwnPage }
             if farewell.lastPicture == nil, let picture = own.lastPicture, !isInAlbum {
                 farewell.lastPicture = picture
                 own.measurement.hasLastPicture = true

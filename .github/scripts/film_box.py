@@ -29,9 +29,10 @@ WHOLE = [APP + "Map/World/FilmTexts.swift", APP + "Map/World/WorldMapDiagnostics
          ".github/film-box/FilmBoxLook.swift", ".github/film-box/FilmBoxRoads.swift",
          ".github/film-box/FilmBoxStage.swift", ".github/film-box/FilmBoxStageWay.swift",
          ".github/film-box/FilmBoxStandIns.swift", ".github/film-box/FilmBoxWelt.swift",
+         ".github/film-box/FilmBoxWeltAlbum.swift",
          # Our own landscape under the sample film (A244), without the page that loads it in the settings.
          APP + "OwnWorld/Core", APP + "OwnWorld/OwnWorld.swift", APP + "OwnWorld/OwnWorldView.swift", APP + "OwnWorld/OwnWorld+Film.swift",
-         APP + "OwnWorld/OwnWorldRequest.swift"]
+         APP + "OwnWorld/OwnWorldRequest.swift", APP + "OwnWorld/OwnWorldAlbum.swift"]
 # The invented island in its place: the box never has the real one, whose maps are not in this repository.
 ISLAND = ".github/film-box/insel"
 # In the film's folder, but tied to the purchase and the app's screens: only its PIECES. The sound's listener reads the photo library:

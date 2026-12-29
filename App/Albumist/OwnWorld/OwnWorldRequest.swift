@@ -6,8 +6,9 @@ import AlbumistMap
 
 extension FilmRequest {
     /// An invented trip (`OwnWorldTrip`) as today's film, with all that a real trip's has (`FilmRequest.init(journey:)`).
-    /// `photos`: per stop, the best first. A stop without one shows its map; without any the film has no album.
-    static func ownSample(_ trip: OwnWorldTrip, title: String, photos: [[UIImage]]) -> FilmRequest {
+    /// `photos`: per stop, the best first. A stop without one shows its map; without any the film has no album. `page`: the closing album's
+    /// double page as the landscape has it from above (`OwnWorldFiles.page`).
+    static func ownSample(_ trip: OwnWorldTrip, title: String, photos: [[UIImage]], page: TravelBookRequest.OwnPage? = nil) -> FilmRequest {
         let places = trip.places, stops = trip.stops, direction = trip.direction
         let first = places.indices.map { photos.indices.contains($0) ? photos[$0].first : nil }
         var profile = FilmJourneyProfile()
@@ -40,7 +41,11 @@ extension FilmRequest {
         request.homes = []
         request.ownRoads = trip.roads
         request.sound = FilmSoundSource(trip: FilmSoundTrip(places: stops))
-        if first.contains(where: { $0 != nil }) { request.book = TravelBookSource(sample: album(trip, title: title, photos: photos)) }
+        if first.contains(where: { $0 != nil }) {
+            var album = album(trip, title: title, photos: photos)
+            album.ownPage = page
+            request.book = TravelBookSource(sample: album)
+        }
         return request
     }
 

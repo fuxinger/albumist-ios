@@ -3,8 +3,8 @@ import Foundation
 
 /// What the page says to the app (`webkit.messageHandlers.welt`).
 enum OwnWorldMessage: Hashable, Sendable {
-    /// It draws. `isRight`: it checked its own picture; a wrong one never shows.
-    case ready(isRight: Bool)
+    /// It draws. `isRight`: it checked its own picture; a wrong one never shows. `rate`: the pictures a second it means to draw, where it says so.
+    case ready(isRight: Bool, rate: Int?)
     /// It has the film's way and the maps for its beginning.
     case flight
     case beat(Beat)
@@ -41,7 +41,7 @@ enum OwnWorldMessage: Hashable, Sendable {
     init?(_ body: Any) {
         guard let words = body as? [String: Any], let kind = words["art"] as? String else { return nil }
         switch kind {
-        case "bereit": self = .ready(isRight: Self.yes(words["gut"]))
+        case "bereit": self = .ready(isRight: Self.yes(words["gut"]), rate: Self.number(words["bilder"]).map { Int(min(max($0, 0), 999)) })
         case "fahrt": self = .flight
         case "fehler": self = .failed(String((words["text"] as? String ?? "").prefix(120)))
         case "takt":

@@ -144,9 +144,9 @@ final class OwnWorld: NSObject {
         log?("OWN_WORLD says \(message)")
         #endif
         switch message {
-        case .ready(let isRight):
+        case .ready(let isRight, let rate):
             guard stage == .loads else { return }
-            measurement.ready = since()
+            (measurement.ready, measurement.rate) = (since(), rate)
             guard isRight else { return fail(.wrongPicture) }
             stage = .draws
             work = Task { [weak self] in await self?.prepare() }

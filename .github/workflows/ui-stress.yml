@@ -52,7 +52,7 @@ on:
   # (stage 1, 26.11.2026). Until then two schedules did that ('40 0 * * 0' and '40 0 * * 1-6'), which
   # GitHub started hours late or not at all (BEFUNDE Z29, Z43); the expressions below still know
   # them. The full pass took 1 h 40 min (stress run 44116350940: build 9, creating 23, measuring 45,
-  # diagnostics 14); the job ends 170 min after its start at the latest.
+  # diagnostics 14); the job ends 175 min after its start at the latest.
   workflow_dispatch:
     inputs:
       photos:
@@ -181,7 +181,8 @@ jobs:
     # Build ~4 min, then the simulator boots, creating ~0.6 min per 1,000 photos, then
     # `minutes` of measuring. The watchdog in "Stress run" stops the pass itself in time for
     # the diagnostics below (48 min for 10,000/15, 130 min for 50,000/45).
-    timeout-minutes: 170
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
+    timeout-minutes: 175
     steps:
       - name: Size of this pass
         # Stops at once on a typo instead of after the build: test12 would skip itself for a
@@ -261,7 +262,7 @@ jobs:
           # Watchdog for the pass: creating takes ~0.6 min per 1,000 photos (50,000: ~30 min) and
           # is allowed about twice that, plus the measured minutes, plus 20 min for the launches,
           # Pause and the library tab: 48 min for 10,000/15, 130 min for 50,000/45. At most 130,
-          # so that the diagnostics below still run within the job's 170 min.
+          # so that the diagnostics below still run within the job's 175 min.
           limit=$(( STRESS_MINUTES + STRESS_PHOTOS * 13 / 10000 + 20 ))
           if [ "$limit" -gt 130 ]; then
             echo "::warning::This pass would need $limit min; it is stopped after 130 (raise this cap and timeout-minutes for a bigger pass)"

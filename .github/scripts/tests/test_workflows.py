@@ -3089,7 +3089,7 @@ class IosJobTimeLimitTests(unittest.TestCase):
     """Z261 (16.12.2026): Build 76 ran into the iOS job's old 50 minutes in its last step after 49 minutes of
     green work. The job then got 75 (longest green job since 1.12.2026 + 50 %), and every long step a limit
     of its own (at least its longest + 50 %), so a hang stops in its step and not only at the job's limit. Z590 (28.12.2026):
-    145, the core tests, the app's tests and the German pictures with them. A new limit changes this table and its entry
+    145, the core tests, the app's tests and the German pictures with them; E30-215 (29.12.2026): 150, a runtime the image lacks. A new limit changes this table and its entry
     "Zeitgrenze gelockert" in docs/IMPROVEMENTS.md (time_limit_rule.py)."""
 
     LIMITS = {
@@ -3108,9 +3108,9 @@ class IosJobTimeLimitTests(unittest.TestCase):
         self.ios = job_blocks(self.ci)["ios"]
 
     def test_the_job_has_its_limit(self):
-        self.assertRegex(self.ios, r"\n    timeout-minutes: 145\n")
+        self.assertRegex(self.ios, r"\n    timeout-minutes: 150\n")
         # Its twin in a TestFlight run runs the same steps.
-        self.assertRegex(job_blocks(self.ci)["ios-release"], r"\n    timeout-minutes: 145\n")
+        self.assertRegex(job_blocks(self.ci)["ios-release"], r"\n    timeout-minutes: 150\n")
 
     def test_the_core_tests_on_the_mac_run_eight_at_once_as_at_night(self):
         # Z589: with all 1,278 at once an analysis of seconds took 350 s, close to the tests' own limits of 5 and 10 min.
@@ -3590,7 +3590,7 @@ class MacProofUiTests(unittest.TestCase):
 
     def test_the_tests_leave_the_second_sample_its_minutes(self):
         # K6: boot, quiet-host and 4 min watched once more took up to 13 min after the tests.
-        for control, job, spare in (("true", 60, 13), ("false", 45, 0)):
+        for control, job, spare in (("true", 65, 13), ("false", 50, 0)):
             with self.subTest(control=control):
                 self.assertEqual(self.expression(r"\n    timeout-minutes: (.*)\n", control), job)
                 self.assertEqual(self.expression(r"\n      JOB_MINUTES: (.*)\n", control), job)

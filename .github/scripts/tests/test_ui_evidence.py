@@ -1971,7 +1971,7 @@ class CoreReuseTests(CommandTests):
 
     def test_a_core_job_says_its_own_limit(self):
         # Since Z590 (28.12.2026) a step of the job names its limit, listed also when it was skipped. A job without it ran under the
-        # ui.yml before, with 65 minutes: stopped there it hung. One that says 115 was cancelled by a newer push after 65.
+        # ui.yml before, with 65 minutes: stopped there it hung. One that says 120 was cancelled by a newer push after 65.
         def cancelled(end, *names):
             found = core_job("cancelled", end=end)
             found["steps"] = [{"name": name, "conclusion": "success"} for name in names] + found["steps"]
@@ -1980,12 +1980,14 @@ class CoreReuseTests(CommandTests):
         now = f"Time limit of {ui_evidence.CORE_TIMEOUT_MINUTES} minutes"
         for end, before, since in (("2026-11-19T12:03:00Z", "none", "none"), ("2026-11-19T12:04:00Z", "red", "none"),
                                    ("2026-11-19T12:05:40Z", "red", "none"), ("2026-11-19T12:50:00Z", "red", "none"),
-                                   ("2026-11-19T12:54:00Z", "red", "red"), ("2026-11-19T12:56:00Z", "red", "red")):
+                                   ("2026-11-19T12:58:00Z", "red", "none"), ("2026-11-19T12:59:00Z", "red", "red"), ("2026-11-19T13:01:00Z", "red", "red")):
             with self.subTest(end=end):
                 self.assertEqual(ui_evidence.classify_core(cancelled(end)), before)
                 self.assertEqual(ui_evidence.classify_core(cancelled(end, now)), since)
         self.assertEqual(ui_evidence.core_time_limit(cancelled("2026-11-19T12:05:00Z")), 65)
-        self.assertEqual(ui_evidence.core_time_limit(cancelled("2026-11-19T12:05:00Z", now)), 115)
+        self.assertEqual(ui_evidence.core_time_limit(cancelled("2026-11-19T12:05:00Z", now)), 120)
+        # Stopped at the 115 minutes it ran with (Z590 to E30-215), a job hung, under today's limit too.
+        self.assertEqual(ui_evidence.classify_core(cancelled("2026-11-19T12:54:00Z", "Time limit of 115 minutes")), "red")
         # Only the whole name says it, and a step without a name says nothing.
         for other in ("Time limits reported", f"{now} or so", None):
             self.assertEqual(ui_evidence.core_time_limit(cancelled("2026-11-19T12:05:00Z", other)), 65)

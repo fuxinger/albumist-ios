@@ -235,7 +235,7 @@ extension MapSummary {
     }
 
     /// Today's home exactly (`exactHomeToday`), from the home settings, the detected home and the moment that is today.
-    static func exactHome(settings: HomeSettings, detected: DetectedHome?, now: Date) -> GeoCoordinate? {
+    public static func exactHome(settings: HomeSettings, detected: DetectedHome?, now: Date) -> GeoCoordinate? {
         let center: GeoCoordinate?
         switch settings.home(at: now) {
         case .none: center = nil

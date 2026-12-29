@@ -379,18 +379,26 @@ class RealRunTests(unittest.TestCase):
     def test_e_the_cancel_shows_in_the_annotations_too(self):
         # Derived: the same runs as if they had ended "failure". CI's concurrency, attempt 2: the iOS
         # job without a step reads "Canceling since a higher priority waiting request ...". Attempt 1
-        # was cancelled by hand while that job was in "Select pinned Xcode", no machinery: that
-        # alone blocks (rule 2); with that job of attempt 1 without a step, the annotation does.
-        api = Api(E_CONCURRENCY)
-        api.run["conclusion"] = "failure"
-        self.assertEqual(decide(api, 2).reason, "job iOS build and tests (macOS) is cancelled in attempt 1 in Select pinned "
-                                                "Xcode: a red test or build is never re-run until green")
-        api = Api(E_CONCURRENCY)
-        api.run["conclusion"] = "failure"
-        first = api.answers["actions/runs/46339676533/attempts/1/jobs"]["jobs"]
-        next(job for job in first if job["name"] == "iOS build and tests (macOS)")["steps"] = []
-        self.assertEqual(decide(api, 2).reason, "the run was cancelled as a whole (iOS build and tests (macOS): \"Canceling "
-                                                "since a higher priority waiting request for ci-refs/pull/48/merge exists\")")
+        # was cancelled by hand while that job was in "Select pinned Xcode", machinery since E30-215: the annotation blocks. One
+        # step later, in "Generate Xcode project", no machinery, that alone blocks (rule 2).
+        whole = ("the run was cancelled as a whole (iOS build and tests (macOS): \"Canceling "
+                 "since a higher priority waiting request for ci-refs/pull/48/merge exists\")")
+        for step, reason in (("Select pinned Xcode", whole),
+                             ("Generate Xcode project", "job iOS build and tests (macOS) is cancelled in attempt 1 in Generate Xcode "
+                                                        "project: a red test or build is never re-run until green"),
+                             (None, whole)):  # None: that job of attempt 1 ran no step
+            with self.subTest(step=step):
+                api = Api(E_CONCURRENCY)
+                api.run["conclusion"] = "failure"
+                first = api.answers["actions/runs/46339676533/attempts/1/jobs"]["jobs"]
+                ios = next(job for job in first if job["name"] == "iOS build and tests (macOS)")
+                stopped = next(s for s in ios["steps"] if s["conclusion"] == "cancelled")
+                self.assertEqual(stopped["name"], "Select pinned Xcode")
+                if step:
+                    stopped["name"] = step
+                else:
+                    ios["steps"] = []
+                self.assertEqual(decide(api, 2).reason, reason)
         # By hand and by ui-supersede.yml: a job of these runs had started its steps (that alone
         # blocks); the jobs that waited for a Mac read "The run was canceled by @...".
         for name, by in ((E_BY_HAND, "@fuxinger."), (E_SUPERSEDED, "@github-actions[bot].")):

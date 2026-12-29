@@ -61,6 +61,8 @@ final class OwnerCheckStore {
     @ObservationIgnored private let copies: URL
     /// How long a pass reads covers and film photos; the next one goes on with what is left.
     @ObservationIgnored private let pictureSeconds: Double
+    /// Whether a pass has made-up papers read: over a minute on a Mac's simulator (BEFUNDE Z757).
+    @ObservationIgnored private let readsPapers: Bool
     /// The public key the report is encrypted for.
     @ObservationIgnored private let recipient: String
     /// Writes down what each step does with the memory, and says when there is too little of it.
@@ -73,10 +75,10 @@ final class OwnerCheckStore {
 
     var isRunning: Bool { if case .running = state { true } else { false } }
 
-    /// `folder`, `defaults`, `recipient`, `editSeconds`, `pictureSeconds`, `inbox`, `carrier`, `memory`, `needsNewStart`: the tests' own, which
-    /// have no photos to read.
+    /// `folder`, `defaults`, `recipient`, `editSeconds`, `pictureSeconds`, `readsPapers`, `inbox`, `carrier`, `memory`, `needsNewStart`: the
+    /// tests' own, which have no photos to read.
     init(folder: URL? = nil, defaults: UserDefaults = .standard, recipient: String = OwnerEnvelope.recipient, editSeconds: Double = 90,
-         pictureSeconds: Double = Purchases.hostsUnitTests ? 0 : 300,
+         pictureSeconds: Double = Purchases.hostsUnitTests ? 0 : 300, readsPapers: Bool = true,
          inbox: OwnerInbox? = OwnerInbox(Bundle.main.object(forInfoDictionaryKey: OwnerInbox.infoKey) as? String),
          carrier: @escaping OwnerInbox.Carrier = OwnerInbox.network(), memory: OwnerMemoryWatch = .shared,
          needsNewStart: @escaping @MainActor () -> Bool = { OwnerMemory.needsNewStart() }) {
@@ -84,7 +86,7 @@ final class OwnerCheckStore {
         file = OwnerReportFile(folder: folder ?? support.appendingPathComponent("Albumist Owner Check", isDirectory: true))
         self.defaults = defaults
         self.recipient = recipient
-        (self.editSeconds, self.pictureSeconds) = (editSeconds, pictureSeconds)
+        (self.editSeconds, self.pictureSeconds, self.readsPapers) = (editSeconds, pictureSeconds, readsPapers)
         copies = folder.map { $0.deletingLastPathComponent().appendingPathComponent($0.lastPathComponent + "-copy") } ?? OwnerCopy.usualFolder
         self.inbox = inbox
         (self.carrier, self.memory, self.needsNewStart) = (carrier, memory, needsNewStart)
@@ -164,7 +166,7 @@ final class OwnerCheckStore {
                 var surroundings = await Self.surroundings(of: model)
                 surroundings.edits = self?.edits(on: model)
                 surroundings.pictures = await self?.pictures(of: model)
-                surroundings.readsPaper = { try await OwnerPictureReader.text(on: $0) }
+                if self?.readsPapers == true { surroundings.readsPaper = { try await OwnerPictureReader.text(on: $0) } }
                 surroundings.added = { try await OwnerArrivalDates.read($0) }
                 let albums = OwnerAlbums.shared
                 surroundings.albums = albums.state == .resting ? albums.last.flatMap { $0.build == AppInfo.version ? $0 : nil } : nil

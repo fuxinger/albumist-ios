@@ -232,8 +232,9 @@ class PlanTests(unittest.TestCase):
 
 
 class ChosenPlanTests(unittest.TestCase):
-    """The plan A186 builds, at the starts of real runs, against every other plan. Whoever changes CHOSEN, a duration or the
-    recording sees here first what it does, before anything is built."""
+    """The plan ui.yml builds (A186, since A248 with its requests spread over the time), at the starts of real runs, against
+    every other plan. Whoever changes CHOSEN, a duration or the recording sees here first what it does, before anything is
+    built."""
 
     @classmethod
     def setUpClass(cls):
@@ -256,10 +257,12 @@ class ChosenPlanTests(unittest.TestCase):
         self.assertGreater(len(self.hard), 200)
         for seed in range(1, 6):
             with self.subTest(seed=seed):
-                chosen, today = (waits.score(p, self.hard, self.weather, seed=seed) for p in (waits.CHOSEN, waits.TODAY))
+                chosen, today, before = (waits.score(p, self.hard, self.weather, seed=seed) for p in (waits.CHOSEN, waits.TODAY, waits.BEFORE))
                 self.assertLess(chosen.tenth, today.tenth - 10)
+                self.assertLess(chosen.tenth, before.tenth - 1)
+                self.assertLess(chosen.requests, before.requests + 0.4, "what A248 costs")
                 self.assertLess(chosen.middle, today.middle - 3)
-                self.assertLess(chosen.requests, today.requests - 0.7, "and it asks GitHub less, not more")
+                self.assertLess(chosen.requests, today.requests - 0.6, "and it asks GitHub less, not more")
 
     def test_it_costs_nothing_on_good_days(self):
         self.assertGreater(len(self.easy), 80)
@@ -273,6 +276,18 @@ class ChosenPlanTests(unittest.TestCase):
         self.assertLessEqual(waits.MORE, 0.1)
         ranked = [s.plan for s in waits.best(self.hard, self.weather, [waits.Plan(keep=True, second=s) for s in (1, 2, 2.5, 6)])]
         self.assertEqual(ranked, [waits.Plan(keep=True, second=6)], "left out: a second request after 1 min, and one that is made in every other run")
+
+    def test_requests_too_close_together_or_after_the_end_are_left_out(self):
+        plans = [waits.replace(waits.BEFORE, second=s, further=f) for s, f in ((2.5, (10.5, 13)), (2.5, (4,)), (6, (7,)), (2.5, (15,)))]
+        self.assertEqual([s.plan for s in waits.best(self.hard, self.weather, plans)], plans[:1])
+
+    def test_further_requests_bring_their_own_looks(self):
+        """No Mac but at 10.5 minutes: only the request made then finds it, and only the requests made until then count."""
+        chance = lambda t, sort: 1 if t == 10.5 else 0  # noqa: E731
+        mac, made = waits.ask(0, 2.5, 1, chance, random.Random(1), (10.5, 13))
+        self.assertEqual((mac, made), (10.5, (0, 2.5, 10.5)))
+        # Without them the part waits for the next start of the run.
+        self.assertGreater(waits.ask(0, 2.5, 1, chance, random.Random(1))[0], 15)
 
     def test_the_same_dice_give_the_same_result(self):
         first, second = (waits.replay(waits.CHOSEN, self.hard[:50], self.weather) for _ in range(2))

@@ -4,6 +4,7 @@ and test one group after the other (mac_keep.py; ui.yml, jobs mac-1, mac-2, mac-
 What must hold, each with a red and a green case: one Mac is enough; no work is done twice, whoever comes when; a red, a cut
 or a lost Mac never ends as a green; every other run starts none of these jobs; the switch gives the old way back."""
 import contextlib
+import datetime
 import io
 import itertools
 import json
@@ -26,6 +27,7 @@ sys.path.insert(0, HERE)
 os.environ.setdefault("GITHUB_REPOSITORY", "owner/repo")
 import mac_keep  # noqa: E402
 import mac_queue  # noqa: E402
+import mac_waits  # noqa: E402
 import requeue_no_runner  # noqa: E402
 import test_requeue_no_runner as trn  # noqa: E402
 import test_small_gate as tsg  # noqa: E402
@@ -258,6 +260,18 @@ class ProductsTests(Case):
         status, line, waited = self.wait([{self.TAKEN}], ended)
         self.assertEqual((status, waited), (1, 0))
         self.assertIn("without its products", line)
+        # Two Macs that wait do not take each other for the one that builds (second check of A248): its build is red, or it was lost.
+        waits = {"status": "in_progress", "steps": [{"name": "Set up job", "conclusion": "success"}, {"name": mac_keep.BUILD_STEP, "conclusion": "skipped"},
+                                                    {"name": "Wait for the UI build", "conclusion": None}]}
+        both = [dict(waits, name="UI Mac 1"), dict(waits, name="UI Mac 2 (asked for once more)")]
+        for state in ({"status": "completed"}, {"status": "in_progress", "steps": [{"name": mac_keep.BUILD_STEP, "conclusion": "failure"}]}):
+            status, line, waited = self.wait([{self.TAKEN}], [*both, dict(state, name="UI Mac 2")])
+            self.assertEqual((status, waited), (1, 0), state)
+        # The build goes on, is done and its products are on their way, or the Mac has only just come: the wait goes on.
+        for conclusion in (None, "success"):
+            works = {"name": "UI Mac 2", "status": "in_progress", "steps": [{"name": mac_keep.BUILD_STEP, "conclusion": conclusion}]}
+            self.assertEqual(self.wait([{self.TAKEN}, {self.TAKEN}, there], [*both, works])[0], 0)
+        self.assertEqual(self.wait([{self.TAKEN}, {self.TAKEN}, there], [*both, {"name": "UI Mac 2", "status": "in_progress"}])[0], 0)
         # Its products came in the same moment as its end.
         self.assertEqual(self.wait([{self.TAKEN}, there], ended)[0], 0)
         # Nobody has the build (both uploads refused): two minutes, never for ever.
@@ -270,21 +284,67 @@ class ProductsTests(Case):
 
 
 class MoreTests(Case):
-    def more(self, *states):
-        jobs = [{"name": f"UI Mac {n}", "status": state} for n, state in enumerate(states, 1)]
+    """A248: as long as a Mac is missing it is asked for again, between GitHub's looks for the older requests."""
+    ASKED = "2026-12-28T15:00:00Z"
+    START = datetime.datetime(2026, 12, 28, 15, tzinfo=datetime.timezone.utc).timestamp()
+    WAITS, WORKS = {"status": "queued", "runner_id": 0}, {"status": "in_progress", "runner_id": 7}
+    DONE = {"status": "completed", "conclusion": "success", "runner_id": 7}
+    GIVEN_UP = {"status": "completed", "conclusion": "cancelled", "runner_id": 0}  # by GitHub, after 15 min
+    SKIPPED = {"status": "completed", "conclusion": "skipped", "runner_id": 0}
+
+    def more(self, *macs, job="mac-more", at=10.0, created=ASKED, **later):
+        """(outputs, how long it waited) of the round `job` that began `at` seconds after the first request."""
+        listed = [dict(state, name=mac_keep.MACS[name.replace("_", "-")], created_at=created) for name, state in
+                  [*zip(("mac-1", "mac-2"), macs), *later.items()]]
+        now = [self.START + at]
         waits = []
-        answer, _ = self.quiet(mac_keep.more, lambda: jobs + [{"name": "Core tests (Linux)", "status": "queued"}], sleep=waits.append)
-        self.assertEqual(waits, [360])
+
+        def sleep(seconds):
+            waits.append(seconds)
+            now[0] += seconds
+
+        answer, log = self.quiet(mac_keep.more, lambda: listed + [{"name": "Core tests (Linux)", "status": "queued"}], job, sleep=sleep, now=lambda: now[0])
         self.assertEqual(set(answer), {"first", "second"})
-        return answer["first"], answer["second"]
+        self.assertEqual(len(waits), 1, log)
+        return (answer["first"], answer["second"]), waits[0]
 
     def test_only_for_a_mac_that_has_not_come(self):
-        for states, asks in ((("queued", "queued"), ("true", "true")), (("in_progress", "queued"), ("false", "true")),
-                             (("queued", "in_progress"), ("true", "false")), (("in_progress", "in_progress"), ("false", "false")),
-                             (("completed", "queued"), ("false", "true")), ((), ("false", "false")),
-                             # One group: the second Mac was never asked for, its job is skipped.
-                             (("queued", "completed"), ("true", "false")), (("queued",), ("true", "false"))):
-            self.assertEqual(self.more(*states), asks, states)
+        waits, works, done, skipped = self.WAITS, self.WORKS, self.DONE, self.SKIPPED
+        for macs, asks in (((waits, waits), ("true", "true")), ((works, waits), ("false", "true")), ((waits, works), ("true", "false")),
+                           ((works, works), ("false", "false")), ((done, waits), ("false", "true")), ((), ("false", "false")),
+                           # One group: the second Mac was never asked for, its job is skipped.
+                           ((waits, skipped), ("true", "false")), ((works, skipped), ("false", "false")), ((waits,), ("true", "false")),
+                           # GitHub gave the first requests up: they have ended, but nobody came.
+                           ((self.GIVEN_UP, self.GIVEN_UP), ("true", "true")), ((self.GIVEN_UP, works), ("true", "false"))):
+            for job in mac_keep.ROUNDS:
+                self.assertEqual(self.more(*macs, job=job)[0], asks, (macs, job))
+
+    def test_a_mac_counts_whichever_request_brought_it(self):
+        waits, works = self.WAITS, self.WORKS
+        third = lambda *macs, **later: self.more(*macs, job="mac-more-third", **later)[0]  # noqa: E731
+        self.assertEqual(third(waits, waits, mac_1_again=works, mac_2_again=waits), ("false", "true"))
+        self.assertEqual(third(waits, waits, mac_1_again=works, mac_2_again=works), ("false", "false"))
+        # Two Macs for the first place, none for the second: two are here, and each does whatever is still to do.
+        self.assertEqual(third(works, waits, mac_1_again=works), ("false", "false"))
+        self.assertEqual(third(waits, self.SKIPPED, mac_1_again=works), ("false", "false"))
+        self.assertEqual(third(works, waits, mac_1_again=self.SKIPPED, mac_2_again=self.GIVEN_UP), ("false", "true"))
+
+    def test_its_time_counts_from_the_first_request(self):
+        for job, (after, _) in mac_keep.ROUNDS.items():
+            self.assertEqual(self.more(self.WAITS, job=job, at=40)[1], after - 40)
+            self.assertEqual(self.more(self.WAITS, job=job, at=after + 300)[1], 0)  # it waited for Linux itself
+            self.assertEqual(self.more(self.WAITS, job=job, at=-900)[1], after)  # a clock that is wrong never makes it longer
+            self.assertEqual(self.more(self.WAITS, job=job, created=None)[1], after)
+
+    def test_every_round_looks_when_no_other_request_does(self):
+        rounds = [0, *(after / 60 for after, _ in mac_keep.ROUNDS.values())]
+        looks = sorted(start + look for start in rounds for look in mac_waits.TRIES)
+        self.assertGreaterEqual(min(b - a for a, b in zip(looks, looks[1:])), 0.5)
+        self.assertEqual(rounds, [0, mac_waits.CHOSEN.second, *mac_waits.CHOSEN.further], "the plan that was replayed")
+        self.assertLess(rounds[-1], mac_waits.GIVE_UP)
+        for (after, name), minutes in zip(mac_keep.ROUNDS.values(), ("2.5", "10.5", "13")):
+            self.assertIn(f"after {minutes} minutes", name)
+            self.assertEqual(after, float(minutes) * 60)
 
 
 class SimulatorTests(Case):
@@ -536,7 +596,8 @@ class SettledTests(Case):
         self.jobs_asked = asked
         return line, now[0]
 
-    BUSY = [{"name": "UI Mac 1", "status": "in_progress"}, {"name": "UI Mac 2", "status": "queued"}, {"name": mac_keep.MORE, "status": "completed"}]
+    BUSY = [{"name": "UI Mac 1", "status": "in_progress"}, {"name": "UI Mac 2", "status": "queued"},
+            *({"name": name, "status": "completed"} for _, name in mac_keep.ROUNDS.values())]
     ENDED = [dict(job, status="completed") for job in BUSY]
     BOTH = {"ui-result-full-attempt-1", "ui-result-small-attempt-1"}
 
@@ -555,12 +616,13 @@ class SettledTests(Case):
         self.assertIn("no Mac is left for small", line)
         self.assertLessEqual(waited, 600 + mac_keep.SETTLED_POLL * mac_keep.SETTLED_JOBS_EVERY + mac_keep.SETTLED_IDLE + mac_keep.SETTLED_POLL)
         # The second request may still make its two jobs: the first Macs ended without one, that job has not.
-        waiting = [dict(job, status="queued" if job["name"] == mac_keep.MORE else "completed") for job in self.BUSY]
-        self.assertGreater(self.wait([(0, set()), (3000, self.BOTH)], [(0, waiting)])[1], 2900)
+        for _, name in mac_keep.ROUNDS.values():
+            waiting = [dict(job, status="queued" if job["name"] == name else "completed") for job in self.BUSY]
+            self.assertGreater(self.wait([(0, set()), (3000, self.BOTH)], [(0, waiting)])[1], 2900, name)
         # The Macs of that request are jobs inside its job (they carry its name in front): they count as well.
-        again = self.ENDED + [{"name": f"{mac_keep.MORE} / UI Mac 1", "status": "in_progress"}]
-        self.assertIn(mac_keep.base(again[-1]), (*mac_keep.MACS.values(), mac_keep.MORE))
-        self.assertGreater(self.wait([(0, set()), (3000, self.BOTH)], [(0, again)])[1], 2900)
+        for name in mac_keep.MACS.values():
+            again = self.ENDED + [{"name": f"UI flow / {name}", "status": "in_progress"}]
+            self.assertGreater(self.wait([(0, set()), (3000, self.BOTH)], [(0, again)])[1], 2900, name)
 
     def test_a_mac_that_builds_the_archive_is_not_waited_for(self):
         """The other Mac was lost in its group: the verdict says so now, not once the archive is there."""
@@ -791,26 +853,45 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(self.starts("mac-1", self.plan(count="1")))
         self.assertFalse(self.starts("mac-2", self.plan(count="1")))
 
-    def test_the_second_request(self):
-        for job, mine, other in (("mac-1-again", "first", "second"), ("mac-2-again", "second", "first")):
-            ask = lambda more, others="false", **kw: self.starts(  # noqa: E731
-                job, dict(self.plan(), **{"mac-more": {"result": "success", "outputs": {mine: more, other: others}}}), **kw)  # noqa: B023
-            self.assertTrue(ask("true"))
-            for more in ("false", "", None):
-                self.assertFalse(ask(more, others="true"), more)
-            # Once in a run; not after a cancelled run; the switch of Z28 stops it too.
-            self.assertFalse(ask("true", attempt=2))
-            self.assertFalse(ask("true", cancelled=True))
-            self.assertFalse(ask("true", switch="off"))
-            self.assertEqual(self.jobs[job]["needs"], ["plan", "mac-more"])
+    def test_the_later_requests(self):
+        rounds = list(mac_keep.ROUNDS)
+        self.assertEqual(sorted(job for job in mac_keep.MACS if job not in mac_keep.FIRST_ASKED),
+                         sorted(f"mac-{n}-{word}" for n in (1, 2) for word in ("again", "third", "fourth")))
+        for word, asks in zip(("again", "third", "fourth"), rounds):
+            for job, mine, other in ((f"mac-1-{word}", "first", "second"), (f"mac-2-{word}", "second", "first")):
+                ask = lambda more, others="false", **kw: self.starts(  # noqa: E731
+                    job, dict(self.plan(), **{asks: {"result": "success", "outputs": {mine: more, other: others}}}), **kw)  # noqa: B023
+                self.assertTrue(ask("true"))
+                for more in ("false", "", None):
+                    self.assertFalse(ask(more, others="true"), more)
+                # Once in a run; not after a cancelled run; the switch of Z28 stops it too.
+                self.assertFalse(ask("true", attempt=2))
+                self.assertFalse(ask("true", cancelled=True))
+                self.assertFalse(ask("true", switch="off"))
+                self.assertEqual(self.jobs[job]["needs"], ["plan", asks])
         self.assertTrue(self.starts("mac-more", self.plan()))
         for kw in ({"attempt": 2}, {"cancelled": True}):
             self.assertFalse(self.starts("mac-more", self.plan(), **kw))
         for needs in (self.plan(keep=None), self.plan(docs="true"), self.plan(result="failure")):
             self.assertFalse(self.starts("mac-more", needs))
-        self.assertEqual(self.jobs["mac-more"]["outputs"], {
-            "first": "${{ steps.more.outputs.first }}", "second": "${{ steps.more.outputs.second }}"})
-        self.assertGreater(self.jobs["mac-more"]["timeout-minutes"] * 60, mac_keep.MORE_AFTER + 5 * 60)
+        # A round goes on only while the one before it found a Mac missing: no place on Linux for a run that has its Macs.
+        for before, job in zip(rounds, rounds[1:]):
+            self.assertEqual(self.jobs[job]["needs"], ["plan", before])
+            for first, second, goes in (("true", "false", True), ("false", "true", True), ("true", "true", True), ("false", "false", False),
+                                        ("", "", False), (None, None, False)):
+                needs = dict(self.plan(), **{before: {"result": "success", "outputs": {"first": first, "second": second}}})
+                self.assertEqual(self.starts(job, needs), goes, (job, first, second))
+                for kw in ({"attempt": 2}, {"cancelled": True}, {"switch": "off"}):
+                    self.assertFalse(self.starts(job, needs, **kw))
+            self.assertFalse(self.starts(job, dict(self.plan(), **{before: {"result": "skipped", "outputs": {}}})))
+        last = 0
+        for job, (after, name) in mac_keep.ROUNDS.items():
+            self.assertEqual(self.jobs[job]["name"], name)
+            self.assertEqual(self.jobs[job]["outputs"], {
+                "first": "${{ steps.more.outputs.first }}", "second": "${{ steps.more.outputs.second }}"})
+            self.assertEqual(self.jobs[job]["steps"], self.jobs["mac-more"]["steps"])
+            self.assertGreater(self.jobs[job]["timeout-minutes"] * 60, after - last + 5 * 60)
+            last = after
 
     def test_the_results(self):
         needs = {"mac-results": {"result": "success", "outputs": {"count": "1"}}}
@@ -827,6 +908,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertGreater(self.jobs["mac-results"]["timeout-minutes"], mac_keep.SETTLED_LIMIT / 60 + 10)
         self.assertGreaterEqual(mac_keep.SETTLED_LIMIT / 60, self.jobs["mac-1"]["timeout-minutes"])
         self.assertIn(mac_keep.TAKES_ARCHIVE, self.steps["mac-1"])
+        self.assertIn(mac_keep.BUILD_STEP, self.steps["mac-1"])
         for name, begins in (("Take the archive", "archive-begun-"), ("Upload the archive", "unsigned-app-")):
             self.assertEqual(self.steps["mac-1"][name]["with"]["name"], begins + "${{ steps.ask_archive.outputs.key }}")
         for name in ARCHIVE_STEPS:  # nothing about the archive colours the run
@@ -838,7 +920,7 @@ class WorkflowTests(unittest.TestCase):
             self.assertFalse(set(MACS) & set(self.jobs[job]["needs"]), "a Mac nobody needed holds no verdict")
         self.assertTrue(self.starts("summary", {"kept": {"result": "success"}, **{
             job: {"result": "skipped"} for job in ("ui", "ui-late", "ui-replace")}}))
-        for job in ("mac-results", "kept", "mac-more"):
+        for job in ("mac-results", "kept", *mac_keep.ROUNDS):
             self.assertEqual(self.jobs[job]["runs-on"], "ubuntu-24.04")
 
     def test_a_forks_pull_request_goes_the_old_way(self):
@@ -863,9 +945,9 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual((here["steps"], here["env"]), (self.jobs["mac-1"]["steps"], self.jobs["mac-1"]["env"]))
             self.assertEqual(here["permissions"], {"contents": "read", "actions": "read"})
             self.assertEqual(here["timeout-minutes"], 30 + 2 * ui_evidence.GROUP_TIMEOUT_MINUTES + 15)
-        for job in ("mac-results", "kept", "mac-more"):
+        for job in ("mac-results", "kept", *mac_keep.ROUNDS):
             self.assertEqual(self.jobs[job]["permissions"], {"contents": "read", "actions": "read"})
-        self.assertEqual(mac_keep.MACS.keys(), {job for job in self.jobs if job.startswith("mac-")} - {"mac-results", "mac-more"})
+        self.assertEqual(mac_keep.MACS.keys(), {job for job in self.jobs if job.startswith("mac-")} - {"mac-results", *mac_keep.ROUNDS})
 
     def test_a_group_runs_as_in_its_own_job(self):
         own = [line for line in self.steps["ui"]["Run UI tests"]["run"].splitlines() if not line.startswith("#")]
@@ -1038,6 +1120,7 @@ class OtherScriptsTests(unittest.TestCase):
     def test_a_mac_nobody_needed_restarts_nothing(self):
         # A real run whose contrast job got no Mac, under the name of a kept Mac.
         for name, verdict, restarts in (("UI Mac 2", "success", False), ("UI Mac 2 (asked for once more)", "success", False),
+                                        ("UI Mac 1 (asked for a fourth time)", "success", False),
                                         ("UI Mac 2", "failure", True), (trn.CONTRAST, "failure", True), (trn.CONTRAST, "success", True)):
             api = trn.Api(trn.A)
             api.job(trn.CONTRAST)["name"] = name
@@ -1064,7 +1147,8 @@ class OtherScriptsTests(unittest.TestCase):
         self.assertFalse(trn.decide(api).requeue)
 
     def test_the_second_request_counts_as_a_start(self):
-        self.assertTrue(mac_keep.asked_again([{"name": "UI Mac 1 (asked for once more)", "conclusion": "cancelled"}]))
+        for job, name in mac_keep.MACS.items():
+            self.assertEqual(mac_keep.asked_again([{"name": f"UI flow / {name}", "conclusion": "cancelled"}]), job not in mac_keep.FIRST_ASKED)
         self.assertFalse(mac_keep.asked_again([{"name": "UI Mac 1 (asked for once more)", "conclusion": "skipped"},
                                                {"name": "UI Mac 1", "conclusion": "success"}]))
 

@@ -1156,7 +1156,8 @@ class OwnerGateTests(tog.FilesTestCase):
         ui, ci = (tw.read(os.path.join(tw.ROOT, ".github", "workflows", name)) for name in ("ui.yml", "ci.yml"))
         self.assertEqual(ui.count(f"      - name: {owner_gate.SOFT_STEP}\n"), 1)
         for text in (ui, ci):
-            self.assertIn(f"    name: {owner_gate.LINUX_JOB}\n", text)
+            # In a full UI run; a draft's leaves the job out and calls it something else (Z719).
+            self.assertEqual(tw.name_of(tw.job_field(text, "core-linux", "name"), tw.pr_context()), owner_gate.LINUX_JOB)
             part = tw.job_field(text, "core-linux-part", "name").replace("${{ matrix.part }}", "map")
             self.assertTrue(earlier_attempts.of_core_linux(part), part)
 

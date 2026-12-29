@@ -119,7 +119,7 @@ class PartsTests(unittest.TestCase):
                 self.assertIn(f'--log "{core_parts.log("$PART")}"', steps["Build and test"]["run"])
                 # The job every gate asks for is red unless all of them are green, and never left out after a red one.
                 whole = jobs["core-linux"]
-                self.assertEqual(whole["name"], earlier_attempts.CORE_LINUX)
+                self.assertEqual(tw.name_of(whole["name"], tw.pr_context()), earlier_attempts.CORE_LINUX)
                 self.assertIn("core-linux-part", whole["needs"])
                 self.assertTrue(whole["if"].startswith("${{ !cancelled() && "))
                 self.assertNotIn("continue-on-error", whole)
@@ -262,6 +262,8 @@ class SmallGateInParts(InParts, tsg.OwnerGateTests):
 
 class OtherRunsInParts(tlg.OtherRunsTests):
     def look(self, others, *args, **more):
+        if more.get("ci"):
+            more["ci"] = {run: split(jobs) for run, jobs in more["ci"].items()}
         status, text = super().look({run: split(jobs) for run, jobs in others.items()}, *args, **more)
         return status, text
 

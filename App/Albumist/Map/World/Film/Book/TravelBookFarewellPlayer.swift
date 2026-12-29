@@ -162,6 +162,7 @@ final class TravelBookFarewellPlayer {
         renderer.film = try? book.land?.machine.press.drawn(picture.width, picture.height) { context in
             TravelBookPress.put(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height), of: context)
         }
+        farewell?.pictureHasLine = lastPicture != nil && map.groundDrawsLine
         (self.ground, lastPicture) = (nil, nil)
         #if DEBUG
         // One nobody can read counts as black: run 51310716013 said that all was well.

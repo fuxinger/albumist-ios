@@ -33,8 +33,8 @@ final class FilmGroundMarks: UIView {
     }
 
     /// Puts stop `index`'s marker at `point`, none without one; a new one gets its `look` first.
-    func put(stop index: Int, at point: CGPoint?, look: (FilmStopMark) -> Void) {
-        guard let point else {
+    func put(stop index: Int, at point: CGPoint?, opacity: Double, look: (FilmStopMark) -> Void) {
+        guard let point, opacity > 0 else {
             stops[index]?.isHidden = true
             return
         }
@@ -45,6 +45,7 @@ final class FilmGroundMarks: UIView {
             look(mark)
         }
         mark.isHidden = false
+        mark.alpha = CGFloat(opacity)
         mark.center = point
     }
 
@@ -100,7 +101,7 @@ extension FilmMap {
 
     /// Puts the markers and the home on the pictures of the ground in this frame, or shows the map's own again. Before the line,
     /// which ends at them.
-    func placeMarks() {
+    func placeMarks(at time: Double) {
         if marks.isHidden == isHeld {
             marks.isHidden = !isHeld
             for stop in stops { (view.view(for: stop) as? FilmStopView)?.mark.isHidden = isHeld }
@@ -110,8 +111,9 @@ extension FilmMap {
         // A photo stands up to 70 points from its place, on its stem.
         let seen = view.bounds.insetBy(dx: -90, dy: -90)
         for index in stops.indices {
-            let at = markers[index].opacity > 0 ? point(ofStop: index) : nil
-            marks.put(stop: index, at: at.flatMap { seen.contains($0) ? $0 : nil }) { dress($0, as: index) }
+            let opacity = groundDrawsLine ? (pictures.round[index] == nil ? 0 : flight.markOnDrawnLine(index, at: time)) : markers[index].opacity
+            let at = opacity > 0 ? point(ofStop: index) : nil
+            marks.put(stop: index, at: at.flatMap { seen.contains($0) ? $0 : nil }, opacity: opacity) { dress($0, as: index) }
         }
         if let house, let home = flight.home {
             let at = houseOpacity > 0 ? held(stop: nil, at: home, apple: applePoint(house)) : nil

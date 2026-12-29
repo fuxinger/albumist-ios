@@ -558,7 +558,7 @@ CORE_GROUP = "core"
 CORE_JOB = "Core and app tests hard (macOS)"
 CORE_TEST_PREFIXES = ("Tests/", "App/AlbumistTests/")
 # The tests only the Mac runs: the app's own unit tests (Xcode target, StoreKit). The package tests
-# under Tests/ run on Linux too, in every UI run (job core-linux, part of every verdict) and in CI;
+# under Tests/ run on Linux too, in CI and in every UI run but a draft's (job core-linux, part of its verdict);
 # one with a platform condition (#if os(...), canImport(...), ...) may hold code only the Mac
 # compiles, so for CI's Mac job, which runs them too, it counts as a reader like an app test (core_readers).
 MAC_ONLY_TEST_PREFIXES = ("App/AlbumistTests/",)
@@ -626,7 +626,7 @@ def core_fingerprint(tree) -> str:
     files they read outside the app (core_reads; also one under Tests/) and the harness (harness_files:
     the job and the scripts it runs are in ui.yml). The package tests (Tests/) and what only they read
     are left out since A176 (22.12.2026): the job runs none of them. They run on Linux for every commit
-    in the same run (core-linux, checked by every verdict, never reused), at night and in TestFlight's CI
+    in the same run (core-linux, checked by its verdict, never reused; a draft's in CI, Z719), at night and in TestFlight's CI
     on macOS too. By blob id: a comment in an app test runs the job again, which costs a run, never a
     check. Never equal to a group's (its own first line)."""
     files = tree.files()

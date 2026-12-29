@@ -19,7 +19,8 @@ starts and the verdict is red at once instead of after an hour on the Macs.
   CI must not hide a red there). So a red core test of the draft's smoke run also holds back the full run of the
   same commit: a red test is fixed in a new commit, never re-run to green (CLAUDE.md). It only saves Macs: GitHub
   gives of each check suite the newest check of a name, so a red under a re-run is missing here, and so is one that
-  comes after the plan. The verdict of a full run therefore reads the other runs itself (`--other-runs`).
+  comes after the plan. The verdict of a full run therefore reads the other runs itself (`--other-runs`), CI's too: since
+  Z719 (29.12.2026) only CI runs the core tests of a draft.
 - The quick checks (QUICK, about a minute) are awaited up to WAIT seconds, read every POLL
   seconds; the Linux core tests (8 to 15 min) count only when already done, so a Mac run is
   never held back by them. Open, missing or unreadable checks never block: the run goes on.
@@ -34,7 +35,7 @@ Usage: linux_gate.py --sha <head sha> [--wait seconds] [--core-only]
 all of them are green, a red test stands in a part.
 `--core-only`: only "Core tests (Linux)" (a full run by hand, whose verdict carries the merge gate's name).
 `--other-runs` (step of the verdict, second review of A176): "Core tests (Linux)" in every attempt of every other run of
-ui.yml on this commit; red outside the machinery (earlier_attempts.red_steps) in one of them ends 1, and so does an API that
+ui.yml and of every run of ci.yml on this commit, as far as they have ended; red outside the machinery (earlier_attempts.red_steps) in one of them ends 1, and so does an API that
 does not answer: this one is a gate, it fails closed.
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL (as ui_evidence.py).
 """
@@ -60,6 +61,7 @@ WAIT = 240
 POLL = 15
 READ_TIMEOUT = 20
 PAGES = 3
+COUNTERPARTS = ("ui.yml", "ci.yml")  # other_runs: the workflows that run the core tests on a commit of a pull request
 
 
 def newest(runs):
@@ -135,11 +137,16 @@ def check_runs(sha, timeout=READ_TIMEOUT, pages=PAGES):
 def other_runs(sha, run_id, call=ui_evidence.api):
     """Exit status and lines to print for the verdict of run `run_id` on `sha` (its own attempts: earlier_attempts.py)."""
     try:
-        answer = call("actions/workflows/ui.yml/runs", head_sha=sha, per_page=100)
-        runs, total = answer["workflow_runs"], answer["total_count"]
-        if len(runs) != total or any(run["head_sha"] != sha for run in runs) or run_id not in [run["id"] for run in runs]:
-            raise ValueError(f"{len(runs)} of {total} runs listed, this one {'not ' * (run_id not in [r['id'] for r in runs])}among them")
-        others = [run for run in runs if run["id"] != run_id]
+        listed = []
+        for workflow in COUNTERPARTS:
+            answer = call(f"actions/workflows/{workflow}/runs", head_sha=sha, per_page=100)
+            runs, total = answer["workflow_runs"], answer["total_count"]
+            if len(runs) != total or any(run["head_sha"] != sha for run in runs):
+                raise ValueError(f"{len(runs)} of {total} runs of {workflow} listed, or one of another commit")
+            listed += runs
+        if run_id not in [run["id"] for run in listed]:
+            raise ValueError(f"{len(listed)} runs listed, this one not among them")
+        others = [run for run in listed if run["id"] != run_id]
         jobs = [(run, job) for run in others for job in ui_evidence.job_list(call, run)
                 if earlier_attempts.of_core_linux(job.get("name"))]
     except (ui_evidence.ApiError, KeyError, TypeError, ValueError) as error:

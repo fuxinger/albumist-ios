@@ -170,6 +170,9 @@ struct OwnWorldFiles: Hashable, Sendable {
         self.init(root: root, names: Set(inside))
     }
 
+    /// Its page draws the line itself (`OwnWorldThread`).
+    var drawsLine: Bool { names.contains(OwnWorldThread.file) }
+
     struct Answer: Hashable, Sendable {
         var file: URL
         var type: String

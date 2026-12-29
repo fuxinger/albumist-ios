@@ -716,6 +716,8 @@ jobs:
           persist-credentials: false
       - name: Select pinned Xcode
         run: python3 .github/scripts/toolchain.py xcode --runtime
+      - name: New public names in the SDK (27.1 to 27.3)
+        run: python3 .github/scripts/a263_sdk_new.py "$(xcrun --sdk iphoneos --show-sdk-path)" | cut -c1-240 | head -6000
       - name: Install XcodeGen
         run: python3 .github/scripts/toolchain.py xcodegen
       - name: Generate Xcode project

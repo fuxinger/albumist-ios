@@ -64,12 +64,12 @@ final class SunWidgetProof: XCTestCase {
         }
         for landscape in SunWidgetDrawing.landscapes { await make(.landscape(landscape), .small, nil, landscape) }
 
-        // By day the sun low on its way down; the moon nine minutes from now.
-        let greenwich = GeoCoordinate(latitude: 51.48, longitude: 0), night = now + 540
+        // The sun of the morning, with the longest way down; the moon seven minutes from now.
+        let greenwich = GeoCoordinate(latitude: 51.48, longitude: 0), night = now + 420
         var days = (0..<3).compactMap { calendar.date(byAdding: .day, value: $0, to: now) }.map {
             SunWidgetDay(holding: $0, home: greenwich, calendar: calendar).plan
         }
-        days[0].steps = [.init(starts: days[0].starts, picture: 6), .init(starts: night, picture: 0)]
+        days[0].steps = [.init(starts: days[0].starts, picture: 2), .init(starts: night, picture: 0)]
         let reads = EKEventStore.authorizationStatus(for: .event) == .fullAccess
         say("calendar: \(reads ? "may be read" : "status \(EKEventStore.authorizationStatus(for: .event).rawValue)")")
         if reads { try appoint(at: now + 7_200) }

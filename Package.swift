@@ -17,7 +17,6 @@ let package = Package(
         .library(name: "AlbumistWorldMap", targets: ["AlbumistWorldMap"]),
         .library(name: "AlbumistEngine", targets: ["AlbumistEngine"]),
         .library(name: "AlbumistMap", targets: ["AlbumistMap"]),
-        .library(name: "AlbumistSunWidget", targets: ["AlbumistSunWidget"]),
         .library(name: "AlbumistTestSupport", targets: ["AlbumistTestSupport"]),
     ],
     targets: [
@@ -54,12 +53,9 @@ let package = Package(
         // the data of the share images. Its own module, so the map builds and tests on its own.
         .target(
             name: "AlbumistMap",
-            dependencies: ["AlbumistCore", "AlbumistSunWidget"],
+            dependencies: ["AlbumistCore"],
             swiftSettings: strictSettings
         ),
-        // What the app prepares for its sun widget and what the widget makes of it (A254, E30-203): the one part both programs link, so
-        // it needs nothing but Foundation.
-        .target(name: "AlbumistSunWidget", swiftSettings: strictSettings),
         .target(
             name: "AlbumistTestSupport",
             dependencies: ["AlbumistCore"],
@@ -106,9 +102,16 @@ let package = Package(
             path: "App/Albumist/OwnerCheck/Core",
             swiftSettings: strictSettings + [.define("ALBUMIST_OWNER")]
         ),
+        // What the movement test of the window widget remembers and shows (E30-181), built here as well so Linux tests it. The widgets' own
+        // target compiles the same file (`App/project.yml`, AlbumistWidget).
+        .target(
+            name: "AlbumistOwnerWidget",
+            path: "App/Albumist/OwnerWidget/Core",
+            swiftSettings: strictSettings + [.define("ALBUMIST_OWNER")]
+        ),
         .testTarget(
             name: "AlbumistOwnerCheckTests",
-            dependencies: ["AlbumistOwnerCheck", "AlbumistCore", "AlbumistEngine", "AlbumistStore", "AlbumistMap", "AlbumistSunWidget", "AlbumistWorldMap",
+            dependencies: ["AlbumistOwnerCheck", "AlbumistOwnerWidget", "AlbumistCore", "AlbumistEngine", "AlbumistStore", "AlbumistMap", "AlbumistWorldMap",
                            "AlbumistTestSupport"],
             swiftSettings: strictSettings
         ),
@@ -132,7 +135,7 @@ let package = Package(
         ),
         .testTarget(
             name: "AlbumistMapTests",
-            dependencies: ["AlbumistMap", "AlbumistCore", "AlbumistSunWidget", "AlbumistWorldMap", "AlbumistTestSupport"],
+            dependencies: ["AlbumistMap", "AlbumistCore", "AlbumistWorldMap", "AlbumistTestSupport"],
             swiftSettings: strictSettings
         ),
         .testTarget(

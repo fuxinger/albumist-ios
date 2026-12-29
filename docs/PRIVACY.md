@@ -27,12 +27,6 @@ einen Code hat (`completeUntilFirstUserAuthentication`: nach einem Neustart unle
 iPhone einmal entsperrt wurde; stärker geht nicht, weil die Analyse auch nachts bei gesperrtem
 Gerät läuft).
 
-Für das Widget „Sonne“ (bisher nur in Fuchs' eigenen Builds, E30-203) rechnet Albumist einige Reisefotos in kleine Bilder um, für die nächsten
-sieben Tage. Sie liegen mit Reisename, Monat, Foto-Kennung und den Zeiten der Sonne in einem Ordner auf dem iPhone, den nur Albumist und sein
-Widget lesen können: gleicher Dateischutz, nicht im Backup. Das Foto selbst bleibt unberührt. Ein Foto, das gelöscht oder ausgeblendet wird,
-verschwindet daraus, sobald Albumist das nächste Mal offen ist, alles zusammen mit „Analyse neu aufbauen“ oder ohne Fotozugriff. Die kleine Größe
-zeigt nie ein eigenes Foto, weil iOS sie auch auf CarPlay und auf den Bildschirmen im Zuhause zeigt.
-
 Bei „Ausgewählte Fotos“ behält die Datenbank, was sie über die übrigen, gerade nicht
 freigegebenen Fotos schon weiß: Metadaten, Orte, Analyseergebnisse und den erkannten Text in der
 verkleinerten, maskierten Fassung (strengere Masken gelten auch für sie). Ab dem nächsten
@@ -255,11 +249,6 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
   los. Weißt du noch, wohin?“). Beide ohne Fotos, Orte, Reise- oder Albumnamen auf dem Sperrbildschirm. Albumist gibt iOS
   die nächsten Erinnerungen auf dem Gerät selbst, höchstens 30 für ein Jahr, ohne Server: den Text, den Tag und dazu, unsichtbar, die
   Kennung der Reise und ihren ersten Tag, damit ein Tipp sie öffnet. Schaltest du die Erinnerungen aus, sind alle geplanten weg.
-
-- Kalender, lesen (`NSCalendarsFullAccessUsageDescription`), bisher nur in Fuchs' eigenen Builds (E30-203): erst, wenn der Nutzer in den
-  Einstellungen „Nächster Termin im Widget“ einschaltet. Das Widget „Sonne“ liest dann die Termine von heute und morgen auf dem iPhone,
-  jedes Mal neu, und zeigt den nächsten mit Uhrzeit und Titel. Gespeichert, geändert oder weitergegeben wird keiner; im Diagnosebericht steht
-  nur, ob das Lesen erlaubt ist. Ist das iPhone gesperrt, verdeckt iOS den Termin.
 
 ## Externe Dienste
 - **Apple-Geocoder**: Für Ortsnamen werden einzelne Aufnahmeorte als Koordinaten

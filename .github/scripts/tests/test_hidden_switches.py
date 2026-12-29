@@ -566,7 +566,7 @@ class RepositoryTests(unittest.TestCase):
 
 @unittest.skipIf(yaml is None, NO_YAML)
 class ExtensionTests(unittest.TestCase):
-    """E30-181, E30-203: a program inside the app (an extension) reaches testers with every build, whether it holds anything or not. So each one in
+    """E30-181: a program inside the app (an extension) reaches testers with every build, whether it holds anything or not. So each one in
     App/project.yml is a hidden switch of the list, and its own start (@main) is a mark: no build for testers while it is in the app."""
 
     def extensions(self):
@@ -581,7 +581,7 @@ class ExtensionTests(unittest.TestCase):
                 self.assertEqual(target["type"], "app-extension")
                 folders = ["App/" + source["path"] + "/" for source in target["sources"]]
                 self.assertTrue(all(folder.startswith("App/Albumist/") for folder in folders), folders)
-                own = [s for s in switches if any(path.startswith(tuple(folders)) for path in s.files())]
+                own = [s for s in switches if all(path.startswith(tuple(folders)) for path in s.files())]
                 self.assertEqual(len(own), 1, f"{name} needs an entry of its own in {hs.LIST}")
                 starts = [line for path, text in own[0].marks for line in re.findall(r"@main\s+(.*)", real(path) or "") if text in line]
                 self.assertEqual(len(starts), 1, f"the entry of {name} must have the line after @main as a mark")
@@ -591,22 +591,22 @@ class ExtensionTests(unittest.TestCase):
         if not extensions:
             self.skipTest("the app has no extension")
         read = hs.reader(None, ROOT)
-        folders = tuple("App/" + source["path"] + "/" for target in extensions.values() for source in target["sources"])
-        held = [switch for switch in hs.load(the_list())[0] if any(path.startswith(folders) for path in switch.files())]
-        self.assertEqual(len(held), len(extensions))
-        for switch in held:
+        for switch in hs.load(the_list())[0]:
+            if switch.decision != "E30-181":
+                continue
             only = {**{path: text for path, text in read(switch.files()).items()}, hs.LIST: the_list(only=switch.name)}
             for gate in GATES + ("", "new"):
                 with self.subTest(gate=gate):
                     code, out, _ = run_check(gate, dict_reader(only))
                     self.assertEqual(code, 0 if gate in hs.OWNER_GATES else 1, out)
-                    self.assertIn(f"the hidden switch „{switch.name}“ ({switch.decision}, {switch.date})", out)
+                    self.assertIn(f"the hidden switch „{switch.name}“ (E30-181, 2026-12-28)", out)
 
     def test_the_app_holds_exactly_the_extensions_of_the_project(self):
         """An extension that is only taken out of the list or of the app's dependencies leaves a rest behind: both or neither."""
         targets, extensions = self.extensions()
         held = [d["target"] for d in targets["Albumist"]["dependencies"] if "target" in d]
         self.assertEqual(sorted(held), sorted(extensions))
+        self.assertEqual(bool(extensions), any(s.decision == "E30-181" for s in hs.load(the_list())[0]))
 
 
 if __name__ == "__main__":

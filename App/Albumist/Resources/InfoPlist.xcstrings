@@ -21,16 +21,6 @@
         }
       }
     },
-    "NSCalendarsFullAccessUsageDescription" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The widget “Sun” shows your next appointment. Albumist reads it on your iPhone only."
-          }
-        }
-      }
-    },
     "NSPhotoLibraryAddUsageDescription" : {
       "localizations" : {
         "en" : {

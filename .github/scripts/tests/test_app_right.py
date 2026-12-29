@@ -153,8 +153,10 @@ class RightTests(unittest.TestCase):
         kinds = {name: target["type"] for name, target in yaml.safe_load(text)["targets"].items()}
         found = right.extensions(text)
         self.assertEqual(found, [name for name, kind in kinds.items() if kind != "application" and not kind.startswith("bundle.")])
+        # The widget itself may go the Mac's way once its rights lie in the repository (test_shared_folder.py); any other program never.
+        ready = os.path.exists(os.path.join(ROOT, "App", right.WIDGET_RIGHTS))
         code, out = self.main("no-extension", path, "sign")
-        self.assertEqual(code, 1 if found else 0)
+        self.assertEqual(code, 1 if [name for name in found if name != "AlbumistWidget" or not ready] else 0)
         for kind, red in (("app-extension", 1), ("extensionkit-extension", 1), ("application.on-demand-install-capable", 1), ("bundle.unit-test", 0)):
             with self.subTest(kind):
                 other = os.path.join(self.folder, "project.yml")

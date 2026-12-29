@@ -45,9 +45,6 @@ struct AlbumistApp: App {
         WindowGroup {
             RootView()
                 .modifier(TripReminderKeeper())
-                #if ALBUMIST_OWNER
-                .modifier(SunWidgetKeeper())
-                #endif
                 .environment(model)
                 .environment(purchases)
                 // White clock over the dark room of „Deine Zeitreise“ (A195), until the start page comes out of it.

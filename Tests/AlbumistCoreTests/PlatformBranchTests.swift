@@ -21,9 +21,6 @@ struct PlatformBranchTests {
         "Sources/AlbumistStore/SQLiteDatabase.swift": 1,
         // The safety copy is compressed and unpacked: AppleOnlyCoreTests.
         "Sources/AlbumistStore/SafetyBackup.swift": 2,
-        // The folder the app shares with its sun widget: encrypted, in no backup. And iOS's name for a widget's size: AppleOnlyCoreTests.
-        "Sources/AlbumistSunWidget/SunWidgetFolder.swift": 3,
-        "Sources/AlbumistSunWidget/SunWidgetSize.swift": 2,
     ]
 
     /// The conditions of `code` that depend on the platform; one on DEBUG or the compiler does not.
@@ -43,8 +40,7 @@ struct PlatformBranchTests {
         }
         #expect(found == Self.known, "a new branch needs a test in App/AlbumistTests/AppleOnlyCoreTests.swift, then a line here")
         let covered = try AppSource.read("App/AlbumistTests/AppleOnlyCoreTests.swift")
-        for part in ["SafetyBackupWriter(url:", "SafetyBackup.read(from:", "SafetyBackup.restoreAtLaunch(from:", "AlbumistStore(url:", "SunWidgetFolder(",
-                     "SunWidgetSize(.systemSmall)"] {
+        for part in ["SafetyBackupWriter(url:", "SafetyBackup.read(from:", "SafetyBackup.restoreAtLaunch(from:", "AlbumistStore(url:"] {
             #expect(covered.contains(part), "\(part)")
         }
     }

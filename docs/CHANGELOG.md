@@ -2,10 +2,6 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
-- 29.12. Nur in Fuchs' eigenen Builds: das Widget „Sonne“ in drei Größen (A254, E30-203). Die Sonne trägt Wochentag und Datum über einem Foto einer
-  Reise und wandert mit dem Tag, nachts steht der Mond in seiner echten Phase da. Darunter steht der nächste Termin, wenn man es in den Einstellungen
-  einschaltet, sonst Sonnenuntergang oder Sonnenaufgang. Ein Tipp lässt die Sonne untergehen, der nächste spielt den Film der Reise. Die kleine Größe
-  zeigt eine freie Landschaft. Die beiden Test-Widgets „Fenster“ und „Vier Balken“ sind weg.
 - 29.12. Nach Pause und „Fortsetzen“ steht die Zeile „Orte“ nicht mehr still (Z758): Bei vielen Fotos zählte sie nur alle 1.000 Blicke auf die Karte weiter,
   auf einem langsamen Gerät bis zu 14 Sekunden lang nicht. Jetzt zählt sie alle 100 weiter. Welches Foto welchen Ort bekommt, ändert sich nicht.
 - 29.12. Nur in Fuchs' eigenen Builds: Im Film über der eigenen Landschaft zeichnet die Landschaft ihre Linie selbst, den roten Seidenfaden der Filmwelt. Er ist

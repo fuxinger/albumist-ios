@@ -27,7 +27,7 @@ targets:
     sources:
       - path: Albumist
         # A program of its own, below (AlbumistWidget).
-        excludes: [SunWidget/Widget, SunWidget/SOURCE.md]
+        excludes: [OwnerWidget]
       # How near each thing in a photo is, for the trip film's photo swing (FilmSwingMaker): Apple's own Core ML version of Depth
       # Anything V2 Small, Apache 2.0, 19 MB. Xcode compiles it into the app; the app loads it by its name, so no code is made for it.
       - path: Models/DepthAnythingV2SmallF16P6.mlpackage
@@ -47,8 +47,6 @@ targets:
         product: AlbumistWorldMap
       - package: AlbumistKit
         product: AlbumistMap
-      - package: AlbumistKit
-        product: AlbumistSunWidget
     info:
       path: Albumist/Resources/Info.plist
       properties:
@@ -84,9 +82,6 @@ targets:
         # "Bild sichern" in the passport's share sheet (`PassportShareView`): Apple requires this key of its own for adding, and
         # iOS ends an app without it, also one that has the key above (Z493; developer.apple.com/forums/thread/91595).
         NSPhotoLibraryAddUsageDescription: "Albumist fügt deinen Fotos nur das Bild hinzu, das du beim Teilen selbst sicherst."
-        # The next appointment in the sun widget (A254, E30-203), asked only by its switch in the settings. The widget has the same text: iOS
-        # wants it in both programs. English: InfoPlist.xcstrings.
-        NSCalendarsFullAccessUsageDescription: "Das Widget „Sonne“ zeigt deinen nächsten Termin. Albumist liest ihn nur auf deinem iPhone."
         UIBackgroundModes:
           - processing
         BGTaskSchedulerPermittedIdentifiers:
@@ -120,27 +115,26 @@ targets:
       configs:
         Debug:
           ALBUMIST_OWN_BUILD: ALBUMIST_OWNER
-  # The sun widget, for now only in Fuchs' own builds (A254, E30-203): the sun carries the date over a photo of a trip, a tap lets it set, the next
-  # plays the trip's film. Its files lie below App/Albumist, where the gate big sees them (.github/hidden-switches.json): no build for testers or
-  # the App Store may have this program until it is for everybody (test_hidden_switches.py). At Apple it has an identifier and a profile of its own
-  # and one right beyond the four every App Store build has: the folder it shares with the app (.github/scripts/linux_upload.py, WIDGET).
+  # The movement test of the window widget, only in Fuchs' own builds (A213, E30-181). Its files lie below App/Albumist, where the gate big sees
+  # them (.github/hidden-switches.json): no build for testers or the App Store may have this program, not even an empty one, so this target and
+  # its line among the app's dependencies go with them (test_hidden_switches.py). At Apple it has an identifier and a profile of its own and no right
+  # beyond the four every App Store build has (.github/scripts/linux_upload.py, WIDGET).
   AlbumistWidget:
     type: app-extension
     platform: iOS
     sources:
-      - path: Albumist/SunWidget/Widget
-    dependencies:
-      - package: AlbumistKit
-        product: AlbumistSunWidget
+      - path: Albumist/OwnerWidget
+        excludes: [Pictures, SOURCE.md]
+      - path: Albumist/OwnerWidget/Pictures
+        type: folder
+        buildPhase: resources
     info:
-      path: Albumist/SunWidget/Widget/Info.plist
+      path: Albumist/OwnerWidget/Info.plist
       properties:
         CFBundleDisplayName: Albumist
         # Apple asks for the app's own version and number. The number comes from the same build setting as the app's, on every way.
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
-        # The app's own text: iOS never shows the widget's, a widget cannot ask, but without it the calendar stays shut.
-        NSCalendarsFullAccessUsageDescription: "Das Widget „Sonne“ zeigt deinen nächsten Termin. Albumist liest ihn nur auf deinem iPhone."
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     settings:

@@ -4303,7 +4303,6 @@ final class AppModel {
         lines.append(await albumMemoryLine())
         #if ALBUMIST_OWNER
         lines += OwnerMemoryWatch.shared.lines
-        lines += await SunWidgetMaker.shared.lines()
         #endif
         return lines.joined(separator: "\n")
     }
@@ -4853,9 +4852,6 @@ final class AppModel {
             SpotlightIndex.clear()
             TileGlobeStore.shared.forget()
         }
-        #if ALBUMIST_OWNER
-        await SunWidgetMaker.shared.forget()
-        #endif
         await refreshDerived()
         return true
     }

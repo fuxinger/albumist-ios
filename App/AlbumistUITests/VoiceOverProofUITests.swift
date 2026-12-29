@@ -11,7 +11,7 @@ final class VoiceOverProofUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-AlbumistUITestUnlocked", UITestOnboarding.analysedLibrary, "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
         UITestAppEnd.launch(app)
-        if app.buttons["onboarding.letsGo"].waitForExistence(timeout: 30) { read("willkommen", app: app) }
+        // Onboarding first and with VoiceOver off: run 52600510196 failed there after the welcome page had been read.
         UITestOnboarding.completeIfNeeded(app, in: "voiceover")
         read("startseite", app: app)
         let tabs = app.tabBars.firstMatch.buttons
@@ -22,27 +22,46 @@ final class VoiceOverProofUITests: XCTestCase {
         }
     }
 
+    /// A second test, so that the welcome page cannot spoil the others.
+    func test2_ReadsWelcomeAloud() throws {
+        guard #available(iOS 27.0, *) else { throw XCTSkip("needs iOS 27") }
+        let app = XCUIApplication()
+        app.launchArguments = ["-AlbumistUITestUnlocked", "-AppleLanguages", "(de)", "-AppleLocale", "de_DE"]
+        UITestAppEnd.launch(app)
+        guard app.buttons["onboarding.letsGo"].waitForExistence(timeout: 30) else {
+            say("willkommen", "nicht da")
+            return
+        }
+        read("willkommen", app: app)
+    }
+
+    /// Reads one page from the first element on. "No speech available" is no end: it is counted, and the next step is tried.
     @available(iOS 27.0, *)
-    private func read(_ page: String, app: XCUIApplication, steps: Int = 70) {
+    private func read(_ page: String, app: XCUIApplication, steps: Int = 45) {
         let service = XCUIDevice.shared.voiceOverService
         let begun = Date()
-        do {
-            try service.enable()
-            say(page, "an nach \(seconds(since: begun)) s, enabled=\(service.isEnabled)")
-            let first = try service.currentSpeech().utterance
-            say(page, "0 | \(first)")
-            var last = first
-            var same = 0
-            for step in 1...steps {
-                let started = Date()
-                let text = try service.moveForward().utterance
+        do { try service.enable() } catch {
+            say(page, "FEHLER beim Einschalten \(error)")
+            return
+        }
+        say(page, "an nach \(seconds(since: begun)) s, enabled=\(service.isEnabled)")
+        var last = ""
+        var same = 0
+        var silent = 0
+        for step in 0...steps {
+            let started = Date()
+            do {
+                let text = step == 0 ? try service.currentSpeech().utterance : try service.moveForward().utterance
                 say(page, "\(step) | \(text) | \(seconds(since: started)) s")
                 same = text == last ? same + 1 : 0
                 last = text
-                if same >= 2 { break }
+                silent = 0
+            } catch {
+                silent += 1
+                say(page, "\(step) | STUMM \((error as NSError).code) | \(seconds(since: started)) s | \(service.debugDescription)")
+                Thread.sleep(forTimeInterval: 1)
             }
-        } catch {
-            say(page, "FEHLER \(error)")
+            if same >= 2 || silent >= 6 { break }
         }
         do { try service.disable() } catch { say(page, "FEHLER beim Ausschalten \(error)") }
         say(page, "fertig nach \(seconds(since: begun)) s")

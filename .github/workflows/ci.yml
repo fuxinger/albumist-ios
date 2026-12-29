@@ -191,7 +191,11 @@ jobs:
     name: Core tests, ${{ matrix.part }} (Linux)
     # Left out only in the owner's own build that found them green before (input core, A189).
     if: ${{ !inputs.release || inputs.core }}
-    runs-on: ubuntu-24.04
+    # The two slowest parts on GitHub's Arm machines (T29, A188; free for a public repository, the processor family of the iPhone):
+    # they build there in 114 instead of 205 s (engine) and 173 instead of 279 (load) and end 13 % sooner, "map" does not (run
+    # 52592708843 against 45 jobs, 29.12.2026). The load test itself is 15 % slower there; every limit stays as it is and the
+    # nearest is used by 59 % (longest still while catching up), on x86 by at most 65.
+    runs-on: ${{ (matrix.part == 'engine' || matrix.part == 'load') && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     container: swift:6.4-noble
     strategy:
       # Every part runs to its end: each one's finding counts on its own.

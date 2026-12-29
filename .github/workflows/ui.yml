@@ -467,7 +467,8 @@ jobs:
     if: >-
       ${{ needs.plan.result == 'success' && !inputs.release
       && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
-    runs-on: ubuntu-24.04
+    # The slowest part on GitHub's Arm machines, as in ci.yml (T29, A188).
+    runs-on: ${{ (matrix.part == 'engine' || matrix.part == 'load') && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     container: swift:6.4-noble
     strategy:
       # Every part runs to its end: each one's finding counts on its own.
@@ -874,6 +875,7 @@ jobs:
             -destination "generic/platform=iOS Simulator" \
             -derivedDataPath ../build/dd \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1
           status=$?
           grep -aE "error:|\*\* " ../build-log.txt | grep -v "/SourcePackages/" | head -100
@@ -895,6 +897,7 @@ jobs:
               -destination "generic/platform=iOS Simulator" \
               -derivedDataPath ../build/dd \
               ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+              COMPILER_INDEX_STORE_ENABLE=NO \
               CODE_SIGNING_ALLOWED=NO > ../build-tests-log.txt 2>&1 || status=$?
             grep -aE "error:|\*\* " ../build-tests-log.txt | grep -v "/SourcePackages/" | head -100 || true
             echo "APP_TESTS_BUILD exit $status after $SECONDS s"
@@ -1384,6 +1387,7 @@ jobs:
             -destination "generic/platform=iOS Simulator" \
             -derivedDataPath ../build/dd \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1
           status=$?
           grep -aE "error:|\*\* " ../build-log.txt | grep -v "/SourcePackages/" | head -100
@@ -1405,6 +1409,7 @@ jobs:
               -destination "generic/platform=iOS Simulator" \
               -derivedDataPath ../build/dd \
               ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+              COMPILER_INDEX_STORE_ENABLE=NO \
               CODE_SIGNING_ALLOWED=NO > ../build-tests-log.txt 2>&1 || status=$?
             grep -aE "error:|\*\* " ../build-tests-log.txt | grep -v "/SourcePackages/" | head -100 || true
             echo "APP_TESTS_BUILD exit $status after $SECONDS s"

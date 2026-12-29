@@ -1312,6 +1312,37 @@ class BuildTests(AppleCase):
         self.apple.uploads = [("121", "FAILED")]
         self.assertIn("Apple, errors: 90626: Invalid Siri Support (", self.run_it("arrived", "--build", "121")[1])
 
+    def test_an_upload_that_stands_on_processing_has_arrived_once_its_build_is_valid(self):
+        """Z773 (29.12.2026, run 52613198412): build 137 was VALID, its upload said PROCESSING for 30 minutes and more, and the job
+        was red. Only a VALID build of exactly this number says it: not a refused one, none, one Apple still reads or another number."""
+        build, stands = self.apple.build, [("121", "PROCESSING")]
+        for uploads, builds, code in ((stands, [build("121"), build("120")], 0), ([("121", "FAILED"), *stands], [build("121")], 0),
+                                      (stands, [build("121", state="INVALID")], 1), (stands, [build("121", state="FAILED")], 1),
+                                      (stands, [build("121", state="PROCESSING")], 1), (stands, [], 1),
+                                      (stands, [build("120"), build("122"), build("121.1")], 1),
+                                      # Refused, and nothing else of this number on its way: Apple's refusal counts.
+                                      ([("121", "FAILED")], [build("121", state="INVALID")], 1)):
+            with self.subTest(uploads=uploads, builds=[(b["version"], b["processingState"]) for b in builds]):
+                self.apple.uploads, self.apple.builds = uploads, builds
+                got, out = self.run_it("arrived", "--build", "121")
+                self.assertEqual((got, self.writes()), (code, []), out)
+                self.assertIn("upload of build 121: taken by Apple after 0 min" if not code else
+                              "Apple refused the build" if uploads == [("121", "FAILED")] else "upload: no answer from Apple in 30 minutes", out)
+        # It becomes VALID while the job waits.
+        self.apple.uploads, reads = stands, []
+        real = self.apple.GET_builds
+
+        def later(*question):
+            reads.append(1)
+            self.apple.builds = [build("121", state="VALID" if len(reads) > 3 else "PROCESSING")]
+            return real(*question)
+        self.apple.GET_builds = later
+        self.assertEqual((self.run_it("arrived", "--build", "121")[0], len(reads)), (0, 4))
+        # Whatever a list with another number in it says: Apple's filter is not relied on.
+        self.apple.GET_builds = lambda path, parameters, body: real(path, {}, body)
+        self.apple.builds = [build("120"), build("1210")]
+        self.assertEqual(self.run_it("arrived", "--build", "121")[0], 1)
+
     def test_the_build_is_there_only_when_apple_says_valid(self):
         for build, internal, code, words in (
                 (self.apple.build("121"), True, 0, "build 121: VALID"), (self.apple.build("121", state="INVALID"), True, 1, "did not accept"),

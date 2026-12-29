@@ -977,6 +977,11 @@ def upload_state(made: str) -> dict:
     return call("GET", f"buildUploads/{made}")["data"]["attributes"]["state"]
 
 
+def valid_there(app: str, number: str) -> bool:
+    """Whether Apple lists the build of exactly this number as VALID."""
+    return any(b["version"] == number and b["processingState"] == "VALID" for b in builds(app, **{"filter[version]": number}))
+
+
 def taken(state: dict) -> None:
     """Apple's last word on an upload: its notes, and red when it refused the build."""
     say_details(state)
@@ -1003,7 +1008,9 @@ def upload(ipa: str, number: str) -> None:
 
     def state() -> dict | None:
         now = upload_state(made)
-        return now if now["state"] in ("COMPLETE", "FAILED") else None
+        if now["state"] in ("COMPLETE", "FAILED"):
+            return now
+        return {"state": "COMPLETE"} if valid_there(app, number) else None  # Z773, as in `arrived`
 
     taken(wait("upload", UPLOAD_MINUTES, state))
     build = processed(app, number, begun)
@@ -1077,9 +1084,10 @@ def arrived(number: str) -> None:
     def look() -> dict | None:
         states = {u["attributes"]["state"]["state"]: u["attributes"]["state"] for u in reversed(uploads(app))
                   if u["attributes"]["cfBundleVersion"] == number}
-        # A refused upload of this number says nothing once another one is taken or on its way.
+        # A refused upload of this number says nothing once another one is taken or on its way. That one's state can stand on
+        # PROCESSING while the build is there already (Z773, 29.12.2026: build 137, run 52613198412): a VALID build has arrived.
         if set(states) - {"FAILED"}:
-            return states.get("COMPLETE")
+            return states.get("COMPLETE") or ({"state": "COMPLETE"} if valid_there(app, number) else None)
         if "FAILED" in states:
             return states["FAILED"]
         return {"state": "COMPLETE"} if builds(app, **{"filter[version]": number}) else None

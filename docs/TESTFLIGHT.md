@@ -622,6 +622,11 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   der Tabelle. „Re-run failed jobs“ wiederholt nur den Teil, dem ein Download fehlte, und die Summe.
   Bekommt ein Teil keinen Rechner, startet der Wächter den Lauf wie bisher neu (`requeue_no_runner.py only_judges`): Die Summe ist dann
   auch rot, urteilt aber nur.
+- **Die zwei langsamsten Teile laufen auf GitHubs Arm-Rechnern** (T29, A188, 30.12.2026; `runs-on` von `core-linux-part` in `ci.yml` und
+  `ui.yml`): „engine“ und „load“, kostenlos für öffentliche Repos, dieselbe Prozessor-Familie wie im iPhone. Gemessen in Lauf 52592708843 gegen
+  30 und 45 grüne Jobs: „engine“ 657 statt 759 Sekunden (Bau 114 statt 205, Tests gleich schnell), „load“ 619 statt 704 (Bau 173 statt
+  279, der Lasttest selbst rund 15 % langsamer). „map“ gewinnt nichts und bleibt, wo es war. Keine Grenze wurde geändert: Am nächsten kommt auf Arm
+  der Stillstand nach dem Aufholen mit 59 % seiner Grenze (auf x86 bis 65 %) und der Speicher mit 80 % (auf x86 bis 83 %).
 - **Höchstens acht Kerntests zugleich, auch auf Linux** (Z700, 28.12.2026; `core_parts.py`, `AT_ONCE`, und `nightly.yml`): Bis dahin
   begannen alle 1.309 Tests der Analyse auf einmal. Jeder wartete minutenlang auf einen Thread, während seine Zeitgrenze schon lief; auf
   einem langsamen Rechner wurde so jedes Mal ein anderer rot, ohne Fehler der App (fünf Jobs am 28.12.: Läufe 52203680179, 52207857782,
@@ -1984,6 +1989,8 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
    dieselben zwei Tore noch einmal wie auf dem Mac.
 4. **Apples Antwort** (Job `apple`, für beide Wege; `arrived`, `accepted`): Ein grünes Hochladen ist noch kein Build (Build 123, Z579). Der Job wartet, bis
    Apple die Datei gelesen hat, setzt „Was testen“ und ist rot mit Apples Grund, wenn Apple ablehnt. „Der Build ist da“ heißt: dieser Job ist grün.
+   Apples Eintrag zum Hochladen kann auf „in Bearbeitung“ stehen bleiben, obwohl der Build schon gültig ist (Z773, Build 137: eine halbe Stunde
+   gewartet, dann rot). Darum zählt auch: Apple führt den Build mit genau dieser Nummer als gültig (`VALID`). Jeder andere Stand zählt nicht.
 
 | Ausgang von `release-linux` | Was folgt |
 |---|---|
@@ -2272,6 +2279,14 @@ weiter weniger als vor A186. Nur was fehlt und nicht immer zwei: Das kostet nach
 die umsonst kommen. Grenze: Auf knappen Tagen hält etwa jeder vierte volle Lauf eine Zeit lang alle fünf Plätze des
 Kontos, meist einen Mac und vier wartende Anfragen, im Mittel 4 und höchstens 7 Minuten (nachgespielt in der Zweitprüfung); ein Build, der
 genau dann fragt, wartet so lange mit. Der Schalter für alle weiteren Anfragen ist die Repository-Variable `UI_REPLACE_LOST` (`off`).
+
+**Drei oder vier Gruppen statt zwei: gemessen und nicht gebaut** (A188, 30.12.2026). Eine weitere Gruppe kostet rund 8,5 Minuten, nicht 2,5 wie
+zuerst angenommen: Simulator löschen und neu starten 4,5, Anfang und Ende der Tests 2,6, der erste Test auf einem frischen Simulator 1,5
+länger (13 grüne volle Läufe seit 28.12.). Mit den Ankunftszeiten der Macs in den 12 vollen Läufen seit 28.12. 12:41 (ein dritter kam in 3 von 12)
+ist der letzte Test im Schnitt nach 39 Minuten fertig, mit drei Gruppen nach 45, mit vier nach 48. Die zwei Gruppen von heute sind für zwei
+Macs fast gleich lang, weil der Mac, der baut, später anfängt. **Wann es sich lohnt**: wenn der dritte Mac fast immer binnen 5 Minuten nach dem
+zweiten kommt; dann sparen drei Gruppen mit drei Anfragen 1 bis 2 Minuten, und 4 bis 5, wenn GitHub alle drei sofort gibt. Die Aufteilung dafür und
+die Rechnung: `sortly-review/bau-strecke/mac-warten/testgruppen-gemessen-2026-12-30.md`.
 
 **Durchgerechnet** mit allen 2.190 Anfragen seit 13.11.2026 (`mac_waits.py`, „Wie GitHub die Macs vergibt“; Bau, Tests und Warten). Nachgemessen wird
 am ersten echten Lauf.

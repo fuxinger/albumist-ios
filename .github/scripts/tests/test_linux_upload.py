@@ -455,13 +455,17 @@ class Apple:
         self.certificates.append(entry)
         return {"data": entry}
 
-    def capabilities_of(self, path):
+    def capabilities_of(self, path, parameters):
+        """This one list takes no `limit` (Apple's own answer, run 52556849642, 29.12.2026)."""
         assert path.endswith("/bundleIdCapabilities"), path
+        if "limit" in parameters:
+            text = {"errors": [{"code": "PARAMETER_ERROR.ILLEGAL", "detail": "The parameter 'limit' can not be used with this request"}]}
+            raise urllib.error.HTTPError(path, 400, "Bad Request", {}, io.BytesIO(json.dumps(text).encode()))
         return {"data": [{"id": kind, "attributes": {"capabilityType": kind}} for kind in self.capabilities.get(path.split("/")[1], ["IN_APP_PURCHASE"])]}
 
     def GET_bundleIds(self, path, parameters, body):
         if "/" in path:
-            return self.capabilities_of(path)
+            return self.capabilities_of(path, parameters)
         return {"data": [{"id": "bundle", "attributes": {"identifier": linux.BUNDLE, "seedId": TEAM}}]}
 
     def GET_profiles(self, path, parameters, body):

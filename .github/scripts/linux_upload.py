@@ -184,9 +184,14 @@ def call(method: str, path: str, body: dict | None = None, **params) -> dict:
 
 def pages(path: str, **params) -> list[dict]:
     """Every entry of a list. One page holds 200; more than that is more than this account can have."""
-    found = call("GET", path, limit="200", **params)
+    return one_page(path, limit="200", **params)
+
+
+def one_page(path: str, **params) -> list[dict]:
+    """A list that has to come on one page."""
+    found = call("GET", path, **params)
     if (found.get("links") or {}).get("next"):
-        raise Stop(f"{path.split('/')[0]}: more than 200 entries")
+        raise Stop(f"{path.split('/')[0]}: more entries than one page holds")
     return found["data"]
 
 
@@ -507,8 +512,9 @@ def lacks(profile: dict, wanted: dict, bundle: str) -> list[str]:
 
 
 def folder_on(identifier: dict) -> bool:
-    """Whether the capability of the shared folder is switched on for it. Which folder it is only the profile says."""
-    return CAPABILITY in {c["attributes"].get("capabilityType") for c in pages(f"bundleIds/{identifier['id']}/bundleIdCapabilities")}
+    """Whether the capability of the shared folder is switched on for it. Which folder it is only the profile says. This one list takes no
+    `limit`: HTTP 400 (run 52556849642, 29.12.2026)."""
+    return CAPABILITY in {c["attributes"].get("capabilityType") for c in one_page(f"bundleIds/{identifier['id']}/bundleIdCapabilities")}
 
 
 def profile_wants(bundle: str, identifier: dict) -> dict:

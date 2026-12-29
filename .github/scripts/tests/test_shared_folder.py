@@ -100,6 +100,14 @@ class SignedTogetherTests(Asking, widget.WidgetCase):
                 self.assertIn(f"Apple's website: {linux.GROUP} for {whose}, then linux-upload.yml, step profile", stopped)
                 self.assertEqual(asked, [])
 
+    def test_builds_without_the_folder_go_on_with_profiles_that_give_it(self):
+        """Between Fuchs' five minutes at Apple and the build with the widget: the profiles give the folder already, no program asks for it."""
+        self.ask(linux.SWITCHED_ON, None)
+        stopped, asked = self.sign_both(APPS, WIDGETS)
+        self.assertIn("the signature of PlugIns/AlbumistWidget.appex does not hold", stopped)
+        self.assertEqual(asked, [{"application-identifier": f"{TEAM}.{linux.WIDGET}", **widget.FOUR},
+                                 {"application-identifier": f"{TEAM}.{linux.BUNDLE}", **widget.FOUR, **linux.SWITCHED_ON}])
+
     def test_one_of_the_two_alone_stops_before_anything_is_signed(self):
         for app, extension in ((APPS, None), (linux.SWITCHED_ON, WIDGETS), (None, WIDGETS)):
             with self.subTest(app=app, extension=extension):
@@ -254,6 +262,14 @@ class FolderAtAppleTests(base.AppleCase):
         out = self.run_it("check")[1]
         self.assertIn("- App Groups (the shared folder): not on for app.albumist.ios, not on for app.albumist.ios.widget\n", out)
         self.assertIn("1 identifiers app.albumist.ios.widget, its profile ACTIVE\n", out)
+
+    def test_a_list_apple_cuts_off_stops_before_the_first_deletion(self):
+        self.website()
+        real = self.apple.capabilities_of
+        with mock.patch.object(self.apple, "capabilities_of", lambda *asked: {**real(*asked), "links": {"next": "more"}}):
+            code, out = self.run_it("profile")
+        self.assertEqual((code, self.writes()), (1, []), out)
+        self.assertIn("more entries than one page holds", out)
 
     def test_after_it_both_are_made_anew_once(self):
         self.website()

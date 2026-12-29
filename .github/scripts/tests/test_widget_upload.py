@@ -250,7 +250,7 @@ class Apple(base.Apple):
 
     def GET_bundleIds(self, path, parameters, body):
         if "/" in path:
-            return self.capabilities_of(path)
+            return self.capabilities_of(path, parameters)
         return {"data": [i for i in self.identifiers if parameters["filter[identifier]"] in i["attributes"]["identifier"]]}
 
     def POST_bundleIds(self, path, parameters, body):

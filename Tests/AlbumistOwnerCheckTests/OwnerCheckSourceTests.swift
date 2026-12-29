@@ -34,6 +34,11 @@ struct OwnerCheckSourceTests {
         "WorldMapDiagnostics.swift: private static var ownWorld: [String] { load(OwnWorldMeasurement.self, ownWorldKey)?.lines ?? [] }",
         "SettingsView.swift: OwnWorldSection()",
     ]
+    /// The lines of the sun widget (`SunWidgetSourceTests`).
+    static let sunWidget: Set<String> = [
+        "AlbumistApp.swift: .modifier(SunWidgetKeeper())", "SettingsView.swift: SunWidgetSection()",
+        "AppModel.swift: lines += await SunWidgetMaker.shared.lines()", "AppModel.swift: await SunWidgetMaker.shared.forget()",
+    ]
 
     /// The rest of the app names it only behind the same condition: its row in the settings, the end of the night's work, and
     /// where the trip's film tells how it went, and the title in a bar that may end in "…".
@@ -41,8 +46,8 @@ struct OwnerCheckSourceTests {
         var named: [String] = []
         let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "OwnerAlbum", "OwnerBar", "OwnerStrangers",
                      "OwnerMemory", "OwnerCrash", "request.check?", "keptFilm"]
-        // The test widgets are a program of their own, not a part of the app (OwnerWidgetSourceTests).
-        for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) && !OwnerWidgetSourceTests.files.contains(file)
+        // The sun widget and what prepares it have tests of their own (SunWidgetSourceTests).
+        for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) && !SunWidgetSourceTests.files.contains(file)
             && !file.hasPrefix("App/Albumist/OwnWorld/") {
             var isInside = false
             for (index, line) in try Self.code(file).components(separatedBy: "\n").enumerated() {
@@ -52,7 +57,7 @@ struct OwnerCheckSourceTests {
                 #expect(isInside || !words.contains { line.contains($0) }, "\(file):\(index + 1)")
             }
         }
-        #expect(Set(named).subtracting(Self.ownWorld) == ["SettingsView.swift: OwnerCheckSection()", "ProposalViews.swift: .textRenderer(OwnerBarTitle())",
+        #expect(Set(named).subtracting(Self.ownWorld).subtracting(Self.sunWidget) == ["SettingsView.swift: OwnerCheckSection()", "ProposalViews.swift: .textRenderer(OwnerBarTitle())",
                                "AppModel.swift: if succeeded, next == .nothing, !refinementHeldByPause { await OwnerCheckStore.shared.night(self) }",
                                "AppModel.swift: func changingPhotos(_ work: () async -> Void) async {",
                                "AppModel.swift: guard await changesHaveFullAccess(), claimExecution() else { return }",

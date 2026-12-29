@@ -64,9 +64,39 @@ def unscrubbed(run):
     return found
 
 
+SAVES_PHOTOS = re.compile(r"\bDemoLibrary\.(?:save|shared\.seed)\(|\bPHPhotoLibrary\.shared\(\)\.performChanges\b")
+ASKS_FOR_ACCESS = re.compile(r"try #require\((?:PHPhotoLibrary\.authorizationStatus\(for: \.readWrite\)|access) == \.authorized\b")
+
+
+def waits_for_photo_access(source):
+    """Whether one Swift file of the app's tests puts photos into Photos and nowhere requires the access first. Without it
+    Photos asks, nobody answers, and the test stands until the time limit (Z756: 41 Mac minutes, run 52419525810)."""
+    code = re.sub(r"(?m)^\s*//.*$", "", source)
+    return bool(SAVES_PHOTOS.search(code)) and not ASKS_FOR_ACCESS.search(code)
+
+
 def setters(paths):
     """The files among `paths` that name the variable (a workflow or script that would let the probes run)."""
     return [path for path in paths if VARIABLE in read(path)]
+
+
+class PhotoAccessTests(unittest.TestCase):
+    """Z756: only the Mac proof's mode film gives the app photo access; in every other mode a test that needs it ends at once."""
+
+    def test_every_test_that_saves_photos_requires_the_access(self):
+        sources = sorted(glob.glob(os.path.join(ROOT, "App", "AlbumistTests", "**", "*.swift"), recursive=True))
+        saving = [path for path in sources if SAVES_PHOTOS.search(read(path))]
+        self.assertGreaterEqual(len(saving), 4)
+        self.assertEqual([os.path.basename(path) for path in saving if waits_for_photo_access(read(path))], [])
+
+    def test_a_probe_without_the_question_is_found(self):
+        probe = "    static func pages() async throws {\n        try await DemoLibrary.save(items)\n    }\n"
+        asks = "        try #require(PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized, \"why\")\n"
+        self.assertTrue(waits_for_photo_access(probe))
+        self.assertTrue(waits_for_photo_access("//" + asks + probe))
+        self.assertFalse(waits_for_photo_access(asks + probe))
+        self.assertTrue(waits_for_photo_access("try await PHPhotoLibrary.shared().performChanges {"))
+        self.assertFalse(waits_for_photo_access("/// The photos made (`DemoLibrary.save`)\n"))
 
 
 class FilmProofOnlyInTheMacProofTests(unittest.TestCase):
@@ -150,7 +180,7 @@ class MacProofFilmModeTests(unittest.TestCase):
                          "&& inputs.mode != 'archive' && inputs.mode != 'test-archive' }}")
         self.assertEqual(self.data["jobs"]["ui-proof"]["if"], "${{ !cancelled() && inputs.mode == 'ui' }}")
         self.assertEqual(self.data["jobs"]["proof"]["timeout-minutes"], 
-                         "${{ inputs.mode == 'film' && 120 || inputs.german == 'false' && 25 || 40 }}")
+                         "${{ inputs.mode == 'film' && 125 || inputs.german == 'false' && 30 || 45 }}")
         record = self.steps["Build, record and run the proof"]["run"]
         self.assertIn('xcrun simctl io "$UDID" recordVideo', record)
         self.assertIn("-testLanguage de -testRegion DE", record)

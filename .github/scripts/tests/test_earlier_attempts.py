@@ -81,7 +81,7 @@ class FailureTests(unittest.TestCase):
     def test_machinery_steps(self):
         for step in ("Set up job", "Initialize containers", "Boot simulator (in the background)",
                      "Wait for the simulator", "Fresh simulator (erased and booted)", "Download build products", "Unpack build products",
-                     "Install XcodeGen", "Upload to TestFlight", "Upload results", "Post Run actions/checkout@abc",
+                     "Install XcodeGen", "Select pinned Xcode", "Upload to TestFlight", "Upload results", "Post Run actions/checkout@abc",
                      "Run actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1", "Earlier attempts of this run",
                      "Plan the UI groups", "UI groups green for this app and test code",
                      "Key of this pass and whether it runs", "Stress pass green for this app and test code",
@@ -90,7 +90,7 @@ class FailureTests(unittest.TestCase):
                      QUEUE, "Wait until the UI build has a Mac", "Wait for the UI build"):
             with self.subTest(step=step):
                 self.assertTrue(earlier_attempts.is_machinery(step))
-        for step in ("Run UI tests", "Select pinned Xcode", "Generate Xcode project", "Job summary"):
+        for step in ("Run UI tests", "Build for testing", "Generate Xcode project", "Job summary"):
             with self.subTest(step=step):
                 self.assertFalse(earlier_attempts.is_machinery(step))
 

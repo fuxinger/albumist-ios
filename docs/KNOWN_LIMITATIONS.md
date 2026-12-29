@@ -87,6 +87,10 @@
   und keine Sehenswürdigkeit, die Reisenamen und Ortsschlüssel brauchen (Apples Dokumentation zum SDK von Xcode 27.2,
   geprüft 1.12.2026; Apple rät bis dahin zu `CLPlacemark`). Ziel: Der Wächter A81 meldet neue Felder je Xcode-Version,
   dann folgt der Umstieg.
+- Apple erklärt die `MX…`-Klassen von MetricKit ab iOS 27.3 für veraltet (Apples Dokumentation, gelesen 28.12.2026). Der
+  Nachfolger (`MetricManager`, `MetricReport`) kam erst mit iOS 27, Albumist läuft ab iOS 26: Darum bleiben sie für den
+  Diagnosebericht (`EnergyMetricsSubscriber`). Der Compiler warnt davor nicht, solange die Mindestversion unter iOS 27.3
+  liegt. Umstieg, sobald die Mindestversion iOS 27 ist.
 - Fotos auf offenem Meer (E30-106 Regel 4, Befund Z313): Mindestens 3 km vor jeder Küste der Karte gilt eine Antwort der
   Ortssuche ohne Land und ohne Namen an Land als endgültig, das Foto hat dann kein Land. Näher an der Küste wird weiter
   gefragt, denn die Küstenlinie der Karte ist vereinfacht (Häfen liegen bis 2,2 km davor). Rockall und Helgoland stehen

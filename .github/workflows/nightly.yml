@@ -132,7 +132,8 @@ jobs:
     # 75 were too few: 10 min build, 23 core, 4 stress, 8 load (51758017752, 25.12.2026) and 29 app tests (51698181425).
     # 100 -> 120 (Z590, 28.12.2026): 64 when green (51874415670), and the dark pictures of Z588 and the tests of the big
     # self-test (#279) add about 14: 78 + 50 % = 117. 120 -> 145 (Z757): it took 96 on 29.12.2026 (52421439458).
-    timeout-minutes: 145
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -264,7 +265,8 @@ jobs:
     # tests come after them, on the library they made. Measured (run 51186967641, 22.12.2026): 34 min, of it the build 9.0,
     # the speed tests 13.5 and the slow ones 10.7. The same five tests are the UI group slow-tests of the big TestFlight gate.
     runs-on: xcode-27
-    timeout-minutes: 65
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -313,7 +315,7 @@ jobs:
           XCTESTRUN=$(find build/dd/Build/Products -maxdepth 1 -name '*.xctestrun' | sort | head -1)
           [ -n "$XCTESTRUN" ] || { echo "::error::no .xctestrun in the build products"; exit 1; }
           python3 .github/scripts/ui_tests.py run --udid "$UDID" --name speed --xctestrun "$XCTESTRUN" \
-            --only PerformanceUITests --deadline "$((JOB_START + 40 * 60))"
+            --only PerformanceUITests --deadline "$((JOB_START + 45 * 60))"
       - name: Slow UI tests
         # Also when a speed test is red: they say something else.
         if: ${{ !cancelled() && steps.speed.outcome != 'skipped' }}
@@ -324,7 +326,7 @@ jobs:
           python3 .github/scripts/ui_tests.py run --udid "$UDID" --name slow --xctestrun "$XCTESTRUN" \
             --only ShowAndHandwritingUITests/test1_FirstFullAnalysisShowsItsHundredPercentOnce \
             --only ShowAndHandwritingUITests/test5_HoldingTheVersionRowOpensTheHiddenSettings \
-            --deadline "$((JOB_START + 60 * 60))"
+            --deadline "$((JOB_START + 65 * 60))"
       - name: Upload Kurzbefund (only when red)
         if: failure() || cancelled()
         continue-on-error: true
@@ -375,7 +377,8 @@ jobs:
     if: ${{ !inputs.only_tsan && !inputs.only_speed && !inputs.only_core }}
     name: Release build smoke test (UI)
     runs-on: xcode-27
-    timeout-minutes: 75
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
+    timeout-minutes: 80
     steps:
       - name: Note when the job started
         run: echo "UI_JOB_START=$(date +%s)" >> "$GITHUB_ENV"
@@ -434,7 +437,7 @@ jobs:
           # --no-hang-watch: the Release build has no hang watch (UITestSupport.isRunning is false there), so the hang
           # gate does not call the pass blind (UI_HANG_UNCHECKED; second check of PR #117, M2).
           python3 .github/scripts/ui_tests.py run --udid "$UDID" --name release-smoke --xctestrun "$XCTESTRUN" \
-            --only ReleaseSmokeUITests --deadline "$((UI_JOB_START + (75 - 12) * 60))" --budget-min 30 --no-hang-watch
+            --only ReleaseSmokeUITests --deadline "$((UI_JOB_START + (80 - 12) * 60))" --budget-min 30 --no-hang-watch
           status=$?
           # 75: every pass failed on the simulator or XCTest alone; the next step fails the job.
           [ "$status" = 75 ] && exit 0

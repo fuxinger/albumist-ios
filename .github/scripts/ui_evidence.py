@@ -148,10 +148,10 @@ MAY_FAIL_STEPS = frozenset({"Upload video of the sorting show", "Upload test out
 # The stress pass (ui-stress.yml; the owner's decision of 20.11.2026, 17:20: it runs once before
 # the merge and TestFlight takes its green by content). Its job carries the evidence key like a
 # group job, as the pseudo group "stress-<photos>-<minutes>": the app fingerprint and a stress
-# test fingerprint (stress_fingerprint). Its test step is "Stress run", its time limit 170 min.
+# test fingerprint (stress_fingerprint). Its test step is "Stress run", its time limit 175 min.
 STRESS_TEST = "DeviceConditionUITests/test12_StressManyPhotosICloudOnlyOffline"
 STRESS_STEP = "Stress run"
-STRESS_TIMEOUT_MINUTES = 170
+STRESS_TIMEOUT_MINUTES = 175
 STRESS_GROUP = re.compile(r"^stress-([1-9][0-9]{0,5})-([1-9][0-9]{0,5})$")
 # The passes whose keys every commit is checked for: the small one before each upload and the
 # weekly full one.
@@ -173,10 +173,10 @@ JOB_NAME = re.compile(r"\[([a-z0-9-]+) app ([0-9a-f]{12}) tests ([0-9a-f]{12})\]
 RELEASE_BUILD_STEP = "Build for testing (Release, as in TestFlight)"
 CORE_TEST_STEPS = ("Build app and its tests", "App icon compiled", "Build and test app", "Screen images in German",
                    RELEASE_BUILD_STEP)
-# timeout-minutes of core-macos in ui.yml (test_workflows.py checks it): a job still running then is a hang. 115 since Z590
-# (28.12.2026: a green job took 60, the self-test's tests add 10), and since then a step of the job says it in its name, also
-# when it was skipped. Before: 65 since Z185 (the Release build after the tests, 7.5-9 min), 50 without that build (core_time_limit).
-CORE_TIMEOUT_MINUTES = 115
+# timeout-minutes of core-macos in ui.yml (test_workflows.py checks it): a job still running then is a hang. 120 since E30-215
+# (29.12.2026: loading a runtime the image lacks), 115 since Z590 (28.12.2026: a green job took 60, the self-test's tests add 10),
+# and since then a step of the job says it in its name, also when it was skipped. Before: 65 since Z185 (the Release build after the tests, 7.5-9 min), 50 without that build (core_time_limit).
+CORE_TIMEOUT_MINUTES = 120
 CORE_LIMIT_STEP = re.compile(r"Time limit of (\d+) minutes")
 CORE_TIMEOUT_MINUTES_BEFORE_Z590 = 65
 CORE_TIMEOUT_MINUTES_BEFORE_Z185 = 50
@@ -344,7 +344,7 @@ def red_in_log(log: str | None, group: str) -> bool:
 def core_time_limit(job: dict) -> int:
     """The timeout-minutes `job` of core-macos ran with, as its step CORE_LIMIT_STEP says. GitHub lists every step of a job, also
     the ones a failure or a cancel skipped (fixtures a75/core-jobs.json, earlier/), so a job without that step ran under an older
-    ui.yml: 65 minutes with RELEASE_BUILD_STEP, 50 before Z185. Stopped there, it hung (a reading at 115 would call it a cancel)."""
+    ui.yml: 65 minutes with RELEASE_BUILD_STEP, 50 before Z185. Stopped there, it hung (a reading at 120 would call it a cancel)."""
     names = [s.get("name") or "" for s in job.get("steps") or []]
     said = next((int(found[1]) for found in map(CORE_LIMIT_STEP.fullmatch, names) if found), None)
     return said or (CORE_TIMEOUT_MINUTES_BEFORE_Z590 if RELEASE_BUILD_STEP in names else CORE_TIMEOUT_MINUTES_BEFORE_Z185)

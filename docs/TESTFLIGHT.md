@@ -167,10 +167,11 @@ Actions > **TestFlight feedback** > Run workflow.
   hoch, wenn einer in einem Test, einer Regel, einem Bau oder beim Archiv scheiterte
   (`.github/scripts/earlier_attempts.py`). **Re-run failed jobs** hilft nur, wenn die Technik
   versagt hat: Runner oder Container nicht gestartet, Simulator nicht hochgefahren, gebaute Tests,
-  Checkout oder XcodeGen (festgelegte Version 2.46.0 aus `.github/toolchain.json`, mit Prüfsumme, Schritt „Install XcodeGen“) nicht angekommen, Hochladen zu
+  Checkout oder XcodeGen (festgelegte Version aus `.github/toolchain.json`, mit Prüfsumme, Schritt „Install XcodeGen“) nicht angekommen,
+  seit E30-215 auch die Simulator-Laufzeit (Schritt „Select pinned Xcode“, der sie lädt, wenn sie im Abbild fehlt), Hochladen zu
   App Store Connect abgebrochen. Maßgeblich ist der Schritt, nicht die Ursache: geht der Runner
   mitten in einem Testschritt verloren (etwa „Run UI tests“), wird der Lauf dort abgebrochen
-  oder hakt „Select pinned Xcode“ oder „Generate Xcode project“, braucht es ebenfalls einen
+  oder hakt „Generate Xcode project“, braucht es ebenfalls einen
   neuen Lauf. Erlaubte Ausfälle stehen als Warnung in der Zusammenfassung des Upload-Jobs und in
   der Nachricht des Tags („attempt 2; earlier attempts: …“). Kann der Upload-Job die früheren
   Versuche nicht lesen (GitHub-API antwortet nicht), lädt er ebenfalls nicht hoch; dann nur ihn
@@ -660,7 +661,8 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   älteren `ui.yml` ohne den Schritt behalten ihre 50 (`ui_evidence.core_time_limit`, auch für `flaky_history.py`).
   Seit Z590 (28.12.2026) sind es 115: In der Nacht auf den 27.12. brauchte der Job grün 60 Minuten (Lauf 52043578495, neue Bilder für
   Zeitreise, Weltkugel und Selbsttest), dazu kommen rund 4 für die dunklen Bilder in normaler Schrift (Z588, nur im
-  englischen Durchgang) und rund 10 für die Tests des großen Selbsttests (#279).
+  englischen Durchgang) und rund 10 für die Tests des großen Selbsttests (#279). Seit E30-215 (29.12.2026) 120: Der Mac lädt
+  eine Simulator-Laufzeit, die im Abbild fehlt, selbst.
   Grenze: Die UI-Tests gehören nicht zum Schlüssel des Jobs; ändert ein PR nur sie, übernimmt der Lauf ein früheres
   Grün, und ihr Release-Bau kommt erst im TestFlight-Lauf (sie haben keinen Code nur für Debug, Stand 13.12.).
 - **GitHub erzwingt es** (seit 30.11.2026, 23:45 Uhr deutscher Zeit; Regelsatz „main schützen“, von Fuchs
@@ -765,6 +767,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“). Nach einem UI-Build, der mit Mac rot endete, starten die Gruppen neben dem neuen Build; hat er nach 5 Minuten keinen Mac, enden sie rot und geben ihren Mac frei (B3, Abschnitt „Kürzere Läufe ohne weniger Prüfungen“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
 | Ubuntu-Paketquelle (apt) | 2 Versuche, dann Azure-Kopie, 2 weitere, `CI_INFRA_RETRY` | seit 20.11. Anmerkung und Zusammenfassung | nein, Ziel: gezählt (Z83) |
+| Simulator-Laufzeit fehlt im Abbild und lässt sich nicht laden (Netz, Platz, mehr als 7 Minuten; E30-215, 29.12.2026) | ein zweiter Versuch im selben Schritt („Select pinned Xcode“), `CI_INFRA_RETRY runtime:`; scheitert auch er: rot mit Grund, nie grün. Kein Test lief, darum zählt es als Technik wie „Install XcodeGen“ (`earlier_attempts.py`): kein Rot der App, „Re-run failed jobs“ ist erlaubt | Anmerkung und Zusammenfassung | im Log jedes Mac-Jobs (`RUNTIME_FETCH` mit Dauer, `CI_INFRA_RETRY`), noch nicht in `flaky_history.py` (Ziel: gezählt; Z83) |
 | Artefakt-Upload ETIMEDOUT | nur der Retry-Record (`ui.yml`, `testflight.yml`): ein zweiter Versuch nach 60 s, `FLAKY_UPLOAD` | Log | nein, Ziel: gezählt (Z83); andere Uploads: „Re-run failed jobs“ als Technik, vom Upload-Job gelistet |
 | StoreKit „no product“ | keine | – | – (bleibt ein roter Testlauf, bis eine genaue Signatur vereinbart ist) |
 | Hängender Test (`swift_test_watch.py`, `UI_HANG`) | keine, immer rot | Anmerkung, Zusammenfassung | als Testfehler |
@@ -1273,8 +1276,8 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   auf Linux laufen (A176, 22.12.2026): Ändert ein Pull Request nur Kerntests, übernimmt er das Grün dieses Jobs. Hat ein früherer voller Lauf genau diesen Schlüssel grün getestet
   (jeder Testschritt grün, `ui_evidence.CORE_TEST_STEPS`) und gibt es für ihn kein Rot, startet der Job nicht; das
   Urteil prüft dieses Grün noch einmal. Ein Rot wird nie übernommen: dann läuft der Job, und sein eigenes Ergebnis
-  zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Ein Hänger bis zum Zeitlimit des Jobs (115 Minuten seit
-  Z590, 65 seit Z185, vorher 50; `ui_evidence.core_time_limit`, seit Z590 nennt der Job seine Grenze selbst als Schritt) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet
+  zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Ein Hänger bis zum Zeitlimit des Jobs (120 Minuten seit
+  E30-215, 115 seit Z590, 65 seit Z185, vorher 50; `ui_evidence.core_time_limit`, seit Z590 nennt der Job seine Grenze selbst als Schritt) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet
   (Job 141422545063). Was nur die Kerntests lesen (`docs/PRIVACY.md`
   für `PromiseWordingTests`, die Quelltexte der UI-Tests für die Quelltext-Tests), gehört nicht zum Schlüssel: Diese
   Tests laufen für jeden Commit auch auf Linux („Core tests (Linux)“, jedes Urteil am Merge-Tor verlangt sie grün), und der
@@ -1591,6 +1594,15 @@ Mac, während der frühere 46748528487 auch noch wartete.
   App mit genau den Schlüsselbund-Aufrufen von Albumist (`AlbumMemoryItems.swift`) schreibt 500 Einträge, wird gelöscht und
   neu installiert und liest sie wieder; rund 7 Minuten auf einem Mac. Apple verspricht es nicht, darum mit jeder neuen
   iOS-Version einmal (A173).
+- **Neues iOS, bevor GitHubs Abbild es hat** (`toolchain.py xcode --runtime`, A147; E30-215, Fuchs 29.12.2026: „Und bring mal das
+  Update auf 27.3 zu Ende“): Ein neues Xcode kommt zuerst ohne seinen Simulator ins Abbild (`install_runtimes: none`), der
+  Simulator erst mit einem späteren Abbild (bei 27.1 und 27.2 zehn bis dreizehn Tage nach dem Release Candidate; bei 27.3 fehlte
+  er am 29.12.2026 noch). Fehlt er, lädt ihn jeder Mac-Job, der die App baut oder testet, selbst von Apple: 9 GB in 117, 137,
+  124 und 153 s (vier Macs, 29.12.2026), dazu höchstens eine Minute, bis Xcode die iPhones dazu angelegt hat. Seine Zeit steht im Log
+  (`RUNTIME_FETCH`). Sobald das Abbild ihn hat, wird nichts mehr geladen; umzustellen ist dann nichts. Geprüft wird danach wie immer:
+  andere Baunummer als in `.github/toolchain.json` ist rot. Die Zeitgrenzen der Mac-Jobs sind dafür 5 Minuten höher, außer den UI-Gruppen
+  (150) und den Macs, die zwei Gruppen nacheinander prüfen (345): Dort passt es in die Reserve. Ohne den Simulator laufen nur CodeQL
+  (nur das Kernpaket) und der Job `capability` in `linux-upload.yml`, der nie wieder startet.
 - **Grün ohne einen einzigen Test gibt es nicht** (`tests_ran.py`, Befund Z631, 28.12.2026): `xcodebuild` meldet „TEST
   SUCCEEDED“ auch dann, wenn die genannte Testklasse gar nicht existiert (Mac-Beweis 52189543838). Jeder Schritt, der
   App-Tests startet (`mac-proof.yml`, `ui.yml`, `ci.yml`, `nightly.yml`, `sanitize.yml`), wird deshalb rot, wenn weder „Test
@@ -1651,6 +1663,10 @@ ersetzt, sobald es einen stabilen Nachfolger gibt. Damit das niemand übersieht,
   `DEPRECATED_COUNT 2 known 2 new 0`, der Schritt rund 1 s). Der Mac-Beweis 47343442842 zeigte außerhalb dieses Baus
   noch die Unit-Tests der Käufe (`buyProduct(productIdentifier:)` viermal, veraltet seit iOS 17) und eine Warnung aus
   Apples eigenem StoreKitTest; die zählt der Wächter nicht (Befunde-Liste, Z116).
+- **Was er nicht sieht:** Der Compiler warnt erst, wenn die Mindestversion der App so neu ist wie das iOS, das eine
+  Schnittstelle für veraltet erklärt (nachgestellt mit Swift 6.4, 28.12.2026). Was Apple ab iOS 27.x abkündigt, meldet er
+  bei Mindestversion iOS 26 also nicht. Darum mit jedem neuen Xcode Apples Seiten der benutzten Schnittstellen nachlesen;
+  Fundstellen stehen in `docs/KNOWN_LIMITATIONS.md` (seit iOS 27.3: die `MX…`-Klassen von MetricKit).
 - **Noch Ziel:** dass der Wächter neue Felder von Apples Nachfolger für Ortsnamen je Xcode-Version meldet (A79,
   `docs/KNOWN_LIMITATIONS.md`); das kann ein Zählen von Warnungen nicht.
 

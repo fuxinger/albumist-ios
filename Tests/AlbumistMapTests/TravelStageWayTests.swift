@@ -280,6 +280,22 @@ extension TravelStageWayTests {
         }
     }
 
+    /// Fuchs 29.12.2026: the own landscape draws the film's line in its picture. The album's own line over it would be a second one.
+    @Test("The album draws its line at once, or as the page takes over from a picture that shows one")
+    func oneLine() {
+        let start = TravelBookOpening.Landing(x: 0, z: 0, distance: 90, tilt: 12, turn: 0, below: 0)
+        var farewell = TravelBookFarewell(start: start, width: 402, height: 874, titlesTop: 450, small: 8, big: [], evening: nil, landings: [], seed: 3)
+        let times = stride(from: 0.0, through: 3, by: 0.05)
+        #expect(times.allSatisfy { farewell.frame(at: $0).values.way.y == 1 })
+        farewell.pictureHasLine = true
+        for time in times {
+            let values = farewell.frame(at: time).values
+            // `wind.z`: how much of the film's picture still shows.
+            #expect(abs(values.way.y - (1 - values.wind.z)) < 1e-6)
+        }
+        #expect(farewell.frame(at: 0.5).values.way.y == 0 && farewell.frame(at: 2).values.way.y == 1)
+    }
+
     @Test("The curves are the browser's: known points of cubic-bezier")
     func curves() {
         let ease = Way.Curve(0.25, 0.1, 0.25, 1)

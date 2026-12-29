@@ -141,6 +141,7 @@ enum FilmBoxWelt {
         XCTAssertEqual(own.measurement.problem, nil, "the own ground failed")
         XCTAssertEqual(own.measurement.hasLastPicture, true, "Apple's map lies in the closing album, not the own ground")
         XCTAssertEqual(own.measurement.strays, 0, "the film's camera strayed from the page's")
+        XCTAssertEqual(own.measurement.drawsLine, true, "the page does not draw the film's line")
         try await Task.sleep(for: .seconds(3))
         try await look("ende", player)
         try await close(player)
@@ -161,6 +162,7 @@ enum FilmBoxWelt {
         try await Task.sleep(for: .seconds(3))
         XCTAssertEqual(player.playback.time > before + 1, true, "the film stands still without its page")
         XCTAssertEqual(player.map.hold?.ground == nil, true, "the markers still lie on the page's ground")
+        XCTAssertEqual(player.map.groundDrawsLine, false, "the film has no line any more without its page")
         try await close(player)
     }
 

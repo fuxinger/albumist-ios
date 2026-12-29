@@ -45,7 +45,7 @@ struct FilmStopFanLayer: View {
                     ZStack {
                         FilmAttributionSafeVeil(opacity: state.mapVeilOpacity, bottomClearance: clearBottom)
                             .ignoresSafeArea()
-                        if state.anchorOpacity > 0.01 {
+                        if state.anchorOpacity > 0.01, !player.map.groundDrawsLine {
                             FilmSpotAnchorPin(point: rawAnchor, opacity: state.anchorOpacity)
                         }
                         if let swing = player.swing(stop), let lead = state.cards.first {

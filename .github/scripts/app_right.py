@@ -5,16 +5,14 @@ iOS 27 lets an app in the background use the Neural Engine only with the right i
 174796039 and 179282606). The app asks for it in App/Signing/Albumist.entitlements.
 
   told FILE                  testflight.yml, job release: what Xcode's export wrote into FILE, as below
-  embed ARCHIVE RIGHTS [WIDGET]  testflight.yml, job release. The archive is built without a signature, and the rights stand nowhere else: Xcode's
+  embed ARCHIVE RIGHTS       testflight.yml, job release. The archive is built without a signature, and the rights stand nowhere else: Xcode's
                              export gives the app only what it finds in its signature. So the app in the archive is signed for nobody
                              ("-") with the rights of that file; the export replaces the signature. Without the file nothing is touched.
                              A right that Fuchs did not allow is red: the export would switch it on at Apple. So is any program beside the
                              app, also an empty one: the export would make an identifier and a profile for it by itself, and a build for
-                             testers, which only this way makes, must not hold the widget of Fuchs' builds (E30-181). WIDGET is the rights
-                             file of the one extension that may go this way (E30-178): it comes into main only after everything it needs
-                             is there at Apple, so the export has nothing left to make. Then both are signed, the extension first
-  no-extension PROJECT WHY   testflight.yml, job release-linux, before it hands a build over to a Mac: red when App/project.yml has an extension
-                             that `embed` would refuse after the whole archive. WHY: what went wrong on Linux
+                             testers, which only this way makes, must not hold the widget of Fuchs' builds (E30-181)
+  no-extension PROJECT WHY   testflight.yml, job release-linux, before it hands a build over to a Mac: red when App/project.yml has an extension,
+                             because `embed` would refuse that app after the whole archive. WHY: what went wrong on Linux
   archive FOLDER             linux-upload.yml, job capability: a small app of its own with the identifier of Albumist and that right,
                              archived as the real one. No key is there yet
   export FOLDER              Xcode's App Store export of it, which switches the right on for the identifier. App Store Connect's own interface
@@ -37,10 +35,9 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from archive_check import find_app  # noqa: E402
-from linux_upload import BUNDLE, EXTENSION, SWITCHED_ON, WIDGET, allowed  # noqa: E402
+from linux_upload import BUNDLE, SWITCHED_ON  # noqa: E402
 from unsigned_archive import ARCHIVE  # noqa: E402
 
-WIDGET_RIGHTS = os.path.join("Signing", "AlbumistWidget.entitlements")  # beside App/project.yml
 SOURCE = "import SwiftUI\n\n@main struct SmallApp: App {\n    var body: some Scene { WindowGroup { Text(verbatim: \"\") } }\n}\n"
 MINUTES = 10
 
@@ -97,44 +94,26 @@ def extensions(project_text: str) -> list[str]:
 
 def no_extension(path: str, why: str) -> None:
     with open(path, encoding="utf-8") as f:
-        found = extensions(f.read())
-    if os.path.exists(os.path.join(os.path.dirname(path), WIDGET_RIGHTS)):
-        found = [name for name in found if f"PlugIns/{name}.appex" != EXTENSION]
-    if found:
-        raise Wrong(f"Linux did not upload this build ({why}), and no Mac may: the app holds the extension {found[0]}. Fix the cause; "
-                    "\"Re-run failed jobs\" is allowed (docs/TESTFLIGHT.md, \"Eine Erweiterung in der App\")")
+        if found := extensions(f.read()):
+            raise Wrong(f"Linux did not upload this build ({why}), and no Mac may: the app holds the extension {found[0]}. Fix the cause; "
+                        "\"Re-run failed jobs\" is allowed (docs/TESTFLIGHT.md, \"Eine Erweiterung in der App\")")
 
 
-def asked(bundle: str, path: str) -> dict:
-    with open(path, "rb") as f:
-        wanted = plistlib.load(f)
-    if odd := [key for key, value in wanted.items() if not allowed(bundle, key, value)]:
-        raise Wrong(f"{'the app' if bundle == BUNDLE else 'the widget'} asks for {odd[0]}, which nobody allowed to switch on at Apple "
-                    "(linux_upload.py, MAY_ASK)")
-    return wanted
-
-
-def embed(archive: str, rights: str, widget: str | None = None) -> None:
-    app = find_app(archive)
-    inside, may = second_programs(app), bool(widget) and os.path.exists(widget)
-    if odd := [name for name in inside if not may or name != EXTENSION]:
-        raise Wrong(f"{odd[0]} is in the app: an app with an extension goes up from Linux only (linux_upload.py), and never to testers")
-    if may and not inside:
-        raise Wrong(f"{EXTENSION} is not in the app, but its rights are in {widget}")
-    programs = [(WIDGET, os.path.join(app, EXTENSION), widget)] if inside else []
-    if os.path.exists(rights):
-        programs.append((BUNDLE, app, rights))
-    elif inside:
-        raise Wrong("the widget has rights of its own and the app none: it would stay empty")
-    else:
+def embed(archive: str, rights: str) -> None:
+    if inside := second_programs(find_app(archive)):
+        raise Wrong(f"{inside[0]} is in the app: an app with an extension goes up from Linux only (linux_upload.py), and never to testers")
+    if not os.path.exists(rights):
         print("The app asks for no right of its own: the archive stays as it is")
         return
-    # Everything is read before the first signature. The extension first: the app's signature seals it.
-    for wanted, program, path in [(asked(bundle, path), program, path) for bundle, program, path in programs]:
-        tool("codesign", "--force", "--sign", "-", "--entitlements", path, program)
-        if (found := rights_in(program)) != wanted:
-            raise Wrong(f"the archive names {sorted(found)}, {'the app' if program == app else 'the widget'} asks for {sorted(wanted)}")
-        print(f"The archive names the {'app' if program == app else 'widget'}'s right: {', '.join(sorted(wanted))}")
+    with open(rights, "rb") as f:
+        wanted = plistlib.load(f)
+    if odd := [key for key, value in wanted.items() if SWITCHED_ON.get(key) is not value]:
+        raise Wrong(f"the app asks for {odd[0]}, which nobody allowed to switch on at Apple (linux_upload.py, SWITCHED_ON)")
+    app = find_app(archive)
+    tool("codesign", "--force", "--sign", "-", "--entitlements", rights, app)
+    if (found := rights_in(app)) != wanted:
+        raise Wrong(f"the archive names {sorted(found)}, the app asks for {sorted(wanted)}")
+    print(f"The archive names the app's right: {', '.join(sorted(wanted))}")
 
 
 def project() -> dict:
@@ -196,7 +175,6 @@ def main(argv: list[str] | None = None) -> int:
     one = commands.add_parser("embed")
     one.add_argument("archive")
     one.add_argument("rights")
-    one.add_argument("widget", nargs="?")
     two = commands.add_parser("no-extension")
     two.add_argument("project")
     two.add_argument("why")
@@ -209,7 +187,7 @@ def main(argv: list[str] | None = None) -> int:
             with open(args.file, encoding="utf-8", errors="replace") as f:
                 print("\n".join(told(f.read(), r"error:|Upload|EXPORT|\*\* ")))
         elif args.command == "embed":
-            embed(args.archive, args.rights, args.widget)
+            embed(args.archive, args.rights)
         elif args.command == "no-extension":
             no_extension(args.project, args.why)
         else:

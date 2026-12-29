@@ -1,4 +1,5 @@
-"""The folder the app and its real widget share (E30-178): two programs with a right that is a list, on both ways to Apple.
+"""The folder the app and its real widget share (E30-178): two programs with a right that is a list, on the way over Linux. A Mac still takes no
+app with an extension (test_app_right.py).
 
 Nothing of it is in the app yet: App/Signing/AlbumistWidget.entitlements comes with the widget, after Fuchs has made the folder on Apple's
 website. Here every test says itself what the two ask for. How Apple writes a list in what it read of a build is not known: DIFFERENT_WORDS."""
@@ -13,10 +14,8 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 sys.path.insert(0, HERE)
-import app_right as right  # noqa: E402
 import ios_signature  # noqa: E402
 import linux_upload as linux  # noqa: E402
-import test_app_right as mac  # noqa: E402
 import test_linux_upload as base  # noqa: E402
 import test_widget_upload as widget  # noqa: E402
 
@@ -145,6 +144,70 @@ class NewestBuildTests(Asking, base.Folder):
                 self.assertIn("build 129 from Xcode", str(self.like(before, now, **more)[0]))
 
 
+class NewXcodeTests(widget.WidgetCase):
+    """The first build of a new Xcode while the app holds an extension: no Mac may build it, so Linux takes another SDK than the newest build's,
+    only that, and only the one of .github/toolchain.json."""
+
+    PINS = {"xcode": {"version": "27.3", "build": "27C47"}, "runtime": {"version": "27.3"}}
+    NEW = {"DTXcodeBuild": "27C47", "DTSDKBuild": "24C61", "DTPlatformBuild": "24C61", "DTPlatformVersion": "27.3"}
+
+    def like(self, info=None, symbols=True, extension=True, pins=None, **last):
+        self.fresh()
+        self.change(self.app, **{**self.NEW, **(info or {})})
+        if not extension:
+            shutil.rmtree(os.path.join(self.app, "PlugIns"))
+        rights = {**base.Apple.build("135")["rights"], **last.pop("rights", {})}
+        build = {"version": "135", "processingState": "VALID", "buildAudienceType": "INTERNAL_ONLY", "bundles": [{
+            "bundleId": linux.BUNDLE, "includesSymbols": True, "sdkBuild": "24B8118", "platformBuild": "24B8118", "minimumOsVersion": "26.0",
+            "entitlements": {"Albumist.app/Albumist": rights}, **last}]}
+        with mock.patch.object(linux, "pins", lambda: pins or self.PINS):
+            stopped, out = self.quietly(linux.like_xcode, self.app, symbols, build)
+        return str(stopped or ""), out
+
+    def test_the_pinned_xcode_goes_up_and_the_run_says_so(self):
+        stopped, out = self.like()
+        self.assertEqual(stopped, "", out)
+        self.assertIn("::notice title=A new Xcode::build 135 came from SDK 24B8118, this one from 24C61, with the pinned Xcode 27C47.", out)
+        self.assertIn("minimum iOS, symbols\n", out)
+        # The next one has nothing new any more.
+        stopped, out = self.like(sdkBuild="24C61", platformBuild="24C61")
+        self.assertEqual((stopped, "::notice" in out), ("", False), out)
+        self.assertIn("minimum iOS, SDK, symbols\n", out)
+
+    def test_the_file_of_the_pins_says_what_is_asked_here(self):
+        pinned = base.REAL_PINS()
+        self.assertEqual(self.like({"DTXcodeBuild": pinned["xcode"]["build"], "DTPlatformVersion": pinned["runtime"]["version"]}, pins=pinned)[0], "")
+
+    def test_everything_else_stops_as_before(self):
+        sdk = 'sdkBuild: build 135 from Xcode "24B8118", ours '
+        for name, words, asked in (
+                ("another Xcode than the pinned one", "the pinned Xcode 27.3 is 27C47", {"info": {"DTXcodeBuild": "27C50"}}),
+                ("a right more than ours", "rights: build 135", {"rights": {"aps-environment": "production"}}),
+                ("another right than ours", "rights: build 135", {"rights": {"beta-reports-active": "false"}}),
+                ("another minimum", "minimumOsVersion: build 135", {"minimumOsVersion": "18.0"}),
+                ("no symbols", "includesSymbols: build 135", {"symbols": False}),
+                ("no extension", sdk + '"24C61"', {"extension": False}),
+                ("a beta", sdk + '"24C5046f"', {"info": {"DTSDKBuild": "24C5046f", "DTPlatformBuild": "24C5046f"}}),
+                ("no SDK", sdk + "null", {"info": {"DTSDKBuild": None, "DTPlatformBuild": None}}),
+                ("two SDKs", sdk + '"24C61"', {"info": {"DTPlatformBuild": "24C60"}}),
+                ("for another iOS", sdk + '"24C61"', {"info": {"DTPlatformVersion": "27.4"}}),
+                ("for no iOS", sdk + '"24C61"', {"info": {"DTPlatformVersion": None}}),
+                ("Apple names no SDK", "sdkBuild: build 135 from Xcode null", {"sdkBuild": None}),
+                ("Apple names no platform", "platformBuild: build 135 from Xcode null", {"platformBuild": None}),
+                ("an extension that is not ours", "its identifier is app.albumist.ios.other", {"extension": "other"})):
+            with self.subTest(name):
+                if asked.get("extension") == "other":
+                    real = linux.info_in
+                    other = {"CFBundleIdentifier": "app.albumist.ios.other"}
+                    self.enterContext(mock.patch.object(linux, "info_in", lambda at: {**real(at), **(other if at.endswith(".appex") else {})}))  # noqa: B023
+                stopped, out = self.like(**asked)
+                self.assertIn(words, stopped)
+                self.assertNotIn("::notice", out)
+
+    def test_only_what_stops_is_named(self):
+        self.assertNotIn("sdkBuild", self.like(symbols=False)[0])
+
+
 class FolderAtAppleTests(base.AppleCase):
     """The step `profile` once Fuchs has made the folder on the website: both profiles, and nothing before."""
 
@@ -174,12 +237,16 @@ class FolderAtAppleTests(base.AppleCase):
     def test_before_the_website_nothing_is_touched(self):
         code, out = self.run_it("profile")
         self.assertEqual((code, self.writes(), [json_of(p) for p in self.apple.profiles]), (0, [], self.state), out)
-        self.assertIn("- profile: there already, and it gives the right\n- profile of the widget: there already, and it gives no right of its own", out)
-        self.assertIn(f"- shared folder {linux.GROUP}: not on for app.albumist.ios, not on for app.albumist.ios.widget\n", self.run_it("check")[1])
+        self.assertIn("- profile: there already, and it gives the right; the shared folder is not on for app.albumist.ios at Apple\n"
+                      "- profile of the widget: there already, and it gives no right of its own; the shared folder is not on for app.albumist.ios.widget "
+                      "at Apple\n", out)
+        out = self.run_it("check")[1]
+        self.assertIn("- App Groups (the shared folder): not on for app.albumist.ios, not on for app.albumist.ios.widget\n", out)
+        self.assertIn("1 identifiers app.albumist.ios.widget, its profile ACTIVE\n", out)
 
     def test_after_it_both_are_made_anew_once(self):
         self.website()
-        self.assertIn(f"- shared folder {linux.GROUP}: on for app.albumist.ios, on for app.albumist.ios.widget\n", self.run_it("check")[1])
+        self.assertIn("- App Groups (the shared folder): on for app.albumist.ios, on for app.albumist.ios.widget\n", self.run_it("check")[1])
         code, out = self.run_it("profile")
         self.assertEqual((code, self.writes()), (0, [("DELETE", "profiles/p"), ("POST", "profiles"), ("DELETE", "profiles/w"), ("POST", "profiles")]), out)
         self.assertIn(f"- profile: made anew, and it gives the right and the folder {linux.GROUP}\n", out)
@@ -187,7 +254,9 @@ class FolderAtAppleTests(base.AppleCase):
         self.assertEqual(sorted(p["attributes"]["name"] for p in self.apple.profiles), [linux.PROFILE, linux.WIDGET_PROFILE])
         code, out = self.run_it("profile")
         self.assertEqual((code, self.writes(), out.count("there already")), (0, [], 2), out)
-        self.assertIn(f"with the right of E30-176 and the folder {linux.GROUP}\n", self.run_it("check")[1])
+        out = self.run_it("check")[1]
+        self.assertIn(f"with the right of E30-176 and the folder {linux.GROUP}\n", out)
+        self.assertIn(f"its profile ACTIVE with the folder {linux.GROUP}\n", out)
 
     def test_an_attempt_that_broke_off_is_finished_by_the_next(self):
         self.website()
@@ -204,18 +273,60 @@ class FolderAtAppleTests(base.AppleCase):
                 self.assertEqual(code, 1)
                 self.assertIn(f"the folder {linux.GROUP} is not assigned to app.albumist.ios on Apple's website", out)
 
-    def test_one_of_the_two_identifiers_alone(self):
-        self.website(extension=False)
-        code, out = self.run_it("profile")
-        self.assertEqual((code, self.writes()), (0, [("DELETE", "profiles/p"), ("POST", "profiles")]), out)
-        self.assertIn("- profile of the widget: there already, and it gives no right of its own\n", out)
-        self.assertIn("on for app.albumist.ios, not on for app.albumist.ios.widget\n", self.run_it("check")[1])
+    def test_done_by_half_is_red_and_both_profiles_hold(self):
+        """Fuchs forgot one of the two, or the folder itself: red, but a build that needs none of it still goes up."""
+        only = "App Groups is on for only one of app.albumist.ios and app.albumist.ios.widget"
+        for name, how, words in (("no folder", {"folder": None}, ("app.albumist.ios on Apple's website", "app.albumist.ios.widget on Apple's website")),
+                                 ("only the app", {"extension": False}, (only,)), ("only the widget", {"app": False}, (only,))):
+            with self.subTest(name):
+                self.setUp()
+                self.website(**how)
+                code, out = self.run_it("profile")
+                self.assertEqual((code, len(self.writes())), (1, 4 if name == "no folder" else 2), out)
+                for each in words:
+                    self.assertIn(each, out)
+                self.assertEqual([p["attributes"]["profileState"] for p in self.apple.profiles], ["ACTIVE"] * 2)
+                for profile in (linux.PROFILE, linux.WIDGET_PROFILE):
+                    self.assertIsNotNone(linux.own_profile("new1", profile))
+
+    def test_an_invalid_profile_with_everything_in_it_is_made_anew_too(self):
+        self.website()
+        self.assertEqual(self.run_it("profile")[0], 0)
+        self.apple.profiles[1]["attributes"]["profileState"] = "INVALID"
+        with self.assertRaisesRegex(linux.Stop, "it is INVALID: linux-upload.yml, step profile, makes it anew"):
+            linux.own_profile("new1", linux.WIDGET_PROFILE)
+        self.assertEqual((self.run_it("profile")[0], len(self.writes())), (0, 2))
+
+    def test_a_profile_for_the_other_program_is_never_enough(self):
+        self.website()
+        real = linux.make_profile
+        with mock.patch.object(linux, "make_profile", lambda certificate, name, identifier: real(certificate, name, "bundle")):
+            code, out = self.run_it("profile")
+        self.assertEqual(code, 1)
+        self.assertIn("the new profile of the widget does not give application-identifier: it is not for app.albumist.ios.widget", out)
+        self.assertEqual((self.run_it("profile")[0], len(self.writes())), (0, 2))  # the next look finds it and makes the right one
+
+    def test_an_identifier_that_is_not_ours_alone_changes_nothing(self):
+        for name, change in (("twice", lambda known: known.append({**known[-1], "id": "again"})),
+                             ("another team", lambda known: known[-1]["attributes"].update(seedId="OTHER98765")),
+                             ("not for iOS", lambda known: known[-1]["attributes"].update(platform="MAC_OS"))):
+            with self.subTest(name):
+                self.setUp()
+                self.website()
+                change(self.apple.identifiers)
+                code, out = self.run_it("profile")
+                self.assertEqual((code, self.writes()), (1, []), out)
 
     def test_no_answer_about_it_changes_nothing(self):
         self.website()
         self.apple.refuse["GET", "bundleIds"] = [None, None, 403]  # both identifiers are there, what is on for the first nobody says
         code, _ = self.run_it("profile")
         self.assertEqual((code, self.writes()), (1, []))
+        self.apple.refuse["GET", "bundleIds"] = [None, None, 403]  # as a rule `check` asks for the app, the extension, then what is on
+        code, out = self.run_it("check")
+        self.assertEqual((code, self.writes()), (0, []), out)
+        self.assertIn("- App Groups (the shared folder): GET bundleIds", out)
+        self.assertIn("- extension: 1 identifiers", out)  # and goes on
 
     def test_what_is_not_ours_alone_stops_before_the_first_deletion(self):
         self.website()
@@ -241,61 +352,6 @@ class AcceptedTests(Asking, base.AppleCase):
                         code, out = self.run_it("accepted", "--build", "130", "--internal")
                     self.assertEqual((code, f"build 130 came to Apple without {linux.GROUPS}, which the widget asks for" in out), (0, missing), out)
                     self.assertNotIn("which the app asks for", out)
-
-
-class MacWayTests(mac.RightTests):
-    """The Mac takes the one extension once its rights are in main; without that file everything stays as RightTests has it."""
-
-    def widget_in(self, name=linux.EXTENSION):
-        archive = self.archive()
-        os.makedirs(os.path.join(right.find_app(archive), name))
-        return archive
-
-    def file(self, name, rights):
-        path = os.path.join(self.folder, name)
-        with open(path, "wb") as f:
-            plistlib.dump(rights, f)
-        return path
-
-    def test_both_are_signed_the_extension_first(self):
-        archive = self.widget_in()
-        code, out = self.main("embed", archive, self.file("a", APPS), self.file("w", WIDGETS))
-        self.assertEqual(code, 0, out)
-        app = right.find_app(archive)
-        self.assertEqual([c[-1] for c in self.mac.calls if "--sign" in c], [os.path.join(app, linux.EXTENSION), app])
-        self.assertEqual((right.rights_in(os.path.join(app, linux.EXTENSION)), right.rights_in(app)), (WIDGETS, APPS))
-
-    def test_everything_else_stops_before_the_first_signature(self):
-        apps, widgets, none = self.file("a", APPS), self.file("w", WIDGETS), os.path.join(self.folder, "none")
-        for name, archive, rights, words in (
-                ("no rights of the widget", self.widget_in, (apps, none), "goes up from Linux only"),
-                ("another extension", lambda: self.widget_in("PlugIns/Other.appex"), (apps, widgets), "PlugIns/Other.appex is in the app"),
-                ("no extension", self.archive, (apps, widgets), "is not in the app"),
-                ("the app asks for nothing", self.widget_in, (none, widgets), "would stay empty"),
-                ("a foreign folder", self.widget_in, (apps, self.file("o", {linux.GROUPS: ["group.other"]})), "the widget asks for com.apple.security"),
-                ("the app's right for the widget", self.widget_in, (apps, self.file("c", APPS)), "the widget asks for com.apple.developer.background")):
-            with self.subTest(name):
-                self.mac.calls.clear()
-                made = archive()
-                code, out = self.main("embed", made, *rights)
-                self.assertEqual((code, self.mac.calls), (1, []), out)
-                self.assertIn(words, out)
-                shutil.rmtree(made)
-
-    def test_a_mac_is_asked_only_for_the_extension_with_its_rights(self):
-        project = os.path.join(self.folder, "project.yml")
-        for kinds, there, red in ((["AlbumistWidget"], True, 0), (["AlbumistWidget"], False, 1), (["AlbumistWidget", "Other"], True, 1), ([], True, 0)):
-            with self.subTest(kinds, there=there):
-                with open(project, "w", encoding="utf-8") as f:
-                    f.write("targets:\n  Albumist:\n    type: application\n" + "".join(f"  {name}:\n    type: app-extension\n" for name in kinds))
-                path = os.path.join(self.folder, "Signing", "AlbumistWidget.entitlements")
-                os.makedirs(os.path.dirname(path), exist_ok=True)
-                if there:
-                    with open(path, "wb") as f:
-                        plistlib.dump(WIDGETS, f)
-                elif os.path.exists(path):
-                    os.remove(path)
-                self.assertEqual(self.main("no-extension", project, "sign")[0], red)
 
 
 def json_of(entry):

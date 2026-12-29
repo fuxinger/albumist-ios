@@ -28,9 +28,10 @@ linux-upload.yml runs it, by hand and on main only. Each command does what the o
                              with Apple's reasons (a build Apple refuses never shows up among the builds); how many internal
                              testers there are
   certificate                the distribution certificate for our own private key and a profile with it; what exists is taken
-  profile                    our one profile anew, for the same certificate, when it does not give the right of E30-176 (Fuchs 28.12.2026:
-                             "Ja, einbauen"). A capability switched on at Apple makes the profiles of the identifier invalid, and
-                             a profile is never changed, only made again under its name
+  profile                    our profiles anew, the app's and the extension's, for the same certificate, when one does not give what its
+                             identifier may do now: the right of E30-176 (Fuchs 28.12.2026: "Ja, einbauen") and the shared folder. A
+                             capability switched on at Apple makes the profiles of the identifier invalid, and a profile is never changed,
+                             only made again under its name
   widget [--make]            what the one extension needs at Apple (E30-181; Fuchs 28.12.2026: "Ja, dann Test auf meinem iPhone"): its
                              identifier and one profile for it. Without --make it only reads and says what is missing. With it, what is
                              missing is made, one attempt each; anything there that is not as it must be stops, nothing is changed
@@ -39,7 +40,7 @@ linux-upload.yml runs it, by hand and on main only. Each command does what the o
 Signed is the app, with the one extension of EXTENSION or without it. Any other program inside stops it: at Apple each would be one more
 identifier. The file is always for internal testers only, so no extension gets to testers this way (the Mac way takes none: app_right.py).
 
-Never here: revoking or deleting a certificate, or any profile but our own one in the step profile. The number of a build is the run
+Never here: revoking or deleting a certificate, or any profile but our own two in the step profile. The number of a build is the run
 number of testflight.yml, a whole number. The number of a probe is <newest build>.<n>, so the two never meet, and the next real build
 is always newer. One probe is all there is: once Apple has taken one, `upload` stops.
 
@@ -85,6 +86,7 @@ WIDGET_PROFILE = "Albumist Linux upload widget (A213)"
 PROGRAMS = (".app", ".appex", ".xpc", ".framework", ".dylib")  # a folder or a file of this name is a program of its own, also an empty one
 NUMBER = re.compile(r"([1-9]\d*)\.([1-9]\d*)")  # a probe
 WHOLE = re.compile(r"[1-9]\d*")  # a build of testflight.yml
+RELEASED_SDK = re.compile(r"\d+[A-Z]\d+")  # "24C61"; a beta's ends in a small letter
 COMMIT = re.compile(r"[0-9a-f]{40}")
 APPLE_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "apple-root-ca.pem")
 # The rights the app asks for by itself (App/project.yml, CODE_SIGN_ENTITLEMENTS); without the file it has none.
@@ -354,14 +356,30 @@ def like_xcode(app: str, symbols: bool, last: dict) -> None:
     mine = {"rights": plain({key: value for key, value in signed.items() if key not in asked}),
             "minimumOsVersion": info.get("MinimumOSVersion"), "sdkBuild": info.get("DTSDKBuild"),
             "platformBuild": info.get("DTPlatformBuild"), "includesSymbols": symbols}
-    if different := [key for key in mine if mine[key] != xcode.get(key)]:
+    different = [key for key in mine if mine[key] != xcode.get(key)]
+    if new_sdk := bool(set(different) & {"sdkBuild", "platformBuild"}) and new_xcode(app, info, xcode):
+        different = [key for key in different if key not in ("sdkBuild", "platformBuild")]
+    if different:
         raise Stop("; ".join(f"{key}: build {number} from Xcode {told(xcode.get(key))}, ours {told(mine[key])}" for key in different))
+    if new_sdk:
+        summary(f"::notice title=A new Xcode::build {number} came from SDK {xcode['sdkBuild']}, this one from {mine['sdkBuild']}, with the pinned Xcode "
+                f"{info['DTXcodeBuild']}. The app holds an extension, so no Mac builds it first; Apple's answer is the proof")
     for key, value in asked.items():
         if key in signed and not says(theirs.get(key), value):
             summary(f"::notice title=A new right::{key}: build {number} did not have it, this one asks for it")
         elif key not in signed and key in theirs:
             summary(f"::warning title=A right is gone::{key}: build {number} had it, this one does not ask for it any more")
-    summary(f"- as build {number} from Xcode: the {len(signed)} rights and no other, minimum iOS, SDK, symbols")
+    summary(f"- as build {number}: the {len(mine['rights'])} rights that are not the app's own, no other one, minimum iOS, "
+            + ("" if new_sdk else "SDK, ") + "symbols")
+
+
+def new_xcode(app: str, info: dict, last: dict) -> bool:
+    """Whether another SDK than the newest build's is right: the app is of the pinned Xcode (`like_xcode` has compared its number), and its SDK, a
+    release and no beta, is for the iOS that .github/toolchain.json names. Only for an app with an extension: without one a Mac builds the first
+    app of a new Xcode, and the next is compared with that. With one no Mac is asked (app_right.py, no-extension): it could go up on no way."""
+    sdk = str(info.get("DTSDKBuild"))
+    return bool(extension_of(app) and RELEASED_SDK.fullmatch(sdk) and info.get("DTPlatformBuild") == sdk
+                and info.get("DTPlatformVersion") == pins()["runtime"]["version"] and last.get("sdkBuild") and last.get("platformBuild"))
 
 
 def told(value) -> str:
@@ -451,7 +469,9 @@ def own_profile(certificate: str, name: str = PROFILE) -> dict | None:
                 and held == [certificate]):
             return profile
     if found:
-        raise Stop(f"a profile named {name!r} is there, but not one for this certificate")
+        states = sorted({profile["attributes"]["profileState"] for profile in found} - {"ACTIVE"})
+        raise Stop(f"a profile named {name!r} is there, but " + (
+            f"it is {states[0]}: linux-upload.yml, step profile, makes it anew" if states else "not one for this certificate"))
     return None
 
 
@@ -467,10 +487,11 @@ def contents(profile: bytes) -> dict:
     return plistlib.loads(openssl("cms", "-verify", "-noverify", "-inform", "DER", data=profile))
 
 
-def lacks(profile: dict, wanted: dict) -> list[str]:
-    """The rights of `wanted` that this profile of Apple's list does not give."""
+def lacks(profile: dict, wanted: dict, bundle: str) -> list[str]:
+    """The rights of `wanted` that this profile of Apple's list does not give; first of all that it is for this program."""
     given = contents(base64.b64decode(profile["attributes"]["profileContent"]))["Entitlements"]
-    return [key for key, value in wanted.items() if not gives(given.get(key), value)]
+    other = [] if str(given.get("application-identifier")).endswith(f".{bundle}") else ["application-identifier"]
+    return other + [key for key, value in wanted.items() if not gives(given.get(key), value)]
 
 
 def folder_on(identifier: dict) -> bool:
@@ -499,10 +520,12 @@ def renew_profile() -> None:
         programs.append((WIDGET, WIDGET_PROFILE, there[0]))
     # Asked for both before anything is deleted.
     todo = [(bundle, name, identifier, profile_wants(bundle, identifier), renewable(mine["id"], name)) for bundle, name, identifier in programs]
+    missing = []  # said at the end: with one of the two profiles invalid no build goes up at all, also none that needs nothing new
     for bundle, name, identifier, wanted, there in todo:
         what = "profile" if bundle == BUNDLE else "profile of the widget"
-        rights = "it gives " + (" and ".join("the folder " + GROUP if key == GROUPS else "the right" for key in wanted) or "no right of its own")
-        if there and there["attributes"]["profileState"] == "ACTIVE" and not lacks(there, wanted):
+        rights = ("it gives " + (" and ".join("the folder " + GROUP if key == GROUPS else "the right" for key in wanted) or "no right of its own")
+                  + ("" if GROUPS in wanted else f"; the shared folder is not on for {bundle} at Apple"))
+        if there and there["attributes"]["profileState"] == "ACTIVE" and not lacks(there, wanted, bundle):
             summary(f"- {what}: there already, and {rights}")
             continue
         if there:
@@ -511,12 +534,18 @@ def renew_profile() -> None:
         make_profile(mine["id"], name, identifier["id"])
         fresh = own_profile(mine["id"], name)
         if fresh is None:
-            raise Stop("Apple does not show the new profile yet: run this step again")
-        if lost := lacks(fresh, wanted):
-            raise Stop(f"the new profile does not give {lost[0]}: " + (
+            missing.append(f"Apple does not show the new {what} yet: run this step again")
+        elif lost := lacks(fresh, wanted, bundle):
+            missing.append(f"the new {what} does not give {lost[0]}: " + (
                 f"the folder {GROUP} is not assigned to {bundle} on Apple's website" if lost[0] == GROUPS else
-                f"it is not switched on for {bundle} at Apple. Builds without this right go on as before"))
-        summary(f"- {what}: made anew, and {rights}")
+                f"it is not switched on for {bundle} at Apple. Builds without this right go on as before" if lost[0] in wanted else
+                f"it is not for {bundle}"))
+        else:
+            summary(f"- {what}: made anew, and {rights}")
+    if len({GROUPS in wanted for _, _, _, wanted, _ in todo}) > 1:
+        missing.append(f"App Groups is on for only one of {BUNDLE} and {WIDGET} on Apple's website: the widget would stay empty")
+    if missing:
+        raise Stop("; ".join(missing))
 
 
 def renewable(certificate: str, name: str) -> dict | None:
@@ -635,14 +664,18 @@ def check() -> None:
         if state != "ACTIVE":  # Apple may leave its content out then
             summary(f"- our profile: {state}, the step profile makes it anew")
             continue
-        lost = lacks(profile, SWITCHED_ON)
+        lost = lacks(profile, SWITCHED_ON, BUNDLE)
         summary(f"- our profile: {state}, " + (f"without {lost[0]}" if lost else "with the right of E30-176")
-                + (f" and the folder {GROUP}" if not lacks(profile, {GROUPS: [GROUP]}) else ""))
+                + (f" and the folder {GROUP}" if not lacks(profile, {GROUPS: [GROUP]}, BUNDLE) else ""))
     widget = identifiers(WIDGET)
-    summary(f"- shared folder {GROUP}: " + ", ".join(f"{'on' if folder_on(i) else 'not on'} for {i['attributes']['identifier']}"
-                                                      for i in (identifier, *widget)))
-    summary(f"- extension: {len(widget)} identifiers {WIDGET}, its profile "
-            + (", ".join(p["attributes"]["profileState"] for p in own_profiles(WIDGET_PROFILE)) or "missing"))
+    try:  # which folder it is only the profiles say
+        summary("- App Groups (the shared folder): " + ", ".join(f"{'on' if folder_on(i) else 'not on'} for {i['attributes']['identifier']}"
+                                                                 for i in (identifier, *widget)))
+    except Stop as problem:
+        summary(f"- App Groups (the shared folder): {problem}")
+    states = [p["attributes"]["profileState"] + (f" with the folder {GROUP}" if p["attributes"]["profileState"] == "ACTIVE"
+                                                 and not lacks(p, {GROUPS: [GROUP]}, WIDGET) else "") for p in own_profiles(WIDGET_PROFILE)]
+    summary(f"- extension: {len(widget)} identifiers {WIDGET}, its profile {', '.join(states) or 'missing'}")
     for sent in uploads(app)[:5]:
         state = sent["attributes"]["state"]
         summary(f"- upload of build {sent['attributes']['cfBundleVersion']}: {state['state']}")

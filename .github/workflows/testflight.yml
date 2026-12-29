@@ -974,8 +974,8 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Upload app signed
         # This run's number and main's commit into the app, "internal testers only" always, signed, read again by a reader of our own and
-        # compared with what Apple read in the last build it accepted. Another Xcode or a new right is a difference: then the
-        # Mac way builds, and the next build is compared with that one.
+        # compared with what Apple read in the last build it accepted. Another Xcode is a difference: then the Mac way builds, and the
+        # next build is compared with that one. An app with an extension has no Mac way: it goes up from here with the pinned Xcode.
         id: sign
         if: ${{ steps.keys.outcome == 'success' }}
         continue-on-error: true
@@ -1239,9 +1239,8 @@ jobs:
       - name: Rights of the app into the archive
         if: ${{ steps.take.outputs.mine == 'true' }}
         # E30-176: the export gives the app only the rights it finds in the archive's signature, and this archive has none. So the app
-        # is signed here for nobody, with the rights it asks for; without a file for them nothing is touched (app_right.py). The widget goes this
-        # way only once it has a file of its own (E30-178).
-        run: python3 .github/scripts/app_right.py embed "$ARCHIVE" App/Signing/Albumist.entitlements App/Signing/AlbumistWidget.entitlements
+        # is signed here for nobody, with the rights it asks for; without a file for them nothing is touched (app_right.py).
+        run: python3 .github/scripts/app_right.py embed "$ARCHIVE" App/Signing/Albumist.entitlements
       - name: Upload still with this Mac
         # The same question once more, minutes later and before the last gates and the key: two Macs that began in the same seconds may each have
         # been alone in GitHub's list at first. Now both stand in it, and the order is the same for both.

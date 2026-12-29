@@ -349,7 +349,7 @@ class WidgetAtAppleTests(base.AppleCase):
                 ([right, right], profiles, "2 identifiers"),
                 ([], profiles, "0 identifiers app.albumist.ios.widget and a profile for it"),
                 ([right], profile(certificates=[{"id": "old"}]), "not one for this certificate"),
-                ([right], profile(profileState="INVALID"), "not one for this certificate"),
+                ([right], profile(profileState="INVALID"), "it is INVALID: linux-upload.yml, step profile, makes it anew"),
                 ([right], profile(profileType="IOS_APP_DEVELOPMENT"), "not one for this certificate"),
                 ([right], profile(profileContent=apps), "exactly the rights of an App Store build")):
             for arguments in (("widget",), ("widget", "--make")):

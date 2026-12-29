@@ -734,7 +734,7 @@ class AppleTests(AppleCase):
                                 "relationships": {"certificates": {"data": [{"id": "mine"}]}}}]
         code, out = self.run_it("certificate")
         self.assertEqual((code, self.writes()), (1, []))
-        self.assertIn("not one for this certificate", out)
+        self.assertIn("it is INVALID: linux-upload.yml, step profile, makes it anew", out)
         # A profile that holds ours and one more.
         self.apple.profiles[0]["attributes"]["profileState"] = "ACTIVE"
         self.apple.profiles[0]["relationships"]["certificates"]["data"].append({"id": "old"})
@@ -809,7 +809,7 @@ class AppleTests(AppleCase):
     def test_sign_writes_an_ipa_with_the_symbols(self):
         code, out, ipa = self.sign_fixture()
         self.assertEqual(code, 0, out)
-        self.assertIn("as build 120 from Xcode: the 4 rights and no other, minimum iOS, SDK, symbols", out)
+        self.assertIn("as build 120: the 4 rights that are not the app's own, no other one, minimum iOS, SDK, symbols\n", out)
         names = subprocess.run(["unzip", "-Z1", ipa], capture_output=True, text=True, check=True).stdout.split("\n")
         self.assertIn("Payload/Albumist.app/Albumist", names)
         self.assertIn("Symbols/A.symbols", names)

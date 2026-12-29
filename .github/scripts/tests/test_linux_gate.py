@@ -183,10 +183,11 @@ class OtherRunsTests(unittest.TestCase):
         return {"id": job_id, "name": name, "status": "completed", "conclusion": conclusion, "run_attempt": attempt,
                 "started_at": f"2026-12-22T1{attempt}:00:00Z", "steps": listed, "html_url": f"https://example/job/{job_id}"}
 
-    def look(self, others, run_id=1, broken="", **changed):
-        """other_runs of run 1 with `others` {run id: its jobs, every attempt}."""
-        jobs = {1: [self.job("success")], **others}
-        listing = dict({"total_count": len(jobs), "workflow_runs": [{"id": i, "head_sha": self.SHA} for i in jobs]}, **changed)
+    def look(self, others, run_id=1, broken="", ci=None, **changed):
+        """other_runs of run 1 with `others` {run id: its jobs, every attempt} of ui.yml and `ci` of ci.yml."""
+        jobs = {1: [self.job("success")], **others, **(ci or {})}
+        listed = lambda runs: {"total_count": len(runs), "workflow_runs": [{"id": i, "head_sha": self.SHA} for i in runs]}  # noqa: E731
+        listing = dict(listed([1, *others]), **changed)
         self.asked = []
 
         def call(path, **params):
@@ -195,6 +196,8 @@ class OtherRunsTests(unittest.TestCase):
                 raise linux_gate.ui_evidence.ApiError("HTTP 502")
             if path == "actions/workflows/ui.yml/runs":
                 return listing
+            if path == "actions/workflows/ci.yml/runs":
+                return listed(ci or {})
             found = jobs[int(path.split("/")[2])]
             return {"total_count": len(found), "jobs": found}
         status, lines = linux_gate.other_runs(self.SHA, run_id, call)
@@ -211,7 +214,21 @@ class OtherRunsTests(unittest.TestCase):
                 self.assertRegex(text, r"^::error title=Core tests \(Linux\) red on this commit::run 2, attempt 1: \w+ in Build and "
                                        r"test \(https://example/job/7\)\. A red test is never run again to green")
         self.assertEqual(self.asked[0], ("actions/workflows/ui.yml/runs", {"head_sha": self.SHA, "per_page": 100}))
-        self.assertEqual(self.asked[1][1]["filter"], "all")  # every attempt, not only the newest
+        self.assertEqual(self.asked[2][1]["filter"], "all")  # every attempt, not only the newest
+
+    def test_a_red_of_the_draft_in_ci_blocks(self):
+        # Z719: only CI runs a draft's core tests. Re-run there to green and then marked ready, or ready before they ended.
+        red = self.job("failure", [("Build and test", "failure")], job_id=7)
+        for what, jobs in {"red": [red], "under a green re-run": [red, self.job("success", attempt=2, job_id=8)]}.items():
+            with self.subTest(what=what):
+                status, text = self.look({}, ci={2: jobs})
+                self.assertEqual(status, 1)
+                self.assertIn("red on this commit::run 2, attempt 1: failure in Build and test", text)
+        self.assertEqual(self.asked[1], ("actions/workflows/ci.yml/runs", {"head_sha": self.SHA, "per_page": 100}))
+        for what, jobs in {"green": [self.job("success")], "still going": [dict(self.job(None), status="in_progress")],
+                           "a download": [self.job("failure", [("Initialize containers", "failure")])]}.items():
+            with self.subTest(what=what):
+                self.assertEqual(self.look({}, ci={2: jobs})[0], 0)
 
     def test_what_is_no_red_test_does_not_block(self):
         for what, jobs in {"green": [self.job("success")], "no job": [], "still going": [dict(self.job(None), status="in_progress")],
@@ -222,11 +239,11 @@ class OtherRunsTests(unittest.TestCase):
                 self.assertEqual(self.look({2: jobs})[0], 0)
         # The run itself is not read here: its own attempts are the verdict's step before (earlier_attempts.py).
         self.assertEqual(self.look({}), (0, "OTHER_RUNS 0 other run(s) of 5555555: no red Core tests (Linux)"))
-        self.assertEqual(len(self.asked), 1)
+        self.assertEqual(len(self.asked), 2)
 
     def test_it_fails_closed(self):
         green = {2: [self.job("success")]}
-        for what, case in {"no run list": {"broken": "ui.yml"}, "no jobs": {"broken": "runs/2"}, "more runs than listed": {"total_count": 101},
+        for what, case in {"no run list": {"broken": "ui.yml"}, "no list of CI": {"broken": "ci.yml"}, "no jobs": {"broken": "runs/2"}, "more runs than listed": {"total_count": 101},
                            "this run missing": {"run_id": 9}, "no answer": {"workflow_runs": None},
                            "another commit": {"workflow_runs": [{"id": 1, "head_sha": "6" * 40}, {"id": 2, "head_sha": self.SHA}]}}.items():
             with self.subTest(what=what):

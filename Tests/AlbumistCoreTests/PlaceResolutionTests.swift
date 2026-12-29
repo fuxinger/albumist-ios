@@ -117,9 +117,12 @@ struct PlaceResolutionTests {
         let all = requests(Fixture.Places.romeEast, count: n, prefix: "r")
         // First run: paused after the second part.
         let first = Log()
-        let parts = Locked(0)
+        let isPaused = Locked(false)
         _ = try await service(level: .locality, geocoder: FakeGeocoder(failures: [.offline]))
-            .resolve(all, checked: { await first.add($0); parts.withLock { $0 += 1 } }, paused: { parts.withLock { $0 >= 2 } }) { _ in }
+            .resolve(all, checked: { count in
+                await first.add(count)
+                if count > PlaceResolutionService.offlineChunk { isPaused.withLock { $0 = true } }
+            }, paused: { isPaused.withLock { $0 } }) { _ in }
         let lastShown = try #require(await first.counts.last)
         #expect(lastShown == 2 * PlaceResolutionService.offlineChunk)
         // Next run: what has its country is passed on as such.

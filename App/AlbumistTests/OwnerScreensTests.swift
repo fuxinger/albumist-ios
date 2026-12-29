@@ -147,7 +147,7 @@ struct OwnerScreensTests {
     // MARK: The app's pages
 
     /// Every kind of page this library has once: it opens, shows something and is read.
-    @Test func everyPageOpens() async throws {
+    @Test(.disabled(if: SanitizerRun.isOn, "only draws")) func everyPageOpens() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("OwnerScreensTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let model = try PassportFixture.modelWithMap(in: folder), all = OwnerPages.all(model), window = try #require(OwnerScreensWindow())

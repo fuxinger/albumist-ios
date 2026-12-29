@@ -2,6 +2,8 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 29.12. Nach Pause und „Fortsetzen“ steht die Zeile „Orte“ nicht mehr still (Z758): Bei vielen Fotos zählte sie nur alle 1.000 Blicke auf die Karte weiter,
+  auf einem langsamen Gerät bis zu 14 Sekunden lang nicht. Jetzt zählt sie alle 100 weiter. Welches Foto welchen Ort bekommt, ändert sich nicht.
 - 29.12. Nur in Fuchs' eigenen Builds: Im Film über der eigenen Landschaft zeichnet die Landschaft ihre Linie selbst, den roten Seidenfaden der Filmwelt. Er ist
   im selben Bild wie der Boden, läuft ihm also nie nach, und ein Berg davor verdeckt ihn. Zielpunkt, Stecknadel und zurückgelassene Fotos fallen dort weg:
   Sie lagen über allem, auch über dem Berg vor dem Ort, und saßen dann scheinbar irgendwo im Wald (A244, Fuchs 29.12.: „War flüssig aber die Linie hat

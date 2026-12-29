@@ -11,7 +11,7 @@ import AlbumistTestSupport
 /// The page „Großer Selbsttest“ of Fuchs' own builds (A226): before the first pass, while one runs and with a report to hand on, drawn as
 /// every screen (`PREVIEW_JPEG screen-ownercheck-…`). Its words are German in every language of the run.
 extension OwnerCheckTests {
-    @Test(arguments: [
+    @Test(.disabled(if: SanitizerRun.isOn, "only draws"), arguments: [
         ScreenVariant(name: "light-402", width: 402, height: 874, top: 62, bottom: 34),
         ScreenVariant(name: "dark-375-xxxl", dark: true, largest: true),
     ])

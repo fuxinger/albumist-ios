@@ -49,11 +49,17 @@ extension ScreenImageTests {
             let small = try await ScreenRendering.render(view, variant, model: model, expecting: state.expected)
             ScreenRendering.emit("screen-\(name)", small)
             small.close()
-            let shown = try await ScreenRendering.render(view, variant, height: 2_600, model: model, expecting: state.expected)
+            // As tall as the page: a list makes no row below the window. With the symbols above the words the largest letters need 2,900 points
+            // for the fault, whose button is the last row (BEFUNDE Z759).
+            let height: CGFloat = variant.largest ? 6_000 : 2_600
+            let shown = try await ScreenRendering.render(view, variant, height: height, model: model, expecting: state.expected)
             defer { shown.close() }
             let elements = shown.elements()
             print("SCREEN_TREE \(name): \(elements.map { "'\($0.label)' #\($0.identifier) \($0.frame)" })")
-            for id in state.expected { #expect(elements.contains { $0.identifier == id }, "\(name): \(id) was not read back") }
+            let past = Int(shown.overflow())
+            for id in state.expected {
+                #expect(elements.contains { $0.identifier == id }, "\(name): \(id) was not read back; the page runs \(past) pt past \(Int(height))")
+            }
             let ticks = elements.filter { $0.identifier.hasPrefix("selfCheck.topic.") && ($0.label.contains("Geprüft") || $0.label.contains("Checked")) }.count
             if let wanted = state.ticks { #expect(ticks == wanted, "\(name): \(ticks) ticks") }
             // Hints before the first night: „bisher“, as no line may say more than was looked at.

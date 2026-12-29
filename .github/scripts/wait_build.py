@@ -43,7 +43,7 @@ BUILD = "UI build"
 # Not started yet: GitHub's statuses of a job without a runner.
 WAITING = ("queued", "waiting", "pending", "requested")
 # started: the build may wait long for a Mac (GitHub cancels it after about 15 min without one, Z28; other jobs may
-# hold every Mac for up to an hour); the job's own limit is 155 min. done: the build's limit is 30 min after its start.
+# hold every Mac for up to an hour); the job's own limit is 155 min. done: the build's limit is 35 min after its start.
 LIMITS = {"started": 150 * 60, "done": 60 * 60}
 # started: every second counts (the groups start after it); done: the boot takes longer than the build anyway.
 POLLS = {"started": 10, "done": 30}

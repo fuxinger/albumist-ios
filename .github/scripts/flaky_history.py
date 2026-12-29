@@ -8,7 +8,7 @@ the UI runs of the last DAYS days (ui.yml, testflight.yml, ui-stress.yml) throug
   - every group job, the stress pass and the Release smoke test (also of earlier attempts: a red
     that a re-run turned green still counts), sorted by why it did not pass, with the rules of
     the UI gate and the upload check (ui_evidence.py, earlier_attempts.py; second review of C5):
-    "test red" (a step the upload check blocks on failed: the tests, the build, the toolchain,
+    "test red" (a step the upload check blocks on failed: the tests, the build,
     the project; or the job's time limit stopped its test step), "no result" (the step "No test
     result ...": the simulator or XCTest failed in every pass), "machinery" (only steps the
     upload check lets re-run: runner, download, checkout, simulator boot), "cancelled" (a
@@ -259,7 +259,7 @@ def markdown(stats: dict, days: int) -> str:
           + (f"; stopped early: {stats['stopped']}" if stats["stopped"] else "")
           + (f"; lists cut at {MAX_PAGES * 100}: {stats['capped']}" if stats.get("capped") else "") + ".", "",
           "Group jobs by result, by the rules of the UI gate and the upload check. *Test red*: a test, the app, its "
-          "build or toolchain, or the time limit in the tests (fix it, never re-run to green). *No result*: the "
+          "build, or the time limit in the tests (fix it, never re-run to green). *No result*: the "
           "simulator or XCTest failed in every pass. *Machinery*: runner, download, checkout, simulator boot. "
           "*Cancelled*: before the time limit.", "",
           "| Group | " + " | ".join(o.capitalize() for o in OUTCOMES) + " |", "|---|" + "---|" * len(OUTCOMES)]

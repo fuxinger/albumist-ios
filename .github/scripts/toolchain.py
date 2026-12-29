@@ -54,6 +54,8 @@ FETCH_SECONDS = 7 * 60
 FETCH_ATTEMPTS = 2
 # How long CoreSimulator may take to make the simulators of a runtime just downloaded.
 SIMULATOR_SECONDS = 60
+# simctl answers in a second; right after a download it once more reads every runtime.
+SIMCTL_SECONDS = 120
 LINT_TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lint-tools.json")
 
 
@@ -98,7 +100,12 @@ def missing_simulators(devices: dict, kinds: dict, toolchain: dict) -> list[tupl
 
 
 def simctl(*args: str) -> dict:
-    return json.loads(subprocess.run(["xcrun", "simctl", "list", *args, "-j"], capture_output=True, text=True).stdout)
+    """`simctl list` as JSON. Raises ValueError when it does not answer within SIMCTL_SECONDS or says something else."""
+    command = ["xcrun", "simctl", "list", *args, "-j"]
+    try:
+        return json.loads(subprocess.run(command, capture_output=True, text=True, timeout=SIMCTL_SECONDS).stdout)
+    except subprocess.TimeoutExpired as hung:
+        raise ValueError(f"`{' '.join(command)}` did not answer within {SIMCTL_SECONDS} s") from hung
 
 
 def download_runtime(version: str) -> str | None:
@@ -260,12 +267,11 @@ def main(argv: list[str]) -> int:
         except ValueError as error:
             problem = f"could not see to the runtime: {str(error)[:200]}"
         if problem:
-            return fail(problem, "No test ran and nothing is known about the app: start a new run.")
-        listing = subprocess.run(["xcrun", "simctl", "list", "runtimes", "-j"], capture_output=True, text=True).stdout
+            return fail(problem, "No test ran, nothing is known about the app: re-run the failed jobs, or start a new run.")
         try:
-            problem = runtime_problem(json.loads(listing), toolchain["runtime"])
-        except ValueError:
-            problem = f"could not read `simctl list runtimes -j`: {listing.strip()[:200]!r}"
+            problem = runtime_problem(simctl("runtimes"), toolchain["runtime"])
+        except ValueError as error:
+            problem = f"could not read `simctl list runtimes -j`: {str(error)[:200]}"
         if problem:
             return fail(problem)
         print(f"iOS simulator runtime {toolchain['runtime']['identifier']} {toolchain['runtime']['build']}")

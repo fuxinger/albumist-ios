@@ -163,6 +163,8 @@ class FetchRuntimeTests(unittest.TestCase):
 
         def run(command, **options):
             ran.append(command)
+            if command[:3] == ["xcrun", "simctl", "list"]:
+                self.assertEqual(options.get("timeout"), toolchain.SIMCTL_SECONDS)
             if command[:4] == ["xcrun", "simctl", "list", "devices"]:
                 names = looks.pop(0) if len(looks) > 1 else looks[0]
                 return subprocess.CompletedProcess(command, 0, json.dumps({"devices": {self.PIN["identifier"]: [device(n, n) for n in names]}}), "")
@@ -170,6 +172,7 @@ class FetchRuntimeTests(unittest.TestCase):
                 return subprocess.CompletedProcess(command, 0, json.dumps(answers[command[3]]), "")
             if command[:3] == ["xcrun", "simctl", "create"]:
                 return subprocess.CompletedProcess(command, create, "UDID", "Invalid runtime" if create else "")
+            self.assertEqual(options.get("timeout"), toolchain.FETCH_SECONDS)  # without it a server that hangs holds the Mac
             now = tries.pop(0)
             if now is None:
                 raise subprocess.TimeoutExpired(command, options["timeout"])
@@ -237,7 +240,7 @@ class FetchRuntimeTests(unittest.TestCase):
     def test_a_job_whose_download_failed_is_red_and_says_so(self):
         # The whole call, as a job makes it: never green without the pinned runtime, and no advice to change a pin.
         for reason, listed, status, says in (
-                ("the image has no iOS-27-3 and it could not be downloaded, tried 2 times: x", [], 1, "start a new run"),
+                ("the image has no iOS-27-3 and it could not be downloaded, tried 2 times: x", [], 1, "re-run the failed jobs"),
                 (None, [], 1, "is not installed"),
                 (None, [dict(self.PIN, buildversion="24C60", isAvailable=True)], 1, "pinned is 27.3 (24C64)"),
                 (None, [dict(self.PIN, buildversion="24C64", isAvailable=False)], 1, "not available"),
@@ -247,13 +250,29 @@ class FetchRuntimeTests(unittest.TestCase):
                 self.assertIn(says, self.said)
                 self.assertEqual("Update .github/toolchain.json" in self.said, status == 1 and reason is None)
 
-    def main(self, reason, listed):
+    def test_the_red_first_proof_would_be_red_again(self):
+        # Run 52419067954 (29.12.2026): Apple delivered 24C64, the file named 24C69. Its line, word for word.
+        self.assertEqual(self.main(None, [dict(self.PIN, buildversion="24C64", isAvailable=True)], build="24C69"), 1)
+        self.assertIn("::runtime com.apple.CoreSimulator.SimRuntime.iOS-27-3 is 27.3 (24C64), pinned is 27.3 (24C69). "
+                      "Update .github/toolchain.json on purpose.\n", self.said)
+
+    def test_a_simctl_that_hangs_is_red_with_its_reason(self):
+        import subprocess
+        from unittest import mock
+
+        def hangs(command, **options):
+            raise subprocess.TimeoutExpired(command, options["timeout"])
+        with mock.patch.object(toolchain.subprocess, "run", hangs), self.assertRaisesRegex(ValueError, "runtimes -j` did not answer within 120 s"):
+            toolchain.simctl("runtimes")
+
+    def main(self, reason, listed, build=PIN["build"]):
         import contextlib
         import io
         import json
         import subprocess
         from unittest import mock
-        tools = {"xcode": {"app": "/", "version": "27.3", "build": "27C47"}, **self.TOOLS}
+        tools = {"xcode": {"app": "/", "version": "27.3", "build": "27C47"}, **self.TOOLS,
+                 "runtime": dict(self.PIN, build=build)}
 
         def run(command, **options):
             said = "Xcode 27.3\nBuild version 27C47\n" if command[0] == "xcodebuild" else json.dumps({"runtimes": listed})

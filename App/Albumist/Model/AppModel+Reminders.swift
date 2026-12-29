@@ -40,7 +40,7 @@ extension AppModel {
     var knowsTrips: Bool { snapshot != nil && !suggestionsRebuilding && restoreFailed == nil }
 
     /// A trip the reminders and the start page's day of a trip may bring up: not set aside with "Nicht jetzt", not left out.
-    private func mayRemind(of trip: AlbumProposal, days: ClosedRange<Int>) -> Bool {
+    func mayRemind(of trip: AlbumProposal, days: ClosedRange<Int>) -> Bool {
         decisions[trip.id] != .reject && settings.reminders.choice(for: trip.id, days: days, photos: photos(of: trip).count) == .mute
     }
 

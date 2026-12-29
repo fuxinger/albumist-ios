@@ -2040,11 +2040,11 @@ mit einem Mac für wenige Minuten. `step: profile` macht nur 3, falls es dort h�
 Ein weiteres Recht braucht Fuchs' Wort und eine Zeile in `linux_upload.py`, `SWITCHED_ON`; `test_linux_upload.py` hält sonst an. Geprüft von
 `test_app_right.py` und `test_linux_upload.py` (`ProfileTests`).
 
-## Eine Erweiterung in der App: das Fenster-Widget im Test (A213, E30-181, Fuchs 28.12.2026: „Ja, dann Test auf meinem iPhone“)
+## Eine Erweiterung in der App: das Widget (A213, E30-181, Fuchs 28.12.2026: „Ja, dann Test auf meinem iPhone“; seit 29.12.2026 A254, E30-203)
 
 **Warum**: Ein Widget ist ein eigenes Programm in der App (`PlugIns/AlbumistWidget.appex`, Ziel `AlbumistWidget` in `App/project.yml`, Quelltext in
-`App/Albumist/OwnerWidget`). Es braucht bei Apple eine eigene Kennung und ein eigenes Profil und wird für sich signiert. Fuchs' Ja gilt dieser einen
-Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gruppe, das Profil der App bleibt, wie es ist.
+`App/Albumist/SunWidget/Widget`). Es braucht bei Apple eine eigene Kennung und ein eigenes Profil und wird für sich signiert. Fuchs' Ja gilt dieser einen
+Erweiterung, nur in seinen eigenen Builds; ihr einziges weiteres Recht ist der gemeinsame Ordner (nächster Abschnitt).
 
 - **Linux nimmt genau diese eine** (`linux_upload.py`, `EXTENSION`): zuerst wird sie signiert, dann die App, danach liest unser eigener Prüfer beide
   Signaturen nach. Vor dem Signieren stoppt jede andere: eine zweite Erweiterung, auch eine leere, ein Framework, eine App für die Uhr, eine
@@ -2076,8 +2076,8 @@ TestFlight-Lauf, auch nicht bei „Re-run failed jobs“. Geändert oder gelösc
 | Apple lehnt ab oder antwortet nicht | rot, kein zweiter Versuch; `widget-look` sagt, was bei Apple steht |
 | Build mit Widget, aber noch kein Profil | Linux stoppt vor dem Hochladen, kein Mac wird angefragt: rot, nichts hochgeladen |
 
-**Geht wieder raus**, sobald die Frage beantwortet ist, spätestens vor dem ersten Build für Tester; was dazugehört, steht im Eintrag der Liste. Geprüft von
-`test_widget_upload.py`, `test_app_right.py`, `test_unsigned_archive.py`, `test_hidden_switches.py` (`ExtensionTests`) und `OwnerWidgetSourceTests` (Linux).
+**Bleibt nur in Fuchs' Builds**, bis ein eigener Pull Request das Widget für alle öffnet; was dazugehört, steht im Eintrag der Liste. Geprüft von
+`test_widget_upload.py`, `test_app_right.py`, `test_unsigned_archive.py`, `test_hidden_switches.py` (`ExtensionTests`) und `SunWidgetSourceTests` (Linux).
 
 ### Das echte Widget und sein gemeinsamer Ordner (E30-203, vorbereitet 28.12.2026)
 
@@ -2483,9 +2483,10 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   zu sehen: Darüber liegt Schwarz, und nimmt sie im Film doch einmal das Bild, wird die Aufnahme gelöscht. Die Seite des Albums, auf die
   die App sonst Apples Bild des Landes druckt, ist im Beweis gezeichnet (seit Lauf 52346474450). Auch die Insel zeichnet die Linie selbst; zuletzt gemessen in
   Lauf 52425839404 (29.12.2026, großes iPhone, 24 Minuten): 276 Stellen, höchstens 0,47 Punkte daneben, der eingebaute Fehler von 3 Punkten 20 von 20 Mal erkannt.
-- **Fenster-Widget (Test)** (seit 28.12.2026, E30-181): zwei Widgets für den Home-Bildschirm, „Fenster (Test)“ und „Vier Balken (Test)“, die auf Fuchs'
-  iPhone zeigen, ob iOS das Rollo bewegt oder springen lässt. Ein freies Beispielfoto, nichts aus der Mediathek. Sie sind ein eigenes Programm in der
-  App; warum auch ein leeres nie zu Testern kommt, steht in „Eine Erweiterung in der App“.
+- **Sonnen-Widget** (seit 29.12.2026, E30-203, A254): das Widget „Sonne“ für den Home-Bildschirm, klein, mittel und groß. Die Sonne trägt das Datum
+  über einem Foto einer Reise, wandert mit dem Tag und geht nach einem Tipp unter; der nächste Tipp spielt den Film der Reise. Unten in den
+  Einstellungen steht der Schalter „Nächster Termin im Widget“. Es ersetzt den Bewegungstest „Fenster (Test)“ und „Vier Balken (Test)“ (E30-181).
+  Es kommt mit einem eigenen Pull Request für alle; bis dahin hält das große Tor an.
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

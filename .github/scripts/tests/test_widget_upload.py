@@ -443,7 +443,7 @@ class WidgetAtAppleTests(base.AppleCase):
 
 class ProjectTests(unittest.TestCase):
     def test_the_project_and_the_script_mean_the_same_extension(self):
-        """Without the target there is nothing to compare: the test widget goes before the first build for testers."""
+        """Without the target there is nothing to compare."""
         import yaml
         with open(os.path.join(ROOT, "App", "project.yml"), encoding="utf-8") as f:
             targets = yaml.safe_load(f)["targets"]

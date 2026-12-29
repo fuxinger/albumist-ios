@@ -2,6 +2,10 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 29.12. Nur in Fuchs' eigenen Builds: das Widget „Sonne“ in drei Größen (A254, E30-203). Die Sonne trägt Wochentag und Datum über einem Foto einer
+  Reise und wandert mit dem Tag, nachts steht der Mond in seiner echten Phase da. Darunter steht der nächste Termin, wenn man es in den Einstellungen
+  einschaltet, sonst Sonnenuntergang oder Sonnenaufgang. Ein Tipp lässt die Sonne untergehen, der nächste spielt den Film der Reise. Die kleine Größe
+  zeigt eine freie Landschaft. Die beiden Test-Widgets „Fenster“ und „Vier Balken“ sind weg.
 - 29.12. Album am Anfang und Ende des Films: In einer flachen, türkisen Lagune stehen keine Bäume mehr. Die Farbe galt als Wiese, weil sie grüner ist als blau
   (gemessen an Bora Bora von oben). Nur in Fuchs' eigenen Builds: Endet der Film über der eigenen Landschaft, zeigt auch die Albumseite am Schluss diese
   Landschaft von genau oben, nicht mehr Apples Bild (A244, E30-201). Dafür braucht es Fassung 8 der Landschaft; ohne sie bleibt es wie bisher.

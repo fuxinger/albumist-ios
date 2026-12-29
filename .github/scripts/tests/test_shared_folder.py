@@ -141,7 +141,7 @@ class NewestBuildTests(Asking, base.Folder):
         for before, now, more in (({"aps-environment": "production"}, APPS, {}), ({}, {**APPS, "com.apple.developer.healthkit": True}, {}),
                                   ({"beta-reports-active": "false"}, APPS, {}), ({}, APPS, {"sdkBuild": "23A1"})):
             with self.subTest(before=before, now=now, more=more):
-                self.assertIn("build 129 from Xcode", str(self.like(before, now, **more)[0]))
+                self.assertIn(": build 129 ", str(self.like(before, now, **more)[0]))
 
 
 class NewXcodeTests(widget.WidgetCase):
@@ -151,9 +151,10 @@ class NewXcodeTests(widget.WidgetCase):
     PINS = {"xcode": {"version": "27.3", "build": "27C47"}, "runtime": {"version": "27.3"}}
     NEW = {"DTXcodeBuild": "27C47", "DTSDKBuild": "24C61", "DTPlatformBuild": "24C61", "DTPlatformVersion": "27.3"}
 
-    def like(self, info=None, symbols=True, extension=True, pins=None, **last):
+    def like(self, info=None, symbols=True, extension=True, pins=None, widgets=None, **last):
         self.fresh()
         self.change(self.app, **{**self.NEW, **(info or {})})
+        self.change(self.widget, **{**self.NEW, **(widgets or {})})
         if not extension:
             shutil.rmtree(os.path.join(self.app, "PlugIns"))
         rights = {**base.Apple.build("135")["rights"], **last.pop("rights", {})}
@@ -167,7 +168,7 @@ class NewXcodeTests(widget.WidgetCase):
     def test_the_pinned_xcode_goes_up_and_the_run_says_so(self):
         stopped, out = self.like()
         self.assertEqual(stopped, "", out)
-        self.assertIn("::notice title=A new Xcode::build 135 came from SDK 24B8118, this one from 24C61, with the pinned Xcode 27C47.", out)
+        self.assertIn("::notice title=Another Xcode::build 135 came from SDK 24B8118, this one from 24C61, with the pinned Xcode 27C47.", out)
         self.assertIn("minimum iOS, symbols\n", out)
         # The next one has nothing new any more.
         stopped, out = self.like(sdkBuild="24C61", platformBuild="24C61")
@@ -176,24 +177,34 @@ class NewXcodeTests(widget.WidgetCase):
 
     def test_the_file_of_the_pins_says_what_is_asked_here(self):
         pinned = base.REAL_PINS()
-        self.assertEqual(self.like({"DTXcodeBuild": pinned["xcode"]["build"], "DTPlatformVersion": pinned["runtime"]["version"]}, pins=pinned)[0], "")
+        said = {"DTXcodeBuild": pinned["xcode"]["build"], "DTPlatformVersion": ".".join(pinned["runtime"]["version"].split(".")[:2])}
+        self.assertEqual(self.like(said, pins=pinned, widgets=said)[0], "")
+
+    def test_a_simulator_with_a_third_number_changes_nothing(self):
+        for simulator, words in (("27.3.1", ""), ("27.4", "its SDK is for iOS 27.3, .github/toolchain.json names 27.4"), ("27", "names 27)"),
+                                 ("28.3", "names 28.3")):
+            with self.subTest(simulator):
+                stopped, out = self.like(pins={**self.PINS, "runtime": {"version": simulator}})
+                self.assertEqual((words in stopped, bool(stopped)), (True, bool(words)), out)
 
     def test_everything_else_stops_as_before(self):
-        sdk = 'sdkBuild: build 135 from Xcode "24B8118", ours '
+        sdk = 'sdkBuild: build 135 "24B8118", ours '
         for name, words, asked in (
                 ("another Xcode than the pinned one", "the pinned Xcode 27.3 is 27C47", {"info": {"DTXcodeBuild": "27C50"}}),
                 ("a right more than ours", "rights: build 135", {"rights": {"aps-environment": "production"}}),
                 ("another right than ours", "rights: build 135", {"rights": {"beta-reports-active": "false"}}),
                 ("another minimum", "minimumOsVersion: build 135", {"minimumOsVersion": "18.0"}),
                 ("no symbols", "includesSymbols: build 135", {"symbols": False}),
-                ("no extension", sdk + '"24C61"', {"extension": False}),
+                ("no extension", sdk + '"24C61"; platformBuild: build 135 "24B8118", ours "24C61" (without an extension a Mac builds', {"extension": False}),
                 ("a beta", sdk + '"24C5046f"', {"info": {"DTSDKBuild": "24C5046f", "DTPlatformBuild": "24C5046f"}}),
-                ("no SDK", sdk + "null", {"info": {"DTSDKBuild": None, "DTPlatformBuild": None}}),
-                ("two SDKs", sdk + '"24C61"', {"info": {"DTPlatformBuild": "24C60"}}),
-                ("for another iOS", sdk + '"24C61"', {"info": {"DTPlatformVersion": "27.4"}}),
-                ("for no iOS", sdk + '"24C61"', {"info": {"DTPlatformVersion": None}}),
-                ("Apple names no SDK", "sdkBuild: build 135 from Xcode null", {"sdkBuild": None}),
-                ("Apple names no platform", "platformBuild: build 135 from Xcode null", {"platformBuild": None}),
+                ("no SDK", "(that is no SDK of a released Xcode)", {"info": {"DTSDKBuild": None, "DTPlatformBuild": None}}),
+                ("two SDKs", "(that is no SDK of a released Xcode)", {"info": {"DTPlatformBuild": "24C60"}}),
+                ("for another iOS", "(its SDK is for iOS 27.4, .github/toolchain.json names 27.3)", {"info": {"DTPlatformVersion": "27.4"}}),
+                ("for no iOS", "(its SDK is for iOS None", {"info": {"DTPlatformVersion": None}}),
+                ("the extension of another Xcode", "(the extension comes from another Xcode", {"widgets": {"DTXcodeBuild": "27C50"}}),
+                ("the extension of a beta", "(the extension comes from another Xcode", {"widgets": {"DTSDKBuild": "24C5046f"}}),
+                ("Apple names no SDK", "sdkBuild: build 135 null", {"sdkBuild": None}),
+                ("Apple names no platform", "platformBuild: build 135 null", {"platformBuild": None}),
                 ("an extension that is not ours", "its identifier is app.albumist.ios.other", {"extension": "other"})):
             with self.subTest(name):
                 if asked.get("extension") == "other":
@@ -352,6 +363,13 @@ class AcceptedTests(Asking, base.AppleCase):
                         code, out = self.run_it("accepted", "--build", "130", "--internal")
                     self.assertEqual((code, f"build 130 came to Apple without {linux.GROUPS}, which the widget asks for" in out), (0, missing), out)
                     self.assertNotIn("which the app asks for", out)
+
+    def test_an_entry_without_any_rights_is_no_fault_of_the_script(self):
+        build = self.apple.build("130")
+        for given in ({"w": None}, {}, None):
+            with self.subTest(given):
+                found = {"bundles": [{"bundleId": linux.BUNDLE, "entitlements": {"a": build["rights"]}}, {"bundleId": linux.WIDGET, "entitlements": given}]}
+                self.assertEqual((linux.at_apple(found, linux.WIDGET), len(linux.at_apple(found, linux.BUNDLE))), ({}, len(build["rights"])))
 
 
 def json_of(entry):

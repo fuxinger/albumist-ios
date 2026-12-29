@@ -325,7 +325,7 @@ def at_apple(build: dict, bundle: str) -> dict:
     rights = {}
     for entry in build["bundles"]:
         for given in (entry.get("entitlements") or {}).values():
-            if str(given.get("application-identifier")).endswith(f".{bundle}"):
+            if str((given or {}).get("application-identifier")).endswith(f".{bundle}"):
                 rights.update(given)
     return plain(rights)
 
@@ -357,12 +357,14 @@ def like_xcode(app: str, symbols: bool, last: dict) -> None:
             "minimumOsVersion": info.get("MinimumOSVersion"), "sdkBuild": info.get("DTSDKBuild"),
             "platformBuild": info.get("DTPlatformBuild"), "includesSymbols": symbols}
     different = [key for key in mine if mine[key] != xcode.get(key)]
-    if new_sdk := bool(set(different) & {"sdkBuild", "platformBuild"}) and new_xcode(app, info, xcode):
-        different = [key for key in different if key not in ("sdkBuild", "platformBuild")]
+    another = [key for key in different if key in ("sdkBuild", "platformBuild")]
+    wrong = wrong_sdk(app, info, xcode) if another else None
+    if another and not wrong:
+        different = [key for key in different if key not in another]
     if different:
-        raise Stop("; ".join(f"{key}: build {number} from Xcode {told(xcode.get(key))}, ours {told(mine[key])}" for key in different))
-    if new_sdk:
-        summary(f"::notice title=A new Xcode::build {number} came from SDK {xcode['sdkBuild']}, this one from {mine['sdkBuild']}, with the pinned Xcode "
+        raise Stop("; ".join(f"{key}: build {number} {told(xcode.get(key))}, ours {told(mine[key])}" for key in different) + (f" ({wrong})" if wrong else ""))
+    if another:
+        summary(f"::notice title=Another Xcode::build {number} came from SDK {xcode['sdkBuild']}, this one from {mine['sdkBuild']}, with the pinned Xcode "
                 f"{info['DTXcodeBuild']}. The app holds an extension, so no Mac builds it first; Apple's answer is the proof")
     for key, value in asked.items():
         if key in signed and not says(theirs.get(key), value):
@@ -370,16 +372,26 @@ def like_xcode(app: str, symbols: bool, last: dict) -> None:
         elif key not in signed and key in theirs:
             summary(f"::warning title=A right is gone::{key}: build {number} had it, this one does not ask for it any more")
     summary(f"- as build {number}: the {len(mine['rights'])} rights that are not the app's own, no other one, minimum iOS, "
-            + ("" if new_sdk else "SDK, ") + "symbols")
+            + ("" if another else "SDK, ") + "symbols")
 
 
-def new_xcode(app: str, info: dict, last: dict) -> bool:
-    """Whether another SDK than the newest build's is right: the app is of the pinned Xcode (`like_xcode` has compared its number), and its SDK, a
-    release and no beta, is for the iOS that .github/toolchain.json names. Only for an app with an extension: without one a Mac builds the first
-    app of a new Xcode, and the next is compared with that. With one no Mac is asked (app_right.py, no-extension): it could go up on no way."""
-    sdk = str(info.get("DTSDKBuild"))
-    return bool(extension_of(app) and RELEASED_SDK.fullmatch(sdk) and info.get("DTPlatformBuild") == sdk
-                and info.get("DTPlatformVersion") == pins()["runtime"]["version"] and last.get("sdkBuild") and last.get("platformBuild"))
+def wrong_sdk(app: str, info: dict, last: dict) -> str | None:
+    """Why another SDK than the newest build's stops this one, None when it may go up: the app is of the pinned Xcode (`like_xcode` has compared
+    its number), its extension too, and their SDK, a release and no beta, is for the iOS that .github/toolchain.json names. Only for an app with an
+    extension: without one a Mac builds the first app of a new Xcode, and the next is compared with that. With one no Mac is asked (app_right.py,
+    no-extension): it could go up on no way."""
+    folder = extension_of(app)
+    if not folder:
+        return "without an extension a Mac builds the first app of another Xcode"
+    sdk, extension, ios = str(info.get("DTSDKBuild")), info_in(folder), pins()["runtime"]["version"]
+    if not RELEASED_SDK.fullmatch(sdk) or info.get("DTPlatformBuild") != sdk:
+        return "that is no SDK of a released Xcode"
+    # A simulator may be of 27.3.1 while the SDK stays that of 27.3.
+    if str(info.get("DTPlatformVersion")).split(".")[:2] != ios.split(".")[:2]:
+        return f"its SDK is for iOS {info.get('DTPlatformVersion')}, .github/toolchain.json names {ios}"
+    if [extension.get(key) for key in ("DTXcodeBuild", "DTSDKBuild")] != [info["DTXcodeBuild"], sdk]:
+        return "the extension comes from another Xcode than the app"
+    return None if last.get("sdkBuild") and last.get("platformBuild") else "Apple does not say what that build came from"
 
 
 def told(value) -> str:

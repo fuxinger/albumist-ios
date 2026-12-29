@@ -1981,8 +1981,9 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
   baut auch kein Mac mehr ein Archiv vorab.
 - **Neues Xcode oder neues iOS:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste geht wieder über Linux.
   **Mit einer Erweiterung in der App** gibt es den Mac-Weg nicht. Dann lädt Linux auch diesen Build hoch (seit 29.12.2026, für den ersten Build mit Xcode
-  27.3): Nur die SDK- und die Plattform-Nummer dürfen anders sein als im letzten Build, und nur, wenn die App vom Xcode aus `.github/toolchain.json` kommt,
-  ihr SDK zu dem iOS dort gehört und keine Beta ist. Rechte, Mindest-iOS und Symbole müssen gleich sein. Der Lauf nennt es („A new Xcode“).
+  27.3): Nur die SDK- und die Plattform-Nummer dürfen anders sein als im letzten Build, und nur, wenn App und Erweiterung vom Xcode aus
+  `.github/toolchain.json` kommen, ihr SDK zu dem iOS dort gehört und keine Beta ist. Mindest-iOS, Symbole und jedes Recht, das nicht in der eigenen Datei
+  der App steht, müssen gleich sein. Der Lauf nennt es („Another Xcode“), und stoppt er, nennt er den Grund.
 - **Ein neues Recht der App** hält Linux nicht auf, der Lauf nennt es („A new right“). Es muss vorher bei Apple eingeschaltet sein („Der KI-Chip im
   Hintergrund“, unten).
 - **Nach einem offenen Ausgang** ist „Re-run failed jobs“ erlaubt: `send` fragt Apple zuerst nach der eigenen Nummer. Ist der Build da, geht nichts

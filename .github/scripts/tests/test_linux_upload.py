@@ -759,7 +759,7 @@ class AppleTests(AppleCase):
         self.assertEqual((code, self.writes()), (1, []))
         self.assertIn("run the step certificate first", out)
 
-    def sign_fixture(self, symbols=True):
+    def sign_fixture(self, symbols=True, number="120.1"):
         """`sign` around the app that is signed already; the signing itself is SigningTests'."""
         self.run_it("certificate")
         payload = os.path.join(self.folder, "tree", "Payload")
@@ -776,7 +776,7 @@ class AppleTests(AppleCase):
         steps = mock.Mock()
         steps.write_info.return_value = "0.1.0"
         with mock.patch.multiple(linux, write_info=steps.write_info, own_build=steps.own_build, sign_app=steps.sign_app):
-            code, out = self.run_it("sign", os.path.join(self.folder, "tree"), ipa, "--build", "120.1", "--commit", COMMIT)
+            code, out = self.run_it("sign", os.path.join(self.folder, "tree"), ipa, "--build", number, "--commit", COMMIT)
         # The self-test and the address of its inbox before the signature seals the app.
         self.assertEqual([call[0] for call in steps.method_calls], ["write_info", "own_build", "sign_app"])
         self.assertEqual(steps.sign_app.call_args.args[4], linux.APPLE_ROOT)
@@ -784,11 +784,11 @@ class AppleTests(AppleCase):
 
     def test_a_probe_unlike_the_newest_build_stops_before_anything_is_sent(self):
         build = self.apple.build
-        for newest, words in ((build("120", rights={"aps-environment": "production"}), "rights: build 120 from Xcode"),
-                              (build("120", minimumOsVersion="17.0"), 'minimumOsVersion: build 120 from Xcode "17.0", ours "26.0"'),
-                              (build("120", sdkBuild="23A1"), 'sdkBuild: build 120 from Xcode "23A1"'),
-                              (build("120", platformBuild="23A1"), 'platformBuild: build 120 from Xcode "23A1"'),
-                              (build("120", symbols=False), "includesSymbols: build 120 from Xcode false, ours true"),
+        for newest, words in ((build("120", rights={"aps-environment": "production"}), "rights: build 120 "),
+                              (build("120", minimumOsVersion="17.0"), 'minimumOsVersion: build 120 "17.0", ours "26.0"'),
+                              (build("120", sdkBuild="23A1"), 'sdkBuild: build 120 "23A1"'),
+                              (build("120", platformBuild="23A1"), 'platformBuild: build 120 "23A1"'),
+                              (build("120", symbols=False), "includesSymbols: build 120 false, ours true"),
                               (build("120", state="PROCESSING"), "build 120 is PROCESSING"),
                               ({**build("120"), "rights": {}}, "Apple names no rights for it yet")):
             with self.subTest(words):
@@ -797,10 +797,21 @@ class AppleTests(AppleCase):
                 self.assertEqual((code, os.path.exists(ipa)), (1, False))
                 self.assertIn(words, out)
 
+    def test_a_build_is_compared_with_the_newest_one_apple_accepted(self):
+        # Build 123, 25.12.2026: refused, so nothing to compare with. A probe repeats the newest build and stops there.
+        for state in ("INVALID", "PROCESSING", "FAILED"):
+            with self.subTest(state):
+                self.apple.builds = [self.apple.build("121", state=state, sdkBuild="23A1"), self.apple.build("120")]
+                code, out, ipa = self.sign_fixture(number="122")
+                self.assertEqual((code, os.path.exists(ipa)), (0, True), out)
+                self.assertIn("as build 120: ", out)
+                os.remove(ipa)
+                self.assertIn(f"build 121 is {state}", self.sign_fixture(number="121.1")[1])
+
     def test_a_probe_without_symbols_or_from_another_xcode_stops(self):
         code, out, ipa = self.sign_fixture(symbols=False)
         self.assertEqual((code, os.path.exists(ipa)), (1, False))
-        self.assertIn("includesSymbols: build 120 from Xcode true, ours false", out)
+        self.assertIn("includesSymbols: build 120 true, ours false", out)
         with mock.patch.object(linux, "pins", lambda: {"xcode": {"version": "28", "build": "28A1"}}):
             code, out, ipa = self.sign_fixture()
         self.assertEqual((code, os.path.exists(ipa)), (1, False))

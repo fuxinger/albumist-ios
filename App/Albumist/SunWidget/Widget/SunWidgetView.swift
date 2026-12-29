@@ -1,6 +1,5 @@
 #if ALBUMIST_OWNER
 import AlbumistSunWidget
-import AppIntents
 import SwiftUI
 import UIKit
 import WidgetKit
@@ -46,18 +45,13 @@ struct SunWidgetView: View {
         if entry.size.showsPhotos, now.isSunk, let film = now.scene?.trip.flatMap(SunWidgetLink.film(of:)) {
             Link(destination: film) { clear }.accessibilityLabel(spoken).accessibilityHint(hint)
         } else if entry.size.showsPhotos, now.scene?.trip != nil {
-            Button(intent: SunSetsIntent(size: entry.size)) { clear }
-                .buttonStyle(ClearButtonStyle())
+            SunSets(size: entry.size) { clear }
                 .accessibilityLabel(spoken)
                 .accessibilityHint(hint)
         } else {
             clear.accessibilityElement().accessibilityLabel(spoken).accessibilityHint(hint)
         }
     }
-}
-
-struct ClearButtonStyle: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label }
 }
 
 /// How the sun sets and comes back. A curve each for across and down: together they are the arc of a real sunset.
@@ -115,7 +109,7 @@ private struct SunScene: View {
 
     @ViewBuilder private var byDay: some View {
         sun(day, now.picture).opacity(now.isSunk ? 0 : 1).animation(isCalm ? SunMoves.calm : SunMoves.light, value: now.isSunk)
-        SunDate(date: now.date, words: words, radius: size.radius, ink: day.isNight ? ink : nil)
+        SunDate(date: now.date, words: words, radius: size.radius, ink: day.isNight ? ink(day, now.picture) : nil)
             .opacity(now.isSunk ? 0 : 1)
             .animation(isCalm ? SunMoves.calm : SunMoves.date(now.isSunk), value: now.isSunk)
     }
@@ -123,7 +117,7 @@ private struct SunScene: View {
     @ViewBuilder private var byEvening: some View {
         if scene.trip != nil {
             sun(evening, now.sunkPicture).opacity(now.isSunk ? 1 : 0).animation(isCalm ? SunMoves.calm : SunMoves.light, value: now.isSunk)
-            SunPlay(radius: size.radius, isNight: evening.isNight)
+            SunPlay(radius: size.radius, ink: evening.isNight ? ink(evening, now.sunkPicture) : nil)
                 .opacity(now.isSunk ? 1 : 0)
                 .animation(isCalm ? SunMoves.calm : SunMoves.play(now.isSunk), value: now.isSunk)
         }
@@ -133,8 +127,10 @@ private struct SunScene: View {
         SunLayer(scene: scene, layer: "sun", number: number, box: around(picture), size: size)
     }
 
-    /// Where on the moon the date is written dark, as large as the moon's own layer.
-    private var ink: SunLayer { SunLayer(scene: scene, layer: "ink", number: now.picture, box: around(day), size: size) }
+    /// Where the moon is lit and what stands on it is dark, as large as the moon's own layer.
+    private func ink(_ picture: SunWidgetPlan.Picture, _ number: Int) -> SunLayer {
+        SunLayer(scene: scene, layer: "ink", number: number, box: around(picture), size: size)
+    }
 
     /// The sun's layer seen from the sun's middle.
     private func around(_ picture: SunWidgetPlan.Picture) -> SunWidgetPlan.Box {
@@ -172,25 +168,31 @@ private struct SunLayer: View {
     }
 }
 
-/// Weekday and day in the middle of the sun, which lies in the corner of its surroundings. On the moon dark where it is lit and light where it is
-/// not (`SunWidgetMoon.ink`).
+/// What stands on the moon: dark where it is lit and light where it is not (`SunWidgetMoon.ink`).
+private struct OnMoon<Sign: View>: View {
+    let ink: SunLayer
+    @ViewBuilder let sign: (Color) -> Sign
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            sign(Color(red: 0.86, green: 0.89, blue: 0.96))
+            sign(Color(red: 0.05, green: 0.08, blue: 0.18)).mask(alignment: .topLeading) { ink }
+        }
+    }
+}
+
+/// Weekday and day in the middle of the sun, which lies in the corner of its surroundings.
 private struct SunDate: View {
     let date: Date
     let words: SunWidgetWords
     let radius: Double
     let ink: SunLayer?
 
-    private static let brown = Color(red: 0.30, green: 0.15, blue: 0.05)
-    private static let dark = Color(red: 0.05, green: 0.08, blue: 0.18), light = Color(red: 0.86, green: 0.89, blue: 0.96)
-
     var body: some View {
         if let ink {
-            ZStack(alignment: .topLeading) {
-                figures(Self.light)
-                figures(Self.dark).mask(alignment: .topLeading) { ink }
-            }
+            OnMoon(ink: ink) { figures($0) }
         } else {
-            figures(Self.brown)
+            figures(Color(red: 0.30, green: 0.15, blue: 0.05))
         }
     }
 
@@ -210,12 +212,20 @@ private struct SunDate: View {
 /// The sign to play on the half of the sun that still shows.
 private struct SunPlay: View {
     let radius: Double
-    let isNight: Bool
+    let ink: SunLayer?
 
     var body: some View {
+        if let ink {
+            OnMoon(ink: ink) { sign($0) }
+        } else {
+            sign(Color(red: 0.35, green: 0.10, blue: 0.02))
+        }
+    }
+
+    private func sign(_ color: Color) -> some View {
         Image(systemName: "play.fill")
             .font(.system(size: radius * 0.5))
-            .foregroundStyle(isNight ? Color(red: 0.05, green: 0.08, blue: 0.18) : Color(red: 0.35, green: 0.10, blue: 0.02))
+            .foregroundStyle(color)
             .frame(width: radius, height: radius)
             .offset(x: -radius * 0.48, y: -radius * 0.90)
     }

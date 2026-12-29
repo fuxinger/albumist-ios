@@ -41,6 +41,20 @@ struct SunSetsIntent: AppIntent {
     }
 }
 
+/// The button around it: here, as no file that knows App Intents may hold a picture (`TripVoiceSourceTests`).
+struct SunSets<Label: View>: View {
+    let size: SunWidgetSize
+    @ViewBuilder let label: Label
+
+    var body: some View {
+        Button(intent: SunSetsIntent(size: size)) { label }.buttonStyle(ClearButtonStyle())
+    }
+}
+
+struct ClearButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label }
+}
+
 struct SunEntry: TimelineEntry {
     var now: SunWidgetTimeline.Entry
     var size: SunWidgetSize

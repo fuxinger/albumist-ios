@@ -259,7 +259,8 @@ class WorkflowTests(unittest.TestCase):
             steps = yaml.safe_load(f)["jobs"]["release"]["steps"]
         names = [step.get("name") for step in steps]
         at = names.index("Rights of the app into the archive")
-        self.assertEqual(steps[at]["run"], 'python3 .github/scripts/app_right.py embed "$ARCHIVE" App/Signing/Albumist.entitlements')
+        self.assertEqual(steps[at]["run"], 'python3 .github/scripts/app_right.py embed "$ARCHIVE" App/Signing/Albumist.entitlements '
+                                            "App/Signing/AlbumistWidget.entitlements")
         self.assertEqual(steps[at]["if"], steps[at - 1]["if"])
         self.assertNotIn("continue-on-error", steps[at])
         # The address of the inbox goes into the app (owner_build.py stamp): after the signature it would break it.
@@ -275,10 +276,14 @@ class WorkflowTests(unittest.TestCase):
         there = os.listdir(signing) if os.path.isdir(signing) else []
         if named is None and not there:
             return  # the app asks for nothing
-        self.assertEqual((named, there), ("Signing/Albumist.entitlements", ["Albumist.entitlements"]))
+        shared = "AlbumistWidget.entitlements" in there  # E30-178: then both programs name the folder, else neither does
+        self.assertEqual((named, sorted(there)), ("Signing/Albumist.entitlements", ["Albumist.entitlements"] + ["AlbumistWidget.entitlements"] * shared))
         self.assertTrue(os.path.samefile(os.path.join(ROOT, "App", named), linux_upload.RIGHTS_FILE))
         with open(linux_upload.RIGHTS_FILE, "rb") as f:
-            self.assertEqual(plistlib.load(f), linux_upload.SWITCHED_ON)
+            self.assertEqual(plistlib.load(f), linux_upload.MAY_ASK[linux_upload.BUNDLE] if shared else linux_upload.SWITCHED_ON)
+        if shared:
+            with open(linux_upload.WIDGET_RIGHTS_FILE, "rb") as f:
+                self.assertEqual(plistlib.load(f), linux_upload.MAY_ASK[linux_upload.WIDGET])
 
 
 if __name__ == "__main__":

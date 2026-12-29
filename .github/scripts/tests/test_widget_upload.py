@@ -249,6 +249,8 @@ class Apple(base.Apple):
         return {"id": name, "attributes": {"identifier": identifier, "platform": platform, "seedId": team}}
 
     def GET_bundleIds(self, path, parameters, body):
+        if "/" in path:
+            return self.capabilities_of(path)
         return {"data": [i for i in self.identifiers if parameters["filter[identifier]"] in i["attributes"]["identifier"]]}
 
     def POST_bundleIds(self, path, parameters, body):
@@ -455,8 +457,10 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(said["NSExtension"], {"NSExtensionPointIdentifier": linux.EXTENSION_POINT})
         for key in ("CFBundleShortVersionString", "CFBundleVersion"):
             self.assertEqual(said[key], apps[key], key)
-        # No right of its own, and no team: the archive leaves the Mac unsigned.
-        self.assertFalse({"CODE_SIGN_ENTITLEMENTS", "DEVELOPMENT_TEAM"} & set(target["settings"]["base"]))
+        # No team: the archive leaves the Mac unsigned. Its rights stand in the one file the scripts read, or it has none.
+        self.assertNotIn("DEVELOPMENT_TEAM", target["settings"]["base"])
+        self.assertEqual(target["settings"]["base"].get("CODE_SIGN_ENTITLEMENTS"),
+                         "Signing/AlbumistWidget.entitlements" if os.path.exists(os.path.join(ROOT, "App", "Signing", "AlbumistWidget.entitlements")) else None)
 
 
 if __name__ == "__main__":

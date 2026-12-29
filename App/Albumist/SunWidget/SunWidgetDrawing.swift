@@ -14,8 +14,8 @@ struct SunWidgetDrawing: Sendable {
     /// Pixels per point of this iPhone.
     let scale: Double
 
-    /// Albumist's own landscapes for the small size, and for a library without a photo that suits (free pictures, `Pictures/SOURCE.md`).
-    static let landscapes = ["sun-hills", "sun-coast", "sun-peaks", "sun-lake"]
+    /// Albumist's own landscapes for the small size, and for a library without a photo that suits (free pictures, `SOURCE.md`).
+    static let landscapes = ["sun-cypresses", "sun-lake", "sun-road", "sun-falls"]
 
     init?(folder: SunWidgetFolder, scale: Double) {
         guard let map = Self.bundled("sun-moon"), let pixels = FilmCutoutPictures.pixels(map, longest: 1_024) else { return nil }

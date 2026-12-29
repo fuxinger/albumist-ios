@@ -71,6 +71,19 @@ struct SunWidgetTimelineTests {
         #expect(Self.answer(Self.at(9, day: 28)).entries[0].scene?.name == "b")
     }
 
+    @Test("Also where a day begins at one o'clock, as the clocks go forward at midnight, the next one has its own photo")
+    func forward() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Santiago"))
+        func at(_ day: Int, _ hour: Int) throws -> Date { try #require(calendar.date(from: DateComponents(year: 2026, month: 9, day: day, hour: hour))) }
+        #expect(calendar.component(.hour, from: calendar.startOfDay(for: try at(6, 10))) == 1)
+        let plan = SunWidgetPlan(days: [], scenes: [.large: ["a", "b", "c", "d"].map(Self.scene)], firstDay: try at(5, 0), showsAppointments: false,
+                                 isGerman: true)
+        #expect(try [(5, 0), (5, 23), (6, 1), (6, 23), (7, 0), (8, 12)].map { plan.scene(.large, at: try at($0.0, $0.1), calendar: calendar)?.name }
+            == ["a", "a", "b", "b", "c", "d"])
+        #expect(plan.ahead(.large, from: try at(6, 9), days: 3, calendar: calendar) { _ in true }.map { $0?.name } == ["b", "c", "d"])
+    }
+
     @Test("From day to day only what is missing is made, and until then a day borrows its neighbour's photo")
     func ahead() {
         func ahead(_ day: Int, _ isGood: (SunWidgetPlan.Scene) -> Bool = { _ in true }) -> [String?] {

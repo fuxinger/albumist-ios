@@ -219,7 +219,7 @@ struct SunWidgetSection: View {
         if maker.isOffered {
             Section {
                 Toggle(isOn: Binding { maker.showsAppointments } set: { isOn in Task { await maker.showAppointments(isOn) } }) {
-                    Label { Text(verbatim: "Nächster Termin im Widget") } icon: { Image(systemName: "sun.horizon") }
+                    Label { Text(verbatim: "Nächster Termin im Widget") } icon: { Image(systemName: "sun.horizon") }.symbolAboveRowWords()
                 }
                 .accessibilityIdentifier("settings.sunWidget")
                 if maker.isDenied, let settings = URL(string: UIApplication.openSettingsURLString) {

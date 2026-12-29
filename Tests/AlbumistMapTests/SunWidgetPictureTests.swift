@@ -124,12 +124,15 @@ struct SunWidgetPictureTests {
         let town = try #require(Self.medium), sunk = town.spot.sunk(behind: town.land)
         #expect(sunk.x == town.spot.evening.x && sunk.y > town.spot.evening.y)
         #expect(sunk.hidden > 0.4 && sunk.hidden < 0.6)
-        let picture = try #require(town.picture(.dusk, town.spot.noon, other: sunk)), front = picture.front
-        #expect(front.x <= Int(town.spot.noon.x - 43) && front.x + front.width >= Int(sunk.x + 43) && front.y + front.height >= Int(sunk.y + 43))
-        for v in stride(from: front.y, to: front.y + front.height, by: 3) {
-            for u in stride(from: front.x, to: front.x + front.width, by: 3) {
-                let share = town.land.values[v * town.land.width + u], alpha = Self.shown(front, Double(u), Double(v)).alpha
-                #expect(abs(Float(alpha) / 255 - share) < 0.01)
+        // By day too: the noon's cloud belongs to the sun, as before it stands the date.
+        for look in [SunWidgetLight.Look.day, .dusk] {
+            let front = try #require(town.picture(look, town.spot.noon, other: sunk)).front
+            #expect(front.x <= Int(town.spot.noon.x - 43) && front.x + front.width >= Int(sunk.x + 43) && front.y + front.height >= Int(sunk.y + 43))
+            for v in stride(from: front.y, to: front.y + front.height, by: 3) {
+                for u in stride(from: front.x, to: front.x + front.width, by: 3) {
+                    let share = town.land.values[v * town.land.width + u], alpha = Self.shown(front, Double(u), Double(v)).alpha
+                    #expect(abs(Float(alpha) / 255 - share) < 0.01)
+                }
             }
         }
     }

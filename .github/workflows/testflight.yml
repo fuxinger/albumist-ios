@@ -1239,8 +1239,9 @@ jobs:
       - name: Rights of the app into the archive
         if: ${{ steps.take.outputs.mine == 'true' }}
         # E30-176: the export gives the app only the rights it finds in the archive's signature, and this archive has none. So the app
-        # is signed here for nobody, with the rights it asks for; without a file for them nothing is touched (app_right.py).
-        run: python3 .github/scripts/app_right.py embed "$ARCHIVE" App/Signing/Albumist.entitlements
+        # is signed here for nobody, with the rights it asks for; without a file for them nothing is touched (app_right.py). The widget goes this
+        # way only once it has a file of its own (E30-178).
+        run: python3 .github/scripts/app_right.py embed "$ARCHIVE" App/Signing/Albumist.entitlements App/Signing/AlbumistWidget.entitlements
       - name: Upload still with this Mac
         # The same question once more, minutes later and before the last gates and the key: two Macs that began in the same seconds may each have
         # been alone in GitHub's list at first. Now both stand in it, and the order is the same for both.

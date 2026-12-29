@@ -107,10 +107,18 @@ public struct SunWidgetPlan: Codable, Hashable, Sendable {
     /// The scene of the day `date` lies in; the same one again after the last.
     public func scene(_ size: SunWidgetSize, at date: Date, calendar: Calendar) -> Scene? {
         guard let scenes = scenes[size.rawValue], !scenes.isEmpty else { return nil }
-        let from = calendar.startOfDay(for: firstDay), to = calendar.startOfDay(for: date)
-        let number = calendar.dateComponents([.day], from: from, to: to).day ?? 0
+        let number = days(to: date, calendar)
         let scene = scenes[((number % scenes.count) + scenes.count) % scenes.count]
         return scene.pictures.count == Self.allPictures ? scene : nil
+    }
+
+    /// Counted on the wall clock: where a day begins at one o'clock as the clocks go forward, from its beginning to the next day's are 23 hours,
+    /// and a calendar would call that no day.
+    private func days(to date: Date, _ calendar: Calendar) -> Int {
+        func day(_ date: Date) -> Int {
+            Int(((date.timeIntervalSinceReferenceDate + Double(calendar.timeZone.secondsFromGMT(for: date))) / 86_400).rounded(.down))
+        }
+        return day(date) - day(firstDay)
     }
 
     public var sceneNames: Set<String> { Set(scenes.values.joined().map(\.name)) }
@@ -121,7 +129,7 @@ public struct SunWidgetPlan: Codable, Hashable, Sendable {
     /// that only borrowed another's scene (`filled`) gets its own.
     public func ahead(_ size: SunWidgetSize, from date: Date, days count: Int, calendar: Calendar, isGood: (Scene) -> Bool) -> [Scene?] {
         let scenes = scenes[size.rawValue] ?? []
-        let gone = calendar.dateComponents([.day], from: calendar.startOfDay(for: firstDay), to: calendar.startOfDay(for: date)).day ?? 0
+        let gone = days(to: date, calendar)
         var seen = Set<String>()
         return (0..<count).map { day in
             guard scenes.indices.contains(gone + day) else { return nil }

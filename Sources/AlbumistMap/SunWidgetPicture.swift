@@ -287,11 +287,14 @@ private struct SunWidgetPainter {
                 if u >= disc.left, u < disc.right, v >= disc.top, v < disc.bottom {
                     let edge = wobble[v] * 0.20 * deep(down) * (side < x ? -1 : 1) * light.veil
                     let outside = hypot(side - x + edge, (down - y) / light.flat) - radius, part = self.share(outside)
-                    if part > 0 { write(shown(self.disc(spot, over: sky)), part, into: &sun, (v - disc.top) * across + u - disc.left) }
+                    // The cloud belongs to the sun: the date is written over it, and only the land comes before both.
+                    if part > 0 {
+                        let veiled = self.disc(spot, over: sky) * (1 - spot.cover) + bank(sky) * spot.cover
+                        write(shown(veiled), part, into: &sun, (v - disc.top) * across + u - disc.left)
+                    }
                 }
-                guard u >= way.left, u < way.right, v >= way.top, v < way.bottom else { continue }
-                let cover = light.bank > 0 && distance < radius + 1 ? spot.cover * (1 - share) : 0, all = share + cover
-                if all > 0 { write(shown((before * share + bank(sky) * cover) / all), all, into: &front, (v - way.top) * wide + u - way.left) }
+                guard share > 0, u >= way.left, u < way.right, v >= way.top, v < way.bottom else { continue }
+                write(shown(before), share, into: &front, (v - way.top) * wide + u - way.left)
             }
         }
         return (SunWidgetPicture.Layer(x: 0, y: 0, width: width, height: height, bytes: back),

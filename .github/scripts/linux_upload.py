@@ -88,9 +88,15 @@ WHOLE = re.compile(r"[1-9]\d*")  # a build of testflight.yml
 COMMIT = re.compile(r"[0-9a-f]{40}")
 APPLE_ROOT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "apple-root-ca.pem")
 # The rights the app asks for by itself (App/project.yml, CODE_SIGN_ENTITLEMENTS); without the file it has none.
-RIGHTS_FILE = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "App", "Signing", "Albumist.entitlements")
+SIGNING = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "App", "Signing")
+RIGHTS_FILE, WIDGET_RIGHTS_FILE = os.path.join(SIGNING, "Albumist.entitlements"), os.path.join(SIGNING, "AlbumistWidget.entitlements")
 # The one right Fuchs allowed to switch on at Apple (E30-176): app_right.py has Xcode do it, and the step profile asks for it.
 SWITCHED_ON = {"com.apple.developer.background-tasks.continued-processing.inference": True}
+# The folder the app and its widget share (E30-178, E30-181): the widget sees only what the app lays into it. App Store Connect's interface (4.6.1)
+# knows the capability and neither makes a folder nor gives it to an identifier, so Fuchs does both on Apple's website, for both identifiers.
+GROUPS, GROUP, CAPABILITY = "com.apple.security.application-groups", "group.app.albumist.ios", "APP_GROUPS"
+# All that a program may ask for, and exactly so; whatever else stands in its file stops the build on every way.
+MAY_ASK = {BUNDLE: {**SWITCHED_ON, GROUPS: [GROUP]}, WIDGET: {GROUPS: [GROUP]}}
 # What Xcode gives an App Store build of an app without rights of its own.
 RIGHTS = ("application-identifier", "com.apple.developer.team-identifier", "get-task-allow", "beta-reports-active")
 MACHO = (b"\xcf\xfa\xed\xfe", b"\xce\xfa\xed\xfe", b"\xca\xfe\xba\xbe", b"\xca\xfe\xba\xbf")  # 64 and 32 bit, universal
@@ -218,15 +224,34 @@ def plain(rights: dict) -> dict:
     return {k: str(v).lower() if str(v) in ("True", "False") else str(v) for k, v in sorted(rights.items())}
 
 
-def own_rights() -> dict:
-    """The rights in the app's entitlements file, {} without one. Only rights that are on or off: what else a right can say (groups,
-    a team) reads differently in a profile, so an app with such a right is signed by Xcode."""
-    if not os.path.exists(RIGHTS_FILE):
+def allowed(bundle: str, key: str, value) -> bool:
+    """Whether this program may ask for this right, word for word (1 is not true)."""
+    wanted = MAY_ASK[bundle].get(key)
+    return wanted is not None and type(value) is type(wanted) and value == wanted
+
+
+def own_rights(bundle: str = BUNDLE) -> dict:
+    """The rights in the program's own entitlements file, {} without one."""
+    path = RIGHTS_FILE if bundle == BUNDLE else WIDGET_RIGHTS_FILE
+    if not os.path.exists(path):
         return {}
-    rights = plistlib.loads(ios_signature.read(RIGHTS_FILE))
-    if odd := [key for key, value in rights.items() if value is not True or key in RIGHTS]:
-        raise Stop(f"the right {odd[0]} of the app cannot be given here")
+    rights = plistlib.loads(ios_signature.read(path))
+    if odd := [key for key, value in rights.items() if not allowed(bundle, key, value)]:
+        raise Stop(f"the right {odd[0]} of {bundle} cannot be given here")
     return rights
+
+
+def gives(given, wanted) -> bool:
+    """A profile names every folder of its identifier, a program only the one it uses."""
+    return set(wanted) <= set(given) if isinstance(wanted, list) and isinstance(given, list) else given == wanted
+
+
+def says(told_by_apple: str | None, wanted) -> bool:
+    """Whether what Apple read in a build (as `plain` gives it) holds this right. How Apple writes a list is not known: each entry counts where
+    it stands whole."""
+    if isinstance(wanted, list):
+        return all(re.search(rf"(?<![\w.-]){re.escape(entry)}(?![\w.-])", told_by_apple or "") for entry in wanted)
+    return told_by_apple == plain({"": wanted})[""]
 
 
 def probes(app: str) -> list[dict]:
@@ -292,18 +317,24 @@ def say_details(state: dict) -> None:
             summary(f"- Apple, {kind}: {detail.get('code')}: {detail.get('description')}")
 
 
+def at_apple(build: dict, bundle: str) -> dict:
+    """The rights Apple read in one program of a build, without the names of the program in them. Apple lists rights by program, and where it puts an
+    extension's (beside the app's, or in an entry of its own) is not known: only the identifier in them counts, whichever comes last."""
+    rights = {}
+    for entry in build["bundles"]:
+        for given in (entry.get("entitlements") or {}).values():
+            if str(given.get("application-identifier")).endswith(f".{bundle}"):
+                rights.update(given)
+    return plain(rights)
+
+
 def facts(build: dict) -> dict:
-    """What must be the same in a build from Xcode and in ours. Rights without the names of the program in them. Apple lists them by program,
-    and an extension may stand beside the app there: only the app's own count, whichever comes last."""
+    """What must be the same in a build from Xcode and in ours."""
     main = [b for b in build["bundles"] if b.get("bundleId") == BUNDLE]
     if len(main) != 1:
         return {}
-    rights = {}
-    for given in (main[0].get("entitlements") or {}).values():
-        if str(given.get("application-identifier")).endswith(f".{BUNDLE}"):
-            rights.update(given)
     rest = {k: sorted(v) if isinstance(v, list) else v for k, v in main[0].items() if k not in ("bundleId", "entitlements")}
-    return {"rights": plain(rights), **rest, "audience": build.get("buildAudienceType")}
+    return {"rights": at_apple(build, BUNDLE), **rest, "audience": build.get("buildAudienceType")}
 
 
 def like_xcode(app: str, symbols: bool, last: dict) -> None:
@@ -315,12 +346,22 @@ def like_xcode(app: str, symbols: bool, last: dict) -> None:
     info = plistlib.loads(ios_signature.read(os.path.join(app, "Info.plist")))
     if problems := xcode_problems(info, pins()["xcode"]):
         raise Stop(problems[0])
-    mine = {"rights": plain(ios_signature.Signature(ios_signature.read(os.path.join(app, info["CFBundleExecutable"]))).entitlements),
+    signed = ios_signature.Signature(ios_signature.read(os.path.join(app, info["CFBundleExecutable"]))).entitlements
+    theirs, asked = xcode["rights"], MAY_ASK[BUNDLE]
+    # What the app asks for by itself may be new or gone since that build: its file decides, and sign_app has read that the signature holds just that.
+    # Without this the first build with a new right could go up on no way once the app has an extension. Every other right must be the same.
+    xcode = {**xcode, "rights": {key: value for key, value in theirs.items() if key not in asked}}
+    mine = {"rights": plain({key: value for key, value in signed.items() if key not in asked}),
             "minimumOsVersion": info.get("MinimumOSVersion"), "sdkBuild": info.get("DTSDKBuild"),
             "platformBuild": info.get("DTPlatformBuild"), "includesSymbols": symbols}
     if different := [key for key in mine if mine[key] != xcode.get(key)]:
         raise Stop("; ".join(f"{key}: build {number} from Xcode {told(xcode.get(key))}, ours {told(mine[key])}" for key in different))
-    summary(f"- as build {number} from Xcode: the {len(mine['rights'])} rights and no other, minimum iOS, SDK, symbols")
+    for key, value in asked.items():
+        if key in signed and not says(theirs.get(key), value):
+            summary(f"::notice title=A new right::{key}: build {number} did not have it, this one asks for it")
+        elif key not in signed and key in theirs:
+            summary(f"::warning title=A right is gone::{key}: build {number} had it, this one does not ask for it any more")
+    summary(f"- as build {number} from Xcode: the {len(signed)} rights and no other, minimum iOS, SDK, symbols")
 
 
 def told(value) -> str:
@@ -428,35 +469,64 @@ def contents(profile: bytes) -> dict:
 
 def lacks(profile: dict, wanted: dict) -> list[str]:
     """The rights of `wanted` that this profile of Apple's list does not give."""
-    allowed = contents(base64.b64decode(profile["attributes"]["profileContent"]))["Entitlements"]
-    return [key for key, value in wanted.items() if allowed.get(key) != value]
+    given = contents(base64.b64decode(profile["attributes"]["profileContent"]))["Entitlements"]
+    return [key for key, value in wanted.items() if not gives(given.get(key), value)]
+
+
+def folder_on(identifier: dict) -> bool:
+    """Whether the capability of the shared folder is switched on for it. Which folder it is only the profile says."""
+    return CAPABILITY in {c["attributes"].get("capabilityType") for c in pages(f"bundleIds/{identifier['id']}/bundleIdCapabilities")}
+
+
+def profile_wants(bundle: str, identifier: dict) -> dict:
+    """What our profile for this identifier must give as things are at Apple: before Fuchs was on the website, no folder."""
+    return {key: value for key, value in MAY_ASK[bundle].items() if key != GROUPS or folder_on(identifier)}
 
 
 def renew_profile() -> None:
-    """Our one profile again, with what the app's identifier may do now. For the certificate that is there: none is made here, and a
-    profile that is not wholly ours stays. Between the two questions there is no profile: then a build goes the Mac way, and this step
-    run again makes it."""
+    """Our profiles again, with what their identifiers may do now: the app's, and the extension's once Apple knows it. A change on Apple's website
+    makes a profile invalid. For the certificate that is there: none is made here, and a profile that is not wholly ours stays. Between the
+    deletion and the new one there is no profile: then no build goes up from Linux, and this step run again makes it."""
     _, public = own_key()
     mine = ours(public, certificates())
     if mine is None:
         raise Stop("no certificate for this key: a new profile would be of no use")
-    there = own_profiles()
+    programs = [(BUNDLE, PROFILE, apps_identifier())]
+    if there := identifiers(WIDGET):
+        if len(there) > 1:
+            raise Stop(f"{len(there)} identifiers {WIDGET}: nothing was changed")
+        right_identifier(there[0], programs[0][2]["attributes"].get("seedId"))
+        programs.append((WIDGET, WIDGET_PROFILE, there[0]))
+    # Asked for both before anything is deleted.
+    todo = [(bundle, name, identifier, profile_wants(bundle, identifier), renewable(mine["id"], name)) for bundle, name, identifier in programs]
+    for bundle, name, identifier, wanted, there in todo:
+        what = "profile" if bundle == BUNDLE else "profile of the widget"
+        rights = "it gives " + (" and ".join("the folder " + GROUP if key == GROUPS else "the right" for key in wanted) or "no right of its own")
+        if there and there["attributes"]["profileState"] == "ACTIVE" and not lacks(there, wanted):
+            summary(f"- {what}: there already, and {rights}")
+            continue
+        if there:
+            call("DELETE", f"profiles/{there['id']}")
+            summary(f"- {what}: the one before ({there['attributes']['profileState']}) is gone")
+        make_profile(mine["id"], name, identifier["id"])
+        fresh = own_profile(mine["id"], name)
+        if fresh is None:
+            raise Stop("Apple does not show the new profile yet: run this step again")
+        if lost := lacks(fresh, wanted):
+            raise Stop(f"the new profile does not give {lost[0]}: " + (
+                f"the folder {GROUP} is not assigned to {bundle} on Apple's website" if lost[0] == GROUPS else
+                f"it is not switched on for {bundle} at Apple. Builds without this right go on as before"))
+        summary(f"- {what}: made anew, and {rights}")
+
+
+def renewable(certificate: str, name: str) -> dict | None:
+    """The one profile of this name, None without one. One that is not wholly ours stops everything."""
+    there = own_profiles(name)
     for profile in there:
         held = [c["id"] for c in profile["relationships"]["certificates"].get("data") or []]
-        if len(there) > 1 or held != [mine["id"]] or profile["attributes"]["profileType"] != "IOS_APP_STORE":
-            raise Stop(f"a profile named {PROFILE!r} is there that is not ours alone: nothing was changed")
-        if profile["attributes"]["profileState"] == "ACTIVE" and not lacks(profile, SWITCHED_ON):
-            summary("- profile: there already, and it gives the right")
-            return
-        call("DELETE", f"profiles/{profile['id']}")
-        summary(f"- profile: the one before ({profile['attributes']['profileState']}) is gone")
-    make_profile(mine["id"])
-    fresh = own_profile(mine["id"])
-    if fresh is None:
-        raise Stop("Apple does not show the new profile yet: run this step again")
-    if lost := lacks(fresh, SWITCHED_ON):
-        raise Stop(f"the new profile does not give {lost[0]}: it is not switched on for {BUNDLE} at Apple. Builds without this right go on as before")
-    summary("- profile: made anew, and it gives the right")
+        if len(there) > 1 or held != [certificate] or profile["attributes"]["profileType"] != "IOS_APP_STORE":
+            raise Stop(f"a profile named {name!r} is there that is not ours alone: nothing was changed")
+    return there[0] if there else None
 
 
 def make_certificate() -> None:
@@ -548,7 +618,7 @@ def check() -> None:
         read_certificate(entry)
         kinds[entry["attributes"]["certificateType"]] = kinds.get(entry["attributes"]["certificateType"], 0) + 1
     summary("- certificates at Apple: " + (", ".join(f"{n} {kind}" for kind, n in sorted(kinds.items())) or "none"))
-    apps_identifier()
+    identifier = apps_identifier()
     last = newest(app)
     summary(f"- newest build {last['version']}: {last['processingState']}, " + told(facts(last)))
     try:
@@ -566,8 +636,12 @@ def check() -> None:
             summary(f"- our profile: {state}, the step profile makes it anew")
             continue
         lost = lacks(profile, SWITCHED_ON)
-        summary(f"- our profile: {state}, " + (f"without {lost[0]}" if lost else "with the right of E30-176"))
-    summary(f"- extension: {len(identifiers(WIDGET))} identifiers {WIDGET}, its profile "
+        summary(f"- our profile: {state}, " + (f"without {lost[0]}" if lost else "with the right of E30-176")
+                + (f" and the folder {GROUP}" if not lacks(profile, {GROUPS: [GROUP]}) else ""))
+    widget = identifiers(WIDGET)
+    summary(f"- shared folder {GROUP}: " + ", ".join(f"{'on' if folder_on(i) else 'not on'} for {i['attributes']['identifier']}"
+                                                      for i in (identifier, *widget)))
+    summary(f"- extension: {len(widget)} identifiers {WIDGET}, its profile "
             + (", ".join(p["attributes"]["profileState"] for p in own_profiles(WIDGET_PROFILE)) or "missing"))
     for sent in uploads(app)[:5]:
         state = sent["attributes"]["state"]
@@ -584,14 +658,15 @@ def check() -> None:
 # Signing
 
 def rights_of(profile: dict, bundle: str = BUNDLE) -> dict:
-    """The rights our app gets, out of the profile: Xcode's four and the ones the app asks for, nothing it does not use. Its extension
-    asks for none of its own."""
-    allowed, wanted = profile["Entitlements"], own_rights() if bundle == BUNDLE else {}
+    """The rights a program gets, out of its profile: Xcode's four and the ones it asks for, nothing it does not use."""
+    given, wanted = profile["Entitlements"], own_rights(bundle)
     team = profile["TeamIdentifier"][0]
     hide(team, "team")
-    if lost := [key for key, value in wanted.items() if allowed.get(key) != value]:
-        raise Stop(f"the profile does not give {lost[0]}, which the app asks for (linux-upload.yml, step capability)")
-    rights = {key: allowed[key] for key in (*RIGHTS, *wanted) if key in allowed}
+    if lost := [key for key, value in wanted.items() if not gives(given.get(key), value)]:
+        raise Stop(f"the profile does not give {lost[0]}, which {'the app' if bundle == BUNDLE else 'the widget'} asks for ("
+                   + (f"Apple's website: {GROUP} for {bundle}, then linux-upload.yml, step profile)" if lost[0] == GROUPS else
+                      "linux-upload.yml, step capability)"))
+    rights = {**{key: given[key] for key in RIGHTS if key in given}, **wanted}
     expected = {"application-identifier": f"{profile['ApplicationIdentifierPrefix'][0]}.{bundle}",
                 "com.apple.developer.team-identifier": team, "get-task-allow": False, "beta-reports-active": True, **wanted}
     if rights != expected:
@@ -683,6 +758,8 @@ def sign_app(app: str, key: str, certificate: bytes, profile: bytes, root: str, 
     teams = {rights["com.apple.developer.team-identifier"] for _, _, rights in programs}
     if len(teams) != 1:
         raise Stop("the two profiles are of two teams")
+    if len({GROUPS in rights for _, _, rights in programs}) != 1:
+        raise Stop(f"only one of the app and its extension asks for the folder {GROUP}: the widget would stay empty")
     for program, its_profile, _ in programs:
         with open(os.path.join(program, "embedded.mobileprovision"), "wb") as f:
             f.write(its_profile)
@@ -966,10 +1043,11 @@ def accepted(number: str, internal: bool) -> None:
     if internal and build.get("buildAudienceType") != "INTERNAL_ONLY":
         raise Stop(f"build {number} is not for internal testers only ({build.get('buildAudienceType')}): nobody outside may get it, so "
                    "it must expire in App Store Connect (Fuchs' word)")
-    # The build is good either way, so no red: without the right the work in the background is only slower.
-    given = facts(build).get("rights") or {}
-    if lost := [key for key, value in plain(own_rights()).items() if given.get(key) != value]:
-        summary(f"::warning title=A right is missing::build {number} came to Apple without {lost[0]}, which the app asks for")
+    # The build is good either way, so no red: without its right the work in the background is only slower, without the folder the widget is empty.
+    for bundle, name in ((BUNDLE, "the app"), (WIDGET, "the widget")):
+        given = at_apple(build, bundle)
+        if lost := [key for key, value in own_rights(bundle).items() if not says(given.get(key), value)]:
+            summary(f"::warning title=A right is missing::build {number} came to Apple without {lost[0]}, which {name} asks for")
 
 
 def compare(xcode: dict, linux: dict, old: str, new: str) -> None:

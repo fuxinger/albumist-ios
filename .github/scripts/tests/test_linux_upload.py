@@ -67,7 +67,8 @@ class Folder(unittest.TestCase):
         self.folder = folder.name
         linux._private.clear()
         self.addCleanup(linux._private.clear)
-        self.enterContext(mock.patch.object(linux, "RIGHTS_FILE", os.path.join(self.folder, "asks for nothing")))
+        for name in ("RIGHTS_FILE", "WIDGET_RIGHTS_FILE"):
+            self.enterContext(mock.patch.object(linux, name, os.path.join(self.folder, "asks for nothing")))
 
     def asking(self, rights):
         """An app that asks for these rights."""
@@ -368,7 +369,7 @@ class SigningTests(Folder):
     def test_the_app_asks_for_nothing_that_fuchs_did_not_allow(self):
         # App/Signing/Albumist.entitlements as it is: another right needs his word and its own step at Apple first.
         with mock.patch.object(linux, "RIGHTS_FILE", APPS_RIGHTS):
-            self.assertLessEqual(set(linux.own_rights()), set(linux.SWITCHED_ON))
+            self.assertLessEqual(set(linux.own_rights()), set(linux.MAY_ASK[linux.BUNDLE]))
         self.assertEqual(os.path.relpath(APPS_RIGHTS, ROOT), "App/Signing/Albumist.entitlements")
 
 
@@ -382,6 +383,7 @@ class Apple:
         self.parts, self.put, self.notes = [(0, 6), (6, None)], b"", None
         self.signer = None
         self.switched = {}  # rights switched on for the identifier
+        self.capabilities = {}  # by Apple's id of an identifier: what else is on there
         self.groups = {"ich": (True, ["1"]), "tester": (False, ["7", "8", "9"])}
 
     def GET_betaGroups(self, path, parameters, body):
@@ -453,7 +455,13 @@ class Apple:
         self.certificates.append(entry)
         return {"data": entry}
 
+    def capabilities_of(self, path):
+        assert path.endswith("/bundleIdCapabilities"), path
+        return {"data": [{"id": kind, "attributes": {"capabilityType": kind}} for kind in self.capabilities.get(path.split("/")[1], ["IN_APP_PURCHASE"])]}
+
     def GET_bundleIds(self, path, parameters, body):
+        if "/" in path:
+            return self.capabilities_of(path)
         return {"data": [{"id": "bundle", "attributes": {"identifier": linux.BUNDLE, "seedId": TEAM}}]}
 
     def GET_profiles(self, path, parameters, body):
@@ -996,9 +1004,9 @@ class AppleTests(AppleCase):
         with open(linux.__file__, encoding="utf-8") as f:
             text = f.read()
         self.assertEqual(sorted(re.findall(r'call\("DELETE", (.+)\)', text)),
-                         ['f"buildUploads/{made}"'] * 2 + ['''f"profiles/{profile['id']}"'''])
+                         ['f"buildUploads/{made}"'] * 2 + ['''f"profiles/{there['id']}"'''])
         # The profile: only in the step for it (ProfileTests).
-        self.assertIn('call("DELETE", f"profiles/', text[text.index("def renew_profile"):text.index("def make_certificate")])
+        self.assertIn('call("DELETE", f"profiles/', text[text.index("def renew_profile"):text.index("def renewable")])
         # The one it has just made, and what an earlier attempt of the same run left open under the run's own number.
         self.assertIn('own = [(state, made) for version, state, made in listed if version == number]\n', text)
 
@@ -1083,7 +1091,7 @@ class ProfileTests(AppleCase):
     def test_apple_shows_the_new_one_later(self):
         self.apple.switched = linux.SWITCHED_ON
         self.state("INVALID")
-        with mock.patch.object(linux, "own_profile", lambda certificate: None):
+        with mock.patch.object(linux, "own_profile", lambda certificate, name: None):
             self.assertIn("does not show the new profile yet", self.run_it("profile")[1])
         self.assertIn("there already", self.run_it("profile")[1])
 

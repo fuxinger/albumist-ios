@@ -14,7 +14,8 @@ run-name: Linux upload probe ${{ inputs.step }} ${{ inputs.build }}
 #
 # The step `capability` (E30-176, finding Z670; Fuchs on 28.12.2026 to "Darf Albumist den KI-Chip auch im Hintergrund nutzen?": "Ja,
 # einbauen") switches that one right on for Albumist's identifier at Apple, on a Mac, because only Xcode can (app_right.py), and then
-# renews our one profile, which Apple makes invalid with it. `profile` does the second half alone. Neither makes a certificate.
+# renews our one profile, which Apple makes invalid with it. `profile` does the second half alone, for the extension's profile too: also after Fuchs
+# has changed something on Apple's website (the shared folder of the widget, E30-178). Neither makes a certificate.
 #
 # The step `widget` (E30-181; Fuchs on 28.12.2026 to "Darf ich für das Fenster-Widget zwei Einträge bei Apple anlegen?": "Ja, dann Test auf
 # meinem iPhone") makes the identifier of the one extension and its profile, only what is missing, one attempt each; anything there that is not

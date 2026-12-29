@@ -77,7 +77,7 @@ from testflight_notes import token  # noqa: E402
 API = "https://api.appstoreconnect.apple.com/v1"
 BUNDLE = "app.albumist.ios"
 PROFILE = "Albumist Linux upload (A221)"
-# The one extension there may be (E30-181: the movement test of the window widget, only in Fuchs' builds): where it lies in the app, its
+# The one extension there may be (E30-203: the sun widget, for now only in Fuchs' builds): where it lies in the app, its
 # identifier with the name Apple shows for it (letters, digits and spaces), and its own profile. App/project.yml, target AlbumistWidget.
 EXTENSION = "PlugIns/AlbumistWidget.appex"
 EXTENSION_POINT = "com.apple.widgetkit-extension"

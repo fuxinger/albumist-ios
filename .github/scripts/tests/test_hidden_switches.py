@@ -583,7 +583,8 @@ class ExtensionTests(unittest.TestCase):
                 self.assertTrue(all(folder.startswith("App/Albumist/") for folder in folders), folders)
                 own = [s for s in switches if any(path.startswith(tuple(folders)) for path in s.files())]
                 self.assertEqual(len(own), 1, f"{name} needs an entry of its own in {hs.LIST}")
-                starts = [line for path, text in own[0].marks for line in re.findall(r"@main\s+(.*)", real(path) or "") if text in line]
+                starts = [line for path, text in own[0].marks if path.startswith(tuple(folders))
+                          for line in re.findall(r"@main\s+(.*)", real(path) or "") if text in line]
                 self.assertEqual(len(starts), 1, f"the entry of {name} must have the line after @main as a mark")
 
     def test_no_build_for_testers_while_an_extension_is_in_the_app(self):
@@ -607,6 +608,10 @@ class ExtensionTests(unittest.TestCase):
         targets, extensions = self.extensions()
         held = [d["target"] for d in targets["Albumist"]["dependencies"] if "target" in d]
         self.assertEqual(sorted(held), sorted(extensions))
+        # Nor does an entry stay whose program is no longer in the project: its start is a mark with another file than the app's own.
+        starts = [path for switch in hs.load(the_list())[0] for path, text in switch.marks
+                  if any(text in line for line in re.findall(r"@main\s+(.*)", real(path) or "")) and path != "App/Albumist/App/AlbumistApp.swift"]
+        self.assertEqual(len(starts), len(extensions), starts)
 
 
 if __name__ == "__main__":

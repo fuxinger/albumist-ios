@@ -45,7 +45,7 @@ struct OwnerCheckSourceTests {
     @Test func theAppNamesItOnlyBehindTheCondition() throws {
         var named: [String] = []
         let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "OwnerAlbum", "OwnerBar", "OwnerStrangers",
-                     "OwnerMemory", "OwnerCrash", "request.check?", "keptFilm"]
+                     "OwnerMemory", "OwnerCrash", "request.check?", "keptFilm", "SunWidget"]
         // The sun widget and what prepares it have tests of their own (SunWidgetSourceTests).
         for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) && !SunWidgetSourceTests.files.contains(file)
             && !file.hasPrefix("App/Albumist/OwnWorld/") {

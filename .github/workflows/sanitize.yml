@@ -185,8 +185,8 @@ jobs:
       - name: App unit tests with Thread Sanitizer
         id: tests
         continue-on-error: true
-        # 33 min on 28.12.2026. The tests of the big self-test (#279) added 28 and met the old 50 (BEFUNDE Z757); without those left
-        # out here (`TimingLimit.isSanitized`) about 40, and a slow Mac takes 1.5 times as long. From 50 on the step says so.
+        # 33 min on 28.12.2026. The tests of the big self-test (#279) added 28 and met the old 50 (BEFUNDE Z757); without the two
+        # left out here (`TimingLimit.isSanitized`) and with a shorter third about 40, and a slow Mac takes 1.5 times as long. From 50 on the step says so.
         timeout-minutes: 70
         run: |
           set +e

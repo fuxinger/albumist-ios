@@ -81,7 +81,7 @@ struct OwnerCheckTests {
         let report = try OwnerReport.decoded(OwnerEnvelope.open(sealed, with: key))
         #expect(report.library.assets.count == Self.photos.count && report.shown.suggestions.contains { $0.kind == "trip" })
         #expect(report.diagnosis.contains("Albumist diagnostic report") && report.app.version == AppInfo.version)
-        // Where its time goes: the same pass took 93 to 149 s on the Macs of one night.
+        // Where its time goes: the same pass took 66 to 149 s on the Macs of one night, nearly all of it the made-up papers.
         for line in report.diagnosis where line.hasPrefix(OwnerMemoryLog.mark) { print("OWNERCHECK_STEP \(line)") }
 
         // A start of the app keeps it; the share sheet gets a ZIP that iOS can open, and a cancelled sheet leaves the report.
@@ -132,16 +132,17 @@ struct OwnerCheckTests {
     }
 
     /// The report goes from the iPhone only when the inbox said it has it; until then it waits, and each build looks once by itself.
-    @Test(.disabled(if: TimingLimit.isSanitized, "four whole passes; sends on the main thread")) func itSendsItselfOnceForEachBuild() async throws {
+    @Test func itSendsItselfOnceForEachBuild() async throws {
         let key = try #require(Self.key), folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let name = "owner-check-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let inbox = try #require(OwnerInbox("https://x.oraclecloud.com/p/made-up/n/space/b/inbox/o/")), arrived = Arrived()
         // Four passes, none of them tries the edits: on the iPhone they take 90 s each (`oneWholePass` leaves them out too, Linux tests them).
+        // Nor the papers, 63 of the 66 s of a pass on GitHub's Mac (29.12.2026): `oneWholePass` has them read.
         let recipient = key.publicKey.rawRepresentation.base64EncodedString()
         func made() -> OwnerCheckStore {
-            OwnerCheckStore(folder: folder, defaults: defaults, recipient: recipient, editSeconds: 0, inbox: inbox,
+            OwnerCheckStore(folder: folder, defaults: defaults, recipient: recipient, editSeconds: 0, readsPapers: false, inbox: inbox,
                             carrier: { request, body in await arrived.take(request, body) })
         }
         let store = made()

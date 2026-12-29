@@ -62,8 +62,8 @@ MAX_PAGES = 5  # pages of 100 per list
 # The time limits (timeout-minutes) of the jobs that are no UI group job (ui.yml's groups:
 # ui_evidence.GROUP_TIMEOUT_MINUTES); test_flaky_history.py checks them against the workflows.
 # core-macos carries its key like a group job ("[core app ... tests ...]", A75); its limit is
-# ui_evidence.core_time_limit, by the job's steps (115 minutes since Z590, 65 since Z185, 50 before).
-TIME_LIMITS = {"stress": 170, "release-smoke": 75}
+# ui_evidence.core_time_limit, by the job's steps (120 minutes since E30-215, 115 since Z590, 65 since Z185, 50 before).
+TIME_LIMITS = {"stress": 175, "release-smoke": 80}
 # What can break off while reading: the connection, the answer, the archive.
 READ_ERRORS = (urllib.error.URLError, OSError, http.client.HTTPException, zipfile.BadZipFile, zipfile.LargeZipFile,
                ValueError, KeyError, TypeError)

@@ -1,6 +1,6 @@
 """Selects the pinned Xcode on a Mac job and checks it, or stops the job.
 
-Usage: python3 .github/scripts/toolchain.py xcode [--runtime [--fetch]]
+Usage: python3 .github/scripts/toolchain.py xcode [--runtime]
        python3 .github/scripts/toolchain.py xcodegen
        python3 .github/scripts/toolchain.py swiftlint
        python3 .github/scripts/toolchain.py periphery
@@ -12,12 +12,11 @@ Every Mac job calls this instead of picking "the newest Xcode" (which on image x
   - runs `sudo xcode-select -s` on it and checks `xcodebuild -version` for the pinned version
     and build number (a symlink or an updated app with the same path fails here);
   - with --runtime, also checks that the pinned iOS simulator runtime (identifier and build) is
-    installed and available, for the jobs that test on a simulator;
-  - with --fetch too, downloads that runtime from Apple first when the image lacks it, and creates
-    the pinned simulators on it. Only mac-proof.yml passes it (input fetch_runtime): GitHub adds the
-    runtime of a new Xcode some weeks after the Xcode itself (27.1 and 27.2: with the first image
-    after the release candidate's), so the first look at a new iOS need not wait for it. No other
-    job downloads: several gigabytes on each Mac of each run (A147, 28.12.2026).
+    installed and available, for every job that builds or tests the app (Xcode compiles the asset
+    catalogs with it). When the image lacks it, it downloads it from Apple first (fetch_runtime): GitHub
+    adds the runtime of a new Xcode weeks after the Xcode itself (27.1 and 27.2: with the first image after
+    the release candidate's), and Fuchs did not want to wait for it (E30-215, 29.12.2026). Measured on three
+    Macs: 117, 137 and 124 s for 9 GB. An image with the runtime downloads nothing.
 
 `xcodegen` installs the pinned XcodeGen (version, release zip and its sha256 in
 .github/toolchain.json) into $RUNNER_TEMP/xcodegen and puts it on $GITHUB_PATH, instead of
@@ -40,6 +39,7 @@ import io
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -49,8 +49,9 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pick_simulator import pins  # noqa: E402
 
-# A runtime is several gigabytes; longer than this and the proof's Mac is better given back.
-FETCH_SECONDS = 25 * 60
+# One download took 117 to 137 s (three Macs, 29.12.2026); three times that is a server that hangs.
+FETCH_SECONDS = 7 * 60
+FETCH_ATTEMPTS = 2
 # How long CoreSimulator may take to make the simulators of a runtime just downloaded.
 SIMULATOR_SECONDS = 60
 LINT_TOOLS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lint-tools.json")
@@ -100,30 +101,53 @@ def simctl(*args: str) -> dict:
     return json.loads(subprocess.run(["xcrun", "simctl", "list", *args, "-j"], capture_output=True, text=True).stdout)
 
 
+def download_runtime(version: str) -> str | None:
+    """One try to download the runtime; why it failed, or None."""
+    began = time.time()
+    command = ["xcodebuild", "-downloadPlatform", "iOS", "-buildVersion", version]
+    try:
+        done = subprocess.run(command, capture_output=True, text=True, timeout=FETCH_SECONDS)
+    except subprocess.TimeoutExpired:
+        return f"{' '.join(command)} took more than {FETCH_SECONDS // 60} minutes"
+    # xcodebuild writes its progress over one line; what it said last is enough.
+    said = [line.strip() for line in re.split(r"[\r\n]+", done.stdout + done.stderr) if line.strip()]
+    print("\n".join(said[-4:]))
+    print(f"RUNTIME_FETCH iOS {version} status {done.returncode} seconds {round(time.time() - began)}", flush=True)
+    if done.returncode == 0:
+        return None
+    return f"{' '.join(command)} ended with {done.returncode}: {said[-1][:200] if said else 'no output'}"
+
+
+def note_retry(attempt: int, problem: str) -> None:
+    """A second try is counted, never silent (docs/TESTFLIGHT.md, "Erlaubte Wiederholungen"): log, annotation, summary."""
+    line = f"CI_INFRA_RETRY runtime: attempt {attempt} of {FETCH_ATTEMPTS} failed ({problem})"
+    print(line)
+    print(f"::warning title=iOS runtime download::{line}", flush=True)
+    with open(os.environ.get("GITHUB_STEP_SUMMARY") or os.devnull, "a", encoding="utf-8") as out:
+        out.write(f"- {line}\n")
+
+
 def fetch_runtime(toolchain: dict) -> str | None:
-    """Downloads the pinned runtime when it is not installed and creates its missing simulators; the reason when that
-    fails, else None. Whether it is the pinned build says runtime_problem afterwards, as for a runtime of the image."""
+    """Downloads the pinned runtime when the image lacks it and sees to its simulators; the reason when that fails, else
+    None. Whether it is the pinned build says runtime_problem afterwards, as for a runtime of the image."""
     pin = toolchain["runtime"]
-    if not any(r.get("identifier") == pin["identifier"] for r in simctl("runtimes").get("runtimes", [])):
-        began = time.time()
-        command = ["xcodebuild", "-downloadPlatform", "iOS", "-buildVersion", pin["version"]]
-        try:
-            done = subprocess.run(command, capture_output=True, text=True, timeout=FETCH_SECONDS)
-        except subprocess.TimeoutExpired:
-            return f"{' '.join(command)} took more than {FETCH_SECONDS // 60} minutes"
-        # xcodebuild writes its progress over one line; what it said last is enough.
-        said = [line for line in re.split(r"[\r\n]+", done.stdout + done.stderr) if line.strip()]
-        print("\n".join(said[-4:]))
-        print(f"RUNTIME_FETCH iOS {pin['version']} status {done.returncode} seconds {round(time.time() - began)}", flush=True)
-        if done.returncode != 0:
-            return f"{' '.join(command)} ended with {done.returncode}: {said[-1][:200] if said else 'no output'}"
+    if any(r.get("identifier") == pin["identifier"] for r in simctl("runtimes").get("runtimes", [])):
+        return None
+    for attempt in range(1, FETCH_ATTEMPTS + 1):
+        problem = download_runtime(pin["version"])
+        if not problem:
+            break
+        if attempt == FETCH_ATTEMPTS:
+            return f"the image has no {pin['identifier']} and it could not be downloaded, tried {attempt} times: {problem}"
+        note_retry(attempt, problem)
     # CoreSimulator makes the usual simulators of a new runtime by itself, some seconds after the download. One made here in the
     # meantime stood twice, and the proof ended with "2 simulators named" (run 52528543012, 29.12.2026): it gets its time first.
     kinds, waited = simctl("devicetypes"), 0
     while (missing := missing_simulators(simctl("devices"), kinds, toolchain)) and waited < SIMULATOR_SECONDS:
         time.sleep(5)
         waited += 5
-    print(f"RUNTIME_FETCH waited {waited} s for the simulators, missing: {', '.join(name for name, _ in missing) or 'none'}")
+    print(f"RUNTIME_FETCH waited {waited} s for the simulators, missing: {', '.join(name for name, _ in missing) or 'none'}; "
+          f"{shutil.disk_usage('/').free // 10**9} GB free")
     for name, kind in missing:
         made = subprocess.run(["xcrun", "simctl", "create", name, kind, pin["identifier"]], capture_output=True, text=True)
         print(f"RUNTIME_FETCH simulator {name} status {made.returncode}")
@@ -132,8 +156,8 @@ def fetch_runtime(toolchain: dict) -> str | None:
     return None
 
 
-def fail(message: str) -> int:
-    print(f"::error title=Pinned toolchain::{message}. Update .github/toolchain.json on purpose.", flush=True)
+def fail(message: str, advice: str = "Update .github/toolchain.json on purpose.") -> int:
+    print(f"::error title=Pinned toolchain::{message}. {advice}", flush=True)
     return 1
 
 
@@ -231,13 +255,12 @@ def main(argv: list[str]) -> int:
     if problem:
         return fail(problem)
     if "--runtime" in argv:
-        if "--fetch" in argv:
-            try:
-                problem = fetch_runtime(toolchain)
-            except ValueError as error:
-                problem = f"could not fetch the runtime: {str(error)[:200]}"
-            if problem:
-                return fail(problem)
+        try:
+            problem = fetch_runtime(toolchain)
+        except ValueError as error:
+            problem = f"could not see to the runtime: {str(error)[:200]}"
+        if problem:
+            return fail(problem, "No test ran and nothing is known about the app: start a new run.")
         listing = subprocess.run(["xcrun", "simctl", "list", "runtimes", "-j"], capture_output=True, text=True).stdout
         try:
             problem = runtime_problem(json.loads(listing), toolchain["runtime"])

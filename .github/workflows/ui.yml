@@ -586,12 +586,13 @@ jobs:
     # 115 since Z590 (28.12.2026): a green job of the night of 27.12. took 60 min (run 52043578495; the time journey, the globe
     # and the self-check came with pictures of their own); the dark pictures of Z588 add about 4, in the English pass only, and the
     # tests of the big self-test (#279) about 10 (Mac proof 52301634833): 74 + 50 % = 111.
-    timeout-minutes: 115
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.5 min).
+    timeout-minutes: 120
     steps:
       # The limit above, for the scripts that read a stopped job (ui_evidence.core_time_limit): GitHub's list of a job names its
       # steps, never its limit.
-      - name: Time limit of 115 minutes
-        run: echo "JOB_LIMIT 115"
+      - name: Time limit of 120 minutes
+        run: echo "JOB_LIMIT 120"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -848,13 +849,14 @@ jobs:
       ${{ !cancelled() && needs.plan.result == 'success' && (needs.plan.outputs.count != '0' || needs.plan.outputs.build_only == 'true')
       && needs.plan.outputs.docs_only != 'true' && needs.plan.outputs.keep != 'true' }}
     runs-on: xcode-27
-    timeout-minutes: 30
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.5 min).
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - name: Select pinned Xcode
-        run: python3 .github/scripts/toolchain.py xcode
+        run: python3 .github/scripts/toolchain.py xcode --runtime
       - name: Install XcodeGen
         # The pinned version (.github/toolchain.json), checked against its sha256. Its own step:
         # a failed download is machinery for "Re-run failed jobs" (earlier_attempts.py); a
@@ -985,7 +987,7 @@ jobs:
       actions: read
     # A group takes 25-65 min with 5-7 min of simulator setup; a repeat after a simulator
     # failure (erase, boot, the tests that did not pass) can add up to its length again, so the
-    # longest group with a full repeat needs about 135 min.
+    # longest group with a full repeat needs about 135 min. The 2 to 2.5 min of a runtime the image lacks (E30-215) fit in.
     timeout-minutes: 150
     strategy:
       fail-fast: false
@@ -1334,7 +1336,8 @@ jobs:
     permissions:
       contents: read
       actions: read
-    # The build (30), two groups as long as a group's own job may take (150 each, with a full repeat), the uploads.
+    # The build (30), two groups as long as a group's own job may take (150 each, with a full repeat), the uploads, and the 2 to
+    # 2.5 min of a runtime the image lacks (E30-215; a take that comes to nothing leaves far more).
     timeout-minutes: 345
     env: &mac-env
       PLAN_MATRIX: ${{ needs.plan.outputs.matrix }}

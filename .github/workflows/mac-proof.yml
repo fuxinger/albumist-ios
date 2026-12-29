@@ -59,11 +59,6 @@ on:
       project_diff:
         description: "mode unit: also show how the generated Xcode project differs from main's (a branch that changes App/project.yml)"
         default: 'false'
-      fetch_runtime:
-        description: >-
-          download the pinned iOS runtime when the image lacks it (a new Xcode, before GitHub's image brings its runtime;
-          toolchain.py xcode --runtime --fetch); the proof may then take 60 minutes
-        default: 'false'
       lane:
         description: "mode film: two recordings of the same tests at once, each in its own lane (a, b)"
         default: 'a'
@@ -97,11 +92,11 @@ env:
   ONLY_TESTING: ${{ inputs.only_testing || 'AlbumistTests/ScreenImageTests' }}
   MARKER: ${{ inputs.marker || 'SCREEN_' }}
   GERMAN: ${{ inputs.german || 'true' }}
-  FETCH_RUNTIME: ${{ inputs.fetch_runtime == 'true' && '--fetch' || '' }}
   # Film review 4.12.2026: recordings for Fuchs on the iPhone 18 Pro and the iPhone SE (CLAUDE.md, „Zielgeräte und
   # iOS“, E30-39).
   ROLE: ${{ inputs.role || 'default' }}
 
+# Every limit below holds 5 minutes for a simulator runtime the image lacks (toolchain.py loads it, 2 to 2.5 min; E30-215).
 jobs:
   places:
     # A211 (24.12.2026, BEFUNDE Z528): a request that waits takes one of the account's five Mac places too, and a short proof
@@ -134,7 +129,7 @@ jobs:
     # on a slower Mac the night after (run 47227838491, cut off at 75 min).
     # All screen images need 17 min in English alone; with the German pass after it the run was cut off at 25 min (runs
     # 50982318635 and 50988489640, 22.12.2026).
-    timeout-minutes: ${{ inputs.mode == 'film' && 120 || inputs.fetch_runtime == 'true' && 60 || inputs.german == 'false' && 25 || 40 }}
+    timeout-minutes: ${{ inputs.mode == 'film' && 125 || inputs.german == 'false' && 30 || 45 }}
     env:
       # The trip film's probes (App/AlbumistTests/FilmProof) skip themselves without it: they run only here, as
       # only_testing names them, never in CI, the UI runs, the night or TestFlight (FilmProofGate in the tests).
@@ -148,7 +143,7 @@ jobs:
           echo "START=$(date +%s)" >> "$GITHUB_ENV"
           # A class named in vain would only be left out, and the proof green without it (#283, M1): before the Mac builds.
           python3 .github/scripts/only_testing.py "$ONLY_TESTING"
-          python3 .github/scripts/toolchain.py xcode --runtime $FETCH_RUNTIME
+          python3 .github/scripts/toolchain.py xcode --runtime
       - name: Install XcodeGen
         # Its own step: toolchain.py puts it on the PATH of the later steps only.
         run: python3 .github/scripts/toolchain.py xcodegen
@@ -192,7 +187,7 @@ jobs:
       - name: Build and run the proof
         if: ${{ inputs.mode != 'film' }}
         env:
-          JOB_MINUTES: ${{ inputs.fetch_runtime == 'true' && 60 || inputs.german == 'false' && 25 || 40 }}
+          JOB_MINUTES: ${{ inputs.german == 'false' && 30 || 45 }}
         run: |
           set +e
           # It ends itself four minutes before the job does: a cancelled step prints nothing of what the tests drew and said
@@ -441,7 +436,7 @@ jobs:
     needs: places
     if: ${{ !cancelled() && inputs.mode == 'filmbox' }}
     runs-on: xcode-27
-    timeout-minutes: ${{ inputs.waits == 'true' && 45 || 30 }}
+    timeout-minutes: ${{ inputs.waits == 'true' && 50 || 35 }}
     env:
       # simctl hands these to the app it starts, without the prefix (FilmProofGate).
       SIMCTL_CHILD_ALBUMIST_FILM_PROOF: '1'
@@ -455,7 +450,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Select pinned Xcode
-        run: python3 .github/scripts/toolchain.py xcode --runtime $FETCH_RUNTIME
+        run: python3 .github/scripts/toolchain.py xcode --runtime
       - name: Choose the simulator
         run: |
           if [ "$ROLE" = small ]; then
@@ -653,7 +648,7 @@ jobs:
     needs: places
     if: ${{ !cancelled() && inputs.mode == 'keychain' }}
     runs-on: xcode-27
-    timeout-minutes: ${{ inputs.fetch_runtime == 'true' && 45 || 20 }}
+    timeout-minutes: 25
     env:
       BOX: ${{ github.workspace }}/KeychainProof
     steps:
@@ -661,7 +656,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Select pinned Xcode
-        run: python3 .github/scripts/toolchain.py xcode --runtime $FETCH_RUNTIME
+        run: python3 .github/scripts/toolchain.py xcode --runtime
       - name: Build the small app
         run: |
           python3 .github/scripts/toolchain.py xcodegen
@@ -699,7 +694,7 @@ jobs:
     needs: places
     if: ${{ !cancelled() && (inputs.mode == 'archive' || inputs.mode == 'test-archive') }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 65
     env:
       COMMIT: ${{ inputs.commit }}
     steps:
@@ -714,7 +709,7 @@ jobs:
           git diff --quiet HEAD "$COMMIT" -- .github/toolchain.json || { echo "::error::that commit pins another Xcode"; exit 1; }
           echo "ARCHIVE_COMMIT $COMMIT"
       - name: Select pinned Xcode
-        run: python3 .github/scripts/toolchain.py xcode --runtime $FETCH_RUNTIME
+        run: python3 .github/scripts/toolchain.py xcode --runtime
       - name: Install XcodeGen
         run: python3 .github/scripts/toolchain.py xcodegen
       - name: One test class on a simulator first
@@ -770,7 +765,7 @@ jobs:
     # Boot 3-7 min and 4 min watched, the tests, and with control boot and watch once more
     # (up to 13 min, CONTROL_MINUTES): the tests end JOB_MINUTES - 12 - CONTROL_MINUTES after the
     # start (review K6, 2.12.2026).
-    timeout-minutes: ${{ inputs.control == 'true' && 60 || 45 }}
+    timeout-minutes: ${{ inputs.control == 'true' && 65 || 50 }}
     permissions:
       contents: read
       # The build products of another run (download-artifact with run-id).
@@ -782,7 +777,7 @@ jobs:
     env:
       ONLY: ${{ inputs.only_testing }}
       PRODUCTS_RUN: ${{ inputs.products_run }}
-      JOB_MINUTES: ${{ inputs.control == 'true' && 60 || 45 }}
+      JOB_MINUTES: ${{ inputs.control == 'true' && 65 || 50 }}
       CONTROL_MINUTES: ${{ inputs.control == 'true' && 13 || 0 }}
       WATCH_SECONDS: 240
     steps:
@@ -802,7 +797,7 @@ jobs:
             *" AlbumistTests/"* | *" AlbumistUITests/"*)
               echo "::error::mode ui runs UI tests: only_testing as Class/test without the target, not $ONLY"; exit 1 ;;
           esac
-          python3 .github/scripts/toolchain.py xcode --runtime $FETCH_RUNTIME
+          python3 .github/scripts/toolchain.py xcode --runtime
       - name: Boot simulator (in the background)
         id: sim
         run: |

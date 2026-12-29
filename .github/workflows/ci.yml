@@ -392,12 +392,13 @@ jobs:
     # 75 -> 145 (Z590, 28.12.2026): since 22.12. no job of this size ran to its end, but its steps did, at night and in
     # ui.yml. Their usual times add up to about 86 min and 10 for the tests of the big self-test, + 50 % = 144; their
     # longest to 112.
-    timeout-minutes: 145
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.5 min).
+    timeout-minutes: 150
     steps: &ios-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select pinned Xcode
         # Xcode and simulator runtime pinned in .github/toolchain.json; the job stops when the
-        # image lacks them.
+        # image lacks that Xcode, and loads the runtime itself when only that is missing (E30-215).
         run: python3 .github/scripts/toolchain.py xcode --runtime
       - name: Install XcodeGen
         # The pinned version (.github/toolchain.json), checked against its sha256. Its own step:
@@ -728,7 +729,7 @@ jobs:
     needs: lint
     if: ${{ !cancelled() && inputs.release && inputs.mac && needs.lint.result == 'success' }}
     runs-on: xcode-27
-    timeout-minutes: 145  # as ios
+    timeout-minutes: 150  # as ios
     steps: *ios-steps
 
   simulator:
@@ -737,11 +738,12 @@ jobs:
     name: Simulator app for browser testing
     if: github.event_name == 'workflow_dispatch' && inputs.appetize
     runs-on: xcode-27
-    timeout-minutes: 40
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.5 min).
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Select pinned Xcode
-        run: python3 .github/scripts/toolchain.py xcode
+        run: python3 .github/scripts/toolchain.py xcode --runtime
       - name: Install XcodeGen
         # The pinned version (.github/toolchain.json), checked against its sha256. Its own step:
         # a failed download is machinery for "Re-run failed jobs" (earlier_attempts.py); a

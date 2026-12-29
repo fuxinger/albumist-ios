@@ -112,9 +112,9 @@ class OutcomeTests(unittest.TestCase):
                          "test red")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "cancelled", "Run UI tests", minutes=40, step="cancelled")),
                          "cancelled")
-        self.assertEqual(flaky_history.outcome(job(STRESS, "cancelled", "Stress run", minutes=170, step="cancelled")),
+        self.assertEqual(flaky_history.outcome(job(STRESS, "cancelled", "Stress run", minutes=175, step="cancelled")),
                          "test red")
-        self.assertEqual(flaky_history.outcome(job(SMOKE, "cancelled", "Run UI tests", minutes=75, step="cancelled")),
+        self.assertEqual(flaky_history.outcome(job(SMOKE, "cancelled", "Run UI tests", minutes=80, step="cancelled")),
                          "test red")
         self.assertEqual(flaky_history.outcome(job(SMOKE, "failure", "Build for testing (Release)")), "test red")
         # core-macos (A75): its own time limit and test steps (Zweitprüfung A75, k2).

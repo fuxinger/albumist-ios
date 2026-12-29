@@ -171,7 +171,7 @@ jobs:
     name: Thread Sanitizer, app unit tests (macOS)
     if: ${{ inputs.mac }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 72
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -185,7 +185,9 @@ jobs:
       - name: App unit tests with Thread Sanitizer
         id: tests
         continue-on-error: true
-        timeout-minutes: 50
+        # 33 min on 28.12.2026. The tests of the big self-test (#279) added 28 and met the old 50 (BEFUNDE Z757); without those left
+        # out here (`SanitizerRun`) about 40, and a slow Mac takes 1.5 times as long.
+        timeout-minutes: 60
         run: |
           set +e
           mkdir -p build

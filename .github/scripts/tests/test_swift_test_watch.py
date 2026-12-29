@@ -5,9 +5,11 @@ Run: python3 -m unittest discover -s .github/scripts/tests -v
 import contextlib
 import io
 import os
+import shutil
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kurzbefund  # noqa: E402
@@ -74,6 +76,23 @@ class RunTests(unittest.TestCase):
         self.assertIn("\nTEST_HANG rebuildAfterCompleteRun() running for", logged)
         self.assertTrue(kurzbefund.scan(logged.splitlines())["hung"])
         self.assertIn("**Tests hung**", summary)
+
+    @unittest.skipUnless(sys.platform.startswith("linux") and shutil.which("stdbuf"), "stdbuf: Linux only")
+    def test_a_hang_is_named_although_the_program_holds_its_output_back(self):
+        # `grep` writes blocks into a pipe, as Swift's test program does (BEFUNDE Z757).
+        lines = "◇ Test quick() started.", "✔ Test quick() passed after 0.1 seconds.", "◇ Test slow() started."
+        script = "{ printf '%s\\n' " + " ".join(f"'{line}'" for line in lines) + "; sleep 60; } | grep Test"
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(io.StringIO()) as out:
+            code = swift_test_watch.main(["--seconds", "2", "--grace", "1", "--log", os.path.join(folder, "log.txt"), "--", "sh", "-c", script])
+        self.assertEqual(code, 124)
+        self.assertIn("TEST_HANG slow() running for", out.getvalue())
+        self.assertNotIn("TEST_HANG quick()", out.getvalue())
+
+    def test_the_sanitizer_and_the_mac_start_as_before(self):
+        sanitized = ["swift", "test", "--sanitize=thread", "--parallel"]
+        self.assertEqual(swift_test_watch.line_by_line(sanitized), sanitized)
+        with mock.patch.object(sys, "platform", "darwin"):
+            self.assertEqual(swift_test_watch.line_by_line(["swift", "test"]), ["swift", "test"])
 
     def test_nothing_of_the_session_is_left_running(self):
         # A child in a process group of its own (like a test runner) is stopped too.

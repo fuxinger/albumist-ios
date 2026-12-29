@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -139,10 +140,22 @@ def signal_session(sid: int, sig: int) -> int:
     return sent
 
 
+def line_by_line(command: list[str]) -> list[str]:
+    """The command with every line of its output written as it comes. Into a pipe the C library writes blocks of 4,096
+    bytes: the last lines before a deadline stayed in the test process, and the report named the test where a block
+    happened to end, one that had long passed (night of 29.12.2026, BEFUNDE Z757). `stdbuf` (coreutils) also reaches the
+    test program that `swift test` starts. Not on the Mac, which has none, and not with Thread Sanitizer, whose runtime
+    must be the first library of the process."""
+    if not sys.platform.startswith("linux") or any(part.startswith("--sanitize") for part in command):
+        return command
+    stdbuf = shutil.which("stdbuf")
+    return [stdbuf, "-oL", *command] if stdbuf else command
+
+
 def run(command: list[str], limit_s: float, log_path: str | None, quiet: bool, grace_s: float) -> int:
     tracker = Tracker()
     log = open(log_path, "w", encoding="utf-8") if log_path else None
-    process = subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+    process = subprocess.Popen(line_by_line(command), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                errors="replace", bufsize=1, start_new_session=True)
 
     def pump():

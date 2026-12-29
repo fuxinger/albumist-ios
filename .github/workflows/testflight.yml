@@ -974,8 +974,8 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Upload app signed
         # This run's number and main's commit into the app, "internal testers only" always, signed, read again by a reader of our own and
-        # compared with what Apple read in the last build it accepted. Another Xcode or a new right is a difference: then the
-        # Mac way builds, and the next build is compared with that one.
+        # compared with what Apple read in the last build it accepted. Another Xcode is a difference: then the Mac way builds, and the
+        # next build is compared with that one. An app with an extension has no Mac way: it goes up from here with the pinned Xcode.
         id: sign
         if: ${{ steps.keys.outcome == 'success' }}
         continue-on-error: true

@@ -1933,9 +1933,9 @@ signiert und hochgeladen hat? `testflight.yml` ist davon unberührt. Alles start
 |---|---|
 | `check` | liest nur: Zertifikate, neuester Build und seine Rechte, ist `DISTRIBUTION_KEY` da; dazu jede Probe, die schon bei Apple ist, mit Empfängerkreis und Vergleich, und was aus den letzten fünf Uploads wurde, mit Apples Grund (ein abgelehnter Build taucht sonst nirgends auf) |
 | `certificate` | ein Verteilungszertifikat für unseren eigenen Schlüssel und ein Profil dazu; was da ist, wird genommen, nie widerrufen. Liegt ein anderer Schlüssel als beim ersten Mal da, stoppt es, statt ein zweites anzulegen |
-| `capability`, `profile` | schaltet das eine Recht aus E30-176 bei Apple ein und erneuert unser Profil („Der KI-Chip im Hintergrund“, unten) |
+| `capability`, `profile` | schaltet das eine Recht aus E30-176 bei Apple ein und erneuert unsere Profile („Der KI-Chip im Hintergrund“ und „Das echte Widget“, unten) |
 | `widget-look`, `widget` | was die eine Erweiterung bei Apple braucht („Eine Erweiterung in der App“, unten): erst nur nachsehen, dann nur anlegen, was fehlt |
-| `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach und vergleicht mit dem, was Apple im neuesten Build aus Xcode gelesen hat: Rechte, Mindest-iOS, SDK, Symbole; dazu das festgelegte Xcode. Lädt nichts hoch |
+| `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach und vergleicht mit dem, was Apple im neuesten Build gelesen hat: Rechte (die aus der eigenen Datei der App dürfen neu oder weg sein, der Lauf nennt sie), Mindest-iOS, SDK, Symbole; dazu das festgelegte Xcode. Lädt nichts hoch |
 | `upload` | dasselbe, lädt danach hoch, wartet auf Apples Urteil und vergleicht, was Apple in beiden Builds liest |
 
 - **Nummer:** `<neuester Build>.<n>`, zum Beispiel `120.1`. Ein echter Build hat immer eine ganze Zahl; die Probe stößt mit keinem
@@ -1979,8 +1979,13 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
 - **Nie über den Mac:** eine App mit einer Erweiterung („Eine Erweiterung in der App“, unten). Solange eine in `main` ist, gibt es diese Reserve nicht.
 - **Schalter:** `way: mac` beim Start eines einzelnen Laufs; für alles die Repository-Variable `LINUX_UPLOAD` mit dem Wert `off` (setzt nur Fuchs). Dann
   baut auch kein Mac mehr ein Archiv vorab.
-- **Neues Xcode, neues iOS oder ein neues Recht der App:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste
-  geht wieder über Linux. Ein Recht der App muss vorher bei Apple eingeschaltet sein („Der KI-Chip im Hintergrund“, unten).
+- **Neues Xcode oder neues iOS:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste geht wieder über Linux.
+  **Mit einer Erweiterung in der App** gibt es den Mac-Weg nicht. Dann lädt Linux auch diesen Build hoch (seit 29.12.2026, für den ersten Build mit Xcode
+  27.3): Nur die SDK- und die Plattform-Nummer dürfen anders sein als im letzten Build, und nur, wenn App und Erweiterung vom Xcode aus
+  `.github/toolchain.json` kommen, ihr SDK zu dem iOS dort gehört und keine Beta ist. Mindest-iOS, Symbole und jedes Recht, das nicht in der eigenen Datei
+  der App steht, müssen gleich sein. Der Lauf nennt es („Another Xcode“), und stoppt er, nennt er den Grund.
+- **Ein neues Recht der App** hält Linux nicht auf, der Lauf nennt es („A new right“). Es muss vorher bei Apple eingeschaltet sein („Der KI-Chip im
+  Hintergrund“, unten).
 - **Nach einem offenen Ausgang** ist „Re-run failed jobs“ erlaubt: `send` fragt Apple zuerst nach der eigenen Nummer. Ist der Build da, geht nichts
   noch einmal hinaus, und Markierung und Apples Antwort folgen; ein liegen gebliebener Upload wird erst entfernt; klappt das nicht sicher, bleibt es rot.
   Ein Mac lädt in so einem Lauf nichts hoch (`upload_mac.py mine`). Hat Apple den Build abgelehnt, hilft nur ein neuer Lauf mit behobener Ursache.
@@ -2000,7 +2005,7 @@ sonst nimmt Apple den Build nicht oder das Recht fehlt still:
    die Webseite können es. Darum exportiert ein Mac einmal eine winzige App mit unserer Kennung und dem Recht (`app_right.py`); Xcode schaltet es dabei ein.
    Hochgeladen wird nichts, und ein neues Zertifikat verlangt niemand.
 3. **Unser Profil** für das Signieren unter Linux: Das Einschalten macht es bei Apple ungültig. `linux_upload.py profile` legt es unter demselben Namen für
-   dasselbe Zertifikat neu an und liest nach, dass es das Recht gibt. Gelöscht wird nur dieses eine Profil; Builds, die schon bei Apple sind, berührt das nicht.
+   dasselbe Zertifikat neu an und liest nach, dass es das Recht gibt, ebenso das der Erweiterung. Gelöscht werden nur diese zwei; Builds, die schon bei Apple sind, berührt das nicht.
 4. **Mac-Weg:** Das Archiv trägt keine Signatur, und Xcodes Export gibt der App nur die Rechte, die er darin findet. `app_right.py embed` schreibt sie vorher hinein.
 
 **Ablauf** (von Hand, nur auf `main`, wenn kein TestFlight-Lauf unterwegs ist): „Linux upload (probe)“ mit `step: capability` macht 2 und 3 nacheinander,
@@ -2010,10 +2015,10 @@ mit einem Mac für wenige Minuten. `step: profile` macht nur 3, falls es dort h�
 |---|---|
 | App ohne Recht, Profil mit Recht (Reihenfolge egal) | wie bisher über Linux, die App bekommt das Recht nicht |
 | App mit Recht, bei Apple noch nicht eingeschaltet | Linux stoppt vor dem Hochladen, der Mac-Weg baut; Xcode schaltet es dabei ein (danach `step: profile`) oder der Lauf ist rot |
-| erster Build mit Recht | Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut ihn; der nächste geht wieder über Linux |
+| erster Build mit Recht | geht über Linux; der Lauf nennt das neue Recht („A new right“, seit 29.12.2026) |
 | Mac kommt nicht, Export rot | nichts ist geändert oder nur 2; `capability` noch einmal starten |
 | Einschalten klappt mit Xcode nicht | auf Apples Webseite: Identifiers, `app.albumist.ios`, Background Inference anhaken (nur Fuchs), danach `step: profile` |
-| Profil gelöscht, neues noch nicht da | Builds gehen über den Mac-Weg; `step: profile` noch einmal |
+| Profil gelöscht, neues noch nicht da | Builds gehen über den Mac-Weg, mit einer Erweiterung in der App gar nicht; `step: profile` noch einmal |
 | Recht unterwegs verloren | Job „Apple's answer to the build“ bleibt grün und warnt: „A right is missing“ |
 
 Ein weiteres Recht braucht Fuchs' Wort und eine Zeile in `linux_upload.py`, `SWITCHED_ON`; `test_linux_upload.py` hält sonst an. Geprüft von
@@ -2029,7 +2034,7 @@ Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gru
   Signaturen nach. Vor dem Signieren stoppt jede andere: eine zweite Erweiterung, auch eine leere, ein Framework, eine App für die Uhr, eine
   andere Kennung oder Art, eine andere Version oder Nummer als die App, kein eigenes Profil oder das der App. Eine App ohne Erweiterung geht wie bisher.
 - **Der Mac-Weg nimmt keine** (`app_right.py embed`): Xcodes Export legte sonst Kennung und Profil von selbst bei Apple an. Geht der Linux-Weg nicht
-  (kein passendes Archiv, neues Xcode, neues Recht der App), endet der Lauf dort rot mit dem Grund, es wird kein Mac angefragt und nichts hochgeladen
+  (kein passendes Archiv, ein Profil fehlt oder ist ungültig), endet der Lauf dort rot mit dem Grund, es wird kein Mac angefragt und nichts hochgeladen
   („Upload handed to a Mac“, `app_right.py no-extension`). „Re-run failed jobs“ ist danach erlaubt.
 - **Nie zu Testern, auch nicht leer**, aus drei Gründen: `.github/hidden-switches.json` nennt sie, also stoppt das große Tor vor jedem Mac; das große Tor geht
   nur über den Mac, der keine Erweiterung nimmt; und was Linux signiert, ist immer nur für interne Tester. `test_hidden_switches.py` verlangt für jede
@@ -2037,8 +2042,7 @@ Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gru
 
 **Reihenfolge**, damit `main` immer hochladbar bleibt: (1) Die Bau-Strecke zur Erweiterung kommt nach `main`, noch ohne die Erweiterung und ohne deren Zeilen in
 `unsigned_archive.py`: Diese Änderung berührt keinen Fingerabdruck, sie braucht also keinen Mac. (2) `widget-look`, dann `widget`: Scheitert das, betrifft es
-keinen Build. (3) Ein Build ohne Erweiterung ist über Linux bei Apple gültig geworden, mit allen Rechten der App (E30-176) und dem heutigen Xcode; ein neues
-braucht zuerst den Mac-Weg. (4) Erst dann kommt die Erweiterung selbst nach `main`, wenn das Archiv ihres vollen Laufs da ist (`unsigned-app-…`), danach der
+keinen Build. (3) Ein Build ohne Erweiterung ist über Linux bei Apple gültig geworden, mit allen Rechten der App (E30-176) und dem heutigen Xcode. (4) Erst dann kommt die Erweiterung selbst nach `main`, wenn das Archiv ihres vollen Laufs da ist (`unsigned-app-…`), danach der
 Build. Bis Apple ihn gültig nennt, kommt keine andere Änderung der App nach `main`.
 
 **Rückweg**, wenn der Build mit ihr scheitert: diesen zweiten Pull Request ganz zurücknehmen, die Bau-Strecke aus dem ersten bleibt. App und Testgruppen
@@ -2058,6 +2062,37 @@ TestFlight-Lauf, auch nicht bei „Re-run failed jobs“. Geändert oder gelösc
 
 **Geht wieder raus**, sobald die Frage beantwortet ist, spätestens vor dem ersten Build für Tester; was dazugehört, steht im Eintrag der Liste. Geprüft von
 `test_widget_upload.py`, `test_app_right.py`, `test_unsigned_archive.py`, `test_hidden_switches.py` (`ExtensionTests`) und `OwnerWidgetSourceTests` (Linux).
+
+### Das echte Widget und sein gemeinsamer Ordner (E30-203, vorbereitet 28.12.2026)
+
+Das echte Widget zeigt Fotos, die die App ihm hinlegt. Beide lesen dafür denselben Ordner auf dem iPhone, bei Apple „App Group“ genannt:
+`group.app.albumist.ios`. Das ist für beide Programme ein Recht (`com.apple.security.application-groups`), und zwar eine Liste statt an oder aus.
+Was jedes verlangt, steht in `App/Signing/Albumist.entitlements` und `App/Signing/AlbumistWidget.entitlements`, was es höchstens verlangen darf, in
+`linux_upload.py` (`MAY_ASK`). Die zweite Datei gibt es erst mit dem echten Widget; ohne sie gilt alles oben unverändert.
+
+**Reihenfolge**, damit `main` immer hochladbar bleibt:
+
+| Schritt | Wer | Was |
+|---|---|---|
+| 1 | Strang | Diese Skripte kommen nach `main`. Kein Fingerabdruck ändert sich, kein Mac läuft. Danach einmal „Linux upload (probe)“, `step: check`: Nimmt Apple die neue Frage „App Groups an?“ an? |
+| 2 | Fuchs | Apples Website, rund 5 Minuten, während kein TestFlight-Lauf unterwegs ist: „Identifiers“, dort eine „App Group“ `group.app.albumist.ios` anlegen; dann bei `app.albumist.ios` und `app.albumist.ios.widget` „App Groups“ einschalten, „Configure“, den Ordner anhaken, speichern. Apples Schnittstelle kann beides nicht |
+| 3 | Strang, sofort danach | „Linux upload (probe)“, `step: profile`: Apple macht mit Schritt 2 unsere Profile ungültig, dieser Schritt macht beide neu und liest nach, was sie geben. Bis dahin geht gar kein Build zu Apple, auch keiner ohne das Widget. `step: check` zeigt den Stand, ohne etwas zu ändern |
+| 4 | Strang | Das Widget mit beiden Dateien kommt nach `main`, wenn das Archiv seines vollen Laufs da ist. Der Build geht über Linux |
+
+- **Schritt 2 nur halb gemacht** (nur eine Kennung, oder der Ordner nicht angehakt): `step: profile` macht trotzdem beide Profile neu, damit Builds ohne das
+  Widget sofort wieder gehen, und wird rot mit dem, was auf der Website fehlt. Danach Schritt 3 noch einmal.
+- **Ist der Ordner nirgends an** (nicht gespeichert), bleibt der Schritt grün und sagt es bei beiden Profilen („the shared folder is not on“).
+- **Rückweg:** auf der Website „App Groups“ bei beiden Kennungen ausschalten, dann `step: profile`. Der Ordner selbst stört keinen Build.
+- **Ein neues oder weggefallenes Recht aus der eigenen Datei hält Linux nicht mehr auf.** Vorher verlangte der Vergleich mit dem neuesten Build genau dieselben
+  Rechte; der erste Build mit einem neuen Recht brauchte darum den Mac-Weg, den eine App mit Erweiterung nicht hat. Jetzt nennt der Lauf den Unterschied
+  („A new right“, „A right is gone“). Jedes andere Recht muss weiter gleich sein.
+- **Der Mac-Weg nimmt auch dieses Widget nicht.** Vor dem ersten Build für Tester und für den App Store, die nur über ihn gehen, braucht er einen eigenen
+  Pull Request (Entwurf liegt beim Strang) und einen Kurzbeweis auf dem Mac, der nichts hochlädt: Xcodes Export mit zwei Programmen und einem Ordner ist unbewiesen.
+- **Vor dem Signieren stoppt:** ein anderer Ordner, nur eins der beiden Programme mit dem Ordner (das Widget bliebe leer), ein Profil ohne ihn. Ein Ordner,
+  der nur im Profil steht, kommt nie in die Signatur.
+- **Fehlt einem Programm sein Recht in dem, was Apple gelesen hat,** warnt der Job „Apple's answer to the build“; der Build bleibt gültig.
+- **Geprüft** von `test_shared_folder.py`. Mit rcodesign 0.29.0 und einem Wegwerf-Schlüssel am 28.12.2026 auf Linux beide Programme echt signiert und
+  nachgelesen. Unbekannt bis zum ersten Build: wie Apple die Liste in seiner Antwort schreibt; gezählt wird nur, ob der Name ganz darin steht.
 
 ## Zwei Tore: täglicher Build und Build für Tester (Entscheidung Fuchs 18.11.2026, Nr. 10)
 

@@ -709,7 +709,7 @@ jobs:
     needs: places
     if: ${{ !cancelled() && inputs.mode == 'voiceover' }}
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -725,11 +725,23 @@ jobs:
           set +e
           UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role pro)
           cd App
-          python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=2280).returncode)' \
-            xcodebuild test -project Albumist.xcodeproj -scheme AlbumistUI -destination "id=$UDID" \
-            -only-testing:AlbumistUITests/VoiceOverProofUITests -resultBundlePath ../voiceover.xcresult \
-            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
+          limited() { python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[2:], timeout=int(sys.argv[1])).returncode)' "$@"; }
+          xcrun simctl boot "$UDID" > ../proof-log.txt 2>&1
+          BOOT=$(date +%s)
+          limited 1500 xcodebuild build-for-testing -project Albumist.xcodeproj -scheme AlbumistUI -destination "id=$UDID" \
+            -derivedDataPath ../DD COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1
           status=$?
+          if [ "$status" = 0 ]; then
+            # The photos question of iOS is answered beforehand (run 52606332153 found its button twice).
+            limited 120 xcrun simctl bootstatus "$UDID" -b >> ../proof-log.txt 2>&1
+            limited 120 xcrun simctl install "$UDID" ../DD/Build/Products/Debug-iphonesimulator/Albumist.app >> ../proof-log.txt 2>&1
+            limited 90 xcrun simctl privacy "$UDID" grant photos app.albumist.ios >> ../proof-log.txt 2>&1
+            echo "A263_VO bereit grant=$? $(( $(date +%s) - BOOT )) s nach dem Start des Simulators" >> ../proof-log.txt
+            limited 1500 xcodebuild test-without-building -project Albumist.xcodeproj -scheme AlbumistUI -destination "id=$UDID" \
+              -derivedDataPath ../DD -only-testing:AlbumistUITests/VoiceOverProofUITests -resultBundlePath ../voiceover.xcresult \
+              >> ../proof-log.txt 2>&1
+            status=$?
+          fi
           cd ..
           grep -E "error:|A263_VO|UI_FACT|UI_STEP|UI_TIMING|Executed|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" | cut -c1-300 | head -900
           [ "$status" = 0 ] || tail -30 proof-log.txt | cut -c1-300

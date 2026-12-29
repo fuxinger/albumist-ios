@@ -38,8 +38,17 @@ public struct SunWidgetFolder: Sendable {
 
     // MARK: The app writes
 
+    /// One layer of one picture, on its way into the folder.
+    public struct File: Sendable {
+        public var layer: String
+        public var picture: Int
+        public var data: Data
+
+        public init(_ layer: String, _ picture: Int, _ data: Data) { (self.layer, self.picture, self.data) = (layer, picture, data) }
+    }
+
     /// Puts a scene's files in place, all at once: a widget that reads meanwhile finds the whole scene or none.
-    public func add(scene: String, files: [(layer: String, picture: Int, data: Data)]) throws {
+    public func add(scene: String, files: [File]) throws {
         try prepare()
         let making = root.appending(path: "making-\(UUID().uuidString)"), manager = FileManager.default
         try manager.createDirectory(at: making, withIntermediateDirectories: true)

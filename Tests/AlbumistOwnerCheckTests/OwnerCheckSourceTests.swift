@@ -45,7 +45,7 @@ struct OwnerCheckSourceTests {
     @Test func theAppNamesItOnlyBehindTheCondition() throws {
         var named: [String] = []
         let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "OwnerAlbum", "OwnerBar", "OwnerStrangers",
-                     "OwnerMemory", "OwnerCrash", "request.check?", "keptFilm"]
+                     "OwnerMemory", "OwnerCrash", "request.check?", "keptFilm", "SunWidget"]
         // The sun widget and what prepares it have tests of their own (SunWidgetSourceTests).
         for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) && !SunWidgetSourceTests.files.contains(file)
             && !file.hasPrefix("App/Albumist/OwnWorld/") {
@@ -57,7 +57,8 @@ struct OwnerCheckSourceTests {
                 #expect(isInside || !words.contains { line.contains($0) }, "\(file):\(index + 1)")
             }
         }
-        #expect(Set(named).subtracting(Self.ownWorld).subtracting(Self.sunWidget) == ["SettingsView.swift: OwnerCheckSection()", "ProposalViews.swift: .textRenderer(OwnerBarTitle())",
+        #expect(Set(named).subtracting(Self.ownWorld).subtracting(Self.sunWidget)
+                           == ["SettingsView.swift: OwnerCheckSection()", "ProposalViews.swift: .textRenderer(OwnerBarTitle())",
                                "AppModel.swift: if succeeded, next == .nothing, !refinementHeldByPause { await OwnerCheckStore.shared.night(self) }",
                                "AppModel.swift: func changingPhotos(_ work: () async -> Void) async {",
                                "AppModel.swift: guard await changesHaveFullAccess(), claimExecution() else { return }",

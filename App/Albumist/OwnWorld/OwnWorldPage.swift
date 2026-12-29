@@ -54,7 +54,7 @@ struct OwnWorldPage: View {
                     .disabled(isStarting || store.isLoading)
                     .accessibilityIdentifier("ownWorld.play")
             } footer: {
-                Text(verbatim: "Eine erfundene Reise nach Bora Bora mit vier Orten. Wie es lief, steht danach in der Diagnose.")
+                Text(verbatim: OwnWorldText.trip(store.package))
             }
             if let package = store.package { sources(package) }
         }
@@ -173,6 +173,11 @@ enum OwnWorldText {
         if store.package == nil { return "Unsere Landschaft geht erst, wenn du sie geladen hast." }
         if !store.canShow(.wide) { return "Der weite Blick kommt mit einer späteren Fassung der Landschaft." }
         return "Gilt für den nächsten Film. Klappt unsere Landschaft nicht, spielt der Film über Apples Karte."
+    }
+
+    static func trip(_ package: OwnWorldPackage?) -> String {
+        "Eine erfundene Reise nach \(package?.place ?? "Bora Bora") mit \((package?.trip ?? .sample).places.count) Orten. "
+            + "Wie es lief, steht danach in der Diagnose."
     }
 
     static func problem(_ problem: OwnWorldShelf.Problem, keepsOld: Bool) -> String {

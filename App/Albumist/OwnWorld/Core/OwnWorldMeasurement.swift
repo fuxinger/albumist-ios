@@ -49,6 +49,8 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
     /// Milliseconds from the film's making to the page's first right picture, and to the finished flight.
     var ready: Int?
     var flight: Int?
+    /// The pictures a second the page means to draw: 60, or 30 where the iPhone cannot do more.
+    var rate: Int?
     /// The film's time from which it showed, and until when, where Apple's map came back.
     var from: Double?
     var until: Double?
@@ -70,10 +72,14 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
     var lowPower = false
     /// The closing album got the page's picture, not Apple's.
     var hasLastPicture: Bool?
+    /// The closing album's double page shows the landscape from above, not Apple's picture (`OwnWorldAbove`).
+    var hasOwnPage: Bool?
     /// The page drew the film's line itself (`OwnWorldThread`), not the film.
     var drawsLine: Bool?
     /// Milliseconds until the page had given it, also where the album did not wait so long.
     var picture: Int?
+    /// Milliseconds the film stood still while that picture was laid in the album.
+    var laid: Int?
 
     /// A film of ten minutes at most; the page beats once a second.
     static let mostBeats = 600
@@ -89,6 +95,7 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         func say(_ value: Double?, _ places: Int = 1) -> String { value.map { String(format: "%.\(places)f", $0) } ?? "?" }
         var lines = ["own world: look \(look.rawValue), edition \(say(number)), page ready after \(say(ready)) ms, flight after \(say(flight)) ms, "
                      + "shown from \(say(from)) s" + (until.map { " until \(say($0)) s" } ?? "")
+                     + (rate.map { ", made for \($0) pictures a second" } ?? "")
                      + (drawsLine.map { ", line drawn by \($0 ? "the page" : "the film")" } ?? "")]
         if let problem { lines.append("own world: Apple's map instead, \(problem.rawValue)" + (word.map { ": \(Self.plain($0))" } ?? "")) }
         if !beats.isEmpty {
@@ -109,7 +116,8 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         lines.append("own world: clock set right \(corrections) times, at most \(say(farthest * 1_000, 0)) ms"
                      + (offsets.isEmpty ? "" : ", off by \(say(Self.middle(offsets.map(abs)))) ms (most \(say(offsets.map(abs).max())))")
                      + ", strayed pictures \(strays)" + (hasLastPicture.map { ", last picture \($0 ? "ours" : "Apple's")" } ?? "")
-                     + (picture.map { ", the page gave it after \($0) ms" } ?? ""))
+                     + (picture.map { ", the page gave it after \($0) ms" } ?? "") + (laid.map { ", laid in the album in \($0) ms" } ?? "")
+                     + (hasOwnPage.map { ", the album's page \($0 ? "ours" : "Apple's")" } ?? ""))
         lines.append("own world: app memory \(say(memory.before)) MB before, \(say(memory.both)) with both maps, \(say(memory.most)) most, "
                      + "\(say(memory.after)) after; page ended \(ends) times; heat \(say(heat.min())) to \(say(heat.max())), low power \(lowPower ? 1 : 0)")
         if let addresses, let before = addresses.before {

@@ -11,6 +11,8 @@ struct OwnWorldPackage: Codable, Hashable, Sendable {
     var photos: [OwnWorldPhoto] = []
     /// The trip its film shows, with the roads as the landscape has them; nil: it brings none (`OwnWorldTrip.sample`).
     var trip: OwnWorldTrip?
+    /// The landscape from exactly above, for the album's page (from edition 8 on).
+    var above: OwnWorldAbove?
     /// Its files with their sizes: all of them have to be there, or none of it is used.
     var files: [String: Int]
 
@@ -30,6 +32,10 @@ struct OwnWorldPackage: Codable, Hashable, Sendable {
     /// Read apart: one the film cannot play loses nothing else the file says.
     struct TripLabel: Decodable {
         var reise: OwnWorldTrip?
+    }
+
+    struct AboveLabel: Decodable {
+        var oben: OwnWorldAbove?
     }
 
     static let label = "paket.json"
@@ -80,7 +86,7 @@ struct OwnWorldShelf: Sendable {
 
     private func load(_ data: Data) throws(Problem) -> OwnWorldPackage {
         let archive: OwnWorldArchive, named: [(name: String, entry: OwnWorldArchive.Entry)]
-        var label: OwnWorldPackage.Label?, trip: OwnWorldTrip?
+        var label: OwnWorldPackage.Label?, trip: OwnWorldTrip?, above: OwnWorldAbove?
         do throws(OwnWorldArchive.Problem) {
             archive = try OwnWorldArchive(data)
             named = Self.named(archive.entries)
@@ -89,6 +95,7 @@ struct OwnWorldShelf: Sendable {
                 guard name == OwnWorldPackage.label else { continue }
                 label = try? JSONDecoder().decode(OwnWorldPackage.Label.self, from: bytes)
                 trip = (try? JSONDecoder().decode(OwnWorldPackage.TripLabel.self, from: bytes))?.reise
+                above = (try? JSONDecoder().decode(OwnWorldPackage.AboveLabel.self, from: bytes))?.oben
             }
         } catch {
             throw .archive(error)
@@ -98,7 +105,10 @@ struct OwnWorldShelf: Sendable {
         // A photo the file names but does not hold is left out: that stop has one less.
         let photos = (label?.fotos ?? []).filter { files[$0.file] != nil && $0.stop >= 0 }
         if trip?.isRight == false { trip = nil }
-        let package = OwnWorldPackage(number: label?.nummer, place: label?.ort, sources: label?.quellen ?? [], photos: photos, trip: trip, files: files)
+        // A picture of another place would lie in the album.
+        if let found = above, files[found.file] == nil || !found.isRight || !found.shows((trip ?? .sample).stops.map(\.coordinate)) { above = nil }
+        let package = OwnWorldPackage(number: label?.nummer, place: label?.ort, sources: label?.quellen ?? [], photos: photos, trip: trip, above: above,
+                                      files: files)
         do {
             let manager = FileManager.default
             try? manager.removeItem(at: fresh)

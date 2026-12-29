@@ -38,6 +38,15 @@ public struct FilmWorkMeasurement: Codable, Hashable, Sendable {
     public var steps = 0
     public var isOfNoUse = false
     public var share = 100
+    /// The photos with depth that do not swing (`photo`): their pictures, and how long the main thread waited until the screen had room for one,
+    /// seconds and the longest in milliseconds. Nil in a measurement kept by a build before it.
+    public var still: Waits?
+
+    public struct Waits: Codable, Hashable, Sendable {
+        public var pictures = 0
+        public var waited = 0.0
+        public var longest = 0
+    }
 
     public init() {}
 
@@ -56,7 +65,9 @@ public struct FilmWorkMeasurement: Codable, Hashable, Sendable {
             "map film swing: pictures \(pictures), on the graphics chip \(milliseconds(chip, timed)) ms (longest \(longestChip)), waited for it "
                 + "\(milliseconds(waited, pictures)) ms (longest \(longestWait)); coarser \(steps) times\(isOfNoUse ? ", of no use" : ""), "
                 + "at the end \(share) %",
-        ]
+        ] + (still.map { still in
+            ["map film photo: pictures \(still.pictures), waited for the screen \(milliseconds(still.waited, still.pictures)) ms (longest \(still.longest))"]
+        } ?? [])
     }
 }
 
@@ -139,6 +150,17 @@ public struct FilmWork: Hashable, Sendable {
         guard waited > 0, waited.isFinite else { return }
         measured.waited += waited
         measured.longestWait = max(measured.longestWait, Self.milliseconds(waited))
+    }
+
+    /// A photo that does not swing was drawn; the main thread waited so long until the screen had room for the picture.
+    public mutating func photoDrawn(waited: Double) {
+        var still = measured.still ?? .init()
+        still.pictures += 1
+        if waited > 0, waited.isFinite {
+            still.waited += waited
+            still.longest = max(still.longest, Self.milliseconds(waited))
+        }
+        measured.still = still
     }
 
     public mutating func took(chip seconds: [Double]) {

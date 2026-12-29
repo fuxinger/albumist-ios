@@ -30,10 +30,14 @@ public struct SunWidgetScenery: Sendable {
         let across = Int((size.radius * 2 * Double(part.width) / size.points.width).rounded())
         let face = SunWidgetMoon.face(map: moon.plane, age: age, points: across), ink = SunWidgetMoon.ink(age: age, points: across)
         let day = SunWidgetDay.pictures.map { picture in
-            SunWidgetPicture.Moment(picture.from, to: picture.to, share: picture.share, at: spot.place(at: picture.way), other: sunk)
+            SunWidgetPicture.Moment(picture.from, to: picture.to, share: picture.share, at: spot.place(at: picture.way), others: [sunk])
         }
         var out: [SunWidgetPlan.Picture] = []
-        for (number, moment) in (day + [.init(.dusk, at: sunk), .init(.night, at: sunk)]).enumerated() {
+        // The sunk sun's land covers all the land of the pictures before a tap: those stay below it, and none may look out.
+        let evenings = [SunWidgetLight.Look.dusk, .night].map { look in
+            SunWidgetPicture.Moment(look, at: sunk, others: day.filter { ($0.from == .night) == (look == .night) }.map(\.place))
+        }
+        for (number, moment) in (day + evenings).enumerated() {
             let isNight = moment.from == .night
             guard let picture = SunWidgetPicture(photo: part, land: land, size: size, moment: moment, moon: isNight ? face : nil),
                   try each(number, picture, isNight ? inked(picture.sun, ink, at: moment.place, part.width) : nil) else { return nil }

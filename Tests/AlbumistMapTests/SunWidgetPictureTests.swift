@@ -32,9 +32,9 @@ struct SunWidgetPictureTests {
             (self.size, self.spot, self.photo, land) = (size, spot, photo, sky.matte(photo, spot: spot))
         }
 
-        func picture(_ look: SunWidgetLight.Look, _ place: SunWidgetSpot.Place, other: SunWidgetSpot.Place? = nil) -> SunWidgetPicture? {
+        func picture(_ look: SunWidgetLight.Look, _ place: SunWidgetSpot.Place, others: [SunWidgetSpot.Place] = []) -> SunWidgetPicture? {
             let moon = look == .night ? FilmPlane(width: 8, height: 8, values: Array(repeating: 0.9, count: 64)) : nil
-            return SunWidgetPicture(photo: photo, land: land, size: size, moment: .init(look, at: place, other: other), moon: moon)
+            return SunWidgetPicture(photo: photo, land: land, size: size, moment: .init(look, at: place, others: others), moon: moon)
         }
     }
     static let medium = Prepared(.medium), small = Prepared(.small)
@@ -126,7 +126,7 @@ struct SunWidgetPictureTests {
         #expect(sunk.hidden > 0.4 && sunk.hidden < 0.6)
         // By day too: the noon's cloud belongs to the sun, as before it stands the date.
         for look in [SunWidgetLight.Look.day, .dusk] {
-            let front = try #require(town.picture(look, town.spot.noon, other: sunk)).front
+            let front = try #require(town.picture(look, town.spot.noon, others: [sunk])).front
             #expect(front.x <= Int(town.spot.noon.x - 43) && front.x + front.width >= Int(sunk.x + 43) && front.y + front.height >= Int(sunk.y + 43))
             for v in stride(from: front.y, to: front.y + front.height, by: 3) {
                 for u in stride(from: front.x, to: front.x + front.width, by: 3) {
@@ -165,6 +165,28 @@ struct SunWidgetPictureTests {
             }
         }.sorted()
         #expect(1.05 / (light[light.count * 95 / 100] + 0.05) > 3)
+    }
+
+    @Test("On the finished moon the date reads 5 to 1 in every phase, on its dark side too", arguments: Array(stride(from: 0.0, to: 29.5, by: 2.1)))
+    func moon(_ age: Double) throws {
+        let small = try #require(Self.small), radius = small.size.radius, across = Int((radius * 2).rounded()), place = small.spot.noon
+        let map = FilmPlane(width: 8, height: 4, values: Array(repeating: 0.5, count: 32)), ink = SunWidgetMoon.ink(age: age, points: across)
+        let face = SunWidgetMoon.face(map: map, age: age, points: across)
+        let layer = try #require(SunWidgetPicture(photo: small.photo, land: small.land, size: small.size, moment: .init(.night, at: place), moon: face)).sun
+        // The two colours of the widget's words on the moon.
+        let light = SunWidgetLight.luminance(SIMD3(0.86, 0.89, 0.96)), dark = SunWidgetLight.luminance(SIMD3(0.05, 0.08, 0.18))
+        var weak = 0, count = 0
+        for v in stride(from: -0.62, through: 0.5, by: 0.04) {
+            for u in stride(from: -0.6, through: 0.6, by: 0.04) {
+                let share = ink.value(Float((u + 1) * radius - 0.5), Float((v + 1) * radius - 0.5))
+                let x = Int(place.x + u * radius) - layer.x, y = Int(place.y + v * radius) - layer.y, at = (y * layer.width + x) * 4
+                let ground = SunWidgetLight.luminance(SIMD3(Float(layer.bytes[at]), Float(layer.bytes[at + 1]), Float(layer.bytes[at + 2])) / 255)
+                let written = share * dark + (1 - share) * light
+                count += 1
+                if (max(ground, written) + 0.05) / (min(ground, written) + 0.05) < 5 { weak += 1 }
+            }
+        }
+        #expect(Double(weak) / Double(count) < 0.15, "\(weak) of \(count) points")
     }
 
     @Test("A speck that hangs in the sky by itself does not cover the sun")

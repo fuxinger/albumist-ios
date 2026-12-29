@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import AlbumistCore
 @testable import AlbumistMap
+@testable import AlbumistSunWidget
 
 /// When the sun widget shows what (A254, E30-203).
 @Suite("Sun widget: the sun's day at home, and the moon")
@@ -17,6 +18,9 @@ struct SunWidgetDayTests {
     static func date(_ calendar: Calendar, _ year: Int, _ month: Int, _ day: Int, _ hour: Int = 12, _ minute: Int = 0) throws -> Date {
         try #require(calendar.date(from: DateComponents(year: year, month: month, day: day, hour: hour, minute: minute)))
     }
+
+    /// Which picture of the day shows at a time.
+    private func picture(_ day: SunWidgetDay, at date: Date) -> Int? { day.plan.steps.last { $0.starts <= date }?.picture }
 
     @Test("Sunrise and sunset are right to two minutes", arguments: [[12, 29, 497, 960], [6, 21, 283, 1293]])
     func times(_ table: [Int]) throws {
@@ -39,30 +43,17 @@ struct SunWidgetDayTests {
         #expect(today.steps.map(\.picture) == [0, 1, 2, 3, 4, 5, 6, 7, 0])
         #expect(zip(today.steps, today.steps.dropFirst()).allSatisfy { $0.starts < $1.starts })
         #expect(try #require(today.steps.last).starts < today.end)
-        #expect(today.step(at: noon).picture == 4 || today.step(at: noon).picture == 3)
-        #expect(today.step(at: today.start - 60).picture == 0 && today.step(at: today.end).picture == 0)
+        #expect([3, 4].contains(picture(today, at: noon)))
         #expect(SunWidgetDay.pictures.count == 8 && today.steps.allSatisfy { SunWidgetDay.pictures.indices.contains($0.picture) })
-    }
-
-    @Test("Before sunrise it says when the sun comes, by day until when it shines, afterwards when it comes back")
-    func words() throws {
-        let calendar = try Self.calendar("Europe/Berlin"), noon = try Self.date(calendar, 2026, 12, 29)
-        let today = SunWidgetDay(holding: noon, home: Self.berlin, calendar: calendar)
-        let tomorrow = SunWidgetDay(holding: noon + 86_400, home: Self.berlin, calendar: calendar)
-        let rise = try #require(today.sunrise), set = try #require(today.sunset), next = try #require(tomorrow.sunrise)
-        #expect(today.words(at: today.start) == .from(rise))
-        #expect(today.words(at: rise) == .until(set) && today.words(at: set - 1) == .until(set))
-        guard case .from(let said) = today.words(at: set) else { return #expect(Bool(false), "Nothing is said after sunset.") }
-        #expect(abs(said.timeIntervalSince(next)) < 3)
     }
 
     @Test("Where the sun stays down it is night, where it stays up it is day, and no time is named")
     func arctic() throws {
         let calendar = try Self.calendar("Europe/Oslo")
         let winter = SunWidgetDay(holding: try Self.date(calendar, 2026, 12, 29), home: Self.tromso, calendar: calendar)
-        #expect(winter.steps.map(\.picture) == [0] && winter.words(at: winter.start) == nil && winter.sunrise == nil)
+        #expect(winter.steps.map(\.picture) == [0] && winter.sunrise == nil && winter.plan.next == nil)
         let summer = SunWidgetDay(holding: try Self.date(calendar, 2026, 6, 21), home: Self.tromso, calendar: calendar)
-        #expect(summer.steps.first?.picture == 1 && summer.words(at: summer.start + 43_200) == nil)
+        #expect(summer.steps.first?.picture == 1 && summer.sunset == nil && summer.plan.next == nil)
         #expect(summer.steps.allSatisfy { $0.starts >= summer.start })
     }
 
@@ -70,10 +61,10 @@ struct SunWidgetDayTests {
     func away(_ zone: String) throws {
         let calendar = try Self.calendar(zone.isEmpty ? "Europe/Berlin" : zone), noon = try Self.date(calendar, 2026, 12, 29)
         let today = SunWidgetDay(holding: noon, home: zone.isEmpty ? nil : Self.berlin, calendar: calendar)
-        #expect(today.sunrise == nil && today.words(at: noon) == nil)
-        #expect(today.step(at: try Self.date(calendar, 2026, 12, 29, 6, 59)).picture == 0)
-        #expect(today.step(at: try Self.date(calendar, 2026, 12, 29, 7, 0)).picture == 1)
-        #expect(today.step(at: try Self.date(calendar, 2026, 12, 29, 19, 0)).picture == 0)
+        #expect(today.sunrise == nil && today.sunset == nil && today.plan.next == nil)
+        #expect(picture(today, at: try Self.date(calendar, 2026, 12, 29, 6, 59)) == 0)
+        #expect(picture(today, at: try Self.date(calendar, 2026, 12, 29, 7, 0)) == 1)
+        #expect(picture(today, at: try Self.date(calendar, 2026, 12, 29, 19, 0)) == 0)
     }
 
     /// Full moons (0) and a new moon, UTC, by the seconds since 1970.

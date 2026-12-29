@@ -1,3 +1,4 @@
+import AlbumistSunWidget
 import Foundation
 
 /// The sun widget's picture at one time of day (A254, E30-203), in three layers so that the widget can let the sun sink behind the land:

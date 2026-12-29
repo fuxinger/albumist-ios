@@ -17,6 +17,7 @@ let package = Package(
         .library(name: "AlbumistWorldMap", targets: ["AlbumistWorldMap"]),
         .library(name: "AlbumistEngine", targets: ["AlbumistEngine"]),
         .library(name: "AlbumistMap", targets: ["AlbumistMap"]),
+        .library(name: "AlbumistSunWidget", targets: ["AlbumistSunWidget"]),
         .library(name: "AlbumistTestSupport", targets: ["AlbumistTestSupport"]),
     ],
     targets: [
@@ -53,9 +54,12 @@ let package = Package(
         // the data of the share images. Its own module, so the map builds and tests on its own.
         .target(
             name: "AlbumistMap",
-            dependencies: ["AlbumistCore"],
+            dependencies: ["AlbumistCore", "AlbumistSunWidget"],
             swiftSettings: strictSettings
         ),
+        // What the app prepares for its sun widget and what the widget makes of it (A254, E30-203): the one part both programs link, so
+        // it needs nothing but Foundation.
+        .target(name: "AlbumistSunWidget", swiftSettings: strictSettings),
         .target(
             name: "AlbumistTestSupport",
             dependencies: ["AlbumistCore"],
@@ -135,7 +139,7 @@ let package = Package(
         ),
         .testTarget(
             name: "AlbumistMapTests",
-            dependencies: ["AlbumistMap", "AlbumistCore", "AlbumistWorldMap", "AlbumistTestSupport"],
+            dependencies: ["AlbumistMap", "AlbumistCore", "AlbumistSunWidget", "AlbumistWorldMap", "AlbumistTestSupport"],
             swiftSettings: strictSettings
         ),
         .testTarget(

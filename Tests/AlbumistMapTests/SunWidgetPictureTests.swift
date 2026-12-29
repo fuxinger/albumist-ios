@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import AlbumistCore
 @testable import AlbumistMap
+@testable import AlbumistSunWidget
 
 /// The sun widget's pictures (A254, E30-203), on drawn photos whose sky and houses are known to the point.
 @Suite("Sun widget: the sun finds its place in a photo and lights it")

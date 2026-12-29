@@ -1,43 +1,10 @@
+import AlbumistSunWidget
 import Foundation
 
 /// Which part of a photo the sun widget shows, and where the sun stands in it over the day (A254, E30-203). The part stays the same from
 /// morning to night, only the sun moves: low on the left, high in the middle, low on the right.
 public struct SunWidgetSpot: Hashable, Sendable {
-    /// The widget's sizes. The small one shows a landscape of the app, never a photo: iOS also puts small widgets on CarPlay, StandBy and
-    /// Apple's screens for the home, and a photo stays on the iPhone.
-    public enum Size: String, Codable, Hashable, Sendable, CaseIterable {
-        case small, medium, large
-
-        /// Points on the large iPhone; every other iPhone's widget has nearly the same shape.
-        public var points: (width: Double, height: Double) {
-            switch self {
-            case .small: (164.333, 164.333)
-            case .medium: (349.667, 164.333)
-            case .large: (349.667, 365)
-            }
-        }
-        /// The sun's radius.
-        public var radius: Double {
-            switch self {
-            case .small: 45
-            case .medium: 43
-            case .large: 56
-            }
-        }
-        /// How far the sun keeps from the edge, and from which share of the height on the land has to carry the words.
-        var margin: Double { self == .large ? 16 : 9 }
-        var words: Double { self == .large ? 0.80 : 0.74 }
-        /// The lowest place of the sun, in points: it must not shine behind the words.
-        var lowest: Double { points.height * words - radius * 0.75 }
-        /// How many points at the bottom lie in shade for the words.
-        var shade: Double {
-            switch self {
-            case .small: 60
-            case .medium: 74
-            case .large: 110
-            }
-        }
-    }
+    public typealias Size = SunWidgetSize
 
     /// One place of the sun: its middle in points from the widget's upper left corner, and the share of it something stands before.
     public struct Place: Hashable, Sendable {
@@ -114,6 +81,22 @@ public struct SunWidgetSpot: Hashable, Sendable {
 
     /// Where the sun stands when `share` of the day is over (0 sunrise, 1 sunset).
     public func place(at share: Double) -> Place { way[Int((min(max(share, 0), 1) * Double(Self.parts)).rounded())] }
+}
+
+extension SunWidgetSize {
+    /// How far the sun keeps from the edge, and from which share of the height on the land has to carry the words.
+    var margin: Double { self == .large ? 16 : 9 }
+    var words: Double { self == .large ? 0.80 : 0.74 }
+    /// The lowest place of the sun, in points: it must not shine behind the words.
+    var lowest: Double { points.height * words - radius * 0.75 }
+    /// How many points at the bottom lie in shade for the words.
+    var shade: Double {
+        switch self {
+        case .small: 60
+        case .medium: 74
+        case .large: 110
+        }
+    }
 }
 
 extension SunWidgetSpot {

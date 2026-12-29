@@ -1,16 +1,12 @@
 import AlbumistCore
+import AlbumistSunWidget
 import Foundation
 
 /// A day of the sun widget (A254, E30-203): when the sun rises and sets at home, and which picture the widget shows from when on. Between
 /// two pictures the sun stands still; that few pictures a day are enough was seen in the draft, and iOS lets a widget change only a few
 /// dozen times a day.
 public struct SunWidgetDay: Hashable, Sendable {
-    /// One picture of the day and the time it shows.
-    public struct Step: Hashable, Sendable {
-        public var starts: Date
-        /// The picture's number in `pictures`.
-        public var picture: Int
-    }
+    public typealias Step = SunWidgetPlan.Step
 
     /// What one picture shows: a mix of two looks, and how much of the sun's way is done.
     public struct Picture: Hashable, Sendable {
@@ -18,11 +14,6 @@ public struct SunWidgetDay: Hashable, Sendable {
         public var to: SunWidgetLight.Look
         public var share: Double
         public var way: Double
-    }
-
-    /// The words under the date.
-    public enum Words: Hashable, Sendable {
-        case until(Date), from(Date)
     }
 
     /// The pictures of every day, night first. The sun's own place and light at a time in the middle of what each shows.
@@ -70,15 +61,8 @@ public struct SunWidgetDay: Hashable, Sendable {
         steps = Self.steps(start, rise, set)
     }
 
-    /// Which picture shows at `date`.
-    public func step(at date: Date) -> Step { steps.last { $0.starts <= date } ?? steps[0] }
-
-    /// What is said about the sun at `date`.
-    public func words(at date: Date) -> Words? {
-        if let sunrise, date < sunrise { return .from(sunrise) }
-        if let sunset, date < sunset { return .until(sunset) }
-        return sunset == nil ? nil : next.map { .from($0) }
-    }
+    /// The day as the widget reads it.
+    public var plan: SunWidgetPlan.Day { SunWidgetPlan.Day(starts: start, ends: end, sunrise: sunrise, sunset: sunset, next: next, steps: steps) }
 
     private static func steps(_ start: Date, _ rise: Date, _ set: Date) -> [Step] {
         let long = set.timeIntervalSince(rise)

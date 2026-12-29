@@ -1,3 +1,4 @@
+import AlbumistSunWidget
 import Foundation
 
 extension SunWidgetSky {

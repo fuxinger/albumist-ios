@@ -105,7 +105,8 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
    Mergebar ist ein PR, sobald „UI verdict (full)“ und die übrigen Pflichtprüfungen auf seinem Kopf-Commit grün sind,
    auch wenn der Lauf insgesamt rot aussieht: Der rote Job eines Tests auf „nur melden, gezählt“ färbt den Lauf rot,
    das Urteil zählt ihn nicht. Darum nach jedem Lauf die Prüfung selbst lesen, nicht die Farbe des Laufs
-   (9.12.2026: #103 war 43 Minuten mergebar, ohne dass es jemand merkte).
+   (9.12.2026: #103 war 43 Minuten mergebar, ohne dass es jemand merkte). Kommt nichts mehr nach, meldet der Strang den PR
+   dafür an, dann führt GitHub ihn bei Grün selbst zusammen (`docs/TESTFLIGHT.md`, „Von selbst zusammenführen und bauen“).
    „Ready“ erst, wenn nichts mehr nachkommt (Zweitprüfung durch, Linux grün). Solange der volle Lauf läuft, kein
    Commit auf diesen PR, außer der Lauf ist schon rot (30.11.2026: seit 27.11. gingen 24 % der Mac-Zeit an Läufe,
    die ein neuer Commit überholte; Fuchs: „Die Läufe brauchen wir auch alle und immer wieder?“).
@@ -192,6 +193,22 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     ruhenden Strang, der etwa einen Arbeitstag hinter sich hat, nicht für neue Arbeit wecken, sondern frisch starten.
     Modell, Denkstufe, Tests und Prüfungen bleiben unverändert. Das automatische Verdichten wird nicht früher gestellt:
     Es verdichtet auch mitten in einer Arbeit.
+    Seit 29.12.2026 kommen fünf Punkte dazu (A264, Runden 2 bis 4, zusammen rund 6 %):
+    - Vor jedem Aufruf fragen: Was tue ich danach, wenn es klappt? Das kommt mit `&&` oder als Skript gleich mit hinein:
+      ändern, prüfen, starten, warten, Ergebnis zeigen. Getrennt bleibt nur, was vom Inhalt des Ergebnisses abhängt oder
+      sich nicht zurücknehmen lässt.
+    - Das Aufhören gehört in den letzten Arbeitsschritt: `post_message` mit `last_message: true` oder `no_reply_needed` im
+      selben Aufruf wie der letzte Befehl, außer dessen Ergebnis entscheidet noch etwas.
+    - Nach dem Zusammenführen eines eigenen Pull Requests noch im selben Abschnitt einmal `ReadNotifications` aufrufen,
+      zusammen mit einem Befehl, der sowieso ansteht; sonst wecken die Nachrichten darüber den Strang später noch einmal.
+      Kleine Änderungen in den privaten Repos kommen gesammelt in einen Pull Request je Abschnitt, außer jemand wartet darauf.
+    - Lange Listen klein holen: bei Kaggle `list_notebook_files` für die Namen und `download_notebook_output` für eine Datei;
+      `list_notebook_session_output` und `get_notebook_info` nur, wenn das Protokoll des Laufs gebraucht wird. Eigene
+      Erinnerungen über die Kennung löschen, die `send_later` nennt; `list_triggers` nur mit `limit: 5` und `recurring: false`.
+    - Interne Texte auf Englisch schreiben: Übergaben, Aufträge an Helfer, Notizen, Kommentare in eigenen Skripten, denn
+      derselbe Inhalt braucht auf Deutsch 1,6-mal so viel Limit. Deutsch bleiben Fuchs' Sätze (Wort für Wort), alles, was er
+      liest (Antworten, Schrittlisten, Karten, Nachrichten zwischen Strängen, Stand-Seite, `AUFGABEN.md`), die Texte der App
+      und die Regeltexte im Repo. Alte Texte nicht übersetzen.
 
 ## Prüfen nach Risiko
 

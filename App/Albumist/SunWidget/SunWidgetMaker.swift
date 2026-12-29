@@ -35,13 +35,13 @@ final class SunWidgetMaker {
 
     // MARK: The next days
 
-    private struct Order: Sendable {
-        struct Trip: Sendable {
-            var plan: SunWidgetPlan.Trip
-            var photos: Set<AssetID>
-        }
+    private struct OrderedTrip: Sendable {
+        var plan: SunWidgetPlan.Trip
+        var photos: Set<AssetID>
+    }
 
-        var trips: [Trip]
+    private struct Order: Sendable {
+        var trips: [OrderedTrip]
         var facts: [AssetFacts]
         var home: GeoCoordinate?
         var inUse: Set<SunWidgetSize>
@@ -65,11 +65,11 @@ final class SunWidgetMaker {
         guard !Task.isCancelled else { return }
         // A trip without a film would end in „Kein Film zu dieser Reise“. Where nobody knows yet, all may come.
         let films = model.travel.films(for: travel)
-        let trips = model.proposals.compactMap { trip -> Order.Trip? in
+        let trips = model.proposals.compactMap { trip -> OrderedTrip? in
             guard trip.kind.area == .trips, films?.contains(trip.id) ?? true, let days = model.days(of: trip), model.mayRemind(of: trip, days: days)
             else { return nil }
-            return Order.Trip(plan: .init(id: trip.id.rawValue, firstDay: days.lowerBound, title: model.name(of: trip), month: .distantPast),
-                              photos: model.photos(of: trip))
+            return OrderedTrip(plan: .init(id: trip.id.rawValue, firstDay: days.lowerBound, title: model.name(of: trip), month: .distantPast),
+                               photos: model.photos(of: trip))
         }
         let order = Order(trips: trips, facts: model.facts, home: MapSummary.exactHome(settings: model.homeSettings, detected: model.detectedHome, now: .now),
                           inUse: inUse, showsAppointments: showsAppointments,

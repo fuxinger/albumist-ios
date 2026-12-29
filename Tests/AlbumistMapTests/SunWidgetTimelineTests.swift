@@ -232,13 +232,13 @@ struct SunWidgetTimelineTests {
     func written() throws {
         try folder { folder in
             #expect(folder.readPlan() == nil && folder.bytes == 0)
-            for name in ["a", "b", "c", "d", "old"] { try folder.add(scene: name, files: [("back", 0, Data([1, 2, 3])), ("sun", 9, Data([4]))]) }
+            for name in ["a", "b", "c", "d", "old"] { try folder.add(scene: name, files: [.init("back", 0, Data([1, 2, 3])), .init("sun", 9, Data([4]))]) }
             try folder.put(Self.plan)
             #expect(folder.readPlan() == Self.plan)
             #expect(folder.hasScene("a") && !folder.hasScene("old") && folder.bytes == 16)
             #expect(try Data(contentsOf: folder.file("sun", of: 9, in: "a")) == Data([4]))
             // The same scene once more replaces the one before.
-            try folder.add(scene: "a", files: [("back", 0, Data([9]))])
+            try folder.add(scene: "a", files: [.init("back", 0, Data([9]))])
             #expect(try Data(contentsOf: folder.file("back", of: 0, in: "a")) == Data([9]))
             #expect(!FileManager.default.fileExists(atPath: folder.file("sun", of: 9, in: "a").path))
         }
@@ -247,7 +247,7 @@ struct SunWidgetTimelineTests {
     @Test("Everything from the library can be taken away at once; the numbers of the report stay")
     func cleared() throws {
         try folder { folder in
-            try folder.add(scene: "a", files: [("back", 0, Data([1]))])
+            try folder.add(scene: "a", files: [.init("back", 0, Data([1]))])
             try folder.put(Self.plan)
             var record = SunWidgetRecord()
             record.loading(.large, isPrepared: true, readsCalendar: true, memory: nil)

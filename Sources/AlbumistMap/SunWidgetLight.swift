@@ -79,8 +79,8 @@ struct SunWidgetGrade: Sendable {
             var down = calm * dim * (1.25 - 0.35 * exp(-distance / (2.2 * radius)))
             down = (down * 0.62 + SIMD3(repeating: SunWidgetLight.shade(down) * 0.38)) * SIMD3(1.12, 0.94, 0.80)
             if look == .dawn {
-                up = up * SIMD3(1.039, 1.049, 1.166)
-                down = down * SIMD3(0.96, 0.99, 1.12)
+                up *= SIMD3(1.039, 1.049, 1.166)
+                down *= SIMD3(0.96, 0.99, 1.12)
             }
             return (up, down)
         case .day:

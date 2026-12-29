@@ -34,7 +34,7 @@ public struct SunWidgetSpot: Hashable, Sendable {
     init?(sky: SunWidgetSky, size: Size) {
         let points = size.points, columns = Int((points.width / Self.scale).rounded()), rows = Int((points.height / Self.scale).rounded())
         let light = FilmPlane(width: sky.width, height: sky.height, values: sky.colors.map(SunWidgetLight.luminance))
-        var best: (cost: Float, zoom: Int, left: Int, top: Int)?
+        var best: Part?
         var fields: [Field] = []
         for (number, zoom) in [1, 1.15, 1.35].enumerated() {
             let field = Field(sky: sky, light: light, size: size, columns: columns, rows: rows, zoom: zoom)
@@ -42,7 +42,7 @@ public struct SunWidgetSpot: Hashable, Sendable {
             for top in Self.steps(field.land.height - rows, 7) {
                 for left in Self.steps(field.land.width - columns, 9) {
                     guard let cost = field.cheapest(left: left, top: top, size: size, zoom: zoom), cost < best?.cost ?? 9 else { continue }
-                    best = (cost, number, left, top)
+                    best = Part(cost: cost, zoom: number, left: left, top: top)
                 }
             }
         }
@@ -52,6 +52,11 @@ public struct SunWidgetSpot: Hashable, Sendable {
         self.size = size
         (x, y, width, height) = (Double(best.left) / wide, Double(best.top) / high, Double(columns) / wide, Double(rows) / high)
         self.way = way
+    }
+
+    /// The best part so far: what speaks against it, which of the zooms, and its corner there.
+    private struct Part {
+        var cost: Float, zoom: Int, left: Int, top: Int
     }
 
     /// `count` even steps from 0 to `room`.

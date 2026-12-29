@@ -21,16 +21,20 @@ struct SunWidgetSupplyTests {
         return scene
     }
 
+    struct Run {
+        var asked: [String] = [], shown: [Int] = [], isDone = false
+    }
+
     /// Makes all it is asked for, but for what `refuses` says; the calls in their order, and how many scenes there were each time something
     /// could be shown.
     static func run(_ supply: inout SunWidgetSupply,
-                    refuses: (Source, SunWidgetSize) -> SunWidgetSupply.Outcome? = { _, _ in nil }) async -> (asked: [String], shown: [Int], isDone: Bool) {
-        var asked: [String] = [], shown: [Int] = []
-        let isDone = await supply.fill { source, size, day in
-            asked.append("\(size.rawValue) \(day) \(source.name)")
+                    refuses: (Source, SunWidgetSize) -> SunWidgetSupply.Outcome? = { _, _ in nil }) async -> Run {
+        var run = Run()
+        run.isDone = await supply.fill { source, size, day in
+            run.asked.append("\(size.rawValue) \(day) \(source.name)")
             return refuses(source, size) ?? .made(scene(source, size, day))
-        } isUsable: { shown.append($0.days.values.joined().count { $0 != nil }) }
-        return (asked, shown, isDone)
+        } isUsable: { run.shown.append($0.days.values.joined().count { $0 != nil }) }
+        return run
     }
 
     @Test("Today comes first in every size, then day after day; the small one never gets a photo")
@@ -80,10 +84,10 @@ struct SunWidgetSupplyTests {
 
     @Test("The next day it goes on where it was; what may not show any more goes, and a trip's new name comes along")
     func goesOn() {
-        typealias T = SunWidgetTimelineTests
+        typealias Days = SunWidgetTimelineTests
         func from(_ day: Int, inUse: Set<SunWidgetSize> = [.large, .small], trips: Int = 5, title: String? = "Italien") -> SunWidgetSupply {
-            SunWidgetSupply(from: T.plan, at: T.at(9, day: day), today: SunWidgetChoiceTests.today, inUse: inUse, ahead: 2,
-                            choice: SunWidgetChoice(SunWidgetChoiceTests.library(trips, 1)), landscapes: ["photo-d"], notes: .init(), calendar: T.calendar) {
+            SunWidgetSupply(from: Days.plan, at: Days.at(9, day: day), today: SunWidgetChoiceTests.today, inUse: inUse, ahead: 2,
+                            choice: SunWidgetChoice(SunWidgetChoiceTests.library(trips, 1)), landscapes: ["photo-d"], notes: .init(), calendar: Days.calendar) {
                 guard let title, let old = $0.trip else { return nil }
                 return .init(id: old.id, firstDay: old.firstDay + 1, title: title, month: .distantPast)
             }
@@ -93,18 +97,18 @@ struct SunWidgetSupplyTests {
         #expect(names(from(29)) == [["a", "b"], ["c"], [nil, nil]] && names(from(30)) == [["b", nil], ["c"], [nil, nil]])
         #expect(names(from(29, inUse: [])) == [["a"], ["c"], [nil]] && names(from(29, title: nil)) == [[nil, nil], [nil], [nil, nil]])
         let trip = from(29).days[.large]?[0]?.trip
-        #expect(trip?.title == "Italien" && trip?.firstDay == 20_001 && trip?.month == T.at(12), "The month is the photo's own.")
+        #expect(trip?.title == "Italien" && trip?.firstDay == 20_001 && trip?.month == Days.at(12), "The month is the photo's own.")
         // A landscape of the app stays in the small one, and in the others only while there are no photos.
-        var plan = T.plan
+        var plan = Days.plan
         plan.scenes = plan.scenes.mapValues { $0.map { .init(name: $0.name, source: "hills", trip: nil, pictures: $0.pictures) } }
         for (trips, large) in [(5, [nil, nil]), (0, ["a", "b"])] as [(Int, [String?])] {
-            let supply = SunWidgetSupply(from: plan, at: T.at(9), today: 0, inUse: [.large, .small], ahead: 2,
+            let supply = SunWidgetSupply(from: plan, at: Days.at(9), today: 0, inUse: [.large, .small], ahead: 2,
                                          choice: SunWidgetChoice(SunWidgetChoiceTests.library(trips, 1)), landscapes: ["hills"], notes: .init(),
-                                         calendar: T.calendar) { _ in nil }
+                                         calendar: Days.calendar) { _ in nil }
             #expect(names(supply)[0] == large && names(supply)[2] == ["d", nil])
         }
-        let first = SunWidgetSupply(from: nil, at: T.at(9), today: 0, inUse: [.large], ahead: 7, choice: SunWidgetChoice([]), landscapes: [], notes: .init(),
-                                    calendar: T.calendar) { _ in nil }
+        let first = SunWidgetSupply(from: nil, at: Days.at(9), today: 0, inUse: [.large], ahead: 7, choice: SunWidgetChoice([]), landscapes: [], notes: .init(),
+                                    calendar: Days.calendar) { _ in nil }
         #expect(names(first).map(\.count) == [7, 1, 1] && names(first).joined().allSatisfy { $0 == nil })
     }
 

@@ -95,7 +95,7 @@ struct AppleOnlyCoreTests {
         let box = SunWidgetPlan.Box(x: 0, y: 0, width: 1, height: 1), picture = SunWidgetPlan.Picture(x: 0.5, y: 0.5, sun: box, front: box, isNight: false)
         let scene = SunWidgetPlan.Scene(name: "a", source: "sun-lake", trip: nil, pictures: Array(repeating: picture, count: SunWidgetPlan.allPictures))
         let plan = SunWidgetPlan(days: [], scenes: [.small: [scene]], firstDay: .now, showsAppointments: false, isGerman: true)
-        try folder.add(scene: "a", files: [("back", 0, Data(repeating: 7, count: 900))])
+        try folder.add(scene: "a", files: [.init("back", 0, Data(repeating: 7, count: 900))])
         try folder.put(plan)
         #expect(try place.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true)
         #expect(folder.readPlan()?.scenes == plan.scenes && folder.bytes == 900)

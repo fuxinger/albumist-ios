@@ -38,12 +38,12 @@ struct SunWidgetDrawing: Sendable {
         let whole = CGSize(width: columns / scenery.spot.width, height: rows / scenery.spot.height)
         guard let photo = await picture(source, whole), ThumbnailRequest.isSharp(photo, for: whole) else { return Self.mayGoOn ? .notHere : .stopped }
         guard let part = Self.part(of: photo, at: scenery.spot, whole: whole, columns: Int(columns), rows: Int(rows)) else { return .notHere }
-        var files: [(layer: String, picture: Int, data: Data)] = [], isWhole = true
+        var files: [SunWidgetFolder.File] = [], isWhole = true
         let pictures = scenery.pictures(part: part, moon: moon, night: night) { number, picture, ink in
             let layers = [("back", picture.back), ("sun", picture.sun), ("front", picture.front)] + (ink.map { [("ink", $0)] } ?? [])
             for (name, layer) in layers where layer.width > 0 && layer.height > 0 {
                 guard let data = Self.encoded(layer, isOpaque: name == "back") else { isWhole = false; return false }
-                files.append((name, number, data))
+                files.append(.init(name, number, data))
             }
             return Self.mayGoOn
         }

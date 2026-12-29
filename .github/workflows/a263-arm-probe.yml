@@ -1,0 +1,43 @@
+# A263, only on the branch claude/project-thread-xvpuvb, never merged: how long the core tests take on GitHub's free
+# Arm machines (the processor family of the iPhone) against the x64 ones CI uses today.
+name: A263 Arm probe
+on:
+  push:
+    branches: [claude/project-thread-xvpuvb]
+    paths: ['.github/workflows/a263-arm-probe.yml']
+permissions:
+  contents: read
+jobs:
+  part:
+    name: Arm ${{ matrix.part }} ${{ matrix.round }}
+    runs-on: ubuntu-24.04-arm
+    container: swift:6.4-noble
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        round: [1, 2, 3]
+        part: [libraries, engine, map, core, load]
+    env:
+      PART: ${{ matrix.part }}
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Machine
+        run: uname -m; nproc; grep MemTotal /proc/meminfo; swift --version 2>&1 | head -2
+      - name: Install SQLite headers
+        run: bash .github/scripts/apt_install.sh libsqlite3-dev python3
+      - name: Build the core and its tests
+        timeout-minutes: 20
+        run: python3 .github/scripts/core_parts.py build "$PART"
+      - name: Build and test
+        timeout-minutes: 22
+        run: python3 .github/scripts/swift_test_watch.py --minutes 20 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
+      - name: Time limits reported
+        if: ${{ always() }}
+        run: python3 .github/scripts/timing_report.py "core-$PART.log" | tail -40

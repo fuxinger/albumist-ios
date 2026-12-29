@@ -9,14 +9,15 @@ import AlbumistTestSupport
 /// film's own line, moment by moment, and never both show.
 struct OwnWorldThreadTests {
     /// Winding roads, as a landscape brings them.
+    static let roads = zip(OwnWorldTrip.sample.places, OwnWorldTrip.sample.places.dropFirst()).map { from, to in
+        (0...240).map { step -> GeoCoordinate in
+            let along = Double(step) / 240, north = to.at[0] - from.at[0], east = to.at[1] - from.at[1], aside = 0.06 * sin(along * 6 * .pi)
+            return GeoCoordinate(latitude: from.at[0] + north * along - east * aside, longitude: from.at[1] + east * along + north * aside)
+        }
+    }
+
     static func flight() -> TripFlight {
         let trip = OwnWorldTrip.sample, direction = trip.direction
-        let roads = zip(trip.places, trip.places.dropFirst()).map { from, to in
-            (0...240).map { step -> GeoCoordinate in
-                let along = Double(step) / 240, north = to.at[0] - from.at[0], east = to.at[1] - from.at[1], aside = 0.06 * sin(along * 6 * .pi)
-                return GeoCoordinate(latitude: from.at[0] + north * along - east * aside, longitude: from.at[1] + east * along + north * aside)
-            }
-        }
         return TripFlight(stops: trip.stops, home: nil, lens: OwnWorldTrackTests.lens, bloom: FilmDirection.bloom, opening: .album, ending: .album,
                           legLines: true, highlight: direction.highlight, lineupPhotos: true, ride: true, passing: direction.passing, combined: true,
                           beginning: FilmDirection.beginning, roads: roads, edition: .journey)
@@ -38,6 +39,41 @@ struct OwnWorldThreadTests {
                 #expect(GeoMath.distance(middle, leg.point(along: (Double(index) + 0.5) / Double(points.count - 1))) < 2)
             }
         }
+    }
+
+    /// Metres from `place` to the nearest bit of `road`, reckoned here and not by the film.
+    private static func away(_ place: [Double], from road: [[Double]]) -> Double {
+        let north = 111_195.0, east = north * cos(place[0] * .pi / 180)
+        let points = road.map { (x: ($0[1] - place[1]) * east, y: ($0[0] - place[0]) * north) }
+        return zip(points, points.dropFirst()).map { a, b in
+            let x = b.x - a.x, y = b.y - a.y, length = x * x + y * y
+            let share = length > 0 ? min(max(-(a.x * x + a.y * y) / length, 0), 1) : 0
+            return hypot(a.x + x * share, a.y + y * share)
+        }.min() ?? .infinity
+    }
+
+    /// Fuchs 29.12.2026: „die Linie hat nicht gepasst“. Held against the trip as the landscape brings it, its stops and its roads, not against
+    /// what the film made of them; and a line that does not fit has to be found, or this proves nothing. Whether the page then draws it there
+    /// is measured in its real pictures, which never lie in this repository (`docs/TESTFLIGHT.md`).
+    @Test func aLineThatDoesNotFitIsFound() throws {
+        let stops = OwnWorldTrip.sample.places.map(\.at), flight = Self.flight(), thread = OwnWorldThread(flight)
+        func most(_ ways: [[[Double]]]) -> [Double] {
+            ways.enumerated().map { leg, way in
+                let straight = flight.route.legs[leg].road == nil
+                let road = [stops[leg]] + (straight ? [] : Self.roads[leg].map { [$0.latitude, $0.longitude] }) + [stops[leg + 1]]
+                let ends = max(Self.away(way[0], from: [stops[leg], stops[leg]]), Self.away(way[way.count - 1], from: [stops[leg + 1], stops[leg + 1]]))
+                return max(way.map { Self.away($0, from: road) }.max() ?? .infinity, ends)
+            }
+        }
+        #expect(thread.wege.count == stops.count - 1 && most(thread.wege).allSatisfy { $0 < 1 }, "\(most(thread.wege)) metres")
+        // Planted: some ten metres aside (three points of the screen near a stop), straight from stop to stop, and the way of another leg.
+        let aside = thread.wege.map { $0.map { [$0[0] + 10 / 111_195, $0[1]] } }
+        #expect(most(aside).allSatisfy { $0 > 9 }, "\(most(aside)) metres")
+        let direct = thread.wege.indices.map { leg in
+            (0...50).map { step in zip(stops[leg], stops[leg + 1]).map { $0 + ($1 - $0) * Double(step) / 50 } }
+        }
+        for (leg, off) in most(direct).enumerated() where flight.route.legs[leg].road != nil { #expect(off > 20, "\(off) metres") }
+        #expect(most(Array(thread.wege.dropFirst()) + thread.wege.prefix(1)).allSatisfy { $0 > 100 })
     }
 
     @Test func itComesAlongWithTheFilmsLine() throws {

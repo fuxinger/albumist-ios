@@ -2422,7 +2422,9 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   aus einer Datei, die er selbst wählt, und spielt den heutigen Film einer erfundenen Reise darauf ab, abwechselnd mit Apples
   Karte zum Vergleich. Die Datei bringt auch die Reise mit ihren Straßen mit (`reise` in `paket.json`) und, ab Fassung 5, die Linie, die ihre Seite selbst
   zeichnet (`faden.js`, `welt.linie`). Die Kartendateien liegen nie im Repo und nie im Build. Code: `App/Albumist/OwnWorld` und die Zeilen im
-  Film hinter `ALBUMIST_OWNER`; geprüft von `OwnWorldSourceTests` (Linux). Der Beweis auf dem Mac läuft von Hand:
+  Film hinter `ALBUMIST_OWNER`; geprüft von `OwnWorldSourceTests` und `OwnWorldThreadTests` (Linux). Ob die Seite die Linie auch auf die Straßen zeichnet,
+  misst `fadenlage.js` mit `fadenlage.py` an ihren echten Bildern, vor jeder neuen Fassung von Hand auf Linux; die beiden liegen wie die Karten nur auf
+  dem Projektlaufwerk (`film-eigene-welt-a244/werkzeuge`) und müssen eine um 3 Punkte versetzte Linie finden. Der Beweis auf dem Mac läuft von Hand:
   `mac-proof.yml`, Modus `filmbox`, `only_testing=welt`, mit einer erfundenen Insel (`.github/film-box/insel`) statt der Karten.
   Der Mac nimmt nur auf, der Job „Film on its own ground, measured“ misst danach auf Linux. Der Anhang `welt-<Lauf>` lässt sich 5 Tage
   lang ohne Mac neu messen: `python3 .github/scripts/own_world_proof.py measure <ordner>` (braucht ffmpeg). Apples Karte ist darin nie

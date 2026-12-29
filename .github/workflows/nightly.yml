@@ -132,7 +132,7 @@ jobs:
     # 75 were too few: 10 min build, 23 core, 4 stress, 8 load (51758017752, 25.12.2026) and 29 app tests (51698181425).
     # 100 -> 120 (Z590, 28.12.2026): 64 when green (51874415670), and the dark pictures of Z588 and the tests of the big
     # self-test (#279) add about 14: 78 + 50 % = 117. 120 -> 145 (Z757): it took 96 on 29.12.2026 (52421439458).
-    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.5 min).
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
     timeout-minutes: 150
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -265,7 +265,7 @@ jobs:
     # tests come after them, on the library they made. Measured (run 51186967641, 22.12.2026): 34 min, of it the build 9.0,
     # the speed tests 13.5 and the slow ones 10.7. The same five tests are the UI group slow-tests of the big TestFlight gate.
     runs-on: xcode-27
-    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.5 min).
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -377,7 +377,7 @@ jobs:
     if: ${{ !inputs.only_tsan && !inputs.only_speed && !inputs.only_core }}
     name: Release build smoke test (UI)
     runs-on: xcode-27
-    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.5 min).
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
     timeout-minutes: 80
     steps:
       - name: Note when the job started

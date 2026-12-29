@@ -96,7 +96,7 @@ env:
   # iOS“, E30-39).
   ROLE: ${{ inputs.role || 'default' }}
 
-# Every limit below holds 5 minutes for a simulator runtime the image lacks (toolchain.py loads it, 2 to 2.5 min; E30-215).
+# Every limit below holds 5 minutes for a simulator runtime the image lacks (toolchain.py loads it, 2 to 2.6 min; E30-215).
 jobs:
   places:
     # A211 (24.12.2026, BEFUNDE Z528): a request that waits takes one of the account's five Mac places too, and a short proof

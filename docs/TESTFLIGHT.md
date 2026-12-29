@@ -1596,8 +1596,8 @@ Mac, während der frühere 46748528487 auch noch wartete.
 - **Neues iOS, bevor GitHubs Abbild es hat** (`toolchain.py xcode --runtime`, A147; E30-215, Fuchs 29.12.2026: „Und bring mal das
   Update auf 27.3 zu Ende“): Ein neues Xcode kommt zuerst ohne seinen Simulator ins Abbild (`install_runtimes: none`), der
   Simulator erst mit einem späteren Abbild (bei 27.1 und 27.2 zehn bis dreizehn Tage nach dem Release Candidate; bei 27.3 fehlte
-  er am 29.12.2026 noch). Fehlt er, lädt ihn jeder Mac-Job, der die App baut oder testet, selbst von Apple: 9 GB in 117, 137 und
-  124 s (drei Macs, 29.12.2026), dazu höchstens eine Minute, bis Xcode die iPhones dazu angelegt hat. Seine Zeit steht im Log
+  er am 29.12.2026 noch). Fehlt er, lädt ihn jeder Mac-Job, der die App baut oder testet, selbst von Apple: 9 GB in 117, 137,
+  124 und 153 s (vier Macs, 29.12.2026), dazu höchstens eine Minute, bis Xcode die iPhones dazu angelegt hat. Seine Zeit steht im Log
   (`RUNTIME_FETCH`). Sobald das Abbild ihn hat, wird nichts mehr geladen; umzustellen ist dann nichts. Geprüft wird danach wie immer:
   andere Baunummer als in `.github/toolchain.json` ist rot. Die Zeitgrenzen der Mac-Jobs sind dafür 5 Minuten höher, außer den UI-Gruppen
   (150) und den Macs, die zwei Gruppen nacheinander prüfen (345): Dort passt es in die Reserve. Ohne den Simulator laufen nur CodeQL

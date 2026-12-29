@@ -181,7 +181,7 @@ jobs:
     # Build ~4 min, then the simulator boots, creating ~0.6 min per 1,000 photos, then
     # `minutes` of measuring. The watchdog in "Stress run" stops the pass itself in time for
     # the diagnostics below (48 min for 10,000/15, 130 min for 50,000/45).
-    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.5 min).
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
     timeout-minutes: 175
     steps:
       - name: Size of this pass

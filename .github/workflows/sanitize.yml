@@ -171,7 +171,7 @@ jobs:
     name: Thread Sanitizer, app unit tests (macOS)
     if: ${{ inputs.mac }}
     runs-on: xcode-27
-    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.5 min).
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
     timeout-minutes: 87
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

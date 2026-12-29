@@ -515,7 +515,7 @@ jobs:
     needs: check
     if: ${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner' && needs.check.outputs.light != 'true' }}
     runs-on: xcode-27
-    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.5 min).
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
     timeout-minutes: 80
     steps:
       - name: Note when the job started
@@ -1093,7 +1093,7 @@ jobs:
     environment: testflight-upload
     runs-on: xcode-27
     # Archive ~10-20 min, export and upload ~3-5 min, "Was testen" mostly a few minutes (at most 20).
-    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.5 min).
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
     timeout-minutes: 90
     # actions: read for "Earlier attempts of this run" and the UI gate again (runs and jobs), checks: read for the
     # latter (the flaky warnings of reused jobs, as in the job UI gate).

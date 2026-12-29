@@ -15,8 +15,8 @@ Every Mac job calls this instead of picking "the newest Xcode" (which on image x
     installed and available, for every job that builds or tests the app (Xcode compiles the asset
     catalogs with it). When the image lacks it, it downloads it from Apple first (fetch_runtime): GitHub
     adds the runtime of a new Xcode weeks after the Xcode itself (27.1 and 27.2: with the first image after
-    the release candidate's), and Fuchs did not want to wait for it (E30-215, 29.12.2026). Measured on three
-    Macs: 117, 137 and 124 s for 9 GB. An image with the runtime downloads nothing.
+    the release candidate's), and Fuchs did not want to wait for it (E30-215, 29.12.2026). Measured on four
+    Macs: 117, 137, 124 and 153 s for 9 GB. An image with the runtime downloads nothing.
 
 `xcodegen` installs the pinned XcodeGen (version, release zip and its sha256 in
 .github/toolchain.json) into $RUNNER_TEMP/xcodegen and puts it on $GITHUB_PATH, instead of
@@ -49,7 +49,7 @@ import zipfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from pick_simulator import pins  # noqa: E402
 
-# One download took 117 to 137 s (three Macs, 29.12.2026); three times that is a server that hangs.
+# One download took 117 to 153 s (four Macs, 29.12.2026); nearly three times that is a server that hangs.
 FETCH_SECONDS = 7 * 60
 FETCH_ATTEMPTS = 2
 # How long CoreSimulator may take to make the simulators of a runtime just downloaded.

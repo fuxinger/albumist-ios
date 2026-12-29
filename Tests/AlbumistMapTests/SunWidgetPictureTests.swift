@@ -81,7 +81,8 @@ struct SunWidgetPictureTests {
     }
 
     @Test("A photo without room for the sun has none", arguments: [
-        Scene(width: 900, height: 600, walled: true), Scene(width: 900, height: 600, tower: 2, roof: 2), Scene(width: 900, height: 600, tower: 0.05, roof: 0.12),
+        Scene(width: 900, height: 600, walled: true), Scene(width: 900, height: 600, tower: 2, roof: 2),
+        Scene(width: 900, height: 600, tower: 0.05, roof: 0.12),
     ])
     func noRoom(_ scene: Scene) {
         for size in SunWidgetSpot.Size.allCases { #expect(SunWidgetSky(scene.pixels(300)).flatMap { SunWidgetSpot(sky: $0, size: size) } == nil) }

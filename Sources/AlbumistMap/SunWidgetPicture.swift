@@ -84,9 +84,9 @@ private struct SunWidgetPainter {
     }
 
     private func small() -> [Light] {
-        let planes = (0..<3).map { channel in
-            FilmPlane(width: photo.width, height: photo.height, values: (0..<(photo.width * photo.height)).map { Self.table[Int(photo.bytes[$0 * 4 + channel])] })
-                .scaled(to: columns, rows).values
+        let planes = (0..<3).map { channel -> [Float] in
+            let own = (0..<(photo.width * photo.height)).map { Self.table[Int(photo.bytes[$0 * 4 + channel])] }
+            return FilmPlane(width: photo.width, height: photo.height, values: own).scaled(to: columns, rows).values
         }
         return planes[0].indices.map { Light(planes[0][$0], planes[1][$0], planes[2][$0]) }
     }
@@ -278,7 +278,8 @@ private struct SunWidgetPainter {
                 let both = graded(color, grade: soft.grade, near: line.near[u], distance: distance, y: down)
                 let spot = Spot(x: side, y: down, distance: distance, cloud: line.cloud[u], cover: line.cover[u], veil: line.veil[u], rays: line.rays[u],
                                 halo: soft.halo == nil ? nil : line.halo[u], ridge: line.ridge[u])
-                let glare = Light(line.red[u], line.green[u], line.blue[u]), sky = share < 1 ? self.sky(both.sky, spot) : Light(), noise = grain[(v & 127) * 128 + (u & 127)]
+                let glare = Light(line.red[u], line.green[u], line.blue[u]), sky = share < 1 ? self.sky(both.sky, spot) : Light()
+                let noise = grain[(v & 127) * 128 + (u & 127)]
                 let before = share > 0 ? haze(both.land, spot) : Light()
                 func shown(_ light: Light) -> SIMD3<Float> { tone.shown((light * (1 - 0.0792 * self.light.glare) + glare) * foot, noise) }
                 write(shown(sky * (1 - share) + before * share), 1, into: &back, at)
@@ -320,7 +321,8 @@ private struct SunWidgetPainter {
 
     /// The soft planes along one line of the large picture.
     private struct SoftLine {
-        var near: [Float], cloud: [Float], cover: [Float], veil: [Float], rays: [Float], red: [Float], green: [Float], blue: [Float], halo: [Float], ridge: [Float]
+        var near: [Float], cloud: [Float], cover: [Float], veil: [Float], rays: [Float], halo: [Float], ridge: [Float]
+        var red: [Float], green: [Float], blue: [Float]
 
         init(columns: Int) {
             let none = [Float](repeating: 0, count: columns)

@@ -74,14 +74,14 @@ struct SunWidgetDayTests {
         #expect(today.step(at: try Self.date(calendar, 2026, 12, 29, 19, 0)).picture == 0)
     }
 
-    @Test("The moon's age is right to a day", arguments: [
-        // Full moons and new moons, UTC.
-        (2026, 11, 24, 14, 53, 0.0), (2026, 12, 24, 1, 28, 0), (2027, 1, 7, 20, 24, 14.77), (2027, 1, 22, 12, 17, 0),
-    ])
-    func age(_ year: Int, _ month: Int, _ day: Int, _ hour: Int, _ minute: Int, _ age: Double) throws {
-        let date = try Self.date(try Self.calendar("UTC"), year, month, day, hour, minute)
-        #expect(abs((SunWidgetMoon.age(on: date) - age).remainder(dividingBy: SunWidgetMoon.month)) < 1)
-        #expect((0..<SunWidgetMoon.month).contains(SunWidgetMoon.age(on: date)))
+    /// Full moons (0) and a new moon, UTC, by the seconds since 1970.
+    static let moons: [(when: Double, age: Double)] = [(1_795_532_000, 0), (1_798_075_680, 0), (1_799_353_440, 14.77), (1_800_620_220, 0)]
+
+    @Test("The moon's age is right to a day", arguments: 0..<4)
+    func age(_ number: Int) {
+        let moon = Self.moons[number], age = SunWidgetMoon.age(on: Date(timeIntervalSince1970: moon.when))
+        #expect(abs((age - moon.age).remainder(dividingBy: SunWidgetMoon.month)) < 1)
+        #expect(age >= 0 && age < SunWidgetMoon.month)
     }
 
     @Test("The full moon is bright, the new moon dark, and it wanes from the right as seen from the north")

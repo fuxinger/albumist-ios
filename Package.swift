@@ -55,7 +55,8 @@ let package = Package(
         .target(
             name: "AlbumistMap",
             dependencies: ["AlbumistCore", "AlbumistSunWidget"],
-            swiftSettings: strictSettings
+            // Only on the branch of the short Mac proof: the pictures at the speed of a real build, the rest of the app built quickly.
+            swiftSettings: strictSettings + [.unsafeFlags(["-O"])]
         ),
         // What the app prepares for its sun widget and what the widget makes of it (A254, E30-203): the one part both programs link, so
         // it needs nothing but Foundation.

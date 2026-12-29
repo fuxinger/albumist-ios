@@ -33,7 +33,7 @@ plutil -p "$X/Info.plist" | grep -E "CFBundleIdentifier|CFBundleVersion|CFBundle
 # to the shared folder. The simulator starts and the driver is built beside it.
 (xcrun simctl boot "$U"; xcrun simctl bootstatus "$U" -b > /dev/null; note "simulator is up") &
 (cd App && xcodebuild build-for-testing -project Albumist.xcodeproj -scheme Albumist -only-testing:AlbumistTests -destination "id=$U" -derivedDataPath $P/dd \
-  COMPILER_INDEX_STORE_ENABLE=NO SWIFT_COMPILATION_MODE=wholemodule SWIFT_OPTIMIZATION_LEVEL=-O \
+  COMPILER_INDEX_STORE_ENABLE=NO ONLY_ACTIVE_ARCH=YES \
   CODE_SIGNING_ALLOWED=YES CODE_SIGNING_REQUIRED=NO CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=-) > "$OUT/app.log" 2>&1; ok=$?
 errors "$OUT/app.log"; note "app and its tests for the simulator: exit $ok"
 [ $ok = 0 ] || { tail -30 "$OUT/app.log"; exit 1; }

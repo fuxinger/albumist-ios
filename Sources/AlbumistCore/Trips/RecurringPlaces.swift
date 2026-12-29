@@ -211,6 +211,8 @@ public struct TripAnalysis: Sendable {
     public var atHome: Set<AssetID> = []
     /// The home Albumist found by itself at the end of the library, for "Dein Zuhause".
     public var detectedHome: DetectedHome?
+    /// Without one, the place to ask „Dein Zuhause?“ about (`HabitualArea.likely`).
+    public var likelyHome: DetectedHome?
 }
 
 /// What the app needs to ask about recurring places and to offer "Keine Reise, hier bin ich
@@ -221,6 +223,8 @@ public struct RecurringPlaceReport: Hashable, Sendable, Codable {
     public var tripPlaces: [AlbumistID: GeoCoordinate] = [:]
     /// The places the user is often at, with their photos.
     public var places: [RecurringPlace] = []
+    /// Without a home found (`DetectedHome`), the place to ask „Dein Zuhause?“ about (`TripAnalysis.likelyHome`).
+    public var likelyHome: DetectedHome?
 
     public init(candidates: [RecurringPlaceCandidate] = [], tripPlaces: [AlbumistID: GeoCoordinate] = [:], places: [RecurringPlace] = []) {
         self.candidates = candidates
@@ -241,6 +245,7 @@ public struct RecurringPlaceReport: Hashable, Sendable, Codable {
             tripPlaces: tripPlaces,
             places: analysis.places
         )
+        likelyHome = analysis.likelyHome
     }
 
     /// The open question to show on a trip, if a place it was at is visited again and again: about the place it mostly

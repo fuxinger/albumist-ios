@@ -101,13 +101,11 @@ extension TripShortStaysAwayTests {
         #expect(asked(analysis) == ["Sydney": 4])
     }
 
-    /// Five months mostly in Hamburg: stays of two and a half weeks there, with three days at home
-    /// in Munich between, by someone who otherwise photographs at home only every eight weeks. Every
-    /// stay is a visit within one long stay in Hamburg the user came back from, but Hamburg is where
-    /// the user is more in the year around them (`HabitualArea.Presence`, as for short stays, Z218):
-    /// no trip and no question, Hamburg is everyday life then. The answer „Nein, das sind Reisen“ for
-    /// Hamburg makes all eight trips (Z219). Before, no test noticed when either rule was missing.
-    @Test func monthsMostlyAtAnotherPlaceAreTripsOnlyWhenTheUserSaysSo() {
+    /// Five months mostly in Hamburg: stays of two and a half weeks there, with three days at home in Munich between, by someone
+    /// who otherwise photographs at home only every eight weeks. Less than a year away with a return is time away (Fuchs
+    /// 17.12.2026, E30-83): every stay is a trip, and Albumist asks about Hamburg (E30-72). Until the one rule about home (A249)
+    /// Hamburg was everyday life then, without a question; only the answer „Nein, das sind Reisen“ made the trips (Z219).
+    @Test func monthsMostlyAtAnotherPlaceAreTripsWithAQuestion() {
         var lib = LibraryBuilder()
         let cycle = 22, cycles = 8, first = "2025-03-03"
         let last = LifePatterns.ymd(LifePatterns.day(first, plus: cycle * cycles - 1))
@@ -125,13 +123,13 @@ extension TripShortStaysAwayTests {
             lib.daily(from: home, to: back, at: Places.munich, perDay: 2, hour: 19)
         }
         let unanswered = detector.analyse(in: lib.assets)
-        #expect(tripsByTown(unanswered).isEmpty, "\(tripsByTown(unanswered))")
-        #expect(asked(unanswered).isEmpty)
+        #expect(asked(unanswered) == ["Hamburg": cycles])
         let no = RecurringPlaceAnswers().answering(false, at: Places.hamburg, name: nil, date: Fixture.date("2026-12-31"))
-        let answered = detector.analyse(in: lib.assets, places: no)
-        #expect(tripsByTown(answered) == ["Hamburg": cycles], "\(tripsByTown(answered))")
-        for stay in stays {
-            #expect(answered.trips.contains { Set($0.geotaggedAssetIDs) == Set(stay) }, "a trip with the \(stay.count) photos")
+        for analysis in [unanswered, detector.analyse(in: lib.assets, places: no)] {
+            #expect(tripsByTown(analysis) == ["Hamburg": cycles], "\(tripsByTown(analysis))")
+            for stay in stays {
+                #expect(analysis.trips.contains { Set($0.geotaggedAssetIDs) == Set(stay) }, "a trip with the \(stay.count) photos")
+            }
         }
     }
 
@@ -168,50 +166,34 @@ extension TripShortStaysAwayTests {
         #expect(detector.detect(in: lib.assets, places: oftenHere(Places.hamburg)).isEmpty)
     }
 
-    /// A move from Munich to Hamburg, back in Munich three days in every twelve. While the newest photo
-    /// is at the old home, the photos cannot tell the stretches at the new one from holidays close
-    /// together: they are trips, Albumist asks about Hamburg, and „Ja, hier bin ich öfter“ makes them
-    /// no trips (Fuchs 16.12.2026, E30-72: „Immer Reisen, mit Rückfrage“). With a photo at the new
-    /// home after the last visit, Hamburg is home and none is a trip. Not yet what it should be:
-    /// the trips come and go with the visits (Befund Z259; second check of Z255, Fable R2-1).
+    /// A move from Munich to Hamburg, back in Munich three days in every twelve: Hamburg is home, the 20 visits to Munich are
+    /// trips, and Albumist asks about Munich, whether or not the newest photo is at the old home. Until the one rule about home
+    /// (A249) the stretches at the new home were trips while it was, and the trips came and went with the visits (BEFUNDE Z259).
     @Test(arguments: [true, false])
-    func afterAMoveTheNewHomeIsAskedAboutWhileTheNewestPhotoIsAtTheOldOne(endsAtTheOldHome: Bool) {
+    func afterAMoveTheVisitsToTheOldHomeAreTheTrips(endsAtTheOldHome: Bool) {
         var lib = LibraryBuilder()
         let move = "2025-03-02", cycles = 20
         let day = { (offset: Int) in LifePatterns.ymd(LifePatterns.day(move, plus: offset)) }
         lib.daily(from: "2023-01-01", to: "2025-03-01", at: Places.munich, perDay: 2, hour: 18)
-        var stays: [[AssetID]] = []
+        var visits: [[AssetID]] = []
         for cycle in 0..<cycles {
             let start = cycle * 12
-            stays.append(lib.daily(from: day(start), to: day(start + 8), at: Places.hamburg, perDay: 3, hour: 12))
-            lib.daily(from: day(start + 9), to: day(start + 11), at: Places.munich, perDay: 3, hour: 19)
+            lib.daily(from: day(start), to: day(start + 8), at: Places.hamburg, perDay: 3, hour: 12)
+            visits.append(lib.daily(from: day(start + 9), to: day(start + 11), at: Places.munich, perDay: 3, hour: 19))
         }
         if !endsAtTheOldHome { lib.daily(from: day(cycles * 12), to: day(cycles * 12 + 4), at: Places.hamburg, perDay: 3, hour: 12) }
         let analysis = detector.analyse(in: lib.assets)
-        guard endsAtTheOldHome else {
-            #expect(tripsByTown(analysis)["Hamburg"] == nil, "\(tripsByTown(analysis))")
-            #expect(asked(analysis)["Hamburg"] == nil, "\(asked(analysis))")
-            return
-        }
-        #expect(tripsByTown(analysis) == ["Hamburg": cycles], "\(tripsByTown(analysis))")
-        for stay in stays {
-            #expect(analysis.trips.contains { Set($0.geotaggedAssetIDs) == Set(stay) }, "a trip with the \(stay.count) photos")
-        }
-        #expect(asked(analysis) == ["Hamburg": cycles], "\(asked(analysis))")
-        #expect(tripsByTown(detector.analyse(in: lib.assets, places: oftenHere(Places.hamburg)))["Hamburg"] == nil)
+        #expect(analysis.trips.map { Set($0.geotaggedAssetIDs) } == visits.map(Set.init), "\(tripsByTown(analysis))")
+        #expect(asked(analysis) == ["München": cycles], "\(asked(analysis))")
     }
 }
 
 extension TripShortStaysAwayTests {
-    /// Someone who photographs at home only every two or three weeks and is with their family in
-    /// Frankfurt three days every month (like the measured family „sparse“, Z218): photo days at
-    /// home under three weeks apart are long stays at home with the visits to the family between.
-    /// Their days at home are no visits away from the family where the user is at home more in the
-    /// year around them (`HabitualArea.Presence`) or at home most over the whole library. Where the
-    /// family wins, a stretch at home can be a trip to the home town, but never without the question
-    /// about it. Pinned over 40 such libraries, the trips to the home town, all held by the question:
-    /// 21 before Z255, 27 now; 31 without the rule about the place the user is at most, 28 without the
-    /// comparison, 44 without both (16.12.2026).
+    /// Someone who photographs at home only every two or three weeks and is with their family in Frankfurt three days every month
+    /// (like the measured family „sparse“, Z218). Nobody can tell from the photos which of the two is home where both have a photo
+    /// every few weeks. Where the family wins, a stretch at home can be a trip to the home town, but never without the question
+    /// about it. Pinned over 40 such libraries, the trips to the home town, all held by the question: 23 (27 before the one rule
+    /// about home, A249).
     @Test func tripsToTheHomeTownOfARareHomePhotographerAreAllAskedAbout() {
         var trips = 0, questions = 0
         for seed in 1...40 {
@@ -220,7 +202,7 @@ extension TripShortStaysAwayTests {
             questions += asked(analysis)["München"] ?? 0
         }
         let counted: [Int] = [trips, questions]
-        #expect(counted == [27, 27], "trips to the home town, trips the questions about it hold")
+        #expect(counted == [23, 23], "trips to the home town, trips the questions about it hold")
     }
 
     /// Photo days at home in Munich with gaps of 1 to 27, 35 or 43 days (on average every 14, 18 or

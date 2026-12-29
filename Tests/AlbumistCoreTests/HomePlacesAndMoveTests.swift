@@ -78,9 +78,8 @@ struct ReReviewChangeAfterAMoveTests {
         lib.daily(from: "2026-09-01", to: "2026-11-15", at: Self.berlin, perDay: 2, hour: 19)
         let detector = TripDetector(calendar: Fixture.calendar)
         let automatic = detector.analyse(in: lib.assets)
-        let detected = try #require(automatic.detectedHome)
-        // The premise: the detection still shows Munich.
-        #expect(GeoMath.distance(detected.center, Fixture.Places.munichHome) < 30_000)
+        // The detection knows the move after five weeks (A249; it still showed Munich before).
+        #expect(automatic.detectedHome?.since == Fixture.date("2026-09-01"))
         let now = Fixture.date("2026-11-16")
         let since = try #require(HomeCandidates.stayStart(near: Self.berlin, assets: lib.assets, calendar: Fixture.calendar))
         #expect(since == Fixture.date("2026-09-01"))

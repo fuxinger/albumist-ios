@@ -78,8 +78,8 @@ extension SmallestCasesTests {
     }
 
     /// Z466: a second week in Granada within four months, and the app is opened before the first photo at home. A stay counted as
-    /// time away only between two days at the same home (`HabitualArea.placeBeforeAndAfter`), and there was no day after it yet:
-    /// Granada is home and the week no trip until the first photo at home. Open (docs/KNOWN_LIMITATIONS.md).
+    /// time away only between two days at the same home, and there was no day after it yet: Granada was home and the week no trip until
+    /// the first photo at home, until the one rule about home (A249).
     @Test(arguments: [("on the way home", false, false), ("after a photo at home", true, false), ("with a confirmed home", false, true)])
     func aSecondWeekInOneTownIsATripAtOnce(_ when: String, backHome: Bool, confirmed: Bool) async throws {
         var life = Life()

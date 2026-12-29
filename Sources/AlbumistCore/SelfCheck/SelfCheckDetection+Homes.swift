@@ -19,8 +19,8 @@ extension SelfCheckDetection {
     }
 
     /// The photos for which the detection gets another answer about home after `change`: a trip begins, goes on and ends by
-    /// these answers, whether or not a photo of it is at home (`difference`). One photo day a month at each of two places
-    /// makes the first of them home, both or neither (a quarter of the photo days, three weeks from the first to the last), and
+    /// these answers, whether or not a photo of it is at home (`difference`). With one photo day a month at each of two places
+    /// a day decides which of them is home and from when on (`HabitualArea`: five weeks, five visits, a year), and
     /// an hour decides which day a photo at midnight is of; a home of few photo days moves by some hundred metres, and a day out
     /// 150 km from it is one 151 km away (sparse random timelines, 23.12.2026, after 4 of 494 real ones).
     ///

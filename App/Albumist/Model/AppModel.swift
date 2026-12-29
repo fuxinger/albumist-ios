@@ -3221,9 +3221,18 @@ final class AppModel {
     /// the settings), never at a refresh (second review of P4-09, SHOULD-1: 299 ms at 50,000
     /// photos, 590 ms at 100,000).
     var detectedHomePlace: HomePlace? {
+        detectedHome == nil ? nil : askedHomePlace
+    }
+
+    /// The home „Dein Zuhause?“ asks about: the detected one, or where the photos tell none, the place the user is at most
+    /// (`RecurringPlaceReport.likelyHome`), which nothing but the question may take for their home (Fuchs 28.12.2026, E30-172).
+    var askedHome: DetectedHome? { detectedHome ?? recurringPlaceReport?.likelyHome }
+
+    /// `askedHome` with its name, made as the detected home's.
+    var askedHomePlace: HomePlace? {
         access(keyPath: \.facts)
-        guard let detectedHome else { return nil }
-        if let cached = detectedHomePlaceCache, cached.center == detectedHome.center { return cached }
+        guard let askedHome else { return nil }
+        if let cached = detectedHomePlaceCache, cached.center == askedHome.center { return cached }
         nameDetectedHome()
         return nil
     }
@@ -3239,7 +3248,7 @@ final class AppModel {
     /// named; facts that change meanwhile (and with them the detected home) cancel the naming
     /// (it stops early and gives nothing, delta review N3) and drop any result (`factsVersion`).
     private func nameDetectedHome() {
-        guard detectedHomeNameTask == nil, let center = detectedHome?.center else { return }
+        guard detectedHomeNameTask == nil, let center = askedHome?.center else { return }
         let facts = facts, version = factsVersion
         detectedHomeNameTask = Task { [weak self] in
             let naming = Task.detached(priority: .userInitiated) { DerivedLibrary.namedHome(at: center, facts: facts) }

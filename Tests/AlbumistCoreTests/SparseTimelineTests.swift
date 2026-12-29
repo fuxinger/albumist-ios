@@ -76,12 +76,12 @@ struct SparseTimelineTests {
         }
     }
 
-    /// After „Kein Zuhause“ the place lived at decides as a home does, but no photo is said to be at home: two hours later two
-    /// photos are 29 instead of 30 km from it, and one stay is two.
+    /// After „Kein Zuhause“ the place lived at decides as a home does, but no photo is said to be at home: two hours later the
+    /// trips around it are others.
     @Test func thePlaceLivedAtMayMoveToo() throws {
         var home = HomeSettings()
         home.mode = .none
-        let detection = SelfCheckDetection(assets: Self.timeline(2_256), calendar: Fixture.calendar, home: home), before = try detection.baseline()
+        let detection = SelfCheckDetection(assets: Self.timeline(1_181), calendar: Fixture.calendar, home: home), before = try detection.baseline()
         let found = try detection.difference(after: .hoursLater(2), from: before, homeMayChange: true)
         #expect(before.atHome.isEmpty && found.isEmpty && found.byHome > 0, "\(found)")
     }
@@ -94,17 +94,16 @@ struct SparseTimelineTests {
         #expect(try detection.baseline().atHome == atHome)
     }
 
-    /// The smallest one: two photo days in one town, one evening elsewhere, and a last photo in the first country. At midnight
-    /// in Berlin the first town has the quarter of the photo days a home needs; an hour later it has not, there is no home, and
-    /// the evening is a trip. No photo of that evening is at home on either side.
+    /// The smallest one: photos in one town from 1 July to 3 August, half past eleven at night, and one evening elsewhere. An hour
+    /// later the last one is of 4 August, the five weeks a home needs are full (`HabitualArea.livingDays`), and only the
+    /// evening is a trip. No photo of it is at home on either side.
     @Test func aHomeThatComesAndGoesWithTheClock() throws {
         var builder = LibraryBuilder()
         let town = GeoCoordinate(latitude: 42.9, longitude: 66.4), away = GeoCoordinate(latitude: 65, longitude: 6)
-        for date in ["2012-07-27 23:34", "2012-07-28 03:00", "2012-08-14 03:00"] { builder.photo(at: Self.berlin(date), town, jitterMeters: 0) }
-        for date in ["2012-09-18 23:10", "2012-09-19 01:00", "2012-09-19 01:15", "2012-09-19 03:00"] {
-            builder.photo(at: Self.berlin(date), away, jitterMeters: 0)
+        for date in ["2012-07-01 03:00", "2012-07-10 03:00", "2012-07-20 03:00", "2012-07-29 03:00", "2012-08-03 23:30"] {
+            builder.photo(at: Self.berlin(date), town, jitterMeters: 0)
         }
-        builder.photo(at: Self.berlin("2012-09-23 03:00"), GeoCoordinate(latitude: 41, longitude: 67), jitterMeters: 0)
+        for date in ["2012-07-14 19:10", "2012-07-14 20:00", "2012-07-14 20:15", "2012-07-14 21:00", "2012-07-14 21:30"] { builder.photo(at: Self.berlin(date), away, jitterMeters: 0) }
         let detection = SelfCheckDetection(assets: builder.assets, calendar: Self.berlinCalendar), before = try detection.baseline()
         let found = try detection.difference(after: .hoursLater(1), from: before, homeMayChange: true)
         #expect(found.isEmpty && found.byHome > 0, "\(found)")
@@ -112,26 +111,25 @@ struct SparseTimelineTests {
         #expect(try !detection.difference(after: .hoursLater(1), from: before).isEmpty)
     }
 
-    /// One of the 494 real timelines (28.12.2026), made again with made-up places: someone who moves house, one evening abroad, a
-    /// photo back home, days on the way to the next home. Five hours later the photo in between is not at home, so the evening is
-    /// the first photo of the days on the way. It is on no trip itself, and every photo of the trip is away from home on both sides.
+    /// Found on one of the 494 real timelines (28.12.2026): someone who moves house. An evening abroad, a last photo in the old home
+    /// late at night, the first one in the new home early the next morning, then days elsewhere. Five hours later both are of one day,
+    /// the old home's, and the first one in the new home is away from home. The days elsewhere are so on both sides, but the photo they
+    /// go on from is another one, so they count as changed as well.
     @Test func aPhotoBetweenTwoTripsIsAtHomeOnOneSideOnly() throws {
         var builder = LibraryBuilder()
         let old = GeoCoordinate(latitude: -1.1, longitude: -71.3), next = GeoCoordinate(latitude: -14.1, longitude: -60.2)
-        let onTheWay = GeoCoordinate(latitude: -16, longitude: -58)
-        builder.photo(at: Fixture.date("2012-10-27 12:00"), GeoCoordinate(latitude: -1.1, longitude: -71.2), jitterMeters: 0)
-        builder.photo(at: Fixture.date("2012-11-20 12:00"), old, jitterMeters: 0)
-        let evening = builder.photo(at: Fixture.date("2012-11-20 20:00"), GeoCoordinate(latitude: -38, longitude: -35), jitterMeters: 0)
-        let between = builder.photo(at: Fixture.date("2012-11-21 00:00"), old, jitterMeters: 0)
-        for date in ["2012-11-24 00:00", "2012-11-24 12:00", "2012-11-26 12:00", "2012-11-29 00:00"] {
-            builder.photo(at: Fixture.date(date), onTheWay, jitterMeters: 0)
+        builder.daily(from: "2012-06-01", to: "2012-11-18", at: old, perDay: 1, everyNthDay: 5)
+        builder.photo(at: Fixture.date("2012-11-20 12:00"), GeoCoordinate(latitude: -38, longitude: -35), jitterMeters: 0)
+        builder.photo(at: Fixture.date("2012-11-20 22:00"), old, jitterMeters: 0)
+        let between = builder.photo(at: Fixture.date("2012-11-21 03:00"), next, jitterMeters: 0)
+        let elsewhere = (12...17).map { hour in
+            builder.photo(at: Fixture.date("2012-11-28 \(hour):00"), GeoCoordinate(latitude: -16, longitude: -50), jitterMeters: 0)
         }
-        for date in ["2012-12-13 12:00", "2012-12-21 00:00", "2013-01-11 12:00"] { builder.photo(at: Fixture.date(date), next, jitterMeters: 0) }
+        builder.daily(from: "2012-12-02", to: "2013-04-01", at: next, perDay: 1, everyNthDay: 5)
         let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar), before = try detection.baseline()
-        let plain = try detection.difference(after: .hoursLater(5), from: before), trips = plain.gone.union(plain.new)
-        #expect(trips.contains { $0.contains(evening) } && !trips.contains { $0.contains(between) }, "\(plain)")
-        let found = try detection.difference(after: .hoursLater(5), from: before, homeMayChange: true)
-        #expect(found.isEmpty && found.byHome > 0, "\(found)")
+        #expect(before.atHome.contains(between) && before.trips.contains(Set(elsewhere)))
+        #expect(detection.photosWithAnotherHome(after: .hoursLater(5)) == [between, elsewhere[0]])
+        #expect(try detection.difference(after: .hoursLater(5), from: before, homeMayChange: true).isEmpty)
     }
 
     private static let berlinCalendar: Calendar = {

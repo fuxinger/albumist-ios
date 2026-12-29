@@ -1,0 +1,67 @@
+import Foundation
+
+/// A stay at one place: its first and last photo day and the indices of the days between.
+extension HabitualArea {
+    struct Stay { let place: Int; let start: Date; let end: Date; let days: Range<Int> }
+
+    /// The stays at `place`: its photo days split where they lie more than `stayGap` apart. Only
+    /// stays in which the place holds at least half the photo days (the user was there then, not
+    /// next to another home).
+    func stays(at place: Int) -> [Stay] {
+        stretches(at: place).filter { stay in stay.days.count { days[$0].place == place } * 2 >= stay.days.count }
+    }
+
+    /// The same however many photo days elsewhere are between.
+    func stretches(at place: Int) -> [Stay] {
+        let list = daysAt[place]
+        var result: [Stay] = [], first = 0
+        for i in list.indices where i + 1 == list.count || days[list[i + 1]].number - days[list[i]].number > Self.stayGapDays {
+            result.append(Stay(place: place, start: days[list[first]].day, end: days[list[i]].day, days: list[first]..<list[i] + 1))
+            first = i + 1
+        }
+        return result
+    }
+
+    /// The day after each stay away of at least `minimum` days that is followed by another one elsewhere,
+    /// with no day at home (`isHome`) in between.
+    func movedOn(after minimum: Int, isHome: (GeoCoordinate, Date) -> Bool) -> [Date] {
+        let settled = centers.indices.flatMap { place in
+            stays(at: place).filter { daysBetween($0.start, $0.end) >= minimum && !isHome(centers[place], $0.start) }
+        }.sorted { ($0.start, $0.place) < ($1.start, $1.place) }
+        return zip(settled, settled.dropFirst()).compactMap { a, b in
+            guard a.end < b.start, a.place != b.place,
+                  !(a.days.upperBound..<b.days.lowerBound).contains(where: { isHome(days[$0].coordinate, days[$0].day) }) else { return nil }
+            return calendar.date(byAdding: .day, value: 1, to: a.end)
+        }
+    }
+}
+
+// MARK: - A second place of everyday life
+
+extension HabitualArea {
+    /// Beside home the places the user was at week after week, and when: with at least two photo days a week for more than a year
+    /// (`maximumSojourn`: whoever is somewhere for longer than that lives there, too), or going there from home and back on three days
+    /// a week for two months, a commute (Fuchs 17.12.2026, E30-91 R7: „nur ein Album für den Ort, keine Frage“). Everything less is
+    /// trips with the question „Bist du hier öfter?“ (Fuchs 16.12.2026, E30-72: „Immer Reisen, mit Rückfrage“).
+    func everydayPlaces(photos: [Date: [GeoCoordinate]]) -> [Int: [ClosedRange<Date>]] {
+        let called = places(near: tripPlaces)
+        var result: [Int: [ClosedRange<Date>]] = [:]
+        for place in centers.indices where !called.contains(place) {
+            let spans = stretches(at: place).filter { stay in
+                let there = stay.days.filter { days[$0].place == place && home(at: days[$0].day) != place }
+                guard let first = there.first, let last = there.last else { return false }
+                let length = days[last].number - days[first].number, weeks = Double(length + 1) / 7
+                guard length >= Self.livedDays, Self.presence(there.map { days[$0].number }) * 4 >= length * 3 else { return false }
+                if length > Self.yearAway { return Double(there.count) >= weeks * 2 }
+                let fromHome = there.count { index in photos[days[index].day]?.contains { isHome($0, at: days[index].day) } == true }
+                return Double(fromHome) >= weeks * 3
+            }
+            if !spans.isEmpty { result[place] = spans.map { $0.start...$0.end } }
+        }
+        return result
+    }
+
+    private func isHome(_ coordinate: GeoCoordinate, at day: Date) -> Bool {
+        home(at: day).map { GeoMath.distance(centers[$0], coordinate) <= homeRadius } ?? false
+    }
+}

@@ -241,8 +241,8 @@ struct HomeTripTests {
     }
 
     /// The user lived in Hamburg until the end of 2018 and moved to Munich. A weekend in Munich
-    /// in November 2018, before the move: the detection looks four months around a date and
-    /// already sees Munich as home then. "Bis 2019: Hamburg" makes it the trip it was.
+    /// in November 2018, before the move, is a trip, with "Bis 2019: Hamburg" and without: the detection knows the day of the move
+    /// (until the one rule about home, A249, it looked four months around a date and saw Munich as home then).
     @Test func tripsAreJudgedAgainstTheHomeOfTheirTime() throws {
         var lib = LibraryBuilder()
         let hamburg = HomeAtDateTests.hamburg
@@ -250,10 +250,10 @@ struct HomeTripTests {
         let weekend = lib.daily(from: "2018-11-09", to: "2018-11-11", at: Fixture.Places.munichHome, perDay: 4, hour: 11)
         lib.daily(from: "2019-01-01", to: "2020-12-31", at: Fixture.Places.munichHome, perDay: 2, hour: 19)
         let automatic = detector.analyse(in: lib.assets)
-        #expect(!automatic.trips.contains { Set($0.geotaggedAssetIDs) == Set(weekend) })
+        #expect(automatic.trips.map { Set($0.geotaggedAssetIDs) } == [Set(weekend)])
         let detected = try #require(automatic.detectedHome)
         #expect(GeoMath.distance(detected.center, Fixture.Places.munichHome) < 1_000)
-        #expect(detected.since != nil)
+        #expect(detected.since == Fixture.date("2019-01-01"))
 
         let settings = HomeSettings()
             .choosing(HomePlace(center: Fixture.Places.munichHome, components: nil), from: nil, date: now)

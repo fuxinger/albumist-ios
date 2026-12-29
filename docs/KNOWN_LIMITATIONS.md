@@ -358,102 +358,32 @@
   Ein „Nein“ an der eigenen Stadt ändert so nichts (Tests `theAnswerNoForTheHomeTownChangesNothing`,
   `theAnswerNoForThePlaceTheUserIsMostAtChangesNothing`). Zieht man an einen Ort, zu dem man „Nein“ gesagt hat, bleiben
   die Aufenthalte dort Reisen, bis man ihn unter „Dein Zuhause“ als Zuhause wählt oder dort als Ort hinzufügt (Befund
-  Z224, Test `aMoveToThePlaceAnsweredNoKeepsItsStaysTrips`). Welcher von zwei Orten der eigene ist, entscheiden seit Z218 nicht mehr die
-  Fototage, sondern die Tage rund um die Fototage (jeder Fototag zählt für die Woche um ihn, Fototage derselben Woche
-  teilen sie): Acht Tage Urlaub zählen so 14 Tage, ein Fototag jede Woche zu Hause das ganze Jahr. Liegen Urlaube am
-  selben Ort weniger als drei Wochen auseinander, mit Tagen zu Hause dazwischen, zählt seit Z255 jeder für sich, wie
-  lange man dazwischen auch zurück war (vorher waren sie ein langer Aufenthalt dort, und der Ort wurde zum gewohnten:
-  vier Reisen in drei Monaten galten als Tage zu Hause, ohne Rückfrage, Befunde Z255, Z231). Die Fotos unterscheiden
-  das nicht vom Pendeln, und im Zweifel sind es Reisen mit Rückfrage (Fuchs 16.12.2026, E30-72: „Immer Reisen, mit
-  Rückfrage“): Wer unter einem Jahr jede Woche ein paar Tage an einem anderen Ort ist und dort mindestens
-  die Hälfte der Fototage hat, bekommt jede Woche eine Reise dorthin, ab der vierten Ankunft mit „Bist du hier öfter?“;
-  „Ja“ macht sie zum Alltag (Test `aWeeklyCommuteOfHalfAYearIsAskedAbout`). Ist man in diesen Monaten im Jahr darum
-  mehr dort als zu Hause, bleibt der Ort Alltag, ohne Rückfrage, außer nach „Nein, das sind Reisen“ (Test
-  `monthsMostlyAtAnotherPlaceAreTripsOnlyWhenTheUserSaysSo`). Noch nicht erfüllt (Befund Z259): Solange das neueste
-  Foto noch dort ist, zählen auch die früheren Besuche desselben Aufenthalts nicht als Reisen; sie kommen mit dem
-  ersten Foto zu Hause zurück. Umgekehrt nach einem Umzug mit häufigen Besuchen in der alten Stadt: Ist das neueste
-  Foto dort, erscheinen die Wochen in der neuen Stadt als Reisen mit dieser Rückfrage, bis wieder ein Foto in der neuen
-  Stadt folgt (Test `afterAMoveTheNewHomeIsAskedAboutWhileTheNewestPhotoIsAtTheOldOne`; in Fables Probe bei 92 von 123
-  solchen Mediatheken, vor Z255 bei 37). Wer an einem Ort weniger als die Hälfte der Fototage seiner Zeit dort hat, etwa zwei Tage die
-  Woche, oder länger als ein Jahr pendelt, bleibt dort im Alltag, ohne Rückfrage (Befund Z260). Seit Z223 und Z228 ist
-  ein Urlaub auch dann eine Reise, wenn rund um ihn kein Ort gewohnt ist, weil man zu Hause selten oder nur in wenigen
-  Abschnitten fotografiert: Es reicht, dass man im Jahr davor und im Jahr danach am meisten am selben anderen Ort war
-  und dort je mindestens so viel wie am Urlaubsort, in einem davon mehr; ein Zwischenhalt auf dem Weg, ein
-  Tagesausflug nach der Rückkehr oder ein Ort neben dem Urlaubsort ändert daran nichts (Tests
-  `holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed`, `holidaysAreTripsWhateverLiesNextToThem`,
-  `threeShortVisitsWithAHomePhotographedInBlocksAreAwayFromHome`,
-  `theNewestHolidaysAreTripsAlsoWhereHomeIsRarelyHabitual`). Seit Z327 gilt ein
-  Urlaubsort, an dem man an keinem seiner eigenen Fototage zu Hause war, auch an anderen Tagen nicht als Zuhause, wenn es
-  dann einen anderen gewohnten Ort gibt: Eine Reise, die vom Ort zweier Urlaube weiterging, war geteilt (Test
-  `aTownOfTwoHolidaysIsNoHomeOnTheDaysAfterOne`). Ist der Urlaubsort dann der einzige gewohnte Ort, bleibt es, wie es war:
-  Jeder Ort, den man stattdessen einsetzte, teilte andere Reisen, nach einem Umzug die am alten Wohnort vorbei (Test
-  `aJourneyPastTheOldHomeStaysOneTrip`). Vier
-  Grenzen bleiben, wie vor Z327: Zwei Reisen über Wien nach Mailand, zu Hause nur alle 45 Tage ein Foto, werden auf manchen
-  Uhren geteilt (Z347, Test `aTripToTwoTownsTwiceIsOneTripEach`). Endet die Mediathek mit einem Tagesausflug in den Ort eines früheren Urlaubs, fehlt der
-  Urlaub in der Nachbarstadt bis zum ersten Foto zu Hause (Test `aHolidayNextToTheTownOfAnEarlierOneIsATripOnceHome`). Zu
-  Hause nur alle 45 Tage ein Foto und viele Fototage an einem Urlaubsort, dann gilt dieser an Tagen ohne gewohnten Ort
-  als Zuhause, und die Urlaube dort fehlen (Test `aHomePhotographedEverySixWeeksIsHomeAmongHolidaysFullOfPhotos`); das
-  Zuhause nach der verbrachten Zeit zu bestimmen, hat das behoben und dafür in anderen Mediatheken den Urlaubsort zum
-  Zuhause gemacht (Tests `aHomeOfFivePhotoDaysStaysHomeBesideTwoHolidaysInOneTown`,
-  `aHomePhotographedInOneBlockAYearStaysHomeBesideHolidaysInOneTown`). Und nach einem Umzug in eine Stadt, die man nur alle
-  paar Wochen fotografiert, kann ein Besuch in der alten Stadt fehlen, solange die Mediathek dort die meisten Fototage hat
-  (Test `aVisitToTheOldHomeAfterAMoveWithFewPhotosCanBeMissing`). Das Zuhause unter „Dein Zuhause“ hilft in den beiden
-  letzten Fällen für die Zeit, für die es gilt.
-  Die letzte Reise in eine Stadt, in der man in den Monaten davor schon im Urlaub war, fehlt bis zum ersten Foto zu Hause (Befund
-  Z466, Test `aSecondWeekInOneTownIsATripAtOnce`): Ein Aufenthalt zählt nur als Zeit weg, wenn man davor und danach am selben Ort zu
-  Hause war. Eine Lösung war am 24.12.2026 gebaut und dreimal geprüft, brachte aber in seltenen Fällen andere Reisen zum Verschwinden
-  oder zeigte nach einem Umzug das alte Zuhause; darum bleibt es vorerst so. Welche Tage nicht so sind, wie sie sein sollten, steht
-  mit Befund in `TripsOnTheWayCasesTests`; ein bestätigtes Zuhause hilft sofort. Ebenso in drei sehr seltenen Fällen (einzelne unter
-  Tausenden ausgedachter Mediatheken, Test `theRarestLivesAreRightWithTheHomeConfirmed`): Die Mediathek beginnt wenige Wochen vor
-  einer langen Reise, dann fehlt deren erste Woche (Z465); zu Hause kaum Fotos und zwei Urlaube in Nachbarstädten, dann kann der
-  zweite fehlen (Z497); zu Hause ein bis drei Fototage im Monat und zwei Urlaube in derselben Stadt, dann können drei Tage zu Hause
-  dazwischen eine Reise sein (Z498).
-  Die Regel gilt nur für einen Urlaubsort, in dessen Nähe (150 km) man nur zu Besuch war, also davor und danach am selben
-  anderen Ort. Wer dorthin zieht, bei dem bleibt alles wie vor Z327 (Tests `lifeNextToATownOfFormerHolidaysIsNoTrip`,
-  `everyPhotoAtTheNewHomeIsEverydayLife`, `theFirstWeeksAfterAMoveStayAsTheyWere`); eine Reise, die dort schon vorher geteilt
-  war, ist es also weiter. Fährt man in den ersten Wochen nach dem Umzug in die alte Stadt zurück und gilt der neue Ort in der
-  Mediathek noch nirgends als Zuhause, sehen diese Wochen wie ein Besuch aus und sind eine Reise, wie nach jedem anderen
-  Umzug auch. Dasselbe kann mit einem Tag gleich nach so einer Fahrt geschehen.
-  Liegt der Ort, von dem man kommt und zu dem man zurückkehrt, keine 30 km vom Aufenthaltsort, ist man
-  dort zu Hause: Tage bei der Familie oder an der Arbeit 20 km vom Zuhause sind nie eine Reise (Test
-  `aSecondPlaceNearHomeIsNoTrip`). Noch nicht erfüllt (Befund Z277): Ist man zwei Tage an einem Zwischenhalt oder an
-  einem Ort neben dem Urlaubsort, gilt dieser selbst als gewohnt und steht für das Zuhause; die Urlaube bleiben dann
-  ohne Rückfrage zu Hause (sechs Urlaube mit je zwei Tagen 25 km neben Paris davor und danach: keiner ist eine Reise,
-  wie vor Z223). Noch nicht erfüllt (Befund Z278): Ist der Urlaubsort im Jahr davor und im Jahr danach der Ort mit der
-  meisten Anwesenheit, kann ein Block zu Hause zwischen den Urlauben als „Reise“ nach Hause gelten, auch ohne
-  Rückfrage (Test `blocksAtHomeBetweenHolidaysAreNoTrips`). Noch nicht erfüllt (Befund Z223, Frage an Fuchs vom
-  16.12.2026): Ist man nach den Tagen rund um die Fototage rund um die Urlaube mehr am Urlaubsort als zu Hause, sind
-  sie weiter keine Reisen, ohne Rückfrage. In ChatGPTs Sollfällen (Urlaube von acht Tagen mit acht Fotos am Tag, ein
-  Foto zu Hause) ist das so bei Fotos zu Hause jeden 14. Tag und zehn Urlauben im Jahr, jeden 21. Tag und sieben, neun
-  oder zehn und jeden 30. Tag ab sechs (19 von 28 Sollfällen erfüllt, vor Z223 13; Test
-  `manyHolidaysAndAHomePhotographedEveryThreeWeeksAreStillHidden`). Noch nicht erfüllt (Befund Z275): Wer zu Hause nur
-  in Abschnitten fotografiert und über Jahre im Wechsel kurz an einem anderen Ort ist, bei dem bleiben die Besuche, um
-  die herum das Zuhause gewohnt ist, zu Hause, ohne Rückfrage: Dort nimmt der Vergleich beide Jahre zusammen, und der
-  Besuch zählt selbst mit (drei Jahre, drei Tage zu Hause und zwei in Rom, alle 120 Tage: 3 von 9 Besuchen sind
-  Reisen; Test `shortVisitsOverThreeYearsWithAHomePhotographedInBlocksAreAwayFromHome`). Ist dort nach den Fotos die
-  Familie der Ort, an dem man am meisten ist, zählen seit Z255 auch Tage zu Hause als Besuche weg von ihr; vereinzelt
-  ist dann ein Besuch
-  bei der Familie keine Reise mehr (2 von rund 15.000 in Fables Probe), die Rückfrage zum Ort bleibt. Das Zuhause
-  unter „Dein Zuhause“ mit dem Tag, seit dem man dort wohnt, holt alle zurück (in den Sollfällen 28 von 28). In Fables
-  Raster (2.016 Urlaube, zu Hause jeden 3. bis 30. Tag) sind 1.815 Urlaube Reisen (vor Z223 1.764, mit Fototagen:
-  1.186); in einer dieser Mediatheken ist seither ein einzelner Fototag zu Hause zwischen vielen Urlauben eine „Reise“
-  in die eigene Stadt ohne Rückfrage (vorher lag er mit vier weiteren in einem falschen Album der eigenen Stadt). In
-  der Messung Z207 sind 5.033 von 5.220 Urlauben Reisen (vor Z232 5.017, vor Z255 4.980, mit Fototagen: 4.595). Die
-  Fotos allein unterscheiden ein
-  zweites Zuhause, oder bei wenigen Fotos zu Hause sogar das Zuhause, nicht von Urlauben: Wer zu Hause nur in
-  Abschnitten fotografiert und regelmäßig an einem anderen Ort ist, kann „Reisen“ in die eigene Stadt bekommen, fast
-  immer mit dieser Rückfrage; die Antwort oder das Zuhause unter „Dein Zuhause“ räumt sie weg (Tests
-  `aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout`, `weeksAtHomeBetweenWeeksAtWorkAreAskedAbout`).
-  Ebenso nach einem Umzug in eine Stadt, die man selten fotografiert, mit Besuchen in der alten: In Fables 300
-  Umzugs-Mediatheken haben 327 Reisen Fotos am neuen Zuhause, 54 davon ohne Rückfrage (vor Z223 285 und 75). In
-  175 Testmediatheken mit Zuhause nur in 2 bis 12 Abschnitten im Jahr und einem Ort alle 30 Tage sind das 1.483 solche
-  „Reisen“ (vor Z223 1.482, vor Z232, als eine Reise erst ab 10 Fotos ein Album bekam, 843; vor Z255 800, mit Fototagen 655, vor Z207
-  289), 58 ohne Rückfrage (vor Z232 28, vor Z255 29, mit Fototagen 34, vor Z207 106), und die Besuche an dem Ort stehen
-  bei 8 und 12 Abschnitten im Jahr nicht mehr in seinem Album (9 statt 135 von 1.716). Wer zu Hause selten
-  fotografiert und alle 30 Tage drei Tage bei der Familie ist, sieht dagegen mehr dieser Besuche (3.182, vor Z223 3.126, statt 940 von
-  6.862 in 200 Testmediatheken); seit Z232 haben dort 67 „Reisen“ in die eigene Stadt mit 5 bis 9 Fotos ein Album,
-  alle mit der Rückfrage zum Zuhause. Die Antwort „Ja, hier bin ich öfter“ gilt für alles im Umkreis, auch für Urlaube
-  wenige Kilometer daneben (Befund Z216), und zwei Orte binnen 15 km zählen für die Rückfrage als einer (Befund Z217).
+  Z224, Test `aMoveToThePlaceAnsweredNoKeepsItsStaysTrips`). Die Antwort „Ja, hier bin ich öfter“ gilt für alles im Umkreis, auch für
+  Urlaube wenige Kilometer daneben (Befund Z216), und zwei Orte binnen 15 km zählen für die Rückfrage als einer (Befund Z217). Ein
+  zweiter Ort, keine 30 km vom Zuhause, ist nie eine Reise (Test `aSecondPlaceNearHomeIsNoTrip`).
+- Zuhause aus den Fotos (A249, `HabitualArea`, seit 30.12.2026 eine Regel statt vieler Ausnahmen): Zu jeder Zeit wohnt man an einem Ort.
+  Zuhause kann ein Ort sein, an dem man einmal mindestens fünf Wochen am Stück war (nie länger als drei Wochen ohne Foto dort) oder zu
+  dem man mindestens fünfmal kam, über mindestens vier Monate eines Jahres verteilt. Wo man wann wohnte, entscheidet die Zeit
+  um die Fototage; ein Umzug zählt erst, wenn dadurch mindestens fünf Wochen mehr zu Hause liegen. Bis zu einem Jahr anderswo mit
+  Rückkehr ist eine Reise (E30-83). Die Sollwerte stehen fest, bevor die Regel sie sah: 91 erfundene Lebensläufe, je mit und ohne
+  Antwort auf „Dein Zuhause?“ (Test `HomeLives`). Diese Grenzen bleiben, und in allen hilft die Antwort auf „Dein Zuhause?“ sofort:
+  - Reichen die Fotos keine fünf Wochen zurück oder gibt es vom Zuhause weniger als fünf Abschnitte, nimmt Albumist kein Zuhause an
+    (E30-172: Urlaube sind immer Reisen). Bis zur Antwort kann so auch ein Tag zu Hause eine Reise sein; gefragt wird nach dem Ort, an
+    dem man am meisten war (Tests `holidaysAloneAreAllTrips`, `aNewLibraryHasAHomeAfterFiveWeeks`,
+    `aHomePhotographedInOneBlockAYearStaysHomeBesideHolidaysInOneTown`).
+  - Die ersten fünf Wochen nach einem Umzug sind eine Reise, solange noch nicht mehr Fotos vom neuen Ort da sind; danach nicht mehr.
+  - Wer jede Woche ein paar Tage an einem anderen Ort ist, bekommt dafür Reisen, ab der vierten Ankunft mit „Bist du hier öfter?“
+    (Fuchs 16.12.2026, E30-72: „Immer Reisen, mit Rückfrage“; Test `aWeeklyCommuteOfHalfAYearIsAskedAbout`). Alltag ist der zweite Ort
+    ohne Frage erst nach mehr als einem Jahr mit zwei Fototagen je Woche dort oder wenn man an drei Tagen je Woche an beiden Orten
+    fotografiert (E30-91 R7).
+  - Ist man nach den Tagen um die Fototage mehr an einem Urlaubsort als zu Hause, gilt der Urlaubsort als Zuhause: zu Hause nur alle
+    30 Tage ein Foto und neun oder zehn Urlaube von acht Tagen im Jahr am selben Ort (Befund Z223, Test
+    `holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed`). Ebenso, wer zu Hause nur selten fotografiert und jeden Monat an
+    einem anderen Ort ist: Dann sind die Tage zu Hause Reisen, mit Rückfrage (Tests
+    `aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout`, `weeksAtHomeBetweenWeeksAtWorkAreAskedAbout`).
+  - Kurz nach einem Umzug in eine Stadt, die man nur einmal im Monat fotografiert, kann ein Besuch in der alten Stadt fehlen (Test
+    `aVisitToTheOldHomeAfterAMoveWithFewPhotosCanBeMissing`).
+  - „Kein Zuhause“ und je drei Monate in jeder Stadt: Die erste und die letzte am Rand der Mediathek zählen als Zuhause (Befund Z775).
 - Routine-Besuche nur binnen eines Jahres (E30-50): Bei halbjährlichen kurzen Reisen an denselben Ort
   entscheidet ein Tag, ob drei davon binnen 365 Tagen beginnen (24.12.2024 bis 24.12.2025 sind 365 Tage,
   über den Schalttag, 24.12.2023 bis 24.12.2024, sind es 366). Sind Tagesausflüge und Städte-Alben aus (nicht ab

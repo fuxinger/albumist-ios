@@ -83,15 +83,15 @@ struct TripHomeAirportTests {
     }
 
     /// A second home next to the airport of its own town says nothing about the airport near the first (random library
-    /// twoHomes 13018, 22.12.2026): the week in Munich, the weekend in Hamburg. The photos at Munich's airport were in no
+    /// twoHomes 13018, 22.12.2026): for more than a year the week in Munich, the weekend in Hamburg. The photos at Munich's airport were in no
     /// trip while one of the homes was at any airport.
     @Test func aSecondHomeAtAnotherAirportHidesNone() throws {
         let hamburg = GeoCoordinate(latitude: 53.6260, longitude: 9.9950)
         try #require(Airports.airport(at: hamburg) != nil && Airports.airport(at: Self.home) == nil)
         var world = World()
         world.lib = LibraryBuilder()
-        for day in 0..<180 where !(94...101).contains(day) {   // from Monday 2025-02-03, away in the week of 2025-05-08
-            let morning = Fixture.date("2025-02-03 09:00").addingTimeInterval(TimeInterval(day) * 86_400)
+        for day in 0..<460 where !(367...374).contains(day) {   // from Monday 2024-05-06, away in the week of 2025-05-08
+            let morning = Fixture.date("2024-05-06 09:00").addingTimeInterval(TimeInterval(day) * 86_400)
             for hours in [0.0, 11] { world.lib.photo(at: morning.addingTimeInterval(hours * 3_600), day % 7 < 4 ? Self.home : hamburg) }
         }
         let out = world.add(["2025-05-09 17:10", "2025-05-09 17:40"], at: Self.airport)

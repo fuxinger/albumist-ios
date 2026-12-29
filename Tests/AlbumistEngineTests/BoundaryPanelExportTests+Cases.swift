@@ -1,12 +1,13 @@
 import Foundation
 import Testing
 import AlbumistCore
+import AlbumistTestSupport
 
 /// A148: the export of the boundary panel on small cases written here, so that every run checks how it reads the
 /// panel's fields and what it writes (the panel itself lives in the research repo and runs only with its folder).
 extension BoundaryPanelExportTests {
-    /// A home at 20° N 10° E with one photo a day for ten days and five afterwards, and `away` photos an hour apart on
-    /// 15 January, 1,100 km north. Field names and values as `a141-boundary-input/1` writes them.
+    /// A home at 20° N 10° E with a photo every four days for more than five weeks (`HabitualArea.livingDays`) and on five days
+    /// afterwards, and `away` photos an hour apart on 15 January, 1,100 km north. Field names and values as `a141-boundary-input/1` writes them.
     static func input(away: Int, extra: String = "", subtypes: String = "[]") throws -> Input {
         func photo(_ id: String, _ time: String, lat: Int, city: String) -> String {
             """
@@ -15,7 +16,10 @@ extension BoundaryPanelExportTests {
             "subtypes": \(subtypes)\(extra)}
             """
         }
-        let home = (1...10).map { photo("s-h\($0)", String(format: "2024-01-%02dT12:00:00Z", $0), lat: 20, city: "\"s-home\"") }
+        func early(_ number: Int) -> String {
+            RandomLibraryTests.iso(Fixture.date("2023-11-28").addingTimeInterval(Double(number * 4) * 86_400)) + "T12:00:00Z"
+        }
+        let home = (1...10).map { photo("s-h\($0)", early($0), lat: 20, city: "\"s-home\"") }
             + (20...24).map { photo("s-h\($0)", "2024-01-\($0)T12:00:00Z", lat: 20, city: "\"s-home\"") }
         let trip = (0..<away).map { photo("s-t\($0)", String(format: "2024-01-15T%02d:00:00Z", 10 + $0), lat: 30, city: "null") }
         let bursts = (homeIDs + (0..<away).map { "s-t\($0)" }).map { "\"\($0)\": null" }.joined(separator: ", ")

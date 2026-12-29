@@ -196,7 +196,7 @@ public struct SelfCheckDetection: Sendable {
     ///
     /// `homeMayChange`: the trips that change because photos are at home on one side only are counted apart
     /// (`Difference.leaveOut`). Two days every other weekend in a second home are two days or one of it, as midnight falls,
-    /// and enough of them make it the place the user lives (`HabitualArea`); so may more photos there. The tests know the
+    /// and more of them than at home make it the place the user lives (`HabitualArea`); so may more photos there. The tests know the
     /// home; on the iPhone nobody but the user does (measured on the kinds of E30-101: every trip that moved with midnight
     /// or with every photo twice in a library without a fault moved by this, always with a second home). With it, trips
     /// that moved with a turned world are `NothingToCompare` where the home is at an airport: without the photos there the user

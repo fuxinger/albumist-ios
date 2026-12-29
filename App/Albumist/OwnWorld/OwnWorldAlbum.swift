@@ -13,6 +13,14 @@ extension OwnWorldFiles {
         return Self.image(page)
     }
 
+    /// The page's own picture for the closing album (`OwnWorldWord.picture`), unpacked here and not on the main thread as it is first drawn.
+    @concurrent
+    static func picture(told answer: String) async -> CGImage? {
+        guard let comma = answer.firstIndex(of: ","), let data = Data(base64Encoded: String(answer[answer.index(after: comma)...])),
+              let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+        return CGImageSourceCreateImageAtIndex(source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
+    }
+
     private static func picture(_ data: Data) -> OwnWorldAbove.Picture? {
         guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
               let space = CGColorSpace(name: CGColorSpace.sRGB),

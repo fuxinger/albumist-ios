@@ -28,6 +28,8 @@ final class TravelBookFarewellPlayer {
     private var ownLand: TravelBookPlayer.Land?
     /// The album's double page shows it.
     private(set) var hasOwnPage = false
+    /// Milliseconds the film stood still in `take`.
+    private(set) var laid: Int?
     #endif
     private var farewell: TravelBookFarewell?
     private var renderer: TravelBookRenderer?
@@ -168,6 +170,10 @@ final class TravelBookFarewellPlayer {
 
     /// The film's last picture lies in the album first; the map stands still by now.
     func take() {
+        #if ALBUMIST_OWNER
+        let began = CACurrentMediaTime()
+        defer { laid = Int((CACurrentMediaTime() - began) * 1_000) }
+        #endif
         guard let renderer, let ground = lastPicture ?? ground, let picture = TravelBookStill.whole(ground, of: map) else { return }
         renderer.film = try? book.land?.machine.press.drawn(picture.width, picture.height) { context in
             TravelBookPress.put(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height), of: context)

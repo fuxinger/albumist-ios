@@ -85,6 +85,9 @@ final class FilmGauge {
 
     func swung(waited: Double) { work.swung(waited: waited) }
 
+    /// A photo with depth was drawn; the main thread waited so long until the screen had room for the picture.
+    func photoDrawn(waited: Double) { work.photoDrawn(waited: waited) }
+
     /// With less than this left the film lets go of what lies under it before it sets off, megabytes: always on an iPhone with 4 GB, whose
     /// apps get 2,098, never on one with 12 (Fuchs' had more than 4,000 left at its most, 24.12.2026).
     static let scarce = 1_500

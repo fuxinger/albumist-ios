@@ -116,8 +116,8 @@ struct OwnWorldMessageTests {
         (measurement.hasOwnPage, measurement.rate) = (true, 60)
         #expect(measurement.lines[3].hasSuffix(", the page gave it after 3900 ms, the album's page ours"))
         #expect(measurement.lines[0].hasSuffix(", made for 60 pictures a second"), "\(measurement.lines[0])")
-        measurement.hasOwnPage = false
-        #expect(measurement.lines[3].hasSuffix(", the album's page Apple's"))
+        (measurement.hasOwnPage, measurement.laid) = (false, 210)
+        #expect(measurement.lines[3].hasSuffix(", the page gave it after 3900 ms, laid in the album in 210 ms, the album's page Apple's"))
         #expect(lines[4].contains("210 MB before, 540 with both maps, 560 most, 300 after; page ended 1 times; heat 0 to 1"))
         #expect(lines.allSatisfy { $0.unicodeScalars.allSatisfy(\.isASCII) })
         let again = try JSONDecoder().decode(OwnWorldMeasurement.self, from: JSONEncoder().encode(measurement))

@@ -237,11 +237,11 @@ final class OwnWorld: NSObject {
         let asked = CACurrentMediaTime()
         Task { [weak self] in
             let answer = await self?.ask(OwnWorldWord.picture, [:]) as? String
+            let picture: CGImage? = if let answer { await OwnWorldFiles.picture(told: answer) } else { nil }
             guard let self else { return }
             awaitsPicture = false
-            guard let answer, let comma = answer.firstIndex(of: ","),
-                  let data = Data(base64Encoded: String(answer[answer.index(after: comma)...])) else { return }
-            lastPicture = UIImage(data: data)?.cgImage
+            guard let picture else { return }
+            lastPicture = picture
             measurement.picture = Int((CACurrentMediaTime() - asked) * 1_000)
         }
     }

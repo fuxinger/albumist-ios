@@ -89,6 +89,11 @@ enum OwnWorldWord {
     /// Answers with the page's own answer.
     static let flight = "return await window.welt.fahrt(JSON.parse(werte))"
     static let heights = "return window.welt.orte(JSON.parse(orte))"
+    /// After the flight: the page draws the line itself (`OwnWorldThread`). Answers with true once it has every road.
+    static let thread = """
+        const linie = JSON.parse(weg);
+        return window.welt.linie({...linie, faden: window.welt.orte(linie.halte).map(p => ({p}))}) === linie.wege.length;
+        """
     /// The page's picture as it is on the screen, drawn in the same moment: a copy taken later is empty.
     static let picture = """
         return await new Promise(fertig => requestAnimationFrame(() => {

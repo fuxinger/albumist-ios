@@ -70,6 +70,8 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
     var lowPower = false
     /// The closing album got the page's picture, not Apple's.
     var hasLastPicture: Bool?
+    /// The page drew the film's line itself (`OwnWorldThread`), not the film.
+    var drawsLine: Bool?
     /// Milliseconds until the page had given it, also where the album did not wait so long.
     var picture: Int?
 
@@ -86,7 +88,8 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         func say(_ value: Int?) -> String { value.map(String.init) ?? "?" }
         func say(_ value: Double?, _ places: Int = 1) -> String { value.map { String(format: "%.\(places)f", $0) } ?? "?" }
         var lines = ["own world: look \(look.rawValue), edition \(say(number)), page ready after \(say(ready)) ms, flight after \(say(flight)) ms, "
-                     + "shown from \(say(from)) s" + (until.map { " until \(say($0)) s" } ?? "")]
+                     + "shown from \(say(from)) s" + (until.map { " until \(say($0)) s" } ?? "")
+                     + (drawsLine.map { ", line drawn by \($0 ? "the page" : "the film")" } ?? "")]
         if let problem { lines.append("own world: Apple's map instead, \(problem.rawValue)" + (word.map { ": \(Self.plain($0))" } ?? "")) }
         if !beats.isEmpty {
             let steps = beats.map(\.step), graphics = beats.compactMap(\.graphics).max()

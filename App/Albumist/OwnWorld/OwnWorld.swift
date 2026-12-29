@@ -32,6 +32,8 @@ final class OwnWorld: NSObject {
     private(set) var track: OwnWorldTrack
     /// How high it lies where the film puts its markers and its line.
     private(set) var ground: FilmWorldGround?
+    /// The page draws the film's line in its own picture (`OwnWorldThread`): the film leaves its light line out.
+    private(set) var drawsLine = false
     var measurement: OwnWorldMeasurement
     /// Told once Apple's map has to take over.
     var gone: (@MainActor () -> Void)?
@@ -174,13 +176,21 @@ final class OwnWorld: NSObject {
         if asked.look == .wide {
             guard let ways = OwnWorldMessage.ways(answer), track.take(ways) else { return fail(.way) }
         }
+        if asked.files.drawsLine, let line = await Self.thread(flight) {
+            drawsLine = await ask(OwnWorldWord.thread, ["weg": line]) as? Bool == true
+        }
         guard stage == .draws else { return }
+        measurement.drawsLine = drawsLine
         self.ground = ground
         measurement.flight = since()
         clock.forget()
         weigh()
         stage = .shows
     }
+
+    /// Beside the screen's work: it goes through every moment of the film.
+    @concurrent
+    nonisolated private static func thread(_ flight: TripFlight) async -> String? { OwnWorldThread(flight).json }
 
     /// The page's answer; nil if it has none.
     private func ask(_ script: String, _ arguments: [String: Any]) async -> Any? {
@@ -365,33 +375,5 @@ private final class OwnWorldLibrarian: NSObject, WKURLSchemeHandler {
 
     @concurrent
     nonisolated private static func read(_ file: URL) async -> Data? { try? Data(contentsOf: file) }
-}
-
-/// The page over the whole screen: no touch reaches it, it neither scrolls nor zooms, and VoiceOver passes it by like Apple's map.
-final class OwnWorldView: UIView {
-    init(web: WKWebView, size: CGSize) {
-        super.init(frame: CGRect(origin: .zero, size: size))
-        isUserInteractionEnabled = false
-        accessibilityElementsHidden = true
-        accessibilityIgnoresInvertColors = true
-        backgroundColor = .black
-        web.backgroundColor = .black
-        web.underPageBackgroundColor = .black
-        web.scrollView.backgroundColor = .black
-        web.scrollView.isScrollEnabled = false
-        web.scrollView.contentInsetAdjustmentBehavior = .never
-        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        addSubview(web)
-        web.frame = bounds
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("not used") }
-
-    /// The film's markers lie on it instead of on Apple's map.
-    func carry(_ marks: UIView) {
-        if marks.superview !== self { addSubview(marks) }
-        if marks.frame != bounds { marks.frame = bounds }
-    }
 }
 #endif

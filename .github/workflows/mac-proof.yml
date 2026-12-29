@@ -122,7 +122,7 @@ jobs:
   proof:
     name: Mac proof (one test class)
     needs: places
-    if: ${{ !cancelled() && (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' && inputs.mode != 'archive' && inputs.mode != 'test-archive' && inputs.mode != 'cache' }}
+    if: ${{ !cancelled() && (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' && inputs.mode != 'archive' && inputs.mode != 'test-archive' && inputs.mode != 'cache' && inputs.mode != 'voiceover' }}
     runs-on: xcode-27
     # The app build of CI's iOS job took 6-12 min; the test itself seconds. Mode film records films and compresses the
     # recording: six films took 32 min to record and 31 min to compress on 3.12.2026 (run 47211920293) and over 43 min
@@ -702,6 +702,38 @@ jobs:
         run: python3 .github/scripts/toolchain.py xcodegen
       - name: Rounds
         run: bash .github/scripts/cache_proof.sh Domain/AssetFacts.swift
+
+  voiceover:
+    # A263 (29.12.2026), only on this proof branch: does XCUIVoiceOverService (Xcode 27) read our pages aloud on a simulator?
+    name: Mac proof (VoiceOver reads the app)
+    needs: places
+    if: ${{ !cancelled() && inputs.mode == 'voiceover' }}
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select pinned Xcode
+        run: python3 .github/scripts/toolchain.py xcode --runtime
+      - name: Install XcodeGen
+        run: python3 .github/scripts/toolchain.py xcodegen
+      - name: Generate Xcode project
+        run: cd App && xcodegen generate
+      - name: Read aloud
+        run: |
+          set +e
+          UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role pro)
+          cd App
+          python3 -c 'import subprocess, sys; sys.exit(subprocess.run(sys.argv[1:], timeout=2280).returncode)' \
+            xcodebuild test -project Albumist.xcodeproj -scheme AlbumistUI -destination "id=$UDID" \
+            -only-testing:AlbumistUITests/VoiceOverProofUITests -resultBundlePath ../voiceover.xcresult \
+            COMPILER_INDEX_STORE_ENABLE=NO CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
+          status=$?
+          cd ..
+          grep -E "error:|A263_VO|UI_FACT|UI_STEP|UI_TIMING|Executed|\*\* TEST|Fatal error|crashed" proof-log.txt | grep -v "/SourcePackages/" | cut -c1-300 | head -900
+          [ "$status" = 0 ] || tail -30 proof-log.txt | cut -c1-300
+          exit $status
 
   archive:
     # A221 b (E30-156, 24.12.2026): can a Mac build the archive without a signature and without the team, and Linux sign and

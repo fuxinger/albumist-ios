@@ -220,7 +220,7 @@ public struct RouteLeg: Hashable, Sendable, Codable {
 /// place its arc points to. Built from the trip's own photos only (`TripGeometry.build`).
 public struct TripGeometry: Hashable, Sendable, Codable, Identifiable {
     /// A place needs this many photos of one day (concept §5: also the rule for records, so a
-    /// single wrong or received photo makes no place, no record and no country).
+    /// single wrong or received photo makes no place, no record and no country). A picture loaded again is the same one (`SameShot`).
     public static let minimumPhotosPerPlace = 3
     /// Photos of one day this close count as one place; places of different days this close are
     /// one place of the trip.
@@ -269,17 +269,20 @@ public struct TripGeometry: Hashable, Sendable, Codable, Identifiable {
     public var destinationIndex: Int?
     public var destination: GeoCoordinate
     /// Photos on the map per country key (ISO code or "disputed-<id>"): none in flight or maybe in
-    /// flight, at home or without a location.
+    /// flight, at home or without a location; a picture loaded again counts once.
     public var countryPhotos: [String: Int]
     /// The country key with the most photos (ties: the smaller key).
     public var mainCountryKey: String?
     /// Photos of the trip left out as taken in flight (`AirborneFilter`). Those maybe taken in
     /// flight (`FlightJudgement`) are left out as well, without being counted here.
     public var airborneCount: Int
+    /// About how far apart its photos on the map lie: from the one farthest from the destination to the one farthest from
+    /// that. Also photos at no place count, such as two in each town of a round trip (Z699). 0 without a photo on the map.
+    public var photoSpanMeters: Double
 
     public init(id: AlbumistID, start: Date, end: Date, timeZoneIdentifier: String?, firstDay: LocalDay, lastDay: LocalDay, photoCount: Int,
                 dayCounts: [TripDay] = [], dayPlaces: [DayPlace], places: [TripPlace], route: [RoutePoint], legs: [RouteLeg], destinationIndex: Int?,
-                destination: GeoCoordinate, countryPhotos: [String: Int], mainCountryKey: String?, airborneCount: Int) {
+                destination: GeoCoordinate, countryPhotos: [String: Int], mainCountryKey: String?, airborneCount: Int, photoSpanMeters: Double = 0) {
         self.id = id
         self.start = start
         self.end = end
@@ -297,6 +300,7 @@ public struct TripGeometry: Hashable, Sendable, Codable, Identifiable {
         self.countryPhotos = countryPhotos
         self.mainCountryKey = mainCountryKey
         self.airborneCount = airborneCount
+        self.photoSpanMeters = photoSpanMeters
     }
 
     /// Calendar days from the first to the last local day, both included.

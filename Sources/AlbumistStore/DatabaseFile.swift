@@ -163,9 +163,7 @@ public enum DatabaseFile {
     /// A new folder `Quarantine/<time>-stray` next to the database (in the folder "Neu
     /// aufbauen" uses; a running number when one of that time exists).
     static func strayFolder(in folder: URL, now: Date) -> URL {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let stamp = formatter.string(from: now).replacingOccurrences(of: ":", with: "-")
+        let stamp = AlbumistStore.quarantineStamp(now)
         let base = folder.appendingPathComponent("Quarantine", isDirectory: true)
         var target = base.appendingPathComponent(stamp + straySuffix, isDirectory: true)
         var attempt = 1

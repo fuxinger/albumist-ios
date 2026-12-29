@@ -2,6 +2,7 @@ import Foundation
 import Testing
 @testable import AlbumistEngine
 @testable import AlbumistCore
+@testable import AlbumistOwnerCheck
 import AlbumistStore
 import AlbumistTestSupport
 
@@ -11,20 +12,30 @@ import AlbumistTestSupport
 ///
 /// `ALBUMIST_WORLDS_OWNER=1`: the big self-test of Fuchs' own builds (A228) as well, as the passes „owner“ and „owner after
 /// decisions“. It takes far longer than the others, so only an order that asks for it has it.
+///
+/// `ALBUMIST_WORLDS_SELF_CHECK_EVERY=10`: the self-check on every tenth case only, by the number in its name. It takes more
+/// time than everything else on a case together (28.12.2026: 1,401 instead of 640 s on the same 500 timelines); the rules
+/// still look at every case.
 extension WorldExportTests {
     static let owner = environment["ALBUMIST_WORLDS_OWNER"] == "1"
+    static let selfCheckEvery = max(1, Int(environment["ALBUMIST_WORLDS_SELF_CHECK_EVERY"] ?? "") ?? 1)
+
+    static func isSelfChecked(_ seed: Int, every: Int = selfCheckEvery) -> Bool { seed % every == 0 }
 
     struct SelfCheckReport {
         /// By pass (`SelfCheckCampaignTests.passes`), then by the code of the kind.
         var counts: [String: [String: Int]] = [:]
         var skipped: [String: [String: String]] = [:]
+        /// What the big self-test says about its faults, by pass and code: numbers and fixed words (`OwnerReport.CheckResult.how`).
+        var how: [String: [String: [String]]] = [:]
         /// The rules broken after decisions, like „N1 2“; the seed of the case brings them back.
         var afterDecisions: [String] = []
         /// An analysis or a pass that did not come to its end.
         var unfinished: [String] = []
 
         var json: [String: Any] {
-            ["self_check": counts, "self_check_skipped": skipped, "self_check_after_decisions": afterDecisions, "self_check_unfinished": unfinished]
+            ["self_check": counts, "self_check_skipped": skipped, "self_check_how": how, "self_check_after_decisions": afterDecisions,
+             "self_check_unfinished": unfinished]
         }
     }
 
@@ -57,6 +68,7 @@ extension WorldExportTests {
         try await OwnerCheckCampaignTests.passes(start, seed: seed) { name, checks in
             guard let checks else { report.unfinished.append("\(name): did not finish"); return }
             (report.counts[name], report.skipped[name]) = OwnerCheckCampaignTests.byKind(checks)
+            report.how[name] = OwnerCheckCampaignTests.faultsByCode(checks)
         }
     }
 
@@ -68,6 +80,7 @@ extension WorldExportTests {
             geocoder: try WorldGeocoder(library))
         for override in overrides(library) { try await analysis.store.addOverride(override) }
         if let home { try await analysis.pipeline.setHomeSettings(home) }
+        if let answers = answers(library, clock) { try await analysis.pipeline.setRecurringPlaceAnswers(answers) }
         return analysis
     }
 
@@ -92,6 +105,15 @@ extension WorldExportTests {
         #expect((rules["self_check_after_decisions"] as? [String])?.isEmpty == true && (rules["self_check_unfinished"] as? [String])?.isEmpty == true)
     }
 
+    /// An order may ask for the self-check on every tenth case only; without a word it is on every one.
+    @Test func theSelfCheckMayLookAtEveryTenthCase() async throws {
+        #expect((1...30).filter { Self.isSelfChecked($0, every: 10) } == [10, 20, 30])
+        #expect((1...30).allSatisfy { Self.isSelfChecked($0, every: 1) })
+        let observed = try await Self.observe(try Self.library(named: true), home: nil, night: true, rules: true, selfChecked: false)
+        let report = try #require(observed.rules)
+        #expect(report.selfCheck.counts.isEmpty && report.checked.contains("F1n") && report.checked.contains("A157n"))
+    }
+
     /// The big self-test reaches the file only where the order asks for it, by kind, and a small library breaks none of it.
     @Test func theBigSelfTestReachesTheFile() async throws {
         let library = try Self.library(named: true), assets = try Self.assets(library)
@@ -100,10 +122,25 @@ extension WorldExportTests {
         let report = try await Self.selfCheck(library, assets: assets, home: nil, clock: Self.defaultClock, seed: 1, owner: true)
         for pass in ["owner", "owner after decisions"] {
             let counts = try #require(report.counts[pass]), skipped = try #require(report.skipped[pass])
-            #expect(Set(counts.keys).union(skipped.keys).isSuperset(of: ["S1a", "D1", "N1", "N2a"]), "\(pass): \(counts) \(skipped)")
-            #expect(counts.filter { !$0.key.hasPrefix("V") }.allSatisfy { $0.value == 0 }, "\(pass): \(counts)")
+            let kinds = ["S1a", "D1", "N1", "N2a", "E1", "E5", "L1", "L2h", "L3h", "Q1", "Q1h", "T1"]
+            #expect(Set(counts.keys).union(skipped.keys).isSuperset(of: kinds), "\(pass): \(counts) \(skipped)")
+            #expect(counts.filter { !$0.key.hasPrefix("V") && !$0.key.hasSuffix("h") }.allSatisfy { $0.value == 0 }, "\(pass): \(counts)")
         }
         #expect(report.counts["owner"]?["N1"] == 0 && report.unfinished.isEmpty)
+        #expect(report.how == ["owner": [:], "owner after decisions": [:]], "\(report.how)")
+    }
+
+    /// A fault reaches the file with its whole code and what the test says about it; a hint and a sound check do not.
+    @Test func aFaultOfTheBigSelfTestSaysWhatItIs() {
+        func result(_ code: String, isFault: Bool = true, _ count: Int?, how: [String]? = nil) -> OwnerReport.CheckResult {
+            .init(code: code, isFault: isFault, count: count, why: count == nil ? "stopped" : nil, suggestions: [], seconds: nil, how: how, tried: "3 trips")
+        }
+        let checks = [result("T1 the photos of a trip, map", 2, how: ["3: 2 back, 0 missing", "4: 1 back, 0 missing"]), result("N1 5 h later", 1),
+                      result("Q2 the search for a town finds others", isFault: false, 4, how: ["4 too many, of 9"]), result("E1 taken out stays out", 0),
+                      result("N2 mirrored", nil)]
+        #expect(OwnerCheckCampaignTests.faultsByCode(checks) == [
+            "T1 the photos of a trip, map": ["2, 3 trips", "3: 2 back, 0 missing", "4: 1 back, 0 missing"], "N1 5 h later": ["1, 3 trips"]
+        ])
     }
 
     /// Whatever breaks after decisions reaches the file as its code and number, without the decisions, which name titles.

@@ -89,7 +89,7 @@ struct SheetSizeSourceTests {
         #expect(short == ["AdjustProposalView", "AnalysisDetailsSheet", "AnalysisSummarySheet", "AssetDetailView",
                           "EarthTripSheet", "LearnMoreSheet", "PassportSheetView", "SortedSheet", "UnlockSheet"], "\(short.sorted())")
         // The passport's sheet is a frame around one of several lists: the ones it shows at half height are read by name.
-        let passport = ["PassportCountryList", "PassportContinentList", "PassportHomeList", "PassportTransferQuestion"]
+        let passport = ["PassportCountryList", "PassportContinentList", "PassportHomeList", "PassportTransferList", "PassportQuestion"]
         for view in short.subtracting(["PassportSheetView"]).sorted() + passport {
             let body = try #require(try Self.body(ofView: view), "no body of \(view)")
             #expect(["ScrollView {", "List {", "Form {"].contains { body.contains($0) }, "\(view) does not scroll at half height: \(body)")
@@ -369,7 +369,7 @@ extension SheetSizeSourceTests {
         let heads = ["@ViewBuilder private var home": "\"worldmap.countryList\"",
                      "@ViewBuilder private func country(": "mainButton(\"Alle Fotos ansehen\"",
                      "@ViewBuilder private func tripView(": "playButton(trip, locked:",
-                     "@ViewBuilder private func placeView(": "mainButton(\"Fotos ansehen\""]
+                     "@ViewBuilder private func placeView(": "storyButton(trip, places: [index])"]
         for (head, button) in heads {
             let part = try #require(AppSource.body(of: ["extension WorldMapSheet", head], in: code), "\(head)")
             #expect(part.contains("header(") && part.contains(button), "\(head)")

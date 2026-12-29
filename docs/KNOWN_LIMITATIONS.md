@@ -61,7 +61,8 @@
   Album, wie es ist, und „Fulda“ wird als eigener Vorschlag angeboten (seit E30-116 so, Prüfung vom 23.12.2026, K5).
   Was der Nutzer antippt oder zurücknimmt, während die neuen Vorschläge entstehen, geht ebenso mit (`RenamedPlaces`, 24.12.2026).
   Grenzen: Wählt er „Hessen“ genau in den Sekunden aus, in denen es in zwei Städte zerfällt, sieht er danach die beiden offen.
-  Kommen neue Fotos und Städte mit demselben Lauf, wächst ein ausgewählter Ort um die neuen Fotos wie jeder andere.
+  Kommen neue Fotos und Städte mit demselben Lauf, wächst ein ausgewählter Ort um die neuen Fotos wie jeder andere. Ebenso,
+  wenn ihm durch die neuen Städtenamen weitere Fotos zufallen: Festgehalten wird nur, was sonst Fotos verlöre (Z650, 28.12.2026).
 - Liegt ein gewähltes Zuhause zwischen zwei Städten, heißt es nachträglich nach der, deren Name zuerst kommt, und wird danach
   nicht mehr umbenannt (K1). Ändern lässt es sich unter „Dein Zuhause“.
 - „Dein Zuhause“ und die Wahl eines Ortes fragen beim Öffnen nur das Feld mit den meisten Fotos um den Ort, die Wahl für
@@ -319,6 +320,12 @@
   eigene Reise vor, auch wenn bis zur Hälfte seiner Fotos im Heimatland abseits eines Flughafens entstand. Mit weniger Fotos
   ist er keine Reise, und die Fotos zählen für das Album ihres Orts wie andere. Wer auf einer längeren Reise umsteigt, kann
   für die Stadt am Flughafen selten noch ein Stadtalbum bekommen.
+- „Warst du hier?“ (E30-173, E30-174, 28.12.2026): Jedes Land mit einem Foto am Boden, das nicht von selbst zählt, steht als blasser Stempel
+  im Reisepass: zu wenige Fotos, keine Reise, nur ein Umstieg oder nur vom Wasser aus. Ein Tipp zählt es überall, eine Reise entsteht dadurch
+  nicht; in der Liste der Orte und im Film ändert sich nichts. Vom Wasser aus gilt ein Land bis zwölf Seemeilen vor seiner Küste, nach der
+  Karte im iPhone und nur, wenn für das Foto feststeht, dass es in keinem Land liegt. Nie gefragt wird nach dem Land deines Zuhauses, auch
+  eines früheren, nach umstrittenen Gebieten, Bildschirmfotos und Fotos aus dem Flugzeug. Ein falscher Ort in einem Foto (etwa aus einer
+  Nachricht) fragt also auch; „Nein“ nimmt die Frage weg.
 - Fotos ohne Ort einer Reise („Vielleicht passend“) in eigenen Alben (A160 F13, Befund Z297): Sie zählen in einem Album
   nur bis zur Zahl seiner Reisefotos als Teil der Reise. Ein Album mit wenigen Reisefotos zwischen vielen Fotos ohne Ort
   (eine Feier, ein Chat) bleibt darum ein fremdes Album, und die Reise bekommt ihr eigenes. Hält ein eigenes Album die
@@ -459,6 +466,19 @@
   der Ort wieder welche hat, die zu keiner Reise gehören. Eine Reise mit „Nicht jetzt“ zählt dabei weiter als Reise: Wer
   sie zurückstellt, bekommt auch kein Album ihrer Stadt. Das gilt auch für einen häufigen Ort ohne Namen, dessen Fotos alle
   in Reisen liegen („Häufiger Ort in Rom“, ein Ferienhaus); hat der Nutzer ihn benannt oder gewählt, bleibt er.
+- Reise geteilt oder zusammengelegt und „Dein Zuhause“ geändert: Wird das Zuhause geändert, bevor die Teilung in den Vorschlägen steht, wendet
+  Albumist zuerst die Teilung an, dann das Zuhause (Z564, 28.12.2026). Umgekehrt bleibt eine Grenze: Eine gewählte Reise, die seit einem neuen
+  Zuhause so gehalten wird, wie sie war, nimmt ein späteres Teilen oder Zusammenlegen nicht an, bis ihr Album angelegt oder sie abgewählt ist (Z573).
+- „Nicht jetzt“ aus einem älteren Build (Z648, 28.12.2026): Es merkte sich nicht, zu welchen Fotos es gesagt wurde. Hat es damals schon einen
+  ganzen Urlaub mit versteckt, dessen Fotos erst später kamen, bleibt der versteckt, bis man „Abgelehnte Vorschläge wieder zeigen“ antippt.
+  Dasselbe gilt für ein damals gelöschtes Album; das lässt sich nicht zurückholen. Seitdem gelten beide nur für die Fotos, die der
+  Vorschlag oder das Album hatte.
+- Eine abgelehnte Reise zerfällt in zwei (Z703, 28.12.2026): Kommen Fotos dazu, die sie teilen, bleiben beide Teile weg. „Abgelehnte Vorschläge
+  wieder zeigen“ in den Einstellungen holt beide zurück, einen allein kann man dort nicht wählen. Teilt man sie selbst oder ändert man „Dein
+  Zuhause“, wird der kleinere Teil vorgeschlagen, wie bisher; ebenso, wenn sie genau in dem Lauf nach „Analyse neu aufbauen“ oder nach dem
+  Zurückholen der Sicherheitskopie zerfällt (Albumist weiß dann nicht mehr, was zuletzt zu sehen war) oder wenn man „Nicht jetzt“ in den Sekunden
+  antippt, in denen die neuen Vorschläge schon entstehen. Umgekehrt bleibt eine offene Reise daneben mit weg, wenn ihre Fotos im Lauf davor nicht zu
+  sehen waren (begrenzter Zugriff) und die neuen Fotos gerade in diesem Moment die Lücke zu ihr schließen.
 - Albumist neu installiert, ohne Sicherheitskopie (A178): Hat der Nutzer das Album einer Reise umbenannt und hat sich die Reise
   seither deutlich verändert, erkennt Albumist beides nicht mehr als dasselbe und schlägt für die Reise ein neues Album vor.
 - Das Album regelmäßiger Besuche in einer Stadt, die zugleich Bundesland ist (Hamburg, Berlin, Wien; A178): Baut der Nutzer die
@@ -606,6 +626,11 @@
 - Das Titelbild einer Reise (E30-132) wählt Apples Bewertung der Schönheit, nicht der Bedeutung: Es kann ein schönes Bild ohne
   Bezug zur Reise sein, und ein unpassendes Motiv (etwa eine Verletzung, Befund Z257) ist nur unwahrscheinlicher, nicht
   ausgeschlossen. Ein Favorit geht immer vor. Bevor die Fotos angesehen sind, steht dort das ausgeloste Bild wie bisher.
+- Dasselbe Foto mehrmals geladen (Z711, 28.12.2026) zählt bei „mindestens so viele Aufnahmen“ einmal, wenn Zeit samt Sekundenbruchteil, Ort, Art und
+  Seitenverhältnis gleich sind. Eine zugeschnittene Kopie zählt als eigene Aufnahme. Eine Kopie ohne Ort zählt wie jedes Foto ohne Ort nicht mit
+  und wird nicht mehr als „Vielleicht passend“ neben ihrem Original angeboten. Im Album bleiben alle anderen Kopien.
+  Stehen mehr als 5 gleiche auf derselben vollen Sekunde, zählt jedes einzeln: So sehen eingescannte Fotos aus, denen ein Werkzeug je Tag eine
+  Zeit und einen Ort gab. Bei höchstens 5 je Tag und Ort zählen auch solche Scans als eine Aufnahme.
 - Fast gleiche Fotos (E30-117): Albumist findet etwa die Hälfte und lässt lieber ein doppeltes stehen als ein eigenes Motiv weg.
   Der Vergleich dauert vor dem Film höchstens eine Sekunde; was bis dahin nicht fertig ist, bleibt im Film. Die Karte unter dem
   Film und das Blatt der Reise zeigen weiter alle Fotos.
@@ -764,7 +789,16 @@
   Schlüsselkasten, einer Kartenprüfnummer oder „Passwort“ in einer anderen Sprache nicht gespeichert. Ein Text, der nach einer Karte, einem
   Ausweis oder einem Zugang nur aussieht (12 bis 19 Ziffern in Kartenform mit verlesenen Stellen, zwei Daten mit mindestens zehn Jahren
   dazwischen, „Code: 4711“), bleibt durchsuchbar, das Foto ist aber kein Titelbild und nicht im Film. Das trifft auch Harmloses: einen
-  Automaten mit langer Seriennummer in Vierergruppen, eine Tafel mit zwei vollen Daten, das zweite nach dem Jahr 2000.
+  Automaten mit langer Seriennummer in Vierergruppen, eine Tafel mit zwei vollen Daten, das zweite nach dem Jahr 2000. Seit
+  Masken-Version 9 gilt das auch für WLAN-Schlüssel, Wiederherstellungscodes und Geheimzahlen auf Spanisch, Französisch, Italienisch,
+  Türkisch, Portugiesisch und Japanisch; andere Sprachen nur, soweit ihre Wörter in der Liste stehen.
+- Bordkarten und Eintrittskarten (E30-177, 28.12.2026) sind nie Kachel, Titelbild oder groß im Film, sobald ein Name oder ein Code darauf zu
+  lesen ist. Erkannt werden sie an Wörtern wie „Bordkarte“, „Ticket“, „billete“ oder „搭乗券“ zusammen mit einem Namen hinter seinem Feld
+  („Passagier“, „Name“), in der Form „MUSTER/ERIKA“, einer eigenen Zeile wie „Erika Muster“ oder einem Code. Ohne eines dieser Wörter
+  reichen „Gate“, „Sitzplatz“, „Gleis“ oder „Boarding“ mit einem Namen hinter seinem Feld, in der Form „MUSTER/ERIKA“ oder einem Code. Im
+  Zweifel ist es ein Ticket: „München / Frankfurt“ neben „Ticket“ liest sich wie ein Name, eine solche Tafel ist dann kein Titelbild. Ein
+  Name in einer Zeile mit anderen Wörtern oder in anderer Schrift ohne Feld davor bleibt unerkannt. Gate, Uhrzeit, Preis oder ein
+  Kennzeichen allein stören nicht.
 - Nicht maskiert und nicht versprochen: Telefonnummern, E-Mail-Adressen, die Nummer der
   Gesundheitskarte. Der Text bleibt auf dem Gerät.
 - Vorschauen und Titelbilder lassen sensible Dokumente weg (`PreviewRank`), erkennen sie aber
@@ -862,6 +896,13 @@ WhatsApp, Telegram oder Signal vergeben, oder das Album „WhatsApp“ oder „T
   liest, spätestens nach einer Woche.
 - Gespeicherte Vorschläge ändern sich erst mit der nächsten Analyse.
 
+In Themen-Alben („Meer“, „Essen“) sind dieselben Bilder nur Beigabe: Sie zählen nicht für ein neues Album und sind nie Titelbild (E30-187, Z710).
+Was offen bleibt:
+- Was Albumist nicht sicher erkennt (oben), zählt wie ein eigenes Foto, auch ein Bild, dessen Dateinamen Fotos noch nicht genannt hat.
+- Das Titelbild eines Albums in der Fotos-App wählt Fotos selbst; Albumist bestimmt nur, was in Albumist zu sehen ist.
+- Hat ein eigenes Album genau den Namen eines Themas, das nur mit solchen Bildern groß genug wäre, zählen seine Fotos als sortiert, aber Albumist
+  bietet ihm keine neuen an.
+
 ## Ring und Listen der Mediathek
 - Ring und Liste „Sortiert“ folgen derselben Regel (`OrganizationStatusResolver.ringPart`,
   Entscheidung Fuchs 18.11.), werden aber zu verschiedenen Zeitpunkten neu gerechnet. Kurz
@@ -899,6 +940,16 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   Dieses Zurückholen hält keine Grenze an: Wer 10 Alben einzeln entfernt, 10 neue anlegt und dann jedes Entfernen zurücknimmt,
   hat 20 Alben ohne Kauf (gezählt 20, das nächste neue kostet den Kauf). Alben, die eine Version vor dem 28.12.2026 nur als Zahl
   zählte, geben beim einzelnen Rückgängig keinen Platz frei, erst beim Rückgängig der ganzen Änderung.
+- Ein Album von Albumist, das Fotos eine Zeit lang nicht zeigt (iCloud-Fotos aus und wieder an), gilt solange als gelöscht, denn beides
+  sieht gleich aus. Kommt es wieder, gehört es wieder Albumist, ohne Frist (Z678, 28.12.2026). Nahm man inzwischen seine Änderung zurück, entfernt
+  Albumist es nicht von selbst: Es steht wieder im Verlauf und lässt sich dort zurücknehmen. Ohne vollen Zugriff wird darüber nichts entschieden.
+- „Rückgängig“ für ein einzelnes Album nimmt seit 28.12.2026 auch die Ordner von Albumist mit, die dadurch leer werden (Z644), nie einen des
+  Nutzers. Ordner, die schon vorher leer standen, bleiben. Fehlt gerade ein anderes Album aus dem Ordner (iCloud lädt), sieht er leer aus und geht
+  mit, wie beim Rückgängig der ganzen Änderung. Ob Fotos das fehlende Album dann noch bringt, ist am Gerät ungeprüft; die Fotos bleiben immer. Nimmt man ein solches Rückgängig zurück, kommt das Album unter einer neuen Kennung
+  wieder: „Rückgängig“ für die ganze Änderung, mit der es entstand, lässt es dann stehen. Man entfernt es einzeln.
+- Ausgeblendete Fotos: Ist das Album „Ausgeblendet“ mit Face ID gesperrt (ab Werk seit iOS 16), nennt iOS sie keiner App. Liegt in einem
+  Album von Albumist ein ausgeblendetes Foto des Nutzers, sieht Albumist es nicht, und „Rückgängig“ entfernt das Album. Das Foto bleibt in der
+  Mediathek und ausgeblendet; am Gerät ungeprüft (Z644).
 - Lehnt der Nutzer nach „Nur Erledigtes behalten“ die Frage von iOS ab, bleibt das noch leere Album in Fotos, kostet aber
   kein Gratis-Album, bis Albumist es füllt (E30-92 T2-F6, Z643). Ein leerer Ordner allein bleibt ebenso stehen.
 - „Erneut versuchen“ nach einer Unterbrechung direkt nach dem Anlegen eines Albums, danach Rückgängig nur für den ersten
@@ -1010,8 +1061,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   Entscheidungen zurück, nicht Alben und Verlauf. Seit PRIV-15 (22.12.2026) entscheidet nicht mehr eine
   einzige Albumliste: Fehlende Alben werden einzeln erfragt, die Liste zweimal gelesen, und was dann noch
   nicht passt, bleibt neben der Sicherung liegen (`AlbumsAside`) und kommt von selbst zurück, sobald
-  mindestens die Hälfte seiner Alben da ist. Grenze: Kommen sie dann erst nach und nach, gelten die noch
-  fehlenden wie sonst als gelöscht. Mit eingeschränktem Fotozugriff wartet die Prüfung, bis Albumist alle
+  mindestens die Hälfte seiner Alben da ist. Kommen sie dann erst nach und nach, gelten die noch fehlenden wie
+  sonst als gelöscht, bis Fotos sie wieder zeigt (Z678). Mit eingeschränktem Fotozugriff wartet die Prüfung, bis Albumist alle
   Fotos sehen darf. Auf echten Geräten (Backup und Wiederherstellen) ist das noch ungetestet.
 - Albumist gelöscht und neu installiert (A173, E30-108): Alben, Verlauf und Rückgängig kommen ohne Frage zurück,
   sobald Albumist alle Fotos sehen darf (`AlbumMemoryKeeper`; Schlüsselbund dieses iPhones). Was nicht zurückkommt:
@@ -1030,7 +1081,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
     dem Simulator mit iOS 27.2 gemessen (500 von 500, Lauf 51075704229). Mit jeder neuen iOS-Version prüft es
     `mac-proof.yml`, Modus `keychain`, und Fuchs einmal am iPhone.
   - Zeigt Fotos ein Album schon, aber noch nicht alle seine Fotos (iCloud lädt), gelten die fehlenden als vom Nutzer
-    herausgenommen, wie ohne Neuinstallation: Rückgängig lässt sie später im Album.
+    herausgenommen: Rückgängig lässt sie später im Album. Ohne Neuinstallation ist das seit 28.12.2026 anders (Z678, Z644):
+    Fehlt ein Foto in der ganzen Mediathek, gehört es wieder Albumist, sobald es im Album zurück ist.
   - Fehlt ein Album von Albumist gerade überall in Fotos und nimmt ein Rückgängig alles andere aus seinem Ordner,
     sieht der Ordner leer aus und geht mit, wie ohne Neuinstallation.
   - Ein Eintrag bleibt, solange sein Album fehlt, auch für immer; in der App gibt es keinen Knopf, der das Merkbuch

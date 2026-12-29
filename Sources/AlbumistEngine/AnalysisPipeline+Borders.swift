@@ -40,8 +40,15 @@ extension AnalysisPipeline {
         return cells.contains(cell) ? cell : nil
     }
 
-    /// Photos came back that were out of view during that look: it is done once more.
-    func lookForBordersAgain() async throws { try await store.removeValue(forKey: Key.borderCells) }
+    /// Stores photos as a whole read found them, up to its end or to a Pause (Z673). Some that were out of view during that look came
+    /// back: it is done once more.
+    /// - Returns: the new and the changed ones.
+    func keep(_ assets: [AssetSnapshot]) async throws -> Set<AssetID> {
+        let outOfView = try await store.outOfViewCount()
+        let changed = try await store.upsertAssets(assets)
+        if outOfView > 0, try await store.outOfViewCount() < outOfView { try await store.removeValue(forKey: Key.borderCells) }
+        return changed
+    }
 
     func isPlacedTooCoarsely(_ asset: AssetSnapshot, _ place: ResolvedPlace?, in borders: Set<GeoCell>) -> Bool {
         guard let at = asset.usableLocation, let size = place?.precisionMeters, let border = borders.first?.sizeMeters else { return false }

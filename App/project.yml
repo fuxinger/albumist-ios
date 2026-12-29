@@ -26,6 +26,8 @@ targets:
     platform: iOS
     sources:
       - path: Albumist
+        # A program of its own, below (AlbumistWidget).
+        excludes: [OwnerWidget]
       # How near each thing in a photo is, for the trip film's photo swing (FilmSwingMaker): Apple's own Core ML version of Depth
       # Anything V2 Small, Apache 2.0, 19 MB. Xcode compiles it into the app; the app loads it by its name, so no code is made for it.
       - path: Models/DepthAnythingV2SmallF16P6.mlpackage
@@ -34,6 +36,7 @@ targets:
       - path: Models/LICENSE-DepthAnythingV2.txt
         buildPhase: resources
     dependencies:
+      - target: AlbumistWidget
       - package: AlbumistKit
         product: AlbumistCore
       - package: AlbumistKit
@@ -106,7 +109,43 @@ targets:
         MARKETING_VERSION: 0.1.0
         ALBUMIST_COMMIT: local
         # The big self-test of Fuchs' own builds (App/Albumist/OwnerCheck, E30-164): without the condition none of its code is in the
-        # app. No build for testers or the App Store may have it (.github/hidden-switches.json; docs/TESTFLIGHT.md).
+        # app. No build for testers or the App Store may have it (.github/hidden-switches.json; docs/TESTFLIGHT.md): a Release build is
+        # without it, but for one that says ALBUMIST_OWN_BUILD=ALBUMIST_OWNER to xcodebuild, as the archives for Fuchs do.
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(ALBUMIST_OWN_BUILD)
+      configs:
+        Debug:
+          ALBUMIST_OWN_BUILD: ALBUMIST_OWNER
+  # The movement test of the window widget, only in Fuchs' own builds (A213, E30-181). Its files lie below App/Albumist, where the gate big sees
+  # them (.github/hidden-switches.json): no build for testers or the App Store may have this program, not even an empty one, so this target and
+  # its line among the app's dependencies go with them (test_hidden_switches.py). At Apple it has an identifier and a profile of its own and no right
+  # beyond the four every App Store build has (.github/scripts/linux_upload.py, WIDGET).
+  AlbumistWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Albumist/OwnerWidget
+        excludes: [Pictures, SOURCE.md]
+      - path: Albumist/OwnerWidget/Pictures
+        type: folder
+        buildPhase: resources
+    info:
+      path: Albumist/OwnerWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Albumist
+        # Apple asks for the app's own version and number. The number comes from the same build setting as the app's, on every way.
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.albumist.ios.widget
+        TARGETED_DEVICE_FAMILY: "1"
+        CURRENT_PROJECT_VERSION: 1
+        MARKETING_VERSION: 0.1.0
+        SKIP_INSTALL: YES
+        # Always, not as the app: this program may be in no build for testers, whatever is in it, and a Release build that does not say
+        # ALBUMIST_OWN_BUILD (the night's smoke test) would link an empty one.
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) ALBUMIST_OWNER
   AlbumistTests:
     type: bundle.unit-test
@@ -154,9 +193,12 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         # As the app: without it the tests of Fuchs' own parts are empty files, and a run of them is green without one test (proof
         # 52189543838, 28.12.2026; OwnerCheckSourceTests).
-        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) ALBUMIST_OWNER
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) $(ALBUMIST_OWN_BUILD)
         # The script above writes into the test host's bundle.
         ENABLE_USER_SCRIPT_SANDBOXING: NO
+      configs:
+        Debug:
+          ALBUMIST_OWN_BUILD: ALBUMIST_OWNER
   AlbumistUITests:
     type: bundle.ui-testing
     platform: iOS

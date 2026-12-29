@@ -42,7 +42,9 @@ public struct RenamedPlace: Hashable, Sendable {
             default: return
             }
             guard !done.contains(override.id), !there.contains(Said(scope: scope, decision: override.decision)) else { return }
-            result[override.id] = UserOverride(scope: scope, decision: override.decision, ruleID: override.ruleID, createdAt: override.createdAt)
+            // Should the deleted album turn up again, it was never deleted for the new one either (`MissingAlbum`, Z678).
+            result[override.id] = UserOverride(scope: scope, decision: override.decision, ruleID: override.ruleID, createdAt: override.createdAt,
+                                               partOf: override.decision == .doNotRecreateAlbum ? override.id : nil)
         }
     }
 

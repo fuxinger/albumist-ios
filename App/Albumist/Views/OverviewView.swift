@@ -245,7 +245,7 @@ struct StartAnalysisRows: View {
                     if case .finished = state { FirstAnalysisMomentHeader() } // Design W3 H13: the first 100 %
                     AnalysisProgressCard(state: state) { showAnalysis = true }
                 }
-            } else if let reason = model.analysis.lastReport?.pausedBecause {
+            } else if model.analysisEnded, let reason = model.analysis.lastReport?.pausedBecause {
                 // Ended by the device, iOS or the photo access: the reason and the way on.
                 VStack(alignment: .leading, spacing: 0) {
                     RingCardRow(title: Text(reason.label)) {

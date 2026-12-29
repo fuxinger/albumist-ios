@@ -115,7 +115,7 @@ struct PassportListTests {
             }
             count.trips.append(TravelCount.CountedTrip(
                 id: AlbumistID(name), start: visit(first).date, countries: Dictionary(uniqueKeysWithValues: visits.map { ($0.0, visit($0.1)) }), transfers: [],
-                countryDays: Dictionary(uniqueKeysWithValues: visits.map { ($0.0, $0.1...$0.1) }), towns: [:], firstDay: first, lastDay: last,
+                countryDays: Dictionary(uniqueKeysWithValues: visits.map { ($0.0, [$0.1]) }), towns: [:], firstDay: first, lastDay: last,
                 firstPhoto: visit(first), mainCountry: visits.first?.0, mainPlace: nil, areaName: nil, photoCount: 9))
         }
         count.gatherCountries()

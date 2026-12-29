@@ -58,7 +58,7 @@ public struct AlbumRuleReport: Hashable, Sendable {
             hiddenByText += fact.textLooksSensitive ? 1 : 0
             hiddenByAnEmptyText += fact.recognizedText?.isEmpty == true && !fact.nothingToRead ? 1 : 0
         }
-        enough = engine.themes(in: facts, profile: LibraryProfile(facts: facts, trips: [])).count
+        enough = engine.themes(in: facts, profile: LibraryProfile(facts: facts, trips: [])).count(where: \.isOfOwnPhotos)
     }
 
     public var lines: [String] {

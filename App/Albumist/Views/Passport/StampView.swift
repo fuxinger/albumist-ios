@@ -7,7 +7,8 @@ struct StampView: View {
     /// The month of the first visit there, and its year in the calendar all passports have.
     var month: Date
     var year: Int
-    var number: Int
+    /// Nil: the passport asks whether the user was there (`init(asked:)`).
+    var number: Int?
     /// Only a change of planes, counted by the user.
     var isStopover = false
     /// Its size against the passport's page.
@@ -24,6 +25,16 @@ struct StampView: View {
         self.scale = scale
     }
 
+    /// The pale stamp of „Warst du hier?“ (E30-173), not pressed yet: as it would look, its ink only a hint.
+    init(asked country: TravelCount.OpenCountry, scale: CGFloat = 1) {
+        code = country.code
+        month = country.firstDay.middleOfMonth
+        year = country.firstDay.year
+        number = nil
+        isStopover = country.reason == .planes
+        self.scale = scale
+    }
+
     var body: some View {
         let stamp = PassportStamp(country: code), size = stamp.size
         Canvas { context, _ in
@@ -33,6 +44,7 @@ struct StampView: View {
         }
         .frame(width: size.width * scale, height: size.height * scale)
         .rotationEffect(.degrees(stamp.tilt))
+        .opacity(number == nil ? contrast == .increased ? 0.45 : 0.24 : 1)
         .blendMode(contrast == .increased ? .normal : scheme == .dark ? .screen : .multiply)
         .accessibilityHidden(true)
     }
@@ -48,7 +60,7 @@ struct StampView: View {
                 : String(localized: "EINREISE", comment: "Rubber stamp in the passport: arrival"),
             country: PassportStyle.shortCountryName(code).uppercased(with: locale),
             month: month.formatted(.dateTime.month(.abbreviated).locale(locale)).replacingOccurrences(of: ".", with: "").uppercased(with: locale),
-            year: String(year), number: String(number),
+            year: String(year), number: number.map(String.init) ?? "?",
             numberTitle: String(localized: "LAND", comment: "Rubber stamp: the word above the country's number (LAND 4 NR.; English NO. 4)"),
             numberNote: PassportStyle.words.language == .german ? "NR." : "")
     }

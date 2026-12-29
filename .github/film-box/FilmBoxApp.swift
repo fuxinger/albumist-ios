@@ -20,7 +20,8 @@ enum FilmBox {
     /// What the run names as its test (mac-proof.yml, `only_testing`); `look` plays `FilmBoxLook`, `roads` `FilmBoxRoads`,
     /// `book` `FilmBoxBook`, `album` the film between the album's covers, `album-short` its beginning from the second time on, `long`
     /// and `short` the same for a long and a short trip with the ground as the iPhone takes it,
-    /// `stage` the way from the start page's photo into the album (`FilmBoxStage`), anything else the film alone.
+    /// `stage` the way from the start page's photo into the album (`FilmBoxStage`), `welt` the film on a ground of its own (`FilmBoxWelt`),
+    /// anything else the film alone.
     private static var probe: String { ProcessInfo.processInfo.environment["FILM_BOX_PROBE"] ?? "" }
 
     static func play() async {
@@ -29,6 +30,10 @@ enum FilmBox {
         do {
             if probe == "look" {
                 try await FilmBoxLook.run()
+                return end()
+            }
+            if probe == "welt" {
+                try await FilmBoxWelt.run()
                 return end()
             }
             if ["book", "album", "album-short", "long", "short", "stage"].contains(probe) { FilmProofTests.albumFilms = await FilmBoxFilms.make() }

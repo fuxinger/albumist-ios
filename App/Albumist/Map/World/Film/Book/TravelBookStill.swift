@@ -82,6 +82,7 @@ enum TravelBookStill {
 private extension FilmMap {
     /// What stands on the map at the trip's places, as it shows now.
     var standing: [UIView] {
-        view.annotations.compactMap { view.view(for: $0) }.filter { ($0 is FilmStopView || $0 is FilmHouseView) && !$0.isHidden && $0.alpha > 0.01 }
+        if isOwn { return marks.subviews.filter { !$0.isHidden && $0.alpha > 0.01 } }
+        return view.annotations.compactMap { view.view(for: $0) }.filter { ($0 is FilmStopView || $0 is FilmHouseView) && !$0.isHidden && $0.alpha > 0.01 }
     }
 }

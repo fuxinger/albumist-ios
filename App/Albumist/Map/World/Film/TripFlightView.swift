@@ -24,6 +24,10 @@ struct TripFlightView: View {
     @State private var clock = FilmWatchClock()
     @State private var watched = false
     @State private var closing = false
+    /// "Nochmal" was tapped: map and ground stay for the same film.
+    @State private var playsAgain = false
+    /// Its number among the films the ground was made for (`FilmSnapshotGround.film`).
+    @State private var film: Int?
     /// The app's memory before anything of the film was there.
     @State private var before: FilmMemoryMeasurement.Reading?
     @State private var holdingInspect = false
@@ -93,11 +97,12 @@ struct TripFlightView: View {
         // From the start page's stage it lies over the page unseen until the album goes over into it (A204).
         .modifier(TravelBookStageScreen(stage: request.stage, close: close))
         .persistentSystemOverlays(.hidden)
+        .keepsScreenAwake(while: player.map { $0.isRunning && !$0.isFinished } ?? false)
         .task(id: FilmScreen(size: screen, titles: titlesTop)) { await prepare() }
         .task(id: watching) { await watch(watching) }
         // The next time the trip's film begins with the short album, unless this one was closed before it was over.
         .onChange(of: album.hasPlayed) { _, begins in
-            if begins, !closing, let trip = request.tripID { TravelBookSeen.insert(trip) }
+            if begins, !closing, !request.isCheck, let trip = request.tripID { TravelBookSeen.insert(trip) }
         }
         .onChange(of: titlesTop) { _, top in
             player?.lineup.liveTitlesTop = top.map { Double($0 - screenTop) }
@@ -109,7 +114,7 @@ struct TripFlightView: View {
             if scenePhase != .active, player == nil, pausedEarly == nil, edition == .journey { pauseEarly() }
         }
         // The first film played, whichever trip and wherever, ends the start page's film offer (A92).
-        .onAppear { FilmOfferStore.shared.filmPlayed() }
+        .onAppear { if !request.isCheck { FilmOfferStore.shared.filmPlayed() } }
         .onAppear { sound.begin(request, album: album) { standStill() } }
         .onDisappear { sound.end() }
         .onAppear { AppStateReporter.shared.film(appears: true) }
@@ -117,7 +122,17 @@ struct TripFlightView: View {
         .onDisappear {
             player?.stop()
             album.close()
+            #if ALBUMIST_OWNER
+            if let player { request.check?.ended(player.measurement) }
+            #endif
+            // Closed by a notification, Siri or VoiceOver's gesture, not by the X: up to 240 MB of the ground stayed (finding Z618).
+            if !playsAgain { letGo() }
         }
+        #if ALBUMIST_OWNER
+        .onChange(of: player?.isFinished) {
+            if let player, player.isFinished { request.check?.ended(player.measurement) }
+        }
+        #endif
     }
 
     private var showsBook: Bool { album.isShown(before: player == nil, of: request, calm: reduceMotion) }
@@ -162,7 +177,9 @@ struct TripFlightView: View {
             stops: stops, passing: passing, highlight: plan?.highlight, enabled: journey && !calm
         )
         let landings = journey && !calm ? plan?.landings(enrichedStops) : nil
-        let roads = await FilmRoads.between(landings, seen: plan?.seen ?? [], homes: request.homes)
+        let roads = if let own = request.ownRoads { own } else {
+            await FilmRoads.between(landings, seen: plan?.seen ?? [], homes: request.homes)
+        }
         let book = await album.begun()
         guard !Task.isCancelled, player == nil else { return }
         let filmed = book == nil ? resolved : resolved.withAlbum()
@@ -178,7 +195,8 @@ struct TripFlightView: View {
         #if DEBUG
         FilmSnapshotGround.shared.log = log
         #endif
-        FilmSnapshotGround.shared.take(shots, scale: displayScale, drawn: plan?.mapLook == .drawn)
+        FilmSnapshotGround.shared.take(request.asksForOwnGround ? [] : shots, scale: displayScale, drawn: plan?.mapLook == .drawn)
+        film = FilmSnapshotGround.shared.film
         book?.film(flight, below: below, of: request)
         let pixels = CGSize(width: size.width * displayScale, height: size.height * displayScale)
         let tonesLine = plan?.lineTones == true
@@ -221,6 +239,9 @@ struct TripFlightView: View {
             made.map.solarTimeline = FilmSolarTimeline(anchors: anchors)
         }
         sound.join(made)
+        #if ALBUMIST_OWNER
+        made.goOnOwnWorld(request, fanCounts: fanCounts)
+        #endif
         player = made
         begin(made)
     }
@@ -252,7 +273,8 @@ struct TripFlightView: View {
         let playing = player.map { $0.isRunning && !$0.isFinished && !$0.waitsForMap } ?? (pausedEarly == nil)
         // The album is not the film yet: closed during it, none of the free films is used (E30-28: „echte Wiedergabe“). Nor are
         // the clouds of a skipped album while the film is worked out and its map warms up (Z514).
-        let begun = !showsBook || album.book?.isAtCut == true && player?.isWarm == true
+        // Nor is the still album that lies there first without motion (finding Z624).
+        let begun = (!showsBook || album.book?.isAtCut == true && player?.isWarm == true) && (request.stage?.standing ?? 0) < 1
         return FilmWatching(playing: playing && begun && scenePhase == .active && !closing, finished: player?.isFinished ?? false)
     }
 
@@ -283,7 +305,9 @@ struct TripFlightView: View {
             album.isPaused = true
         }
     }
+}
 
+extension TripFlightView {
     /// The whole film once more, as at the first time, with the whole album (E30-147).
     private func again() {
         if let trip = request.tripID { TravelBookSeen.forget(trip) }
@@ -291,11 +315,16 @@ struct TripFlightView: View {
         player?.map.keepMapWarm = true
         player?.stop()
         album.close()
+        playsAgain = true
         onAgain()
     }
-}
 
-extension TripFlightView {
+    /// What only a film needs. The ground may be the next film's already.
+    private func letGo() {
+        FilmWarmMapPool.shared.purge()
+        if film == FilmSnapshotGround.shared.film { FilmSnapshotGround.shared.rest() }
+    }
+
     /// A call, or headphones pulled out: the film waits until the user lets it go on.
     private func standStill() {
         if let player { player.pause() } else if pausedEarly == nil { pauseEarly() }

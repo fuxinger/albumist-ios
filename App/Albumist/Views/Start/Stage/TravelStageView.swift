@@ -68,6 +68,10 @@ struct TravelStageView: View {
         .onChange(of: scenePhase) { _, phase in if phase != .active { stage.stop() } }
         // Back in Albumist or on the page on a day on which it has not moved yet: the photo is there already.
         .task(id: scenePhase) { if scenePhase == .active, mayMove { await stage.movesAgain(wanted(height: height)) } }
+        // iCloud may have brought the photo meanwhile.
+        .onChange(of: BackOnScreen.shared.times) {
+            if stage.hasOnlyColours { Task { await stage.load(wanted(height: height), moves: mayMove) } }
+        }
         .onDisappear { stage.stop() }
     }
 

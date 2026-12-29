@@ -44,6 +44,8 @@ public struct TripFilm: Hashable, Sendable {
         case film
         /// One station (or none): the photos as a story, no flight.
         case photoStory
+        /// Neither would show a photo: each is a screenshot, a document or a sign (`TripPhotos.film`), Z721.
+        case nothing
     }
 
     public var stations: [TripFilmStation]
@@ -54,7 +56,14 @@ public struct TripFilm: Hashable, Sendable {
     public var center: GeoCoordinate
     public var viewWidthMeters: Double
 
-    public init(geometry: TripGeometry) {
+    /// `ownFacts`: the trip's photos (`AssetFacts.tripID`). A film without a single one it may show is none (Z721).
+    public init(geometry: TripGeometry, ownFacts: [AssetFacts]) {
+        self.init(geometry: geometry)
+        kind = TripPhotos.kind(kind, showing: ownFacts)
+    }
+
+    /// As its places have it; whether it has a photo to show says `init(geometry:ownFacts:)`.
+    init(geometry: TripGeometry) {
         var radius = Self.stationRadius(of: geometry)
         var stations = Self.stations(of: geometry, radius: radius)
         while stations.count > Self.maximumStations && radius < Self.largestStationRadiusMeters {
@@ -70,6 +79,11 @@ public struct TripFilm: Hashable, Sendable {
         let spread = coordinates.reduce(0) { max($0, GeoMath.distance(center, $1)) }
         viewWidthMeters = max(Self.minimumViewMeters, 2 * spread * Self.viewMargin)
     }
+
+    /// Why a trip is a photo story (Z699): true, all its photos on the map lie together, a town and its surroundings (within the
+    /// largest station radius); false, they lie farther apart, but fewer than two places have enough photos for a stop
+    /// (`TripGeometry.minimumPhotosPerPlace` of one day), as on a round trip with two photos in each town.
+    public static func isAllInOnePlace(_ geometry: TripGeometry) -> Bool { geometry.photoSpanMeters <= stationRadiusMeters }
 
     // MARK: Stations
 

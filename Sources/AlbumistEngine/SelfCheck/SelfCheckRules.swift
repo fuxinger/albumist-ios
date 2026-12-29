@@ -23,25 +23,22 @@ public enum SelfCheckRules {
         public var album: AlbumistID?
     }
 
-    /// Every trip with enough shots for an album (`TripSettings.minShots`, a burst is one, without the photos the user
+    /// Every trip with enough shots for an album (`TripSettings.minShots`: a burst is one, and so is a picture loaded again; without the photos the user
     /// ignored or excluded; day trips only when they are on) is a suggestion of its own, open or turned down, with every
     /// photo of it that has a place, or albums stand for it (`StandIn`: a routine visit in the album of its place) and hold
     /// them all. Photo by photo since Z330: the photos of repeated weekends in a village next to the town were in no album,
-    /// and every trip had one. `kept`: suggestions that stay as the user chose them.
+    /// and every trip had one. `kept`: suggestions that stay as the user chose them, a trip of its own or the album of its place.
     public static func tripsWithoutAlbum(_ snapshot: ProposalSnapshot, trips: [Trip], facts: [AssetFacts], settings: TripSettings,
                                          overrides: OverrideSet = OverrideSet(), kept: Set<AlbumistID> = []) -> [TripGap] {
         let known = Dictionary((snapshot.proposals + snapshot.dismissed).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let standIns = Dictionary(grouping: snapshot.standIns.filter { $0.dropped != nil }) { $0.dropped }
         let onTrips = trips.reduce(into: Set<AssetID>()) { $0.formUnion($1.albumAssetIDs) }
-        var bursts: [AssetID: String?] = [:], named = Set<AssetID>()
-        for f in facts where onTrips.contains(f.id) {
-            bursts[f.id] = .some(f.asset.burstIdentifier)
-            if f.gpsPlace?.name(at: .country) != nil { named.insert(f.id) }
-        }
+        let onTheWay = facts.filter { onTrips.contains($0.id) }, sharedShots = LibraryProfile.sharedShots(of: onTheWay)
+        let named = Set(onTheWay.lazy.filter { $0.gpsPlace?.name(at: .country) != nil }.map(\.id))
         return trips.sorted { $0.start < $1.start }.compactMap { trip in
             if trip.kind == .dayTrip && !settings.includeDayTrips { return nil }
             let counted = trip.geotaggedAssetIDs.filter { !overrides.isExcluded($0) && !overrides.isIgnored($0) }
-            guard shots(counted.map { bursts[$0] ?? nil }) >= settings.minShots, !kept.contains(trip.id) else { return nil }
+            guard LibraryProfile.shots(in: counted, sharing: sharedShots) >= settings.minShots, !kept.contains(trip.id) else { return nil }
             let gap = { (members: Set<AssetID>, held: Int, album: AlbumistID?, isSuggestion: Bool) -> TripGap? in
                 held == members.count ? nil : TripGap(trip: trip, photos: members.count, held: held, isSuggestion: isSuggestion,
                                                       hasPlaceName: !named.isDisjoint(with: members), album: album)
@@ -53,16 +50,12 @@ public enum SelfCheckRules {
             // The photos at the airport near home are part of a trip's own album only (E30-91 R4), and so are the ones the user
             // ignored or excluded: the album of a place takes none of them (`giveVisitsWhole`).
             let members = Set(counted), albums = standIns[trip.id] ?? []
+            guard !albums.contains(where: { kept.contains($0.suggestion) }) else { return nil }
             let held = albums.reduce(into: Set<AssetID>()) { held, standIn in
                 if let album = known[standIn.suggestion] { held.formUnion(album.assetIDs.intersection(members)) }
             }
             return gap(members, held.count, albums.first { known[$0.suggestion] != nil }?.suggestion, false)
         }
-    }
-
-    /// How many shots photos with these burst ids are: a burst counts once (E30-58, R2).
-    private static func shots(_ bursts: [String?]) -> Int {
-        bursts.filter { $0 == nil }.count + Set(bursts.compactMap { $0 }).count
     }
 
     // MARK: S2 photos of the suggestions

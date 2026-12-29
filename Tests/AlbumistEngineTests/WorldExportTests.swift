@@ -68,13 +68,15 @@ struct WorldExportTests {
     }
 
     /// `timezone`: the place's own zone (IANA), as the iPhone's online place lookup tells it; without it the app takes
-    /// its country's zone, as offline.
+    /// its country's zone, as offline. `accuracy`: in metres, as the camera wrote it. `since`: for a confirmed home, from when it holds.
     struct Location: Decodable, Hashable {
         var lat: Double
         var lon: Double
         var city: String?
         var country: String?
         var timezone: String?
+        var accuracy: Double?
+        var since: String?
     }
 
     struct Asset: Decodable {
@@ -102,12 +104,19 @@ struct WorldExportTests {
         var mainAreas: [String]
     }
 
+    /// What the user said to „Bist du oft hier?“.
+    struct Answer: Decodable {
+        var oftenHere: Bool
+        var place: Location
+    }
+
     /// The library as the app may see it: `truth` and `provenance` are never read.
     struct Library: Decodable {
         var schema: String
         var assets: [Asset]
         var albums: [Album]
         var settings: Settings
+        var answers: [Answer]?
     }
 
     static func decode<T: Decodable>(_ type: T.Type, _ data: Data) throws -> T {
@@ -139,7 +148,7 @@ struct WorldExportTests {
                 guard (row.bursts == nil) == (row.burstsSha256 == nil) else { throw WorldError.unsupported("bursts without their hash") }
                 let seed = Int(row.name.filter(\.isNumber).suffix(9)) ?? index
                 var observed = try await Self.observe(library, home: row.confirmedHome, bursts: bursts, clock: clock, night: Self.night,
-                                                      rules: Self.rules, seed: seed)
+                                                      rules: Self.rules, seed: seed, selfChecked: Self.isSelfChecked(seed), films: Self.films)
                 observed.dataClass = dataClass
                 let file = out.appendingPathComponent("\(row.name).json")
                 try observed.json(row: row, commit: commit).write(to: file, options: .withoutOverwriting)
@@ -152,9 +161,10 @@ struct WorldExportTests {
 
     /// One full analysis in a fresh store, as the app runs it the first time, and what it left; with `night` then the
     /// night's refinement too (`Observed.night`).
-    /// `rules`: the sharp rules on it too (`Observed.rules`), `seed` choosing their variant.
+    /// `rules`: the sharp rules on it too (`Observed.rules`), `seed` choosing their variant; `selfChecked`: the self-check with them;
+    /// `films`: every trip's film after the first analysis (`Observed.films`).
     static func observe(_ library: Library, home: Location?, bursts: [String: String] = [:], clock: Date = Self.defaultClock,
-                        night: Bool = false, rules: Bool = false, seed: Int = 1) async throws -> Observed {
+                        night: Bool = false, rules: Bool = false, seed: Int = 1, selfChecked: Bool = true, films: Bool = false) async throws -> Observed {
         guard library.schema == "a137-library/1" else { throw WorldError.unsupported("library \(library.schema)") }
         let assets = try assets(library, bursts: bursts)
         let settings = try settings(library.settings)
@@ -169,6 +179,7 @@ struct WorldExportTests {
         )
         let homeSettings = Self.home(home, assets: assets)
         if let homeSettings { try await pipeline.setHomeSettings(homeSettings) }
+        if let answers = answers(library, clock) { try await pipeline.setRecurringPlaceAnswers(answers) }
         let scope = library.settings.scopeYear.map(OrganizationScope.year)
         let report = try await pipeline.run(scope: scope)
         var observed = Observed(
@@ -178,6 +189,9 @@ struct WorldExportTests {
             home: try await pipeline.homeSettings(), lookups: geocoder.calls,
             inventory: await reader.assets.map(\.id), library: library, clock: clock
         )
+        if films {
+            observed.films = filmReport(of: observed, trips: try await AnalysisPipeline.storedTrips(in: store))
+        }
         let analysis = LibraryRuleTests.Analysis(pipeline: pipeline, reader: reader, store: store, clock: clock)
         var kept = RuleReport()
         if rules {
@@ -191,7 +205,7 @@ struct WorldExportTests {
         }
         if rules {
             try await noteSecondRun(analysis, ruleLibrary(assets, in: library), pending: (observed.night?.report ?? report).placesPendingOnline, in: &kept)
-            kept.selfCheck = try await selfCheck(library, assets: assets, home: homeSettings, clock: clock, seed: seed)
+            if selfChecked { kept.selfCheck = try await selfCheck(library, assets: assets, home: homeSettings, clock: clock, seed: seed) }
             observed.rules = kept
         }
         return observed
@@ -200,13 +214,19 @@ struct WorldExportTests {
     /// The clock of the cases written here: the day ChatGPT's worlds were planned for.
     static let defaultClock = ISO8601DateFormatter().date(from: "2026-12-17T00:00:00Z")!
 
-    /// "Dein Zuhause" set to the place the manifest names, held since the day of the first photo
+    static func answers(_ library: Library, _ clock: Date) -> RecurringPlaceAnswers? {
+        library.answers?.reduce(RecurringPlaceAnswers()) { all, one in
+            all.answering(one.oftenHere, at: GeoCoordinate(latitude: one.place.lat, longitude: one.place.lon), name: nil, date: clock)
+        }
+    }
+
+    /// "Dein Zuhause" set to the place the manifest names, held since `since`, else since the day of the first photo
     /// ("Seit wann wohnst du dort?"), so it decides for every photo.
     static func home(_ place: Location?, assets: [AssetSnapshot]) -> HomeSettings? {
         guard let place else { return nil }
         let first = assets.compactMap(\.creationDate).min().map { Fixture.calendar.startOfDay(for: $0) }
         let confirmed = HomePlace(id: AlbumistID("s-confirmed-home"), center: GeoCoordinate(latitude: place.lat, longitude: place.lon),
                                   components: WorldGeocoder.components(place))
-        return HomeSettings(mode: .confirmed, confirmed: confirmed, confirmedFrom: first)
+        return HomeSettings(mode: .confirmed, confirmed: confirmed, confirmedFrom: place.since.flatMap { ISO8601DateFormatter().date(from: $0) } ?? first)
     }
 }

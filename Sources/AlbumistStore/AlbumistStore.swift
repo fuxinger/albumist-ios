@@ -764,17 +764,25 @@ public actor AlbumistStore: PlanJournal {
     ///   are different by now (a plan finished and stored its albums while the slow comparison
     ///   with Photos ran, plugin review N7), nothing is written: the older list would overwrite
     ///   the plan's fresh records. Nil writes in any case.
-    /// - Parameter plans: changes that stand for albums which landed after their own was taken back (`landedLate`).
+    /// - Parameter plans: changes that stand for albums which landed after their own was taken back (`landedLate`), or that are there
+    ///   again after it was (`leftOver`).
+    /// - Parameter missing: the albums Photos did not show, for the time they are there again (`MissingAlbum`).
+    /// - Parameter found: those that are there again, and `lifting` what was said because they were missing.
     /// - Returns: whether the reconciliation was stored.
     @discardableResult
     public func applyReconciliation(overrides: [UserOverride], managedAlbums: [ManagedAlbumState], plans: [ChangePlan] = [],
+                                    missing: [MissingAlbum] = [], found: Set<CollectionID> = [], lifting: Set<AlbumistID> = [],
                                     expected: [ManagedAlbumState]? = nil) throws -> Bool {
         try journaling(plans.map(\.id)) {
             try db.durably {
                 try db.transaction {
                     if let expected, try self.managedAlbums() != expected { return false }
+                    for id in UserOverride.withWhatFollowed(from: lifting, in: lifting.isEmpty ? [] : try self.overrides()) {
+                        try removeOverride(id)
+                    }
                     for o in overrides { try insertOverride(o) }
                     for plan in plans { try insertPlan(plan) }
+                    try note(missing: missing, found: found)
                     try replaceManagedAlbums(managedAlbums)
                     return true
                 }
@@ -1200,6 +1208,16 @@ public actor AlbumistStore: PlanJournal {
         }
     }
 
+    /// What `ManagedAlbumTracker.removalPlan` needs to take Albumist's empty folders along with `album`: everything Albumist made, and the
+    /// folder it made the album in.
+    public func folders(around album: CollectionID) throws -> (byAlbumist: Set<CollectionID>, madeIn: CollectionID?) {
+        try db.query("SELECT payload FROM plans").reduce(into: ([], nil)) { found, row in
+            guard let plan = try loadPlan(row["payload"]) else { return }
+            found.byAlbumist.formUnion(plan.collectionsMade)
+            found.madeIn = found.madeIn ?? plan.folder(madeIn: album)
+        }
+    }
+
     /// Per album the undo of `executed` touches, the photos the other changes the user still
     /// has want there (review P2-09, `UndoPlanner.keptForOthers`): from every finished plan of
     /// the journal, not one page of it.
@@ -1208,7 +1226,7 @@ public actor AlbumistStore: PlanJournal {
     }
 
     /// Every finished plan of the journal, the oldest first.
-    private func finishedPlans() throws -> [ChangePlan] {
+    func finishedPlans() throws -> [ChangePlan] {
         try db.query("SELECT payload FROM plans WHERE status IN ('completed', 'completedWithErrors') ORDER BY created_at")
             .compactMap { try loadPlan($0["payload"]) }
     }

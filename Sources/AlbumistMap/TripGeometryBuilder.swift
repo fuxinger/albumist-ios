@@ -54,6 +54,9 @@ enum TripGeometryBuilder {
         /// Its local day: on the clock where it was taken (`AssetFacts.timeZone`), else where its
         /// place is, else in the trip's zone.
         var day = LocalDay(year: 1970, month: 1, day: 1)
+        /// The same picture as another of the trip's, loaded again (`SameShot`, Z711): it is in the album, but no second shot where one
+        /// is needed for a place, a country or a height.
+        var isCopy = false
     }
 
     /// What the later steps need of a photo on the map besides its time and place.
@@ -177,7 +180,22 @@ enum TripGeometryBuilder {
             photoCount: facts.count, dayCounts: dayCounts, dayPlaces: dayPlaces, places: places, route: routePoints,
             legs: legs, destinationIndex: destination.index, destination: destination.coordinate,
             countryPhotos: countryPhotos, mainCountryKey: countryPhotos.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key,
-            airborneCount: read.airborneCount)
+            airborneCount: read.airborneCount, photoSpanMeters: distanceAcross(photos, from: destination.coordinate))
+    }
+
+    /// `TripGeometry.photoSpanMeters`, in two passes over the photos: at least half of the largest distance between any two.
+    private static func distanceAcross(_ photos: [Photo], from destination: GeoCoordinate) -> Double {
+        func farthest(from start: GeoCoordinate) -> GeoCoordinate? {
+            let from = UnitVector(start)
+            var farthest: GeoCoordinate?, longest = -1.0
+            for photo in photos {
+                let far = from.chordSquared(to: UnitVector(photo.coordinate))
+                if far > longest { (farthest, longest) = (photo.coordinate, far) }
+            }
+            return farthest
+        }
+        guard let one = farthest(from: destination), let other = farthest(from: one) else { return 0 }
+        return GeoMath.distance(one, other)
     }
 
     /// Time order, equal times by id: one order, whatever order the facts came in (`build` holds
@@ -219,7 +237,7 @@ extension TripGeometryBuilder {
         var photos: [Photo]
         let sources: [Source]
         let zones: ZoneNumbers
-        /// The countries of the photos on the map (`TripGeometry.countryPhotos`).
+        /// The countries of the photos on the map, without copies (`TripGeometry.countryPhotos`).
         let countries: NameCounter
         /// The first and last photo's dates, the trip's own without a dated photo.
         let start: Date, end: Date
@@ -239,6 +257,7 @@ extension TripGeometryBuilder {
             var start = trip.start, end = trip.end
             var airborneCount = 0
             var someAtHome = false
+            let copies = SameShot.copies(in: facts.lazy.map(\.asset))
             for (index, fact) in facts.enumerated() {
                 let inFlight = !airborne.isEmpty && airborne.contains(fact.id)
                 if inFlight { airborneCount += 1 }
@@ -257,9 +276,10 @@ extension TripGeometryBuilder {
                     continue
                 }
                 dated.append(DatedPhoto(date: date, zone: zone, photo: photos.count))
-                photos.append(Photo(source: photos.count, date: date, coordinate: coordinate))
+                let isCopy = copies[fact.id] != nil
+                photos.append(Photo(source: photos.count, date: date, coordinate: coordinate, isCopy: isCopy))
                 let names = Names(place)
-                countries.add(names.countryKey)
+                if !isCopy { countries.add(names.countryKey) }
                 sources.append(Source(id: fact.id, names: names, cover: Cover(fact, at: index)))
             }
             self.dated = dated

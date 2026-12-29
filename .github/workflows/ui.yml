@@ -15,7 +15,7 @@ run-name: >-
 #
 #   1. Core tests (Linux): the core library's tests on a free Linux runner, side by side with
 #      the UI build since 27.11. (waiting for them held the build 9.5 min); the verdict needs
-#      them green.
+#      them green. Not for a draft: CI runs them for its commits (Z719).
 #   2. UI build: builds the app and the UI tests once (build-for-testing) and hands them on.
 #   3. The test groups (.github/ui-groups.json), each on its own runner and freshly booted
 #      simulator (test-without-building), at most four at a time (max-parallel; three when
@@ -453,16 +453,20 @@ jobs:
           echo "::notice::UI flow for Dependabot runs by hand before the merge (Run workflow on this branch)."
 
   core-linux-part:
-    # Same tests as CI's "Core tests (Linux)" without the load test (CI runs them for this commit too, but a manual
-    # UI run on a branch has no CI run to wait for), in the same parts side by side (core_parts.py). Not in a
-    # TestFlight run: there CI's own "Core tests (Linux)" of the same commit just passed (the
-    # UI flow starts only after CI), so this would only add minutes before the UI build.
+    # Same tests as CI's "Core tests (Linux)" without the load test, but with the hard time limits of the merge gate, in the
+    # same parts side by side (core_parts.py). Not in a TestFlight run: there CI's own "Core tests (Linux)" of the same commit
+    # just passed (the UI flow starts only after CI), so this would only add minutes before the UI build. Not for a draft
+    # either (Z719, 28.12.2026): CI runs them for each of its pushes at the same moment and also only reports the time limits,
+    # and the smoke test is no gate. 261 of 261 parts since 26.12. ran twice, three of four of them for a draft, and the
+    # account's 20 Linux places were the queue. A run by hand, a ready pull request and the full run after "Ready" have no such twin.
     name: Core tests, ${{ matrix.part }} (Linux)
     needs: plan
     # Also when no group has to run (27.11., second check): the UI build no longer waits for
     # this job, so groups of a commit with red core tests can be green and reused later; the
     # verdict of every run therefore needs this job green itself.
-    if: ${{ needs.plan.result == 'success' && !inputs.release }}
+    if: >-
+      ${{ needs.plan.result == 'success' && !inputs.release
+      && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     container: swift:6.4-noble
     strategy:
@@ -473,12 +477,12 @@ jobs:
     env:
       PART: ${{ matrix.part }}
       # Since A176 (Fuchs 22.12.2026: "Bau das aus was Linux machen kann") the merge gate's hard time limits are here and
-      # no longer in core-macos: hard in the full run of a ready pull request, as in every run by hand; only reported in a
-      # draft's smoke run and for a pull request with documentation only (no code of it could have changed a time).
+      # no longer in core-macos: hard in the full run of a ready pull request, as in every run by hand; only reported
+      # for a pull request with documentation only (no code of it could have changed a time).
       # Measured before: no limit was exceeded in 155 of these jobs since 14.12. (143 of them only reported). A red here
       # is never re-run to green: from attempt 2 on the verdict reads the job's earlier attempts, and that of a full run
       # reads the other runs of the same commit too (linux_gate.py --other-runs; its plan stops at a red it sees).
-      ALBUMIST_TIMING: ${{ (github.event_name == 'pull_request' && (github.event.pull_request.draft || needs.plan.outputs.docs_only == 'true')) && 'report' || 'hard' }}
+      ALBUMIST_TIMING: ${{ (github.event_name == 'pull_request' && needs.plan.outputs.docs_only == 'true') && 'report' || 'hard' }}
     # Hang limits as in CI's job of this name.
     timeout-minutes: 45
     defaults:
@@ -494,8 +498,8 @@ jobs:
         timeout-minutes: 20
         run: python3 .github/scripts/core_parts.py build "$PART"
       - name: Build and test
-        timeout-minutes: 17
-        run: python3 .github/scripts/swift_test_watch.py --minutes 15 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
+        timeout-minutes: 22
+        run: python3 .github/scripts/swift_test_watch.py --minutes 20 --log "core-$PART.log" -- python3 .github/scripts/core_parts.py test "$PART"
       - name: Time limits reported
         if: ${{ always() }}
         run: python3 .github/scripts/timing_report.py "core-$PART.log" >> "$GITHUB_STEP_SUMMARY"
@@ -515,11 +519,15 @@ jobs:
 
   core-linux:
     # The one result of the parts, under the name the ruleset of main, the verdict and the owner's build ask for, as in
-    # ci.yml: what failed stands in the parts, and every script that looks for a red reads them.
-    name: Core tests (Linux)
+    # ci.yml: what failed stands in the parts, and every script that looks for a red reads them. For a draft it is left out like
+    # its parts, and then it must not carry that name: GitHub counts a skipped required job as passed. (It lists such a job by the
+    # raw expression below.)
+    name: ${{ (github.event_name == 'pull_request' && github.event.pull_request.draft) && 'Core tests for a draft run in CI' || 'Core tests (Linux)' }}
     needs: [plan, core-linux-part]
-    # Also after a red part: GitHub counts a skipped required job as passed.
-    if: ${{ !cancelled() && needs.plan.result == 'success' && !inputs.release }}
+    # Also after a red part, for the same reason.
+    if: >-
+      ${{ !cancelled() && needs.plan.result == 'success' && !inputs.release
+      && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
@@ -575,8 +583,15 @@ jobs:
     # 65 since Z185 (13.12.2026): the Release build after the tests took 7.5-9 min alone (testflight.yml's note), and
     # green jobs of 10.-12.12. took 33.6-44.5 min without it; 44.5 + 9 + the steps after = about 56 (50 would stop the
     # slow ones, and ui_evidence.CORE_TIMEOUT_MINUTES reads a stopped job as a hang).
-    timeout-minutes: 65
+    # 115 since Z590 (28.12.2026): a green job of the night of 27.12. took 60 min (run 52043578495; the time journey, the globe
+    # and the self-check came with pictures of their own); the dark pictures of Z588 add about 4, in the English pass only, and the
+    # tests of the big self-test (#279) about 10 (Mac proof 52301634833): 74 + 50 % = 111.
+    timeout-minutes: 115
     steps:
+      # The limit above, for the scripts that read a stopped job (ui_evidence.core_time_limit): GitHub's list of a job names its
+      # steps, never its limit.
+      - name: Time limit of 115 minutes
+        run: echo "JOB_LIMIT 115"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -655,6 +670,8 @@ jobs:
           echo "simulator $UDID erased and booted; StoreKit log recorded live (pid $!)"
       - name: Build and test app
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.fresh.outcome == 'success' }}
+        # As in ci.yml (Z590): a hang stops here and leaves the German pictures and the Release build their time.
+        timeout-minutes: 50
         run: |
           echo "LOAD at start: $(sysctl -n vm.loadavg)"
           ps -Ao pcpu=,state=,comm= -r | head -8 | cut -c1-160 | sed 's/^/SIM_TOP at start /'
@@ -700,8 +717,9 @@ jobs:
         if: ${{ !cancelled() && steps.appbuild.outcome == 'success' && steps.fresh.outcome == 'success' }}
         # 15 -> 25 (23.12.2026): with the passport's pictures the step took 12.2 min on a usual Mac (run 51153668329) and
         # ran into 15 min on a slow one with every finished picture right (51105347887, 51188863441: about 16 needed); the
-        # globe adds about 2. The same limit as in ci.yml (docs/IMPROVEMENTS.md, "Zeitgrenze gelockert").
-        timeout-minutes: 25
+        # globe adds about 2. The same limit as in ci.yml (docs/IMPROVEMENTS.md, "Zeitgrenze gelockert"). 25 -> 35 (Z590,
+        # 28.12.2026): 23.3 min in the night of 27.12. with every picture right (run 52043578495), + 50 %.
+        timeout-minutes: 35
         run: |
           set +e
           cd App
@@ -1717,7 +1735,7 @@ jobs:
         timeout-minutes: 3
         uses: ./.github/actions/kurzbefund
         with:
-          title: UI Mac ${{ startsWith(github.job, 'mac-2') && '2' || '1' }}${{ endsWith(github.job, '-again') && ' (asked for once more)' || '' }}
+          title: UI Mac ${{ startsWith(github.job, 'mac-2') && '2' || '1' }}${{ endsWith(github.job, '-again') && ' (asked for once more)' || endsWith(github.job, '-third') && ' (asked for a third time)' || endsWith(github.job, '-fourth') && ' (asked for a fourth time)' || '' }}
           name: ui-${{ github.job }}
           logs: build-log.txt build-tests-log.txt
           status: ${{ job.status }}
@@ -1790,12 +1808,13 @@ jobs:
     steps: *mac-steps
 
   mac-more:
-    # A Mac that has not come after six minutes is asked for once more: GitHub looks for a free Mac at once, after 5 and after
-    # 10 minutes, so the second request looks right after the first one's second look found none. Replayed with all 2,190
-    # requests since 13.11.2026 (docs/TESTFLIGHT.md, A186): on days with few Macs nine of ten runs then take at most 43 min instead of
-    # 59, with 2.5 requests a run instead of 3.5. Only in attempt 1; after that ui-requeue.yml restarts the run. A Mac that
-    # nobody needs any more ends at once.
-    name: UI Macs (asked for once more after 6 minutes)
+    # As long as a Mac is missing it is asked for again, 2.5, 10.5 and 13 minutes after the first request (A248, 28.12.2026;
+    # mac_keep.py, ROUNDS): GitHub looks for a free Mac at once, after 5 and after 10 minutes and gives up after 15. Every look is a
+    # new draw, and since 22.12. about one in four finds a Mac, so looks spread over the time find more than looks at the same
+    # moment (docs/TESTFLIGHT.md, "Versetzt fragen"). Only what is missing is asked for, only in attempt 1; after that
+    # ui-requeue.yml restarts the run. A Mac that nobody needs any more ends at once. Three jobs, because GitHub hands on a job's
+    # outputs only at its end; the later ones start only while a Mac is missing.
+    name: UI Macs (asked for once more after 2.5 minutes)
     needs: [plan]
     if: ${{ !cancelled() && github.run_attempt == 1 && needs.plan.result == 'success' && needs.plan.outputs.keep == 'true' && needs.plan.outputs.docs_only != 'true' }}
     runs-on: ubuntu-24.04
@@ -1806,7 +1825,7 @@ jobs:
     outputs:
       first: ${{ steps.more.outputs.first }}
       second: ${{ steps.more.outputs.second }}
-    steps:
+    steps: &more-steps
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           sparse-checkout: .github
@@ -1834,6 +1853,82 @@ jobs:
     name: UI Mac 2 (asked for once more)
     needs: [plan, mac-more]
     if: ${{ !cancelled() && github.run_attempt == 1 && needs.mac-more.outputs.second == 'true' && vars.UI_REPLACE_LOST != 'off' }}
+    runs-on: xcode-27
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 345
+    env: *mac-env
+    steps: *mac-steps
+
+  mac-more-third:
+    name: UI Macs (asked for a third time after 10.5 minutes)
+    needs: [plan, mac-more]
+    if: ${{ !cancelled() && github.run_attempt == 1 && (needs.mac-more.outputs.first == 'true' || needs.mac-more.outputs.second == 'true') && vars.UI_REPLACE_LOST != 'off' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      first: ${{ steps.more.outputs.first }}
+      second: ${{ steps.more.outputs.second }}
+    steps: *more-steps
+
+  mac-1-third:
+    name: UI Mac 1 (asked for a third time)
+    needs: [plan, mac-more-third]
+    if: ${{ !cancelled() && github.run_attempt == 1 && needs.mac-more-third.outputs.first == 'true' && vars.UI_REPLACE_LOST != 'off' }}
+    runs-on: xcode-27
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 345
+    env: *mac-env
+    steps: *mac-steps
+
+  mac-2-third:
+    name: UI Mac 2 (asked for a third time)
+    needs: [plan, mac-more-third]
+    if: ${{ !cancelled() && github.run_attempt == 1 && needs.mac-more-third.outputs.second == 'true' && vars.UI_REPLACE_LOST != 'off' }}
+    runs-on: xcode-27
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 345
+    env: *mac-env
+    steps: *mac-steps
+
+  mac-more-fourth:
+    name: UI Macs (asked for a fourth time after 13 minutes)
+    needs: [plan, mac-more-third]
+    if: ${{ !cancelled() && github.run_attempt == 1 && (needs.mac-more-third.outputs.first == 'true' || needs.mac-more-third.outputs.second == 'true') && vars.UI_REPLACE_LOST != 'off' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      first: ${{ steps.more.outputs.first }}
+      second: ${{ steps.more.outputs.second }}
+    steps: *more-steps
+
+  mac-1-fourth:
+    name: UI Mac 1 (asked for a fourth time)
+    needs: [plan, mac-more-fourth]
+    if: ${{ !cancelled() && github.run_attempt == 1 && needs.mac-more-fourth.outputs.first == 'true' && vars.UI_REPLACE_LOST != 'off' }}
+    runs-on: xcode-27
+    permissions:
+      contents: read
+      actions: read
+    timeout-minutes: 345
+    env: *mac-env
+    steps: *mac-steps
+
+  mac-2-fourth:
+    name: UI Mac 2 (asked for a fourth time)
+    needs: [plan, mac-more-fourth]
+    if: ${{ !cancelled() && github.run_attempt == 1 && needs.mac-more-fourth.outputs.second == 'true' && vars.UI_REPLACE_LOST != 'off' }}
     runs-on: xcode-27
     permissions:
       contents: read
@@ -2087,13 +2182,15 @@ jobs:
           NO_MAC: ${{ needs.plan.outputs.no_mac }}
         run: |
           if [ -n "$NO_MAC" ]; then
-            echo "::notice title=No Mac for this draft::$NO_MAC; no smoke test ran, only the Linux core tests count here."
+            echo "::notice title=No Mac for this draft::$NO_MAC; no smoke test ran, only the Linux checks of CI count."
           else
             echo "::notice title=Documentation only::no app or test code changed; no Mac job ran, only the Linux core tests count."
           fi
       - name: Core tests (Linux) green
         id: core_linux
-        # The UI build no longer waits for them (27.11.); every verdict does, also when no group
+        # Not a draft's (Z719, 28.12.2026): CI runs them for each of its pushes, and its smoke test is no gate.
+        if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+        # The UI build no longer waits for them (27.11.); every other verdict does, also when no group
         # had to run (greens of a commit with red core tests must not make a later run green).
         # Since A176 (22.12.2026) the core tests of the merge gate run here only, with the hard time limits. So, as for
         # core-macos above, "Re-run failed jobs" never turns a red test there green: from attempt 2 on every earlier

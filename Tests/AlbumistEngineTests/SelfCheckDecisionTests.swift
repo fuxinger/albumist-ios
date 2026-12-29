@@ -82,8 +82,10 @@ struct SelfCheckDecisionTests {
         let pipeline = user.analysis.pipeline, state = await pipeline.selfCheckUserState(), report = try await pipeline.run()
         guard report.isComplete else { return ["the analysis did not finish"] }
         guard let input = try await SelfCheckProbe.input(pipeline, settings: user.settings, managed: try await user.analysis.store.managedAlbums(),
-                                                         scope: user.scope),
-              let record = await pipeline.selfCheck(afterRunOn: input, startedWith: input.settings, userState: state,
+                                                         scope: user.scope) else { return ["the self-check has no input"] }
+        // What the user chose may hold no photo: then the pass has nothing to look at and leaves no record.
+        if input.facts.isEmpty { return [] }
+        guard let record = await pipeline.selfCheck(afterRunOn: input, startedWith: input.settings, userState: state,
                                                     offeredEarly: report.earlyProposals, build: "1") else {
             return ["the self-check did not finish"]
         }

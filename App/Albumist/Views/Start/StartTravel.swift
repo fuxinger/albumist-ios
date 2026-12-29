@@ -98,7 +98,7 @@ final class StartTravel {
             }
             var films: [AlbumistID: Bool] = [:], places: [AlbumistID: [TripFilmStation]] = [:]
             for trip in mapTrips where wanted.contains(trip.id) && films[trip.id] == nil {
-                films[trip.id] = TripFilm(geometry: trip.geometry).kind == .film
+                films[trip.id] = TripFilm(geometry: trip.geometry, ownFacts: ownFacts[trip.id] ?? []).kind == .film
                 places[trip.id] = FilmJourney.countedPlaces(geometry: trip.geometry, ownFacts: ownFacts[trip.id] ?? [], choices: FilmPictures.choices)
             }
             var facts: [AlbumistID: StartPage.TripFacts] = [:]

@@ -11,7 +11,7 @@ struct MainPlace {
 
     init(_ ground: [GroundPhoto]) {
         var countries: [String: Int] = [:], names: [String: Int] = [:]
-        for photo in ground where !photo.isTakenOut {
+        for photo in ground where !photo.isTakenOut && !photo.isOffshore {
             countries[photo.key, default: 0] += 1
             names[photo.town ?? photo.countryName ?? photo.key, default: 0] += 1
         }

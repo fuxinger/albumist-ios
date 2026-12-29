@@ -117,12 +117,17 @@ struct MapDiagnosticsTests {
     /// The counts, and nothing else: no number with decimals (no coordinate, distance, share or
     /// altitude), no name of a place or trip, no country code, nothing about home.
     @Test func theReportHoldsCountsOnly() {
-        let lines = MapDiagnostics.lines(for: Self.summary, buildMilliseconds: 87)
+        var paper = MapFixture.photo("paper", at: MapFixture.date("2026-02-10"), Self.newDelhi)
+        paper.looksLikeDocument = true
+        let factsByTrip = [AlbumistID("trip-iceland"): [MapFixture.photo("a", at: MapFixture.date("2023-06-14"), Places.geysir)],
+                           AlbumistID("trip-lisbon"): [MapFixture.photo("b", at: MapFixture.date("2024-05-01"), Places.lisbon)],
+                           AlbumistID("trip-delhi"): [paper]]
+        let lines = MapDiagnostics.lines(for: Self.summary, factsByTrip: factsByTrip, buildMilliseconds: 87)
         #expect(lines == [
             "map summary format 1, build 87 ms, preliminary true",
             "map trips 3, places 6, countries 3, arcs 3, years 4",
             "map pins world region 2, country 3, trip 3, place 6; longest route 5 points, photos in flight left out 3",
-            "map playback film 1, photo story 2",
+            "map playback film 1, photo story 1, nothing 1",
         ])
         let text = lines.joined(separator: "\n")
         #expect(text.range(of: #"\d[.,]\d"#, options: .regularExpression) == nil)
@@ -138,13 +143,13 @@ struct MapDiagnosticsTests {
     @Test func anUnknownBuildTimeIsAQuestionMark() {
         let empty = MapSummary(computedAt: MapFixture.date("2026-11-20"), home: nil, trips: [], countries: [], arcs: [], pins: [],
                                numbers: WorldNumbers(), years: [], focus: nil)
-        #expect(MapDiagnostics.lines(for: empty, buildMilliseconds: nil) == [
+        #expect(MapDiagnostics.lines(for: empty, factsByTrip: [:], buildMilliseconds: nil) == [
             "map summary format 1, build ?, preliminary false",
             "map trips 0, places 0, countries 0, arcs 0, years 0",
             "map pins world region 0, country 0, trip 0, place 0; longest route 0 points, photos in flight left out 0",
-            "map playback film 0, photo story 0",
+            "map playback film 0, photo story 0, nothing 0",
         ])
-        #expect(MapDiagnostics.lines(for: empty, buildMilliseconds: -3).first == "map summary format 1, build ?, preliminary false")
-        #expect(MapDiagnostics.lines(for: empty, buildMilliseconds: 0).first == "map summary format 1, build 0 ms, preliminary false")
+        #expect(MapDiagnostics.lines(for: empty, factsByTrip: [:], buildMilliseconds: -3).first == "map summary format 1, build ?, preliminary false")
+        #expect(MapDiagnostics.lines(for: empty, factsByTrip: [:], buildMilliseconds: 0).first == "map summary format 1, build 0 ms, preliminary false")
     }
 }

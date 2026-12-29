@@ -184,6 +184,8 @@ extension ProposalCurationRuleTests {
             next += length + .random(in: 3...45, using: &random)
         }
         lib.daily(from: "2025-01-01", to: "2026-10-31", at: Fixture.Places.munichHome, perDay: 2, hour: 18, skipping: away)
+        // Not in the very second of one with a location: it would be taken for a copy of that one (`SameShot`, Z711).
+        for index in lib.assets.indices where lib.assets[index].location == nil { lib.assets[index].creationDate?.addTimeInterval(0.5) }
         let overrides = OverrideSet(lib.assets.filter { _ in Int.random(in: 0..<25, using: &random) == 0 }.map {
             UserOverride(scope: .asset($0.id), decision: Bool.random(using: &random) ? .excludeFromAnalysis : .ignoreAsset)
         })

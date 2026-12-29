@@ -34,6 +34,8 @@ struct RenamedPlacesTests {
         let more = Array(place.goOn(said, except: []).values), all = OverrideSet(more)
         #expect(more.count == 4 && Set(more.map(\.id)).isDisjoint(with: said.map(\.id)))
         #expect(all.isRejected(town) && all.mustNotRecreate(town) && all.isRejectedMatch(album, for: town) && !all.mayAdd(photo, toSource: town))
+        #expect(Set(more.map(\.partOf)) == [nil, said[1].id], "an album that turns up again was deleted for neither (Z678)")
+        #expect(UserOverride.withWhatFollowed(from: [said[1].id], in: said + more).count == 2)
         #expect(place.goOn(said + more, except: []).isEmpty, "each only once")
         #expect(place.goOn(said, except: Set(said.map(\.id))).isEmpty, "not again when the user took it back of the new one")
     }

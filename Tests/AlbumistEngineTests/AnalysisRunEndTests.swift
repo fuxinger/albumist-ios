@@ -390,6 +390,66 @@ struct AnalysisStartCauseTests {
         }
     }
 
+    /// Finding Z634: the app was opened while the overnight refinement ran. Cut off (the iPhone left the charger) or stopped by the heat, it
+    /// left the analysis standing in front of the user until the app was closed; what it held back starts now.
+    @Test func theAppGoesOnWithWhatTheRefinementLeft() {
+        func ended(_ reason: PauseReason?, cutOff: Bool = false, pause: Bool = false, changed: Bool = false) -> AnalysisRunEnd {
+            var report = AnalysisRunEndTests.complete(AnalysisRunEndTests.on)
+            report.pausedBecause = reason
+            return AnalysisRunEnd(report: cutOff ? nil : report, settings: AnalysisRunEndTests.on, pauseTapped: pause, catchUpRequested: false,
+                                  mayStart: true, background: true, changeRequested: changed)
+        }
+        #expect(ended(nil, cutOff: true).goesOnInApp(startHeld: true))
+        #expect(ended(.thermal).goesOnInApp(startHeld: true))
+        #expect(ended(nil, cutOff: true, changed: true).goesOnInApp(startHeld: false), "a trip change waits for its run")
+        // Nobody opened the app: the next night goes on.
+        #expect(!ended(nil, cutOff: true).goesOnInApp(startHeld: false))
+        #expect(!ended(nil).goesOnInApp(startHeld: true), "finished")
+        #expect(!ended(nil, cutOff: true, pause: true).goesOnInApp(startHeld: true), "the Pause stays")
+        #expect(!ended(.userPaused).goesOnInApp(startHeld: true))
+        #expect(!ended(nil, changed: true).goesOnInApp(startHeld: true), "one more pass in the same window")
+    }
+
+    /// A warm or empty iPhone stopped the night's refinement after everything had been analysed: the start page said "Pausiert, weil das
+    /// Gerät warm ist" with "Fortsetzen" in the morning (finding Z657, against E30-134). The next night goes on by itself.
+    @Test func aNightStoppedAfterTheAnalysisWasCompleteAsksForNothing() {
+        func ended(
+            _ reason: PauseReason?, _ report: AnalysisPipeline.Report? = AnalysisRunEndTests.complete(AnalysisRunEndTests.on),
+            pause: Bool = false, changed: Bool = false
+        ) -> AnalysisRunEnd {
+            var report = report
+            report?.pausedBecause = reason
+            return AnalysisRunEnd(report: report, settings: AnalysisRunEndTests.on, pauseTapped: pause, catchUpRequested: false,
+                                  mayStart: true, background: true, changeRequested: changed)
+        }
+        for reason in [PauseReason.thermal, .lowPower, .batteryLow, .timeBudget] {
+            #expect(ended(reason).leavesOnlyNightWork(nothingOpen: true), "\(reason)")
+            #expect(!ended(reason).leavesOnlyNightWork(nothingOpen: false), "\(reason): photos wait, so the reason stands")
+            #expect(!ended(reason, changed: true).leavesOnlyNightWork(nothingOpen: true), "\(reason): the user's change waits")
+        }
+        #expect(!ended(.userPaused).leavesOnlyNightWork(nothingOpen: true), "the user's own Pause stays, with its button")
+        #expect(!ended(.thermal, pause: true).leavesOnlyNightWork(nothingOpen: true))
+        #expect(!ended(.accessRevoked).leavesOnlyNightWork(nothingOpen: true), "without the photos nothing goes on by itself")
+        #expect(!ended(nil).leavesOnlyNightWork(nothingOpen: true), "finished: nothing to hide")
+        #expect(!ended(nil, nil).leavesOnlyNightWork(nothingOpen: true), "cut off without a report: the older one stands")
+    }
+
+    /// Every place that shows or asks for the reason of a stopped run goes through that one answer.
+    @Test func theStartPageAsksWhetherOnlyNightWorkIsLeft() throws {
+        let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel.swift"))
+        let refine = AppSource.code(try #require(AppSource.body(of: "func refinePass(", in: model)))
+        #expect(refine.contains("analysis.onlyNightWorkLeft = end.leavesOnlyNightWork(nothingOpen: nothingOpen)"))
+        #expect(model.contains("analysis.onlyNightWorkLeft = false"), "a run in the app clears it")
+        #expect(AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+Start.swift"))
+            .contains("analysis.lastReport?.pausedBecause != nil && !analysis.onlyNightWorkLeft"))
+        for file in AppSource.swiftFiles(under: "App/Albumist") {
+            let code = AppSource.code(try AppSource.read(file))
+            for line in code.split(separator: "\n") where line.contains("lastReport?.pausedBecause") && !line.contains("== .userPaused") {
+                #expect(line.contains("analysisEnded"), "\(file): \(line.trimmingCharacters(in: .whitespaces))")
+            }
+        }
+    }
+
     /// The App really decides by this rule (it does not build on Linux, so its code is read,
     /// without comments and strings: `AppSource.code`): a trip change starts its run as the
     /// user's change, the start and the Pause follow the cause, and no start outside the places
@@ -479,8 +539,9 @@ struct AnalysisStartCauseTests {
                 #expect(allowedHere, "\(path):\(line): a start the user did not ask for passes \"\(call.arguments)\"")
             }
         }
-        // Today: 12 automatic starts and 21 the user asks for.
-        #expect(automatic == 12, "an automatic start was added or removed: check that it may not end a Pause, then update the count")
+        // Today: 13 automatic starts and 21 the user asks for. The 13th goes on with what the night left when the app was opened during it
+        // (Z634), never under a Pause (`AnalysisRunEnd.goesOnInApp`).
+        #expect(automatic == 13, "an automatic start was added or removed: check that it may not end a Pause, then update the count")
         #expect(asked == 21, "a start the user asks for was added or removed: check that it may end a Pause, then update the count")
     }
 

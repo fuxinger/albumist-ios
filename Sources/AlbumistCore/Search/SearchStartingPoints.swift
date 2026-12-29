@@ -126,8 +126,8 @@ public enum SearchStartingPoints {
         return BeautifulCovers.candidates(free, lead: surest, dates: dates, ranks: ranks, look: { looks[$0] ?? CoverLook() })
     }
 
-    /// An ordinary photo, one not analysed yet or an unfit one: what a picture may be (`PreviewRank`).
+    /// An ordinary photo, one not analysed yet, an unfit or a forwarded one: what a picture may be (`PreviewRank`).
     static func isPhoto(_ id: AssetID, ranks: [AssetID: PreviewRank]) -> Bool {
-        (ranks[id] ?? .photo) <= .unfit
+        (ranks[id] ?? .photo) < .document
     }
 }

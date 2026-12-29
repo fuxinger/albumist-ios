@@ -103,7 +103,7 @@ extension WorldMapFilmSourceTests {
         // The new film only (E30-42): `showJourney`, after the map has its frame.
         let player = AppSource.code(try AppSource.read("App/Albumist/Map/World/Film/FilmPlayer.swift"))
         let shown = try #require(AppSource.body(of: "private func show(_ frame: FilmFrame, screenTime: Double?)", in: player))
-        let mapShown = try #require(shown.range(of: "map.show(frame, camera: playback.appleCamera, time: playback.time)"))
+        let mapShown = try #require(shown.range(of: "map.show(frame, camera: map.isOwn ? frame.camera : playback.appleCamera, time: playback.time)"))
         let parts = try #require(shown.range(of: "if flight.edition == .journey { showJourney(frame, screenTime: screenTime) }"))
         #expect(mapShown.upperBound <= parts.lowerBound)
         let journey = try #require(AppSource.body(of: "private func showJourney(_ frame: FilmFrame, screenTime: Double?)", in: player))

@@ -135,7 +135,7 @@ struct SearchTabSourceTests {
         #expect(extensionBody == "{modifier(SearchFieldModifier(input:input,host:host))}", "\(extensionBody)")
         // The prompt as before, in its two variants.
         let prompt = Self.squeezed(try Self.body(["struct SearchView", "static var prompt: Text"], in: Self.search))
-        #expect(prompt == "{SmartAssistant.isAvailable?Text(\"z.B.GrillenbeiOmaletztenSommer\"):Text(\"z.B.HundeItalien2023\")}", "\(prompt)")
+        #expect(prompt == "{SmartAssistant.isAvailable?Text(\"z.B.StrandinItalienletztenSommer\"):Text(\"z.B.HundeItalien2023\")}", "\(prompt)")
         // The page asks for the field where its own field was, between the undo bar's animation
         // and the starting points' task, inside its stack (the stack's bar draws it on iOS 27).
         let page = Self.squeezed(try Self.body(["struct SearchView", "var body: some View"], in: Self.search))
@@ -283,7 +283,8 @@ struct SearchTabSourceTests {
                 // The text the field binds is the view's own.
                 #expect(code.contains("@State private var query = \"\""), "\(path): the field binds a text that is not the view's own")
             }
-            if path != Self.root {
+            // The self-test of Fuchs' own builds draws the search page with a text of its own.
+            if path != Self.root, !path.contains("/OwnerCheck/Screens/") {
                 #expect(!code.contains("SearchInput") || path == Self.search, "\(path) knows the tabs' search")
             }
             #expect(!code.contains(".tabViewSearchActivation("), "\(path): choosing the tab activates the field")

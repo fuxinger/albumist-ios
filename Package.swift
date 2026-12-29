@@ -102,10 +102,30 @@ let package = Package(
             path: "App/Albumist/OwnerCheck/Core",
             swiftSettings: strictSettings + [.define("ALBUMIST_OWNER")]
         ),
+        // What the movement test of the window widget remembers and shows (E30-181), built here as well so Linux tests it. The widgets' own
+        // target compiles the same file (`App/project.yml`, AlbumistWidget).
+        .target(
+            name: "AlbumistOwnerWidget",
+            path: "App/Albumist/OwnerWidget/Core",
+            swiftSettings: strictSettings + [.define("ALBUMIST_OWNER")]
+        ),
         .testTarget(
             name: "AlbumistOwnerCheckTests",
-            dependencies: ["AlbumistOwnerCheck", "AlbumistCore", "AlbumistEngine", "AlbumistStore", "AlbumistMap", "AlbumistWorldMap",
+            dependencies: ["AlbumistOwnerCheck", "AlbumistOwnerWidget", "AlbumistCore", "AlbumistEngine", "AlbumistStore", "AlbumistMap", "AlbumistWorldMap",
                            "AlbumistTestSupport"],
+            swiftSettings: strictSettings
+        ),
+        // The own world under the sample film (A244), only in Fuchs' own builds: its clock, its file, its words with the page, built here
+        // as well so Linux tests them.
+        .target(
+            name: "AlbumistOwnWorld",
+            dependencies: ["AlbumistCore", "AlbumistMap"],
+            path: "App/Albumist/OwnWorld/Core",
+            swiftSettings: strictSettings + [.define("ALBUMIST_OWNER")]
+        ),
+        .testTarget(
+            name: "AlbumistOwnWorldTests",
+            dependencies: ["AlbumistOwnWorld", "AlbumistCore", "AlbumistMap", "AlbumistTestSupport"],
             swiftSettings: strictSettings
         ),
         .testTarget(

@@ -206,7 +206,9 @@ struct EarthTripSheet: View {
     /// All of them, oldest first: those of its page, for a trip without one those the map has of it.
     private var allPhotos: [AssetID] {
         if let proposal = model.proposals.first(where: { $0.id == trip.id }) { return model.members(of: proposal) }
-        return PreviewPicker.chronological(Set(model.facts.lazy.filter { $0.tripID == trip.id }.map(\.asset.id)), dates: model.creationDates)
+        // Without what the user took out of it, as it is counted.
+        let photos = Set(model.facts.lazy.filter { $0.tripID == trip.id }.map(\.asset.id)).subtracting(model.removedFromProposals[trip.id] ?? [])
+        return PreviewPicker.chronological(photos, dates: model.creationDates)
     }
 
     private func shown(_ places: [Place]) -> [AssetID] {

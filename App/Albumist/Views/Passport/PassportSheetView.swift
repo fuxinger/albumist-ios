@@ -4,7 +4,7 @@ import AlbumistMap
 
 /// A list or a question over the passport.
 enum PassportSheet: Identifiable, Equatable {
-    case countries, continents, places, trips, home, transfers, transfer(String), share
+    case countries, continents, places, trips, home, transfers, question(String), share
 
     /// The list a tap asks for; nil: the tap leads to a page or out of the passport.
     init?(_ action: PassportAction) {
@@ -15,8 +15,8 @@ enum PassportSheet: Identifiable, Equatable {
         case .trips: self = .trips
         case .home: self = .home
         case .transfers: self = .transfers
-        case .transfer(let code): self = .transfer(code)
-        case .country, .map, .world, .trip, .photos: return nil
+        case .question(let code): self = .question(code)
+        case .country, .map, .world, .trip, .photos, .answer: return nil
         }
     }
 
@@ -28,7 +28,7 @@ enum PassportSheet: Identifiable, Equatable {
         case .trips: "trips"
         case .home: "home"
         case .transfers: "transfers"
-        case .transfer(let code): "transfer.\(code)"
+        case .question(let code): "question.\(code)"
         case .share: "share"
         }
     }
@@ -62,7 +62,7 @@ struct PassportSheetView: View {
     /// A question and a list of a few rows open at half height, a long list and the picture to share as a page.
     static func size(of sheet: PassportSheet, in passport: Passport) -> SheetSize {
         switch sheet {
-        case .transfer, .home: .short
+        case .question, .home: .short
         case .countries, .continents: passport.countries.count < 5 ? .short : .page
         case .transfers: passport.openTransfers.count < 5 ? .short : .page
         case .places, .trips, .share: .page
@@ -78,14 +78,14 @@ struct PassportSheetView: View {
         case .trips: PassportTripList(passport: passport, year: year, act: act)
         case .home: PassportHomeList(passport: passport, act: act)
         case .transfers: PassportTransferList(passport: passport, act: act)
-        case .transfer(let code): PassportTransferQuestion(code: code, passport: passport, act: act)
+        case .question(let code): PassportQuestion(code: code, passport: passport, act: act)
         case .share: PassportShareView(passport: passport, page: page, year: year)
         }
     }
 }
 
 /// A row that asks the passport for something and looks like one that opens a page.
-private struct PassportRow<Label: View>: View {
+struct PassportRow<Label: View>: View {
     var action: () -> Void
     @ViewBuilder var label: Label
 
@@ -168,9 +168,35 @@ private struct PassportCountryList: View {
                     Button("Alle Jahre zeigen") { withAnimation { year = nil } }
                 }
             }
+            if year == nil {
+                asked(passport.asked, Text("Warst du hier?"))
+                asked(passport.declined, Text("Zählen nicht mit"))
+            }
         }
         .onPageGround()
         .navigationTitle(year.map { Text("Länder \(String($0))") } ?? Text("Alle Länder"))
+    }
+
+    /// The countries of the pale stamps, and those with a no: each opens its question again.
+    @ViewBuilder
+    private func asked(_ countries: [TravelCount.OpenCountry], _ title: Text) -> some View {
+        if !countries.isEmpty {
+            Section {
+                ForEach(countries.reversed()) { country in
+                    PassportRow { act(.question(country.code)) } label: {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: PassportStyle.countryName(country.code))
+                            Text(verbatim: country.firstDay.middleOfMonth.formatted(.dateTime.month(.wide).year()))
+                                .font(.subheadline).foregroundStyle(.noteText)
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    .accessibilityIdentifier("passport.asked.row")
+                }
+            } header: {
+                title.textCase(nil)
+            }
+        }
     }
 
     /// At the accessibility sizes the stamp stands over the name, so a long name keeps its words whole (P3-11).
@@ -293,7 +319,7 @@ private struct PassportTripList: View {
     }
 }
 
-private struct PassportTripRows: View {
+struct PassportTripRows: View {
     var trips: [PassportTrip]
     var act: (PassportAction) -> Void
 
@@ -335,62 +361,5 @@ private struct PassportHomeList: View {
         }
         .onPageGround()
         .navigationTitle(Text(verbatim: PassportStyle.countryName(home)))
-    }
-}
-
-// MARK: - A change of planes
-
-/// Several countries one only changed planes in, each with its question.
-private struct PassportTransferList: View {
-    var passport: Passport
-    var act: (PassportAction) -> Void
-
-    var body: some View {
-        List {
-            Section {
-                ForEach(passport.openTransfers, id: \.self) { code in
-                    PassportRow { act(.transfer(code)) } label: { Text(verbatim: PassportStyle.countryName(code)) }
-                }
-            } footer: {
-                Text("Hier bist du nur umgestiegen. Das zählt nicht als bereistes Land, außer du möchtest es.")
-            }
-        }
-        .onPageGround()
-        .navigationTitle("Umstiege")
-    }
-}
-
-/// A country one only changed planes in counts when the user says so, here and only here, and stops counting the same way
-/// (P4-R5, Fuchs 17.12.2026).
-private struct PassportTransferQuestion: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    var code: String
-    var passport: Passport
-    var act: (PassportAction) -> Void
-
-    var body: some View {
-        let name = PassportStyle.countryName(code), counts = passport.country(code)?.isStopover == true
-        List {
-            Section {
-                counts ? Text("Dieses Land zählt mit, obwohl du dort nur umgestiegen bist.")
-                    : Text("Hier bist du nur umgestiegen. Das zählt nicht als bereistes Land, außer du möchtest es.")
-            }
-            Section { PassportTripRows(trips: PassportTrip.make(passport.trips(transferringIn: code), model: model), act: act) }
-            Section {
-                if counts { PassportRow { act(.country(code)) } label: { Text("Seite im Pass öffnen") } }
-                Button {
-                    model.countTransfer(code, counts: !counts)
-                    dismiss()
-                } label: {
-                    (counts ? Text("Nicht mehr mitzählen") : Text("\(name) mitzählen")).fontWeight(.semibold).frame(maxWidth: .infinity)
-                }
-                .accessibilityIdentifier(counts ? "passport.transfer.off" : "passport.transfer.on")
-            } footer: {
-                if !counts { Text("Du kannst das hier jederzeit rückgängig machen.") }
-            }
-        }
-        .onPageGround()
-        .navigationTitle(Text(verbatim: name))
     }
 }

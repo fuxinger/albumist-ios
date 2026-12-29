@@ -63,7 +63,7 @@ struct AnalysisReliabilityTests {
     }
 
     func setup(photos: Int = 12, screenshots: Int = 0, geocoder: (any ReverseGeocoding)? = FakeGeocoder(),
-               foregroundOnlineBudget: Int? = nil, batchSize: Int = 5) throws -> Setup {
+               foregroundOnlineBudget: Int? = nil, batchSize: Int = 5, progressEvery: Int? = nil) throws -> Setup {
         var lib = LibraryBuilder()
         var ids: [AssetID] = []
         for day in 0..<photos {
@@ -74,7 +74,7 @@ struct AnalysisReliabilityTests {
             shots.append(lib.photo(at: Fixture.date("2026-05-01 20:00").addingTimeInterval(Double(day) * 86_400), nil, subtypes: .screenshot))
         }
         let store = try AlbumistStore(url: nil)
-        let reader = InMemoryLibraryReader(assets: lib.assets)
+        let reader = InMemoryLibraryReader(assets: lib.assets, progressEvery: progressEvery)
         let analyzer = ScriptedAnalyzer()
         let clock = Clock()
         let time = ManualTime()

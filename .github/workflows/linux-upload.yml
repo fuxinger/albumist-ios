@@ -15,13 +15,17 @@ run-name: Linux upload probe ${{ inputs.step }} ${{ inputs.build }}
 # The step `capability` (E30-176, finding Z670; Fuchs on 28.12.2026 to "Darf Albumist den KI-Chip auch im Hintergrund nutzen?": "Ja,
 # einbauen") switches that one right on for Albumist's identifier at Apple, on a Mac, because only Xcode can (app_right.py), and then
 # renews our one profile, which Apple makes invalid with it. `profile` does the second half alone. Neither makes a certificate.
+#
+# The step `widget` (E30-181; Fuchs on 28.12.2026 to "Darf ich für das Fenster-Widget zwei Einträge bei Apple anlegen?": "Ja, dann Test auf
+# meinem iPhone") makes the identifier of the one extension and its profile, only what is missing, one attempt each; anything there that is not
+# as it must be stops it, and nothing is changed or deleted. `widget-look` goes first: it reads the same and says what would be made.
 on:
   workflow_dispatch:
     inputs:
       step:
-        description: "check only reads; certificate: once; capability: the right of E30-176, then our profile; profile; sign tries; upload"
+        description: "check, widget-look only read; widget: what the extension lacks at Apple; capability: the right of E30-176; sign tries; upload"
         type: choice
-        options: [check, certificate, capability, profile, sign, upload]
+        options: [check, certificate, capability, profile, widget-look, widget, sign, upload]
         default: check
       build:
         description: "sign, upload: the probe's number, <newest build>.<n>, e.g. 120.1"
@@ -78,7 +82,7 @@ jobs:
         run: python3 .github/scripts/linux_upload.py source --build "$BUILD" --archive-run "$ARCHIVE_RUN"
       - name: No build under way
         # Between the two halves our profile is invalid: a build signed then would have to ask for a Mac.
-        if: ${{ inputs.step == 'capability' || inputs.step == 'profile' }}
+        if: ${{ inputs.step == 'capability' || inputs.step == 'profile' || inputs.step == 'widget' }}
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/linux_upload.py quiet
@@ -146,7 +150,7 @@ jobs:
     timeout-minutes: 80
     permissions:
       contents: read
-      # The archive of another run (download-artifact with run-id).
+      # The archive of another run (download-artifact with run-id), and whether a build is under way.
       actions: read
     env:
       STEP: ${{ inputs.step }}
@@ -185,6 +189,12 @@ jobs:
           mkdir "$RUNNER_TEMP/rcodesign"
           tar xzf "$RUNNER_TEMP/rcodesign.tar.gz" -C "$RUNNER_TEMP/rcodesign" --strip-components 1
           "$RUNNER_TEMP/rcodesign/rcodesign" --version
+      - name: Still no build under way
+        # A job started again skips the question of the job setup, and after the Mac's half time has passed.
+        if: ${{ inputs.step == 'capability' || inputs.step == 'profile' || inputs.step == 'widget' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/linux_upload.py quiet
       - name: Keys
         env:
           KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -207,6 +217,8 @@ jobs:
           case "$STEP" in
             check | certificate | profile) upload "$STEP" ;;
             capability) upload profile ;;
+            widget-look) upload widget ;;
+            widget) upload widget --make ;;
             sign) upload sign "$RUNNER_TEMP/tree" "$RUNNER_TEMP/Albumist.ipa" --build "$BUILD" --commit "$COMMIT" ;;
             upload)
               upload sign "$RUNNER_TEMP/tree" "$RUNNER_TEMP/Albumist.ipa" --build "$BUILD" --commit "$COMMIT"

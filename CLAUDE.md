@@ -124,6 +124,11 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
    E30-125: „Aber das muss trotzdem auf jeden Fall schneller werden“); ein Rot der Nacht erfährt er sofort.
    Ein Build für Tester oder den App Store braucht unverändert das volle Programm.
 6. Erst messen, dann optimieren, auch bei Tests und Bau-Strecke: Laufzeit vorher und nachher in den PR.
+   Wer etwas schneller macht, prüft im selben Zug jede andere Stelle, für die es auch gilt (App, Logs, Research, Oracle,
+   Kaggle), und trägt sie in `sortly-review/bau-strecke/laufwaechter/verbesserungen.json` ein; eine neue Prüfung in einem
+   großen Lauf nennt ihre gemessene Mehrzeit. Der Laufwächter meldet täglich, was langsamer wird, doppelt läuft oder steht
+   (Fuchs 28.12.2026, E30-191: „Es kann ja nciht sein, das solche Sachen erst auf meine Bitte geprüft und verbessert
+   werden“).
 7. Der Diagnosebericht wächst mit neuen Funktionen mit.
 8. Ein neuer Testansatz (neue Test-Maschinerie, neue Art von Test, neue Testdaten auf dem Mac) bekommt zuerst einen
    kurzen Mac-Beweis von wenigen Minuten mit gemessener Dauer, bevor er ganz gebaut und zweitgeprüft wird

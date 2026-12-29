@@ -10,7 +10,13 @@ import AlbumistTestSupport
 /// file name, no name of an album or a trip, no name the user gave, no identifier of Photos (promised to Fuchs on 27.12.2026).
 struct OwnerReportTests {
     static let decided = Task { try await OwnerCheckWorld(decided: true) }
-    static let report = Task { try await decided.value.report() }
+    static let report = Task {
+        let world = try await decided.value
+        var surroundings = world.surroundings()
+        surroundings.edits = .init(seconds: 0, folder: FileManager.default.temporaryDirectory.appendingPathComponent("owner-report-\(UUID().uuidString)"),
+                                   calendar: Fixture.calendar, now: { Fixture.date("2026-01-05 14:00") })
+        return try await world.work.run(surroundings, made: OwnerCheckWorld.made)
+    }
 
     static func json() async throws -> String { try #require(String(bytes: try await report.value.encoded(), encoding: .utf8)) }
 
@@ -53,12 +59,14 @@ struct OwnerReportTests {
         .decisions.taken_out_of_trips .decisions.taken_out_of_trips[] .decisions.taken_out .decisions.taken_out[].suggestion
         .decisions.taken_out[].photos[] .decisions.declined .decisions.declined[] .decisions.declined_gone .decisions.renamed .decisions.albums
         .countries .countries[].code .countries[].on_ground .countries[].at_airport .countries[].in_flight .countries[].at_home .countries[].trips
-        .countries[].why .waters .borders .borders[].said .borders[].near .borders[].photos .borders[].map_says_other .checks[].how[]
+        .countries[].why .waters .borders .borders[].said .borders[].near .borders[].photos .borders[].map_says_other .borders[].from_afar
+        .borders[].map_doubts .checks[].how[]
         .shown.suggestions .shown.suggestions[].number .shown.suggestions[].kind .shown.suggestions[].state .shown.suggestions[].match
         .shown.suggestions[].photos .shown.suggestions[].photos[] .shown.suggestions[].maybe .shown.suggestions[].maybe[]
         .shown.suggestions[].cover .shown.suggestions[].start .shown.suggestions[].end
         .shown.others .shown.others[].name .shown.others[].count .shown.numbers[].name .shown.numbers[].count
         .checks[].code .checks[].is_fault .checks[].count .checks[].why .checks[].suggestions .checks[].suggestions[] .checks[].seconds
+        .checks[].how[] .checks[].tried
         """.split(whereSeparator: \.isWhitespace).map(String.init))
         #expect(paths.subtracting(known).isEmpty, "\(paths.subtracting(known).sorted())")
         // The world is rich enough to fill nearly all of them.
@@ -70,7 +78,7 @@ struct OwnerReportTests {
             ".decisions.breaks[]", ".decisions.joins[].start", ".decisions.joins[].end", ".decisions.taken_out_of_trips[]", ".decisions.taken_out",
             ".decisions.declined", ".shown.suggestions", ".shown.suggestions[].photos", ".shown.suggestions[].maybe[]", ".shown.others",
             ".checks[].why", ".checks[].suggestions[]", ".checks[].how[]", ".countries",
-            ".borders[].said", ".borders[].near", ".borders[].photos", ".borders[].map_says_other",
+            ".borders[].said", ".borders[].near", ".borders[].photos", ".borders[].map_says_other", ".borders[].from_afar", ".borders[].map_doubts",
         ]), "\(never.sorted())")
     }
 

@@ -66,6 +66,8 @@ public struct FilmLens: Hashable, Sendable {
     public var below: Double
     /// Whether this is Apple's lens over the area (`apple`), not the plan's.
     public private(set) var isApple = false
+    /// Degrees from top to bottom where a ground of the film's own is seen wider than Apple's map allows (`FilmWorldGround`); nil: Apple's.
+    public private(set) var field: Double?
 
     /// An iPhone held upright (390 × 810 points above the home indicator, as measured).
     public static let phone = FilmLens(width: 390, height: 810)
@@ -83,6 +85,13 @@ public struct FilmLens: Hashable, Sendable {
         return lens
     }
 
+    /// Apple's lens, but `degrees` from the top to the bottom.
+    public func seeing(_ degrees: Double) -> FilmLens {
+        var lens = apple
+        lens.field = min(max(degrees, 1), 120)
+        return lens
+    }
+
     /// The same lens for a picture `wide` times as wide and `tall` times as tall: the point it looks at is in its middle.
     func picture(_ wide: Double, _ tall: Double) -> FilmLens {
         var lens = FilmLens(width: width * wide, height: height * tall)
@@ -91,7 +100,7 @@ public struct FilmLens: Hashable, Sendable {
     }
 
     /// The distance from the lens's centre to the picture, in points.
-    var focal: Double { height / 2 / tan((isApple ? Self.appleFieldOfView : Self.verticalFieldOfView) / 2 * .pi / 180) }
+    var focal: Double { height / 2 / tan((field ?? (isApple ? Self.appleFieldOfView : Self.verticalFieldOfView)) / 2 * .pi / 180) }
 
     /// `camera`'s eye and directions as this lens shows it. In Apple's map the camera's tilt is the one of the line through the
     /// view's middle; the point it looks at lies under that, at the camera's distance (13 goings-over of the recording: so the

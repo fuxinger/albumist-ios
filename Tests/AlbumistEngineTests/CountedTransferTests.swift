@@ -83,11 +83,51 @@ struct CountedTransferTests {
         #expect(suggested[0] == suggested[1])
     }
 
+    /// „Warst du hier?“ (E30-173, E30-174) through the whole refresh: two photos in Malmö during a week in Copenhagen, and one from a ship off
+    /// Monaco on no trip. A yes and a no change the count alone, are kept with the settings, and are taken back.
+    @Test func aCountryWithFewPhotosIsAskedAbout() async throws {
+        var lib = LibraryBuilder()
+        _ = lib.daily(from: "2025-11-01", to: "2026-04-30", at: Fixture.Places.munichHome, perDay: 1, skipping: [("2026-02-10", "2026-02-18")])
+        _ = lib.daily(from: "2026-02-10", to: "2026-02-18", at: GeoCoordinate(latitude: 55.6761, longitude: 12.5683), perDay: 5, hour: 10)
+        _ = lib.daily(from: "2026-02-14", to: "2026-02-14", at: GeoCoordinate(latitude: 55.6050, longitude: 13.0038), perDay: 2, hour: 17)
+        _ = lib.daily(from: "2026-03-20", to: "2026-03-20", at: GeoCoordinate(latitude: 43.67, longitude: 7.47), perDay: 1, hour: 12)
+        var settings = OrganizationSettings()
+        settings.titleLanguage = .german
+        let library = DerivedRefreshTests.Library(store: try AlbumistStore(url: nil),
+                                                  reader: InMemoryLibraryReader(assets: lib.assets, inventory: CollectionInventory([])),
+                                                  settings: settings, rome: [])
+        _ = try await library.launch().run()
+        let pipeline = library.launch(), snapshot = try await pipeline.latestProposals()
+        func count(_ settings: OrganizationSettings) async throws -> TravelCount {
+            try await pipeline.derivedLibrary(snapshot: snapshot, settings: settings, managed: [], scope: .all, ownAlbums: [], shown: [],
+                                              probe: nil).travelCount
+        }
+        let before = try await count(settings), codes = Set(before.openCountries.map(\.code))
+        #expect(before.countryCodes == ["DK"] && codes.contains("SE"), "\(before.openCountries)")
+        #expect(before.openCountries.first { $0.code == "SE" }?.first.photos == 2)
+        var asked = settings
+        asked.answer("se", wasThere: true)
+        #expect(asked.countedTransfers == ["SE"] && !AnalysisPipeline.settingsChangeNeedsRun(from: settings, to: asked))
+        let yes = try await count(asked)
+        #expect(yes.countryCodes == ["DK", "SE"] && yes.trips.count == before.trips.count)
+        asked.answer("SE", wasThere: false)
+        #expect(asked.countedTransfers.isEmpty && asked.declinedCountries == ["SE"])
+        #expect(!AnalysisPipeline.settingsChangeNeedsRun(from: settings, to: asked))
+        #expect(!AnalysisPipeline.settingsChangeRemakesSuggestions(from: settings, to: asked))
+        let no = try await count(asked)
+        #expect(no.countryCodes == ["DK"] && Passport(count: no).asked.map(\.code) == before.openCountries.map(\.code).filter { $0 != "SE" })
+        asked.answer("SE", wasThere: nil)
+        #expect(asked == settings)
+        let again = try await count(asked)
+        #expect(again == before)
+    }
+
     /// Kept over a restart; settings stored before it read as none counted, with every other choice as it was.
     @Test func theTapIsKept() async throws {
         let store = try AlbumistStore(url: nil), key = "user.settings"
         var settings = OrganizationSettings()
         settings.countedTransfers = ["QA", "AE"]
+        settings.declinedCountries = ["SE"]
         settings.privacy.allowOnlineGeocoding = false
         try await store.setValue(settings, forKey: key)
         let read = try await store.value(OrganizationSettings.self, forKey: key, defaults: OrganizationSettings())
@@ -95,8 +135,9 @@ struct CountedTransferTests {
         let encoder = JSONEncoder()
         var json = try #require(try JSONSerialization.jsonObject(with: encoder.encode(settings)) as? [String: Any])
         json.removeValue(forKey: "countedTransfers")
+        json.removeValue(forKey: "declinedCountries")
         let old = try StoredDefaults.decode(OrganizationSettings.self, from: JSONSerialization.data(withJSONObject: json), defaults: OrganizationSettings(),
                                             encoder: encoder, decoder: JSONDecoder())
-        #expect(old.countedTransfers.isEmpty && !old.privacy.allowOnlineGeocoding)
+        #expect(old.countedTransfers.isEmpty && old.declinedCountries.isEmpty && !old.privacy.allowOnlineGeocoding)
     }
 }

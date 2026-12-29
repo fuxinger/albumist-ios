@@ -14,13 +14,13 @@ struct AlbumUndoSourceTests {
     @Test func theUndoOfOneAlbumSaysWhatStaysAndCountsOnlyWhatWasDone() throws {
         let code = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel+QuickCreate.swift"))
         let end = try #require(AppSource.body(of: "func albumUndoEnd(", in: code))
-        #expect(end.contains("let isDone = finished.status == .completed && receipt.isSettled"), "\(end)")
+        #expect(end.contains("let isDone = isGone || finished.status == .completed && receipt.isSettled"), "\(end)")
         #expect(end.contains("if isDone && receipt.isComplete {") && end.contains("return isDone ? .done(sources: album.allSourceIDs) : .notDone"), "\(end)")
         #expect(end.contains("StepProblemText.texts(receipt.problems + receipt.keptReasons)"), "\(end)")
         let view = AppSource.code(try AppSource.read("App/Albumist/Views/ManagedAlbumsView.swift"))
         let start = try #require(AppSource.body(of: "func start(", in: view))
-        #expect(start.contains("case .done(let sources): for source in sources { await model.forgetProposal(source) }"), "\(start)")
-        #expect(AppSource.calls(of: "model.forgetProposal(", in: start).count == 1, "\(start)")
+        #expect(start.contains("case .done(let sources): await model.forgetProposals(sources, of: state)"), "\(start)")
+        #expect(AppSource.calls(of: "model.forgetProposals(", in: start).count == 1, "\(start)")
 
         let inventory = CollectionInventory([CollectionSnapshot(id: "a", title: "Rom", assetIDs: ["x"])])
         func receipt(_ state: StepState) -> PlanReceipt {

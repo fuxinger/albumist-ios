@@ -52,6 +52,15 @@ extension EarthModel {
         needsPicture()
     }
 
+    /// Another page came over this one on its way back: it lies open again. Whether it was on its way.
+    func stay() -> Bool {
+        guard way?.goesBack == true else { return false }
+        way = nil
+        change(\.opening, to: nil)
+        needsPicture()
+        return true
+    }
+
     /// Whether it is still on its way.
     func goOn(by seconds: Double) -> Bool {
         guard var now = way else { return false }

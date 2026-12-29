@@ -135,6 +135,10 @@ class HandOverTests(unittest.TestCase):
             "names a Team": lambda: write(os.path.join(self.archive, "Info.plist"),
                                           plistlib.dumps({"ApplicationProperties": {"Team": "ABCDE12345"}})),
             "embedded.mobileprovision": lambda: write(os.path.join(self.app, "embedded.mobileprovision")),
+            "PlugIns/AlbumistWidget.appex/embedded.mobileprovision": lambda: write(
+                os.path.join(self.app, "PlugIns", "AlbumistWidget.appex", "embedded.mobileprovision")),
+            "PlugIns/AlbumistWidget.appex/_CodeSignature": lambda: write(
+                os.path.join(self.app, "PlugIns", "AlbumistWidget.appex", "_CodeSignature", "CodeResources")),
             "is a link": lambda: os.symlink("/etc/passwd", os.path.join(self.app, "link")),
         }
         for words, spoil in cases.items():
@@ -154,9 +158,12 @@ class HandOverTests(unittest.TestCase):
         at = theirs.index("-archivePath")
         self.assertEqual(theirs.pop(at + 1), "$ARCHIVE")
         theirs.pop(at)
-        own = {"DEVELOPMENT_TEAM", "ALBUMIST_COMMIT", "CURRENT_PROJECT_VERSION"}
+        own = {"DEVELOPMENT_TEAM", "ALBUMIST_COMMIT", "CURRENT_PROJECT_VERSION", "ALBUMIST_OWN_BUILD"}
         self.assertEqual({word.split("=")[0] for word in theirs} & own, own)
         self.assertEqual([word for word in theirs if word.split("=")[0] not in own], list(hand.ARCHIVE))
+        # Both build Fuchs' own app with the big self-test; the Mac also builds for testers, without it (test_owner_build.py).
+        self.assertIn("ALBUMIST_OWN_BUILD=$OWN_BUILD", theirs)
+        self.assertEqual(hand.OWN_BUILD, ("ALBUMIST_OWN_BUILD=ALBUMIST_OWNER",))
         self.assertEqual(hand.PLACEHOLDERS, ("ALBUMIST_COMMIT=unsigned", "CURRENT_PROJECT_VERSION=1"))
         # linux_upload.py asks for exactly that placeholder before it writes the real commit.
         with open(os.path.join(ROOT, ".github", "scripts", "linux_upload.py"), encoding="utf-8") as f:

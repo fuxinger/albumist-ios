@@ -31,15 +31,20 @@ ENGINE = "AlbumistEngineTests"
 OF_LIBRARIES = rf"^{ENGINE}\.({'|'.join(LIBRARIES)})/"
 LOAD_TESTS = "LoadTests"
 
+# At most eight tests at once. Without it all 1,309 tests of the engine begin together: each waits minutes for a thread while its
+# time limit runs, so whichever has one is red on a slow machine without a fault of the app (BEFUNDE Z663, Z697, Z698, Z700). With
+# it a test's limit starts when its turn comes. An option, not the variable the Macs set (ci.yml, nightly.yml): should a later
+# Swift no longer know it, `swift test` stops with an error instead of running all at once again.
+AT_ONCE = ("--parallel", "--experimental-maximum-parallelization-width", "8")
+
 # Part: its test programs, each with what else `swift test` gets. The load test has a machine of its own: its time limits
 # assume that nothing else runs.
 PARTS = {
-    "libraries": ((ENGINE, ("--parallel", "--filter", OF_LIBRARIES)),),
-    "engine": ((ENGINE, ("--parallel", "--skip", OF_LIBRARIES)),),
-    "map": (("AlbumistMapTests", ("--parallel",)),),
-    "core": (("AlbumistCoreTests", ("--parallel",)), ("AlbumistStoreTests", ("--parallel",)),
-             ("AlbumistDemoPlanTests", ("--parallel",)), ("AlbumistUITestLogicTests", ("--parallel",)),
-             ("AlbumistOwnerCheckTests", ("--parallel",))),
+    "libraries": ((ENGINE, (*AT_ONCE, "--filter", OF_LIBRARIES)),),
+    "engine": ((ENGINE, (*AT_ONCE, "--skip", OF_LIBRARIES)),),
+    "map": (("AlbumistMapTests", AT_ONCE),),
+    "core": (("AlbumistCoreTests", AT_ONCE), ("AlbumistStoreTests", AT_ONCE), ("AlbumistDemoPlanTests", AT_ONCE),
+             ("AlbumistUITestLogicTests", AT_ONCE), ("AlbumistOwnerCheckTests", AT_ONCE), ("AlbumistOwnWorldTests", AT_ONCE)),
     "load": ((ENGINE, ("--filter", LOAD_TESTS)), ("AlbumistMapTests", ("--filter", LOAD_TESTS)),
              ("AlbumistOwnerCheckTests", ("--filter", LOAD_TESTS))),
 }

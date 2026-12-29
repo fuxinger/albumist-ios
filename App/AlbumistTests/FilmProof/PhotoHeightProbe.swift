@@ -56,7 +56,7 @@ struct PhotoHeightProbe {
         }
     }
 
-    static func write(_ one: Case, to file: URL) -> Bool {
+    static func write(_ one: Case, to file: URL, north: Double = 47, east: Double = 8, date: String = "2024:05:01 14:00:00") -> Bool {
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
         let picture = UIGraphicsImageRenderer(size: CGSize(width: 64, height: 48), format: format).image { context in
@@ -66,8 +66,8 @@ struct PhotoHeightProbe {
         guard let image = picture.cgImage,
               let target = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return false }
         var place: [CFString: Any] = [
-            kCGImagePropertyGPSLatitude: 47.0, kCGImagePropertyGPSLatitudeRef: "N",
-            kCGImagePropertyGPSLongitude: 8.0, kCGImagePropertyGPSLongitudeRef: "E"
+            kCGImagePropertyGPSLatitude: abs(north), kCGImagePropertyGPSLatitudeRef: north < 0 ? "S" : "N",
+            kCGImagePropertyGPSLongitude: abs(east), kCGImagePropertyGPSLongitudeRef: east < 0 ? "W" : "E"
         ]
         if let height = one.height {
             place[kCGImagePropertyGPSAltitude] = height
@@ -87,7 +87,7 @@ struct PhotoHeightProbe {
         }
         if let accuracy = one.accuracy { place[kCGImagePropertyGPSHPositioningError] = accuracy }
         let facts: [CFString: Any] = [
-            kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: "2024:05:01 14:00:00"] as [CFString: Any],
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifDateTimeOriginal: date] as [CFString: Any],
             kCGImagePropertyGPSDictionary: place
         ]
         CGImageDestinationAddImage(target, image, facts as CFDictionary)

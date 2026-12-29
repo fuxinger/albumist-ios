@@ -122,7 +122,7 @@ jobs:
   proof:
     name: Mac proof (one test class)
     needs: places
-    if: ${{ !cancelled() && (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' && inputs.mode != 'archive' && inputs.mode != 'test-archive' }}
+    if: ${{ !cancelled() && (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' && inputs.mode != 'archive' && inputs.mode != 'test-archive' && inputs.mode != 'cache' }}
     runs-on: xcode-27
     # The app build of CI's iOS job took 6-12 min; the test itself seconds. Mode film records films and compresses the
     # recording: six films took 32 min to record and 31 min to compress on 3.12.2026 (run 47211920293) and over 43 min
@@ -684,6 +684,24 @@ jobs:
       - name: Summary
         if: always()
         run: grep -hE "KEYCHAIN_" proof.txt | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY" || true
+
+  cache:
+    # A263 (29.12.2026), only on this proof branch: what Xcode's compilation caching brings (cache_proof.sh).
+    name: Mac proof (compilation cache)
+    needs: places
+    if: ${{ !cancelled() && inputs.mode == 'cache' }}
+    runs-on: xcode-27
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select pinned Xcode
+        run: python3 .github/scripts/toolchain.py xcode --runtime
+      - name: Install XcodeGen
+        run: python3 .github/scripts/toolchain.py xcodegen
+      - name: Rounds
+        run: bash .github/scripts/cache_proof.sh Domain/AssetFacts.swift
 
   archive:
     # A221 b (E30-156, 24.12.2026): can a Mac build the archive without a signature and without the team, and Linux sign and

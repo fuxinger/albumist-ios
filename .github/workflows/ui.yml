@@ -467,8 +467,8 @@ jobs:
     if: >-
       ${{ needs.plan.result == 'success' && !inputs.release
       && !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
-    # The slowest part on GitHub's Arm machines, as in ci.yml (T29, A188).
-    runs-on: ${{ (matrix.part == 'engine' || matrix.part == 'load') && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    # The engine on GitHub's Arm machines, as in ci.yml (T29, A188).
+    runs-on: ${{ matrix.part == 'engine' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     container: swift:6.4-noble
     strategy:
       # Every part runs to its end: each one's finding counts on its own.

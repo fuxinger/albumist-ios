@@ -2993,8 +2993,10 @@ class NoIndexTests(unittest.TestCase):
                 for step in body.get("steps") or []:
                     # Each call up to the log it writes to, comments left out.
                     run = re.sub(r"(?m)^\s*#.*$", "", step.get("run") or "").replace("\\\n", " ")
-                    for call in re.findall(r"xcodebuild (?:build|build-for-testing|test) [^\n>]*", run):
-                        if "Release" not in call and "SETTINGS" not in call:
+                    for call in re.findall(r"xcodebuild\s+(?:build|build-for-testing|test) [^\n>]*", run):
+                        if "SETTINGS" in call:  # mac-proof.yml names them in a list above the call
+                            call += " ".join(re.findall(r"\bSETTINGS=\(([^)]*)\)", run))
+                        if "Release" not in call:
                             found.setdefault(os.path.basename(path), []).append((job, re.findall(r"COMPILER_INDEX_STORE_ENABLE=(\w+)", call)))
         self.assertEqual({value[0] if len(value) == 1 else tuple(value) for _, value in found.pop("code-checks.yml")}, {"YES"})
         for name in ("ci.yml", "mac-proof.yml", "nightly.yml", "sanitize.yml", "ui-stress.yml", "ui.yml"):

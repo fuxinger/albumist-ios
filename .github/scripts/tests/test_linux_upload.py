@@ -862,6 +862,20 @@ class AppleTests(AppleCase):
         self.apple.calls.clear()
         self.assertEqual((self.upload()[0], self.writes()), (1, []))  # one is all there is
 
+    def test_a_probe_whose_upload_stands_on_processing_is_there_once_its_build_is_valid(self):
+        """Z773, as in `arrived`: only a VALID build of this number says it."""
+        before = list(self.apple.builds)
+        for state, code in (("VALID", 0), ("PROCESSING", 1), ("INVALID", 1)):
+            def stands(path, parameters, body, state=state):
+                self.apple.builds = [dict(self.apple.next_build, processingState=state), *before]
+                return {"data": {"id": "up", "attributes": {"state": {
+                    "state": "PROCESSING", "warnings": [{"code": "90725", "description": "SDK version issue"}]}}}}
+            with self.subTest(state=state):
+                self.apple.GET_buildUploads, self.apple.builds = stands, before
+                got, out = self.upload()
+                self.assertEqual(got, code, out)
+                self.assertIn("Apple, warnings: 90725: SDK version issue" if not code else "upload: no final answer from Apple", out)
+
     def test_a_probe_that_sends_goes_to_one_tester_only_too(self):
         self.apple.groups = {"ich": (True, ["1", "2"])}
         code, out = self.run_it("upload", self.ipa(**{owner_build.KEY: "x"}), "--build", "120.1")
@@ -985,7 +999,7 @@ class AppleTests(AppleCase):
         self.apple.states = [{"state": "PROCESSING"}]
         code, out = self.upload()
         self.assertEqual(code, 1)
-        self.assertIn("upload: no answer from Apple in 30 minutes", out)
+        self.assertIn("upload: no final answer from Apple in 30 minutes", out)
         self.assertNotIn(("DELETE", "buildUploads/up"), self.apple.calls)
 
     def test_a_build_apple_finds_invalid_or_for_everyone_or_different(self):
@@ -1284,7 +1298,7 @@ class BuildTests(AppleCase):
         self.apple.refuse, self.apple.states = {("PATCH", "buildUploadFiles"): [TimeoutError("lang")]}, [{"state": "AWAITING_UPLOAD"}]
         code, wrote, out = self.send()
         self.assertEqual((code, wrote), (1, ""))
-        self.assertIn("upload: no answer from Apple in 10 minutes", out)
+        self.assertIn("upload: no final answer from Apple in 10 minutes", out)
         # Apple refused the file at once: the Mac would send the same app.
         self.apple.states = [{"state": "FAILED", "errors": [{"code": "90626", "description": f"Siri ({PERSON}, {TEAM})"}]}]
         code, wrote, out = self.send()
@@ -1299,10 +1313,10 @@ class BuildTests(AppleCase):
                 ([("121", "COMPLETE")], [], 0, "taken by Apple"), ([("121", "FAILED"), ("121", "COMPLETE")], [], 0, "taken by Apple"),
                 ([("121", "FAILED")], [], 1, "Apple refused the build"),  # Build 123 (Z579)
                 ([], ["121"], 0, "taken by Apple"),  # known as a build, whatever the list of uploads says
-                ([("121", "PROCESSING")], [], 1, "no answer from Apple in 30 minutes"),
-                ([("121", "FAILED"), ("121", "PROCESSING")], [], 1, "no answer from Apple in 30 minutes"),
-                ([("121", "FAILED"), ("121", "AWAITING_UPLOAD")], [], 1, "no answer from Apple in 30 minutes"),
-                ([("120", "COMPLETE"), ("121.1", "COMPLETE")], ["121.1"], 1, "no answer from Apple in 30 minutes"), ([], [], 1, "no answer")):
+                ([("121", "PROCESSING")], [], 1, "no final answer from Apple in 30 minutes"),
+                ([("121", "FAILED"), ("121", "PROCESSING")], [], 1, "no final answer from Apple in 30 minutes"),
+                ([("121", "FAILED"), ("121", "AWAITING_UPLOAD")], [], 1, "no final answer from Apple in 30 minutes"),
+                ([("120", "COMPLETE"), ("121.1", "COMPLETE")], ["121.1"], 1, "no final answer from Apple in 30 minutes"), ([], [], 1, "no final answer")):
             with self.subTest(uploads=uploads, builds=builds):
                 self.apple.uploads = uploads
                 self.apple.builds = [self.apple.build(v) for v in (*builds, "120")]
@@ -1327,7 +1341,7 @@ class BuildTests(AppleCase):
                 got, out = self.run_it("arrived", "--build", "121")
                 self.assertEqual((got, self.writes()), (code, []), out)
                 self.assertIn("upload of build 121: taken by Apple after 0 min" if not code else
-                              "Apple refused the build" if uploads == [("121", "FAILED")] else "upload: no answer from Apple in 30 minutes", out)
+                              "Apple refused the build" if uploads == [("121", "FAILED")] else "upload: no final answer from Apple in 30 minutes", out)
         # It becomes VALID while the job waits.
         self.apple.uploads, reads = stands, []
         real = self.apple.GET_builds
@@ -1338,19 +1352,40 @@ class BuildTests(AppleCase):
             return real(*question)
         self.apple.GET_builds = later
         self.assertEqual((self.run_it("arrived", "--build", "121")[0], len(reads)), (0, 4))
-        # Whatever a list with another number in it says: Apple's filter is not relied on.
+        # Apple's notes on the upload are shown all the same.
+        self.apple.GET_builds, self.apple.builds = real, [build("121")]
+        apps = self.apple.GET_apps
+
+        def noted(path, parameters, body):
+            found = apps(path, parameters, body)
+            if path.endswith("buildUploads"):
+                found["data"][0]["attributes"]["state"]["warnings"] = [{"code": "90725", "description": "SDK version issue"}]
+            return found
+        self.apple.GET_apps = noted
+        code, out = self.run_it("arrived", "--build", "121")
+        self.assertEqual(code, 0, out)
+        self.assertIn("Apple, warnings: 90725: SDK version issue", out)
+
+    def test_another_number_in_apples_list_is_never_taken_for_the_build(self):
+        """Nothing rests on Apple's filter being exact: neither the arrival nor the build Apple has read."""
+        build, real = self.apple.build, self.apple.GET_builds
         self.apple.GET_builds = lambda path, parameters, body: real(path, {}, body)
-        self.apple.builds = [build("120"), build("1210")]
-        self.assertEqual(self.run_it("arrived", "--build", "121")[0], 1)
+        for uploads in ([("121", "PROCESSING")], []):
+            for step in ("arrived", "accepted"):
+                with self.subTest(uploads=uploads, step=step):
+                    self.apple.uploads, self.apple.builds = uploads, [build("122"), build("120"), build("1210")]
+                    code, out = self.run_it(step, "--build", "121")
+                    self.assertEqual(code, 1, out)
+                    self.assertIn("no final answer from Apple", out)
 
     def test_the_build_is_there_only_when_apple_says_valid(self):
         for build, internal, code, words in (
                 (self.apple.build("121"), True, 0, "build 121: VALID"), (self.apple.build("121", state="INVALID"), True, 1, "did not accept"),
                 (self.apple.build("121", state="FAILED"), False, 1, "did not accept"),
-                (self.apple.build("121", state="PROCESSING"), True, 1, "build: no answer from Apple in 30 minutes"),
+                (self.apple.build("121", state="PROCESSING"), True, 1, "build: no final answer from Apple in 30 minutes"),
                 (self.apple.build("121", audience="APP_STORE_ELIGIBLE"), True, 1, "is not for internal testers only"),
                 (self.apple.build("121", audience="APP_STORE_ELIGIBLE"), False, 0, "build 121: VALID"),  # the gate big
-                (self.apple.build("121.1"), True, 1, "no answer from Apple")):
+                (self.apple.build("121.1"), True, 1, "no final answer from Apple")):
             with self.subTest(build["version"], state=build["processingState"], internal=internal):
                 self.apple.builds = [build, self.apple.build("120")]
                 got, out = self.run_it("accepted", "--build", "121", *(["--internal"] if internal else []))

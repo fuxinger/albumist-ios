@@ -135,7 +135,7 @@ class FetchRuntimeTests(unittest.TestCase):
     """`xcode --runtime --fetch` (A147): the runtime of a new Xcode, before GitHub's image brings it. Image 20261216.0451 had
     Xcode 27.3 and the runtimes 27.0 to 27.2 (its README)."""
 
-    PIN = {"identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-3", "version": "27.3", "build": "24C69"}
+    PIN = {"identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-3", "version": "27.3", "build": "24C64"}
     TOOLS = {"runtime": PIN, "simulators": {"default": {"name": "iPhone 17e"}, "pro": {"name": "iPhone 18 Pro"},
                                             "small": {"name": "Albumist SE", "create": "SE-3"}}}
     KINDS = {"devicetypes": [{"name": "iPhone 17e", "identifier": "T17e"}, {"name": "iPhone 18 Pro", "identifier": "T18"}]}

@@ -9,7 +9,7 @@
   "runtime": {
     "identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-3",
     "version": "27.3",
-    "build": "24C69"
+    "build": "24C64"
   },
   "simulators": {
     "default": {

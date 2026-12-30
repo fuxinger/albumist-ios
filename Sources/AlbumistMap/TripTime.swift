@@ -13,14 +13,19 @@ extension LocalDay {
 public enum TripTime {
     /// "Oktober 2024", "September – Oktober 2024", "Dezember 2024 – Januar 2025"; the month alone where the name says the
     /// year ("Roma 2024": "Oktober"), and nothing where the name says the month too ("Kyoto, Oktober 2024").
-    public static func words(from first: LocalDay, to last: LocalDay, title: String, locale: Locale = .current) -> String {
+    /// `short`: "Okt. 2024", where the whole words are too long.
+    public static func words(from first: LocalDay, to last: LocalDay, title: String, short: Bool = false, locale: Locale = .current) -> String {
         let first = LocalDay(dayNumber: first.dayNumber), last = LocalDay(dayNumber: max(first.dayNumber, last.dayNumber))
-        let startFull = text(first, withYear: true, locale), lastFull = text(last, withYear: true, locale)
+        let startFull = text(first, withYear: true, short: short, locale), lastFull = text(last, withYear: true, short: short, locale)
         let months = NameSaysWhen.months(from: (first.year, first.month), to: (last.year, last.month))
         let said = NameSaysWhen.check(title, months: months)
             || title.localizedStandardContains(startFull) || title.localizedStandardContains(lastFull)
         guard !said else { return "" }
-        let startMonth = text(first, withYear: false, locale), lastMonth = text(last, withYear: false, locale)
+        // Short, the month alone has no full stop in German ("Sep" beside "Sept. 2024"): it is taken from the one with its year.
+        func month(_ day: LocalDay, _ full: String) -> String {
+            short ? full.replacingOccurrences(of: " \(day.year)", with: "") : text(day, withYear: false, locale)
+        }
+        let startMonth = month(first, startFull), lastMonth = month(last, lastFull)
         let yearSaid = title.contains(String(first.year)) && title.contains(String(last.year))
         if first.year == last.year, first.month == last.month { return yearSaid ? startMonth : startFull }
         if first.year == last.year { return yearSaid ? "\(startMonth) – \(lastMonth)" : "\(startMonth) – \(lastFull)" }
@@ -42,18 +47,18 @@ public enum TripTime {
 
     /// `words` beside no name: the map and the film say it this way. They read every photo by the clock at the trip's end and said
     /// "November 2024" of a trip that began in Munich on the evening of 31 October, against "Oktober – November 2024" on its card (Z793).
-    public static func words(of geometry: TripGeometry, locale: Locale = .current) -> String {
-        words(from: geometry.firstDay, to: geometry.lastDay, title: "", locale: locale)
+    public static func words(of geometry: TripGeometry, short: Bool = false, locale: Locale = .current) -> String {
+        words(from: geometry.firstDay, to: geometry.lastDay, title: "", short: short, locale: locale)
     }
 
     /// "Oktober".
     static func month(_ day: LocalDay, locale: Locale) -> String { text(day, withYear: false, locale) }
 
-    private static func text(_ day: LocalDay, withYear: Bool, _ locale: Locale) -> String {
+    private static func text(_ day: LocalDay, withYear: Bool, short: Bool = false, _ locale: Locale) -> String {
         var calendar = Calendar(identifier: .gregorian)
         let utc = TimeZone(secondsFromGMT: 0) ?? .current
         calendar.timeZone = utc
-        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: utc).month(.wide)
+        let style = Date.FormatStyle(locale: locale, calendar: calendar, timeZone: utc).month(short ? .abbreviated : .wide)
         return Date(timeIntervalSince1970: Double(day.dayNumber) * 86_400).formatted(withYear ? style.year() : style)
     }
 }

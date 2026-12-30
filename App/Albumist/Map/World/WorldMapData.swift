@@ -198,9 +198,9 @@ enum WorldMapText {
         WorldMapPinText.countryName(key)
     }
 
-    /// "August 2025"; a trip over two months "Juli – August 2025".
-    static func when(_ geometry: TripGeometry) -> String {
-        TripTime.words(of: geometry)
+    /// "August 2025"; a trip over two months "Juli – August 2025". `short`: "Aug. 2025".
+    static func when(_ geometry: TripGeometry, short: Bool = false) -> String {
+        TripTime.words(of: geometry, short: short)
     }
 
     /// Under a trip's name in the list: when, and how many photos; the time only when the name does not say it

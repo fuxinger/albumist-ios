@@ -2,11 +2,10 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
-- 30.12. Nur in Fuchs' eigenen Builds: Der große Selbsttest probt das Bearbeiten an der Kopie, bevor er die Fotos groß liest; die brauchen so viel Platz,
-  dass danach nichts mehr übrig war (Z803). Solange er läuft, bleibt der Bildschirm an. Lässt er etwas aus, sagt der Bericht warum: Speicher, Wärme oder
-  Zeit. Nach jedem Film zählt er, was von ihm noch im Speicher liegt, und nach dem letzten, was eine Speicherwarnung freigibt (Z802).
-- 30.12. Nur in Fuchs' eigenen Builds: Der große Selbsttest zählt an den fortlaufenden Bildnummern, wie viele Fotos wohl nicht vom eigenen iPhone sind
-  und welche Reisen und Länder allein daran hängen (Fuchs 30.12.: „keine Nummer ist auch eine Nummer“). Nur Zahlen; an der App ändert sich nichts (Z274).
+- 30.12. Eine Reise als Bild teilen (A68, E30-130, E30-135): Auf der Seite einer Reise steht oben der Teilen-Knopf, am Ende ihres Films „Bild teilen“.
+  Das Bild zeigt ein Foto der Reise (vier Vorschläge, alle Fotos oder ohne Foto), den Namen, Tage, Orte und Fotos und den Weg als Linie zwischen den
+  Städten; bei einer Reise in eine Stadt den Umriss des Landes. Das Foto lässt sich mit dem Finger verschieben. Nie darauf: das Zuhause und alles in
+  dessen Nähe, Hotels und Sehenswürdigkeiten, Apples Karte. Eine Reise nahe am Zuhause hat kein Bild, das Blatt sagt warum.
 - 30.12. Fehler aus den nachgeholten Prüfungen behoben:
   Dasselbe Foto mehrmals geladen macht kein Land und keine Stadt mehr zu „besucht“ (Z778): Ab drei verschiedenen Aufnahmen zählen beide von selbst, mit
   weniger fragt der Reisepass beim Land „Warst du hier?“. Ein „Ja“ behält seinen Stempel und sein Jahr auch neben einer späteren Reise dorthin (Z790) und
@@ -18,6 +17,11 @@
   Brief im Bild, wird der Text gelesen, bevor das Foto Titelbild sein kann, und die Zeitreise lässt es weg (Z785).
   Ein Dokument-Album bekommt so ein Foto nicht. QR- und Buchungscodes gelten nicht als Geheimnis.
   Die neueste Reise steht auf der Startseite vorn im Regal, auch solange der Gratis-Film angeboten wird; ab 13 Reisen fehlte sie dort (Z775).
+- 30.12. Nur in Fuchs' eigenen Builds: Der große Selbsttest probt das Bearbeiten an der Kopie, bevor er die Fotos groß liest; die brauchen so viel Platz,
+  dass danach nichts mehr übrig war (Z803). Solange er läuft, bleibt der Bildschirm an. Lässt er etwas aus, sagt der Bericht warum: Speicher, Wärme oder
+  Zeit. Nach jedem Film zählt er, was von ihm noch im Speicher liegt, und nach dem letzten, was eine Speicherwarnung freigibt (Z802).
+- 30.12. Nur in Fuchs' eigenen Builds: Der große Selbsttest zählt an den fortlaufenden Bildnummern, wie viele Fotos wohl nicht vom eigenen iPhone sind
+  und welche Reisen und Länder allein daran hängen (Fuchs 30.12.: „keine Nummer ist auch eine Nummer“). Nur Zahlen; an der App ändert sich nichts (Z274).
 - 30.12. Kleine Punkte aus denselben Prüfungen behoben:
   Reisepass und Film (Z793): Ein Umstieg heißt auch mit zwei Fotos „Umstieg“. Nach Fotos vom Wasser fragt „Warst du hier?“ jetzt auch zwischen dem Strand
   und drei Kilometern davor; vorher zählten sie nicht und niemand fragte. Der Reisepass öffnet auch ohne eine einzige Reise, wenn er etwas zu fragen hat.

@@ -34,7 +34,7 @@ final class PhotoGridUITests: XCTestCase {
     /// An onboarded demo library whose analysis is done (made here when no test before made
     /// it), with every year taken in: a trial year left on by a test before shows nothing in
     /// "Unsortiert" ("Alles sortiert", the demo library has no photos of this year).
-    private func prepare(_ test: String) {
+    func prepare(_ test: String) {
         // The analysed library (rebuild stage S4): these tests do not test the analysis.
         launch([UITestOnboarding.analysedLibrary])
         UITestOnboarding.completeIfNeeded(app, in: test)

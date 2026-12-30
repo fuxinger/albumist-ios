@@ -541,6 +541,7 @@ struct ProposalDetailView: View {
     /// created stays done.
     @State private var previewSelection: AppModel.PreviewSelection?
     @State private var explainReliability = false
+    @State private var sharesPicture = false
     @State private var showWorkshop = false
     /// Set when the trip was split or merged: this suggestion is gone, back to the list.
     @State private var reshaped = false
@@ -782,6 +783,10 @@ struct ProposalDetailView: View {
             }
             if !selecting {
                 ToolbarSpacer(.fixed, placement: .topBarTrailing)
+                // One capsule with the menu: the trip as a picture (A68).
+                if isTrip {
+                    ToolbarItem(placement: .topBarTrailing) { TripShareButton { sharesPicture = true }.disabled(!isCurrent) }
+                }
                 ToolbarItem(placement: .topBarTrailing) { moreActions }
             }
             if selecting {
@@ -813,6 +818,7 @@ struct ProposalDetailView: View {
             NavigationRoot { AdjustProposalView(proposal: proposal, name: proposal.requiresUserName ? $name : nil) }
                 .sheetSize(.short)
         }
+        .sheet(isPresented: $sharesPicture) { TripShareSheet(trip: proposal.id).sheetSize(.page) }
         .sheet(isPresented: $showWorkshop, onDismiss: { if reshaped { dismiss() } }) {
             NavigationRoot { TripWorkshopView(proposal: proposal) { reshaped = true } }
                 .sheetSize(.page)

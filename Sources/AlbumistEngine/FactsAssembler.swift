@@ -12,6 +12,8 @@ public struct TextResult: Hashable, Sendable, Codable {
     /// image could not be read at all). Retried a few times, spaced out. `nil` = final.
     public var retries: Int?
     public var lastAttempt: Date?
+    /// The last read failed because the original is only in iCloud and did not come. `nil`: it did not, or an older build tried.
+    public var failedInCloud: Bool?
     /// The messenger words (`MessengerClassifier.uiTermsFound`) of a text withheld for a secret
     /// (`TextMinimizer.namesSecret`, security review S-10): the screenshot still counts as the
     /// messenger's, as it did while its text was stored. Only the app's own words, nothing of the chat.
@@ -37,20 +39,26 @@ public struct TextResult: Hashable, Sendable, Codable {
         self.lastAttempt = lastAttempt
     }
 
-    /// Up to this many reads without a final result; then the result stays as it is.
+    /// Up to this many reads without a final result; then the result stays as it is, unless only the original is missing (`isLate`).
     public static let maxRetries = 3
     /// Time between two of those reads.
     public static let retrySpacing: TimeInterval = 3600
 
+    /// Results from older versions: a preview read or an unreadable image count as one try.
+    private var tries: Int { retries ?? ((text == nil || text?.source == .localPreview) ? 1 : 0) }
+
+    /// Tried as often as others, and still only its original is missing: a Wi-Fi without internet on three evenings, and the ticket was
+    /// missing in the search and the albums for good (BEFUNDE Z788). It is asked for once a day, like a picture (`inCloudRetrySpacing`).
+    var isLate: Bool { !waitingForOriginal && tries >= Self.maxRetries && (text?.source == .localPreview || failedInCloud == true) }
+
     /// Whether the text stage should read this photo again.
     public func shouldRetry(networkAllowed: Bool, now: Date) -> Bool {
         if waitingForOriginal { return networkAllowed }
-        // Results from older versions: a preview read or an unreadable image count as one try.
-        let tries = retries ?? ((text == nil || text?.source == .localPreview) ? 1 : 0)
-        guard tries > 0, tries < Self.maxRetries else { return false }
-        if let lastAttempt, now.timeIntervalSince(lastAttempt) < Self.retrySpacing { return false }
+        let isLate = isLate
+        guard tries > 0, tries < Self.maxRetries || isLate else { return false }
+        if let lastAttempt, now.timeIntervalSince(lastAttempt) < (isLate ? ContentAnalysis.inCloudRetrySpacing : Self.retrySpacing) { return false }
         // A preview read gets better only from the original, which may need the network.
-        return text?.source == .localPreview ? networkAllowed : true
+        return isLate || text?.source == .localPreview ? networkAllowed : true
     }
 }
 

@@ -42,11 +42,15 @@ extension AnalysisPipeline {
                 if let stop = looks.stop { throw stop }
                 if looks.accessChanged { return .accessRevoked }
                 guard looks.suspects.count >= Self.analyzerFailureLimit || rest.isEmpty && !looks.suspects.isEmpty else { continue }
-                let reads = try await stillReadsText(looks.last, of: all, done: done, control: control) { [analyzer] in
+                let answer = try await stillReadsText(looks.last, of: all, done: done, control: control) { [analyzer] in
                     _ = try await analyzer.previewShowsNoText($0)
                 }
-                guard reads else { return nil }
-                try await giveUpSuspects(of: &looks, done: done)
+                switch answer {
+                case .reads: try await giveUpSuspects(of: &looks, done: done)
+                case .fails: return nil
+                // Nobody can say it: these wait for the next run, the others are looked at.
+                case .unknown: looks.suspects = []
+                }
             }
         } catch is CancellationError where control.isPaused && !Task.isCancelled {
             return .userPaused

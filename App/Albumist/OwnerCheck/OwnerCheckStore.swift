@@ -172,6 +172,7 @@ final class OwnerCheckStore {
                 surroundings.edits = self?.edits(on: model)
                 surroundings.pictures = await self?.pictures(of: model)
                 if self?.readsPapers == true { surroundings.readsPaper = { try await OwnerPictureReader.text(on: $0) } }
+                if self?.readsPapers == true { surroundings.rooms = { try await OwnerRoomReader.prints($0) } }
                 surroundings.added = { try await OwnerArrivalDates.read($0) }
                 let albums = OwnerAlbums.shared
                 surroundings.albums = albums.state == .resting ? albums.last.flatMap { $0.build == AppInfo.version ? $0 : nil } : nil

@@ -26,6 +26,9 @@
 - 28.12. Der Diagnosebericht nennt, wie viele freie Adressen die App noch hat, wie groß das größte Stück ist und wer sie belegt. Anlass ist der Absturz
   von Build 133: Der App fehlte Platz für 10 MB, obwohl iOS noch über 2.400 MB Speicher frei hatte. Nur in Fuchs' eigenen Builds: Ist kein großes Stück
   mehr frei, spielt der Film mit der eigenen Landschaft auf Apples Karte, statt die App zu gefährden (A244).
+- 28.12. Fotos aus dem französischen Cap-d'Ail zählen nicht mehr als Monaco (Z737): Die Karte im iPhone zeichnet manche Kleinstaaten zu groß. Dort fragt
+  Albumist jetzt bis 10 km neben der Grenze nach, statt der Karte zu glauben. Ebenso in Gebieten, die kein Land sind, etwa in den britischen Gebieten
+  auf Zypern.
 - 28.12. Ein Album von Albumist, das in Fotos eine Zeit lang fehlt, gehört danach wieder Albumist (Z678): iCloud-Fotos aus- und wieder einschalten genügte,
   und Verlauf, „Rückgängig“ und das Ergänzen kannten es nicht mehr. Jetzt gilt es ab dem Moment wieder, in dem Fotos es zeigt, auch nach Monaten,
   mehrmals oder nach einer Neuinstallation. Was der Nutzer inzwischen darin geändert hat, bleibt seins.

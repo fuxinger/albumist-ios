@@ -10,6 +10,12 @@
   an der es gemacht wurde, und dort entsteht es in der Landschaft: erst der Himmel, dann von fern nach nah, zuletzt was direkt vor der Kamera stand. Danach
   geht es ebenso zurück und der Flug weiter. Darüber steht nur der Name des Orts. Die Reihenfolge und die Farben rechnet die App vorher auf dem iPhone aus.
   Kann die Landschaft das nicht oder passt der Weg nicht, endet der Film dort weiter weich.
+- 30.12. Reisen im Ausland heißen nach den Orten, an denen man wirklich war (E30-223, Z795): Vororte und ein Kleinstaat bis 15 km zählen zur Stadt,
+  auch über eine Grenze; vorher nahmen sie der Stadt so viele Fotos weg, dass die Reise nach der Region hieß. Genau zwei Orte mit je mindestens
+  zwei Tagen in verschiedenen Regionen stehen beide im Namen („Rom & Musterstrand“), höchstens 24 Zeichen, sonst der Hauptort. Seen, Rundreisen, zwei
+  Orte in einer Region, kleine Inseln, eigene Namen und vorhandene Alben bleiben, wie sie heißen.
+  Die Seite einer Reise hat über ihren Fotos dieselben Orts-Knöpfe wie die Weltkugel: „Alle“, dann die Orte in der Reihenfolge des Besuchs. Ein Tipp
+  zeigt nur die Fotos dort; bei einem einzigen Ort gibt es keine.
 - 30.12. Albumist erkennt Zuhause und Urlaube besser (A249, E30-172): Zu jeder Zeit wohnt man an einem Ort, und welcher das ist, entscheidet die
   Zeit dort, nicht die Zahl der Fotos. Wer nur im Urlaub fotografiert, bekommt jeden Urlaub als Reise (Z609). Nach einem Umzug macht ein Besuch in
   der alten Stadt die Monate am neuen Wohnort nicht mehr zur Reise (Z608), „Dein Zuhause“ springt nicht mehr zurück (Z645, Z664), und Besuche am

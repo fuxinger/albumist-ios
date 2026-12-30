@@ -303,3 +303,16 @@ struct ProposalDetailTextTests {
         #expect(ProposalWords.english.span(from: a, to: b, withYear: true) == english.withYear)
     }
 }
+
+extension ProposalDetailTextTests {
+    /// A place chosen above a trip's photos (E30-223): its days alone, with the number of its photos.
+    @Test func thePhotosOfOnePlaceKeepTheirDays() {
+        let (ids, facts) = Self.kyoto()
+        let days = PhotoDays.group(ids, facts: facts, fallback: Self.berlin)
+        let there = PhotoDays.keeping(["k0", "k2", days[2].ids[0], "elsewhere"], of: days)
+        #expect(there.map(\.title) == ["Samstag, 12. Oktober", "Montag, 14. Oktober"] && there.map(\.countText) == ["2 Fotos", "1 Foto"])
+        #expect(there.map(\.day) == [days[0].day, days[2].day] && there[0].ids == ["k0", "k2"])
+        #expect(PhotoDays.keeping(Set(ids), of: days) == days && PhotoDays.keeping([], of: days).isEmpty)
+        #expect(PhotoDays.keeping(["k0"], of: days, words: .english)[0].countText == "1 photo")
+    }
+}

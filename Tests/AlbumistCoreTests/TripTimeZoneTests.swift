@@ -169,7 +169,8 @@ struct TripTimeZoneTests {
         let local = TripDetector.inDestinationTime(trips, assets: Dictionary(uniqueKeysWithValues: lib.assets.map { ($0.id, $0) }),
                                                    timeZones: zones, calendar: Self.berlin)
         #expect(local.first?.kind == .vacation)
-        #expect(titles(lib, trips: trips) == ["Tokio & New York, Mai 2026"])
+        // In the order they were visited (E30-223), not by the number of photos.
+        #expect(titles(lib, trips: trips) == ["New York & Tokio, Mai 2026"])
     }
 
     /// The family pattern in German local time: same trips, same question as in UTC.

@@ -124,8 +124,8 @@ enum FilmBoxWelt {
     // MARK: The films
 
     private static func wholeFilm(_ island: URL) async throws {
-        // Seven runs needed 1.5 to 3.8 s for the page's last picture, an eighth 8.1 s: then the app rightly took Apple's, and the run showed
-        // nothing of the album (52697967686). How long the film waits at most is tested on Linux (`theFilmWaitsForTheLastPicture`).
+        // Eight runs needed 1.5 to 3.8 s for the page's last picture, two 8.1 and 6.8 s: then the app rightly took Apple's, and the runs showed
+        // nothing of the album (52697967686, 52703416585). How long the film waits at most is tested on Linux (`theFilmWaitsForTheLastPicture`).
         FilmPlayer.proofStand = 40
         defer { FilmPlayer.proofStand = FilmTimeline.longestStand }
         let player = try await film(OwnWorldFiles(all: island), look: .own, album: true), own = try XCTUnwrap(player.own)
@@ -133,6 +133,11 @@ enum FilmBoxWelt {
         note("ready=\(own.measurement.ready ?? -1) flight=\(own.measurement.flight ?? -1) legs=\(player.flight.route.legs.count)")
         try await network(own)
         player.pause()
+        // The same question as at the film's end, while nothing else is going on: what this Mac needs for it anyway.
+        for _ in 0..<3 {
+            let asked = CACurrentMediaTime(), answer = OwnWorldMessage.Picture(await own.look(OwnWorldWord.picture))
+            note("picture at a stand after \(Int((CACurrentMediaTime() - asked) * 1_000)) ms (waited \(answer?.waited ?? -1), made \(answer?.made ?? -1))")
+        }
         try await inFront(player, own) {
             try await measure(player, own, "still", stills, planted: true)
             player.resume()

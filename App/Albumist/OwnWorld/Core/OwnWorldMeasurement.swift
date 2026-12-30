@@ -78,6 +78,8 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
     var drawsLine: Bool?
     /// Milliseconds until the page had given it, also where the album did not wait so long.
     var picture: Int?
+    /// Where they went: until the page's next frame, for making the picture, on its way into the app, for unpacking it.
+    var pictureSteps: [Int]?
 
     /// A film of ten minutes at most; the page beats once a second.
     static let mostBeats = 600
@@ -115,6 +117,7 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
                      + (offsets.isEmpty ? "" : ", off by \(say(Self.middle(offsets.map(abs)))) ms (most \(say(offsets.map(abs).max())))")
                      + ", strayed pictures \(strays)" + (hasLastPicture.map { ", last picture \($0 ? "ours" : "Apple's")" } ?? "")
                      + (picture.map { ", the page gave it after \($0) ms" } ?? "")
+                     + (pictureSteps.flatMap { $0.count == 4 ? " (waited \($0[0]), made \($0[1]), sent \($0[2]), read \($0[3]))" : nil } ?? "")
                      + (hasOwnPage.map { ", the album's page \($0 ? "ours" : "Apple's")" } ?? ""))
         lines.append("own world: app memory \(say(memory.before)) MB before, \(say(memory.both)) with both maps, \(say(memory.most)) most, "
                      + "\(say(memory.after)) after; page ended \(ends) times; heat \(say(heat.min())) to \(say(heat.max())), low power \(lowPower ? 1 : 0)")

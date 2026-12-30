@@ -237,13 +237,15 @@ final class OwnWorld: NSObject {
         (hasAskedPicture, awaitsPicture) = (true, true)
         let asked = CACurrentMediaTime()
         Task { [weak self] in
-            let answer = await self?.ask(OwnWorldWord.picture, [:]) as? String
-            let picture: CGImage? = if let answer { await OwnWorldFiles.picture(told: answer) } else { nil }
+            let answer = OwnWorldMessage.Picture(await self?.ask(OwnWorldWord.picture, [:])), told = CACurrentMediaTime()
+            let picture: CGImage? = if let answer { await OwnWorldFiles.picture(told: answer.told) } else { nil }
             guard let self else { return }
             awaitsPicture = false
-            guard let picture else { return }
+            guard let picture, let answer else { return }
             lastPicture = picture
-            measurement.picture = Int((CACurrentMediaTime() - asked) * 1_000)
+            let all = Int((CACurrentMediaTime() - asked) * 1_000), read = Int((CACurrentMediaTime() - told) * 1_000)
+            measurement.picture = all
+            measurement.pictureSteps = [answer.waited, answer.made, max(all - answer.waited - answer.made - read, 0), read]
         }
     }
 

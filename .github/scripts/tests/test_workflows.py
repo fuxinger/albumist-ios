@@ -2980,6 +2980,33 @@ class CalledWorkflowPermissionTests(unittest.TestCase):
         self.assertEqual(self.asked("changes.yml").get("pull-requests"), 1)
 
 
+
+class NoIndexTests(unittest.TestCase):
+    """Xcode writes an index for its editor beside every Debug build. No job reads it but the look for unused code (Periphery), so
+    every other Debug build leaves it out (A188): ui.yml, nightly.yml and ui-stress.yml still wrote it until 29.12.2026. It changes
+    only the time of a build, never what is compiled; a Release build writes none."""
+
+    def test_only_the_look_for_unused_code_writes_an_index(self):
+        found = {}
+        for path in sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml"))):
+            for job, body in (yaml.safe_load(read(path)).get("jobs") or {}).items():
+                for step in body.get("steps") or []:
+                    # Each call up to the log it writes to, comments left out.
+                    run = re.sub(r"(?m)^\s*#.*$", "", step.get("run") or "").replace("\\\n", " ")
+                    for call in re.findall(r"xcodebuild\s+(?:build|build-for-testing|test) [^\n>]*", run):
+                        if "SETTINGS" in call:  # mac-proof.yml names them in a list above the call
+                            call += " ".join(re.findall(r"\bSETTINGS=\(([^)]*)\)", run))
+                        if "Release" not in call:
+                            found.setdefault(os.path.basename(path), []).append((job, re.findall(r"COMPILER_INDEX_STORE_ENABLE=(\w+)", call)))
+        self.assertEqual({value[0] if len(value) == 1 else tuple(value) for _, value in found.pop("code-checks.yml")}, {"YES"})
+        for name in ("ci.yml", "mac-proof.yml", "nightly.yml", "sanitize.yml", "ui-stress.yml", "ui.yml"):
+            self.assertIn(name, found)
+        for name, calls in found.items():
+            for job, value in calls:
+                with self.subTest(workflow=name, job=job):
+                    self.assertEqual(value, ["NO"])
+
+
 class ReleaseBuildBeforeTheMergeTests(unittest.TestCase):
     """Z185 (13.12.2026): main ebec0db did not build in Release (TestFlight run 49062033169, CityDayFilmView.swift line 30:
     "error: type 'FilmPlayer' has no member 'proofSpeed'", a name only the Debug build has), because every run before the

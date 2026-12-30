@@ -216,6 +216,7 @@ jobs:
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath "$RUNNER_TEMP/clean-dd" \
             -resultBundlePath ../build/TestResults.xcresult \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1
           status=$?
           grep -E "error:|Test Suite|Executed|\*\* |✘|recorded an issue|Test run with|Testing failed|Fatal error|crashed" ../build-log.txt | grep -v "/SourcePackages/" | head -2000
@@ -288,6 +289,7 @@ jobs:
             -destination "generic/platform=iOS Simulator" \
             -derivedDataPath ../build/dd \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO > ../build-log.txt 2>&1
           status=$?
           grep -aE "error:|\*\* " ../build-log.txt | grep -v "/SourcePackages/" | head -100

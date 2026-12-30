@@ -135,8 +135,8 @@ extension TripShortStaysAwayTests {
 
     /// Work in Hamburg, there Monday or Tuesday to Thursday, at home in Munich at the weekends, at home a photo every day before and
     /// after. For two months the photos cannot tell this from holidays close together: every week is a trip, Albumist asks about Hamburg, and
-    /// „Ja, hier bin ich öfter“ makes them no trips. After two months, or half a year, both were home, and nothing is asked. While only
-    /// visits the user was back from longer than there counted, one photo day a week more or less decided between none and 26.
+    /// „Ja, hier bin ich öfter“ makes them no trips. After that both are home for who is in Hamburg on four days a week, and nothing is asked;
+    /// three days stay trips, with the question. Until Z255 one photo day a week more or less decided between none and 26 without any.
     @Test(arguments: [[0, 1, 2, 3], [1, 2, 3]], [8, 10, 26])
     func aWeeklyCommuteIsAskedAboutForTwoMonths(workDays: [Int], weeks: Int) {
         var lib = LibraryBuilder()
@@ -156,19 +156,18 @@ extension TripShortStaysAwayTests {
                 lib.daily(from: day, to: day, at: Places.munich, perDay: 2, hour: 15)
             }
         }
-        let analysis = detector.analyse(in: lib.assets)
-        #expect(tripsByTown(analysis) == (weeks < 9 ? ["Hamburg": weeks] : [:]), "\(tripsByTown(analysis))")
-        for stay in stays where weeks < 9 {
+        let analysis = detector.analyse(in: lib.assets), areTrips = weeks < 9 || workDays.count < 4
+        #expect(tripsByTown(analysis) == (areTrips ? ["Hamburg": weeks] : [:]), "\(tripsByTown(analysis))")
+        for stay in stays where areTrips {
             #expect(analysis.trips.contains { Set($0.geotaggedAssetIDs) == Set(stay) }, "a trip with the \(stay.count) photos")
         }
-        #expect(asked(analysis) == (weeks < 9 ? ["Hamburg": weeks] : [:]))
+        #expect(asked(analysis) == (areTrips ? ["Hamburg": weeks] : [:]))
         #expect(detector.detect(in: lib.assets, places: oftenHere(Places.hamburg)).isEmpty)
     }
 
-    /// A move from Munich to Hamburg, back in Munich three days in every fourteen: Hamburg is home, the 20 visits to Munich are
+    /// A move from Munich to Hamburg, back in Munich three days in every twelve: Hamburg is home, the 20 visits to Munich are
     /// trips, and Albumist asks about Munich, whether or not the newest photo is at the old home. Until the one rule about home
     /// (A249) the stretches at the new home were trips while it was, and the trips came and went with the visits (BEFUNDE Z259).
-    /// With three days in every twelve they are in Munich in three weeks of four: both are home (`TwoHomesAtOnceTests`).
     @Test(arguments: [true, false])
     func afterAMoveTheVisitsToTheOldHomeAreTheTrips(endsAtTheOldHome: Bool) {
         var lib = LibraryBuilder()
@@ -177,11 +176,11 @@ extension TripShortStaysAwayTests {
         lib.daily(from: "2023-01-01", to: "2025-03-01", at: Places.munich, perDay: 2, hour: 18)
         var visits: [[AssetID]] = []
         for cycle in 0..<cycles {
-            let start = cycle * 14
-            lib.daily(from: day(start), to: day(start + 10), at: Places.hamburg, perDay: 3, hour: 12)
-            visits.append(lib.daily(from: day(start + 11), to: day(start + 13), at: Places.munich, perDay: 3, hour: 19))
+            let start = cycle * 12
+            lib.daily(from: day(start), to: day(start + 8), at: Places.hamburg, perDay: 3, hour: 12)
+            visits.append(lib.daily(from: day(start + 9), to: day(start + 11), at: Places.munich, perDay: 3, hour: 19))
         }
-        if !endsAtTheOldHome { lib.daily(from: day(cycles * 14), to: day(cycles * 14 + 4), at: Places.hamburg, perDay: 3, hour: 12) }
+        if !endsAtTheOldHome { lib.daily(from: day(cycles * 12), to: day(cycles * 12 + 4), at: Places.hamburg, perDay: 3, hour: 12) }
         let analysis = detector.analyse(in: lib.assets)
         #expect(analysis.trips.map { Set($0.geotaggedAssetIDs) } == visits.map(Set.init), "\(tripsByTown(analysis))")
         #expect(asked(analysis) == ["München": cycles], "\(asked(analysis))")

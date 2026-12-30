@@ -15,8 +15,8 @@ import Foundation
 ///    (`daysAtHome`). Home changes where the other place has five weeks more of that time.
 /// 3. **Up to a year away with a return is time away**, longer is living there (`withoutTimesAway`; Fuchs 17.12.2026, E30-83), and so is
 ///    a place the user moved on from within two months (`withoutStops`).
-/// 4. **Two homes at once** has who is at both nearly every week for two months, whether they moved or work away (`weeksAtBoth`, `+Moves`).
-///    Who comes back to the first of them in the evening has not left it yet (`withoutWeeksAway`).
+/// 4. **Two homes at once** has who goes to and fro between them nearly every week for more than two months, whether they moved or work away
+///    (`weeksAtBoth`, `+Moves`). Who comes back to the first of them in the evening has not left it yet (`withoutWeeksAway`).
 ///
 /// Beside home there can be a second place of everyday life, a commute or a flat for every weekend (`+Stays`).
 struct HabitualArea: Sendable {
@@ -25,8 +25,6 @@ struct HabitualArea: Sendable {
     /// Home was at `place` (nil: nowhere the photos tell) from `start`, a photo day there, until the next period starts.
     /// `end`: its last photo day there.
     struct Period: Sendable, Hashable { var place: Int?; var start: Date; var end: Date }
-    /// The home that the photos up to the day `on` told for the first time, and the first day there they told then (indices of `days`).
-    struct Named { let home: Int; let since: Int; let on: Int }
 
     let calendar: Calendar
     let windowDays: Int
@@ -42,7 +40,7 @@ struct HabitualArea: Sendable {
     let daysAt: [[Int]]
     /// The homes one after another; empty without a sure one.
     private(set) var periods: [Period] = []
-    /// The days of the moves: both are home.
+    /// The days of the moves, and those of which nobody knows yet whether it is one: both are home.
     private(set) var moves: [(days: Range<Date>, homes: [Int])] = []
     /// Per place of everyday life beside the home of that time, from when to when.
     private(set) var everyday: [Int: [ClosedRange<Date>]] = [:]
@@ -96,11 +94,11 @@ struct HabitualArea: Sendable {
 
         let passed = PlacesPassed(days: days, centers: centers, photos: perDay, homeRadius: homeRadius)
         let seen = Dictionary(uniqueKeysWithValues: homes().map { ($0, passed.days(at: $0)) })
-        let atHome = daysAtHome(seen, evenings), (homes, named) = residences(atHome)
-        periods = withoutStops(withoutWeeksAway(withoutTimesAway(homes), named, atHome))
-        moves = movingDays(seen)
+        let atHome = daysAtHome(seen, evenings), lived = withoutTimesAway(residences(atHome)), (homes, undecided) = withoutWeeksAway(lived, atHome)
+        periods = withoutStops(homes)
+        moves = movingDays(seen) + undecided
         // Two homes at once: without this line whoever works in another town during the week has a trip each week (E30-72).
-        everyday = everydayPlaces(passed).merging(weeksAtBoth(Set(named.map(\.home)), seen, atHome)) { $0 + $1 }
+        everyday = everydayPlaces(passed).merging(weeksAtBoth(Set(lived.compactMap(\.place)), seen, atHome)) { $0 + $1 }
         movedOn = movedOn(after: Self.longStop) { distanceToHome($0, at: $1) <= homeRadius }
     }
 
@@ -196,27 +194,22 @@ extension HabitualArea {
     /// that cover as much, the one with the home where the newest photos are, and the later day of the change (Fuchs 17.12.2026, E30-89).
     /// `atHome`: per home the days there (`daysAtHome`). Whoever commutes is at home every evening, however many photos the day at
     /// work has, and whoever moved but still works in the old town is at the new home.
-    /// `named`: the homes that the photos up to each day told, one after another. Later photos change nothing about them.
-    private func residences(_ atHome: [Int: [Int]]) -> (homes: [Period], named: [Named]) {
+    private func residences(_ atHome: [Int: [Int]]) -> [Period] {
         let homes = atHome.keys.sorted()
         var there = [Int: [Int]]()
         for home in homes { for index in atHome[home]! { there[index, default: []].append(home) } }
         let seen = there.keys.sorted(), at = seen.map { there[$0]! }
-        guard let newest = seen.last else { return ([], []) }
+        guard let newest = seen.last else { return [] }
         let time = timeAtHome(seen, at), indexOf = Dictionary(uniqueKeysWithValues: homes.enumerated().map { ($1, $0) })
         // In half days, from the first to the last of them. Per home the most time with home there now, and per photo day the home
         // before it (Viterbi).
         let change = 2 * (Self.livingDays - 1)
         var best = [Int](repeating: 0, count: homes.count), before: [[Int]] = []
-        var since = [Int](repeating: seen[0], count: homes.count), named: [Named] = [], ahead = 0
         for n in seen.indices {
             let top = best.indices.max { (best[$0], -$0) < (best[$1], -$1) }!
             before.append(best.indices.map { n > 0 && best[top] - change >= best[$0] ? top : $0 })
-            for place in best.indices where before[n][place] != place { since[place] = seen[n] }
             best = best.indices.map { max(best[$0], n > 0 ? best[top] - change : 0) }
             for (place, days) in zip(at[n], time[n]) { best[indexOf[place]!] += days }
-            ahead = best.indices.reduce(ahead) { best[$1] > best[$0] ? $1 : $0 }
-            if named.last?.home != homes[ahead] { named.append(Named(home: homes[ahead], since: since[ahead], on: seen[n])) }
         }
         let most = best.max()!, last = indexOf[days[newest].place] ?? indexOf[at[at.count - 1][0]]!
         var home = best[last] == most ? last : best.firstIndex(of: most)!, homeAt = [Int](repeating: 0, count: seen.count)
@@ -227,7 +220,7 @@ extension HabitualArea {
             if result.last?.place != homeAt[n] { result.append(Period(place: homeAt[n], start: day, end: day)) }
             result[result.count - 1].end = day
         }
-        return (result, named)
+        return result
     }
 
     /// What each of the photo days `seen` says for each of the homes the user was `at` then, in half days: all the time since the one

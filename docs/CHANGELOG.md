@@ -2,6 +2,12 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.12. Albumist erkennt Zuhause und Urlaube richtig (A249, E30-172). Eine Regel ersetzt viele Ausnahmen: Zu jeder Zeit wohnt man an einem Ort, und
+  welcher das ist, entscheidet die Zeit dort, nicht die Zahl der Fotos. Wer nur im Urlaub fotografiert, bekommt jeden Urlaub als Reise (Z609). Nach einem
+  Umzug macht ein Besuch in der alten Stadt die Monate am neuen Wohnort nicht mehr zur Reise (Z608), „Dein Zuhause“ springt nicht mehr zurück (Z645,
+  Z664), und Besuche am künftigen Wohnort bleiben Reisen (Z292, Z283). Ohne sicheres Zuhause nimmt Albumist keines an und fragt nach dem Ort, an dem man am
+  meisten war; bis zur Antwort kann auch ein Tag zu Hause eine Reise sein. Schon angelegte Alben bleiben, wie sie sind. Die Suche nach Reisen braucht
+  für 56.000 Fotos meist etwa halb so lang wie vorher.
 - 29.12. Nur in Fuchs' eigenen Builds: das Widget „Sonne“ in drei Größen (A254, E30-203). Die Sonne trägt Wochentag und Datum über einem Foto einer
   Reise und wandert mit dem Tag, nachts steht der Mond in seiner echten Phase da. Darunter steht der nächste Termin, wenn man es in den Einstellungen
   einschaltet, sonst Sonnenuntergang oder Sonnenaufgang. Ein Tipp lässt die Sonne untergehen, der nächste spielt den Film der Reise. Die kleine Größe

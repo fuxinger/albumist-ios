@@ -160,7 +160,7 @@ extension HabitualArea {
 
 extension HabitualArea {
     /// The homes one after another: the sequence that covers the most time at home, where each change costs `livingDays`. Of two
-    /// that cover as much, the one with the home where the newest photos are.
+    /// that cover as much, the one with the home where the newest photos are, and the later day of the change (Fuchs 17.12.2026, E30-89).
     private func residences(_ homes: [Int]) -> [Period] {
         let seen = days.indices.filter { homes.contains(days[$0].place) }
         guard let newest = seen.last else { return [] }
@@ -171,7 +171,7 @@ extension HabitualArea {
         var best = [Int](repeating: 0, count: homes.count), before: [[Int]] = []
         for (n, index) in seen.enumerated() {
             let top = best.indices.max { (best[$0], -$0) < (best[$1], -$1) }!
-            before.append(best.indices.map { n > 0 && best[top] - change > best[$0] ? top : $0 })
+            before.append(best.indices.map { n > 0 && best[top] - change >= best[$0] ? top : $0 })
             best = best.indices.map { max(best[$0], n > 0 ? best[top] - change : 0) }
             best[indexOf[days[index].place]!] += time[n]
         }
@@ -262,16 +262,15 @@ extension HabitualArea {
 // MARK: - What the trips ask
 
 extension HabitualArea {
-    /// The home at `date` (nil: none the photos tell).
-    func home(at date: Date) -> Int? {
-        let day = calendar.startOfDay(for: date)
-        return (periods.last { $0.start <= day } ?? periods.first)?.place
-    }
+    /// The home at `date` (nil: none the photos tell). Periods start with a day, so the time of `date` does not matter.
+    func home(at date: Date) -> Int? { (periods.last { $0.start <= date } ?? periods.first)?.place }
 
     /// The home at `date` and the second places of everyday life then.
     func homes(at date: Date) -> [Int] {
+        let home = home(at: date).map { [$0] } ?? []
+        guard !everyday.isEmpty else { return home }
         let day = calendar.startOfDay(for: date)
-        return (home(at: date).map { [$0] } ?? []) + everyday.filter { $1.contains { $0.contains(day) } }.map(\.key).sorted()
+        return home + everyday.filter { $1.contains { $0.contains(day) } }.map(\.key).sorted()
     }
 
     /// Their centres.

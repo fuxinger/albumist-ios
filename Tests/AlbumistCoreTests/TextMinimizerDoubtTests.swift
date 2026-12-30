@@ -27,6 +27,27 @@ struct TextMinimizerDoubtTests {
         #expect(TextMinimizer.storable("Willkommen\n" + text.uppercased() + "\nSchöne Ferien") == "", "\(text)")
     }
 
+    /// The code of a door as hosts write it, in either order (BEFUNDE Z786): each of these could be a cover and fill the screen in the film.
+    static let doorCodes = [
+        "Türcode 4711", "Haustürcode 4711", "Haustür Code: 4711", "Code Tür 4711", "Code Haustür 4711", "Code Haustür: 4711", "Code für die Haustür: 4711",
+        "Der Code für die Haustür ist 4711", "Code Tor 4711", "Torcode 4711#", "Code Safe 4711", "Code für den Safe: 4711", "Code Schlüsselbox: 4711",
+        "Wohnungscode 4711", "Schlüsselbox 4711", "Schlüsselbox: 471 108", "Schlüsselkasten 4711", "Haustür 4711", "Haustür: 4711", "Lockbox 4711",
+        "Lock box: 4711", "Key box 4711", "Keybox 4711", "Front door code 4711", "The code for the door is 4711", "Code for the front door: 4711",
+        "Digicode 4711A", "Digicode : 4711A", "Digicode A4711", "Code porte 4711", "Code de la porte : 4711", "Code d'entrée : 4711", "Code d’entrée 4711",
+        "Code portail 4711", "Código puerta 4711", "Codigo de la puerta: 4711", "Código do portão 4711", "Codice porta 4711", "Codice del cancello: 4711",
+        "Codice cancello: 4711", "Kod do drzwi 4711", "Kod do bramy 4711", "Deurcode 4711", "Portkod 4711", "Dørkode: 4711", "Šifra vrata 4711",
+        "Kapı şifresi 4711",
+        "WiFi code sonne2024", "WLAN Code: sonne", "WLAN-Code 4711", "Internet CasaMar PW sonne2024", "PW Sonne2024", "WLAN: CasaMar\nCode: sonne2024",
+    ]
+
+    @Test(arguments: doorCodes)
+    func codesOfDoorsAreNoCover(_ text: String) {
+        for text in [text, text.uppercased(), "Willkommen in Casa Mar\n" + text + "\nSchöne Ferien"] {
+            let stored = TextMinimizer.storable(text)
+            #expect(stored.isEmpty || TextMinimizer.looksSensitive(stored), "\(text)")
+        }
+    }
+
     /// What may be one: the text stays searchable, the picture is no cover.
     static let doubtful = [
         // One digit of a card read wrong, as a letter or as another digit; half of a card.
@@ -40,7 +61,7 @@ struct TextMinimizerDoubtTests {
         "1. MUSTERMANN 2. ERIKA 3. 12.08.83 BERLIN 4a. 10.02.2015 4b. 09.02.2030", "Gesundheitskarte\nAOK\nX110411675", "AOK X110411675",
         "Carte Vitale", "Tessera sanitaria",
         // A code or a key whose use nobody says.
-        "Code: 4711", "Code 471108", "Key: abcd", "Login: gast", "Benutzername: gast",
+        "Code: 4711", "Code 471108", "Key: abcd", "Login: gast", "Benutzername: gast", "Safe 4711", "Tresor: 471108", "Key sonne2024",
     ]
 
     @Test(arguments: doubtful)
@@ -60,6 +81,11 @@ struct TextMinimizerDoubtTests {
         "Speisekarte\nPizza 12,50\nWein 0,2 l 5,80", "Eintritt: Erwachsene 12 €, Kinder 6 €", "Key West", "Code of Conduct", "Schlüsseldienst", "Safe travels",
         "Passage 3", "WLAN hier frei", "Free Wi-Fi", "Tor 5", "Türkei 2024", "Klave", "Boeing 747-400", "D-ABYT", "A8", "2 + 2 = 4",
         "ACHTUNG: Stufe", "Nr. 1234", "Bus 100 200 300", "20 40 60 80 100 120", "M 1:25000", "Kronenbourg 1664",
+        // Beside the codes of doors (Z786).
+        "Tresor 1991", "Tresor Berlin 1991 – 2021", "Safe 2024", "Stay safe 112", "Haustür bitte schließen", "Tür 12", "Tor 3  Block 114", "Gate 112", "Door 4",
+        "WLAN-Code an der Rezeption", "Free WiFi  Ask for the code", "Code of the road 1931", "Porta Nigra 170 n. Chr.", "Porte de Versailles 1200 m",
+        "Puerta del Sol 1766", "Porta Romana 1328", "Brandenburger Tor 1791", "PW 3.5t", "Parkplatz PW 10 CHF", "Hausnummer 4711", "Wohnung 12 zu vermieten",
+        "Dress code smart", "Postleitzahl 10115", "Portal 1482", "Port Kembla 1898", "Kodak 1888", "Pin Up 1955", "PIN-Up Bar 1950",
     ]
 
     @Test(arguments: harmless)

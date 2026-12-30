@@ -1497,7 +1497,7 @@ public actor AnalysisPipeline {
                             // says whether the picture is one, before any text is read. Not when
                             // its utility check failed: then it does not say (Z200).
                             if result.utilityCheckFailed == true { report.utilityCheckFailed += 1 }
-                            if !asset.isScreenshotLike && !result.isDocumentLike && result.utilityCheckFailed != true {
+                            if !result.needsTextRecognition(for: asset) && result.utilityCheckFailed != true {
                                 lookedAt.append(asset.id)
                                 if lookedAt.count > 3 { lookedAt.removeFirst() }
                             }

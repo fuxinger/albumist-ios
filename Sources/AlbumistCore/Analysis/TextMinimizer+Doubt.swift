@@ -25,6 +25,9 @@ extension TextMinimizer {
         // "Code: 4711", "Key: abcd", "Login: …", "Code 4711"; a "QR-Code 2024" or the code of a voucher is hidden with them.
         #"(?<![\p{L}\p{N}])(?:code|key|schlüssel|pass|login|pin|user(?:name| id)?|benutzer(?:name)?|código|codigo|codice|clave|kod)\.? ?[:=] ?\S"#,
         #"(?<![\p{L}\p{N}])(?:code|código|codigo|codice|kod) ?#?\d{4,8}(?!\d)"#,
+        // "Safe 4711", but not "Tresor 1991"; "Key sonne2024" (Z786).
+        #"(?<![\p{L}\p{N}])(?:safe|tresor) ?[:=]? ?(?!(?:19|20)\d\d(?!\d))\d{4,8}(?!\d)"#,
+        #"(?<![\p{L}\p{N}])(?:code|key|schlüssel|login|clave|código|codigo|codice|cl[ée]|chiave) \p{L}{3,16}\d{2,8}(?!\p{L})"#,
         // The fields of a driving licence: "4a. 10.02.2015 4b. 09.02.2030".
         #"(?<![\p{L}\p{N}])4[a-d]\.? ?\d{2}[./ ]\d{2}[./ ]\d{2}"#,
         // The same with only the years readable: 4a, 4b and the classes in 9.

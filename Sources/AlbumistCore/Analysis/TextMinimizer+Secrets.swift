@@ -7,7 +7,13 @@ extension TextMinimizer {
     private static let codeDigits = #"(?:\d ?){3,7}\d(?!\d)"#
     private static let codeLabel = #"(?:pin|tan|puk|m-?tan|sms-?tan|push-?tan|chip-?tan|pin2|puk2)"#
     /// "Türcode 4711#", "door code is #4711", "Code: 471 108".
-    private static let codeAfterLabel = #" ?(?:[:=]|lautet|ist|is)? ?[#*]?(?:\d ?){2,7}\d"#
+    private static let codeAfterLabel = #"(?: ?(?:lautet|ist|is|est|es|è)(?!\p{L}))? ?[:=]? ?[#*]?(?:\d ?){2,7}\d"#
+    /// What a code opens, in the languages of travel, with and without its accents (Z786).
+    private static let doors = #"(?:(?:haus|eingangs|wohnungs|keller|garagen|garten|hof|vorder|hinter)?(?:tür|tuer|tor)|haus|wohnung|eingang|garage|safe|tresor"#
+        + #"|schlüssel(?:box|kasten|safe|tresor)|key ?(?:box|safe)|lock ?box|door|gate|building|entrance|apartment|porte|portail|immeuble|entr[ée]e"#
+        + #"|coffre(?:[- ]fort)?|puerta|portal|entrada|caja fuerte|porta|portone|cancello|ingresso|cassaforte|portão|portao|cofre|deur|poort|kluis"#
+        + #"|drzwi|bram[ay]|vrata|kap[ıi])"#
+    private static let codeNames = #"(?:code|pin|c[óo]digo|codice|kode?|[šs]ifra)"#
     private static let codeSuffix = #"(?:[- ]?code|[- ]?nummer|[- ]?nr\.?)"#
 
     /// The words of `namesSecret`, matched in lower case with single spaces. A leading `B` stands
@@ -27,8 +33,17 @@ extension TextMinimizer {
         #"B(?:cl[ée] de s[ée]curit[ée]|chiave di (?:accesso|sicurezza)|clave de seguridad|ağ (?:güvenlik )?anahtarı)"#,
         #"(?:暗号化|ネットワーク|セキュリティ|wi-?fi)キー"#,
         // The code of a door, a safe or a key box, with its number; the three digits on the back of a card.
-        #"(?:safe|tresor|tür|haustor|pforten|schließfach|schlüssel(?:box|kasten)|zugangs|zutritts|eingangs|alarm|garagen)[- ]?(?:code|pin)"# + codeAfterLabel,
+        #"(?:safe|tresor|tür|tuer|haustor|haus|wohnungs|pforten|schließfach|schlüssel(?:box|kasten)|zugangs|zutritts|eingangs|alarm|garagen)[- ]?(?:code|pin)"# + codeAfterLabel,
         #"B(?:key ?(?:box|safe)|lock ?box|door|gate|entry|entrance|access|building|alarm|safe)[- ](?:code|pin)"# + codeAfterLabel,
+        #"B(?:hof|garten|garagen|einfahrts)?tor-?(?:code|pin)"# + codeAfterLabel, #"B(?:deur|poort|kluis)code"# + codeAfterLabel,
+        #"B(?:port|d[öo]rr)kod"# + codeAfterLabel, #"B(?:d[øo]r|port)kode"# + codeAfterLabel, #"Bkap[ıi] [şs]ifresi"# + codeAfterLabel,
+        // The other order: "Code Haustür: 4711", "The code for the front door is 4711", "Code de la porte 4711", "Código puerta 4711" (Z786).
+        "B" + codeNames + #"(?: [\p{L}'’]{1,12}){0,3}? (?:\p{L}{1,4}['’])?"# + doors + codeAfterLabel,
+        #"Bdigicode ?[:=]? ?[a-z]?\d{3,8}(?!\d)"#,
+        // The box with the key right before its number, without the word code; a safe is in `doubtPattern`.
+        #"B(?:schlüssel(?:box|kasten|safe|tresor)|key ?(?:box|safe)|lock ?box|haustür)"# + codeAfterLabel,
+        // "WiFi code sonne2024", "WLAN PW: gast", "PW sonne2024"; not "WLAN-Code an der Rezeption".
+        #"B(?:wi-?fi|wlan|internet)[- ]?(?:code|pw|pwd|pin)(?!\p{L}) ?(?:[:=] ?\S|\S{0,16}\d)"#, #"B(?:pw|pwd|passwd)\.? \p{L}{3,16}\d{2,8}(?!\p{L})"#,
         "Bkartenprüfnummer", #"Bsecurity code ?[:=]? ?\d{3,4}(?!\d)"#,
         // Recovery keys, backup codes, seed phrases, private keys.
         #"Brecovery[- ](?:key|code|phrase|sheet)"#, #"wiederherstellungs-?(?:schlüssel|code|phrase)"#,

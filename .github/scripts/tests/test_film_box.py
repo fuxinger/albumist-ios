@@ -57,6 +57,26 @@ def missing(box, package, app):
     return sorted(found)
 
 
+def hidden(files):
+    """What a file uses of a type from another file though it is private there, each (file, Type.name). Only the Mac builds the film box, and it
+    stopped there after 13 minutes: `AddressSpace.list()` had become private (#319, run 52751796696, 30.12.2026)."""
+    kept, open_ = {}, set()
+    for path, text in files.items():
+        names = set(re.findall(r"(?m)^(?:@?\w+ )*(?:class|struct|enum|actor|extension) (\w+)", text))
+        for line in re.findall(r"(?m)^ {4}(\S[^\n]*)", text):
+            found = re.match(r"((?:@\w+ |\w+(?:\(set\))? )*?)(?:func|var|let|case) (\w+)", line)
+            if not found:
+                continue
+            for name in names:
+                if re.search(r"\b(?:private|fileprivate) ", found[1]):
+                    kept.setdefault((name, found[2]), set()).add(path)
+                else:
+                    open_.add((name, found[2]))
+    return sorted((os.path.basename(path), f"{name}.{word}") for path, text in files.items()
+                  for name, word in set(re.findall(r"\b([A-Z]\w+)\.(\w+)", text))
+                  if (name, word) in kept and (name, word) not in open_ and path not in kept[name, word])
+
+
 class FilmBoxTests(unittest.TestCase):
 
     def setUp(self):
@@ -122,6 +142,10 @@ class FilmBoxTests(unittest.TestCase):
         without = {**box, stand_ins: box[stand_ins].replace("enum EarthRenderer", "enum A").replace("func film(appears", "func a("),
                    pieces: box[pieces].replace("var bytesInMemory", "var a")}
         self.assertEqual({name for _, name in missing(without, package, app)}, {"EarthRenderer", "AppStateReporter.film", "bytesInMemory"})
+        # And nothing it uses is private where it is written.
+        self.assertEqual(hidden({**box, **package}), [])
+        welt = os.path.join(ROOT, ".github", "film-box", "FilmBoxWelt.swift")
+        self.assertEqual(hidden({**box, **package, welt: box[welt] + "\nlet a = AddressSpace.list()"}), [("FilmBoxWelt.swift", "AddressSpace.list")])
 
     def swift(self):
         """Every Swift file the box compiles, without its comments and strings."""

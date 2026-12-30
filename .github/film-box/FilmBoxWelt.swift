@@ -91,7 +91,6 @@ enum FilmBoxWelt {
 
     /// Before the first page, then after each (crash of 28.12., 19:23: the app had memory left, but no addresses).
     private static var spaces: [AddressSpace] = []
-    private static var known: Set<UInt64> = []
 
     /// What the films' pages leave behind: the app's memory and addresses now, and what changed since before the first page and since the last
     /// call. `pause`: the seconds the system gets to take back what a closed film had. A Mac has far more addresses than an iPhone, and
@@ -100,16 +99,12 @@ enum FilmBoxWelt {
         try? await Task.sleep(for: .seconds(pause))
         let began = CACurrentMediaTime()
         guard let now = AddressSpace.now() else { return note("addresses \(when): the system does not say") }
-        let took = (CACurrentMediaTime() - began) * 1_000, regions = AddressSpace.list()
+        let took = (CACurrentMediaTime() - began) * 1_000
         note(String(format: "addresses %@: memory %ld MB, read in %.1f ms; %@", when, FilmMemory.megabytes() ?? -1, took, now.line))
         if let first = spaces.first, let last = spaces.last {
             note("addresses \(when), since before the first page: \(now.change(since: first))")
             note("addresses \(when), since the page before: \(now.change(since: last))")
         }
-        // The large blocks that are new; the first call only learns which there are.
-        let large = regions.filter { $0.size >= 64 << 20 && !known.contains($0.start) }.sorted { $0.size > $1.size }
-        for region in large where !spaces.isEmpty { note("addresses \(when), new block: \(region.size >> 20) MB, tag \(region.tag)") }
-        known.formUnion(large.map(\.start))
         spaces.append(now)
     }
 

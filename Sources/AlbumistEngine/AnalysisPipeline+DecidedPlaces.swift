@@ -38,7 +38,10 @@ extension AnalysisPipeline {
 
     /// Which of `suggestions` are one the user decided on in `previous` (or before, `Key.decidedPlaces`), or may until they are
     /// shown. One whose place was dismissed is dismissed too.
-    func decisionsGoingOn(from previous: ProposalSnapshot?, to suggestions: inout Suggestions, library: Set<AssetID>) async throws -> DecisionsGoingOn {
+    /// - Parameter earlier: of the suggestions made before in the same step, when more visits were in the album of their place (A274). What went on to
+    ///   one that is still there goes on to it, however many photos it has now: else an album the user put aside would be offered again.
+    func decisionsGoingOn(from previous: ProposalSnapshot?, to suggestions: inout Suggestions, library: Set<AssetID>,
+                          after earlier: DecisionsGoingOn = DecisionsGoingOn()) async throws -> DecisionsGoingOn {
         var result = DecisionsGoingOn()
         result.decisions = try await readable { try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) } ?? [:]
         result.places = try await readable { try await store.value(DecidedPlaces.self, forKey: Key.decidedPlaces) } ?? DecidedPlaces()
@@ -53,8 +56,10 @@ extension AnalysisPipeline {
         for (id, decision) in result.decisions where decision.isAccepted && (!RenamedPlace.goesOn(decision) || keptBack.contains(id)) {
             mayGoOn.forget(id)
         }
-        let taken = try await store.managedAlbums().reduce(into: decided) { $0.formUnion($1.allSourceIDs) }
-        result.renamed = Self.renamed(mayGoOn.successors(among: shown, decided: taken, first: chosen))
+        let stay = earlier.renamed.filter { place in shown.contains { $0.id == place.now } }
+        for place in stay { mayGoOn.forget(place.before) }
+        let taken = try await store.managedAlbums().reduce(into: decided.union(stay.map(\.now))) { $0.formUnion($1.allSourceIDs) }
+        result.renamed = stay + Self.renamed(mayGoOn.successors(among: shown, decided: taken, first: chosen))
         var others = DecidedPlaces()
         others.note(seen, decided: Set(seen.map(\.id)).subtracting(decided), library: library)
         result.undecided = Self.renamed(others.successors(among: shown, decided: taken.union(result.renamed.map(\.now)), first: []))

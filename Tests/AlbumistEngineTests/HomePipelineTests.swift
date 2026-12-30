@@ -30,7 +30,8 @@ struct HomePipelineTests {
 
     /// `store`: that of an earlier start of the app, or of the version before.
     func setup(_ build: (inout LibraryBuilder) -> Void, inventory: CollectionInventory = CollectionInventory(), store earlier: AlbumistStore? = nil,
-               findsRegularPlaces: Bool = false, change: (inout OrganizationSettings) -> Void = { _ in }) throws -> Setup {
+               findsRegularPlaces: Bool = false, answers: [(GeoCoordinate, PlaceComponents)] = Self.answers,
+               change: (inout OrganizationSettings) -> Void = { _ in }) throws -> Setup {
         var lib = LibraryBuilder()
         build(&lib)
         var settings = OrganizationSettings()
@@ -40,7 +41,7 @@ struct HomePipelineTests {
         let store = try earlier ?? AlbumistStore(url: nil)
         let reader = InMemoryLibraryReader(assets: lib.assets, inventory: inventory)
         let analyzer = FakeContentAnalyzer()
-        let geocoder = FakeGeocoder(answers: Self.answers)
+        let geocoder = FakeGeocoder(answers: answers)
         let pipeline = AnalysisPipeline(
             store: store, reader: reader, analyzer: analyzer, geocoder: geocoder, map: PipelineTests.map,
             conditions: FakeConditions(), settings: settings, calendar: Fixture.calendar, time: ManualTime().source,

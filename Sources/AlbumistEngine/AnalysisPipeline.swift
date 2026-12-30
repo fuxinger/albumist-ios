@@ -3138,7 +3138,7 @@ public actor AnalysisPipeline {
             try checkStop()
             suggestions.putAside(notWanted)
             // "Hessen" that is a town now: what the user decided goes on with its photos (Z508).
-            goingOn = try await decisionsGoingOn(from: previous, to: &suggestions, library: everyPhoto)
+            goingOn = try await decisionsGoingOn(from: previous, to: &suggestions, library: everyPhoto, after: goingOn)
             let decisions = goingOn.decisions
             // Chosen before a change in "Dein Zuhause", or before the towns came: stays as the user chose
             // it, in this and every later run, until it is created or deselected.

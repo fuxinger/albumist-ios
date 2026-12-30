@@ -34,9 +34,12 @@ struct RegularPlaceOffersTests {
         }
         return lib
     }
-    private func start(_ lib: LibraryBuilder, _ store: AlbumistStore? = nil, finds: Bool,
+    private func start(_ lib: LibraryBuilder, _ store: AlbumistStore? = nil, finds: Bool, naming more: [(GeoCoordinate, String)] = [],
                        change: (inout OrganizationSettings) -> Void = { _ in }) throws -> Setup {
-        try HomePipelineTests().setup({ $0 = lib }, store: store, findsRegularPlaces: finds, change: change)
+        let answers = HomePipelineTests.answers + more.map {
+            ($0.0, PlaceComponents(isoCountryCode: "DE", country: "Germany", administrativeArea: "Schleswig-Holstein", locality: $0.1))
+        }
+        return try HomePipelineTests().setup({ $0 = lib }, store: store, findsRegularPlaces: finds, answers: answers, change: change)
     }
     private func run(_ s: Setup, _ scope: OrganizationScope? = nil) async throws -> ProposalSnapshot {
         _ = try await s.pipeline.run(scope: scope)
@@ -96,6 +99,39 @@ struct RegularPlaceOffersTests {
             #expect(trips(now).map(\.assetIDs) == trips(before).map(\.assetIDs))
             #expect(try await s.pipeline.homeChangeNotice() == nil)
         }
+    }
+
+    /// On every visit also out in the next town: the region's album has the photos there, the town's album only while the visits are in it. What was
+    /// said of the region's goes on to the town's all the same, and that is not offered again. From the last look of the review.
+    @Test func anAlbumPutAsideIsNotOfferedAgainWithFewerPhotos() async throws {
+        let next = GeoCoordinate(latitude: Self.flat.latitude - 0.09, longitude: Self.flat.longitude + 0.08)
+        let lib = Self.life(Self.visits(20, nights: 3) + Self.visits(20, nights: 3).map { Stay(first: $0.first, last: $0.last, place: next, perDay: 2) }
+            + [Stay(first: 21 * 19 + 14, last: 21 * 19 + 14, perDay: 1)])
+        let there = Set(lib.assets.filter { $0.usableLocation.map { GeoMath.distance($0, Self.flat) < 5_000 } ?? false }.map(\.id))
+        let offline = try start(lib, finds: true) { $0.privacy.allowOnlineGeocoding = false }
+        let region = try #require(try await run(offline).proposals.first { $0.title == "Hamburg" })
+        #expect(Double(there.count) < 0.9 * Double(region.assetIDs.count))
+        try await offline.store.addOverride(.notNow(region))
+        let s = try start(lib, offline.store, finds: true, naming: [(next, "Musterdorf")])
+        for _ in 1...3 {
+            let now = try await run(s)
+            #expect(trips(now).count == 20 && !now.proposals.contains { $0.kind != .trip && $0.assetIDs.isSuperset(of: there) })
+        }
+    }
+
+    /// Two such places in the same months: the start page names the place the visits that went were to, not every place of that time.
+    @Test func theStartPageNamesThePlaceTheyWentTo() async throws {
+        func stays(_ first: Int, _ place: GeoCoordinate) -> [Stay] { (0..<20).map { Stay(first: first + 22 * $0, last: first + 22 * $0 + 3, place: place) } }
+        let lib = Self.life((stays(0, Self.flat) + stays(11, Self.coast)).sorted { $0.first < $1.first }), names = [(Self.coast, "Musterstrand")]
+        let old = try start(lib, finds: false, naming: names)
+        #expect(try await trips(run(old)).count == 40)
+        let s = try start(lib, old.store, finds: true, naming: names), found = try await run(s)
+        #expect(trips(found).isEmpty)
+        #expect(try await s.pipeline.homeChangeNotice()?.foundPlaces?.count == 2)
+        try await s.store.addOverride(.notNow(try #require(found.proposals.first { $0.title == "Hamburg" })))
+        #expect(try await trips(run(s)).count == 20)
+        let places = try await s.pipeline.recurringPlaceReport()?.regular ?? [], notice = try await s.pipeline.homeChangeNotice()
+        #expect(notice?.foundPlaces == places.filter { GeoMath.distance($0.center, Self.coast) < 5_000 }.map(\.id) && notice?.removed == 20)
     }
 
     /// The early set knows only the region, and the user puts that album aside; the town's album was put aside, or deleted in Photos, long ago. The whole

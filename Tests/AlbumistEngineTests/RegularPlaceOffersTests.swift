@@ -34,8 +34,9 @@ struct RegularPlaceOffersTests {
         }
         return lib
     }
-    private func start(_ lib: LibraryBuilder, _ store: AlbumistStore? = nil, finds: Bool) throws -> Setup {
-        try HomePipelineTests().setup({ $0 = lib }, store: store, findsRegularPlaces: finds)
+    private func start(_ lib: LibraryBuilder, _ store: AlbumistStore? = nil, finds: Bool,
+                       change: (inout OrganizationSettings) -> Void = { _ in }) throws -> Setup {
+        try HomePipelineTests().setup({ $0 = lib }, store: store, findsRegularPlaces: finds, change: change)
     }
     private func run(_ s: Setup, _ scope: OrganizationScope? = nil) async throws -> ProposalSnapshot {
         _ = try await s.pipeline.run(scope: scope)
@@ -64,6 +65,57 @@ struct RegularPlaceOffersTests {
         for override in try await s.store.overrides() { try await s.store.removeOverride(override.id) }
         let wanted = try await run(s)
         #expect(trips(wanted).isEmpty && photos(wanted).isSuperset(of: photos(before)))
+    }
+
+    /// „Nicht jetzt“ to the frequent place there before a map named the town, or while „Länder und Orte“ was off: the album of the visits has the same
+    /// photos, so what was said goes on to it. The visits stay trips from the first analysis on, never one without them. From round 2 of the review.
+    @Test(arguments: ["no names yet", "no names yet, place known", "without places"]) func whatWasSaidOfTheFrequentPlaceGoesOn(kind: String) async throws {
+        let lib = Self.life(Self.visits(20, nights: 3) + [Stay(first: 21 * 19 + 14, last: 21 * 19 + 14, perDay: 1)])
+        let withoutPlaces = { (s: inout OrganizationSettings) in if kind == "without places" { s.enabledAreas.remove(.places) } }
+        let old = try start(lib, finds: kind == "no names yet, place known") { s in
+            withoutPlaces(&s)
+            if kind != "without places" { s.privacy.allowOnlineGeocoding = false }
+        }
+        let there = Set(lib.assets.filter { $0.usableLocation.map { GeoMath.distance($0, Self.flat) < 20_000 } ?? false }.map(\.id))
+        let first = try await run(old), others = first.proposals.filter { $0.kind != .trip && $0.assetIDs.isSuperset(of: there) }
+        #expect(others.count == 1 && trips(first).count == (kind == "no names yet, place known" ? 0 : 20))
+        for p in others { try await old.store.addOverride(.notNow(p)) }
+        let before = try await run(old), s = try start(lib, old.store, finds: true, change: withoutPlaces)
+        #expect(trips(before).count == 20)
+        for _ in 1...3 {
+            let now = try await run(s)
+            #expect(try await s.pipeline.recurringPlaceReport()?.regular?.count == 1)
+            #expect(trips(now).map(\.assetIDs) == trips(before).map(\.assetIDs))
+            #expect(try await s.pipeline.homeChangeNotice() == nil)
+        }
+    }
+
+    /// The town's album put aside stays known as such although the visits are trips again: „Abgelehnte Vorschläge wieder zeigen“ needs it. And the
+    /// start page does not go on telling that the visits are no trips.
+    @Test func theAlbumPutAsideCanBeWantedAgain() async throws {
+        let lib = Self.life(Self.visits(20, nights: 3)), old = try start(lib, finds: false)
+        _ = try await run(old)
+        let s = try start(lib, old.store, finds: true), town = try #require(try await run(s).proposals.first { $0.title == "Hamburg" })
+        #expect(try await s.pipeline.homeChangeNotice()?.removed == 20)
+        try await s.store.addOverride(.notNow(town))
+        for _ in 1...2 {
+            let now = try await run(s)
+            #expect(trips(now).count == 20 && now.dismissed.map(\.id) == [town.id])
+            #expect(try await s.pipeline.homeChangeNotice() == nil)
+        }
+        for override in try await s.store.overrides() { try await s.store.removeOverride(override.id) }
+        let wanted = try await run(s)
+        #expect(trips(wanted).isEmpty && wanted.dismissed.isEmpty && wanted.proposals.contains { $0.id == town.id && $0.assetIDs == town.assetIDs })
+    }
+
+    /// A week in Rome in the time of the place, whose photos the user ignores: that trip went, but no home was found.
+    @Test func aHolidayThatGoesIsNoNews() async throws {
+        let from = 21 * 8 + 8, lib = Self.life(Self.visits(20, nights: 3) + [Stay(first: from, last: from + 6, place: Fixture.Places.rome)])
+        let s = try start(lib, finds: true), rome = try #require(try await trips(run(s)).first)
+        #expect(try await s.pipeline.homeChangeNotice() == nil)
+        _ = try await s.store.ignoreAssets(Array(rome.assetIDs))
+        #expect(try await trips(run(s)).isEmpty)
+        #expect(try await s.pipeline.homeChangeNotice() == nil)
     }
 
     /// Visits by plane: the photos at the airport at home were in the trips (E30-91), so they are in the album of the visits.

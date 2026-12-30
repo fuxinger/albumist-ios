@@ -15,13 +15,19 @@ extension AnalysisPipeline {
         return report.with(try find(known), home: home)
     }
 
-    /// What the start page says when suggestions changed because of these places, and not by the user (`HomeChangeNotice`); nil: nothing new.
-    func noticeOfRegularPlaces(_ analysis: AnalysisSnapshot, overrides: OverrideSet, before: ProposalSnapshot?,
-                               after: ProposalSnapshot, held: [AlbumProposal]) async throws -> HomeChangeNotice? {
-        guard findsRegularPlaces, let before else { return nil }
+    /// What the start page says when suggestions changed because of these places, and not by the user (`HomeChangeNotice`). `before`: nil where the
+    /// user changed „Dein Zuhause“ meanwhile, that is told instead.
+    func newsOfRegularPlaces(_ analysis: AnalysisSnapshot, overrides: OverrideSet, before: ProposalSnapshot?,
+                             after: ProposalSnapshot, held: [AlbumProposal]) async throws -> RegularPlacesNews {
+        guard findsRegularPlaces, let before else { return .none }
         let isTheirs = { analysis.applied.contains($0) || analysis.chosen.contains($0) || overrides.isRejected($0) }
-        return HomeChangeNotice(regularVisits: analysis.regularVisits, isTheirs: isTheirs, before: before, after: after,
-                                held: Set(held.map(\.id)), earlier: try await homeChangeNotice(), date: now())
+        // Only those an album stands for now: a holiday elsewhere in that time has nothing to do with the place.
+        let standing = Set(after.standIns.lazy.filter { $0.isVisit(among: analysis.regularVisits) }.compactMap(\.dropped))
+        let visits = analysis.regularVisits.filter { standing.contains($0.key) }, earlier = try await homeChangeNotice()
+        if let notice = HomeChangeNotice(regularVisits: visits, isTheirs: isTheirs, before: before, after: after, held: Set(held.map(\.id)),
+                                         earlier: earlier, date: now()) { return .new(notice) }
+        guard let told = earlier?.foundPlaces, !told.isEmpty, after.scope == .all else { return .none }
+        return Set(visits.values.joined().map(\.id)).isDisjoint(with: told) ? .over : .none
     }
 
     /// Those the user gave no answer for.
@@ -29,6 +35,21 @@ extension AnalysisPipeline {
         guard findsRegularPlaces, let found = try await recurringPlaceReport()?.regular else { return [] }
         if let answers { return found.without(answers) }
         return found.without(try await recurringPlaceAnswers())
+    }
+}
+
+enum RegularPlacesNews {
+    case none, new(HomeChangeNotice)
+    /// All visits to the places the card names are trips again (their album is not wanted): it is not true any more.
+    case over
+
+    /// What to store with the suggestions.
+    func store(in values: inout [String: any Encodable & Sendable], removing: inout Set<String>, key: String) {
+        switch self {
+        case .none: break
+        case .new(let notice): values[key] = notice
+        case .over: removing.insert(key)
+        }
     }
 }
 

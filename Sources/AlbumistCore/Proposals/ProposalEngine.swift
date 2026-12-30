@@ -67,16 +67,6 @@ public struct ProposalEngine: Sendable {
     /// paused meanwhile, review P4-07); never stopped, the result is the same.
     public func suggestions(for analysis: AnalysisSnapshot, overrides: OverrideSet = OverrideSet(),
                             stoppingWhen stop: () -> Bool = { false }) -> Suggestions {
-        var analysis = analysis
-        while true {
-            let result = suggestionsOnce(for: analysis, overrides: overrides, stoppingWhen: stop)
-            guard analysis.keepAsTrips(result.regularVisitsNotOffered(of: analysis)) else {
-                return wholeRegularPlaces(result, of: analysis, overrides: overrides)
-            }
-        }
-    }
-
-    private func suggestionsOnce(for analysis: AnalysisSnapshot, overrides: OverrideSet, stoppingWhen stop: () -> Bool) -> Suggestions {
         let none = Suggestions(open: [])
         let usable = analysis.facts.filter { !overrides.isExcluded($0.id) && !overrides.isIgnored($0.id) }
         let profile = LibraryProfile(facts: usable, trips: analysis.trips)
@@ -131,9 +121,9 @@ public struct ProposalEngine: Sendable {
         if stop() { return none }
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }
         withheld = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home) + insideTrips + moreThemes
-        let dismissed = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
-        return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed),
-                           standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes, withheld: withheld)
+        let isOut = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
+        return wholeRegularPlaces(Suggestions(open: kept.filter { !isOut($0) }, dismissed: kept.filter(isOut), standIns: Self.resolved(standIns, kept: kept),
+                                              homePlaces: notHome.homes, withheld: withheld), of: analysis, overrides: overrides)
     }
 
     /// The place albums to show, and the places worked out all the same and kept back so that

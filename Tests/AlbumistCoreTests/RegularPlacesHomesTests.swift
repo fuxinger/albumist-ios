@@ -212,6 +212,47 @@ struct RegularPlacesHomesTests {
         #expect(result.open.map(\.assetIDs.count) == [count] && result.standIns[1].assetIDs.count == count)
     }
 
+    /// Whatever became of the album of the visits, one with a photo that no open suggestion has is a trip again; not for a photo no trip would have
+    /// either (sent on, ignored, taken out of that album), nor where another suggestion has it.
+    @Test(arguments: ["open", "put aside", "gone", "held as it was chosen", "elsewhere", "sent on", "ignored", "taken out", "at the airport at home"])
+    func aVisitNothingOffersIsATrip(what: String) {
+        let ids = (0..<20).map { AssetID("p\($0)") }, last = ids[19], start = Date(timeIntervalSince1970: 0)
+        func trip(_ id: String, _ photos: ArraySlice<AssetID>) -> Trip {
+            Trip(id: AlbumistID(id), start: start, end: start, geotaggedAssetIDs: Array(photos), inferredAssetIDs: [], centroid: Self.partner,
+                 maxDistanceFromHomeMeters: 0, distinctStops: 1, kind: .weekendTrip)
+        }
+        var trips = [trip("first", ids[0..<10]), trip("second", ids[10..<20])]
+        if what == "at the airport at home" { trips[1].homeAirport = .init(out: [AssetID("gate")], back: []) }
+        var analysis = AnalysisSnapshot(facts: ids.map { AssetFacts(asset: AssetSnapshot(id: $0, kind: .image, creationDate: start)) }, trips: trips)
+        analysis.regularVisits = [trips[0].id: [], trips[1].id: []]
+        if what == "sent on" { analysis.forwardedInLibrary = [last] }
+        func album(_ id: String, _ photos: some Sequence<AssetID>) -> AlbumProposal {
+            AlbumProposal(id: AlbumistID(id), kind: .placeCollection(.locality), title: id, assetIDs: Set(photos))
+        }
+        let town = album("town", ids), short = album("town", ids.dropLast()), overrides = OverrideSet([
+            what == "ignored" ? UserOverride(scope: .asset(last), decision: .ignoreAsset) : nil,
+            what == "taken out" ? UserOverride(scope: .assetInSource(last, town.id), decision: .neverAdd) : nil
+        ].compactMap { $0 })
+        let open = switch what {
+        case "open", "at the airport at home": [town]
+        case "put aside", "gone": [AlbumProposal]()
+        case "elsewhere": [short, album("other", [last])]
+        default: [short]
+        }
+        let suggestions = Suggestions(open: open, dismissed: what == "put aside" ? [town] : [], standIns: trips.map {
+            StandIn(area: .trips, suggestion: town.id, dropped: $0.id, assetIDs: Set($0.geotaggedAssetIDs), reason: .routineVisit)
+        })
+        let expected: [AlbumistID] = switch what {
+        case "put aside", "gone": trips.map(\.id)
+        case "held as it was chosen", "at the airport at home": [trips[1].id]
+        default: []
+        }
+        let found = suggestions.regularVisitsNotOffered(of: analysis, overrides: overrides)
+        #expect(found == expected)
+        let isAny = analysis.keepAsTrips(found)
+        #expect(isAny == !expected.isEmpty && Set(analysis.regularVisits.keys) == Set(trips.map(\.id)).subtracting(expected))
+    }
+
     // MARK: Clocks
 
     /// Its time starts with the first day of its first visit, and every visit is in it whole, on every clock: noon in Greenwich is the next day in

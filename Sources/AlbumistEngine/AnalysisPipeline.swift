@@ -3120,45 +3120,41 @@ public actor AnalysisPipeline {
         // would be in no trip and not counted after all.
         let count = TravelCountInput(facts: library, trips: analysis.trips, homeSettings: analysis.home, detectedHome: try await detectedHome(),
                                      now: now())
-        let known = analysis
-        var suggestions = try await offActor(unless: stop) {
-            var input = known
-            input.airportStays = TravelCount.airportStays(count)
-            return engine.suggestions(for: input, overrides: overrides, stoppingWhen: { Task.isCancelled })
-        }
-        try checkStop()
+        var known = analysis, suggestions = Suggestions(open: []), goingOn = DecisionsGoingOn(), held: [AlbumProposal] = []
+        var keptEarly = Set<AlbumistID>(), notWanted: [AlbumProposal] = []
         // A chosen suggestion keeps its photos set aside under "Ausgewählte Fotos" and shows only
         // the shared ones (second review of P1-07).
         let inView = Set(all.map(\.id)), everyPhoto = inView.union(try await store.outOfViewAssetIDs())
         let previous = try await latestProposals()
-        // "Hessen" that is a town now: what the user decided goes on with its photos (Z508).
-        let goingOn = try await decisionsGoingOn(from: previous, to: &suggestions, library: everyPhoto)
-        let decisions = goingOn.decisions
-        // Chosen before a change in "Dein Zuhause", or before the towns came: stays as the user chose
-        // it, in this and every later run, until it is created or deselected.
-        var held = try await toBeHeld(goingOn, since: (pending, previous), onlyTowns: onlyTowns, new: suggestions) { photo in
-            !everyPhoto.contains(photo) || overrides.isExcluded(photo) || overrides.isIgnored(photo)
-        }
-        held = HeldSuggestions.apply(held, decisions: decisions, library: everyPhoto, inView: inView, to: &suggestions)
-        // A country or town held as chosen (chosen before a change in "Dein Zuhause", not made
-        // yet) is shown as chosen, never kept back as well: one suggestion, one match (E30-23).
-        // A choice that is not held rests while its suggestion is kept back: nothing is made of it.
-        let shownIDs = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id))
-        suggestions.withheld.removeAll { shownIDs.contains($0.id) }
-        // The full set after an early one: a suggestion of the early set the user already
-        // decided on stays, even when the full analysis would not make it any more (review
-        // minor: a decision must not lose its suggestion). Without the photos deleted since (Z523); those only set aside under
-        // "Ausgewählte Fotos" stay, or a later run with all photos again would make an album of the shared ones.
-        var keptMatches: [AlbumistID: MatchResult] = [:]
-        var keptEarly = Set<AlbumistID>()
-        if !early, let previous, previous.isEarly {
-            let present = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id)).union(suggestions.withheld.map(\.id))
-            for p in previous.proposals where !present.contains(p.id) && !goingOn.isRenamed(p.id) && (decisions[p.id] ?? .undecided) != .undecided
-                && !p.assetIDs.isDisjoint(with: everyPhoto) {
-                suggestions.open.append(HeldSuggestions.only(everyPhoto, of: p))
-                keptEarly.insert(p.id)
-                keptMatches[p.id] = previous.matches[p.id]
+        // Once, and again with those visits as trips whose photos no suggestion would have after all of this (A274): without such a
+        // visit, as in most libraries, never.
+        while true {
+            let asTrips = known
+            suggestions = try await offActor(unless: stop) {
+                var input = asTrips
+                input.airportStays = TravelCount.airportStays(count)
+                return engine.suggestions(for: input, overrides: overrides, stoppingWhen: { Task.isCancelled })
             }
+            try checkStop()
+            suggestions.putAside(notWanted)
+            // "Hessen" that is a town now: what the user decided goes on with its photos (Z508).
+            goingOn = try await decisionsGoingOn(from: previous, to: &suggestions, library: everyPhoto)
+            let decisions = goingOn.decisions
+            // Chosen before a change in "Dein Zuhause", or before the towns came: stays as the user chose
+            // it, in this and every later run, until it is created or deselected.
+            held = try await toBeHeld(goingOn, since: (pending, previous), onlyTowns: onlyTowns, new: suggestions) { photo in
+                !everyPhoto.contains(photo) || overrides.isExcluded(photo) || overrides.isIgnored(photo)
+            }
+            held = HeldSuggestions.apply(held, decisions: decisions, library: everyPhoto, inView: inView, to: &suggestions)
+            // A country or town held as chosen (chosen before a change in "Dein Zuhause", not made
+            // yet) is shown as chosen, never kept back as well: one suggestion, one match (E30-23).
+            // A choice that is not held rests while its suggestion is kept back: nothing is made of it.
+            let shownIDs = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id))
+            suggestions.withheld.removeAll { shownIDs.contains($0.id) }
+            keptEarly = goingOn.decidedEarly(in: early ? nil : previous, missingIn: &suggestions, library: everyPhoto)
+            let notOffered = suggestions.regularVisitsNotOffered(of: known, overrides: overrides)
+            guard known.keepAsTrips(notOffered) else { break }
+            notWanted += suggestions.albumsPutAside(for: notOffered, overrides: overrides)
         }
         // One name in one area also beside what the user chose before (I-11): those keep their
         // names, a new suggestion of the same name is numbered (nothing to do without them: the
@@ -3192,7 +3188,7 @@ public actor AnalysisPipeline {
                            stoppingWhen: { Task.isCancelled })
             }
         }
-        for (id, match) in keptMatches where matches[id] == nil { matches[id] = match }
+        for id in keptEarly where matches[id] == nil { matches[id] = previous?.matches[id] }
         var snapshot = ProposalSnapshot(generatedAt: now(), scope: scope, proposals: suggestions.open, matches: matches,
                                         dismissed: suggestions.dismissed, standIns: suggestions.standIns, isEarly: early)
         snapshot.homePlaces = suggestions.homePlaces
@@ -3204,10 +3200,8 @@ public actor AnalysisPipeline {
         ]
         values[Key.suggestedCorrections] = correctionsOfPatterns.map { $0 as any Encodable & Sendable }
         var removing: Set<String> = []
-        // After a change in „Dein Zuhause“ the start page tells of that instead.
-        let last = pending == nil ? previous : nil
-        values[Self.homeChangeNoticeKey] = try await noticeOfRegularPlaces(known, overrides: overrides, before: last, after: snapshot, held: held)
-            .map { $0 as any Encodable & Sendable }
+        try await newsOfRegularPlaces(known, overrides: overrides, before: pending == nil ? previous : nil, after: snapshot, held: held)
+            .store(in: &values, removing: &removing, key: Self.homeChangeNoticeKey)
         if goingOn.places.isEmpty { removing.insert(Key.decidedPlaces) } else { values[Key.decidedPlaces] = goingOn.places }
         if let pending {
             let heldIDs = Set(held.map(\.id))

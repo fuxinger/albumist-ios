@@ -40,7 +40,7 @@ extension ProposalEngine {
             guard let place = analysis.frequentPlaces.first(where: { $0.id == result.standIns[i].dropped }),
                   let album = result.open.firstIndex(where: { $0.id == result.standIns[i].suggestion }) else { continue }
             if facts.isEmpty { facts = Dictionary(analysis.facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first }) }
-            let usable = place.assetIDs.filter { facts[$0] != nil && !overrides.isExcluded($0) && !overrides.isIgnored($0) }
+            let usable = place.assetIDs.filter { facts[$0] != nil && overrides.mayAdd($0, toSource: place.id) }
             let more = Set(usable).subtracting(result.open[album].assetIDs)
             guard !more.isEmpty else { continue }
             result.open[album] = takingOver(more, into: result.open[album], facts: facts)
@@ -52,22 +52,43 @@ extension ProposalEngine {
 
 extension StandIn {
     /// Whether it stands for one of `visits` (`AnalysisSnapshot.regularVisits`).
-    func isVisit(among visits: [AlbumistID: [RegularPlace]]) -> Bool { reason == .routineVisit && dropped.map { visits[$0] != nil } ?? false }
+    public func isVisit(among visits: [AlbumistID: [RegularPlace]]) -> Bool { reason == .routineVisit && dropped.map { visits[$0] != nil } ?? false }
 }
 
 extension Suggestions {
-    /// The visits to a place the user is regularly at whose album they do not want („Nicht jetzt“, or deleted in Photos): nothing would be offered
-    /// for their photos.
-    func regularVisitsNotOffered(of analysis: AnalysisSnapshot) -> [AlbumistID] {
-        guard !analysis.regularVisits.isEmpty, !dismissed.isEmpty else { return [] }
-        let unwanted = Set(dismissed.map(\.id))
-        return standIns.filter { $0.isVisit(among: analysis.regularVisits) && unwanted.contains($0.suggestion) }.compactMap(\.dropped)
+    /// The visits to a place the user is regularly at with a photo that no open suggestion has, for whatever reason: the album that would stand for
+    /// them is not wanted („Nicht jetzt“, deleted in Photos, or what was said of its old name goes on), or it is held as it was chosen. Not for photos
+    /// that a trip would not have either, nor for those the user took out of that album.
+    public func regularVisitsNotOffered(of analysis: AnalysisSnapshot, overrides: OverrideSet) -> [AlbumistID] {
+        guard !analysis.regularVisits.isEmpty else { return [] }
+        let visits = standIns.filter { $0.isVisit(among: analysis.regularVisits) }
+        guard !visits.isEmpty else { return [] }
+        let offered = open.reduce(into: analysis.forwarded) { $0.formUnion($1.assetIDs) }
+        let photos = Dictionary(analysis.trips.map { ($0.id, $0.albumAssetIDs) }, uniquingKeysWith: { first, _ in first })
+        return visits.filter { visit in
+            visit.dropped.flatMap { photos[$0] }?.contains { !offered.contains($0) && overrides.mayAdd($0, toSource: visit.suggestion) } ?? false
+        }.compactMap(\.dropped)
+    }
+
+    /// The albums of `visits` the user themselves put aside: they stay known as such when the visits are trips again, so „Abgelehnte Vorschläge wieder
+    /// zeigen“ finds them, and what was said of them goes on to no other suggestion.
+    public func albumsPutAside(for visits: [AlbumistID], overrides: OverrideSet) -> [AlbumProposal] {
+        let visits = Set(visits), albums = Set(standIns.lazy.filter { $0.dropped.map(visits.contains) ?? false }.map(\.suggestion))
+        return dismissed.filter { albums.contains($0.id) && (overrides.isRejected($0.id) || overrides.mustNotRecreate($0.id)) }
+    }
+
+    /// `albums` are among those put aside, unless they are suggestions of their own.
+    public mutating func putAside(_ albums: [AlbumProposal]) {
+        guard !albums.isEmpty else { return }
+        let there = Set((open + dismissed).map(\.id))
+        dismissed += albums.filter { !there.contains($0.id) }
+        withheld.removeAll { p in albums.contains { $0.id == p.id } }
     }
 }
 
 extension AnalysisSnapshot {
     /// These visits are trips, as without the place. false: there are none.
-    mutating func keepAsTrips(_ visits: [AlbumistID]) -> Bool {
+    public mutating func keepAsTrips(_ visits: [AlbumistID]) -> Bool {
         for visit in visits { regularVisits[visit] = nil }
         return !visits.isEmpty
     }

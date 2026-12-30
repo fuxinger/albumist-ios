@@ -19,8 +19,10 @@ final class OwnWorld: NSObject {
         var look: OwnWorldLook
         var number: Int?
         var files: OwnWorldFiles
+        var photos: [OwnWorldPhoto] = []
         /// How the film may end in its photos; nil: the landscape does not say what is where in them.
         var landings: LandingResults?
+        var reveals: OwnWorldReveals?
         #if DEBUG
         /// The Mac proof looks at the page itself.
         var isWatched = false
@@ -31,13 +33,17 @@ final class OwnWorld: NSObject {
 
     /// The page and, over it, the film's markers.
     let view: OwnWorldView
-    private(set) var track: OwnWorldTrack
+    var track: OwnWorldTrack
     /// How high it lies where the film puts its markers and its line.
     private(set) var ground: FilmWorldGround?
     /// The page draws the film's line in its own picture (`OwnWorldThread`): the film leaves its light line out.
-    private(set) var drawsLine = false
+    var drawsLine = false
     /// The stops whose photos the film ends softly in (`OwnWorldPhotos`), each with whether the page shows their place then.
     private(set) var softStops: [Int: Bool] = [:]
+    /// The stops whose photo arises in the page's landscape itself (`OwnWorldExactLanding`): the app lays nothing over it but its words.
+    var exactStops: Set<Int> = []
+    /// The film's times in which the camera is on its way into such a photo and out again, not on the film's own.
+    var ways: [ClosedRange<Double>] = []
     var measurement: OwnWorldMeasurement
     /// Told once Apple's map has to take over.
     var gone: (@MainActor () -> Void)?
@@ -46,9 +52,9 @@ final class OwnWorld: NSObject {
     /// The page has been asked for it and has not answered yet.
     private(set) var awaitsPicture = false
 
-    private let flight: TripFlight
-    private let soft: Set<Int>
-    private let asked: Asked
+    let flight: TripFlight
+    let soft: Set<Int>
+    let asked: Asked
     private let web: WKWebView
     private let made = CACurrentMediaTime()
     private var stage = Stage.loads
@@ -176,15 +182,8 @@ final class OwnWorld: NSObject {
         guard let list = (try? JSONEncoder().encode(places)).flatMap({ String(data: $0, encoding: .utf8) }),
               let heights = OwnWorldMessage.heights(await ask(OwnWorldWord.heights, ["orte": list])),
               let ground = FilmWorldGround(flight, heights: heights) else { return fail(.heights) }
-        guard let way = OwnWorldWord.flight(track, look: asked.look, below: flight.lens.below, height: flight.lens.height, lead: Self.lead),
-              let answer = await ask(OwnWorldWord.flight, ["werte": way]) else { return fail(.way) }
-        if asked.look == .wide {
-            guard let ways = OwnWorldMessage.ways(answer), track.take(ways) else { return fail(.way) }
-        }
-        if asked.files.drawsLine, let line = await Self.thread(flight) {
-            drawsLine = await ask(OwnWorldWord.thread, ["weg": line]) as? Bool == true
-        }
-        let photos = OwnWorldPhotos(flight, stops: soft, ground: ground)
+        guard await tellFlight() else { return fail(.way) }
+        let photos = OwnWorldPhotos(flight, stops: soft.subtracting(exactStops), ground: ground)
         if let list = photos.json {
             // The page's landscape goes out of focus behind them; where it does not take them, they come all the same.
             let answer = OwnWorldPhotosAnswer(await ask(OwnWorldWord.photos, ["fotos": list]), of: photos)
@@ -200,12 +199,8 @@ final class OwnWorld: NSObject {
         stage = .shows
     }
 
-    /// Beside the screen's work: it goes through every moment of the film.
-    @concurrent
-    nonisolated private static func thread(_ flight: TripFlight) async -> String? { OwnWorldThread(flight).json }
-
     /// The page's answer; nil if it has none.
-    private func ask(_ script: String, _ arguments: [String: Any]) async -> Any? {
+    func ask(_ script: String, _ arguments: [String: Any]) async -> Any? {
         do {
             return try await web.callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: .page)
         } catch {
@@ -238,7 +233,7 @@ final class OwnWorld: NSObject {
     /// The camera at `time` as the page has it, for whatever lies on its ground. `film`: the film's own, to see where the page was told wrong.
     func camera(at time: Double, film: FilmCamera) -> (camera: FilmCamera, field: Double?) {
         let view = track.view(at: time)
-        if asked.look == .own, abs(Foundation.log(view.camera.distance / max(film.distance, 1))) > 0.01
+        if asked.look == .own, !ways.contains(where: { $0.contains(time) }), abs(Foundation.log(view.camera.distance / max(film.distance, 1))) > 0.01
             || abs(FilmCamera.turn(from: view.camera.heading, to: film.heading)) > 0.5 { measurement.strays += 1 }
         return view
     }

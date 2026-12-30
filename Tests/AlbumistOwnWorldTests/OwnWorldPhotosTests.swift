@@ -124,7 +124,7 @@ struct OwnWorldPhotosTests {
     @Test func theFilmTakesItUp() throws {
         func code(_ path: String) throws -> String { try AppSource.code(AppSource.read(path), keepStrings: true) }
         let world = try code("App/Albumist/OwnWorld/OwnWorld.swift")
-        let line = try #require(world.range(of: "ask(OwnWorldWord.thread")), asks = try #require(world.range(of: "ask(OwnWorldWord.photos"))
+        let line = try #require(world.range(of: "await tellFlight()")), asks = try #require(world.range(of: "ask(OwnWorldWord.photos"))
         let shows = try #require(world.range(of: "stage = .shows\n"))
         #expect(line.lowerBound < asks.lowerBound && asks.upperBound < shows.lowerBound && world.components(separatedBy: "OwnWorldWord.photos").count == 2)
         let film = try code("App/Albumist/OwnWorld/OwnWorld+Film.swift")

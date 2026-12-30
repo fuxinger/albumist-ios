@@ -23,7 +23,7 @@ enum FilmBoxLanden {
         let shelf = OwnWorldShelf(folder: FileManager.default.temporaryDirectory.appending(path: "landen"))
         shelf.remove()
         let package = try shelf.load(folder.appending(path: "welt.zip"))
-        let finder = OwnWorldLandings(files: shelf.files(of: package), ready: shelf.network)
+        let finder = OwnWorldLandings(files: shelf.files(of: package), ready: shelf.network, reveals: shelf.reveals)
         expect(finder.isOffered, "the landscape brings its network")
         let results = await finder.results(package)
         for line in results.lines { print("FILM_LANDEN \(line)") }
@@ -39,6 +39,7 @@ enum FilmBoxLanden {
                 continue
             }
             expect(entry.ending == .exact, "\(name) is sure")
+            expect(shelf.reveals.photo(of: name)?.colours.width == OwnWorldReveal.width && entry.spot != nil, "\(name): what its exact ending needs is kept")
             guard let right, let direction = entry.direction, let pitch = entry.pitch, let roll = entry.roll else { continue }
             expect(abs((direction - right.direction).remainder(dividingBy: 360)) < 1, "\(name): the direction")
             expect(abs(pitch - right.pitch) < 1, "\(name): the tilt")

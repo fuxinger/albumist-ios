@@ -158,6 +158,11 @@ extension FilmPlayer {
         // Without a photo the map stays in sight under the place's name, never an empty card (Z569).
         let isBare = shown == .nothing && flight.edition == .journey && !flight.calm
         let softly = isBare ? nil : map.softStops[photo.stop]
+        // The ground shows the photo itself: the film stands over it like over a place without one.
+        if !isBare, map.exactStops.contains(photo.stop) {
+            exactLandings.insert(photo.stop)
+            return fanShows[photo.stop] = true
+        }
         let fans = isBare || flight.fans(photo.stop, photos: pictures.fanPhotoCount(for: photo.stop), softly: softly != nil)
         (fanShows[photo.stop], softLandings[photo.stop]) = (fans, softly)
         guard fans, !isBare else { return }
@@ -210,6 +215,8 @@ extension FilmPlayer {
     }
 
     func showApproach(_ name: FilmApproach?) {
+        // Into a photo the camera flies right past the place: its name would run out of the picture.
+        let name = name.flatMap { map.exactStops.contains($0.stop) ? nil : $0 }
         if name != approach { approach = name }
         let origin = name.flatMap { map.point(ofStop: $0.stop) }
         if origin != approachOrigin { approachOrigin = origin }

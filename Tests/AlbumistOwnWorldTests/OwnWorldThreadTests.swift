@@ -126,14 +126,14 @@ struct OwnWorldThreadTests {
     @Test func oneLineAtATime() throws {
         let map = try AppSource.code(AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"), keepStrings: true)
         let light = try AppSource.code(AppSource.read("App/Albumist/Map/World/Film/FilmMap+Light.swift"), keepStrings: true)
-        #expect(map.contains("func standsAlone(_ alone: Bool, withLine: Bool = false, softly: [Int: Bool] = [:]) {\n"
+        #expect(map.contains("func standsAlone(_ alone: Bool, withLine: Bool = false, softly: [Int: Bool] = [:], exactly: Set<Int> = []) {\n"
             + "        groundDrawsLine = alone && withLine\n"))
         #expect(map.components(separatedBy: "groundDrawsLine = ").count == 3, "its start and the one place that changes it")
         let rests = try #require(light.range(of: "guard !groundDrawsLine else { return light.clearIfHidden() }"))
         let sky = try #require(light.range(of: "atmosphere.update(")), line = try #require(light.range(of: "light.show("))
         #expect(sky.lowerBound < rests.lowerBound && rests.lowerBound < line.lowerBound, "the sky's light stays")
         let film = try AppSource.code(AppSource.read("App/Albumist/OwnWorld/OwnWorld+Film.swift"), keepStrings: true)
-        #expect(film.contains("map.standsAlone(true, withLine: own.drawsLine, softly: own.softStops)"))
+        #expect(film.contains("map.standsAlone(true, withLine: own.drawsLine, softly: own.softStops, exactly: own.exactStops)"))
         #expect(film.components(separatedBy: "map.standsAlone(false)").count == 3)
     }
 
@@ -155,7 +155,7 @@ struct OwnWorldThreadTests {
         }
         #expect(flight.markOnDrawnLine(flight.stops.count, at: 5) == 0)
         let marks = try AppSource.code(AppSource.read("App/Albumist/Map/World/Film/FilmGroundMarks.swift"), keepStrings: true)
-        #expect(marks.contains("pictures.round[index] == nil ? 0 : flight.markOnDrawnLine(index, softly: softStops[index] != nil, at: time)\n"))
+        #expect(marks.contains("pictures.round[index] == nil ? 0 : flight.markOnDrawnLine(index, softly: softly, at: time)\n"))
         #expect(marks.contains("let opacity = groundDrawsLine ? onLine : markers[index].opacity"))
         let map = try AppSource.code(AppSource.read("App/Albumist/Map/World/Film/FilmMap.swift"), keepStrings: true)
         #expect(map.contains("guard editorialFinale.keepsMapVisible, !groundDrawsLine,"), "no dots among the lights at the end")

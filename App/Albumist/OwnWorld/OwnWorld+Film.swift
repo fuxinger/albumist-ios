@@ -49,7 +49,7 @@ extension FilmPlayer {
         frame.camera = view.camera
         map.field = view.field
         map.hold = FilmGroundHold(camera: view.camera, lens: map.lens, share: 1, ground: ground)
-        map.standsAlone(true, withLine: own.drawsLine, softly: own.softStops)
+        map.standsAlone(true, withLine: own.drawsLine, softly: own.softStops, exactly: own.exactStops)
         own.view.carry(map.marks)
         return frame
     }

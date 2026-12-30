@@ -1,6 +1,22 @@
 #if ALBUMIST_OWNER
 import Foundation
 
+/// Where the person with a photo stood that the film may end in exactly.
+struct LandingSpot: Codable, Hashable, Sendable {
+    var latitude: Double
+    var longitude: Double
+    /// Metres of the eye above the ground.
+    var above: Double
+    /// The width as a share of the height.
+    var shape: Double
+
+    init?(_ photo: LandingPhoto, above: Double?) {
+        guard let latitude = photo.latitude, let longitude = photo.longitude, let above, above.isFinite,
+              photo.width > 0, photo.height > 0 else { return nil }
+        (self.latitude, self.longitude, self.above, shape) = (latitude, longitude, above, Double(photo.width) / Double(photo.height))
+    }
+}
+
 /// How the film may end in every photo of a landscape's trip (`LandingJudge`), found out once, long before the film, and kept beside the landscape.
 /// Never while the film flies, and never anywhere but on this iPhone.
 struct LandingResults: Codable, Hashable, Sendable {
@@ -21,11 +37,14 @@ struct LandingResults: Codable, Hashable, Sendable {
         var focal: Double?
         var eye: Double?
         var value: Double?
+        /// For an exact ending: where the person stood, and the photo's shape.
+        var spot: LandingSpot?
         /// Milliseconds the network took, and everything.
         var network: Int?
         var all: Int
 
-        init(_ verdict: LandingVerdict, network: Int?, all: Int) {
+        init(_ verdict: LandingVerdict, of photo: LandingPhoto? = nil, network: Int?, all: Int) {
+            spot = verdict.ending == .exact ? photo.flatMap { LandingSpot($0, above: verdict.above) } : nil
             (ending, reason, direction, eye) = (verdict.ending, verdict.reason, verdict.direction, verdict.eye)
             (pitch, roll, focal) = (verdict.camera?.pitch, verdict.camera?.roll, verdict.camera?.focal)
             value = verdict.value.flatMap { $0.isFinite ? $0 : nil }
@@ -34,7 +53,7 @@ struct LandingResults: Codable, Hashable, Sendable {
     }
 
     /// A change of the rules asks every photo again.
-    static let rules = 1
+    static let rules = 2
 
     var rules = Self.rules
     var problem: Problem?

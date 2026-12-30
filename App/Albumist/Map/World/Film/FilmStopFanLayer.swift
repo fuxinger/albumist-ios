@@ -29,7 +29,9 @@ struct FilmStopFanLayer: View {
                 let count = player.pictures.fanPhotoCount(for: stop)
                 let showcase3D = player.flight.stops.indices.contains(stop) && player.flight.stops[stop].hasDetailed3D
                 let aspects = player.pictures.fanAspects(for: stop), depth = player.showcases[stop]?.depth
-                if let state = FilmStopFanLayout.evaluateStop(
+                // The ground shows the photo itself (`FilmMap.exactStops`).
+                let isExact = player.exactLandings.contains(stop)
+                if !isExact, let state = FilmStopFanLayout.evaluateStop(
                     stop: stop,
                     time: time,
                     visit: visit,
@@ -86,18 +88,29 @@ struct FilmStopFanLayer: View {
                     .accessibilityLabel(Text("Foto"))
                     .accessibilityValue(Text(verbatim: spokenCaption(stop)))
                     .accessibilityIdentifier("worldmap.film.station")
+                } else if isExact {
+                    words(name, caption: photo.caption * player.captionShare(stop), height: proxy.size.height)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(Text("Foto"))
+                        .accessibilityValue(Text(verbatim: spokenCaption(stop)))
+                        .accessibilityIdentifier("worldmap.film.station")
                 } else if count == 0 {
                     // No photo came for this place: its name and its line over the map (`FilmPlayer.decideFan`).
-                    ZStack {
-                        FilmJourneyBottomScrim(height: proxy.size.height).opacity(photo.caption * player.captionShare(stop)).ignoresSafeArea()
-                        if let name { FilmLargeNameView(name: name) }
-                    }
+                    words(name, caption: photo.caption * player.captionShare(stop), height: proxy.size.height)
                 }
             } else if let name {
                 FilmLargeNameView(name: name)
             }
         }
         .allowsHitTesting(false)
+    }
+
+    /// The place's name and, behind its line, the shade.
+    private func words(_ name: FilmLargeName?, caption: Double, height: CGFloat) -> some View {
+        ZStack {
+            FilmJourneyBottomScrim(height: height).opacity(caption).ignoresSafeArea()
+            if let name { FilmLargeNameView(name: name) }
+        }
     }
 
     private func prints(_ cards: ArraySlice<FilmStopFanCard>, of stop: Int) -> some View {

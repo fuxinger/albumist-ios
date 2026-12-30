@@ -27,6 +27,8 @@ struct LandingVerdict: Hashable, Sendable {
     var direction: Double?
     var camera: LandingCamera?
     var eye: Double?
+    /// The same above the ground the rules know there.
+    var above: Double?
     /// How sure the rule was, for the report.
     var value: Double?
 
@@ -71,6 +73,7 @@ struct LandingJudge: Sendable {
         if verdict.ending == .soft, let water, water.horizon, let compass {
             verdict = LandingVerdict(ending: .partly, reason: .horizon, direction: compass, camera: water.camera, eye: wet?.eye, value: verdict.value)
         }
+        verdict.above = verdict.eye.map { $0 - ground.near.height(place) }
         verdict.direction = verdict.direction.map { ($0 - north + 720).truncatingRemainder(dividingBy: 360) }
         return verdict
     }

@@ -15,6 +15,8 @@ struct OwnWorldLandings {
     let files: OwnWorldFiles
     /// Where the network lies once it is made ready for this iPhone; it goes with the landscape.
     let ready: URL
+    /// Keeps what an exact ending needs of its photo (`OwnWorldReveal`), so that no network has to look at it again before a film.
+    let reveals: OwnWorldReveals
 
     /// Whether the landscape brings what it takes.
     var isOffered: Bool { files.names.contains(Self.network + "/Manifest.json") }
@@ -36,13 +38,17 @@ struct OwnWorldLandings {
             let begun = CACurrentMediaTime()
             guard let data = files.bytes(of: photo.file), let source = CGImageSourceCreateWithData(data as CFData, nil),
                   let said = Self.photo(source) else { continue }
-            var took: Int?
+            var took: Int?, picture: LandingPicture?
             let verdict = judge.verdict(said, isNight: said.isNight) {
                 let asked = CACurrentMediaTime()
                 defer { took = Self.since(asked) }
-                return autoreleasepool { Self.picture(source, network) }
+                picture = autoreleasepool { Self.picture(source, network) }
+                return picture
             }
-            results.photos[photo.file] = .init(verdict, network: took, all: Self.since(begun))
+            if verdict.ending == .exact, let picture, let kept = autoreleasepool(invoking: { Self.reveals(source, picture) }) {
+                reveals.keep(kept, of: photo.file)
+            }
+            results.photos[photo.file] = .init(verdict, of: said, network: took, all: Self.since(begun))
             results.most = max(results.most ?? 0, FilmMemory.megabytes() ?? 0)
         }
         return results
@@ -87,6 +93,18 @@ struct OwnWorldLandings {
               let photo = LandingSky.Photo(width: width, height: height, colours: colours) else { return nil }
         return LandingPicture(width: width, height: height, sky: LandingSky.mask(photo, kinds: kinds.kinds, kindsWidth: kinds.width), kinds: kinds.kinds,
                               kindsWidth: kinds.width)
+    }
+
+    /// The photo as `OwnWorldReveal` takes it.
+    private static func reveals(_ source: CGImageSource, _ picture: LandingPicture) -> OwnWorldRevealPhoto? {
+        let width = OwnWorldReveal.width
+        guard let image = thumbnail(source, 1_024) else { return nil }
+        let height = Int((Double(width) * Double(image.height) / Double(image.width)).rounded())
+        guard height > 7, let bytes = rgba(image, width: image.width, height: image.height) else { return nil }
+        let whole = OwnWorldField(width: image.width, height: image.height, points: (0..<image.width * image.height).map { point in
+            SIMD4(Float(bytes[4 * point]), Float(bytes[4 * point + 1]), Float(bytes[4 * point + 2]), 0) / 255
+        })
+        return OwnWorldRevealPhoto(colours: whole.sized(width, height), picture: picture)
     }
 
     /// The photo in the network's square (`LandingGrid`).

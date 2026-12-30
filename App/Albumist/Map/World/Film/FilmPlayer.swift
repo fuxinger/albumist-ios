@@ -60,9 +60,8 @@ final class FilmPlayer {
     /// The combined film's name of the place it flies to (`FilmFrame.approach`), and where the map draws that place.
     var approach: FilmApproach?
     var approachOrigin: CGPoint?
-    /// Beginning A while its paper shows (Fable's idea 7, `FilmFrame.opening`), and its route where the map draws it
-    /// (`FilmMap.paperRoute`; the film's own view of it until the map has shown the paper's camera, then gliding there,
-    /// `FilmPaperGlide`).
+    /// Beginning A while its paper shows (Fable's idea 7, `FilmFrame.opening`), and its route where the map draws it (`FilmMap.paperRoute`;
+    /// the film's own view of it until the map has shown the paper's camera, then gliding there, `FilmPaperGlide`).
     private(set) var opening: FilmOpeningFrame?
     /// The combined film's first seconds (film review 4.12.2026, `FilmFrame.coldOpen`): its first photo, drawing back into
     /// the paper, faded in along the film's own clock (`coldOpenAppear`).
@@ -74,8 +73,7 @@ final class FilmPlayer {
     @ObservationIgnored private var paperGlide = FilmPaperGlide()
     private(set) var isRunning = true
     private(set) var isFinished = false
-    /// The screen runs smoothly and the film has started (`FilmPlayback.isWarm`): the title card's numbers count up
-    /// from then on, not while building the map holds the screen.
+    /// The screen runs smoothly and the film has started (`FilmPlayback.isWarm`): the title card's numbers count up from then on, not before.
     private(set) var isWarm = false
     /// The film waits under the title card for the map longer than planned: its thin line shows how far the hidden map is (`loaded`, in steps of 5 %).
     private(set) var waitsForMap = false
@@ -96,9 +94,11 @@ final class FilmPlayer {
     /// Per stop with two photos, whether the second shows: decided as it would begin to glide in, by whether its photo
     /// (and stacked the first one's whole photo) had come. One that had not leaves the first alone on the screen.
     @ObservationIgnored var pairShows: [Int: Bool] = [:]
-    /// Per landing, decided as it begins (`decideFan`): whether its photos fan out, whether softly, and where one that takes its time shows them.
+    /// Per landing, decided as it begins (`decideFan`): whether its photos fan out, whether softly, whether the ground shows its photo itself
+    /// (`FilmMap.exactStops`), and where one that takes its time shows them.
     @ObservationIgnored var fanShows: [Int: Bool] = [:]
     @ObservationIgnored var softLandings: [Int: Bool] = [:]
+    @ObservationIgnored var exactLandings: Set<Int> = []
     @ObservationIgnored var showcases: [Int: FilmShowcaseStage] = [:]
     /// ... and whether its first photo swings there (`decideSwing`).
     @ObservationIgnored var swingShows: [Int: Bool] = [:]

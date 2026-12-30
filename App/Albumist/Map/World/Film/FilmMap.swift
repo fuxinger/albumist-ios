@@ -26,6 +26,8 @@ final class FilmMap: NSObject {
     private(set) var groundDrawsLine = false
     /// The stops whose photos the film ends softly in over that ground (`FilmSoftLanding`), each with whether it shows their place then.
     private(set) var softStops: [Int: Bool] = [:]
+    /// The stops whose photos arise in that ground itself: nothing of the film lies over them but its words.
+    private(set) var exactStops: Set<Int> = []
     var field: Double?
     let supports: FilmLightSupports
     /// How high the ground lies along the trip's roads (`readsRelief`), and how each road lies in this frame (`line(_:from:to:)`).
@@ -184,9 +186,10 @@ final class FilmMap: NSObject {
 
     /// The film goes over onto a ground of its own, without Apple's logo to keep clear of, or back onto the map: that takes the film's next
     /// camera and shows its own marks again.
-    func standsAlone(_ alone: Bool, withLine: Bool = false, softly: [Int: Bool] = [:]) {
+    func standsAlone(_ alone: Bool, withLine: Bool = false, softly: [Int: Bool] = [:], exactly: Set<Int> = []) {
         groundDrawsLine = alone && withLine
         softStops = alone ? softly : [:]
+        exactStops = alone ? exactly : []
         guard isOwn != alone else { return }
         isOwn = alone
         view.isHidden = alone

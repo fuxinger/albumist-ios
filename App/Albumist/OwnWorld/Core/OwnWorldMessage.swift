@@ -99,7 +99,13 @@ enum OwnWorldMessage: Hashable, Sendable {
 enum OwnWorldWord {
     /// Answers with the page's own answer.
     static let flight = "return await window.welt.fahrt(JSON.parse(werte))"
-    static let heights = "return window.welt.orte(JSON.parse(orte))"
+    /// Metres above the sea: a landscape in the mountains may count its own from higher up.
+    static let heights = "const grund = window.welt.stand?.().ort?.h || 0; return window.welt.orte(JSON.parse(orte)).map(p => [p[0], p[1], p[2] + grund])"
+    /// Whether the page can let a photo arise in its landscape at all.
+    static let arises = "return typeof window.welt.sicht === 'function' && typeof window.welt.genau === 'function'"
+    /// After the flight: what the page draws in the photos' directions (`OwnWorldSight`), and then which photos arise there and how.
+    static let sight = "return await window.welt.sicht(JSON.parse(fotos), breite)"
+    static let exact = "return await window.welt.genau(JSON.parse(fotos))"
     /// After the flight: the page draws the line itself (`OwnWorldThread`). Answers with true once it has every road.
     static let thread = """
         const linie = JSON.parse(weg);
@@ -108,7 +114,9 @@ enum OwnWorldWord {
     /// After the line: the photos the film ends in (`OwnWorldPhotos`). Answers with how many the page takes, and where it shows each one's place
     /// as its landscape begins to go out of focus.
     static let photos = """
-        const liste = JSON.parse(fotos), zahl = await window.welt.fotos(liste);
+        const grund = window.welt.stand?.().ort?.h || 0;
+        const liste = JSON.parse(fotos).map(foto => ({...foto, ort: [foto.ort[0], foto.ort[1], foto.ort[2] - grund]}));
+        const zahl = await window.welt.fotos(liste);
         return [zahl, liste.map(foto => window.welt.fotoOrt?.(foto.halt) ?? null)];
         """
     /// The page's picture as it is on the screen, drawn in the same moment: a copy taken later is empty. With the milliseconds until that moment

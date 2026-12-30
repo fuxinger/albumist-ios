@@ -98,7 +98,7 @@ final class OwnWorldStore {
     /// How the film may end in the photos (A272): once for each landscape, as a part of its loading, so never while a film flies.
     private func findLandings() async {
         guard let package else { return }
-        let finder = OwnWorldLandings(files: shelf.files(of: package), ready: shelf.network)
+        let finder = OwnWorldLandings(files: shelf.files(of: package), ready: shelf.network, reveals: shelf.reveals)
         guard finder.isOffered else { return }
         if let known = shelf.landings() { return landings = known }
         let found = await finder.results(package)
@@ -117,7 +117,7 @@ final class OwnWorldStore {
         var page: TravelBookRequest.OwnPage?
         if let above = package.above { page = { sheet in await files.page(above, on: sheet) } }
         var request = FilmRequest.ownSample(trip, title: title, photos: photos, page: page)
-        request.ownWorld = OwnWorld.Asked(look: look, number: package.number, files: files, landings: landings)
+        request.ownWorld = OwnWorld.Asked(look: look, number: package.number, files: files, photos: package.photos, landings: landings, reveals: shelf.reveals)
         return request
     }
 

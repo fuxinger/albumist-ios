@@ -121,7 +121,7 @@ struct SelfCheckDetectionTests {
     /// world moves the two trips, and `onTrips: []` says that nobody excuses them.
     private static func onTheLimit(home: GeoCoordinate, beside: [GeoCoordinate] = []) -> SelfCheckDetection {
         var builder = LibraryBuilder()
-        for place in beside { builder.daily(from: "2025-01-01", to: "2025-12-30", at: place, everyNthDay: 9, skipping: [("2025-05-01", "2025-05-14")]) }
+        for place in beside { builder.daily(from: "2025-01-01", to: "2025-12-30", at: place, everyNthDay: 14, skipping: [("2025-05-01", "2025-05-14")]) }
         builder.daily(from: "2025-01-01", to: "2025-12-30", at: home, skipping: [("2025-05-01", "2025-05-14")])
         builder.photo(at: Fixture.date("2025-05-02 09:00"), GeoCoordinate(latitude: 48.3538, longitude: 11.7861))
         builder.daily(from: "2025-05-03", to: "2025-05-05", at: Fixture.Places.rome, perDay: 5)
@@ -148,7 +148,8 @@ struct SelfCheckDetectionTests {
         #expect(found.moved > 0 && found.untold == 0, "\(found)")
     }
 
-    /// Where the photos left out held the home, in Salzburg next to its airport between two villages 28 km from it, or no photo
+    /// Where the photos left out held the home, in Salzburg next to its airport between two villages 28 km from it (every other week, or
+    /// both would be home without it, `HabitualArea.weeksAtBoth`), or no photo
     /// says where the user lives („Kein Zuhause“), nobody can tell whether the trip moved by the world or by the missing home.
     @Test func aWorldThatMovesTheHomeSaysNothing() throws {
         let villages = [12.670, 13.418].map { GeoCoordinate(latitude: 47.799, longitude: $0) }

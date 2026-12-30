@@ -66,4 +66,37 @@ struct HomeRuleAlbumsTests {
         #expect(try await s.store.planHistory().isEmpty)
         #expect(try await s.store.unfinishedPlans().isEmpty)
     }
+
+    /// Work in Berlin during the week: for two months every week there is a trip, and the user made an album of the third. After that both
+    /// are home and the weeks are no trips any more: the album stays as it is, however often the analysis runs.
+    @Test(arguments: [(8, 8), (20, 0)])
+    func theAlbumOfAWeekAtWorkStaysOnceBothTownsAreHome(weeks: Int, trips: Int) async throws {
+        let tests = HomePipelineTests(), album = CollectionID("album-berlin"), title = "Berlin, Januar 2025"
+        var third: Set<AssetID> = []
+        let build: (inout LibraryBuilder) -> Void = { lib in
+            lib.daily(from: "2023-01-01", to: "2025-01-05", at: Fixture.Places.munichHome, perDay: 2, everyNthDay: 2)
+            for week in 0..<weeks {
+                let day = { (offset: Int) in RecurringHolidayReferenceTests.day("2025-01-06", plus: week * 7 + offset) }
+                let there = lib.daily(from: day(0), to: day(4), at: GeoCoordinate(latitude: 52.52, longitude: 13.4), perDay: 4)
+                if week == 2 { third = Set(there) }
+                lib.daily(from: day(5), to: day(6), at: Fixture.Places.munichHome, perDay: 4)
+            }
+        }
+        var once = LibraryBuilder()
+        build(&once)
+        let s = try tests.setup(build, inventory: CollectionInventory([CollectionSnapshot(id: album, title: title, assetIDs: third)]))
+        let managed = ManagedAlbumState(albumID: album, sourceID: AlbumistID("the trip of the third week"), lastKnownTitle: title,
+                                        lastKnownParentID: nil, lastKnownMembers: third, addedByAlbumist: third, createdByAlbumist: true)
+        try await s.store.saveManagedAlbums([managed])
+        let albumsInPhotos = try await s.reader.currentInventory()
+        for _ in 1...2 {
+            _ = try await s.pipeline.run()
+            let found = try #require(try await s.pipeline.latestProposals())
+            #expect(found.proposals.count { $0.kind == .trip } == trips)
+        }
+        #expect(try await s.reader.currentInventory() == albumsInPhotos)
+        #expect(try await s.store.managedAlbums() == [managed])
+        #expect(try await s.store.planHistory().isEmpty)
+        #expect(try await s.store.unfinishedPlans().isEmpty)
+    }
 }

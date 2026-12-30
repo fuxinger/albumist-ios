@@ -1,82 +1,100 @@
 import Foundation
 
-/// Where the user slept, as far as the photos tell. Whoever works in another town, or moved, has photos in two towns on one day, or in one
-/// week. Not the number of photos tells which of them is home, but the nights.
+/// Where the days ended, as far as the photos tell. Whoever works in another town, or moved, has photos in two towns on one day, and not the
+/// number of photos tells which of them is home, but the evening.
 ///
 /// By the sun at the place of each photo: the clock of the calendar may be the one of another country, and its midnight fall into the evening.
-struct Nights {
+struct Evenings {
     /// Per photo day the place of the last photo taken from five in the afternoon on. None: nobody knows where that day ended.
-    private(set) var evenings: [Date: GeoCoordinate] = [:]
-    /// Two photos one after the other with a night or two between them, and the day of the first: at the same town, the user slept there.
-    private(set) var between: [(day: Date, places: [GeoCoordinate])] = []
-    private var last: (date: Date, place: GeoCoordinate)?
+    private(set) var places: [Date: GeoCoordinate] = [:]
 
     /// - Precondition: photos are added in time order.
     mutating func add(_ date: Date, at place: GeoCoordinate, in calendar: Calendar) {
-        let hour = Self.hours(date, at: place), ofTheDay = hour - 24 * (hour / 24).rounded(.down)
-        if ofTheDay >= 17 { evenings[calendar.startOfDay(for: date.addingTimeInterval((17 - ofTheDay) * 3_600))] = place }
-        // A night is over at four: a photo at one o'clock belongs to the evening before.
-        if let last, 1...2 ~= ((hour - 4) / 24).rounded(.down) - ((Self.hours(last.date, at: last.place) - 4) / 24).rounded(.down) {
-            between.append((calendar.startOfDay(for: last.date), [last.place, place]))
-        }
-        last = (date, place)
+        let hour = date.timeIntervalSinceReferenceDate / 3_600 + place.longitude / 15, ofTheDay = hour - 24 * (hour / 24).rounded(.down)
+        if ofTheDay >= 17 { places[calendar.startOfDay(for: date.addingTimeInterval((17 - ofTheDay) * 3_600))] = place }
     }
-
-    private static func hours(_ date: Date, at place: GeoCoordinate) -> Double { date.timeIntervalSinceReferenceDate / 3_600 + place.longitude / 15 }
 }
 
-// MARK: - 4. From one home to the next
+// MARK: - 4. From one home to the next, and two at once
 
 extension HabitualArea {
     /// Per home of `seen` (its days with any photo there) the days that count for it. Of the days with photos at more than one home those
     /// where the user was there in the evening. Without a photo in the evening nobody knows, and the day counts for each of them.
-    func daysAtHome(_ seen: [Int: [Int]], _ nights: Nights) -> [Int: [Int]] {
+    func daysAtHome(_ seen: [Int: [Int]], _ evenings: Evenings) -> [Int: [Int]] {
         var homes = [Int: [Int]]()
         for (home, list) in seen { for index in list { homes[index, default: []].append(home) } }
         return Dictionary(uniqueKeysWithValues: seen.map { home, list in
             (home, list.filter { index in
-                guard let others = homes[index], others.count > 1, let evening = nights.evenings[days[index].day] else { return true }
+                guard let others = homes[index], others.count > 1, let evening = evenings.places[days[index].day] else { return true }
                 let (distance, nearest) = others.map { (GeoMath.distance(evening, centers[$0]), $0) }.min { $0 < $1 }!
                 return distance > homeRadius || nearest == home
             })
         })
     }
 
-    /// `homes` without the weeks at a new home in which the user still came back to the one before, from five weeks (`livingDays`) up to
-    /// a year. With a night there in three weeks of four they work away and come home at weekends: they have not moved yet, as with every
-    /// time away that ends with a return (E30-83), and the weeks away are trips with the question „Bist du hier öfter?“ (E30-72).
-    /// `both`: with two days there in three weeks of four, but no nights, they live in one town and go to the other for work. The photos do
-    /// not tell more, and no day at either is time away, as with every daily commute (E30-91 R7).
-    func withoutWeeksAway(_ homes: [Period], _ seen: [Int: [Int]], _ nights: Nights) -> (homes: [Period], both: [(days: Range<Date>, homes: [Int])]) {
-        var result: [Period] = [], both: [(days: Range<Date>, homes: [Int])] = []
-        for var home in homes {
-            guard let place = result.last?.place, let new = home.place else { result.append(home); continue }
-            func week(_ day: Date) -> Int { daysBetween(home.start, day) / 7 }
-            let back = seen[place]!.map { days[$0].day }.filter { home.start...home.end ~= $0 }
-            let slept = Set(nights.between.lazy.filter { night in
-                home.start..<home.end ~= night.day && night.places.allSatisfy {
-                    let away = GeoMath.distance($0, centers[place])
-                    return away <= homeRadius && away < GeoMath.distance($0, centers[new])
-                }
-            }.map { week($0.day) })
-            if let last = Self.mostWeeks(slept), last + 1 >= Self.livingDays / 7, let end = back.last(where: { week($0) <= last }) {
-                result[result.count - 1].end = end
-                guard let start = seen[new]!.first(where: { days[$0].day > end }).map({ days[$0].day }), start <= home.end,
-                      daysBetween(start, home.end) + 1 >= Self.livingDays else { continue }
-                home.start = start
-            } else if let last = Self.mostWeeks(Set(Dictionary(grouping: back, by: week).filter { $1.count > 1 }.keys)),
-                      let end = calendar.date(byAdding: .day, value: (last + 1) * 7, to: home.start) {
-                both.append((home.start..<end, [place, new]))
-            }
-            result.append(home)
+    /// The weeks in which the user was at two homes, given by their days (indices of `days`): from the first to the last of nine, more than
+    /// two months, in no more than twelve, if those are `enough`.
+    private func weeksWithBoth(_ one: [Int], _ other: [Int], if enough: (ClosedRange<Int>) -> Bool = { _ in true }) -> [ClosedRange<Int>] {
+        let weeks = Set(one.map(week)).intersection(other.map(week)).sorted()
+        var spans: [ClosedRange<Int>] = []
+        for (first, last) in zip(weeks, weeks.dropFirst(8)) where last - first < 12 && enough(first...last) {
+            if let before = spans.last, first <= before.upperBound + 1 { spans[spans.count - 1] = before.lowerBound...last } else { spans.append(first...last) }
         }
-        return (result, both)
+        return spans
     }
 
-    /// The last week up to which three of four are in `weeks`, counted from 0; nil without one or after more than a year.
-    private static func mostWeeks(_ weeks: Set<Int>) -> Int? {
-        let list = weeks.sorted()
-        return list.indices.last { ($0 + 1) * 4 >= (list[$0] + 1) * 3 }.map { list[$0] }.flatMap { ($0 + 1) * 7 <= yearAway ? $0 : nil }
+    /// From Monday to Sunday, counted from 1 January 2001.
+    private func week(_ index: Int) -> Int { Int((Double(days[index].number) / 7).rounded(.down)) }
+
+    /// Whether the user was at a place, given by its days, as long as at the `other` in these weeks (`timeAtHome`).
+    private func isHalf(_ there: [Int], of other: [Int], in weeks: ClosedRange<Int>) -> Bool {
+        let there = Set(there.filter { weeks ~= week($0) }), other = Set(other.filter { weeks ~= week($0) }), seen = there.union(other).sorted()
+        let at: [[Int]] = seen.map { (there.contains($0) ? [1] : []) + (other.contains($0) ? [-1] : []) }
+        return zip(at, timeAtHome(seen, at)).reduce(0) { sum, day in zip(day.0, day.1).reduce(sum) { $0 + $1.0 * $1.1 } } >= 0
+    }
+
+    /// Per place the time in which it was one of two homes: weeks with photos at both, where home was at one of them once (`named`), and the
+    /// user was at the other for half of that time at least, or lived there, too. Whoever moved and is in the old town every week, for
+    /// work or friends, leaves the same photos as someone who works away and comes home at weekends, so neither place is time away. A flat
+    /// for the weekends is, and so are the first visits after a move: both stay trips (E30-72). So do the days at a place the user called
+    /// trips (Z219). Only the weeks around decide: whatever comes later, these days are no trips again.
+    func weeksAtBoth(_ named: Set<Int>, _ seen: [Int: [Int]], _ atHome: [Int: [Int]]) -> [Int: [ClosedRange<Date>]] {
+        func day(_ number: Int) -> Date {
+            calendar.startOfDay(for: calendar.date(byAdding: .day, value: number - days[0].number, to: days[0].day) ?? days[0].day)
+        }
+        let called = places(near: tripPlaces)
+        var result: [Int: [ClosedRange<Date>]] = [:]
+        for home in named {
+            for (place, there) in seen where place > home || !named.contains(place) {
+                let spans = weeksWithBoth(seen[home]!, there) { named.contains(place) || isHalf(atHome[place]!, of: atHome[home]!, in: $0) }
+                for place in [home, place] where !spans.isEmpty && !called.contains(place) {
+                    result[place, default: []] += spans.map { day($0.lowerBound * 7)...day($0.upperBound * 7 + 6) }
+                }
+            }
+        }
+        return result
+    }
+
+    /// `homes` without the weeks at the next one that ended at the one before nearly every week: a time away with a return, up to the last
+    /// of these weeks (E30-83). Home moves after them, if the user was more at the next one from then on; whoever works in one town and
+    /// then in another, and is back every weekend, lives where they come back to. `named` tells which weeks were the move.
+    func withoutWeeksAway(_ homes: [Period], _ named: [Named], _ atHome: [Int: [Int]]) -> [Period] {
+        var result: [Period] = []
+        for (number, home) in homes.enumerated() {
+            if let old = result.last?.place, let new = home.place, let move = named.first(where: { $0.home == new && days[$0.on].day >= home.start }),
+               let weeks = weeksWithBoth(atHome[old]!, atHome[new]!).last(where: { $0.overlaps(week(move.since)...week(move.on)) }) {
+                let last = atHome[old]!.last { week($0) <= weeks.upperBound }!, next = number + 1 < homes.count ? homes[number + 1].start : .distantFuture
+                func after(_ list: [Int]) -> [Int] { list.filter { $0 > last && days[$0].day < next } }
+                let there = after(atHome[new]!), back = after(atHome[old]!), moved = there.count > back.count
+                result[result.count - 1].end = days[moved ? last : back.last ?? last].day
+                if moved { result.append(Period(place: new, start: days[there[0]].day, end: home.end)) }
+            } else if result.last?.place == home.place, !result.isEmpty {
+                result[result.count - 1].end = home.end
+            } else {
+                result.append(home)
+            }
+        }
+        return result
     }
 
     /// The day of a move is at both homes: the last morning at the old one, or the first evening at the new one after a holiday, is no time

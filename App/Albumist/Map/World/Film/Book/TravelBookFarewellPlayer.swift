@@ -28,9 +28,17 @@ final class TravelBookFarewellPlayer {
     private var ownLand: TravelBookPlayer.Land?
     /// The album's double page shows it.
     private(set) var hasOwnPage = false
-    /// Milliseconds the film stood still in `take`.
-    private(set) var laid: Int?
     #endif
+    /// The ground of its own still makes that picture.
+    var awaitsPicture = false
+    /// The film's last picture as it will lie in the album, but for the places' marks, and whether a ground of its own gave it.
+    private var laid: Laid?
+    private var laying: Task<Void, Never>?
+    /// The film goes no further than right before the album meanwhile (`FilmPlayback.stand(before:)`).
+    var isWaiting: Bool { awaitsPicture || isLaying }
+    private var isLaying = false
+    /// Milliseconds until it was drawn, off the main thread, and those the main thread took to lay it in the album (`take`).
+    private var ahead: Int?, taken: Int?
     private var farewell: TravelBookFarewell?
     private var renderer: TravelBookRenderer?
     private var task: Task<Void, Never>?
@@ -40,6 +48,10 @@ final class TravelBookFarewellPlayer {
     var title: Title?
     private var titleIndex: Int?
     private var shownAt: Double?
+
+    private struct Laid {
+        let picture: TravelBookStill.Picture, draft: TravelBookPress.Draft, isOwn: Bool
+    }
 
     struct Title {
         let photo: AssetID
@@ -51,6 +63,8 @@ final class TravelBookFarewellPlayer {
 
     /// The film begins with it so many seconds before it is seen.
     static let before = 22.0
+    /// The camera stands still from `FilmPlanner`'s last run on, 0.6 s before the album comes; what is still to be done begins so many seconds before.
+    static let rest = 0.55
     /// Sizes of the small photos' picture and of a large one, in pixels.
     private static let card = 192, large = 1_100, moved = 720
 
@@ -168,32 +182,6 @@ final class TravelBookFarewellPlayer {
         (max(Int(Double(longest) * min(shape, 1)), 2), max(Int(Double(longest) * min(1 / shape, 1)), 2))
     }
 
-    /// The film's last picture lies in the album first; the map stands still by now.
-    func take() {
-        #if ALBUMIST_OWNER
-        let began = CACurrentMediaTime()
-        defer { laid = Int((CACurrentMediaTime() - began) * 1_000) }
-        #endif
-        guard let renderer, let ground = lastPicture ?? ground, let picture = TravelBookStill.whole(ground, of: map) else { return }
-        renderer.film = try? book.land?.machine.press.drawn(picture.width, picture.height) { context in
-            TravelBookPress.put(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height), of: context)
-        }
-        farewell?.pictureHasLine = lastPicture != nil && map.groundDrawsLine
-        #if ALBUMIST_OWNER
-        if lastPicture != nil, let ownLand {
-            (renderer.relief, renderer.way, renderer.ground) = (ownLand.relief, ownLand.way, ownLand.ground)
-            farewell?.country = ownLand.country
-            hasOwnPage = true
-        }
-        ownLand = nil
-        #endif
-        (self.ground, lastPicture) = (nil, nil)
-        #if DEBUG
-        // One nobody can read counts as black: run 51310716013 said that all was well.
-        book.log?("FILM_BOOK last picture=\(picture.width)x\(picture.height) black=\(TravelBookStill.isBlack(picture) == false ? 0 : 1)")
-        #endif
-    }
-
     private func move(at time: Double, _ renderer: TravelBookRenderer) {
         for (index, big) in moving {
             let age = time - TravelBookFarewell.bigStarts[index]
@@ -266,9 +254,11 @@ final class TravelBookFarewellPlayer {
     func close() {
         rest()
         task?.cancel()
+        laying?.cancel()
         for big in moving.values { big.clip?.stop() }
         moving = [:]
         (task, renderer, farewell, ground, isReady) = (nil, nil, nil, nil, false)
+        (laying, laid, isLaying, awaitsPicture) = (nil, nil, false, false)
         #if ALBUMIST_OWNER
         ownLand = nil
         #endif
@@ -278,7 +268,64 @@ final class TravelBookFarewellPlayer {
     /// Its part of the diagnostics report's line.
     func report(into line: inout TravelBookMeasurement, isShown: Bool) {
         line.ending = isShown ? "shown" : problem
+        (line.endAhead, line.endLaid) = (ahead, taken)
         if let counts = renderer?.pace.counts { (line.endPictures, line.endSlow, line.endLongest) = (counts.all, counts.slow, counts.longest) }
+    }
+}
+
+/// The film's last picture comes into the album.
+extension TravelBookFarewellPlayer {
+    /// All of the film's last picture that rests by now is drawn, off the main thread. Only the last place's photo still rises on its stem, so the
+    /// marks come at the last moment (`take`). Drawn there as a whole, the picture held the film for 230 ms on an iPhone (Z517, K1).
+    func lay() {
+        guard isReady, laying == nil, !map.isOwn || lastPicture != nil, let ground = lastPicture ?? ground, let press = book.land?.machine.press,
+              let picture = TravelBookStill.picture(ground, of: map) else { return }
+        let isOwn = lastPicture != nil, began = CACurrentMediaTime()
+        isLaying = true
+        laying = Task { [weak self] in
+            let draft = await TravelBookPrinter(press: press).last(picture)
+            guard let self, !Task.isCancelled else { return }
+            laid = draft.map { Laid(picture: picture, draft: $0, isOwn: isOwn) }
+            (isLaying, ahead) = (false, Self.milliseconds(since: began))
+        }
+    }
+
+    /// Nothing was drawn ahead: the film came to its end by a jump, or its own ground gave no picture.
+    private func layNow() {
+        guard let ground = lastPicture ?? ground, let picture = TravelBookStill.picture(ground, of: map),
+              let draft = try? book.land?.machine.press.draft(picture.width, picture.height, { picture.draw(in: $0) }) else { return }
+        laid = Laid(picture: picture, draft: draft, isOwn: lastPicture != nil)
+    }
+
+    private static func milliseconds(since began: Double) -> Int { Int((CACurrentMediaTime() - began) * 1_000) }
+
+    /// The film's last picture lies in the album first; the map stands still by now.
+    func take() {
+        let began = CACurrentMediaTime()
+        laying?.cancel()
+        isLaying = false
+        if laid == nil { layNow() }
+        guard let renderer, let laid else { return }
+        let marks = TravelBookStill.marks(on: map)
+        renderer.machine.press.again(laid.draft, marks.map { laid.picture.place($0.reach) }) { sheet in
+            laid.picture.draw(in: sheet) { TravelBookStill.draw(marks, in: $0) }
+        }
+        renderer.film = laid.draft.texture
+        farewell?.pictureHasLine = laid.isOwn && map.groundDrawsLine
+        #if ALBUMIST_OWNER
+        if laid.isOwn, let ownLand {
+            (renderer.relief, renderer.way, renderer.ground) = (ownLand.relief, ownLand.way, ownLand.ground)
+            farewell?.country = ownLand.country
+            hasOwnPage = true
+        }
+        ownLand = nil
+        #endif
+        (ground, lastPicture, self.laid, taken) = (nil, nil, nil, Self.milliseconds(since: began))
+        #if DEBUG
+        // One nobody can read counts as black: run 51310716013 said that all was well.
+        let isBlack = laid.draft.picture.flatMap(TravelBookStill.isBlack) ?? true
+        book.log?("FILM_BOOK last picture=\(laid.picture.width)x\(laid.picture.height) black=\(isBlack ? 1 : 0) ahead=\(ahead ?? -1) taken=\(taken ?? -1)")
+        #endif
     }
 }
 

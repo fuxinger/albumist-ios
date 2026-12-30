@@ -17,8 +17,8 @@ struct TravelBookSourceTests {
     func lastPicture() throws {
         let still = try Self.code("TravelBookStill.swift"), farewell = try Self.code("TravelBookFarewellPlayer.swift")
         #expect(still.contains("flight.lens.still(of: flight.camera(at: flight.farewell ?? flight.duration))"))
-        let whole = try #require(AppSource.body(of: "static func whole(_ ground: CGImage, of map: FilmMap) -> CGImage?", in: still))
-        #expect(whole.contains("sky: map.atmosphere.layer") && whole.contains("map.light.cachedDots.solid"))
+        let made = try #require(AppSource.body(of: "static func picture(_ ground: CGImage, of map: FilmMap) -> Picture?", in: still))
+        #expect(made.contains("sky: map.atmosphere.glows") && made.contains("map.light.cachedDots.solid"))
         for file in try AppSource.swiftFiles(under: "App/Albumist/Map/World/Film") {
             #expect(!AppSource.code(try AppSource.read(file)).contains("drawHierarchy"), "\(file)")
         }
@@ -27,7 +27,26 @@ struct TravelBookSourceTests {
         let gives = try #require(load.range(of: "guard ground != nil else {")), ready = try #require(load.range(of: "(made, renderer, true)"))
         #expect(black.upperBound < gives.lowerBound && gives.upperBound < ready.lowerBound)
         // The proof tells a picture nobody could read from a good one.
-        #expect(farewell.contains("TravelBookStill.isBlack(picture) == false ? 0 : 1"))
+        #expect(farewell.contains("laid.draft.picture.flatMap(TravelBookStill.isBlack) ?? true"))
+    }
+
+    /// Drawn as a whole as the album began, it held the film for 188 to 230 ms on an iPhone (Z517, K1; diagnosis of Build 138).
+    @Test("The last picture is drawn off the main thread while the camera rests; the album's first moment has only the places' marks left")
+    func lastPictureAhead() throws {
+        let farewell = try Self.code("TravelBookFarewellPlayer.swift"), printer = try Self.code("TravelBookPrinter.swift")
+        let lay = try #require(AppSource.body(of: "func lay()", in: farewell)), take = try #require(AppSource.body(of: "func take()", in: farewell))
+        #expect(lay.contains("await TravelBookPrinter(press: press).last(picture)") && !lay.contains("marks(on:"))
+        let before = try #require(printer.range(of: "func last(_ picture: TravelBookStill.Picture)"))
+        #expect(printer[..<before.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("@concurrent"))
+        #expect(take.contains("if laid == nil { layNow() }") && take.contains("press.again(laid.draft, marks.map"))
+        // Nothing of the screen goes along to the other thread, and no layer at all: Core Animation is not made for that.
+        let still = try Self.code("TravelBookStill.swift")
+        let picture = try #require(AppSource.body(of: "struct Picture: @unchecked Sendable", in: still))
+        for word in ["UIView", "FilmMap", "CALayer", ".render(in:", "UIGraphics"] { #expect(!picture.contains(word), "\(word)") }
+        let goodbye = try #require(AppSource.body(of: "func sayGoodbye()", in: try Self.code("TravelBookLayers.swift")))
+        let ahead = try #require(goodbye.range(of: "if time > -TravelBookFarewellPlayer.rest, time < 0 { farewell.lay() }"))
+        let stands = try #require(goodbye.range(of: "playback.stand(before: farewell.isWaiting ? starts : nil)"))
+        #expect(ahead.upperBound < stands.lowerBound && farewell.contains("static let rest = 0.55"))
     }
 
     /// In the same recording the land rose white: Apple's picture took longer than the nine seconds it was given.

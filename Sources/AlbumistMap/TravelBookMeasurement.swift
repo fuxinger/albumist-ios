@@ -27,6 +27,9 @@ public struct TravelBookMeasurement: Codable, Hashable, Sendable {
     public var endPictures = 0
     public var endSlow = 0
     public var endLongest = 0
+    /// Milliseconds the film's last picture took to be drawn ahead (nil: it was not), and the main thread to lay it in the album.
+    public var endAhead: Int?
+    public var endLaid: Int?
 
     public init(problem: String? = nil) { self.problem = problem }
 
@@ -35,7 +38,8 @@ public struct TravelBookMeasurement: Codable, Hashable, Sendable {
         let begin = problem.map { "none (\($0))" } ?? "\(version ?? "-"), first picture \(FilmMeasurement.seconds(firstPicture)) s, \(stood), seen "
             + "\(FilmMeasurement.seconds(seconds)) s, skipped \(FilmMeasurement.yesNo(skipped)), pictures \(pictures), slow \(slow), longest "
             + "\(longest) ms, hitches \(hitches), photos \(FilmMeasurement.count(photos)), moving \(FilmMeasurement.count(moving))"
-        let end = ending.map { $0 == "shown" ? "shown, pictures \(endPictures), slow \(endSlow), longest \(endLongest) ms" : "none (\($0))" } ?? "-"
+        let laid = endLaid.map { ", last picture \(endAhead.map { "drawn ahead in \($0) ms" } ?? "not drawn ahead"), laid in \($0) ms" } ?? ""
+        let end = ending.map { $0 == "shown" ? "shown, pictures \(endPictures), slow \(endSlow), longest \(endLongest) ms\(laid)" : "none (\($0))" } ?? "-"
         return "map film album: \(begin); at the end \(end)"
     }
 }

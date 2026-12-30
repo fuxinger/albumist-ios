@@ -97,6 +97,11 @@ struct FilmWaitSourceTests {
         let sizes = try #require(AppSource.body(of: "func withSmallerSizes(_ texture: any MTLTexture) -> (any MTLTexture)?", in: made))
         #expect(sizes.contains("commands.waitUntilCompleted()") && sizes.contains("if commands.status == .completed { return texture }"))
         #expect(sizes.contains("return texture.withoutSmallerSizes"))
+        // Changed places only renew sizes that were waited for before (`TravelBookPress.again` after `draft`).
+        let renews = try #require(AppSource.body(of: "func renewSmallerSizes(of texture: any MTLTexture)", in: made))
+        #expect(renews.contains("generateMipmaps(for: texture)") && made.components(separatedBy: "generateMipmaps(for:").count == 3)
+        let callers = try AppSource.swiftFiles(under: "App/Albumist").filter { try AppSource.read($0).contains(".renewSmallerSizes(") }
+        #expect(callers.map { $0.split(separator: "/").last } == ["TravelBookPress.swift"], "\(callers)")
         // Nowhere else on their own.
         let others = AppSource.swiftFiles(under: Self.film).filter { !$0.hasSuffix("FilmSmallerSizes.swift") }
         #expect(others.count > 60)

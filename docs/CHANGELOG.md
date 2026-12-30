@@ -2,6 +2,10 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.12. Reise-Film: Kein kleiner Halt mehr, kurz bevor das Album den Film schließt (Z517, K1). Auf Fuchs' iPhone stand die App dort 230 ms still, weil sie
+  das letzte Bild des Films erst in diesem Moment ganz zeichnete. Jetzt zeichnet sie es im Hintergrund, sobald die Kamera steht (0,55 s vorher), und im
+  letzten Moment nur noch die kleinen Fotos an den Orten, denn das letzte richtet sich bis dahin noch auf. Die Diagnosezeile „map film album“ nennt beide
+  Zeiten. Gemessen ist es erst mit dem nächsten Bericht vom iPhone.
 - 29.12. Nur in Fuchs' eigenen Builds: das Widget „Sonne“ in drei Größen (A254, E30-203). Die Sonne trägt Wochentag und Datum über einem Foto einer
   Reise und wandert mit dem Tag, nachts steht der Mond in seiner echten Phase da. Darunter steht der nächste Termin, wenn man es in den Einstellungen
   einschaltet, sonst Sonnenuntergang oder Sonnenaufgang. Ein Tipp lässt die Sonne untergehen, der nächste spielt den Film der Reise. Die kleine Größe

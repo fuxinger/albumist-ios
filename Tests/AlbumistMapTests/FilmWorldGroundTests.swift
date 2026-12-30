@@ -166,7 +166,7 @@ struct FilmWorldGroundTests {
         while !playback.isFinished, now < 200 {
             now += 1.0 / 60
             let before = playback.time, camera = playback.frame(at: now, drawn: false, ownGround: .shows).camera
-            // As the app has it (`FilmPlayer.leadOwnWorld`): asked once the camera stands still.
+            // As the app has it (`FilmPlayer.sayGoodbye`): asked once the camera stands still.
             if playback.time > ends - 0.55, asked == nil { asked = now }
             playback.stand(before: asked.map { now - $0 < answer } ?? false ? ends : nil)
             if playback.time >= ends, begins == nil { begins = now }

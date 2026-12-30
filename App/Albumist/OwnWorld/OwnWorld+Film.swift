@@ -63,16 +63,15 @@ extension FilmPlayer {
         #endif
         own.follow(time: playback.time, now: now, isRunning: isRunning, pace: pace)
         if let farewell, let ends = flight.farewell {
-            // The camera stands still from `FilmPlanner`'s last run on, 0.6 s before the album comes.
-            if playback.time > ends - 0.55 { own.keepPicture() }
+            if playback.time > ends - TravelBookFarewellPlayer.rest { own.keepPicture() }
             if isInAlbum, playback.time > ends + 1 { own.rest() }
-            if isInAlbum, own.measurement.hasOwnPage == nil { (own.measurement.hasOwnPage, own.measurement.laid) = (farewell.hasOwnPage, farewell.laid) }
+            if isInAlbum, own.measurement.hasOwnPage == nil { own.measurement.hasOwnPage = farewell.hasOwnPage }
             if farewell.lastPicture == nil, let picture = own.lastPicture, !isInAlbum {
                 farewell.lastPicture = picture
                 own.measurement.hasLastPicture = true
             }
             // Without it Apple's map would lie in the album: on the Mac the picture came too late (run 52320656916).
-            playback.stand(before: own.awaitsPicture && own.state == .shows ? ends : nil)
+            farewell.awaitsPicture = own.awaitsPicture && own.state == .shows
         }
     }
 

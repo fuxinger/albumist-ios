@@ -576,6 +576,8 @@ struct ProposalDetailView: View {
     @State private var barWords = BarWordHeights()
     /// The film a trip's page plays (`TripPageFilm`).
     @State private var playing: AlbumistID?
+    /// The place whose photos alone a trip's page shows, by its order on the trip (E30-223); nil: all of them.
+    @State private var place: Int?
     /// The keyboard is in the name field; "Namen eingeben" puts it there.
     @FocusState private var nameFocused: Bool
     /// VoiceOver goes along to the name field.
@@ -645,6 +647,13 @@ struct ProposalDetailView: View {
         return (cache.days, model.proposalCoverIDs(for: proposal))
     }
 
+    /// The days with the photos of the chosen place alone. All of them again once it has none left, as after taking them out.
+    private func photosShown(_ days: [PhotoDay], of places: [TripPlace]) -> (days: [PhotoDay], place: Int?) {
+        guard let place, places.count > 1, places.indices.contains(place) else { return (days, nil) }
+        let there = PhotoDays.keeping(model.photos(of: proposal.id, at: places[place]), of: days, words: model.proposalWords)
+        return there.isEmpty ? (days, nil) : (there, place)
+    }
+
     /// The page's ground: in light mode the cover's calm colour, else the plain one (`PhotoTintGround`); in dark mode the
     /// cover shines onto it (`cover`).
     private var ground: Color { PhotoTintGround.color(tint?.tint) } // Design W3 H13: photo tint
@@ -676,6 +685,8 @@ struct ProposalDetailView: View {
         let days = photos.days
         let text = ProposalDetailText(card: card, days: days, words: model.proposalWords)
         let photosHidden = card.hidesPreview && !revealed
+        // The same places as on the trip's card on the globe (E30-223), above its photos.
+        let places = isTrip && !photosHidden ? model.tripPlaces(proposal.id) : [], shown = photosShown(days, of: places)
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
                 cover(card, ids: photos.coverIDs)
@@ -714,7 +725,11 @@ struct ProposalDetailView: View {
                 }
                 .padding(.horizontal, Theme.Spacing.l)
                 .padding(.top, Theme.Spacing.l)
-                ProposalPhotosView(days: days, selecting: selecting, selected: $selected, hidden: photosHidden,
+                if places.count > 1 {
+                    TripPlaceChips(places: places, chosen: shown.place, identifier: "proposal.places") { place = $0 }
+                        .padding(.top, Theme.Spacing.l)
+                }
+                ProposalPhotosView(days: shown.days, selecting: selecting, selected: $selected, hidden: photosHidden,
                                    disabled: busy, isCurrent: isCurrent) {
                     revealed = true
                 } takeOut: { id in

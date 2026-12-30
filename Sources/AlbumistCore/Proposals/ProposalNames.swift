@@ -127,7 +127,7 @@ extension Suggestions {
 
 extension ProposalEngine {
     /// A name of two towns is at most this long; else it is the main town alone.
-    static let homeTownsLength = 24
+    static let twoTownsLength = 24
 
     /// The name of a trip through the user's own country, whose name says nothing to them („Deutschland, Juni“; Fuchs 28.12.2026, E30-171,
     /// BEFUNDE Z611): the town with at least two thirds of the photos; else the two towns with the most, in the order they were
@@ -136,14 +136,19 @@ extension ProposalEngine {
     static func homeTowns(_ places: [PlaceComponents]) -> String? {
         let towns = rankedTowns(places), known = towns.reduce(0) { $0 + $1.count }
         guard let main = towns.first, known * 2 >= places.count else { return nil }
-        let two = towns.prefix(2).sorted { $0.first < $1.first }.map(\.name)
-        guard main.count * 3 < known * 2, saidOnce(two).count == 2 else { return main.name }
+        guard main.count * 3 < known * 2 else { return main.name }
+        return bothTowns(towns.prefix(2).sorted { $0.first < $1.first }.map(\.name)) ?? main.name
+    }
+
+    /// Two towns in one name, shortened where they have to be; nil when they are too long or say one name twice.
+    static func bothTowns(_ two: [String]) -> String? {
         // Shortened, two towns can be one name: „Neustadt & Neustadt“ says less than the main town.
+        guard saidOnce(two).count == 2 else { return nil }
         for names in [two, two.map(shortTown)] where saidOnce(names).count == 2 {
             let name = names.joined(separator: " & ")
-            if name.count <= homeTownsLength { return name }
+            if name.count <= twoTownsLength { return name }
         }
-        return main.name
+        return nil
     }
 
     /// „Freiburg im Breisgau“ as people say it. Only German names add where the town lies with words of their own.
@@ -151,5 +156,92 @@ extension ProposalEngine {
         let words = name.split(separator: " ")
         guard let cut = words.dropFirst().firstIndex(where: { ["am", "an", "auf", "bei", "im", "in", "ob", "vor"].contains($0) }) else { return name }
         return words[..<cut].joined(separator: " ")
+    }
+}
+
+// MARK: A trip abroad (E30-223)
+
+extension ProposalEngine {
+    /// Photos this near to the middle of a town's own ones were taken at that town: its suburbs, and a city state inside it.
+    static let townReachMeters = 15_000.0
+    /// Of two places in a name the smaller one has at least this share of the photos. On real libraries (30.12.2026) a few photos on the way
+    /// were 1 %, every place one would name 10 % and more.
+    static let smallestStay = 0.03
+
+    /// One place of a trip: a town and all around it, as the numbers of its photos.
+    struct Stay {
+        var town: PlaceComponents
+        var middle: GeoCoordinate?
+        var photos: [Int]
+
+        /// Whether the two lie in different regions: also when their countries differ. Not when a region is not known.
+        func isElsewhere(than other: Stay) -> Bool {
+            guard let country = town.key(at: .country), let otherCountry = other.town.key(at: .country) else { return false }
+            guard country == otherCountry else { return true }
+            guard let region = town.key(at: .administrativeArea), let otherRegion = other.town.key(at: .administrativeArea) else { return false }
+            return region != otherRegion
+        }
+    }
+
+    /// The name of a trip abroad after where it really was (Fuchs 30.12.2026, E30-223, BEFUNDE Z795). A suburb and a city state beside the
+    /// town count for the town: they took so many photos from it that the trip was named after the region.
+    /// - Two places with photos on two days or more each, in different regions and with 80 % of the photos together, are both the name, in
+    ///   the order they were visited („Rom & Musterstrand“); the one with most photos where two names are too long. Not a few photos on the way
+    ///   (`smallestStay`), and of two countries never one alone.
+    /// - Else the place with 60 % of the photos, when 80 % lie within 50 km of it and the town itself has a third: on a small island all lies
+    ///   near every town, and the island's name says more than that of the one with some photos more.
+    /// - Nil for all others, named as before: two places in one region („Sardinien“), three or more, a road trip, a lake, the home country,
+    ///   and while the towns of most photos are not known yet.
+    /// - Parameters:
+    ///   - coordinates: where each of `places` was taken, in the order of time.
+    ///   - days: the day of each on its own clock (`LocalTime.day`).
+    static func stayedAt(_ places: [PlaceComponents], coordinates: [GeoCoordinate?], days: [Int?], kind: TripKind, isHome: (PlaceKey) -> Bool) -> String? {
+        guard kind != .roadTrip, lakeOfTheTrip(places) == nil, let country = countryOfMost(places), !isHome(country) else { return nil }
+        let stays = stays(places, coordinates: coordinates), all = Double(places.count)
+        guard let main = stays.first else { return nil }
+        let long = stays.filter { Set($0.photos.compactMap { days[$0] }).count >= 2 }
+        if long.count == 2, long[0].isElsewhere(than: long[1]), Double(long[0].photos.count + long[1].photos.count) >= all * townShare,
+           long.allSatisfy({ Double($0.photos.count) >= all * smallestStay }) {
+            let most = long[1].photos.count > long[0].photos.count ? long[1] : long[0]
+            return bothTowns(long.sorted { $0.photos[0] < $1.photos[0] }.compactMap(\.town.locality))
+                ?? (long[0].town.key(at: .country) == long[1].town.key(at: .country) ? most.town.locality : nil)
+        }
+        let own = main.photos.count { places[$0].locality != nil && places[$0].key(at: .locality) == main.town.key(at: .locality) }
+        guard Double(main.photos.count) >= all * 0.6, own * 3 >= places.count else { return nil }
+        let there = Set(main.photos)
+        let around = places.indices.filter { there.contains($0) || isNear(coordinates[$0], main.middle, within: townRadiusMeters) }
+        return Double(around.count) >= all * townShare ? main.town.locality : nil
+    }
+
+    /// The country of most photos.
+    private static func countryOfMost(_ places: [PlaceComponents]) -> PlaceKey? {
+        var counts: [PlaceKey: Int] = [:]
+        for place in places { if let key = place.key(at: .country) { counts[key, default: 0] += 1 } }
+        return counts.max { ($0.value, $1.key) < ($1.value, $0.key) }?.key
+    }
+
+    private static func isNear(_ coordinate: GeoCoordinate?, _ middle: GeoCoordinate?, within meters: Double) -> Bool {
+        guard let coordinate, let middle, coordinate.isPlausible else { return false }
+        return GeoMath.distance(coordinate, middle) <= meters
+    }
+
+    /// The places of a trip: the town with most photos and every photo near it, then the same with the rest. Empty while fewer than half of
+    /// the photos have a town.
+    static func stays(_ places: [PlaceComponents], coordinates: [GeoCoordinate?]) -> [Stay] {
+        let towns = places.map { $0.locality == nil ? nil : $0.key(at: .locality) }
+        guard towns.count(where: { $0 != nil }) * 2 >= places.count else { return [] }
+        var stays: [Stay] = [], rest = Array(places.indices)
+        while !rest.isEmpty {
+            var photosOf: [PlaceKey: [Int]] = [:]
+            for photo in rest { if let town = towns[photo] { photosOf[town, default: []].append(photo) } }
+            // Of as many photos the one visited first.
+            guard let own = photosOf.values.max(by: { ($0.count, -$0[0]) < ($1.count, -$1[0]) }) else { break }
+            let town = towns[own[0]], middle = GeoMath.centroid(own.compactMap { coordinates[$0] }.filter(\.isPlausible))
+            let photos = rest.filter { towns[$0] == town || isNear(coordinates[$0], middle, within: townReachMeters) }
+            stays.append(Stay(town: places[own[0]], middle: middle, photos: photos))
+            let taken = Set(photos)
+            rest.removeAll { taken.contains($0) }
+        }
+        return stays
     }
 }

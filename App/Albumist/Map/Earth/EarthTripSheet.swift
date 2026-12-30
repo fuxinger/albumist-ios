@@ -33,7 +33,7 @@ struct EarthTripSheet: View {
     private var line: String { EarthWords.line(card, of: trip) }
 
     var body: some View {
-        let places = places
+        let places = model.tripPlaces(trip.id)
         ScrollView {
             LazyVStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 Group {
@@ -42,7 +42,7 @@ struct EarthTripSheet: View {
                 }
                 .padding(.horizontal, Theme.Spacing.l)
                 if places.count > 1 {
-                    chips(places)
+                    TripPlaceChips(places: places, chosen: place, identifier: "world.sheet.places") { show($0, of: places) }
                 } else if let only = places.first, !title.localizedStandardContains(only.name) {
                     Label { Text(verbatim: only.name) } icon: { Image(systemName: "mappin.and.ellipse") }
                         .font(.subheadline)
@@ -151,54 +151,9 @@ struct EarthTripSheet: View {
 
     // MARK: Its places
 
-    /// A place of the trip as its film counts it: „3 Orte“ are these three.
-    struct Place {
-        var name: String
-        /// Into `TripGeometry.places`, as `indices`.
-        var main: Int
-        var indices: [Int]
-    }
-
-    /// None before the map's data is there, or without it: then the line on the card names no number of places either.
-    private var places: [Place] {
-        guard let map = model.travel.map?.trip(trip.id) else { return [] }
-        return (model.travel.places[trip.id] ?? []).map {
-            .init(name: WorldMapText.placeName(map, $0.mainPlaceIndex), main: $0.mainPlaceIndex, indices: $0.placeIndices)
-        }
-    }
-
-    /// The places in the trip's order; a tap shows the photos of one alone.
-    private func chips(_ places: [Place]) -> some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: Theme.Spacing.s) {
-                chip(Text("Alle"), isOn: place == nil) { show(nil, of: places) }
-                ForEach(places.indices, id: \.self) { index in
-                    chip(Text(verbatim: places[index].name), isOn: place == index) { show(place == index ? nil : index, of: places) }
-                }
-            }
-            .padding(.horizontal, Theme.Spacing.l)
-        }
-        .scrollIndicators(.hidden)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(Text("Nach Ort filtern"))
-        .accessibilityIdentifier("world.sheet.places")
-    }
-
-    private func show(_ index: Int?, of places: [Place]) {
+    private func show(_ index: Int?, of places: [TripPlace]) {
         place = index
         onPlace(index.map { places[$0].main })
-    }
-
-    private func chip(_ name: Text, isOn: Bool, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            name.font(.subheadline.weight(isOn ? .semibold : .regular)).lineLimit(1)
-                .padding(.horizontal, 14).padding(.vertical, 8)
-                .foregroundStyle(isOn ? Theme.onFill : Color.primary)
-                .background(isOn ? Theme.fill : Color(uiColor: .tertiarySystemFill), in: Capsule())
-                .minimumHitTarget()
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 
     // MARK: Its photos
@@ -211,10 +166,9 @@ struct EarthTripSheet: View {
         return PreviewPicker.chronological(photos, dates: model.creationDates)
     }
 
-    private func shown(_ places: [Place]) -> [AssetID] {
-        guard let place, places.indices.contains(place), let map = model.travel.map, let known = map.trip(trip.id) else { return photos }
-        let own = Set(map.photos(known).photos(ofPlaces: places[place].indices))
-        return photos.filter(own.contains)
+    private func shown(_ places: [TripPlace]) -> [AssetID] {
+        guard let place, places.indices.contains(place) else { return photos }
+        return photos.filter(model.photos(of: trip.id, at: places[place]).contains)
     }
 
     private func grid(_ ids: [AssetID]) -> some View {

@@ -65,8 +65,10 @@ struct EarthTripSheetSourceTests {
     /// The numbers on the card are those of what it shows: its places are the ones „3 Orte“ counts, its photos those of the trip's page.
     @Test func itsPlacesAndPhotosAreTheOnesItsLineCounts() throws {
         let sheet = try Self.sheet()
-        #expect(sheet.contains("return (model.travel.places[trip.id] ?? []).map {"))
-        #expect(sheet.contains(".init(name: WorldMapText.placeName(map, $0.mainPlaceIndex), main: $0.mainPlaceIndex, indices: $0.placeIndices)"))
+        let places = AppSource.code(try AppSource.read("App/Albumist/Map/World/TripPlaces.swift"))
+        #expect(places.contains("return (travel.places[trip] ?? []).map {"))
+        #expect(places.contains("TripPlace(name: WorldMapText.placeName(map, $0.mainPlaceIndex), main: $0.mainPlaceIndex, indices: $0.placeIndices)"))
+        #expect(sheet.contains("let places = model.tripPlaces(trip.id)"))
         // A tapped photo narrows a trip of several places alone: of one place the photos without a location would be left out, with no way back.
         #expect(sheet.contains("if let chosen, places.count > 1 { place = places.firstIndex { $0.indices.contains(chosen) } }"))
         #expect(sheet.contains("return model.members(of: proposal)"))
@@ -77,6 +79,20 @@ struct EarthTripSheetSourceTests {
         #expect(sheet.contains("LazyVStack(") && sheet.contains("LazyVGrid(") && AppSource.calls(of: "AssetThumbnail(", in: sheet) == ["id: id, side: 134"])
         // A trip of nothing but sensitive documents shows none of them, as its page.
         #expect(sheet.contains("if !(card?.hidesPreview ?? false) { grid(shown(places)) }"))
+    }
+
+    /// The trip's page has the same places above its photos (E30-223): the same view, of the same places, and with one place none. Every photo
+    /// again for a place that has none left; what is ticked, opened or taken out is what is shown.
+    @Test func theTripsPageHasTheSamePlaces() throws {
+        let sheet = try Self.sheet(), page = AppSource.code(try AppSource.read("App/Albumist/Views/ProposalViews.swift"), keepStrings: true)
+        #expect(sheet.contains("if places.count > 1 {\n                    TripPlaceChips(places: places, chosen: place, identifier: \"world.sheet.places\")"))
+        #expect(page.contains("let places = isTrip && !photosHidden ? model.tripPlaces(proposal.id) : [], shown = photosShown(days, of: places)"))
+        #expect(page.contains("if places.count > 1 {\n                    TripPlaceChips(places: places, chosen: shown.place, "
+                              + "identifier: \"proposal.places\")"))
+        #expect(page.contains("ProposalPhotosView(days: shown.days, selecting: selecting,"))
+        #expect(page.contains("return there.isEmpty ? (days, nil) : (there, place)"))
+        let chips = AppSource.code(try AppSource.read("App/Albumist/Map/World/TripPlaces.swift"), keepStrings: true)
+        #expect(chips.contains(".accessibilityLabel(Text(\"Nach Ort filtern\"))") && chips.contains(".accessibilityAddTraits(isOn ? .isSelected : [])"))
     }
 
     /// The earth above it stays usable, except with VoiceOver, for which the card is all there is until it is folded up; then VoiceOver comes

@@ -99,7 +99,7 @@ struct OwnerCountries {
     }
 
     /// The country's code, or the disputed area's name with "disputed-" before it.
-    private static func code(_ place: PlaceComponents) -> String? {
+    static func code(_ place: PlaceComponents) -> String? {
         if let code = place.isoCountryCode, !code.isEmpty { return code.uppercased() }
         return place.disputedArea.flatMap { $0.isEmpty ? nil : "disputed-\($0)" }
     }

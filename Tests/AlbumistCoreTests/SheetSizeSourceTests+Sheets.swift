@@ -150,6 +150,7 @@ extension SheetSizeSourceTests {
         "PhotoViewer.swift: AssetDetailView .short",
         "PlanReviewView.swift: UnlockSheet .fitted",
         "ProposalViews.swift: AdjustProposalView .short",
+        "ProposalViews.swift: TripShareSheet .page",
         "ProposalViews.swift: TripWorkshopView .page",
         "RootView.swift: UnlockSheet .fitted",
         "SearchView.swift: AddToAlbumSheet .page",
@@ -157,6 +158,7 @@ extension SheetSizeSourceTests {
         "SettingsView.swift: SortedSheet .short",
         "SuggestionMenuFlows.swift: AdjustProposalView .short",
         "SuggestionMenuFlows.swift: TripWorkshopView .page",
+        "TripFlightView.swift: TripShareSheet .page",
         "WorldMapSheet.swift: CountryPhotosView .page",
         "WorldMapView.swift: WorldMapSheet (the map's own)",
     ]

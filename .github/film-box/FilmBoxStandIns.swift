@@ -61,6 +61,21 @@ final class FilmOfferStore {
     func filmPlayed() {}
 }
 
+/// Nor the app behind the film: without it no trip can be shared as a picture (A68), and the closing titles stand as before.
+@MainActor @Observable
+final class AppModel {}
+
+struct TripShareSheet: View {
+    var trip: AlbumistID
+    var body: some View { EmptyView() }
+}
+
+enum SheetSize { case page }
+
+extension View {
+    func sheetSize(_ size: SheetSize) -> some View { self }
+}
+
 /// The box has no globe that would hold memory under the film.
 @MainActor
 enum EarthRenderer {
@@ -86,6 +101,7 @@ final class AppStateReporter {
 /// Nor the self-test that plays every film (`OwnerFilms`): no film of the box has one watching.
 @MainActor
 final class OwnerFilmWatch {
+    func plays(_ player: FilmPlayer) {}
     func ended(_ film: FilmMeasurement) {}
 }
 

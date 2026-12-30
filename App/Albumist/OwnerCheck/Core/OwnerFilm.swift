@@ -25,6 +25,42 @@ struct OwnerFilm: Codable, Equatable, Sendable {
     /// From the moment it was opened, the album and the waiting included.
     var seconds: Double
     var measured: FilmMeasurement?
+    /// What was still there once it was gone; nil: a build before 30.12.2026 played it.
+    var left: Left?
+
+    /// Something the film had, by what it is; how many of it there were and how many are still there.
+    struct Thing: Codable, Equatable, Sendable {
+        var name: String
+        var had: Int
+        var stays: Int
+        /// What the pictures of those that are still there take on the graphics chip at most, megabytes; nil: they have none of their own.
+        var megabytes: Int?
+    }
+
+    /// What stays in memory after a film (BEFUNDE Z802: on 30.12.2026 the graphics memory before each of 19 films had grown from 19 to 1,603 MB, after
+    /// nine of them by about one full-screen picture or several, and nothing said whose it was).
+    struct Left: Codable, Equatable, Sendable {
+        /// What the app has on the graphics chip and in all, and what the globe under the film takes of it, megabytes.
+        var graphics: Int?
+        var whole: Int?
+        var globe = 0
+        var things: [Thing] = []
+        /// The graphics memory after the app was told that memory runs short, asked once after the last film: what went was only kept in store.
+        var warned: Int?
+
+        var stays: [Thing] { things.filter { $0.stays > 0 } }
+
+        var words: String {
+            stays.isEmpty ? "nothing of \(things.reduce(0) { $0 + $1.had })"
+                : stays.map { "\($0.stays) of \($0.had) \($0.name)" + ($0.megabytes.map { " (\($0) MB)" } ?? "") }.joined(separator: ", ")
+        }
+
+        var line: String {
+            func number(_ value: Int?) -> String { value.map(String.init) ?? "-" }
+            return "after it: graphics \(number(graphics)) MB, in all \(number(whole)) MB, globe \(globe) MB; still there: \(words)"
+                + (warned.map { "; graphics after a memory warning of the self-test's own: \($0) MB" } ?? "")
+        }
+    }
 
     /// No film takes longer than this, its album and the waiting for the map included.
     static let longest = 480.0
@@ -40,13 +76,14 @@ struct OwnerFilm: Codable, Equatable, Sendable {
         case waits = "F8 it waits for the map"
         case landing = "F9 lands beside the place"
         case warmth = "F10 the iPhone gets hot"
+        case stays = "F11 something of it stays"
 
         /// The others are only worth a look: an undrawn map can be grey or only softer, and the network and the warmth of the room are not
-        /// the app's.
+        /// the app's; what stays may be Apple's.
         var isFault: Bool {
             switch self {
             case .end, .frames, .grey, .line, .photos, .memory: true
-            case .undrawn, .waits, .landing, .warmth: false
+            case .undrawn, .waits, .landing, .warmth, .stays: false
             }
         }
     }
@@ -91,6 +128,7 @@ struct OwnerFilm: Codable, Equatable, Sendable {
         }
         if let off = film.landingsOff, off > 0 { faults.append((.landing, "\(off) of \(film.landings ?? 0), farthest \(film.farthestLanding ?? 0) pt")) }
         if let warmth = film.warmthAtEnd, ["serious", "critical"].contains(warmth) { faults.append((.warmth, warmth)) }
+        if let left, !left.stays.isEmpty { faults.append((.stays, left.words)) }
         return faults
     }
 
@@ -132,13 +170,14 @@ extension OwnerReport {
         var end: OwnerFilm.End
         var seconds: Double
         var measured: FilmMeasurement?
-        /// What the diagnostic report says of it.
+        var left: OwnerFilm.Left?
+        /// What the diagnostic report says of it, and what stayed after it.
         var lines: [String]
 
         init(_ film: OwnerFilm, numbers: OwnerNumbers) {
             suggestion = numbers.number(of: AlbumistID(film.trip))
-            (played, build, end, seconds, measured) = (film.played, film.build, film.end, film.seconds, film.measured)
-            lines = film.measured?.lines ?? []
+            (played, build, end, seconds, measured, left) = (film.played, film.build, film.end, film.seconds, film.measured, film.left)
+            lines = (film.measured?.lines ?? []) + [film.left?.line].compactMap { $0 }
         }
 
         /// In the order of the suggestions, trips that are gone last.

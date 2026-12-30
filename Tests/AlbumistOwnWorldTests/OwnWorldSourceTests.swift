@@ -35,7 +35,7 @@ struct OwnWorldSourceTests {
             }
         }
         #expect(places == ["SettingsView.swift", "FilmPlayer.swift", "FilmStage.swift", "FilmStart.swift", "TripFlightView.swift",
-                           "WorldMapDiagnostics.swift", "OwnerMemory+iPhone.swift", "TravelBookRequest.swift",
+                           "WorldMapDiagnostics.swift", "OwnerMemory+iPhone.swift", "OwnerFilmWatch.swift", "TravelBookRequest.swift",
                            "TravelBookPlayer+Country.swift", "TravelBookFarewellPlayer.swift"], "\(places)")
     }
 

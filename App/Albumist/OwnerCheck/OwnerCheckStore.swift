@@ -54,6 +54,9 @@ final class OwnerCheckStore {
     @ObservationIgnored private var pass: Task<Void, Never>?
     /// Which pass runs: a late word of an earlier one says nothing.
     @ObservationIgnored private var number = 0
+    /// While a pass he tapped for runs the iPhone does not lock itself: on 30.12.2026 it did, iOS held the app, and 75 s of reading photos took 20
+    /// minutes (BEFUNDE Z803). The one of the night runs in the dark.
+    @ObservationIgnored let screen = ScreenHold()
     @ObservationIgnored private let file: OwnerReportFile
     @ObservationIgnored private let defaults: UserDefaults
     /// How long a pass tries edits, and where its copy of the database lies meanwhile.
@@ -154,14 +157,16 @@ final class OwnerCheckStore {
               !needsNewStart() else { return }
         state = .running(.reading, 0)
         number += 1
-        let number = number, recipient = recipient, memory = memory
-        let work = OwnerCheckWork(pipeline: pipeline, store: store, tooHot: {
-            memory.isShort() || [.serious, .critical].contains(ProcessInfo.processInfo.thermalState)
-        })
+        let number = number, recipient = recipient, memory = memory, screen = screen
+        let work = OwnerCheckWork(pipeline: pipeline, store: store, halts: { memory.halts() })
+        screen.isOn = priority == .userInitiated
         pass = Task(priority: priority) { [weak self] in
             let begun = ContinuousClock.now
             memory.enters("pass begins")
-            defer { memory.ends() }
+            defer {
+                memory.ends()
+                screen.isOn = false
+            }
             do {
                 var surroundings = await Self.surroundings(of: model)
                 surroundings.edits = self?.edits(on: model)

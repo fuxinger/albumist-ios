@@ -21,7 +21,7 @@ gute Produktseite) und wie Albumist dasteht.
 | Haptik | Vibration bei Erfolg und Fehler beim Umsetzen |
 | Datenschutz | alles auf dem Gerät, keine Daten erhoben, Datenschutz-Manifest, keine Fremdbibliotheken |
 | Geschäftsmodell | Einmalkauf, kein Abo, keine Werbung (kommt bei Apple-Redaktionen gut an) |
-| Teilen | Seiten des Reisepasses als Bild (Weiterempfehlung) |
+| Teilen | Eine Reise mit Foto und Route und Seiten des Reisepasses als Bild (Weiterempfehlung) |
 | Sprachen | Deutsch und Englisch, vollständig |
 | Qualität | 180+ automatische Tests, UI-Durchlauf mit Screenshots bei jedem Stand |
 

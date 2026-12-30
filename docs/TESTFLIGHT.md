@@ -2545,12 +2545,14 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   und Unschärfe, die App legt das Foto darüber (`FilmSoftLanding`), beide nach denselben Zeiten; die Seite bekommt nie ein Foto. Die Kartendateien liegen nie im Repo und nie im Build. Code: `App/Albumist/OwnWorld` und die Zeilen im
   Film hinter `ALBUMIST_OWNER`; geprüft von `OwnWorldSourceTests` und `OwnWorldThreadTests` (Linux). Ob die Seite die Linie auch auf die Straßen zeichnet,
   misst `fadenlage.js` mit `fadenlage.py` an ihren echten Bildern, vor jeder neuen Fassung von Hand auf Linux; die beiden liegen wie die Karten nur auf
-  dem Projektlaufwerk (`film-eigene-welt-a244/werkzeuge`) und müssen eine um 3 Punkte versetzte Linie finden. Der Beweis auf dem Mac läuft von Hand:
+  dem Projektlaufwerk (`film-eigene-welt-a244/werkzeuge`) und müssen eine um 3 Punkte versetzte Linie finden. Dort legen `weich.cjs` und `karten.cjs` auch
+  die Fotos der App über die echten Bilder der Seite, je Halt vom Lichtpunkt bis zurück, zum Ansehen vor jeder neuen Fassung. Der Beweis auf dem Mac läuft von Hand:
   `mac-proof.yml`, Modus `filmbox`, `only_testing=welt`, mit einer erfundenen Insel (`.github/film-box/insel`) statt der Karten.
   Der Mac nimmt nur auf, der Job „Film on its own ground, measured“ misst danach auf Linux. Der Anhang `welt-<Lauf>` lässt sich 5 Tage
   lang ohne Mac neu messen: `python3 .github/scripts/own_world_proof.py measure <ordner>` (braucht ffmpeg). Apples Karte ist darin nie
   zu sehen: Darüber liegt Schwarz, und nimmt sie im Film doch einmal das Bild, wird die Aufnahme gelöscht. Die Seite des Albums, auf die
-  die App sonst Apples Bild des Landes druckt, ist im Beweis gezeichnet (seit Lauf 52346474450). Auch die Insel zeichnet die Linie selbst; zuletzt gemessen in
+  die App sonst Apples Bild des Landes druckt, ist im Beweis gezeichnet (seit Lauf 52346474450). Seit 30.12.2026 prüft er auch, dass die Seite
+  jedes Foto annimmt und ihr Licht weniger als einen Punkt neben dem Foto liegt. Auch die Insel zeichnet die Linie selbst; zuletzt gemessen in
   Lauf 52425839404 (29.12.2026, großes iPhone, 24 Minuten): 276 Stellen, höchstens 0,47 Punkte daneben, der eingebaute Fehler von 3 Punkten 20 von 20 Mal erkannt.
 - **Sonnen-Widget** (seit 29.12.2026, E30-203, A254): das Widget „Sonne“ für den Home-Bildschirm, klein, mittel und groß. Die Sonne trägt das Datum
   über einem Foto einer Reise, wandert mit dem Tag und geht nach einem Tipp unter; der nächste Tipp spielt den Film der Reise. Unten in den

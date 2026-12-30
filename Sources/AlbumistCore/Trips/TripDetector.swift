@@ -2,9 +2,6 @@ import Foundation
 
 public enum TripKind: String, Sendable, Codable, CaseIterable {
     case dayTrip, weekendTrip, shortTrip, vacation, roadTrip
-
-    /// One to three days.
-    var isShort: Bool { self == .dayTrip || self == .weekendTrip || self == .shortTrip }
 }
 
 /// A detected trip (prompt §4.2). The date range is the span of the photos (`albumAssetIDs`), not
@@ -197,12 +194,13 @@ public struct TripDetector: Sendable {
         progress(0, geotagged.count)
         try check()
 
+        let oftenHere = places.oftenHere
         let rule = homeRule ?? HomeRule(for: geotagged, calendar: calendar)
         let detection = rule.detection(assets: geotagged, calendar: calendar, configuration: configuration, places: places)
         try check()
         // The home the user chose wins over the detection, date by date (`HomeSettings.home(at:)`).
         let home = HomeReference(detection: detection, settings: homeSettings, radius: configuration.homeRadiusMeters,
-                                 extraHomes: places.often)
+                                 extraHomes: oftenHere.map(\.center))
 
         struct Segment {
             var members: [AssetSnapshot] = []
@@ -365,7 +363,7 @@ public struct TripDetector: Sendable {
             if home.isAtHome(asset.usableLocation!, at: asset.creationDate!) { atHome.insert(asset.id) }
         }
         try check()
-        let oftenVisited = placesOftenVisited(places, photos: geotagged, home: home)
+        let oftenVisited = placesOftenVisited(oftenHere, photos: geotagged, home: home)
         try check()
         return TripAnalysis(trips: trips, stays: stays, places: oftenVisited,
                             atHome: atHome, detectedHome: detection.today, likelyHome: detection.likely, homeRule: rule)
@@ -530,21 +528,13 @@ public struct TripDetector: Sendable {
     /// trips. Within the habitual radius of the place, closer to it than to the habitual area of
     /// that time (a place near the usual one does not take everyday photos away from it), and
     /// not from a time the place was part of the habitual area itself (the town the user
-    /// lived in before moving away and now visits). Of a place Albumist found by itself only
-    /// those of its times (`RegularPlace`).
-    private func placesOftenVisited(_ places: RecurringPlaceAnswers, photos: [AssetSnapshot], home: HomeReference) -> [RecurringPlace] {
-        let answers = places.oftenHere + places.regularWithoutAnswer.map {
-            PlaceAnswer(id: $0.id, center: $0.center, oftenHere: true, name: nil, answeredAt: .distantPast)
-        }, often = places.often
+    /// lived in before moving away and now visits).
+    private func placesOftenVisited(_ answers: [PlaceAnswer], photos: [AssetSnapshot], home: HomeReference) -> [RecurringPlace] {
         guard !answers.isEmpty else { return [] }
         var members = [[AssetSnapshot]](repeating: [], count: answers.count)
         for asset in photos {
             let coordinate = asset.usableLocation!, date = asset.creationDate!
-            let homes = home.referenceCenters(at: date)
-            let distances = often.map { place in
-                place.holds(at: date) && place.counts(beside: homes, radius: configuration.homeRadiusMeters)
-                    ? GeoMath.distance(place.center, coordinate) : .infinity
-            }
+            let distances = answers.map { GeoMath.distance($0.center, coordinate) }
             guard let nearest = distances.indices.min(by: { distances[$0] < distances[$1] }),
                   distances[nearest] <= configuration.homeRadiusMeters,
                   distances[nearest] < home.distanceToUsualHome(coordinate, at: date),
@@ -562,8 +552,7 @@ public struct TripDetector: Sendable {
                 distinctDays: Set(assets.map { calendar.startOfDay(for: $0.creationDate!) }).count,
                 firstDate: first,
                 lastDate: last,
-                kind: answers[index].kind,
-                keptTrips: often[index].found?.trips
+                kind: answers[index].kind
             )
         }
     }
@@ -745,13 +734,13 @@ struct HomeReference: Sendable {
     let settings: HomeSettings
     let radius: Double
     /// Places the user is often at: stays there are not trips.
-    let extraHomes: [OftenPlace]
+    let extraHomes: [GeoCoordinate]
     /// Where the user lived, for the dates of "Kein Zuhause".
     private let lived: LivedPlaces
     /// Where a long time away is split (`HomeDetection.movedOn`).
     let movedOn: [Date]
 
-    init(detection found: any HomeDetection, settings: HomeSettings, radius: Double, extraHomes: [OftenPlace]) {
+    init(detection found: any HomeDetection, settings: HomeSettings, radius: Double, extraHomes: [GeoCoordinate]) {
         var detection = found
         if settings.currentMode == .confirmed, let home = settings.confirmed, let day = settings.confirmedFrom {
             detection = found.visits(at: home.center, before: day)
@@ -793,13 +782,12 @@ struct HomeReference: Sendable {
 
     /// Distance to the home of `date` or a place the user is often at, whichever is closer.
     func distanceToHome(_ coordinate: GeoCoordinate, at date: Date) -> Double {
-        extraHomes.nearest(distanceToUsualHome(coordinate, at: date), to: coordinate, at: date, radius: radius, homes: referenceCenters(at: date))
+        extraHomes.reduce(distanceToUsualHome(coordinate, at: date)) { min($0, GeoMath.distance($1, coordinate)) }
     }
 
     /// The shortest way from `a` to `b` through the home of `date` (or a place the user is often at).
     func wayViaHome(_ a: GeoCoordinate, _ b: GeoCoordinate, at date: Date) -> Double {
-        let homes = referenceCenters(at: date), often = extraHomes.filter { $0.holds(at: date) && $0.counts(beside: homes, radius: radius) }
-        return (homes + often.map(\.center)).map { GeoMath.distance(a, $0) + GeoMath.distance($0, b) }.min() ?? .infinity
+        (referenceCenters(at: date) + extraHomes).map { GeoMath.distance(a, $0) + GeoMath.distance($0, b) }.min() ?? .infinity
     }
 
     /// Taken at home: within the home radius of the home of its date. Places the user is often

@@ -126,7 +126,7 @@ extension AnalysisPipeline {
         var calendar = Calendar.albumistDefault
         calendar.timeZone = try await homeTimeZone()
         let detection = SelfCheckDetection(assets: try await store.allAssets(), configuration: settings.trips.advanced, calendar: calendar,
-                                           corrections: try await tripCorrections(), answers: try await answersAndRegularPlaces(),
+                                           corrections: try await tripCorrections(), answers: try await recurringPlaceAnswers(),
                                            home: try await homeSettings())
         let trips = try await store.value([Trip].self, forKey: Key.trips) ?? []
         return (detection, Set(trips.map { Set($0.geotaggedAssetIDs) }))

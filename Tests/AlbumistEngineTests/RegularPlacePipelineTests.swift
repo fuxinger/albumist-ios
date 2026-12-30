@@ -26,8 +26,9 @@ struct RegularPlacePipelineTests {
     private func trips(_ s: Setup) async throws -> [AlbumProposal] {
         try #require(try await s.pipeline.latestProposals()).proposals.filter { $0.kind == .trip }.sorted { $0.dateRange!.start < $1.dateRange!.start }
     }
-    private func places(_ s: Setup) async throws -> [AlbumProposal] {
-        try #require(try await s.pipeline.latestProposals()).proposals.filter { $0.kind == .frequentPlace }
+    /// The album of the visits.
+    private func townAlbum(_ s: Setup) async throws -> AlbumProposal? {
+        try #require(try await s.pipeline.latestProposals()).proposals.first { $0.kind != .trip && $0.title == "Hamburg" }
     }
     private func regular(_ s: Setup) async throws -> [RegularPlace] { try await s.pipeline.recurringPlaceReport()?.regular ?? [] }
 
@@ -38,21 +39,19 @@ struct RegularPlacePipelineTests {
         for _ in 1...2 {
             _ = try await s.pipeline.run()
             #expect(try await trips(s).count == 1)
-            let place = try #require(try await regular(s).first), album = try #require(try await places(s).first)
-            #expect(GeoMath.distance(place.center, HomePipelineTests.hamburg) < 1_000)
-            #expect(place.times.count == 1 && place.trips.isEmpty)
-            #expect(album.id == RecurringPlaces.proposalID(for: place.id))
-            #expect(album.assetIDs.count == Self.weekends.count * 4 * 8)
+            let place = try #require(try await regular(s).first)
+            #expect(GeoMath.distance(place.center, HomePipelineTests.hamburg) < 1_000 && place.times.count == 1)
+            #expect(try await townAlbum(s)?.assetIDs.count == Self.weekends.count * 4 * 8)
             #expect(try await s.pipeline.recurringPlaceReport()?.candidates.isEmpty == true)
             #expect(try await s.pipeline.homeChangeNotice() == nil)
         }
-        // Nothing of it is a decision of the user.
+        // The trips are still found, only their suggestions are one album, and nothing of it is a decision of the user.
+        #expect(try await s.store.value([Trip].self, forKey: AnalysisPipeline.Key.trips)?.count == Self.weekends.count + 1)
         #expect(try await s.pipeline.recurringPlaceAnswers() == RecurringPlaceAnswers())
         #expect(try await !s.store.safetyBackup().values.contains { $0.key == "user.recurringPlaces" })
     }
 
-    /// Short visits get no albums of their own today either: they are a habit, in one album of the town (E30-50). With the place found that stays so
-    /// for those before its time, which alone would be trips now.
+    /// Short visits get no albums of their own without the rule either: they are a habit, in one album of the town (E30-50). It is the same album.
     @Test func shortVisitsStayInOneAlbum() async throws {
         let visits = [RecurringHolidayReferenceTests.day("2025-06-06", plus: -190), RecurringHolidayReferenceTests.day("2025-06-06", plus: -130),
                       RecurringHolidayReferenceTests.day("2025-06-06", plus: -70)] + Self.weekends
@@ -61,19 +60,18 @@ struct RegularPlacePipelineTests {
             lib.daily(from: "2024-10-01", to: "2026-11-10", at: Fixture.Places.munichHome, perDay: 2, hour: 18, skipping: stays)
             for stay in stays { lib.daily(from: stay.0, to: stay.1, at: HomePipelineTests.hamburg, perDay: 8, hour: 9) }
         }
+        var albums: [AlbumProposal?] = []
         for finds in [false, true] {
             let s = try base.setup(life, findsRegularPlaces: finds)
             _ = try await s.pipeline.run()
-            let all = try #require(try await s.pipeline.latestProposals()), there = all.proposals.filter { $0.title == "Hamburg" }
+            let there = try await townAlbum(s), standIns = try await s.pipeline.latestProposals()?.standIns.filter { $0.reason == .routineVisit } ?? []
             #expect(try await trips(s).isEmpty)
-            #expect(there.map(\.assetIDs.count) == [visits.count * 3 * 8])
-            #expect(there.map { $0.kind == .frequentPlace } == [finds])
-            // Those outside its times are trips of the detection, and the album stands for them.
-            let times = try await regular(s).flatMap(\.times), outside = visits.filter { day in !times.contains { $0.contains(Fixture.date(day)) } }
-            let beside = all.standIns.filter { $0.reason == .routineVisit }
-            #expect(beside.count == outside.count && (finds ? 2...3 : 28...28).contains(outside.count))
-            #expect(beside.allSatisfy { $0.suggestion == there.first?.id && $0.assetIDs.count == 3 * 8 })
+            #expect(there?.assetIDs.count == visits.count * 3 * 8)
+            #expect(standIns.count == visits.count && standIns.allSatisfy { $0.suggestion == there?.id && $0.assetIDs.count == 3 * 8 })
+            #expect(try await regular(s).count == (finds ? 1 : 0))
+            albums.append(there)
         }
+        #expect(albums[0] == albums[1])
     }
 
     /// In every other build nothing changes, also not on a store in which the places were found.
@@ -119,7 +117,8 @@ struct RegularPlacePipelineTests {
             let notice = try #require(try await s.pipeline.homeChangeNotice()), found = try await regular(s)
             #expect(notice.foundPlaces == found.map(\.id) && found.count == 1)
             #expect(notice.removed == before.count - 4)
-            #expect(found.first?.trips.count == 3)
+            // Every photo there, those of the three as well: a photo of a trip is in the album of its town, too.
+            #expect(try await townAlbum(s)?.assetIDs.count == Self.weekends.count * 4 * 8)
         }
         #expect(try await s.store.planHistory().isEmpty)
         // "OK": said once.
@@ -132,19 +131,15 @@ struct RegularPlacePipelineTests {
         _ = try await s.pipeline.run()
         #expect(Set(try await trips(s).map(\.assetIDs)).isSuperset(of: [chosen.assetIDs, named.assetIDs, made.assetIDs]))
         #expect(try await trips(s).count == 4)
-        // Not chosen any more, and the album taken back: suggestions as before, not gone.
+        // Not chosen any more, and the album taken back: visits like the others, their photos in the album of the town.
         try await s.store.setValue([AlbumistID: ProposalDecision](), forKey: AnalysisPipeline.Key.decisions)
         try await s.store.saveManagedAlbums([])
         await s.reader.set(inventory: .init())
         for _ in 1...2 {
             _ = try await s.pipeline.run()
-            #expect(try await trips(s).filter { [chosen.assetIDs, made.assetIDs].contains($0.assetIDs) }.count == 2)
+            #expect(try await trips(s).count == 2)
+            #expect(try await townAlbum(s)?.assetIDs.count == Self.weekends.count * 4 * 8)
         }
-        // „Nicht jetzt“: a visit like the others, in the album of the place.
-        try await s.store.addOverride(.notNow(chosen))
-        _ = try await s.pipeline.run()
-        #expect(try await trips(s).count == 3)
-        #expect(try await places(s).first?.assetIDs.isSuperset(of: chosen.assetIDs) == true)
     }
 
     /// „Nein, das sind Reisen“ brings the trips back at once, without an analysis, and stays; taken back, it is as Albumist found it.

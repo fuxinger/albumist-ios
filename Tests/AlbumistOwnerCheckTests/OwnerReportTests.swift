@@ -55,7 +55,7 @@ struct OwnerReportTests {
         .decisions.home.former[].place.lat .decisions.home.former[].place.lon .decisions.home.former[].from .decisions.home.former[].until
         .decisions.home.detected.lat .decisions.home.detected.lon .decisions.home.regular .decisions.home.regular[].place.lat
         .decisions.home.regular[].place.lon .decisions.home.regular[].times[].start .decisions.home.regular[].times[].end
-        .decisions.home.regular[].trips .decisions.home.regular[].answered
+        .decisions.home.regular[].answered
         .decisions.answers .decisions.answers[].place.lat .decisions.answers[].place.lon .decisions.answers[].often_here
         .decisions.breaks .decisions.breaks[] .decisions.joins .decisions.joins[].start .decisions.joins[].end
         .decisions.taken_out_of_trips .decisions.taken_out_of_trips[] .decisions.taken_out .decisions.taken_out[].suggestion
@@ -78,7 +78,7 @@ struct OwnerReportTests {
             ".decisions.home.since", ".decisions.home.former[].place.lat",
             ".decisions.home.former[].place.lon", ".decisions.home.former[].from", ".decisions.home.former[].until", ".decisions.answers",
             ".decisions.home.regular[].place.lat", ".decisions.home.regular[].place.lon", ".decisions.home.regular[].times[].start",
-            ".decisions.home.regular[].times[].end", ".decisions.home.regular[].trips",
+            ".decisions.home.regular[].times[].end",
             ".decisions.home.regular[].answered",
             ".decisions.breaks[]", ".decisions.joins[].start", ".decisions.joins[].end", ".decisions.taken_out_of_trips[]", ".decisions.taken_out",
             ".decisions.declined", ".shown.suggestions", ".shown.suggestions[].photos", ".shown.suggestions[].maybe[]", ".shown.others",

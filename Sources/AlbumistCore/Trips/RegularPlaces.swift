@@ -1,39 +1,27 @@
 import Foundation
 
 /// A place far from home that belongs to the user's everyday life, found by Albumist itself (A274; Fuchs 30.12.2026, E30-229, E30-235): a
-/// partner every second or third weekend, a second flat. In `times` stays there are no trips, as after „Ja, hier bin ich öfter“;
-/// at any other time they are. An answer of the user for the same place always wins (`RecurringPlaceAnswers.often`).
+/// partner every second or third weekend, a second flat. In `times` visits there are no trips of their own: their photos are in the album of the
+/// town, as short visits always were that are a habit (E30-50, `ProposalEngine.regularDestinations`). The trips are found as before, so
+/// nothing else changes: a holiday that began with a night there stays whole. An answer of the user for the same place always wins.
 public struct RegularPlace: Hashable, Sendable, Codable, Identifiable {
-    /// The id the user's own answer for this center would get (`RecurringPlaceAnswers.answerID`), so an answer later keeps the place's album.
+    /// The id the user's own answer for this center would get (`RecurringPlaceAnswers.answerID`).
     public var id: AlbumistID
     public var center: GeoCoordinate
     /// In order. The last one has no end (`Date.distantFuture`) as long as the user still goes there.
     public var times: [DateInterval]
-    /// The trips in them that stay trips, because the user chose, named, joined or split them or made their album before the place was found:
-    /// nothing they decided changes by itself.
-    public var trips: [DateInterval]
     /// The homes the visits were seen from: they are asked again, also once the photos tell of another one.
     public var homes: [GeoCoordinate]
 
-    public init(id: AlbumistID, center: GeoCoordinate, times: [DateInterval], trips: [DateInterval] = [], homes: [GeoCoordinate] = []) {
+    public init(id: AlbumistID, center: GeoCoordinate, times: [DateInterval], homes: [GeoCoordinate] = []) {
         self.id = id
         self.center = center
         self.times = times
-        self.trips = trips
         self.homes = homes
     }
 
-    /// Whether stays there at `date` are no trips.
-    public func holds(at date: Date) -> Bool { times.contains { $0.contains(date) } && !trips.contains { $0.contains(date) } }
-}
-
-extension [RegularPlace] {
-    /// The diagnostic report's line: numbers only, no place, no date.
-    public func diagnosticLine(answers: RecurringPlaceAnswers) -> String {
-        let shown = RecurringPlaceAnswers(places: answers.places, regular: self).regularWithoutAnswer, times = shown.flatMap(\.times)
-        return "regular places \(count), answered by the user \(count - shown.count), times \(times.count), going on "
-            + "\(times.count { $0.end == .distantFuture }), trips kept \(shown.reduce(0) { $0 + $1.trips.count })"
-    }
+    /// Whether visits there at `date` are no trips.
+    func holds(at date: Date) -> Bool { times.contains { $0.contains(date) } }
 }
 
 /// Finds them by date and place alone (A274, version 3 of the rule, 30.12.2026). The user is regularly at a place when they come there from

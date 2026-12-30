@@ -120,8 +120,6 @@ struct OwnerReport: Codable, Equatable {
         var place: Point
         /// The last one ends in the year 4001: the user still goes there.
         var times: [Span]
-        /// Trips there that stay some, because the user chose or named them.
-        var trips: Int
         /// What the user said of it, if they were asked.
         var answered: Bool?
     }

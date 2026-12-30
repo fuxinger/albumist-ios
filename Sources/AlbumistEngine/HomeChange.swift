@@ -95,14 +95,10 @@ public struct PendingHomeChange: Sendable, Codable {
     /// The suggestions before the first change that is not applied yet.
     public var before: ProposalSnapshot
     public var date: Date
-    /// The user changed nothing: Albumist found these places to be ones they are regularly at (`RegularPlace`). Empty where one is none any
-    /// more.
-    public var foundPlaces: [AlbumistID]?
 
-    public init(before: ProposalSnapshot, date: Date, foundPlaces: [AlbumistID]? = nil) {
+    public init(before: ProposalSnapshot, date: Date) {
         self.before = before
         self.date = date
-        self.foundPlaces = foundPlaces
     }
 }
 
@@ -123,7 +119,8 @@ public struct HomeChangeNotice: Hashable, Sendable, Codable {
     /// Suggestions the user had chosen that stay as they were chosen.
     public var held: Int
     public var date: Date
-    /// `PendingHomeChange.foundPlaces`: the card names them, for the user changed nothing.
+    /// The user changed nothing: Albumist found these places to be ones they are regularly at (`RegularPlace`), and the card names them.
+    /// Empty where one is none any more.
     public var foundPlaces: [AlbumistID]?
 
     /// Titles kept for the card.

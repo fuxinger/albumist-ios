@@ -1,7 +1,7 @@
 import Foundation
 
 /// The places the user is regularly at, found by Albumist itself (`RegularPlace`, A274): from the photos and the homes the trips are detected
-/// with, before them.
+/// with.
 extension TripDetector {
     /// Each home the user had is asked for its places: seen from the home of today the visits to a partner's flat were none once the user moved
     /// in there, and all of them would have come back as trips. From a home of before only what began while they lived there.
@@ -18,9 +18,8 @@ extension TripDetector {
         // A photo someone sent tells where they were.
         let photos = Self.located(assets, corrections: corrections).filter { !ForwardedMedia.isForwarded($0, inMessengerAlbum: false) }
         guard let last = photos.last?.creationDate else { return [] }
-        let answers = RecurringPlaceAnswers(places: places.places)
         let detection = (homeRule ?? HomeRule(for: photos, calendar: calendar))
-            .detection(assets: photos, calendar: calendar, configuration: configuration, places: answers)
+            .detection(assets: photos, calendar: calendar, configuration: configuration, places: places)
         try check()
         let home = HomeReference(detection: detection, settings: settings, radius: configuration.homeRadiusMeters, extraHomes: [])
         let today = home.main(at: last)
@@ -140,7 +139,9 @@ extension [RegularPlaces.Found] {
             during?.contains { $0.contains(time.lowerBound) } ?? overlapping?.contains { $0.overlaps(time) } ?? true
         }
         guard !days.isEmpty else { return }
-        guard let index = firstIndex(where: { GeoMath.distance($0.center, place.center) <= RegularPlaces.placeMeters }) else {
+        func distance(_ index: Int) -> Double { GeoMath.distance(self[index].center, place.center) }
+        // The nearest: a flat 14 km from another is a place of its own.
+        guard let index = indices.min(by: { distance($0) < distance($1) }), distance(index) <= RegularPlaces.placeMeters else {
             append(.init(center: place.center, days: days, homes: place.homes))
             return
         }

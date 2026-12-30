@@ -11,6 +11,7 @@ struct RegularPlacesHomesTests {
     /// 20 km from the flat, and 45 km: a day trip.
     private static let friend = GeoCoordinate(latitude: 48.1, longitude: 11.87), lake = GeoCoordinate(latitude: 48.1, longitude: 12.2)
 
+    private struct Compared { var before: [Int], now: [Int], inAlbums: Int, found: [RegularPlace] }
     /// Photos at hours of days, on the clock of one zone.
     private struct Life {
         var calendar = Fixture.calendar, photos: [AssetSnapshot] = [], random = SeededRandom(seed: 11)
@@ -42,12 +43,13 @@ struct RegularPlacesHomesTests {
             add(days.filter { !taken.contains(HabitualArea.dayNumber(day($0) + 43_200, in: calendar)) }, [8.5, 19.5], place)
         }
         func ids(at place: GeoCoordinate) -> Set<AssetID> { Set(photos.filter { GeoMath.distance($0.location!, place) < 1_000 }.map(\.id)) }
-        /// Without the rule and with it: the trips with photos at `place`, and how many of its photos the places' albums have.
-        func compared(at place: GeoCoordinate, _ settings: HomeSettings = .init()) throws -> (before: [Int], now: [Int], inAlbums: Int, found: [RegularPlace]) {
+        /// Without the rule and with it: the trips with photos at `place`, and how many of its photos the albums of the visits have.
+        func compared(at place: GeoCoordinate, _ settings: HomeSettings = .init()) throws -> Compared {
             let there = ids(at: place), found = try detector.regularPlaces(in: photos, home: settings)
-            func trips(_ analysis: TripAnalysis) -> [Int] { analysis.trips.map { there.intersection($0.allAssetIDs).count }.filter { $0 > 0 } }
-            let now = detector.analyse(in: photos, places: .init(regular: found), home: settings)
-            return (trips(detector.analyse(in: photos, home: settings)), trips(now), there.intersection(now.places.flatMap(\.assetIDs)).count, found)
+            func count(_ trips: [Trip]) -> [Int] { trips.map { there.intersection($0.allAssetIDs).count }.filter { $0 > 0 } }
+            let now = detector.trips(in: photos, beside: found, home: settings)
+            return Compared(before: count(detector.analyse(in: photos, home: settings).trips), now: count(now.trips),
+                            inAlbums: there.intersection(now.album).count, found: found)
         }
     }
 
@@ -124,14 +126,14 @@ struct RegularPlacesHomesTests {
         life.atHome(365..<785, Self.partner)
         let settings = HomeSettings(mode: .confirmed, confirmed: HomePlace(center: Self.partner, components: nil), confirmedFrom: life.day(365))
             .addingFormer(FormerHome(place: HomePlace(center: Self.home, components: nil), until: life.day(365)), date: .now)
-        let answers = RecurringPlaceAnswers(regular: try life.detector.regularPlaces(in: life.photos, home: settings))
+        let found = try life.detector.regularPlaces(in: life.photos, home: settings), now = life.detector.trips(in: life.photos, beside: found, home: settings)
         #expect(life.detector.analyse(in: life.photos, home: settings).trips.count == 20)
-        #expect(life.detector.analyse(in: life.photos, places: answers, home: settings).trips.isEmpty)
-        let shown = try #require(answers.regularToShow(home: Self.partner).first)
-        // Its album has the visits, not the year one lived there.
-        #expect(life.detector.analyse(in: life.photos, places: answers, home: settings).places.first?.distinctDays == 20 * 3)
-        let no = RecurringPlaceAnswers(places: answers.answering(false, at: shown.center, name: nil, date: .now).places, regular: answers.regular)
-        #expect(life.detector.analyse(in: life.photos, places: no, home: settings).trips.count == 20)
+        #expect(now.trips.isEmpty)
+        // The album has the visits, not the year one lived there.
+        #expect(Set(life.photos.filter { now.album.contains($0.id) }.map { HabitualArea.dayNumber($0.creationDate!, in: life.calendar) }).count == 20 * 3)
+        let shown = try #require(found.toShow(beside: Self.partner, .init()).first)
+        let no = RecurringPlaceAnswers().answering(false, at: shown.center, name: nil, date: .now)
+        #expect(life.detector.trips(in: life.photos, beside: found, answers: no, home: settings).trips.count == 20)
     }
 
     /// Moved from A to B, where one was every second weekend before, and never back: the flat in A, seen from B a place with an arrival every second
@@ -155,11 +157,24 @@ struct RegularPlacesHomesTests {
         life.atHome(0..<520)
         let settings = HomeSettings(mode: .confirmed, confirmed: HomePlace(center: Self.home, components: nil))
         let found = try life.detector.regularPlaces(in: life.photos, home: settings), there = life.ids(at: Self.partner).union(life.ids(at: second))
-        let now = life.detector.analyse(in: life.photos, places: .init(regular: found), home: settings)
-        let album = now.places.flatMap(\.assetIDs), trip = now.trips.flatMap(\.allAssetIDs)
+        let now = life.detector.trips(in: life.photos, beside: found, home: settings)
         #expect(found.count == 2)
-        #expect(album.count == Set(album).count && Set(album).isDisjoint(with: trip))
-        #expect(there.isSubset(of: Set(album).union(trip)))
+        #expect(now.trips.isEmpty && now.album == there)
+    }
+
+    /// Two flats 14 km apart, one after the other: the second time they are found as the first, each with its own times.
+    @Test func twoFlatsOneAfterTheOther() throws {
+        let second = GeoCoordinate(latitude: Self.partner.latitude + 14 / 111.2, longitude: Self.partner.longitude)
+        var life = Life()
+        // The first photo near the second one is a little farther on.
+        life.add([40], [9, 11, 13, 15, 17], .init(latitude: second.latitude + 2.4 / 111.2, longitude: second.longitude))
+        life.weekends(stride(from: 60, to: 250, by: 14))
+        life.weekends(stride(from: 400, to: 560, by: 14), at: second)
+        life.atHome(0..<640)
+        let first = try life.detector.regularPlaces(in: life.photos), again = try life.detector.regularPlaces(in: life.photos, known: first)
+        #expect(first.count == 2 && first.allSatisfy { $0.times.count == 1 })
+        #expect(again == first)
+        #expect(try life.detector.regularPlaces(in: life.photos, known: again) == first)
     }
 
     /// A week by the sea in the time of a place, two of its days without a photo: one trip, as before.

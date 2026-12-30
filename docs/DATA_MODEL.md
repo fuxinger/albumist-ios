@@ -73,10 +73,10 @@ Idempotenzschlüssel (Plan-ID + Index + Inhalts-Hash).
   Und bei welchen Fotos eine Entscheidung zu einem Ort steht (`user.decidedPlaces`, Z508, nur zu Orts-Vorschlägen, zu denen
   der Nutzer etwas entschieden hat): Heißt derselbe Ort später nach seiner Stadt, geht die Entscheidung mit (`DecidedPlaces`).
 - **Regelmäßige Orte** (`RecurringPlaceReport.regular` in `analysis.recurringPlaces`, A274; bisher nur in Fuchs' eigenen Builds): Orte, an denen
-  Albumist den Nutzer von selbst regelmäßig sieht, mit Mitte, Zeiten, dem Zuhause, von dem aus sie gefunden wurden, und den Reisen darin, die
-  Reisen bleiben. Jede Analyse findet sie neu und fragt die bekannten vom selben Zuhause aus noch einmal. Bei den Fotos des Ortes (`places`)
-  stehen auch die Reisen dorthin, wie sie ohne ihn wären (`visits`): Nur so ist klar, welche Besuche eine Gewohnheit sind. Sie stehen nie bei den Antworten des
-  Nutzers (`user.recurringPlaces`) und nicht in der Kopie der Entscheidungen. Kein Eintrag: Dieser Build sucht nicht danach.
+  Albumist den Nutzer von selbst regelmäßig sieht, mit Mitte, Zeiten und dem Zuhause, von dem aus sie gefunden wurden (`regularHome`: „Dein
+  Zuhause“ dabei). Jede Analyse findet sie neu und fragt die bekannten vom selben Zuhause aus noch einmal. Die gespeicherten Reisen ändern sie
+  nicht, nur welche Vorschläge daraus werden. Sie stehen nie bei den Antworten des Nutzers (`user.recurringPlaces`) und nicht in der Kopie der
+  Entscheidungen. Kein Eintrag: Dieser Build sucht nicht danach.
 - v7: `plan_wanted`: was die Vorschläge eines Plans je Album wollen (Prüfung P2-09), eine Zeile je
   Plan, geschrieben nur wenn es sich ändert. Im Plankopf wurde es mit jedem Schritt neu geschrieben
   (100.000 Fotos in 200 Alben: 165 s statt unter 20 s). Ältere Pläne behalten es im Kopf, bis sie

@@ -22,14 +22,11 @@ extension AppModel {
         case .confirmed: homeSettings.confirmed?.center
         case .none: nil
         }
-        return RecurringPlaceAnswers(places: recurringPlaces.places, regular: found).regularToShow(home: home)
+        return found.toShow(beside: home, recurringPlaces)
     }
 
-    /// As its album is called, else the town near it; nil while that is worked out, and for a place without a town's name.
-    func name(of place: RegularPlace) -> String? {
-        let album = RecurringPlaces.proposalID(for: place.id)
-        return proposals.first { $0.id == album }?.title ?? townName(place.id, near: place.center)
-    }
+    /// The town near it, as its album is called; nil while that is worked out, and for a place without a town's name.
+    func name(of place: RegularPlace) -> String? { townName(place.id, near: place.center) }
 
     /// „Nein, das sind Reisen“: the stays there are trips again, for good, with a note that takes the tap back.
     func callTrips(_ place: RegularPlace) async {

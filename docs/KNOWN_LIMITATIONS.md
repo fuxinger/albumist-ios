@@ -450,27 +450,28 @@
   - „Kein Zuhause“ und je drei Monate in jeder Stadt: Die erste und die letzte am Rand der Mediathek zählen als Zuhause (Befund Z776).
 - Regelmäßige Orte (A274, E30-229, E30-235; bisher nur in Fuchs' eigenen Builds, `AppModel.findsRegularPlaces`): Wer von zu Hause alle zwei bis
   drei Wochen an denselben Ort kommt (mindestens fünf Ankünfte, in der Mitte höchstens 24 Tage auseinander, über vier Monate) und dort an derselben
-  Stelle übernachtet, ist auch dort zu Hause; ebenso, wer zwei Monate lang jede Woche kommt, auch ohne feste Stelle. Besuche sind dann keine
-  Reisen, nur in dieser Zeit (`RegularPlaces`). Gemessen an 16.000 zufälligen Menschen: 131 mit einem solchen Ort, 40 von 41 davon richtig nach
-  unabhängigen Lesern und keiner klar falsch; bei 91 war er nicht ohnehin schon Zuhause, 87 davon bekamen weniger Reisen, niemand mehr. Eine Antwort des Nutzers für den Ort gilt immer, „Nein, das sind Reisen“ in „Dein Zuhause“
-  nimmt ihn zurück. Grenzen:
+  Stelle übernachtet, ist auch dort zu Hause; ebenso, wer zwei Monate lang jede Woche kommt, auch ohne feste Stelle. Besuche in dieser Zeit
+  (`RegularPlaces`) sind dann keine eigenen Reisen mehr: Ihre Fotos kommen ins Album der Stadt, wie es kurze Besuche schon immer tun, die eine
+  Gewohnheit sind (E30-50). Gefunden werden die Reisen wie bisher, nur die Vorschläge ändern sich. Gemessen an 16.000 zufälligen Menschen: 131 mit
+  einem solchen Ort, 40 von 41 davon richtig nach unabhängigen Lesern und keiner klar falsch. Eine Antwort des Nutzers für den Ort gilt immer,
+  „Nein, das sind Reisen“ in „Dein Zuhause“ nimmt ihn zurück. Grenzen:
   - Besuche alle vier Wochen und seltener bleiben Reisen, so gut man den Ort auch kennt (Test `everyLifeHasItsTrips`).
-  - Kurze Besuche (bis drei Tage) außerhalb der regelmäßigen Zeit kommen ins Album des Ortes, wenn sie mit den anderen eine Gewohnheit sind
-    (drei in einem Jahr, E30-50), wie ohne den gefundenen Ort auch (Tests `shortVisitsStayInOneAlbum`, `aWeekendAfterItsTime`): nur die zum selben
-    Ziel, ein Wochenende in der Stadt 11 km weiter ist eine Reise. Längere sind Reisen.
+  - Wer von dort weiterfährt und woanders übernachtet, ist auf Reisen: Die Reise bleibt ganz, samt den Tagen dort (Test
+    `whoGoesOnFromThereIsOnAJourney`). Sagt der Nutzer „Ja, hier bin ich öfter“, beginnt sie erst nach dem Besuch. Ein Tagesausflug von dort
+    gehört zum Besuch. Wer in der Gegend war, aber an keinem Tag an der Stelle selbst (5 km), hat eine Reise (Test `daysOutFromThere`). Bleibt neben den Besuchen eine Reise dorthin stehen, sind ihre Fotos auch im Album der Stadt, wie bei jeder Stadt.
   - Mediathek mit dem Partner geteilt: Passen mehr als ein Viertel der Aufenthalte nicht zu den Fotos zu Hause (so schnell ist niemand), sind es
-    Fotos von jemand anderem, und es bleibt bei Reisen (Test `thePhotosOfASharedLibraryMakeNoPlace`). Fotografiert zu Hause in der Zeit niemand,
-    ist das nicht zu erkennen. Derselbe Schutz lässt den Ort weg, wenn viele Fotos eine falsche Uhrzeit oder einen falschen Ort haben.
+    Fotos von jemand anderem, und es bleibt bei Reisen (Test `thePhotosOfASharedLibraryMakeNoPlace`). Ist die Wohnung des Partners nah (rund
+    100 km und weniger) oder gibt es in der Zeit wenige Fotos von zu Hause, sind seine Fotos nicht von eigenen zu unterscheiden: Dann gelten auch
+    die eigenen, seltenen Besuche dort als regelmäßig, bis der Nutzer „Nein, das sind Reisen“ tippt.
   - Ein weiterer Besuch kann einen Ort auch wieder zurücknehmen, zum Beispiel ohne Nacht oder in einer anderen Wohnung, wenn es vorher knapp war.
   - Eine Ferienwohnung oder ein Dauercamper alle zwei bis drei Wochen zählt ebenso, auch wenn es sich wie Urlaub anfühlt. Hotels nicht: Dort ist
     man jedes Mal an einer anderen Stelle, außer man kommt jede Woche.
   - Ohne Zuhause, mit weniger als fünf Besuchen, ohne Fotos am Abend oder Morgen oder nur mit ungenauen Orten findet Albumist keinen.
   - Ein gefundener Ort wird mit jeder Analyse neu geprüft, auch von dem Zuhause aus, von dem er gefunden wurde: So kommt und geht er nicht, wenn
     die Fotos inzwischen ein anderes Zuhause zeigen (Test `aPlaceIsAskedForAgainFromItsHome`). Sprechen die Fotos vom Ort selbst nicht mehr
-    dafür, sind die Besuche wieder Reisen, und die Startseite sagt, dass sich Vorschläge geändert haben. War er einmal weg (weniger Fotos
-    freigegeben, Fotos gelöscht), kommt er danach als neuer Ort wieder: Ein eigener Name seines Albums ist dann verloren.
-  - Reisen dorthin, die der Nutzer gewählt, benannt, verbunden oder geteilt hat oder zu denen es ein Album gibt, bleiben Reisen, bis er „Nicht
-    jetzt“ tippt (Tests `anUpdateLeavesWhatTheUserDecided`, `aTripJoinedOrSplitStays`). Darum kann neben dem Ort noch die eine oder andere stehen.
+    dafür, sind die Besuche wieder Reisen, und die Startseite sagt, dass sich Vorschläge geändert haben.
+  - Reisen dorthin, die der Nutzer gewählt, benannt, verbunden oder geteilt hat oder zu denen es ein Album gibt, bleiben Reisen (Tests
+    `anUpdateLeavesWhatTheUserDecided`, `aTripJoinedOrSplitStays`). Wird das Album rückgängig gemacht, ist es ein Besuch wie die anderen.
   - Zieht jemand an den Ort, steht er nicht mehr unter „Andere Orte“, denn dann ist er „Dein Zuhause“. Die Besuche vorher sind keine Reisen;
     zurücknehmen lassen sie sich dann nicht einzeln. Eine frühere Wohnung als Ort steht dort weiter mit „Nein, das sind Reisen“.
 - Routine-Besuche nur binnen eines Jahres (E30-50): Bei halbjährlichen kurzen Reisen an denselben Ort

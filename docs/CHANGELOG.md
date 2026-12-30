@@ -3,8 +3,8 @@
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
 - 30.12. Nur in Fuchs' eigenen Builds: Albumist erkennt von selbst, wo man regelmäßig ist, etwa alle zwei oder drei Wochen in einer zweiten Wohnung (A274, E30-235).
-  Besuche dort sind dann keine Reisen mehr, sondern ein Ort wie nach „Ja, hier bin ich öfter“. „Dein Zuhause“ zeigt ihn mit der Zeit, in der das
-  galt, „Nein, das sind Reisen“ nimmt ihn mit einem Tipp zurück. Die Startseite sagt es einmal. Alben sowie gewählte und benannte Reisen bleiben.
+  Besuche dort sind dann keine eigenen Reisen mehr, auch lange nicht: Ihre Fotos sind zusammen im Album der Stadt. „Dein Zuhause“ zeigt den Ort mit
+  der Zeit, in der das galt, „Nein, das sind Reisen“ nimmt ihn mit einem Tipp zurück. Die Startseite sagt es einmal. Alben sowie gewählte und benannte Reisen bleiben.
 - 30.12. Reisen im Ausland heißen nach den Orten, an denen man wirklich war (E30-223, Z795): Vororte und ein Kleinstaat bis 15 km zählen zur Stadt,
   auch über eine Grenze; vorher nahmen sie der Stadt so viele Fotos weg, dass die Reise nach der Region hieß. Genau zwei Orte mit je mindestens
   zwei Tagen in verschiedenen Regionen stehen beide im Namen („Rom & Musterstrand“), höchstens 24 Zeichen, sonst der Hauptort. Seen, Rundreisen, zwei

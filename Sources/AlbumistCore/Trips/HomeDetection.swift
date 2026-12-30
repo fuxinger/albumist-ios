@@ -52,7 +52,7 @@ public enum HomeRule: String, Sendable, Codable {
     func detection(assets: [AssetSnapshot], calendar: Calendar, configuration: TripDetector.Configuration,
                    places: RecurringPlaceAnswers) -> any HomeDetection {
         let (window, radius) = (configuration.homeWindowDays, configuration.homeRadiusMeters)
-        let (often, trips) = (places.often, places.staysAreTrips.map(\.center))
+        let (often, trips) = (places.oftenHere.map(\.center), places.staysAreTrips.map(\.center))
         return switch self {
         case .time: HabitualArea(assets: assets, calendar: calendar, windowDays: window, homeRadius: radius, extraHomes: often, tripPlaces: trips)
         case .photoDays: CommuterArea(assets: assets, calendar: calendar, windowDays: window, homeRadius: radius, extraHomes: often, tripPlaces: trips)

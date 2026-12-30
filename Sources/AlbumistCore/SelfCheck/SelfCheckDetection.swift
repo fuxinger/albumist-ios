@@ -133,12 +133,6 @@ public struct SelfCheckDetection: Sendable {
             home.former[i].from? += shift
             home.former[i].until += shift
         }
-        func moved(_ time: DateInterval) -> DateInterval {
-            DateInterval(start: time.start + shift, end: time.end == .distantFuture ? time.end : time.end + shift)
-        }
-        for i in answers.regular.indices {
-            (answers.regular[i].times, answers.regular[i].trips) = (answers.regular[i].times.map(moved), answers.regular[i].trips.map(moved))
-        }
     }
 
     private mutating func move(to world: World) {
@@ -146,7 +140,6 @@ public struct SelfCheckDetection: Sendable {
         home.confirmed = home.confirmed.map { Self.moved($0, to: world) }
         for i in home.former.indices { home.former[i].place = Self.moved(home.former[i].place, to: world) }
         for i in answers.places.indices { answers.places[i].center = world.moving(answers.places[i].center) }
-        for i in answers.regular.indices { answers.regular[i].center = world.moving(answers.regular[i].center) }
     }
 
     private static func moved(_ place: HomePlace, to world: World) -> HomePlace {

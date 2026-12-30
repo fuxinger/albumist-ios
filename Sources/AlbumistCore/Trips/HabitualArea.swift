@@ -28,7 +28,7 @@ struct HabitualArea: HomeDetection {
     let calendar: Calendar
     let windowDays: Int
     let homeRadius: Double
-    let extraHomes: [OftenPlace]
+    let extraHomes: [GeoCoordinate]
     /// The places the user called trips („Nein, das sind Reisen“, or taken back in „Dein Zuhause“, Z219): none of them is a home, but
     /// for the one the user is at most, where they live.
     let tripPlaces: [GeoCoordinate]
@@ -65,7 +65,7 @@ struct HabitualArea: HomeDetection {
     /// - Precondition: `assets` are in time order (`TripDetector.analyse` sorts them by date and
     ///   id). The point of a day with more than `GeoMath.daySample` photos is taken from photos
     ///   spread over the day in this order; out of order, the sample would not cover the day.
-    init(assets: [AssetSnapshot], calendar: Calendar, windowDays: Int, homeRadius: Double = 30_000, extraHomes: [OftenPlace] = [],
+    init(assets: [AssetSnapshot], calendar: Calendar, windowDays: Int, homeRadius: Double = 30_000, extraHomes: [GeoCoordinate] = [],
          tripPlaces: [GeoCoordinate] = []) {
         self.calendar = calendar
         self.windowDays = windowDays
@@ -316,7 +316,7 @@ extension HabitualArea {
 
     /// Distance to them or to a place the user is often at, whichever is closer.
     func distanceToHome(_ coordinate: GeoCoordinate, at date: Date) -> Double {
-        extraHomes.nearest(distanceToUsualHome(coordinate, at: date), to: coordinate, at: date, radius: homeRadius, homes: centers(at: date))
+        extraHomes.reduce(distanceToUsualHome(coordinate, at: date)) { min($0, GeoMath.distance($1, coordinate)) }
     }
 
     /// The home at the end of the library as the settings show it, and since when (nil: as long as the photos go back). A photo or

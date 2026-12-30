@@ -110,13 +110,28 @@ struct VisitLife: Sendable, CustomTestStringConvertible {
     ]
 }
 
+extension TripDetector {
+    /// The trips of `photos` that stay trips beside the places `found`, and the photos in the albums that stand for the others. Trips that are a
+    /// habit anyway (E30-50) are among them: only what the places change is asked here.
+    func trips(in photos: [AssetSnapshot], beside found: [RegularPlace], answers: RecurringPlaceAnswers = .init(), home: HomeSettings = .init(),
+               theirs: Set<AlbumistID> = [], corrections: TripCorrections = .init()) -> (trips: [Trip], album: Set<AssetID>) {
+        let all = analyse(in: photos, corrections: corrections, places: answers, home: home).trips
+        let visits = found.without(answers).visits(among: all, theirs: theirs, corrections: corrections)
+        let facts = Dictionary(uniqueKeysWithValues: photos.map { ($0.id, AssetFacts(asset: $0)) })
+        let regular = ProposalEngine(settings: OrganizationSettings(), calendar: calendar).regularDestinations(all, facts: facts, regularVisits: visits)
+        let routine = regular.outings.intersection(visits.keys)
+        let destinations = regular.destinations.filter { !routine.isDisjoint(with: $0.trips) }
+        return (all.filter { !routine.contains($0.id) }, Set(destinations.flatMap(\.members)))
+    }
+}
+
 /// The places the user is regularly at, found by themselves (A274, E30-229, E30-235).
 @Suite("Places the user is regularly at")
 struct RegularPlacesTests {
     let detector = TripDetector(calendar: Fixture.calendar)
 
     func trips(_ photos: [AssetSnapshot], _ regular: [RegularPlace], answers: [PlaceAnswer] = []) -> [Trip] {
-        detector.analyse(in: photos, places: .init(places: answers, regular: regular)).trips
+        detector.trips(in: photos, beside: regular, answers: .init(places: answers)).trips
     }
 
     @Test(arguments: VisitLife.all)
@@ -125,8 +140,8 @@ struct RegularPlacesTests {
         let today = trips(photos, []), trips = trips(photos, found)
         #expect(trips.count == life.trips ?? today.count, "today \(today.count), found \(found.map(\.times))")
         #expect(found.isEmpty == (trips.count == today.count))
-        // It only ever takes trips away: the photos left on trips were on trips before.
-        #expect(Set(trips.flatMap(\.allAssetIDs)).isSubset(of: today.flatMap(\.allAssetIDs)))
+        // It only ever takes trips away: those left are those of before.
+        #expect(trips.allSatisfy(today.contains))
     }
 
     @Test func theLivesAreWhole() {
@@ -146,16 +161,15 @@ struct RegularPlacesTests {
         #expect(GeoMath.distance(place.center, VisitLife.partner) < 30)
         #expect(place.times == [DateInterval(start: Self.day(200), end: .distantFuture)])
         #expect(RecurringPlaceAnswers().answering(false, at: place.center, name: nil, date: .now).places.first?.id == place.id)
-        // Only the holiday is a trip, and the visits that were trips are the place's album.
-        let analysis = detector.analyse(in: photos, places: .init(regular: places))
-        #expect(analysis.trips.count == 1)
-        #expect(analysis.places.map(\.id) == [place.id])
-        let there = Set(photos.filter { GeoMath.distance($0.location!, VisitLife.partner) < 1_000 }.map(\.id)), before = detector.analyse(in: photos)
-        let album = Set(try #require(analysis.places.first).assetIDs)
-        #expect(album.isSubset(of: there) && album.isSuperset(of: there.intersection(before.trips.flatMap(\.geotaggedAssetIDs))))
+        // Only the holiday is a trip, and every photo of the visits is in one album.
+        let there = Set(photos.filter { GeoMath.distance($0.location!, VisitLife.partner) < 1_000 }.map(\.id))
+        let now = detector.trips(in: photos, beside: places)
+        #expect(now.trips.count == 1)
+        #expect(now.album == there)
         // Nobody is asked about it.
-        #expect(RecurringPlaceReport(before, trips: before.trips, answers: .init()).candidates.count == 1)
-        let report = RecurringPlaceReport(analysis, trips: analysis.trips, answers: .init(regular: places))
+        let analysis = detector.analyse(in: photos), before = RecurringPlaceReport(analysis, trips: analysis.trips, answers: .init())
+        #expect(before.candidates.count == 1)
+        let report = before.with(places, home: .init())
         #expect(report.candidates.isEmpty)
         #expect(report.regular == places)
     }
@@ -168,21 +182,24 @@ struct RegularPlacesTests {
         #expect(trips(photos, found).count == 1)
         for (isOften, count) in [(false, today), (true, 1)] {
             let answers = RecurringPlaceAnswers().answering(isOften, at: center, name: nil, date: .now)
-            let all = RecurringPlaceAnswers(places: answers.places, regular: try detector.regularPlaces(in: photos, places: answers))
-            #expect(all.regular == found, "found all the same, for the day the answer is taken back")
-            #expect(all.regularWithoutAnswer.isEmpty)
-            #expect(trips(photos, all.regular, answers: all.places).count == count)
+            let still = try detector.regularPlaces(in: photos, places: answers)
+            #expect(still == found, "found all the same, for the day the answer is taken back")
+            #expect(still.without(answers).isEmpty)
+            #expect(trips(photos, still, answers: answers.places).count == count)
         }
     }
 
-    /// A trip the user chose or named stays one (`RegularPlace.trips`), those around it go.
+    /// A trip the user chose, named, split or joined, or that has its album stays one, those around it go.
     @Test func aTripOfTheUserStays() throws {
-        let photos = Self.weekends.photos, mine = trips(photos, [])[5]
-        var found = try detector.regularPlaces(in: photos)
-        found[0].trips = [mine.span]
-        let left = trips(photos, found)
-        #expect(left.count == 2)
-        #expect(left.contains { $0.id == mine.id && $0.allAssetIDs == mine.allAssetIDs })
+        let photos = Self.weekends.photos, all = trips(photos, []), mine = all[5], found = try detector.regularPlaces(in: photos)
+        let left = detector.trips(in: photos, beside: found, theirs: [mine.id]).trips
+        #expect(left.count == 2 && left.contains(mine))
+        // Split on its second evening: both parts.
+        let split = TripCorrections(forcedBreaks: [mine.start + 86_400])
+        #expect(detector.trips(in: photos, beside: found, corrections: split).trips.count { $0.span.intersects(mine.span) } == 2)
+        // Joined with the next: one trip.
+        let joined = TripCorrections(forcedJoins: [DateInterval(start: mine.start, end: all[6].end)])
+        #expect(detector.trips(in: photos, beside: found, corrections: joined).trips.count { $0.span.intersects(mine.span) } == 1)
     }
 
     /// The partner every weekend, then moving in there: seen from the home of today those weekends were at home, but not then. The user says since
@@ -196,16 +213,17 @@ struct RegularPlacesTests {
         let home = HomeSettings(mode: .confirmed, confirmed: HomePlace(center: VisitLife.partner, components: nil), confirmedFrom: Self.day(moved))
             .addingFormer(FormerHome(place: HomePlace(center: VisitLife.home, components: nil), until: Self.day(moved)), date: .now)
         func trips(_ found: [RegularPlace], _ home: HomeSettings) -> Int {
-            detector.analyse(in: photos, places: .init(regular: found), home: home).trips.count
+            detector.trips(in: photos, beside: found, home: home).trips.count
         }
         #expect(trips([], home) > 20)
         let found = try detector.regularPlaces(in: photos, home: home)
         #expect(found.contains { GeoMath.distance($0.center, VisitLife.partner) < 1_000 })
         #expect(trips(found, home) == 0)
         // „Dein Zuhause“ does not list the home itself as another place.
-        let answers = RecurringPlaceAnswers(regular: found)
-        #expect(answers.regularToShow(home: VisitLife.partner).isEmpty)
-        #expect(answers.regularToShow(home: VisitLife.home) == found && answers.regularToShow(home: nil) == found)
+        #expect(found.toShow(beside: VisitLife.partner, .init()).isEmpty)
+        #expect(found.toShow(beside: VisitLife.home, .init()) == found && found.toShow(beside: nil, .init()) == found)
+        // One 20 km from the home of today is listed: the visits before the move are taken back there.
+        #expect(found.toShow(beside: GeoCoordinate(latitude: VisitLife.partner.latitude + 0.18, longitude: VisitLife.partner.longitude), .init()) == found)
         // As long as the user has not said it, the photos tell of one home, and nothing was a trip.
         let unsaid = try detector.regularPlaces(in: photos)
         #expect(trips([], .init()) == 0 && trips(unsaid, .init()) == 0)
@@ -292,23 +310,20 @@ struct RegularPlacesTests {
     }
 
     @Test func theDiagnosticReportHasNumbersOnly() throws {
-        var found = try detector.regularPlaces(in: Self.weekends.photos)
-        found[0].trips = [DateInterval(start: Self.day(200), duration: 86_400)]
-        #expect(found.diagnosticLine(answers: .init()) == "regular places 1, answered by the user 0, times 1, going on 1, trips kept 1")
+        let found = try detector.regularPlaces(in: Self.weekends.photos)
+        #expect(found.diagnosticLine(answers: .init()) == "regular places 1, answered by the user 0, times 1, going on 1")
         let no = RecurringPlaceAnswers().answering(false, at: found[0].center, name: "Musterstadt", date: .now)
-        #expect(found.diagnosticLine(answers: no) == "regular places 1, answered by the user 1, times 0, going on 0, trips kept 0")
+        #expect(found.diagnosticLine(answers: no) == "regular places 1, answered by the user 1, times 0, going on 0")
     }
 
     @Test func aStopIsHeard() {
         #expect(throws: CancellationError.self) { try detector.regularPlaces(in: Self.weekends.photos, stoppingWhen: { true }) }
     }
 
-    /// They are found again by every analysis: the answers in the store and in the backup hold the user's own only.
-    @Test func theyAreNeverStoredWithTheAnswers() throws {
+    /// They are found again by every analysis and stored with what it found, never with the user's own answers.
+    @Test func theyAreStoredWithTheReport() throws {
         let found = try detector.regularPlaces(in: Self.weekends.photos)
-        let stored = try JSONEncoder().encode(RecurringPlaceAnswers(regular: found))
-        #expect(String(bytes: stored, encoding: .utf8) == #"{"places":[]}"#)
-        let report = RecurringPlaceReport(detector.analyse(in: []), trips: [], answers: .init(regular: found))
+        let report = RecurringPlaceReport().with(found, home: .init())
         #expect(try JSONDecoder().decode(RecurringPlaceReport.self, from: JSONEncoder().encode(report)).regular == found)
     }
 }

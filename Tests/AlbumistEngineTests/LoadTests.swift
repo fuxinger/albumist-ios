@@ -192,19 +192,38 @@ struct LoadTests {
         return albums
     }
 
-    /// How many times as long this machine takes for the load tests' work as GitHub's Linux runners, for which the
+    /// How many times as long this machine takes for the load tests' work as GitHub's fast Linux runners, for which the
     /// wall-clock limits of `stressLibraryTheLineMovesWhileItCatchesUp` and of the early suggestions were set with room
     /// to spare (BEFUNDE Z287). GitHub's Mac runners took 1.2 to 1.9 times as long in the nightly runs of 9.–17.12.2026
     /// (median 1.5 for the longest still while catching up, 1.44 for the early suggestions), which left these limits
     /// 16–45 % room there against nights up to half again as slow: on 17.12. both broke without any change in speed
-    /// (nightly 49946572929; base and head measured alternately on one machine: +0.4 to +1.5 %). Scaled by this, the
-    /// limits keep on a Mac the room they have on Linux. Only for limits set at Linux speed; the app's own promises on a
-    /// simulated clock and pause within a second never use it.
+    /// (nightly 49946572929; base and head measured alternately on one machine: +0.4 to +1.5 %). Half of GitHub's Linux
+    /// runners take 1.5 times as long as the others: on 28.12. the early suggestions broke there too (Z739), so on Linux
+    /// each machine is measured (`MachineSpeed`), and one more than twice as slow gets no more than twice the room. Scaled by
+    /// this, the limits keep the room they have on a fast one. Only for limits set at Linux speed; the app's own promises
+    /// on a simulated clock and pause within a second never use it. It is no way to ask whether this is a Mac: Linux is hardly
+    /// ever exactly 1 (`selfCheckLimit`). 34 ms hold for this Swift in the debug build: measure anew when it changes.
     static let machinePace: Double = {
         #if os(macOS)
         return 1.5
         #else
-        return 1.0
+        let pace = LoadTests.pace(of: MachineSpeed.measured)
+        print("LOAD_MACHINE \(MachineSpeed.measured) against \(MachineSpeed.fastLinux): limits set at Linux speed times \(pace)")
+        return pace
+        #endif
+    }()
+
+    /// `machinePace` on Linux: never less room than on a fast machine, never more than twice as much.
+    static func pace(of measured: Duration) -> Double { min(max(measured / MachineSpeed.fastLinux, 1), 2) }
+
+    /// The self-check after a run with up to 100,000 photos. The Mac's test build needs ten times as long as Linux: 10.8 s against 1.0 s
+    /// (nightly.yml 51758017752, 25.12.2026, its first run there). In the finished app on an iPhone it is well under a second.
+    /// On Linux the same for every machine: a slow one took 3.1 s.
+    static let selfCheckLimit: Duration = {
+        #if os(macOS)
+        return .seconds(15)
+        #else
+        return .seconds(5)
         #endif
     }()
 

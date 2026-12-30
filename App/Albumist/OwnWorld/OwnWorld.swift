@@ -32,6 +32,8 @@ final class OwnWorld: NSObject {
     private(set) var track: OwnWorldTrack
     /// How high it lies where the film puts its markers and its line.
     private(set) var ground: FilmWorldGround?
+    /// The page draws the film's line in its own picture (`OwnWorldThread`): the film leaves its light line out.
+    private(set) var drawsLine = false
     var measurement: OwnWorldMeasurement
     /// Told once Apple's map has to take over.
     var gone: (@MainActor () -> Void)?
@@ -62,11 +64,20 @@ final class OwnWorld: NSObject {
     /// It says so once a second; after so many without a word it draws no more.
     static let silence = 5.0
 
-    init(_ asked: Asked, flight: TripFlight, fans: Set<Int>, size: CGSize) {
+    /// How many pages this launch of the app has opened so far. After the first the app has gigabytes of addresses less until it is started
+    /// again (`OwnWorldMeasurement.Addresses`): whatever needs much room asks here first.
+    private(set) static var opened = 0
+
+    /// The room for the next page, asked before it is made.
+    static func addresses() -> OwnWorldMeasurement.Addresses { .init(opened: opened + 1, before: AddressSpace.now()) }
+
+    init(_ asked: Asked, flight: TripFlight, fans: Set<Int>, size: CGSize, addresses: OwnWorldMeasurement.Addresses) {
         (self.asked, self.flight) = (asked, flight)
         track = OwnWorldTrack(flight, fans: fans)
         measurement = OwnWorldMeasurement(look: asked.look)
         measurement.number = asked.number
+        measurement.addresses = addresses
+        Self.opened = addresses.opened
         let ear = OwnWorldEar(), librarian = OwnWorldLibrarian(files: asked.files), configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .nonPersistent()
         configuration.setURLSchemeHandler(librarian, forURLScheme: OwnWorldFiles.scheme)
@@ -133,9 +144,9 @@ final class OwnWorld: NSObject {
         log?("OWN_WORLD says \(message)")
         #endif
         switch message {
-        case .ready(let isRight):
+        case .ready(let isRight, let rate):
             guard stage == .loads else { return }
-            measurement.ready = since()
+            (measurement.ready, measurement.rate) = (since(), rate)
             guard isRight else { return fail(.wrongPicture) }
             stage = .draws
             work = Task { [weak self] in await self?.prepare() }
@@ -165,13 +176,21 @@ final class OwnWorld: NSObject {
         if asked.look == .wide {
             guard let ways = OwnWorldMessage.ways(answer), track.take(ways) else { return fail(.way) }
         }
+        if asked.files.drawsLine, let line = await Self.thread(flight) {
+            drawsLine = await ask(OwnWorldWord.thread, ["weg": line]) as? Bool == true
+        }
         guard stage == .draws else { return }
+        measurement.drawsLine = drawsLine
         self.ground = ground
         measurement.flight = since()
         clock.forget()
         weigh()
         stage = .shows
     }
+
+    /// Beside the screen's work: it goes through every moment of the film.
+    @concurrent
+    nonisolated private static func thread(_ flight: TripFlight) async -> String? { OwnWorldThread(flight).json }
 
     /// The page's answer; nil if it has none.
     private func ask(_ script: String, _ arguments: [String: Any]) async -> Any? {
@@ -218,11 +237,11 @@ final class OwnWorld: NSObject {
         let asked = CACurrentMediaTime()
         Task { [weak self] in
             let answer = await self?.ask(OwnWorldWord.picture, [:]) as? String
+            let picture: CGImage? = if let answer { await OwnWorldFiles.picture(told: answer) } else { nil }
             guard let self else { return }
             awaitsPicture = false
-            guard let answer, let comma = answer.firstIndex(of: ","),
-                  let data = Data(base64Encoded: String(answer[answer.index(after: comma)...])) else { return }
-            lastPicture = UIImage(data: data)?.cgImage
+            guard let picture else { return }
+            lastPicture = picture
             measurement.picture = Int((CACurrentMediaTime() - asked) * 1_000)
         }
     }
@@ -251,7 +270,10 @@ final class OwnWorld: NSObject {
 
     /// Closed with the film: the page and its memory go, and the report gets its lines.
     func close(at time: Double) {
-        if stage == .shows { weigh() }
+        if stage == .shows {
+            weigh()
+            measurement.addresses?.film = AddressSpace.now()
+        }
         letGo()
         let measured = measurement
         WorldMapDiagnostics.store(ownWorld: measured)
@@ -260,6 +282,7 @@ final class OwnWorld: NSObject {
             try? await Task.sleep(for: .seconds(3))
             var measured = measured
             measured.memory.after = FilmMemory.megabytes()
+            measured.addresses?.after = AddressSpace.now()
             WorldMapDiagnostics.store(ownWorld: measured)
         }
     }
@@ -352,33 +375,5 @@ private final class OwnWorldLibrarian: NSObject, WKURLSchemeHandler {
 
     @concurrent
     nonisolated private static func read(_ file: URL) async -> Data? { try? Data(contentsOf: file) }
-}
-
-/// The page over the whole screen: no touch reaches it, it neither scrolls nor zooms, and VoiceOver passes it by like Apple's map.
-final class OwnWorldView: UIView {
-    init(web: WKWebView, size: CGSize) {
-        super.init(frame: CGRect(origin: .zero, size: size))
-        isUserInteractionEnabled = false
-        accessibilityElementsHidden = true
-        accessibilityIgnoresInvertColors = true
-        backgroundColor = .black
-        web.backgroundColor = .black
-        web.underPageBackgroundColor = .black
-        web.scrollView.backgroundColor = .black
-        web.scrollView.isScrollEnabled = false
-        web.scrollView.contentInsetAdjustmentBehavior = .never
-        web.autoresizingMask = [.flexibleWidth, .flexibleHeight]
-        addSubview(web)
-        web.frame = bounds
-    }
-
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("not used") }
-
-    /// The film's markers lie on it instead of on Apple's map.
-    func carry(_ marks: UIView) {
-        if marks.superview !== self { addSubview(marks) }
-        if marks.frame != bounds { marks.frame = bounds }
-    }
 }
 #endif

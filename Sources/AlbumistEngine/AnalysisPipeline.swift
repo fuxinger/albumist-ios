@@ -2131,7 +2131,7 @@ public actor AnalysisPipeline {
         guard try await seesOnlyASelection() else { return }
         var cells = Set<GeoCell>()
         for (index, request) in requests.enumerated() {
-            if index > 0, index.isMultiple(of: 1_000) {
+            if index > 0, index.isMultiple(of: PlaceResolutionService.looksUntilSaid) {
                 checked(index)
                 await Task.yield()
                 // Paused, this run asks for nothing any more.

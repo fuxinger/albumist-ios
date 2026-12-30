@@ -8,7 +8,7 @@ the UI runs of the last DAYS days (ui.yml, testflight.yml, ui-stress.yml) throug
   - every group job, the stress pass and the Release smoke test (also of earlier attempts: a red
     that a re-run turned green still counts), sorted by why it did not pass, with the rules of
     the UI gate and the upload check (ui_evidence.py, earlier_attempts.py; second review of C5):
-    "test red" (a step the upload check blocks on failed: the tests, the build, the toolchain,
+    "test red" (a step the upload check blocks on failed: the tests, the build,
     the project; or the job's time limit stopped its test step), "no result" (the step "No test
     result ...": the simulator or XCTest failed in every pass), "machinery" (only steps the
     upload check lets re-run: runner, download, checkout, simulator boot), "cancelled" (a
@@ -62,8 +62,8 @@ MAX_PAGES = 5  # pages of 100 per list
 # The time limits (timeout-minutes) of the jobs that are no UI group job (ui.yml's groups:
 # ui_evidence.GROUP_TIMEOUT_MINUTES); test_flaky_history.py checks them against the workflows.
 # core-macos carries its key like a group job ("[core app ... tests ...]", A75); its limit is
-# ui_evidence.core_time_limit, by the job's steps (Z185: 65 minutes, 50 before).
-TIME_LIMITS = {"stress": 170, "release-smoke": 75}
+# ui_evidence.core_time_limit, by the job's steps (120 minutes since E30-215, 115 since Z590, 65 since Z185, 50 before).
+TIME_LIMITS = {"stress": 175, "release-smoke": 80}
 # What can break off while reading: the connection, the answer, the archive.
 READ_ERRORS = (urllib.error.URLError, OSError, http.client.HTTPException, zipfile.BadZipFile, zipfile.LargeZipFile,
                ValueError, KeyError, TypeError)
@@ -259,7 +259,7 @@ def markdown(stats: dict, days: int) -> str:
           + (f"; stopped early: {stats['stopped']}" if stats["stopped"] else "")
           + (f"; lists cut at {MAX_PAGES * 100}: {stats['capped']}" if stats.get("capped") else "") + ".", "",
           "Group jobs by result, by the rules of the UI gate and the upload check. *Test red*: a test, the app, its "
-          "build or toolchain, or the time limit in the tests (fix it, never re-run to green). *No result*: the "
+          "build, or the time limit in the tests (fix it, never re-run to green). *No result*: the "
           "simulator or XCTest failed in every pass. *Machinery*: runner, download, checkout, simulator boot. "
           "*Cancelled*: before the time limit.", "",
           "| Group | " + " | ".join(o.capitalize() for o in OUTCOMES) + " |", "|---|" + "---|" * len(OUTCOMES)]

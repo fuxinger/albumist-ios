@@ -16,6 +16,7 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))  # test_sanitizer_report, also run as tests.test_kurzbefund
 import kurzbefund  # noqa: E402
+import mac_keep  # noqa: E402
 
 FIXTURES = os.path.join(os.path.dirname(__file__), "fixtures", "kurzbefund")
 
@@ -363,8 +364,7 @@ class WiringTests(unittest.TestCase):
                    "ui-late": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}",
                    "ui-replace": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}",
                    # A186: what a Mac could not do itself, and the groups it tested (their results are read on Linux).
-                   "mac-1": "ui-${{ github.job }}", "mac-2": "ui-${{ github.job }}", "mac-1-again": "ui-${{ github.job }}",
-                   "mac-2-again": "ui-${{ github.job }}",
+                   **{job: "ui-${{ github.job }}" for job in mac_keep.MACS},
                    "kept": "ui-${{ matrix.group }}${{ github.job == 'ui-replace' && '-replacement' || '' }}"},
         "ci.yml": {"core-linux-part": "ci-core-linux-${{ matrix.part }}", "ios": "ci-ios", "ios-release": "ci-ios"},
         "nightly.yml": {"core-linux": "nightly-linux", "macos": "nightly-macos", "speed": "nightly-speed",
@@ -407,8 +407,10 @@ class WiringTests(unittest.TestCase):
                     # The verdict finds the job by this title (kurzbefund.belongs).
                     title = re.sub(r"\$\{\{ inputs\.release && '([^']+)' \|\| '([^']+)' \}\}",
                                    lambda found: found[1 if job_id == "ios-release" else 2], given["title"])
-                    title = re.sub(r"\$\{\{ (starts|ends)With\(github\.job, '([^']+)'\) && '([^']+)' \|\| '([^']*)' \}\}",
-                                   lambda found: found[3 if getattr(job_id, found[1] + "with")(found[2]) else 4], title)
+                    case = r"(starts|ends)With\(github\.job, '([^']+)'\) && '([^']+)' \|\| "
+                    title = re.sub(rf"\$\{{\{{ ((?:{case})+)'([^']*)' \}}\}}",
+                                   lambda found: next((words for how, part, words in re.findall(case, found[1])  # noqa: B023
+                                                       if getattr(job_id, how + "with")(part)), found[5]), title)  # noqa: B023
                     self.assertTrue(kurzbefund.belongs(title, jobs[job_id]["name"]), (title, jobs[job_id]["name"]))
                     names = [s.get("name", "") for s in jobs[job_id]["steps"]]
                     # Before the result bundles, which may take up to 15 min of a red job's time.
@@ -429,9 +431,9 @@ class WiringTests(unittest.TestCase):
         # "kurzbefund" (it downloads kurzbefund-*, so never its own).
         names = [artifact for wired in self.WIRED.values() for artifact in wired.values()]
         # ui-late and ui-replace share the group's expression; ci.yml runs either ios or, for a build, ios-release; the
-        # Release smoke test has the same steps in testflight.yml and, at night, in nightly.yml (A184). The four Macs of a run
+        # Release smoke test has the same steps in testflight.yml and, at night, in nightly.yml (A184). The Macs of a run
         # that keeps them share theirs, by the job's id; its groups (kept) run in no job ui (A186).
-        self.assertEqual(len(set(names)), len(names) - 4 - 3 - 1)
+        self.assertEqual(len(set(names)), len(names) - (len(mac_keep.MACS) - 1) - 4 - 1)
         # The Thread Sanitizer's parts on Linux: each its own name, none of them another job's.
         parts = [entry["kurzbefund"] for entry in self.jobs("sanitize.yml")["linux"]["strategy"]["matrix"]["include"]]
         self.assertEqual(sorted(parts), ["tsan-linux", "tsan-linux-engine"])

@@ -4,6 +4,7 @@ import SwiftUI
 import Testing
 import UIKit
 import AlbumistCore
+import AlbumistTestSupport
 @testable import Albumist
 
 /// The big self-test opens the app's pages by itself (A228, third part): each planted fault is found on a page of its own, a sound page is
@@ -147,7 +148,7 @@ struct OwnerScreensTests {
     // MARK: The app's pages
 
     /// Every kind of page this library has once: it opens, shows something and is read.
-    @Test func everyPageOpens() async throws {
+    @Test(.disabled(if: TimingLimit.isSanitized, "a page after the other, all on the main thread")) func everyPageOpens() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("OwnerScreensTests-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder) }
         let model = try PassportFixture.modelWithMap(in: folder), all = OwnerPages.all(model), window = try #require(OwnerScreensWindow())

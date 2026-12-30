@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WebKit
 import AlbumistCore
 import AlbumistMap
 
@@ -53,13 +54,27 @@ enum FilmBoxWelt {
         // As in the film's other recordings: the simulator reckons the page's pictures without a graphics chip, and the very first page after
         // the app's start took longer than the title card stays on an iPhone (run 52302971757: more than 15 s, the film's later pages 6 to 8).
         FilmPlayer.longestLoad = patience
+        // The album's page at the film's beginning has Apple's picture of the country from above, also in this film. At its end it lay there too
+        // once ours had faded (run 52346474450); since then the landscape brings its own (`FilmBoxWeltAlbum`).
+        TravelBookLand.drawnForTesting = { $0.width == TravelBookSheet.width ? sheet : nil }
+        await part("the picture from above") { note(try await FilmBoxWeltAlbum.check(trip)) }
+        await addresses("before the first page", pause: 0)
         await part("whole film") { try await wholeFilm(island) }
+        await addresses("after page 1")
         await part("wide, closed early") { try await wideAndClosedEarly(island) }
+        await addresses("after page 2")
         front?.end()
         print("WELT_RECORDED")
         fflush(nil)
+        // While the Mac wrote the recording it heard nothing for 150 s, and the next film was over before (run 52369436314).
+        await part("the recording is written") {
+            try await until("the recording is written", 240) { FileManager.default.fileExists(atPath: folder.appendingPathComponent("geschrieben").path) }
+        }
         await part("the page ended") { try await endedPage(island) }
+        await addresses("after page 3")
         await part("no page") { try await wrongPage() }
+        await addresses("after page 4")
+        nothingGrows()
         window.isHidden = true
     }
 
@@ -70,6 +85,40 @@ enum FilmBoxWelt {
             FilmBoxChecks.failures.append("\(name): \(error)")
             if let player = FilmPlayer.watched { try? await close(player) }
         }
+    }
+
+    // MARK: Addresses
+
+    /// Before the first page, then after each (crash of 28.12., 19:23: the app had memory left, but no addresses).
+    private static var spaces: [AddressSpace] = []
+    private static var known: Set<UInt64> = []
+
+    /// What the films' pages leave behind: the app's memory and addresses now, and what changed since before the first page and since the last
+    /// call. `pause`: the seconds the system gets to take back what a closed film had. A Mac has far more addresses than an iPhone, and
+    /// WebKit takes its blocks by that: here counts what stays and how it grows, not how much is left.
+    private static func addresses(_ when: String, pause: Double = 4) async {
+        try? await Task.sleep(for: .seconds(pause))
+        let began = CACurrentMediaTime()
+        guard let now = AddressSpace.now() else { return note("addresses \(when): the system does not say") }
+        let took = (CACurrentMediaTime() - began) * 1_000, regions = AddressSpace.list()
+        note(String(format: "addresses %@: memory %ld MB, read in %.1f ms; %@", when, FilmMemory.megabytes() ?? -1, took, now.line))
+        if let first = spaces.first, let last = spaces.last {
+            note("addresses \(when), since before the first page: \(now.change(since: first))")
+            note("addresses \(when), since the page before: \(now.change(since: last))")
+        }
+        // The large blocks that are new; the first call only learns which there are.
+        let large = regions.filter { $0.size >= 64 << 20 && !known.contains($0.start) }.sorted { $0.size > $1.size }
+        for region in large where !spaces.isEmpty { note("addresses \(when), new block: \(region.size >> 20) MB, tag \(region.tag)") }
+        known.formUnion(large.map(\.start))
+        spaces.append(now)
+    }
+
+    /// The first page's WebKit stays for good, but no later film may leave anything behind (run 52369436314: 6 MB after three more).
+    private static func nothingGrows() {
+        guard spaces.count > 2, let last = spaces.last else { return XCTAssertEqual(spaces.count, 5, "the addresses were not read") }
+        let grown = spaces[1].free - last.free
+        note("addresses: \(grown) MB more taken after \(spaces.count - 2) more films")
+        XCTAssertEqual(grown < 128, true, "\(grown) MB of addresses stay taken after \(spaces.count - 2) more films")
     }
 
     // MARK: The films
@@ -93,10 +142,14 @@ enum FilmBoxWelt {
         }
         XCTAssertEqual(own.measurement.problem, nil, "the own ground failed")
         XCTAssertEqual(own.measurement.hasLastPicture, true, "Apple's map lies in the closing album, not the own ground")
+        XCTAssertEqual(own.measurement.hasOwnPage, true, "the closing album's page has Apple's picture, not the own ground's")
         XCTAssertEqual(own.measurement.strays, 0, "the film's camera strayed from the page's")
+        XCTAssertEqual(own.measurement.drawsLine, true, "the page does not draw the film's line")
         try await Task.sleep(for: .seconds(3))
         try await look("ende", player)
         try await close(player)
+        // Three seconds after the end the report gets its last numbers.
+        try await Task.sleep(for: .seconds(4))
         for line in WorldMapDiagnostics.lines() where line.contains("own world") { note(line) }
     }
 
@@ -104,14 +157,28 @@ enum FilmBoxWelt {
     private static func endedPage(_ island: URL) async throws {
         let player = try await film(OwnWorldFiles(all: island), look: .own), own = try XCTUnwrap(player.own)
         try await until("the second film's ground shows", longest) { own.state == .shows && player.playback.time > 2 }
-        print("WELT_KILL")
+        try end(own)
+        try await until("the page's process ends", 20) { own.measurement.problem != nil }
         try await until("Apple's map comes back", 12) { own.state == nil && !player.map.isOwn && !player.map.view.isHidden }
         let before = player.playback.time
         XCTAssertEqual(own.measurement.problem, .ended)
         try await Task.sleep(for: .seconds(3))
         XCTAssertEqual(player.playback.time > before + 1, true, "the film stands still without its page")
         XCTAssertEqual(player.map.hold?.ground == nil, true, "the markers still lie on the page's ground")
+        XCTAssertEqual(player.map.groundDrawsLine, false, "the film has no line any more without its page")
         try await close(player)
+    }
+
+    /// iOS ends a page's process where memory is short; here the probe does it by the process's number. Asked for it, the Mac took 2 to 176 s
+    /// (runs 52320656916 to 52378722544): `pkill -f` first reads how every single process there was started.
+    private static func end(_ own: OwnWorld) throws {
+        let web = try XCTUnwrap(own.view.subviews.compactMap { $0 as? WKWebView }.first), number = "_webProcessIdentifier"
+        guard web.responds(to: NSSelectorFromString(number)), let process = web.value(forKey: number) as? Int32, process > 0 else {
+            throw XCTSkip("the page's process has no number")
+        }
+        let isAllowed = kill(process, SIGKILL) == 0
+        note("ends the page's process: \(isAllowed ? "done" : "refused, the Mac is asked")")
+        if !isAllowed { print("WELT_KILL \(process)") }
     }
 
     /// No page at all: the film plays over Apple's map, as without the own world.
@@ -157,9 +224,22 @@ enum FilmBoxWelt {
         return trip
     }
 
+    /// The album's page from above, drawn: the invented island in its sea.
+    private static let sheet: CGImage? = {
+        let size = CGSize(width: 1_240, height: 900), format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        return UIGraphicsImageRenderer(size: size, format: format).image { context in
+            UIColor(red: 0.13, green: 0.26, blue: 0.31, alpha: 1).setFill()
+            context.fill(CGRect(origin: .zero, size: size))
+            UIColor(red: 0.25, green: 0.31, blue: 0.20, alpha: 1).setFill()
+            context.cgContext.fillEllipse(in: CGRect(x: 270, y: 100, width: 700, height: 700))
+        }.cgImage
+    }()
+
     private static func film(_ files: OwnWorldFiles, look: OwnWorldLook, album: Bool = false) async throws -> FilmPlayer {
         let names = [["lissabon-morgen", "lissabon-gasse"], ["montalcino", "pienza"], ["lissabon-abend", "lissabon-tram"], ["san-quirico", "siena"]]
-        var request = FilmRequest.ownSample(trip, title: "Insel", photos: names.map { $0.compactMap { FilmProofTests.photo(named: $0) } })
+        var request = FilmRequest.ownSample(trip, title: "Insel", photos: names.map { $0.compactMap { FilmProofTests.photo(named: $0) } },
+                                            page: album ? try FilmBoxWeltAlbum.page(trip) : nil)
         // A recording has no sound; the album only once, in its short form.
         request.sound = nil
         if album { TravelBookSeen.insert(FilmRequest.tripID) } else { request.book = nil }

@@ -2,6 +2,30 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 29.12. Nur in Fuchs' eigenen Builds: das Widget „Sonne“ in drei Größen (A254, E30-203). Die Sonne trägt Wochentag und Datum über einem Foto einer
+  Reise und wandert mit dem Tag, nachts steht der Mond in seiner echten Phase da. Darunter steht der nächste Termin, wenn man es in den Einstellungen
+  einschaltet, sonst Sonnenuntergang oder Sonnenaufgang. Ein Tipp lässt die Sonne untergehen, der nächste spielt den Film der Reise. Die kleine Größe
+  zeigt eine freie Landschaft. Die beiden Test-Widgets „Fenster“ und „Vier Balken“ sind weg.
+- 29.12. Album am Anfang und Ende des Films: In einer flachen, türkisen Lagune stehen keine Bäume mehr. Die Farbe galt als Wiese, weil sie grüner ist als blau
+  (gemessen an Bora Bora von oben). Nur in Fuchs' eigenen Builds: Endet der Film über der eigenen Landschaft, zeigt auch die Albumseite am Schluss diese
+  Landschaft von genau oben, nicht mehr Apples Bild (A244, E30-201). Das geht ab Fassung 8 der Landschaft; ohne sie bleibt es wie bisher.
+- 29.12. Reise-Film: Fotos, die groß stehen und nicht schwenken, sollen mit 60 statt 32 Bildern je Sekunde laufen (Z769, Diagnose von Build 134 und 136). Ihre Ebene
+  hatte nur zwei Bilder zum Zeichnen, darum wartete die App sehr wahrscheinlich in jedem Bild auf den Bildschirm; jetzt sind es drei wie überall sonst im Film.
+  Die neue Diagnosezeile „map film photo“ sagt, wie lange sie wartet. Ob es hilft, zeigt erst das iPhone.
+- 28.12. Umstieg auf Xcode 27.3 und iOS 27.3 (A147, E30-104): Die App wird mit dem neuen Xcode gebaut und auf iOS 27.3 geprüft. An der App
+  ändert sich nichts, die Mindestversion bleibt iOS 26. XcodeGen 2.49.1 schreibt dasselbe Projekt wie vorher 2.46.0.
+- 29.12. Nach Pause und „Fortsetzen“ steht die Zeile „Orte“ nicht mehr still (Z758): Bei vielen Fotos zählte sie nur alle 1.000 Blicke auf die Karte weiter,
+  auf einem langsamen Gerät bis zu 14 Sekunden lang nicht. Jetzt zählt sie alle 100 weiter. Welches Foto welchen Ort bekommt, ändert sich nicht.
+- 29.12. Nur in Fuchs' eigenen Builds: Im Film über der eigenen Landschaft zeichnet die Landschaft ihre Linie selbst, den roten Seidenfaden der Filmwelt. Er ist
+  im selben Bild wie der Boden, läuft ihm also nie nach, und ein Berg davor verdeckt ihn. Zielpunkt, Stecknadel und zurückgelassene Fotos fallen dort weg:
+  Sie lagen über allem, auch über dem Berg vor dem Ort, und saßen dann scheinbar irgendwo im Wald (A244, Fuchs 29.12.: „War flüssig aber die Linie hat
+  nicht gepasst“, „Der Zielpunkt war auch immer Random auf der Karte“). Der Film auf Apples Karte bleibt, wie er ist.
+- 28.12. Nur in Fuchs' eigenen Builds: Der große Selbsttest hört mit den schweren Teilen auf, wenn iOS der App wenig Speicher lässt, und schreibt für jeden
+  Teil sofort auf, wie viel er brauchte und was davon blieb. Wurde die eigene Landschaft angesehen, bittet er vorher um einen Neustart der App. Der
+  Diagnosebericht sagt zu den letzten drei Abstürzen Uhrzeit, Build, Art und Stelle im Programm (Absturz von Build 133).
+- 28.12. Der Diagnosebericht nennt, wie viele freie Adressen die App noch hat, wie groß das größte Stück ist und wer sie belegt. Anlass ist der Absturz
+  von Build 133: Der App fehlte Platz für 10 MB, obwohl iOS noch über 2.400 MB Speicher frei hatte. Nur in Fuchs' eigenen Builds: Ist kein großes Stück
+  mehr frei, spielt der Film mit der eigenen Landschaft auf Apples Karte, statt die App zu gefährden (A244).
 - 28.12. Fotos aus dem französischen Cap-d'Ail zählen nicht mehr als Monaco (Z737): Die Karte im iPhone zeichnet manche Kleinstaaten zu groß. Dort fragt
   Albumist jetzt bis 10 km neben der Grenze nach, statt der Karte zu glauben. Ebenso in Gebieten, die kein Land sind, etwa in den britischen Gebieten
   auf Zypern.

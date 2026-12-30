@@ -26,7 +26,7 @@ on:
   workflow_dispatch:
     inputs:
       mac:
-        description: Also the app's unit tests on a Mac (about 30 min of Mac time)
+        description: Also the app's unit tests on a Mac (about 40 min of Mac time)
         type: boolean
         default: false
       linux:
@@ -171,7 +171,8 @@ jobs:
     name: Thread Sanitizer, app unit tests (macOS)
     if: ${{ inputs.mac }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
+    timeout-minutes: 87
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -185,7 +186,10 @@ jobs:
       - name: App unit tests with Thread Sanitizer
         id: tests
         continue-on-error: true
-        timeout-minutes: 50
+        # 33 min on 28.12.2026. The tests of the big self-test (#279) added 28 and met the old 50 (BEFUNDE Z757); without the two
+        # left out here (`TimingLimit.isSanitized`) and with a shorter third about 40 (reckoned from both nights' times of each
+        # test), and a slow Mac takes 1.5 times as long. From 50 on the step says so.
+        timeout-minutes: 70
         run: |
           set +e
           mkdir -p build
@@ -205,7 +209,10 @@ jobs:
           grep -aE "error:|Executed|\*\* |ThreadSanitizer:" ../build/tsan-app.log | grep -v "/SourcePackages/" | head -200
           # A green without a single test is none (Z631).
           python3 ../.github/scripts/tests_ran.py ../build/tsan-app.log --status "$status"
-          exit $?
+          status=$?
+          minutes=$((SECONDS / 60))
+          [ "$minutes" -lt 50 ] || echo "::warning title=Thread Sanitizer::the app's tests took $minutes min, the step ends at 70"
+          exit $status
       - name: Thread Sanitizer reports
         if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
         env:

@@ -152,6 +152,8 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
     public private(set) var diagnostics: [Diagnostics] = []
     /// nil in a log stored before A214 and until the first event.
     public private(set) var events: [Event]?
+    /// nil in a log stored before 28.12.2026 and until the first crash (`EnergyMetrics+Crash.swift`).
+    public internal(set) var crashes: [Crash]?
 
     public init() {}
 
@@ -250,6 +252,7 @@ public struct EnergyMetricsLog: Codable, Sendable, Equatable {
             line += ", disk write exceptions \(DiagnosticNumbers.sum(diagnostics.map(\.diskWriteExceptions)))"
             lines.append(line)
         }
+        lines += (crashes ?? []).map(\.line)
         return lines.isEmpty ? ["metrickit no data yet (iOS sends it at most once a day)"] : lines
     }
 

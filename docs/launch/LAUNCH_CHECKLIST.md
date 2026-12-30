@@ -122,7 +122,7 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       Adresse wird gelesen (auch den Spam-Ordner einmal prüfen).
 - [ ] **Nur bei Einreichung ab April 2027: Bildschirmfotos für „iPhone Duo“** (F-16). Laut Apples
       Seite „Screenshot specifications“ (gelesen in der Featuring-Prüfung 30.11.2026) sind sie ab April
-      2027 Pflicht für Apps mit iOS-27.1-SDK oder neuer; Albumist baut mit Xcode 27.2
+      2027 Pflicht für Apps mit iOS-27.1-SDK oder neuer; Albumist baut mit Xcode 27.3
       (`.github/toolchain.json`). Vor dem Einreichen die Seite erneut lesen. Albumist ist nur für
       iPhone hochkant gebaut, läuft aber seit Build 63 (Xcode 27.2) auf dem Duo schon über das ganze Display,
       und geprüft hat das noch niemand. Ob, was dort kaputt aussieht, als Fehler von 1.0 gilt (Empfehlung, nach
@@ -132,6 +132,13 @@ Was vor dem Verkaufsstart erledigt sein muss. Wird bei jeder Entscheidung ergän
       dem iPad läuft Albumist als iPhone-App, dafür vorher ein Testlauf. Verfügbar in allen Ländern außer China,
       Englisch als Rückfallsprache.
 - [ ] **Vorbestellung** beim Festlegen des Starts entscheiden (E30-15, Punkt 18; den Start bestimmt Fuchs).
+- [ ] **Video-Gespräch mit Apples App-Prüfung** (A263, T27): 30 Minuten, auf Deutsch möglich, dienstags und donnerstags.
+      Zwei bis drei Wochen vor dem Einreichen anfragen (beide Januar-Runden 2027 waren am 29.12.2026 schon voll).
+      Fragenliste: Zugriff auf Fotos, eigene Landschaft, Kauf. Es ist nur Rat, keine Zusage.
+      https://developer.apple.com/help/app-review/before-submitting-for-review/app-review-appointment/
+- [ ] **Webseite und Links** (A263, T32, gehört zu A25): Vorschaubild für verschickte Links; Apples Band, das in Safari
+      zum App Store führt (braucht die Nummer der App, erscheint erst nach dem Start); Apples Zähl-Links für die eigenen
+      Beiträge, sie zeigen Zahlen frühestens 24 Stunden nach Beginn und ab fünf Personen, die darüber laden.
 - [ ] **Notiz für App Review** aus `docs/launch/APP_REVIEW_NOTES.md` einfügen, **nur den englischen
       Block** (R-07), kein Login nötig. Unter „Contact Information“ Name, Telefon und E-Mail für
       Rückfragen von App Review eintragen (R-07).

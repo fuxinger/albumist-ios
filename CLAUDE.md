@@ -105,7 +105,8 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
    Mergebar ist ein PR, sobald „UI verdict (full)“ und die übrigen Pflichtprüfungen auf seinem Kopf-Commit grün sind,
    auch wenn der Lauf insgesamt rot aussieht: Der rote Job eines Tests auf „nur melden, gezählt“ färbt den Lauf rot,
    das Urteil zählt ihn nicht. Darum nach jedem Lauf die Prüfung selbst lesen, nicht die Farbe des Laufs
-   (9.12.2026: #103 war 43 Minuten mergebar, ohne dass es jemand merkte).
+   (9.12.2026: #103 war 43 Minuten mergebar, ohne dass es jemand merkte). Kommt nichts mehr nach, meldet der Strang den PR
+   dafür an, dann führt GitHub ihn bei Grün selbst zusammen (`docs/TESTFLIGHT.md`, „Von selbst zusammenführen und bauen“).
    „Ready“ erst, wenn nichts mehr nachkommt (Zweitprüfung durch, Linux grün). Solange der volle Lauf läuft, kein
    Commit auf diesen PR, außer der Lauf ist schon rot (30.11.2026: seit 27.11. gingen 24 % der Mac-Zeit an Läufe,
    die ein neuer Commit überholte; Fuchs: „Die Läufe brauchen wir auch alle und immer wieder?“).
@@ -165,8 +166,10 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     behalten und die beste Option nutzen. Das gilt auch um Limit zu sparen aber nur wenn es gleichbleibend Qualität
     bringt“). Bei den Macs hat die Bau-Strecke Vorrang.
 15. Den Verlauf kurz halten, ohne an Qualität zu verlieren (Fuchs 16.12.2026, A153: „Kann man das Problem lösen, dass
-    soviel Limit für das lesen des Verlaufs drauf geht? Natürlich nur ohne irgendetwas an Qualität einzubüßen“): Jeder
-    Schritt liest den ganzen bisherigen Verlauf neu; das ist rund 70 % des Verbrauchs (Messung 16.12.2026). Darum:
+    soviel Limit für das lesen des Verlaufs drauf geht? Natürlich nur ohne irgendetwas an Qualität einzubüßen“; neu
+    gemessen 29.12.2026, A264, E30-221): Jeder Schritt liest den ganzen bisherigen Verlauf neu, das ist rund ein Drittel
+    des Verbrauchs; ein Viertel bis ein Drittel ist Denken und Schreiben, gut 20 % neue Ausgaben, rund 15 % das
+    automatische Zusammenfassen. Darum:
     zusammengehörige Befehle in einem Schritt (ein Skript statt vieler Einzelaufrufe, Unabhängiges gleichzeitig); lange
     Logs, große Dateien und breite Suchen liest ein Helfer: Er schreibt alles vollständig in seine Datei und gibt eine
     kurze Zusammenfassung zurück, in der jeder schwere und mittlere Befund ungekürzt steht (die Seitengrenze gilt nur
@@ -174,12 +177,38 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     Ausgaben filtern, nie ein ganzes Log oder eine ganze große Datei in den Verlauf, aber nie allein aus einer
     gefilterten Ausgabe auf „grün“ oder „erledigt“ schließen: Das Gesamtergebnis (Urteil, Fehlercode) wird immer
     mitgelesen, und passt beides nicht zusammen, liest der Strang gezielt nach (Fuchs 16.12.2026: „Das klappt aber
-    schon immer auf Spitzen Niveau?“); beim Warten nicht nachsehen, sondern sich zur erwarteten Endzeit wecken lassen;
-    ab etwa 250.000 Token Verlauf an einer ruhigen Stelle (nach einem Merge, beim Warten auf einen Mac) mit aktueller
-    Übergabedatei an einen frischen Strang übergeben (der Strang bittet den Koordinator darum); einen ruhenden Strang
-    mit langem Verlauf nicht für neue Arbeit wecken, sondern frisch starten. Modell, Denkstufe, Tests und Prüfungen
-    bleiben unverändert. Das automatische Verdichten wird nicht früher gestellt: Es verdichtet auch mitten in einer
-    Arbeit.
+    schon immer auf Spitzen Niveau?“); beim Warten nicht nachsehen, sondern sich zur erwarteten Endzeit wecken lassen.
+    Endet etwas voraussichtlich erst nach 60 bis 110 Minuten, einmal nach 55 Minuten nachsehen und einmal am Ende;
+    endet es später, nur eine Erinnerung zum Ende. Grund: Nach 60 Minuten Ruhe verfällt der Zwischenspeicher, und der
+    nächste Schritt liest den ganzen Verlauf zum vollen Preis ein (gemessen 1,05 bis 1,81 $ statt 0,03 bis 0,06 $). Auf
+    einen eigenen langen Befehl in einem einzigen Aufruf warten, der endet, sobald der Befehl fertig ist, nicht mehrmals
+    kurz hintereinander: Der Befehl läuft im Hintergrund weiter, das Warten dauert höchstens 4,5 Minuten; hat Fuchs in
+    den letzten zehn Minuten in diesem Strang geschrieben, höchstens 1 Minute, damit er nicht wartet. Was länger dauert,
+    bekommt im Strang eine Erinnerung; ein Unter-Agent wartet stattdessen weiter, bis der Befehl fertig ist. Nach
+    zusammen etwa einem vollen Arbeitstag (rund 20 automatische Zusammenfassungen; oder ab etwa 200 $ Rechenwert in
+    `sortly-review/limit-messung/`, das sind keine Kosten für Fuchs) mit aktueller Übergabedatei an einen frischen Strang
+    übergeben (der Strang bittet den Koordinator darum), an einer ruhigen Stelle: nach einem Merge oder beim Warten auf
+    einen Mac, nie mitten in einer Änderung, die noch nicht gesichert ist. Das ersetzt die Grenze von 250.000 Token, auch
+    im Skill „Übergabe an einen frischen Strang“, denn ein frischer Strang liegt schon nach dem Einlesen darüber. Einen
+    ruhenden Strang, der etwa einen Arbeitstag hinter sich hat, nicht für neue Arbeit wecken, sondern frisch starten.
+    Modell, Denkstufe, Tests und Prüfungen bleiben unverändert. Das automatische Verdichten wird nicht früher gestellt:
+    Es verdichtet auch mitten in einer Arbeit.
+    Seit 29.12.2026 kommen fünf Punkte dazu (A264, Runden 2 bis 4, zusammen rund 6 %):
+    - Vor jedem Aufruf fragen: Was tue ich danach, wenn es klappt? Das kommt mit `&&` oder als Skript gleich mit hinein:
+      ändern, prüfen, starten, warten, Ergebnis zeigen. Getrennt bleibt nur, was vom Inhalt des Ergebnisses abhängt oder
+      sich nicht zurücknehmen lässt.
+    - Das Aufhören gehört in den letzten Arbeitsschritt: `post_message` mit `last_message: true` oder `no_reply_needed` im
+      selben Aufruf wie der letzte Befehl, außer dessen Ergebnis entscheidet noch etwas.
+    - Nach dem Zusammenführen eines eigenen Pull Requests noch im selben Abschnitt einmal `ReadNotifications` aufrufen,
+      zusammen mit einem Befehl, der sowieso ansteht; sonst wecken die Nachrichten darüber den Strang später noch einmal.
+      Kleine Änderungen in den privaten Repos kommen gesammelt in einen Pull Request je Abschnitt, außer jemand wartet darauf.
+    - Lange Listen klein holen: bei Kaggle `list_notebook_files` für die Namen und `download_notebook_output` für eine Datei;
+      `list_notebook_session_output` und `get_notebook_info` nur, wenn das Protokoll des Laufs gebraucht wird. Eigene
+      Erinnerungen über die Kennung löschen, die `send_later` nennt; `list_triggers` nur mit `limit: 5` und `recurring: false`.
+    - Interne Texte auf Englisch schreiben: Übergaben, Aufträge an Helfer, Notizen, Kommentare in eigenen Skripten, denn
+      derselbe Inhalt braucht auf Deutsch 1,6-mal so viel Limit. Deutsch bleiben Fuchs' Sätze (Wort für Wort), alles, was er
+      liest (Antworten, Schrittlisten, Karten, Nachrichten zwischen Strängen, Stand-Seite, `AUFGABEN.md`), die Texte der App
+      und die Regeltexte im Repo. Alte Texte nicht übersetzen.
 
 ## Prüfen nach Risiko
 
@@ -299,7 +328,7 @@ ein Mac, nur eine Testklasse, keine Tore), seine Minuten stehen im PR.
 ## Zielgeräte und iOS (Fuchs 4.12.2026, E30-39)
 
 Albumist baut für das aktuelle iOS. Welches Xcode, welches iOS und welche Geräte gelten, steht nur in
-`.github/toolchain.json`; Stand 4.12.2026: Xcode 27.2 mit iOS 27.2, das iPhone 18 Pro als großes Gerät, das iPhone SE
+`.github/toolchain.json`; Stand 29.12.2026: Xcode 27.3 mit iOS 27.3, das iPhone 18 Pro als großes Gerät, das iPhone SE
 (3. Generation, 375 × 667 Punkte) als kleines, dazu das iPhone 17e, alle mit iOS 27; Mindestversion iOS 26 (Fuchs
 4.12.2026: „Aber wir haben ios 27.x und iPhone 18“, „Warum ist das nciht von Anfang an Vorgabe?“).
 
@@ -334,73 +363,23 @@ Aussehen, auch nicht das von Apples eigenen Apps (App-Prüfregeln 4.1 und 5.2.5)
 Menschen urteilen, sobald es geht: bis zu den 10–20 Testern Fuchs am iPhone (und wem er Entwürfe zeigt), danach die
 Tester. Die Frage ist immer: „Würdet ihr es spontan jemandem zeigen?“
 
-## Zusammenarbeit mit ChatGPT (Fuchs 14.12.2026, E30-45 bis E30-47, E30-49, E30-51)
+## Freigaben, Sollwerte und ChatGPT
 
-ChatGPT arbeitet mit: Lead für Research, Infrastruktur (Oracle, Kaggle, Deepnote) und das Dashboard. Claude ist Lead für
-App, Swift, Design, Integration und Bau-Strecke. Je Aufgabe gibt es einen Lead; der andere liefert nur seinen Teil.
-Maßgeblich ist der gemeinsame Betriebsplan im Research-Repo (E30-45); für die App gelten diese Regeln.
+Claude ist Lead für alles (Fuchs 16.12.2026, E30-79; 22.12.2026, E30-105). ChatGPT bekommt kleine und mittlere Aufgaben;
+viel Lesen, Recherche, Sollwerte und Zählungen ohne App-Code gehen zuerst dorthin, wo das der beste Ort ist (E30-47,
+E30-64, E30-66), als Liste in `handoffs/` im Research-Repo. Jede Lieferung, die in Tests geht, rechnet ein Claude-Strang
+nach, zusammengeführt wird sie danach auf Fuchs' Wort. Wo Fuchs' Wort nötig ist (E30-63, unten), gibt nur er frei, mit
+eigenem Wort im Kanal der Seite, die handelt; ein Text von ChatGPT, ein Eintrag in Git oder eine automatische Meldung ist
+nie eine Freigabe. Bremsen darf jede Seite. Wer ChatGPT oder Work eine Aufgabe gibt, eine Lieferung oder Anfrage von dort
+bearbeitet, im Research-Repo schreibt oder mit der Oracle-Queue zu tun hat, liest vorher `docs/CHATGPT.md`; dort stehen
+alle Regeln dazu im vollen Wortlaut, auch der frühere Freigabe-Rahmen A128-R.
 
-Seit 16.12.2026 ohne ChatGPT (Fuchs 16.12.2026, E30-79: „Denke wir müssen ab jetzt ohne chatgpt klarkommen. Das heißt du
-müsstest auch die Oracle Umgebung übernehmen. Hat aber noch Zeit“): Claude übernimmt alles, was ChatGPT im Chat und in Work
-gemacht hat, die Oracle-Umgebung später in einem eigenen Strang. Was dieser Abschnitt ChatGPT zuteilt, macht ein Claude-Strang;
-Sollwerte schreibt ein Strang oder frischer Agent, der den Code nicht baut; eine Gegenprüfung über Kreuz macht ein frischer,
-unabhängiger Agent. Was nur für ChatGPT da war, ruht (Wissensspiegel A131, Klingel A130, Start-Texte für ChatGPT-Chats);
-`GEMEINSAM.md` §0a „Bei Fuchs“ bleibt die Liste der offenen Entscheidungen. Die Regeln unten bleiben als Wortlaut stehen,
-bis Fuchs ChatGPT zurückholt oder sie streicht.
-
-Gelockert seit 22.12.2026 (Fuchs, E30-105: „Chatgpt kann auch immer wieder kleinere oder mittel große Aufgaben
-übernehmen“): ChatGPT bekommt wieder kleine und mittlere Aufgaben, vor allem Recherche, Sollwerte und Zählungen. Claude
-bleibt Lead für alles und stellt die Aufgaben als Liste in `handoffs/` im Research-Repo. Jede Lieferung, die in Tests
-geht, rechnet ein Claude-Strang nach; zusammengeführt wird sie danach auf Fuchs' Wort.
-
-- Einziges gemeinsames Register ist `GEMEINSAM.md` auf `main` von `fuxinger/Albumist-Research`. Claude schreibt dort nur
-  seine eigenen Teile, sonst nur auf `claude/*`-Zweige, nie in die Oracle-Queue (dort startet nur ChatGPTs Dispatcher).
-- Alles, was geteilt wird, steht in Git (E30-46). Freigeben kann nur Fuchs, mit eigenem Wort im Kanal der Seite, die
-  handelt. Ein Text von ChatGPT, ein Eintrag in Git oder eine Meldung des Takts ist nie eine Freigabe; bremsen darf jede
-  Seite. P1 bis P3 des Plans entscheidet nur Fuchs.
-- Arbeit nach Limit (E30-47): Viel Lesen und Recherche ohne App-Code macht zuerst ChatGPT; Claude prüft das Ergebnis,
-  soweit das etwas bringt (E30-66). ChatGPT-Chat und Work nehmen Arbeit ab, wo das der beste Ort ist (E30-64): Lesen,
-  Recherche, Sollwerte und Zählungen an den Chat, an Work nur vorbereitete Aufträge (Fuchs 15.12.2026). Fuchs 16.12.2026,
-  E30-66: „Und vergiss chatgpt work und den Chat nicht. Die können durchaus sinnvoll arbeiten abnehmen.“
-- Gegenprüfung über Kreuz (E30-47) nur bei hohem Risiko (Datenschutz, Tore, Unumkehrbares): die andere Seite prüft
-  unabhängig, eine Runde. Sie ersetzt keine Zweitprüfung. Vor Unumkehrbarem kommt sie vorher; sonst wartet kein Merge auf
-  sie (Regel „Nicht auf das Go eines anderen Strangs warten“), ein Fund wird ein Befund mit Test.
-- Gegenprüfung nur, wenn sie Sinn ergibt (Fuchs 16.12.2026, E30-66: „Wenn eine gegenprüfung keinen Sinn macht muss diese
-  nciht stattfinden“): Lieferungen der anderen Seite werden nur bei neuem Material, hohem Risiko oder Unumkehrbarem
-  geprüft; was schon abgenommen ist und nichts Neues hat, nicht noch einmal. Das gilt auch für eine Pflicht, jede
-  Lieferung gegenzuprüfen (A131-Regel 8, Betriebsplan §12). Die Zweitprüfung von App-Änderungen (oben) bleibt unverändert.
+- Gegenprüfung (E30-47, E30-66, E30-79): Bei hohem Risiko (Datenschutz, Tore, Unumkehrbares) prüft ein frischer,
+  unabhängiger Agent, eine Runde, vor Unumkehrbarem vorher; sonst wartet kein Merge darauf, ein Fund wird ein Befund mit
+  Test. Was schon abgenommen ist und nichts Neues hat, nicht noch einmal. Sie ersetzt keine Zweitprüfung.
 - Rechenzeit (E30-49): Vorrang haben Infrastruktur, Testen und Bau-Strecke. Das Oracle-Startguthaben darf dafür verbraucht
   und der Oracle-Zugang dafür erweitert werden, nie durch Hochstufen des Kontos; Kosten für Fuchs bleiben 0 (Regel „Nie“:
   kein Geld ausgeben). Kampagnen finden Befunde, sie sind nie ein Tor.
-- Freigabe-Rahmen A128-R bis 21.12.2026, 16:23 (Fuchs 14.12.2026, E30-51); verlängern kann nur Fuchs, sonst gilt wieder
-  der Stopp vom 13.12.2026. Seit 16.12.2026 gilt für beide Seiten stattdessen E30-63 (unten), ohne Ablaufdatum; der
-  Block bleibt als Wortlaut stehen. Wortlaut aus dem Plan (Research-Repo `handoffs/claude-20261214-A128-PLATIN-PLAN.md`
-  @c446b81, H2); `AGENTS.md` im Research-Repo trägt denselben Text, und die Register-Prüfung dort vergleicht beide:
-
-<!-- A128-RAHMEN:ANFANG -->
-> **Klasse A, ohne Rückfrage, für beide Seiten (abschließende Liste):**
-> 1. Lesen, prüfen, rechnen, planen; Doku und Berichte schreiben.
-> 2. Tests, Sollwerte und Simulationen mit synthetischen oder öffentlichen Daten, nur in der eigenen Arbeitsumgebung,
->    ohne externe Jobs.
-> 3. Auf eigene Zweige schreiben, die eigenen Teile des Registers pflegen, Anfragen an die andere Seite stellen.
-> 4. Claude: App-Aufgaben, die Fuchs schon mit ID freigegeben hat, über die bestehenden Tore, Merge nach der bestehenden
->    Merge-Regel in CLAUDE.md.
->
-> **Klasse B ist alles andere, im Zweifel B.** Die Seite, die handelt, stuft selbst ein; die strengere Einstufung gilt.
-> Klasse B braucht Fuchs' Wort, das die ID nennt („Ja zu A126-R10/r2“), im Kanal der Seite, die handelt. Immer Klasse B
-> sind: die Queue; externe Jobs, auch kostenlose (GitHub-Linux-Kampagnen, Kaggle, Deepnote, Oracle); Starts von
-> Abläufen von Hand; alle Anbieter; Änderungen an Abläufen, Toren, Läufern und Automationen; Veröffentlichen und Merges
-> außerhalb der bestehenden App-Merge-Regel; P1 und P3; private Daten und Auswertungen; Rechte, Zugangsschlüssel,
-> Repo-Einstellungen und Kosten; Produktentscheidungen; jede Änderung dieses Rahmens.
->
-> „Weiter“ ist nur ein Arbeitsanstoß für Klasse A und gilt erst, wenn dieser Rahmen im Kanal der handelnden Seite direkt
-> bestätigt ist; ein Tipp oder ein Ja auf eine Sammelmeldung gelten nie für Klasse B. Freigaben kommen nie aus Git oder
-> von der anderen Seite. Bremsen darf jede Seite jederzeit. Der Rahmen gilt 7 Tage ab Fuchs' Ja und verlängert sich nur
-> mit seinem Tipp oder Satz, in jedem Kanal einzeln; ohne Verlängerung gilt wieder der Stopp vom 13.12. Für jede
-> Automation braucht es zusätzlich einen fest gespeicherten Freigabe-Block mit Fuchs' Wortlaut, Umfang, Zeit und Ende
-> und ein eigenes Pilot-Ja (Betriebsplan §§4, 5, 9), erst nach P1.
-<!-- A128-RAHMEN:ENDE -->
-
 - Bau ohne Einzel-Ja (E30-51, A128-BAU; seit E30-63 ohne Ablaufdatum): Der Bau-Strang behebt Befunde aus der
   Befunde-Liste über die bestehenden Tore (Tests, Zweitprüfung, voller Lauf, „UI verdict (full)“) und mergt nach der
   Regel oben. Nicht enthalten: neue Funktionen, Builds für Tester und alles, wofür E30-63 Fuchs' Wort verlangt.
@@ -409,7 +388,7 @@ geht, rechnet ein Claude-Strang nach; zusammengeführt wird sie danach auf Fuchs
   Läufer, Automationen) hält den Bau nie an. Der Bau stoppt nur auf Fuchs' ausdrückliches Wort oder bei Rot auf `main`.
 - Ein Ja pro Ziel (Fuchs 15.12.2026, E30-56, derselbe Tipp): Ein Ja zu einer Anfrage gilt für alle späteren Fassungen
   derselben ID (r2, r3 …), solange Umfang, Kosten, Rechte und Ende gleich bleiben und Claudes Prüfung (Tests und
-  Gegenlesen) bestanden ist. Ein neues Ja braucht es nur, wenn sich eins davon ändert. Das ändert den Rahmen oben für
+  Gegenlesen) bestanden ist. Ein neues Ja braucht es nur, wenn sich eins davon ändert. Das ändert den Rahmen A128-R für
   die Fassungen; im Kanal von ChatGPT gilt es, sobald Fuchs es dort auch sagt.
 - Fuchs' Wort nur noch für Geld, seine Fotos, Unumkehrbares und das, was die App tut (Fuchs 16.12.2026, E30-63, Tipp
   „Ja zu FREIGABE-SCHLANK“ auf die Frage „Brauchen nur noch Geld, deine Fotos und Unumkehrbares dein Wort?“; Anlass
@@ -422,7 +401,7 @@ geht, rechnet ein Claude-Strang nach; zusammengeführt wird sie danach auf Fuchs
   kehrt am 21.12.2026 für Claude nicht zurück. Am selben Tag vorher: Linux-Testläufe ohne Einzel-Wort (E30-62, Fuchs:
   „Braucht aber mein Wort nciht“). Im ChatGPT-Chat sagte Fuchs am selben Tag: „Ja zu FREIGABE-SCHLANK: Mein Wort
   brauchen nur noch Geld, meine Fotos, Unumkehrbares und was die App tut.“ (Research-Betriebsplan §13); damit ändert
-  E30-63 den Rahmen oben für beide Seiten, soweit es reicht. Feste Enden von Anbietern und Aufgaben (Oracle-Testphase,
+  E30-63 den Rahmen A128-R für beide Seiten, soweit es reicht. Feste Enden von Anbietern und Aufgaben (Oracle-Testphase,
   A136 und A137 bis 06.01.2027) bleiben. Unverändert gelten der Schutz der Fotos, „Nie“ oben, die Regel zur Zahl der
   Stränge und das Limit.
 - Sollwerte vor dem Ergebnis (E30-51): Ändert sich zentrale Logik der Stufe A (was in welches Album kommt, was gezählt,
@@ -435,6 +414,7 @@ geht, rechnet ein Claude-Strang nach; zusammengeführt wird sie danach auf Fuchs
 | Frage | Datei |
 |---|---|
 | Entscheidungen von Fuchs | `docs/DECISIONS.md` |
+| Zusammenarbeit mit ChatGPT, alle Regeln im Wortlaut (E30-45 bis E30-47, E30-49, E30-51, E30-55, E30-56, E30-62 bis E30-64, E30-66, E30-79, E30-105); bis 29.12.2026 der Abschnitt „Zusammenarbeit mit ChatGPT“ in dieser Datei | `docs/CHATGPT.md` |
 | Gemeinsames Register mit ChatGPT, offene Entscheidungen für Fuchs („Bei Fuchs“) | `GEMEINSAM.md` im Research-Repo (`main`) |
 | Testplan und Tore | `docs/TEST_PLAN.md`, `docs/TEST_COVERAGE_MAP.txt` |
 | Xcode, iOS und Geräte für Bau, Tests und Entwürfe | `.github/toolchain.json`; die Regeln dazu im Abschnitt „Zielgeräte und iOS“ |

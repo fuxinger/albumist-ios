@@ -1,5 +1,6 @@
 #if ALBUMIST_OWNER
 import Foundation
+import AlbumistCore
 
 /// How the own world did under the last film that had it, for the diagnosis report: numbers and fixed words only, no place.
 struct OwnWorldMeasurement: Codable, Hashable, Sendable {
@@ -15,6 +16,7 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         case ended = "iOS ended the page"
         case silent = "the page drew no more"
         case network = "the network could not be shut off"
+        case room = "not enough free addresses in one piece"
     }
 
     struct Memory: Codable, Hashable, Sendable {
@@ -25,11 +27,30 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         var after: Int?
     }
 
+    /// The app's room for addresses: before the page was made, as the film closed, and three seconds later. `opened`: which page of this
+    /// launch it was, because WebKit may keep for good what it takes for the first one.
+    struct Addresses: Codable, Hashable, Sendable {
+        var opened: Int
+        var before: AddressSpace?
+        var film: AddressSpace?
+        var after: AddressSpace?
+
+        /// Megabytes in one piece below which the app would not live through a page. The first page of a launch lets WebKit take about 1,800 MB
+        /// for good (Mac run 52369436314; other developers measured 1 to 2 GB on iPhones), later ones take nothing more. Far below what a
+        /// fresh app has, about 6,000 MB on iOS 27: rather a page too many than none for no reason.
+        static let least = (first: 1_024, later: 256)
+
+        /// Where the system does not say, the page is tried.
+        var hasRoom: Bool { (before?.largest ?? .max) >= (opened > 1 ? Self.least.later : Self.least.first) }
+    }
+
     var look: OwnWorldLook
     var number: Int?
     /// Milliseconds from the film's making to the page's first right picture, and to the finished flight.
     var ready: Int?
     var flight: Int?
+    /// The pictures a second the page means to draw: 60, or 30 where the iPhone cannot do more.
+    var rate: Int?
     /// The film's time from which it showed, and until when, where Apple's map came back.
     var from: Double?
     var until: Double?
@@ -45,12 +66,20 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
     /// Pictures of the film whose camera the page could not know: a fan guessed wrong.
     var strays = 0
     var memory = Memory()
+    /// Nil in a measurement kept by a build before it.
+    var addresses: Addresses?
     var heat: [Int] = []
     var lowPower = false
     /// The closing album got the page's picture, not Apple's.
     var hasLastPicture: Bool?
+    /// The closing album's double page shows the landscape from above, not Apple's picture (`OwnWorldAbove`).
+    var hasOwnPage: Bool?
+    /// The page drew the film's line itself (`OwnWorldThread`), not the film.
+    var drawsLine: Bool?
     /// Milliseconds until the page had given it, also where the album did not wait so long.
     var picture: Int?
+    /// Milliseconds the film stood still while that picture was laid in the album.
+    var laid: Int?
 
     /// A film of ten minutes at most; the page beats once a second.
     static let mostBeats = 600
@@ -65,7 +94,9 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         func say(_ value: Int?) -> String { value.map(String.init) ?? "?" }
         func say(_ value: Double?, _ places: Int = 1) -> String { value.map { String(format: "%.\(places)f", $0) } ?? "?" }
         var lines = ["own world: look \(look.rawValue), edition \(say(number)), page ready after \(say(ready)) ms, flight after \(say(flight)) ms, "
-                     + "shown from \(say(from)) s" + (until.map { " until \(say($0)) s" } ?? "")]
+                     + "shown from \(say(from)) s" + (until.map { " until \(say($0)) s" } ?? "")
+                     + (rate.map { ", made for \($0) pictures a second" } ?? "")
+                     + (drawsLine.map { ", line drawn by \($0 ? "the page" : "the film")" } ?? "")]
         if let problem { lines.append("own world: Apple's map instead, \(problem.rawValue)" + (word.map { ": \(Self.plain($0))" } ?? "")) }
         if !beats.isEmpty {
             let steps = beats.map(\.step), graphics = beats.compactMap(\.graphics).max()
@@ -85,9 +116,15 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         lines.append("own world: clock set right \(corrections) times, at most \(say(farthest * 1_000, 0)) ms"
                      + (offsets.isEmpty ? "" : ", off by \(say(Self.middle(offsets.map(abs)))) ms (most \(say(offsets.map(abs).max())))")
                      + ", strayed pictures \(strays)" + (hasLastPicture.map { ", last picture \($0 ? "ours" : "Apple's")" } ?? "")
-                     + (picture.map { ", the page gave it after \($0) ms" } ?? ""))
+                     + (picture.map { ", the page gave it after \($0) ms" } ?? "") + (laid.map { ", laid in the album in \($0) ms" } ?? "")
+                     + (hasOwnPage.map { ", the album's page \($0 ? "ours" : "Apple's")" } ?? ""))
         lines.append("own world: app memory \(say(memory.before)) MB before, \(say(memory.both)) with both maps, \(say(memory.most)) most, "
                      + "\(say(memory.after)) after; page ended \(ends) times; heat \(say(heat.min())) to \(say(heat.max())), low power \(lowPower ? 1 : 0)")
+        if let addresses, let before = addresses.before {
+            lines.append("own world: page \(addresses.opened) of this launch, addresses before: \(before.line)")
+            if let film = addresses.film { lines.append("own world: addresses at the film's end: \(film.change(since: before))") }
+            if let after = addresses.after { lines.append("own world: addresses after: \(after.change(since: before)); now \(after.line)") }
+        }
         return lines
     }
 

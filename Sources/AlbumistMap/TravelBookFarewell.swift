@@ -33,6 +33,9 @@ public struct TravelBookFarewell: Sendable {
     public let titlesTop: Double
     let start: TravelBookView
     private let path: TravelBookPath
+    /// The film's last picture shows the line itself (a ground that draws it, `FilmMap.groundDrawsLine`): the album's own comes only as the
+    /// picture gives way to the page, or there were two of them.
+    public var pictureHasLine = false
     private let pieces: [Piece]
     private let heroes: [Hero]
     private let backs: [SIMD3<Double>]
@@ -114,7 +117,7 @@ public struct TravelBookFarewell: Sendable {
         values.sun = TravelBookSun.towards.four(0.8)
         values.wind = SIMD4(Float(sin(time * 0.9) * 9 + sin(time * 2.3) * 3 + 40), Float(cos(time * 0.7) * 7), Float(clear), 0)
         values.land = SIMD4(Float(max(0, (time - 1.15) * 0.62)), Float(country == nil ? 0 : 1 - TravelBook.smooth(3.95, 4.6, time)), 1, 0)
-        values.way = SIMD4(1.02, 1, 0, Float(1 - clear))
+        values.way = SIMD4(1.02, Float(pictureHasLine ? 1 - clear : 1), 0, Float(1 - clear))
         values.place = SIMD4(0, 0, 0, 1)
         values.tear = SIMD4(Float(max(time - Self.breaks, 0)), Float(TravelBook.mix(-700, 800, TravelBook.smooth(6.15, 7.35, time))), Float(fold), 0)
         values.cover = TravelBookCover.look(photo)

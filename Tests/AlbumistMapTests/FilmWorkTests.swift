@@ -36,6 +36,21 @@ struct FilmWorkTests {
         #expect(line.hasSuffix("; coarser -"), "\(line)")
         #expect(work.measured.lines[1].hasPrefix("map film swing: pictures 30, on the graphics chip - ms (longest 0), waited for it 2.0 ms (longest 2)"))
         #expect(try JSONDecoder().decode(FilmWorkMeasurement.self, from: JSONEncoder().encode(work.measured)) == work.measured)
+        #expect(work.measured.lines.count == 2, "no photo with depth stood there")
+    }
+
+    /// Fuchs' iPhone, 29.12.2026: 32 pictures a second at every photo, the main thread at 92 %, and nothing said that it only waited (Z769).
+    @Test("The report says how long the main thread waited for the screen at a photo that does not swing")
+    func waitsForTheScreen() throws {
+        var work = FilmWork()
+        for waited: Double in [0.02, 0.024, 0, -.infinity] { work.photoDrawn(waited: waited) }
+        #expect(work.measured.lines.last == "map film photo: pictures 4, waited for the screen 11.0 ms (longest 24)", "\(work.measured.lines)")
+        #expect(work.measured.pictures == 0 && work.measured.scenes.isEmpty, "it is not the photo that swings")
+        // A measurement kept by a build before it has none.
+        var kept = try #require(try JSONSerialization.jsonObject(with: JSONEncoder().encode(work.measured)) as? [String: Any])
+        kept["still"] = nil
+        let old = try JSONDecoder().decode(FilmWorkMeasurement.self, from: JSONSerialization.data(withJSONObject: kept))
+        #expect(old.still == nil && old.lines.count == 2)
     }
 
     /// The swing drawn at `gap` seconds a frame while it takes the chip `chip` seconds at its full size; both follow the size where `follows`.

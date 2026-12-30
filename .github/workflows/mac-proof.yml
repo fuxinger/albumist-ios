@@ -23,7 +23,7 @@ on:
   workflow_dispatch:
     inputs:
       only_testing:
-        description: The test class to run (-only-testing)
+        description: The test class to run (-only-testing); mode unit takes several, space-separated, in one test process
         default: AlbumistTests/ScreenImageTests
       marker:
         description: The log lines of the proof (grep -E)
@@ -96,6 +96,7 @@ env:
   # iOS“, E30-39).
   ROLE: ${{ inputs.role || 'default' }}
 
+# Every limit below holds 5 minutes for a simulator runtime the image lacks (toolchain.py loads it, 2 to 2.6 min; E30-215).
 jobs:
   places:
     # A211 (24.12.2026, BEFUNDE Z528): a request that waits takes one of the account's five Mac places too, and a short proof
@@ -128,7 +129,7 @@ jobs:
     # on a slower Mac the night after (run 47227838491, cut off at 75 min).
     # All screen images need 17 min in English alone; with the German pass after it the run was cut off at 25 min (runs
     # 50982318635 and 50988489640, 22.12.2026).
-    timeout-minutes: ${{ inputs.mode == 'film' && 120 || inputs.german == 'false' && 25 || 40 }}
+    timeout-minutes: ${{ inputs.mode == 'film' && 125 || inputs.german == 'false' && 30 || 45 }}
     env:
       # The trip film's probes (App/AlbumistTests/FilmProof) skip themselves without it: they run only here, as
       # only_testing names them, never in CI, the UI runs, the night or TestFlight (FilmProofGate in the tests).
@@ -140,6 +141,8 @@ jobs:
       - name: Select pinned Xcode
         run: |
           echo "START=$(date +%s)" >> "$GITHUB_ENV"
+          # A class named in vain would only be left out, and the proof green without it (#283, M1): before the Mac builds.
+          python3 .github/scripts/only_testing.py "$ONLY_TESTING"
           python3 .github/scripts/toolchain.py xcode --runtime
       - name: Install XcodeGen
         # Its own step: toolchain.py puts it on the PATH of the later steps only.
@@ -184,7 +187,7 @@ jobs:
       - name: Build and run the proof
         if: ${{ inputs.mode != 'film' }}
         env:
-          JOB_MINUTES: ${{ inputs.german == 'false' && 25 || 40 }}
+          JOB_MINUTES: ${{ inputs.german == 'false' && 30 || 45 }}
         run: |
           set +e
           # It ends itself four minutes before the job does: a cancelled step prints nothing of what the tests drew and said
@@ -194,11 +197,13 @@ jobs:
               "$(( START + (JOB_MINUTES - 4) * 60 - $(date +%s) ))" "$@"
           }
           cd App
+          ONLY_ARGS=()
+          for test in $ONLY_TESTING; do ONLY_ARGS+=("-only-testing:$test"); done
           within xcodebuild test \
             -project Albumist.xcodeproj \
             -scheme Albumist \
             -destination "id=${{ steps.sim.outputs.udid }}" \
-            -only-testing:"$ONLY_TESTING" \
+            "${ONLY_ARGS[@]}" \
             COMPILER_INDEX_STORE_ENABLE=NO \
             CODE_SIGNING_ALLOWED=NO > ../proof-log.txt 2>&1
           status=$?
@@ -209,7 +214,7 @@ jobs:
               -project Albumist.xcodeproj \
               -scheme Albumist \
               -destination "id=${{ steps.sim.outputs.udid }}" \
-              -only-testing:"$ONLY_TESTING" \
+              "${ONLY_ARGS[@]}" \
               -testLanguage de -testRegion DE \
               COMPILER_INDEX_STORE_ENABLE=NO \
               CODE_SIGNING_ALLOWED=NO >> ../proof-log.txt 2>&1
@@ -431,7 +436,7 @@ jobs:
     needs: places
     if: ${{ !cancelled() && inputs.mode == 'filmbox' }}
     runs-on: xcode-27
-    timeout-minutes: ${{ inputs.waits == 'true' && 45 || 30 }}
+    timeout-minutes: ${{ inputs.waits == 'true' && 50 || 35 }}
     env:
       # simctl hands these to the app it starts, without the prefix (FilmProofGate).
       SIMCTL_CHILD_ALBUMIST_FILM_PROOF: '1'
@@ -643,7 +648,7 @@ jobs:
     needs: places
     if: ${{ !cancelled() && inputs.mode == 'keychain' }}
     runs-on: xcode-27
-    timeout-minutes: 20
+    timeout-minutes: 25
     env:
       BOX: ${{ github.workspace }}/KeychainProof
     steps:
@@ -689,7 +694,7 @@ jobs:
     needs: places
     if: ${{ !cancelled() && (inputs.mode == 'archive' || inputs.mode == 'test-archive') }}
     runs-on: xcode-27
-    timeout-minutes: 60
+    timeout-minutes: 65
     env:
       COMMIT: ${{ inputs.commit }}
     steps:
@@ -760,7 +765,7 @@ jobs:
     # Boot 3-7 min and 4 min watched, the tests, and with control boot and watch once more
     # (up to 13 min, CONTROL_MINUTES): the tests end JOB_MINUTES - 12 - CONTROL_MINUTES after the
     # start (review K6, 2.12.2026).
-    timeout-minutes: ${{ inputs.control == 'true' && 60 || 45 }}
+    timeout-minutes: ${{ inputs.control == 'true' && 65 || 50 }}
     permissions:
       contents: read
       # The build products of another run (download-artifact with run-id).
@@ -772,7 +777,7 @@ jobs:
     env:
       ONLY: ${{ inputs.only_testing }}
       PRODUCTS_RUN: ${{ inputs.products_run }}
-      JOB_MINUTES: ${{ inputs.control == 'true' && 60 || 45 }}
+      JOB_MINUTES: ${{ inputs.control == 'true' && 65 || 50 }}
       CONTROL_MINUTES: ${{ inputs.control == 'true' && 13 || 0 }}
       WATCH_SECONDS: 240
     steps:

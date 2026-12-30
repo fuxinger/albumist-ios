@@ -308,7 +308,41 @@ class LongNotesTests(unittest.TestCase):
         self.assertEqual(stale, [elsewhere])
 
 
+class ExpectedTextTests(unittest.TestCase):
+    """A text a Mac test expects is one the catalog has (28.12.2026: "Don't set a home", the app says "Don’t")."""
+    STRINGS = {"Kein Zuhause festlegen": {"localizations": {"en": {"stringUnit": {"value": "Don’t set a home"}}}},
+               "Drei „Orte“": {"localizations": {"de": {"stringUnit": {"value": "Drei Orte"}}, "en": {"stringUnit": {"value": "Three \"places\""}}}}}
+
+    def outdated(self, *expectations):
+        with tempfile.TemporaryDirectory() as root:
+            os.makedirs(f"{root}/App/AlbumistTests/Sub")
+            with open(f"{root}/App/AlbumistTests/Sub/SomeTests.swift", "w") as f:
+                f.write("import Testing\n" + "".join(
+                    f'#expect(bundle.localizedString(forKey: "{key}", value: nil, table: nil){between}== "{text}")\n'
+                    for key, between, text in expectations))
+            return check_strings.outdated_in_tests(root, self.STRINGS)
+
+    def test_an_old_text_is_found_with_its_line(self):
+        found = self.outdated(("Kein Zuhause festlegen", " ", "Don’t set a home"), ("Kein Zuhause festlegen", " ", "Don't set a home"))
+        self.assertEqual(found, [("App/AlbumistTests/Sub/SomeTests.swift:3", "Kein Zuhause festlegen", "Don't set a home",
+                                  ["Don’t set a home", "Kein Zuhause festlegen"])])
+
+    def test_a_comparison_on_the_next_line_counts(self):
+        self.assertEqual(len(self.outdated(("Kein Zuhause festlegen", "\n        ", "No home"))), 1)
+
+    def test_german_and_quotes(self):
+        self.assertEqual(self.outdated(("Kein Zuhause festlegen", " ", "Kein Zuhause festlegen"), ("Drei „Orte“", " ", "Drei Orte"),
+                                       ("Drei „Orte“", " ", '\\"'.join(["Three ", "places", ""]))), [])
+        self.assertEqual(len(self.outdated(("Drei „Orte“", " ", "Drei „Orte“"))), 1)
+
+    def test_a_missing_key_is_the_other_checks_matter(self):
+        self.assertEqual(self.outdated(("Nie da", " ", "Never there")), [])
+
+
 class RealRepositoryTests(unittest.TestCase):
+    def test_every_text_the_app_tests_expect_is_in_the_catalog(self):
+        self.assertEqual(check_strings.outdated_in_tests(REPO, check_strings.load(REPO)["strings"]), [])
+
     def test_every_key_the_app_tests_look_up_is_in_the_catalog(self):
         catalog = check_strings.load(REPO)
         missing = check_strings.missing_in_tests(REPO, set(catalog["strings"]))

@@ -19,6 +19,12 @@ struct TravelBookRequest: Sendable {
     var place: GeoCoordinate?
     /// The Mac proof's photos; nil in the app.
     var given: Given?
+    #if ALBUMIST_OWNER
+    /// The closing album's double page on a film with a ground of its own: that ground from above. nil: Apple's picture, as in the opening.
+    var ownPage: OwnPage?
+
+    typealias OwnPage = @Sendable (TravelBookSheet) async -> CGImage?
+    #endif
 
     struct Given: Sendable {
         var photos: [AssetID: UIImage]

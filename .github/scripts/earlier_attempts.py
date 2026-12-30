@@ -3,10 +3,10 @@
 The owner's rule: flaky tests are counted and fixed, never hidden. So a red test is never re-run
 to green: after a red test the fix goes into a new commit and a NEW run. "Re-run failed jobs" is
 only for a failure of the machinery, a step in MACHINERY_STEPS or with a MACHINERY_PREFIXES name:
-a runner or container that did not start, a simulator that did not boot, an artifact, a checkout
-or XcodeGen (pinned download) that did not arrive, an upload to App Store Connect that broke off. Every
+a runner or container that did not start, a simulator that did not boot, an artifact, a checkout,
+XcodeGen or the simulator runtime (pinned downloads) that did not arrive, an upload to App Store Connect that broke off. Every
 other step that did not pass blocks: tests, lint rules, builds, the archive and its check, the
-pinned toolchain, the project generation. It goes by the step, not by the cause: a step stopped
+project generation. It goes by the step, not by the cause: a step stopped
 by a cancel or a timeout, or one a lost runner left unfinished, counts like a failed one (a test
 that was stopped did not pass). A job that never ran a step (no runner) counts as machinery.
 
@@ -42,6 +42,10 @@ CORE_LINUX_SUM = "Every part of the core tests green"
 MACHINERY_STEPS = {
     "Set up job", "Initialize containers", "Stop containers", "Complete job",
     "Install SQLite headers", "Install XcodeGen",
+    # toolchain.py: since E30-215 (29.12.2026) it loads a simulator runtime the image lacks, so it hangs on Apple's servers. No
+    # test ran yet. While it counted as a red test, one night without the download would have kept main's night verdict and every
+    # build for testers red until the app changed (second check, M1). A wrong pin stays red in every attempt all the same.
+    "Select pinned Xcode",
     # Core tests (Linux) in ui.yml and ci.yml: writes the reported limits into the summary, always exits 0 and finds no
     # test red. It runs after a failure too, and python3 comes with "Install SQLite headers": without that step it is
     # red as well (runs 50212986655, 49743260217, 49199910766), which is the same missing download.

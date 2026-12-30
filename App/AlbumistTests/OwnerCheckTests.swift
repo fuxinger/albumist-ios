@@ -81,6 +81,8 @@ struct OwnerCheckTests {
         let report = try OwnerReport.decoded(OwnerEnvelope.open(sealed, with: key))
         #expect(report.library.assets.count == Self.photos.count && report.shown.suggestions.contains { $0.kind == "trip" })
         #expect(report.diagnosis.contains("Albumist diagnostic report") && report.app.version == AppInfo.version)
+        // Where its time goes: the same pass took 66 to 149 s on the Macs of one night, nearly all of it the made-up papers.
+        for line in report.diagnosis where line.hasPrefix(OwnerMemoryLog.mark) { print("OWNERCHECK_STEP \(line)") }
 
         // A start of the app keeps it; the share sheet gets a ZIP that iOS can open, and a cancelled sheet leaves the report.
         let again = OwnerCheckStore(folder: folder, defaults: defaults)
@@ -107,6 +109,26 @@ struct OwnerCheckTests {
         store.start(model)
         await store.ended()
         #expect(store.state == .failed(.nothingToCheck) && !store.hasReport)
+        // The own landscape was open, or little memory is left: no pass before the next start of the app (the crash of Build 133).
+        let full = OwnerCheckStore(folder: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), needsNewStart: { true })
+        full.start(model)
+        full.everything(model)
+        #expect(full.state == .resting && !OwnerScreens.shared.isOpen && !OwnerFilms.shared.isOpen)
+    }
+
+    /// What the iPhone says of itself, in the simulator: it answers, quickly, and enough is there.
+    @Test func theMemoryIsRead() throws {
+        let begun = ContinuousClock.now, now = try #require(OwnerMemory.now())
+        #expect(now.used > 0 && now.space != nil && !now.isShort && !OwnerMemory.needsNewStart(), "\(now)")
+        #expect(begun.duration(to: .now) < .seconds(1))
+        // Other tests run beside it, so it may take more than one try to see only this piece.
+        let isSeen = (1...5).contains { _ in
+            var address = vm_address_t()
+            guard let before = OwnerMemory.glance(), vm_allocate(mach_task_self_, &address, 64 << 20, VM_FLAGS_ANYWHERE) == KERN_SUCCESS else { return false }
+            defer { vm_deallocate(mach_task_self_, address, 64 << 20) }
+            return OwnerMemory.glance().map { (60 << 20...68 << 20).contains($0.addresses - before.addresses) } ?? false
+        }
+        #expect(isSeen)
     }
 
     /// The report goes from the iPhone only when the inbox said it has it; until then it waits, and each build looks once by itself.
@@ -116,8 +138,14 @@ struct OwnerCheckTests {
         let name = "owner-check-\(UUID().uuidString)", defaults = try #require(UserDefaults(suiteName: name))
         defer { defaults.removePersistentDomain(forName: name) }
         let inbox = try #require(OwnerInbox("https://x.oraclecloud.com/p/made-up/n/space/b/inbox/o/")), arrived = Arrived()
-        let store = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(), inbox: inbox,
-                                    carrier: { request, body in await arrived.take(request, body) })
+        // Four passes, none of them tries the edits: on the iPhone they take 90 s each (`oneWholePass` leaves them out too, Linux tests them).
+        // Nor the papers, 63 of the 66 s of a pass on GitHub's Mac (29.12.2026): `oneWholePass` has them read.
+        let recipient = key.publicKey.rawRepresentation.base64EncodedString()
+        func made() -> OwnerCheckStore {
+            OwnerCheckStore(folder: folder, defaults: defaults, recipient: recipient, editSeconds: 0, readsPapers: false, inbox: inbox,
+                            carrier: { request, body in await arrived.take(request, body) })
+        }
+        let store = made()
         let model = try await Self.analysedModel()
 
         await store.doWhatIsOwed(model)
@@ -146,8 +174,7 @@ struct OwnerCheckTests {
         var kept = store.sending
         kept.checked = "0 (0)"
         defaults.set(try JSONEncoder().encode(kept), forKey: "ownerCheck.sending")
-        let next = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(), inbox: inbox,
-                                   carrier: { request, body in await arrived.take(request, body) })
+        let next = made()
         next.sendsByItself(false)
         await next.doWhatIsOwed(model)
         next.start(model)
@@ -156,8 +183,7 @@ struct OwnerCheckTests {
         // On again: the one that waits goes first, then the new build's own.
         next.sendsByItself(true)
         defaults.set(try JSONEncoder().encode(kept), forKey: "ownerCheck.sending")
-        let after = OwnerCheckStore(folder: folder, defaults: defaults, recipient: key.publicKey.rawRepresentation.base64EncodedString(), inbox: inbox,
-                                    carrier: { request, body in await arrived.take(request, body) })
+        let after = made()
         await after.doWhatIsOwed(model)
         #expect(await arrived.files.count == 4 && after.sending.checked == AppInfo.version && !after.hasReport)
     }

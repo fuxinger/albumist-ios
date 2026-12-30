@@ -11,9 +11,11 @@ struct FilmDepthPhotoRepresentable: UIViewRepresentable {
     let anchor: UnitPoint
     let parallax: FilmParallaxSample
     var bloom: Double = 1.0
+    var gauge: FilmGauge?
 
     func makeUIView(context: Context) -> FilmDepthPhotoUIView {
         let view = FilmDepthPhotoUIView(frame: CGRect(origin: .zero, size: viewSize))
+        view.gauge = gauge
         view.configure(image: image, depth: depth, targetPoints: targetPoints, viewSize: viewSize,
                        scale: scale, anchor: anchor, parallax: parallax, bloom: bloom)
         return view

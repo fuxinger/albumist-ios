@@ -230,6 +230,25 @@ class EvidenceTests(unittest.TestCase):
         # In a pull request with the full gate this run's own job decides, as before.
         self.assertEqual(self.gate([first, second], pr=True, tree=FULL)[0], 0)
 
+    def test_a_night_without_the_simulator_runtime_leaves_no_red(self):
+        # E30-215 (second check, M1): Apple's servers do not answer, core-macos ends in "Select pinned Xcode" and no test ran.
+        # That night has no result; the next one, all green, decides alone, and a build for testers too.
+        def night(*failed):
+            job = tue.core_job("failure", tests=tog.CORE_KEY, job_id=850)
+            job["steps"].insert(1, {"name": "Select pinned Xcode", "conclusion": "success", "started_at": "2026-11-19T11:00:00Z"})
+            for step in job["steps"]:
+                if step["name"] in failed:
+                    step["conclusion"] = "failure"
+            return tue.run(8, "b" * 40, [job], event="pull_request")
+        for failed, status in ((("Select pinned Xcode",), 0), (("Select pinned Xcode", "Build and test app"), 1), (("Build and test app",), 1)):
+            with self.subTest(failed=failed):
+                code, log = self.gate([night(*failed), run(tue.NAMES, core="success")], night=True)
+                self.assertEqual(code, status, log)
+                code, log = self.gate([night(*failed), run(tue.NAMES)], tree=SMALL, core=False, testers=True)
+                self.assertEqual("core" in log and "red for this app and this test code" in log, status == 1, log)
+        # It is no green one either: without another result of core-macos the night's verdict stays red.
+        self.assertEqual(self.gate([night("Select pinned Xcode"), run(tue.NAMES)], night=True)[0], 1)
+
     def test_core_macos_red_at_night_is_named_and_stops_a_build_for_testers(self):
         night = run(["device", "other"], core="failure", run_id=8)
         for kw in (dict(pr=True), dict(core=False, only="full small")):  # a pull request, the owner's build
@@ -1156,7 +1175,8 @@ class OwnerGateTests(tog.FilesTestCase):
         ui, ci = (tw.read(os.path.join(tw.ROOT, ".github", "workflows", name)) for name in ("ui.yml", "ci.yml"))
         self.assertEqual(ui.count(f"      - name: {owner_gate.SOFT_STEP}\n"), 1)
         for text in (ui, ci):
-            self.assertIn(f"    name: {owner_gate.LINUX_JOB}\n", text)
+            # In a full UI run; a draft's leaves the job out and calls it something else (Z719).
+            self.assertEqual(tw.name_of(tw.job_field(text, "core-linux", "name"), tw.pr_context()), owner_gate.LINUX_JOB)
             part = tw.job_field(text, "core-linux-part", "name").replace("${{ matrix.part }}", "map")
             self.assertTrue(earlier_attempts.of_core_linux(part), part)
 

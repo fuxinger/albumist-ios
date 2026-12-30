@@ -65,6 +65,8 @@ private enum PageLightProbe {
     }
 
     static func pages() async throws {
+        // Without it, saving the photos waited for an answer nobody gives, up to the proof's time limit (Z756, Mac run 52419525810).
+        try #require(PHPhotoLibrary.authorizationStatus(for: .readWrite) == .authorized, "Mode film of mac-proof.yml gives the photo access")
         let model = ScreenFixture.model(ids: try await putIntoPhotos()), stands = StandstillWatch()
         stands.start()
         defer { stands.stop() }

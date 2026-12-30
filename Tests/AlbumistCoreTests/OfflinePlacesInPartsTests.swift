@@ -74,11 +74,12 @@ struct OfflinePlacesInPartsTests {
             )
         }
         let whole = try await run(FakeGeocoder()), named = places.withLock { $0 }, seen = counts.withLock { $0 }
-        #expect(seen.starts(with: [1_000, 2_000, 3_000, n]) && seen == seen.sorted())
+        #expect(seen.starts(with: stride(from: PlaceResolutionService.looksUntilSaid, through: n, by: PlaceResolutionService.looksUntilSaid)))
+        #expect(seen == seen.sorted() && seen.last == n)
         #expect(named.count == n && whole.pendingOnline.isEmpty)
 
         let geocoder = FakeGeocoder(), stopped = try await run(geocoder, pausedAt: 2_000)
-        #expect(counts.withLock { $0 } == [1_000, 2_000])
+        #expect(counts.withLock { $0 } == Array(stride(from: PlaceResolutionService.looksUntilSaid, through: 2_000, by: PlaceResolutionService.looksUntilSaid)))
         #expect(places.withLock { $0.isEmpty } && geocoder.calls.isEmpty)
         #expect(stopped.pendingOnline == Set(open.map(\.assetID)) && !stopped.reachedAll)
         let after = try await run(geocoder)
@@ -86,8 +87,9 @@ struct OfflinePlacesInPartsTests {
     }
 
     /// Stopped in the middle, the count goes on where it stood, and it moves while the photos before are looked at beside the others. With
-    /// a handful of new photos among many it begins anew instead of standing.
-    @Test(arguments: [(3_000, 100, 3_000), (3_000, 3, 1_000)])
+    /// a handful of new photos among many it begins anew instead of standing. Either way another number comes after at most 400 looks at
+    /// the map: with 1,000 the card stood still for 14 s (BEFUNDE Z758, 10,187 photos and 47 with no country, as photos at sea).
+    @Test(arguments: [(3_000, 100, 3_000), (3_000, 3, 100), (3_000, 10, 3_000), (10_187, 47, 10_187), (10_187, 33, 100)])
     func openTownsBesideNewPhotosAreCounted(_ before: Int, new: Int, first: Int) async throws {
         let all = requests(Fixture.Places.rome, count: before + new, prefix: "r").enumerated().map { index, photo in
             PlaceResolutionService.Request(assetID: photo.assetID, coordinate: photo.coordinate, hasCountry: index < before)
@@ -97,8 +99,8 @@ struct OfflinePlacesInPartsTests {
             all, checked: { count in counts.withLock { $0.append(count) } }, sink: { found in places.withLock { $0.formUnion(found.keys) } }
         )
         let seen = counts.withLock { $0 }
-        #expect(seen.first == first && seen.last == all.count && seen == seen.sorted())
-        #expect(Set(seen).count >= 4, "\(seen)")
+        #expect(try #require(seen.first) - first < 10 && seen.last == all.count && seen == seen.sorted(), "\(seen)")
+        #expect(Set(seen).count >= all.count / 400, "\(seen)")
         #expect(places.withLock { $0.count } == all.count)
     }
 }

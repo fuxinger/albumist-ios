@@ -515,7 +515,8 @@ jobs:
     needs: check
     if: ${{ needs.check.outputs.ready == 'true' && needs.check.outputs.gate != 'owner' && needs.check.outputs.light != 'true' }}
     runs-on: xcode-27
-    timeout-minutes: 75
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
+    timeout-minutes: 80
     steps:
       - name: Note when the job started
         # For the deadline of the test pass (ui_tests.py --deadline): timeout-minutes above minus
@@ -584,7 +585,7 @@ jobs:
           # --no-hang-watch: the Release build has no hang watch (UITestSupport.isRunning is false there), so the hang
           # gate does not call the pass blind (UI_HANG_UNCHECKED; second check of PR #117, M2).
           python3 .github/scripts/ui_tests.py run --udid "$UDID" --name release-smoke --xctestrun "$XCTESTRUN" \
-            --only ReleaseSmokeUITests --deadline "$((UI_JOB_START + (75 - 12) * 60))" --budget-min 30 --no-hang-watch
+            --only ReleaseSmokeUITests --deadline "$((UI_JOB_START + (80 - 12) * 60))" --budget-min 30 --no-hang-watch
           status=$?
           # 75: every pass failed on the simulator or XCTest alone; the next step fails the job.
           [ "$status" = 75 ] && exit 0
@@ -974,8 +975,8 @@ jobs:
           } >> "$GITHUB_ENV"
       - name: Upload app signed
         # This run's number and main's commit into the app, "internal testers only" always, signed, read again by a reader of our own and
-        # compared with what Apple read in the last build it accepted. Another Xcode or a new right is a difference: then the
-        # Mac way builds, and the next build is compared with that one.
+        # compared with what Apple read in the last build it accepted. Another Xcode is a difference: then the Mac way builds, and the
+        # next build is compared with that one. An app with an extension has no Mac way: it goes up from here with the pinned Xcode.
         id: sign
         if: ${{ steps.keys.outcome == 'success' }}
         continue-on-error: true
@@ -1092,7 +1093,8 @@ jobs:
     environment: testflight-upload
     runs-on: xcode-27
     # Archive ~10-20 min, export and upload ~3-5 min, "Was testen" mostly a few minutes (at most 20).
-    timeout-minutes: 85
+    # +5 (E30-215, 29.12.2026): the image lacks the runtime of iOS 27.3, and toolchain.py loads it (2 to 2.6 min).
+    timeout-minutes: 90
     # actions: read for "Earlier attempts of this run" and the UI gate again (runs and jobs), checks: read for the
     # latter (the flaky warnings of reused jobs, as in the job UI gate).
     permissions:
@@ -1166,8 +1168,8 @@ jobs:
       - name: Select pinned Xcode
         if: ${{ steps.take.outputs.mine == 'true' }}
         # The pinned release Xcode (.github/toolchain.json), never a beta: App Store Connect
-        # refuses beta builds.
-        run: python3 .github/scripts/toolchain.py xcode
+        # refuses beta builds. With the simulator runtime: Xcode compiles the asset catalogs with it.
+        run: python3 .github/scripts/toolchain.py xcode --runtime
       - name: Paths
         if: ${{ steps.take.outputs.mine == 'true' }}
         run: |
@@ -1406,7 +1408,7 @@ jobs:
       && (needs.release-linux.result == 'skipped' || needs.release-linux.outputs.mac == 'true') }}
     environment: testflight-upload
     runs-on: xcode-27
-    timeout-minutes: 85
+    timeout-minutes: 90
     permissions:
       contents: read
       actions: read

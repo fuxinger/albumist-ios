@@ -307,7 +307,7 @@ struct HomeTextTests {
         let path = try #require(Bundle.main.path(forResource: "en", ofType: "lproj"))
         let bundle = try #require(Bundle(path: path))
         #expect(bundle.localizedString(forKey: "Dein Zuhause", value: nil, table: nil) == "Your home")
-        #expect(bundle.localizedString(forKey: "Kein Zuhause festlegen", value: nil, table: nil) == "Don't set a home")
+        #expect(bundle.localizedString(forKey: "Kein Zuhause festlegen", value: nil, table: nil) == "Don’t set a home")
         // The question after the first analysis (Fuchs 17.12.2026: „Dein Zuhause? … Seit September 2023“).
         #expect(bundle.localizedString(forKey: "Dein Zuhause?", value: nil, table: nil) == "Your home?")
         let since = bundle.localizedString(forKey: "Seit %@", value: nil, table: nil)

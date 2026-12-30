@@ -25,7 +25,7 @@ struct FilmSkyCut: Sendable {
     private(set) var sky: [Bool]
 
     /// The points of the upper edge the sky may begin at.
-    private var band: Int { max(2, height / 60) }
+    private var band: Int { min(max(2, height / 60), height) }
 
     init(_ photo: FilmPixels) {
         width = photo.width

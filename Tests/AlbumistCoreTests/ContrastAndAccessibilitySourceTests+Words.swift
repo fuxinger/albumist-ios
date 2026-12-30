@@ -98,7 +98,7 @@ extension ContrastAndAccessibilitySourceTests {
                 #expect(row.matches(of: /\.symbolAboveRowWords\(\)/).count == labels, "\(file), line \(number + 1):\n\(row)")
             }
         }
-        #expect(found.count == 6, "\(found)")
+        #expect(found.count == 7, "\(found)")
     }
 
     // MARK: Menus

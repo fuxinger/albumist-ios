@@ -35,7 +35,7 @@ failing closed (in doubt, no restart):
      whose group holds one kind of proof, only a run of the same name, mac-proof.yml run-name). The newer
      run replaces this one, and a restart joins the concurrency group again: there it would push a
      waiting newer run out (GitHub keeps one waiting run per group) or, in CI (cancel-in-progress),
-     cancel a running one.
+     cancel a running one. And no Linux check of a pull request's commit is red (red_linux, 29.12.2026): no Mac for it (A71).
   5. The run was not cancelled as a whole: its conclusion is failure (a run cancelled by hand, by
      concurrency or by ui-supersede.yml ends "cancelled"), and no red job notes WHOLE_RUN_CANCELLED.
   6. At most six automatic restarts per run, at once and without a pause: only attempts 1 to 6 (LAST_ATTEMPT; E30-113,
@@ -100,6 +100,7 @@ from typing import NamedTuple
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
+import linux_gate  # noqa: E402
 import speed  # noqa: E402
 import ui_evidence  # noqa: E402
 import mac_keep  # noqa: E402
@@ -164,7 +165,9 @@ WATCHED = {
                                                     # Z28: it only reads the run's jobs and hands on plan entries.
                                                     ui_replace.WATCH_JOB,
                                                     # A221 c: red when a group has no result; it only reads what the Macs left.
-                                                    MAC_RESULTS)),
+                                                    MAC_RESULTS,
+                                                    # A248: they only wait and look which Macs are still missing.
+                                                    *(name for _, name in mac_keep.ROUNDS.values()))),
     ".github/workflows/ci.yml": Watched("CI", ()),
     ".github/workflows/testflight.yml": Watched("TestFlight", ("Repeats and flaky tests (UI flow and stress pass)",
                                                                TESTFLIGHT_UI_GATE, UPLOAD_MISSING, f"UI flow / {BUILD_STARTED}",
@@ -422,6 +425,9 @@ def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = ""
         why = check_pulls(run, [call(f"pulls/{number}") for number in numbers])
         if why:
             return no(why)
+        red_checks = red_linux(call, run["head_sha"])
+        if red_checks:
+            return no(f"{', '.join(red_checks)} is red on this commit: no Mac for it (A71)")
     where = {} if watched.one_group else {"branch": run["head_branch"]}
     listed = call(f"actions/workflows/{run['workflow_id']}/runs", per_page=20, **where).get("workflow_runs")
     if not isinstance(listed, list):
@@ -433,6 +439,22 @@ def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = ""
     if why:
         return no(why)
     return Decision(True, workflow, "GitHub gave these jobs no runner", lost, done, begin)
+
+
+def red_linux(call, sha: str) -> list[str]:
+    """The Linux checks that are red on the pull request's head, read as before its first Mac (linux_gate.py): they may have
+    ended red since, and a draft's UI run holds no core tests of its own (Z719). One that got no runner itself is not red.
+    An answer that is missing or too long raises: no restart."""
+    runs = []
+    for page in range(1, linux_gate.PAGES + 1):
+        answer = call(f"commits/{sha}/check-runs", per_page=100, page=page)
+        runs += answer["check_runs"]
+        if len(runs) >= answer["total_count"]:
+            break
+    else:
+        raise ValueError(f"{len(runs)} of {answer['total_count']} checks of {sha[:7]} listed")
+    return sorted({name for (name, _), run in linux_gate.newest(runs).items() if run.get("status") == "completed"
+                   and run.get("conclusion") in linux_gate.RED and not not_acquired(call(f"check-runs/{run['id']}/annotations", per_page=100))})
 
 
 def post(path: str) -> None:

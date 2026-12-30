@@ -41,7 +41,8 @@ public struct TravelBookGround: Sendable {
 
     func isWater(x: Double, z: Double) -> Bool {
         let at = colour(x, z)
-        return at.blue > at.red + 14 && at.blue >= at.green - 4
+        // A lagoon is greener than it is blue, but no wood and no meadow has so little red: palms stood in the shallow sea.
+        return at.blue > at.red + 14 && (at.blue >= at.green - 4 || at.blue > at.red + 40)
     }
 
     func isGreen(x: Double, z: Double) -> Bool {

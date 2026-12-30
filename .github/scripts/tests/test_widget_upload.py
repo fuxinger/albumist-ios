@@ -249,6 +249,8 @@ class Apple(base.Apple):
         return {"id": name, "attributes": {"identifier": identifier, "platform": platform, "seedId": team}}
 
     def GET_bundleIds(self, path, parameters, body):
+        if "/" in path:
+            return self.capabilities_of(path, parameters)
         return {"data": [i for i in self.identifiers if parameters["filter[identifier]"] in i["attributes"]["identifier"]]}
 
     def POST_bundleIds(self, path, parameters, body):
@@ -347,7 +349,7 @@ class WidgetAtAppleTests(base.AppleCase):
                 ([right, right], profiles, "2 identifiers"),
                 ([], profiles, "0 identifiers app.albumist.ios.widget and a profile for it"),
                 ([right], profile(certificates=[{"id": "old"}]), "not one for this certificate"),
-                ([right], profile(profileState="INVALID"), "not one for this certificate"),
+                ([right], profile(profileState="INVALID"), "it is INVALID: linux-upload.yml, step profile, makes it anew"),
                 ([right], profile(profileType="IOS_APP_DEVELOPMENT"), "not one for this certificate"),
                 ([right], profile(profileContent=apps), "exactly the rights of an App Store build")):
             for arguments in (("widget",), ("widget", "--make")):
@@ -441,7 +443,7 @@ class WidgetAtAppleTests(base.AppleCase):
 
 class ProjectTests(unittest.TestCase):
     def test_the_project_and_the_script_mean_the_same_extension(self):
-        """Without the target there is nothing to compare: the test widget goes before the first build for testers."""
+        """Without the target there is nothing to compare."""
         import yaml
         with open(os.path.join(ROOT, "App", "project.yml"), encoding="utf-8") as f:
             targets = yaml.safe_load(f)["targets"]
@@ -455,8 +457,10 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(said["NSExtension"], {"NSExtensionPointIdentifier": linux.EXTENSION_POINT})
         for key in ("CFBundleShortVersionString", "CFBundleVersion"):
             self.assertEqual(said[key], apps[key], key)
-        # No right of its own, and no team: the archive leaves the Mac unsigned.
-        self.assertFalse({"CODE_SIGN_ENTITLEMENTS", "DEVELOPMENT_TEAM"} & set(target["settings"]["base"]))
+        # No team: the archive leaves the Mac unsigned. Its rights stand in the one file the scripts read, or it has none.
+        self.assertNotIn("DEVELOPMENT_TEAM", target["settings"]["base"])
+        self.assertEqual(target["settings"]["base"].get("CODE_SIGN_ENTITLEMENTS"),
+                         "Signing/AlbumistWidget.entitlements" if os.path.exists(os.path.join(ROOT, "App", "Signing", "AlbumistWidget.entitlements")) else None)
 
 
 if __name__ == "__main__":

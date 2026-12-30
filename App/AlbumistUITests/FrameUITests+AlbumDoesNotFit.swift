@@ -52,10 +52,12 @@ extension FrameUITests {
         shot("does-not-fit-gone")
     }
 
+    private static let kyotoAlbum = "Herbstlaub"
+
     /// The user's album: six photos of October 2024, which are all of Kyoto's (`DemoLibraryPlan`). Where the trip was made
     /// by a test before, its photos are sorted: that plan is taken back first.
     private func makeAnAlbumOfKyoto() -> Bool {
-        let title = "Herbstlaub"
+        let title = Self.kyotoAlbum
         func planned() -> Bool {
             guard tap(tabButton("Unsortiert"), "unsorted photos for \(title)") else { return false }
             return UITestScreens.Unsorted.planNewAlbum(app, titled: title, month: ["Okt", "2024"], count: 6, "album of Kyoto")
@@ -89,13 +91,14 @@ extension FrameUITests {
         UITestWait.until("back from Kyoto", timeout: 10) { !UITestScreens.SuggestionPage.isShown(app) }
     }
 
-    /// The page of the trip to Kyoto, from "Deine Reisen".
+    /// The page of the trip to Kyoto, from "Deine Reisen": its card is called like the album that holds six of its photos and nothing else
+    /// (`TripName`, E30-167), so the test found no "Kyoto" (UI run 52461335295, Z761).
     private func openKyoto() -> Bool {
         guard UITestScreens.StartPage.openList(app, area: "trips", "open trips for passt nicht", timeout: 10),
-              let card = UITestScreens.SuggestionList.card(app, containing: "Kyoto") else {
+              let card = UITestScreens.SuggestionList.card(app, containing: Self.kyotoAlbum) else {
             print("UI_STEP_MISSING the trip to Kyoto in the list")
             shot("x-no-kyoto")
-            XCTFail("\"Deine Reisen\" has no trip to Kyoto")
+            XCTFail("\"Deine Reisen\" has no trip called like its album \(Self.kyotoAlbum)")
             return false
         }
         return UITestScreens.Cards.open(card, in: app, "open Kyoto")

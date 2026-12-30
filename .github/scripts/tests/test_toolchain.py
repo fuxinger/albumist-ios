@@ -131,6 +131,173 @@ class RuntimeTests(unittest.TestCase):
         self.assertIsNotNone(toolchain.runtime_problem(self.runtime(buildversion="24B9000"), self.PIN))
 
 
+class FetchRuntimeTests(unittest.TestCase):
+    """`xcode --runtime` (A147, E30-215): the runtime of a new Xcode, before GitHub's image brings it. Image 20261216.0451 had
+    Xcode 27.3 and the runtimes 27.0 to 27.2 (its README)."""
+
+    # What xcodebuild said on the Macs of runs 52419067954, 52419525810 and 52528543012 (29.12.2026), its progress over one line.
+    REAL = ("Downloading iOS 27.3 Simulator (24C64) (arm64): 1.0% (89.9 MB of 8.99 GB) \r"
+            "Downloading iOS 27.3 Simulator (24C64) (arm64): 99.0% (8.9 GB of 8.99 GB) \r"
+            "Downloading iOS 27.3 Simulator (24C64) (arm64): Installing...            \r"
+            "Downloading iOS 27.3 Simulator (24C64) (arm64): Done.        \n"
+            "iOS 27.3 (24C64) - FBC79DBF-9EAD-4C71-90A8-D86DD7A7BE78\n")
+
+    PIN = {"identifier": "com.apple.CoreSimulator.SimRuntime.iOS-27-3", "version": "27.3", "build": "24C64"}
+    TOOLS = {"runtime": PIN, "simulators": {"default": {"name": "iPhone 17e"}, "pro": {"name": "iPhone 18 Pro"},
+                                            "small": {"name": "Albumist SE", "create": "SE-3"}}}
+    KINDS = {"devicetypes": [{"name": "iPhone 17e", "identifier": "T17e"}, {"name": "iPhone 18 Pro", "identifier": "T18"}]}
+
+    def fetch(self, runtimes, devices=(), status=0, slow=False, kinds=None, create=0, later=(), downloads=None):
+        """(reason or None, the commands run) of fetch_runtime on a Mac with these runtimes and devices. `later`: the devices at each
+        further look, as CoreSimulator makes them by itself; the last one stays. `downloads`: one status per try, None for one that
+        hangs. What it printed is self.said, its summary self.summary."""
+        import contextlib
+        import io
+        import json
+        import subprocess
+        import tempfile
+        from unittest import mock
+        ran, tries = [], list(downloads or [None if slow else status] * 9)
+        answers = {"runtimes": {"runtimes": [{"identifier": i} for i in runtimes]}, "devicetypes": kinds or self.KINDS}
+        looks, self.slept = [devices, *later], []
+
+        def run(command, **options):
+            ran.append(command)
+            if command[:3] == ["xcrun", "simctl", "list"]:
+                self.assertEqual(options.get("timeout"), toolchain.SIMCTL_SECONDS)
+            if command[:4] == ["xcrun", "simctl", "list", "devices"]:
+                names = looks.pop(0) if len(looks) > 1 else looks[0]
+                return subprocess.CompletedProcess(command, 0, json.dumps({"devices": {self.PIN["identifier"]: [device(n, n) for n in names]}}), "")
+            if command[:3] == ["xcrun", "simctl", "list"]:
+                return subprocess.CompletedProcess(command, 0, json.dumps(answers[command[3]]), "")
+            if command[:3] == ["xcrun", "simctl", "create"]:
+                return subprocess.CompletedProcess(command, create, "UDID", "Invalid runtime" if create else "")
+            self.assertEqual(options.get("timeout"), toolchain.FETCH_SECONDS)  # without it a server that hangs holds the Mac
+            now = tries.pop(0)
+            if now is None:
+                raise subprocess.TimeoutExpired(command, options["timeout"])
+            return subprocess.CompletedProcess(command, now, "" if now else self.REAL, "No space left on device" if now else "")
+
+        out = io.StringIO()
+        with tempfile.TemporaryDirectory() as folder:
+            summary = os.path.join(folder, "summary")
+            with mock.patch.object(toolchain.subprocess, "run", run), mock.patch.object(toolchain.time, "sleep", self.slept.append), \
+                    mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": summary}), contextlib.redirect_stdout(out):
+                reason = toolchain.fetch_runtime(self.TOOLS)
+            self.said = out.getvalue()
+            self.summary = open(summary, encoding="utf-8").read() if os.path.exists(summary) else ""
+        return reason, [c for c in ran if c[2] != "list"]
+
+    def test_an_image_with_the_runtime_downloads_nothing(self):
+        self.assertEqual(self.fetch([self.PIN["identifier"]], ["iPhone 17e", "iPhone 18 Pro"]), (None, []))
+
+    def test_a_missing_runtime_is_downloaded_and_gets_the_pinned_simulators(self):
+        reason, ran = self.fetch(["com.apple.CoreSimulator.SimRuntime.iOS-27-2"], ["iPhone 18 Pro"])
+        self.assertIsNone(reason)
+        self.assertEqual(ran, [["xcodebuild", "-downloadPlatform", "iOS", "-buildVersion", "27.3"],
+                               ["xcrun", "simctl", "create", "iPhone 17e", "T17e", self.PIN["identifier"]]])
+
+    def test_a_simulator_that_xcode_makes_a_moment_later_is_not_made_twice(self):
+        # Run 52528543012: the 17e was there, the Pro came just after the look, and one made here stood beside it.
+        reason, ran = self.fetch([], [], later=[["iPhone 17e"], ["iPhone 17e", "iPhone 18 Pro"]])
+        self.assertIsNone(reason)
+        self.assertEqual([c[0] for c in ran], ["xcodebuild"])
+        self.assertEqual(self.slept, [5, 5])
+
+    def test_what_never_comes_is_made_after_a_minute(self):
+        reason, ran = self.fetch([], [], later=[["iPhone 17e"]])
+        self.assertIsNone(reason)
+        self.assertEqual(ran[1:], [["xcrun", "simctl", "create", "iPhone 18 Pro", "T18", self.PIN["identifier"]]])
+        self.assertEqual(sum(self.slept), toolchain.SIMULATOR_SECONDS)
+
+    def test_a_good_download_shows_what_xcode_said_and_counts_nothing(self):
+        self.assertIsNone(self.fetch([], ["iPhone 17e", "iPhone 18 Pro"])[0])
+        self.assertIn("Simulator (24C64) (arm64): Done.\niOS 27.3 (24C64) - FBC79DBF", self.said)
+        self.assertRegex(self.said, r"\nRUNTIME_FETCH iOS 27\.3 status 0 seconds \d+\n")
+        self.assertNotIn("CI_INFRA_RETRY", self.said + self.summary)
+
+    def test_a_second_try_is_counted_and_there_is_no_third(self):
+        for first, why in ((70, "ended with 70: No space left on device"), (None, "took more than 7 minutes")):
+            line = f"CI_INFRA_RETRY runtime: attempt 1 of 2 failed (xcodebuild -downloadPlatform iOS -buildVersion 27.3 {why})"
+            with self.subTest(first=first, second="works"):
+                reason, ran = self.fetch([], ["iPhone 17e", "iPhone 18 Pro"], downloads=[first, 0])
+                self.assertIsNone(reason)
+                self.assertEqual([c[0] for c in ran], ["xcodebuild"] * 2)
+                self.assertIn(f"\n{line}\n::warning title=iOS runtime download::{line}\n", "\n" + self.said)
+                self.assertEqual(self.summary, f"- {line}\n")
+            with self.subTest(first=first, second="fails too"):
+                reason, ran = self.fetch([], downloads=[first, 70, 0])
+                self.assertIn("could not be downloaded, tried 2 times", reason)
+                self.assertIn("No space left on device", reason)
+                self.assertEqual([c[0] for c in ran], ["xcodebuild"] * 2)
+                self.assertEqual(self.said.count("::warning title=iOS runtime download::"), 1)
+
+    def test_an_unusable_simulator_names_its_reason(self):
+        self.assertIn("Invalid runtime", self.fetch([], create=1)[0])
+        with self.assertRaisesRegex(ValueError, "iPhone 18 Pro"):
+            self.fetch([], kinds={"devicetypes": self.KINDS["devicetypes"][:1]})
+
+    def test_a_job_whose_download_failed_is_red_and_says_so(self):
+        # The whole call, as a job makes it: never green without the pinned runtime, and no advice to change a pin.
+        for reason, listed, status, says in (
+                ("the image has no iOS-27-3 and it could not be downloaded, tried 2 times: x", [], 1, "re-run the failed jobs"),
+                (None, [], 1, "is not installed"),
+                (None, [dict(self.PIN, buildversion="24C60", isAvailable=True)], 1, "pinned is 27.3 (24C64)"),
+                (None, [dict(self.PIN, buildversion="24C64", isAvailable=False)], 1, "not available"),
+                (None, [dict(self.PIN, buildversion="24C64", isAvailable=True)], 0, "iOS simulator runtime")):
+            with self.subTest(reason=reason, listed=listed):
+                self.assertEqual(self.main(reason, listed), status)
+                self.assertIn(says, self.said)
+                self.assertEqual("Update .github/toolchain.json" in self.said, status == 1 and reason is None)
+
+    def test_the_red_first_proof_would_be_red_again(self):
+        # Run 52419067954 (29.12.2026): Apple delivered 24C64, the file named 24C69. Its line, word for word.
+        self.assertEqual(self.main(None, [dict(self.PIN, buildversion="24C64", isAvailable=True)], build="24C69"), 1)
+        self.assertIn("::runtime com.apple.CoreSimulator.SimRuntime.iOS-27-3 is 27.3 (24C64), pinned is 27.3 (24C69). "
+                      "Update .github/toolchain.json on purpose.\n", self.said)
+
+    def test_a_simctl_that_hangs_is_red_with_its_reason(self):
+        import subprocess
+        from unittest import mock
+
+        def hangs(command, **options):
+            raise subprocess.TimeoutExpired(command, options["timeout"])
+        with mock.patch.object(toolchain.subprocess, "run", hangs), self.assertRaisesRegex(ValueError, "runtimes -j` did not answer within 120 s"):
+            toolchain.simctl("runtimes")
+
+    def main(self, reason, listed, build=PIN["build"]):
+        import contextlib
+        import io
+        import json
+        import subprocess
+        from unittest import mock
+        tools = {"xcode": {"app": "/", "version": "27.3", "build": "27C47"}, **self.TOOLS,
+                 "runtime": dict(self.PIN, build=build)}
+
+        def run(command, **options):
+            said = "Xcode 27.3\nBuild version 27C47\n" if command[0] == "xcodebuild" else json.dumps({"runtimes": listed})
+            return subprocess.CompletedProcess(command, 0, said, "")
+
+        out = io.StringIO()
+        with mock.patch.object(toolchain.subprocess, "run", run), mock.patch.object(toolchain, "pins", lambda: tools), \
+                mock.patch.object(toolchain, "fetch_runtime", lambda pins: reason), contextlib.redirect_stdout(out):
+            status = toolchain.main(["xcode", "--runtime"])
+        self.said = out.getvalue()
+        return status
+
+    def test_every_mac_job_that_builds_or_tests_the_app_sees_to_the_runtime(self):
+        # Without it Xcode neither tests on it nor compiles the asset catalogs. The other two: the core package alone (CodeQL) and the
+        # capability job, which ran once and never starts again (linux-upload.yml).
+        folder = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "workflows")
+        without = []
+        for name in sorted(os.listdir(folder)):
+            with open(os.path.join(folder, name), encoding="utf-8") as f:
+                text = f.read()
+            self.assertNotIn("downloadPlatform", text, name)  # only toolchain.py, which counts and limits it
+            without += [name] * len([line for line in text.splitlines() if line.rstrip().endswith("toolchain.py xcode")])
+        self.assertEqual(without, ["codeql.yml", "linux-upload.yml"])
+
+
 class XcodeGenTests(unittest.TestCase):
     """The pinned XcodeGen: downloaded, checked against its sha256, unpacked."""
 

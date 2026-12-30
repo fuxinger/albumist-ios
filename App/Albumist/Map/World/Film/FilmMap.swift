@@ -22,6 +22,8 @@ final class FilmMap: NSObject {
     /// Whether the film stands on a ground of its own instead of this map (`FilmGroundHold.ground`), which is hidden and rests meanwhile;
     /// and how many degrees that shows from top to bottom, if not as many as Apple's.
     private(set) var isOwn = false
+    /// That ground has the film's line in its own picture: the light line stays out.
+    private(set) var groundDrawsLine = false
     var field: Double?
     let supports: FilmLightSupports
     /// How high the ground lies along the trip's roads (`readsRelief`), and how each road lies in this frame (`line(_:from:to:)`).
@@ -152,7 +154,7 @@ final class FilmMap: NSObject {
             houseOpacity = frame.house
             showHouse()
         }
-        placeMarks()
+        placeMarks(at: time)
         mapWasShown = frame.mapShows
         if !frame.mapShows {
             latchedHues = pictures.hues
@@ -180,7 +182,8 @@ final class FilmMap: NSObject {
 
     /// The film goes over onto a ground of its own, without Apple's logo to keep clear of, or back onto the map: that takes the film's next
     /// camera and shows its own marks again.
-    func standsAlone(_ alone: Bool) {
+    func standsAlone(_ alone: Bool, withLine: Bool = false) {
+        groundDrawsLine = alone && withLine
         guard isOwn != alone else { return }
         isOwn = alone
         view.isHidden = alone
@@ -264,7 +267,8 @@ final class FilmMap: NSObject {
     }
 
     func constellationShare(_ index: Int) -> Double {
-        guard editorialFinale.keepsMapVisible, markers.indices.contains(index) else { return 0 }
+        // Where the ground draws the line a place has no dot, not even among the lights at the end.
+        guard editorialFinale.keepsMapVisible, !groundDrawsLine, markers.indices.contains(index) else { return 0 }
         if !hasMapStem(index) {
             return min(max(markers[index].lift, 0), 1)
         }

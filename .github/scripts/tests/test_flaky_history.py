@@ -106,15 +106,15 @@ class OutcomeTests(unittest.TestCase):
     def test_the_same_causes_as_the_gate_and_the_upload_check(self):
         # Second review of C5: the causes come from ui_evidence.py and earlier_attempts.py. A job
         # its time limit stopped in the test step is red (ui_evidence.ran_out_of_time), a cancel
-        # before that is a cancel; a failed build, toolchain or project step blocks the upload
+        # before that is a cancel; a failed build or project step blocks the upload
         # (earlier_attempts.py), so it is red too, never "machinery".
         self.assertEqual(flaky_history.outcome(job(DEVICE, "cancelled", "Run UI tests", minutes=150, step="cancelled")),
                          "test red")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "cancelled", "Run UI tests", minutes=40, step="cancelled")),
                          "cancelled")
-        self.assertEqual(flaky_history.outcome(job(STRESS, "cancelled", "Stress run", minutes=170, step="cancelled")),
+        self.assertEqual(flaky_history.outcome(job(STRESS, "cancelled", "Stress run", minutes=175, step="cancelled")),
                          "test red")
-        self.assertEqual(flaky_history.outcome(job(SMOKE, "cancelled", "Run UI tests", minutes=75, step="cancelled")),
+        self.assertEqual(flaky_history.outcome(job(SMOKE, "cancelled", "Run UI tests", minutes=80, step="cancelled")),
                          "test red")
         self.assertEqual(flaky_history.outcome(job(SMOKE, "failure", "Build for testing (Release)")), "test red")
         # core-macos (A75): its own time limit and test steps (Zweitprüfung A75, k2).
@@ -134,7 +134,8 @@ class OutcomeTests(unittest.TestCase):
         self.assertEqual(flaky_history.outcome(since_z185(65, "failure")), "test red")
         self.assertEqual(flaky_history.outcome(job(core, "cancelled", "Build and test app", minutes=50, step="cancelled")),
                          "test red")
-        self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Select pinned Xcode")), "test red")
+        self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Generate Xcode project")), "test red")
+        self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Select pinned Xcode")), "machinery")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Download build products")), "machinery")
         self.assertEqual(flaky_history.outcome(job(DEVICE, "failure", "Built tests present")), "machinery")
         # The time limits are the workflows' own.
@@ -147,6 +148,8 @@ class OutcomeTests(unittest.TestCase):
             limit = flaky_history.TIME_LIMITS[group]
             with self.subTest(group=group):
                 self.assertIn(f"    timeout-minutes: {limit}\n", text)
+        # The gate reads a stress pass stopped by its limit as a hang, with a number of its own (second check of #285, M2).
+        self.assertEqual(ui_evidence.STRESS_TIMEOUT_MINUTES, flaky_history.TIME_LIMITS["stress"])
 
     def test_group_jobs_by_their_name(self):
         self.assertEqual(flaky_history.group_of(DEVICE), "device")

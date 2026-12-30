@@ -167,10 +167,11 @@ Actions > **TestFlight feedback** > Run workflow.
   hoch, wenn einer in einem Test, einer Regel, einem Bau oder beim Archiv scheiterte
   (`.github/scripts/earlier_attempts.py`). **Re-run failed jobs** hilft nur, wenn die Technik
   versagt hat: Runner oder Container nicht gestartet, Simulator nicht hochgefahren, gebaute Tests,
-  Checkout oder XcodeGen (festgelegte Version 2.46.0 aus `.github/toolchain.json`, mit Prüfsumme, Schritt „Install XcodeGen“) nicht angekommen, Hochladen zu
+  Checkout oder XcodeGen (festgelegte Version aus `.github/toolchain.json`, mit Prüfsumme, Schritt „Install XcodeGen“) nicht angekommen,
+  seit E30-215 auch die Simulator-Laufzeit (Schritt „Select pinned Xcode“, der sie lädt, wenn sie im Abbild fehlt), Hochladen zu
   App Store Connect abgebrochen. Maßgeblich ist der Schritt, nicht die Ursache: geht der Runner
   mitten in einem Testschritt verloren (etwa „Run UI tests“), wird der Lauf dort abgebrochen
-  oder hakt „Select pinned Xcode“ oder „Generate Xcode project“, braucht es ebenfalls einen
+  oder hakt „Generate Xcode project“, braucht es ebenfalls einen
   neuen Lauf. Erlaubte Ausfälle stehen als Warnung in der Zusammenfassung des Upload-Jobs und in
   der Nachricht des Tags („attempt 2; earlier attempts: …“). Kann der Upload-Job die früheren
   Versuche nicht lesen (GitHub-API antwortet nicht), lädt er ebenfalls nicht hoch; dann nur ihn
@@ -586,14 +587,14 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Request melden Zeitgrenzen auf der Wanduhr nur (`TimingLimit`, `TIMING_OVER`, gezählt). Der
   volle Lauf prüft sie hart: seit A176 (22.12.2026) im Job „Core tests (Linux)“ von `ui.yml` (vorher
   dieselben Kerntests auf dem Mac), dazu App-Bau und App-Unit-Tests im Job „Core and app tests hard (macOS)“.
-  „UI verdict (full)“ ist nur grün, wenn beide Jobs grün sind. Nur ein Entwurf (Rauchtest) und ein reiner
-  Doku-Pull-Request melden weiter nur.
+  „UI verdict (full)“ ist nur grün, wenn beide Jobs grün sind. Nur ein reiner Doku-Pull-Request meldet weiter nur;
+  die Kerntests eines Entwurfs laufen in CI, dort nur gemeldet (Z719).
 - **Kerntests nur noch auf Linux** (A176, Fuchs 22.12.2026: „Bau das aus was Linux machen kann“): Der volle Lauf eines
   Pull Requests baut und testet das Paket nicht mehr auf dem Mac. Dieselben Tests laufen im selben Lauf auf Linux, das
   Urteil verlangt sie dort grün, und zwar über alle Versuche des Laufs: Ein roter Linux-Kerntest eines früheren Versuchs
   bleibt rot, auch nach „Re-run failed jobs“ (`earlier_attempts.py --job "Core tests (Linux)"`). Auch ein neuer Lauf auf
   demselben Commit hilft nicht: Das Urteil eines vollen Laufs liest den Job in jedem anderen Lauf und Versuch desselben
-  Commits (`linux_gate.py --other-runs`, ohne Antwort von GitHub rot), und meist endet der Lauf schon beim Planen
+  Commits, seit Z719 auch in denen von CI (`linux_gate.py --other-runs`, ohne Antwort von GitHub rot), und meist endet der Lauf schon beim Planen
   (`linux_gate.py`, seit A176 auch für einen vollen Lauf von Hand und je Lauf gezählt, weil CI auf Pull Requests die
   Zeitgrenzen nur meldet). Hat ihn nur ein neuer Push abgebrochen, zählt er nicht. Fehlte nur ein Download (Container, apt), darf der Job neu laufen. Gemessen: Im Lauf
   51058112858 kosteten Bau und Kerntests 14,6 der 49,9 Mac-Minuten dieses Jobs. Die Grenzen tragen auf Linux: In den 155
@@ -605,16 +606,28 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   zeigt sich in der Nacht oder im TestFlight-Lauf, nicht mehr vor dem Merge. Ein Owner-Build, bei dem Fuchs `ci`
   annimmt, hat für seine App keine Kerntests auf dem Mac mehr, nur die auf Linux; ein Rot dort nennt das Tor seit A176
   und hält an (Wort `core-linux`, „Viertes Tor“).
+- **Bei einem Entwurf laufen die Kerntests nur in CI** (Z719, seit 28.12.2026): Bis dahin liefen sie für jeden Commit eines Pull Requests zweimal
+  zugleich, in `ci.yml` und in `ui.yml`, seit dem 26.12. in 261 von 261 Teilen, und die 20 Linux-Plätze des Kontos waren die Warteschlange. Der
+  UI-Lauf eines Entwurfs ist kein Tor, und CI prüft jeden seiner Commits mit denselben Tests und denselben nur gemeldeten Zeitgrenzen. Der volle
+  Lauf nach „Ready“, jeder Lauf von Hand und jeder Push auf einen bereiten Pull Request rechnen sie weiter selbst, mit harten Grenzen. Ein Rot des
+  Entwurfs bleibt eines: Das Urteil des vollen Laufs liest darum auch die Läufe von CI an diesem Commit, in jedem Versuch, soweit sie fertig sind. Im UI-Lauf eines Entwurfs heißt kein Job mehr „Core tests (Linux)“, denn einen ausgelassenen Job dieses Namens
+  zählte GitHub als bestanden.
 - **Die Kerntests laufen in Teilen nebeneinander** (Z413, Z509, 23.12.2026): Bis dahin baute und prüfte ein einziger Rechner alles; das
   dauerte 17 bis 30 Minuten, und auf einem langsamen Rechner stoppte die Wache Tests, die alle noch liefen (Lauf 51433037777). Jetzt sind
-  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 15 Minuten
-  Wache (bis 28.12.2026: 10; auf einem langsamen Rechner reichten sie der Analyse nicht mehr). „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
+  es vier Jobs „Core tests, <Teil> (Linux)“ und in CI ein fünfter für den Lasttest (`core_parts.py`, Tabelle `PARTS`), je mit 20 Minuten
+  Wache (bis 28.12.2026: 10; auf einem langsamen Rechner reichten sie der Analyse nicht mehr, der längste grüne Lauf brauchte 12,9). „Core tests (Linux)“ ist die Summe: grün nur, wenn jeder Teil grün ist; der Name bleibt für den Schutz von `main` und
   das Urteil. **Rot kommt aus den Teilen, grün nur aus der Summe**: `linux_gate.py`, `owner_gate.py` und `earlier_attempts.py` lesen beides,
   auch über frühere Versuche und Läufe. Jeder Test läuft in genau einem Teil, und ein Teil, in dem kein Test lief, ist rot
   (`test_core_parts.py`). Eine neue Testreihe der Analyse läuft von selbst im Teil „engine“, ein neues Testprogramm braucht einen Eintrag in
   der Tabelle. „Re-run failed jobs“ wiederholt nur den Teil, dem ein Download fehlte, und die Summe.
   Bekommt ein Teil keinen Rechner, startet der Wächter den Lauf wie bisher neu (`requeue_no_runner.py only_judges`): Die Summe ist dann
   auch rot, urteilt aber nur.
+- **Höchstens acht Kerntests zugleich, auch auf Linux** (Z700, 28.12.2026; `core_parts.py`, `AT_ONCE`, und `nightly.yml`): Bis dahin
+  begannen alle 1.309 Tests der Analyse auf einmal. Jeder wartete minutenlang auf einen Thread, während seine Zeitgrenze schon lief; auf
+  einem langsamen Rechner wurde so jedes Mal ein anderer rot, ohne Fehler der App (fünf Jobs am 28.12.: Läufe 52203680179, 52207857782,
+  52207857810, 52217306355, 52230748720). Mit acht beginnt die Grenze eines Tests erst, wenn er an der Reihe ist; die gemeldete Dauer
+  zählt das Warten weiter mit. Der Lasttest läuft wie bisher allein. **Der Thread Sanitizer bleibt ohne Grenze**: Er sucht Zugriffe zur
+  selben Zeit, dort ist das Gedränge gewollt.
 - **Rote Kerntests auf dem Mac halten die App-Tests nicht auf** (Z505): In CI und TestFlight liefen sie nach einem Rot oder einem Stopp der
   Kerntests bisher gar nicht (Lauf 51405948142). Der Job bleibt rot, sagt aber jetzt beides.
 - **Zweiter App-Bau und Lasttest**: Der zweite App-Bau des Mac-Jobs ist nur der Release-Bau (unten, Z185).
@@ -624,9 +637,12 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   alle Messungen der Wanduhr unter Last (2 Zeitgrenzen, 1 Mess-Test). Er läuft in jedem CI-Lauf auf Linux (auf einem
   Pull Request melden seine Zeitgrenzen nur; auf `main` nach dem Merge und im TestFlight-Lauf sind sie hart, seine
   Speichergrenzen immer) und jede Nacht auf Linux und dem Mac (`nightly.yml`; kein Tor fragt den Nachtlauf ab). Nachts
-  laufen seine Tests einzeln nacheinander, und auf dem Mac haben die zwei Wanduhr-Grenzen, die auf Linux-Tempo eingestellt
-  sind (längster Stillstand beim Aufholen, frühe Vorschläge), denselben Spielraum wie dort (`LoadTests.machinePace` 1,5:
-  GitHubs Macs brauchen rund 1,5-mal so lange; BEFUNDE Z287). Vor TestFlight prüft ihn also nur Linux. Seine Zeitgrenzen sind vor dem Merge nirgends mehr hart (Ausnahme von der Regel
+  laufen seine Tests einzeln nacheinander, und auf dem Mac haben die fünf Wanduhr-Grenzen, die auf Linux-Tempo eingestellt
+  sind (längster Stillstand beim Aufholen, frühe Vorschläge, `FactsByID` und zwei der Zählung), denselben Spielraum wie dort (`LoadTests.machinePace` 1,5:
+  GitHubs Macs brauchen rund 1,5-mal so lange; BEFUNDE Z287). Auf Linux misst der Test seit 28.12.2026 einmal das Tempo des Rechners
+  an einer festen Rechenaufgabe ohne App-Code (`MachineSpeed`, Zeile `LOAD_MACHINE` im Log): Auch dort ist etwa jeder zweite anderthalbmal
+  so langsam (dort gemessen: 51 ms gegen 34), und am 28.12. stoppte das einen Build (Z739). Die 34 ms gelten für dieses Swift im Debug-Bau
+  und werden mit einer neuen Swift-Version neu gemessen. Vor TestFlight prüft ihn also nur Linux. Seine Zeitgrenzen sind vor dem Merge nirgends mehr hart (Ausnahme von der Regel
   26.11., E30-27): Eine Überschreitung zeigt sich erst als Rot auf `main`.
 - **Release-Bau vor dem Merge** (Z185, 13.12.2026): Derselbe Job baut die App und ihre UI-Tests zuletzt noch einmal so,
   wie der Release-Kurztest des TestFlight-Laufs sie baut (Schritt „Build for testing (Release, as in TestFlight)“:
@@ -643,6 +659,10 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Kosten: allein 7,5–9 Minuten (Mac-Beweise 47430968826, 47431488657); seine Dauer steht im Log (`RELEASE_BUILD … s`).
   Der Job darf darum 65 statt 50 Minuten laufen (grüne Jobs vom 10.–12.12.: 33,6–44,5 Minuten ohne ihn); Jobs der
   älteren `ui.yml` ohne den Schritt behalten ihre 50 (`ui_evidence.core_time_limit`, auch für `flaky_history.py`).
+  Seit Z590 (28.12.2026) sind es 115: In der Nacht auf den 27.12. brauchte der Job grün 60 Minuten (Lauf 52043578495, neue Bilder für
+  Zeitreise, Weltkugel und Selbsttest), dazu kommen rund 4 für die dunklen Bilder in normaler Schrift (Z588, nur im
+  englischen Durchgang) und rund 10 für die Tests des großen Selbsttests (#279). Seit E30-215 (29.12.2026) 120: Der Mac lädt
+  eine Simulator-Laufzeit, die im Abbild fehlt, selbst.
   Grenze: Die UI-Tests gehören nicht zum Schlüssel des Jobs; ändert ein PR nur sie, übernimmt der Lauf ein früheres
   Grün, und ihr Release-Bau kommt erst im TestFlight-Lauf (sie haben keinen Code nur für Debug, Stand 13.12.).
 - **GitHub erzwingt es** (seit 30.11.2026, 23:45 Uhr deutscher Zeit; Regelsatz „main schützen“, von Fuchs
@@ -742,11 +762,12 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Kontrastprüfung hängt zweimal, die drei anderen Prüfarten werden fertig (Koordinator 27.11.) | genau einmal nur die Kontrastprüfung, nachdem die App im Hintergrund war und zurückkam (derselbe Bildschirm), `UI_FLAKY_RETRY` (`AccessibilityUITests.contrastHangRetry`); hängt sie wieder: echter Befund. Wird sie fertig und findet etwas: nie wiederholt | Log, Zusammenfassung | ja, in der Tageskennzahl ausgewiesen |
 | Barrierefreiheitsprüfung eines Bildschirms wird nicht fertig (A28, 26.11.) | ein zweiter Versuch, nachdem die Mac-Last unter 300 ist (höchstens 120 s), `UI_FLAKY_RETRY`; wird auch er nicht fertig: rot | Log, Zusammenfassung | ja |
 | Ein Schritt im Test, den der Simulator unter Mac-Last verschluckt (`UI_FLAKY_RETRY <Klasse.Test> <Grund>`): „Home“ ohne Wirkung nach 8 s (noch ein Druck, dann die Einstellungen-App nach vorn), App lässt sich nicht aktivieren (höchstens drei Versuche), Bedienungshilfen-Server der App noch nicht da (nur diese Meldung), Tipp ohne Wirkung nach 10 s (Zusammenlegen-Frage, Einstellungen), Tipp unter der Tab-Leiste (oberer Rand des Elements), Demo-Knopf vor dem Tipp verschwunden, App vom Mac beendet und von XCTest erst spät als beendet gelesen (Z22), langsamer Plan in Gerätetest 07 (ein weiteres Album einmal); seit 22.12.2026 (Bau-Strang nach E30-63, mit Zweitprüfung): die Zeile der Analyse (seit 23.12.2026 oben in den Einstellungen, E30-134) verschwand genau beim Tipp, weil die Nachprüfung der App begann (Z305: nur wenn sie binnen 3 s nach dem Tipp weg ist, noch ein Tipp, sobald sie wieder da ist), Tipp neben ein Popover ohne Wirkung nach 5 s (Z314: noch einer, nur solange Popover und freie Fläche unverändert dastehen); seit 23.12.2026 (Fragen-Strang nach E30-63, Z492): die Frage „Alles rückgängig machen?“ in Gerätetest 07 kam später als 8 s nach dem Tipp (nur länger gewartet, höchstens 30 s, kein zweiter Tipp) | wie im Test beschrieben, nur bei genau dieser Lage; jede andere Abweichung bleibt rot | Log, Zusammenfassung | ja („retries inside a test“) |
-| Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30; sechs statt zwei Neustarts seit 22.12., E30-113) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur in dem Versuch, in dem die Gruppen zum ersten Mal starten, eine Welle, genau der Eintrag des Plans); behält der Lauf seine Macs (A186, 23.12.2026), statt dessen eine zweite Anfrage je Mac, der nach 6 Minuten nicht da ist (`mac-1-again`, `mac-2-again`, nur in Versuch 1, zählt als ein Neustart); das Hochladen (A209, 24.12.2026) fragt in jedem Versuch nach 2,5 Minuten ein zweites Mal (`release-again`), ein Neustart beginnt dort mit dem UI-Tor; alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, Härtetest, seit 22.12.2026 auch Mac-Probe, CodeQL und Code checks, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 6 Neustarts je Lauf, sofort (E30-113, Fuchs 22.12.2026; vorher 2), `ui-requeue.yml`, für Läufe des Taktgebers dieser selbst; ein Ersatz zählt als einer davon. Nur Jobs, die keinen Schritt liefen, nie ein roter Test, nie ein überholter Stand (ein neuerer Lauf desselben Ablaufs; bei einem Pull Request auch ein neuerer Commit) | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
+| Kein Mac zugeteilt (seit 30.11., A73; Ersatz seit 2.12., E30-30; sechs statt zwei Neustarts seit 22.12., E30-113) | eine Testgruppe im vollen Lauf eines Pull Requests: einmal im selben Lauf ersetzt (Job `ui-replace`, nur in dem Versuch, in dem die Gruppen zum ersten Mal starten, eine Welle, genau der Eintrag des Plans); behält der Lauf seine Macs (A186, 23.12.2026), statt dessen je Mac, der noch fehlt, weitere Anfragen nach 2,5, 10,5 und 13 Minuten (A248, 28.12.2026; vorher eine nach 6 Minuten; Jobs `mac-1-again` bis `mac-2-fourth`, nur in Versuch 1, zusammen zählen sie als ein Neustart); das Hochladen (A209, 24.12.2026) fragt in jedem Versuch nach 2,5 Minuten ein zweites Mal (`release-again`), ein Neustart beginnt dort mit dem UI-Tor; alles andere (UI-Build, core-macos, TestFlight mit Tagesbuild, CI, Nachtlauf, Härtetest, seit 22.12.2026 auch Mac-Probe, CodeQL und Code checks, ein Ersatz ohne Mac, eine später verlorene Gruppe): bis 6 Neustarts je Lauf, sofort (E30-113, Fuchs 22.12.2026; vorher 2), `ui-requeue.yml`, für Läufe des Taktgebers dieser selbst; ein Ersatz zählt als einer davon. Nur Jobs, die keinen Schritt liefen, nie ein roter Test, nie ein überholter Stand (ein neuerer Lauf desselben Ablaufs; bei einem Pull Request auch ein neuerer Commit) | Anmerkung, Zusammenfassung | ja, per API: Ersatz `UI_LOST_REPLACED`, Neustart `RUNNER_NOT_ACQUIRED_REQUEUE` („Jobs ohne Mac“, Abschnitt unten) |
 | Nachtlauf wich einem PR-Lauf (E30-22, Fuchs 2.12.2026) | Neustart im Fenster des Termins, höchstens 2-mal, `CONDUCTOR_DISPATCH … restart: run N was cancelled (k of 2)`; ein Rot vor dem Abbruch bleibt rot (`CONDUCTOR_NIGHT_RED`) | Lauf des Taktgebers | ja, im Log des Taktgebers |
 | „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“). Nach einem UI-Build, der mit Mac rot endete, starten die Gruppen neben dem neuen Build; hat er nach 5 Minuten keinen Mac, enden sie rot und geben ihren Mac frei (B3, Abschnitt „Kürzere Läufe ohne weniger Prüfungen“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
 | Ubuntu-Paketquelle (apt) | 2 Versuche, dann Azure-Kopie, 2 weitere, `CI_INFRA_RETRY` | seit 20.11. Anmerkung und Zusammenfassung | nein, Ziel: gezählt (Z83) |
+| Simulator-Laufzeit fehlt im Abbild und lässt sich nicht laden (Netz, Platz, mehr als 7 Minuten; E30-215, 29.12.2026) | ein zweiter Versuch im selben Schritt („Select pinned Xcode“), `CI_INFRA_RETRY runtime:`; scheitert auch er: rot mit Grund, nie grün. Kein Test lief, darum zählt es als Technik wie „Install XcodeGen“ (`earlier_attempts.py`): kein Rot der App, „Re-run failed jobs“ ist erlaubt | Anmerkung und Zusammenfassung | im Log jedes Mac-Jobs (`RUNTIME_FETCH` mit Dauer, `CI_INFRA_RETRY`), noch nicht in `flaky_history.py` (Ziel: gezählt; Z83) |
 | Artefakt-Upload ETIMEDOUT | nur der Retry-Record (`ui.yml`, `testflight.yml`): ein zweiter Versuch nach 60 s, `FLAKY_UPLOAD` | Log | nein, Ziel: gezählt (Z83); andere Uploads: „Re-run failed jobs“ als Technik, vom Upload-Job gelistet |
 | StoreKit „no product“ | keine | – | – (bleibt ein roter Testlauf, bis eine genaue Signatur vereinbart ist) |
 | Hängender Test (`swift_test_watch.py`, `UI_HANG`) | keine, immer rot | Anmerkung, Zusammenfassung | als Testfehler |
@@ -945,7 +966,7 @@ unbedingt notwendig“. Am 30.11. gingen zwei volle Läufe von PR #53 an ungepr�
   wenn sie beim Planen schon fertig sind; nach einem Push laufen sie meist noch, dann bekommt auch ein Commit mit
   roten Kerntests seinen Lauf. Hat eine Prüfung mehrere Läufe auf dem Commit (CIs und der eigene Kerntest-Job von
   `ui.yml`, ein neu geöffneter Pull Request, ein Neustart), zählt der neueste mit Ergebnis: ein noch laufender
-  neuerer hält nie auf, ein abgebrochener zählt nicht, ein roter Kerntest des Rauchtests hält auch den vollen Lauf
+  neuerer hält nie auf, ein abgebrochener zählt nicht, ein roter Kerntest des Entwurfs (in CI) hält auch den vollen Lauf
   desselben Commits auf (ein roter Test wird in einem neuen Commit behoben, nie wiederholt). War das Rot kein
   Test, sondern Technik (apt in „Install SQLite headers“, ein Download, der Runner; am 19.11. viermal), wird dieser
   Linux-Job einmal neu gestartet; sein neuer Lauf ist dann der neueste und zählt, danach der UI-Lauf (Zweitprüfung
@@ -1015,9 +1036,9 @@ der Datei auf dem Standardzweig; auf einem Zweig oder in einem Pull Request tut 
   zwei Abfragen. Kommt genau dann ein Push oder ein neuer Lauf dazu (oder zeigt die Liste ihn noch nicht), sieht der
   Wächter ihn nicht; der Neustart könnte dann einen wartenden neueren Lauf derselben Gruppe verdrängen oder in CI einen
   laufenden abbrechen. Bei einem Pull Request schließt die Prüfung seines Kopf-Commits das meiste aus. Regel 9 aus
-  `CLAUDE.md` (kein Mac bei roten Linux-Prüfungen) fragt der Wächter nicht neu: Der eigene Job „Core tests (Linux)“
-  von ui.yml läuft in jedem Lauf außer TestFlight, und ist er rot, gibt es keinen Neustart; nur App-Regeln oder
-  SwiftLint, die beim Planen noch liefen und erst danach rot wurden, sieht er nicht.
+  `CLAUDE.md` (kein Mac bei roten Linux-Prüfungen) fragt der Wächter seit Z719 vor jedem Neustart eines Pull Requests neu
+  (`requeue_no_runner.red_linux`): Ist an diesem Commit eine Linux-Prüfung rot, gibt es keinen Neustart. Bis dahin sah er nur die
+  Kerntests des eigenen Laufs; App-Regeln oder SwiftLint, die erst nach dem Planen rot wurden, sah er nicht.
 
 **Gezählt und sichtbar**: Jeder Neustart schreibt `RUNNER_NOT_ACQUIRED_REQUEUE <Workflow> run <id> attempt <n>: <Jobs>`
 ins Log, in die Zusammenfassung des Wächter-Jobs (bei Nachtläufen: des Taktgebers) und als Warnung. Ohne Neustart steht dort eine Zeile
@@ -1145,6 +1166,7 @@ Gemessen an allen 2.190 Anfragen vom 13.11. bis 23.12.2026, bei denen nicht unse
 | wie heute: Bau, dann je Testteil ein eigener Mac | 59 min | 3,5 |
 | Mac behalten: Der Mac, der baut, testet weiter | 50 min | 3,3 |
 | dazu nur ein weiterer Mac, jeder nimmt den längsten offenen Teil, zweite Anfrage nach 6 Minuten (Plan für A186) | 43 min | 2,5 |
+| dasselbe, aber versetzt: weitere Anfragen nach 2,5, 10,5 und 13 Minuten, solange ein Mac fehlt (A248, seit 28.12.2026) | 39 min | 2,9 |
 | alles auf einem Mac | 66 min | 1,2 |
 
 Das Modell ist etwas zu günstig: An Knappheitstagen sagt es 53 % „sofort ein Mac“ voraus, in echt waren es 48 %. Die Pläne rechnen alle mit denselben Phasen,
@@ -1191,7 +1213,7 @@ Läufen, die warten können: in 62 Fällen war ein kurzer Mac-Lauf unter den fü
   ohne Platz weiter, mit Warnung. Er wird nie rot. Niemand muss mehr von Hand auf einen Build achten.
 - **Nachtläufe** (`conductor.py`, `Slot.macs`): `CONDUCTOR_HOLD … (A211)`, bis die Macs des Laufs in die fünf passen, spätestens 30 Minuten vor dem Ende
   seines Fensters startet er trotzdem. Wartet danach ein Build oder ein Pull Request drei Minuten auf einen Mac, weicht er wie bisher (E30-22, E30-121).
-- **Noch nicht dabei:** die zweite Anfrage der vollen Läufe nach 6 Minuten (`ui.yml`; jede Änderung dort startet alle UI-Gruppen neu) und Modelltests aus
+- **Noch nicht dabei:** die weiteren Anfragen der vollen Läufe (`ui.yml`; jede Änderung dort startet alle UI-Gruppen neu) und Modelltests aus
   dem Research-Repo.
 
 ### Mehrere Pull Requests, ein Ergebnis für den Build (24.12.2026)
@@ -1254,11 +1276,11 @@ den UI-Gruppen seit 18.11.: Was für genau diesen Inhalt grün ist und nirgends 
   auf Linux laufen (A176, 22.12.2026): Ändert ein Pull Request nur Kerntests, übernimmt er das Grün dieses Jobs. Hat ein früherer voller Lauf genau diesen Schlüssel grün getestet
   (jeder Testschritt grün, `ui_evidence.CORE_TEST_STEPS`) und gibt es für ihn kein Rot, startet der Job nicht; das
   Urteil prüft dieses Grün noch einmal. Ein Rot wird nie übernommen: dann läuft der Job, und sein eigenes Ergebnis
-  zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Ein Hänger bis zum Zeitlimit des Jobs (65 Minuten seit
-  Z185, vorher 50; `ui_evidence.core_time_limit`) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet
+  zählt, über alle Versuche des Laufs (`earlier_attempts.py`). Ein Hänger bis zum Zeitlimit des Jobs (120 Minuten seit
+  E30-215, 115 seit Z590, 65 seit Z185, vorher 50; `ui_evidence.core_time_limit`, seit Z590 nennt der Job seine Grenze selbst als Schritt) ist ein Rot, auch wenn GitHub ihn als „cancelled“ meldet
   (Job 141422545063). Was nur die Kerntests lesen (`docs/PRIVACY.md`
   für `PromiseWordingTests`, die Quelltexte der UI-Tests für die Quelltext-Tests), gehört nicht zum Schlüssel: Diese
-  Tests laufen in jedem Lauf auch auf Linux („Core tests (Linux)“, jedes Urteil verlangt sie grün), und der
+  Tests laufen für jeden Commit auch auf Linux („Core tests (Linux)“, jedes Urteil am Merge-Tor verlangt sie grün), und der
   TestFlight-Lauf lässt alle Kerntests für den hochgeladenen Commit auf dem Mac laufen. Belegt an der Messung: Zwei
   der 11 Läufe waren in Wirklichkeit rot. Einer an einem Kerntest, der im selben Lauf auch auf Linux rot war (Lauf
   46373823523, das Urteil wäre trotzdem rot), einer an einer Zeitgrenze, die auf dem ausgelasteten Mac wackelte
@@ -1346,6 +1368,7 @@ average“ (`speed.py`):
 - **Acht Kerntests auf einmal** (Z589, 25.12.2026): Ohne Grenze beginnen alle 1.278 Tests der Analyse zugleich. Eine Analyse von 104 Fotos
   dauerte so auf dem Mac 350 s, mit acht Tests auf einmal 9 s. Der Nachtlauf auf dem Mac setzt darum
   `SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH=8`. Schneller fertig ist er damit nicht: rund 23 Minuten für alle Kerntests.
+  Der Mac-Job von `ci.yml` (Entwürfe, `main`, Builds für Tester) macht es seit Z590 (28.12.2026) genauso, Linux seit Z700 (am selben Tag).
 
 ## Nachtläufe pünktlich (A72, Fuchs 30.11.2026 „Ok“; Befund Z29)
 
@@ -1571,6 +1594,15 @@ Mac, während der frühere 46748528487 auch noch wartete.
   App mit genau den Schlüsselbund-Aufrufen von Albumist (`AlbumMemoryItems.swift`) schreibt 500 Einträge, wird gelöscht und
   neu installiert und liest sie wieder; rund 7 Minuten auf einem Mac. Apple verspricht es nicht, darum mit jeder neuen
   iOS-Version einmal (A173).
+- **Neues iOS, bevor GitHubs Abbild es hat** (`toolchain.py xcode --runtime`, A147; E30-215, Fuchs 29.12.2026: „Und bring mal das
+  Update auf 27.3 zu Ende“): Ein neues Xcode kommt zuerst ohne seinen Simulator ins Abbild (`install_runtimes: none`), der
+  Simulator erst mit einem späteren Abbild (bei 27.1 und 27.2 zehn bis dreizehn Tage nach dem Release Candidate; bei 27.3 fehlte
+  er am 29.12.2026 noch). Fehlt er, lädt ihn jeder Mac-Job, der die App baut oder testet, selbst von Apple: 9 GB in 117, 137,
+  124 und 153 s (vier Macs, 29.12.2026), dazu höchstens eine Minute, bis Xcode die iPhones dazu angelegt hat. Seine Zeit steht im Log
+  (`RUNTIME_FETCH`). Sobald das Abbild ihn hat, wird nichts mehr geladen; umzustellen ist dann nichts. Geprüft wird danach wie immer:
+  andere Baunummer als in `.github/toolchain.json` ist rot. Die Zeitgrenzen der Mac-Jobs sind dafür 5 Minuten höher, außer den UI-Gruppen
+  (150) und den Macs, die zwei Gruppen nacheinander prüfen (345): Dort passt es in die Reserve. Ohne den Simulator laufen nur CodeQL
+  (nur das Kernpaket) und der Job `capability` in `linux-upload.yml`, der nie wieder startet.
 - **Grün ohne einen einzigen Test gibt es nicht** (`tests_ran.py`, Befund Z631, 28.12.2026): `xcodebuild` meldet „TEST
   SUCCEEDED“ auch dann, wenn die genannte Testklasse gar nicht existiert (Mac-Beweis 52189543838). Jeder Schritt, der
   App-Tests startet (`mac-proof.yml`, `ui.yml`, `ci.yml`, `nightly.yml`, `sanitize.yml`), wird deshalb rot, wenn weder „Test
@@ -1631,6 +1663,10 @@ ersetzt, sobald es einen stabilen Nachfolger gibt. Damit das niemand übersieht,
   `DEPRECATED_COUNT 2 known 2 new 0`, der Schritt rund 1 s). Der Mac-Beweis 47343442842 zeigte außerhalb dieses Baus
   noch die Unit-Tests der Käufe (`buyProduct(productIdentifier:)` viermal, veraltet seit iOS 17) und eine Warnung aus
   Apples eigenem StoreKitTest; die zählt der Wächter nicht (Befunde-Liste, Z116).
+- **Was er nicht sieht:** Der Compiler warnt erst, wenn die Mindestversion der App so neu ist wie das iOS, das eine
+  Schnittstelle für veraltet erklärt (nachgestellt mit Swift 6.4, 28.12.2026). Was Apple ab iOS 27.x abkündigt, meldet er
+  bei Mindestversion iOS 26 also nicht. Darum mit jedem neuen Xcode Apples Seiten der benutzten Schnittstellen nachlesen;
+  Fundstellen stehen in `docs/KNOWN_LIMITATIONS.md` (seit iOS 27.3: die `MX…`-Klassen von MetricKit).
 - **Noch Ziel:** dass der Wächter neue Felder von Apples Nachfolger für Ortsnamen je Xcode-Version meldet (A79,
   `docs/KNOWN_LIMITATIONS.md`); das kann ein Zählen von Warnungen nicht.
 
@@ -1913,9 +1949,9 @@ signiert und hochgeladen hat? `testflight.yml` ist davon unberührt. Alles start
 |---|---|
 | `check` | liest nur: Zertifikate, neuester Build und seine Rechte, ist `DISTRIBUTION_KEY` da; dazu jede Probe, die schon bei Apple ist, mit Empfängerkreis und Vergleich, und was aus den letzten fünf Uploads wurde, mit Apples Grund (ein abgelehnter Build taucht sonst nirgends auf) |
 | `certificate` | ein Verteilungszertifikat für unseren eigenen Schlüssel und ein Profil dazu; was da ist, wird genommen, nie widerrufen. Liegt ein anderer Schlüssel als beim ersten Mal da, stoppt es, statt ein zweites anzulegen |
-| `capability`, `profile` | schaltet das eine Recht aus E30-176 bei Apple ein und erneuert unser Profil („Der KI-Chip im Hintergrund“, unten) |
+| `capability`, `profile` | schaltet das eine Recht aus E30-176 bei Apple ein und erneuert unsere Profile („Der KI-Chip im Hintergrund“ und „Das echte Widget“, unten) |
 | `widget-look`, `widget` | was die eine Erweiterung bei Apple braucht („Eine Erweiterung in der App“, unten): erst nur nachsehen, dann nur anlegen, was fehlt |
-| `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach und vergleicht mit dem, was Apple im neuesten Build aus Xcode gelesen hat: Rechte, Mindest-iOS, SDK, Symbole; dazu das festgelegte Xcode. Lädt nichts hoch |
+| `sign` | trägt Nummer, Commit und die Sperre für äußere Tester ein, signiert, liest die Signatur mit eigenem Code nach und vergleicht mit dem, was Apple im neuesten Build gelesen hat: Rechte (die aus der eigenen Datei der App dürfen neu oder weg sein, der Lauf nennt sie), Mindest-iOS, SDK, Symbole; dazu das festgelegte Xcode. Lädt nichts hoch |
 | `upload` | dasselbe, lädt danach hoch, wartet auf Apples Urteil und vergleicht, was Apple in beiden Builds liest |
 
 - **Nummer:** `<neuester Build>.<n>`, zum Beispiel `120.1`. Ein echter Build hat immer eine ganze Zahl; die Probe stößt mit keinem
@@ -1959,8 +1995,13 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
 - **Nie über den Mac:** eine App mit einer Erweiterung („Eine Erweiterung in der App“, unten). Solange eine in `main` ist, gibt es diese Reserve nicht.
 - **Schalter:** `way: mac` beim Start eines einzelnen Laufs; für alles die Repository-Variable `LINUX_UPLOAD` mit dem Wert `off` (setzt nur Fuchs). Dann
   baut auch kein Mac mehr ein Archiv vorab.
-- **Neues Xcode, neues iOS oder ein neues Recht der App:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste
-  geht wieder über Linux. Ein Recht der App muss vorher bei Apple eingeschaltet sein („Der KI-Chip im Hintergrund“, unten).
+- **Neues Xcode oder neues iOS:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste geht wieder über Linux.
+  **Mit einer Erweiterung in der App** gibt es den Mac-Weg nicht. Dann lädt Linux auch diesen Build hoch (seit 29.12.2026, für den ersten Build mit Xcode
+  27.3): Nur die SDK- und die Plattform-Nummer dürfen anders sein als im letzten Build, und nur, wenn App und Erweiterung vom Xcode aus
+  `.github/toolchain.json` kommen, ihr SDK zu dem iOS dort gehört und keine Beta ist. Mindest-iOS, Symbole und jedes Recht, das nicht in der eigenen Datei
+  der App steht, müssen gleich sein. Der Lauf nennt es („Another Xcode“), und stoppt er, nennt er den Grund.
+- **Ein neues Recht der App** hält Linux nicht auf, der Lauf nennt es („A new right“). Es muss vorher bei Apple eingeschaltet sein („Der KI-Chip im
+  Hintergrund“, unten).
 - **Nach einem offenen Ausgang** ist „Re-run failed jobs“ erlaubt: `send` fragt Apple zuerst nach der eigenen Nummer. Ist der Build da, geht nichts
   noch einmal hinaus, und Markierung und Apples Antwort folgen; ein liegen gebliebener Upload wird erst entfernt; klappt das nicht sicher, bleibt es rot.
   Ein Mac lädt in so einem Lauf nichts hoch (`upload_mac.py mine`). Hat Apple den Build abgelehnt, hilft nur ein neuer Lauf mit behobener Ursache.
@@ -1980,7 +2021,7 @@ sonst nimmt Apple den Build nicht oder das Recht fehlt still:
    die Webseite können es. Darum exportiert ein Mac einmal eine winzige App mit unserer Kennung und dem Recht (`app_right.py`); Xcode schaltet es dabei ein.
    Hochgeladen wird nichts, und ein neues Zertifikat verlangt niemand.
 3. **Unser Profil** für das Signieren unter Linux: Das Einschalten macht es bei Apple ungültig. `linux_upload.py profile` legt es unter demselben Namen für
-   dasselbe Zertifikat neu an und liest nach, dass es das Recht gibt. Gelöscht wird nur dieses eine Profil; Builds, die schon bei Apple sind, berührt das nicht.
+   dasselbe Zertifikat neu an und liest nach, dass es das Recht gibt, ebenso das der Erweiterung. Gelöscht werden nur diese zwei; Builds, die schon bei Apple sind, berührt das nicht.
 4. **Mac-Weg:** Das Archiv trägt keine Signatur, und Xcodes Export gibt der App nur die Rechte, die er darin findet. `app_right.py embed` schreibt sie vorher hinein.
 
 **Ablauf** (von Hand, nur auf `main`, wenn kein TestFlight-Lauf unterwegs ist): „Linux upload (probe)“ mit `step: capability` macht 2 und 3 nacheinander,
@@ -1990,26 +2031,26 @@ mit einem Mac für wenige Minuten. `step: profile` macht nur 3, falls es dort h�
 |---|---|
 | App ohne Recht, Profil mit Recht (Reihenfolge egal) | wie bisher über Linux, die App bekommt das Recht nicht |
 | App mit Recht, bei Apple noch nicht eingeschaltet | Linux stoppt vor dem Hochladen, der Mac-Weg baut; Xcode schaltet es dabei ein (danach `step: profile`) oder der Lauf ist rot |
-| erster Build mit Recht | Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut ihn; der nächste geht wieder über Linux |
+| erster Build mit Recht | geht über Linux; der Lauf nennt das neue Recht („A new right“, seit 29.12.2026) |
 | Mac kommt nicht, Export rot | nichts ist geändert oder nur 2; `capability` noch einmal starten |
 | Einschalten klappt mit Xcode nicht | auf Apples Webseite: Identifiers, `app.albumist.ios`, Background Inference anhaken (nur Fuchs), danach `step: profile` |
-| Profil gelöscht, neues noch nicht da | Builds gehen über den Mac-Weg; `step: profile` noch einmal |
+| Profil gelöscht, neues noch nicht da | Builds gehen über den Mac-Weg, mit einer Erweiterung in der App gar nicht; `step: profile` noch einmal |
 | Recht unterwegs verloren | Job „Apple's answer to the build“ bleibt grün und warnt: „A right is missing“ |
 
 Ein weiteres Recht braucht Fuchs' Wort und eine Zeile in `linux_upload.py`, `SWITCHED_ON`; `test_linux_upload.py` hält sonst an. Geprüft von
 `test_app_right.py` und `test_linux_upload.py` (`ProfileTests`).
 
-## Eine Erweiterung in der App: das Fenster-Widget im Test (A213, E30-181, Fuchs 28.12.2026: „Ja, dann Test auf meinem iPhone“)
+## Eine Erweiterung in der App: das Widget (A213, E30-181, Fuchs 28.12.2026: „Ja, dann Test auf meinem iPhone“; seit 29.12.2026 A254, E30-203)
 
 **Warum**: Ein Widget ist ein eigenes Programm in der App (`PlugIns/AlbumistWidget.appex`, Ziel `AlbumistWidget` in `App/project.yml`, Quelltext in
-`App/Albumist/OwnerWidget`). Es braucht bei Apple eine eigene Kennung und ein eigenes Profil und wird für sich signiert. Fuchs' Ja gilt dieser einen
-Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gruppe, das Profil der App bleibt, wie es ist.
+`App/Albumist/SunWidget/Widget`). Es braucht bei Apple eine eigene Kennung und ein eigenes Profil und wird für sich signiert. Fuchs' Ja gilt dieser einen
+Erweiterung, nur in seinen eigenen Builds; ihr einziges weiteres Recht ist der gemeinsame Ordner (nächster Abschnitt).
 
 - **Linux nimmt genau diese eine** (`linux_upload.py`, `EXTENSION`): zuerst wird sie signiert, dann die App, danach liest unser eigener Prüfer beide
   Signaturen nach. Vor dem Signieren stoppt jede andere: eine zweite Erweiterung, auch eine leere, ein Framework, eine App für die Uhr, eine
   andere Kennung oder Art, eine andere Version oder Nummer als die App, kein eigenes Profil oder das der App. Eine App ohne Erweiterung geht wie bisher.
 - **Der Mac-Weg nimmt keine** (`app_right.py embed`): Xcodes Export legte sonst Kennung und Profil von selbst bei Apple an. Geht der Linux-Weg nicht
-  (kein passendes Archiv, neues Xcode, neues Recht der App), endet der Lauf dort rot mit dem Grund, es wird kein Mac angefragt und nichts hochgeladen
+  (kein passendes Archiv, ein Profil fehlt oder ist ungültig), endet der Lauf dort rot mit dem Grund, es wird kein Mac angefragt und nichts hochgeladen
   („Upload handed to a Mac“, `app_right.py no-extension`). „Re-run failed jobs“ ist danach erlaubt.
 - **Nie zu Testern, auch nicht leer**, aus drei Gründen: `.github/hidden-switches.json` nennt sie, also stoppt das große Tor vor jedem Mac; das große Tor geht
   nur über den Mac, der keine Erweiterung nimmt; und was Linux signiert, ist immer nur für interne Tester. `test_hidden_switches.py` verlangt für jede
@@ -2017,8 +2058,7 @@ Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gru
 
 **Reihenfolge**, damit `main` immer hochladbar bleibt: (1) Die Bau-Strecke zur Erweiterung kommt nach `main`, noch ohne die Erweiterung und ohne deren Zeilen in
 `unsigned_archive.py`: Diese Änderung berührt keinen Fingerabdruck, sie braucht also keinen Mac. (2) `widget-look`, dann `widget`: Scheitert das, betrifft es
-keinen Build. (3) Ein Build ohne Erweiterung ist über Linux bei Apple gültig geworden, mit allen Rechten der App (E30-176) und dem heutigen Xcode; ein neues
-braucht zuerst den Mac-Weg. (4) Erst dann kommt die Erweiterung selbst nach `main`, wenn das Archiv ihres vollen Laufs da ist (`unsigned-app-…`), danach der
+keinen Build. (3) Ein Build ohne Erweiterung ist über Linux bei Apple gültig geworden, mit allen Rechten der App (E30-176) und dem heutigen Xcode. (4) Erst dann kommt die Erweiterung selbst nach `main`, wenn das Archiv ihres vollen Laufs da ist (`unsigned-app-…`), danach der
 Build. Bis Apple ihn gültig nennt, kommt keine andere Änderung der App nach `main`.
 
 **Rückweg**, wenn der Build mit ihr scheitert: diesen zweiten Pull Request ganz zurücknehmen, die Bau-Strecke aus dem ersten bleibt. App und Testgruppen
@@ -2036,8 +2076,39 @@ TestFlight-Lauf, auch nicht bei „Re-run failed jobs“. Geändert oder gelösc
 | Apple lehnt ab oder antwortet nicht | rot, kein zweiter Versuch; `widget-look` sagt, was bei Apple steht |
 | Build mit Widget, aber noch kein Profil | Linux stoppt vor dem Hochladen, kein Mac wird angefragt: rot, nichts hochgeladen |
 
-**Geht wieder raus**, sobald die Frage beantwortet ist, spätestens vor dem ersten Build für Tester; was dazugehört, steht im Eintrag der Liste. Geprüft von
-`test_widget_upload.py`, `test_app_right.py`, `test_unsigned_archive.py`, `test_hidden_switches.py` (`ExtensionTests`) und `OwnerWidgetSourceTests` (Linux).
+**Bleibt nur in Fuchs' Builds**, bis ein eigener Pull Request das Widget für alle öffnet; was dazugehört, steht im Eintrag der Liste. Geprüft von
+`test_widget_upload.py`, `test_app_right.py`, `test_unsigned_archive.py`, `test_hidden_switches.py` (`ExtensionTests`) und `SunWidgetSourceTests` (Linux).
+
+### Das echte Widget und sein gemeinsamer Ordner (E30-203, vorbereitet 28.12.2026)
+
+Das echte Widget zeigt Fotos, die die App ihm hinlegt. Beide lesen dafür denselben Ordner auf dem iPhone, bei Apple „App Group“ genannt:
+`group.app.albumist.ios`. Das ist für beide Programme ein Recht (`com.apple.security.application-groups`), und zwar eine Liste statt an oder aus.
+Was jedes verlangt, steht in `App/Signing/Albumist.entitlements` und `App/Signing/AlbumistWidget.entitlements`, was es höchstens verlangen darf, in
+`linux_upload.py` (`MAY_ASK`). Die zweite Datei gibt es erst mit dem echten Widget; ohne sie gilt alles oben unverändert.
+
+**Reihenfolge**, damit `main` immer hochladbar bleibt:
+
+| Schritt | Wer | Was |
+|---|---|---|
+| 1 | Strang | Diese Skripte kommen nach `main`. Kein Fingerabdruck ändert sich, kein Mac läuft. Danach einmal „Linux upload (probe)“, `step: check`: Nimmt Apple die neue Frage „App Groups an?“ an? |
+| 2 | Fuchs | Apples Website, rund 5 Minuten, während kein TestFlight-Lauf unterwegs ist: „Identifiers“, dort eine „App Group“ `group.app.albumist.ios` anlegen; dann bei `app.albumist.ios` und `app.albumist.ios.widget` „App Groups“ einschalten, „Configure“, den Ordner anhaken, speichern. Apples Schnittstelle kann beides nicht |
+| 3 | Strang, sofort danach | „Linux upload (probe)“, `step: profile`: Apple macht mit Schritt 2 unsere Profile ungültig, dieser Schritt macht beide neu und liest nach, was sie geben. Bis dahin geht gar kein Build zu Apple, auch keiner ohne das Widget. `step: check` zeigt den Stand, ohne etwas zu ändern |
+| 4 | Strang | Das Widget mit beiden Dateien kommt nach `main`, wenn das Archiv seines vollen Laufs da ist. Der Build geht über Linux |
+
+- **Schritt 2 nur halb gemacht** (nur eine Kennung, oder der Ordner nicht angehakt): `step: profile` macht trotzdem beide Profile neu, damit Builds ohne das
+  Widget sofort wieder gehen, und wird rot mit dem, was auf der Website fehlt. Danach Schritt 3 noch einmal.
+- **Ist der Ordner nirgends an** (nicht gespeichert), bleibt der Schritt grün und sagt es bei beiden Profilen („the shared folder is not on“).
+- **Rückweg:** auf der Website „App Groups“ bei beiden Kennungen ausschalten, dann `step: profile`. Der Ordner selbst stört keinen Build.
+- **Ein neues oder weggefallenes Recht aus der eigenen Datei hält Linux nicht mehr auf.** Vorher verlangte der Vergleich mit dem neuesten Build genau dieselben
+  Rechte; der erste Build mit einem neuen Recht brauchte darum den Mac-Weg, den eine App mit Erweiterung nicht hat. Jetzt nennt der Lauf den Unterschied
+  („A new right“, „A right is gone“). Jedes andere Recht muss weiter gleich sein.
+- **Der Mac-Weg nimmt auch dieses Widget nicht.** Vor dem ersten Build für Tester und für den App Store, die nur über ihn gehen, braucht er einen eigenen
+  Pull Request (Entwurf liegt beim Strang) und einen Kurzbeweis auf dem Mac, der nichts hochlädt: Xcodes Export mit zwei Programmen und einem Ordner ist unbewiesen.
+- **Vor dem Signieren stoppt:** ein anderer Ordner, nur eins der beiden Programme mit dem Ordner (das Widget bliebe leer), ein Profil ohne ihn. Ein Ordner,
+  der nur im Profil steht, kommt nie in die Signatur.
+- **Fehlt einem Programm sein Recht in dem, was Apple gelesen hat,** warnt der Job „Apple's answer to the build“; der Build bleibt gültig.
+- **Geprüft** von `test_shared_folder.py`. Mit rcodesign 0.29.0 und einem Wegwerf-Schlüssel am 28.12.2026 auf Linux beide Programme echt signiert und
+  nachgelesen. Unbekannt bis zum ersten Build: wie Apple die Liste in seiner Antwort schreibt; gezählt wird nur, ob der Name ganz darin steht.
 
 ## Zwei Tore: täglicher Build und Build für Tester (Entscheidung Fuchs 18.11.2026, Nr. 10)
 
@@ -2188,8 +2259,19 @@ UI-Build seinen Mac erst im dritten Versuch, gab ihn nach vier Minuten zurück, 
 **Wie**: Ein Pull Request mit dem kleinen Tor fragt zwei Macs gleichzeitig an (`mac-1`, `mac-2`; bei nur einer Gruppe einen). Beide tun
 dasselbe: Sie nehmen sich, was noch offen ist, das Längste zuerst. Wer zuerst kommt, baut. Kommt der andere währenddessen, nimmt er sich die
 längere Gruppe und startet schon seinen Simulator; wer gebaut hat, nimmt danach, was übrig ist. Kommt nur einer, macht er alles nacheinander.
-Ein Mac, der nach sechs Minuten nicht da ist, wird einmal nachgefragt (`mac-more`, dann `mac-1-again` oder `mac-2-again`, nur in Versuch 1);
-danach gilt der Neustart des ganzen Laufs wie bisher.
+Solange ein Mac fehlt, wird er nach 2,5, 10,5 und 13 Minuten nachgefragt (nächster Absatz, nur in Versuch 1); danach gilt der Neustart des
+ganzen Laufs wie bisher.
+
+**Versetzt fragen** (A248, 28.12.2026; bis dahin eine zweite Anfrage nach 6 Minuten): Jeder Blick von GitHub ist eine eigene Ziehung, und seit
+dem 22.12. trifft nur etwa jeder vierte. Darum schaut jede weitere Anfrage dann, wenn keine andere schaut: `mac-more`, `mac-more-third` und
+`mac-more-fourth` warten auf Linux bis 2,5, 10,5 und 13 Minuten nach der ersten Anfrage (`mac_keep.ROUNDS`) und fragen genau so viele Macs
+nach, wie noch fehlen; sind alle da, endet die Kette. Durchgerechnet auf zwei Wegen: mit den Phasen der Aufzeichnung bis 23.12. (`mac_waits.py`)
+sind neun von zehn Läufen nach 39 statt 43 Minuten fertig, mit der Trefferquote seit 22.12. (24 bis 28 von 100 je Blick) nach 45 bis 48 statt
+57 bis 62, und „gar kein Mac“ fällt von 2 bis 4 auf unter 1 von 100 Läufen. Dafür fragt ein Lauf auf knappen Tagen rund ein Drittel öfter an,
+weiter weniger als vor A186. Nur was fehlt und nicht immer zwei: Das kostet nach derselben Rechnung unter einer Minute und halbiert die Macs,
+die umsonst kommen. Grenze: Auf knappen Tagen hält etwa jeder vierte volle Lauf eine Zeit lang alle fünf Plätze des
+Kontos, meist einen Mac und vier wartende Anfragen, im Mittel 4 und höchstens 7 Minuten (nachgespielt in der Zweitprüfung); ein Build, der
+genau dann fragt, wartet so lange mit. Der Schalter für alle weiteren Anfragen ist die Repository-Variable `UI_REPLACE_LOST` (`off`).
 
 **Durchgerechnet** mit allen 2.190 Anfragen seit 13.11.2026 (`mac_waits.py`, „Wie GitHub die Macs vergibt“; Bau, Tests und Warten). Nachgemessen wird
 am ersten echten Lauf.
@@ -2389,15 +2471,22 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   sonst wird nichts hochgeladen (`test_owner_build.py`).
 - **Eigene Landschaft im Film** (seit 28.12.2026, E30-186, A244): ganz unten in den Einstellungen lädt Fuchs eine Landschaft
   aus einer Datei, die er selbst wählt, und spielt den heutigen Film einer erfundenen Reise darauf ab, abwechselnd mit Apples
-  Karte zum Vergleich. Die Datei bringt auch die Reise mit ihren Straßen mit (`reise` in `paket.json`). Die Kartendateien liegen nie im Repo und nie im Build. Code: `App/Albumist/OwnWorld` und die Zeilen im
-  Film hinter `ALBUMIST_OWNER`; geprüft von `OwnWorldSourceTests` (Linux). Der Beweis auf dem Mac läuft von Hand:
+  Karte zum Vergleich. Die Datei bringt auch die Reise mit ihren Straßen mit (`reise` in `paket.json`) und, ab Fassung 5, die Linie, die ihre Seite selbst
+  zeichnet (`faden.js`, `welt.linie`). Ab Fassung 8 bringt sie ein Bild von genau oben mit (`oben`): Es liegt auf der Albumseite am Filmende
+  statt Apples Bild (`OwnWorldAbove`); wo die Seite weiter reicht als das Bild, geht das Meer seines Rands weiter, und wo dort Land wäre, bleibt Apples Bild. Die Kartendateien liegen nie im Repo und nie im Build. Code: `App/Albumist/OwnWorld` und die Zeilen im
+  Film hinter `ALBUMIST_OWNER`; geprüft von `OwnWorldSourceTests` und `OwnWorldThreadTests` (Linux). Ob die Seite die Linie auch auf die Straßen zeichnet,
+  misst `fadenlage.js` mit `fadenlage.py` an ihren echten Bildern, vor jeder neuen Fassung von Hand auf Linux; die beiden liegen wie die Karten nur auf
+  dem Projektlaufwerk (`film-eigene-welt-a244/werkzeuge`) und müssen eine um 3 Punkte versetzte Linie finden. Der Beweis auf dem Mac läuft von Hand:
   `mac-proof.yml`, Modus `filmbox`, `only_testing=welt`, mit einer erfundenen Insel (`.github/film-box/insel`) statt der Karten.
   Der Mac nimmt nur auf, der Job „Film on its own ground, measured“ misst danach auf Linux. Der Anhang `welt-<Lauf>` lässt sich 5 Tage
   lang ohne Mac neu messen: `python3 .github/scripts/own_world_proof.py measure <ordner>` (braucht ffmpeg). Apples Karte ist darin nie
-  zu sehen: Darüber liegt Schwarz, und nimmt sie im Film doch einmal das Bild, wird die Aufnahme gelöscht.
-- **Fenster-Widget (Test)** (seit 28.12.2026, E30-181): zwei Widgets für den Home-Bildschirm, „Fenster (Test)“ und „Vier Balken (Test)“, die auf Fuchs'
-  iPhone zeigen, ob iOS das Rollo bewegt oder springen lässt. Ein freies Beispielfoto, nichts aus der Mediathek. Sie sind ein eigenes Programm in der
-  App; warum auch ein leeres nie zu Testern kommt, steht in „Eine Erweiterung in der App“.
+  zu sehen: Darüber liegt Schwarz, und nimmt sie im Film doch einmal das Bild, wird die Aufnahme gelöscht. Die Seite des Albums, auf die
+  die App sonst Apples Bild des Landes druckt, ist im Beweis gezeichnet (seit Lauf 52346474450). Auch die Insel zeichnet die Linie selbst; zuletzt gemessen in
+  Lauf 52425839404 (29.12.2026, großes iPhone, 24 Minuten): 276 Stellen, höchstens 0,47 Punkte daneben, der eingebaute Fehler von 3 Punkten 20 von 20 Mal erkannt.
+- **Sonnen-Widget** (seit 29.12.2026, E30-203, A254): das Widget „Sonne“ für den Home-Bildschirm, klein, mittel und groß. Die Sonne trägt das Datum
+  über einem Foto einer Reise, wandert mit dem Tag und geht nach einem Tipp unter; der nächste Tipp spielt den Film der Reise. Unten in den
+  Einstellungen steht der Schalter „Nächster Termin im Widget“. Es ersetzt den Bewegungstest „Fenster (Test)“ und „Vier Balken (Test)“ (E30-181).
+  Es kommt mit einem eigenen Pull Request für alle; bis dahin hält das große Tor an.
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

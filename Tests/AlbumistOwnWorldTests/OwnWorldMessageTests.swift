@@ -15,9 +15,11 @@ struct OwnWorldMessageTests {
     }
 
     @Test func thePagesWords() throws {
-        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit","gut":true,"ms":812.5,"stufe":1,"skala":1}"#)) == .ready(isRight: true))
-        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit","gut":false}"#)) == .ready(isRight: false))
-        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit"}"#)) == .ready(isRight: false))
+        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit","gut":true,"ms":812.5,"stufe":1,"skala":1}"#)) == .ready(isRight: true, rate: nil))
+        // From edition 8 on: the pictures a second it means to draw.
+        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit","gut":true,"bilder":30}"#)) == .ready(isRight: true, rate: 30))
+        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit","gut":false}"#)) == .ready(isRight: false, rate: nil))
+        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit"}"#)) == .ready(isRight: false, rate: nil))
         #expect(OwnWorldMessage(try Self.said(#"{"art":"fahrt","halte":[],"licht":[1]}"#)) == .flight)
         #expect(OwnWorldMessage(try Self.said(#"{"art":"fehler","text":"a0.webp"}"#)) == .failed("a0.webp"))
         let words = #"{"art":"takt","t":3.5,"uhr":1000,"vorlauf":25,"bilder":59.6,"ms":16.7,"ms95":21,"stufe":2,"skala":0.6667,"karten":{}}"#
@@ -59,6 +61,33 @@ struct OwnWorldMessageTests {
         #expect((500...4_000).contains(count), "\(count)")
     }
 
+    /// Crash of 28.12., 19:23: which page of the launch it was, and what it took of the app's addresses and did not give back.
+    @Test func theReportOfTheAddresses() throws {
+        func space(_ script: UInt64) -> AddressSpace {
+            AddressSpace([.init(start: 0, size: 512 << 20, tag: 2), .init(start: 1 << 30, size: script << 20, tag: 63)], in: 0..<8 << 30)
+        }
+        var late = OwnWorldMeasurement(look: .own)
+        late.addresses = .init(opened: 2, before: space(0), film: space(2_048), after: space(1_024))
+        #expect(late.lines.suffix(3) == [
+            "own world: page 2 of this launch, addresses before: free 7680 MB, largest piece 7168, 2 regions; most: malloc 512, JavaScript 0",
+            "own world: addresses at the film's end: free -2048 MB, largest piece -2048; JavaScript +2048",
+            "own world: addresses after: free -1024 MB, largest piece -1024; JavaScript +1024; "
+                + "now free 6656 MB, largest piece 6144, 2 regions; most: JavaScript 1024, malloc 512"
+        ], "\(late.lines.suffix(3))")
+        #expect(try JSONDecoder().decode(OwnWorldMeasurement.self, from: JSONEncoder().encode(late)) == late)
+    }
+
+    /// A page needs a large piece in one, not much in sum; the first one of a launch far more than the later ones.
+    @Test(arguments: [(1, 6_000, true), (1, 1_024, true), (1, 1_023, false), (2, 1_023, true), (3, 256, true), (2, 255, false), (1, 0, false)])
+    func aPageNeedsRoom(opened: Int, largest: Int, isEnough: Bool) {
+        // Every second piece is taken, so four times as much is free in sum.
+        let piece = UInt64(largest) << 20, taken = (0..<4).map { AddressSpace.Region(start: UInt64($0) * (piece + 4_096) + piece, size: 4_096, tag: 1) }
+        let space = AddressSpace(taken, in: 0..<4 * (piece + 4_096))
+        #expect(space.largest == largest && space.free == 4 * largest)
+        #expect(OwnWorldMeasurement.Addresses(opened: opened, before: space).hasRoom == isEnough)
+        #expect(OwnWorldMeasurement.Addresses(opened: opened, before: nil).hasRoom, "the system does not say")
+    }
+
     @Test func theReport() throws {
         var measurement = OwnWorldMeasurement(look: .own)
         #expect(measurement.lines.count == 3 && measurement.lines.allSatisfy { $0.hasPrefix("own world: ") })
@@ -84,6 +113,11 @@ struct OwnWorldMessageTests {
         #expect(measurement.lines[3].hasSuffix(", last picture ours, the page gave it after 240 ms"))
         (measurement.hasLastPicture, measurement.picture) = (false, 3_900)
         #expect(measurement.lines[3].hasSuffix(", last picture Apple's, the page gave it after 3900 ms"))
+        (measurement.hasOwnPage, measurement.rate) = (true, 60)
+        #expect(measurement.lines[3].hasSuffix(", the page gave it after 3900 ms, the album's page ours"))
+        #expect(measurement.lines[0].hasSuffix(", made for 60 pictures a second"), "\(measurement.lines[0])")
+        (measurement.hasOwnPage, measurement.laid) = (false, 210)
+        #expect(measurement.lines[3].hasSuffix(", the page gave it after 3900 ms, laid in the album in 210 ms, the album's page Apple's"))
         #expect(lines[4].contains("210 MB before, 540 with both maps, 560 most, 300 after; page ended 1 times; heat 0 to 1"))
         #expect(lines.allSatisfy { $0.unicodeScalars.allSatisfy(\.isASCII) })
         let again = try JSONDecoder().decode(OwnWorldMeasurement.self, from: JSONEncoder().encode(measurement))

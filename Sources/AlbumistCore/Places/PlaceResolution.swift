@@ -188,6 +188,9 @@ public actor PlaceResolutionService {
     /// The pass over the offline map is saved, said (`checked`) and checked for Pause in
     /// parts of this size.
     static let offlineChunk = 1_000
+    /// After how many looks at the map `checked` says so. Beside photos checked before a look took 14 ms on a busy Mac, and the card
+    /// stood still for 14 s between two parts (BEFUNDE Z758).
+    public static let looksUntilSaid = 100
 
     public init(
         map: OfflineWorldMap?,
@@ -218,8 +221,9 @@ public actor PlaceResolutionService {
     }
 
     /// Where the count of `checked` begins: behind the photos checked before, as a Pause left it. With hardly a new one there was no Pause
-    /// in between, and the count would stand while the cells of all others are found: it begins anew.
-    public static func checkedAtStart(before: Int, new: Int) -> Int { new < 10 ? 0 : before }
+    /// in between, and the count would stand while the cells of all others are found, more than 300 (4 s there) for each new one: it
+    /// begins anew.
+    public static func checkedAtStart(before: Int, new: Int) -> Int { new * 300 < before ? 0 : before }
 
     /// Resolves all requests. Results are handed to `sink` in batches as they arrive, so a
     /// paused or killed run keeps everything finished so far. Cancellation stops early and
@@ -293,7 +297,7 @@ public actor PlaceResolutionService {
         let start = Self.checkedAtStart(before: checkedBefore.count, new: toCheck.count)
         var looked = 0
         while start == 0, looked < checkedBefore.count {
-            if looked > 0, looked.isMultiple(of: Self.offlineChunk) {
+            if looked > 0, looked.isMultiple(of: Self.looksUntilSaid) {
                 await checked?(looked)
                 if paused?() == true || Task.isCancelled {
                     outcome.pendingOnline.formUnion(requests.map(\.assetID))
@@ -305,14 +309,14 @@ public actor PlaceResolutionService {
             looked += 1
         }
         if !checkedBefore.isEmpty { await checked?(checkedBefore.count) }
-        var looks = 0
+        var looks = 0, unsaid = 0
         // In parts of `offlineChunk`: saved, then counted, then said (`checked`), and Pause is
-        // looked at. 50,000 photos at once stood at "0 von 50.233 Orten" for a minute
+        // looked at; in between only said. 50,000 photos at once stood at "0 von 50.233 Orten" for a minute
         // (stress run 43833158673); with towns on (the default) none of them is final before
         // its lookup, so `checked` is the honest sign of life of this pass.
         for (index, r) in toCheck.enumerated() {
             if looks >= Self.offlineChunk {
-                looks = 0
+                (looks, unsaid) = (0, 0)
                 if !offlineOnly.isEmpty {
                     try await sink(offlineOnly)
                     outcome.resolved += offlineOnly.count
@@ -332,12 +336,17 @@ public actor PlaceResolutionService {
                     outcome.reachedAll = false
                     return outcome
                 }
+            } else if unsaid >= Self.looksUntilSaid {
+                unsaid = 0
+                await checked?(checkedBefore.count + index)
             }
             looks += 1
+            unsaid += 1
             while looked < checkedBefore.count * (index + 1) / toCheck.count {
                 _ = raster.cell(checkedBefore[looked].coordinate)
                 looked += 1
                 looks += 1
+                unsaid += 1
             }
             guard r.coordinate.isPlausible else { continue }
             let match = raster.match(r.coordinate)

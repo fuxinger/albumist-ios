@@ -1969,6 +1969,31 @@ class CoreReuseTests(CommandTests):
         # A job without steps (no runner) has no limit to run into (Runde 2, N2): its wait is no hang.
         self.assertEqual(ui_evidence.classify_core(dict(older("2026-11-19T11:55:00Z"), steps=[])), "none")
 
+    def test_a_core_job_says_its_own_limit(self):
+        # Since Z590 (28.12.2026) a step of the job names its limit, listed also when it was skipped. A job without it ran under the
+        # ui.yml before, with 65 minutes: stopped there it hung. One that says 120 was cancelled by a newer push after 65.
+        def cancelled(end, *names):
+            found = core_job("cancelled", end=end)
+            found["steps"] = [{"name": name, "conclusion": "success"} for name in names] + found["steps"]
+            found["steps"][-1]["conclusion"] = "cancelled"
+            return found
+        now = f"Time limit of {ui_evidence.CORE_TIMEOUT_MINUTES} minutes"
+        for end, before, since in (("2026-11-19T12:03:00Z", "none", "none"), ("2026-11-19T12:04:00Z", "red", "none"),
+                                   ("2026-11-19T12:05:40Z", "red", "none"), ("2026-11-19T12:50:00Z", "red", "none"),
+                                   ("2026-11-19T12:58:00Z", "red", "none"), ("2026-11-19T12:59:00Z", "red", "red"), ("2026-11-19T13:01:00Z", "red", "red")):
+            with self.subTest(end=end):
+                self.assertEqual(ui_evidence.classify_core(cancelled(end)), before)
+                self.assertEqual(ui_evidence.classify_core(cancelled(end, now)), since)
+        self.assertEqual(ui_evidence.core_time_limit(cancelled("2026-11-19T12:05:00Z")), 65)
+        self.assertEqual(ui_evidence.core_time_limit(cancelled("2026-11-19T12:05:00Z", now)), 120)
+        # Stopped at the 115 minutes it ran with (Z590 to E30-215), a job hung, under today's limit too.
+        self.assertEqual(ui_evidence.classify_core(cancelled("2026-11-19T12:54:00Z", "Time limit of 115 minutes")), "red")
+        # Only the whole name says it, and a step without a name says nothing.
+        for other in ("Time limits reported", f"{now} or so", None):
+            self.assertEqual(ui_evidence.core_time_limit(cancelled("2026-11-19T12:05:00Z", other)), 65)
+        # A green job is green however long it took.
+        self.assertEqual(ui_evidence.classify_core(core_job(end="2026-11-19T12:10:00Z")), "green")
+
     def test_results_name_the_core_job_and_read_no_log(self):
         call = fake_api([])
         red = core_job("failure", failed=OLD_CORE_STEP, old_core_tests=True)

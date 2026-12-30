@@ -18,7 +18,7 @@ What it reads, for the last DAYS days up to now:
     10 finished UI runs red without a real fault. A red attempt is judged by its red jobs with the
     rules of the UI gate and the upload check (flaky_history.outcome): "no result" (simulator or
     XCTest in every pass) and "machinery" (runner, download, checkout, boot) are never a real fault;
-    "test red" (a test, the app, its build or toolchain) and "verdict only" (no job red, the verdict
+    "test red" (a test, the app or its build) and "verdict only" (no job red, the verdict
     refused, as the lock after a red of the same app and tests does) need a look. So the share is
     given as at least (sure) and at most (all red);
   - every full UI run of a pull request ("UI verdict (full)" finished, a Mac used): Ready (the run's

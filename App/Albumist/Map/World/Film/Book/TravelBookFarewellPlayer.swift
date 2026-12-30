@@ -23,6 +23,14 @@ final class TravelBookFarewellPlayer {
     private var ground: CGImage?
     /// The film stood on a ground of its own (`FilmMap.isOwn`): that one's last picture lies in the album instead of Apple's.
     var lastPicture: CGImage?
+    #if ALBUMIST_OWNER
+    /// The country as that ground looks from above. It lies in the album only with that ground's last picture.
+    private var ownLand: TravelBookPlayer.Land?
+    /// The album's double page shows it.
+    private(set) var hasOwnPage = false
+    /// Milliseconds the film stood still in `take`.
+    private(set) var laid: Int?
+    #endif
     private var farewell: TravelBookFarewell?
     private var renderer: TravelBookRenderer?
     private var task: Task<Void, Never>?
@@ -109,6 +117,10 @@ final class TravelBookFarewellPlayer {
         var made = TravelBookFarewell(start: start, width: flight.lens.width, height: flight.lens.height, titlesTop: titlesTop, small: cards.count,
                                       big: shapes, evening: evening, landings: landings, seed: flock.small.count * 7 + landings.count)
         (made.country, made.photo) = (land.country, land.cover.map(TravelBookCover.Photo.init(of:)))
+        #if ALBUMIST_OWNER
+        ownLand = await book.ownLand()
+        guard !Task.isCancelled else { return }
+        #endif
         (farewell, self.renderer, isReady) = (made, renderer, true)
     }
 
@@ -158,10 +170,23 @@ final class TravelBookFarewellPlayer {
 
     /// The film's last picture lies in the album first; the map stands still by now.
     func take() {
+        #if ALBUMIST_OWNER
+        let began = CACurrentMediaTime()
+        defer { laid = Int((CACurrentMediaTime() - began) * 1_000) }
+        #endif
         guard let renderer, let ground = lastPicture ?? ground, let picture = TravelBookStill.whole(ground, of: map) else { return }
         renderer.film = try? book.land?.machine.press.drawn(picture.width, picture.height) { context in
             TravelBookPress.put(picture, in: CGRect(x: 0, y: 0, width: picture.width, height: picture.height), of: context)
         }
+        farewell?.pictureHasLine = lastPicture != nil && map.groundDrawsLine
+        #if ALBUMIST_OWNER
+        if lastPicture != nil, let ownLand {
+            (renderer.relief, renderer.way, renderer.ground) = (ownLand.relief, ownLand.way, ownLand.ground)
+            farewell?.country = ownLand.country
+            hasOwnPage = true
+        }
+        ownLand = nil
+        #endif
         (self.ground, lastPicture) = (nil, nil)
         #if DEBUG
         // One nobody can read counts as black: run 51310716013 said that all was well.
@@ -244,6 +269,9 @@ final class TravelBookFarewellPlayer {
         for big in moving.values { big.clip?.stop() }
         moving = [:]
         (task, renderer, farewell, ground, isReady) = (nil, nil, nil, nil, false)
+        #if ALBUMIST_OWNER
+        ownLand = nil
+        #endif
         canvas.empty()
     }
 

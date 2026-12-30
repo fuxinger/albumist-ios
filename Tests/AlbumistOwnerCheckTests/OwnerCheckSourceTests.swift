@@ -33,6 +33,30 @@ struct OwnerCheckSourceTests {
         "WorldMapDiagnostics.swift: static func store(ownWorld: OwnWorldMeasurement) { save(ownWorld, ownWorldKey) }",
         "WorldMapDiagnostics.swift: private static var ownWorld: [String] { load(OwnWorldMeasurement.self, ownWorldKey)?.lines ?? [] }",
         "SettingsView.swift: OwnWorldSection()",
+        // The album's double page at the film's end, printed from the landscape's own picture from above.
+        "TravelBookFarewellPlayer.swift: private var ownLand: TravelBookPlayer.Land?", "TravelBookFarewellPlayer.swift: private(set) var hasOwnPage = false",
+        "TravelBookFarewellPlayer.swift: private(set) var laid: Int?", "TravelBookFarewellPlayer.swift: let began = CACurrentMediaTime()",
+        "TravelBookFarewellPlayer.swift: defer { laid = Int((CACurrentMediaTime() - began) * 1_000) }",
+        "TravelBookFarewellPlayer.swift: ownLand = await book.ownLand()", "TravelBookFarewellPlayer.swift: guard !Task.isCancelled else { return }",
+        "TravelBookFarewellPlayer.swift: if lastPicture != nil, let ownLand {",
+        "TravelBookFarewellPlayer.swift: (renderer.relief, renderer.way, renderer.ground) = (ownLand.relief, ownLand.way, ownLand.ground)",
+        "TravelBookFarewellPlayer.swift: farewell?.country = ownLand.country", "TravelBookFarewellPlayer.swift: hasOwnPage = true",
+        "TravelBookFarewellPlayer.swift: }", "TravelBookFarewellPlayer.swift: ownLand = nil", "TravelBookPlayer.swift: @ObservationIgnored var parts: Parts?",
+        "TravelBookPlayer+Country.swift: if request.ownPage != nil { self.parts = parts }", "TravelBookPlayer+Country.swift: func ownLand() async -> Land? {",
+        "TravelBookPlayer+Country.swift: guard let page = request.ownPage, let parts, let land, let image = await page(parts.sheet),",
+        "TravelBookPlayer+Country.swift: let colours = await TravelBookLand.colours(image, press: land.machine.press) else { return nil }",
+        "TravelBookPlayer+Country.swift: let made = await TravelBookLand.withLakes(parts.shape, colours.ground)",
+        "TravelBookPlayer+Country.swift: guard let field = await TravelBookLand.field(made, press: land.machine.press) else { return nil }",
+        "TravelBookPlayer+Country.swift: let country = await Self.country(made, ground: colours.ground, words: nil, photos: parts.photos?.photos ?? [])",
+        "TravelBookPlayer+Country.swift: return Land(machine: land.machine, sheet: parts.sheet, country: country, "
+            + "relief: field.relief, way: field.way, ground: colours.texture,",
+        "TravelBookPlayer+Country.swift: prints: land.prints, cover: land.cover)", "TravelBookPlayer+Country.swift: }",
+        "TravelBookRequest.swift: var ownPage: OwnPage?", "TravelBookRequest.swift: typealias OwnPage = @Sendable (TravelBookSheet) async -> CGImage?",
+    ]
+    /// The lines of the sun widget (`SunWidgetSourceTests`).
+    static let sunWidget: Set<String> = [
+        "AlbumistApp.swift: .modifier(SunWidgetKeeper())", "SettingsView.swift: SunWidgetSection()",
+        "AppModel.swift: lines += await SunWidgetMaker.shared.lines()", "AppModel.swift: await SunWidgetMaker.shared.forget()",
     ]
 
     /// The rest of the app names it only behind the same condition: its row in the settings, the end of the night's work, and
@@ -40,9 +64,9 @@ struct OwnerCheckSourceTests {
     @Test func theAppNamesItOnlyBehindTheCondition() throws {
         var named: [String] = []
         let words = ["OwnerCheck", "OwnerReport", "OwnerEnvelope", "OwnerFilm", "OwnerScreen", "OwnerCover", "OwnerAlbum", "OwnerBar", "OwnerStrangers",
-                     "request.check?", "keptFilm"]
-        // The test widgets are a program of their own, not a part of the app (OwnerWidgetSourceTests).
-        for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) && !OwnerWidgetSourceTests.files.contains(file)
+                     "OwnerMemory", "OwnerCrash", "request.check?", "keptFilm", "SunWidget"]
+        // The sun widget and what prepares it have tests of their own (SunWidgetSourceTests).
+        for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) && !SunWidgetSourceTests.files.contains(file)
             && !file.hasPrefix("App/Albumist/OwnWorld/") {
             var isInside = false
             for (index, line) in try Self.code(file).components(separatedBy: "\n").enumerated() {
@@ -52,11 +76,13 @@ struct OwnerCheckSourceTests {
                 #expect(isInside || !words.contains { line.contains($0) }, "\(file):\(index + 1)")
             }
         }
-        #expect(Set(named).subtracting(Self.ownWorld) == ["SettingsView.swift: OwnerCheckSection()", "ProposalViews.swift: .textRenderer(OwnerBarTitle())",
+        #expect(Set(named).subtracting(Self.ownWorld).subtracting(Self.sunWidget)
+                           == ["SettingsView.swift: OwnerCheckSection()", "ProposalViews.swift: .textRenderer(OwnerBarTitle())",
                                "AppModel.swift: if succeeded, next == .nothing, !refinementHeldByPause { await OwnerCheckStore.shared.night(self) }",
                                "AppModel.swift: func changingPhotos(_ work: () async -> Void) async {",
                                "AppModel.swift: guard await changesHaveFullAccess(), claimExecution() else { return }",
                                "AppModel.swift: defer { releaseExecution() }", "AppModel.swift: await work()", "AppModel.swift: }",
+                               "AppModel.swift: lines += OwnerMemoryWatch.shared.lines", "EnergyMetricsSubscriber.swift: OwnerCrashes.told(payload)",
                                "LibraryChangeWatcher.swift: if OwnerAlbums.shared.state != .resting { return false }",
                                "CoverPhoto.swift: let heard = OwnerCoverWatch.current?.asks()", "CoverPhoto.swift: defer { heard?.ends(nil) }",
                                "CoverPhoto.swift: heard?.ends(outcome)",

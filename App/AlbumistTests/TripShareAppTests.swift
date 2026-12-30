@@ -31,7 +31,8 @@ struct TripShareAppTests {
         }
         #expect(stops.map(\.town) == ["Florenz", "Siena"] && order == [0, 1])
         let words = model.tripWords(for: trip, card: model.proposalCard(for: trip))
-        #expect(page.numbers.map(\.number) == [words.dayCount, 2, words.photoCount].map { $0.formatted() })
+        let days = try #require(words.dayCount)
+        #expect(page.numbers.map(\.number) == [days, 2, words.photoCount].map { $0.formatted() })
         #expect(page.title.lines.joined(separator: " ").contains("Florenz"))
         #expect(page.spoken.contains("Siena"))
         #expect(share.knowsHome)

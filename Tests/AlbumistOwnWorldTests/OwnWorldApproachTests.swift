@@ -33,19 +33,25 @@ struct OwnWorldApproachTests {
 
     // MARK: The eye
 
+    private struct ReferenceRow {
+        let row: OwnWorldTrack.Row
+        let eye: SIMD3<Double>, ahead: SIMD3<Double>
+    }
+
     /// `filmBlick` of the page's `kamera.js`, asked with node for three rows on its zone's middle meridian (14 points under the middle, 874 high).
     @Test func theEyeIsWhereThePageHasIt() {
-        let rows: [(row: OwnWorldTrack.Row, eye: SIMD3<Double>, ahead: SIMD3<Double>)] = [
-            (.init(latitude: 46.01, longitude: 9, aim: 2_400, distance: 2_100, pitch: 47.5, heading: 133),
-             SIMD3(-1_123.1413, 1_047.3462, 3_832.1625), SIMD3(0.5390914, -0.5027109, -0.6757679)),
-            (.init(latitude: 46.01, longitude: 9, aim: 2_650, distance: 60, pitch: 79, heading: 259.5, field: 95.8, roll: 1.2),
-             SIMD3(57.476, 10.6526, 2_663.5286), SIMD3(-0.965188, -0.178887, -0.190818)),
-            (.init(latitude: 46.01, longitude: 9, aim: 900, distance: 650, pitch: 88, heading: 10, field: 60, roll: -4),
-             SIMD3(-112.7098, -639.2091, 934.7271), SIMD3(0.1735418, 0.9842043, -0.0350013)),
+        let rows: [ReferenceRow] = [
+            .init(row: .init(latitude: 46.01, longitude: 9, aim: 2_400, distance: 2_100, pitch: 47.5, heading: 133),
+                  eye: SIMD3(-1_123.1413, 1_047.3462, 3_832.1625), ahead: SIMD3(0.5390914, -0.5027109, -0.6757679)),
+            .init(row: .init(latitude: 46.01, longitude: 9, aim: 2_650, distance: 60, pitch: 79, heading: 259.5, field: 95.8, roll: 1.2),
+                  eye: SIMD3(57.476, 10.6526, 2_663.5286), ahead: SIMD3(-0.965188, -0.178887, -0.190818)),
+            .init(row: .init(latitude: 46.01, longitude: 9, aim: 900, distance: 650, pitch: 88, heading: 10, field: 60, roll: -4),
+                  eye: SIMD3(-112.7098, -639.2091, 934.7271), ahead: SIMD3(0.1735418, 0.9842043, -0.0350013)),
         ]
         let plain = OwnWorldEye.Plain(GeoCoordinate(latitude: 46.01, longitude: 9))
-        for (row, right, ahead) in rows {
-            let eye = OwnWorldEye(row, on: plain, screen: .init(Self.lens)), off = eye.spot - right, turned = eye.ahead - ahead
+        for reference in rows {
+            let row = reference.row, eye = OwnWorldEye(row, on: plain, screen: .init(Self.lens))
+            let off = eye.spot - reference.eye, turned = eye.ahead - reference.ahead
             #expect((off * off).sum().squareRoot() < 0.001 && (turned * turned).sum().squareRoot() < 1e-6, "\(eye.spot) \(eye.ahead)")
             let back = eye.row(on: plain, screen: .init(Self.lens))
             #expect(abs(back.latitude - row.latitude) < 1e-10 && abs(back.longitude - row.longitude) < 1e-10 && abs(back.aim - row.aim) < 1e-6)

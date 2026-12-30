@@ -212,9 +212,10 @@ def builds(app: str, **more) -> list[dict]:
                                                               "usesLocationServices,hasSirikit,hasPrerenderedIcon",
                                      **more})
     bundles = {b["id"]: b["attributes"] for b in found.get("included", []) if b["type"] == "buildBundles"}
+    number = more.get("filter[version]")  # compared here too: nothing rests on Apple's filter being exact
     return [{"id": b["id"], **b["attributes"], "bundles": [
         bundles[r["id"]] for r in ((b.get("relationships") or {}).get("buildBundles") or {}).get("data") or []
-        if r["id"] in bundles]} for b in found["data"]]
+        if r["id"] in bundles]} for b in found["data"] if number in (None, b["attributes"]["version"])]
 
 
 def newest(app: str, valid: bool = False) -> dict:
@@ -923,7 +924,7 @@ def wait(what: str, minutes: float, look) -> dict:
         except Unclear as problem:
             say(f"- {what}: {problem}; asked again")
         if time.monotonic() > end:
-            raise Stop(f"{what}: no answer from Apple in {minutes:.0f} minutes; the step check "
+            raise Stop(f"{what}: no final answer from Apple in {minutes:.0f} minutes; the step check "
                        "shows later what became of it")
         time.sleep(POLL)
 
@@ -977,6 +978,11 @@ def upload_state(made: str) -> dict:
     return call("GET", f"buildUploads/{made}")["data"]["attributes"]["state"]
 
 
+def valid_there(app: str, number: str) -> bool:
+    """Whether Apple lists the build of exactly this number as VALID."""
+    return any(b["processingState"] == "VALID" for b in builds(app, **{"filter[version]": number}))
+
+
 def taken(state: dict) -> None:
     """Apple's last word on an upload: its notes, and red when it refused the build."""
     say_details(state)
@@ -1003,7 +1009,9 @@ def upload(ipa: str, number: str) -> None:
 
     def state() -> dict | None:
         now = upload_state(made)
-        return now if now["state"] in ("COMPLETE", "FAILED") else None
+        if now["state"] in ("COMPLETE", "FAILED"):
+            return now
+        return now | {"state": "COMPLETE"} if valid_there(app, number) else None  # Z773, as in `arrived`; Apple's notes stay
 
     taken(wait("upload", UPLOAD_MINUTES, state))
     build = processed(app, number, begun)
@@ -1077,9 +1085,10 @@ def arrived(number: str) -> None:
     def look() -> dict | None:
         states = {u["attributes"]["state"]["state"]: u["attributes"]["state"] for u in reversed(uploads(app))
                   if u["attributes"]["cfBundleVersion"] == number}
-        # A refused upload of this number says nothing once another one is taken or on its way.
-        if set(states) - {"FAILED"}:
-            return states.get("COMPLETE")
+        # A refused upload of this number says nothing once another one is taken or on its way. That one's state can stand on
+        # PROCESSING while the build is there already (Z773, 29.12.2026: build 137, run 52613198412): a VALID build has arrived.
+        if going := [state for name, state in states.items() if name != "FAILED"]:
+            return states.get("COMPLETE") or (going[-1] | {"state": "COMPLETE"} if valid_there(app, number) else None)
         if "FAILED" in states:
             return states["FAILED"]
         return {"state": "COMPLETE"} if builds(app, **{"filter[version]": number}) else None

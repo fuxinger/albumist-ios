@@ -43,9 +43,10 @@ struct JourneyReferenceTests {
     /// The masks went up once more on 28.12.2026 (`TextMinimizer.maskVersion` 9, E30-177): again only "analysis.textMaskVersion" differs.
     /// "analysis.townLookups" counts the open cells at a border too (`bordersOpen`, Z713, 28.12.2026): without that number all eight are those
     /// of before.
+    /// "analysis.borderCells" became "analysis.borderCells.2" on 28.12.2026 (Z737): with the old name in the rows all eight are those of before.
     static let expected: [Case: String] = [
-        .whole: "cc1fd8f886610832", .paused: "cc1fd8f886610832", .labelsLater: "1128aa39d58c7ce2", .oneYear: "5d1180b34c5e8731",
-        .later: "138250954ded5db1", .young: "be74fa163b937bd9", .atHome: "7874daf2081feeb0", .empty: "899712287e71098f",
+        .whole: "872bba0e2a103b8a", .paused: "872bba0e2a103b8a", .labelsLater: "c31f85cfea69b8fa", .oneYear: "4d375c0baebbd081",
+        .later: "2039dc18b7e7e2f9", .young: "a9ef0d748d360e89", .atHome: "8f6771e700c61c10", .empty: "2f60a24f6a55c11f",
     ]
 
     @Test(arguments: Case.allCases)

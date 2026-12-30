@@ -69,7 +69,7 @@ public struct PlaceComponents: Hashable, Sendable, Codable {
         localityKey: String? = nil,
         disputedArea: String? = nil
     ) {
-        self.isoCountryCode = isoCountryCode?.uppercased()
+        self.isoCountryCode = isoCountryCode.flatMap { $0.isEmpty ? nil : $0.uppercased() }
         self.country = country
         self.administrativeArea = administrativeArea
         self.subAdministrativeArea = subAdministrativeArea

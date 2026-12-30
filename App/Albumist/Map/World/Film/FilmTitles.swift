@@ -167,12 +167,13 @@ struct FilmClosingTitles: View {
     let player: FilmPlayer
     let onClose: () -> Void
     let onAgain: () -> Void
+    var onShare: (() -> Void)?
 
     var body: some View {
         if player.endCard > 0 {
             FilmEndCard(title: player.title, when: player.when, facts: player.facts, buttons: player.endButtons, rows: player.endRows,
-                        album: player.flight.ending.runsLight, cover: player.isInAlbum ? 1 : player.lineup.finalPhoto, onClose: onClose,
-                        onAgain: onAgain)
+                        album: player.flight.ending.runsLight, cover: player.isInAlbum ? 1 : player.lineup.finalPhoto, onShare: onShare,
+                        onClose: onClose, onAgain: onAgain)
                 .opacity(player.endCard)
         }
     }
@@ -189,6 +190,8 @@ struct FilmEndCard: View {
     var rows: [Double] = [1, 1, 1]
     var album = false
     var cover = 0.0
+    /// The trip as a picture (A68); nil where there is no trip to share.
+    var onShare: (() -> Void)?
     let onClose: () -> Void
     let onAgain: () -> Void
     var onAlbum: (() -> Void)?
@@ -226,14 +229,8 @@ struct FilmEndCard: View {
                 VStack(spacing: Theme.Spacing.s) {
                     if album, let onAlbum { albumButton(onAlbum) }
                     ViewThatFits(in: .horizontal) {
-                        HStack(spacing: Theme.Spacing.s) {
-                            again
-                            done
-                        }
-                        VStack(spacing: Theme.Spacing.s) {
-                            again
-                            done
-                        }
+                        HStack(spacing: Theme.Spacing.s) { choices }
+                        VStack(spacing: Theme.Spacing.s) { choices }
                     }
                 }
                 .padding(.top, Theme.Spacing.s)
@@ -259,32 +256,42 @@ struct FilmEndCard: View {
         }
     }
 
-    private var again: some View {
-        Button(action: onAgain) {
-            Text("Nochmal").lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity)
+    @ViewBuilder private var choices: some View {
+        again
+        if let onShare {
+            Button(action: onShare) { Self.word("Bild teilen") }
+                .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                .tint(FilmStyle.warmWhite)
+                .accessibilityIdentifier("worldmap.film.share")
         }
-        .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
-        .tint(FilmStyle.warmWhite)
-        .accessibilityIdentifier("worldmap.film.again")
+        done
+    }
+
+    /// As high as the system's large buttons, with less room beside the words: three stand side by side on a small iPhone too (A68).
+    private static func word(_ text: LocalizedStringKey) -> some View {
+        Text(text).lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity, minHeight: 36)
+    }
+
+    private var again: some View {
+        Button(action: onAgain) { Self.word("Nochmal") }
+            .buttonStyle(.bordered).buttonBorderShape(.capsule)
+            .tint(FilmStyle.warmWhite)
+            .accessibilityIdentifier("worldmap.film.again")
     }
 
     private var showsAlbum: Bool { album && onAlbum != nil }
 
     @ViewBuilder private var done: some View {
         if showsAlbum {
-            Button(action: onClose) {
-                Text("Fertig").lineLimit(1).minimumScaleFactor(0.65).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.bordered).buttonBorderShape(.capsule).controlSize(.large)
-            .tint(FilmStyle.warmWhite)
-            .accessibilityIdentifier("worldmap.film.done")
+            Button(action: onClose) { Self.word("Fertig") }
+                .buttonStyle(.bordered).buttonBorderShape(.capsule)
+                .tint(FilmStyle.warmWhite)
+                .accessibilityIdentifier("worldmap.film.done")
         } else {
-            Button(action: onClose) {
-                Text("Fertig").lineLimit(1).minimumScaleFactor(0.65).foregroundStyle(.black).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent).buttonBorderShape(.capsule).controlSize(.large)
-            .tint(FilmStyle.warmWhite)
-            .accessibilityIdentifier("worldmap.film.done")
+            Button(action: onClose) { Self.word("Fertig").foregroundStyle(.black) }
+                .buttonStyle(.borderedProminent).buttonBorderShape(.capsule)
+                .tint(FilmStyle.warmWhite)
+                .accessibilityIdentifier("worldmap.film.done")
         }
     }
 

@@ -196,16 +196,17 @@ enum WorldMapText {
         WorldMapPinText.countryName(key)
     }
 
-    /// "August 2025"; a trip over two months "Juli – August 2025".
-    static func when(_ geometry: TripGeometry) -> String {
+    /// "August 2025"; a trip over two months "Juli – August 2025". `short`: "Aug. 2025".
+    static func when(_ geometry: TripGeometry, short: Bool = false) -> String {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = geometry.timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? .current
         let style = Date.FormatStyle(date: .omitted, time: .omitted, calendar: calendar, timeZone: calendar.timeZone)
-        let end = style.month(.wide).year().format(geometry.end.addingTimeInterval(-1))
-        let start = style.month(.wide).year().format(geometry.start)
+        let month: Date.FormatStyle.Symbol.Month = short ? .abbreviated : .wide
+        let end = style.month(month).year().format(geometry.end.addingTimeInterval(-1))
+        let start = style.month(month).year().format(geometry.start)
         guard start != end else { return start }
         let sameYear = calendar.component(.year, from: geometry.start) == calendar.component(.year, from: geometry.end.addingTimeInterval(-1))
-        return "\(sameYear ? style.month(.wide).format(geometry.start) : start) – \(end)"
+        return "\(sameYear ? style.month(month).format(geometry.start) : start) – \(end)"
     }
 
     /// Under a trip's name in the list: when, and how many photos; the time only when the name does not say it

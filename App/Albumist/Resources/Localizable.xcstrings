@@ -41,6 +41,215 @@
         }
       }
     },
+    "Bild teilen" : {
+      "comment" : "Button under a trip's film",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share Picture"
+          }
+        }
+      }
+    },
+    "Ohne Foto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Photo"
+          }
+        }
+      }
+    },
+    "Foto wählen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Photo"
+          }
+        }
+      }
+    },
+    "Die Route zeigt nur Städte, nie dein Zuhause. Geteilt wird genau dieses Bild." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The route shows only towns, never your home. This exact picture is shared."
+          }
+        }
+      }
+    },
+    "Dein Zuhause steht nie drauf. Geteilt wird genau dieses Bild." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your home is never shown. This exact picture is shared."
+          }
+        }
+      }
+    },
+    "Geteilt wird genau dieses Bild." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This exact picture is shared."
+          }
+        }
+      }
+    },
+    "Von dieser Reise gibt es kein Bild" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Picture for This Trip"
+          }
+        }
+      }
+    },
+    "Sie war nah an deinem Zuhause. So kann niemand daran erkennen, wo du wohnst." : {
+      "comment" : "Sie: the trip",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It was close to your home. This way, nobody can tell where you live."
+          }
+        }
+      }
+    },
+    "Albumist weiß nicht genau, wo sie war. So kann niemand daran erkennen, wo du wohnst." : {
+      "comment" : "sie: the trip",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist doesn’t know exactly where it was. This way, nobody can tell where you live."
+          }
+        }
+      }
+    },
+    "Bild: %@" : {
+      "comment" : "VoiceOver: the picture to share, then what it says",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture: %@"
+          }
+        }
+      }
+    },
+    "Route von %@ nach %@" : {
+      "comment" : "VoiceOver: a town to a town",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route von %1$@ nach %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route from %1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "Route von %@ und zurück" : {
+      "comment" : "VoiceOver: a town",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route from %@ and back"
+          }
+        }
+      }
+    },
+    "Umriss von %@ mit %@" : {
+      "comment" : "VoiceOver: a country with a town",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umriss von %1$@ mit %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outline of %1$@ with %2$@"
+          }
+        }
+      }
+    },
+    "Foto nach oben schieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Photo Up"
+          }
+        }
+      }
+    },
+    "Foto nach unten schieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Photo Down"
+          }
+        }
+      }
+    },
+    "Foto nach links schieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Photo Left"
+          }
+        }
+      }
+    },
+    "Foto nach rechts schieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Photo Right"
+          }
+        }
+      }
+    },
+    "Nur in iCloud" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only in iCloud"
+          }
+        }
+      }
+    },
+    "Fotos mit Wolke liegen nur in iCloud. Öffne sie einmal in Fotos, dann kannst du sie hier nehmen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos with a cloud are only in iCloud. Open them once in Photos, then you can use them here."
+          }
+        }
+      }
+    },
     "Als Bild teilen" : {
       "localizations" : {
         "en" : {
@@ -15300,6 +15509,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Before that: %@"
+          }
+        }
+      }
+    },
+    "Bild wird geladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading picture"
           }
         }
       }

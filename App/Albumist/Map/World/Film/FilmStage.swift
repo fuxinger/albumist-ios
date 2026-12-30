@@ -9,6 +9,7 @@ struct FilmStage: View {
     let player: FilmPlayer
     let onClose: () -> Void
     let onAgain: () -> Void
+    var onShare: (() -> Void)?
     /// The start page's stage, if the film began there (A204).
     var stage: TravelBookStage?
     /// The last picture goes over onto it: only that and the closing titles are left here.
@@ -60,7 +61,7 @@ struct FilmStage: View {
                 FilmLegLineView(player: player)
                 FilmApproachLayer(player: player)
             }
-            FilmClosingTitles(player: player, onClose: onClose, onAgain: onAgain)
+            FilmClosingTitles(player: player, onClose: onClose, onAgain: onAgain, onShare: onShare)
                 .modifier(TravelBookStageTitles(stage: stage))
         }
         .environment(\.filmIsLeaving, isLeaving)

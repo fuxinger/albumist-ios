@@ -132,10 +132,7 @@ struct OwnerCheckWork: Sendable {
             if let tried = await Self.tried(on: store, surroundings, trips: trips, stoppingWhen: stop.isNow, progress: { progress(.edits, $0) }) {
                 checks += stop.named(tried.outcome.checks(numbers, seconds: tried.seconds))
             }
-            try Task.checkCancellation()
-            let rooms = try await Self.rooms(surroundings, owned, trips: trips, home: home, store: store, stoppingWhen: stop.isNow,
-                                             progress: { progress(.rooms, $0) })
-            _ = stop.named([])
+            let rooms = try await Self.rooms(surroundings.rooms, of: .init(library: owned, trips: trips, home: home), store, stop) { progress(.rooms, $0) }
             try Task.checkCancellation()
             let pictures = await Self.pictures(surroundings, facts: owned.facts, numbers: numbers, stoppingWhen: stop.isNow,
                                                progress: { progress(.pictures, $0) })

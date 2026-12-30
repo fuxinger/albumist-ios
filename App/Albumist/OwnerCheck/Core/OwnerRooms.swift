@@ -142,41 +142,49 @@ struct OwnerRooms: Sendable {
     /// Photos at a place often been to whose nearest one is of the same place at another time, and of those that have one.
     private(set) var nearest = (whole: 0, parts: 0, of: 0)
 
+    /// Two visits, or two trips, and how near two photos of them are.
+    private struct Edge {
+        var a: Int, b: Int, whole: Double, parts: Double
+    }
+
+    /// The nearest photo of a kind of pair.
+    private struct Nearest {
+        var whole = 9.0, parts = 9.0
+        mutating func take(_ whole: Double, _ parts: Double) {
+            self.whole = min(self.whole, whole)
+            self.parts = min(self.parts, parts)
+        }
+    }
+
     /// `prints`: of each photo the whole picture's first, then those of its parts; one without is left out.
     init(_ shots: [Shot], prints: [AssetID: [PhotoPrint]], stoppingWhen stop: () -> Bool = { false }) {
         self.shots = shots.filter { prints[$0.photo]?.isEmpty == false }
         let shots = self.shots, made = shots.map { prints[$0.photo] ?? [] }
-        var edges: [Kind: [(Int, Int, Double, Double)]] = [:]
-        var best = shots.map { _ in (same: (9.0, 9.0), other: (9.0, 9.0)) }
-        for a in shots.indices {
-            if stop() { break }
+        var edges: [Kind: [Edge]] = [:], same = shots.map { _ in Nearest() }, other = same
+        for a in shots.indices where !stop() {
             for b in shots.indices.dropFirst(a + 1) {
                 guard let pair = Self.pair(shots[a], shots[b]) else { continue }
                 let whole = made[a][0].distance(to: made[b][0])
                 let parts = made[a].reduce(whole) { least, one in made[b].reduce(least) { min($0, one.distance(to: $1)) } }
                 tallies[pair, default: .init()].add(whole, parts)
                 let isSame = pair == .home || pair == .often
-                for index in [a, b] {
-                    if isSame {
-                        best[index].same = (min(best[index].same.0, whole), min(best[index].same.1, parts))
-                    } else if pair != .trip {
-                        best[index].other = (min(best[index].other.0, whole), min(best[index].other.1, parts))
-                    }
+                for index in [a, b] where pair != .trip {
+                    if isSame { same[index].take(whole, parts) } else { other[index].take(whole, parts) }
                 }
                 // Visits of one place, or two trips: those that hang together by mistake.
                 if isSame || (pair == .other && shots[a].kind == .trip && shots[b].kind == .trip) {
-                    edges[shots[a].kind, default: []].append((shots[a].visit, shots[b].visit, whole, parts))
+                    edges[shots[a].kind, default: []].append(Edge(a: shots[a].visit, b: shots[b].visit, whole: whole, parts: parts))
                 }
             }
         }
-        for (shot, best) in zip(shots, best) where shot.kind == .often && best.same.0 < 9 && best.other.0 < 9 {
+        for index in shots.indices where shots[index].kind == .often && same[index].whole < 9 && other[index].whole < 9 {
             nearest.of += 1
-            if best.same.0 < best.other.0 { nearest.whole += 1 }
-            if best.same.1 < best.other.1 { nearest.parts += 1 }
+            nearest.whole += same[index].whole < other[index].whole ? 1 : 0
+            nearest.parts += same[index].parts < other[index].parts ? 1 : 0
         }
-        for (kind, edges) in edges {
-            joined[kind] = Self.limits.map { limit in
-                (Self.largest(edges.filter { $0.2 <= limit }.map { ($0.0, $0.1) }), Self.largest(edges.filter { $0.3 <= limit }.map { ($0.0, $0.1) }))
+        joined = edges.mapValues { edges in
+            Self.limits.map { limit in
+                (Self.largest(edges.filter { $0.whole <= limit }.map { ($0.a, $0.b) }), Self.largest(edges.filter { $0.parts <= limit }.map { ($0.a, $0.b) }))
             }
         }
     }

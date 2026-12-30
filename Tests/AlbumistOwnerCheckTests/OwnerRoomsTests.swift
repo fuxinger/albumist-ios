@@ -29,7 +29,11 @@ struct OwnerRoomsTests {
     }
 
     /// A year: twenty weeks at home, twenty visits to a second place every 18 days, ten trips of two days, a room of its own each.
-    static func year() -> (facts: [AssetFacts], trips: [Trip], room: [AssetID: Int]) {
+    struct Year {
+        var facts: [AssetFacts], trips: [Trip], room: [AssetID: Int]
+    }
+
+    static func year() -> Year {
         var facts: [AssetFacts] = [], trips: [Trip] = [], room: [AssetID: Int] = [:]
         func add(_ fact: AssetFacts, _ number: Int) { facts.append(fact); room[fact.id] = number }
         for week in 0..<20 { add(photo("home-\(week)", week * 18 + 6, Fixture.Places.munichHome), 0) }
@@ -39,10 +43,10 @@ struct OwnerRoomsTests {
             for one in photos { add(one, 2 + number) }
             trips.append(trip(photos))
         }
-        return (facts, trips, room)
+        return Year(facts: facts, trips: trips, room: room)
     }
 
-    static func shots(_ year: (facts: [AssetFacts], trips: [Trip], room: [AssetID: Int]), least: Double = 1) -> [Rooms.Shot] {
+    static func shots(_ year: Year, least: Double = 1) -> [Rooms.Shot] {
         Rooms.chosen(year.facts, rooms: year.room.mapValues { _ in least }, trips: year.trips, home: Fixture.Places.munichHome,
                      often: [Fixture.Places.lakeVillage])
     }

@@ -113,6 +113,9 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
     /// for a town's album (`Suggestions.withheld`, E30-23): never shown; an album that fits one
     /// still counts as sorted. Matched with the dismissed suggestions.
     public var withheld: [AlbumProposal] = []
+    /// How the homes of the trips were found (`RecurringPlaceReport.homeRule`). Is it another way in the next set, that holds the trips the
+    /// user chose or named (`HeldSuggestions.adding(trips:)`). None: before 30.12.2026, `HomeRule.photoDays`.
+    public var homeRule: HomeRule?
 
     public init(generatedAt: Date, scope: OrganizationScope, proposals: [AlbumProposal], matches: [AlbumistID: MatchResult],
                 dismissed: [AlbumProposal] = [], standIns: [StandIn] = [], isEarly: Bool = false,
@@ -128,7 +131,7 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case generatedAt, scope, proposals, matches, dismissed, standIns, isEarly, matcherVersion, datedAfterwards, homePlaces, withheld
+        case generatedAt, scope, proposals, matches, dismissed, standIns, isEarly, matcherVersion, datedAfterwards, homePlaces, withheld, homeRule
     }
 
     /// Snapshots stored before dismissed suggestions and stand-ins were kept still load.
@@ -145,6 +148,8 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
         datedAfterwards = try c.decodeIfPresent(Set<AssetID>.self, forKey: .datedAfterwards) ?? []
         homePlaces = try c.decodeIfPresent(Set<AlbumistID>.self, forKey: .homePlaces) ?? []
         withheld = try c.decodeIfPresent([AlbumProposal].self, forKey: .withheld) ?? []
+        // One this build does not know (a newer build was here): as none.
+        homeRule = try? c.decodeIfPresent(HomeRule.self, forKey: .homeRule)
     }
 
     /// The suggestions matched with the dismissed ones (`AnalysisPipeline.match`): never shown,
@@ -3065,7 +3070,7 @@ public actor AnalysisPipeline {
         let parts = pending == nil ? try await otherPartsDeclined(trips, corrections: correctionsOfPatterns, storedOverrides) : []
         let overrides = OverrideSet(storedOverrides + parts)
         let scopedIDs = Set(facts.map(\.id))
-        let oftenHere = try await recurringPlaceReport()?.places ?? []
+        let report = try await recurringPlaceReport(), oftenHere = report?.places ?? []
         var analysis = AnalysisSnapshot(
             facts: facts,
             trips: scope == .all ? trips : trips.filter { !scopedIDs.isDisjoint(with: $0.geotaggedAssetIDs) },
@@ -3101,10 +3106,14 @@ public actor AnalysisPipeline {
         let decisions = goingOn.decisions
         // Chosen before a change in "Dein Zuhause", or before the towns came: stays as the user chose
         // it, in this and every later run, until it is created or deselected.
-        var held = try await toBeHeld(goingOn, since: (pending, previous), onlyTowns: onlyTowns, new: suggestions) { photo in
-            !everyPhoto.contains(photo) || overrides.isExcluded(photo) || overrides.isIgnored(photo)
-        }
-        held = HeldSuggestions.apply(held, decisions: decisions, library: everyPhoto, inView: inView, to: &suggestions)
+        let mayLeave = { (photo: AssetID) in !everyPhoto.contains(photo) || overrides.isExcluded(photo) || overrides.isIgnored(photo) }
+        var held = try await toBeHeld(goingOn, since: (pending, previous), onlyTowns: onlyTowns, new: suggestions, mayLeave: mayLeave)
+        // The same for the trips they chose or named, when the home is found another way since. A change of their own keeps what they
+        // chose only: a place they call home now has no trips, whatever these are called.
+        let choices = pending == nil ? try await choicesAndNames(decisions) : decisions
+        held = HeldSuggestions.adding(trips: goingOn.tripsToKeep(of: previous, now: report?.homeRule, choices: choices), to: held, new: suggestions,
+                                      mayLeave: mayLeave)
+        held = HeldSuggestions.apply(held, decisions: choices, library: everyPhoto, inView: inView, to: &suggestions)
         // A country or town held as chosen (chosen before a change in "Dein Zuhause", not made
         // yet) is shown as chosen, never kept back as well: one suggestion, one match (E30-23).
         // A choice that is not held rests while its suggestion is kept back: nothing is made of it.
@@ -3162,6 +3171,7 @@ public actor AnalysisPipeline {
                                         dismissed: suggestions.dismissed, standIns: suggestions.standIns, isEarly: early)
         snapshot.homePlaces = suggestions.homePlaces
         snapshot.withheld = suggestions.withheld
+        snapshot.homeRule = report?.homeRule
         snapshot.datedAfterwards = Set(facts.filter { ($0.asset.creationDate ?? .distantPast) > snapshot.generatedAt }.map(\.id))
         var values: [String: any Encodable & Sendable] = [
             Key.proposals: snapshot, Key.heldSuggestions: held, Key.suggestionsLanguage: engine.settings.titleLanguage,

@@ -6,8 +6,9 @@
   welcher das ist, entscheidet die Zeit dort, nicht die Zahl der Fotos. Wer nur im Urlaub fotografiert, bekommt jeden Urlaub als Reise (Z609). Nach einem
   Umzug macht ein Besuch in der alten Stadt die Monate am neuen Wohnort nicht mehr zur Reise (Z608), „Dein Zuhause“ springt nicht mehr zurück (Z645,
   Z664), und Besuche am künftigen Wohnort bleiben Reisen (Z292, Z283). Ohne sicheres Zuhause nimmt Albumist keines an und fragt nach dem Ort, an dem man am
-  meisten war; bis zur Antwort kann auch ein Tag zu Hause eine Reise sein. Schon angelegte Alben bleiben, wie sie sind. Die Suche nach Reisen braucht
-  für 56.000 Fotos meist etwa halb so lang wie vorher.
+  meisten war; bis zur Antwort kann auch ein Tag zu Hause eine Reise sein. Wer jede Woche zwischen zwei Orten hin und her fährt, behält die bisherige Erkennung,
+  denn die Fotos verraten nicht, welcher der beiden Orte das Zuhause ist. Schon angelegte Alben und Reisen, die man gewählt oder benannt hat, bleiben,
+  wie sie sind, auch wenn jemand zu pendeln beginnt.
 - 30.12. Fehler aus den nachgeholten Prüfungen behoben:
   Dasselbe Foto mehrmals geladen macht kein Land und keine Stadt mehr zu „besucht“ (Z778): Ab drei verschiedenen Aufnahmen zählen beide von selbst, mit
   weniger fragt der Reisepass beim Land „Warst du hier?“. Ein „Ja“ behält seinen Stempel und sein Jahr auch neben einer späteren Reise dorthin (Z790) und

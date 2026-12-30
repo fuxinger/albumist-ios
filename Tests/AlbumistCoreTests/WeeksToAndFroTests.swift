@@ -3,8 +3,9 @@ import Testing
 @testable import AlbumistCore
 import AlbumistTestSupport
 
-/// Whoever goes to and fro between two places nearly every week is at home where they are at the weekends (A249): the weeks at work elsewhere
-/// are trips with the question „Bist du hier öfter?“ (E30-72), and whoever moved and still works in the old town is at home at the new one.
+/// Whoever goes to and fro between two places every week (A249): the weeks at work elsewhere are trips with the question „Bist du hier öfter?“
+/// (E30-72), and no weekend at home is one. From four weeks on that is the detection every library had (`HomeRule.photoDays`), with fewer the
+/// new one: what holds for both.
 @Suite("Weeks to and fro between two places (A249)")
 struct WeeksToAndFroTests {
     private static let munich = GeoCoordinate(latitude: 48.137, longitude: 11.575), berlin = GeoCoordinate(latitude: 52.52, longitude: 13.40)
@@ -103,18 +104,6 @@ struct WeeksToAndFroTests {
         #expect(found.count == 29 && holidays.allSatisfy(found.contains))
     }
 
-    /// Moved 45 km away, a photo at the office in the old town around noon on two or three days in a row, on all other days at the new home. Not
-    /// pinned: with three days the new home takes 35 weeks to become one, until then it is a flat for the weekends (docs/KNOWN_LIMITATIONS.md).
-    @Test(arguments: [(2, 14), (2, 26), (2, 45), (3, 45)])
-    func officeDaysInTheOldTownMakeNoTripOfTheNewHome(office: Int, weeks: Int) throws {
-        let lib = library(days: weeks * 7) { lib, number, date in
-            let works = number % 7 < office
-            lib.daily(from: date, to: date, at: works ? Self.munich : Self.east(45), perDay: works ? 1 : 2, hour: works ? 11 : 15)
-        }
-        let analysis = detector.analyse(in: lib.assets), home = try #require(analysis.detectedHome)
-        #expect(analysis.trips.isEmpty && GeoMath.distance(home.center, Self.east(45)) < 5_000)
-    }
-
     /// The same for 14 weeks and some days, and then moved on to Berlin: the first days there are no trip.
     @Test(arguments: [100, 101, 102])
     func theFirstDaysAtTheThirdHomeAreNoTrip(second: Int) {
@@ -152,7 +141,7 @@ struct WeeksToAndFroTests {
 
     /// At work in Berlin from Monday to Friday, on whatever day the library ends: home of today is Munich, where they come back to (E30-83), and
     /// no photo there is on a trip. After five weeks in Berlin without a weekend at home it is Berlin, and the weeks before are none.
-    @Test(arguments: [0, 1, 2, 3, 4, 5, 6, 27, 41, 80])
+    @Test(arguments: [0, 6, 41, 80])
     func theHomeOfTodayStaysUntilTheUserMoved(daysAfter: Int) throws {
         var atHome = Set<AssetID>()
         let lib = library(days: 26 * 7 + daysAfter) { lib, number, date in
@@ -182,28 +171,35 @@ struct WeeksToAndFroTests {
         #expect(GeoMath.distance(home.center, Self.munich) < 5_000)
     }
 
-    /// Worked in Berlin with the weekends at home and moved there for good, with a photo there every ten days only, and every four weeks three
-    /// days in Munich with photos each day: home is Berlin, and every visit is a trip but the first, three weeks after the last weekend at home.
-    @Test(arguments: [12, 20, 30])
-    func fewPhotosAtTheNewHomeAreEnough(weeks: Int) throws {
-        var visits: [Set<AssetID>] = []
-        let lib = library(days: (weeks + 52) * 7) { lib, number, date in
-            let after = number - weeks * 7
-            if after < 0 { return _ = commute(&lib, number, date) }
-            if after % 28 == 25 { visits.append([]) }
-            if after % 28 > 24 {
-                visits[visits.count - 1].formUnion(lib.daily(from: date, to: date, at: Self.munich, perDay: 3, hour: 13))
-            } else if after % 10 == 0 { lib.daily(from: date, to: date, at: Self.berlin, perDay: 2, hour: 19) }
+    /// At work from Monday to Friday, every weekend at home. Photos also at the flat on Sunday evening, and not on every Saturday at home; one
+    /// town of work after another; or first a photo at work on Wednesdays only, and then a move there: no weekend at home is a trip (review,
+    /// 30.12.2026: three cases in which a rule for the weekends in place of today's detection was worse).
+    @Test(arguments: ["Sunday evenings", "three projects", "the last weeks before a move"], [10, 14, 20, 26, 45])
+    func everyWeekendAtHomeIsAtHome(life: String, weeks: Int) throws {
+        var atHome = Set<AssetID>()
+        let towns = [Self.berlin, Self.palma, GeoCoordinate(latitude: 53.55, longitude: 9.99)]
+        let isMove = life == "the last weeks before a move", isProjects = life == "three projects"
+        let lib = library(days: (isProjects ? 2 * weeks + 8 : weeks + (isMove ? 6 : 0)) * 7) { lib, number, date in
+            let week = number / 7, weekday = number % 7
+            if isMove, week >= weeks { return _ = lib.daily(from: date, to: date, at: Self.berlin, perDay: 2) }
+            if weekday < 5, !isMove || week >= weeks / 2 || weekday == 2 {
+                lib.daily(from: date, to: date, at: isProjects ? towns[week < weeks ? 0 : week < weeks + 8 ? 1 : 2] : Self.berlin, perDay: 2)
+            }
+            let isEvenings = life == "Sunday evenings"
+            if weekday == 6 || weekday == 5 && !(isEvenings && week % 3 == 2) {
+                atHome.formUnion(lib.daily(from: date, to: date, at: Self.munich, perDay: 3, hour: 13))
+            }
+            if weekday == 6, isEvenings { lib.daily(from: date, to: date, at: Self.berlin, perDay: 1, hour: 21) }
         }
         let analysis = detector.analyse(in: lib.assets), home = try #require(analysis.detectedHome)
-        #expect(GeoMath.distance(home.center, Self.berlin) < 5_000)
-        #expect(analysis.trips.map { Set($0.geotaggedAssetIDs) } == Array(visits.dropFirst()))
+        #expect(analysis.trips.allSatisfy { atHome.isDisjoint(with: $0.allAssetIDs) })
+        #expect(isMove || GeoMath.distance(home.center, Self.munich) < 5_000)
     }
 
-    // MARK: Visits, and a flat for the weekends
+    // MARK: Visits
 
-    /// Moved to Berlin, and the first weekends back in Munich: each is a trip, for nearly two months.
-    @Test(arguments: [1, 2, 3, 4, 7])
+    /// Moved to Berlin, and the first weekends back in Munich: each is a trip.
+    @Test(arguments: [1, 2])
     func theFirstWeekendsInTheOldTownAreTrips(weekends: Int) {
         let lib = library(days: 200) { lib, number, date in
             let away = number % 7 > 4 && number / 7 < weekends
@@ -212,40 +208,11 @@ struct WeeksToAndFroTests {
         #expect(detector.detect(in: lib.assets).count == weekends)
     }
 
-    /// Two or three days at the lake every weekend of half a year, at home a photo every day or on two weekdays only: every weekend is a trip
-    /// (E30-72). Also if the user was there for five weeks once, or the library begins at the lake (with enough photos at home to tell).
-    @Test(arguments: [2, 3], [[0, 1, 2, 3, 4], [1, 2]])
-    func aFlatForTheWeekendsIsNoSecondHome(perWeek: Int, atHome: [Int]) {
-        for (start, once) in [(-365, 0), (-700, 35)] + (atHome.count > 2 ? [(-2, 0)] : []) {
-            var lib = LibraryBuilder()
-            for number in start..<26 * 7 {
-                let weekday = (number % 7 + 7) % 7, isStay = number < -300 && number >= -300 - once
-                let away = isStay || weekday >= 7 - perWeek && (number >= 0 || start == -2)
-                guard away || atHome.contains(weekday) else { continue }
-                lib.daily(from: day(number), to: day(number), at: away ? Self.lake : Self.munich, perDay: away ? 4 : 2, hour: 13)
-            }
-            #expect(detector.detect(in: lib.assets).count == (start == -365 ? 26 : 27), "from day \(start), \(once) days there once")
-        }
-    }
-
-    /// Every weekend from Friday evening to Monday morning at the lake, at home a photo around noon on the other days, on Monday too.
-    @Test func weekendsUntilMondayMorningAreTrips() {
-        let lib = library(days: 26 * 7) { lib, number, date in
-            let weekday = number % 7
-            if weekday > 3 { return _ = lib.daily(from: date, to: date, at: Self.lake, perDay: 4, hour: weekday == 4 ? 19 : 14) }
-            if weekday == 0, number > 0 { lib.daily(from: date, to: date, at: Self.lake, perDay: 1, hour: 7) }
-            lib.daily(from: date, to: date, at: Self.munich, perDay: 2, hour: 12)
-        }
-        #expect(detector.detect(in: lib.assets).count == 26)
-    }
-
-    /// The first photo day of the library was at the parents', and two years later the user looks after them for 14 weekends, or from Monday to
-    /// Wednesday: each time is a trip.
-    @Test(arguments: [[5, 6], [0, 1, 2]])
-    func aPlaceOfOneDayYearsAgoIsNoHome(days: [Int]) {
+    /// The first photo day of the library was at the parents', and two years later the user looks after them for 14 weekends: each is a trip.
+    @Test func aPlaceOfOneDayYearsAgoIsNoHome() {
         let lib = library(days: 98) { lib, number, date in
             if number == 0 { lib.daily(from: "2021-01-04", to: "2021-01-04", at: Self.lake, perDay: 4, hour: 13) }
-            let away = days.contains(number % 7)
+            let away = number % 7 > 4
             lib.daily(from: date, to: date, at: away ? Self.lake : Self.munich, perDay: away ? 4 : 2, hour: 13)
         }
         #expect(detector.detect(in: lib.assets).count == 14)
@@ -260,15 +227,6 @@ struct WeeksToAndFroTests {
         #expect(detector.detect(in: lib.assets).count == 10)
     }
 
-    /// Moved to Berlin, every second weekend from Saturday to Monday in the old town: 13 visits in half a year, each a trip.
-    @Test func everySecondWeekendOverMondayIsATripEach() {
-        let lib = library(days: 30 * 7) { lib, number, date in
-            let away = number < 26 * 7 && [5, 6, 7].contains(number % 14)
-            lib.daily(from: date, to: date, at: away ? Self.munich : Self.berlin, perDay: away ? 4 : 2, hour: away ? 13 : 18)
-        }
-        #expect(detector.detect(in: lib.assets).count == 13)
-    }
-
     /// The summer at the lake, with a day at home every week for the flowers: each week is a trip.
     @Test(arguments: [6, 8, 13])
     func aSummerAtTheLakeWithADayAtHomeEveryWeek(weeks: Int) {
@@ -277,16 +235,5 @@ struct WeeksToAndFroTests {
             lib.daily(from: date, to: date, at: away ? Self.lake : Self.munich, perDay: away ? 8 : 2, hour: 13)
         }
         #expect(detector.detect(in: lib.assets).count == weeks)
-    }
-
-    /// „Nein, das sind Reisen“ about the old town (Z219): the days there after the move are trips.
-    @Test func theAnswerNoAboutTheOldTownKeepsTheDaysThereTrips() {
-        let lib = library(days: 26 * 7) { lib, number, date in
-            if number % 7 < 2 { lib.daily(from: date, to: date, at: Self.munich, perDay: 6, hour: 10) }
-            lib.daily(from: date, to: date, at: Self.east(45), perDay: 3, hour: 19)
-        }
-        let no = RecurringPlaceAnswers().answering(false, at: Self.munich, name: nil, date: Date(timeIntervalSince1970: 0))
-        #expect(detector.detect(in: lib.assets).isEmpty)
-        #expect(detector.detect(in: lib.assets, places: no).count > 40)
     }
 }

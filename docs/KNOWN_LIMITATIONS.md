@@ -387,38 +387,38 @@
   - Die ersten fünf Wochen nach einem Umzug sind eine Reise, solange noch nicht mehr Fotos vom neuen Ort da sind; danach nicht mehr. Wer in
     dieser Zeit noch oft am alten Ort ist, wartet länger, bis der neue fünf Wochen mehr hat (mit zwei Abenden je Woche dort bis zu zwölf).
     Sind an einem Tag Fotos an beiden Orten, zählt der, an dem das letzte Foto des Abends entstand; ohne Foto am Abend zählen beide.
-  - Wer fast jede Woche zwischen zwei Orten hin und her fährt (in neun von höchstens zwölf Wochen, Wochen mit Fotos nur woanders zählen nicht
-    mit), wohnt dort, wo er am Wochenende ist. Die Wochen bei der Arbeit in einer anderen Stadt sind Reisen mit „Bist du hier öfter?“, ein „Ja“
-    beendet sie (Fuchs 16.12.2026, E30-72; Tests `WeeksToAndFroTests`, `weekendsAtHomeAreNoTripsWhileTheWorkGoesOn`,
-    `aWeeklyCommuteIsAskedAbout`). Fuchs will, dass für solche Pendler nach zwei Monaten beide Orte Zuhause sind (30.12.2026, E30-226). Aus den
-    Fotos allein lässt sich das nicht sicher erkennen, darum gilt es noch nicht.
-  - Endet das Pendeln mit einem Umzug an den Arbeitsort, sind die Wochen davor keine Reisen mehr: Seit wann man dort wohnte, zeigen die Fotos
-    nicht (Test `weekendsAtHomeStayAtHomeWhateverComesAfter`). Als Zuhause von heute gilt der alte Ort, bis man danach fünf Wochen mehr am
-    neuen war (Test `theHomeOfTodayStaysUntilTheUserMoved`).
-  - Wer umgezogen ist und fast jede Woche noch in der alten Stadt arbeitet, bekommt dafür keine Reisen (Test
-    `theDaysAtTheOfficeInTheOldTownAreNoTrips`), außer nach „Nein, das sind Reisen“ (Z219, Test
-    `theAnswerNoAboutTheOldTownKeepsTheDaysThereTrips`). Ist er am Wochenende meist in der alten Stadt, gilt sie weiter als Zuhause. Und wer
-    dort drei Tage je Woche im Büro fotografiert, am neuen Ort aber nie an diesen Tagen: Das sieht bis zu 35 Wochen lang aus wie eine Wohnung
-    für lange Wochenenden, und die Tage am neuen Ort sind Reisen mit Rückfrage.
+  - Wer jede Woche zwischen zwei Orten hin und her fährt, für den bleibt die Erkennung, wie sie bis zum 30.12.2026 für alle war
+    (`HomeRule`, `CommuterArea`): Aus den Fotos lässt sich nicht sicher sagen, welcher der beiden Orte das Zuhause ist, und jede Regel dafür
+    machte in anderen Lebensläufen Wochenenden daheim zu Reisen. Das sind alle Mediatheken, in denen man in vier von höchstens sechs Wochen
+    vom einen Ort zum anderen kam (Orte ab 20 km Abstand), irgendwann in der ganzen Zeit: Arbeit in einer anderen Stadt, ein Partner oder
+    eine Wohnung für die Wochenenden, tägliches Pendeln mit Fotos bei der Arbeit, nach einem Umzug jede Woche in der alten Stadt (Tests
+    `WeeklyReturnsTests`). Für sie gilt weiter:
+    - Die Wochen bei der Arbeit sind Reisen mit „Bist du hier öfter?“, ein „Ja“ beendet sie (Fuchs 16.12.2026, E30-72; Tests
+      `WeeksToAndFroTests`, `aWeeklyCommuteIsAskedAbout`). Fuchs will, dass für solche Pendler nach zwei Monaten beide Orte Zuhause sind
+      (30.12.2026, E30-226); das soll eine Frage an sie erfüllen.
+    - Endet das Pendeln mit einem Umzug an den Arbeitsort, sind die Wochen davor keine Reisen mehr (Test
+      `weekendsAtHomeStayAtHomeWhateverComesAfter`). Ist man mehr dort als zu Hause oder länger als ein Jahr, ist der Ort Alltag ohne Frage
+      (Befund Z260).
+    - Endet die Mediathek an einem Arbeitstag, können Tage zu Hause Reisen sein; sie verschwinden mit dem nächsten Foto daheim. Umgekehrt
+      nach einem Umzug: Ist das neueste Foto in der alten Stadt, sind die Tage am neuen Ort Reisen mit Rückfrage (Befund Z259, Test
+      `afterAMoveTheNewHomeIsAskedAboutWhileTheNewestPhotoIsAtTheOldOne`).
+    - Fotos bei der Arbeit und zu Hause am selben Tag können Reisen ergeben (Test `aDailyCommuteGoingOnIsNoTrip`).
+    - Auch was die neue Regel an anderen Stellen behebt, fehlt ihnen: Wer nur im Urlaub fotografiert hat und dann zu pendeln beginnt, für
+      den kann ein mehrmals besuchter Urlaubsort wieder als Zuhause gelten; diese Urlaube sind dann keine Vorschläge mehr. „Dein Zuhause“
+      hilft sofort.
+  - Fängt jemand an zu pendeln oder kommt das Update, ändert sich dadurch kein Album und keine Reise, die der Nutzer gewählt oder benannt hat:
+    Sie bleibt, wie sie war, bis das Album angelegt ist oder er sie abwählt (Tests `HomeRuleChangeTests`). Nur eine benannte Reise, die
+    gerade noch läuft, wächst weiter. Zurück wechselt die Erkennung nicht, solange die Fotos in der Mediathek sind.
   - Auch sonst sind Besuche immer Reisen, ab der vierten Ankunft mit „Bist du hier öfter?“ (Fuchs 16.12.2026, E30-72: „Immer Reisen, mit
-    Rückfrage“): die ersten Wochenenden in der alten Stadt nach einem Umzug (Test
-    `theFirstWeekendsInTheOldTownAreTrips`), jedes zweite Wochenende dort (Test `everySecondWeekendOverMondayIsATripEach`), eine Wohnung für
-    die Wochenenden (Tests `aFlatForTheWeekendsIsNoSecondHome`, `weekendsUntilMondayMorningAreTrips`), drei Tage je Woche bei den Eltern
-    (Test `aPlaceOfOneDayYearsAgoIsNoHome`), ein Sommer am See mit einem Tag zu Hause je Woche (Test
-    `aSummerAtTheLakeWithADayAtHomeEveryWeek`), zwei Wohnungen im Wechsel, eine Woche hier und eine dort. Alltag ohne Frage ist auch ein Ort,
-    an dem man länger als ein Jahr zwei Fototage je Woche hat, oder wenn man an drei Tagen je Woche an beiden Orten fotografiert (E30-91
-    R7).
-  - Eine Wohnung für die Wochenenden von Freitag bis Sonntag gilt trotzdem als Zuhause, wenn man zu Hause nur an der Hälfte der übrigen Tage
-    oder seltener fotografiert: Nach den Fotos ist man dann mehr dort als daheim. Viele dieser Wochenenden sind dann keine Reisen, und es
-    kommt keine Frage.
-  - Wer schon am Sonntagabend wieder am Arbeitsort fotografiert, für den kann in der siebten und achten Woche der Arbeitsort als Zuhause
-    gelten; die Wochenenden daheim sind dann Reisen, bis neun Wochen beisammen sind. Ebenso manchmal, wenn ein Urlaub von drei bis fünf Wochen
-    dazwischenliegt.
+    Rückfrage“): die ersten Wochenenden in der alten Stadt nach einem Umzug (Test `theFirstWeekendsInTheOldTownAreTrips`), Wochenenden bei
+    den Eltern (Test `aPlaceOfOneDayYearsAgoIsNoHome`), ein Sommer am See mit einem Tag zu Hause je Woche (Test
+    `aSummerAtTheLakeWithADayAtHomeEveryWeek`). Alltag ohne Frage ist auch ein Ort, an dem man länger als ein Jahr zwei Fototage je Woche
+    hat, oder wenn man an drei Tagen je Woche an beiden Orten fotografiert (E30-91 R7).
   - In den Tagen eines Umzugs, höchstens drei Wochen, sind beide Orte Zuhause: an den Tagen mit Fotos in beiden Wohnungen und an denen nach
     dem letzten Tag am alten Ort. Wer in dieser Zeit eine Wohnung sucht und nicht mehr heimfährt, bekommt dafür keine Reise.
-  - Wer auswärts arbeitet und zu Hause seltener als in drei von vier Wochen fotografiert, für den gilt nach rund drei Monaten der Arbeitsort
-    als Zuhause, und die Tage zu Hause sind Reisen, bis zur Antwort. Ebenso, wer zu Hause nie mehr fotografiert als am selben Tag bei der
-    Arbeit in einer anderen Stadt, auch nicht am Wochenende.
+  - Wer auswärts arbeitet und zu Hause so selten fotografiert, dass kein Hin und Her zu sehen ist, für den gilt nach rund drei Monaten der
+    Arbeitsort als Zuhause, und die Tage zu Hause sind Reisen, bis zur Antwort. In rund 13.000 erfundenen Lebensläufen war das und Ähnliches
+    21-mal schlechter als vorher.
   - Ist man nach den Tagen um die Fototage mehr an einem Urlaubsort als zu Hause, gilt der Urlaubsort als Zuhause: zu Hause nur alle 30 Tage
     ein Foto und neun oder zehn Urlaube von acht Tagen im Jahr am selben Ort (Befund Z223, Test
     `holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed`). Ebenso, wer zu Hause nur selten fotografiert und jeden Monat an einem

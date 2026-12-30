@@ -12,10 +12,9 @@ extension SelfCheckDetection {
 
     /// The home of every date, made from `photos` (`located`) as the detection makes it (`TripDetector.analyse`).
     func homes(_ photos: [AssetSnapshot]) -> HomeReference {
-        let oftenHere = answers.oftenHere.map(\.center)
-        let area = HabitualArea(assets: photos, calendar: calendar, windowDays: configuration.homeWindowDays, homeRadius: configuration.homeRadiusMeters,
-                                extraHomes: oftenHere, tripPlaces: answers.staysAreTrips.map(\.center))
-        return HomeReference(detection: area, settings: home, radius: configuration.homeRadiusMeters, extraHomes: oftenHere)
+        let area = HomeRule(for: photos, calendar: calendar)
+            .detection(assets: photos, calendar: calendar, configuration: configuration, places: answers)
+        return HomeReference(detection: area, settings: home, radius: configuration.homeRadiusMeters, extraHomes: answers.oftenHere.map(\.center))
     }
 
     /// The photos for which the detection gets another answer about home after `change`: a trip begins, goes on and ends by

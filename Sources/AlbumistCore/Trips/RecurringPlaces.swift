@@ -209,7 +209,7 @@ public struct TripAnalysis: Sendable {
     /// Photos taken in the home town of their time and its surroundings (home radius). Places the user is often at are not home.
     public var atHome: Set<AssetID> = []
     /// The home Albumist found at the end of the library, for "Dein Zuhause"; without one the place to ask about (`HabitualArea.likely`).
-    public var detectedHome: DetectedHome?, likelyHome: DetectedHome?
+    public var detectedHome: DetectedHome?, likelyHome: DetectedHome?, homeRule = HomeRule.time
 }
 
 /// What the app asks about recurring places and "Keine Reise, hier bin ich öfter" (key `analysis.recurringPlaces`, rebuilt by every analysis).
@@ -219,8 +219,8 @@ public struct RecurringPlaceReport: Hashable, Sendable, Codable {
     public var tripPlaces: [AlbumistID: GeoCoordinate] = [:]
     /// The places the user is often at, with their photos.
     public var places: [RecurringPlace] = []
-    /// Without a home found (`DetectedHome`), the place to ask „Dein Zuhause?“ about (`TripAnalysis.likelyHome`).
-    public var likelyHome: DetectedHome?
+    /// Without a home found, the place to ask „Dein Zuhause?“ about. And how homes were found (none: before 30.12.2026, `HomeRule.photoDays`).
+    public var likelyHome: DetectedHome?, homeRule: HomeRule?
 
     public init(candidates: [RecurringPlaceCandidate] = [], tripPlaces: [AlbumistID: GeoCoordinate] = [:], places: [RecurringPlace] = []) {
         self.candidates = candidates
@@ -241,7 +241,7 @@ public struct RecurringPlaceReport: Hashable, Sendable, Codable {
             tripPlaces: tripPlaces,
             places: analysis.places
         )
-        likelyHome = analysis.likelyHome
+        (likelyHome, homeRule) = (analysis.likelyHome, analysis.homeRule)
     }
 
     /// The open question to show on a trip, if a place it was at is visited again and again: about the place it mostly

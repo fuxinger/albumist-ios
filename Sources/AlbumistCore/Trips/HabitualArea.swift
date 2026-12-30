@@ -14,11 +14,11 @@ import Foundation
 ///    photos at home weigh as much as many on a holiday. A day with photos at two of them counts for the one where it ended
 ///    (`daysAtHome`). Home changes where the other place has five weeks more of that time.
 /// 3. **Up to a year away with a return is time away**, longer is living there (`withoutTimesAway`; Fuchs 17.12.2026, E30-83), and so is
-///    a place the user moved on from within two months (`withoutStops`). Whoever works away and is back every weekend returns every week
-///    (`withoutWeeksAway`, `+Moves`): each week at work is a trip with the question „Bist du hier öfter?“ (E30-72).
+///    a place the user moved on from within two months (`withoutStops`).
 ///
-/// Beside home there can be a second place of everyday life, a commute or a flat for every weekend (`+Stays`).
-struct HabitualArea: Sendable {
+/// Not for whoever goes to and fro between two places week after week: the photos do not tell which of them is home (`HomeRule`).
+/// Beside home there can be a second place of everyday life (`+Stays`).
+struct HabitualArea: HomeDetection {
     /// `number`: the day counted from 1 January 2001 in the calendar's time zone, for distances in days.
     struct Day { let day: Date; let number: Int; let coordinate: GeoCoordinate; let place: Int }
     /// Home was at `place` (nil: nowhere the photos tell) from `start`, a photo day there, until the next period starts.
@@ -39,7 +39,7 @@ struct HabitualArea: Sendable {
     let daysAt: [[Int]]
     /// The homes one after another; empty without a sure one.
     private(set) var periods: [Period] = []
-    /// The days of the moves, and the weeks of which the photos do not tell which place was home: both are.
+    /// The days of the moves: both places are home.
     private(set) var moves: [(days: Range<Date>, homes: [Int])] = []
     /// Per place of everyday life beside the home of that time, from when to when.
     private(set) var everyday: [Int: [ClosedRange<Date>]] = [:]
@@ -93,9 +93,8 @@ struct HabitualArea: Sendable {
 
         let passed = PlacesPassed(days: days, centers: centers, photos: perDay, homeRadius: homeRadius)
         let seen = Dictionary(uniqueKeysWithValues: homes().map { ($0, passed.days(at: $0)) })
-        let atHome = daysAtHome(seen, evenings), (homes, undecided) = withoutWeeksAway(withoutTimesAway(residences(atHome)), atHome, seen)
-        periods = withoutStops(homes)
-        moves = movingDays(seen) + undecided
+        periods = withoutStops(withoutTimesAway(residences(daysAtHome(seen, evenings))))
+        moves = movingDays(seen)
         everyday = everydayPlaces(passed)
         movedOn = movedOn(after: Self.longStop) { distanceToHome($0, at: $1) <= homeRadius }
     }
@@ -104,7 +103,7 @@ struct HabitualArea: Sendable {
     func daysBetween(_ start: Date, _ end: Date) -> Int { Self.dayNumber(end, in: calendar) - Self.dayNumber(start, in: calendar) }
 
     /// The day of `date` counted from 1 January 2001 in the time zone of `calendar` (`Day.number`).
-    private static func dayNumber(_ date: Date, in calendar: Calendar) -> Int {
+    static func dayNumber(_ date: Date, in calendar: Calendar) -> Int {
         let offset = Double(calendar.timeZone.secondsFromGMT(for: date))
         return Int(((date.timeIntervalSinceReferenceDate + offset) / 86_400).rounded(.down))
     }
@@ -270,7 +269,7 @@ extension HabitualArea {
     /// there before that day are visits, from the home before (or from nowhere, where the photos tell none). Not the days that lead
     /// on to it, with no photo at the home before and no `stayGap` without any (a holiday right after the move), nor where the user
     /// had lived there for `livingDays` already: a day chosen too late makes no trip of everyday life.
-    func visits(at chosen: GeoCoordinate, before day: Date) -> HabitualArea {
+    func visits(at chosen: GeoCoordinate, before day: Date) -> any HomeDetection {
         guard let index = periods.lastIndex(where: { $0.start < day }), let place = periods[index].place,
               GeoMath.distance(centers[place], chosen) <= homeRadius else { return self }
         let start = periods[index].start, homeBefore = index > 0 ? periods[index - 1].place : nil

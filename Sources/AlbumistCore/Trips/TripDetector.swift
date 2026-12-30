@@ -192,7 +192,8 @@ public struct TripDetector: Sendable {
         try check()
 
         let oftenHere = places.oftenHere
-        let detection = habitualArea(of: geotagged, places: places)
+        let rule = HomeRule(for: geotagged, calendar: calendar)
+        let detection = rule.detection(assets: geotagged, calendar: calendar, configuration: configuration, places: places)
         try check()
         // The home the user chose wins over the detection, date by date (`HomeSettings.home(at:)`).
         let home = HomeReference(detection: detection, settings: homeSettings, radius: configuration.homeRadiusMeters,
@@ -362,7 +363,7 @@ public struct TripDetector: Sendable {
         let oftenVisited = placesOftenVisited(oftenHere, photos: geotagged, home: home)
         try check()
         return TripAnalysis(trips: trips, stays: stays, places: oftenVisited,
-                            atHome: atHome, detectedHome: detection.today, likelyHome: detection.likely)
+                            atHome: atHome, detectedHome: detection.today, likelyHome: detection.likely, homeRule: rule)
     }
 
     /// The home `analyse` finds (`TripAnalysis.detectedHome`), without the trips: from the days
@@ -389,7 +390,7 @@ public struct TripDetector: Sendable {
         guard !geotagged.isEmpty else { return nil }
         progress(0, geotagged.count)
         if stop() { throw CancellationError() }
-        let area = habitualArea(of: geotagged, places: places)
+        let area = HomeRule(for: geotagged, calendar: calendar).detection(assets: geotagged, calendar: calendar, configuration: configuration, places: places)
         if stop() { throw CancellationError() }
         return area.today
     }
@@ -400,15 +401,6 @@ public struct TripDetector: Sendable {
         assets
             .filter { $0.usableLocation != nil && $0.creationDate != nil && !$0.isScreenshotLike && !corrections.excludedAssets.contains($0.id) }
             .sorted { ($0.creationDate!, $0.id) < ($1.creationDate!, $1.id) }
-    }
-
-    /// Where the user lived when. A place the user is often at counts like the habitual area,
-    /// at every time: its stays are not trips, and an excursion from there starts there. A place
-    /// the user called trips keeps its short stays away (Z219).
-    private func habitualArea(of located: [AssetSnapshot], places: RecurringPlaceAnswers) -> HabitualArea {
-        HabitualArea(assets: located, calendar: calendar, windowDays: configuration.homeWindowDays,
-                     homeRadius: configuration.homeRadiusMeters, extraHomes: places.oftenHere.map(\.center),
-                     tripPlaces: places.staysAreTrips.map(\.center))
     }
 
     /// Whether the photos at home between a trip's photo (`lastAway` at `last`) and the next one
@@ -731,20 +723,20 @@ private extension ClosedRange where Bound == Date {
 /// What trips and the ring are judged against, date by date: the home the user chose for the
 /// date (`HomeSettings.home(at:)`), otherwise the habitual area. "Kein Zuhause" means no photo
 /// is at home; trips are still told from everyday life where the user lived for months at one
-/// place (`HabitualArea.lived`), or every everyday photo would be on one long trip. Without such
+/// place (`HomeDetection.lived`), or every everyday photo would be on one long trip. Without such
 /// a place their life is one trip, which they can split (E30-106 rule 1).
 struct HomeReference: Sendable {
-    let detection: HabitualArea
+    let detection: any HomeDetection
     let settings: HomeSettings
     let radius: Double
     /// Places the user is often at: stays there are not trips.
     let extraHomes: [GeoCoordinate]
     /// Where the user lived, for the dates of "Kein Zuhause".
-    private let lived: HabitualArea.Lived
-    /// Where a long time away is split (`HabitualArea.movedOn`).
+    private let lived: LivedPlaces
+    /// Where a long time away is split (`HomeDetection.movedOn`).
     let movedOn: [Date]
 
-    init(detection found: HabitualArea, settings: HomeSettings, radius: Double, extraHomes: [GeoCoordinate]) {
+    init(detection found: any HomeDetection, settings: HomeSettings, radius: Double, extraHomes: [GeoCoordinate]) {
         var detection = found
         if settings.currentMode == .confirmed, let home = settings.confirmed, let day = settings.confirmedFrom {
             detection = found.visits(at: home.center, before: day)
@@ -754,7 +746,7 @@ struct HomeReference: Sendable {
         self.radius = radius
         self.extraHomes = extraHomes
         let saysNoHome = settings.currentMode == .none
-        let lived = saysNoHome ? detection.lived() : HabitualArea.Lived()
+        let lived = saysNoHome ? detection.lived() : LivedPlaces()
         self.lived = lived
         movedOn = saysNoHome
             ? detection.movedOn.filter { settings.home(at: $0) != .none } + lived.movedOn.filter { settings.home(at: $0) == .none }

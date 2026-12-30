@@ -108,7 +108,8 @@ struct SelfCheckCampaignTests {
 
     /// Found by the campaign (22.12.2026): with midnight elsewhere the weekend in the second home is a trip and no longer
     /// home, or the other way round, but for the photo of its last morning, which was neither; in 102577 one with every photo
-    /// twice. That is no fault either. Since the one rule about home (A249) midnight still moves it in 102523 alone.
+    /// twice. That is no fault either. In 102539, where nobody goes to and fro every week (`HomeRule`), midnight moves no home
+    /// any more (A249).
     @Test(arguments: [102_505, 102_523, 102_539, 102_577])
     func aSecondHomeThatMovesIsNoFault(seed: Int) throws {
         let scene = LibraryKindTests.scene(.twoHomes, seed: seed)
@@ -121,7 +122,7 @@ struct SelfCheckCampaignTests {
             #expect(difference.isEmpty, "\(change): \(difference)")
             byHome += difference.byHome
         }
-        #expect((byHome > 0) == (seed == 102_523))
+        #expect((byHome > 0) == (seed != 102_539))
     }
 
     /// Found by the campaign as well, on the clock of the library's home as in the app. Home in the middle of Salzburg, 3 km from

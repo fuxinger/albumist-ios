@@ -104,7 +104,7 @@ extension TripShortStaysAwayTests {
     /// Five months mostly in Hamburg: stays of two and a half weeks there, with three days at home
     /// in Munich between, by someone who otherwise photographs at home only every eight weeks. Every
     /// stay is a visit within one long stay in Hamburg the user came back from, but Hamburg is where
-    /// the user is more in the year around them (`HabitualArea.Presence`, as for short stays, Z218):
+    /// the user is more in the year around them (`CommuterArea.Presence`, as for short stays, Z218):
     /// no trip and no question, Hamburg is everyday life then. The answer „Nein, das sind Reisen“ for
     /// Hamburg makes all eight trips (Z219). Before, no test noticed when either rule was missing.
     @Test func monthsMostlyAtAnotherPlaceAreTripsOnlyWhenTheUserSaysSo() {
@@ -135,15 +135,14 @@ extension TripShortStaysAwayTests {
         }
     }
 
-    /// Half a year of work in Hamburg, there Monday or Tuesday to Thursday, at home in Munich at the
-    /// weekends, at home a photo every day before and after. The photos cannot tell this from holidays
-    /// close together: every week is a trip, Albumist asks about Hamburg, and „Ja, hier bin ich öfter“
-    /// makes them no trips. While only visits the user was back from longer than there counted, one
-    /// photo day a week more or less decided between none and 26, without a question either way.
-    @Test(arguments: [[0, 1, 2, 3], [1, 2, 3]])
-    func aWeeklyCommuteOfHalfAYearIsAskedAbout(workDays: [Int]) {
+    /// Up to half a year of work in Hamburg, there Monday or Tuesday to Thursday, at home in Munich at the weekends, at home a photo every
+    /// day before and after. The photos cannot tell this from holidays close together: every week is a trip, Albumist asks about Hamburg, and
+    /// „Ja, hier bin ich öfter“ makes them no trips. While only visits the user was back from longer than there counted, one photo day a
+    /// week more or less decided between none and 26, without a question either way.
+    @Test(arguments: [[0, 1, 2, 3], [1, 2, 3]], [8, 10, 26])
+    func aWeeklyCommuteIsAskedAbout(workDays: [Int], weeks: Int) {
         var lib = LibraryBuilder()
-        let first = "2025-03-03", weeks = 26
+        let first = "2025-03-03"
         let last = LifePatterns.ymd(LifePatterns.day(first, plus: weeks * 7 - 1))
         lib.daily(from: "2024-01-01", to: "2026-12-31", at: Places.munich, perDay: 1, hour: 18, skipping: [(first, last)])
         var stays: [[AssetID]] = []
@@ -207,7 +206,7 @@ extension TripShortStaysAwayTests {
     /// Frankfurt three days every month (like the measured family „sparse“, Z218): photo days at
     /// home under three weeks apart are long stays at home with the visits to the family between.
     /// Their days at home are no visits away from the family where the user is at home more in the
-    /// year around them (`HabitualArea.Presence`) or at home most over the whole library. Where the
+    /// year around them (`CommuterArea.Presence`) or at home most over the whole library. Where the
     /// family wins, a stretch at home can be a trip to the home town, but never without the question
     /// about it. Pinned over 40 such libraries, the trips to the home town, all held by the question:
     /// 21 before Z255, 27 now; 31 without the rule about the place the user is at most, 28 without the

@@ -7,8 +7,8 @@ import AlbumistTestSupport
 /// The world export on small libraries written here, so that every run checks how it reads the format and what it
 /// writes (the worlds themselves live in the research repo and run only with their folder).
 extension WorldExportTests {
-    /// Home at 48° N 11° E (named), one photo a day from 1 to 20 June but for the trip; `away` photos on 4 and 5 June at
-    /// 41° N 12° E, with a name or without one (and the zone the place lookup tells, if `zone`); one photo ignored and one
+    /// Home at 48° N 11° E (named), one photo a day from 1 June to 10 July (more than `HabitualArea.livingDays`) but for the trip;
+    /// `away` photos on 4 and 5 June at 41° N 12° E, with a name or without one (and the zone the place lookup tells, if `zone`); one photo ignored and one
     /// left out of the analysis, both at home.
     static func library(away: Int = 10, named: Bool = false, zone: String? = nil, extra: String = "",
                         settings: String? = nil) throws -> Library {
@@ -22,7 +22,8 @@ extension WorldExportTests {
         let told = zone.map { #", "timezone": "\#($0)""# } ?? ""
         let awayPlace = named ? #"{"city": "s-away", "country": "s-land2", "lat": 41.0, "lon": 12.0\#(told)}"#
             : #"{"city": null, "country": null, "lat": 41.0, "lon": 12.0\#(told)}"#
-        let photos = homeDays.map { photo(String(format: "s-h%02d", $0), String(format: "2024-06-%02dT09:00:00Z", $0), home) }
+        func date(_ day: Int) -> String { RandomLibraryTests.iso(Fixture.date("2024-05-31").addingTimeInterval(Double(day) * 86_400)) }
+        let photos = homeDays.map { photo(String(format: "s-h%02d", $0), date($0) + "T09:00:00Z", home) }
             + [photo("s-i0", "2024-06-01T10:00:00Z", home, ignored: true), photo("s-x0", "2024-06-01T11:00:00Z", home, excluded: true)]
             + (0..<away).map { photo(String(format: "s-t%02d", $0), String(format: "2024-06-%02dT%02d:00:00Z", 4 + $0 / 5, 8 + $0 % 5), awayPlace) }
         let switches = settings ?? #"{"cities": false, "home_album": false, "main_areas": ["trips"], "months": false, "scope_year": null, "trips": true}"#
@@ -34,7 +35,7 @@ extension WorldExportTests {
     }
 
     static let tripIDs = (0..<10).map { String(format: "s-t%02d", $0) }
-    static let homeDays = Array(1...3) + Array(6...20)
+    static let homeDays = Array(1...3) + Array(6...40)
 
     @Test(arguments: [false, true])
     func tenShotsAwayAreOneTripNamedOrNot(named: Bool) async throws {

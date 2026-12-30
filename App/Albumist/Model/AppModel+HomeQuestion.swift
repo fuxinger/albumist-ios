@@ -17,7 +17,7 @@ extension AppModel {
         if let answering = store.answering { return answering }
         guard analysedOnce else { return nil }
         let question = store.question
-        // The home's name takes a pass over the photos (off the main thread, `detectedHomePlace`): only asked for while
+        // The home's name takes a pass over the photos (off the main thread, `askedHomePlace`): only asked for while
         // the home can be asked at all.
         let named = question.mayAskHome(settings: homeSettings) && detectedHomeCandidate != nil
         // Places without a town's name stay on their trips (`HomeQuestionStore.unnamed`).
@@ -43,12 +43,12 @@ extension AppModel {
         return nil
     }
 
-    /// The home Albumist found as a place to choose: "Stimmt" chooses it with the day the user moved there
-    /// (`chooseHome`). Nil without a found home, while it is named, and without a name (nothing to recognise).
+    /// The home Albumist found, or the place most likely to be it (`askedHome`), as a place to choose: "Stimmt" chooses it with the
+    /// day the user moved there (`chooseHome`). Nil without one, while it is named, and without a name (nothing to recognise).
     var detectedHomeCandidate: HomeCandidate? {
-        guard let place = detectedHomePlace, let components = place.components else { return nil }
+        guard let place = askedHomePlace, let components = place.components else { return nil }
         return HomeCandidate(id: "detected", center: place.center, components: components, photoCount: 0,
-                             photoDays: detectedHome?.photoDays ?? 0)
+                             photoDays: askedHome?.photoDays ?? 0)
     }
 
     /// "Stimmt", or a day chosen under "Seit wann wohnst du dort?": the home Albumist found is the user's home since

@@ -54,7 +54,8 @@ Eine kleine Kopie nur der Entscheidungen liegt in *Application Support/Albumist 
 (`decisions.json`, gleicher Dateischutz) und ist Teil des Geräte-Backups: Ausnahmen, Regeln,
 Einstellungen (auch Länder, die nur zählen, weil du im Reisepass Ja gesagt hast, oder zu denen du Nein gesagt hast, und Reisen, an die Albumist
 dich nicht erinnern soll, als Kennung mit ihren Tagen), eigene
-Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
+Namen, Reise-Kennungen, Kennung und Zeit der Reisen, die nach einem Update wie vorher bleiben (`user.tripsAsBefore`), die von Albumist
+angelegten Alben und der Verlauf
 (Album- und Foto-Kennungen, Albumtitel), dazu die Regionen, aus denen die Fotos stammen
 (`user.regionKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
 (`user.heldSuggestions`), die Namen der Orte, für die Albumist ein Album angelegt hat
@@ -349,6 +350,7 @@ selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gib
   Orte und Fotos als Zahlen, den Weg als Linie zwischen Städten mit ihren Namen (bei einer Reise in eine Stadt den Umriss des Landes)
   und auf Wunsch ein Foto, das du aussuchst. Nie darauf: dein Zuhause, etwas in dessen Nähe, Namen von Hotels oder Sehenswürdigkeiten
   und ein Kartenbild von Apple. Zu einer Reise nahe an deinem Zuhause gibt es kein Bild. Vor dem Teilen siehst du genau dieses Bild.
+  Solange Albumist kein Zuhause sicher erkennt, gilt das alles für den Ort, nach dem „Dein Zuhause?“ fragt.
   Die Datei wird neu gezeichnet: Sie sagt nichts über Ort, Zeit oder Kamera des Fotos. Bildschirmfotos, Dokumente und Ausweise bietet
   Albumist dafür nicht an, und es lädt für das Bild nichts aus iCloud. Die Diagnose nennt vom letzten geteilten Bild nur Zahlen
   (Zahl der Orte, Größe, Dauer), keinen Namen.

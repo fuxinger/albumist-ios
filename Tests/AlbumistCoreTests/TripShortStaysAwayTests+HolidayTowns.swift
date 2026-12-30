@@ -3,8 +3,8 @@ import Testing
 @testable import AlbumistCore
 import AlbumistTestSupport
 
-/// What a correction of Z327 must not change: it leaves the towns of holidays out of the habitual places of other days
-/// (`HabitualArea.leaveOutHolidayTowns`). Two earlier ones went further, and the second checks of 22.12.2026 found trips missing
+/// What a correction of Z327 must not change: it left the towns of holidays out of the habitual places of other days (until the one
+/// rule about home, A249). Two earlier ones went further, and the second checks of 22.12.2026 found trips missing
 /// or cut in two and everyday life in trips in the libraries here: one counted the photo days anew without those holidays (S1 to
 /// S3), one put the place with the most photo days in where such a town was the only habitual one (the move). Each was right
 /// before Z327.
@@ -62,10 +62,11 @@ extension TripShortStaysAwayTests {
         }
     }
 
-    /// At home in Berlin in blocks of a few days, half a year of four days a week in Hamburg (S2). The days at home are not holidays
-    /// away from Hamburg: home stays Berlin, and none of its photos is in a trip.
+    /// At home in Berlin photographed only in five blocks of nine days, half a year of four days a week in Hamburg (S2). The photos cannot
+    /// tell the five blocks from holidays in one flat (`someMonthsAtHomeBesideTheFlatAreHome`, and holidays are trips, E30-172), so Hamburg
+    /// counts as home until „Dein Zuhause?“ is answered. With the answer none of the photos at home is in a trip.
     @Test(arguments: [0, 5, 11, 17])
-    func theDaysAtHomeBesideAWeeklyCommuteAreNoHolidays(hoursLater: Int) throws {
+    func theDaysAtHomeBesideAWeeklyCommuteAreNoHolidaysOnceAnswered(hoursLater: Int) throws {
         var lib = LibraryBuilder()
         let blocks = [("2023-03-31", "2023-04-08", 1), ("2023-07-20", "2023-07-28", 2), ("2023-11-08", "2023-11-09", 1), ("2023-11-14", "2023-11-16", 1),
                       ("2024-02-27", "2024-03-06", 2), ("2024-06-17", "2024-06-25", 1)]
@@ -75,9 +76,12 @@ extension TripShortStaysAwayTests {
             let first = day("2023-08-18", week * 7), last = day("2023-08-21", week * 7)
             lib.daily(from: text(first), to: text(last), at: Places.hamburg, perDay: 2, hour: 9)
         }
-        let analysis = detector.analyse(in: later(lib.assets, hours: hoursLater))
-        #expect(name(try #require(analysis.detectedHome).center) == "Berlin")
-        let trips = analysis.trips.map { Set($0.geotaggedAssetIDs) }
+        let assets = later(lib.assets, hours: hoursLater), berlin = HomePlace(center: Places.berlin, components: nil)
+        let unanswered = detector.analyse(in: assets)
+        #expect(name(try #require(unanswered.detectedHome).center) == "Hamburg")
+        #expect(unanswered.trips.map { Set($0.geotaggedAssetIDs) }.contains(Set(lisbon)))
+        let answered = detector.analyse(in: assets, home: HomeSettings().choosing(berlin, from: nil, date: Fixture.date("2024-07-01")))
+        let trips = answered.trips.map { Set($0.geotaggedAssetIDs) }
         #expect(trips.contains(Set(lisbon)))
         #expect(trips.allSatisfy { $0.isDisjoint(with: home) })
     }
@@ -161,7 +165,8 @@ extension TripShortStaysAwayTests {
     }
 
     /// The days at a new home 24 km from Athens without a place of their own (fourth check, S1a and S1b), each right before Z327: the
-    /// only photo day there so far, a day out 18 km away, and the mornings and evenings at home on the days of a journey to Paris.
+    /// only photo day there so far (a trip still, as after any move: nobody knows yet, docs/KNOWN_LIMITATIONS.md), a day out 18 km
+    /// away, and the mornings and evenings at home on the days of a journey to Paris.
     @Test(arguments: [0, 5, 17])
     func everyPhotoAtTheNewHomeIsEverydayLife(hoursLater: Int) {
         let newHome = GeoCoordinate(latitude: 38.1433, longitude: 23.5466), dayOut = GeoCoordinate(latitude: 38.1478, longitude: 23.7557)
@@ -172,7 +177,7 @@ extension TripShortStaysAwayTests {
         let paris = [Days(Places.paris, "2022-10-20", "2022-10-20", 8, hour: 14), Days(Places.paris, "2022-10-21", "2022-10-23", 8),
                      Days(Places.paris, "2022-10-24", "2022-10-24", 8, hour: 8)]
         for (name, life) in [
-            ("one day", Life(atHome: before, journeys: holidays, also: photos(newHome, "2022-09-20", Array(9...17)))),
+            ("one day", Life(atHome: before, journeys: holidays + [photos(newHome, "2022-09-20", Array(9...17))], also: [])),
             ("day out", Life(atHome: before + weekly, journeys: holidays, also: photos(dayOut, "2022-10-08", Array(14...18)))),
             ("journey", Life(atHome: before + weekly, journeys: holidays + [paris],
                              also: photos(newHome, "2022-10-20", [6, 10]) + photos(newHome, "2022-10-24", [19, 23])))

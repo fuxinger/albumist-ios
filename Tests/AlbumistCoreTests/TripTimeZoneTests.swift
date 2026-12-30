@@ -135,7 +135,7 @@ struct TripTimeZoneTests {
     /// first photo would be Friday's and the hike a two-day trip.
     @Test func dayTripStartingAtNightUsesTheDeviceCalendar() throws {
         var lib = LibraryBuilder()
-        Self.everyday(&lib, from: "2026-08-01", to: "2026-08-31", except: ["2026-08-15"])
+        Self.everyday(&lib, from: "2026-07-01", to: "2026-08-31", except: ["2026-08-15"])
         _ = Self.photos(&lib, at: LifePatterns.Places.garmisch, [
             "2026-08-15 01:30", "2026-08-15 04:00", "2026-08-15 06:10", "2026-08-15 08:00", "2026-08-15 11:00", "2026-08-15 14:00",
         ])

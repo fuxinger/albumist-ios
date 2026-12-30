@@ -2563,6 +2563,13 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   Core ML läuft auf keinem Linux: `mac-proof.yml`, Modus `filmbox`, `only_testing=landen`, macht das Netz aus den veröffentlichten Gewichten
   (`.github/film-box/landen/network.py`), hält es gegen PyTorch und lässt die App fünf gezeichnete Fotos eines erfundenen Berglands beurteilen
   (`land.py`, `FilmBoxLanden.swift`): dreimal muss sie die Richtung auf ein Grad finden, zweimal darf sie nie sicher sein.
+  **Genau im Foto landen** (A272, seit 30.12.2026, `OwnWorld+Exact.swift`, `OwnWorldExact`, `OwnWorldApproach`, `OwnWorldReveal`): An einem Halt mit genau einem
+  sicher erkannten Foto führt die App die Kamera vor dem Film bis an dessen Stelle (`OwnWorldApproach`). Die Seite zeichnet einmal, was sie von dort sieht
+  (`welt.sicht`), die App rechnet daraus neben dem Bildschirm, in welcher Reihenfolge und mit welchen Farben das Foto entsteht (rund 0,2 s je Foto), und
+  merkt es sich neben der Landschaft; gezeichnet wird es von der Seite (`welt.genau`). Das Foto kommt nur aus der Landschaftsdatei und verlässt das iPhone nie.
+  Nimmt die Seite ein Foto nicht an oder ist der Weg zu hastig oder zu nah am Berg, bekommt sie den Flug ohne diesen Weg, und der Film endet dort weich. Der
+  Bericht nennt nur Zahlen („stops with an exactly found photo“). Bilder je Halt zeichnet `genau.cjs` (Projektlaufwerk, `film-eigene-welt-a244/a272-app`)
+  in Chromium, vor jeder neuen Fassung von Hand.
 - **Sonnen-Widget** (seit 29.12.2026, E30-203, A254): das Widget „Sonne“ für den Home-Bildschirm, klein, mittel und groß. Die Sonne trägt das Datum
   über einem Foto einer Reise, wandert mit dem Tag und geht nach einem Tipp unter; der nächste Tipp spielt den Film der Reise. Unten in den
   Einstellungen steht der Schalter „Nächster Termin im Widget“. Es ersetzt den Bewegungstest „Fenster (Test)“ und „Vier Balken (Test)“ (E30-181).

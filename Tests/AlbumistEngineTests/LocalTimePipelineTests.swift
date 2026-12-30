@@ -481,7 +481,7 @@ struct LocalTimePipelineTests {
         days.locale = Locale(identifier: "en_US_POSIX")
         days.timeZone = TimeZone(identifier: "UTC")
         days.dateFormat = "yyyy-MM-dd"
-        for n in stride(from: 0, to: 365, by: 2) {
+        for n in stride(from: 0, to: 364, by: 2) {
             let day = days.string(from: Fixture.date("2025-03-01").addingTimeInterval(Double(n) * 86_400))
             let inMunich = (n / 14) % 2 == 0
             for time in ["10:00", "14:00"] {

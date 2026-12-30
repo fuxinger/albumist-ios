@@ -36,7 +36,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neu, deine Weltkugel: Wächst sie weich aus ihrer Kachel und zurück? Drehe sie, hole einen Ort vom Rand heran, tippe unten eine Reise an. Flüssig?
 - Neu: Lege ein Album an, lösche Albumist, installiere es neu und erlaube alle Fotos. Sind Alben, Verlauf und „Rückgängig“ ohne Frage wieder da?
 - Neu, dein Reisepass: Er liegt mit deinen Fotos auf dem Tisch und klappt beim Tippen auf. Blättere, tippe Stempel an, auch blasse. Stimmen Länder und Monate? Würdest du ihn jemandem zeigen?
-- Sind Name und Zahlen jeder Reise überall gleich?
+- Fehlt ein Urlaub? Stimmen Namen und Zahlen überall?
 - Neu: Teile eine Reise als Bild.
 - Neues Widget „Sonne“: Geht sie beim Tippen weich unter?
 - Einstellungen: Oben steht neu, wie viel sortiert ist. Hat der „Selbsttest“ recht?

@@ -71,27 +71,19 @@ struct HomeReviewCoreTests {
     }
 }
 
-@Suite("Review: why a confirmation does not start at the detected `since`")
+@Suite("Review: the day of the move and a confirmation")
 struct HomeReviewNaiveFixTests {
-    /// The detection's `since` lies two months before the real move (its 120-day window).
-    /// Holding the new home from `since` would make the last weeks in the old town a trip; the
-    /// rules used instead ("Stimmt" from the confirmation, "Ändern" from the start of the stay
-    /// near the place, `HomeCandidates.stayStart`) leave none.
-    @Test func confirmingFromTheDetectedSinceWouldMakeTheLastWeeksATrip() throws {
+    /// The detection's `since` is the day of the move (up to two months before it until the one rule about home, A249), the day
+    /// „Dein Zuhause?“ proposes as well (`HomeCandidates.stayStart`). None of them makes a trip of the last weeks in the old town.
+    @Test func theDetectedSinceIsTheDayOfTheMove() throws {
         var lib = LibraryBuilder()
-        let hamburg = lib.daily(from: "2017-01-01", to: "2018-12-31", at: HomeReviewCoreTests.hamburg, perDay: 2, hour: 19)
+        lib.daily(from: "2017-01-01", to: "2018-12-31", at: HomeReviewCoreTests.hamburg, perDay: 2, hour: 19)
         lib.daily(from: "2019-01-01", to: "2020-12-31", at: Fixture.Places.munichHome, perDay: 2, hour: 19)
         let detector = TripDetector(calendar: Fixture.calendar)
         let detected = try #require(detector.analyse(in: lib.assets).detectedHome)
-        let since = try #require(detected.since)
-        #expect(since < Fixture.date("2019-01-01"))
+        #expect(detected.since == Fixture.date("2019-01-01"))
         let now = Fixture.date("2026-11-16")
         let munich = HomePlace(center: detected.center, components: nil)
-        let fromSince = HomeSettings().choosing(munich, from: since, date: now)
-        let tripsFromSince = detector.analyse(in: lib.assets, home: fromSince).trips
-        #expect(!tripsFromSince.isEmpty)
-        #expect(!Set(tripsFromSince.flatMap(\.geotaggedAssetIDs)).isDisjoint(with: hamburg))
-        // The rules in use.
         let stay = try #require(HomeCandidates.stayStart(near: detected.center, assets: lib.assets, calendar: Fixture.calendar))
         #expect(stay == Fixture.date("2019-01-01"))
         #expect(detector.analyse(in: lib.assets, home: HomeSettings().choosing(munich, from: stay, date: now)).trips.isEmpty)

@@ -5,27 +5,30 @@ import AlbumistTestSupport
 
 // MARK: - A home with few photo days (Z223, Z228)
 
-/// Holidays where home has too few photo days to be habitual (Z223), or is photographed only in a few blocks a
-/// year (Z228). A short stay away needed the same habitual place right before and after it; such a home was
-/// habitual around none or only some of the stays, so they were no trips and Albumist did not ask, against
-/// „Nie ausblenden, nachfragen“ (Fuchs 15.12.2026, E30-53). Now, where no habitual place is around a stay, the place
-/// the user was at most in the year before and in the year after the stay counts, when it is the same on both sides
-/// and the user was there at least as much as at the stay's place in each year, more in one of them (`HabitualArea`).
+/// Holidays where home has few photo days (Z223), or is photographed only in a few blocks a year (Z228). Such a home lost to the
+/// holiday place, or there was none around the holidays, so they were no trips and Albumist did not ask, against „Nie ausblenden,
+/// nachfragen“ (Fuchs 15.12.2026, E30-53). Since the one rule about home (A249, `HabitualArea`) a photo now and then all through
+/// the year makes a home, and the holidays are away from it.
 /// The values are ChatGPT's reference H5 (research repository, `kampagnen/linux/referenz-v1/H5-Z223-Z228.md`).
 extension TripShortStaysAwayTests {
     /// Munich photographed in three blocks of three days (two photos a day), and three short visits to Rome in
-    /// between, eight photos a day (Z228, reference world z207-2; `[3, 2, 2]` is the pattern of seed 967). The
-    /// visits are time away, and Munich is home: no „trip“ there. Before, Rome was habitual around its visits,
-    /// and the stretches in Munich were the trips.
+    /// between, eight photos a day (Z228, reference world z207-2; `[3, 2, 2]` is the pattern of seed 967). Three blocks make no sure
+    /// home: none is assumed (Fuchs 28.12.2026, E30-172), so each visit is a trip and nothing is at home, and until „Dein Zuhause?“
+    /// is answered the blocks in Munich are trips as well. With the answer Munich is home. In the reference Munich was home without
+    /// it, which E30-172 changed.
     @Test(arguments: [[2, 2, 2], [3, 2, 2]])
-    func threeShortVisitsWithAHomePhotographedInBlocksAreAwayFromHome(romeDays: [Int]) {
+    func threeShortVisitsWithAHomePhotographedInBlocksAreTrips(romeDays: [Int]) {
         var lib = LibraryBuilder()
         let blocks = [("2023-12-08", "2023-12-10"), ("2024-07-12", "2024-07-14"), ("2024-12-06", "2024-12-08")]
         let atHome = blocks.flatMap { lib.daily(from: $0.0, to: $0.1, at: Places.munich, perDay: 2, hour: 18) }
         for (first, days) in zip(["2024-01-19", "2024-03-15", "2024-06-07"], romeDays) {
             lib.daily(from: first, to: LifePatterns.ymd(LifePatterns.day(first, plus: days - 1)), at: Places.rome, perDay: 8, hour: 9)
         }
-        let analysis = detector.analyse(in: lib.assets)
+        let unanswered = detector.analyse(in: lib.assets)
+        #expect(tripsByTown(unanswered) == ["Rom": 3, "München": 3])
+        #expect(unanswered.atHome.isEmpty && unanswered.detectedHome == nil)
+        let home = HomeSettings(mode: .confirmed, confirmed: HomePlace(center: Places.munich, components: nil), confirmedFrom: Fixture.date("2023-12-08"))
+        let analysis = detector.analyse(in: lib.assets, home: home)
         #expect(tripsByTown(analysis) == ["Rom": 3])
         #expect(analysis.trips.map(\.geotaggedAssetIDs.count) == romeDays.map { $0 * 8 })
         #expect(Set(atHome).isSubset(of: analysis.atHome))
@@ -33,9 +36,9 @@ extension TripShortStaysAwayTests {
 
     /// ChatGPT's grid of the reference H5 (Z223): a photo at home on every `every`th day of 2024, and `holidays`
     /// holidays of eight days in Paris spread over the year, eight photos a day. Every holiday photo is on a trip,
-    /// none in Munich, and Albumist asks about Paris. Where Paris has more days around its photo days than home in
-    /// the year around the holidays, every count picks Paris: whether the holidays are trips there is Fuchs' card
-    /// of 16.12.2026, until then a known issue.
+    /// none in Munich, and Albumist asks about Paris. Nine or ten holidays with a photo at home once a month are too much:
+    /// Paris is more of a home then in every count (Fuchs' card of 16.12.2026). Ten a year are to and fro (`HomeRule`), and with
+    /// a photo at home every three weeks the detection of before finds none of them.
     @Test(arguments: [14, 21, 30], 5...10)
     func holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed(every: Int, holidays: Int) {
         let starts = (0..<holidays).map { 10 + 330 * $0 / holidays }
@@ -48,20 +51,18 @@ extension TripShortStaysAwayTests {
             for day in start..<(start + 8) { for hour in 10..<18 { inParis.insert(lib.photo(at: at(day, hour: hour), Places.paris)) } }
         }
         let analysis = detector.analyse(in: lib.assets)
-        let open: Set<[Int]> = [[14, 10], [21, 7], [21, 9], [21, 10], [30, 6], [30, 7], [30, 8], [30, 9], [30, 10]]
         withKnownIssue("Z223: Paris has more days around its photo days than home (Fuchs' card 16.12.2026)") {
             #expect(Set(analysis.trips.flatMap(\.geotaggedAssetIDs)) == inParis)
             #expect(Set(tripsByTown(analysis).keys) == ["Paris"])
             #expect(asked(analysis)["Paris"] != nil)
         } when: {
-            open.contains([every, holidays])
+            every == 30 && holidays >= 9 || every == 21 && holidays == 10
         }
     }
 
     /// What lies next to the holidays (Fable, round 1 on Z223): a stop on the way the day before or after them, a day
     /// trip two days after coming home, a weekend elsewhere before three of them, a town 25 km from the holiday place.
-    /// Home is still the place the user was at most in the year around the holidays, not the place of the nearest
-    /// photo day: every holiday photo and every photo on the way is on a trip, every home photo at home, and Albumist
+    /// Home is still home: every holiday photo and every photo on the way is on a trip, every home photo at home, and Albumist
     /// asks about Paris. The answer „Nein, das sind Reisen“ keeps them trips.
     @Test(arguments: NextToTheHolidays.allCases)
     func holidaysAreTripsWhateverLiesNextToThem(next: NextToTheHolidays) {
@@ -81,20 +82,15 @@ extension TripShortStaysAwayTests {
         for stop in elsewhere { for hour in 10..<13 { _ = lib.photo(at: at(stop.day, hour: hour), stop.place) } }
         let analysis = detector.analyse(in: lib.assets)
         let no = RecurringPlaceAnswers().answering(false, at: Places.paris, name: nil, date: Fixture.date("2024-12-31"))
-        withKnownIssue("Z277: a stop or a town next to the holiday place on two days is habitual itself") {
-            #expect(onTrips.isSubset(of: Set(analysis.trips.flatMap(\.geotaggedAssetIDs))))
-            #expect(Set(atHome).isSubset(of: analysis.atHome))
-            #expect(asked(analysis)["Paris"] != nil)
-            #expect(onTrips.isSubset(of: Set(detector.analyse(in: lib.assets, places: no).trips.flatMap(\.geotaggedAssetIDs))))
-        } when: {
-            next.isOpen
-        }
+        #expect(onTrips.isSubset(of: Set(analysis.trips.flatMap(\.geotaggedAssetIDs))))
+        #expect(Set(atHome).isSubset(of: analysis.atHome))
+        #expect(asked(analysis)["Paris"] != nil)
+        #expect(onTrips.isSubset(of: Set(detector.analyse(in: lib.assets, places: no).trips.flatMap(\.geotaggedAssetIDs))))
     }
 
     /// The world of Z228 over three years (Fable, round 1 on Z223, Befund Z275): Munich photographed in blocks of three
-    /// days and two days in Rome, alternating every 120 days. Where Munich is habitual around a visit, the comparison
-    /// over both years around it counts the visit itself, and Rome wins: six of the nine visits stay at home, without a
-    /// question, and Rome becomes home.
+    /// days and two days in Rome, alternating every 120 days. All nine visits are trips; before the one rule about home (A249) six
+    /// were at home, without a question, and Rome became home.
     @Test func shortVisitsOverThreeYearsWithAHomePhotographedInBlocksAreAwayFromHome() {
         var lib = LibraryBuilder()
         var atHome: [AssetID] = [], inRome = Set<AssetID>()
@@ -105,10 +101,8 @@ extension TripShortStaysAwayTests {
             inRome.formUnion(lib.daily(from: rome, to: LifePatterns.ymd(LifePatterns.day(rome, plus: 1)), at: Places.rome, perDay: 8, hour: 10))
         }
         let analysis = detector.analyse(in: lib.assets)
-        withKnownIssue("Z275: the comparison over both years counts the visit itself") {
-            #expect(tripsByTown(analysis) == ["Rom": 9])
-            #expect(inRome.isSubset(of: Set(analysis.trips.flatMap(\.geotaggedAssetIDs))))
-        }
+        #expect(tripsByTown(analysis) == ["Rom": 9])
+        #expect(inRome.isSubset(of: Set(analysis.trips.flatMap(\.geotaggedAssetIDs))))
         #expect(Set(atHome).isDisjoint(with: Set(analysis.trips.flatMap(\.geotaggedAssetIDs))))
     }
 }
@@ -117,7 +111,7 @@ extension TripShortStaysAwayTests {
 /// holidays (home photographed every 14th day).
 enum NextToTheHolidays: String, CaseIterable, Sendable {
     case stopBefore, stopBeforeAndAfter, stopsAroundLongerHolidays, dayTripAfter, weekendsElsewhere, townNextToTheHolidayPlace
-    // Not yet (Fable, round 2; Befund Z277): two days at the stop or the town, a weekend in the same town before each
+    // Fable, round 2 (Befund Z277, right since A249): two days at the stop or the town, a weekend in the same town before each
     // of ten short holidays, two days at a stop before each holiday from the first days of the library on.
     case twoDayStopsBeforeAndAfter, twoDayTownNextToTheHolidayPlace, weekendBeforeEach, twoDayStopsFromTheStartOfTheLibrary
 
@@ -132,9 +126,6 @@ enum NextToTheHolidays: String, CaseIterable, Sendable {
         case .weekendBeforeEach: (10, 4)
         }
     }
-
-    var isOpen: Bool { Self.open.contains(self) }
-    static let open: Set<Self> = [.twoDayStopsBeforeAndAfter, .twoDayTownNextToTheHolidayPlace, .weekendBeforeEach, .twoDayStopsFromTheStartOfTheLibrary]
 
     /// The first day with a photo at home: the library begins three days before the first holiday.
     var homeFrom: Int { self == .twoDayStopsFromTheStartOfTheLibrary ? 7 : 0 }

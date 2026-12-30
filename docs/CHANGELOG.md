@@ -5,7 +5,17 @@
 - 30.12. Nur in Fuchs' eigenen Builds: Bringt die Landschaft ein kleines Netz mit, das Himmel, Berge, Wasser und Boden im Bild unterscheidet, findet Albumist
   für jedes Foto der Reise selbst heraus, wohin die Kamera sah (A272, E30-227): Es vergleicht Bergkante, Horizont und Ufer mit den Höhen der Landschaft.
   Sicher heißt es nur, wenn alles zusammenpasst; sonst endet der Film dort weiter weich. Gerechnet wird einmal beim Laden der Landschaft und nur auf dem
-  iPhone, nie während des Films. Was herauskam, steht als Zahl im Diagnosebericht; am Film selbst ändert sich dadurch noch nichts.
+  iPhone, nie während des Films. Was herauskam, steht als Zahl im Diagnosebericht.
+- 30.12. Nur in Fuchs' eigenen Builds, über der eigenen Landschaft (A272, E30-227): Steht sicher fest, wohin ein Foto sah, fliegt der Film bis an die Stelle,
+  an der es gemacht wurde, und dort entsteht es in der Landschaft: erst der Himmel, dann von fern nach nah, zuletzt was direkt vor der Kamera stand. Danach
+  geht es ebenso zurück und der Flug weiter. Darüber steht nur der Name des Orts. Die Reihenfolge und die Farben rechnet die App vorher auf dem iPhone aus.
+  Kann die Landschaft das nicht oder passt der Weg nicht, endet der Film dort weiter weich.
+- 30.12. Albumist erkennt Zuhause und Urlaube besser (A249, E30-172): Zu jeder Zeit wohnt man an einem Ort, und welcher das ist, entscheidet die
+  Zeit dort, nicht die Zahl der Fotos. Wer nur im Urlaub fotografiert, bekommt jeden Urlaub als Reise (Z609). Nach einem Umzug macht ein Besuch in
+  der alten Stadt die Monate am neuen Wohnort nicht mehr zur Reise (Z608), „Dein Zuhause“ springt nicht mehr zurück (Z645, Z664), und Besuche am
+  künftigen Wohnort bleiben Reisen (Z292, Z283). Ohne sicheres Zuhause nimmt Albumist keines an und fragt; bis zur Antwort kann auch ein Tag zu
+  Hause eine Reise sein. Wer immer wieder zwischen zwei Orten hin und her fährt, behält die bisherige Erkennung. Angelegte Alben bleiben, wie sie
+  sind, und gewählte oder benannte Reisen werden weiter gefunden wie vorher.
 - 30.12. Eine Reise als Bild teilen (A68, E30-130, E30-135): Auf der Seite einer Reise steht oben der Teilen-Knopf, am Ende ihres Films „Bild teilen“.
   Das Bild zeigt ein Foto der Reise (vier Vorschläge, alle Fotos oder ohne Foto), den Namen, Tage, Orte und Fotos und den Weg als Linie zwischen den
   Städten; bei einer Reise in eine Stadt den Umriss des Landes. Das Foto lässt sich mit dem Finger verschieben. Nie darauf: das Zuhause und alles in

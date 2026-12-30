@@ -807,8 +807,10 @@
 - Einen Text sucht Albumist auf einem Foto schon bei einer Spur von Papier (Z785, 30.12.2026): Eintrittskarte, Beleg, Brief, gedruckte Seite, Bank- oder
   Ausweiskarte ab jeder gespeicherten Sicherheit, `document` ab 0,3. Bis er gelesen ist, ist das Foto kein Titelbild. An 4.995 freien Reisefotos
   gezählt sind das 537 statt 502 gelesene Fotos. In ein Dokument-Album kommt so ein Foto nicht, der Text sagt nur, ob ein Name, ein Code oder ein
-  Geheimnis darauf steht. Videos werden nie gelesen: Mit einer solchen Spur werden sie kein Titelbild. Eine Spur `document` unter 0,3 allein bleibt ungelesen (72 weitere); in der Zeitreise und im
-  Sonnen-Widget nimmt auch sie das Foto heraus, das kostete keines der 607 dort möglichen.
+  Geheimnis darauf steht. Videos werden nie gelesen: Mit einer solchen Spur werden sie nie ein Titelbild und fehlen im Film. Dasselbe gilt für
+  Fotos, solange das Lesen von Texten aus ist oder das Original nur in iCloud liegt und nicht geladen werden darf. Eine Spur `document` unter
+  0,3 allein bleibt ungelesen (72 weitere); in der Zeitreise und im Sonnen-Widget nimmt auch sie das Foto heraus, das kostete keines der 607
+  dort möglichen.
 - Bordkarten und Eintrittskarten (E30-177, 28.12.2026) sind nie Kachel, Titelbild oder groß im Film, sobald ein Name oder ein Code darauf zu
   lesen ist. Erkannt werden sie an Wörtern wie „Bordkarte“, „Ticket“, „billete“ oder „搭乗券“ zusammen mit einem Namen hinter seinem Feld
   („Passagier“, „Name“), in der Form „MUSTER/ERIKA“, einer eigenen Zeile wie „Erika Muster“ oder einem Code. Ohne eines dieser Wörter

@@ -5,8 +5,10 @@ repository. The photos are drawn from a known place, direction and tilt, and car
 Apple's note with the way the phone was held), so the app has to find the direction again. `wrong.jpg` says another place: it must never be found.
 
     python3 land.py make <folder>
+    python3 land.py notes <folder>                 a small photo with the iPhone's note in three ways, for Properties.swift
     python3 land.py pack <folder> <welt.zip>       the one file as the settings take it, with all that lies in the folder
 """
+import io
 import json
 import math
 import os
@@ -137,12 +139,39 @@ def fraction(value, scale=10000):
     return int(round(abs(value) * scale)), scale
 
 
-def apple(gravity):
-    """Apple's own note with one entry: 8, the acceleration as the phone was held."""
-    head = b"Apple iOS\x00\x00\x01MM" + struct.pack(">H", 1)
-    start = len(head) + 12 + 4
-    entry = struct.pack(">HHII", 8, 10, 3, start) + struct.pack(">I", 0)
-    return head + entry + b"".join(struct.pack(">ii", int(round(v * 100000)), 100000) for v in gravity)
+def apple(gravity, version=14):
+    """Apple's own note with two entries: 1, the note's version, and 8, the acceleration as the phone was held."""
+    entries = [] if version is None else [struct.pack(">HHIi", 1, 9, 1, version)]
+    start = 14 + 2 + 12 * (len(entries) + 1) + 4
+    entries.append(struct.pack(">HHII", 8, 10, 3, start))
+    values = b"".join(struct.pack(">ii", int(round(v * 100000)), 100000) for v in gravity)
+    return b"Apple iOS\x00\x00\x01MM" + struct.pack(">H", len(entries)) + b"".join(entries) + struct.pack(">I", 0) + values
+
+
+def jpeg(picture, exif, right=True, **how):
+    """The photo as a file. Apple's note is bytes without a meaning of their own (type 7); Pillow writes them as numbers (type 1), and with those
+    Apple's reader did not say how the phone was held (run 52802214528, 30.12.2026)."""
+    whole = io.BytesIO()
+    picture.save(whole, "JPEG", exif=exif, **how)
+    data, note = whole.getvalue(), exif.get_ifd(0x8769).get(0x927C)
+    if note is None or not right:
+        return data
+    entry = struct.pack(">HHI", 0x927C, 1, len(note))
+    if data.count(entry) != 1:
+        raise SystemExit(f"land.py: Apple's note is there {data.count(entry)} times")
+    return data.replace(entry, struct.pack(">HHI", 0x927C, 7, len(note)))
+
+
+def notes(folder):
+    """The same small photo with the note in three ways, for Properties.swift: which of them Apple's reader takes."""
+    os.makedirs(folder, exist_ok=True)
+    for name, version, right in (("numbers", None, False), ("bytes", None, True), ("bytes-and-version", 14, True)):
+        exif = Image.Exif()
+        exif[0x010F] = "Apple"
+        part = exif.get_ifd(0x8769)
+        part[0xA405], part[0xA002], part[0xA003], part[0x927C] = LENS, 64, 48, apple((-0.99, 0.02, 0.11), version)
+        with open(os.path.join(folder, name + ".jpg"), "wb") as file:
+            file.write(jpeg(Image.new("RGB", (64, 48)), exif, right, quality=93))
 
 
 def save(folder, name, spec):
@@ -165,12 +194,13 @@ def save(folder, name, spec):
     exif[0x010F], exif[0x0110] = "Apple", "invented"
     part = exif.get_ifd(0x8769)
     part[0xA405], part[0xA002], part[0xA003], part[0x927C] = LENS, picture.width, picture.height, apple(gravity)
-    part[0xA434] = "invented back camera"
+    part[0x9000], part[0xA434] = b"0232", "invented back camera"
     place = exif.get_ifd(0x8825)
     place[1], place[2], place[3], place[4] = "N", degrees(lat), "E", degrees(lon)
     place[16], place[17] = "T", other.get("compass", (direction - north(x, y) + 6.87) % 360)
     place[29], place[7], place[31] = "2026:07:01", (10.0, 30.0, 0.0), 5.0
-    picture.save(os.path.join(folder, name), quality=93, exif=exif)
+    with open(os.path.join(folder, name), "wb") as file:
+        file.write(jpeg(picture, exif, quality=93))
 
 
 def make(folder):
@@ -214,6 +244,8 @@ def pack(folder, target):
 if __name__ == "__main__":
     if sys.argv[1:2] == ["make"] and len(sys.argv) == 3:
         make(sys.argv[2])
+    elif sys.argv[1:2] == ["notes"] and len(sys.argv) == 3:
+        notes(sys.argv[2])
     elif sys.argv[1:2] == ["pack"] and len(sys.argv) == 4:
         pack(*sys.argv[2:])
     else:

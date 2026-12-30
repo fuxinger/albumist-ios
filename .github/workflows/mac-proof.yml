@@ -484,6 +484,13 @@ jobs:
           done
           echo "::error title=Film box::no commit with \"Film bereit\" came within 15 minutes"
           exit 1
+      # A272: an invented land with drawn photos of it, and the network that says what is where in a photo, made here from Facebook's published
+      # weights (Apache 2.0): neither the network nor a real landscape lies in this repository or in the app. Core ML runs on no Linux, so
+      # its answers are held against PyTorch's here first. Before the build, which takes nine minutes: what is wrong here stops the proof early.
+      - name: Make the invented land and the network
+        if: ${{ inputs.only_testing == 'landen' }}
+        timeout-minutes: 12
+        run: bash .github/film-box/landen/make.sh "$RUNNER_TEMP/landen" "$SIMCTL_CHILD_FILM_BOX_LANDEN"
       - name: Make the film box
         run: |
           python3 .github/scripts/toolchain.py xcodegen
@@ -505,13 +512,6 @@ jobs:
           sed -n '/Build Timing Summary/,$p' build-log.txt | head -30
           [ "$status" = 0 ] || tail -30 build-log.txt
           exit $status
-      # A272: an invented land with drawn photos of it, and the network that says what is where in a photo, made here from Facebook's published
-      # weights (Apache 2.0): neither the network nor a real landscape lies in this repository or in the app. Core ML runs on no Linux, so
-      # its answers are held against PyTorch's here first.
-      - name: Make the invented land and the network
-        if: ${{ inputs.only_testing == 'landen' }}
-        timeout-minutes: 12
-        run: bash .github/film-box/landen/make.sh "$RUNNER_TEMP/landen" "$SIMCTL_CHILD_FILM_BOX_LANDEN"
       # The film's depth effect needs its subject cut out as the iPhone does it, and Apple's request does not run in the simulator:
       # the Mac does it once for the sample photos (CC0, FOTOS.md). A recording without it only lacks the effect.
       - name: Cut out the sample photos' subjects

@@ -627,6 +627,22 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Mitte 705 statt 759 (45 grüne Jobs auf x86), weil der Bau dort schneller ist; die Tests dauern gleich lang. „load“ (611, 619, 804 und 833, in
   der Mitte 712 statt 704) und „map“ gewinnen nichts, was sich belegen lässt, und bleiben auf x86. Der Lasttest käme auf Arm seinen Zeitgrenzen
   auch näher: „early suggestions“ braucht dort bis 79 % seiner Grenze, auf x86 bis 70 %. Keine Grenze wurde geändert.
+- **Was der Compiler schon übersetzt hat, übersetzt er für die Kerntests auf Linux nicht noch einmal** (T39, 30.12.2026; `core_cache.py`,
+  Job `core-linux-part`): Swift legt jedes Ergebnis unter dem Inhalt von allem ab, was es dafür gelesen hat (Dateien, Module, C-Köpfe,
+  Schalter, eigene Fassung), nie unter einer Uhrzeit. Eine geänderte Datei wird darum immer neu übersetzt. Zwischen den Läufen reist nur
+  dieser Speicher, nie ein Bau-Ordner; einen solchen hatte die Bau-Strecke bis 16.11.2026, und er versteckte eine Änderung im Kern.
+  - **Wer ihn hat**: Ein Pull Request liest den Speicher seines letzten Pushs oder den von `main` und sichert, was dazukam (nur `ci.yml`; der
+    volle Lauf in `ui.yml` liest nur). Ein Push auf `main` liest nie: Er übersetzt alles neu und sichert das. So ist jeder Merge einmal ohne
+    Speicher geprüft, und ein Schaden kann sich nicht vererben. **TestFlight-Läufe, der Nachtlauf, Läufe von Hand, die App und jeder Mac
+    haben keinen**; `CacheTests` (`test_workflows.py`) wird rot, sobald ein anderer Job einen bekommt.
+    Übernimmt Fuchs' eigener Build die Kerntests eines Pull Requests (A189, A190), liefen die mit Speicher; der Push auf `main` prüft
+    denselben Stand ohne.
+  - **Er kann Zeit kosten, nie ein Ergebnis**: Kam er nicht ganz an, wird er vor dem Bau gelöscht. Scheitert ein Bau mit ihm oder dauert er
+    länger als 12 Minuten, zählt dieser Bau nicht: Speicher und Bau-Ordner weg, einmal neu ohne ihn, und nur dieser Bau entscheidet
+    (`CORE_CACHE_DROPPED`, „Erlaubte Wiederholungen“). Ein echter Fehler im Code wird so erst nach dem zweiten Bau rot.
+  - **Im Log** steht je Teil `CORE_CACHE <Teil>: 52 of 60 compile jobs from the cache, …`. Zum Gegenprüfen eines Verdachts: `ci.yml` von Hand
+    auf dem Zweig starten, das übersetzt alles neu. `VERSION` in `core_cache.py` um eins erhöhen verwirft alle Speicher.
+  - **Platz**: GitHub hält je Repo 10 GB kostenlos vor und löscht das am längsten Ungelesene; die Grenze wird nie erhöht (das kostet Geld).
 - **Höchstens acht Kerntests zugleich, auch auf Linux** (Z700, 28.12.2026; `core_parts.py`, `AT_ONCE`, und `nightly.yml`): Bis dahin
   begannen alle 1.309 Tests der Analyse auf einmal. Jeder wartete minutenlang auf einen Thread, während seine Zeitgrenze schon lief; auf
   einem langsamen Rechner wurde so jedes Mal ein anderer rot, ohne Fehler der App (fünf Jobs am 28.12.: Läufe 52203680179, 52207857782,
@@ -773,6 +789,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
 | Ubuntu-Paketquelle (apt) | 2 Versuche, dann Azure-Kopie (auch für Arm, A188), 2 weitere, `CI_INFRA_RETRY` | seit 20.11. Anmerkung und Zusammenfassung | nein, Ziel: gezählt (Z83) |
 | Simulator-Laufzeit fehlt im Abbild und lässt sich nicht laden (Netz, Platz, mehr als 7 Minuten; E30-215, 29.12.2026) | ein zweiter Versuch im selben Schritt („Select pinned Xcode“), `CI_INFRA_RETRY runtime:`; scheitert auch er: rot mit Grund, nie grün. Kein Test lief, darum zählt es als Technik wie „Install XcodeGen“ (`earlier_attempts.py`): kein Rot der App, „Re-run failed jobs“ ist erlaubt | Anmerkung und Zusammenfassung | im Log jedes Mac-Jobs (`RUNTIME_FETCH` mit Dauer, `CI_INFRA_RETRY`), noch nicht in `flaky_history.py` (Ziel: gezählt; Z83) |
+| Bau der Kerntests auf Linux mit dem Speicher des Compilers scheitert oder dauert länger als 12 Minuten (T39, 30.12.2026) | einmal ohne ihn, mit leerem Bau-Ordner; nur dieser Bau entscheidet, `CORE_CACHE_DROPPED` (`core_cache.py`). Kein Test wird wiederholt | Anmerkung, Log | Anmerkung je Fall |
 | Artefakt-Upload ETIMEDOUT | nur der Retry-Record (`ui.yml`, `testflight.yml`): ein zweiter Versuch nach 60 s, `FLAKY_UPLOAD` | Log | nein, Ziel: gezählt (Z83); andere Uploads: „Re-run failed jobs“ als Technik, vom Upload-Job gelistet |
 | StoreKit „no product“ | keine | – | – (bleibt ein roter Testlauf, bis eine genaue Signatur vereinbart ist) |
 | Hängender Test (`swift_test_watch.py`, `UI_HANG`) | keine, immer rot | Anmerkung, Zusammenfassung | als Testfehler |
@@ -1639,7 +1656,7 @@ Mac, während der frühere 46748528487 auch noch wartete.
 - Die Warnung „cache poisoning“ in `nightly.yml` ist behoben (18.11.): Der nächtliche Lauf
   testet den Stand, auf dem er läuft (nachts main, von Hand der gewählte Branch), statt einen
   anderen Branch auszuchecken. Ein Test prüft, dass kein geplanter Workflow einen anderen Ref
-  auscheckt, und dass kein Workflow einen Actions-Cache liest.
+  auscheckt, und dass nur die Kerntests auf Linux einen Actions-Cache lesen (T39, 30.12.2026).
 
 ## Veraltete Schnittstellen: Wächter A81 (nur melden, 4.12.2026)
 

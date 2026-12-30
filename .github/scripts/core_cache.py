@@ -33,10 +33,12 @@ import time
 
 VERSION = 1  # one more throws every store away
 BUILD_FOLDER = ".build"
-# A part builds in 2 to 5 min, on a slow runner in up to 7. The step (20 min) must have room for a second build without the store.
-SECONDS = 8 * 60
-# A store grows by what each push adds to the last one. Above this it is not carried on: the next push starts from main's again.
-LIMIT_MB = 1500
+# The slowest build of a part without the store took 8.8 min (22 runs up to 30.12.2026, "core"; its median is 5.8), so this only stops
+# one that hangs. The step (25 min) has room for a second build without the store.
+SECONDS = 12 * 60
+# A store grows by what each push adds to the last one (30.12.2026, "map": 350 MB for one state, 175 more for a change of the core).
+# One above this is not read again: that build starts empty and saves what it needs itself, a fresh store.
+LIMIT_MB = 900
 # With -Rcache-compile-job the compiler says for each job whether its answer was there, and names every file it took from there.
 COLOUR = r"(?:\x1b\[[\d;]*m)"
 JOB = re.compile(rf"remark: {COLOUR}*cache (hit|miss) for input file '")
@@ -122,7 +124,7 @@ def build(part: str, folder: str, programs, plain=subprocess.call, seconds: floa
         shutil.rmtree(BUILD_FOLDER, ignore_errors=True)
         return programs(plain, [])
     size = size_mb(folder)
-    save = run.miss > 0 and env.get("CORE_CACHE_SAVED") != "true" and size <= LIMIT_MB
+    save = run.miss > 0 and env.get("CORE_CACHE_SAVED") != "true"
     print(f"CORE_CACHE {part}: {run.hit} of {run.hit + run.miss} compile jobs from the cache, {took} s, {size} MB, "
           f"{'read' if read else 'started empty'}, {'saved' if save else 'not saved'}", flush=True)
     if not run.hit + run.miss:

@@ -19,6 +19,7 @@ import core_parts  # noqa: E402
 import earlier_attempts  # noqa: E402
 import test_workflows as tw  # noqa: E402
 
+SLOWEST = 529  # s: the longest build of a part without the store, "core", 22 runs of CI up to 30.12.2026
 READ = {"CORE_CACHE_READ": "true", "CORE_CACHE_RESTORED": "success"}
 # As Swift 6.4.3 writes it on Linux (30.12.2026), colours and all; the paths are shortened.
 MARK = "\x1b[1m<unknown>:0: \x1b[0m\x1b[0;1;34mremark: \x1b[0m\x1b[1m"
@@ -140,14 +141,14 @@ class BuildTests(unittest.TestCase):
             self.assertFalse(self.seen.pop()[1], ended)
             shutil.rmtree(self.folder)
 
-    def test_a_store_that_grew_too_large_is_not_carried_on(self):
+    def test_a_store_that_grew_too_large_is_not_read_again(self):
+        self.store()
+        with mock.patch.object(core_cache, "LIMIT_MB", 3):
+            self.assertIn("3 MB, read, saved", self.build(READ)[1])
+        os.remove(self.output)
         with mock.patch.object(core_cache, "LIMIT_MB", 2):
-            self.store()
-            self.assertIn("started empty, saved", self.build(READ)[1])
-            os.remove(self.output)
-            grown = f"open({os.path.join(self.folder, 'more')!r}, 'wb').write(b'x' * (4 << 20)); print({MISS!r})"
-            self.assertIn("4 MB, read, not saved", self.build(READ, script=grown)[1])
-            self.assertFalse(self.saved())
+            self.assertIn("0 MB, started empty, saved", self.build(READ)[1])
+            self.assertTrue(self.saved())
 
     def test_a_red_build_with_the_store_is_no_result(self):
         for second in (0, 1):  # a damaged store (30.12.2026: the compiler stops, exit 1 or a crash) and a fault of the code
@@ -205,7 +206,7 @@ class WorkflowTests(unittest.TestCase):
             with self.subTest(workflow=name):
                 steps = [step.get("name", step.get("uses", "")) for step in job["steps"]]
                 of = {step.get("name"): step for step in job["steps"]}
-                label, load, build = (of[n] for n in ("Download the compile cache: its name", "Download the compile cache",
+                label, load, build = (of[n] for n in ("Download the compile cache, its name", "Download the compile cache",
                                                       "Build the core and its tests"))
                 self.assertLess(steps.index(label["name"]), steps.index(load["name"]))
                 self.assertEqual(steps.index(load["name"]) + 1, steps.index(build["name"]))
@@ -223,8 +224,9 @@ class WorkflowTests(unittest.TestCase):
                 self.assertEqual(build["env"], {"CORE_CACHE_READ": "${{ github.event_name == 'pull_request' }}",
                                                 "CORE_CACHE_RESTORED": "${{ steps.restored.outcome }}",
                                                 "CORE_CACHE_SAVED": "${{ steps.restored.outputs.cache-hit }}"})
-                # Room for the build without it after one that was stopped.
-                self.assertGreaterEqual(build["timeout-minutes"] * 60, 2 * core_cache.SECONDS + 120)
+                # Only a build that hangs is stopped, and the one without the store has room after it.
+                self.assertGreater(core_cache.SECONDS, 1.3 * SLOWEST)
+                self.assertGreater(build["timeout-minutes"] * 60, core_cache.SECONDS + 1.3 * SLOWEST)
                 self.assertEqual("Upload the compile cache" in of, name == "ci.yml")
         ci = {step.get("name"): step for step in self.jobs["ci.yml"]["steps"]}
         self.assertEqual(ci["Download the compile cache"]["with"]["lookup-only"], "${{ github.event_name != 'pull_request' }}")

@@ -225,7 +225,7 @@ jobs:
       - name: Install SQLite headers
         # zstd: actions/cache packs with it.
         run: bash .github/scripts/apt_install.sh libsqlite3-dev python3 zstd
-      - name: "Download the compile cache: its name"
+      - name: Download the compile cache, its name
         id: cache
         if: ${{ env.CORE_CACHE != '' }}
         continue-on-error: true
@@ -247,7 +247,8 @@ jobs:
         id: build
         # Since 26.11.2026 a step of its own (Design strand's finding, runs 45903536608 and 45906029051): the watchdog
         # counted the build and on a slow runner stopped tests that all passed. The build cannot hang a test.
-        timeout-minutes: 20
+        # Room for a second build after one with the compile cache that was stopped (core_cache.py, SECONDS); 20 until 30.12.2026.
+        timeout-minutes: 25
         env:
           CORE_CACHE_READ: ${{ github.event_name == 'pull_request' }}
           CORE_CACHE_RESTORED: ${{ steps.restored.outcome }}

@@ -499,7 +499,7 @@ jobs:
       - name: Install SQLite headers
         # zstd: actions/cache packs with it.
         run: bash .github/scripts/apt_install.sh libsqlite3-dev python3 zstd
-      - name: "Download the compile cache: its name"
+      - name: Download the compile cache, its name
         id: cache
         if: ${{ env.CORE_CACHE != '' }}
         continue-on-error: true
@@ -516,7 +516,8 @@ jobs:
           key: ${{ steps.cache.outputs.key }}
           restore-keys: ${{ steps.cache.outputs.prefix }}
       - name: Build the core and its tests
-        timeout-minutes: 20
+        # Room for a second build after one with the compile cache that was stopped (core_cache.py, SECONDS); 20 until 30.12.2026.
+        timeout-minutes: 25
         env:
           CORE_CACHE_READ: ${{ github.event_name == 'pull_request' }}
           CORE_CACHE_RESTORED: ${{ steps.restored.outcome }}

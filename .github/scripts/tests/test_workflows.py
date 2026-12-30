@@ -1627,7 +1627,8 @@ class HardTimeLimitTests(unittest.TestCase):
                 self.assertNotRegex(block, r"\n    continue-on-error:")
                 for step in block.split("\n      - ")[1:]:
                     if "continue-on-error" in step:
-                        self.assertRegex(step.split("\n", 1)[0], r"^(name: (Upload |Keep |Wait |Download the Kurzbefunde |Deprecated APIs |Test output kept )|uses: )")
+                        self.assertRegex(step.split("\n", 1)[0], r"^(name: (Upload |Keep |Wait |Download the (Kurzbefunde |compile cache)|"
+                                                                  r"Deprecated APIs |Test output kept )|uses: )")
 
     def test_a_real_red_run_stays_red(self):
         # Run 48251522500 (GitHub's own answer): "Core tests (Linux)" red in "Build and test", core-macos red in the step

@@ -66,7 +66,7 @@ Idempotenzschlüssel (Plan-ID + Index + Inhalts-Hash).
   `analysis.frequentPlacesOutOfView`).
 - **Reisen wie vorher** (`user.tripsAsBefore`, A249): Wird das Zuhause anders gefunden als in der letzten Analyse (`HomeRule`), stehen
   hier die Reisen, die der Nutzer gewählt oder benannt hat, mit ihrer Zeit; dort sucht die Erkennung weiter auf die alte Art
-  (`TripAnalysis.keeping`), bis das Album angelegt oder die Wahl zurückgenommen ist. Kein Eintrag: nichts bleibt wie vorher.
+  (`TripAnalysis.keeping`), bis die Wahl zurückgenommen oder das Album entfernt ist. Kein Eintrag: nichts bleibt wie vorher.
   Ebenso bleibt, für welchen Ort Albumist ein Album angelegt hat (`user.placeAlbums`, A178: Kennung,
   Name und Stufe des Orts, nur zu aufgezeichneten Alben): Danach führt nur derselbe Ort das Album
   weiter, auch wenn die Fotos den Ort nach „Analyse neu aufbauen“ nicht mehr nennen.

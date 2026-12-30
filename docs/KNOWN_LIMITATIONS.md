@@ -421,8 +421,8 @@
       den kann ein mehrmals besuchter Urlaubsort wieder als Zuhause gelten; diese Urlaube sind dann keine Vorschläge mehr. „Dein Zuhause“
       hilft sofort.
   - Fängt jemand an zu pendeln oder kommt das Update, ändert sich dadurch kein Album und keine Reise, die der Nutzer gewählt oder benannt hat:
-    Sie wird weiter so gefunden wie vorher, mit späteren und ohne gelöschte Fotos, bis das Album angelegt ist oder er sie abwählt (Tests
-    `HomeRuleChangeTests`). Urlaube, die in ihr liegen, sind so lange keine eigenen Vorschläge. Zurück wechselt die Erkennung nicht, solange die
+    Sie wird weiter so gefunden wie vorher, mit späteren und ohne gelöschte Fotos, bis er sie abwählt oder ihr Album entfernt (Tests
+    `HomeRuleChangeTests`, `HomeRuleChangeCasesTests`). Urlaube, die in ihr liegen, sind so lange keine eigenen Vorschläge. Zurück wechselt die Erkennung nicht, solange die
     Fotos in der Mediathek sind; löscht man die Fotos vom Pendeln oder gibt unter „Ausgewählte Fotos“ nur einen Teil frei, kann sie es, und
     auch dann bleiben diese Reisen.
   - Auch sonst sind Besuche immer Reisen, ab der vierten Ankunft mit „Bist du hier öfter?“ (Fuchs 16.12.2026, E30-72: „Immer Reisen, mit

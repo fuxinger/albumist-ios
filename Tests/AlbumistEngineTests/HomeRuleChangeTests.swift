@@ -81,8 +81,8 @@ struct HomeRuleChangeTests {
         #expect(try await kept(s).isEmpty)
     }
 
-    /// Those trips stay as long as the user means them: without the name, not chosen any more, put aside, or once there is an album of it, they
-    /// are what the analysis makes of them (`TripsAsBefore`).
+    /// Those trips stay as long as the user means them, also with an album: without the name, not chosen any more or put aside, they are what the
+    /// analysis makes of them (`TripsAsBefore`).
     @Test func whatTheUserDoesNotChooseAnyMoreIsLetGo() async throws {
         let s = try base.setup { Self.holidays(&$0, weeks: 0) }
         _ = try await s.pipeline.run()
@@ -100,9 +100,12 @@ struct HomeRuleChangeTests {
                                                                lastKnownParentID: nil, lastKnownMembers: before[3].assetIDs,
                                                                addedByAlbumist: before[3].assetIDs, createdByAlbumist: true)])
         _ = try await s.pipeline.run()
-        #expect(try await kept(s).isEmpty)
+        #expect(try await kept(s) == [before[3].id])
         let shown = Set(try await trips(s).map(\.id))
-        #expect(shown.isDisjoint(with: before.map(\.id)))
+        #expect(shown.isDisjoint(with: before.prefix(3).map(\.id)) && shown.contains(before[3].id))
+        try await s.store.addOverride(UserOverride(scope: .source(before[3].id), decision: .doNotRecreateAlbum))
+        _ = try await s.pipeline.run()
+        #expect(try await kept(s).isEmpty)
     }
 
     // MARK: The update

@@ -155,8 +155,10 @@ public struct TripIdentity: Hashable, Sendable, Codable {
         }
         // A trip that kept its own id must not collide with an id carried over to another one
         // (after a split the first photo can end up in the smaller part).
-        // Nor with that of a trip the user did not want, which is this one's when both begin with the same photo.
-        var taken = Set(carried.map { result[$0].id }).union(previous.filter { $0.declined != nil }.map(\.id))
+        // Nor with that of a trip the user did not want, which is this one's when both begin with the same photo. Nor then with that of one with
+        // an album that no trip got (`homeFoundAnotherWay`).
+        var taken = Set(carried.map { result[$0].id })
+        taken.formUnion(previous.filter { $0.declined != nil || homeFoundAnotherWay && albums.contains($0.id) }.map(\.id))
         for index in result.indices where !carried.contains(index) {
             var id = result[index].id
             var salt = 1

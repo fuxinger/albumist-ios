@@ -4,9 +4,9 @@ import AlbumistStore
 
 /// The trips the user chose or named, when the home is found another way since (`HomeRule`): they began to go to and fro between two places,
 /// or the app was updated. The user changed nothing, so these trips go on being found the way they were, in the photos of today: with later
-/// ones, without deleted ones, split where the user splits them (`TripAnalysis.keeping`). Only as long as the user means the trip: until its
-/// album is made, it is put aside, or neither chosen nor named any more. Stored with the trips (`Key.tripsAsBefore`), so every screen, count
-/// and suggestion has the same trips, whatever is shown of them just then.
+/// ones, without deleted ones, split where the user splits them (`TripAnalysis.keeping`). Only as long as the user means the trip: chosen, named
+/// or made an album since, until it is put aside. Stored with the trips (`Key.tripsAsBefore`), so every screen, count and suggestion has the
+/// same trips, whatever is shown of them just then.
 struct TripsAsBefore: Codable, Hashable, Sendable {
     /// How they are found.
     var rule: HomeRule
@@ -50,15 +50,22 @@ extension AnalysisPipeline {
             before = stored
             if try await latestProposals().map({ $0.homeRule ?? .photoDays }) == rule { before.onScreen = nil }
         }
-        before.meant = try await tripsMeant().intersection((before.onScreen ?? before.spans).keys)
+        before.meant = try await meant(of: before)
         return before
+    }
+
+    /// Before the stored analysis goes („Analyse neu aufbauen“): how its trips were found, for the next one.
+    func rememberTripsFound() async throws {
+        guard let report = try await recurringPlaceReport(), try await store.value(TripsAsBefore.self, forKey: Key.tripsAsBefore) == nil else { return }
+        let trips = (try await store.value([Trip].self, forKey: Key.trips) ?? []).map { ($0.id, $0.span) }
+        try await remember(TripsAsBefore(rule: report.homeRule ?? .photoDays, onScreen: Dictionary(trips, uniquingKeysWith: { first, _ in first })))
     }
 
     /// Whether the user chose or named (or let go) a trip on screen that is found another way since: they did so while the run still worked.
     func aTripOfBeforeIsMeantSince() async throws -> Bool {
-        guard let stored = try await readable({ try await store.value(TripsAsBefore.self, forKey: Key.tripsAsBefore) }), let onScreen = stored.onScreen,
+        guard let stored = try await readable({ try await store.value(TripsAsBefore.self, forKey: Key.tripsAsBefore) }), stored.onScreen != nil,
               let shown = try await latestProposals(), shown.homeRule ?? .photoDays == stored.rule else { return false }
-        return try await tripsMeant().intersection(onScreen.keys) != stored.meant
+        return try await meant(of: stored) != stored.meant
     }
 
     func remember(_ before: TripsAsBefore?) async throws {
@@ -69,15 +76,18 @@ extension AnalysisPipeline {
         }
     }
 
-    /// The suggestions the user chose or gave a name and has no album of. Not one they put aside: that may be stored as `overrides` alone.
-    private func tripsMeant() async throws -> Set<AlbumistID> {
+    /// Those of `before` the user means: chosen or given a name, and no album of it yet, or the album was made while they were kept (then no
+    /// holiday inside it is offered next to it, and after "Rückgängig" the trip is there as before). Not one they put aside: that may be stored
+    /// as `overrides` alone.
+    private func meant(of before: TripsAsBefore) async throws -> Set<AlbumistID> {
         let decisions = try await readable { try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) } ?? [:]
         let titles = try await readable { try await store.value([AlbumistID: String].self, forKey: Key.titles) } ?? [:]
         let chosen = Set(decisions.filter { $0.value.isAccepted }.keys)
         let named = titles.filter { UserTitle.stored($1) != nil && (decisions[$0] ?? .undecided) == .undecided }.keys
-        let meant = chosen.union(named)
+        let albums = try await store.albumSources()
+        let meant = chosen.union(named).subtracting(albums).union(before.meant.intersection(albums)).intersection((before.onScreen ?? before.spans).keys)
         guard !meant.isEmpty else { return [] }
         let overrides = OverrideSet(try await store.overrides())
-        return meant.filter { !overrides.isRejected($0) && !overrides.mustNotRecreate($0) }.subtracting(try await store.albumSources())
+        return meant.filter { !overrides.isRejected($0) && !overrides.mustNotRecreate($0) }
     }
 }

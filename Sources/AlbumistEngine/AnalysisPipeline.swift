@@ -3454,6 +3454,7 @@ public actor AnalysisPipeline {
         // Before the reset is sent: a `rematch()` that read the old suggestions matches again
         // (and finds none) instead of writing them into the fresh store.
         proposalsGeneration += 1
+        try await rememberTripsFound()
         try await store.resetAnalysis(includingDecisions: false)
         lastForegroundOnlineLookup = nil
     }

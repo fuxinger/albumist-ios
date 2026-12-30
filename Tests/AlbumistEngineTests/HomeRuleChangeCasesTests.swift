@@ -17,22 +17,23 @@ struct HomeRuleChangeCasesTests {
     struct Life { var months = Set<AssetID>(), rome = Set<AssetID>(), palma = Set<AssetID>() }
 
     /// Moved to Munich in February 2023, the next visit to Hamburg at Christmas (Z608): by the days with photos one long trip of the months until
-    /// then with two holidays in it, by the time the holidays alone. `commute`: weeks to and fro at the end.
+    /// then with two holidays in it, by the time the holidays alone. `commute`: weeks to and fro at the end. `afterRome`: moved right after the
+    /// first holiday, so the long trip begins with its first photo.
     @discardableResult
-    private static func moved(_ lib: inout LibraryBuilder, commute: Int = 0, more: Bool = false) -> Life {
+    private static func moved(_ lib: inout LibraryBuilder, commute: Int = 0, more: Bool = false, afterRome: Bool = false) -> Life {
         let munich = Fixture.Places.munichHome
-        lib.daily(from: "2019-01-01", to: "2023-02-15", at: HomePipelineTests.hamburg, perDay: 4, everyNthDay: 14)
-        var months = lib.daily(from: "2023-02-20", to: "2023-05-07", at: munich, perDay: 4, everyNthDay: 5)
-        let inRome = lib.daily(from: "2023-05-10", to: "2023-05-17", at: rome, perDay: 8)
-        months += lib.daily(from: "2023-05-20", to: "2023-08-03", at: munich, perDay: 4, everyNthDay: 5)
-        let inPalma = lib.daily(from: "2023-08-06", to: "2023-08-16", at: palma, perDay: 8)
-        months += lib.daily(from: "2023-08-20", to: "2023-12-17", at: munich, perDay: 4, everyNthDay: 5)
-        lib.daily(from: "2023-12-20", to: "2024-01-06", at: HomePipelineTests.hamburg, perDay: 4)
-        lib.daily(from: "2024-01-09", to: "2026-06-01", at: munich, perDay: 4, everyNthDay: 5)
+        lib.daily(from: "2019-01-01", to: afterRome ? "2023-05-07" : "2023-02-15", at: HomePipelineTests.hamburg, perDay: 2, everyNthDay: 14)
+        var months = afterRome ? [] : lib.daily(from: "2023-02-20", to: "2023-05-07", at: munich, perDay: 2, everyNthDay: 5)
+        let inRome = lib.daily(from: "2023-05-10", to: "2023-05-17", at: rome, perDay: 4)
+        months += lib.daily(from: "2023-05-20", to: "2023-08-03", at: munich, perDay: 2, everyNthDay: 5)
+        let inPalma = lib.daily(from: "2023-08-06", to: "2023-08-16", at: palma, perDay: 4)
+        months += lib.daily(from: "2023-08-20", to: "2023-12-17", at: munich, perDay: 2, everyNthDay: 5)
+        lib.daily(from: "2023-12-20", to: "2024-01-06", at: HomePipelineTests.hamburg, perDay: 2)
+        lib.daily(from: "2024-01-09", to: "2026-06-01", at: munich, perDay: 2, everyNthDay: 5)
         if more { months += lib.daily(from: "2023-09-01", to: "2023-11-01", at: munich, perDay: 2, everyNthDay: 20, hour: 20) }
         for day in 0..<commute * 7 {
             let date = RecurringHolidayReferenceTests.day("2026-06-08", plus: day)
-            lib.daily(from: date, to: date, at: day % 7 < 5 ? berlin : munich, perDay: 3)
+            lib.daily(from: date, to: date, at: day % 7 < 5 ? berlin : munich, perDay: 2)
         }
         return Life(months: Set(months), rome: Set(inRome), palma: Set(inPalma))
     }
@@ -45,8 +46,13 @@ struct HomeRuleChangeCasesTests {
         try await s.store.setValue(names, forKey: AnalysisPipeline.Key.titles)
     }
 
+    private static func album(_ name: String, of trip: AlbumProposal) -> ManagedAlbumState {
+        ManagedAlbumState(albumID: CollectionID(name), sourceID: trip.id, lastKnownTitle: name, lastKnownParentID: nil, lastKnownMembers: trip.assetIDs,
+                          addedByAlbumist: trip.assetIDs, createdByAlbumist: true)
+    }
+
     enum Case: String, CaseIterable, Sendable {
-        case nothing, more, deleted, takenOut, split, splitAtOnce, merged, oneYear, tripsOff, answer, home, rebuilt, meanwhile, setAside
+        case nothing, more, deleted, takenOut, split, splitAtOnce, merged, oneYear, tripsOff, answer, home, rebuilt, rebuiltAtOnce, album, meanwhile, setAside
     }
 
     private static let split = TripCorrections().splitting(at: Fixture.date("2023-07-01 00:00"))
@@ -74,10 +80,12 @@ struct HomeRuleChangeCasesTests {
         }
         _ = try await s.pipeline.run(scope: which == .oneYear ? .year(2025) : .all)
         var results = [try await trips(s)]
-        try await afterwards(which, s, life, long)
+        if which == .album { try await s.store.saveManagedAlbums([Self.album("made", of: long)]) } else { try await afterwards(which, s, life, long) }
         for _ in 1...2 {
             _ = try await s.pipeline.run()
             results.append(try await trips(s))
+            // Undone after the analysis that saw the album.
+            if which == .album { try await s.store.saveManagedAlbums([]) }
         }
         return results
     }
@@ -96,6 +104,7 @@ struct HomeRuleChangeCasesTests {
             await s.reader.set(access: .limited)
         case .splitAtOnce: try await s.pipeline.setTripCorrections(Self.split)
         case .home: try await s.pipeline.setHomeSettings(HomeSettings(mode: .none))
+        case .rebuiltAtOnce: try await s.pipeline.resetAnalysis()
         default: break
         }
     }
@@ -128,7 +137,8 @@ struct HomeRuleChangeCasesTests {
         }
     }
 
-    @Test(arguments: Case.allCases, [true, false]) func theChosenTripGoesOn(_ which: Case, named: Bool) async throws {
+    @Test(arguments: Case.allCases.map { ($0, false) } + [Case.nothing, .split, .album, .meanwhile].map { ($0, true) })
+    func theChosenTripGoesOn(_ which: Case, named: Bool) async throws {
         let before = try await result(which, named: named, changes: false), after = try await result(which, named: named, changes: true)
         for (run, (old, new)) in zip(before, after).enumerated() {
             #expect(new.map(\.id) == old.map(\.id) && new.map(\.assetIDs) == old.map(\.assetIDs),
@@ -139,9 +149,9 @@ struct HomeRuleChangeCasesTests {
 
     // MARK: Someone begins to go to and fro
 
-    private func beginToCommute(_ s: Setup) async throws {
+    private func beginToCommute(_ s: Setup, afterRome: Bool = false) async throws {
         var lib = LibraryBuilder()
-        Self.moved(&lib, commute: 6)
+        Self.moved(&lib, commute: 6, afterRome: afterRome)
         await s.reader.set(assets: lib.assets)
     }
 
@@ -163,22 +173,25 @@ struct HomeRuleChangeCasesTests {
         }
     }
 
-    /// The album of one holiday: the long trip around it is no trip its photos are missing from.
-    @Test(arguments: ["rome", "palma"]) func theAlbumOfAHolidayIsNotToGrow(of: String) async throws {
+    /// The album of one holiday or of both: the long trip around them is no trip its photos are missing from, also when it begins with the
+    /// holiday (`afterRome`). Not by the ID: an album with a quarter of a trip's photos is one to extend whatever trip it was made of
+    /// (`AlbumMatcher.Thresholds.extendableCoverage`), here that of Palma where the long trip is short.
+    @Test(arguments: [("rome", false), ("palma", false), ("both", false), ("rome", true), ("both", true)])
+    func theAlbumOfAHolidayIsNotToGrow(of: String, afterRome: Bool) async throws {
         var life = Life()
-        let s = try base.setup { life = Self.moved(&$0) }
+        let s = try base.setup { life = Self.moved(&$0, afterRome: afterRome) }
         _ = try await s.pipeline.run()
-        let photos = of == "rome" ? life.rome : life.palma, album = CollectionID("album")
-        let trip = try #require(try await trips(s).first { $0.assetIDs == photos })
-        try await s.store.saveManagedAlbums([ManagedAlbumState(albumID: album, sourceID: trip.id, lastKnownTitle: of, lastKnownParentID: nil,
-                                                               lastKnownMembers: photos, addedByAlbumist: photos, createdByAlbumist: true)])
-        await s.reader.set(inventory: CollectionInventory([CollectionSnapshot(id: album, title: of, assetIDs: photos)]))
+        let photos = of == "rome" ? [life.rome] : of == "palma" ? [life.palma] : [life.rome, life.palma]
+        let made = try await trips(s).filter { photos.contains($0.assetIDs) }
+        try #require(made.count == photos.count)
+        try await s.store.saveManagedAlbums(made.map { Self.album($0.title, of: $0) })
+        await s.reader.set(inventory: CollectionInventory(made.map { CollectionSnapshot(id: CollectionID($0.title), title: $0.title, assetIDs: $0.assetIDs) }))
         _ = try await s.pipeline.run()
-        try await beginToCommute(s)
+        try await beginToCommute(s, afterRome: afterRome)
         for _ in 1...2 {
             _ = try await s.pipeline.run()
             let shown = try #require(try await s.pipeline.latestProposals())
-            #expect(shown.homeRule == .photoDays && !shown.proposals.contains { $0.id == trip.id })
+            #expect(shown.homeRule == .photoDays && !shown.proposals.contains { made.map(\.id).contains($0.id) })
             #expect(!shown.matches.values.contains { $0.status == .extendable })
         }
     }

@@ -5,7 +5,6 @@ import Foundation
 protocol OwnerKeptItem: Codable, Equatable, Sendable {
     /// Which one: of one that was looked at again only the last time counts.
     var kept: String { get }
-    var build: String { get }
     var isFaulty: Bool { get }
     /// How long it took; nil: it was not whole, so it says nothing about the others.
     var took: Double? { get }

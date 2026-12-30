@@ -323,7 +323,10 @@
   für die Stadt am Flughafen selten noch ein Stadtalbum bekommen.
 - „Warst du hier?“ (E30-173, E30-174, 28.12.2026): Jedes Land mit einem Foto am Boden, das nicht von selbst zählt, steht als blasser Stempel
   im Reisepass: zu wenige Fotos, keine Reise, nur ein Umstieg oder nur vom Wasser aus. Ein Tipp zählt es überall, eine Reise entsteht dadurch
-  nicht; in der Liste der Orte und im Film ändert sich nichts. Vom Wasser aus gilt ein Land bis zwölf Seemeilen vor seiner Küste, nach der
+  nicht, und in der Liste der Orte ändert sich nichts. Hat eine Reise nur ein oder zwei Aufnahmen aus dem Land oder stieg man dort nur um, zählt es nach
+  dem „Ja“ auch in ihrem Film (Z789). Dasselbe Foto mehrmals geladen ist eine Aufnahme (Z778). Zählt ein „Ja“ ältere Fotos
+  ohne Reise mit, war das Land schon in deren Jahr neu: Der Atlas bietet dieses Jahr nur an, wenn darin auch eine Reise begann, und die Reise danach
+  bekommt weder den Stempel auf ihrer Karte noch „Neues Land!“. Vom Wasser aus gilt ein Land bis zwölf Seemeilen vor seiner Küste, nach der
   Karte im iPhone und nur, wenn für das Foto feststeht, dass es in keinem Land liegt. Nie gefragt wird nach dem Land deines Zuhauses, auch
   eines früheren, nach umstrittenen Gebieten, Bildschirmfotos und Fotos aus dem Flugzeug. Ein falscher Ort in einem Foto (etwa aus einer
   Nachricht) fragt also auch; „Nein“ nimmt die Frage weg.
@@ -792,7 +795,22 @@
   dazwischen, „Code: 4711“), bleibt durchsuchbar, das Foto ist aber kein Titelbild und nicht im Film. Das trifft auch Harmloses: einen
   Automaten mit langer Seriennummer in Vierergruppen, eine Tafel mit zwei vollen Daten, das zweite nach dem Jahr 2000. Seit
   Masken-Version 9 gilt das auch für WLAN-Schlüssel, Wiederherstellungscodes und Geheimzahlen auf Spanisch, Französisch, Italienisch,
-  Türkisch, Portugiesisch und Japanisch; andere Sprachen nur, soweit ihre Wörter in der Liste stehen.
+  Türkisch, Portugiesisch und Japanisch; andere Sprachen nur, soweit ihre Wörter in der Liste stehen. Seit Masken-Version 10 (Z786,
+  30.12.2026) darf bei Türen und Safes das Wort „Code“ vorn oder hinten stehen, mit bis zu drei Wörtern dazwischen („Code für die Haustür: 4711“).
+  QR-, Buchungs- und Bestätigungscodes sind ausgenommen, Maße und Uhrzeiten auch. Steht nur „Der Code ist 4711“ da oder die Zahl vorn
+  („4711 ist der Code für die Haustür“), ist nur das Foto kein Titelbild, der Text bleibt.
+  Eine Tür ohne das Wort „Code“ zählt nur bei „Haustür“, Schlüsselbox und Schlüsselkasten; nach „Safe“ oder „Tresor“ mit vier bis acht
+  Ziffern, die kein Jahr sind, ist nur das Foto kein Titelbild.
+- Liegt das Original eines Bildschirmfotos oder Dokuments nur in iCloud und kommt es an drei Abenden nicht, fragt Albumist zwei Wochen lang einmal am Tag
+  danach, dann einmal in der Woche, je Lauf höchstens fünf vergeblich (Z788, 30.12.2026). Nach den zwei Wochen sagt die App nicht mehr, dass der Rest
+  später kommt; der Text fehlt in der Suche, bis das Original kommt.
+- Einen Text sucht Albumist auf einem Foto schon bei einer Spur von Papier (Z785, 30.12.2026): Eintrittskarte, Beleg, Brief, gedruckte Seite, Bank- oder
+  Ausweiskarte ab jeder gespeicherten Sicherheit, `document` ab 0,3. Bis er gelesen ist, ist das Foto kein Titelbild. An 4.995 freien Reisefotos
+  gezählt sind das 537 statt 502 gelesene Fotos. In ein Dokument-Album kommt so ein Foto nicht, der Text sagt nur, ob ein Name, ein Code oder ein
+  Geheimnis darauf steht. Videos werden nie gelesen: Mit einer solchen Spur werden sie nie ein Titelbild und fehlen im Film. Dasselbe gilt für
+  Fotos, solange das Lesen von Texten aus ist oder das Original nur in iCloud liegt und nicht geladen werden darf. Eine Spur `document` unter
+  0,3 allein bleibt ungelesen (72 weitere); in der Zeitreise und im Sonnen-Widget nimmt auch sie das Foto heraus, das kostete keines der 607
+  dort möglichen.
 - Bordkarten und Eintrittskarten (E30-177, 28.12.2026) sind nie Kachel, Titelbild oder groß im Film, sobald ein Name oder ein Code darauf zu
   lesen ist. Erkannt werden sie an Wörtern wie „Bordkarte“, „Ticket“, „billete“ oder „搭乗券“ zusammen mit einem Namen hinter seinem Feld
   („Passagier“, „Name“), in der Form „MUSTER/ERIKA“, einer eigenen Zeile wie „Erika Muster“ oder einem Code. Ohne eines dieser Wörter

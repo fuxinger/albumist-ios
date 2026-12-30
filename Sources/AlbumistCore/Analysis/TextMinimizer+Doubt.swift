@@ -15,7 +15,7 @@ extension TextMinimizer {
         if hasNumberLikeACard(bytes) { return true }
         guard let text = String(bytes: bytes, encoding: .utf8) else { return true }
         let whole = NSRange(text.startIndex..., in: text)
-        if doubtPattern.firstMatch(in: text, range: whole) != nil || hasDatesOfAnID(text) { return true }
+        if doubtPattern.firstMatch(in: text, range: whole) != nil || hasDatesOfAnID(text) || hasFieldsOfAnID(text) { return true }
         // "PERS0NALAUSWEIS", "PASSW0RT", "1DENTITY CARD".
         return withoutDigitsInWords(text).contains { SensitiveWords.all.occurs(in: $0) || namesSecret($0) }
     }
@@ -24,7 +24,15 @@ extension TextMinimizer {
     private static let doubtPattern = compiledDoubt([
         // "Code: 4711", "Key: abcd", "Login: …", "Code 4711"; a "QR-Code 2024" or the code of a voucher is hidden with them.
         #"(?<![\p{L}\p{N}])(?:code|key|schlüssel|pass|login|pin|user(?:name| id)?|benutzer(?:name)?|código|codigo|codice|clave|kod)\.? ?[:=] ?\S"#,
-        #"(?<![\p{L}\p{N}])(?:code|código|codigo|codice|kod) ?#?\d{4,8}(?!\d)"#,
+        #"(?<![\p{L}\p{N}])(?:code|código|codigo|codice|kod) ?#?(?:\d{4,8}|\d\d \d\d|\d{3} \d{3})(?!\d)"#,
+        // A whole sentence, the number behind or before: "The code is 4711", "4711 ist der Code für die Haustür" (Z786).
+        #"(?<![\p{L}\p{N}])(?:code|código|codigo|codice|clave|kod) (?:lautet|ist|is|est|es|è) ?:? ?#?\d{3,8}(?!\d)"#,
+        #"(?<![\p{L}\p{N}])\d{4,8} (?:ist|is|est|es|è) (?:[\p{L}'’]{1,12} ){0,3}?(?:\p{L}{1,14}-?)?(?:code|código|codigo|codice|clave|kod)(?!\p{L})"#,
+        // "Clave de acceso: sol2024", "Code d'accès : sol2024".
+        #"(?<![\p{L}\p{N}])(?:code|código|codigo|codice|clave) (?:[\p{L}]{1,5} )?(?:d['’])?(?:acc[èe]s|accesso|acceso|acesso) ?[:=] ?\S"#,
+        // "Safe 4711", but not "Tresor 1991"; "Key sonne2024" (Z786).
+        #"(?<![\p{L}\p{N}])(?:safe|tresor) ?[:=]? ?(?!(?:19|20)\d\d(?!\d))\d{4,8}(?!\d)"#,
+        #"(?<![\p{L}\p{N}])(?:code|key|schlüssel|login|clave|código|codigo|codice|cl[ée]|chiave) \p{L}{3,16}\d{2,8}(?!\p{L})"#,
         // The fields of a driving licence: "4a. 10.02.2015 4b. 09.02.2030".
         #"(?<![\p{L}\p{N}])4[a-d]\.? ?\d{2}[./ ]\d{2}[./ ]\d{2}"#,
         // The same with only the years readable: 4a, 4b and the classes in 9.
@@ -116,6 +124,22 @@ extension TextMinimizer {
         let years = datePattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { Int(ns.substring(with: $0.range(at: 1))) }
         guard let first = years.min(), let last = years.max() else { return false }
         return last >= 2000 && last - first >= 10
+    }
+
+    private static let fieldPattern = compiledDoubt([
+        "familienname|geburtsname|geburtsort|staatsangehörigkeit|ausstellende behörde",
+        #"surname|given names?|place of birth|nationality|date of (?:issue|expiry)"#,
+        #"nom de famille|pr[ée]noms?|lieu de naissance|nationalit[ée]|cognome|luogo di nascita|cittadinanza|apellidos|lugar de nacimiento|nacionalidad"#,
+    ])
+
+    /// Two of the fields of an ID, whose heading is out of the picture or unreadable. One alone stands on signs too: "Mozarts Geburtsort".
+    private static func hasFieldsOfAnID(_ text: String) -> Bool {
+        let ns = text as NSString
+        var fields: Set<String> = []
+        for match in fieldPattern.matches(in: text, range: NSRange(location: 0, length: ns.length)) where fields.count < 2 {
+            fields.insert(ns.substring(with: match.range))
+        }
+        return fields.count == 2
     }
 
     // MARK: Words with digits in them

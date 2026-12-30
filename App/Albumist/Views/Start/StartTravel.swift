@@ -22,6 +22,9 @@ final class StartTravel {
         var takenOut: [AlbumistID: Set<AssetID>] = [:]
         /// The same as the one count knows it (`AppModel.countedWithout`): a moment later, the countries of the map follow.
         var countedWithout: [AlbumistID: Set<AssetID>] = [:]
+        /// The countries answered with yes as the one count knows them (`AppModel.countedAnswers`): the film counts them as the passport
+        /// does (Z789).
+        var answered: Set<String> = []
     }
 
     /// The home a map is drawn for: near it the map draws no photo, and no film lands (`film`). While none is set in "Dein
@@ -135,11 +138,12 @@ final class StartTravel {
                            homes: map.summary?.homes(of: trip), book: map.book(trip))
     }
 
-    /// The film for a tap on "Film abspielen": right after the home changed or photos were taken out of a trip the map is made anew
-    /// first, so the tap plays the film a moment later instead of doing nothing, and never one with a photo just taken out. What the
+    /// The film for a tap on "Film abspielen": right after the home changed, photos were taken out of a trip or a country was answered with
+    /// yes the map is made anew first, so the tap plays the film a moment later instead of doing nothing, and never one with a photo just taken out. What the
     /// film leaves out is looked for first (`WorldMapData.leaveOutAlike`).
     func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest? {
-        if loadedFor?.home != model.homes || loadedFor?.takenOut != model.removedFromProposals { await load(model, for: model.startTravelKey) }
+        let key = model.startTravelKey
+        if loadedFor?.home != key.home || loadedFor?.takenOut != key.takenOut || loadedFor?.answered != key.answered { await load(model, for: key) }
         map?.name(as: model.tripNames)
         if let map, let trip = map.trip(id), map.film(trip).kind == .film { await map.leaveOutAlike(trip) }
         return film(id, home: model.homes)

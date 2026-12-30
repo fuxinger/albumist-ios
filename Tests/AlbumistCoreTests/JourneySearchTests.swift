@@ -154,6 +154,10 @@ struct JourneySearchTests {
             #expect(!Self.shows([LabelScore("beach", 0.9), LabelScore(people, 0.05, isPrecise: true)]))
         }
         for other in ["swimsuit", "grave", "hospital", "wedding", "bed"] { #expect(!Self.shows([LabelScore("beach", 0.9), LabelScore(other, 0.12)])) }
+        // A ticket held up before the tower, a letter on the wall by the sea (Z785).
+        for paper in ContentAnalysis.documentLabels.union(ContentAnalysis.cardLabels) {
+            #expect(!Self.shows([LabelScore("tower", 0.8), LabelScore(paper, 0.1)]), "\(paper)")
+        }
         #expect(!Self.shows([LabelScore("beach", 0.9), LabelScore("food", 0.3)]))
         #expect(Self.shows([LabelScore("beach", 0.9), LabelScore("food", 0.2)]))
     }

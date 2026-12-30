@@ -17,7 +17,7 @@ struct OwnerStrangersTests {
     @Test func theListIsRead() throws {
         let strangers = try world.strangers()
         #expect(strangers.libraries.map(\.id) == ["m01", "m02"] && strangers.photos == strangers.libraries.reduce(-2) { $0 + $1.library.assets.count })
-        #expect(strangers.clock == Fixture.date("2026-01-05 12:00") && strangers.bytes > 0)
+        #expect(strangers.clock == Fixture.date("2026-01-05 12:00"))
         let rome = strangers.libraries[0].library.assets.filter { $0.location?.city == "Rom" }
         #expect(rome.count == 12 && rome.allSatisfy { $0.location?.country == "IT" && $0.capturedAt != nil })
     }

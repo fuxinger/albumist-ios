@@ -24,13 +24,16 @@ public enum JourneyScenery {
         "vineyard", "clock_tower", "belltower", "water_body", "creek", "aurora", "geyser", "cave", "stadium",
     ]
     public static let people: Set<String> = ["people", "adult", "child", "baby", "teen", "crowd"]
-    /// Private or sad: any trace takes the photo out, as with people. Costs none of the 154.
+    /// Private or sad: any trace takes the photo out, as with people. Costs none of the 154. So does a trace of a paper: a boarding pass
+    /// held up before the tower shows a name and a code, and nothing is read before the journey (Z785). Costs none of the 607 that pass
+    /// among 4,995 free travel photos (30.12.2026).
     public static let privateSubjects: Set<String> = [
         "grave", "hospital", "medicine", "swimsuit", "sunbathing", "swimming", "bath", "bathroom", "bathroom_room", "bathrobe", "toilet_seat", "bed",
         "bedroom", "wedding", "wedding_dress", "military_uniform",
+        "document", "receipt", "printed_page", "envelope", "ticket", "credit_card", "passport", "checkbook",
     ]
     public static let otherSubjects: Set<String> = [
-        "animal", "food", "tableware", "vehicle", "machine", "sign", "document", "utensil", "furniture", "interior_room", "train", "track_rail",
+        "animal", "food", "tableware", "vehicle", "machine", "sign", "utensil", "furniture", "interior_room", "train", "track_rail",
         "screenshot", "container", "toy",
     ]
 

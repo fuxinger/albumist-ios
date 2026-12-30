@@ -1500,7 +1500,7 @@ public actor AnalysisPipeline {
                             // says whether the picture is one, before any text is read. Not when
                             // its utility check failed: then it does not say (Z200).
                             if result.utilityCheckFailed == true { report.utilityCheckFailed += 1 }
-                            if !asset.isScreenshotLike && !result.isDocumentLike && result.utilityCheckFailed != true {
+                            if !result.needsTextRecognition(for: asset) && result.utilityCheckFailed != true {
                                 lookedAt.append(asset.id)
                                 if lookedAt.count > 3 { lookedAt.removeFirst() }
                             }
@@ -1950,8 +1950,8 @@ public actor AnalysisPipeline {
         return failed > 0 ? .fails : .unknown
     }
 
-    /// Whether Vision still reads photos, asked with some it has read before (`stillReads`).
-    private enum VisionAnswer {
+    /// Whether Vision still reads photos, asked with some it has read before (`stillReads`, `stillReadsText`).
+    enum VisionAnswer {
         case reads, fails
         /// None of them is on the iPhone.
         case unknown
@@ -2449,10 +2449,17 @@ public actor AnalysisPipeline {
                 screenshotLabels[asset.id] = Set(contents[asset.id]?.labels.map(\.identifier) ?? [])
             }
         }
-        let candidates = needing.filter { asset in
+        let due = needing.filter { asset in
             guard let previous = done[asset.id] else { return true }
             return previous.shouldRetry(networkAllowed: networkAllowed, now: started)
         }
+        // Those whose original did not come on three evenings come last, the one that waits longest first.
+        let candidates = due.filter { done[$0.id]?.comesLast != true } + due.filter { done[$0.id]?.comesLast == true }
+            .sorted { (done[$0.id]?.lastAttempt ?? .distantPast) < (done[$1.id]?.lastAttempt ?? .distantPast) }
+        // They are read later, as the sheet "Analyse" says, while originals may be loaded.
+        var late = settings.privacy.allowNetworkForAnalysis ? Set(needing.lazy.map(\.id).filter { done[$0]?.isLate == true }) : []
+        // Of those last ones, how many in a row brought no text today either.
+        var lateMisses = 0
         let toRead = Set(candidates.map(\.id)), secondLooks = old.filter { !toRead.contains($0.id) }
         // Counted over all screenshots and documents, so a later run goes on from the real state.
         let textBefore = needing.count - candidates.count - secondLooks.count
@@ -2488,7 +2495,14 @@ public actor AnalysisPipeline {
                     let asset = candidates[next]
                     let previous = done[asset.id]
                     // Only the original helps it (the preview was read, or the original is in iCloud).
-                    let needsOriginal = previous.map { $0.waitingForOriginal || $0.text?.source == .localPreview } ?? false
+                    let comesLast = previous?.comesLast == true
+                    let needsOriginal = previous.map { $0.waitingForOriginal || $0.text?.source == .localPreview } ?? false || comesLast
+                    // iCloud does not answer: the others wait for tomorrow instead of each running into its time limit, night after night.
+                    if comesLast, lateMisses >= Self.analyzerFailureLimit {
+                        next += 1
+                        counted()
+                        continue
+                    }
                     var allowNetwork = networkAllowed ? await networkAllowedNow() : false
                     // Needed the network and it is gone now: stays as it is for a later run.
                     if needsOriginal, !allowNetwork {
@@ -2571,10 +2585,8 @@ public actor AnalysisPipeline {
                 case .failure(AnalysisError.originalNotAvailable):
                     result = previous ?? TextResult()
                     if allowNetwork {
-                        // Even the download failed: a few more tries, spaced out, then it stays.
-                        result.waitingForOriginal = false
-                        result.retries = (previous?.retries ?? 0) + 1
-                        result.lastAttempt = now()
+                        // Even the download failed: a few more tries, spaced out.
+                        result = result.failedAgain(isMissing: true, at: now())
                     } else {
                         result.waitingForOriginal = true
                         outcome.waiting += 1
@@ -2593,15 +2605,18 @@ public actor AnalysisPipeline {
                         if photosQuiet == nil { photosQuiet = quiet }
                         continue
                     }
-                    if !(error is AnalysisError) {
-                        // Vision failed, maybe not because of this photo: nothing is counted yet.
+                    if !(error is AnalysisError), previous?.comesLast != true {
+                        // Vision failed, maybe not because of this photo: nothing is counted yet. One that comes last has had its tries: it is
+                        // asked for again in a week, and neither ends a run nor makes Vision answer for it.
                         suspects.append(asset.id)
                         counted()
                         if suspects.count >= Self.analyzerFailureLimit, outcome.paused == nil, !cancelled, photosQuiet == nil {
                             do {
-                                if try await countIfVisionReads(suspects, last: readLast, of: all, done: done, control: control) {
+                                switch try await countIfVisionReads(suspects, last: readLast, of: all, done: done, control: control) {
+                                case .reads, .unknown:
+                                    // Counted, or nobody can say it: the run goes on with the next pictures (as in the image step, Z787).
                                     suspects = []
-                                } else {
+                                case .fails:
                                     // Going through every picture would use up the tries of all of them: they wait untouched.
                                     outcome.analyzerUnavailable = true
                                     outcome.paused = .timeBudget
@@ -2619,11 +2634,10 @@ public actor AnalysisPipeline {
                         continue
                     }
                     // Unreadable now: what was read before stays; a few more tries in later runs.
-                    result = previous ?? TextResult()
-                    result.waitingForOriginal = false
-                    result.retries = (previous?.retries ?? 0) + 1
-                    result.lastAttempt = now()
+                    result = (previous ?? TextResult()).failedAgain(isMissing: false, at: now())
                 }
+                if previous?.comesLast == true { lateMisses = result.comesLast ? lateMisses + 1 : 0 }
+                if !result.isLate { late.remove(asset.id) } else if settings.privacy.allowNetworkForAnalysis { late.insert(asset.id) }
                 try await store.saveResult(result, kind: "text", asset: asset.id, version: Self.textVersion)
                 counted()
             }
@@ -2640,6 +2654,7 @@ public actor AnalysisPipeline {
             if cancelled { throw CancellationError() }
             if let photosQuiet { throw photosQuiet }
         }
+        outcome.waiting += late.count
         if outcome.paused == nil { outcome.paused = try await lookAgain(at: secondLooks, of: all, done: done, total: needing.count, onProgress: onProgress) }
         return outcome
     }
@@ -2647,31 +2662,29 @@ public actor AnalysisPipeline {
     /// One more unsuccessful read of a photo's text: what was read before stays, and it is
     /// tried again later, spaced out (see `TextResult.shouldRetry`).
     private func recordTextFailure(_ id: AssetID, previous: TextResult?) async throws {
-        var result = previous ?? TextResult()
-        result.waitingForOriginal = false
-        result.retries = (previous?.retries ?? 0) + 1
-        result.lastAttempt = now()
-        try await store.saveResult(result, kind: "text", asset: id, version: Self.textVersion)
+        try await store.saveResult((previous ?? TextResult()).failedAgain(isMissing: false, at: now()), kind: "text", asset: id, version: Self.textVersion)
     }
 
-    /// Counts a failed read against each of `suspects` when Vision still reads others (`stillReadsText`); false when it reads none.
+    /// Counts a failed read against each of `suspects` when Vision still reads others (`stillReadsText`), and against none when it does not
+    /// or nobody can say it.
     private func countIfVisionReads(_ suspects: [AssetID], last: AssetSnapshot?, of all: [AssetSnapshot], done: [AssetID: TextResult],
-                                    control: AnalysisRunControl) async throws -> Bool {
-        let reads = try await stillReadsText(last, of: all, done: done, control: control) { [analyzer] in
+                                    control: AnalysisRunControl) async throws -> VisionAnswer {
+        let answer = try await stillReadsText(last, of: all, done: done, control: control) { [analyzer] in
             _ = try await analyzer.recognizeText($0, allowNetwork: false)
         }
-        guard reads else { return false }
+        guard answer == .reads else { return answer }
         for id in suspects { try await recordTextFailure(id, previous: done[id]) }
-        return true
+        return answer
     }
 
     /// Vision failed on pictures in a row: does it read no text any more, or are these the problem (Z538)? It reads once more a picture
     /// it has read before, `last` or one of an earlier run, the newest first; where there is none, a photo the image step could look at.
     /// What it reads there is not kept, and never with the network. Three that fail say Vision does not work; one may be a bad picture
-    /// too. Before, five unreadable screenshots in a row ended every run as if Vision did not work, before the suggestions.
+    /// too. Before, five unreadable screenshots in a row ended every run as if Vision did not work, before the suggestions; and again
+    /// where none of the pictures asked is on the iPhone (a new one, still loading its photos): that says nothing of Vision (Z787).
     /// `read`: how it reads one, as the step that asks does.
     func stillReadsText(_ last: AssetSnapshot?, of all: [AssetSnapshot], done: [AssetID: TextResult], control: AnalysisRunControl,
-                        read: @escaping @Sendable (AssetSnapshot) async throws -> Void) async throws -> Bool {
+                        read: @escaping @Sendable (AssetSnapshot) async throws -> Void) async throws -> VisionAnswer {
         let tries = 20
         var asked = last.map { [$0] } ?? []
         asked += all.reversed().lazy.filter { $0.id != last?.id && done[$0.id].map { $0.text != nil && $0.retries == nil } ?? false }
@@ -2689,7 +2702,7 @@ public actor AnalysisPipeline {
         for picture in asked {
             do {
                 try await control.cancellingOnPause { try await read(picture) }
-                return true
+                return .reads
             } catch is AnalysisError {
                 // This one is not on the iPhone any more, which says nothing of Vision.
                 continue
@@ -2697,10 +2710,11 @@ public actor AnalysisPipeline {
                 throw stop
             } catch {
                 failed += 1
-                if failed == 3 { return false }
+                if failed == 3 { return .fails }
             }
         }
-        return false
+        // Nobody there to ask: then what failed in a row is all there is to go by, and the run ends with every picture untouched.
+        return failed > 0 || asked.isEmpty ? .fails : .unknown
     }
 
     /// iCloud rule: originals only with consent, on Wi-Fi unless cellular is allowed. Read from

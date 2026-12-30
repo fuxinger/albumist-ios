@@ -171,9 +171,10 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
   Nummer, Steuer-ID, Sozialversicherungs-, Ausweis-, Pass- und Kontonummern und die BLZ, auf
   Deutsch und Englisch; seit dem 28.12.2026 (Z596) auch Schlüssel für WLAN und Netzwerk, Codes für Tür,
   Safe und Schlüsselkasten, die Kartenprüfnummer und „Passwort“ in vielen anderen Sprachen (Zettel in der
-  Ferienwohnung), dazu WLAN-Schlüssel, Wiederherstellungscodes und Geheimzahlen in den Sprachen der Reiseländer. Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
+  Ferienwohnung), dazu WLAN-Schlüssel, Wiederherstellungscodes und Geheimzahlen in den Sprachen der Reiseländer, seit dem 30.12.2026 (Z786) auch
+  „Code Haustür“, „Digicode“ und „código puerta“. Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
   Texte, die eine ältere Version gespeichert hat, werden nach dem Update einmal nachgeprüft,
-  ebenso ihre gelesenen Angaben (Masken-Version 9).
+  ebenso ihre gelesenen Angaben (Masken-Version 10).
   Albumist erkennt sie an festen Wörtern vor dem Wert; was es dabei nicht erkennt (etwa ein
   Passwort ohne Wort davor), steht in `docs/KNOWN_LIMITATIONS.md`.
 - IBANs und gültige Kartennummern (Luhn-Prüfung) werden in allen anderen Texten maskiert.

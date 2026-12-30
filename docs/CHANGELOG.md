@@ -2,6 +2,17 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.12. Fehler aus den nachgeholten Prüfungen behoben:
+  Dasselbe Foto mehrmals geladen macht kein Land und keine Stadt mehr zu „besucht“ (Z778): Ab drei verschiedenen Aufnahmen zählen beide von selbst, mit
+  weniger fragt der Reisepass beim Land „Warst du hier?“. Ein „Ja“ behält seinen Stempel und sein Jahr auch neben einer späteren Reise dorthin (Z790) und
+  lässt sich jederzeit rückgängig machen. Der Film nennt nach einem „Ja“ sofort die neue Zahl der Länder (Z789).
+  Die Analyse endet nicht mehr bei „Texte“, wenn einige Bildschirmfotos nicht zu lesen sind und kein Foto zur Gegenprobe auf dem iPhone liegt (Z787). Scheitert
+  das Laden aus iCloud mehrmals, versucht Albumist es bei diesen Fotos zwei Wochen lang täglich, dann wöchentlich weiter, statt aufzugeben (Z788).
+  Zettel wie „Code Haustür: 4711“, „Digicode 4711A“ oder „WiFi code sonne2024“ gelten als Geheimnis, in beiden Reihenfolgen und 13 Sprachen (Z786, Masken-Version
+  10; der gespeicherte Text wird einmal nachgeprüft, kein Foto neu angesehen). Vermutet Apple auch nur eine Eintrittskarte, einen Beleg oder einen
+  Brief im Bild, wird der Text gelesen, bevor das Foto Titelbild sein kann, und die Zeitreise lässt es weg (Z785).
+  Ein Dokument-Album bekommt so ein Foto nicht. QR- und Buchungscodes gelten nicht als Geheimnis.
+  Die neueste Reise steht auf der Startseite vorn im Regal, auch solange der Gratis-Film angeboten wird; ab 13 Reisen fehlte sie dort (Z775).
 - 29.12. Nur in Fuchs' eigenen Builds: das Widget „Sonne“ in drei Größen (A254, E30-203). Die Sonne trägt Wochentag und Datum über einem Foto einer
   Reise und wandert mit dem Tag, nachts steht der Mond in seiner echten Phase da. Darunter steht der nächste Termin, wenn man es in den Einstellungen
   einschaltet, sonst Sonnenuntergang oder Sonnenaufgang. Ein Tipp lässt die Sonne untergehen, der nächste spielt den Film der Reise. Die kleine Größe

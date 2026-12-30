@@ -32,7 +32,7 @@ WHOLE = [APP + "Map/World/FilmTexts.swift", APP + "Map/World/WorldMapDiagnostics
          ".github/film-box/FilmBoxWeltAlbum.swift",
          # Our own landscape under the sample film (A244), without the page that loads it in the settings.
          APP + "OwnWorld/Core", APP + "OwnWorld/OwnWorld.swift", APP + "OwnWorld/OwnWorldView.swift", APP + "OwnWorld/OwnWorld+Film.swift",
-         APP + "OwnWorld/OwnWorldLandings.swift",
+         APP + "OwnWorld/OwnWorld+Exact.swift", APP + "OwnWorld/OwnWorldLandings.swift",
          APP + "OwnWorld/OwnWorldRequest.swift", APP + "OwnWorld/OwnWorldAlbum.swift"]
 # The invented island in its place: the box never has the real one, whose maps are not in this repository.
 ISLAND = ".github/film-box/insel"

@@ -25,9 +25,4 @@ extension AppModel {
         }
         return all
     }
-
-    /// The trips two views of the app say different things of; empty when all agree.
-    func tripFigureDifferences() -> [AlbumistID: [TripFigures.Difference]] {
-        tripFigures().mapValues(TripFigures.differences).filter { !$0.value.isEmpty }
-    }
 }

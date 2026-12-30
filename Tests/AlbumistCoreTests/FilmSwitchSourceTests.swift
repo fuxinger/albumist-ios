@@ -274,15 +274,16 @@ struct FilmSwitchSourceTests {
         let film = Self.squeezed(try #require(AppSource.body(of: "func film(_ id: AlbumistID, home: Homes) -> FilmRequest?", in: travel)))
         #expect(film.contains("guardletmap,loadedFor?.home==home,lettrip=map.trip(id)else{returnnil}"))
         let tapped = Self.squeezed(try #require(AppSource.body(of: "func film(_ id: AlbumistID, in model: AppModel) async -> FilmRequest?", in: travel)))
-        #expect(tapped.hasPrefix("{ifloadedFor?.home!=model.homes||loadedFor?.takenOut!=model.removedFromProposals"
-            + "{awaitload(model,for:model.startTravelKey)}") && tapped.hasSuffix("film(id,home:model.homes)}"))
+        // Nor one that leaves out a country just answered with yes (Z789).
+        #expect(tapped.hasPrefix("{letkey=model.startTravelKeyifloadedFor?.home!=key.home||loadedFor?.takenOut!=key.takenOut"
+            + "||loadedFor?.answered!=key.answered{awaitload(model,for:key)}") && tapped.hasSuffix("film(id,home:model.homes)}"))
         #expect(Self.squeezed(travel).contains("init(set:HomeSettings,found:DetectedHome?){self.set=setself.found=found?.centersince=found?.since}"))
         // Nor one with a photo just taken out of the trip, and its favourites do not count one (Z350).
         #expect(Self.squeezed(travel).contains("iflettrip=MapSummary.trip(of:fact,takenOut:key.takenOut),wanted.contains(trip){favourites"))
         #expect(!travel.contains("fact.tripID"))
         let start = try Self.code("App/Albumist/Model/AppModel+Start.swift")
         #expect(Self.squeezed(try #require(AppSource.body(of: "var startTravelKey: StartTravel.Key", in: start)))
-            .contains("home:homes,takenOut:removedFromProposals,countedWithout:countedWithout)"))
+            .contains("home:homes,takenOut:removedFromProposals,countedWithout:countedWithout,answered:countedAnswers)"))
         #expect(Self.squeezed(start).contains("varhomes:StartTravel.Homes{StartTravel.Homes(set:homeSettings,found:detectedHome)}"))
     }
 
@@ -365,7 +366,7 @@ extension FilmSwitchSourceTests {
         let data = Self.squeezed(try Self.code("App/Albumist/Map/World/WorldMapData.swift"))
         #expect(data.contains("letfacts=model.facts,takenOut=model.removedFromProposals,now=MadeWith(model)asyncletgrouped"))
         #expect(data.contains("madeWith=nowloaded=true}"))
-        #expect(data.contains("(homes,takenOut,counted)=(model.homes,model.removedFromProposals,model.countedWithout)"))
+        #expect(data.contains("(homes,takenOut,counted,answered)=(model.homes,model.removedFromProposals,model.countedWithout,model.countedAnswers)"))
         #expect(data.contains("ifmadeWith==MadeWith(model){name(as:model.tripNames)returnself}letanew=WorldMapData()awaitanew.load(model)returnanew}"))
     }
 

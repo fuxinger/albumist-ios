@@ -12,6 +12,9 @@ public struct TextResult: Hashable, Sendable, Codable {
     /// image could not be read at all). Retried a few times, spaced out. `nil` = final.
     public var retries: Int?
     public var lastAttempt: Date?
+    /// The last read failed because the original is only in iCloud and did not come. False: at last it came, and cannot be read. `nil`: it
+    /// was never missing, or an older build tried.
+    public var failedInCloud: Bool?
     /// The messenger words (`MessengerClassifier.uiTermsFound`) of a text withheld for a secret
     /// (`TextMinimizer.namesSecret`, security review S-10): the screenshot still counts as the
     /// messenger's, as it did while its text was stored. Only the app's own words, nothing of the chat.
@@ -37,20 +40,42 @@ public struct TextResult: Hashable, Sendable, Codable {
         self.lastAttempt = lastAttempt
     }
 
-    /// Up to this many reads without a final result; then the result stays as it is.
+    /// Up to this many reads without a final result; then the result stays as it is, unless its original was missing (`comesLast`).
     public static let maxRetries = 3
     /// Time between two of those reads.
     public static let retrySpacing: TimeInterval = 3600
 
+    /// Results from older versions: a preview read or an unreadable image count as one try.
+    private var tries: Int { retries ?? ((text == nil || text?.source == .localPreview) ? 1 : 0) }
+
+    /// About two weeks of one read a day; then once a week (`ContentAnalysis.givenUpRetrySpacing`).
+    static let maxDailyRetries = 14
+
+    /// Tried as often as others, and its original was missing: a Wi-Fi without internet on three evenings, and the ticket was missing in
+    /// the search and the albums for good (BEFUNDE Z788). It is still asked for, after all others and only a few a day.
+    var comesLast: Bool { !waitingForOriginal && tries >= Self.maxRetries && (text?.source == .localPreview || failedInCloud != nil) }
+
+    /// One of them that is asked for every day, and that the app says is read later. An original that came and cannot be read is not, nor
+    /// one that never came in two weeks: like a photo given up (`ContentAnalysis.isGivenUp`) it kept "Den Rest holt Albumist später nach" there for good.
+    var isLate: Bool { comesLast && failedInCloud != false && tries < Self.maxDailyRetries }
+
+    /// After one more read without a result. `isMissing`: its original did not come.
+    func failedAgain(isMissing: Bool, at now: Date) -> TextResult {
+        var result = self
+        result.failedInCloud = isMissing ? true : failedInCloud != nil || text?.source == .localPreview ? false : nil
+        (result.waitingForOriginal, result.retries, result.lastAttempt) = (false, (retries ?? 0) + 1, now)
+        return result
+    }
+
     /// Whether the text stage should read this photo again.
     public func shouldRetry(networkAllowed: Bool, now: Date) -> Bool {
         if waitingForOriginal { return networkAllowed }
-        // Results from older versions: a preview read or an unreadable image count as one try.
-        let tries = retries ?? ((text == nil || text?.source == .localPreview) ? 1 : 0)
-        guard tries > 0, tries < Self.maxRetries else { return false }
-        if let lastAttempt, now.timeIntervalSince(lastAttempt) < Self.retrySpacing { return false }
+        let comesLast = comesLast
+        guard tries > 0, tries < Self.maxRetries || comesLast else { return false }
+        let spacing = comesLast ? isLate ? ContentAnalysis.inCloudRetrySpacing : ContentAnalysis.givenUpRetrySpacing : Self.retrySpacing
+        if let lastAttempt, now.timeIntervalSince(lastAttempt) < spacing { return false }
         // A preview read gets better only from the original, which may need the network.
-        return text?.source == .localPreview ? networkAllowed : true
+        return comesLast || text?.source == .localPreview ? networkAllowed : true
     }
 }
 
@@ -124,7 +149,9 @@ public enum FactsAssembler {
                 tripID: tripOf[asset.id],
                 categories: categories,
                 textCategories: Set(text?.screenshotCategories ?? []),
-                document: text?.document,
+                // A photo read for a trace of paper alone is asked for a name, a code or a secret, no more: the "Gleis 5" behind a mountain
+                // train made it one of the tickets, and "Hotel Sonne" took it out of the film (Z785).
+                document: asset.isScreenshotLike || content?.isDocumentLike != false ? text?.document : nil,
                 messenger: assessment.evidence > .unknownOrigin ? assessment : nil,
                 groupIDs: groupsOf[asset.id] ?? [],
                 albumIDs: Set(albums),

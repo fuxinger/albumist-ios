@@ -17,11 +17,13 @@ enum WorldMapSelection: Hashable {
 /// map opens (off the main thread), and each trip's film worked out on first use.
 @MainActor @Observable
 final class WorldMapData {
-    /// `counted`: the photos taken out as the count knows them (`AppModel.countedWithout`).
+    /// `counted`: the photos taken out as the count knows them (`AppModel.countedWithout`); `answered`: the countries with a yes, as it knows them (Z789).
     private struct MadeWith: Equatable {
-        var homes: StartTravel.Homes, takenOut: [AlbumistID: Set<AssetID>], counted: [AlbumistID: Set<AssetID>]
+        var homes: StartTravel.Homes, takenOut: [AlbumistID: Set<AssetID>], counted: [AlbumistID: Set<AssetID>], answered: Set<String>
 
-        @MainActor init(_ model: AppModel) { (homes, takenOut, counted) = (model.homes, model.removedFromProposals, model.countedWithout) }
+        @MainActor init(_ model: AppModel) {
+            (homes, takenOut, counted, answered) = (model.homes, model.removedFromProposals, model.countedWithout, model.countedAnswers)
+        }
     }
 
     private(set) var summary: MapSummary?

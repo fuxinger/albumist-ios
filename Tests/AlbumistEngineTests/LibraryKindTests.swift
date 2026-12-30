@@ -205,7 +205,9 @@ struct LibraryKindTests {
         let planned = result.library.trips.filter { other in
             other.days <= 3 && (isNear(other.destination) || other.photos.contains(where: isThere))
         }.map(\.start)
-        let others = (scene.airportDays.filter(\.inTown).map(\.there) + scene.foreign).compactMap { photos -> Date? in
+        // Somebody else's five days there are several visits to the app: photos from home lie between them (foreign 10399, Z742).
+        let foreign = scene.foreign.flatMap { photos in result.trips.map { photos.intersection($0.geotaggedAssetIDs) }.filter { !$0.isEmpty } }
+        let others = (scene.airportDays.filter(\.inTown).map(\.there) + foreign).compactMap { photos -> Date? in
             let dates = photos.compactMap { result.dates[$0] }
             guard photos.contains(where: isThere), let first = dates.min(), let last = dates.max() else { return nil }
             return last.timeIntervalSince(first) <= 3 * 86_400 ? first : nil

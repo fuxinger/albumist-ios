@@ -364,6 +364,9 @@ final class AppModel {
     /// The photos taken out of each trip that `travelCount` leaves out: after "Aus Vorschlag entfernen" it follows `removedFromProposals` with
     /// the next refresh, and the maps made with the count before are made anew.
     private(set) var countedWithout: [AlbumistID: Set<AssetID>] = [:]
+    /// The countries answered with yes („Warst du hier?“) that `travelCount` knows: a moment after the tap, and the maps and films made with
+    /// the count before are made anew (Z789).
+    private(set) var countedAnswers: Set<String> = []
 
     /// A screen asked for something made only on demand from the facts (the places of "Dein
     /// Zuhause", the name of the detected home), and it is made or being made: a refresh whose
@@ -841,8 +844,8 @@ final class AppModel {
     func setTripsForTesting(_ trips: [Trip]) { tripsOfCount = trips }
 
     /// AlbumistTests only: the one count, as a refresh hands it over (the passport's screens).
-    func setTravelCountForTesting(_ count: TravelCount) {
-        travelCount = count
+    func setTravelCountForTesting(_ count: TravelCount, answered: Set<String> = []) {
+        (travelCount, countedAnswers) = (count, answered)
     }
     #endif
 
@@ -2721,6 +2724,7 @@ final class AppModel {
             }
             tripsOfCount = derived.trips
             if derived.removed != countedWithout { countedWithout = derived.removed }
+            if derived.answered != countedAnswers { countedAnswers = derived.answered }
             self.inventory = derived.inventory
             mergeSuggestions = derived.merges
             historyHasMore = refreshed.historyHasMore

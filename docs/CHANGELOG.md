@@ -2,9 +2,17 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
-- 30.12. Der Start hält den Bildschirm nicht mehr auf (Z797): Beim Aufräumen alter, beiseitegelegter Datenbanken richtete die App im Hintergrund Apples
-  Zeitzonen ein, und die Startseite wartete darauf; in einer Nacht stand sie 11,6 Sekunden. Jetzt braucht das Aufräumen sie nicht mehr. Auch die
-  Bewegungssensoren werden erst eingerichtet, wenn ein Foto auf das Neigen antworten darf, nicht schon beim Start.
+- 30.12. Fehler aus den nachgeholten Prüfungen behoben:
+  Dasselbe Foto mehrmals geladen macht kein Land und keine Stadt mehr zu „besucht“ (Z778): Ab drei verschiedenen Aufnahmen zählen beide von selbst, mit
+  weniger fragt der Reisepass beim Land „Warst du hier?“. Ein „Ja“ behält seinen Stempel und sein Jahr auch neben einer späteren Reise dorthin (Z790) und
+  lässt sich jederzeit rückgängig machen. Der Film nennt nach einem „Ja“ sofort die neue Zahl der Länder (Z789).
+  Die Analyse endet nicht mehr bei „Texte“, wenn einige Bildschirmfotos nicht zu lesen sind und kein Foto zur Gegenprobe auf dem iPhone liegt (Z787). Scheitert
+  das Laden aus iCloud mehrmals, versucht Albumist es bei diesen Fotos zwei Wochen lang täglich, dann wöchentlich weiter, statt aufzugeben (Z788).
+  Zettel wie „Code Haustür: 4711“, „Digicode 4711A“ oder „WiFi code sonne2024“ gelten als Geheimnis, in beiden Reihenfolgen und 13 Sprachen (Z786, Masken-Version
+  10; der gespeicherte Text wird einmal nachgeprüft, kein Foto neu angesehen). Vermutet Apple auch nur eine Eintrittskarte, einen Beleg oder einen
+  Brief im Bild, wird der Text gelesen, bevor das Foto Titelbild sein kann, und die Zeitreise lässt es weg (Z785).
+  Ein Dokument-Album bekommt so ein Foto nicht. QR- und Buchungscodes gelten nicht als Geheimnis.
+  Die neueste Reise steht auf der Startseite vorn im Regal, auch solange der Gratis-Film angeboten wird; ab 13 Reisen fehlte sie dort (Z775).
 - 29.12. Nur in Fuchs' eigenen Builds: das Widget „Sonne“ in drei Größen (A254, E30-203). Die Sonne trägt Wochentag und Datum über einem Foto einer
   Reise und wandert mit dem Tag, nachts steht der Mond in seiner echten Phase da. Darunter steht der nächste Termin, wenn man es in den Einstellungen
   einschaltet, sonst Sonnenuntergang oder Sonnenaufgang. Ein Tipp lässt die Sonne untergehen, der nächste spielt den Film der Reise. Die kleine Größe
@@ -15,6 +23,9 @@
 - 29.12. Reise-Film: Fotos, die groß stehen und nicht schwenken, sollen mit 60 statt 32 Bildern je Sekunde laufen (Z769, Diagnose von Build 134 und 136). Ihre Ebene
   hatte nur zwei Bilder zum Zeichnen, darum wartete die App sehr wahrscheinlich in jedem Bild auf den Bildschirm; jetzt sind es drei wie überall sonst im Film.
   Die neue Diagnosezeile „map film photo“ sagt, wie lange sie wartet. Ob es hilft, zeigt erst das iPhone.
+- 30.12. Der Start hält den Bildschirm nicht mehr auf (Z797): Beim Aufräumen alter, beiseitegelegter Datenbanken richtete die App im Hintergrund Apples
+  Zeitzonen ein, und die Startseite wartete darauf; in einer Nacht stand sie 11,6 Sekunden. Jetzt braucht das Aufräumen sie nicht mehr. Auch die
+  Bewegungssensoren werden erst eingerichtet, wenn ein Foto auf das Neigen antworten darf, nicht schon beim Start.
 - 28.12. Umstieg auf Xcode 27.3 und iOS 27.3 (A147, E30-104): Die App wird mit dem neuen Xcode gebaut und auf iOS 27.3 geprüft. An der App
   ändert sich nichts, die Mindestversion bleibt iOS 26. XcodeGen 2.49.1 schreibt dasselbe Projekt wie vorher 2.46.0.
 - 29.12. Nach Pause und „Fortsetzen“ steht die Zeile „Orte“ nicht mehr still (Z758): Bei vielen Fotos zählte sie nur alle 1.000 Blicke auf die Karte weiter,
@@ -29,6 +40,9 @@
 - 28.12. Der Diagnosebericht nennt, wie viele freie Adressen die App noch hat, wie groß das größte Stück ist und wer sie belegt. Anlass ist der Absturz
   von Build 133: Der App fehlte Platz für 10 MB, obwohl iOS noch über 2.400 MB Speicher frei hatte. Nur in Fuchs' eigenen Builds: Ist kein großes Stück
   mehr frei, spielt der Film mit der eigenen Landschaft auf Apples Karte, statt die App zu gefährden (A244).
+- 28.12. Fotos aus dem französischen Cap-d'Ail zählen nicht mehr als Monaco (Z737): Die Karte im iPhone zeichnet manche Kleinstaaten zu groß. Dort fragt
+  Albumist jetzt bis 10 km neben der Grenze nach, statt der Karte zu glauben. Ebenso in Gebieten, die kein Land sind, etwa in den britischen Gebieten
+  auf Zypern.
 - 28.12. Ein Album von Albumist, das in Fotos eine Zeit lang fehlt, gehört danach wieder Albumist (Z678): iCloud-Fotos aus- und wieder einschalten genügte,
   und Verlauf, „Rückgängig“ und das Ergänzen kannten es nicht mehr. Jetzt gilt es ab dem Moment wieder, in dem Fotos es zeigt, auch nach Monaten,
   mehrmals oder nach einer Neuinstallation. Was der Nutzer inzwischen darin geändert hat, bleibt seins.

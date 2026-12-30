@@ -36,6 +36,8 @@ public struct DerivedLibrary: Sendable {
     public var merges: [AlbumOverlapAnalyzer.MergeSuggestion] = []
     /// Photos the user took out of a suggestion ("Aus Vorschlag entfernen"), by suggestion.
     public var removed: [AlbumistID: Set<AssetID>] = [:]
+    /// The countries answered with yes in the passport that `travelCount` was made with (`OrganizationSettings.countedTransfers`).
+    public var answered: Set<String> = []
     /// The user's decisions about single photos (`OverrideSet`), so a card counts the photos the
     /// plan adds: one taken out of an album by hand stays out (second check of A101, N-1).
     public var overrides = OverrideSet()
@@ -182,6 +184,7 @@ extension AnalysisPipeline {
         result.facts = facts
         result.inventory = inventory
         result.removed = removed
+        result.answered = settings.countedTransfers
         result.overrides = overrides
         result.status = await status.value
         result.factsOnScreen = onScreen

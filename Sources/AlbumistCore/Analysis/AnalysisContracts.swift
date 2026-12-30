@@ -275,7 +275,16 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
     /// Speed-up 5: full text recognition only for screenshots and document-like images.
     public func needsTextRecognition(for asset: AssetSnapshot) -> Bool {
         if asset.kind == .video { return false }
-        return asset.isScreenshotLike || isDocumentLike
+        return asset.isScreenshotLike || isDocumentLike || hasTraceOfPaper
+    }
+
+    /// Too little of a paper to be one, enough to read what it says before it may be a cover: a ticket held up before a sight shows a name
+    /// and a code (Z785). Of 4,995 free travel photos 537 are read with it instead of 502 (30.12.2026); a trace of `document` alone, below
+    /// 0.3, would add 72 more.
+    var hasTraceOfPaper: Bool {
+        labels.contains {
+            Self.cardLabels.contains($0.identifier) || Self.documentLabels.contains($0.identifier) && ($0.identifier != "document" || $0.confidence >= 0.3)
+        }
     }
 
     /// The image is a document, receipt, card, ticket or other utility picture rather than a
@@ -297,7 +306,7 @@ public struct ContentAnalysis: Hashable, Sendable, Codable {
     /// original is read (`textRead`), never one with a label of a document or a card. Without one of Vision's two answers, or without any label
     /// (not asked for while "Themen" and "Dokumente" are off), the rule has too little to go by, and `isDocumentLike` counts.
     public func isPaper(textRead: Bool) -> Bool {
-        if looksLikeDocument || !textRead && isDocumentLike { return true }
+        if looksLikeDocument || !textRead && (isDocumentLike || hasTraceOfPaper) { return true }
         guard let isUtility, let aestheticsScore, aestheticsScore.isFinite, !labels.isEmpty else { return isDocumentLike }
         // A picture Vision calls useful rather than memorable and that may be a document at all is one, whatever the rule makes of the table
         // it lies on (Z596): a card on a desk with `document` 0.15 beside the furniture. 3 in 2,998 free travel photos.

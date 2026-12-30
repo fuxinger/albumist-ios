@@ -101,7 +101,8 @@ struct PaperCoverTests {
             (noFlag.isUtility, noFlag.utilityCheckFailed, noScore.aestheticsScore) = (nil, true, nil)
             (badScore.aestheticsScore, endless.aestheticsScore, noLabels.labels) = (.nan, -.infinity, [])
             for content in [noFlag, noScore, badScore, endless, noLabels] {
-                #expect([true, false].allSatisfy { content.isPaper(textRead: $0) == content.isDocumentLike }, "photo \(photo.nr)")
+                #expect(content.isPaper(textRead: true) == content.isDocumentLike, "photo \(photo.nr)")
+                #expect(content.isPaper(textRead: false) == (content.isDocumentLike || content.hasTraceOfPaper), "photo \(photo.nr)")
             }
         }
     }
@@ -184,12 +185,48 @@ struct PaperCoverTests {
 
     // MARK: What stays
 
+    /// But for a trace of a paper (Z785): one photo of the reference has one, `passport` 0.1.
     @Test("Whether a text is read still hangs on what it hung on before")
     func theTextStepReadsTheSame() throws {
         let asset = AssetSnapshot(id: "x", creationDate: Date(timeIntervalSince1970: 1_750_000_000))
         for photo in try AlbumRuleReference.stored().photos {
-            #expect(photo.content.needsTextRecognition(for: asset) == photo.paperToday, "photo \(photo.nr)")
+            #expect(photo.content.needsTextRecognition(for: asset) == (photo.paperToday || photo.nr == 302), "photo \(photo.nr)")
         }
+    }
+
+    /// A boarding pass before the tower (BEFUNDE Z785): Vision's `ticket` stays below 0.5, so nobody read it, and name and code could be the
+    /// cover. Now it is read first; with nothing on it the photo comes back.
+    @Test("A trace of a ticket, a letter or a card is read before the photo may be a cover",
+          arguments: [("ticket", 0.1, true), ("receipt", 0.12, true), ("printed_page", 0.3, true), ("envelope", 0.2, true), ("credit_card", 0.1, true),
+                      ("passport", 0.1, true), ("document", 0.3, true), ("document", 0.29, false)])
+    func aTraceIsReadFirst(_ label: String, confidence: Double, isRead: Bool) throws {
+        var tower = try #require(try Self.photos(today: false, new: false).min { $0.papersScore < $1.papersScore }).content
+        #expect(Self.rank(tower) == .photo)
+        tower.labels += [LabelScore("tower", 0.8), LabelScore(label, confidence)]
+        #expect(tower.needsTextRecognition(for: AssetSnapshot(id: "x")) == isRead)
+        #expect((Self.rank(tower) == .photo) == !isRead)
+        guard isRead, !ContentAnalysis.cardLabels.contains(label) else { return }
+        #expect(Self.rank(tower, .read("")) == .photo && Self.rank(tower, .read("EIFFEL")) == .photo)
+        #expect(Self.rank(tower, .read("BOARDING PASS\nMUSTERMANN/ERIKA MS\nLH 1234  MUC CDG\nSEAT 12A", codes: ["M1MUSTERMANN/ERIKA"])) != .photo)
+        for secret in Self.secrets { #expect(Self.rank(tower, .read(secret)) == .sensitive, "\(secret)") }
+    }
+
+    /// Read for a trace alone, the words of a sign make no paper of it: „Tickets“ held stations and mountains, and the hotel was missing
+    /// in the film. A paper Vision sees as one, and a screenshot, keep theirs.
+    @Test(arguments: ["Zug nach Hamburg\nGleis 5", "Gate 10 Boarding 14:30 Seat", "HOTEL SONNE\nUnterkunft", "Angebot: Material und Montage",
+                      "Cafe Bar Roma\nAperitivo 18:00"])
+    func aSignIsNoPaperForATrace(_ sign: String) {
+        var mountain = ContentAnalysis(labels: [LabelScore("mountain", 0.9), LabelScore("ticket", 0.12)], aestheticsScore: 0.4, isUtility: false)
+        #expect(mountain.needsTextRecognition(for: AssetSnapshot(id: "x")) && !mountain.isDocumentLike)
+        let facts = Self.facts(mountain, .read(sign))
+        #expect(facts.document == nil && facts.recognizedText == sign && PreviewRank(facts) == .photo)
+        #expect(Self.facts(mountain, .read(sign), screenshot: true).document != nil)
+        mountain.labels[1] = LabelScore("ticket", 0.6)
+        #expect(Self.facts(mountain, .read(sign)).document != nil)
+        // Facts without the image analysis, which has not looked yet or failed, keep what was read.
+        let asset = AssetSnapshot(id: "x"), read = Text.read(sign).result.map { [asset.id: $0] } ?? [:]
+        #expect(FactsAssembler.assemble(assets: [asset], places: [:], contents: [:], texts: read, trips: [], frequentPlaces: [], groups: [],
+                                        inventory: CollectionInventory([]))[0].document != nil)
     }
 
     /// The journey runs before any text is read: what is no cover is not in it either.

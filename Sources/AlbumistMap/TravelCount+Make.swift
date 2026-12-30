@@ -130,6 +130,8 @@ struct GroundPhoto {
     var isTakenOut = false
     /// Taken off the country's coast (`TravelCountInput.offshore`): no visit by itself (E30-106 rule 4), but a reason to ask (E30-174).
     var isOffshore = false
+    /// Its shot, by its place in `TripReading.ground`: its own, or that of the picture this one is, loaded again (`SameShot`).
+    var shot = 0
 
     static func isOnTheGround(_ fact: AssetFacts, homes: TravelCount.Homes, fromToday: Bool, flights: FlightJudgement) -> Bool {
         fact.asset.creationDate != nil && !fact.asset.isScreenshotLike && flights.isOnTheGround(fact.id)
@@ -179,6 +181,7 @@ struct TripReading {
          takenOut: Set<AssetID> = [], offshore: [AssetID: String] = [:]) {
         photoCount = takenOut.isEmpty ? list.count : list.count { !takenOut.contains($0.id) }
         let clock = TripClock(list, homes: homes, flights: flights, deviceTimeZone: deviceTimeZone, takenOut: takenOut)
+        var pictures: [AssetSnapshot] = []
         for (index, fact) in list.enumerated() {
             guard let date = fact.asset.creationDate else { continue }
             let day = clock.day(of: index, date), isTakenOut = takenOut.contains(fact.id)
@@ -191,10 +194,25 @@ struct TripReading {
                 if !isTakenOut { drawn = true }
                 stops.append(Stop(date: date, id: fact.id, coordinate: location, key: fact.gpsPlace.flatMap(MapCountries.countryKey(of:))))
             }
-            if let photo = GroundPhoto(fact, date: date, day: day, isTakenOut: isTakenOut, offshore: offshore[fact.id]) { ground.append(photo) }
+            if var photo = GroundPhoto(fact, date: date, day: day, isTakenOut: isTakenOut, offshore: offshore[fact.id]) {
+                photo.shot = ground.count
+                ground.append(photo)
+                pictures.append(fact.asset)
+            }
         }
+        joinCopies(in: pictures)
         stops.sort { Stop.precedes(($0.date, $0.id), ($1.date, $1.id)) }
         stays = Self.stays(in: stops)
+    }
+
+    /// The pictures of `ground` that are there more than once are one shot each (`GroundPhoto.shot`).
+    private mutating func joinCopies(in pictures: [AssetSnapshot]) {
+        let copies = SameShot.copies(in: pictures)
+        guard !copies.isEmpty else { return }
+        let places = Dictionary(pictures.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
+        for (copy, original) in copies {
+            if let there = places[copy], let first = places[original] { ground[there].shot = first }
+        }
     }
 
     /// Photo after photo is of the same day: the set is asked once for each.
@@ -334,16 +352,17 @@ struct TripReading {
         return GeoMath.distance(home, stop.coordinate) > rules.homeFlightMeters
     }
 
-    /// The towns with at least `minimum` of the trip's photos on the ground, not in a country it only changed planes in, and how many
-    /// of them the user left in the trip; none of which they took all out (E30-168).
+    /// The towns with at least `minimum` of the trip's shots on the ground (`shots(in:)`), not in a country it only changed planes in, and
+    /// how many of their photos the user left in the trip; none of which they took all out (E30-168).
     func towns(leavingOut transfers: Set<String>, minimum: Int) -> [TravelCount.Town: Int] {
-        var towns: [TravelCount.Town: (all: Int, left: Int)] = [:]
-        for photo in ground where !transfers.contains(photo.key) {
+        var towns: [TravelCount.Town: [Int]] = [:]
+        for (index, photo) in ground.enumerated() where !transfers.contains(photo.key) {
             guard let name = photo.town else { continue }
-            let town = TravelCount.Town(country: photo.key, name: name)
-            towns[town, default: (0, 0)].all += 1
-            if !photo.isTakenOut { towns[town, default: (0, 0)].left += 1 }
+            towns[TravelCount.Town(country: photo.key, name: name), default: []].append(index)
         }
-        return towns.filter { $0.value.all >= minimum && $0.value.left > 0 }.mapValues(\.left)
+        return towns.compactMapValues { there in
+            let left = there.count { !ground[$0].isTakenOut }
+            return left > 0 && shots(in: there) >= minimum ? left : nil
+        }
     }
 }

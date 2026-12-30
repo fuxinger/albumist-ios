@@ -80,19 +80,15 @@ public struct ProposalEngine: Sendable {
             withheld = places.withheld
         }
         if stop() { return none }
-        if areas.contains(.trips) {
-            result += tripProposals(analysis.trips, facts: usable, profile: profile, home: home,
-                                    leftOut: LeftOut(forwarded: analysis.forwarded, overrides: overrides),
-                                    airportStays: analysis.airportStays, routineVisits: &standIns)
-        }
-        if stop() { return none }
         let users = analysis.applied.union(analysis.chosen)
+        let trips = tripSuggestions(analysis, facts: usable, profile: profile, home: home, overrides: overrides)
+        let recurring = trips.places
+        result += trips.trips
+        standIns += trips.visits
+        if stop() { return none }
         let notHome = areas.contains(.frequentPlaces) ? withoutHome(analysis.frequentPlaces, facts: usable, home: analysis.home, users: users)
             : (places: [], homes: [])
         let frequentPlaces = notHome.places
-        // A place the user is often at gets one album instead of its trips, so it comes with
-        // either area (Trips/RecurringPlaces.swift).
-        let recurring = areas.contains(.frequentPlaces) || areas.contains(.trips) ? recurringPlaceProposals(analysis.recurringPlaces, facts: usable) : []
         let named = Set(frequentPlaces.filter { frequentPlaceName($0) != nil }.map(\.id))
         let once = Self.suggestEachPlaceOnce(frequent: frequentPlaces, named: named, recurring: recurring,
                                              kept: users, rejected: overrides.isRejected)

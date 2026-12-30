@@ -444,6 +444,23 @@
   - Kurz nach einem Umzug in eine Stadt, die man nur einmal im Monat fotografiert, kann ein Besuch in der alten Stadt fehlen (Test
     `aVisitToTheOldHomeAfterAMoveWithFewPhotosCanBeMissing`).
   - „Kein Zuhause“ und je drei Monate in jeder Stadt: Die erste und die letzte am Rand der Mediathek zählen als Zuhause (Befund Z776).
+- Regelmäßige Orte (A274, E30-229, E30-235; bisher nur in Fuchs' eigenen Builds, `AppModel.findsRegularPlaces`): Wer von zu Hause alle zwei bis
+  drei Wochen an denselben Ort kommt (mindestens fünf Ankünfte, in der Mitte höchstens 24 Tage auseinander, über vier Monate) und dort an derselben
+  Stelle übernachtet, ist auch dort zu Hause; ebenso, wer zwei Monate lang jede Woche kommt, auch ohne feste Stelle. Besuche sind dann keine
+  Reisen, nur in dieser Zeit (`RegularPlaces`). Gemessen an 16.000 zufälligen Menschen: 141 mit einem solchen Ort, 45 von 48 davon richtig nach
+  zwei unabhängigen Lesern, keiner bekam mehr Reisen. Eine Antwort des Nutzers für den Ort gilt immer, „Nein, das sind Reisen“ in „Dein Zuhause“
+  nimmt ihn zurück. Grenzen:
+  - Besuche alle vier Wochen und seltener bleiben Reisen, so gut man den Ort auch kennt (Test `everyLifeHasItsTrips`).
+  - Kurze Besuche (bis drei Tage) außerhalb der regelmäßigen Zeit kommen ins Album des Ortes, wenn sie mit den anderen eine Gewohnheit sind
+    (drei in einem Jahr, E30-50), wie ohne den gefundenen Ort auch (Test `shortVisitsStayInOneAlbum`). Längere sind Reisen.
+  - Eine Ferienwohnung oder ein Dauercamper alle zwei bis drei Wochen zählt ebenso, auch wenn es sich wie Urlaub anfühlt. Hotels nicht: Dort ist
+    man jedes Mal an einer anderen Stelle, außer man kommt jede Woche.
+  - Ohne Zuhause, mit weniger als fünf Besuchen, ohne Fotos am Abend oder Morgen oder nur mit ungenauen Orten findet Albumist keinen.
+  - Ein gefundener Ort wird mit jeder Analyse neu geprüft, auch von dem Zuhause aus, von dem er gefunden wurde: So kommt und geht er nicht, wenn
+    die Fotos inzwischen ein anderes Zuhause zeigen (Test `aPlaceIsAskedForAgainFromItsHome`). Sprechen die Fotos vom Ort selbst nicht mehr
+    dafür, sind die Besuche wieder Reisen, und die Startseite sagt, dass sich Vorschläge geändert haben.
+  - Gewählte und benannte Reisen dorthin bleiben Reisen, bis man sie abwählt (Test `anUpdateLeavesWhatTheUserDecided`). Gibt es zu einer Reise
+    dorthin schon ein Album, bleibt das Album, wie es ist; als Reise steht sie nicht mehr da, wie nach „Ja, hier bin ich öfter“.
 - Routine-Besuche nur binnen eines Jahres (E30-50): Bei halbjährlichen kurzen Reisen an denselben Ort
   entscheidet ein Tag, ob drei davon binnen 365 Tagen beginnen (24.12.2024 bis 24.12.2025 sind 365 Tage,
   über den Schalttag, 24.12.2023 bis 24.12.2024, sind es 366). Sind Tagesausflüge und Städte-Alben aus (nicht ab

@@ -8,6 +8,8 @@ protocol HomeDetection: Sendable {
     var today: DetectedHome? { get }
     /// Without one, the place to ask „Dein Zuhause?“ about.
     var likely: DetectedHome? { get }
+    /// The one home at `date`: where the user lived, without a second place of everyday life.
+    func main(at date: Date) -> GeoCoordinate?
     /// The centres of the homes at `date`, and the distance to the nearest of them.
     func centers(at date: Date) -> [GeoCoordinate]
     func distanceToUsualHome(_ coordinate: GeoCoordinate, at date: Date) -> Double
@@ -50,7 +52,7 @@ public enum HomeRule: String, Sendable, Codable {
     func detection(assets: [AssetSnapshot], calendar: Calendar, configuration: TripDetector.Configuration,
                    places: RecurringPlaceAnswers) -> any HomeDetection {
         let (window, radius) = (configuration.homeWindowDays, configuration.homeRadiusMeters)
-        let (often, trips) = (places.oftenHere.map(\.center), places.staysAreTrips.map(\.center))
+        let (often, trips) = (places.often, places.staysAreTrips.map(\.center))
         return switch self {
         case .time: HabitualArea(assets: assets, calendar: calendar, windowDays: window, homeRadius: radius, extraHomes: often, tripPlaces: trips)
         case .photoDays: CommuterArea(assets: assets, calendar: calendar, windowDays: window, homeRadius: radius, extraHomes: often, tripPlaces: trips)

@@ -79,7 +79,7 @@ extension AnalysisPipeline {
     /// Those of `before` the user means: chosen or given a name, and no album of it yet, or the album was made while they were kept (then no
     /// holiday inside it is offered next to it, and after "Rückgängig" the trip is there as before). Not one they put aside: that may be stored
     /// as `overrides` alone.
-    private func meant(of before: TripsAsBefore) async throws -> Set<AlbumistID> {
+    func meant(of before: TripsAsBefore) async throws -> Set<AlbumistID> {
         let decisions = try await readable { try await store.value([AlbumistID: ProposalDecision].self, forKey: Key.decisions) } ?? [:]
         let titles = try await readable { try await store.value([AlbumistID: String].self, forKey: Key.titles) } ?? [:]
         let chosen = Set(decisions.filter { $0.value.isAccepted }.keys)

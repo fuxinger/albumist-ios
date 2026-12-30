@@ -30,7 +30,7 @@ struct CommuterArea: HomeDetection {
     let windowDays: Int
     let calendar: Calendar
     let homeRadius: Double
-    let extraHomes: [GeoCoordinate]
+    let extraHomes: [OftenPlace]
     /// The places the user called trips („Nein, das sind Reisen“, or taken back in „Dein Zuhause“, Z219);
     /// `answeredTripClusters` leaves out the place the user is at most.
     var tripClusters: Set<Int> = []
@@ -67,7 +67,7 @@ struct CommuterArea: HomeDetection {
     ///   id). The point of a day with more than `GeoMath.daySample` photos is taken from photos
     ///   spread over the day in this order; out of order, the sample would not cover the day.
     /// `tripPlaces`: the centers of the places whose short stays stay trips (`tripClusters`).
-    init(assets: [AssetSnapshot], calendar: Calendar, windowDays: Int, homeRadius: Double = 30_000, extraHomes: [GeoCoordinate] = [],
+    init(assets: [AssetSnapshot], calendar: Calendar, windowDays: Int, homeRadius: Double = 30_000, extraHomes: [OftenPlace] = [],
          tripPlaces: [GeoCoordinate] = []) {
         self.calendar = calendar
         self.windowDays = windowDays
@@ -206,7 +206,7 @@ struct CommuterArea: HomeDetection {
     /// Distance to the habitual area or to a place the user is often at, whichever is closer.
     func distanceToHome(_ coordinate: GeoCoordinate, at date: Date) -> Double {
         let usual = distanceToUsualHome(coordinate, at: date)
-        return extraHomes.reduce(usual) { min($0, GeoMath.distance($1, coordinate)) }
+        return extraHomes.nearest(usual, to: coordinate, at: date)
     }
 
     /// The centres of the habitual area at `date` (several near a border or during a long stay away).
@@ -217,8 +217,7 @@ struct CommuterArea: HomeDetection {
     /// The home at `date` as the settings show it: the habitual place with the most photo days,
     /// and since when it has been habitual without a break (the move there).
     func mainHome(at date: Date) -> DetectedHome? {
-        let homes = homeClusters(at: date)
-        guard let best = homes.max(by: { (clusterDays[$0].count, -$0) < (clusterDays[$1].count, -$1) }) else { return nil }
+        guard let best = mainCluster(at: date) else { return nil }
         let end = calendar.startOfDay(for: date)
         var since: Date?
         var always = true
@@ -228,6 +227,12 @@ struct CommuterArea: HomeDetection {
         }
         return DetectedHome(center: clusterCentroids[best], since: always ? nil : since, photoDays: clusterDays[best].count)
     }
+
+    private func mainCluster(at date: Date) -> Int? {
+        homeClusters(at: date).max { (clusterDays[$0].count, -$0) < (clusterDays[$1].count, -$1) }
+    }
+
+    func main(at date: Date) -> GeoCoordinate? { mainCluster(at: date).map { clusterCentroids[$0] } }
 
     /// Distance to the habitual area alone, without the places the user is often at.
     func distanceToUsualHome(_ coordinate: GeoCoordinate, at date: Date) -> Double {

@@ -199,7 +199,7 @@ struct OwnerCheckWork: Sendable {
     private func owned(_ library: DerivedLibrary, _ snapshot: ProposalSnapshot, _ surroundings: Surroundings) async throws -> OwnerLibrary {
         OwnerLibrary(
             facts: library.facts, snapshot: snapshot, overrides: try await store.overrides(), corrections: try await pipeline.tripCorrections(),
-            answers: try await pipeline.recurringPlaceAnswers(), home: try await pipeline.homeSettings(),
+            answers: try await pipeline.answersAndRegularPlaces(), home: try await pipeline.homeSettings(),
             detectedHome: try await pipeline.detectedHome()?.center, settings: surroundings.settings, scope: snapshot.scope,
             renamed: surroundings.renamed, albums: library.inventory.albums.count, numbers: surroundings.numbers + Self.numbers(of: library)
         )

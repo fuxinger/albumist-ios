@@ -169,7 +169,10 @@ extension OwnerReport.Decisions {
         self.init(
             home: .init(mode: home.currentMode.rawValue, place: home.confirmed.map { .init($0.center) }, since: home.confirmedFrom,
                         former: home.former.map { .init(place: .init($0.place.center), from: $0.from, until: $0.until) },
-                        detected: library.detectedHome.map { .init($0) }),
+                        detected: library.detectedHome.map { .init($0) }, regular: library.answers.regular.map { place in
+                            .init(place: .init(place.center), times: place.times.map { .init(start: $0.start, end: $0.end) }, trips: place.trips.count,
+                                  answered: library.answers.answer(near: place.center)?.oftenHere)
+                        }),
             answers: library.answers.places.map { .init(place: .init($0.center), oftenHere: $0.oftenHere) },
             breaks: library.corrections.forcedBreaks.sorted(),
             joins: library.corrections.forcedJoins.map { .init(start: $0.start, end: $0.end) }.sorted { $0.start < $1.start },

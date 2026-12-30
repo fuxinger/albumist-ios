@@ -28,7 +28,7 @@ struct HabitualArea: HomeDetection {
     let calendar: Calendar
     let windowDays: Int
     let homeRadius: Double
-    let extraHomes: [GeoCoordinate]
+    let extraHomes: [OftenPlace]
     /// The places the user called trips („Nein, das sind Reisen“, or taken back in „Dein Zuhause“, Z219): none of them is a home, but
     /// for the one the user is at most, where they live.
     let tripPlaces: [GeoCoordinate]
@@ -65,7 +65,7 @@ struct HabitualArea: HomeDetection {
     /// - Precondition: `assets` are in time order (`TripDetector.analyse` sorts them by date and
     ///   id). The point of a day with more than `GeoMath.daySample` photos is taken from photos
     ///   spread over the day in this order; out of order, the sample would not cover the day.
-    init(assets: [AssetSnapshot], calendar: Calendar, windowDays: Int, homeRadius: Double = 30_000, extraHomes: [GeoCoordinate] = [],
+    init(assets: [AssetSnapshot], calendar: Calendar, windowDays: Int, homeRadius: Double = 30_000, extraHomes: [OftenPlace] = [],
          tripPlaces: [GeoCoordinate] = []) {
         self.calendar = calendar
         self.windowDays = windowDays
@@ -296,6 +296,8 @@ extension HabitualArea {
     /// The home at `date` (nil: none the photos tell). Periods start with a day, so the time of `date` does not matter.
     func home(at date: Date) -> Int? { (periods.last { $0.start <= date } ?? periods.first)?.place }
 
+    func main(at date: Date) -> GeoCoordinate? { home(at: date).map { centers[$0] } }
+
     /// The home at `date`, on the days of a move both, and the other places of everyday life then.
     func homes(at date: Date) -> [Int] {
         let homes = moves.first { $0.days.contains(date) }?.homes ?? home(at: date).map { [$0] } ?? []
@@ -314,7 +316,7 @@ extension HabitualArea {
 
     /// Distance to them or to a place the user is often at, whichever is closer.
     func distanceToHome(_ coordinate: GeoCoordinate, at date: Date) -> Double {
-        extraHomes.reduce(distanceToUsualHome(coordinate, at: date)) { min($0, GeoMath.distance($1, coordinate)) }
+        extraHomes.nearest(distanceToUsualHome(coordinate, at: date), to: coordinate, at: date)
     }
 
     /// The home at the end of the library as the settings show it, and since when (nil: as long as the photos go back). A photo or

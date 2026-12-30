@@ -546,9 +546,11 @@ public actor AnalysisPipeline {
         contentLanes: Int = 4,
         textLanes: Int = 2,
         now: @escaping @Sendable () -> Date = { Date() },
-        earlyGraceOnStop: Duration = .milliseconds(500)
+        earlyGraceOnStop: Duration = .milliseconds(500),
+        findsRegularPlaces: Bool = false
     ) {
         self.now = now
+        self.findsRegularPlaces = findsRegularPlaces
         self.earlyGraceOnStop = earlyGraceOnStop
         self.contentLanes = max(1, contentLanes)
         self.textLanes = max(1, textLanes)
@@ -1704,13 +1706,14 @@ public actor AnalysisPipeline {
             if paused() { throw CancellationError() }
         }
         let corrections = try await tripCorrections()
-        let answers = try await recurringPlaceAnswers()
+        var answers = try await recurringPlaceAnswers()
         var home = calendar
         let clock = try await patternsClock(all: all, corrections: corrections, answers: answers, progress: progress, stoppingWhen: paused)
         home.timeZone = clock.zone
         try checkPause(.tripsClockChosen)
         let ownHome = try await homeSettings()
         var detector = TripDetector(configuration: settings.trips.advanced, calendar: home, homeRule: testedHomeRule)
+        answers.regular = try await regularPlaces(by: detector, in: all, corrections: corrections, said: (answers, ownHome), stoppingWhen: paused)
         var tripAnalysis = try detector.analyse(in: all, corrections: corrections, places: answers, home: ownHome, progress: progress,
                                                 stoppingWhen: paused)
         // Those the user chose or named, when the home is found another way since: as they were found before.
@@ -1768,7 +1771,10 @@ public actor AnalysisPipeline {
         try await rememberIdentities(known, trips, library: Set(all.map(\.id)).union(setAside), setAside: setAside)
         asBefore?.found(trips, in: tripAnalysis.asBefore)
         try await remember(asBefore)
-        try await store.setValue(RecurringPlaceReport(tripAnalysis, trips: trips, answers: answers), forKey: Key.recurringPlaceReport)
+        try await tellOfRegularPlaces(answers)
+        var report = RecurringPlaceReport(tripAnalysis, trips: trips, answers: answers)
+        report.regularHome = report.regular == nil ? nil : ownHome
+        try await store.setValue(report, forKey: Key.recurringPlaceReport)
         // Before the trips: cut off in between, the app shows no trip with a photo that was taken out.
         try await keepTakenOutPhotosOut(of: trips)
         try await store.setValue(trips, forKey: Key.trips)
@@ -2893,6 +2899,8 @@ public actor AnalysisPipeline {
     /// Pause must take effect within a second). Tests that check the early set after a stop
     /// pass a long one: their simulated clocks reach a stop in far less real time than a device.
     private let earlyGraceOnStop: Duration
+    /// Whether the analysis looks for the places the user is regularly at by itself (`RegularPlace`): only in the owner's builds so far (E30-235).
+    let findsRegularPlaces: Bool
 
     /// Early suggestions of a run that stopped or failed before they were done: cancelled,
     /// they neither save nor say anything (`makeProposals`, `earlySuggestions`). The next run
@@ -3196,8 +3204,10 @@ public actor AnalysisPipeline {
         if goingOn.places.isEmpty { removing.insert(Key.decidedPlaces) } else { values[Key.decidedPlaces] = goingOn.places }
         if let pending {
             let heldIDs = Set(held.map(\.id))
-            let notice = try await homeChangeNotice()?.followed(by: snapshot, held: heldIDs, date: now())
+            let earlier = try await homeChangeNotice()
+            var notice = earlier?.followed(by: snapshot, held: heldIDs, date: now())
                 ?? HomeChangeNotice(before: pending.before, after: snapshot, held: heldIDs, date: now())
+            notice.foundPlaces = pending.foundPlaces.map { (earlier?.foundPlaces ?? []) + $0 }
             // A change stored while these suggestions were made stays pending for the next step.
             if homeChange == homeGeneration, homeChangesBeingStored == 0 {
                 if notice.isEmpty { removing.insert(Self.homeChangeNoticeKey) } else { values[Self.homeChangeNoticeKey] = notice }
@@ -3341,7 +3351,12 @@ public actor AnalysisPipeline {
         if let places {
             values[Key.recurringPlaces] = places
             let old = try await recurringPlaceAnswers()
-            changes = changes || old.oftenHere != places.oftenHere
+            let regular = try await answersAndRegularPlaces().regular
+            func found(_ answers: RecurringPlaceAnswers) -> [RegularPlace] {
+                RecurringPlaceAnswers(places: answers.places, regular: regular).regularWithoutAnswer
+            }
+            // Also „Nein, das sind Reisen“ to a place Albumist found by itself, and that taken back.
+            changes = changes || old.oftenHere != places.oftenHere || found(old) != found(places)
         }
         guard !values.isEmpty else { return }
         // Should that fail, the choice is stored all the same.

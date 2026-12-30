@@ -2,9 +2,10 @@ import Foundation
 
 // "Bist du hier öfter?" – places the user goes to again and again (a holiday flat, a weekend
 // place, family in another town, a second workplace). Albumist notices them by the trips that
-// keep going to the same place and asks once per place. Only the user's answer turns a place
-// into one where stays are no longer trips; Albumist never decides that by itself and never
-// calls a place "home" or anything else. The place's album is named after the place.
+// keep going to the same place and asks once per place. The user's answer turns a place into
+// one where stays are no longer trips; where the photos prove it, Albumist does so by itself,
+// for the times they prove (`RegularPlace`, A274, E30-235: only in the owner's builds so far).
+// It never calls a place "home" or anything else. The place's album is named after the place.
 // In "Dein Zuhause" the user can also add such a place themselves and say what it is to them
 // ("Eltern", "Zweitwohnung", "Arbeit" or a name of their own): the settings call it that; the
 // album keeps the place's name.
@@ -64,9 +65,13 @@ public struct PlaceAnswer: Hashable, Sendable, Codable, Identifiable {
 /// All answers (store key `user.recurringPlaces`, part of the decisions copy in the backup).
 public struct RecurringPlaceAnswers: Hashable, Sendable, Codable {
     public var places: [PlaceAnswer] = []
+    /// What Albumist found by itself (`RegularPlace`), for the detection to read beside the answers. Never stored with them: every analysis
+    /// finds them again.
+    public var regular: [RegularPlace] = []
 
-    public init(places: [PlaceAnswer] = []) {
+    public init(places: [PlaceAnswer] = [], regular: [RegularPlace] = []) {
         self.places = places
+        self.regular = regular
     }
 
     enum CodingKeys: String, CodingKey { case places }
@@ -104,8 +109,7 @@ public struct RecurringPlaceAnswers: Hashable, Sendable, Codable {
             copy.places[index].answeredAt = date
             if let name, !name.isEmpty { copy.places[index].name = name }
         } else {
-            let id = AlbumistID.stable("place-answer", String(format: "%.4f,%.4f", center.latitude, center.longitude))
-            copy.places.append(PlaceAnswer(id: id, center: center, oftenHere: oftenHere, name: name, answeredAt: date))
+            copy.places.append(PlaceAnswer(id: Self.answerID(center), center: center, oftenHere: oftenHere, name: name, answeredAt: date))
         }
         return copy
     }
@@ -165,21 +169,6 @@ public struct RecurringPlaceCandidate: Hashable, Sendable, Codable, Identifiable
     }
 }
 
-/// A place the user said they are often at, with the photos taken there: one album
-/// suggestion instead of a trip per stay.
-public struct RecurringPlace: Hashable, Sendable, Codable, Identifiable {
-    /// The answer's id.
-    public var id: AlbumistID
-    public var center: GeoCoordinate
-    public var name: String?
-    public var assetIDs: [AssetID]
-    public var distinctDays: Int
-    public var firstDate: Date
-    public var lastDate: Date
-    /// What the place is to the user ("Eltern", "Arbeit"), when they said so.
-    public var kind: PersonalPlaceKind? = nil
-}
-
 /// One separate time away (every stretch the trip detection found, also those too small for a
 /// trip), with the place it mostly was at.
 public struct AwayStay: Hashable, Sendable, Codable {
@@ -221,6 +210,8 @@ public struct RecurringPlaceReport: Hashable, Sendable, Codable {
     public var places: [RecurringPlace] = []
     /// Without a home found, the place to ask „Dein Zuhause?“ about. And how homes were found (none: before 30.12.2026, `HomeRule.photoDays`).
     public var likelyHome: DetectedHome?, homeRule: HomeRule?
+    /// The places Albumist found by itself (nil: this build does not look for them, or before 30.12.2026), and with which „Dein Zuhause“.
+    public var regular: [RegularPlace]?, regularHome: HomeSettings?
 
     public init(candidates: [RecurringPlaceCandidate] = [], tripPlaces: [AlbumistID: GeoCoordinate] = [:], places: [RecurringPlace] = []) {
         self.candidates = candidates
@@ -242,6 +233,7 @@ public struct RecurringPlaceReport: Hashable, Sendable, Codable {
             places: analysis.places
         )
         (likelyHome, homeRule) = (analysis.likelyHome, analysis.homeRule)
+        regular = answers.regular.isEmpty ? nil : answers.regular
     }
 
     /// The open question to show on a trip, if a place it was at is visited again and again: about the place it mostly
@@ -327,7 +319,7 @@ public enum RecurringPlaces {
             // A trip with a stay here, and a stay mostly here: a place that is only one destination of others, like the
             // evening at a stopover on the way to each holiday, is not asked about (Fable review of Z266, M1).
             guard group.members.contains(where: \.isMain), group.members.contains(where: { $0.trip != nil }),
-                  answers.answer(near: group.center) == nil, isRecurring(arrivals),
+                  answers.answer(near: group.center) == nil, !answers.isRegular(group.center), isRecurring(arrivals),
                   !isCommute(group.members.map { ($0.start, $0.end) }, at: group.center) else { return nil }
             return RecurringPlaceCandidate(
                 id: .stable("recurring-place", String(format: "%.3f,%.3f", group.center.latitude, group.center.longitude)),

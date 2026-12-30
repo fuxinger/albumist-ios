@@ -14,7 +14,7 @@ extension SelfCheckDetection {
     func homes(_ photos: [AssetSnapshot]) -> HomeReference {
         let area = HomeRule(for: photos, calendar: calendar)
             .detection(assets: photos, calendar: calendar, configuration: configuration, places: answers)
-        return HomeReference(detection: area, settings: home, radius: configuration.homeRadiusMeters, extraHomes: answers.oftenHere.map(\.center))
+        return HomeReference(detection: area, settings: home, radius: configuration.homeRadiusMeters, extraHomes: answers.often)
     }
 
     /// The photos for which the detection gets another answer about home after `change`: a trip begins, goes on and ends by

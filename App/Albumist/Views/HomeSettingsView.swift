@@ -332,6 +332,7 @@ struct HomeSettingsView: View {
                 if let index = offsets.first, model.personalPlaces.indices.contains(index) { removingPlace = model.personalPlaces[index] }
             }
             .deleteDisabled(!model.canChangeHome)
+            ForEach(model.regularPlaces) { RegularPlaceRow(place: $0) }
             NavigationLink {
                 PersonalPlaceEditor()
             } label: {
@@ -367,6 +368,40 @@ struct HomeSettingsView: View {
                 Text("Fotos, die bei dir zu Hause entstehen, bekommen sonst kein eigenes Album. Orte in deiner Nähe, an denen du oft bist, werden weiter vorgeschlagen.")
             }
         }
+    }
+}
+
+/// A place Albumist found by itself (`RegularPlace`), with the tap that takes it back.
+private struct RegularPlaceRow: View {
+    @Environment(AppModel.self) private var model
+    var place: RegularPlace
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+            HStack(spacing: Theme.Spacing.m) {
+                PlaceLocatorMap(center: place.center)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(model.name(of: place) ?? String(localized: "Unbenannter Ort"))
+                    detail.font(.subheadline).foregroundStyle(.noteText)
+                }
+            }
+            .accessibilityElement(children: .combine)
+            Button("Nein, das sind Reisen") { Task { await model.callTrips(place) } }
+                .buttonStyle(.borderless)
+                .frame(minHeight: 44)
+                .disabled(!model.canChangeHome)
+                .accessibilityIdentifier("home.regularPlace.trips")
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home.regularPlace")
+    }
+
+    private var detail: Text {
+        func month(_ date: Date) -> String { date.formatted(.dateTime.month(.wide).year()) }
+        guard let first = place.times.first?.start, let last = place.times.map(\.end).max() else { return Text("Von Albumist erkannt") }
+        // The day after the last visit.
+        return last == .distantFuture ? Text("Von Albumist erkannt, seit \(month(first))")
+            : Text("Von Albumist erkannt, \(month(first)) bis \(month(last.addingTimeInterval(-1)))")
     }
 }
 
@@ -682,21 +717,44 @@ struct HomeChangeCard: View {
 
     var body: some View {
         Card {
-            Label("Dein Zuhause wurde geändert", systemImage: "house").font(.headline)
-                .accessibilityAddTraits(.isHeader)
-            Group {
-                switch notice.line {
-                case .adjusted: Text("Die Vorschläge wurden angepasst. Deine Alben bleiben, wie sie sind.")
-                case .adjustedKeepingTheChoice: Text("Die Vorschläge wurden angepasst. Deine Auswahl und deine Alben bleiben.")
-                case .choiceKept: Text("Deine Auswahl und deine Alben bleiben, wie sie sind.")
-                }
+            if found.isEmpty {
+                Label("Dein Zuhause wurde geändert", systemImage: "house").font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+            } else {
+                Label("Hier bist du regelmäßig", systemImage: "mappin.and.ellipse").font(.headline)
+                    .accessibilityAddTraits(.isHeader)
             }
-            .font(.subheadline).foregroundStyle(.noteText)
-            .fixedSize(horizontal: false, vertical: true)
-            .accessibilityIdentifier("overview.homeChange.text")
+            line
+                .font(.subheadline).foregroundStyle(.noteText)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("overview.homeChange.text")
+            if !found.isEmpty {
+                NavigationLink("Ansehen") { HomeSettingsView() }
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("overview.homeChange.show")
+            }
             Button("OK") { model.dismissHomeChangeNotice() }
                 .buttonStyle(SecondaryButtonStyle())
                 .accessibilityIdentifier("overview.homeChange.ok")
         }
+    }
+
+    private var line: Text {
+        if !found.isEmpty {
+            let names = found.compactMap(model.name(of:))
+            return names.count < found.count ? Text("Besuche dort sind keine Reisen mehr. Deine Alben bleiben, wie sie sind.")
+                : Text("Besuche in \(names.formatted(.list(type: .and))) sind keine Reisen mehr. Deine Alben bleiben, wie sie sind.")
+        }
+        return switch notice.line {
+        case .adjusted: Text("Die Vorschläge wurden angepasst. Deine Alben bleiben, wie sie sind.")
+        case .adjustedKeepingTheChoice: Text("Die Vorschläge wurden angepasst. Deine Auswahl und deine Alben bleiben.")
+        case .choiceKept: Text("Deine Auswahl und deine Alben bleiben, wie sie sind.")
+        }
+    }
+
+    /// The places Albumist found by itself (`HomeChangeNotice.foundPlaces`): the user changed nothing, so the card says which they are.
+    private var found: [RegularPlace] {
+        let new = notice.foundPlaces ?? []
+        return new.isEmpty ? [] : model.regularPlaces.filter { new.contains($0.id) }
     }
 }

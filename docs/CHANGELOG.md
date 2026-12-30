@@ -2,10 +2,6 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
-- 30.12. Reise-Film: Kein kleiner Halt mehr, kurz bevor das Album den Film schließt (Z517, K1). Auf Fuchs' iPhone stand die App dort 230 ms still, weil sie
-  das letzte Bild des Films erst in diesem Moment ganz zeichnete. Jetzt zeichnet sie es im Hintergrund, sobald die Kamera steht (0,55 s vorher), und im
-  letzten Moment nur noch die kleinen Fotos an den Orten, denn das letzte richtet sich bis dahin noch auf. Die Diagnosezeile „map film album“ nennt beide
-  Zeiten. Gemessen ist es erst mit dem nächsten Bericht vom iPhone.
 - 29.12. Nur in Fuchs' eigenen Builds: das Widget „Sonne“ in drei Größen (A254, E30-203). Die Sonne trägt Wochentag und Datum über einem Foto einer
   Reise und wandert mit dem Tag, nachts steht der Mond in seiner echten Phase da. Darunter steht der nächste Termin, wenn man es in den Einstellungen
   einschaltet, sonst Sonnenuntergang oder Sonnenaufgang. Ein Tipp lässt die Sonne untergehen, der nächste spielt den Film der Reise. Die kleine Größe
@@ -16,6 +12,10 @@
 - 29.12. Reise-Film: Fotos, die groß stehen und nicht schwenken, sollen mit 60 statt 32 Bildern je Sekunde laufen (Z769, Diagnose von Build 134 und 136). Ihre Ebene
   hatte nur zwei Bilder zum Zeichnen, darum wartete die App sehr wahrscheinlich in jedem Bild auf den Bildschirm; jetzt sind es drei wie überall sonst im Film.
   Die neue Diagnosezeile „map film photo“ sagt, wie lange sie wartet. Ob es hilft, zeigt erst das iPhone.
+- 30.12. Reise-Film: Der kleine Halt, kurz bevor das Album den Film schließt, soll verschwinden (Z517, K1). Auf Fuchs' iPhone stand die App dort 0,23 s
+  still, weil sie das letzte Bild des Films erst in diesem Moment ganz zeichnete. Jetzt zeichnet sie es im Hintergrund, sobald die Kamera steht (0,55 s
+  vorher), und im letzten Moment nur noch die kleinen Fotos an den Orten, denn das letzte richtet sich bis dahin noch auf. Die Diagnosezeile „map film
+  album“ nennt beide Zeiten; ob es hilft, zeigt erst der nächste Bericht vom iPhone.
 - 28.12. Umstieg auf Xcode 27.3 und iOS 27.3 (A147, E30-104): Die App wird mit dem neuen Xcode gebaut und auf iOS 27.3 geprüft. An der App
   ändert sich nichts, die Mindestversion bleibt iOS 26. XcodeGen 2.49.1 schreibt dasselbe Projekt wie vorher 2.46.0.
 - 29.12. Nach Pause und „Fortsetzen“ steht die Zeile „Orte“ nicht mehr still (Z758): Bei vielen Fotos zählte sie nur alle 1.000 Blicke auf die Karte weiter,

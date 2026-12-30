@@ -1,5 +1,6 @@
 // Kamerarechnung des Films, ohne Karten und ohne Bezug auf den Rest der Seite.
 // ort = {lon0: Mittelmeridian der UTM-Zone in Grad, sued: 1 auf der Suedhalbkugel, x, y: Nullpunkt der Welt in UTM-Metern}
+// h (fehlt = 0): so hoch liegt die Null dieser Welt ueber dem Meer (Orte im Gebirge).
 // Welt: x Osten, y Norden, z Hoehe in Metern um diesen Nullpunkt. Winkel aussen in Grad, innen im Bogenmass.
 export const ERDE=6371000, BILD30=Math.tan(Math.PI/12); // Apples Karte: 30 Grad ueber die ganze Hoehe, halber Winkel als Tangens
 
@@ -16,11 +17,11 @@ export function ortLokal(ort,la,lo){
 // So weit weicht Norden an einem Ort von der y-Achse der Karten ab
 export function nordRichtung(ort,la,lo){ const a=ortLokal(ort,la,lo),b=ortLokal(ort,la+1e-4,lo); return Math.atan2(b[0]-a[0],b[1]-a[1]); }
 
-// Eine Kamera von aussen [Breite, Laenge, Hoehe des angesehenen Orts, Abstand m, Neigung, Richtung, Bildwinkel (fehlt = 30)]
-// -> innen [x, y, z, ln(Abstand), Neigung, Richtung, Tangens des halben Bildwinkels]
+// Eine Kamera von aussen [Breite, Laenge, Hoehe des angesehenen Orts, Abstand m, Neigung, Richtung, Bildwinkel (fehlt = 30), Rolle (fehlt = 0)]
+// -> innen [x, y, z, ln(Abstand), Neigung, Richtung, Tangens des halben Bildwinkels, Rolle]
 export function filmZeile(ort,q){
   const g=Math.PI/180,[x,y]=ortLokal(ort,q[0],q[1]);
-  return [x,y,q[2],Math.log(q[3]),q[4]*g,q[5]*g+nordRichtung(ort,q[0],q[1]),q[6]?Math.tan(q[6]*g/2):BILD30];
+  return [x,y,q[2]-(ort.h||0),Math.log(q[3]),q[4]*g,q[5]*g+nordRichtung(ort,q[0],q[1]),q[6]?Math.tan(q[6]*g/2):BILD30,(q[7]||0)*g];
 }
 // Eine ganze Fahrt; die Richtung laeuft dabei ohne Spruenge ueber 360 Grad weiter
 export function filmZeilen(ort,werte){
@@ -43,6 +44,7 @@ export function filmBlick(q,unten,hoehe){
     f=[sh*sp,ch*sp,-cp]; r=[ch,-sh,0]; u=[sh*cp,ch*cp,sp]; v=f.map((a,j)=>a*cb-u[j]*sb);
     dh=D*Math.hypot(v[0],v[1]); de=dh/ERDE;
   }
+  if(q[7]){ const c=Math.cos(q[7]),s=Math.sin(q[7]),a=r; r=a.map((x,j)=>x*c+u[j]*s); u=u.map((x,j)=>x*c-a[j]*s); }
   return {p:[q[0]-D*v[0],q[1]-D*v[1],q[2]-dh*dh/(2*ERDE)-D*v[2]],r,u,f,br:1,film:true,tan:q[6]};
 }
 // Wo ein Ort der Welt auf dem Schirm liegt, in Punkten von links oben; null = hinter der Kamera

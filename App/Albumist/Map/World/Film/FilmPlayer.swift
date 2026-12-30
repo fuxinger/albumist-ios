@@ -77,8 +77,7 @@ final class FilmPlayer {
     /// The screen runs smoothly and the film has started (`FilmPlayback.isWarm`): the title card's numbers count up
     /// from then on, not while building the map holds the screen.
     private(set) var isWarm = false
-    /// The film waits under the title card for the map longer than the card was planned: its thin line shows how far
-    /// the hidden map is (`loaded`, in steps of 5 %).
+    /// The film waits under the title card for the map longer than planned: its thin line shows how far the hidden map is (`loaded`, in steps of 5 %).
     private(set) var waitsForMap = false
     private(set) var loaded = 0.0
 
@@ -97,8 +96,9 @@ final class FilmPlayer {
     /// Per stop with two photos, whether the second shows: decided as it would begin to glide in, by whether its photo
     /// (and stacked the first one's whole photo) had come. One that had not leaves the first alone on the screen.
     @ObservationIgnored var pairShows: [Int: Bool] = [:]
-    /// Per landing, once as it begins: whether its photos fan out (`decideFan`), and where one that takes its time shows them.
+    /// Per landing, decided as it begins (`decideFan`): whether its photos fan out, whether softly, and where one that takes its time shows them.
     @ObservationIgnored var fanShows: [Int: Bool] = [:]
+    @ObservationIgnored var softLandings: [Int: Bool] = [:]
     @ObservationIgnored var showcases: [Int: FilmShowcaseStage] = [:]
     /// ... and whether its first photo swings there (`decideSwing`).
     @ObservationIgnored var swingShows: [Int: Bool] = [:]

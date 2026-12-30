@@ -44,6 +44,15 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         var hasRoom: Bool { (before?.largest ?? .max) >= (opened > 1 ? Self.least.later : Self.least.first) }
     }
 
+    /// The photos the film was to end in softly (`OwnWorldPhotos`), how many of them the page took, at how many it does not show their place,
+    /// and how many points at most its place and the app's lay apart.
+    struct Photos: Codable, Hashable, Sendable {
+        var asked: Int
+        var taken: Int
+        var hidden: Int
+        var apart: Double?
+    }
+
     var look: OwnWorldLook
     var number: Int?
     /// Milliseconds from the film's making to the page's first right picture, and to the finished flight.
@@ -76,6 +85,8 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
     var hasOwnPage: Bool?
     /// The page drew the film's line itself (`OwnWorldThread`), not the film.
     var drawsLine: Bool?
+    /// Nil where the landscape takes none.
+    var photos: Photos?
     /// Milliseconds until the page had given it, also where the album did not wait so long.
     var picture: Int?
     /// Where they went: until the page's next frame, for making the picture, on its way into the app, for unpacking it.
@@ -112,6 +123,10 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
             lines.append("own world: \(hitches.reduce(0, +)) hitches" + (worst.map {
                 ", the longest \(say($0.milliseconds, 0)) ms at \(say($0.time)) s" + ($0.cause.isEmpty ? "" : ": \(Self.plain($0.cause))")
             } ?? ""))
+        }
+        if let photos {
+            lines.append("own world: \(photos.asked) stops end softly in their photo, \(photos.taken) taken by the page, place hidden at \(photos.hidden)"
+                         + (photos.apart.map { ", page and app at most \(say($0)) points apart" } ?? ""))
         }
         lines.append("own world: clock set right \(corrections) times, at most \(say(farthest * 1_000, 0)) ms"
                      + (offsets.isEmpty ? "" : ", off by \(say(Self.middle(offsets.map(abs)))) ms (most \(say(offsets.map(abs).max())))")

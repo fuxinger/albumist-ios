@@ -11,7 +11,7 @@ struct OwnWorldSourceTests {
     static func code(_ path: String) throws -> String { AppSource.code(try AppSource.read(path), keepStrings: true) }
 
     @Test func everyFileStandsBehindTheCondition() throws {
-        #expect(Self.files.count >= 13, "\(Self.files)")
+        #expect(Self.files.count >= 14, "\(Self.files)")
         for file in Self.files {
             let text = try AppSource.read(file).trimmingCharacters(in: .whitespacesAndNewlines)
             #expect(text.hasPrefix("#if ALBUMIST_OWNER\n") && text.hasSuffix("\n#endif"), "\(file)")
@@ -99,7 +99,7 @@ struct OwnWorldSourceTests {
     @Test func noLandscapeLiesInTheRepository() throws {
         let island = AppSource.root.appendingPathComponent(".github/film-box/insel")
         let files = try FileManager.default.contentsOfDirectory(atPath: island.path).sorted()
-        #expect(files == ["faden.js", "index.html", "insel.js", "kamera.js"])
+        #expect(files == ["faden.js", "foto.js", "index.html", "insel.js", "kamera.js"])
         let bytes = try files.reduce(0) { try $0 + Data(contentsOf: island.appendingPathComponent($1)).count }
         #expect(bytes < 100_000, "\(bytes)")
         let project = try AppSource.read("App/project.yml")

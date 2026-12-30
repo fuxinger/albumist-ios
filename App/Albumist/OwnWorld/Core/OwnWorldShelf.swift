@@ -183,6 +183,9 @@ struct OwnWorldFiles: Hashable, Sendable {
     /// Its page draws the line itself (`OwnWorldThread`).
     var drawsLine: Bool { names.contains(OwnWorldThread.file) }
 
+    /// Its page ends softly in the photos (`OwnWorldPhotos`).
+    var takesPhotos: Bool { names.contains(OwnWorldPhotos.file) }
+
     struct Answer: Hashable, Sendable {
         var file: URL
         var type: String

@@ -105,6 +105,12 @@ enum OwnWorldWord {
         const linie = JSON.parse(weg);
         return window.welt.linie({...linie, faden: window.welt.orte(linie.halte).map(p => ({p}))}) === linie.wege.length;
         """
+    /// After the line: the photos the film ends in (`OwnWorldPhotos`). Answers with how many the page takes, and where it shows each one's place
+    /// as its landscape begins to go out of focus.
+    static let photos = """
+        const liste = JSON.parse(fotos), zahl = await window.welt.fotos(liste);
+        return [zahl, liste.map(foto => window.welt.fotoOrt?.(foto.halt) ?? null)];
+        """
     /// The page's picture as it is on the screen, drawn in the same moment: a copy taken later is empty. With the milliseconds until that moment
     /// came and those the picture took.
     static let picture = """

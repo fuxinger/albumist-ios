@@ -147,7 +147,8 @@ enum FilmBoxWelt {
         // Pictures of the film as it is, to be looked at.
         while !player.isFinished, !closed {
             try await look("film", player)
-            try await Task.sleep(for: .seconds(2.5))
+            // Closer together where a photo comes out of its light or goes back into it.
+            if !isLanding(player) { try await Task.sleep(for: .seconds(2.5)) }
         }
         XCTAssertEqual(own.measurement.problem, nil, "the own ground failed")
         XCTAssertEqual(own.measurement.hasLastPicture, true, "Apple's map lies in the closing album, not the own ground")
@@ -157,12 +158,30 @@ enum FilmBoxWelt {
         XCTAssertEqual(player.measurement.book?.endAhead != nil, true, "the film's last picture was not drawn ahead")
         XCTAssertEqual(own.measurement.strays, 0, "the film's camera strayed from the page's")
         XCTAssertEqual(own.measurement.drawsLine, true, "the page does not draw the film's line")
+        landed(own, stops: player.flight.visits.count { $0.pass == nil })
         try await Task.sleep(for: .seconds(3))
         try await look("ende", player)
         try await close(player)
         // Three seconds after the end the report gets its last numbers.
         try await Task.sleep(for: .seconds(4))
         for line in WorldMapDiagnostics.lines() where line.contains("own world") { note(line) }
+    }
+
+    private static func isLanding(_ player: FilmPlayer) -> Bool {
+        let time = player.playback.time
+        return player.softLandings.keys.contains { stop in
+            let visit = player.flight.visits[stop]
+            return (-0.6...1.4).contains(time - visit.open) || (-0.4...1.2).contains(visit.closed - time)
+        }
+    }
+
+    /// Every stop has photos here: the film ends softly in all of them, and the page puts its lights where the app's photos come from (A272).
+    private static func landed(_ own: OwnWorld, stops: Int) {
+        guard let photos = own.measurement.photos else { return FilmBoxChecks.failures.append("the page was not told of the photos") }
+        note("photos asked=\(photos.asked) taken=\(photos.taken) hidden=\(photos.hidden) apart=\(photos.apart ?? -1)")
+        XCTAssertEqual(photos.asked, stops, "the film does not end softly in every photo")
+        XCTAssertEqual(photos.taken, stops, "the page did not take every photo")
+        XCTAssertEqual((photos.apart ?? 99) < 1, true, "the photos grow \(photos.apart ?? -1) points beside their lights")
     }
 
     /// iOS ends the page's process while it shows: Apple's map plays the film on.

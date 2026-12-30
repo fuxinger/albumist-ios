@@ -39,6 +39,11 @@
   still, weil sie das letzte Bild des Films erst in diesem Moment ganz zeichnete. Jetzt zeichnet sie es im Hintergrund, sobald die Kamera steht (0,55 s
   vorher), und im letzten Moment nur noch die kleinen Fotos an den Orten, denn das letzte richtet sich bis dahin noch auf. Die Diagnosezeile „map film
   album“ nennt beide Zeiten; ob es hilft, zeigt erst der nächste Bericht vom iPhone.
+- 30.12. Nur in Fuchs' eigenen Builds, über der eigenen Landschaft (A272, E30-227): Der Film endet an jedem Halt weich im Foto. Am Ort geht ein Punkt
+  Licht an, die Landschaft wird unscharf und bleibt hell, und das Foto wächst aus dem Licht zu einer Karte in seinem eigenen Format; danach geht es ins
+  Licht zurück. Nichts wird dunkel, und kein Foto tut so, als stünde die Kamera genau dort. Verdeckt ein Berg den Ort, kommt das Foto aus der Mitte.
+  Das geht ab Fassung 10 der Landschaft; ohne sie und über Apples Karte bleibt der Film, wie er war. Zeile „own world“ in der Diagnose: wie viele Fotos
+  die Landschaft angenommen hat und wie weit ihr Licht neben dem Foto lag.
 - 29.12. Reise-Film: Fotos, die groß stehen und nicht schwenken, sollen mit 60 statt 32 Bildern je Sekunde laufen (Z769, Diagnose von Build 134 und 136). Ihre Ebene
   hatte nur zwei Bilder zum Zeichnen, darum wartete die App sehr wahrscheinlich in jedem Bild auf den Bildschirm; jetzt sind es drei wie überall sonst im Film.
   Die neue Diagnosezeile „map film photo“ sagt, wie lange sie wartet. Ob es hilft, zeigt erst das iPhone.

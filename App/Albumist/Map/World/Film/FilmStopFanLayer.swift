@@ -21,7 +21,9 @@ struct FilmStopFanLayer: View {
                 let screen = (width: Double(proxy.size.width), height: Double(proxy.size.height))
                 let rawAnchor = player.map.leadPoint(ofStop: stop) ?? player.motion.photoOrigin
                     ?? CGPoint(x: proxy.size.width / 2, y: proxy.size.height / 2)
-                let anchor = (x: Double(rawAnchor.x), y: Double(rawAnchor.y))
+                // Where a mountain hides the place, the photo comes out of the middle: no point of light marks it either.
+                let soft = player.softLandings[stop]
+                let anchor = soft == false ? (x: screen.width / 2, y: screen.height / 2) : (x: Double(rawAnchor.x), y: Double(rawAnchor.y))
                 // Leaving, the lead photo flies into the place's own round photo, where the map shows it.
                 let round = player.map.point(ofStop: stop).flatMap { CGRect(origin: .zero, size: proxy.size).contains($0) ? $0 : nil }
                 let count = player.pictures.fanPhotoCount(for: stop)
@@ -38,6 +40,7 @@ struct FilmStopFanLayer: View {
                     anchor: anchor,
                     marker: round.map { (x: Double($0.x), y: Double($0.y)) },
                     stage: depth?.card,
+                    softly: soft != nil,
                     screen: screen
                 ) {
                     let safeBottom = max(proxy.safeAreaInsets.bottom, player.map.view.safeAreaInsets.bottom)
@@ -51,12 +54,14 @@ struct FilmStopFanLayer: View {
                         if let swing = player.swing(stop), let lead = state.cards.first {
                             FilmSwingPrintCard(pictures: swing, renderer: player.swingRenderer, state: state, card: lead, name: name,
                                                most: count == 1 ? 1.25 : 1)
+                            FilmCardLight(card: lead)
                             prints(state.cards.dropFirst(), of: stop)
                         } else if let depth, let cut = player.pictures.cutouts[stop], let lead = state.cards.first, state.lead.depth > 0 {
                             let focus = player.pictures.fanAsset(0, for: stop).focus
                             FilmDepthPrintCard(pictures: cut, layers: FilmDepthLayers(stage: depth, aspect: cut.aspect, focus: (focus.x, focus.y),
                                                                                       card: lead.rect, moment: state.lead),
                                                card: lead, name: name, depth: state.lead.depth)
+                            FilmCardLight(card: lead)
                             prints(state.cards.dropFirst(), of: stop)
                         } else {
                             if let name { FilmLargeNameView(name: name) }
@@ -160,6 +165,23 @@ private struct FilmSpotAnchorPin: View {
     }
 }
 
+/// The light a photo comes out of and goes back into (`FilmSoftLanding`), on a card that draws itself.
+private struct FilmCardLight: View {
+    let card: FilmStopFanCard
+
+    var body: some View {
+        if card.bright > 0.001 {
+            RoundedRectangle(cornerRadius: card.cornerRadius, style: .continuous)
+                .fill(.white.opacity(card.bright))
+                .frame(width: card.rect.width, height: card.rect.height)
+                .rotationEffect(.degrees(card.rotationDegrees))
+                .opacity(card.opacity)
+                .position(x: card.rect.midX, y: card.rect.midY)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 private struct FilmFanPrintCard: View {
     let image: UIImage?
     let focus: UnitPoint
@@ -191,6 +213,7 @@ private struct FilmFanPrintCard: View {
         .clipShape(shape)
         // As the round photo on the map at the end (`FilmStopView`).
         .overlay(shape.strokeBorder(FilmStyle.warmWhite.opacity(0.75 + 0.25 * card.round), lineWidth: 1.5 + 0.5 * card.round))
+        .overlay(shape.fill(.white.opacity(card.bright)))
         .shadow(color: .black.opacity(0.42), radius: 14 - 11 * card.round, y: 7 - 6 * card.round)
         .rotationEffect(.degrees(card.rotationDegrees))
         .opacity(card.opacity)

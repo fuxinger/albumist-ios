@@ -5,10 +5,11 @@ import AlbumistCore
 /// cuts to the next flight's first view at once (`shots` at `Visit.dark`) and visits that flight's views (`FilmPreload`);
 /// behind the fan both showed, as other places and grey ground (recording of 22.12.2026, run 50935063795).
 extension TripFlight {
-    /// Whether `count` photos of `stop` lie over the map as the fan: at a landing, from two on, or one over a town Apple has in 3D.
-    public func fans(_ stop: Int, photos count: Int) -> Bool {
+    /// Whether `count` photos of `stop` lie over the map as the fan: at a landing, from two on, or one over a town Apple has in 3D. `softly`:
+    /// also any other single one, over a ground the film ends softly on (`FilmSoftLanding`).
+    public func fans(_ stop: Int, photos count: Int, softly: Bool = false) -> Bool {
         guard edition == .journey, wholeFirst != stop, visits.indices.contains(stop), visits[stop].pass == nil else { return false }
-        return count >= 2 || count == 1 && stops.indices.contains(stop) && stops[stop].hasDetailed3D
+        return count >= 2 || count == 1 && (softly || stops.indices.contains(stop) && stops[stop].hasDetailed3D)
     }
 
     /// How fast the view turns from the place's direction to the next flight's, on average, in degrees a second: a large

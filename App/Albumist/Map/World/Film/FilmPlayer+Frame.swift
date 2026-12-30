@@ -157,8 +157,9 @@ extension FilmPlayer {
         let shown = opensCard(photo.stop)
         // Without a photo the map stays in sight under the place's name, never an empty card (Z569).
         let isBare = shown == .nothing && flight.edition == .journey && !flight.calm
-        let fans = isBare || flight.fans(photo.stop, photos: pictures.fanPhotoCount(for: photo.stop))
-        fanShows[photo.stop] = fans
+        let softly = isBare ? nil : map.softStops[photo.stop]
+        let fans = isBare || flight.fans(photo.stop, photos: pictures.fanPhotoCount(for: photo.stop), softly: softly != nil)
+        (fanShows[photo.stop], softLandings[photo.stop]) = (fans, softly)
         guard fans, !isBare else { return }
         measurement.fans = (measurement.fans ?? 0) + 1
         decideSwing(photo.stop)

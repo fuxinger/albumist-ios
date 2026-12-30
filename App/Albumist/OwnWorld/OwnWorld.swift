@@ -34,6 +34,8 @@ final class OwnWorld: NSObject {
     private(set) var ground: FilmWorldGround?
     /// The page draws the film's line in its own picture (`OwnWorldThread`): the film leaves its light line out.
     private(set) var drawsLine = false
+    /// The stops whose photos the film ends softly in (`OwnWorldPhotos`), each with whether the page shows their place then.
+    private(set) var softStops: [Int: Bool] = [:]
     var measurement: OwnWorldMeasurement
     /// Told once Apple's map has to take over.
     var gone: (@MainActor () -> Void)?
@@ -43,6 +45,7 @@ final class OwnWorld: NSObject {
     private(set) var awaitsPicture = false
 
     private let flight: TripFlight
+    private let soft: Set<Int>
     private let asked: Asked
     private let web: WKWebView
     private let made = CACurrentMediaTime()
@@ -71,8 +74,8 @@ final class OwnWorld: NSObject {
     /// The room for the next page, asked before it is made.
     static func addresses() -> OwnWorldMeasurement.Addresses { .init(opened: opened + 1, before: AddressSpace.now()) }
 
-    init(_ asked: Asked, flight: TripFlight, fans: Set<Int>, size: CGSize, addresses: OwnWorldMeasurement.Addresses) {
-        (self.asked, self.flight) = (asked, flight)
+    init(_ asked: Asked, flight: TripFlight, fans: Set<Int>, soft: Set<Int>, size: CGSize, addresses: OwnWorldMeasurement.Addresses) {
+        (self.asked, self.flight, self.soft) = (asked, flight, soft)
         track = OwnWorldTrack(flight, fans: fans)
         measurement = OwnWorldMeasurement(look: asked.look)
         measurement.number = asked.number
@@ -178,6 +181,13 @@ final class OwnWorld: NSObject {
         }
         if asked.files.drawsLine, let line = await Self.thread(flight) {
             drawsLine = await ask(OwnWorldWord.thread, ["weg": line]) as? Bool == true
+        }
+        let photos = OwnWorldPhotos(flight, stops: soft, ground: ground)
+        if let list = photos.json {
+            // The page's landscape goes out of focus behind them; where it does not take them, they come all the same.
+            let answer = OwnWorldPhotosAnswer(await ask(OwnWorldWord.photos, ["fotos": list]), of: photos)
+            softStops = answer.shown
+            measurement.photos = photos.measured(answer, track: track, flight: flight, ground: ground)
         }
         guard stage == .draws else { return }
         measurement.drawsLine = drawsLine

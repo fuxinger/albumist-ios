@@ -244,13 +244,16 @@ public struct TripPictureRoute {
 
     // MARK: Names
 
-    /// The eight spots round a dot: right, left, over, under, and the four corners.
+    /// The eight spots round a dot: right, left, over, under, and the four corners; then four a little farther off, over and under it, for a
+    /// place at the box's side whose soft line swings out beside it.
     private func spots(_ point: Point, _ wide: Double) -> [Point] {
         let size = box.nameSize
         return [Point(x: point.x + 9, y: point.y + size * 0.35), Point(x: point.x - 9 - wide, y: point.y + size * 0.35),
                 Point(x: point.x - wide / 2, y: point.y - 11), Point(x: point.x - wide / 2, y: point.y + 11 + size * 0.75),
                 Point(x: point.x + 7, y: point.y - 7), Point(x: point.x - 7 - wide, y: point.y - 7),
-                Point(x: point.x + 7, y: point.y + 7 + size * 0.7), Point(x: point.x - 7 - wide, y: point.y + 7 + size * 0.7)]
+                Point(x: point.x + 7, y: point.y + 7 + size * 0.7), Point(x: point.x - 7 - wide, y: point.y + 7 + size * 0.7),
+                Point(x: point.x - 10, y: point.y - 15), Point(x: point.x + 10 - wide, y: point.y - 15),
+                Point(x: point.x - 10, y: point.y + 15 + size * 0.75), Point(x: point.x + 10 - wide, y: point.y + 15 + size * 0.75)]
     }
 
     private func frame(_ start: Point, _ wide: Double) -> TripPictureFrame {

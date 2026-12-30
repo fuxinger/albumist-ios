@@ -214,7 +214,7 @@ struct TripPictureRouteTests {
                 Self.expectTidy(drawing, box)
             }
         }
-        #expect(Self.texts(Self.drawing(arezzo)).isSuperset(of: ["Arezzo", "San Gimignano", "Siena", "Montepulciano"]))
+        for box in [TripPictureBox.underPhoto, Self.alone] { #expect(Self.texts(Self.drawing(arezzo, nil, box)).count == 6) }
         // Any journey: only the first and the last place may lie on the line, where nothing round them is free.
         var random = SplitMix64(seed: 3_012)
         for round in 0..<100 {

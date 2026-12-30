@@ -240,6 +240,7 @@ struct TripFlightView: View {
         sound.join(made)
         #if ALBUMIST_OWNER
         made.goOnOwnWorld(request, fanCounts: fanCounts)
+        request.check?.plays(made)
         #endif
         player = made
         begin(made)

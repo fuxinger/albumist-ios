@@ -88,6 +88,7 @@ struct OwnerCheckSourceTests {
                                "CoverPhoto.swift: heard?.ends(outcome)",
                                "AlbumistApp.swift: OwnerStrangersStore.removeWhatIsOver()",
                                "FilmStart.swift: var check: OwnerFilmWatch?", "FilmStart.swift: var isCheck: Bool { check != nil }",
+                               "TripFlightView.swift: request.check?.plays(made)",
                                "TripFlightView.swift: if let player { request.check?.ended(player.measurement) }",
                                "TripFlightView.swift: .onChange(of: player?.isFinished) {",
                                "TripFlightView.swift: if let player, player.isFinished { request.check?.ended(player.measurement) }",

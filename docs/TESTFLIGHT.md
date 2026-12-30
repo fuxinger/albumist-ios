@@ -2486,7 +2486,9 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   Datenbank, die danach gelöscht wird (`OwnerCopy`, `OwnerEdits`), nie an der echten und nie in Fotos (`OwnerEditsTests`).
   Ein zweiter Knopf spielt jeden Reisefilm einmal von selbst und legt in den Bericht, was jeder gemessen hat: Ruckler, graue
   Stellen, Sprünge der Linie, fehlende Fotos, Speicher, Wärme (`OwnerFilms`, `OwnerFilm`, `OwnerFilmTests`). Ein Film so
-  gespielt zählt nicht als angesehen (`FilmRequest.isCheck`).
+  gespielt zählt nicht als angesehen (`FilmRequest.isCheck`). Nach jedem Film zählt er, was von ihm noch im Speicher liegt, und nach dem
+  letzten, was eine Speicherwarnung freigibt (`OwnerFilmWatch`, Z802). Reicht Speicher oder Wärme für einen Teil des Durchgangs nicht, nennt der
+  Bericht den Grund (`OwnerStop`); das Bearbeiten kommt vor den Fotos, die am meisten Platz brauchen, und der Bildschirm bleibt an (Z803).
   Ein dritter Knopf öffnet jeden Bildschirm von selbst, hell und dunkel mit größter Schrift, und misst Ladezeit, Ruckler,
   leere Seiten, Titelbilder und abgeschnittene Texte (`OwnerScreens`, `OwnerScreen`, `OwnerScreenTests`, `OwnerScreensTests`).
   In den Bericht kommen nur die Art des Bildschirms und seine Nummer.

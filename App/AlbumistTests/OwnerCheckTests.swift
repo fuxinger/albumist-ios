@@ -66,8 +66,10 @@ struct OwnerCheckTests {
 
         let started = ContinuousClock.now
         store.start(model)
-        #expect(store.isRunning)
+        // The iPhone does not lock itself meanwhile (BEFUNDE Z803).
+        #expect(store.isRunning && store.screen.isOn)
         await store.ended()
+        #expect(!store.screen.isOn)
         print("OWNERCHECK_PASS \(started.duration(to: .now)), \(store.last?.bytes ?? 0) bytes")
         #expect(store.state == .resting && store.hasReport)
         let last = try #require(store.last)

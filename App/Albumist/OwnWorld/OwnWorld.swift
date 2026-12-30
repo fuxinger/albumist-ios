@@ -213,8 +213,9 @@ final class OwnWorld: NSObject {
         }
         guard !rests else { return }
         if measurement.from == nil, time > 0 { measurement.from = time }
-        // A film that stood still has not listened.
-        if now - led > 1 { heard = now }
+        // A film that stood still has not listened. A page that makes its last picture says nothing meanwhile, and for that the film waits only
+        // `FilmTimeline.longestStand` anyway.
+        if awaitsPicture || now - led > 1 { heard = now }
         led = now
         if isRunning, now - heard > Self.silence { return fail(.silent) }
         guard let order = clock.order(time: time, now: now, isRunning: isRunning, pace: pace) else { return }

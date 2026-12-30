@@ -60,6 +60,11 @@ struct OwnWorldSourceTests {
         // Apple's still is not drawn ahead while the page still makes its picture, and the film waits for both.
         #expect(farewell.contains("!map.isOwn || lastPicture != nil, let ground = lastPicture ?? ground"))
         #expect(try Self.code("App/Albumist/OwnWorld/OwnWorld+Film.swift").contains("farewell.awaitsPicture = own.awaitsPicture && own.state == .shows"))
+        // Busy with that picture for more than `silence`, the page was taken for dead, and the film ended on Apple's map (run 52703416585).
+        let world = try Self.code("App/Albumist/OwnWorld/OwnWorld.swift")
+        let listens = try #require(world.range(of: "if awaitsPicture || now - led > 1 { heard = now }"))
+        let fails = try #require(world.range(of: "if isRunning, now - heard > Self.silence { return fail(.silent) }"))
+        #expect(listens.upperBound < fails.lowerBound)
         let country = try Self.code(book + "TravelBookPlayer+Country.swift")
         #expect(country.contains("async let picture = TravelBookLand.picture(sheet, .init(width: TravelBookSheet.width"))
         let store = try Self.code("App/Albumist/OwnWorld/OwnWorldStore.swift")

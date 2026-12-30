@@ -26,8 +26,13 @@ extension AnalysisPipeline {
         let visits = analysis.regularVisits.filter { standing.contains($0.key) }, earlier = try await homeChangeNotice()
         if let notice = HomeChangeNotice(regularVisits: visits, isTheirs: isTheirs, before: before, after: after, held: Set(held.map(\.id)),
                                          earlier: earlier, date: now()) { return .new(notice) }
-        guard let told = earlier?.foundPlaces, !told.isEmpty, after.scope == .all else { return .none }
-        return Set(visits.values.joined().map(\.id)).isDisjoint(with: told) ? .over : .none
+        guard let earlier, let told = earlier.foundPlaces, !told.isEmpty, after.scope == .all else { return .none }
+        let places = Set(visits.values.joined().map(\.id)), still = told.filter(places.contains)
+        guard still != told else { return .none }
+        guard !still.isEmpty else { return .over }
+        var notice = earlier.followed(by: after, held: Set(held.map(\.id)), date: now())
+        notice.foundPlaces = still
+        return .new(notice)
     }
 
     /// Those the user gave no answer for.
@@ -40,7 +45,8 @@ extension AnalysisPipeline {
 
 enum RegularPlacesNews {
     case none, new(HomeChangeNotice)
-    /// All visits to the places the card names are trips again (their album is not wanted): it is not true any more.
+    /// All visits to the places the card names are trips again (their album is not wanted): it is not true any more. Of some of them only: it is
+    /// told anew, of the others.
     case over
 
     /// What to store with the suggestions.

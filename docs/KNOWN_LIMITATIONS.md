@@ -462,9 +462,10 @@
     gehört zum Besuch. Wer in der Gegend war, aber an keinem Tag an der Stelle selbst (5 km), hat eine Reise (Test `daysOutFromThere`). Bleibt
     neben den Besuchen eine Reise dorthin stehen, sind ihre Fotos auch im Album der Stadt, wie bei jeder Stadt.
   - Will der Nutzer das Album der Stadt nicht („Nicht jetzt“, oder in Fotos gelöscht), bleiben die Besuche Reisen: Sonst wäre für ihre Fotos
-    nichts mehr vorgeschlagen (Test `whoDoesNotWantTheTownsAlbumKeepsTheTrips`). Dasselbe gilt, wenn ein Foto eines Besuchs aus einem anderen
-    Grund in keinem offenen Vorschlag stünde; das wird am Ende jeder Analyse nachgesehen (Test `aVisitNothingOffersIsATrip`). Auch eine Reise,
-    aus der er ein Foto herausgenommen hat, bleibt.
+    nichts mehr vorgeschlagen (Test `whoDoesNotWantTheTownsAlbumKeepsTheTrips`). Dasselbe gilt, wenn dieses Album aus einem anderen
+    Grund nicht offen ist oder ein Foto eines Besuchs in keinem Album eines Ortes stünde; das wird am Ende jeder Analyse nachgesehen (Test
+    `aVisitNothingOffersIsATrip`). Auch eine Reise, aus der er ein Foto herausgenommen hat, bleibt. Nimmt er ein Foto aus dem offenen Album der
+    Stadt, steht es in keinem anderen Vorschlag, wie bei kurzen Besuchen schon immer.
   - Mediathek mit dem Partner geteilt: Passen mehr als ein Viertel der Aufenthalte nicht zu den Fotos zu Hause (so schnell ist niemand), sind es
     Fotos von jemand anderem, und es bleibt bei Reisen (Test `thePhotosOfASharedLibraryMakeNoPlace`). Ist die Wohnung des Partners nah (rund
     100 km und weniger) oder gibt es in der Zeit wenige Fotos von zu Hause, sind seine Fotos nicht von eigenen zu unterscheiden: Dann gelten auch

@@ -212,9 +212,10 @@ struct RegularPlacesHomesTests {
         #expect(result.open.map(\.assetIDs.count) == [count] && result.standIns[1].assetIDs.count == count)
     }
 
-    /// Whatever became of the album of the visits, one with a photo that no open suggestion has is a trip again; not for a photo no trip would have
-    /// either (sent on, ignored, taken out of that album), nor where another suggestion has it.
-    @Test(arguments: ["open", "put aside", "gone", "held as it was chosen", "elsewhere", "sent on", "ignored", "taken out", "at the airport at home"])
+    /// Whatever became of the album of the visits: where it is not open and wanted they are trips again, also where the years have all their photos,
+    /// and so is one with a photo in no place's album. Not for a photo no trip would have either (sent on, ignored) or that was taken out of that album.
+    @Test(arguments: ["open", "put aside", "gone", "held as it was chosen", "elsewhere", "sent on", "ignored", "taken out", "at the airport at home",
+                      "taken out, then gone", "years only", "still open from the early set"])
     func aVisitNothingOffersIsATrip(what: String) {
         let ids = (0..<20).map { AssetID("p\($0)") }, last = ids[19], start = Date(timeIntervalSince1970: 0)
         func trip(_ id: String, _ photos: ArraySlice<AssetID>) -> Trip {
@@ -231,21 +232,23 @@ struct RegularPlacesHomesTests {
         }
         let town = album("town", ids), short = album("town", ids.dropLast()), overrides = OverrideSet([
             what == "ignored" ? UserOverride(scope: .asset(last), decision: .ignoreAsset) : nil,
-            what == "taken out" ? UserOverride(scope: .assetInSource(last, town.id), decision: .neverAdd) : nil
+            what.hasPrefix("taken out") ? UserOverride(scope: .assetInSource(last, town.id), decision: .neverAdd) : nil,
+            what == "still open from the early set" ? .notNow(town) : nil
         ].compactMap { $0 })
         let open = switch what {
-        case "open", "at the airport at home": [town]
-        case "put aside", "gone": [AlbumProposal]()
+        case "open", "at the airport at home", "still open from the early set": [town]
+        case "put aside", "gone", "taken out, then gone": [AlbumProposal]()
         case "elsewhere": [short, album("other", [last])]
+        case "years only": [AlbumProposal(id: AlbumistID("year"), kind: .chronology(.year), title: "1970", assetIDs: Set(ids))]
         default: [short]
         }
         let suggestions = Suggestions(open: open, dismissed: what == "put aside" ? [town] : [], standIns: trips.map {
             StandIn(area: .trips, suggestion: town.id, dropped: $0.id, assetIDs: Set($0.geotaggedAssetIDs), reason: .routineVisit)
         })
         let expected: [AlbumistID] = switch what {
-        case "put aside", "gone": trips.map(\.id)
+        case "open", "elsewhere", "sent on", "ignored", "taken out": []
         case "held as it was chosen", "at the airport at home": [trips[1].id]
-        default: []
+        default: trips.map(\.id)
         }
         let found = suggestions.regularVisitsNotOffered(of: analysis, overrides: overrides)
         #expect(found == expected)

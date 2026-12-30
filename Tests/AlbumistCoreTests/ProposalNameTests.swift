@@ -240,7 +240,7 @@ struct DistinctTitleTests {
     @Test func theAnalysisKeepsTheNamesOfWhatTheUserChose() throws {
         let code = AppSource.code(try AppSource.read("Sources/AlbumistEngine/AnalysisPipeline.swift")).filter { !$0.isWhitespace }
         let held = try #require(code.range(of: "held=HeldSuggestions.apply(held,"), "no held suggestions")
-        let early = try #require(code.range(of: "keptEarly.insert(p.id)"), "no early suggestions kept")
+        let early = try #require(code.range(of: "keptEarly=goingOn.decidedEarly("), "no early suggestions kept")
         let distinct = try #require(code.range(of: "suggestions.distinguishTitles(keeping:Set(held.map(\\.id)).union(keptEarly),"
                                                 + "labels:Labels(settings.titleLanguage),"), "names not told apart with what the user chose")
         #expect(held.upperBound < distinct.lowerBound && early.upperBound < distinct.lowerBound, "told apart before they are back")

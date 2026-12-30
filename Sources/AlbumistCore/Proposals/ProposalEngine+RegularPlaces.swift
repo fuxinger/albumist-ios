@@ -56,17 +56,22 @@ extension StandIn {
 }
 
 extension Suggestions {
-    /// The visits to a place the user is regularly at with a photo that no open suggestion has, for whatever reason: the album that would stand for
-    /// them is not wanted („Nicht jetzt“, deleted in Photos, or what was said of its old name goes on), or it is held as it was chosen. Not for photos
-    /// that a trip would not have either, nor for those the user took out of that album.
+    /// The visits to a place the user is regularly at that are not offered with it: the album that stands for them is not open, for whatever reason
+    /// (put aside with „Nicht jetzt“, deleted in Photos, or what was said of its old name goes on), or a photo of theirs is in no place's album, as
+    /// where that album is held as it was chosen, or not wanted for the one day in the next town. Whatever else has their photos, the years or the
+    /// media types, does not count, nor an album the user put aside that is still open (from the early set). Not for a photo that a trip would not
+    /// have either, nor for one the user took out of the album that stands for the visit.
     public func regularVisitsNotOffered(of analysis: AnalysisSnapshot, overrides: OverrideSet) -> [AlbumistID] {
         guard !analysis.regularVisits.isEmpty else { return [] }
         let visits = standIns.filter { $0.isVisit(among: analysis.regularVisits) }
         guard !visits.isEmpty else { return [] }
-        let offered = open.reduce(into: analysis.forwarded) { $0.formUnion($1.assetIDs) }
+        let wanted = open.filter { !overrides.isRejected($0.id) && !overrides.mustNotRecreate($0.id) }, albums = Set(wanted.map(\.id))
+        let areas: Set<OrganizationArea> = [.places, .trips, .frequentPlaces]
+        let offered = wanted.lazy.filter { areas.contains($0.kind.area) }.reduce(into: analysis.forwarded) { $0.formUnion($1.assetIDs) }
         let photos = Dictionary(analysis.trips.map { ($0.id, $0.albumAssetIDs) }, uniquingKeysWith: { first, _ in first })
         return visits.filter { visit in
-            visit.dropped.flatMap { photos[$0] }?.contains { !offered.contains($0) && overrides.mayAdd($0, toSource: visit.suggestion) } ?? false
+            guard albums.contains(visit.suggestion) else { return true }
+            return visit.dropped.flatMap { photos[$0] }?.contains { !offered.contains($0) && overrides.mayAdd($0, toSource: visit.suggestion) } ?? false
         }.compactMap(\.dropped)
     }
 

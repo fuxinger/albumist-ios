@@ -46,15 +46,23 @@ struct RegularPlaceOffersTests {
     private func photos(_ s: ProposalSnapshot) -> Set<AssetID> { Set(s.proposals.flatMap(\.assetIDs)) }
 
     /// „Nicht jetzt“ to the album of the town, or that album deleted in Photos: the visits have no other, so they stay trips and nothing changes.
-    /// The same where that album is the one of three short weekends (E30-50). Wanted again, it takes the visits.
-    @Test(arguments: ["put aside", "deleted", "of short visits"]) func whoDoesNotWantTheTownsAlbumKeepsTheTrips(kind: String) async throws {
+    /// The same where that album is the one of three short weekends (E30-50), where photos of two visits were taken out of it before, and where the
+    /// years have all photos too. Wanted again, it takes the visits.
+    @Test(arguments: ["put aside", "deleted", "of short visits", "photos taken out before", "beside the years"])
+    func whoDoesNotWantTheTownsAlbumKeepsTheTrips(kind: String) async throws {
+        let years = { (s: inout OrganizationSettings) in if kind == "beside the years" { s.enabledAreas.insert(.chronology) } }
         let isOfShort = kind == "of short visits"
         // Else with one photo there in no trip: the town has an album beside the trips.
         let lib = Self.life(isOfShort ? Self.visits(3, nights: 2) + Self.visits(20, nights: 3).dropFirst(3)
             : Self.visits(20, nights: 3) + [Stay(first: 21 * 19 + 14, last: 21 * 19 + 14, perDay: 1)])
-        let old = try start(lib, finds: false), town = try #require(try await run(old).proposals.first { $0.kind != .trip && $0.title == "Hamburg" })
+        let old = try start(lib, finds: false, change: years), first = try await run(old)
+        let town = try #require(first.proposals.first { $0.kind != .trip && $0.title == "Hamburg" })
+        if kind == "photos taken out before" {
+            let out = trips(first).prefix(2).flatMap(\.assetIDs)
+            try await old.store.changeOverrides(adding: out.map { UserOverride(scope: .assetInSource($0, town.id), decision: .neverAdd) })
+        }
         try await old.store.addOverride(kind == "deleted" ? UserOverride(scope: .source(town.id), decision: .doNotRecreateAlbum) : .notNow(town))
-        let before = try await run(old), s = try start(lib, old.store, finds: true)
+        let before = try await run(old), s = try start(lib, old.store, finds: true, change: years)
         #expect(trips(before).count == (isOfShort ? 17 : 20))
         for _ in 1...2 {
             let now = try await run(s)
@@ -88,6 +96,27 @@ struct RegularPlaceOffersTests {
             #expect(trips(now).map(\.assetIDs) == trips(before).map(\.assetIDs))
             #expect(try await s.pipeline.homeChangeNotice() == nil)
         }
+    }
+
+    /// The early set knows only the region, and the user puts that album aside; the town's album was put aside, or deleted in Photos, long ago. The whole
+    /// set has the visits as trips at once: an album put aside that is still open from the early set is no offer.
+    @Test(arguments: [false, true], [UserOverride.Decision.rejectProposal, .doNotRecreateAlbum])
+    func whatWasPutAsideInTheEarlySetIsNoOffer(isTownKnown: Bool, word: UserOverride.Decision) async throws {
+        let lib = Self.life(Self.visits(20, nights: 3))
+        let town = try #require(try await run(start(lib, finds: true)).proposals.first { $0.title == "Hamburg" })
+        let s = try start(lib, finds: true) { $0.privacy.allowOnlineGeocoding = false }
+        if isTownKnown { try await s.store.addOverride(UserOverride(scope: .source(town.id), decision: word)) }
+        var early = try await run(s), decisions: [AlbumistID: ProposalDecision] = [:]
+        #expect(trips(early).isEmpty)
+        for p in early.proposals {
+            decisions[p.id] = .reject
+            try await s.store.addOverride(.notNow(p))
+        }
+        early.isEarly = true
+        try await s.store.setValue(decisions, forKey: AnalysisPipeline.Key.decisions)
+        try await s.store.setValue(early, forKey: AnalysisPipeline.Key.proposals)
+        let online = try start(lib, s.store, finds: true)
+        for _ in 1...2 { #expect(try await trips(run(online)).count == 20) }
     }
 
     /// The town's album put aside stays known as such although the visits are trips again: „Abgelehnte Vorschläge wieder zeigen“ needs it. And the

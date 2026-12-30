@@ -160,6 +160,8 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     nicht. Ein Tag verbraucht etwa ein Siebtel des Wochenlimits; mehr nur, wenn Fuchs es ausdrücklich freigibt und die
     Schätzung kennt, und was kurz vor dem Reset übrig ist, darf verbraucht werden (Plan 1.12.2026, E30-26). Vor jedem
     neuen Strang zählt der Koordinator die arbeitenden Stränge und sieht auf das Limit (Lehre 9.12.2026).
+    Seit 30.12.2026, 04:00, sind es höchstens vier, bis Fuchs es ändert (E30-225: „Schau das ab 4:00 Uhr nur noch
+    4 Stränge laufen. Sicher“); freie Plätze vergibt der Fragen-Strang.
 14. Die ganze Infrastruktur im Blick behalten und für jede Arbeit die beste Möglichkeit nehmen: GitHub-Linux und
     -Macs, Oracle, Kaggle, Deepnote, ChatGPT und Work, der eigene Container, Plugins. Das gilt auch, um Limit zu sparen,
     aber nur, wenn die Qualität gleich bleibt (Fuchs 16.12.2026, E30-64: „Bitte immer die komplette Infrastruktur im Auge
@@ -193,7 +195,7 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     ruhenden Strang, der etwa einen Arbeitstag hinter sich hat, nicht für neue Arbeit wecken, sondern frisch starten.
     Modell, Denkstufe, Tests und Prüfungen bleiben unverändert. Das automatische Verdichten wird nicht früher gestellt:
     Es verdichtet auch mitten in einer Arbeit.
-    Seit 29.12.2026 kommen fünf Punkte dazu (A264, Runden 2 bis 4, zusammen rund 6 %):
+    Seit 29.12.2026 kommen fünf Punkte dazu (A264, Runden 2 bis 4, zusammen rund 6 %), seit 30.12.2026 der sechste:
     - Vor jedem Aufruf fragen: Was tue ich danach, wenn es klappt? Das kommt mit `&&` oder als Skript gleich mit hinein:
       ändern, prüfen, starten, warten, Ergebnis zeigen. Getrennt bleibt nur, was vom Inhalt des Ergebnisses abhängt oder
       sich nicht zurücknehmen lässt.
@@ -209,6 +211,9 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
       derselbe Inhalt braucht auf Deutsch 1,6-mal so viel Limit. Deutsch bleiben Fuchs' Sätze (Wort für Wort), alles, was er
       liest (Antworten, Schrittlisten, Karten, Nachrichten zwischen Strängen, Stand-Seite, `AUFGABEN.md`), die Texte der App
       und die Regeltexte im Repo. Alte Texte nicht übersetzen.
+    - Keine reinen Zwischenmeldungen im Strang, denn jede Nachricht weckt auch den Koordinator (Fuchs 30.12.2026, E30-222:
+      „Der Projekt Koordinator, also der echte. Muss eigentlich nicht mitlesen“). Fortschritt gehört auf die Schrittliste;
+      eine Nachricht gibt es für ein Ergebnis, ein Problem, eine Frage oder eine Antwort an Fuchs.
 
 ## Prüfen nach Risiko
 

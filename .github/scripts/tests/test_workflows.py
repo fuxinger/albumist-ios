@@ -133,8 +133,8 @@ class AptTests(unittest.TestCase):
 
 class CacheTests(unittest.TestCase):
     """The owner's rule: no build cache for the app, and none that could ship stale code. Since T39 (30.12.2026) one place has one:
-    the core tests on Linux of a pull request and of a push to main (core_cache.py; how it is used: test_core_cache.py)."""
-    CORE = {("ci.yml", "restore"), ("ci.yml", "save"), ("ui.yml", "restore")}
+    CI's core tests on Linux of a pull request and of a push to main (core_cache.py; how it is used: test_core_cache.py). The full run
+    before a merge (ui.yml) translates everything anew."""
 
     def test_only_the_core_tests_on_linux_use_a_cache(self):
         self.assertTrue(WORKFLOWS)
@@ -147,14 +147,14 @@ class CacheTests(unittest.TestCase):
             with self.subTest(workflow=name):
                 self.assertNotRegex(text, r"\n\s+cache(?:-dependency-path)?: *\S")
                 uses = re.findall(r"actions/cache([^@\s]*)@", text)
-                if name in ("ci.yml", "ui.yml"):
+                if name == "ci.yml":
                     block = job_blocks(text)["core-linux-part"]
                     self.assertEqual(uses, re.findall(r"actions/cache([^@\s]*)@", block), "only in the job core-linux-part")
                     self.assertNotRegex(text.replace(block, ""), r"CORE_CACHE|core_cache")
                 else:
                     self.assertNotRegex(text, r"CORE_CACHE|core_cache")
                 found += [(name, use.lstrip("/")) for use in uses]
-        self.assertEqual(sorted(found), sorted(self.CORE))
+        self.assertEqual(sorted(found), [("ci.yml", "restore"), ("ci.yml", "save")])
 
     def test_no_checkout_of_another_ref(self):
         # CodeQL actions/cache-poisoning (PR #1, PR #7): nightly.yml checked out another ref
@@ -926,12 +926,12 @@ class HangLimitTests(unittest.TestCase):
         self.assertEqual(watched, 3)
         # 26.11.2026 (runs 45903536608, 45906029051): the Linux build is a step of its own, so the
         # watchdog times the tests alone and a slow build never stops tests that passed.
-        for text in (ci, ui):
+        for text, script in ((ci, "core_cache.py"), (ui, "core_parts.py")):  # T39: CI's build with the compiler's store
             steps = job_steps(text, "core-linux-part")
             names = [name for name, _, _ in steps]
             runs = dict((name, run) for name, _, run in steps)
             with self.subTest(file="ci" if text is ci else "ui"):
-                self.assertEqual(runs["Build the core and its tests"], 'python3 .github/scripts/core_parts.py build "$PART"')
+                self.assertEqual(runs["Build the core and its tests"], f'python3 .github/scripts/{script} build "$PART"')
                 self.assertLess(names.index("Build the core and its tests"), names.index("Build and test"))
                 self.assertTrue(runs["Build and test"].endswith(' -- python3 .github/scripts/core_parts.py test "$PART"'))
         # The same on the Mac (A39 review): the core's build before the watched tests.
@@ -1627,8 +1627,7 @@ class HardTimeLimitTests(unittest.TestCase):
                 self.assertNotRegex(block, r"\n    continue-on-error:")
                 for step in block.split("\n      - ")[1:]:
                     if "continue-on-error" in step:
-                        self.assertRegex(step.split("\n", 1)[0], r"^(name: (Upload |Keep |Wait |Download the (Kurzbefunde |compile cache)|"
-                                                                  r"Deprecated APIs |Test output kept )|uses: )")
+                        self.assertRegex(step.split("\n", 1)[0], r"^(name: (Upload |Keep |Wait |Download the Kurzbefunde |Deprecated APIs |Test output kept )|uses: )")
 
     def test_a_real_red_run_stays_red(self):
         # Run 48251522500 (GitHub's own answer): "Core tests (Linux)" red in "Build and test", core-macos red in the step

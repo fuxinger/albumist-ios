@@ -477,9 +477,6 @@ jobs:
         part: [libraries, engine, map, core]
     env:
       PART: ${{ matrix.part }}
-      # Swift's compile cache as in ci.yml (T39, core_cache.py), only read and only for a pull request: CI, which runs for each of
-      # its pushes, is the one that saves. A run by hand translates everything anew.
-      CORE_CACHE: ${{ (!inputs.release && github.event_name == 'pull_request') && '/tmp/core-cache' || '' }}
       # Since A176 (Fuchs 22.12.2026: "Bau das aus was Linux machen kann") the merge gate's hard time limits are here and
       # no longer in core-macos: hard in the full run of a ready pull request, as in every run by hand; only reported
       # for a pull request with documentation only (no code of it could have changed a time).
@@ -497,31 +494,9 @@ jobs:
         with:
           persist-credentials: false
       - name: Install SQLite headers
-        # zstd: actions/cache packs with it.
-        run: bash .github/scripts/apt_install.sh libsqlite3-dev python3 zstd
-      - name: Download the compile cache, its name
-        id: cache
-        if: ${{ env.CORE_CACHE != '' }}
-        continue-on-error: true
-        run: python3 .github/scripts/core_cache.py key "$PART" >> "$GITHUB_OUTPUT"
-      - name: Download the compile cache
-        # Without it the build only takes longer; one that did not arrive whole is thrown away (core_cache.py).
-        id: restored
-        if: ${{ env.CORE_CACHE != '' && steps.cache.outputs.key != '' }}
-        continue-on-error: true
-        timeout-minutes: 2
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.CORE_CACHE }}
-          key: ${{ steps.cache.outputs.key }}
-          restore-keys: ${{ steps.cache.outputs.prefix }}
+        run: bash .github/scripts/apt_install.sh libsqlite3-dev python3
       - name: Build the core and its tests
-        # Room for a second build after one with the compile cache that was stopped (core_cache.py, SECONDS).
         timeout-minutes: 20
-        env:
-          CORE_CACHE_READ: ${{ github.event_name == 'pull_request' }}
-          CORE_CACHE_RESTORED: ${{ steps.restored.outcome }}
-          CORE_CACHE_SAVED: ${{ steps.restored.outputs.cache-hit }}
         run: python3 .github/scripts/core_parts.py build "$PART"
       - name: Build and test
         timeout-minutes: 22

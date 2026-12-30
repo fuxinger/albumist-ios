@@ -203,10 +203,10 @@ jobs:
         part: [libraries, engine, map, core, load]
     env:
       PART: ${{ matrix.part }}
-      # Swift's own compile cache (T39, core_cache.py): sources translated before are not translated again. Only here and in ui.yml's
-      # job of this name, for tests on Linux; nothing that goes into the app or a build ever reads it. A pull request reads it and
-      # saves what it added. A push to main reads nothing: it translates everything anew and saves that, so every merge is checked
-      # without it. A TestFlight run and a run by hand have none (empty: a plain build).
+      # Swift's own compile cache (T39, core_cache.py): sources translated before are not translated again. Only here, for tests on
+      # Linux; nothing that goes into the app or a build ever reads it. A pull request reads it and saves what it added. A push to
+      # main reads nothing: it translates everything anew and saves that. Nor has the full run before a merge one (ui.yml), a
+      # TestFlight run or a run by hand (empty: a plain build).
       CORE_CACHE: ${{ (!inputs.release && (github.event_name == 'pull_request' || github.event_name == 'push')) && '/tmp/core-cache' || '' }}
     # Hang limits (20.11.2026: the core tests hung 30 min, until this job's limit of 30). A part builds in 2 to 5 min. The
     # engine's tests took 4.2 to 12.9 min in 126 green runs of 28.12.2026, by the runner; at 10 the watchdog stopped tests
@@ -251,9 +251,11 @@ jobs:
         timeout-minutes: 20
         env:
           CORE_CACHE_READ: ${{ github.event_name == 'pull_request' }}
-          CORE_CACHE_RESTORED: ${{ steps.restored.outcome }}
-          CORE_CACHE_SAVED: ${{ steps.restored.outputs.cache-hit }}
-        run: python3 .github/scripts/core_parts.py build "$PART"
+          CORE_CACHE_LOADED: ${{ steps.restored.outcome }}
+          # Empty also when the store arrived in half: the action only warns then, its step is green.
+          CORE_CACHE_FOUND: ${{ steps.restored.outputs.cache-matched-key }}
+          CORE_CACHE_SAVE: ${{ steps.restored.outputs.cache-hit != 'true' }}
+        run: python3 .github/scripts/core_cache.py build "$PART"
       - name: Upload the compile cache
         # Right after the build: a newer push may stop the tests.
         if: ${{ steps.build.outputs.save == 'true' }}

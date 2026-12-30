@@ -20,7 +20,7 @@ import earlier_attempts  # noqa: E402
 import test_workflows as tw  # noqa: E402
 
 SLOWEST = 529  # s: the longest build of a part without the store, "core", 22 runs of CI up to 30.12.2026
-READ = {"CORE_CACHE_READ": "true", "CORE_CACHE_RESTORED": "success"}
+READ = {"CORE_CACHE_LOADED": "success", "CORE_CACHE_FOUND": "core-1-map-x", "CORE_CACHE_READ": "true", "CORE_CACHE_SAVE": "true"}
 # As Swift 6.4.3 writes it on Linux (30.12.2026), colours and all; the paths are shortened.
 MARK = "\x1b[1m<unknown>:0: \x1b[0m\x1b[0;1;34mremark: \x1b[0m\x1b[1m"
 MISS = f"[35 / 46] Lib\n{MARK}cache miss for input file '/tiny/Lib/lib.swift': key 'llvmcas://8fe6'\n\x1b[0m\n[42 / 48] Lib\n"
@@ -87,13 +87,19 @@ class BuildTests(unittest.TestCase):
         """(exit status, what stands in the log); `first` is what the compiler writes in the build with the store."""
         script = script or f"import os, sys; os.makedirs({self.folder!r}, exist_ok=True); sys.stdout.write({first!r}); sys.exit({status})"
 
-        def programs(run, options):
-            self.seen.append((list(options), os.path.exists(os.path.join(self.folder, "old")), os.path.isdir(self.built)))
+        def note(command):
+            self.assertEqual(command[:4], ["swift", "build", "--target", "AlbumistMapTests-test-runner"])
+            self.seen.append((command[4:], os.path.exists(os.path.join(self.folder, "old")), os.path.isdir(self.built)))
             os.makedirs(self.built, exist_ok=True)
-            return run([sys.executable, "-c", script]) if options else second
 
-        with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(core_cache, "BUILD_FOLDER", self.built):
-            code = core_cache.build("map", self.folder, programs, seconds=seconds, env=dict(env, GITHUB_OUTPUT=self.output))
+        class Compiler(core_cache.Quiet):
+            def __call__(self, command):
+                note(command)
+                return super().__call__([sys.executable, "-c", script])
+
+        with contextlib.redirect_stdout(io.StringIO()) as out, mock.patch.object(core_cache, "BUILD_FOLDER", self.built), \
+             mock.patch.object(core_cache, "Quiet", Compiler):
+            code = core_cache.build("map", self.folder, lambda command: (note(command), second)[1], seconds, dict(env, GITHUB_OUTPUT=self.output))
         return code, out.getvalue()
 
     def store(self):
@@ -108,7 +114,7 @@ class BuildTests(unittest.TestCase):
         self.store()
         code, log = self.build(READ, HIT + MISS + HIT)
         self.assertEqual((code, self.seen), (0, [(core_cache.options(self.folder), True, False)]))
-        self.assertRegex(log, r"CORE_CACHE map: 2 of 3 compile jobs from the cache, \d+ s, 3 MB, read, saved\n")
+        self.assertRegex(log, r"CORE_CACHE map: 2 of 3 compile jobs from the cache, \d+ s, 3 MB, read, to be saved\n")
         self.assertTrue(self.saved())
         # The log holds the build, not a line for every file.
         self.assertEqual(log.splitlines()[:-1], ["[35 / 46] Lib", "[42 / 48] Lib"])
@@ -117,7 +123,8 @@ class BuildTests(unittest.TestCase):
         self.store()
         self.assertEqual(self.build(READ, HIT)[0], 0)
         self.assertFalse(self.saved())
-        self.assertIn(", not saved\n", self.build(dict(READ, CORE_CACHE_SAVED="true"))[1])
+        for others in ("false", ""):  # it is there under exactly this name
+            self.assertIn(", not saved\n", self.build(dict(READ, CORE_CACHE_SAVE=others))[1])
         self.assertFalse(self.saved())
 
     def test_a_compiler_that_names_no_job_is_said(self):
@@ -125,29 +132,39 @@ class BuildTests(unittest.TestCase):
         self.assertFalse(self.saved())
 
     def test_main_reads_no_store(self):
-        for env in ({}, {"CORE_CACHE_READ": "false", "CORE_CACHE_RESTORED": "success"}):
+        for env in (dict(READ, CORE_CACHE_READ="false"), dict(READ, CORE_CACHE_READ="false", CORE_CACHE_FOUND="")):
             self.store()
             code, log = self.build(env)
             self.assertEqual((code, self.seen.pop()[1]), (0, False))
-            self.assertIn("started empty, saved", log)
+            self.assertIn("started empty, to be saved", log)
             self.assertTrue(self.saved())
             shutil.rmtree(self.folder)
             os.remove(self.output)
 
     def test_a_store_that_did_not_arrive_whole_is_thrown_away(self):
-        for ended in ("failure", "cancelled", "skipped", ""):
-            self.store()
-            self.assertEqual(self.build(dict(READ, CORE_CACHE_RESTORED=ended))[0], 0)
-            self.assertFalse(self.seen.pop()[1], ended)
-            shutil.rmtree(self.folder)
+        # The action only warns then, and its step is green: it names no store (second check, M2).
+        self.store()
+        code, log = self.build(dict(READ, CORE_CACHE_FOUND=""))
+        self.assertEqual((code, self.seen), (0, [(core_cache.options(self.folder), False, False)]))
+        self.assertIn("started empty, to be saved", log)
+
+    def test_without_an_end_of_the_loading_there_is_no_store(self):
+        # Stopped by its time limit, the loading may still write into the folder while the build runs.
+        for ended in ("failure", "cancelled", "skipped", None):
+            env = {name: value for name, value in dict(READ, CORE_CACHE_LOADED=ended).items() if value}
+            for status in (0, 1):
+                code, log = self.build(env, second=status)
+                self.assertEqual((code, self.seen.pop()[0], self.seen), (status, [], []))
+                self.assertIn(f"loading it ended with {ended or 'nothing'}, built without it", log)
+        self.assertFalse(self.saved())
 
     def test_a_store_that_grew_too_large_is_not_read_again(self):
         self.store()
         with mock.patch.object(core_cache, "LIMIT_MB", 3):
-            self.assertIn("3 MB, read, saved", self.build(READ)[1])
+            self.assertIn("3 MB, read, to be saved", self.build(READ)[1])
         os.remove(self.output)
         with mock.patch.object(core_cache, "LIMIT_MB", 2):
-            self.assertIn("0 MB, started empty, saved", self.build(READ)[1])
+            self.assertIn("0 MB, started empty, to be saved", self.build(READ)[1])
             self.assertTrue(self.saved())
 
     def test_a_red_build_with_the_store_is_no_result(self):
@@ -164,75 +181,92 @@ class BuildTests(unittest.TestCase):
     def test_a_build_with_the_store_that_hangs_is_stopped_with_its_helpers(self):
         self.store()
         alive = os.path.join(self.root, "alive")
-        helper = f"import time; time.sleep(3); open({alive!r}, 'w')"
-        script = f"import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', {helper!r}]); time.sleep(60)"
+        # It writes into the build folder all the time, in a process group of its own as Swift's compilers (second check, M1).
+        helper = (f"import os, time\nfor n in range(30):\n    os.makedirs({self.built!r}, exist_ok=True)\n"
+                  f"    open(os.path.join({self.built!r}, str(n)), 'w').close()\n    time.sleep(0.1)\nopen({alive!r}, 'w')")
+        script = f"import subprocess, sys, time; subprocess.Popen([sys.executable, '-c', {helper!r}], process_group=0); time.sleep(60)"
         code, log = self.build(READ, script=script, seconds=1)
+        self.assertEqual(self.seen[1], ([], False, False))  # nothing is left, and nothing comes back
         self.assertEqual((code, len(self.seen)), (0, 2))
         self.assertIn("took longer than 1 s", log)
         time.sleep(3)
         self.assertFalse(os.path.exists(alive))
 
-    def test_only_a_named_folder_turns_it_on(self):
+    def test_a_build_that_ends_at_the_last_moment_counts_as_stopped(self):
+        self.store()
+        with mock.patch.object(core_cache.Quiet, "__call__", lambda run, command: setattr(run, "late", True) or 0):
+            code, log = self.build(READ, second=1)
+        self.assertEqual((code, self.seen[1:]), (1, [([], False, False)]))
+        self.assertIn("took longer than 60 s", log)
+
+    def test_the_errors_of_the_compiler_stay_in_the_log(self):
+        self.store()
+        error = "\x1b[1m/a/lib.swift:3:1: \x1b[0m\x1b[0;1;31merror: \x1b[0m\x1b[1mcannot convert value\n"
+        self.assertIn(error, self.build(READ, HIT + error, status=1)[1])
+
+    def test_a_red_program_is_red(self):
+        # The second of the six programs of "core", in the build with the store and then in the one that decides.
         ran = []
-        with mock.patch.object(core_cache, "build", lambda part, folder, programs: programs(
-                lambda command: (ran.append(command), 0)[1], core_cache.options(folder))), \
-             mock.patch.object(core_parts.subprocess, "call", lambda command: (ran.append(command), 0)[1]):
-            for folder in ("", "/tmp/core-cache"):
-                with mock.patch.dict(os.environ, CORE_CACHE=folder), mock.patch.object(
-                        core_parts, "build", lambda part, run=core_parts.subprocess.call, options=(), real=core_parts.build: real(part, run, options)):
-                    self.assertEqual(core_parts.main(["build", "map"]), 0)
-        plain = ["swift", "build", "--target", "AlbumistMapTests-test-runner"]
-        self.assertEqual(ran, [plain, plain + core_cache.options("/tmp/core-cache")])
+
+        def swift(command):
+            ran.append(command)
+            return 3 if "AlbumistStoreTests-test-runner" in command else 0
+        with contextlib.redirect_stdout(io.StringIO()), mock.patch.object(core_cache, "BUILD_FOLDER", self.built), \
+             mock.patch.object(core_cache.Quiet, "__call__", lambda run, command: swift(command)):
+            self.assertEqual(core_cache.build("core", self.folder, swift, env=READ), 3)
+        self.assertEqual([len(command) for command in ran], [14, 14, 4, 4])
+
+    def test_only_a_named_folder_turns_it_on(self):
+        for folder, wanted in (("", ["core_parts", "map"]), ("/tmp/core-cache", ["core_cache", "map", "/tmp/core-cache"])):
+            with mock.patch.dict(os.environ, CORE_CACHE=folder), \
+                 mock.patch.object(core_parts, "build", lambda part: ["core_parts", part]), \
+                 mock.patch.object(core_cache, "build", lambda part, where: ["core_cache", part, where]):
+                self.assertEqual(core_cache.main(["build", "map"]), wanted)
+        with contextlib.redirect_stderr(io.StringIO()):
+            for wrong in ([], ["build"], ["build", "nothing"], ["key", ""]):
+                self.assertEqual(core_cache.main(wrong), 2)
 
 
 class WorkflowTests(unittest.TestCase):
     """The owner's rule: only the tests on Linux, never the app (CacheTests in test_workflows.py looks at every other job)."""
 
     def setUp(self):
-        self.jobs = {name: yaml.safe_load(tw.read(os.path.join(tw.ROOT, ".github", "workflows", name)))["jobs"]["core-linux-part"]
-                     for name in ("ci.yml", "ui.yml")}
-
-    def folder(self, name, event, release=False):
-        return tw.gh_expr(self.jobs[name]["env"]["CORE_CACHE"], {"github": {"event_name": event}, "inputs": {"release": release}})
+        self.job = yaml.safe_load(tw.read(os.path.join(tw.ROOT, ".github", "workflows", "ci.yml")))["jobs"]["core-linux-part"]
 
     def test_who_has_a_store(self):
-        for name, events in (("ci.yml", {"pull_request", "push"}), ("ui.yml", {"pull_request"})):
-            for event in ("pull_request", "push", "workflow_dispatch", "schedule", "workflow_run"):
-                self.assertEqual(self.folder(name, event), "/tmp/core-cache" if event in events else "", (name, event))
-                self.assertEqual(self.folder(name, event, release=True), "", (name, event))  # a TestFlight run
+        for event in ("pull_request", "push", "workflow_dispatch", "schedule", "workflow_run"):
+            for release in (False, True):  # True: a TestFlight run
+                folder = tw.gh_expr(self.job["env"]["CORE_CACHE"], {"github": {"event_name": event}, "inputs": {"release": release}})
+                self.assertEqual(folder, "/tmp/core-cache" if event in ("pull_request", "push") and not release else "", (event, release))
 
     def test_the_steps(self):
-        for name, job in self.jobs.items():
-            with self.subTest(workflow=name):
-                steps = [step.get("name", step.get("uses", "")) for step in job["steps"]]
-                of = {step.get("name"): step for step in job["steps"]}
-                label, load, build = (of[n] for n in ("Download the compile cache, its name", "Download the compile cache",
-                                                      "Build the core and its tests"))
-                self.assertLess(steps.index(label["name"]), steps.index(load["name"]))
-                self.assertEqual(steps.index(load["name"]) + 1, steps.index(build["name"]))
-                self.assertIn(" zstd", of["Install SQLite headers"]["run"])
-                self.assertIn('core_cache.py key "$PART"', label["run"])
-                for step in (label, load):
-                    # Neither a missing store nor GitHub's service for it can make the tests red.
-                    self.assertTrue(step["continue-on-error"])
-                    self.assertIn("env.CORE_CACHE != ''", step["if"])
-                    self.assertTrue(earlier_attempts.is_machinery(step["name"]))
-                self.assertLessEqual(load["timeout-minutes"], 2)
-                self.assertEqual({k: v for k, v in load["with"].items() if k != "lookup-only"},
-                                 {"path": "${{ env.CORE_CACHE }}", "key": "${{ steps.cache.outputs.key }}",
-                                  "restore-keys": "${{ steps.cache.outputs.prefix }}"})
-                self.assertEqual(build["env"], {"CORE_CACHE_READ": "${{ github.event_name == 'pull_request' }}",
-                                                "CORE_CACHE_RESTORED": "${{ steps.restored.outcome }}",
-                                                "CORE_CACHE_SAVED": "${{ steps.restored.outputs.cache-hit }}"})
-                # Only a build that hangs is stopped, and the one without the store has room after it.
-                self.assertGreater(core_cache.SECONDS, 1.1 * SLOWEST)
-                self.assertGreater(build["timeout-minutes"] * 60, core_cache.SECONDS + 1.1 * SLOWEST)
-                self.assertEqual("Upload the compile cache" in of, name == "ci.yml")
-        ci = {step.get("name"): step for step in self.jobs["ci.yml"]["steps"]}
-        self.assertEqual(ci["Download the compile cache"]["with"]["lookup-only"], "${{ github.event_name != 'pull_request' }}")
-        save = ci["Upload the compile cache"]
-        self.assertEqual((save["if"], save["continue-on-error"]), ("${{ steps.build.outputs.save == 'true' }}", True))
-        self.assertEqual(save["with"], {"path": "${{ env.CORE_CACHE }}", "key": "${{ steps.cache.outputs.key }}"})
+        steps = [step.get("name", step.get("uses", "")) for step in self.job["steps"]]
+        of = {step.get("name"): step for step in self.job["steps"]}
+        label, load, build, save = (of[n] for n in ("Download the compile cache, its name", "Download the compile cache",
+                                                    "Build the core and its tests", "Upload the compile cache"))
+        at = steps.index(label["name"])
+        self.assertEqual(steps[at:at + 5], [step["name"] for step in (label, load, build, save)] + ["Build and test"])
+        self.assertIn(" zstd", of["Install SQLite headers"]["run"])
+        self.assertIn('core_cache.py key "$PART"', label["run"])
+        for step in (label, load, save):
+            # Neither a missing store nor GitHub's service for it can make the tests red.
+            self.assertTrue(step["continue-on-error"])
+            self.assertTrue(earlier_attempts.is_machinery(step["name"]))
+        for step in (label, load):
+            self.assertIn("env.CORE_CACHE != ''", step["if"])
+        self.assertEqual((load["timeout-minutes"], save["timeout-minutes"]), (2, 3))
+        name = {"path": "${{ env.CORE_CACHE }}", "key": "${{ steps.cache.outputs.key }}"}
+        self.assertEqual(load["with"], dict(name, **{"restore-keys": "${{ steps.cache.outputs.prefix }}",
+                                                     "lookup-only": "${{ github.event_name != 'pull_request' }}"}))
+        self.assertEqual((save["if"], save["with"]), ("${{ steps.build.outputs.save == 'true' }}", name))
+        self.assertEqual(build["env"], {"CORE_CACHE_READ": "${{ github.event_name == 'pull_request' }}",
+                                        "CORE_CACHE_LOADED": "${{ steps.restored.outcome }}",
+                                        "CORE_CACHE_FOUND": "${{ steps.restored.outputs.cache-matched-key }}",
+                                        "CORE_CACHE_SAVE": "${{ steps.restored.outputs.cache-hit != 'true' }}"})
+        self.assertEqual([of[n].get("id") for n in (label["name"], load["name"], build["name"])], ["cache", "restored", "build"])
+        # Only a build that hangs is stopped, and the one without the store has room after it.
+        self.assertGreater(core_cache.SECONDS, 1.1 * SLOWEST)
+        self.assertGreater(build["timeout-minutes"] * 60, core_cache.SECONDS + 1.1 * SLOWEST)
 
 
 if __name__ == "__main__":

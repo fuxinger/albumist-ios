@@ -225,6 +225,8 @@ final class FilmDepthPhotoUIView: UIView {
     private var fixedTargetPoints: CGSize = .zero
     private var lastDisplayScale: CGFloat = 0
     private var lastUniforms: FilmDepthUniforms?
+    /// Hears how long the main thread waited for the screen, for the diagnostics report.
+    var gauge: FilmGauge?
 
     override init(frame: CGRect) {
         if let shared = FilmDepthMetalPipeline.shared {
@@ -233,7 +235,9 @@ final class FilmDepthPhotoUIView: UIView {
             ml.pixelFormat = .bgra8Unorm
             ml.isOpaque = true
             ml.framebufferOnly = true
-            ml.maximumDrawableCount = 2
+            // With two the main thread waited in every frame until the screen had let one go: 32 pictures a second instead of 60 as long as a
+            // photo stood there (Z769, Fuchs' iPhone, 29.12.2026).
+            ml.maximumDrawableCount = 3
             ml.allowsNextDrawableTimeout = true
             ml.presentsWithTransaction = false
             if let srgb = CGColorSpace(name: CGColorSpace.sRGB) { ml.colorspace = srgb }
@@ -338,9 +342,9 @@ final class FilmDepthPhotoUIView: UIView {
         guard uniforms != lastUniforms else { return }
         lastUniforms = uniforms
 
-        guard let drawable = metalLayer.nextDrawable(),
-              let cmd = pipeline.commandQueue.makeCommandBuffer()
-        else { return }
+        let asked = CACurrentMediaTime(), drawable = metalLayer.nextDrawable()
+        gauge?.photoDrawn(waited: CACurrentMediaTime() - asked)
+        guard let drawable, let cmd = pipeline.commandQueue.makeCommandBuffer() else { return }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = drawable.texture
         pass.colorAttachments[0].loadAction = .dontCare

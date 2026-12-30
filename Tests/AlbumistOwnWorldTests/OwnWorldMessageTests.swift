@@ -15,9 +15,11 @@ struct OwnWorldMessageTests {
     }
 
     @Test func thePagesWords() throws {
-        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit","gut":true,"ms":812.5,"stufe":1,"skala":1}"#)) == .ready(isRight: true))
-        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit","gut":false}"#)) == .ready(isRight: false))
-        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit"}"#)) == .ready(isRight: false))
+        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit","gut":true,"ms":812.5,"stufe":1,"skala":1}"#)) == .ready(isRight: true, rate: nil))
+        // From edition 8 on: the pictures a second it means to draw.
+        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit","gut":true,"bilder":30}"#)) == .ready(isRight: true, rate: 30))
+        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit","gut":false}"#)) == .ready(isRight: false, rate: nil))
+        #expect(OwnWorldMessage(try Self.said(#"{"art":"bereit"}"#)) == .ready(isRight: false, rate: nil))
         #expect(OwnWorldMessage(try Self.said(#"{"art":"fahrt","halte":[],"licht":[1]}"#)) == .flight)
         #expect(OwnWorldMessage(try Self.said(#"{"art":"fehler","text":"a0.webp"}"#)) == .failed("a0.webp"))
         let words = #"{"art":"takt","t":3.5,"uhr":1000,"vorlauf":25,"bilder":59.6,"ms":16.7,"ms95":21,"stufe":2,"skala":0.6667,"karten":{}}"#
@@ -111,6 +113,11 @@ struct OwnWorldMessageTests {
         #expect(measurement.lines[3].hasSuffix(", last picture ours, the page gave it after 240 ms"))
         (measurement.hasLastPicture, measurement.picture) = (false, 3_900)
         #expect(measurement.lines[3].hasSuffix(", last picture Apple's, the page gave it after 3900 ms"))
+        (measurement.hasOwnPage, measurement.rate) = (true, 60)
+        #expect(measurement.lines[3].hasSuffix(", the page gave it after 3900 ms, the album's page ours"))
+        #expect(measurement.lines[0].hasSuffix(", made for 60 pictures a second"), "\(measurement.lines[0])")
+        (measurement.hasOwnPage, measurement.laid) = (false, 210)
+        #expect(measurement.lines[3].hasSuffix(", the page gave it after 3900 ms, laid in the album in 210 ms, the album's page Apple's"))
         #expect(lines[4].contains("210 MB before, 540 with both maps, 560 most, 300 after; page ended 1 times; heat 0 to 1"))
         #expect(lines.allSatisfy { $0.unicodeScalars.allSatisfy(\.isASCII) })
         let again = try JSONDecoder().decode(OwnWorldMeasurement.self, from: JSONEncoder().encode(measurement))

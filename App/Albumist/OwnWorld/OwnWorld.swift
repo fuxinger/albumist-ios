@@ -144,9 +144,9 @@ final class OwnWorld: NSObject {
         log?("OWN_WORLD says \(message)")
         #endif
         switch message {
-        case .ready(let isRight):
+        case .ready(let isRight, let rate):
             guard stage == .loads else { return }
-            measurement.ready = since()
+            (measurement.ready, measurement.rate) = (since(), rate)
             guard isRight else { return fail(.wrongPicture) }
             stage = .draws
             work = Task { [weak self] in await self?.prepare() }
@@ -237,11 +237,11 @@ final class OwnWorld: NSObject {
         let asked = CACurrentMediaTime()
         Task { [weak self] in
             let answer = await self?.ask(OwnWorldWord.picture, [:]) as? String
+            let picture: CGImage? = if let answer { await OwnWorldFiles.picture(told: answer) } else { nil }
             guard let self else { return }
             awaitsPicture = false
-            guard let answer, let comma = answer.firstIndex(of: ","),
-                  let data = Data(base64Encoded: String(answer[answer.index(after: comma)...])) else { return }
-            lastPicture = UIImage(data: data)?.cgImage
+            guard let picture else { return }
+            lastPicture = picture
             measurement.picture = Int((CACurrentMediaTime() - asked) * 1_000)
         }
     }

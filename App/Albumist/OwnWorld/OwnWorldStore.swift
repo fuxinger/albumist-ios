@@ -83,11 +83,13 @@ final class OwnWorldStore {
 
     /// The sample trip as a film on the ground that shows (`FilmRequest.ownSample`).
     func film() async -> FilmRequest {
-        let trip = package?.trip ?? .sample
-        var request = FilmRequest.ownSample(trip, title: package?.place ?? "Bora Bora", photos: await photos(of: trip))
-        if look != .apple, let package {
-            request.ownWorld = OwnWorld.Asked(look: look, number: package.number, files: shelf.files(of: package))
-        }
+        let trip = package?.trip ?? .sample, title = package?.place ?? "Bora Bora", photos = await photos(of: trip)
+        guard look != .apple, let package else { return .ownSample(trip, title: title, photos: photos) }
+        let files = shelf.files(of: package)
+        var page: TravelBookRequest.OwnPage?
+        if let above = package.above { page = { sheet in await files.page(above, on: sheet) } }
+        var request = FilmRequest.ownSample(trip, title: title, photos: photos, page: page)
+        request.ownWorld = OwnWorld.Asked(look: look, number: package.number, files: files)
         return request
     }
 

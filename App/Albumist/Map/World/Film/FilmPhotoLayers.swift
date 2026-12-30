@@ -88,11 +88,11 @@ struct FilmPhotoLayer: View {
                 let prev = player.pictures.montageBeat(prevIdx, for: photo.stop)
                 FilmPhotoContent(image: prev.image, depth: isJourney ? prev.depth : nil, targetSize: screen,
                                  size: rect.size, scale: beat.previousScale, scrim: 0, anchor: prev.focus,
-                                 parallax: beat.previousParallax, bloom: photo.growth)
+                                 parallax: beat.previousParallax, bloom: photo.growth, gauge: player.gauge)
             }
             FilmPhotoContent(image: active.image, depth: isJourney ? active.depth : nil, targetSize: screen,
                              size: rect.size, scale: activeScale, scrim: 0,
-                             anchor: isJourney ? active.focus : .center, parallax: activeParallax, bloom: photo.growth)
+                             anchor: isJourney ? active.focus : .center, parallax: activeParallax, bloom: photo.growth, gauge: player.gauge)
                 .opacity(beat?.mix ?? 1.0)
         }
         .overlay {
@@ -133,7 +133,7 @@ struct FilmPhotoLayer: View {
         return FilmPhotoContent(image: whole, depth: player.pictures.depthWhole[photo.stop],
                                 targetSize: CGSize(width: targetPlace.width, height: targetPlace.height),
                                 size: CGSize(width: rect.width, height: rect.height), scale: gentleScale,
-                                scrim: 0, anchor: fullFocus, parallax: printParallax, bloom: photo.growth)
+                                scrim: 0, anchor: fullFocus, parallax: printParallax, bloom: photo.growth, gauge: player.gauge)
         .clipShape(shape)
         .overlay(shape.strokeBorder(FilmStyle.paper, lineWidth: 2 + 1.25 * grown))
         .shadow(color: .black.opacity(0.36 * grown + 0.4 * (1 - grown)),
@@ -313,6 +313,7 @@ struct FilmPhotoContent: View {
     var anchor: UnitPoint = .center
     var parallax: FilmParallaxSample = .zero
     var bloom: Double = 1.0
+    var gauge: FilmGauge?
 
     var body: some View {
         Group {
@@ -321,7 +322,7 @@ struct FilmPhotoContent: View {
                     FilmDepthPhotoRepresentable(image: image, depth: depth,
                                                 targetPoints: targetSize.width > 0 ? targetSize : size,
                                                 viewSize: size, scale: scale, anchor: anchor, parallax: parallax,
-                                                bloom: bloom)
+                                                bloom: bloom, gauge: gauge)
                 } else {
                     Image(uiImage: image)
                         .resizable()

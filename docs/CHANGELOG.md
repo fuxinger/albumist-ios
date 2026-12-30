@@ -12,6 +12,12 @@
   Reise und wandert mit dem Tag, nachts steht der Mond in seiner echten Phase da. Darunter steht der nächste Termin, wenn man es in den Einstellungen
   einschaltet, sonst Sonnenuntergang oder Sonnenaufgang. Ein Tipp lässt die Sonne untergehen, der nächste spielt den Film der Reise. Die kleine Größe
   zeigt eine freie Landschaft. Die beiden Test-Widgets „Fenster“ und „Vier Balken“ sind weg.
+- 29.12. Album am Anfang und Ende des Films: In einer flachen, türkisen Lagune stehen keine Bäume mehr. Die Farbe galt als Wiese, weil sie grüner ist als blau
+  (gemessen an Bora Bora von oben). Nur in Fuchs' eigenen Builds: Endet der Film über der eigenen Landschaft, zeigt auch die Albumseite am Schluss diese
+  Landschaft von genau oben, nicht mehr Apples Bild (A244, E30-201). Das geht ab Fassung 8 der Landschaft; ohne sie bleibt es wie bisher.
+- 29.12. Reise-Film: Fotos, die groß stehen und nicht schwenken, sollen mit 60 statt 32 Bildern je Sekunde laufen (Z769, Diagnose von Build 134 und 136). Ihre Ebene
+  hatte nur zwei Bilder zum Zeichnen, darum wartete die App sehr wahrscheinlich in jedem Bild auf den Bildschirm; jetzt sind es drei wie überall sonst im Film.
+  Die neue Diagnosezeile „map film photo“ sagt, wie lange sie wartet. Ob es hilft, zeigt erst das iPhone.
 - 28.12. Umstieg auf Xcode 27.3 und iOS 27.3 (A147, E30-104): Die App wird mit dem neuen Xcode gebaut und auf iOS 27.3 geprüft. An der App
   ändert sich nichts, die Mindestversion bleibt iOS 26. XcodeGen 2.49.1 schreibt dasselbe Projekt wie vorher 2.46.0.
 - 29.12. Nach Pause und „Fortsetzen“ steht die Zeile „Orte“ nicht mehr still (Z758): Bei vielen Fotos zählte sie nur alle 1.000 Blicke auf die Karte weiter,

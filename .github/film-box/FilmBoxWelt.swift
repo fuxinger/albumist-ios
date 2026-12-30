@@ -54,8 +54,10 @@ enum FilmBoxWelt {
         // As in the film's other recordings: the simulator reckons the page's pictures without a graphics chip, and the very first page after
         // the app's start took longer than the title card stays on an iPhone (run 52302971757: more than 15 s, the film's later pages 6 to 8).
         FilmPlayer.longestLoad = patience
-        // The album's own page has Apple's picture of the country from above, also in this film: it lay there once ours had faded (run 52346474450).
+        // The album's page at the film's beginning has Apple's picture of the country from above, also in this film. At its end it lay there too
+        // once ours had faded (run 52346474450); since then the landscape brings its own (`FilmBoxWeltAlbum`).
         TravelBookLand.drawnForTesting = { $0.width == TravelBookSheet.width ? sheet : nil }
+        await part("the picture from above") { note(try await FilmBoxWeltAlbum.check(trip)) }
         await addresses("before the first page", pause: 0)
         await part("whole film") { try await wholeFilm(island) }
         await addresses("after page 1")
@@ -140,6 +142,7 @@ enum FilmBoxWelt {
         }
         XCTAssertEqual(own.measurement.problem, nil, "the own ground failed")
         XCTAssertEqual(own.measurement.hasLastPicture, true, "Apple's map lies in the closing album, not the own ground")
+        XCTAssertEqual(own.measurement.hasOwnPage, true, "the closing album's page has Apple's picture, not the own ground's")
         XCTAssertEqual(own.measurement.strays, 0, "the film's camera strayed from the page's")
         XCTAssertEqual(own.measurement.drawsLine, true, "the page does not draw the film's line")
         try await Task.sleep(for: .seconds(3))
@@ -235,7 +238,8 @@ enum FilmBoxWelt {
 
     private static func film(_ files: OwnWorldFiles, look: OwnWorldLook, album: Bool = false) async throws -> FilmPlayer {
         let names = [["lissabon-morgen", "lissabon-gasse"], ["montalcino", "pienza"], ["lissabon-abend", "lissabon-tram"], ["san-quirico", "siena"]]
-        var request = FilmRequest.ownSample(trip, title: "Insel", photos: names.map { $0.compactMap { FilmProofTests.photo(named: $0) } })
+        var request = FilmRequest.ownSample(trip, title: "Insel", photos: names.map { $0.compactMap { FilmProofTests.photo(named: $0) } },
+                                            page: album ? try FilmBoxWeltAlbum.page(trip) : nil)
         // A recording has no sound; the album only once, in its short form.
         request.sound = nil
         if album { TravelBookSeen.insert(FilmRequest.tripID) } else { request.book = nil }

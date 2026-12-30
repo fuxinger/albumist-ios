@@ -139,9 +139,11 @@ public struct FilmPlayback: Sendable {
     /// Whether the map is there, so the album's clouds may open (`FilmOpening.album`).
     public var isLoaded: Bool { timeline.isLoaded }
 
-    /// From the next frame on the film goes no further than right before `moment`, until it is called with nil or `FilmTimeline.longestStand`
-    /// is over: the album that closes it still waits for the film's last picture (`OwnWorld.keepPicture`). The camera stands still there.
-    public mutating func stand(before moment: Double?) { timeline.barrier = moment }
+    /// From the next frame on the film goes no further than right before `moment`, until it is called with nil or `longest` is over:
+    /// the album that closes it still waits for the film's last picture (`TravelBookFarewellPlayer.isWaiting`). The camera stands still there.
+    public mutating func stand(before moment: Double?, longest: Double = FilmTimeline.longestStand) {
+        (timeline.barrier, timeline.stand) = (moment, longest)
+    }
 
     /// Runs on to the film's end while the album closes; before that a tap does nothing here.
     public mutating func hurry() {

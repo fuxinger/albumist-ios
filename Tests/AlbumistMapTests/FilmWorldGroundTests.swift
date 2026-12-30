@@ -179,6 +179,13 @@ struct FilmWorldGroundTests {
         let expected = answer < 0.5 ? 0.55 : answer < 3 ? answer : 0.55 + FilmTimeline.longestStand
         #expect(abs(waited - expected) < 0.06, "\(waited) s")
         #expect((stood > 0) == (answer > 0.55) && playback.isFinished)
+        // Only a Mac proof lets it wait longer (`FilmPlayer.proofStand`).
+        var patient = FilmPlayback(flight)
+        #expect(patient.timeline.stand == FilmTimeline.longestStand)
+        patient.stand(before: ends, longest: 40)
+        #expect(patient.timeline.stand == 40 && patient.timeline.barrier == ends)
+        patient.stand(before: nil)
+        #expect(patient.timeline.stand == FilmTimeline.longestStand && patient.timeline.barrier == nil)
     }
 
     @Test("While it shows, the camera is the film's own in every frame")

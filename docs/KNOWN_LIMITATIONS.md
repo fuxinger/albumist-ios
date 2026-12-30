@@ -453,9 +453,9 @@
   Stelle übernachtet, ist auch dort zu Hause; ebenso, wer zwei Monate lang jede Woche kommt, auch ohne feste Stelle. Besuche in dieser Zeit
   (`RegularPlaces`) sind dann keine eigenen Reisen mehr: Ihre Fotos kommen ins Album der Stadt, wie es kurze Besuche schon immer tun, die eine
   Gewohnheit sind (E30-50). Gefunden werden die Reisen wie bisher, nur die Vorschläge ändern sich. Gemessen an 16.000 zufälligen Menschen: 131 mit
-  einem solchen Ort, 40 von 41 davon richtig nach unabhängigen Lesern und keiner klar falsch. Durch die ganze
-  App-Logik haben 57 von 91 danach weniger Reisen, niemand mehr. Eine Antwort des Nutzers für den Ort gilt immer,
-  „Nein, das sind Reisen“ in „Dein Zuhause“ nimmt ihn zurück. Grenzen:
+  einem solchen Ort, 40 von 41 davon richtig nach unabhängigen Lesern und keiner klar falsch. Durch die ganze App-Logik haben 56 von 91 danach
+  weniger Reisen, niemand mehr, und jedes Foto, das in einem Vorschlag stand, steht noch in einem. Eine Antwort des Nutzers für den Ort gilt
+  immer, „Nein, das sind Reisen“ in „Dein Zuhause“ nimmt ihn zurück. Grenzen:
   - Besuche alle vier Wochen und seltener bleiben Reisen, so gut man den Ort auch kennt (Test `everyLifeHasItsTrips`).
   - Wer von dort weiterfährt und woanders übernachtet, ist auf Reisen: Die Reise bleibt ganz, samt den Tagen dort (Test
     `whoGoesOnFromThereIsOnAJourney`). Sagt der Nutzer „Ja, hier bin ich öfter“, beginnt sie erst nach dem Besuch. Ein Tagesausflug von dort

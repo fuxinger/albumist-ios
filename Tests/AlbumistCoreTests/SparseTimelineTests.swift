@@ -94,16 +94,16 @@ struct SparseTimelineTests {
         #expect(try detection.baseline().atHome == atHome)
     }
 
-    /// The smallest one: photos in one town from 1 July to 3 August, half past eleven at night, and one evening elsewhere. An hour
+    /// The smallest one: a photo a week in one town from 1 July to 3 August, half past eleven at night, and one evening elsewhere. An hour
     /// later the last one is of 4 August, the five weeks a home needs are full (`HabitualArea.livingDays`), and only the
     /// evening is a trip. No photo of it is at home on either side.
     @Test func aHomeThatComesAndGoesWithTheClock() throws {
         var builder = LibraryBuilder()
         let town = GeoCoordinate(latitude: 42.9, longitude: 66.4), away = GeoCoordinate(latitude: 65, longitude: 6)
-        for date in ["2012-07-01 03:00", "2012-07-10 03:00", "2012-07-20 03:00", "2012-07-29 03:00", "2012-08-03 23:30"] {
+        for date in ["2012-07-01 03:00", "2012-07-08 03:00", "2012-07-15 03:00", "2012-07-22 03:00", "2012-07-29 03:00", "2012-08-03 23:30"] {
             builder.photo(at: Self.berlin(date), town, jitterMeters: 0)
         }
-        for date in ["2012-07-14 19:10", "2012-07-14 20:00", "2012-07-14 20:15", "2012-07-14 21:00", "2012-07-14 21:30"] { builder.photo(at: Self.berlin(date), away, jitterMeters: 0) }
+        for time in ["19:10", "20:00", "20:15", "21:00", "21:30"] { builder.photo(at: Self.berlin("2012-07-14 " + time), away, jitterMeters: 0) }
         let detection = SelfCheckDetection(assets: builder.assets, calendar: Self.berlinCalendar), before = try detection.baseline()
         let found = try detection.difference(after: .hoursLater(1), from: before, homeMayChange: true)
         #expect(found.isEmpty && found.byHome > 0, "\(found)")

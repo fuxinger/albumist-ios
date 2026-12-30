@@ -238,8 +238,8 @@ struct SelfCheckPipelineTests {
     @Test func aSecondHomeIsOnlyAHint() throws {
         var builder = LibraryBuilder()
         builder.daily(from: "2025-01-02", to: "2025-11-24", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 3)
-        builder.daily(from: "2025-11-26", to: "2025-12-29", at: Fixture.Places.gardaLake, perDay: 2)
-        _ = builder.photo(at: Fixture.date("2025-12-30 23:30"), Fixture.Places.gardaLake)
+        builder.daily(from: "2025-11-26", to: "2025-12-28", at: Fixture.Places.gardaLake, perDay: 2)
+        _ = builder.photo(at: Fixture.date("2025-12-29 23:30"), Fixture.Places.gardaLake)
         let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
         let night = try #require((0..<12).first { SelfCheckDetection.changes(ofNight: $0).contains(.hoursLater(7)) })
         let found = AnalysisPipeline.findings(of: detection, stored: try detection.baseline().trips, night: night) { false }

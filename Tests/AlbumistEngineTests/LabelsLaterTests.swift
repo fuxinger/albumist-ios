@@ -83,12 +83,13 @@ struct LabelsLaterTests {
         let time: ManualTime
     }
 
-    static func setup(photos count: Int = 30, screenshots shots: Int = 3, labels: Bool, store: AlbumistStore? = nil,
+    static func setup(photos count: Int = 30, hoursApart: Double = 2, screenshots shots: Int = 3, labels: Bool, store: AlbumistStore? = nil,
                       delay: Duration = .zero, conditions: any AnalysisConditions = FakeConditions()) throws -> Setup {
         var lib = LibraryBuilder()
         var photos: [AssetID] = []
         for i in 0..<count {
-            photos.append(lib.photo(at: Fixture.date("2026-03-01 10:00").addingTimeInterval(Double(i) * 7_200), Fixture.Places.munichHome))
+            photos.append(lib.photo(at: Fixture.date("2026-03-01 10:00").addingTimeInterval(Double(i) * hoursApart * 3_600),
+                                    Fixture.Places.munichHome))
         }
         var screenshots: [AssetID] = []
         for i in 0..<shots {
@@ -373,8 +374,9 @@ struct LabelsLaterTests {
     /// run gave the photos their labels, neither area counts them (the sorted count does not
     /// fall, the total does not shrink as the labels come in: second review of the labels fix),
     /// and the overview counts them apart (`labelsMissing`). Then the areas count as they apply.
+    /// Six weeks at one place, so that it is home and no photo counts for the trips.
     @Test func photosWaitingForLabelsAreCountedApart() async throws {
-        let s = try Self.setup(labels: false)
+        let s = try Self.setup(hoursApart: 36, labels: false)
         _ = try await s.pipeline.run()
         var off = Self.settings(labels: false)
         off.primaryAreas = [.trips, .places]

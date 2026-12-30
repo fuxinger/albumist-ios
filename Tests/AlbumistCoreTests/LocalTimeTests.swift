@@ -276,8 +276,8 @@ struct LocalTimeTests {
     /// Second review: the analysis chooses the clock it detects the trips on by the home alone
     /// (`TripDetector.detectedHome`), so the trips are detected once. That home is the one the
     /// whole analysis finds on the same clock: two homes half a day apart (two weeks in Munich,
-    /// two in Auckland, photos at 10:00 and 14:00 on the clock there) give Munich on either clock (Auckland on Berlin's until the one
-    /// rule about home, A249); with photos taken out and a place the user is often at too.
+    /// two in Auckland, photos at 10:00 and 14:00 on the clock there) give Auckland on Berlin's
+    /// clock and Munich on Auckland's; with photos taken out and a place the user is often at too.
     @Test func theHomeAloneIsTheHomeOfTheWholeAnalysis() throws {
         let auckland = GeoCoordinate(latitude: -36.8485, longitude: 174.7633)
         let days = DateFormatter()
@@ -305,7 +305,7 @@ struct LocalTimeTests {
             let home = try #require(detector.detectedHome(in: lib.assets))
             found[zone] = GeoMath.distance(home.center, auckland) < 50_000 ? "Auckland" : "Munich"
         }
-        #expect(found == ["Europe/Berlin": "Munich", "Pacific/Auckland": "Munich"])
+        #expect(found == ["Europe/Berlin": "Auckland", "Pacific/Auckland": "Munich"])
         #expect(TripDetector(calendar: Self.calendar("Europe/Berlin")).detectedHome(in: []) == nil)
         // It names the trips step's count first, at 0, as the analysis does.
         let detector = TripDetector(calendar: Self.calendar("Europe/Berlin"))

@@ -192,7 +192,7 @@ extension TripShortStaysAwayTests {
     /// Someone who photographs at home only every two or three weeks and is with their family in Frankfurt three days every month
     /// (like the measured family „sparse“, Z218). Nobody can tell from the photos which of the two is home where both have a photo
     /// every few weeks. Where the family wins, a stretch at home can be a trip to the home town, but never without the question
-    /// about it. Pinned over 40 such libraries, the trips to the home town, all held by the question: 23 (27 before the one rule
+    /// about it. Pinned over 40 such libraries, the trips to the home town, all held by the question: 22 (27 before the one rule
     /// about home, A249).
     @Test func tripsToTheHomeTownOfARareHomePhotographerAreAllAskedAbout() {
         var trips = 0, questions = 0
@@ -202,7 +202,7 @@ extension TripShortStaysAwayTests {
             questions += asked(analysis)["München"] ?? 0
         }
         let counted: [Int] = [trips, questions]
-        #expect(counted == [23, 23], "trips to the home town, trips the questions about it hold")
+        #expect(counted == [22, 22], "trips to the home town, trips the questions about it hold")
     }
 
     /// Photo days at home in Munich with gaps of 1 to 27, 35 or 43 days (on average every 14, 18 or

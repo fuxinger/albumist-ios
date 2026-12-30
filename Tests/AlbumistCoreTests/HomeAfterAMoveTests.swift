@@ -62,6 +62,49 @@ struct HomeAfterAMoveTests {
         #expect(RecurringPlaceReport(analysis, trips: analysis.trips, answers: .init()).likelyHome == analysis.likelyHome)
     }
 
+    /// Two holidays in one town within a few weeks, and no other photos or two holidays elsewhere: all of them are trips (E30-72,
+    /// E30-172), also where the first and the last day there are five weeks and more apart.
+    @Test(arguments: [5, 7, 10, 14], [8, 14, 18, 20])
+    func twoHolidaysInOneTownSoonAfterOneAnotherAreNoHome(days: Int, between: Int) {
+        for others in [[], ["2023-05-02", "2025-08-20"]] {
+            var lib = LibraryBuilder()
+            var photos: Set<AssetID> = []
+            for first in ["2024-06-01", day("2024-06-01", plus: days + between)] {
+                photos.formUnion(lib.daily(from: first, to: day(first, plus: days - 1), at: Self.munich, perDay: 6))
+            }
+            for (index, first) in others.enumerated() {
+                photos.formUnion(lib.daily(from: first, to: day(first, plus: 6), at: Self.elsewhere[index], perDay: 6))
+            }
+            let analysis = detector.analyse(in: lib.assets)
+            #expect(Set(analysis.trips.flatMap(\.geotaggedAssetIDs)) == photos)
+            #expect(analysis.detectedHome == nil)
+        }
+    }
+
+    /// A photo at home every week or every ten days, and ten holidays a year of a week or more full of photos in one town (random
+    /// holiday library 74): most photo days are there, but most of the time is at home. Every holiday is a trip.
+    @Test(arguments: [7, 10], [6, 8, 10])
+    func aHomeWithFewerPhotoDaysThanTheHolidaysIsHome(every: Int, days: Int) {
+        var lib = LibraryBuilder()
+        let holidays = (0..<20).map { (day("2024-01-10", plus: 36 * $0), day("2024-01-10", plus: 36 * $0 + days - 1)) }
+        lib.daily(from: "2023-06-01", to: "2026-03-31", at: Self.hamburg, perDay: 1, everyNthDay: every, hour: 18, skipping: holidays)
+        let away = holidays.map { Set(lib.daily(from: $0.0, to: $0.1, at: Self.munich, perDay: 8, hour: 9)) }
+        #expect(trips(lib) == away)
+    }
+
+    /// At work in another town from Monday to Thursday, every week another one, at home only from Friday to Sunday: home is home, and
+    /// every week away is a trip.
+    @Test func weekendsAtHomeAndEveryWeekElsewhereAreHome() {
+        var lib = LibraryBuilder()
+        let away = (0..<40).map { week -> Set<AssetID> in
+            let monday = day("2024-01-01", plus: 7 * week)
+            let there = Set(lib.daily(from: monday, to: day(monday, plus: 3), at: Self.elsewhere[week % 8], perDay: 3))
+            lib.daily(from: day(monday, plus: 4), to: day(monday, plus: 6), at: Self.hamburg, perDay: 2)
+            return there
+        }
+        #expect(trips(lib) == away)
+    }
+
     /// The answer to „Dein Zuhause?“ with the day the user moved in (E30-91 R9): weeks there before that day are a visit from the home
     /// before, also where nothing after them shows the old home again; a holiday right after the move changes nothing, and months of
     /// everyday life before a day chosen too late make no trip.

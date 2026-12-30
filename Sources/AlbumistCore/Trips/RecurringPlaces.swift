@@ -206,17 +206,13 @@ public struct TripAnalysis: Sendable {
     public var trips: [Trip]
     public var stays: [AwayStay]
     public var places: [RecurringPlace]
-    /// Photos taken where the user lives: the home town and its surroundings (within the home
-    /// radius of the habitual area of their time). Places the user is often at are not home.
+    /// Photos taken in the home town of their time and its surroundings (home radius). Places the user is often at are not home.
     public var atHome: Set<AssetID> = []
-    /// The home Albumist found by itself at the end of the library, for "Dein Zuhause".
-    public var detectedHome: DetectedHome?
-    /// Without one, the place to ask „Dein Zuhause?“ about (`HabitualArea.likely`).
-    public var likelyHome: DetectedHome?
+    /// The home Albumist found at the end of the library, for "Dein Zuhause"; without one the place to ask about (`HabitualArea.likely`).
+    public var detectedHome: DetectedHome?, likelyHome: DetectedHome?
 }
 
-/// What the app needs to ask about recurring places and to offer "Keine Reise, hier bin ich
-/// öfter" (store key `analysis.recurringPlaces`, rebuilt by every analysis).
+/// What the app asks about recurring places and "Keine Reise, hier bin ich öfter" (key `analysis.recurringPlaces`, rebuilt by every analysis).
 public struct RecurringPlaceReport: Hashable, Sendable, Codable {
     public var candidates: [RecurringPlaceCandidate] = []
     /// Where each trip mostly was: the place the button on a trip suggestion marks.

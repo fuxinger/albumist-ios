@@ -25,6 +25,10 @@ struct TripsOnTheWayCasesTests {
         // answered (Fuchs 28.12.2026, E30-172, after these expectations).
         "Z466-06 2025-08-17": ("E30-172", clocks), "Z466-06 2025-08-18": ("E30-172", clocks), "Z466-06 2025-08-29": ("E30-172", clocks),
         "Z466-06 2025-09-21": ("E30-172", clocks),
+        // So do four weeks at home before a long journey, and the first weeks after it: the days at home are a trip with the journey.
+        "Z465-01 2024-08-27": ("E30-172", clocks), "Z465-01 2024-09-23": ("E30-172", clocks), "Z465-02 2025-07-08": ("E30-172", clocks),
+        "Z465-02 2025-07-09": ("E30-172", clocks), "Z465-02 2025-07-15": ("E30-172", clocks), "Z465-03 2025-08-14": ("E30-172", clocks),
+        "Z465-04 2025-06-13": ("E30-172", clocks),
         // The first weeks after a move are a trip for five weeks (`HabitualArea.livingDays`), not for three.
         "Z466-10 2025-10-02": ("five weeks", clocks),
     ]

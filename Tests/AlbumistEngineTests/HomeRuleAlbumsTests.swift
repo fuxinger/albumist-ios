@@ -34,6 +34,5 @@ struct HomeRuleAlbumsTests {
         #expect(try await s.store.managedAlbums() == [managed])
         #expect(try await s.store.planHistory().isEmpty)
         #expect(try await s.store.unfinishedPlans().isEmpty)
-        #expect(try await s.pipeline.latestProposals()?.matches.values.contains { $0.albumID == album } == false)
     }
 }

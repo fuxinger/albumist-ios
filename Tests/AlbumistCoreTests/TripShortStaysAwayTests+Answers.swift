@@ -168,10 +168,10 @@ extension TripShortStaysAwayTests {
     /// A move to the place answered „Nein“ (Fable M3, Z224, a question for Fuchs): photos in Hamburg
     /// every third day for three years, four holidays in Munich in 2022 (Albumist asks, the user
     /// says „Nein, das sind Reisen“), then the move to Munich, with three photo days there and two in
-    /// Hamburg every 30 days. Without the answer Munich is home from the move on: the four holidays and all 29 visits to
-    /// Hamburg are the trips. Hamburg is still the place the user is at most over the whole library, so the answer holds: every
-    /// stay in Munich is a trip, 34, and Hamburg stays home. Munich in „Dein Zuhause“ from the move on makes the same trips as no
-    /// answer, „Ja“ for Munich all but the holidays there.
+    /// Hamburg every 30 days. Without the answer Munich is home from the second month on: the four holidays, the first three days
+    /// there and the 28 visits to Hamburg after them are the trips. Hamburg is still the place the user is at most over the whole
+    /// library, so the answer holds: every stay in Munich is a trip, 34, and Hamburg stays home. Munich in „Dein
+    /// Zuhause“ from the move on leaves the four holidays and all 29 visits to Hamburg.
     @Test func aMoveToThePlaceAnsweredNoKeepsItsStaysTrips() throws {
         var lib = LibraryBuilder()
         let holidays = ["2022-03-05", "2022-06-04", "2022-09-03", "2022-12-03"].map { ($0, LifePatterns.ymd(LifePatterns.day($0, plus: 3))) }
@@ -183,14 +183,14 @@ extension TripShortStaysAwayTests {
         let inMunich = lib.stays(every: 30, during: "2024-01-05"..."2026-06-01", days: 3, at: Places.munich, perDay: 4)
         let visits = lib.stays(every: 30, during: "2024-01-20"..."2026-06-01", days: 2, at: Places.hamburg, perDay: 4)
         let unanswered = detector.analyse(in: lib.assets)
-        #expect(tripsByTown(unanswered) == ["Hamburg": visits, "München": 4])
+        #expect(tripsByTown(unanswered) == ["Hamburg": visits - 1, "München": 5])
         #expect(name(try #require(unanswered.detectedHome).center) == "München")
         let no = RecurringPlaceAnswers().answering(false, at: Places.munich, name: nil, date: Fixture.date("2023-01-31"))
         let answered = detector.analyse(in: lib.assets, places: no)
         #expect(tripsByTown(answered) == ["München": 4 + inMunich])
         #expect(RecurringPlaceReport(answered, trips: answered.trips, answers: no).candidates.isEmpty)
         let yes = no.answering(true, at: Places.munich, name: nil, date: Fixture.date("2026-06-30"))
-        #expect(tripsByTown(detector.analyse(in: lib.assets, places: yes)) == ["Hamburg": visits])
+        #expect(tripsByTown(detector.analyse(in: lib.assets, places: yes)) == ["Hamburg": visits - 1])
         let moved = munichAsHome(from: Fixture.date("2024-01-01"))
         #expect(tripsByTown(detector.analyse(in: lib.assets, places: no, home: moved)) == ["Hamburg": visits, "München": 4])
     }

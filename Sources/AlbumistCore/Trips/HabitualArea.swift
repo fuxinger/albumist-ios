@@ -10,12 +10,11 @@ import Foundation
 /// 1. **Which places can be a home** (`canBeHome`): one where the user lived for five weeks, or was again and again all through the
 ///    year. A place of holidays alone is none, however many photos there are. Without such a place no home is assumed, and every
 ///    holiday is a trip (Fuchs 28.12.2026, E30-172).
-/// 2. **Where home was when** (`residences`): each of these places counts the time between two photo days there with none at
-///    another of them in between, so few photos at home weigh as much as many on a holiday. Home changes where the other place has
-///    five weeks more of that time.
+/// 2. **Where home was when** (`residences`): the time between the photo days at these places decides, not how many there are, so few
+///    photos at home weigh as much as many on a holiday. Home changes where the other place has five weeks more of that time.
 /// 3. **Up to a year away with a return is time away**, longer is living there (`withoutTimesAway`; Fuchs 17.12.2026, E30-83).
 ///
-/// Beside home there can be a second place of everyday life, a commute or a flat for every weekend (`+Everyday`).
+/// Beside home there can be a second place of everyday life, a commute or a flat for every weekend (`+Stays`).
 struct HabitualArea: Sendable {
     /// `number`: the day counted from 1 January 2001 in the calendar's time zone, for distances in days.
     struct Day { let day: Date; let number: Int; let coordinate: GeoCoordinate; let place: Int }
@@ -117,13 +116,17 @@ extension HabitualArea {
         places.max { (presence(at: $0), daysAt[$0].count, -$0) < (presence(at: $1), daysAt[$1].count, -$1) }
     }
 
-    /// Whether the user can live at `place`: in one stay for `livingDays` (most of its photo days there), or at least five times
-    /// with two weeks between, together all through the year. A photo day stands for two weeks around it on the calendar, whatever
-    /// the year, and they cover a third of it. The same two weeks every August are holidays, for eight years too, and so
-    /// are two holidays a year in one town; a photo at home every few months is spread.
+    /// Whether the user can live at `place`: for `livingDays` in one stretch, however many photos are elsewhere in between, or at least
+    /// five times with two weeks between, together all through the year. In a stretch each photo day stands for the week around it
+    /// (`presence`): two holidays in one town within five weeks are no month there. In the year it stands for two weeks around it on
+    /// the calendar, whatever the year, and they cover a third of it: the same two weeks every August are holidays, for eight years
+    /// too, and so are two holidays a year in one town; a photo at home every few months is spread. Which of these places is home
+    /// when, the time there decides (`residences`), so a flat for the weekends is none.
     private func canBeHome(_ place: Int) -> Bool {
-        if stays(at: place).contains(where: { daysBetween($0.start, $0.end) + 1 >= Self.livingDays }) { return true }
-        let numbers = daysAt[place].map { days[$0].number }
+        func numbers(in range: Range<Int>) -> [Int] { range.filter { days[$0].place == place }.map { days[$0].number } }
+        // Three days before the first and after the last are no days there.
+        if stretches(at: place).contains(where: { Self.presence(numbers(in: $0.days)) - 6 >= Self.livingDays }) { return true }
+        let numbers = numbers(in: days.indices)
         guard zip(numbers, numbers.dropFirst()).count(where: { $1 - $0 > 14 }) >= 4 else { return false }
         var year = [Bool](repeating: false, count: 365)
         for number in numbers { for day in number - 15...number + 15 { year[(day % 365 + 365) % 365] = true } }
@@ -153,20 +156,24 @@ extension HabitualArea {
 // MARK: - 2. Where home was when
 
 extension HabitualArea {
-    /// The homes one after another: the sequence that covers the most time at home, where each change costs `livingDays`.
+    /// The homes one after another: the sequence that covers the most time at home, where each change costs `livingDays`. Of two
+    /// that cover as much, the one with the home where the newest photos are.
     private func residences(_ homes: [Int]) -> [Period] {
         let seen = days.indices.filter { homes.contains(days[$0].place) }
-        guard !seen.isEmpty else { return [] }
+        guard let newest = seen.last else { return [] }
         let time = timeAtHome(seen), indexOf = Dictionary(uniqueKeysWithValues: homes.enumerated().map { ($1, $0) })
-        // Per home the most time with home there now, and per photo day the home before it (Viterbi).
+        // In half days, from the first to the last of them. Per home the most time with home there now, and per photo day the home
+        // before it (Viterbi).
+        let change = 2 * (Self.livingDays - 1)
         var best = [Int](repeating: 0, count: homes.count), before: [[Int]] = []
         for (n, index) in seen.enumerated() {
             let top = best.indices.max { (best[$0], -$0) < (best[$1], -$1) }!
-            before.append(best.indices.map { n > 0 && best[top] - Self.livingDays > best[$0] ? top : $0 })
-            best = best.indices.map { max(best[$0], n > 0 ? best[top] - Self.livingDays : 0) }
+            before.append(best.indices.map { n > 0 && best[top] - change > best[$0] ? top : $0 })
+            best = best.indices.map { max(best[$0], n > 0 ? best[top] - change : 0) }
             best[indexOf[days[index].place]!] += time[n]
         }
-        var home = best.indices.max { (best[$0], -$0) < (best[$1], -$1) }!, homeAt = [Int](repeating: 0, count: seen.count)
+        let most = best.max()!, last = indexOf[days[newest].place]!
+        var home = best[last] == most ? last : best.firstIndex(of: most)!, homeAt = [Int](repeating: 0, count: seen.count)
         for n in seen.indices.reversed() { (homeAt[n], home) = (homes[home], before[n][home]) }
         var result: [Period] = []
         for (n, index) in seen.enumerated() where days[index].place == homeAt[n] {
@@ -177,15 +184,20 @@ extension HabitualArea {
         return result
     }
 
-    /// What each of the photo days `seen` says for its place: the days since the one before there. With a day at another of the
-    /// places in between only a few days around it, and never more than four months, nobody knows then where the user was.
+    /// What each of the photo days `seen` says for its place, in half days: all the time since the one before if that was there, too, but
+    /// no more than four months; between two places half of it each, but no more than a week. Nobody knows then where the user was.
     private func timeAtHome(_ seen: [Int]) -> [Int] {
-        var last: [Int: Int] = [:]
-        return seen.enumerated().map { n, index in
-            defer { last[days[index].place] = n }
-            guard let before = last[days[index].place] else { return 1 }
-            return min(days[index].number - days[seen[before]].number, before == n - 1 ? 120 : 7)
+        var time = [Int](repeating: 0, count: seen.count)
+        for n in seen.indices.dropFirst() {
+            let between = days[seen[n]].number - days[seen[n - 1]].number
+            if days[seen[n]].place == days[seen[n - 1]].place {
+                time[n] += 2 * min(between, 120)
+            } else {
+                time[n - 1] += min(between, 14)
+                time[n] += min(between, 14)
+            }
         }
+        return time
     }
 
     // MARK: 3. Time away

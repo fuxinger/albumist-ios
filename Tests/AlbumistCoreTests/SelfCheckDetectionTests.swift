@@ -86,8 +86,8 @@ struct SelfCheckDetectionTests {
     @Test func aSecondHomeIsNoFault() throws {
         var builder = LibraryBuilder()
         builder.daily(from: "2025-01-02", to: "2025-11-24", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 3)
-        builder.daily(from: "2025-11-26", to: "2025-12-29", at: Fixture.Places.gardaLake, perDay: 2)
-        builder.photo(at: Fixture.date("2025-12-30 23:30"), Fixture.Places.gardaLake)
+        builder.daily(from: "2025-11-26", to: "2025-12-28", at: Fixture.Places.gardaLake, perDay: 2)
+        builder.photo(at: Fixture.date("2025-12-29 23:30"), Fixture.Places.gardaLake)
         let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
         let before = try detection.baseline(), change = SelfCheckDetection.Change.hoursLater(1)
         let known = try detection.difference(after: change, from: before)

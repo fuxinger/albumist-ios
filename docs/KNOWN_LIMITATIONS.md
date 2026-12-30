@@ -362,9 +362,10 @@
   Urlaube wenige Kilometer daneben (Befund Z216), und zwei Orte binnen 15 km zählen für die Rückfrage als einer (Befund Z217). Ein
   zweiter Ort, keine 30 km vom Zuhause, ist nie eine Reise (Test `aSecondPlaceNearHomeIsNoTrip`).
 - Zuhause aus den Fotos (A249, `HabitualArea`, seit 30.12.2026 eine Regel statt vieler Ausnahmen): Zu jeder Zeit wohnt man an einem Ort.
-  Zuhause kann ein Ort sein, an dem man einmal mindestens fünf Wochen am Stück war (nie länger als drei Wochen ohne Foto dort) oder zu
-  dem man mindestens fünfmal kam, über mindestens vier Monate eines Jahres verteilt. Wo man wann wohnte, entscheidet die Zeit
-  um die Fototage; ein Umzug zählt erst, wenn dadurch mindestens fünf Wochen mehr zu Hause liegen. Bis zu einem Jahr anderswo mit
+  Zuhause kann ein Ort sein, an dem man einmal fünf Wochen am Stück war (jeder Fototag steht für die Woche um ihn, nie mehr als drei
+  Wochen ohne Foto dort) oder zu dem man mindestens fünfmal kam, über mindestens vier Monate eines Jahres verteilt. Welcher dieser Orte wann das
+  Zuhause war, entscheidet die Zeit dort, nicht die Zahl der Fotos oder Fototage; ein Umzug zählt erst, wenn dadurch mindestens
+  fünf Wochen mehr zu Hause liegen. Bis zu einem Jahr anderswo mit
   Rückkehr ist eine Reise (E30-83). Die Sollwerte stehen fest, bevor die Regel sie sah: 91 erfundene Lebensläufe, je mit und ohne
   Antwort auf „Dein Zuhause?“ (Test `HomeLives`). Diese Grenzen bleiben, und in allen hilft die Antwort auf „Dein Zuhause?“ sofort:
   - Reichen die Fotos keine fünf Wochen zurück oder gibt es vom Zuhause weniger als fünf Abschnitte, nimmt Albumist kein Zuhause an

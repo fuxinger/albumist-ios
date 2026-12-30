@@ -728,7 +728,6 @@ private extension ClosedRange where Bound == Date {
     }
 }
 
-
 /// What trips and the ring are judged against, date by date: the home the user chose for the
 /// date (`HomeSettings.home(at:)`), otherwise the habitual area. "Kein Zuhause" means no photo
 /// is at home; trips are still told from everyday life where the user lived for months at one

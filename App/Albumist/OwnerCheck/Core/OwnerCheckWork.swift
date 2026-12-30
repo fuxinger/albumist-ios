@@ -35,6 +35,8 @@ struct OwnerCheckWork: Sendable {
         var pictures: OwnerPictures?
         /// Draws a made-up paper and reads it as the analysis does; nil: the report says nothing of it.
         var readsPaper: (@Sendable (OwnerPaper) async throws -> String)?
+        /// Apple's prints of a photo, the whole picture and its parts (`OwnerRooms`); none: it has none. nil: the report says nothing of rooms.
+        var rooms: (@Sendable (AssetID) async throws -> [PhotoPrint])?
         /// When Photos says that each of these came into the library; nil: the report says nothing of it.
         var added: (@Sendable ([AssetID]) async throws -> [AssetID: Date])?
         /// What the last trial with real albums found; nil: this build made none.
@@ -65,6 +67,8 @@ struct OwnerCheckWork: Sendable {
         /// Trips are split, merged and taken apart on a copy. Before the photos: reading those takes most of the room (4.5 of about 7 GB of
         /// addresses on 30.12.2026), and nothing was left for this (BEFUNDE Z803).
         case edits
+        /// A few photos of rooms are compared, small, so before the large ones.
+        case rooms
         /// The photos shown as covers and in films are read once more, large.
         case pictures
         case report
@@ -75,7 +79,8 @@ struct OwnerCheckWork: Sendable {
             case .reading: (0.0, 0.05)
             case .rules: (0.05, 0.1)
             case .detection: (0.15, 0.25)
-            case .edits: (0.4, 0.25)
+            case .edits: (0.4, 0.22)
+            case .rooms: (0.62, 0.03)
             case .pictures: (0.65, 0.3)
             case .report: (0.95, 0.05)
             }
@@ -127,6 +132,7 @@ struct OwnerCheckWork: Sendable {
             if let tried = await Self.tried(on: store, surroundings, trips: trips, stoppingWhen: stop.isNow, progress: { progress(.edits, $0) }) {
                 checks += stop.named(tried.outcome.checks(numbers, seconds: tried.seconds))
             }
+            let rooms = try await Self.rooms(surroundings.rooms, of: .init(library: owned, trips: trips, home: home), store, stop) { progress(.rooms, $0) }
             try Task.checkCancellation()
             let pictures = await Self.pictures(surroundings, facts: owned.facts, numbers: numbers, stoppingWhen: stop.isNow,
                                                progress: { progress(.pictures, $0) })
@@ -141,7 +147,7 @@ struct OwnerCheckWork: Sendable {
             checks += (surroundings.albums?.checks ?? []) + [surroundings.answers.check(numbers)].compactMap { $0 }
             return OwnerReport(owned, numbers: numbers, checks: checks, countries: countries, films: OwnerReport.Film.all(films, numbers: numbers),
                                screens: OwnerReport.Screen.all(screens, numbers: numbers), pictures: pictures.found,
-                               diagnosis: try await Self.diagnosis(surroundings, owned.facts, trips, count), app: surroundings.app, made: made)
+                               diagnosis: try await Self.diagnosis(surroundings, owned.facts, trips, count) + rooms, app: surroundings.app, made: made)
         }
         return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
     }

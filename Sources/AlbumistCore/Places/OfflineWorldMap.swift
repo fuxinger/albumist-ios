@@ -246,14 +246,15 @@ public struct OfflineWorldMap: Sendable {
             && DisputedAreas.area(outlineContaining: coordinate, mapCountry: nil) == nil
     }
 
-    /// The country off whose coast a place on open water lies (`isOpenWater`), within its territorial sea of 12 nautical miles: a photo from a
-    /// ship is no visit there (E30-106 rule 4), but a reason to ask (E30-174).
-    public func countryOffshore(_ coordinate: GeoCoordinate, coastMeters: Double = 3_000, seaMeters: Double = 22_224) -> Region? {
+    /// The country off whose coast a photo without a country was taken, within its territorial sea of 12 nautical miles: a photo from a ship is
+    /// no visit there (E30-106 rule 4), but a reason to ask (E30-174). Only for a photo whose last word is that it lies in none: asked right
+    /// at the coast too, or a boat trip two kilometers off the beach is neither counted nor asked about (BEFUNDE Z793).
+    public func countryOffshore(_ coordinate: GeoCoordinate, seaMeters: Double = 22_224) -> Region? {
         var work = LookupWork()
         // Off a base without a code (Akrotiri on Cyprus) it is the country beside it (BEFUNDE Z737).
         let countries = regions.lazy.filter { $0.level == .country && !$0.isoCode.isEmpty }.map(\.index)
-        guard let nearest = evaluate(coordinate, among: countries, within: seaMeters, work: &work).first, !nearest.inside,
-              nearest.distance > coastMeters, nearest.distance <= seaMeters,
+        guard let nearest = evaluate(coordinate, among: countries, within: seaMeters, work: &work).first,
+              nearest.inside || nearest.distance <= seaMeters,
               DisputedAreas.area(outlineContaining: coordinate, mapCountry: nil) == nil else { return nil }
         let country = regions[nearest.index]
         return DisputedAreas.area(mapCountry: country.nameEN, mapRegion: nil) == nil ? country : nil

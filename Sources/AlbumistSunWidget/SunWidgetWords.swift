@@ -73,7 +73,10 @@ public struct SunWidgetWords: Hashable, Sendable {
     // MARK: Read aloud
 
     /// The whole widget in one go.
-    public func spoken(_ entry: SunWidgetTimeline.Entry, size: SunWidgetSize) -> String {
+    /// - Parameter hidesAppointment: the iPhone is locked and iOS covers the appointment: then it is not read out either (BEFUNDE Z783).
+    public func spoken(_ entry: SunWidgetTimeline.Entry, size: SunWidgetSize, hidesAppointment: Bool = false) -> String {
+        var entry = entry
+        if hidesAppointment { entry.line = nil }
         let lines = lines(entry, size: size)
         let day = text(entry.date, isGerman ? "EEEE, d. MMMM" : "EEEE, MMMM d")
         var parts = [day, lines.first.replacing("\u{2002}", with: " ")] + (lines.second.map { [$0.replacing(" · ", with: ", ")] } ?? [])

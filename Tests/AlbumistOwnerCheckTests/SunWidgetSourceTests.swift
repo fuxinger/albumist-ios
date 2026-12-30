@@ -77,6 +77,8 @@ struct SunWidgetSourceTests {
         let widget = try Self.code(Self.widget)
         #expect(widget.contains(".disfavoredLocations([.iPhoneWidgetsOnMac], for: [.systemMedium, .systemLarge])"))
         #expect(widget.contains(".privacySensitive(lines.isPrivate)"))
+        // Nor is it read out there (BEFUNDE Z783).
+        #expect(widget.contains("hidesAppointment: redaction.contains(.privacy)") && widget.components(separatedBy: ".spoken(").count == 2)
     }
 
     /// The calendar is asked for by the switch in the settings and nowhere else, and never written to.
@@ -106,6 +108,22 @@ struct SunWidgetSourceTests {
         #expect(names.count == 5 && Set(pictures) == Set(names))
         let source = try AppSource.read("\(Self.folder)/SOURCE.md")
         for picture in pictures { #expect(source.contains("`\(picture)`"), "\(picture)") }
+    }
+
+    /// What goes, goes on every opening and before anything else, also while an analysis runs (BEFUNDE Z780), and whatever touches the folder
+    /// waits for its turn (Z779). How the folder is changed is tested in `SunWidgetRoundTests`.
+    @Test func itTidiesFirstAndTakesTurns() throws {
+        let code = try Self.code(["\(Self.folder)/SunWidgetMaker.swift"])
+        let tidy = try #require(code.range(of: "await maker.tidy(model)")), waits = try #require(code.range(of: "guard !wanted.isAnalyzing else"))
+        let sleeps = try #require(code.range(of: "Task.sleep(")), keeps = try #require(code.range(of: "await maker.keep(model)"))
+        #expect(tidy.upperBound <= waits.lowerBound && waits.upperBound <= sleeps.lowerBound && sleeps.upperBound <= keeps.lowerBound)
+        for part in ["folder.clear()", ".tidy(showsAppointments: isOn)", "Self.work(order"] {
+            for text in code.components(separatedBy: part).dropLast() {
+                #expect(text.components(separatedBy: "\n    }\n").last?.contains("await turns.run(mayStop:") == true, "\(part)")
+            }
+        }
+        #expect(!code.contains("folder.put(") && !code.contains("folder.write("))
+        #expect(code.contains("if phase == .background { maker.isLeft() }"), "Z782")
     }
 
     /// Hooked in once each: the keeper at the window, the switch in the settings, the lines in the report, the wiping with a new analysis.

@@ -27,9 +27,14 @@ public struct ReminderSettings: Hashable, Sendable, Codable {
         }
     }
 
-    /// "Wieder an diese Reise erinnern".
-    public mutating func unmute(_ trip: AlbumistID, days: ClosedRange<Int>) {
-        muted = muted.filter { $0.key != trip && !Self.areOne($0.value, days) }
+    /// "Wieder an diese Reise erinnern". A word about this trip only: of a trip left out and split later the other part stays left out, now
+    /// on its own (BEFUNDE Z792). `others`: the days of the trips there are.
+    public mutating func unmute(_ trip: AlbumistID, days: ClosedRange<Int>, others: [AlbumistID: ClosedRange<Int>] = [:]) {
+        let gone = muted.filter { $0.key == trip || Self.areOne($0.value, days) }
+        for name in gone.keys { muted[name] = nil }
+        for (other, its) in others where other != trip && !Self.areOne(its, days) {
+            if gone[other] != nil || gone.values.contains(where: { Self.areOne($0, its) }) { muted[other] = its }
+        }
     }
 
     /// These choices, with those of `meanwhile` (made while the copy was not in yet) that ask for less: a "no", a trip left out. Where

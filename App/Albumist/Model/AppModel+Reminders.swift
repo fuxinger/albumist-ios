@@ -107,7 +107,7 @@ extension AppModel {
             // At once, not with the next plan two seconds later: the user may leave Albumist before that (Z621, E5).
             Task { await TripReminderNotifications.remove(of: trip.id) }
         case .unmute:
-            settings.reminders.unmute(trip.id, days: days)
+            settings.reminders.unmute(trip.id, days: days, others: daysOfTrips)
             TripReminderStore.shared.wantedAgain(trip.id, days: days)
         }
         saveSettings()

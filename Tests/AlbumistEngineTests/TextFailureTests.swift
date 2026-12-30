@@ -161,6 +161,29 @@ struct TextFailureTests {
         #expect(asked.last?.id == w.screenshots[0] && asked.allSatisfy { !$0.network })
     }
 
+    /// None of the pictures that could tell is on the iPhone, a new one that still loads its photos: nobody can say whether Vision reads.
+    /// Every run stopped there, before the suggestions, until one of them had come (BEFUNDE Z787). Now it goes on, and nothing is counted
+    /// against the five; once one can say it, they are.
+    @Test(arguments: [0, 6])
+    func whereNobodyCanSayItTheRunGoesOn(readBefore: Int) async throws {
+        let w = try World(screenshots: max(readBefore, 5))
+        if readBefore > 0 { #expect(try await w.pipeline.run().isComplete) }
+        let bad = readBefore > 0 ? await w.addFive() : w.screenshots
+        w.breaks(bad)
+        w.text.cloud.withLock { $0 = Set(w.photos + w.screenshots).subtracting(bad) }
+        for run in 1...4 {
+            w.later()
+            let report = try await w.pipeline.run()
+            #expect(report.isComplete && !report.analyzerUnavailable, "run \(run)")
+            #expect(try await w.texts().keys.allSatisfy { !bad.contains($0) })
+        }
+        w.text.cloud.withLock { $0 = [] }
+        w.later()
+        #expect(try await w.pipeline.run().isComplete)
+        let texts = try await w.texts()
+        #expect(bad.allSatisfy { texts[$0]?.retries == 1 })
+    }
+
     /// A Pause while it is asked whether Vision still reads is a Pause: nothing is counted, and the next run goes on.
     @Test(.timeLimit(.minutes(5))) func aPauseDuringTheQuestion() async throws {
         let w = try World(lanes: 1), control = AnalysisRunControl(), bad = w.screenshots.suffix(5)

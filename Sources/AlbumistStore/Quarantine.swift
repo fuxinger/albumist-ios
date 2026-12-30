@@ -26,7 +26,9 @@ extension AlbumistStore {
     /// "Neu aufbauen" after a start error: moves the database together with its write-ahead
     /// log and shared memory file into a dated folder `Quarantine/<time>` next to it. The log
     /// can hold the last saved changes, so it is never just deleted; the two newest
-    /// quarantined databases are kept for support, older ones go. Stray logs the database move
+    /// quarantined databases are kept for support, and an older one that is larger than both; the others go. With a start that
+    /// fails again and again each further tap set an empty database aside, and the third one pushed out the only good one
+    /// (BEFUNDE Z792). Stray logs the database move
     /// set aside (`Quarantine/<time>-stray`, `DatabaseFile`) are counted on their own: they
     /// never push out a quarantined database; their two newest folders stay as well. Photos
     /// and albums are not involved.
@@ -78,7 +80,13 @@ extension AlbumistStore {
         let old = ((try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
             .sorted { $0.lastPathComponent > $1.lastPathComponent }
         let isStray = { (folder: URL) in folder.lastPathComponent.contains(DatabaseFile.straySuffix) }
-        for stale in old.filter({ !isStray($0) }).dropFirst(max(1, keep)) { try? fm.removeItem(at: stale) }
+        let databases = old.filter { !isStray($0) }.map { folder in
+            (folder: folder, size: ((try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])) ?? [])
+                .reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) })
+        }
+        let newest = databases.prefix(max(1, keep)).map(\.size).max() ?? 0, older = databases.dropFirst(max(1, keep))
+        let best = older.map(\.size).max().flatMap { size in size > newest ? older.first { $0.size == size }?.folder : nil }
+        for stale in older.map(\.folder) where stale != best { try? fm.removeItem(at: stale) }
         for stale in old.filter(isStray).dropFirst(max(1, keep)) { try? fm.removeItem(at: stale) }
         return target
     }

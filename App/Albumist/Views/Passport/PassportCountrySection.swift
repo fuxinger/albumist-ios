@@ -4,7 +4,7 @@ import AlbumistMap
 
 /// Under the page of a country: its trips as on the start page, then all its photos by year, narrowed to one place by a tap
 /// (D-33, D-38: the page of a country opens here, no second screen). For a country counted though one only changed planes there:
-/// the trip that led through it. For each the user counted with a tap: the way to take it back.
+/// the trip that led through it. For each the user counted with a tap, wholly or in part: the way to take it back.
 struct PassportCountrySection: View {
     @Environment(AppModel.self) private var model
     var country: Passport.Country
@@ -12,6 +12,8 @@ struct PassportCountrySection: View {
     var travel: StartTravel
     var act: (PassportAction) -> Void
     var onPlay: (AlbumistID) -> Void
+    /// The country whose yes was just taken back.
+    @State private var takenBack: String?
 
     var body: some View {
         if country.isStopover {
@@ -35,7 +37,29 @@ struct PassportCountrySection: View {
                                          trips: PassportTrip.make(country.tripIDs.compactMap(passport.trip), model: model), travel: travel,
                                          onOpen: { act(.trip($0)) }, onPlay: onPlay)
                 }
-                if country.isTapped { undo.padding(.horizontal, Theme.Spacing.l) }
+                if country.isTapped {
+                    undo.padding(.horizontal, Theme.Spacing.l)
+                } else if country.hasAnswer {
+                    // It counts by a trip now; the yes still counts the photos from before it (Z790).
+                    Button {
+                        takenBack = country.code
+                        act(.answer(country.code, wasThere: nil))
+                    } label: {
+                        Text("Antwort „Ja“ rückgängig machen").frame(minHeight: 44)
+                    }
+                    .foregroundStyle(PassportStyle.petrol)
+                    .padding(.horizontal, Theme.Spacing.l)
+                    .accessibilityHint(Text("Dann zählen hier nur noch Reisen mit genug Fotos."))
+                    .accessibilityIdentifier("passport.answer.undo")
+                } else if takenBack == country.code {
+                    // The passport does not ask about a country that a trip counts: this is the only way back.
+                    Button { act(.answer(country.code, wasThere: true)) } label: {
+                        Text("Fotos ohne Reise wieder mitzählen").frame(minHeight: 44)
+                    }
+                    .foregroundStyle(PassportStyle.petrol)
+                    .padding(.horizontal, Theme.Spacing.l)
+                    .accessibilityIdentifier("passport.answer.again")
+                }
                 VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                     let photos = model.countryPhotos(country.code)
                     PassportSectionTitle(title: Text("Alle Fotos"), side: Text(photos.photoCount.formatted()))

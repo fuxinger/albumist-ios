@@ -47,6 +47,26 @@ public struct SunWidgetPlan: Codable, Hashable, Sendable {
         public init(starts: Date, picture: Int) { (self.starts, self.picture) = (starts, picture) }
     }
 
+    /// From which share of the day on the pictures 1 to 7 show.
+    private static let begins = [0, 0.11, 0.26, 0.42, 0.58, 0.74, 0.90]
+
+    /// The pictures of a day that begins at `start`: night, the sun's way from `rise` to `set`, night.
+    public static func steps(from start: Date, rise: Date, set: Date) -> [Step] {
+        let long = set.timeIntervalSince(rise)
+        let day = begins.enumerated().map { Step(starts: rise + long * $0.element, picture: $0.offset + 1) }
+        return (rise > start ? [Step(starts: start, picture: 0)] : []) + day + [Step(starts: set, picture: 0)]
+    }
+
+    /// A day about whose sun nothing is known: light from seven to seven.
+    public static func plainSteps(from start: Date, calendar: Calendar) -> [Step] {
+        func hour(_ hour: Int) -> Date { calendar.date(bySettingHour: hour, minute: 0, second: 0, of: start) ?? start + Double(hour) * 3_600 }
+        return steps(from: start, rise: hour(7), set: hour(19))
+    }
+
+    /// How many hours the clock may be off the sun of home: on a trip around the world the times of home would be wrong. Nobody lives with
+    /// more, and three are already Dubai, where the sun of Germany only rises at noon in January.
+    public static let farthest = 3.0
+
     /// A photo's pictures for a day: their files lie in the folder of this name (`SunWidgetFolder`).
     public struct Scene: Codable, Hashable, Sendable {
         public var name: String
@@ -102,7 +122,23 @@ public struct SunWidgetPlan: Codable, Hashable, Sendable {
 
     // MARK: Reading
 
-    public func day(at date: Date) -> Day? { days.last { $0.starts <= date && date < $0.ends } }
+    /// The day `date` lies in, from midnight to midnight on the iPhone's clock. Where that has another midnight than when Albumist was last
+    /// open (a trip into another time zone), the days were made for the wrong clock: yesterday's date stood there for hours (BEFUNDE Z781).
+    /// Then the day is put together anew, as Albumist itself does there (`SunWidgetDay`): with the sun of home where it suits that clock,
+    /// otherwise light from seven to seven, and nothing is said about the sun.
+    public func day(at date: Date, calendar: Calendar) -> Day? {
+        guard let day = days.last(where: { $0.starts <= date && date < $0.ends }) else { return nil }
+        let start = calendar.startOfDay(for: date), end = calendar.date(byAdding: .day, value: 1, to: start) ?? start + 86_400
+        guard day.starts != start else { return day }
+        for home in days {
+            guard let rise = home.sunrise, let set = home.sunset, rise >= start, set <= end else { continue }
+            let noon = rise.timeIntervalSince(start) + set.timeIntervalSince(rise) / 2
+            guard abs(noon / 3_600 - 12) < Self.farthest else { break }
+            return Day(starts: start, ends: end, sunrise: rise, sunset: set, next: days.lazy.compactMap(\.sunrise).first { $0 >= end },
+                       steps: Self.steps(from: start, rise: rise, set: set))
+        }
+        return Day(starts: start, ends: end, sunrise: nil, sunset: nil, next: nil, steps: Self.plainSteps(from: start, calendar: calendar))
+    }
 
     /// The scene of the day `date` lies in; the same one again after the last.
     public func scene(_ size: SunWidgetSize, at date: Date, calendar: Calendar) -> Scene? {
@@ -122,19 +158,33 @@ public struct SunWidgetPlan: Codable, Hashable, Sendable {
     }
 
     public var sceneNames: Set<String> { Set(scenes.values.joined().map(\.name)) }
+    /// The photos whose pictures they are, by their identifiers.
+    public var photos: Set<String> { Set(scenes.values.joined().filter { $0.trip != nil }.map(\.source)) }
+
+    // MARK: Taking away
+
+    /// The same plan without the scenes that may not show any more: a day whose photo goes borrows its neighbour's until it gets its own.
+    public func tidied(showsAppointments: Bool, mayShow: (Scene) -> Bool) -> SunWidgetPlan {
+        let gone = Set(scenes.values.joined().filter { !mayShow($0) }.map(\.name))
+        var plan = self
+        plan.showsAppointments = showsAppointments
+        guard !gone.isEmpty else { return plan }
+        plan.scenes = scenes.mapValues { Self.filled($0.map { gone.contains($0.name) ? nil : $0 }) }.filter { !$0.value.isEmpty }
+        return plan
+    }
 
     // MARK: Going on from day to day
 
     /// The scenes for `count` days from `date` on, as far as they are there: nil where one is to be made. None is taken twice, so a day
     /// that only borrowed another's scene (`filled`) gets its own.
-    public func ahead(_ size: SunWidgetSize, from date: Date, days count: Int, calendar: Calendar, isGood: (Scene) -> Bool) -> [Scene?] {
+    public func ahead(_ size: SunWidgetSize, from date: Date, days count: Int, calendar: Calendar) -> [Scene?] {
         let scenes = scenes[size.rawValue] ?? []
         let gone = days(to: date, calendar)
         var seen = Set<String>()
         return (0..<count).map { day in
             guard scenes.indices.contains(gone + day) else { return nil }
             let scene = scenes[gone + day]
-            guard scene.pictures.count == Self.allPictures, isGood(scene), seen.insert(scene.name).inserted else { return nil }
+            guard scene.pictures.count == Self.allPictures, seen.insert(scene.name).inserted else { return nil }
             return scene
         }
     }

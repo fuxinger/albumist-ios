@@ -54,6 +54,8 @@ public struct SunWidgetChoice: Sendable {
 
     public var count: Int { trips.reduce(0) { $0 + $1.count } }
     public var tripCount: Int { trips.count }
+    /// Every photo there is to choose from.
+    var photos: Set<String> { Set(anniversaries.values.joined().map(\.photo.rawValue)) }
 
     /// The photos for the day `day` (`LocalTime.day`) in the order they are to be tried; `most` at the most.
     public func order(for day: Int, most: Int = 24) -> [Candidate] {

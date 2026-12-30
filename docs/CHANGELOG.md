@@ -8,6 +8,32 @@
   Z664), und Besuche am künftigen Wohnort bleiben Reisen (Z292, Z283). Ohne sicheres Zuhause nimmt Albumist keines an und fragt nach dem Ort, an dem man am
   meisten war; bis zur Antwort kann auch ein Tag zu Hause eine Reise sein. Schon angelegte Alben bleiben, wie sie sind. Die Suche nach Reisen braucht
   für 56.000 Fotos meist etwa halb so lang wie vorher.
+- 30.12. Fehler aus den nachgeholten Prüfungen behoben:
+  Dasselbe Foto mehrmals geladen macht kein Land und keine Stadt mehr zu „besucht“ (Z778): Ab drei verschiedenen Aufnahmen zählen beide von selbst, mit
+  weniger fragt der Reisepass beim Land „Warst du hier?“. Ein „Ja“ behält seinen Stempel und sein Jahr auch neben einer späteren Reise dorthin (Z790) und
+  lässt sich jederzeit rückgängig machen. Der Film nennt nach einem „Ja“ sofort die neue Zahl der Länder (Z789).
+  Die Analyse endet nicht mehr bei „Texte“, wenn einige Bildschirmfotos nicht zu lesen sind und kein Foto zur Gegenprobe auf dem iPhone liegt (Z787). Scheitert
+  das Laden aus iCloud mehrmals, versucht Albumist es bei diesen Fotos zwei Wochen lang täglich, dann wöchentlich weiter, statt aufzugeben (Z788).
+  Zettel wie „Code Haustür: 4711“, „Digicode 4711A“ oder „WiFi code sonne2024“ gelten als Geheimnis, in beiden Reihenfolgen und 13 Sprachen (Z786, Masken-Version
+  10; der gespeicherte Text wird einmal nachgeprüft, kein Foto neu angesehen). Vermutet Apple auch nur eine Eintrittskarte, einen Beleg oder einen
+  Brief im Bild, wird der Text gelesen, bevor das Foto Titelbild sein kann, und die Zeitreise lässt es weg (Z785).
+  Ein Dokument-Album bekommt so ein Foto nicht. QR- und Buchungscodes gelten nicht als Geheimnis.
+  Die neueste Reise steht auf der Startseite vorn im Regal, auch solange der Gratis-Film angeboten wird; ab 13 Reisen fehlte sie dort (Z775).
+- 30.12. Kleine Punkte aus denselben Prüfungen behoben:
+  Reisepass und Film (Z793): Ein Umstieg heißt auch mit zwei Fotos „Umstieg“. Nach Fotos vom Wasser fragt „Warst du hier?“ jetzt auch zwischen dem Strand
+  und drei Kilometern davor; vorher zählten sie nicht und niemand fragte. Der Reisepass öffnet auch ohne eine einzige Reise, wenn er etwas zu fragen hat.
+  Endet eine Reise an dem Tag, an dem die nächste beginnt, ist das ein Tag unterwegs. Karte und Film nennen denselben Zeitraum wie die Karte der
+  Reise, der Reisepass bei weggelegten Reisen auch, und Siri dieselbe Zahl der Fotos. Kauft man nach „Nochmal“ nicht, wird der Speicher des Films frei.
+  Nachtarbeit und Neustart (Z792): „Analyse fertig“ kommt am Ladegerät ohne Ton. „Wieder an diese Reise erinnern“ gilt nach dem Teilen nur für diese Reise.
+  Mehrmals „Neu aufbauen“ behält neben den zwei neuesten beiseitegelegten Datenbanken die größte. Scheiterte der Start, versucht die Nacht es noch einmal.
+  Texte aus iCloud (Z800): Die Übersicht nennt wartende Dokumente in jedem Lauf, nicht nur im ersten. In einem WLAN, das hängt, wartet ein Lauf
+  etwa zehn Minuten am Stück auf Originale, dann kommen die Vorschläge und der Rest ist beim nächsten Lauf dran.
+  Tausende Fotos mit derselben Sekunde bremsen die Zählung nicht mehr (Z801).
+- 30.12. Sonnen-Widget (nur in Fuchs' eigenen Builds), Fehler aus der nachgeholten Prüfung behoben: Auf Reisen wechselt das Datum um Mitternacht der
+  iPhone-Uhr (Z781). Neue Termine kommen spätestens nach einer Stunde an (Z782). Gelöschte, ausgeblendete und in Albumist ignorierte Fotos und ein
+  ausgeschalteter Termin verschwinden beim nächsten Öffnen sofort, auch während einer Analyse und bei vollem iPhone (Z780, Z791). Nach „Analyse neu
+  aufbauen“ bleibt keine leere Kachel (Z779). Bei gesperrtem iPhone liest VoiceOver den verdeckten Termin nicht vor (Z783). Fotos, die nur in iCloud
+  liegen, werden einmal am Tag gefragt statt jedes Mal alles neu zu rechnen (Z784).
 - 29.12. Nur in Fuchs' eigenen Builds: das Widget „Sonne“ in drei Größen (A254, E30-203). Die Sonne trägt Wochentag und Datum über einem Foto einer
   Reise und wandert mit dem Tag, nachts steht der Mond in seiner echten Phase da. Darunter steht der nächste Termin, wenn man es in den Einstellungen
   einschaltet, sonst Sonnenuntergang oder Sonnenaufgang. Ein Tipp lässt die Sonne untergehen, der nächste spielt den Film der Reise. Die kleine Größe

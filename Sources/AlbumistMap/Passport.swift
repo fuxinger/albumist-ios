@@ -34,10 +34,14 @@ public struct Passport: Sendable, Equatable {
         public var isStopover: Bool
         /// Counted only because the user said yes to „Warst du hier?“, also a change of planes; the page has the way back.
         public var isTapped: Bool
+        /// The user's yes counts some of its photos, though a trip counts it too: the page has the way back here as well (Z793).
+        public var hasAnswer = false
 
         public var id: String { code }
-        /// The trip that brought it into the passport; nil for a change of planes.
-        public var firstTrip: AlbumistID? { isStopover ? nil : tripIDs.last }
+        /// Its first photo is on no trip and counts by a yes: the stamp says its month, not that of the first trip.
+        public var beganOnNoTrip = false
+        /// The trip that brought it into the passport, whose card has the stamp; nil for a change of planes and for one that began on no trip.
+        public var firstTrip: AlbumistID? { isStopover || beganOnNoTrip ? nil : tripIDs.last }
         public var continent: Continent? { Continent.forCountryCode(code) }
 
         /// A moment in the month its stamp says, for a date's words (`LocalDay.middleOfMonth`).
@@ -79,7 +83,7 @@ public struct Passport: Sendable, Equatable {
         public var continents: Set<Continent>
         public var townCount: Int
         public var tripCount: Int
-        /// The days of its trips together, and their photos.
+        /// The days of its trips together, a day of two trips once, and their photos.
         public var days: Int
         public var photoCount: Int
         public var sinceYear: Int?
@@ -110,7 +114,10 @@ public struct Passport: Sendable, Equatable {
         years = count.years
         let trips = Dictionary(count.trips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         countries = count.countries.enumerated().map { index, country in
-            Self.country(country, number: index + 1, trips: country.tripIDs.compactMap { trips[$0] }, loose: count.loose[country.code])
+            var page = Self.country(country, number: index + 1, trips: country.tripIDs.compactMap { trips[$0] }, loose: count.loose[country.code])
+            page.hasAnswer = count.countsByAnswer(country.code)
+            page.beganOnNoTrip = !page.tripIDs.contains { trips[$0]?.countries[country.code]?.date == country.firstVisit.date }
+            return page
         }
     }
 
@@ -121,9 +128,9 @@ public struct Passport: Sendable, Equatable {
         for trip in trips {
             for (town, count) in trip.towns where town.country == code { photos[town.name, default: 0] += count }
         }
-        // A yes is to all photos the passport asked about, also those on no trip.
         let isTapped = trips.allSatisfy { $0.tapped.contains(code) }
-        let days = trips.reduce(into: isTapped ? loose?.days ?? [] : []) { $0.formUnion($1.countryDays[code] ?? []) }
+        // A yes is to all photos the passport asked about, also those on no trip.
+        let days = trips.reduce(into: loose.map { $0.isCounted ? $0.days : [] } ?? []) { $0.formUnion($1.countryDays[code] ?? []) }
         return Country(
             code: code, number: number, firstDay: days.min() ?? LocalDay(year: country.firstVisit.year, month: 1, day: 1),
             tripIDs: newestFirst.map(\.id),
@@ -134,8 +141,9 @@ public struct Passport: Sendable, Equatable {
             isStopover: !trips.isEmpty && trips.allSatisfy { $0.countedTransfers.contains(code) }, isTapped: isTapped)
     }
 
-    /// Nothing to show yet: no counted trip. The start page then says how the passport fills, and no passport opens.
-    public var isEmpty: Bool { count.trips.isEmpty }
+    /// Nothing to show yet: no counted trip, and no country to ask about or answered already. The start page then says how the passport
+    /// fills, and no passport opens. With photos from abroad on no trip it opens, else its question never came (E30-173, Z793).
+    public var isEmpty: Bool { count.trips.isEmpty && count.countries.isEmpty && count.openCountries.isEmpty }
 
     /// The pages: without a country (trips in the home country alone) the overview and one page waiting for the first stamp, and the
     /// map only where it shows a change of planes: there, and nowhere else, the user can count it.
@@ -175,6 +183,11 @@ public struct Passport: Sendable, Equatable {
         return shown.filter { $0.continent == .europe }.count * 2 > shown.count
     }
 
+    /// On how many days one was on one of `trips`: that one ended and the next began on the same day makes it no two (Z793).
+    private static func daysAway(on trips: [TravelCount.CountedTrip]) -> Int {
+        trips.reduce(into: Set<Int>()) { $0.formUnion($1.firstDay.dayNumber...max($1.firstDay.dayNumber, $1.lastDay.dayNumber)) }.count
+    }
+
     /// The overview's numbers, of one year the trips that began in it („Mein Reisejahr“).
     public func overview(year: Int? = nil) -> Overview {
         let part = year.map { count.only(year: $0) } ?? count
@@ -183,7 +196,7 @@ public struct Passport: Sendable, Equatable {
         }
         return Overview(
             year: year, countryCodes: countries(year: year).map(\.code), stateCount: part.stateCount, continents: part.continents,
-            townCount: part.towns.count, tripCount: part.trips.count, days: part.trips.reduce(0) { $0 + $1.days },
+            townCount: part.towns.count, tripCount: part.trips.count, days: Self.daysAway(on: part.trips),
             photoCount: part.trips.reduce(0) { $0 + $1.photoCount }, sinceYear: part.sinceYear,
             longestTrip: part.longestTrip.flatMap(named),
             mostPhotographedTrip: part.trips.max { ($0.photoCount, $0.start) < ($1.photoCount, $1.start) }.flatMap(named),

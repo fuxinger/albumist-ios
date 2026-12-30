@@ -32,7 +32,8 @@ public enum SunWidgetTimeline {
     public static let sunkFor: TimeInterval = 60
     /// So many changes at once: iOS keeps every entry's pictures at the same time, and a widget has little memory.
     static let most = 3
-    /// Without a plan it asks once an hour: the app also says so when it has written one.
+    /// Without a plan it asks once an hour: the app also says so when it has written one. And with appointments: a new one, or one that was
+    /// moved or called off, came up to ten hours late (BEFUNDE Z782).
     static let patience: TimeInterval = 3600
 
     /// - Parameters:
@@ -40,7 +41,7 @@ public enum SunWidgetTimeline {
     ///   - calendar: whose days and hours; the iPhone's own.
     public static func answer(at now: Date, size: SunWidgetSize, plan: SunWidgetPlan?, sunk: Date?, events: [SunWidgetAppointments.Event],
                               calendar: Calendar = .current) -> Answer {
-        guard let plan, plan.version == SunWidgetPlan.version, let today = plan.day(at: now),
+        guard let plan, plan.version == SunWidgetPlan.version, let today = plan.day(at: now, calendar: calendar),
               plan.scene(size, at: now, calendar: calendar) != nil else {
             return Answer(entries: [Entry(date: now)], again: now + patience)
         }
@@ -52,20 +53,19 @@ public enum SunWidgetTimeline {
         // The new day is asked for anew: it has another photo, and tomorrow's appointments come from the calendar then.
         let shown = changes.prefix(most - 1).filter { $0 < today.ends }
         let entries = ([now] + shown).map { date in
-            var entry = entry(at: date, size: size, plan: plan, events: events, calendar: calendar)
+            let line = size == .small ? nil : SunWidgetAppointments.next(of: events, at: date, calendar: calendar)
+            var entry = entry(at: date, on: today, scene: plan.scene(size, at: date, calendar: calendar), line: line)
             // A landscape of the app has no film to play.
             if let rises, date < rises { entry.isSunk = size.showsPhotos && entry.scene?.trip != nil }
             return entry
         }
-        return Answer(entries: entries, again: changes.dropFirst(shown.count).first ?? today.ends)
+        let next = changes.dropFirst(shown.count).first ?? today.ends
+        return Answer(entries: entries, again: plan.showsAppointments && size != .small ? min(next, now + patience) : next)
     }
 
-    private static func entry(at date: Date, size: SunWidgetSize, plan: SunWidgetPlan, events: [SunWidgetAppointments.Event], calendar: Calendar) -> Entry {
-        let day = plan.day(at: date), step = day?.steps.last { $0.starts <= date }?.picture ?? 0
-        let scene = plan.scene(size, at: date, calendar: calendar)
-        let line = size == .small ? nil : SunWidgetAppointments.next(of: events, at: date, calendar: calendar)
-        return Entry(date: date, scene: scene, picture: min(max(step, 0), SunWidgetPlan.dayPictures - 1), line: line,
-                     sun: day.flatMap { sun(at: date, on: $0) })
+    private static func entry(at date: Date, on day: SunWidgetPlan.Day, scene: SunWidgetPlan.Scene?, line: SunWidgetAppointments.Line?) -> Entry {
+        let step = day.steps.last { $0.starts <= date }?.picture ?? 0
+        return Entry(date: date, scene: scene, picture: min(max(step, 0), SunWidgetPlan.dayPictures - 1), line: line, sun: sun(at: date, on: day))
     }
 
     private static func sun(at date: Date, on day: SunWidgetPlan.Day) -> Sun? {

@@ -1709,7 +1709,10 @@ Periphery sie jede Nacht nannte: Der Bericht machte nie rot. Seitdem scheitert d
   den Wächter selbst ändert. Kein Merge wartet darauf; er steht wie jeder Nachtlauf in der Kennzahl und im Morgenbericht.
 - **Bekannt** ist, was in `.github/periphery-baseline.json` steht: je Datei die Deklaration und wie oft. Ohne Zeilennummer,
   Verschieben ändert also nichts. Darin stehen Teile, deren Nutzung Periphery nicht sieht (Kurzbefehle, Vorschauen, nur vom
-  Kern-Test auf Linux benutzt), und kleine Reste.
+  Kern-Test auf Linux benutzt), und kleine Reste. Am 30.12.2026 (Z794, 21 neue Funde in Lauf 52637174408) kamen 14 dazu, jeder nachgesehen:
+  Hilfen in `AlbumistTestSupport`, `frontLit`, `OwnWorldTrack.end` und `OwnWorldFiles(all:)` brauchen nur die Tests; `OwnWorldThread.takt`
+  geht als JSON an die Seite des Films; `OwnWorld.look` steht nur im Debug-Bau und fragt die Seite beim Mac-Beweis. Vier Funde waren toter
+  Code und sind gelöscht, drei gehören zum Sonnen-Widget und gehen mit dessen Korrektur; vier alte Einträge gibt es nicht mehr.
 - **Was rot macht:** nur ein Fund „unused“ im Code der App oder des Kerns über die Liste hinaus (`PERIPHERY_NEW` im Log,
   Hinweis an der Zeile). Gezählt, aber nie rot: nur geschriebene Werte, unnötiges `public`, Parameter, Importe, der Code
   der Tests und Werte, die als Bindung (`$name`) benutzt sind. Im ersten Lauf (24.12.2026, 51527898825) waren alle fünf

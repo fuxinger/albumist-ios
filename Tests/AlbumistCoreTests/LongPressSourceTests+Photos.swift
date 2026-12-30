@@ -295,7 +295,7 @@ extension LongPressSourceTests {
         let cell = try Self.body(["struct PhotoGrid: View", "private func cell("], in: Self.photoGrid)
         #expect(cell.contains("available: available)"), "\(cell)")
         let detail = Self.squeezed(try Self.body(["struct ProposalDetailView", "var body: some View"], in: Self.suggestions))
-        #expect(detail.contains("ProposalPhotosView(days:days,selecting:selecting,selected:$selected,hidden:photosHidden,"
+        #expect(detail.contains("ProposalPhotosView(days:shown.days,selecting:selecting,selected:$selected,hidden:photosHidden,"
                                 + "disabled:busy,isCurrent:isCurrent)"), "\(detail)")
         // Both ways: the photos ticked with "Auswählen" (`takeOutSelected`), and one photo's long press.
         let several = Self.squeezed(try Self.body(["struct ProposalDetailView", "private func takeOutSelected("], in: Self.suggestions))

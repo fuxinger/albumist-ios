@@ -686,14 +686,15 @@ extension ProposalCurationRuleTests {
     }
 
     /// Second review 30.11.2026, M2: the suggestions pass the photos' coordinates to the name (a
-    /// test of the rule alone stayed green without them).
+    /// test of the rule alone stayed green without them). Two days in Essaouira since 30.12.2026: one alone is a day out between two places
+    /// (E30-223).
     @Test func aRoundTripSuggestionIsNamedAfterTheCountry() {
         var lib = everydayLibrary(away: [("2025-10-01", "2025-10-10")])
         let beachTownSpot = GeoCoordinate(latitude: 30.20, longitude: -9.70)
         let essaouiraSpot = GeoCoordinate(latitude: 31.51, longitude: -9.77)
         _ = trip(&lib, Self.marrakeshSpot, from: "2025-10-01", to: "2025-10-02", perDay: 8)
-        _ = trip(&lib, essaouiraSpot, from: "2025-10-03", to: "2025-10-03", perDay: 8)
-        _ = trip(&lib, beachTownSpot, from: "2025-10-04", to: "2025-10-10", perDay: 8)
+        _ = trip(&lib, essaouiraSpot, from: "2025-10-03", to: "2025-10-04", perDay: 8)
+        _ = trip(&lib, beachTownSpot, from: "2025-10-05", to: "2025-10-10", perDay: 8)
         let places = places + [(beachTownSpot, place("MA", "Marokko", "Souss-Massa", "Musterstrand")),
                                (essaouiraSpot, place("MA", "Marokko", "Marrakesch-Safi", "Essaouira"))]
         let trips = germanEngine().proposals(for: analysis(lib, places: places)).filter { $0.kind == .trip }

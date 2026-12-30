@@ -86,6 +86,15 @@ public struct PhotoDay: Equatable, Sendable, Identifiable {
 }
 
 public enum PhotoDays {
+    /// `days` with `photos` alone, as at one place of a trip: a day without any of them is gone, the others keep their title.
+    public static func keeping(_ photos: Set<AssetID>, of days: [PhotoDay], words: ProposalWords = .german) -> [PhotoDay] {
+        days.compactMap { day in
+            let ids = day.ids.filter(photos.contains)
+            guard ids.count < day.ids.count else { return day }
+            return ids.isEmpty ? nil : PhotoDay(day: day.day, title: day.title, countText: words.photos(ids.count), ids: ids)
+        }
+    }
+
     /// `ids` by day, oldest day first; the photos of a day keep their order. A photo's day is
     /// that of its own clock (`AssetFacts.wallClock(or:)`; `fallback` for facts made without
     /// a time zone): a photo taken at 23:00 in New York is on that day, also on an iPhone set to

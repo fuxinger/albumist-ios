@@ -46,6 +46,26 @@ struct HomeAfterAMoveTests {
         #expect(trips(lib) == away)
     }
 
+    /// The day of a move ends in another town than it began, and a day belongs to the place of most of its photos: none of those at either
+    /// home is on a trip. Neither is a photo at the new home some hours before a holiday, or after one that began at the old home
+    /// (random libraries move 20055, 30332).
+    @Test(arguments: [(6, 2), (2, 6)], [0, 1, 6])
+    func theDayOfTheMoveIsAtHome(photos: (old: Int, new: Int), holiday: Int) {
+        for newHomeFirst in [false, true] {
+            var lib = LibraryBuilder()
+            let move = "2024-05-01"
+            lib.daily(from: "2022-01-01", to: "2024-04-30", at: Self.hamburg, perDay: 2, everyNthDay: 2)
+            lib.daily(from: move, to: move, at: Self.hamburg, perDay: photos.old, hour: 7)
+            let toTheHoliday = holiday > 0 && !newHomeFirst
+            if !toTheHoliday { lib.daily(from: move, to: move, at: Self.munich, perDay: photos.new, hour: 19) }
+            let away = holiday > 0
+                ? [Set(lib.daily(from: day(move, plus: 1), to: day(move, plus: holiday), at: Self.elsewhere[1], perDay: 8, hour: 10))] : []
+            if toTheHoliday { lib.daily(from: day(move, plus: holiday), to: day(move, plus: holiday), at: Self.munich, perDay: photos.new, hour: 21) }
+            lib.daily(from: day(move, plus: holiday + 2), to: "2026-06-01", at: Self.munich, perDay: 2, everyNthDay: 2)
+            #expect(trips(lib) == away)
+        }
+    }
+
     /// From city to city, some weeks in each and in none a second time (E30-106): each stay is a trip of its own, before the return as
     /// after it, and the last one, where the photos end, for less than five weeks. Two months in each are living there.
     @Test(arguments: [22, 28, 34, 35, 45, 59, 60], [false, true])

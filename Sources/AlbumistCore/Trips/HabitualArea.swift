@@ -37,6 +37,8 @@ struct HabitualArea: Sendable {
     let daysAt: [[Int]]
     /// The homes one after another; empty without a sure one.
     private(set) var periods: [Period] = []
+    /// The days of the moves, on which both homes are home.
+    private(set) var moves: [(days: Range<Date>, homes: [Int])] = []
     /// Per second place of everyday life, from when to when.
     private(set) var everyday: [Int: [ClosedRange<Date>]] = [:]
     /// Instants where a long time away is split: the user moved on from one place they stayed
@@ -57,8 +59,6 @@ struct HabitualArea: Sendable {
     /// Five weeks: whoever was at one place for that long can live there, and home moves with that much more time at the other place.
     /// A month in every city is still a journey (E30-106).
     static let livingDays = 35
-    /// Two months: whoever moved on earlier from one place to the next only stopped there.
-    static let settledDays = 60
 
     /// - Precondition: `assets` are in time order (`TripDetector.analyse` sorts them by date and
     ///   id). The point of a day with more than `GeoMath.daySample` photos is taken from photos
@@ -89,6 +89,7 @@ struct HabitualArea: Sendable {
         (self.days, self.daysAt, centers) = (days, daysAt, clusters.map(\.centroid))
 
         periods = withoutTimesAway(residences(homes()))
+        moves = movingDays(photos: perDay)
         everyday = everydayPlaces(photos: perDay)
         movedOn = movedOn(after: Self.longStop) { distanceToHome($0, at: $1) <= homeRadius }
     }
@@ -224,15 +225,29 @@ extension HabitualArea {
         }
     }
 
-    /// Without the places the user moved on from within two months (`settledDays`): six weeks in each city are a journey, before the
+    /// Without the places the user moved on from within two months (`livedDays`): six weeks in each city are a journey, before the
     /// return as after it (E30-106). Not the first and the last: nobody knows how long before the photos or after them.
     private func withoutStops(_ homes: [Period]) -> [Period] {
         var result: [Period] = []
         for (index, home) in homes.enumerated() where index == 0 || index == homes.count - 1
-            || daysBetween(home.start, homes[index + 1].start) >= Self.settledDays {
+            || daysBetween(home.start, homes[index + 1].start) >= Self.livedDays {
             if result.last?.place == home.place { result[result.count - 1].end = home.end } else { result.append(home) }
         }
         return result
+    }
+
+    /// A day belongs to the place of most of its photos: the last morning at the old home, or the first evening at the new one after a
+    /// holiday, would be time away (random libraries move 20055, 30332). So both are home on the first photo day at the new one, and
+    /// before it from the first photo there since the last day at the old one, three weeks (`stayGap`) at most.
+    private func movingDays(photos: [Date: [GeoCoordinate]]) -> [(days: Range<Date>, homes: [Int])] {
+        zip(periods, periods.dropFirst()).compactMap { old, new in
+            guard let left = old.place, let home = new.place, let end = calendar.date(byAdding: .day, value: 1, to: new.start) else { return nil }
+            let arrived = days.first { day in
+                day.day >= old.end && daysBetween(day.day, new.start) <= Self.stayGapDays
+                    && photos[day.day]?.contains { GeoMath.distance($0, centers[home]) <= homeRadius } == true
+            }
+            return ((arrived?.day ?? new.start)..<end, [left, home])
+        }
     }
 
     /// The same life once the user said that they live at `chosen` since `day` (Fuchs 17.12.2026, E30-91 R9): what the photos show
@@ -254,6 +269,7 @@ extension HabitualArea {
         var area = self
         if index == 0 { area.periods.insert(Period(place: nil, start: start, end: last), at: 0) } else { area.periods[index - 1].end = last }
         area.periods[index == 0 ? 1 : index].start = moved
+        area.moves.removeAll { $0.days.contains(start) }
         area.movedOn = area.movedOn(after: Self.longStop) { area.distanceToHome($0, at: $1) <= homeRadius }
         return area
     }
@@ -265,12 +281,12 @@ extension HabitualArea {
     /// The home at `date` (nil: none the photos tell). Periods start with a day, so the time of `date` does not matter.
     func home(at date: Date) -> Int? { (periods.last { $0.start <= date } ?? periods.first)?.place }
 
-    /// The home at `date` and the second places of everyday life then.
+    /// The home at `date`, on the day of a move both, and the second places of everyday life then.
     func homes(at date: Date) -> [Int] {
-        let home = home(at: date).map { [$0] } ?? []
-        guard !everyday.isEmpty else { return home }
+        let homes = moves.first { $0.days.contains(date) }?.homes ?? home(at: date).map { [$0] } ?? []
+        guard !everyday.isEmpty else { return homes }
         let day = calendar.startOfDay(for: date)
-        return home + everyday.filter { $1.contains { $0.contains(day) } }.map(\.key).sorted()
+        return homes + everyday.filter { $1.contains { $0.contains(day) } }.map(\.key).sorted()
     }
 
     /// Their centres.

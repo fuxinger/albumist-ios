@@ -53,7 +53,11 @@ extension HabitualArea {
                 let length = days[last].number - days[first].number, weeks = Double(length + 1) / 7
                 guard length >= Self.livedDays, Self.presence(there.map { days[$0].number }) * 4 >= length * 3 else { return false }
                 if length > Self.yearAway { return Double(there.count) >= weeks * 2 }
-                let fromHome = there.count { index in photos[days[index].day]?.contains { isHome($0, at: days[index].day) } == true }
+                let fromHome = (first...last).count { index in
+                    let day = days[index].day, taken = photos[day] ?? []
+                    return home(at: day) != place && taken.contains { isHome($0, at: day) }
+                        && taken.contains { GeoMath.distance($0, centers[place]) <= homeRadius }
+                }
                 return Double(fromHome) >= weeks * 3
             }
             if !spans.isEmpty { result[place] = spans.map { $0.start...$0.end } }

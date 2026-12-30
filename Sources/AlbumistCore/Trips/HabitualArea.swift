@@ -107,12 +107,16 @@ struct HabitualArea: Sendable {
 // MARK: - 1. Which places can be a home
 
 extension HabitualArea {
-    /// The places that can be a home, without those the user called trips; the one the user is at most stays (Z219): an answer there,
-    /// given by mistake or for a place in the home town, must not turn the stretches at home into trips.
+    /// The places that can be a home. Of those the user called trips only the one they are at most of all places, and where they lived
+    /// for weeks (Z219): visits to the old town after a move are trips, the years there are none.
     private func homes() -> [Int] {
-        let homes = daysAt.indices.filter(canBeHome), called = places(near: tripPlaces)
-        guard !called.isEmpty, let main = mostlyAt(homes) else { return homes }
-        return homes.filter { $0 == main || !called.contains($0) }
+        let called = places(near: tripPlaces), main = mostlyAt(Array(daysAt.indices))
+        return daysAt.indices.filter { canBeHome($0) && ($0 == main || !called.contains($0) || livedThere($0)) }
+    }
+
+    /// Whether the user was at `place` for `livingDays` in one stretch, on at least half of the photo days then.
+    private func livedThere(_ place: Int) -> Bool {
+        stays(at: place).contains { stay in Self.presence(stay.days.filter { days[$0].place == place }.map { days[$0].number }) - 6 >= Self.livingDays }
     }
 
     /// The one of `places` the user is at most (`presence`; of two alike, the one with more photo days).
@@ -120,21 +124,32 @@ extension HabitualArea {
         places.max { (presence(at: $0), daysAt[$0].count, -$0) < (presence(at: $1), daysAt[$1].count, -$1) }
     }
 
-    /// Whether the user can live at `place`: for `livingDays` in one stretch, however many photos are elsewhere in between, or at least
-    /// five times with two weeks between, together all through the year. In a stretch each photo day stands for the week around it
-    /// (`presence`): two holidays in one town within five weeks are no month there. In the year it stands for two weeks around it on
-    /// the calendar, whatever the year, and they cover a third of it: the same two weeks every August are holidays, for eight years
-    /// too, and so are two holidays a year in one town; a photo at home every few months is spread. Which of these places is home
-    /// when, the time there decides (`residences`), so a flat for the weekends is none.
+    /// Whether the user can live at `place`: for `livingDays` in one stretch, however many photos are elsewhere in between, or coming
+    /// back to it all through the year (`isSpread`). In a stretch each photo day stands for the week around it (`presence`): two
+    /// holidays in one town within five weeks are no month there. Which of these places is home when, the time there decides
+    /// (`residences`), so a flat for the weekends is none.
     private func canBeHome(_ place: Int) -> Bool {
         func numbers(in range: Range<Int>) -> [Int] { range.filter { days[$0].place == place }.map { days[$0].number } }
         // Three days before the first and after the last are no days there.
-        if stretches(at: place).contains(where: { Self.presence(numbers(in: $0.days)) - 6 >= Self.livingDays }) { return true }
-        let numbers = numbers(in: days.indices)
-        guard zip(numbers, numbers.dropFirst()).count(where: { $1 - $0 > 14 }) >= 4 else { return false }
-        var year = [Bool](repeating: false, count: 365)
-        for number in numbers { for day in number - 15...number + 15 { year[(day % 365 + 365) % 365] = true } }
-        return year.count { $0 } >= 120
+        return stretches(at: place).contains { Self.presence(numbers(in: $0.days)) - 6 >= Self.livingDays } || Self.isSpread(numbers(in: days.indices))
+    }
+
+    /// Whether photo days, given by their numbers in ascending order, are what is left of everyday life at a place: at least five times
+    /// with two weeks between, for four days at most or else every two months, and with two weeks around each day a third of the
+    /// calendar, whatever the year. A town for the holidays is none, with Easter, summer and autumn there every year either (Fuchs
+    /// 28.12.2026, E30-172), nor the same two weeks every August; a photo at home every few months is spread.
+    private static func isSpread(_ numbers: [Int]) -> Bool {
+        var visits: [ClosedRange<Int>] = [], year = Set<Int>()
+        for number in numbers {
+            if let last = visits.last, number - last.upperBound <= 14 {
+                visits[visits.count - 1] = last.lowerBound...number
+            } else {
+                visits.append(number...number)
+            }
+            for day in number - 15...number + 15 { year.insert((day % 365 + 365) % 365) }
+        }
+        guard visits.count >= 5, year.count >= 120, let first = numbers.first, let last = numbers.last else { return false }
+        return visits.count { $0.count <= 4 } >= 5 || visits.count * 60 >= last - first
     }
 
     /// The places within `RecurringPlaceAnswers.matchRadiusMeters` of one of `answered`.
@@ -219,10 +234,23 @@ extension HabitualArea {
                     if length < shortest?.length ?? .max { shortest = (first..<back, length) }
                 }
             }
-            guard let between = shortest?.between else { return withoutStops(homes) }
+            guard let between = shortest?.between else { return withoutStops(withoutWeeksAway(homes)) }
             homes[between.lowerBound].end = homes[between.upperBound].end
             homes.removeSubrange(between.lowerBound + 1...between.upperBound)
         }
+    }
+
+    /// Without the last home while the user is still at the one before for two days in three weeks of four: whoever works away and
+    /// comes home at weekends has not moved in the first year, as with every time away that ends with a return.
+    private func withoutWeeksAway(_ homes: [Period]) -> [Period] {
+        guard homes.count > 1, let last = homes.last, let before = homes[homes.count - 2].place else { return homes }
+        let weeks = daysBetween(last.start, last.end) / 7 + 1
+        let back = daysAt[before].map { days[$0].day }.filter { $0 >= last.start }
+        let there = Dictionary(grouping: back) { daysBetween(last.start, $0) / 7 }.values.count { $0.count > 1 }
+        guard weeks * 7 <= Self.yearAway, there * 4 >= weeks * 3, let end = back.last else { return homes }
+        var homes = Array(homes.dropLast())
+        homes[homes.count - 1].end = end
+        return homes
     }
 
     /// Without the places the user moved on from within two months (`livedDays`): six weeks in each city are a journey, before the
@@ -243,7 +271,7 @@ extension HabitualArea {
         zip(periods, periods.dropFirst()).compactMap { old, new in
             guard let left = old.place, let home = new.place, let end = calendar.date(byAdding: .day, value: 1, to: new.start) else { return nil }
             let arrived = days.first { day in
-                day.day >= old.end && daysBetween(day.day, new.start) <= Self.stayGapDays
+                day.day >= old.end && day.day <= new.start && daysBetween(day.day, new.start) <= Self.stayGapDays
                     && photos[day.day]?.contains { GeoMath.distance($0, centers[home]) <= homeRadius } == true
             }
             return ((arrived?.day ?? new.start)..<end, [left, home])

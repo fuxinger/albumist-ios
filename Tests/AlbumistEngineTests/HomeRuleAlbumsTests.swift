@@ -35,4 +35,35 @@ struct HomeRuleAlbumsTests {
         #expect(try await s.store.planHistory().isEmpty)
         #expect(try await s.store.unfinishedPlans().isEmpty)
     }
+
+    /// The same visit to Hamburg is a trip, and the album of the version before holds a part of it, more than it or exactly it: two runs in
+    /// a row change nothing in Photos and no record, and both find the same trip (review, 30.12.2026).
+    @Test(arguments: ["a part", "more", "the same"])
+    func theAlbumOfATripThatIsAnotherOneNowStaysUntouched(holds: String) async throws {
+        let tests = HomePipelineTests(), album = CollectionID("album-hamburg"), title = "Hamburg, Dezember 2023"
+        var inHamburg: [AssetID] = [], months: [AssetID] = []
+        let build: (inout LibraryBuilder) -> Void = { lib in
+            lib.daily(from: "2021-01-01", to: "2023-02-15", at: HomePipelineTests.hamburg, perDay: 4, everyNthDay: 14)
+            months = lib.daily(from: "2023-02-20", to: "2023-12-17", at: Fixture.Places.munichHome, perDay: 4, everyNthDay: 5)
+            inHamburg = lib.daily(from: "2023-12-20", to: "2024-01-06", at: HomePipelineTests.hamburg, perDay: 4)
+            lib.daily(from: "2024-01-09", to: "2026-06-01", at: Fixture.Places.munichHome, perDay: 4, everyNthDay: 5)
+        }
+        var once = LibraryBuilder()
+        build(&once)
+        let members = Set(holds == "a part" ? Array(inHamburg.prefix(20)) : holds == "more" ? inHamburg + months.suffix(30) : inHamburg)
+        let s = try tests.setup(build, inventory: CollectionInventory([CollectionSnapshot(id: album, title: title, assetIDs: members)]))
+        let managed = ManagedAlbumState(albumID: album, sourceID: AlbumistID("the trip of the version before"), lastKnownTitle: title,
+                                        lastKnownParentID: nil, lastKnownMembers: members, addedByAlbumist: members, createdByAlbumist: true)
+        try await s.store.saveManagedAlbums([managed])
+        let albumsInPhotos = try await s.reader.currentInventory()
+        for _ in 1...2 {
+            _ = try await s.pipeline.run()
+            let found = try #require(try await s.pipeline.latestProposals())
+            #expect(found.proposals.filter { $0.kind == .trip }.map(\.assetIDs) == [Set(inHamburg)])
+        }
+        #expect(try await s.reader.currentInventory() == albumsInPhotos)
+        #expect(try await s.store.managedAlbums() == [managed])
+        #expect(try await s.store.planHistory().isEmpty)
+        #expect(try await s.store.unfinishedPlans().isEmpty)
+    }
 }

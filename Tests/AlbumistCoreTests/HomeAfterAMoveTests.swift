@@ -139,6 +139,22 @@ struct HomeAfterAMoveTests {
         #expect(trips(lib) == away)
     }
 
+    /// A move into a wide region: the first days there are 42 km from the middle of its photo days, so further from home than home
+    /// reaches. The day of the move lies before the first photo day at home then, and the analysis ended with a crash (review, 30.12.2026).
+    @Test func aMoveIntoAWideRegionIsFound() {
+        func west(_ km: Double) -> GeoCoordinate {
+            GeoCoordinate(latitude: Self.munich.latitude, longitude: Self.munich.longitude - km / (111.2 * cos(Self.munich.latitude * .pi / 180)))
+        }
+        var lib = LibraryBuilder()
+        lib.daily(from: "2022-01-01", to: "2023-02-04", at: Self.hamburg, perDay: 2, everyNthDay: 2)
+        lib.daily(from: "2023-02-10", to: "2023-02-12", at: west(42), perDay: 2)
+        for (start, km) in [("2023-02-15", 0.0), ("2023-02-16", 14.0), ("2023-02-17", 28.0)] {
+            lib.daily(from: start, to: "2025-01-10", at: west(km), perDay: 2, everyNthDay: km == 0 ? 4 : 28)
+        }
+        let analysis = detector.analyse(in: lib.assets)
+        #expect(analysis.detectedHome.map { GeoMath.distance($0.center, Self.munich) < 15_000 } == true)
+    }
+
     /// The answer to „Dein Zuhause?“ with the day the user moved in (E30-91 R9): weeks there before that day are a visit from the home
     /// before, also where nothing after them shows the old home again; a holiday right after the move changes nothing, and months of
     /// everyday life before a day chosen too late make no trip.

@@ -62,10 +62,11 @@ extension TripShortStaysAwayTests {
         }
     }
 
-    /// At home in Berlin in blocks of a few days, half a year of four days a week in Hamburg (S2). The days at home are not holidays
-    /// away from Hamburg: home stays Berlin, and none of its photos is in a trip.
+    /// At home in Berlin photographed only in five blocks of nine days, half a year of four days a week in Hamburg (S2). The photos cannot
+    /// tell the five blocks from holidays in one flat (`someMonthsAtHomeBesideTheFlatAreHome`, and holidays are trips, E30-172), so Hamburg
+    /// counts as home until „Dein Zuhause?“ is answered. With the answer none of the photos at home is in a trip.
     @Test(arguments: [0, 5, 11, 17])
-    func theDaysAtHomeBesideAWeeklyCommuteAreNoHolidays(hoursLater: Int) throws {
+    func theDaysAtHomeBesideAWeeklyCommuteAreNoHolidaysOnceAnswered(hoursLater: Int) throws {
         var lib = LibraryBuilder()
         let blocks = [("2023-03-31", "2023-04-08", 1), ("2023-07-20", "2023-07-28", 2), ("2023-11-08", "2023-11-09", 1), ("2023-11-14", "2023-11-16", 1),
                       ("2024-02-27", "2024-03-06", 2), ("2024-06-17", "2024-06-25", 1)]
@@ -75,9 +76,12 @@ extension TripShortStaysAwayTests {
             let first = day("2023-08-18", week * 7), last = day("2023-08-21", week * 7)
             lib.daily(from: text(first), to: text(last), at: Places.hamburg, perDay: 2, hour: 9)
         }
-        let analysis = detector.analyse(in: later(lib.assets, hours: hoursLater))
-        #expect(name(try #require(analysis.detectedHome).center) == "Berlin")
-        let trips = analysis.trips.map { Set($0.geotaggedAssetIDs) }
+        let assets = later(lib.assets, hours: hoursLater), berlin = HomePlace(center: Places.berlin, components: nil)
+        let unanswered = detector.analyse(in: assets)
+        #expect(name(try #require(unanswered.detectedHome).center) == "Hamburg")
+        #expect(unanswered.trips.map { Set($0.geotaggedAssetIDs) }.contains(Set(lisbon)))
+        let answered = detector.analyse(in: assets, home: HomeSettings().choosing(berlin, from: nil, date: Fixture.date("2024-07-01")))
+        let trips = answered.trips.map { Set($0.geotaggedAssetIDs) }
         #expect(trips.contains(Set(lisbon)))
         #expect(trips.allSatisfy { $0.isDisjoint(with: home) })
     }

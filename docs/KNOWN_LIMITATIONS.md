@@ -362,26 +362,37 @@
   Urlaube wenige Kilometer daneben (Befund Z216), und zwei Orte binnen 15 km zählen für die Rückfrage als einer (Befund Z217). Ein
   zweiter Ort, keine 30 km vom Zuhause, ist nie eine Reise (Test `aSecondPlaceNearHomeIsNoTrip`).
 - Zuhause aus den Fotos (A249, `HabitualArea`, seit 30.12.2026 eine Regel statt vieler Ausnahmen): Zu jeder Zeit wohnt man an einem Ort.
-  Zuhause kann ein Ort sein, an dem man einmal fünf Wochen am Stück war (jeder Fototag steht für die Woche um ihn, nie mehr als drei
-  Wochen ohne Foto dort) oder zu dem man mindestens fünfmal kam, über mindestens vier Monate eines Jahres verteilt. Welcher dieser Orte wann das
-  Zuhause war, entscheidet die Zeit dort, nicht die Zahl der Fotos oder Fototage; ein Umzug zählt erst, wenn dadurch mindestens
-  fünf Wochen mehr zu Hause liegen. Bis zu einem Jahr anderswo mit Rückkehr ist eine Reise (E30-83), ebenso ein Ort, von dem man
-  binnen zwei Monaten weiterzog (E30-106, Test `weeksInEachCityAreAJourney`). Die Sollwerte stehen fest, bevor die Regel sie sah: 91 erfundene Lebensläufe, je mit und ohne
-  Antwort auf „Dein Zuhause?“ (Test `HomeLives`). Diese Grenzen bleiben, und in allen hilft die Antwort auf „Dein Zuhause?“ sofort:
-  - Reichen die Fotos keine fünf Wochen zurück oder gibt es vom Zuhause weniger als fünf Abschnitte, nimmt Albumist kein Zuhause an
-    (E30-172: Urlaube sind immer Reisen). Bis zur Antwort kann so auch ein Tag zu Hause eine Reise sein; gefragt wird nach dem Ort, an
-    dem man am meisten war (Tests `holidaysAloneAreAllTrips`, `aNewLibraryHasAHomeAfterFiveWeeks`,
-    `aHomePhotographedInOneBlockAYearStaysHomeBesideHolidaysInOneTown`).
-  - Die ersten fünf Wochen nach einem Umzug sind eine Reise, solange noch nicht mehr Fotos vom neuen Ort da sind; danach nicht mehr.
-  - Wer jede Woche ein paar Tage an einem anderen Ort ist, bekommt dafür Reisen, ab der vierten Ankunft mit „Bist du hier öfter?“
-    (Fuchs 16.12.2026, E30-72: „Immer Reisen, mit Rückfrage“; Test `aWeeklyCommuteOfHalfAYearIsAskedAbout`). Alltag ist der zweite Ort
-    ohne Frage erst nach mehr als einem Jahr mit zwei Fototagen je Woche dort oder wenn man an drei Tagen je Woche an beiden Orten
-    fotografiert (E30-91 R7).
-  - Ist man nach den Tagen um die Fototage mehr an einem Urlaubsort als zu Hause, gilt der Urlaubsort als Zuhause: zu Hause nur alle
-    30 Tage ein Foto und neun oder zehn Urlaube von acht Tagen im Jahr am selben Ort (Befund Z223, Test
-    `holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed`). Ebenso, wer zu Hause nur selten fotografiert und jeden Monat an
-    einem anderen Ort ist: Dann sind die Tage zu Hause Reisen, mit Rückfrage (Tests
-    `aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout`, `weeksAtHomeBetweenWeeksAtWorkAreAskedAbout`).
+  Zuhause kann ein Ort sein, an dem man einmal fünf Wochen am Stück war (jeder Fototag steht für die Woche um ihn, nie mehr als drei Wochen
+  ohne Foto dort) oder zu dem man über mindestens vier Monate eines Jahres verteilt immer wieder kam: mindestens fünfmal für höchstens vier
+  Tage oder öfter als alle zwei Monate. Dieselbe Ferienwohnung in allen Schulferien ist damit keins. Welcher dieser Orte wann das Zuhause
+  war, entscheidet die Zeit dort, nicht die Zahl der Fotos oder Fototage; ein Umzug zählt erst, wenn dadurch mindestens fünf Wochen mehr zu
+  Hause liegen. Bis zu einem Jahr anderswo mit Rückkehr ist eine Reise (E30-83), ebenso ein Ort, von dem man binnen zwei Monaten weiterzog
+  (E30-106, Test `weeksInEachCityAreAJourney`). Die Sollwerte stehen fest, bevor die Regel sie sah: 91 erfundene Lebensläufe, je mit und
+  ohne Antwort auf „Dein Zuhause?“ (Test `HomeLives`). Diese Grenzen bleiben. In allen hilft die Antwort auf „Dein Zuhause?“ sofort, mit
+  einem Tag bei „Seit wann“ für die Zeit ab diesem Tag; davor entscheiden weiter die Fotos (Test
+  `weekendsInOneTownCountAsHomeUntilTheAnswer`):
+  - Reichen die Fotos keine fünf Wochen zurück oder gibt es vom Zuhause weniger als fünf kurze Abschnitte, zum Beispiel nur vier Wochen in
+    jedem Sommer, nimmt Albumist kein Zuhause an (E30-172: Urlaube sind immer Reisen). Bis zur Antwort kann so auch ein Tag zu Hause eine
+    Reise sein; gefragt wird nach dem Ort, an dem man am meisten war (Tests `holidaysAloneAreAllTrips`, `aNewLibraryHasAHomeAfterFiveWeeks`,
+    `aHomePhotographedInOneBlockAYearStaysHomeBesideHolidaysInOneTown`, `aHomePhotographedInOneSeasonIsAskedAbout`).
+  - Wer nichts zu Hause fotografiert, aber mindestens fünfmal für zwei bis vier Tage in derselben Stadt war, über das Jahr verteilt: So
+    sieht auch ein selten fotografiertes Zuhause aus, darum gilt die Stadt bis zur Antwort als Zuhause (Test
+    `weekendsInOneTownCountAsHomeUntilTheAnswer`). Ebenso ein Urlaub von fünf Wochen und mehr an einem Ort oder ein Ort, an dem man sechsmal
+    im Jahr Urlaub macht. Und wer zu Hause nur alle paar Monate eine Woche lang fotografiert, daneben aber ein halbes Jahr lang vier Tage je
+    Woche anderswo: Dann gilt der andere Ort (Test `theDaysAtHomeBesideAWeeklyCommuteAreNoHolidaysOnceAnswered`).
+  - Die ersten fünf Wochen nach einem Umzug sind eine Reise, solange noch nicht mehr Fotos vom neuen Ort da sind; danach nicht mehr. Wer
+    nach dem Umzug fast jede Woche zwei Tage am alten Ort ist, sieht aus wie jemand, der auswärts arbeitet und am Wochenende heimkommt: Im
+    ersten Jahr bleibt das alte Zuhause, bis zur Antwort (E30-83, Test `weekendsAtHomeAreNoTripsWhileTheWorkGoesOn`; ein Tag je Woche ändert
+    nichts, Test `aDayAWeekInTheOldTownAfterAMoveKeepsTheNewHome`).
+  - Wer jede Woche ein paar Tage an einem anderen Ort ist, bekommt dafür Reisen, ab der vierten Ankunft mit „Bist du hier öfter?“ (Fuchs
+    16.12.2026, E30-72: „Immer Reisen, mit Rückfrage“; Test `aWeeklyCommuteOfHalfAYearIsAskedAbout`). Alltag ist der zweite Ort ohne Frage
+    erst nach mehr als einem Jahr mit zwei Fototagen je Woche dort oder wenn man an drei Tagen je Woche an beiden Orten fotografiert (E30-91
+    R7).
+  - Ist man nach den Tagen um die Fototage mehr an einem Urlaubsort als zu Hause, gilt der Urlaubsort als Zuhause: zu Hause nur alle 30 Tage
+    ein Foto und neun oder zehn Urlaube von acht Tagen im Jahr am selben Ort (Befund Z223, Test
+    `holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed`). Ebenso, wer zu Hause nur selten fotografiert und jeden Monat an einem
+    anderen Ort ist: Dann sind die Tage zu Hause Reisen, mit Rückfrage (Tests `aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout`,
+    `weeksAtHomeBetweenWeeksAtWorkAreAskedAbout`).
   - Kurz nach einem Umzug in eine Stadt, die man nur einmal im Monat fotografiert, kann ein Besuch in der alten Stadt fehlen (Test
     `aVisitToTheOldHomeAfterAMoveWithFewPhotosCanBeMissing`).
   - „Kein Zuhause“ und je drei Monate in jeder Stadt: Die erste und die letzte am Rand der Mediathek zählen als Zuhause (Befund Z776).

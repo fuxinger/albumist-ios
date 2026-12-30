@@ -3,7 +3,7 @@ import Testing
 import AlbumistTestSupport
 
 /// `AppIconImage` says where it appears, so whoever changes it knows every place it changes:
-/// the welcome page, the purchase sheet and Settings › Über (design wave 3, H14). Read from the
+/// the welcome page, the purchase sheet, Settings › Über (design wave 3, H14) and a trip's picture to share (A68). Read from the
 /// App's code (`AppSource`): every place that draws the icon is named in the comment.
 @Suite("The app icon's comment names every place it appears")
 struct AppIconImageCommentTests {
@@ -13,6 +13,7 @@ struct AppIconImageCommentTests {
         "OnboardingView.swift": "welcome page",
         "UnlockSheet.swift": "purchase sheet",
         "SettingsView.swift": "Settings › Über",
+        "TripShareCard.swift": "picture to share",
     ]
 
     @Test func theCommentNamesEveryPlace() throws {

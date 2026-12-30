@@ -146,6 +146,9 @@ public struct TripPlace: Hashable, Sendable, Codable {
     /// interest when one names at least half of its photos ("Skógafoss"), otherwise the most
     /// common town, then district, region, country. `nil` when no name is known.
     public var name: String?
+    /// The most common town of its photos, never a sight or a hotel as `name` may be: the only name a picture to share says (A68).
+    /// `nil` when none of them has a town.
+    public var town: String?
     /// ISO country code of most of its photos, or "disputed-<id>" in a disputed area.
     public var countryKey: String?
     public var photoCount: Int
@@ -163,10 +166,11 @@ public struct TripPlace: Hashable, Sendable, Codable {
     /// (from planes) count as none. `nil` without such photos (no "Höchstes Foto" from it).
     public var altitude: Double?
 
-    public init(coordinate: GeoCoordinate, name: String?, countryKey: String?, photoCount: Int, days: [LocalDay], coverCandidates: [AssetID],
-                altitude: Double? = nil) {
+    public init(coordinate: GeoCoordinate, name: String?, town: String? = nil, countryKey: String?, photoCount: Int, days: [LocalDay],
+                coverCandidates: [AssetID], altitude: Double? = nil) {
         self.coordinate = coordinate
         self.name = name
+        self.town = town
         self.countryKey = countryKey
         self.photoCount = photoCount
         self.days = days

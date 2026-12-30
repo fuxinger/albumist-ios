@@ -7,6 +7,8 @@ import AlbumistMap
 /// cover, then (inside the safe area) the photo's words and the closing titles with their buttons.
 struct FilmStage: View {
     let player: FilmPlayer
+    /// The trip as a picture (A68); nil where there is no trip to share.
+    var onShare: (() -> Void)?
     let onClose: () -> Void
     let onAgain: () -> Void
     /// The start page's stage, if the film began there (A204).
@@ -60,7 +62,7 @@ struct FilmStage: View {
                 FilmLegLineView(player: player)
                 FilmApproachLayer(player: player)
             }
-            FilmClosingTitles(player: player, onClose: onClose, onAgain: onAgain)
+            FilmClosingTitles(player: player, onShare: onShare, onClose: onClose, onAgain: onAgain)
                 .modifier(TravelBookStageTitles(stage: stage))
         }
         .environment(\.filmIsLeaving, isLeaving)

@@ -324,7 +324,9 @@
 - „Warst du hier?“ (E30-173, E30-174, 28.12.2026): Jedes Land mit einem Foto am Boden, das nicht von selbst zählt, steht als blasser Stempel
   im Reisepass: zu wenige Fotos, keine Reise, nur ein Umstieg oder nur vom Wasser aus. Ein Tipp zählt es überall, eine Reise entsteht dadurch
   nicht, und in der Liste der Orte ändert sich nichts. Hat eine Reise nur ein oder zwei Aufnahmen aus dem Land oder stieg man dort nur um, zählt es nach
-  dem „Ja“ auch in ihrem Film (Z789). Dasselbe Foto mehrmals geladen ist eine Aufnahme (Z778). Vom Wasser aus gilt ein Land bis zwölf Seemeilen vor seiner Küste, nach der
+  dem „Ja“ auch in ihrem Film (Z789). Dasselbe Foto mehrmals geladen ist eine Aufnahme (Z778). Zählt ein „Ja“ ältere Fotos
+  ohne Reise mit, war das Land schon in deren Jahr neu: Der Atlas bietet dieses Jahr nur an, wenn darin auch eine Reise begann, und die Reise danach
+  bekommt weder den Stempel auf ihrer Karte noch „Neues Land!“. Vom Wasser aus gilt ein Land bis zwölf Seemeilen vor seiner Küste, nach der
   Karte im iPhone und nur, wenn für das Foto feststeht, dass es in keinem Land liegt. Nie gefragt wird nach dem Land deines Zuhauses, auch
   eines früheren, nach umstrittenen Gebieten, Bildschirmfotos und Fotos aus dem Flugzeug. Ein falscher Ort in einem Foto (etwa aus einer
   Nachricht) fragt also auch; „Nein“ nimmt die Frage weg.

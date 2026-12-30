@@ -14,6 +14,8 @@ public struct MapInput: Sendable {
     /// "Dein Zuhause" as the user set it, and what the analysis found by itself.
     public var homeSettings: HomeSettings
     public var detectedHome: DetectedHome?
+    /// The place „Dein Zuhause?“ asks about while no home is sure (`RecurringPlaceReport.likelyHome`, A249): on no picture to share, as a home.
+    public var likelyHome: DetectedHome?
     /// Altitude per photo in metres, once the analysis stores it; empty until then (no
     /// "Höchstes Foto").
     public var altitudes: [AssetID: Double]
@@ -38,14 +40,15 @@ public struct MapInput: Sendable {
     public var count: TravelCount?
 
     public init(facts: [AssetFacts], trips: [Trip], tripTitles: [AlbumistID: String] = [:], homeSettings: HomeSettings = HomeSettings(),
-                detectedHome: DetectedHome? = nil, altitudes: [AssetID: Double] = [:], calendar: Calendar = .albumistDefault, now: Date = Date(),
-                analysisRunning: Bool = false, countedTrips: Set<AlbumistID>? = nil, countedTransfers: Set<String> = [],
-                takenOut: [AlbumistID: Set<AssetID>] = [:], count: TravelCount? = nil) {
+                detectedHome: DetectedHome? = nil, likelyHome: DetectedHome? = nil, altitudes: [AssetID: Double] = [:],
+                calendar: Calendar = .albumistDefault, now: Date = Date(), analysisRunning: Bool = false, countedTrips: Set<AlbumistID>? = nil,
+                countedTransfers: Set<String> = [], takenOut: [AlbumistID: Set<AssetID>] = [:], count: TravelCount? = nil) {
         self.facts = facts
         self.trips = trips
         self.tripTitles = tripTitles
         self.homeSettings = homeSettings
         self.detectedHome = detectedHome
+        self.likelyHome = likelyHome
         self.altitudes = altitudes
         self.calendar = calendar
         self.now = now
@@ -211,9 +214,15 @@ extension MapSummary {
             years: MapYears.compute(trips: trips, countries: countries, through: numbers.year),
             focus: MapPins.focus(on: trips.map(\.geometry.destination)),
             transferCountries: count.transferCountries,
-            everyHome: homes.all
+            everyHome: homes.all + askedAbout(input)
         )
         return MapWork(summary: summary, drawn: drawn)
+    }
+
+    /// `MapInput.likelyHome`, rounded, unless the user said where their home is, or that they have none.
+    private static func askedAbout(_ input: MapInput) -> [GeoCoordinate] {
+        guard case .detected = input.homeSettings.home(at: input.now), let place = input.likelyHome?.center, place.isPlausible else { return [] }
+        return [MapHome.rounded(place)]
     }
 
     /// A photo the map draws (as `TripGeometry.build` takes them): a usable location and a date,

@@ -30,8 +30,8 @@ extension AppModel {
         let titles = tripNames
         let counted = MapInput.countedTrips(shown: proposals, dismissed: snapshot?.dismissed ?? [])
         let input = MapInput(facts: facts, trips: trips, tripTitles: titles, homeSettings: homeSettings, detectedHome: detectedHome,
-                             analysisRunning: analysis.isRunning, countedTrips: counted, countedTransfers: settings.countedTransfers,
-                             takenOut: removedFromProposals, count: given?.count)
+                             likelyHome: recurringPlaceReport?.likelyHome, analysisRunning: analysis.isRunning, countedTrips: counted,
+                             countedTransfers: settings.countedTransfers, takenOut: removedFromProposals, count: given?.count)
         return await Task.detached(priority: .userInitiated) { () -> MadeMap in
             let clock = ContinuousClock()
             let started = clock.now

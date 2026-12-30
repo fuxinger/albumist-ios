@@ -35,10 +35,10 @@ extension ScreenImageTests {
                            view: AnyView(FilmTitleCard(request: request, player: nil, numbersAtOnce: true).background(FilmStyle.cover)),
                            expected: ["worldmap.film.title"]),
             FilmScreenCard(name: "film-end",
-                           view: AnyView(FilmEndCard(title: title, when: when, facts: facts, buttons: 1, onClose: {}, onAgain: {})
+                           view: AnyView(FilmEndCard(title: title, when: when, facts: facts, buttons: 1, onShare: {}, onClose: {}, onAgain: {})
                                .frame(maxWidth: .infinity, maxHeight: .infinity)
                                .background(Color(white: 0.85))),
-                           expected: ["worldmap.film.end", "worldmap.film.again", "worldmap.film.done"]),
+                           expected: ["worldmap.film.end", "worldmap.film.again", "worldmap.film.share", "worldmap.film.done"]),
         ]
         let fonts = ScreenRendering.lineFonts(variant, upTo: .accessibilityMedium)
         for card in cards {

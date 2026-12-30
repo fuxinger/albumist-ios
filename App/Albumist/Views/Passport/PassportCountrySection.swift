@@ -40,7 +40,7 @@ struct PassportCountrySection: View {
                 } else if country.hasAnswer {
                     // It counts by a trip now; the yes still counts the photos from before it (Z790).
                     Button { act(.answer(country.code, wasThere: nil)) } label: {
-                        Text("Antwort „Ja“ zurücknehmen").frame(minHeight: 44)
+                        Text("Antwort „Ja“ rückgängig machen").frame(minHeight: 44)
                     }
                     .foregroundStyle(PassportStyle.petrol)
                     .padding(.horizontal, Theme.Spacing.l)

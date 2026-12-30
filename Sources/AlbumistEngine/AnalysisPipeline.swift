@@ -2721,7 +2721,8 @@ public actor AnalysisPipeline {
                 if failed == 3 { return .fails }
             }
         }
-        return failed > 0 ? .fails : .unknown
+        // Nobody there to ask: then what failed in a row is all there is to go by, and the run ends with every picture untouched.
+        return failed > 0 || asked.isEmpty ? .fails : .unknown
     }
 
     /// iCloud rule: originals only with consent, on Wi-Fi unless cellular is allowed. Read from

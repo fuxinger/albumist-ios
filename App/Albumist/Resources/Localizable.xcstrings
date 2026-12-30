@@ -17351,13 +17351,13 @@
         }
       }
     },
-    "Antwort „Ja“ zurücknehmen" : {
+    "Antwort „Ja“ rückgängig machen" : {
       "comment" : "The passport's page of a country: takes back the yes to the question whether the user was there",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Take Back Your “Yes”"
+            "value" : "Undo Your “Yes”"
           }
         }
       }

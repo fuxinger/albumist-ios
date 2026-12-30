@@ -5,7 +5,7 @@
 - 30.12. Fehler aus den nachgeholten Prüfungen behoben:
   Dasselbe Foto mehrmals geladen macht kein Land und keine Stadt mehr zu „besucht“ (Z778): Ab drei verschiedenen Aufnahmen zählen beide von selbst, mit
   weniger fragt der Reisepass beim Land „Warst du hier?“. Ein „Ja“ behält seinen Stempel und sein Jahr auch neben einer späteren Reise dorthin (Z790) und
-  lässt sich jederzeit zurücknehmen. Der Film nennt nach einem „Ja“ sofort die neue Zahl der Länder (Z789).
+  lässt sich jederzeit rückgängig machen. Der Film nennt nach einem „Ja“ sofort die neue Zahl der Länder (Z789).
   Die Analyse endet nicht mehr bei „Texte“, wenn einige Bildschirmfotos nicht zu lesen sind und kein Foto zur Gegenprobe auf dem iPhone liegt (Z787). Scheitert
   das Laden aus iCloud mehrmals, versucht Albumist es bei diesen Fotos einmal am Tag weiter, statt aufzugeben (Z788).
   Zettel wie „Code Haustür: 4711“, „Digicode 4711A“ oder „WiFi code sonne2024“ gelten als Geheimnis, in beiden Reihenfolgen und 13 Sprachen (Z786, Masken-Version

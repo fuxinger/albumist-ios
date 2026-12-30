@@ -208,8 +208,8 @@ public struct TripAnalysis: Sendable {
     public var places: [RecurringPlace]
     /// Photos taken in the home town of their time and its surroundings (home radius). Places the user is often at are not home.
     public var atHome: Set<AssetID> = []
-    /// The home Albumist found at the end of the library, for "Dein Zuhause"; without one the place to ask about (`HabitualArea.likely`).
-    public var detectedHome: DetectedHome?, likelyHome: DetectedHome?, homeRule = HomeRule.time
+    /// The home at the end of the library; without one the place to ask about; how homes were found; the times found the other way (`keeping`).
+    public var detectedHome: DetectedHome?, likelyHome: DetectedHome?, homeRule = HomeRule.time, asBefore: [DateInterval] = []
 }
 
 /// What the app asks about recurring places and "Keine Reise, hier bin ich öfter" (key `analysis.recurringPlaces`, rebuilt by every analysis).

@@ -434,7 +434,8 @@
     dem letzten Tag am alten Ort. Wer in dieser Zeit eine Wohnung sucht und nicht mehr heimfährt, bekommt dafür keine Reise.
   - Wer auswärts arbeitet und zu Hause so selten fotografiert, dass kein Hin und Her zu sehen ist, für den gilt nach rund drei Monaten der
     Arbeitsort als Zuhause, und die Tage zu Hause sind Reisen, bis zur Antwort. In rund 14.000 erfundenen Lebensläufen war das und Ähnliches
-    neunmal deutlich schlechter als vorher.
+    neunmal deutlich schlechter als vorher. Ebenso, wer im Wechsel jeweils drei bis sechs Wochen auswärts und daheim ist (Schichten auf See,
+    Montage): Mit 28 Tagen im Wechsel wurden in 12 von 54 erfundenen Mediatheken Wochen daheim zu Reisen.
   - Ist man nach den Tagen um die Fototage mehr an einem Urlaubsort als zu Hause, gilt der Urlaubsort als Zuhause: zu Hause nur alle 30 Tage
     ein Foto und neun oder zehn Urlaube von acht Tagen im Jahr am selben Ort, oder alle 21 Tage und zehn (Befund Z223, Test
     `holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed`). Ebenso, wer zu Hause nur selten fotografiert und jeden Monat an einem

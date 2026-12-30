@@ -45,11 +45,10 @@ struct JourneyReferenceTests {
     /// of before.
     /// "analysis.borderCells" became "analysis.borderCells.2" on 28.12.2026 (Z737): with the old name in the rows all eight are those of before.
     /// On 30.12.2026 the masks went up to 10 (Z786): with 9 in the code all eight are those of before.
-    /// The same day the suggestions and the places asked about got `homeRule`, the suggestions `asBefore` too (A249): without these three
-    /// fields all eight are those of before.
+    /// The same day the suggestions and the places asked about got `homeRule` (A249): without it all eight are those of before.
     static let expected: [Case: String] = [
-        .whole: "c93609a1e8d65427", .paused: "c93609a1e8d65427", .labelsLater: "3de7b95183e7a477", .oneYear: "dc98a6ceb8d11018",
-        .later: "1b818dae8a1dd8c4", .young: "36fc0da9b45b6f3e", .atHome: "3bfb19d56d2d3177", .empty: "8d9e9ec23fbc7d94",
+        .whole: "c3404c6220ccc6c", .paused: "c3404c6220ccc6c", .labelsLater: "abbff4afd0f84c5c", .oneYear: "23648a126395c081",
+        .later: "6342aa3f4a2d8cdb", .young: "fe729f64939bb55b", .atHome: "af67488c97cf42c6", .empty: "60dc629eb1d73623",
     ]
 
     @Test(arguments: Case.allCases)

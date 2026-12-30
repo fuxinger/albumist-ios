@@ -124,19 +124,6 @@ public struct ProposalEngine: Sendable {
                            standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes, withheld: withheld)
     }
 
-    /// The suggestions of the trips of `analysis` alone, named as in `suggestions(for:)`.
-    public func tripSuggestions(for analysis: AnalysisSnapshot, overrides: OverrideSet = OverrideSet()) -> [AlbumProposal] {
-        guard settings.enabledAreas.contains(.trips) else { return [] }
-        let usable = analysis.facts.filter { !overrides.isExcluded($0.id) && !overrides.isIgnored($0.id) }
-        let profile = LibraryProfile(facts: usable, trips: analysis.trips)
-        let home = HomeContext(settings: analysis.home, profile: profile, facts: usable, radius: settings.trips.advanced.homeRadiusMeters)
-        var unused: [StandIn] = []
-        let trips = tripProposals(analysis.trips, facts: usable, profile: profile, home: home,
-                                  leftOut: LeftOut(forwarded: analysis.forwarded, overrides: overrides), airportStays: analysis.airportStays,
-                                  routineVisits: &unused).filter { $0.kind == .trip }
-        return withTitleDates(Self.distinctTitles(trips, labels: labels, placeOf: Self.lazyPlaces(of: usable)), facts: usable)
-    }
-
     /// The place albums to show, and the places worked out all the same and kept back so that
     /// the albums that fit them keep their photos sorted (`Suggestions.withheld`, E30-23):
     /// - the countries while "Länder als eigene Alben" is off;

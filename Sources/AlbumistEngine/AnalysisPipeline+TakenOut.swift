@@ -70,7 +70,7 @@ extension AlbumistStore {
     func carryOver(_ detected: [Trip], from known: [TripIdentity], homeRule: HomeRule?) throws -> (known: [TripIdentity], trips: [Trip]) {
         let albums = try albumSources(), known = TripIdentity.withWhatTheUserDeclined(known, try overrides(), albums: albums)
         // Mostly none: then the suggestions are not read.
-        let anotherWay = try known.contains { $0.declined != nil }
+        let anotherWay = try known.contains { $0.declined != nil || albums.contains($0.id) }
             && value(ProposalSnapshot.self, forKey: Key.proposals)?.homeRule ?? .photoDays != homeRule ?? .photoDays
         return (known, TripIdentity.carryOver(detected, from: known, albums: albums, homeFoundAnotherWay: anotherWay))
     }

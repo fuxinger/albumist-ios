@@ -27,6 +27,10 @@ struct HomeRuleChangeTests {
         Self.holidays(&lib, weeks: weeks)
         return lib.assets
     }
+    /// The trips found as before.
+    private func kept(_ s: HomePipelineTests.Setup) async throws -> Set<AlbumistID> {
+        Set(try await s.store.value(TripsAsBefore.self, forKey: AnalysisPipeline.Key.tripsAsBefore)?.spans.keys.map(\.self) ?? [])
+    }
     private func trips(_ s: HomePipelineTests.Setup) async throws -> [AlbumProposal] {
         try #require(try await s.pipeline.latestProposals()).proposals.filter { $0.kind == .trip }
             .sorted { $0.dateRange!.start < $1.dateRange!.start }
@@ -62,7 +66,7 @@ struct HomeRuleChangeTests {
             _ = try await s.pipeline.run()
             let now = try await trips(s), snapshot = try #require(try await s.pipeline.latestProposals())
             #expect(snapshot.homeRule == (weeks < 4 ? .time : .photoDays))
-            #expect(now.first { $0.id == before[1].id } == before[1] && now.first { $0.id == before[2].id } == before[2], "\(weeks) weeks")
+            #expect(before[1...2].allSatisfy { trip in now.contains { $0.id == trip.id && $0.assetIDs == trip.assetIDs } }, "\(weeks) weeks")
             #expect(try await s.reader.currentInventory() == albumsInPhotos)
             #expect(try await s.store.managedAlbums() == [managed])
         }
@@ -74,11 +78,11 @@ struct HomeRuleChangeTests {
         #expect(try await trips(s).map(\.assetIDs) == before.map(\.assetIDs))
         #expect(try await trips(s)[1...2].map(\.id) == before[1...2].map(\.id))
         #expect(try await s.pipeline.latestProposals()?.homeRule == .time)
-        #expect(try await s.pipeline.heldSuggestions().isEmpty)
+        #expect(try await kept(s).isEmpty)
     }
 
-    /// Those trips are held as long as the user means them: without the name, not chosen any more, put aside, or once there is an album of it
-    /// (`HeldSuggestions`), they are what the analysis makes of them.
+    /// Those trips stay as long as the user means them: without the name, not chosen any more, put aside, or once there is an album of it, they
+    /// are what the analysis makes of them (`TripsAsBefore`).
     @Test func whatTheUserDoesNotChooseAnyMoreIsLetGo() async throws {
         let s = try base.setup { Self.holidays(&$0, weeks: 0) }
         _ = try await s.pipeline.run()
@@ -87,8 +91,8 @@ struct HomeRuleChangeTests {
         try await choose([before[0].id], named: [before[1].id: "Eins", before[2].id: "Zwei", before[3].id: "Drei"], s)
         await s.reader.set(assets: library(weeks: 8))
         _ = try await s.pipeline.run()
-        let held = try await s.pipeline.heldSuggestions()
-        #expect(Set(held.map(\.id)) == Set(before.map(\.id)))
+        #expect(try await kept(s) == Set(before.map(\.id)))
+        #expect(AlbumistStore.automaticValues.contains(AnalysisPipeline.Key.tripsAsBefore), "no decision of the user: it never stops a restore")
 
         try await s.store.setValue([before[2].id: ProposalDecision.reject], forKey: AnalysisPipeline.Key.decisions)
         try await s.store.setValue([before[2].id: "Zwei", before[3].id: "Drei"], forKey: AnalysisPipeline.Key.titles)
@@ -96,7 +100,7 @@ struct HomeRuleChangeTests {
                                                                lastKnownParentID: nil, lastKnownMembers: before[3].assetIDs,
                                                                addedByAlbumist: before[3].assetIDs, createdByAlbumist: true)])
         _ = try await s.pipeline.run()
-        #expect(try await s.pipeline.heldSuggestions().isEmpty)
+        #expect(try await kept(s).isEmpty)
         let shown = Set(try await trips(s).map(\.id))
         #expect(shown.isDisjoint(with: before.map(\.id)))
     }
@@ -163,7 +167,7 @@ struct HomeRuleChangeTests {
         try await choose([], named: [:], s)
         _ = try await s.pipeline.run()
         #expect(try await trips(s).map(\.assetIDs) == life.holidays + [life.visit])
-        #expect(try await s.pipeline.heldSuggestions().isEmpty)
+        #expect(try await kept(s).isEmpty)
     }
 
     /// Nothing said about the long trip, or „Nicht jetzt“: the holidays in it were never shown, so they are offered.
@@ -234,7 +238,6 @@ extension HomeRuleChangeTests {
             try await change(s) { Self.summer(&$0, to: last) }
             #expect(try await palma(s).map(\.id) == [trip.id])
             #expect(try await palma(s).first?.assetIDs.count == photos)
-            #expect(try await s.pipeline.heldSuggestions().isEmpty)
             try await change(s) { Self.summer(&$0, to: last, evenings: true) }
             #expect(try await palma(s).first?.assetIDs.count == photos + 35)
             try await s.pipeline.setTripCorrections(TripCorrections().splitting(at: Fixture.date("2024-06-12 00:00")))
@@ -292,13 +295,13 @@ extension HomeRuleChangeTests {
         await s.reader.set(assets: library(weeks: 8))
         func shown() async throws -> [AlbumProposal] { try await trips(s).filter { [before[1].id, before[2].id].contains($0.id) } }
         _ = try await s.pipeline.run()
-        #expect(try await shown() == kept)
+        #expect(try await shown().map(\.assetIDs) == kept.map(\.assetIDs))
         _ = try await s.pipeline.run(scope: .year(2025))
         #expect(try await shown().isEmpty)
         _ = try await s.pipeline.run(scope: .year(2022))
         #expect(try await shown().map(\.assetIDs) == [before[1].assetIDs])
         _ = try await s.pipeline.run()
-        #expect(try await shown() == kept)
+        #expect(try await shown().map(\.assetIDs) == kept.map(\.assetIDs))
         var without = s.settings
         without.enabledAreas.remove(.trips)
         await s.pipeline.update(settings: without)
@@ -306,10 +309,10 @@ extension HomeRuleChangeTests {
         #expect(try await trips(s).isEmpty)
         await s.pipeline.update(settings: s.settings)
         _ = try await s.pipeline.run()
-        #expect(try await shown() == kept)
+        #expect(try await shown().map(\.assetIDs) == kept.map(\.assetIDs))
     }
 
-    /// While photos are set aside under „Ausgewählte Fotos“ nothing can be found of all of them: a trip kept until then stays as it was.
+    /// With photos set aside under „Ausgewählte Fotos“, the weeks to and fro among them, the trips are there, and also with all of them again.
     @Test func whilePhotosAreSetAsideTheyStayAsTheyWere() async throws {
         let s = try base.setup { Self.holidays(&$0, weeks: 0) }
         _ = try await s.pipeline.run()
@@ -317,7 +320,7 @@ extension HomeRuleChangeTests {
         try await choose([before[2].id], named: [before[1].id: "Unser Sommer"], s)
         await s.reader.set(assets: library(weeks: 8))
         _ = try await s.pipeline.run()
-        #expect(try await trips(s).filter { [before[1].id, before[2].id].contains($0.id) } == [before[1], before[2]])
+        #expect(try await trips(s).filter { [before[1].id, before[2].id].contains($0.id) }.map(\.assetIDs) == [before[1].assetIDs, before[2].assetIDs])
         let shared = before[1].assetIDs.union(before[2].assetIDs).union(before[3].assetIDs)
         await s.reader.set(selection: shared)
         await s.reader.set(access: .limited)

@@ -247,8 +247,8 @@ jobs:
         id: build
         # Since 26.11.2026 a step of its own (Design strand's finding, runs 45903536608 and 45906029051): the watchdog
         # counted the build and on a slow runner stopped tests that all passed. The build cannot hang a test.
-        # Room for a second build after one with the compile cache that was stopped (core_cache.py, SECONDS); 20 until 30.12.2026.
-        timeout-minutes: 25
+        # Room for a second build after one with the compile cache that was stopped (core_cache.py, SECONDS).
+        timeout-minutes: 20
         env:
           CORE_CACHE_READ: ${{ github.event_name == 'pull_request' }}
           CORE_CACHE_RESTORED: ${{ steps.restored.outcome }}

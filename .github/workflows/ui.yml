@@ -516,8 +516,8 @@ jobs:
           key: ${{ steps.cache.outputs.key }}
           restore-keys: ${{ steps.cache.outputs.prefix }}
       - name: Build the core and its tests
-        # Room for a second build after one with the compile cache that was stopped (core_cache.py, SECONDS); 20 until 30.12.2026.
-        timeout-minutes: 25
+        # Room for a second build after one with the compile cache that was stopped (core_cache.py, SECONDS).
+        timeout-minutes: 20
         env:
           CORE_CACHE_READ: ${{ github.event_name == 'pull_request' }}
           CORE_CACHE_RESTORED: ${{ steps.restored.outcome }}

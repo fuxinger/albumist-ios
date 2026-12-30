@@ -638,10 +638,14 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
     Übernimmt Fuchs' eigener Build die Kerntests eines Pull Requests (A189, A190), liefen die mit Speicher; der Push auf `main` prüft
     denselben Stand ohne.
   - **Er kann Zeit kosten, nie ein Ergebnis**: Kam er nicht ganz an, wird er vor dem Bau gelöscht. Scheitert ein Bau mit ihm oder dauert er
-    länger als 12 Minuten, zählt dieser Bau nicht: Speicher und Bau-Ordner weg, einmal neu ohne ihn, und nur dieser Bau entscheidet
+    länger als 10 Minuten, zählt dieser Bau nicht: Speicher und Bau-Ordner weg, einmal neu ohne ihn, und nur dieser Bau entscheidet
     (`CORE_CACHE_DROPPED`, „Erlaubte Wiederholungen“). Ein echter Fehler im Code wird so erst nach dem zweiten Bau rot.
   - **Im Log** steht je Teil `CORE_CACHE <Teil>: 52 of 60 compile jobs from the cache, …`. Zum Gegenprüfen eines Verdachts: `ci.yml` von Hand
     auf dem Zweig starten, das übersetzt alles neu. `VERSION` in `core_cache.py` um eins erhöhen verwirft alle Speicher.
+  - **Gemessen** am 30.12.2026 in CI, derselbe Code noch einmal (Läufe 52661828286 und 52663235165), Laden und Übersetzen zusammen, in
+    Klammern bisher in der Mitte: „core“ 30 Sekunden (348), „load“ 32 (285), „libraries“ 13 (202), „engine“ 18 (168), „map“ 13 (135). Ein Lauf
+    mit leerem Speicher dauert etwas länger als ohne: bei „map“ 145 statt 135 Sekunden. Seit dem 29.12. bauten 28 von 42 Läufen der Pull
+    Requests Code, den ein früherer Lauf schon übersetzt hatte. Nach einer Änderung im Kern (`AlbumistCore`) hilft er nicht: Alles hängt an ihm.
   - **Platz**: GitHub hält je Repo 10 GB kostenlos vor und löscht das am längsten Ungelesene; die Grenze wird nie erhöht (das kostet Geld).
 - **Höchstens acht Kerntests zugleich, auch auf Linux** (Z700, 28.12.2026; `core_parts.py`, `AT_ONCE`, und `nightly.yml`): Bis dahin
   begannen alle 1.309 Tests der Analyse auf einmal. Jeder wartete minutenlang auf einen Thread, während seine Zeitgrenze schon lief; auf
@@ -789,7 +793,7 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
 | Ubuntu-Paketquelle (apt) | 2 Versuche, dann Azure-Kopie (auch für Arm, A188), 2 weitere, `CI_INFRA_RETRY` | seit 20.11. Anmerkung und Zusammenfassung | nein, Ziel: gezählt (Z83) |
 | Simulator-Laufzeit fehlt im Abbild und lässt sich nicht laden (Netz, Platz, mehr als 7 Minuten; E30-215, 29.12.2026) | ein zweiter Versuch im selben Schritt („Select pinned Xcode“), `CI_INFRA_RETRY runtime:`; scheitert auch er: rot mit Grund, nie grün. Kein Test lief, darum zählt es als Technik wie „Install XcodeGen“ (`earlier_attempts.py`): kein Rot der App, „Re-run failed jobs“ ist erlaubt | Anmerkung und Zusammenfassung | im Log jedes Mac-Jobs (`RUNTIME_FETCH` mit Dauer, `CI_INFRA_RETRY`), noch nicht in `flaky_history.py` (Ziel: gezählt; Z83) |
-| Bau der Kerntests auf Linux mit dem Speicher des Compilers scheitert oder dauert länger als 12 Minuten (T39, 30.12.2026) | einmal ohne ihn, mit leerem Bau-Ordner; nur dieser Bau entscheidet, `CORE_CACHE_DROPPED` (`core_cache.py`). Kein Test wird wiederholt | Anmerkung, Log | Anmerkung je Fall |
+| Bau der Kerntests auf Linux mit dem Speicher des Compilers scheitert oder dauert länger als 10 Minuten (T39, 30.12.2026) | einmal ohne ihn, mit leerem Bau-Ordner; nur dieser Bau entscheidet, `CORE_CACHE_DROPPED` (`core_cache.py`). Kein Test wird wiederholt | Anmerkung, Log | Anmerkung je Fall |
 | Artefakt-Upload ETIMEDOUT | nur der Retry-Record (`ui.yml`, `testflight.yml`): ein zweiter Versuch nach 60 s, `FLAKY_UPLOAD` | Log | nein, Ziel: gezählt (Z83); andere Uploads: „Re-run failed jobs“ als Technik, vom Upload-Job gelistet |
 | StoreKit „no product“ | keine | – | – (bleibt ein roter Testlauf, bis eine genaue Signatur vereinbart ist) |
 | Hängender Test (`swift_test_watch.py`, `UI_HANG`) | keine, immer rot | Anmerkung, Zusammenfassung | als Testfehler |

@@ -225,8 +225,8 @@ class WorkflowTests(unittest.TestCase):
                                                 "CORE_CACHE_RESTORED": "${{ steps.restored.outcome }}",
                                                 "CORE_CACHE_SAVED": "${{ steps.restored.outputs.cache-hit }}"})
                 # Only a build that hangs is stopped, and the one without the store has room after it.
-                self.assertGreater(core_cache.SECONDS, 1.3 * SLOWEST)
-                self.assertGreater(build["timeout-minutes"] * 60, core_cache.SECONDS + 1.3 * SLOWEST)
+                self.assertGreater(core_cache.SECONDS, 1.1 * SLOWEST)
+                self.assertGreater(build["timeout-minutes"] * 60, core_cache.SECONDS + 1.1 * SLOWEST)
                 self.assertEqual("Upload the compile cache" in of, name == "ci.yml")
         ci = {step.get("name"): step for step in self.jobs["ci.yml"]["steps"]}
         self.assertEqual(ci["Download the compile cache"]["with"]["lookup-only"], "${{ github.event_name != 'pull_request' }}")

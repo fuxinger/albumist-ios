@@ -34,8 +34,8 @@ import time
 VERSION = 1  # one more throws every store away
 BUILD_FOLDER = ".build"
 # The slowest build of a part without the store took 8.8 min (22 runs up to 30.12.2026, "core"; its median is 5.8), so this only stops
-# one that hangs. The step (25 min) has room for a second build without the store.
-SECONDS = 12 * 60
+# one that hangs or a very slow machine. The step (20 min) has room for a second build without the store.
+SECONDS = 10 * 60
 # A store grows by what each push adds to the last one (30.12.2026, "map": 350 MB for one state, 175 more for a change of the core).
 # One above this is not read again: that build starts empty and saves what it needs itself, a fresh store.
 LIMIT_MB = 900

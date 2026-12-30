@@ -48,7 +48,7 @@ PIECES = [
      ["    static let sharpShare: CGFloat = 0.7", "    nonisolated static func isSharp(_ image: UIImage, for target: CGSize) -> Bool {"]),
     (APP + "Views/ThumbnailCache+Covers.swift", None, ["enum CoverFetch {", "extension UIImage {"]),
     (APP + "Map/World/WorldMapData.swift", "enum WorldMapText",
-     ["    static func when(_ geometry: TripGeometry) -> String {", "    static func placeName(_ trip: MapTrip, _ index: Int) -> String {"]),
+     ["    static func when(_ geometry: TripGeometry, short: Bool = false) -> String {", "    static func placeName(_ trip: MapTrip, _ index: Int) -> String {"]),
 ]
 # The album's surfaces and the world's heights (A185).
 BOOK = [APP + "Map/Resources/TravelBook" + name for name in ("Grain.jpg", "Heights.bin", "Leaves.jpg", "Paper.jpg", "Wood.jpg")]

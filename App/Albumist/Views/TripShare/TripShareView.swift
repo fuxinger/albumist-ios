@@ -76,9 +76,6 @@ private struct TripShareRefusal: View {
 private struct TripSharePreview: View {
     var share: TripShare
     var page: TripSharePage
-    /// How much of the line is drawn.
-    @State private var drawn = 0.0
-    @State private var hasDrawn = false
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -87,7 +84,7 @@ private struct TripSharePreview: View {
             if typeSize.isAccessibilitySize {
                 ScrollView {
                     VStack(spacing: Theme.Spacing.l) {
-                        TripShareStage(share: share, page: page, drawn: reduceMotion ? 1 : drawn, canMove: false)
+                        TripShareStage(share: share, page: page, drawn: reduceMotion ? 1 : share.drawn, canMove: false)
                             .aspectRatio(TripShareCard.size.width / TripShareCard.size.height, contentMode: .fit)
                             .padding(.horizontal, Theme.Spacing.s)
                         TripSharePhotoRow(share: share, page: page)
@@ -95,12 +92,10 @@ private struct TripSharePreview: View {
                     }
                     .padding(Theme.Spacing.l)
                 }
-                .safeAreaInset(edge: .bottom) {
-                    button.padding(.horizontal, Theme.Spacing.l).padding(.vertical, Theme.Spacing.s).background(Theme.background)
-                }
+                .safeAreaInset(edge: .bottom) { shareBar }
             } else {
                 VStack(spacing: Theme.Spacing.l) {
-                    TripShareStage(share: share, page: page, drawn: reduceMotion ? 1 : drawn, canMove: true)
+                    TripShareStage(share: share, page: page, drawn: reduceMotion ? 1 : share.drawn, canMove: true)
                     TripSharePhotoRow(share: share, page: page)
                     note
                     button
@@ -112,9 +107,8 @@ private struct TripSharePreview: View {
         }
         .onAppear {
             // Once: not again after a look at all photos.
-            guard !hasDrawn else { return }
-            hasDrawn = true
-            withAnimation(.easeInOut(duration: 1.4).delay(0.25)) { drawn = 1 }
+            guard share.drawn == 0 else { return }
+            withAnimation(.easeInOut(duration: 1.4).delay(0.25)) { share.drawn = 1 }
         }
     }
 
@@ -134,6 +128,14 @@ private struct TripSharePreview: View {
         .accessibilityIdentifier("tripShare.note")
     }
 
+    private var shareBar: some View {
+        button
+            .padding(.horizontal, Theme.Spacing.l)
+            .padding(.vertical, Theme.Spacing.s)
+            .background(Theme.background)
+            .pinnedBar()
+    }
+
     private var button: some View {
         ShareLink(item: image, preview: SharePreview(Text(verbatim: page.title.lines.joined(separator: " ")), image: Image("AppIconImage"))) {
             Label("Teilen", systemImage: "square.and.arrow.up").onFillLabel().frame(maxWidth: .infinity)
@@ -141,6 +143,7 @@ private struct TripSharePreview: View {
         .buttonStyle(.borderedProminent)
         .tint(Theme.fill)
         .controlSize(.large)
+        .accessibilityShowsLargeContentViewer()
         .accessibilityIdentifier("tripShare.go")
     }
 
@@ -226,12 +229,12 @@ private struct TripSharePhotoRow: View {
             ForEach(Array(share.suggestions.enumerated()), id: \.element) { index, id in
                 Spacer(minLength: 0)
                 tile(chosen: share.choice == .photo(id)) { share.choose(.photo(id)) } content: {
-                    if let photo = share.photo(id) {
+                    if let photo = share.photo(of: id) {
                         Image(uiImage: photo.image).resizable().accessibilityIgnoresInvertColors().scaledToFill()
                     }
                 }
                 .accessibilityLabel(Text("Foto \(index + 1) von \(share.suggestions.count)"))
-                .accessibilityIdentifier("tripShare.photo.\(index)")
+                .accessibilityIdentifier("tripShare.photo")
             }
             if share.isLooking {
                 ForEach(share.suggestions.count..<max(TripShare.offered, share.suggestions.count), id: \.self) { _ in

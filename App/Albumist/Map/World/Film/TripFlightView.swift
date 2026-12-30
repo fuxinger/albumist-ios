@@ -49,7 +49,7 @@ struct TripFlightView: View {
         ZStack {
             FilmStyle.cover.opacity(request.stage?.isLeaving == true ? 0 : 1).ignoresSafeArea()
             if let player {
-                FilmStage(player: player, onClose: close, onAgain: again, onShare: share, stage: request.stage)
+                FilmStage(player: player, onShare: share, onClose: close, onAgain: again, stage: request.stage)
                     .filmHoldToInspect(
                         enabled: scenePhase == .active && player.flight.edition == .journey
                             && !player.isFinished && player.endButtons < 0.5,

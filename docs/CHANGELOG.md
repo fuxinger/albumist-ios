@@ -2,6 +2,10 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.12. Eine Reise als Bild teilen (A68, E30-130, E30-135): Auf der Seite einer Reise steht oben der Teilen-Knopf, am Ende ihres Films „Bild teilen“.
+  Das Bild zeigt ein Foto der Reise (vier Vorschläge, alle Fotos oder ohne Foto), den Namen, Tage, Orte und Fotos und den Weg als Linie zwischen den
+  Städten; bei einer Reise in eine Stadt den Umriss des Landes. Das Foto lässt sich mit dem Finger verschieben. Nie darauf: das Zuhause und alles in
+  dessen Nähe, Hotels und Sehenswürdigkeiten, Apples Karte. Eine Reise nahe am Zuhause hat kein Bild, das Blatt sagt warum.
 - 29.12. Nur in Fuchs' eigenen Builds: das Widget „Sonne“ in drei Größen (A254, E30-203). Die Sonne trägt Wochentag und Datum über einem Foto einer
   Reise und wandert mit dem Tag, nachts steht der Mond in seiner echten Phase da. Darunter steht der nächste Termin, wenn man es in den Einstellungen
   einschaltet, sonst Sonnenuntergang oder Sonnenaufgang. Ein Tipp lässt die Sonne untergehen, der nächste spielt den Film der Reise. Die kleine Größe

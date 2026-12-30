@@ -165,9 +165,9 @@ private struct FilmLoadingLine: View {
 
 struct FilmClosingTitles: View {
     let player: FilmPlayer
+    var onShare: (() -> Void)?
     let onClose: () -> Void
     let onAgain: () -> Void
-    var onShare: (() -> Void)?
 
     var body: some View {
         if player.endCard > 0 {

@@ -188,11 +188,12 @@ Nach dem Abgleich mit der App in `main` (29.11.):
 - Karte: In 1.0 zeigt „Deine Welt“ Apples flache Karte mit Stecknadeln (`App/Albumist/Map/World/`);
   den Globus gab es nur im Prototyp (Karte-Strang 29.11.). Darum „Eine Karte mit allen Orten …“
   und „„Reise abspielen“ zeigt eine Reise als ruhigen Film“. „Station für Station“ und „teile
-  deine Welt als Bild“ fallen weg: Als Bild teilen lässt sich nur der Reisepass
-  (`Views/Passport/PassportShareView.swift`), nicht die Karte. Gleicher Wortlaut in Pressemappe und Featuring.
+  deine Welt als Bild“ fallen weg: Als Bild teilen lassen sich der Reisepass
+  (`Views/Passport/PassportShareView.swift`) und seit A68 eine einzelne Reise (`Views/TripShare/`), nicht die Karte. Gleicher Wortlaut in Pressemappe und Featuring.
 - Karte für alle (30.11., #51): „Deine Welt“ öffnet in jeder Fassung die Karte, darum keine
   Ersatzzeilen und keine Marken mehr. Der Reisepass (bis 22.12. der Reise-Atlas, E30-109) steht als Satz unter
-  DEINE WELT: Er steht auf der Startseite neben der Karte, und nur seine Seiten lassen sich als Bild teilen.
+  DEINE WELT: Er steht auf der Startseite neben der Karte, und seine Seiten lassen sich als Bild teilen (seit A68 auch eine
+  Reise, von ihrer Seite und vom Ende ihres Films aus; in der Beschreibung steht das noch nicht).
 
 Nach den neuen Standards für Reisen und Länder (Fuchs 2.12.2026, E30-23, A102):
 - Ab Werk liegt jede Reise als eigenes Album im Ordner ihres Landes („Reisen › Portugal“). Städte,

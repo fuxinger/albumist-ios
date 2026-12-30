@@ -26,6 +26,7 @@ struct PinnedBarSourceTests {
         ("App/Albumist/Views/TripWorkshopView.swift", ["func splitBar("]),
         ("App/Albumist/Views/OnboardingView.swift", ["struct OnboardingPage<", "var body"]),
         ("App/Albumist/Views/SelfCheck/SelfCheckTripView.swift", ["struct SelfCheckBar<", "var body"]),
+        ("App/Albumist/Views/TripShare/TripShareView.swift", ["struct TripSharePreview", "var shareBar"]),
     ]
 
     @Test(arguments: bars.map(\.file))
@@ -37,13 +38,14 @@ struct PinnedBarSourceTests {
         #expect(lines[(cap + 1)...].allSatisfy { $0.isEmpty || $0 == "}" }, "\(file): .pinnedBar() is not the bar's outermost modifier")
     }
 
-    /// Every inset at the bottom of a screen, by what it holds: the four bars above, or a note
+    /// Every inset at the bottom of a screen, by what it holds: the bars above, or a note
     /// named here, which comes with one line and "Rückgängig" and no filled button, or says for the
-    /// moment an album's undo runs that iOS asks (`iOSAsksNote`, E30-118).
+    /// moment an album's undo runs that iOS asks (`iOSAsksNote`, E30-118), or which photos are only in
+    /// iCloud (`cloudNote`, A68: at the accessibility sizes it scrolls with the photos instead).
     /// A new bar at the bottom shows up here and is capped or named.
     @Test func everyBarAtTheBottomIsCappedOrNamed() throws {
         let known = ["applyBar(", "actionBar(", "splitBar(", "footer", "IgnoreUndoBar()", "QuickCreateBar()", "ChangeNoteBar()", "iOSAsksNote",
-                     "SelfCheckBar {"]
+                     "SelfCheckBar {", "shareBar", "cloudNote"]
         var held: [String] = []
         for path in AppSource.swiftFiles(under: "App/Albumist") {
             let source = try AppSource.read(path)
@@ -57,7 +59,8 @@ struct PinnedBarSourceTests {
             }
         }
         #expect(held.sorted() == ["ChangeNoteBar()", "IgnoreUndoBar()", "IgnoreUndoBar()", "IgnoreUndoBar()", "IgnoreUndoBar()",
-                                  "QuickCreateBar()", "SelfCheckBar {", "SelfCheckBar {", "actionBar(", "applyBar(", "footer", "iOSAsksNote", "splitBar("],
+                                  "QuickCreateBar()", "SelfCheckBar {", "SelfCheckBar {", "actionBar(", "applyBar(", "cloudNote", "footer", "iOSAsksNote",
+                                  "shareBar", "splitBar("],
                 "\(held.sorted())")
     }
 
@@ -71,6 +74,7 @@ struct PinnedBarSourceTests {
         ("App/Albumist/Views/TripWorkshopView.swift", "workshop.split"),
         ("App/Albumist/Views/SelfCheck/SelfCheckTripView.swift", "selfCheck.openTrip"),
         ("App/Albumist/Views/SelfCheck/SelfCheckTripView.swift", "selfCheck.confirm"),
+        ("App/Albumist/Views/TripShare/TripShareView.swift", "tripShare.go"),
     ]
 
     @Test(arguments: buttons.map(\.identifier))

@@ -37,6 +37,8 @@ final class TripShare {
     private(set) var days: [PhotoDay] = []
     /// Photos whose file is not on the iPhone.
     private(set) var inCloud: Set<AssetID> = []
+    /// How much of the line the preview has drawn, 0 ... 1.
+    var drawn = 0.0
     /// The user chose: a suggestion found later takes nothing away from them.
     @ObservationIgnored private var hasChosen = false
     @ObservationIgnored private var askedForPlace: Set<AssetID> = []
@@ -49,7 +51,7 @@ final class TripShare {
         return nil
     }
 
-    func photo(_ id: AssetID) -> TripSharePhoto? { photos[id] }
+    func photo(of id: AssetID) -> TripSharePhoto? { photos[id] }
 
     // MARK: Loading
 
@@ -188,6 +190,7 @@ final class TripShare {
         self.days = days
         self.inCloud = inCloud
         self.choice = choice ?? photos.first.map { .photo($0.id) } ?? .noPhoto
+        drawn = 1
         isLooking = false
     }
 

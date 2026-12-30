@@ -9,6 +9,7 @@ struct TripSharePhotosView: View {
     @State private var reading: AssetID?
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private static let gap: CGFloat = 2
 
@@ -17,6 +18,8 @@ struct TripSharePhotosView: View {
             let side = max(1, (space.size.width - 2 * Self.gap) / 3)
             ScrollViewReader { scroll in
                 ScrollView {
+                    // Large words go along with the photos, they would hide them all at the bottom.
+                    if !share.inCloud.isEmpty, typeSize.isAccessibilitySize { cloudNote }
                     LazyVGrid(columns: Array(repeating: GridItem(.fixed(side), spacing: Self.gap), count: 3), alignment: .leading, spacing: Self.gap) {
                         ForEach(share.days) { day in
                             Section {
@@ -37,7 +40,7 @@ struct TripSharePhotosView: View {
             }
         }
         .background(Theme.background)
-        .safeAreaInset(edge: .bottom, spacing: 0) { if !share.inCloud.isEmpty { cloudNote } }
+        .safeAreaInset(edge: .bottom, spacing: 0) { if !share.inCloud.isEmpty, !typeSize.isAccessibilitySize { cloudNote } }
         .navigationTitle("Foto wählen")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -61,6 +64,7 @@ struct TripSharePhotosView: View {
         let isChosen = chosen == id, isAway = share.inCloud.contains(id), facts = model.factsByID[id]
         return Button { take(id) } label: {
             AssetThumbnail(id: id, side: side, place: PhotoSpeech.place(of: facts))
+                .environment(\.thumbnailShowsVideoLength, false)
                 .frame(width: side, height: side)
                 .clipped()
                 .environment(\.photoPlace, .covered)

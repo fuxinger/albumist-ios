@@ -22,6 +22,8 @@ Was zuletzt passiert ist, zeigt `git log`.
   Simulatoren stehen an einer Stelle: `.github/toolchain.json`.
 - Mindestversion iOS 26; nur iPhone, nur Hochformat (Version 1).
 - Linux-Toolchain im Container: `export PATH=/home/user/toolchain/swift-6.4.3-RELEASE-ubuntu24.04/usr/bin:$PATH`,
-  Kern-Tests mit `swift build --build-tests && swift test --skip-build`. Dieselbe Swift-Version wie das gepinnte Xcode
+  Kern-Tests mit `swift build --build-tests && swift test --skip-build --parallel --experimental-maximum-parallelization-width 8`
+  (wie bei GitHub, `core_parts.py`; ohne die Grenze starten alle zugleich, und Tests mit Zeitgrenze werden grundlos rot,
+  Z663, Z697). Dieselbe Swift-Version wie das gepinnte Xcode
   (`xcode.swift` in `.github/toolchain.json`, CI-Abbild `swift:6.4-noble`); fehlt sie, von download.swift.org laden
   (Ubuntu 24.04, rund 1 GB).

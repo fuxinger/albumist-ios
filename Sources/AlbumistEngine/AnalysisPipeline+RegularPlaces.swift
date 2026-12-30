@@ -17,11 +17,11 @@ extension AnalysisPipeline {
 
     /// What the start page says when suggestions changed because of these places, and not by the user (`HomeChangeNotice`); nil: nothing new.
     func noticeOfRegularPlaces(_ analysis: AnalysisSnapshot, overrides: OverrideSet, before: ProposalSnapshot?,
-                               after: ProposalSnapshot) async throws -> HomeChangeNotice? {
+                               after: ProposalSnapshot, held: [AlbumProposal]) async throws -> HomeChangeNotice? {
         guard findsRegularPlaces, let before else { return nil }
         let isTheirs = { analysis.applied.contains($0) || analysis.chosen.contains($0) || overrides.isRejected($0) }
         return HomeChangeNotice(regularVisits: analysis.regularVisits, isTheirs: isTheirs, before: before, after: after,
-                                earlier: try await homeChangeNotice(), date: now())
+                                held: Set(held.map(\.id)), earlier: try await homeChangeNotice(), date: now())
     }
 
     /// Those the user gave no answer for.
@@ -33,17 +33,15 @@ extension AnalysisPipeline {
 }
 
 extension HomeChangeNotice {
-    /// What the start page says when trips on screen went because Albumist found the user to be regularly there, or came back because they no
-    /// longer are: nothing changes in silence, and the user changed nothing themselves (`isTheirs`: chosen, „Nicht jetzt“, or its album is
-    /// back). nil: neither.
+    /// What the start page says when trips on screen went because Albumist found the user to be regularly there: nothing changes in silence, and the
+    /// user changed nothing themselves (`isTheirs`: chosen, „Nicht jetzt“, or its album is back). nil: none went. Trips that are back are
+    /// suggestions like any new trip.
     init?(regularVisits: [AlbumistID: [RegularPlace]], isTheirs: (AlbumistID) -> Bool, before: ProposalSnapshot, after: ProposalSnapshot,
-          earlier: HomeChangeNotice?, date: Date) {
+          held: Set<AlbumistID>, earlier: HomeChangeNotice?, date: Date) {
         let shown = Set(after.proposals.map(\.id)), were = Set(before.proposals.lazy.filter { $0.kind == .trip }.map(\.id))
         let went = regularVisits.filter { were.contains($0.key) && !shown.contains($0.key) && !isTheirs($0.key) }.sorted { $0.key.rawValue < $1.key.rawValue }
-        let visits = Set(before.standIns.lazy.filter { $0.reason == .routineVisit }.compactMap(\.dropped))
-        let cameBack = after.proposals.contains { $0.kind == .trip && visits.contains($0.id) && !were.contains($0.id) && !isTheirs($0.id) }
-        guard !went.isEmpty || cameBack else { return nil }
-        self = earlier?.followed(by: after, held: [], date: date) ?? HomeChangeNotice(before: before, after: after, held: [], date: date)
+        guard !went.isEmpty else { return nil }
+        self = earlier?.followed(by: after, held: held, date: date) ?? HomeChangeNotice(before: before, after: after, held: held, date: date)
         foundPlaces = (earlier?.foundPlaces ?? []) + went.flatMap { $0.value.map(\.id) }.reduce(into: [AlbumistID]()) { places, id in
             if !places.contains(id), earlier?.foundPlaces?.contains(id) != true { places.append(id) }
         }

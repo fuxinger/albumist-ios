@@ -453,12 +453,16 @@
   Stelle übernachtet, ist auch dort zu Hause; ebenso, wer zwei Monate lang jede Woche kommt, auch ohne feste Stelle. Besuche in dieser Zeit
   (`RegularPlaces`) sind dann keine eigenen Reisen mehr: Ihre Fotos kommen ins Album der Stadt, wie es kurze Besuche schon immer tun, die eine
   Gewohnheit sind (E30-50). Gefunden werden die Reisen wie bisher, nur die Vorschläge ändern sich. Gemessen an 16.000 zufälligen Menschen: 131 mit
-  einem solchen Ort, 40 von 41 davon richtig nach unabhängigen Lesern und keiner klar falsch. Eine Antwort des Nutzers für den Ort gilt immer,
+  einem solchen Ort, 40 von 41 davon richtig nach unabhängigen Lesern und keiner klar falsch. Durch die ganze
+  App-Logik haben 57 von 91 danach weniger Reisen, niemand mehr. Eine Antwort des Nutzers für den Ort gilt immer,
   „Nein, das sind Reisen“ in „Dein Zuhause“ nimmt ihn zurück. Grenzen:
   - Besuche alle vier Wochen und seltener bleiben Reisen, so gut man den Ort auch kennt (Test `everyLifeHasItsTrips`).
   - Wer von dort weiterfährt und woanders übernachtet, ist auf Reisen: Die Reise bleibt ganz, samt den Tagen dort (Test
     `whoGoesOnFromThereIsOnAJourney`). Sagt der Nutzer „Ja, hier bin ich öfter“, beginnt sie erst nach dem Besuch. Ein Tagesausflug von dort
-    gehört zum Besuch. Wer in der Gegend war, aber an keinem Tag an der Stelle selbst (5 km), hat eine Reise (Test `daysOutFromThere`). Bleibt neben den Besuchen eine Reise dorthin stehen, sind ihre Fotos auch im Album der Stadt, wie bei jeder Stadt.
+    gehört zum Besuch. Wer in der Gegend war, aber an keinem Tag an der Stelle selbst (5 km), hat eine Reise (Test `daysOutFromThere`). Bleibt
+    neben den Besuchen eine Reise dorthin stehen, sind ihre Fotos auch im Album der Stadt, wie bei jeder Stadt.
+  - Will der Nutzer das Album der Stadt nicht („Nicht jetzt“, oder in Fotos gelöscht), bleiben die Besuche Reisen: Sonst wäre für ihre Fotos
+    nichts mehr vorgeschlagen (Test `whoDoesNotWantTheTownsAlbumKeepsTheTrips`). Ebenso eine Reise, aus der er ein Foto herausgenommen hat.
   - Mediathek mit dem Partner geteilt: Passen mehr als ein Viertel der Aufenthalte nicht zu den Fotos zu Hause (so schnell ist niemand), sind es
     Fotos von jemand anderem, und es bleibt bei Reisen (Test `thePhotosOfASharedLibraryMakeNoPlace`). Ist die Wohnung des Partners nah (rund
     100 km und weniger) oder gibt es in der Zeit wenige Fotos von zu Hause, sind seine Fotos nicht von eigenen zu unterscheiden: Dann gelten auch

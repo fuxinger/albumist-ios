@@ -1,0 +1,110 @@
+import Foundation
+import Testing
+@testable import AlbumistEngine
+import AlbumistCore
+import AlbumistStore
+import AlbumistTestSupport
+
+/// A place found by itself (`RegularPlace`, A274): what stays offered where a visit is no trip of its own any more, and what stays a trip. From the
+/// review of 30.12.2026. Someone lives in Munich and is in Hamburg every third weekend. Invented lives.
+@Suite("Places the user is regularly at: what is offered")
+struct RegularPlaceOffersTests {
+    typealias Setup = HomePipelineTests.Setup
+    private static let flat = HomePipelineTests.hamburg, coast = GeoCoordinate(latitude: 54.8, longitude: 9.4)
+    private static let airport = GeoCoordinate(latitude: 48.3538, longitude: 11.7861)
+    private static func day(_ plus: Int) -> String { RecurringHolidayReferenceTests.day("2025-06-06", plus: plus) }
+
+    private struct Stay {
+        var first: Int, last: Int
+        var place = RegularPlaceOffersTests.flat
+        var perDay = 8, everyNthDay = 1
+    }
+    private static func visits(_ count: Int, nights: Int) -> [Stay] { (0..<count).map { Stay(first: 21 * $0, last: 21 * $0 + nights) } }
+
+    /// `byPlane`: a photo at the airport at home on the day before each stay and on the day after it.
+    private static func life(_ stays: [Stay], byPlane: Bool = false) -> LibraryBuilder {
+        var lib = LibraryBuilder()
+        let around = byPlane ? 1 : 0
+        lib.daily(from: "2024-10-01", to: "2026-11-10", at: Fixture.Places.munichHome, perDay: 2, hour: 9,
+                  skipping: stays.map { (day($0.first - around), day($0.last + around)) })
+        for stay in stays {
+            if byPlane { lib.photo(at: Fixture.date(day(stay.first - 1) + " 17:10"), airport) }
+            lib.daily(from: day(stay.first), to: day(stay.last), at: stay.place, perDay: stay.perDay, everyNthDay: stay.everyNthDay, hour: 7)
+            if byPlane { lib.photo(at: Fixture.date(day(stay.last + 1) + " 08:30"), airport) }
+        }
+        return lib
+    }
+    private func start(_ lib: LibraryBuilder, _ store: AlbumistStore? = nil, finds: Bool) throws -> Setup {
+        try HomePipelineTests().setup({ $0 = lib }, store: store, findsRegularPlaces: finds)
+    }
+    private func run(_ s: Setup, _ scope: OrganizationScope? = nil) async throws -> ProposalSnapshot {
+        _ = try await s.pipeline.run(scope: scope)
+        return try #require(try await s.pipeline.latestProposals())
+    }
+    private func trips(_ s: ProposalSnapshot) -> [AlbumProposal] { s.proposals.filter { $0.kind == .trip }.sorted { $0.id.rawValue < $1.id.rawValue } }
+    private func photos(_ s: ProposalSnapshot) -> Set<AssetID> { Set(s.proposals.flatMap(\.assetIDs)) }
+
+    /// „Nicht jetzt“ to the album of the town, or that album deleted in Photos: the visits have no other, so they stay trips and nothing changes.
+    /// The same where that album is the one of three short weekends (E30-50). Wanted again, it takes the visits.
+    @Test(arguments: ["put aside", "deleted", "of short visits"]) func whoDoesNotWantTheTownsAlbumKeepsTheTrips(kind: String) async throws {
+        let isOfShort = kind == "of short visits"
+        // Else with one photo there in no trip: the town has an album beside the trips.
+        let lib = Self.life(isOfShort ? Self.visits(3, nights: 2) + Self.visits(20, nights: 3).dropFirst(3)
+            : Self.visits(20, nights: 3) + [Stay(first: 21 * 19 + 14, last: 21 * 19 + 14, perDay: 1)])
+        let old = try start(lib, finds: false), town = try #require(try await run(old).proposals.first { $0.kind != .trip && $0.title == "Hamburg" })
+        try await old.store.addOverride(kind == "deleted" ? UserOverride(scope: .source(town.id), decision: .doNotRecreateAlbum) : .notNow(town))
+        let before = try await run(old), s = try start(lib, old.store, finds: true)
+        #expect(trips(before).count == (isOfShort ? 17 : 20))
+        for _ in 1...2 {
+            let now = try await run(s)
+            #expect(try await s.pipeline.recurringPlaceReport()?.regular?.count == 1)
+            #expect(trips(now) == trips(before) && photos(now) == photos(before))
+            #expect(try await s.pipeline.homeChangeNotice() == nil)
+        }
+        for override in try await s.store.overrides() { try await s.store.removeOverride(override.id) }
+        let wanted = try await run(s)
+        #expect(trips(wanted).isEmpty && photos(wanted).isSuperset(of: photos(before)))
+    }
+
+    /// Visits by plane: the photos at the airport at home were in the trips (E30-91), so they are in the album of the visits.
+    @Test func thePhotosAtTheAirportGoAlong() async throws {
+        let lib = Self.life(Self.visits(8, nights: 3), byPlane: true)
+        let before = try await run(start(lib, finds: false)), now = try await run(start(lib, finds: true))
+        #expect(trips(before).count == 8 && trips(now).isEmpty)
+        #expect(photos(now) == photos(before))
+        #expect(now.proposals.first { $0.title == "Hamburg" }?.assetIDs.count == 8 * (4 * 8 + 2))
+    }
+
+    /// From a weekend at the flat on to the coast, with photos on every `nth` day only: a holiday from there is a trip, whole as without the place.
+    @Test(arguments: [2, 3], [6, 12]) func aHolidayFromThereWithFewPhotos(nth: Int, days: Int) async throws {
+        let from = 21 * 6 + 4, stays = Self.visits(24, nights: 3).filter { $0.first < from || $0.first > from + days + 1 }
+        let lib = Self.life(stays + [Stay(first: from, last: from + days, place: Self.coast, perDay: 3, everyNthDay: nth)])
+        let before = try await run(start(lib, finds: false)), now = try await run(start(lib, finds: true))
+        let there = Set(lib.assets.filter { $0.usableLocation.map { GeoMath.distance($0, Self.coast) < 20_000 } ?? false }.map(\.id))
+        #expect(trips(now).map(\.assetIDs) == trips(before).filter { !$0.assetIDs.isDisjoint(with: there) }.map(\.assetIDs) && trips(now).count == 1)
+        #expect(photos(now) == photos(before))
+    }
+
+    /// Who took a photo out of a trip has decided about it: it stays a trip, and the photo comes back in no other album than the town's own.
+    @Test func aTripWithAPhotoTakenOutStays() async throws {
+        let lib = Self.life(Self.visits(20, nights: 3)), old = try start(lib, finds: false), trip = try await trips(run(old))[4]
+        try await old.store.addOverride(UserOverride(scope: .assetInSource(try #require(trip.assetIDs.min()), trip.id), decision: .neverAdd))
+        let s = try start(lib, old.store, finds: true)
+        for _ in 1...2 { #expect(try await trips(run(s)) == [trip]) }
+    }
+
+    /// Three short weekends, a habit (E30-50) but no such place: looking at one year only makes trips of two of them, and deleting the photos of one as
+    /// well. The user did that; the start page tells of no home.
+    @Test func aHabitThatEndsIsNoNews() async throws {
+        let lib = Self.life([60, 130, 250].map { Stay(first: $0, last: $0 + 2) }), s = try start(lib, finds: true)
+        for (scope, count) in [(OrganizationScope.all, 0), (.year(2025), 2), (.all, 0)] {
+            #expect(try await trips(run(s, scope)).count == count)
+            #expect(try await s.pipeline.homeChangeNotice() == nil)
+        }
+        await s.reader.set(assets: lib.assets.filter { asset in
+            !(asset.usableLocation.map { GeoMath.distance($0, Self.flat) < 20_000 } ?? false) || asset.creationDate! > Fixture.date(Self.day(100))
+        })
+        #expect(try await trips(run(s)).count == 2)
+        #expect(try await s.pipeline.homeChangeNotice() == nil)
+    }
+}

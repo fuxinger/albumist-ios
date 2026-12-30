@@ -67,6 +67,16 @@ public struct ProposalEngine: Sendable {
     /// paused meanwhile, review P4-07); never stopped, the result is the same.
     public func suggestions(for analysis: AnalysisSnapshot, overrides: OverrideSet = OverrideSet(),
                             stoppingWhen stop: () -> Bool = { false }) -> Suggestions {
+        var analysis = analysis
+        while true {
+            let result = suggestionsOnce(for: analysis, overrides: overrides, stoppingWhen: stop)
+            guard analysis.keepAsTrips(result.regularVisitsNotOffered(of: analysis)) else {
+                return wholeRegularPlaces(result, of: analysis, overrides: overrides)
+            }
+        }
+    }
+
+    private func suggestionsOnce(for analysis: AnalysisSnapshot, overrides: OverrideSet, stoppingWhen stop: () -> Bool) -> Suggestions {
         let none = Suggestions(open: [])
         let usable = analysis.facts.filter { !overrides.isExcluded($0.id) && !overrides.isIgnored($0.id) }
         let profile = LibraryProfile(facts: usable, trips: analysis.trips)
@@ -486,7 +496,7 @@ public struct ProposalEngine: Sendable {
             var maybe = Set<AssetID>()
             for tripID in album.trips where places.held.contains(tripID) && standing.insert(tripID).inserted {
                 guard let trip = tripsByID[tripID] else { continue }
-                let visit = seen.intersection(trip.geotaggedAssetIDs)
+                let visit = seen.intersection(regular.photos(of: trip))
                 if !visit.isEmpty {
                     maybe.formUnion(trip.inferredAssetIDs)
                     visits.append(StandIn(area: .trips, suggestion: id, dropped: tripID, assetIDs: visit, reason: .routineVisit))
@@ -596,6 +606,11 @@ public struct ProposalEngine: Sendable {
         var outings: Set<AlbumistID> = []
         /// Per trip with days at such places, its photos with a location (the whole of `routineShare`).
         var locatedPhotos: [AlbumistID: Int] = [:]
+        /// Those of `AnalysisSnapshot.regularVisits`.
+        var regular: Set<AlbumistID> = []
+
+        /// What the album of its place gets of a visit: all of it, of one to a regular place also what was taken at the airport at home.
+        func photos(of trip: Trip) -> [AssetID] { regular.contains(trip.id) ? trip.albumAssetIDs : trip.geotaggedAssetIDs }
 
         /// Marks the trips spent mostly at these places (`routineShare`) as outings.
         mutating func markOutings(facts: [AssetID: AssetFacts]) {
@@ -650,7 +665,7 @@ public struct ProposalEngine: Sendable {
         }
         guard !points.isEmpty else { return RegularDestinations() }
         let clusters = GeoClusterer(epsilonMeters: Self.destinationRadius, minPoints: 1).cluster(points.map(\.point)).clusters
-        var result = RegularDestinations(trips: trips)
+        var result = RegularDestinations(trips: trips, regular: Set(regularVisits.keys))
         let located = facts.values.compactMap { f -> (id: AssetID, at: GeoCoordinate, day: Int)? in
             guard let c = f.asset.usableLocation, let wall = f.wallClock(or: zone) else { return nil }
             return (f.id, c, LocalTime.day(wall))

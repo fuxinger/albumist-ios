@@ -120,7 +120,6 @@ public struct HomeChangeNotice: Hashable, Sendable, Codable {
     public var held: Int
     public var date: Date
     /// The user changed nothing: Albumist found these places to be ones they are regularly at (`RegularPlace`), and the card names them.
-    /// Empty where one is none any more.
     public var foundPlaces: [AlbumistID]?
 
     /// Titles kept for the card.

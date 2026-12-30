@@ -1712,14 +1712,15 @@ public actor AnalysisPipeline {
         home.timeZone = clock.zone
         try checkPause(.tripsClockChosen)
         let ownHome = try await homeSettings()
-        var detector = TripDetector(configuration: settings.trips.advanced, calendar: home, homeRule: testedHomeRule)
+        let detector = TripDetector(configuration: settings.trips.advanced, calendar: home, homeRule: testedHomeRule)
         var tripAnalysis = try detector.analyse(in: all, corrections: corrections, places: answers, home: ownHome, progress: progress,
                                                 stoppingWhen: paused)
         // Those the user chose or named, when the home is found another way since: as they were found before.
         var asBefore = try await tripsAsBefore(now: tripAnalysis.homeRule)
         if let before = asBefore, !before.meant.isEmpty {
-            detector.homeRule = before.rule
-            let other = try detector.analyse(in: all, corrections: corrections, places: answers, home: ownHome, stoppingWhen: paused)
+            var earlier = detector
+            earlier.homeRule = before.rule
+            let other = try earlier.analyse(in: all, corrections: corrections, places: answers, home: ownHome, stoppingWhen: paused)
             tripAnalysis = tripAnalysis.keeping(before.meantSpans, as: other, assets: all)
         }
         try checkPause(.tripsDetected)
@@ -3109,7 +3110,8 @@ public actor AnalysisPipeline {
         analysis.applied = Set(Self.assignments(try await store.managedAlbums()).keys)
         analysis.chosen = try await chosenSuggestions()
         analysis.regularVisits = try await regularPlacesWithoutAnswer().visits(
-            among: analysis.trips, theirs: analysis.applied.union(analysis.chosen), corrections: try await tripCorrections())
+            among: analysis.trips, theirs: analysis.applied.union(analysis.chosen).union(overrides.sourcesWithPhotosTakenOut),
+            corrections: try await tripCorrections())
         analysis.forwardedInLibrary = AnalysisSnapshot.forwarded(in: library)
         let engine = ProposalEngine(settings: settings, calendar: home)
         // Which trips were only hours at an airport: as the count of countries judges it, from the whole library (Z389). Without
@@ -3204,7 +3206,7 @@ public actor AnalysisPipeline {
         var removing: Set<String> = []
         // After a change in „Dein Zuhause“ the start page tells of that instead.
         let last = pending == nil ? previous : nil
-        values[Self.homeChangeNoticeKey] = try await noticeOfRegularPlaces(known, overrides: overrides, before: last, after: snapshot)
+        values[Self.homeChangeNoticeKey] = try await noticeOfRegularPlaces(known, overrides: overrides, before: last, after: snapshot, held: held)
             .map { $0 as any Encodable & Sendable }
         if goingOn.places.isEmpty { removing.insert(Key.decidedPlaces) } else { values[Key.decidedPlaces] = goingOn.places }
         if let pending {

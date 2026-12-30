@@ -190,6 +190,28 @@ struct RegularPlacesHomesTests {
         #expect(trips.found.count == 1 && trips.before == [42] && trips.now == [42])
     }
 
+    // MARK: The album
+
+    /// Months with a visit every week are no trips on their own, so the album of the visits has a few photos less than „Häufiger Ort“, which gives way
+    /// to it: it gets them. Without such a visit both stay as they are.
+    @Test(arguments: [true, false]) func theAlbumTakesTheRestOfTheFrequentPlace(isRegular: Bool) throws {
+        let photos = (0..<100).map { AssetSnapshot(id: AssetID("p\($0)"), kind: .image, creationDate: Date(timeIntervalSince1970: Double($0) * 86_400)) }
+        func album(_ id: String, _ kind: ProposalKind, _ count: Int) -> AlbumProposal {
+            AlbumProposal(id: AlbumistID(id), kind: kind, title: id, assetIDs: Set(photos.prefix(count).map(\.id)))
+        }
+        let town = album("town", .placeCollection(.locality), 93), frequent = album("frequent", .frequentPlace, 100), visit = AlbumistID("visit")
+        var analysis = AnalysisSnapshot(facts: photos.map { AssetFacts(asset: $0) }, trips: [], frequentPlaces: [
+            FrequentPlace(id: frequent.id, centroid: Self.partner, radiusMeters: 100, assetIDs: photos.map(\.id), distinctDays: 100,
+                          firstDate: photos[0].creationDate!, lastDate: photos[99].creationDate!)])
+        if isRegular { analysis.regularVisits[visit] = [] }
+        let suggestions = Suggestions(open: [town], standIns: [
+            StandIn(area: .trips, suggestion: town.id, dropped: visit, assetIDs: town.assetIDs, reason: .routineVisit),
+            StandIn(area: .frequentPlaces, suggestion: town.id, dropped: frequent.id, assetIDs: town.assetIDs, reason: .samePhotos)])
+        let result = ProposalEngine(settings: OrganizationSettings()).wholeRegularPlaces(suggestions, of: analysis, overrides: OverrideSet())
+        let count = isRegular ? 100 : 93
+        #expect(result.open.map(\.assetIDs.count) == [count] && result.standIns[1].assetIDs.count == count)
+    }
+
     // MARK: Clocks
 
     /// Its time starts with the first day of its first visit, and every visit is in it whole, on every clock: noon in Greenwich is the next day in

@@ -96,24 +96,4 @@ struct PlacesPassed {
 
     /// The days with a photo at `place`, as indices of `days`.
     func days(at place: Int) -> [Int] { days.indices.filter { isAt(place, on: $0) } }
-
-    /// Of the days with photos at more than one home (`anyPhoto`: per home its days) only those where the user slept there: the last photo of
-    /// the evening tells. Without a photo in the evening nobody knows, and the day counts for each of them.
-    func nights(_ anyPhoto: [Int: [Int]], evenings: [Date: GeoCoordinate]) -> [Int: [Int]] {
-        var homes = [Int: [Int]]()
-        for (home, list) in anyPhoto { for index in list { homes[index, default: []].append(home) } }
-        return Dictionary(uniqueKeysWithValues: anyPhoto.map { home, list in
-            (home, list.filter { index in
-                guard let others = homes[index], others.count > 1, let evening = evenings[days[index].day] else { return true }
-                let away = others.map { (home: $0, distance: GeoMath.distance(evening, centers[$0])) }.min { ($0.distance, $0.home) < ($1.distance, $1.home) }!
-                return away.distance > homeRadius || away.home == home
-            })
-        })
-    }
-
-    /// From five in the afternoon by the sun at `place`: the clock of the calendar may be the one of another country.
-    static func isEvening(_ date: Date, at place: GeoCoordinate) -> Bool {
-        let hour = (date.timeIntervalSinceReferenceDate / 3_600 + place.longitude / 15).truncatingRemainder(dividingBy: 24)
-        return (hour < 0 ? hour + 24 : hour) >= 17
-    }
 }

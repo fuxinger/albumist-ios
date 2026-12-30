@@ -208,7 +208,7 @@ extension TripGeometryBuilder {
         for day in dayPlaces.map({ $0.day }).sorted() where days.last != day { days.append(day) }
 
         let shots = altitudes.isEmpty ? [] : members.compactMap { photos[$0].isCopy ? nil : sources[photos[$0].source].id }
-        return TripPlace(coordinate: coordinate, name: name, countryKey: countryKeys.top?.name, photoCount: members.count, days: days,
+        return TripPlace(coordinate: coordinate, name: name, town: towns.top?.name, countryKey: countryKeys.top?.name, photoCount: members.count, days: days,
                          coverCandidates: covers.ids, altitude: altitudes.isEmpty ? nil : altitude(of: shots, altitudes: altitudes))
     }
 

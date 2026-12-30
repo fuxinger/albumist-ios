@@ -52,6 +52,11 @@ struct TripTimeTests {
         let september = LocalDay(year: 2024, month: 9, day: 28), january = LocalDay(year: 2025, month: 1, day: 3)
         #expect(words("Roma", september, end) == "September – Oktober 2024" && words("Roma 2024", september, end) == "September – Oktober")
         #expect(words("Roma", october, january) == "Oktober 2024 – Januar 2025")
+        // Short, where the whole words are too long on a picture to share (A68).
+        #expect(TripTime.words(from: october, to: january, title: "", short: true, locale: Self.english) == "Oct 2024 – Jan 2025")
+        #expect(TripTime.words(from: october, to: end, title: "", short: true, locale: Self.german) == "Okt. 2024")
+        let twoMonths = TripTime.words(from: september, to: end, title: "", short: true, locale: Self.german)
+        #expect(twoMonths.hasPrefix("Sep") && twoMonths.hasSuffix(". – Okt. 2024"), "\(twoMonths)")
         #expect(words("Juli–August 2025", LocalDay(year: 2025, month: 7, day: 20), LocalDay(year: 2025, month: 8, day: 2)).isEmpty)
         // Days the wrong way round (never made): the first one alone.
         #expect(words("Roma", end, october) == "Oktober 2024")

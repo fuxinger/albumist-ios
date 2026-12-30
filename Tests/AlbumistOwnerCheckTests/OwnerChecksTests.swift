@@ -102,14 +102,14 @@ struct OwnerChecksTests {
         #expect(never.count == 16 && never.allSatisfy { $0.count == nil && $0.why == SelfCheckKind.Skip.stopped.rawValue })
     }
 
-    /// The iPhone got hot: the report comes all the same, without the 16 detections and the 8 lines of the searches.
+    /// The iPhone got hot: the report comes all the same, without the 16 detections and the 8 lines of the searches, and says that this was why.
     @Test func aHotIPhoneLeavesTheDetectionsOut() async throws {
         let world = try await Self.sound.value
         var work = world.work
-        work.tooHot = { true }
+        work.halts = { .heat }
         let report = try await work.run(world.surroundings(), made: OwnerCheckWorld.made)
         #expect(Self.count(report, SelfCheckKind.photosInTwoTrips.rawValue) == 0)
-        #expect(report.checks.filter { $0.why == SelfCheckKind.Skip.stopped.rawValue }.count == 24 && report.library.assets.count == world.assets.count)
+        #expect(report.checks.filter { $0.why == "stopped: the iPhone is hot" }.count == 24 && report.library.assets.count == world.assets.count)
     }
 
     @Test func tripsOffAreNotZero() async throws {

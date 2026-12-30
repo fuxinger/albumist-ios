@@ -277,14 +277,15 @@ struct PhotoTintSourceTests {
 
     /// The Glass Stack (DS-11, "Das Glass-Stack-Symbol kommt in der App nicht vor"): the app's
     /// icon where the app speaks of itself, the welcome page, the purchase sheet and, quietly,
-    /// Settings › Über with its name; never on content (no card, list, photo or page of the
+    /// Settings › Über with its name, and the sender's mark with its name on a trip's picture that
+    /// leaves the app (A68, draft accepted 23.12.2026, E30-135); never on content (no card, list, photo or page of the
     /// user's things), and always the one drawing (`AppIconImage`, its glass only as the icon).
     @Test func theGlassStackStandsWhereTheAppSpeaksOfItself() throws {
         var places: [String] = []
         for path in AppSource.swiftFiles(under: "App/Albumist") where !path.hasSuffix("DesignSystem/AppIconImage.swift") {
             if try Self.code(path).contains("AppIconImage(") { places.append(URL(fileURLWithPath: path).lastPathComponent) }
         }
-        #expect(places.sorted() == ["OnboardingView.swift", "SettingsView.swift", "UnlockSheet.swift"], "\(places)")
+        #expect(places.sorted() == ["OnboardingView.swift", "SettingsView.swift", "TripShareCard.swift", "UnlockSheet.swift"], "\(places)")
         let settings = try Self.code("App/Albumist/Views/SettingsView.swift")
         let icon = try #require(settings.range(of: "AppIconImage(side: typeSize.isAccessibilitySize ? 64 : 48)"))
         let about = try #require(settings.range(of: "Text(\"Über\")"))

@@ -60,11 +60,44 @@ public enum CountryOutline {
 
     /// The main land in the Mercator projection, which keeps the shape people know, in radians, north at the smaller y.
     public static func flat(of code: String, in map: OfflineWorldMap) -> [[NaturalEarthProjection.Point]] {
+        flat(mainLand(rings(of: code, in: map)))
+    }
+
+    /// All land of a country on the map.
+    private static func rings(of code: String, in map: OfflineWorldMap) -> [[GeoCoordinate]] {
         let code = code.uppercased()
         // Some countries are two on the map (France and an atoll in the Pacific): all of them, the largest land is the country.
         let countries = map.regions.filter { $0.level == .country && $0.isoCode.prefix(2).uppercased() == code
             && DisputedAreas.area(mapCountry: $0.nameEN, mapRegion: nil) == nil }
-        return flat(mainLand(countries.flatMap { map.outline(of: $0) }))
+        return countries.flatMap { map.outline(of: $0) }
+    }
+
+    /// As `flat(of:in:)`, for one place in the country (A68): with the islands the place lies on, as long as the main land stays large
+    /// enough beside them (the Canary Islands), else those islands alone (the Azores, Hawaii).
+    public static func flat(of code: String, around place: GeoCoordinate, in map: OfflineWorldMap) -> [[NaturalEarthProjection.Point]] {
+        let rings = rings(of: code, in: map), main = mainLand(rings)
+        let spot = Extent([place])
+        guard !main.isEmpty, !main.contains(where: { Extent($0).gap(to: spot) <= 0.3 }) else { return flat(main) }
+        let parts = rings.map(Extent.init)
+        guard let nearest = parts.min(by: { ($0.gap(to: spot), -$0.area) < ($1.gap(to: spot), -$1.area) }) else { return flat(main) }
+        var group = [nearest], open = parts.filter { $0.ring != nearest.ring && !main.contains($0.ring) }
+        while let next = open.firstIndex(where: { part in group.contains { $0.gap(to: part) <= 3 } }) { group.append(open.remove(at: next)) }
+        let islands = group.map(\.ring), both = flat(main + islands)
+        return side(of: flat(main)) >= side(of: both) * 0.45 ? both : flat(islands)
+    }
+
+    /// A place where `flat` lays it, on the side of the date line the land is on.
+    public static func flat(_ place: GeoCoordinate, beside land: [[NaturalEarthProjection.Point]]) -> NaturalEarthProjection.Point {
+        let all = land.joined(), middle = all.reduce(0) { $0 + $1.x } / Double(max(all.count, 1))
+        let latitude = min(84, max(-84, place.latitude)) * .pi / 180
+        let x = place.longitude * .pi / 180
+        return NaturalEarthProjection.Point(x: x - ((x - middle) / (2 * .pi)).rounded() * 2 * .pi, y: -log(tan(.pi / 4 + latitude / 2)))
+    }
+
+    /// The longer side of what the rings take.
+    private static func side(of flat: [[NaturalEarthProjection.Point]]) -> Double {
+        let all = flat.joined()
+        return max((all.map(\.x).max() ?? 0) - (all.map(\.x).min() ?? 0), (all.map(\.y).max() ?? 0) - (all.map(\.y).min() ?? 0))
     }
 
     /// The disputed areas over a country, each for itself, laid out as `flat(of:in:)`: they are nobody's country (Fuchs 18.11.2026).

@@ -344,6 +344,14 @@ selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gib
 - **Eine Seite des Reisepasses als Bild:** wird auf dem Gerät gezeichnet und über das iOS-Teilen-Menü
   weitergegeben. Es enthält Ländernamen, Stempel mit Monat und Jahr und Zahlen, keine Ortsnamen, keine Fotos und nicht dein
   Zuhause; vor dem Teilen siehst du genau dieses Bild. Es hat keine EXIF- oder GPS-Daten und kein Kartenbild von Apple.
+- **Eine Reise als Bild** („Als Bild teilen“ auf der Seite einer Reise, „Bild teilen“ am Ende ihres Films; A68, E30-135): wird auf dem
+  Gerät gezeichnet, ohne Internet, und über das iOS-Teilen-Menü weitergegeben. Es zeigt den Namen der Reise, Land und Monat, Tage,
+  Orte und Fotos als Zahlen, den Weg als Linie zwischen Städten mit ihren Namen (bei einer Reise in eine Stadt den Umriss des Landes)
+  und auf Wunsch ein Foto, das du aussuchst. Nie darauf: dein Zuhause, etwas in dessen Nähe, Namen von Hotels oder Sehenswürdigkeiten
+  und ein Kartenbild von Apple. Zu einer Reise nahe an deinem Zuhause gibt es kein Bild. Vor dem Teilen siehst du genau dieses Bild.
+  Die Datei wird neu gezeichnet: Sie sagt nichts über Ort, Zeit oder Kamera des Fotos. Bildschirmfotos, Dokumente und Ausweise bietet
+  Albumist dafür nicht an, und es lädt für das Bild nichts aus iCloud. Die Diagnose nennt vom letzten geteilten Bild nur Zahlen
+  (Zahl der Orte, Größe, Dauer), keinen Namen.
 - **„Liste teilen“** (Beleg einer Änderung): Zahlen und die Namen der angelegten oder ergänzten Alben, keine Fotos.
 - **Ein Foto** in der Fotoansicht: Albumist gibt die Datei weiter, wie Fotos sie teilt (die
   bearbeitete Fassung, sonst das Original), mit ihren Aufnahmedaten (EXIF), auch dem Aufnahmeort,

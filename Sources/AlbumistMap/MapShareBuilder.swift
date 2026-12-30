@@ -133,16 +133,17 @@ extension MapShare {
     }
 }
 
-private enum ShareBuilding {
+enum ShareBuilding {
     /// How a disputed area's key begins (`TripPlace.countryKey`, as the atlas keys it).
     static let disputedPrefix = "disputed-"
 
-    /// Every home the summary knows, rounded: today's and that of each trip's time, once each.
-    /// All of them count for every trip: a trip from an earlier home, or one without a known
-    /// home, may have gone to where the user lives now or lived before.
+    /// Every home the summary knows, rounded: today's, that of each trip's time, also at its end (a move on the way), and each one the
+    /// user ever had (`MapSummary.everyHome`), once each. All of them count for every trip: a trip from an earlier home, or one without
+    /// a known home, may have gone to where the user lives now or lived before.
     static func homes(of summary: MapSummary) -> [GeoCoordinate] {
         var seen = Set<GeoCoordinate>()
-        return ([summary.home] + summary.trips.map(\.home)).compactMap { $0?.coordinate }.filter { seen.insert($0).inserted }
+        let ofTrips = summary.trips.flatMap { [$0.home, $0.homeAtEnd] }
+        return (([summary.home] + ofTrips).compactMap { $0?.coordinate } + (summary.everyHome ?? [])).filter { seen.insert($0).inserted }
     }
 
     /// Whether a share image may show `coordinate`: a real place at least

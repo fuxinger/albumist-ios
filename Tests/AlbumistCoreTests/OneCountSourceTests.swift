@@ -46,7 +46,7 @@ struct OneCountSourceTests {
     @Test func thePassportsMonthIsThatOfTheTripsDays() throws {
         let trips = try Self.code("Views/Passport/PassportTrips.swift")
         #expect(trips.contains("TripTime.words(from: trip.firstDay, to: trip.lastDay, title: place)"))
-        #expect(try Self.code("Map/World/WorldMapData.swift").contains("TripTime.words(of: geometry)"))
+        #expect(try Self.code("Map/World/WorldMapData.swift").contains("TripTime.words(of: geometry, short: short)"))
         #expect(!trips.contains("trip.start.formatted(.dateTime.month"))
     }
 

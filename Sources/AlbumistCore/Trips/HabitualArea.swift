@@ -14,9 +14,8 @@ import Foundation
 ///    photos at home weigh as much as many on a holiday. A day with photos at two of them counts for the one where it ended
 ///    (`daysAtHome`). Home changes where the other place has five weeks more of that time.
 /// 3. **Up to a year away with a return is time away**, longer is living there (`withoutTimesAway`; Fuchs 17.12.2026, E30-83), and so is
-///    a place the user moved on from within two months (`withoutStops`).
-/// 4. **Two homes at once** has who goes to and fro between them nearly every week for more than two months, whether they moved or work away
-///    (`weeksAtBoth`, `+Moves`). Who comes back to the first of them in the evening has not left it yet (`withoutWeeksAway`).
+///    a place the user moved on from within two months (`withoutStops`). Whoever works away and is back every weekend returns every week
+///    (`withoutWeeksAway`, `+Moves`): each week at work is a trip with the question „Bist du hier öfter?“ (E30-72).
 ///
 /// Beside home there can be a second place of everyday life, a commute or a flat for every weekend (`+Stays`).
 struct HabitualArea: Sendable {
@@ -40,7 +39,7 @@ struct HabitualArea: Sendable {
     let daysAt: [[Int]]
     /// The homes one after another; empty without a sure one.
     private(set) var periods: [Period] = []
-    /// The days of the moves, and those of which nobody knows yet whether it is one: both are home.
+    /// The days of the moves, and the weeks of which the photos do not tell which place was home: both are.
     private(set) var moves: [(days: Range<Date>, homes: [Int])] = []
     /// Per place of everyday life beside the home of that time, from when to when.
     private(set) var everyday: [Int: [ClosedRange<Date>]] = [:]
@@ -94,11 +93,10 @@ struct HabitualArea: Sendable {
 
         let passed = PlacesPassed(days: days, centers: centers, photos: perDay, homeRadius: homeRadius)
         let seen = Dictionary(uniqueKeysWithValues: homes().map { ($0, passed.days(at: $0)) })
-        let atHome = daysAtHome(seen, evenings), lived = withoutTimesAway(residences(atHome)), (homes, undecided) = withoutWeeksAway(lived, atHome)
+        let atHome = daysAtHome(seen, evenings), (homes, undecided) = withoutWeeksAway(withoutTimesAway(residences(atHome)), atHome, seen)
         periods = withoutStops(homes)
         moves = movingDays(seen) + undecided
-        // Two homes at once: without this line whoever works in another town during the week has a trip each week (E30-72).
-        everyday = everydayPlaces(passed).merging(weeksAtBoth(Set(lived.compactMap(\.place)), seen, atHome)) { $0 + $1 }
+        everyday = everydayPlaces(passed)
         movedOn = movedOn(after: Self.longStop) { distanceToHome($0, at: $1) <= homeRadius }
     }
 

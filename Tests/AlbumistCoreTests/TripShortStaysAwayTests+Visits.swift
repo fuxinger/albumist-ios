@@ -133,12 +133,12 @@ extension TripShortStaysAwayTests {
         }
     }
 
-    /// Work in Hamburg, there Monday or Tuesday to Thursday, at home in Munich at the weekends, at home a photo every day before and
-    /// after. For two months the photos cannot tell this from holidays close together: every week is a trip, Albumist asks about Hamburg, and
-    /// „Ja, hier bin ich öfter“ makes them no trips. After that both are home for who is in Hamburg on four days a week, and nothing is asked;
-    /// three days stay trips, with the question. Until Z255 one photo day a week more or less decided between none and 26 without any.
+    /// Up to half a year of work in Hamburg, there Monday or Tuesday to Thursday, at home in Munich at the weekends, at home a photo every
+    /// day before and after. The photos cannot tell this from holidays close together: every week is a trip, Albumist asks about Hamburg, and
+    /// „Ja, hier bin ich öfter“ makes them no trips. While only visits the user was back from longer than there counted, one photo day a
+    /// week more or less decided between none and 26, without a question either way.
     @Test(arguments: [[0, 1, 2, 3], [1, 2, 3]], [8, 10, 26])
-    func aWeeklyCommuteIsAskedAboutForTwoMonths(workDays: [Int], weeks: Int) {
+    func aWeeklyCommuteIsAskedAbout(workDays: [Int], weeks: Int) {
         var lib = LibraryBuilder()
         let first = "2025-03-03"
         let last = LifePatterns.ymd(LifePatterns.day(first, plus: weeks * 7 - 1))
@@ -156,12 +156,12 @@ extension TripShortStaysAwayTests {
                 lib.daily(from: day, to: day, at: Places.munich, perDay: 2, hour: 15)
             }
         }
-        let analysis = detector.analyse(in: lib.assets), areTrips = weeks < 9 || workDays.count < 4
-        #expect(tripsByTown(analysis) == (areTrips ? ["Hamburg": weeks] : [:]), "\(tripsByTown(analysis))")
-        for stay in stays where areTrips {
+        let analysis = detector.analyse(in: lib.assets)
+        #expect(tripsByTown(analysis) == ["Hamburg": weeks], "\(tripsByTown(analysis))")
+        for stay in stays {
             #expect(analysis.trips.contains { Set($0.geotaggedAssetIDs) == Set(stay) }, "a trip with the \(stay.count) photos")
         }
-        #expect(asked(analysis) == (areTrips ? ["Hamburg": weeks] : [:]))
+        #expect(asked(analysis) == ["Hamburg": weeks])
         #expect(detector.detect(in: lib.assets, places: oftenHere(Places.hamburg)).isEmpty)
     }
 

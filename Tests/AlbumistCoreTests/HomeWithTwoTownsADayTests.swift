@@ -73,10 +73,10 @@ struct HomeWithTwoTownsADayTests {
     }
 
     /// The mirrored life: at work in Berlin all week, both days of the weekend at home in Munich, and back at the flat on Sunday evening. No
-    /// photo at home is on a trip. The weeks at work are trips (E30-72) until the user has been at both for two months. Not pinned: in the
-    /// seventh and eighth week Berlin is home already, and the days in Munich are the trips (docs/KNOWN_LIMITATIONS.md).
-    @Test(arguments: [(4, 4), (6, 6), (9, 0), (10, 0), (14, 0), (26, 0), (45, 0)])
-    func weekendsAtHomeWithTheSundayEveningAtTheFlatAreNoTrips(weeks: Int, expected: Int) {
+    /// photo at home is on a trip, and the weeks at work are trips (E30-72). Not pinned: in the seventh and eighth week Berlin is home
+    /// already, and the days in Munich are the trips (docs/KNOWN_LIMITATIONS.md).
+    @Test(arguments: [4, 6, 9, 10, 14, 26, 45])
+    func weekendsAtHomeWithTheSundayEveningAtTheFlatAreNoTrips(weeks: Int) {
         var atHome = Set<AssetID>()
         let lib = library(days: weeks * 7) { lib, number, date in
             if number % 7 < 5 { lib.daily(from: date, to: date, at: Self.berlin, perDay: 2, hour: 19) } else {
@@ -85,7 +85,7 @@ struct HomeWithTwoTownsADayTests {
             if number % 7 == 6 { lib.daily(from: date, to: date, at: Self.berlin, perDay: 1, hour: 21) }
         }
         let trips = detector.detect(in: lib.assets)
-        #expect(trips.count == expected && trips.allSatisfy { atHome.isDisjoint(with: $0.allAssetIDs) })
+        #expect(trips.count == weeks && trips.allSatisfy { atHome.isDisjoint(with: $0.allAssetIDs) })
     }
 
     /// Late shifts 57 km away: the last photo of the day is at work, a photo at home on some of the mornings and some of the days off. No

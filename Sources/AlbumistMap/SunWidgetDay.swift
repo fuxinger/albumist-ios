@@ -27,8 +27,6 @@ public struct SunWidgetDay: Hashable, Sendable {
         Picture(from: .day, to: .dusk, share: 0.25, way: 13.0 / 16),
         Picture(from: .dusk, to: .dusk, share: 0, way: 1)
     ]
-    /// From which share of the day on the pictures 1 to 7 show.
-    private static let begins = [0, 0.11, 0.26, 0.42, 0.58, 0.74, 0.90]
 
     public let start: Date, end: Date
     /// Nil where the sun does not rise or set that day, or nobody knows where home is.
@@ -43,10 +41,9 @@ public struct SunWidgetDay: Hashable, Sendable {
         let after = calendar.date(byAdding: .day, value: 2, to: start) ?? end + 86_400
         (self.start, self.end) = (start, end)
         let zone = Double(calendar.timeZone.secondsFromGMT(for: start)) / 3600
-        guard let home, abs((zone - home.longitude / 15).remainder(dividingBy: 24)) < 3.5 else {
+        guard let home, abs((zone - home.longitude / 15).remainder(dividingBy: 24)) < SunWidgetPlan.farthest else {
             (sunrise, sunset, next) = (nil, nil, nil)
-            let rise = calendar.date(bySettingHour: 7, minute: 0, second: 0, of: start) ?? start + 25_200
-            steps = Self.steps(start, rise, calendar.date(bySettingHour: 19, minute: 0, second: 0, of: start) ?? start + 68_400)
+            steps = SunWidgetPlan.plainSteps(from: start, calendar: calendar)
             return
         }
         let today = Self.sun(at: home, from: start, to: end)
@@ -54,28 +51,24 @@ public struct SunWidgetDay: Hashable, Sendable {
         guard let rise = today.rise, let set = today.set, rise < set else {
             // North of the Arctic Circle the sun stays up or down for weeks.
             (sunrise, sunset) = (nil, nil)
-            steps = Self.above(home, start + end.timeIntervalSince(start) / 2) ? Self.steps(start, start, end) : [Step(starts: start, picture: 0)]
+            let isUp = Self.above(home, start + end.timeIntervalSince(start) / 2)
+            steps = isUp ? SunWidgetPlan.steps(from: start, rise: start, set: end) : [Step(starts: start, picture: 0)]
             return
         }
         (sunrise, sunset) = (rise, set)
-        steps = Self.steps(start, rise, set)
+        steps = SunWidgetPlan.steps(from: start, rise: rise, set: set)
     }
 
     /// The day as the widget reads it.
     public var plan: SunWidgetPlan.Day { SunWidgetPlan.Day(starts: start, ends: end, sunrise: sunrise, sunset: sunset, next: next, steps: steps) }
-
-    private static func steps(_ start: Date, _ rise: Date, _ set: Date) -> [Step] {
-        let long = set.timeIntervalSince(rise)
-        let day = begins.enumerated().map { Step(starts: rise + long * $0.element, picture: $0.offset + 1) }
-        return (rise > start ? [Step(starts: start, picture: 0)] : []) + day + [Step(starts: set, picture: 0)]
-    }
 
     /// The sun's upper edge meets the horizon at this height of its middle, as the air bends its light.
     private static let edge = -0.833
 
     private static func above(_ home: GeoCoordinate, _ date: Date) -> Bool { FilmSolar.position(at: home, taken: date).elevation > edge }
 
-    /// When the sun rises and sets between two times, to the second.
+    /// When the sun rises and sets between two times, to the minute: these times lie in the folder shared with the widget, and from times to the
+    /// second home could be worked out to 51 metres (BEFUNDE Z791).
     private static func sun(at home: GeoCoordinate, from start: Date, to end: Date) -> (rise: Date?, set: Date?) {
         var rise: Date?, set: Date?, last = start, up = above(home, start)
         while last < end {
@@ -86,7 +79,8 @@ public struct SunWidgetDay: Hashable, Sendable {
                     let middle = low + high.timeIntervalSince(low) / 2
                     if above(home, middle) == up { low = middle } else { high = middle }
                 }
-                if now { rise = rise ?? high } else { set = high }
+                let minute = Date(timeIntervalSinceReferenceDate: (high.timeIntervalSinceReferenceDate / 60).rounded() * 60)
+                if now { rise = rise ?? minute } else { set = minute }
             }
             (last, up) = (next, now)
         }

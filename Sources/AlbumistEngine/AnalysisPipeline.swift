@@ -324,6 +324,8 @@ public actor AnalysisPipeline {
     /// Analyzer errors in a row after which a run stops instead of going through every photo:
     /// when Vision itself fails, each further photo would fail the same way.
     static let analyzerFailureLimit = 5
+    /// So long one run waits in a row for originals from iCloud that do not come (`recognizeText`); one may take three minutes.
+    static let iCloudPatience: TimeInterval = 600
 
     enum Key {
         static let trips = "analysis.trips"
@@ -2456,10 +2458,13 @@ public actor AnalysisPipeline {
         // Those whose original did not come on three evenings come last, the one that waits longest first.
         let candidates = due.filter { done[$0.id]?.comesLast != true } + due.filter { done[$0.id]?.comesLast == true }
             .sorted { (done[$0.id]?.lastAttempt ?? .distantPast) < (done[$1.id]?.lastAttempt ?? .distantPast) }
-        // They are read later, as the sheet "Analyse" says, while originals may be loaded.
-        var late = settings.privacy.allowNetworkForAnalysis ? Set(needing.lazy.map(\.id).filter { done[$0]?.isLate == true }) : []
-        // Of those last ones, how many in a row brought no text today either.
-        var lateMisses = 0
+        // They are read later, as the sheet "Analyse" says in every run and not only in the first one, while originals may be loaded (Z800).
+        let mayLoad = settings.privacy.allowNetworkForAnalysis
+        var late = mayLoad ? Set(needing.lazy.map(\.id).filter { done[$0]?.isReadLater == true }) : []
+        // Of those last ones, how many in a row brought no text today either; and how long this run waited in a row for originals that did
+        // not come. Then what needs its original waits for the next run, and what is new is read from its preview (Z800: in a Wi-Fi that
+        // hangs, each of 200 pictures ran into its time limit of three minutes, and the final suggestions came only after them).
+        var lateMisses = 0, waitedInVain: TimeInterval = 0, askedAt = started
         let toRead = Set(candidates.map(\.id)), secondLooks = old.filter { !toRead.contains($0.id) }
         // Counted over all screenshots and documents, so a later run goes on from the real state.
         let textBefore = needing.count - candidates.count - secondLooks.count
@@ -2503,7 +2508,7 @@ public actor AnalysisPipeline {
                         counted()
                         continue
                     }
-                    var allowNetwork = networkAllowed ? await networkAllowedNow() : false
+                    var allowNetwork = networkAllowed && waitedInVain < Self.iCloudPatience ? await networkAllowedNow() : false
                     // Needed the network and it is gone now: stays as it is for a later run.
                     if needsOriginal, !allowNetwork {
                         next += 1
@@ -2529,6 +2534,7 @@ public actor AnalysisPipeline {
                     let withNetwork = allowNetwork
                     next += 1
                     downloading = withNetwork
+                    if withNetwork { askedAt = now() }
                     inFlight += 1
                     // Cancelled at a Pause instead of finished first (review P4-07).
                     group.addTask {
@@ -2589,7 +2595,8 @@ public actor AnalysisPipeline {
                         result = result.failedAgain(isMissing: true, at: now())
                     } else {
                         result.waitingForOriginal = true
-                        outcome.waiting += 1
+                        // Said once where originals may not be loaded; the others are counted below.
+                        if !mayLoad { outcome.waiting += 1 }
                     }
                 case .failure(let error):
                     if error is CancellationError, control.isPaused, !Task.isCancelled {
@@ -2637,7 +2644,8 @@ public actor AnalysisPipeline {
                     result = (previous ?? TextResult()).failedAgain(isMissing: false, at: now())
                 }
                 if previous?.comesLast == true { lateMisses = result.comesLast ? lateMisses + 1 : 0 }
-                if !result.isLate { late.remove(asset.id) } else if settings.privacy.allowNetworkForAnalysis { late.insert(asset.id) }
+                if allowNetwork { waitedInVain = result.readsOriginal ? 0 : waitedInVain + now().timeIntervalSince(askedAt) }
+                if !result.isReadLater { late.remove(asset.id) } else if mayLoad { late.insert(asset.id) }
                 try await store.saveResult(result, kind: "text", asset: asset.id, version: Self.textVersion)
                 counted()
             }

@@ -83,7 +83,7 @@ public struct Passport: Sendable, Equatable {
         public var continents: Set<Continent>
         public var townCount: Int
         public var tripCount: Int
-        /// The days of its trips together, and their photos.
+        /// The days of its trips together, a day of two trips once, and their photos.
         public var days: Int
         public var photoCount: Int
         public var sinceYear: Int?
@@ -141,8 +141,9 @@ public struct Passport: Sendable, Equatable {
             isStopover: !trips.isEmpty && trips.allSatisfy { $0.countedTransfers.contains(code) }, isTapped: isTapped)
     }
 
-    /// Nothing to show yet: no counted trip. The start page then says how the passport fills, and no passport opens.
-    public var isEmpty: Bool { count.trips.isEmpty }
+    /// Nothing to show yet: no counted trip, and no country to ask about or answered already. The start page then says how the passport
+    /// fills, and no passport opens. With photos from abroad on no trip it opens, else its question never came (E30-173, Z793).
+    public var isEmpty: Bool { count.trips.isEmpty && count.countries.isEmpty && count.openCountries.isEmpty }
 
     /// The pages: without a country (trips in the home country alone) the overview and one page waiting for the first stamp, and the
     /// map only where it shows a change of planes: there, and nowhere else, the user can count it.
@@ -182,6 +183,11 @@ public struct Passport: Sendable, Equatable {
         return shown.filter { $0.continent == .europe }.count * 2 > shown.count
     }
 
+    /// On how many days one was on one of `trips`: that one ended and the next began on the same day makes it no two (Z793).
+    private static func daysAway(on trips: [TravelCount.CountedTrip]) -> Int {
+        trips.reduce(into: Set<Int>()) { $0.formUnion($1.firstDay.dayNumber...max($1.firstDay.dayNumber, $1.lastDay.dayNumber)) }.count
+    }
+
     /// The overview's numbers, of one year the trips that began in it („Mein Reisejahr“).
     public func overview(year: Int? = nil) -> Overview {
         let part = year.map { count.only(year: $0) } ?? count
@@ -190,7 +196,7 @@ public struct Passport: Sendable, Equatable {
         }
         return Overview(
             year: year, countryCodes: countries(year: year).map(\.code), stateCount: part.stateCount, continents: part.continents,
-            townCount: part.towns.count, tripCount: part.trips.count, days: part.trips.reduce(0) { $0 + $1.days },
+            townCount: part.towns.count, tripCount: part.trips.count, days: Self.daysAway(on: part.trips),
             photoCount: part.trips.reduce(0) { $0 + $1.photoCount }, sinceYear: part.sinceYear,
             longestTrip: part.longestTrip.flatMap(named),
             mostPhotographedTrip: part.trips.max { ($0.photoCount, $0.start) < ($1.photoCount, $1.start) }.flatMap(named),

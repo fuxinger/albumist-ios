@@ -100,12 +100,6 @@ final class ThumbnailCache {
         return .image(image, screenshot: screenshot)
     }
 
-    /// Photos knows it, and the user has not put it into „Ausgeblendet“ („Deine Zeitreise“, A195). Asked anew (finding Z620).
-    func isInSight(_ id: AssetID) async -> Bool {
-        assets.removeObject(forKey: id.rawValue as NSString)
-        return if case .found(let asset) = await lookUpAsset(id) { !asset.value.isHidden } else { false }
-    }
-
     /// The kept thumbnail of `id` at `side` points, if there is one, from memory only: what a
     /// thumbnail made anew shows first (`AssetThumbnail.init`) and a long press lifts
     /// (`PhotoPreview`). Covers never land here (`PhotoCardPiecesTests`).
@@ -311,11 +305,12 @@ final class ThumbnailCache {
 
 /// The asset lookups (`photoAsset`): one queue on the main actor, one batch at a time.
 extension ThumbnailCache {
-    /// `photoAsset`, telling "Photos does not know it" from "Photos did not answer".
-    private func lookUpAsset(_ id: AssetID) async -> AssetLookup {
+    /// `photoAsset`, telling "Photos does not know it" from "Photos did not answer"; `anew`: not from what is kept.
+    func lookUpAsset(_ id: AssetID, anew: Bool = false) async -> AssetLookup {
         let key = id.rawValue
         // The empty id is the placeholder of cards that have no photo yet.
         guard !key.isEmpty else { return .unknown }
+        if anew { assets.removeObject(forKey: key as NSString) }
         if let known = assets.object(forKey: key as NSString) {
             // Its length again where the records started over (`recordLimit`).
             if known.mediaType == .video, videoLengths[key] == nil { videoLengths[key] = known.duration }

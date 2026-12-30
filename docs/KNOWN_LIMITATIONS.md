@@ -660,6 +660,14 @@
 - Ob sie auf einem iPhone 60 Bilder in der Sekunde erreicht, ist nicht gemessen (im Simulator rund 27). Der Diagnosebericht sagt es nach
   jedem Abspielen (Zeilen „time journey“).
 
+## Sonnen-Widget (E30-203, nur in Fuchs' eigenen Builds)
+- Bis Albumist das nächste Mal offen ist, zeigt es, was vorbereitet war: Ein gelöschtes Foto oder eine neue Reise merkt es erst dann. Vorbereitet
+  sind sieben Tage; danach kommen dieselben Fotos wieder, nach zwei Monaten bittet es, Albumist zu öffnen.
+- Auf Reisen gelten die Sonnenzeiten von zu Hause, solange die Uhr höchstens drei Stunden davon abweicht, weiter weg Licht von 7 bis 19 Uhr ohne
+  eine Zeit für den Sonnenuntergang (Z781). Albumist fragt dafür nicht nach dem Standort.
+- Ein neuer oder verschobener Termin steht spätestens nach einer Stunde da, wenn iOS das Widget dann zeichnen lässt (Z782).
+- Liegt ein Foto nur in iCloud, steht an seinem Tag eine Landschaft von Albumist; gefragt wird einmal am Tag (Z784).
+
 ## Häufige Orte
 
 - Ein häufiger Ort behält seine Kennung (und damit Name, „Nicht jetzt“, Entscheidung und Album)
@@ -802,7 +810,8 @@
   Eine Tür ohne das Wort „Code“ zählt nur bei „Haustür“, Schlüsselbox und Schlüsselkasten; nach „Safe“ oder „Tresor“ mit vier bis acht
   Ziffern, die kein Jahr sind, ist nur das Foto kein Titelbild.
 - Liegt das Original eines Bildschirmfotos oder Dokuments nur in iCloud und kommt es an drei Abenden nicht, fragt Albumist zwei Wochen lang einmal am Tag
-  danach, dann einmal in der Woche, je Lauf höchstens fünf vergeblich (Z788, 30.12.2026). Nach den zwei Wochen sagt die App nicht mehr, dass der Rest
+  danach, dann einmal in der Woche, je Lauf höchstens fünf vergeblich (Z788, 30.12.2026). Wartet ein Lauf zehn Minuten am Stück vergeblich auf
+  Originale, fragt er nach keinem mehr und liest neue Bilder aus der kleinen Vorschau; der nächste Lauf fragt wieder (Z800). Nach den zwei Wochen sagt die App nicht mehr, dass der Rest
   später kommt; der Text fehlt in der Suche, bis das Original kommt.
 - Einen Text sucht Albumist auf einem Foto schon bei einer Spur von Papier (Z785, 30.12.2026): Eintrittskarte, Beleg, Brief, gedruckte Seite, Bank- oder
   Ausweiskarte ab jeder gespeicherten Sicherheit, `document` ab 0,3. Bis er gelesen ist, ist das Foto kein Titelbild. An 4.995 freien Reisefotos

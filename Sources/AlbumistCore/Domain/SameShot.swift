@@ -39,8 +39,9 @@ public enum SameShot {
     /// Of the photos that are there more than once, each with the first of them in `photos`; that one is not among the keys. Of a full
     /// second only up to `mostInAFullSecond`: any more are shots of their own.
     public static func copies(in photos: some RandomAccessCollection<AssetSnapshot>) -> [AssetID: AssetID] {
-        // Nearly every photo has its second to itself.
-        var first: [Int: Int] = [:], others: [Int: [Int]] = [:]
+        // Nearly every photo has its second to itself. Where many share one (a tool gave all of them the same time), each is compared only with
+        // those of its spot: with 8,000 at places of their own the count took 10.6 instead of 0.4 seconds (BEFUNDE Z801, a debug build).
+        var first: [Int: Int] = [:], others: [Spot: [Int]] = [:]
         var copies: [AssetID: AssetID] = [:], number: [AssetID: Int] = [:]
         first.reserveCapacity(photos.count)
         for (index, photo) in photos.enumerated() where photo.usableLocation != nil {
@@ -49,13 +50,35 @@ public enum SameShot {
                 first[second] = index
                 continue
             }
-            let one = ([before] + (others[second] ?? [])).lazy.map { photos[photos.index(photos.startIndex, offsetBy: $0)] }.first { isSame($0, photo) }
+            func at(_ index: Int) -> AssetSnapshot { photos[photos.index(photos.startIndex, offsetBy: index)] }
+            let spots = Spot.around(photo, second: second)
+            // The first photo of the second lies in no spot; of the others the earliest one that is the same picture.
+            let one = isSame(at(before), photo) ? at(before)
+                : spots.compactMap { others[$0]?.first { isSame(at($0), photo) } }.min().map(at)
             if let one {
                 copies[photo.id] = one.id
                 if isFullSecond(photo.creationDate ?? .distantPast) { number[one.id, default: 1] += 1 }
-            } else { others[second, default: []].append(index) }
+            } else if let spot = Spot(photo, second: second) { others[spot, default: []].append(index) }
         }
         return number.values.contains { $0 > mostInAFullSecond } ? copies.filter { number[$0.value, default: 1] <= mostInAFullSecond } : copies
+    }
+
+    /// A second and a square of about ten meters, for looking photos up by both.
+    private struct Spot: Hashable {
+        var second: Int, latitude: Int, longitude: Int
+        static let degrees = 10 * degreeTolerance
+
+        init?(_ photo: AssetSnapshot, second: Int, north: Double = 0, east: Double = 0) {
+            guard let place = photo.usableLocation else { return nil }
+            (self.second, latitude) = (second, Int(((place.latitude + north) / Self.degrees).rounded(.down)))
+            longitude = Int(((place.longitude + east) / Self.degrees).rounded(.down))
+        }
+
+        /// The squares a place within `degreeTolerance` may lie in: its own and, close to an edge, the next one.
+        static func around(_ photo: AssetSnapshot, second: Int) -> Set<Spot> {
+            let reach = [-1.5 * degreeTolerance, 1.5 * degreeTolerance]
+            return Set(reach.flatMap { north in reach.compactMap { Spot(photo, second: second, north: north, east: $0) } })
+        }
     }
 
     /// Its full second, for looking photos up by it.

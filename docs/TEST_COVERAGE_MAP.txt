@@ -214,3 +214,8 @@ G131   whereNobodyCanSayItTheRunGoesOn afterThreeEveningsWithoutInternet manyTha
 G132   codesOfDoorsAreNoCover signsStayCovers aTraceIsReadFirst aSignIsNoPaperForATrace onlySureSceneryWithoutPeople
 G133   aCountryWithFewPhotosIsAskedAbout afterAYesTheFilmCountsTheCountryToo
 G134   theOfferPutsTheNewestTripFirstOnTheShelf
+G135   midnightAway dayAway hourly cloud lost goneFirst tidies heals wiped full tidied itTidiesFirstAndTakesTurns
+G136   aChangeOfPlanesIsCalledSo withoutATripItAsksAllTheSame aDayOfTwoTripsIsOneDay noGapAtTheCoast whateverClosesAFilmGivesTheGroundBack
+G137   rebuildTappedAgainAndAgain onePartWantedAgain
+G138   withoutWiFi inAWiFiThatHangs inASlowWiFi
+G139   theSameAsComparingAll thousandsAtPlacesOfTheirOwn

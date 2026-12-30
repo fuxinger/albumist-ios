@@ -63,7 +63,8 @@ struct StartWorldTile: View {
         return layout {
             if model.settings.privacy.allowOnlineGeocoding {
                 WorldTile(title: Text("Weltkugel"), hint: Text("Öffnet die Weltkugel"),
-                          numbers: [String(localized: "\(all.tripCount) Reisen"),
+                          // Without a trip there are only countries to ask about: no „0 Reisen“.
+                          numbers: [all.tripCount > 0 ? String(localized: "\(all.tripCount) Reisen") : String(localized: "Noch keine Reise"),
                                     all.townCount > 0 ? String(localized: "\(all.townCount) \(all.townCount.formatted()) Orte") : nil],
                           latest: trips.newest.map { String(localized: "neueste Reise \($0)") },
                           action: {

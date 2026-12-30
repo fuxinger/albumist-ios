@@ -85,10 +85,16 @@ struct TownCatchUpTests {
         #expect(told.withLock { $0 } == 1)
         // What the summary says of the photos without a town only goes down, to none.
         #expect(counts.withLock { $0 } == counts.withLock { $0.sorted(by: >) } && counts.withLock { $0.last } == 0, "\(counts.withLock { $0 })")
-        // The same suggestions as with every town known in the first run.
+        // The same suggestions as after runs that asked for every town themselves. One asks for 40: compared with it alone, this only showed that
+        // both named their trips after the region (seen with E30-223, where a town and its suburb name the trip).
         let whole = try AnalysisReliabilityTests().setup(photos: 0, geocoder: Towns(), batchSize: 50)
         await whole.reader.set(assets: Sooner.library())
-        _ = try await whole.pipeline.run()
+        for _ in 0..<4 {
+            _ = try await whole.pipeline.run()
+            whole.clock.advance(AnalysisPipeline.foregroundOnlineCooldown)
+            whole.time.now.withLock { $0 += .seconds(60) }
+        }
+        #expect(try await open(whole) == 0)
         #expect(try await titles(s) == titles(whole))
         // The report says how, and since when none is open.
         let line = try await pipeline.townLookups().reportLine

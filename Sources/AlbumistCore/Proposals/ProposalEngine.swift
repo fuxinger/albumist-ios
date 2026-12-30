@@ -351,12 +351,14 @@ public struct ProposalEngine: Sendable {
             // album holds it: a destination no map names has no album, and its visits stay trips
             // like a single visit there (Fuchs 16.12.2026, E30-69; before, 0 of 45 photos, Z251).
             if held.contains(trip.id) { continue }
-            let located = trip.geotaggedAssetIDs.compactMap { id in byID[id].flatMap { f in f.gpsPlace.map { ($0, f.asset.usableLocation) } } }
-            let places = located.map(\.0)
+            let located = trip.geotaggedAssetIDs.compactMap { id in byID[id].flatMap { f in f.gpsPlace.map { (f, $0) } } }
+            let places = located.map(\.1), coordinates = located.map(\.0.asset.usableLocation)
             let isHome = { home.isHome($0, at: trip.start) }
-            let (place, key, country) = Self.primaryPlaceName(places, coordinates: located.map(\.1), kind: trip.kind, labels: labels, isHome: isHome)
-            // At home its towns name it (E30-171). The place it is of stays, with the album beside it.
-            let name = Self.primaryPlaceName(places, coordinates: located.map(\.1), kind: trip.kind, labels: labels, atHomeByTowns: true, isHome: isHome).0
+            let (place, key, country) = Self.primaryPlaceName(places, coordinates: coordinates, kind: trip.kind, labels: labels, isHome: isHome)
+            // Abroad the places it stayed at name it (E30-223), at home its towns (E30-171). The place it is of stays, with the album beside it.
+            let days = located.map { $0.0.wallClock(or: calendar.timeZone).map(Self.stayDay) }
+            let name = Self.stayedAt(places, coordinates: coordinates, days: days, kind: trip.kind, isHome: isHome)
+                ?? Self.primaryPlaceName(places, coordinates: coordinates, kind: trip.kind, labels: labels, atHomeByTowns: true, isHome: isHome).0
             // The first day where the first photo was taken, the last day where the last one was
             // (the photos are in time order): Munich – New York – Tokyo ends on Tokyo's date. The
             // zones the places tell: online their own, offline their country's (review P1-15).
@@ -750,8 +752,7 @@ public struct ProposalEngine: Sendable {
         let country = dominant(.country)
         let atHome = country.map { isHome($0.1) } ?? false
         // Photos on the lake itself name the trip after the lake: "Gardasee", not "Malcesine".
-        if let area = places.compactMap(\.inlandWater).first, kind != .roadTrip,
-           Double(places.filter { $0.inlandWater == area }.count) / Double(places.count) >= 0.6 {
+        if kind != .roadTrip, let area = lakeOfTheTrip(places) {
             return (area, places.first { $0.inlandWater == area }?.key(at: .pointOfInterest), country?.0)
         }
         // A region or a country names a trip that stayed there: a tour from Lisbon to Granada is
@@ -787,6 +788,12 @@ public struct ProposalEngine: Sendable {
         }
         let names = countriesByPhotos(places).prefix(3)
         return (names.isEmpty ? nil : names.joined(separator: " & "), nil, nil)
+    }
+
+    /// The lake with 60 % of the photos on it.
+    static func lakeOfTheTrip(_ places: [PlaceComponents]) -> String? {
+        guard let area = places.compactMap(\.inlandWater).first else { return nil }
+        return Double(places.filter { $0.inlandWater == area }.count) / Double(places.count) >= 0.6 ? area : nil
     }
 
     /// Towns by number of photos (ties: first visited first).

@@ -5609,13 +5609,13 @@
         }
       }
     },
-    "Dann zählen hier nur noch deine Reisen." : {
+    "Dann zählen hier nur noch Reisen mit genug Fotos." : {
       "comment" : "Spoken with the button that takes back the yes to the question whether the user was there",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Then only your trips count here."
+            "value" : "Then only trips with enough photos count here."
           }
         }
       }
@@ -15081,6 +15081,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Not Enough Photos Yet"
+          }
+        }
+      }
+    },
+    "Fotos ohne Reise wieder mitzählen" : {
+      "comment" : "Button on a country's page in the passport, right after the yes to „Were you here?“ was undone: photos that belong to no trip count again",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Count Photos Outside Trips Again"
           }
         }
       }

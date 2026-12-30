@@ -794,11 +794,17 @@
   Masken-Version 9 gilt das auch für WLAN-Schlüssel, Wiederherstellungscodes und Geheimzahlen auf Spanisch, Französisch, Italienisch,
   Türkisch, Portugiesisch und Japanisch; andere Sprachen nur, soweit ihre Wörter in der Liste stehen. Seit Masken-Version 10 (Z786,
   30.12.2026) darf bei Türen und Safes das Wort „Code“ vorn oder hinten stehen, mit bis zu drei Wörtern dazwischen („Code für die Haustür: 4711“).
+  QR-, Buchungs- und Bestätigungscodes sind ausgenommen, Maße und Uhrzeiten auch. Steht nur „Der Code ist 4711“ da oder die Zahl vorn
+  („4711 ist der Code für die Haustür“), ist nur das Foto kein Titelbild, der Text bleibt.
   Eine Tür ohne das Wort „Code“ zählt nur bei „Haustür“, Schlüsselbox und Schlüsselkasten; nach „Safe“ oder „Tresor“ mit vier bis acht
   Ziffern, die kein Jahr sind, ist nur das Foto kein Titelbild.
+- Liegt das Original eines Bildschirmfotos oder Dokuments nur in iCloud und kommt es an drei Abenden nicht, fragt Albumist zwei Wochen lang einmal am Tag
+  danach, dann einmal in der Woche, je Lauf höchstens fünf vergeblich (Z788, 30.12.2026). Nach den zwei Wochen sagt die App nicht mehr, dass der Rest
+  später kommt; der Text fehlt in der Suche, bis das Original kommt.
 - Einen Text sucht Albumist auf einem Foto schon bei einer Spur von Papier (Z785, 30.12.2026): Eintrittskarte, Beleg, Brief, gedruckte Seite, Bank- oder
   Ausweiskarte ab jeder gespeicherten Sicherheit, `document` ab 0,3. Bis er gelesen ist, ist das Foto kein Titelbild. An 4.995 freien Reisefotos
-  gezählt sind das 537 statt 502 gelesene Fotos. Eine Spur `document` unter 0,3 allein bleibt ungelesen (72 weitere); in der Zeitreise und im
+  gezählt sind das 537 statt 502 gelesene Fotos. In ein Dokument-Album kommt so ein Foto nicht, der Text sagt nur, ob ein Name, ein Code oder ein
+  Geheimnis darauf steht. Videos werden nie gelesen: Mit einer solchen Spur werden sie kein Titelbild. Eine Spur `document` unter 0,3 allein bleibt ungelesen (72 weitere); in der Zeitreise und im
   Sonnen-Widget nimmt auch sie das Foto heraus, das kostete keines der 607 dort möglichen.
 - Bordkarten und Eintrittskarten (E30-177, 28.12.2026) sind nie Kachel, Titelbild oder groß im Film, sobald ein Name oder ein Code darauf zu
   lesen ist. Erkannt werden sie an Wörtern wie „Bordkarte“, „Ticket“, „billete“ oder „搭乗券“ zusammen mit einem Namen hinter seinem Feld

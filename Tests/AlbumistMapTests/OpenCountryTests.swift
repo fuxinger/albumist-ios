@@ -91,6 +91,16 @@ struct OpenCountryTests {
         }
         #expect(TravelAtlas(count: yes, year: 2022).newCountryCodes == ["DK"] && TravelAtlas(count: yes, year: 2024).newCountryCodes.isEmpty)
         #expect(Passport(count: yes).trips(askedIn: "DK").isEmpty && yes.trips == plain.trips)
+        // The stamp of March 2022 is not on the card of the trip of 2024, which had one of its own.
+        #expect(Passport(count: plain).countriesByFirstTrip.mapValues(\.code) == [AlbumistID("trip"): "DK"])
+        #expect(page.firstTrip == nil && Passport(count: yes).countriesByFirstTrip.isEmpty)
+    }
+
+    /// The yes is to photos from after the trip: the trip stays the one that brought the country.
+    @Test func aYesToLaterPhotosLeavesTheStampOnTheTrip() throws {
+        let later = MapFixture.burst("cph-25", count: 1, at: Self.copenhagen, day: "2024-09-04", country: "DK", town: "Kopenhagen")
+        let yes = Self.count(loose: later) { $0.countedTransfers = ["DK"] }, page = try #require(Passport(count: yes).country("DK"))
+        #expect(page.hasAnswer && page.firstTrip == AlbumistID("trip") && page.firstDay == LocalDay(year: 2024, month: 6, day: 3))
     }
 
     /// The globe says what the passport says: it asks, the user said no, or the country counts; and the numbers of a year are the same.

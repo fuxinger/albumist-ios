@@ -12,6 +12,8 @@ struct PassportCountrySection: View {
     var travel: StartTravel
     var act: (PassportAction) -> Void
     var onPlay: (AlbumistID) -> Void
+    /// The country whose yes was just taken back.
+    @State private var takenBack: String?
 
     var body: some View {
         if country.isStopover {
@@ -39,13 +41,24 @@ struct PassportCountrySection: View {
                     undo.padding(.horizontal, Theme.Spacing.l)
                 } else if country.hasAnswer {
                     // It counts by a trip now; the yes still counts the photos from before it (Z790).
-                    Button { act(.answer(country.code, wasThere: nil)) } label: {
+                    Button {
+                        takenBack = country.code
+                        act(.answer(country.code, wasThere: nil))
+                    } label: {
                         Text("Antwort „Ja“ rückgängig machen").frame(minHeight: 44)
                     }
                     .foregroundStyle(PassportStyle.petrol)
                     .padding(.horizontal, Theme.Spacing.l)
-                    .accessibilityHint(Text("Dann zählen hier nur noch deine Reisen."))
+                    .accessibilityHint(Text("Dann zählen hier nur noch Reisen mit genug Fotos."))
                     .accessibilityIdentifier("passport.answer.undo")
+                } else if takenBack == country.code {
+                    // The passport does not ask about a country that a trip counts: this is the only way back.
+                    Button { act(.answer(country.code, wasThere: true)) } label: {
+                        Text("Fotos ohne Reise wieder mitzählen").frame(minHeight: 44)
+                    }
+                    .foregroundStyle(PassportStyle.petrol)
+                    .padding(.horizontal, Theme.Spacing.l)
+                    .accessibilityIdentifier("passport.answer.again")
                 }
                 VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                     let photos = model.countryPhotos(country.code)

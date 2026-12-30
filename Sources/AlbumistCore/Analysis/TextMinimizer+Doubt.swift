@@ -24,7 +24,12 @@ extension TextMinimizer {
     private static let doubtPattern = compiledDoubt([
         // "Code: 4711", "Key: abcd", "Login: …", "Code 4711"; a "QR-Code 2024" or the code of a voucher is hidden with them.
         #"(?<![\p{L}\p{N}])(?:code|key|schlüssel|pass|login|pin|user(?:name| id)?|benutzer(?:name)?|código|codigo|codice|clave|kod)\.? ?[:=] ?\S"#,
-        #"(?<![\p{L}\p{N}])(?:code|código|codigo|codice|kod) ?#?\d{4,8}(?!\d)"#,
+        #"(?<![\p{L}\p{N}])(?:code|código|codigo|codice|kod) ?#?(?:\d{4,8}|\d\d \d\d|\d{3} \d{3})(?!\d)"#,
+        // A whole sentence, the number behind or before: "The code is 4711", "4711 ist der Code für die Haustür" (Z786).
+        #"(?<![\p{L}\p{N}])(?:code|código|codigo|codice|clave|kod) (?:lautet|ist|is|est|es|è) ?:? ?#?\d{3,8}(?!\d)"#,
+        #"(?<![\p{L}\p{N}])\d{4,8} (?:ist|is|est|es|è) (?:[\p{L}'’]{1,12} ){0,3}?(?:\p{L}{1,14}-?)?(?:code|código|codigo|codice|clave|kod)(?!\p{L})"#,
+        // "Clave de acceso: sol2024", "Code d'accès : sol2024".
+        #"(?<![\p{L}\p{N}])(?:code|código|codigo|codice|clave) (?:[\p{L}]{1,5} )?(?:d['’])?(?:acc[èe]s|accesso|acceso|acesso) ?[:=] ?\S"#,
         // "Safe 4711", but not "Tresor 1991"; "Key sonne2024" (Z786).
         #"(?<![\p{L}\p{N}])(?:safe|tresor) ?[:=]? ?(?!(?:19|20)\d\d(?!\d))\d{4,8}(?!\d)"#,
         #"(?<![\p{L}\p{N}])(?:code|key|schlüssel|login|clave|código|codigo|codice|cl[ée]|chiave) \p{L}{3,16}\d{2,8}(?!\p{L})"#,

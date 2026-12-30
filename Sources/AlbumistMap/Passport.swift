@@ -38,8 +38,10 @@ public struct Passport: Sendable, Equatable {
         public var hasAnswer = false
 
         public var id: String { code }
-        /// The trip that brought it into the passport; nil for a change of planes.
-        public var firstTrip: AlbumistID? { isStopover ? nil : tripIDs.last }
+        /// Its first photo is on no trip and counts by a yes: the stamp says its month, not that of the first trip.
+        public var beganOnNoTrip = false
+        /// The trip that brought it into the passport, whose card has the stamp; nil for a change of planes and for one that began on no trip.
+        public var firstTrip: AlbumistID? { isStopover || beganOnNoTrip ? nil : tripIDs.last }
         public var continent: Continent? { Continent.forCountryCode(code) }
 
         /// A moment in the month its stamp says, for a date's words (`LocalDay.middleOfMonth`).
@@ -114,6 +116,7 @@ public struct Passport: Sendable, Equatable {
         countries = count.countries.enumerated().map { index, country in
             var page = Self.country(country, number: index + 1, trips: country.tripIDs.compactMap { trips[$0] }, loose: count.loose[country.code])
             page.hasAnswer = count.countsByAnswer(country.code)
+            page.beganOnNoTrip = !page.tripIDs.contains { trips[$0]?.countries[country.code]?.date == country.firstVisit.date }
             return page
         }
     }

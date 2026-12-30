@@ -2450,12 +2450,12 @@ public actor AnalysisPipeline {
             guard let previous = done[asset.id] else { return true }
             return previous.shouldRetry(networkAllowed: networkAllowed, now: started)
         }
-        // Those asked for once a day (`TextResult.isLate`) come last, the one that waits longest first.
-        let candidates = due.filter { done[$0.id]?.isLate != true } + due.filter { done[$0.id]?.isLate == true }
+        // Those whose original did not come on three evenings come last, the one that waits longest first.
+        let candidates = due.filter { done[$0.id]?.comesLast != true } + due.filter { done[$0.id]?.comesLast == true }
             .sorted { (done[$0.id]?.lastAttempt ?? .distantPast) < (done[$1.id]?.lastAttempt ?? .distantPast) }
         // They are read later, as the sheet "Analyse" says, while originals may be loaded.
         var late = settings.privacy.allowNetworkForAnalysis ? Set(needing.lazy.map(\.id).filter { done[$0]?.isLate == true }) : []
-        // Late ones in a row whose original did not come today either.
+        // Of those last ones, how many in a row brought no text today either.
         var lateMisses = 0
         let toRead = Set(candidates.map(\.id)), secondLooks = old.filter { !toRead.contains($0.id) }
         // Counted over all screenshots and documents, so a later run goes on from the real state.
@@ -2492,10 +2492,10 @@ public actor AnalysisPipeline {
                     let asset = candidates[next]
                     let previous = done[asset.id]
                     // Only the original helps it (the preview was read, or the original is in iCloud).
-                    let isLate = previous?.isLate == true
-                    let needsOriginal = previous.map { $0.waitingForOriginal || $0.text?.source == .localPreview } ?? false || isLate
+                    let comesLast = previous?.comesLast == true
+                    let needsOriginal = previous.map { $0.waitingForOriginal || $0.text?.source == .localPreview } ?? false || comesLast
                     // iCloud does not answer: the others wait for tomorrow instead of each running into its time limit, night after night.
-                    if isLate, lateMisses >= Self.analyzerFailureLimit {
+                    if comesLast, lateMisses >= Self.analyzerFailureLimit {
                         next += 1
                         counted()
                         continue
@@ -2582,11 +2582,8 @@ public actor AnalysisPipeline {
                 case .failure(AnalysisError.originalNotAvailable):
                     result = previous ?? TextResult()
                     if allowNetwork {
-                        // Even the download failed: a few more tries, spaced out, then it stays.
-                        result.waitingForOriginal = false
-                        result.retries = (previous?.retries ?? 0) + 1
-                        result.lastAttempt = now()
-                        result.failedInCloud = true
+                        // Even the download failed: a few more tries, spaced out.
+                        result = result.failedAgain(isMissing: true, at: now())
                     } else {
                         result.waitingForOriginal = true
                         outcome.waiting += 1
@@ -2605,8 +2602,9 @@ public actor AnalysisPipeline {
                         if photosQuiet == nil { photosQuiet = quiet }
                         continue
                     }
-                    if !(error is AnalysisError) {
-                        // Vision failed, maybe not because of this photo: nothing is counted yet.
+                    if !(error is AnalysisError), previous?.comesLast != true {
+                        // Vision failed, maybe not because of this photo: nothing is counted yet. One that comes last has had its tries: it is
+                        // asked for again in a week, and neither ends a run nor makes Vision answer for it.
                         suspects.append(asset.id)
                         counted()
                         if suspects.count >= Self.analyzerFailureLimit, outcome.paused == nil, !cancelled, photosQuiet == nil {
@@ -2633,13 +2631,9 @@ public actor AnalysisPipeline {
                         continue
                     }
                     // Unreadable now: what was read before stays; a few more tries in later runs.
-                    result = previous ?? TextResult()
-                    result.waitingForOriginal = false
-                    result.retries = (previous?.retries ?? 0) + 1
-                    result.lastAttempt = now()
-                    result.failedInCloud = nil
+                    result = (previous ?? TextResult()).failedAgain(isMissing: false, at: now())
                 }
-                if previous?.isLate == true { lateMisses = result.isLate ? lateMisses + 1 : 0 }
+                if previous?.comesLast == true { lateMisses = result.comesLast ? lateMisses + 1 : 0 }
                 if !result.isLate { late.remove(asset.id) } else if settings.privacy.allowNetworkForAnalysis { late.insert(asset.id) }
                 try await store.saveResult(result, kind: "text", asset: asset.id, version: Self.textVersion)
                 counted()
@@ -2665,12 +2659,7 @@ public actor AnalysisPipeline {
     /// One more unsuccessful read of a photo's text: what was read before stays, and it is
     /// tried again later, spaced out (see `TextResult.shouldRetry`).
     private func recordTextFailure(_ id: AssetID, previous: TextResult?) async throws {
-        var result = previous ?? TextResult()
-        result.waitingForOriginal = false
-        result.retries = (previous?.retries ?? 0) + 1
-        result.lastAttempt = now()
-        result.failedInCloud = nil
-        try await store.saveResult(result, kind: "text", asset: id, version: Self.textVersion)
+        try await store.saveResult((previous ?? TextResult()).failedAgain(isMissing: false, at: now()), kind: "text", asset: id, version: Self.textVersion)
     }
 
     /// Counts a failed read against each of `suspects` when Vision still reads others (`stillReadsText`), and against none when it does not

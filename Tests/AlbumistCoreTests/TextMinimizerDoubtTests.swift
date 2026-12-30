@@ -37,6 +37,13 @@ struct TextMinimizerDoubtTests {
         "Code portail 4711", "Código puerta 4711", "Codigo de la puerta: 4711", "Código do portão 4711", "Codice porta 4711", "Codice del cancello: 4711",
         "Codice cancello: 4711", "Kod do drzwi 4711", "Kod do bramy 4711", "Deurcode 4711", "Portkod 4711", "Dørkode: 4711", "Šifra vrata 4711",
         "Kapı şifresi 4711",
+        // One more word between, the usual word abroad, the box with the key, the number first.
+        "Türcode Eingang: 4711", "Haustürcode für Gäste: 4711", "Zugangscode Wohnung: 4711", "Zugangscode Garage 4711", "Code Haustür unten: 4711",
+        "Código de la puerta principal: 4711", "Code d'accès : 4711", "Code d'acces 4711", "Codice di accesso: 4711", "Código de acceso: 4711",
+        "Clave de acceso: sol2024", "Clave de la puerta: 4711", "Boîte à clés : 4711", "Boite a cles 4711", "Cassetta delle chiavi 4711",
+        "Cassetta portachiavi: 4711", "Caja de llaves 4711", "Digicode porte 4711", "Digicode de l'immeuble : 4711B", "WLAN PW gast", "Code 47 11",
+        "Code bâtiment B : 4711", "4711 ist der Code für die Haustür", "4711 is the door code", "4711 ist der Türcode", "The code is 4711",
+        "Le code est 4711", "Il codice è 4711", "El código es 4711", "Haustür 4711 12.08.2026", "Code Haustür 4711 Check-in 14:30",
         "WiFi code sonne2024", "WLAN Code: sonne", "WLAN-Code 4711", "Internet CasaMar PW sonne2024", "PW Sonne2024", "WLAN: CasaMar\nCode: sonne2024",
     ]
 
@@ -83,6 +90,9 @@ struct TextMinimizerDoubtTests {
         "ACHTUNG: Stufe", "Nr. 1234", "Bus 100 200 300", "20 40 60 80 100 120", "M 1:25000", "Kronenbourg 1664",
         // Beside the codes of doors (Z786).
         "Tresor 1991", "Tresor Berlin 1991 – 2021", "Safe 2024", "Stay safe 112", "Haustür bitte schließen", "Tür 12", "Tor 3  Block 114", "Gate 112", "Door 4",
+        "Scan QR code\nEntrance 150 m", "QR-Code scannen\nEingang 200 m", "Audioguide: QR-Code scannen\nHaus 1650 erbaut", "QR Code Portal 1482",
+        "Scan the QR code to enter Building 114", "Booking code QWERTY\nGate 12 14:30", "Confirmation code HMABCDEF\nApartment 12\n3 nights",
+        "Haustür: 1912 erbaut", "Haustür 120 x 210 cm", "Internet Code 24h", "Code of conduct\nEntrance 12:30", "Dress code\nEntrance 15 EUR",
         "WLAN-Code an der Rezeption", "Free WiFi  Ask for the code", "Code of the road 1931", "Porta Nigra 170 n. Chr.", "Porte de Versailles 1200 m",
         "Puerta del Sol 1766", "Porta Romana 1328", "Brandenburger Tor 1791", "PW 3.5t", "Parkplatz PW 10 CHF", "Hausnummer 4711", "Wohnung 12 zu vermieten",
         "Dress code smart", "Postleitzahl 10115", "Portal 1482", "Port Kembla 1898", "Kodak 1888", "Pin Up 1955", "PIN-Up Bar 1950",

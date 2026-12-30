@@ -15,7 +15,7 @@ extension TextMinimizer {
         if hasNumberLikeACard(bytes) { return true }
         guard let text = String(bytes: bytes, encoding: .utf8) else { return true }
         let whole = NSRange(text.startIndex..., in: text)
-        if doubtPattern.firstMatch(in: text, range: whole) != nil || hasDatesOfAnID(text) { return true }
+        if doubtPattern.firstMatch(in: text, range: whole) != nil || hasDatesOfAnID(text) || hasFieldsOfAnID(text) { return true }
         // "PERS0NALAUSWEIS", "PASSW0RT", "1DENTITY CARD".
         return withoutDigitsInWords(text).contains { SensitiveWords.all.occurs(in: $0) || namesSecret($0) }
     }
@@ -124,6 +124,22 @@ extension TextMinimizer {
         let years = datePattern.matches(in: text, range: NSRange(location: 0, length: ns.length)).compactMap { Int(ns.substring(with: $0.range(at: 1))) }
         guard let first = years.min(), let last = years.max() else { return false }
         return last >= 2000 && last - first >= 10
+    }
+
+    private static let fieldPattern = compiledDoubt([
+        "familienname|geburtsname|geburtsort|staatsangehörigkeit|ausstellende behörde",
+        #"surname|given names?|place of birth|nationality|date of (?:issue|expiry)"#,
+        #"nom de famille|pr[ée]noms?|lieu de naissance|nationalit[ée]|cognome|luogo di nascita|cittadinanza|apellidos|lugar de nacimiento|nacionalidad"#,
+    ])
+
+    /// Two of the fields of an ID, whose heading is out of the picture or unreadable. One alone stands on signs too: "Mozarts Geburtsort".
+    private static func hasFieldsOfAnID(_ text: String) -> Bool {
+        let ns = text as NSString
+        var fields: Set<String> = []
+        for match in fieldPattern.matches(in: text, range: NSRange(location: 0, length: ns.length)) where fields.count < 2 {
+            fields.insert(ns.substring(with: match.range))
+        }
+        return fields.count == 2
     }
 
     // MARK: Words with digits in them

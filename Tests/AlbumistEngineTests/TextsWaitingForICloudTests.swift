@@ -118,18 +118,18 @@ struct TextsWaitingForICloudTests {
     /// At last the originals come, and cannot be read: not loaded anew each night, and not said to come later. A few a week are asked for.
     @Test(arguments: [false, true])
     func originalsThatCannotBeRead(isFile: Bool) async throws {
-        let w = try World(count: 21, noPreview: false), good = AssetID("asset-000020")
+        let w = try World(count: 9, noPreview: false), good = AssetID("asset-000008")
         for _ in 0..<3 { _ = try await w.run() }
         w.text.offline.withLock { $0 = false }
         w.text.isFile.withLock { $0 = isFile }
-        w.text.broken.withLock { $0 = Set((1...21).map { AssetID(String(format: "asset-%06d", $0)) }).subtracting([good]) }
+        w.text.broken.withLock { $0 = Set((1...9).map { AssetID(String(format: "asset-%06d", $0)) }).subtracting([good]) }
         var asked: [Int] = [], later = 0
-        for _ in 0..<14 {
+        for _ in 0..<9 {
             _ = w.text.takeAsked()
             later = try await w.run(after: 86_400)
             asked.append(w.text.takeAsked().count)
         }
-        #expect(later == 0 && asked.allSatisfy { $0 <= 7 } && asked.reduce(0, +) <= 60, "later \(later), asked \(asked)")
+        #expect(later == 0 && asked.allSatisfy { $0 <= 6 } && asked.reduce(0, +) <= 20, "later \(later), asked \(asked)")
         #expect(try await w.read() == 1)
     }
 

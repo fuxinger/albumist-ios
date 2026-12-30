@@ -43,10 +43,11 @@ struct JourneyReferenceTests {
     /// The masks went up once more on 28.12.2026 (`TextMinimizer.maskVersion` 9, E30-177): again only "analysis.textMaskVersion" differs.
     /// "analysis.townLookups" counts the open cells at a border too (`bordersOpen`, Z713, 28.12.2026): without that number all eight are those
     /// of before.
-    /// On 30.12.2026 the masks went up to 10 (Z786): compared row by row with main e7ed80a, only "analysis.textMaskVersion" differs.
+    /// "analysis.borderCells" became "analysis.borderCells.2" on 28.12.2026 (Z737): with the old name in the rows all eight are those of before.
+    /// On 30.12.2026 the masks went up to 10 (Z786): with 9 in the code all eight are those of before.
     static let expected: [Case: String] = [
-        .whole: "5afe3fd8c4b10408", .paused: "5afe3fd8c4b10408", .labelsLater: "ad78fb38113cf0b8", .oneYear: "fd8dd407916ac301",
-        .later: "4a90405703a778db", .young: "bb5c30957b27ddcb", .atHome: "887717f58db3c4ba", .empty: "f5dcf1bdde906483",
+        .whole: "a135bfc8e2030500", .paused: "a135bfc8e2030500", .labelsLater: "1cd632c528dc07f0", .oneYear: "235ff6bad82e7e91",
+        .later: "94f6f5f1a0476263", .young: "2247a3c2a05175fb", .atHome: "375fbdda335b591a", .empty: "ab43db297c433253",
     ]
 
     @Test(arguments: Case.allCases)

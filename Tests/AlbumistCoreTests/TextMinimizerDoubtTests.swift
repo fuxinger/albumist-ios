@@ -64,6 +64,8 @@ struct TextMinimizerDoubtTests {
         "MUSTERMANN\nERIKA\n12.08.1983 DEUTSCH\nBERLIN\n31.10.2029\n938568", "PERS0NALAUSWEIS", "BUNDESREPUBLIK PER5ONALAUSWE1S", "1DENTITY CARD",
         "K0NT0NUMMER 12", "ROSSI MARIO 01/02/1970 ROMA 03/04/2031",
         "Permis de conduire", "Patente di guida", "Carta d'identità", "Documento Nacional de Identidad", "Driver License", "Dienstausweis",
+        // An ID without its heading and without a word of `sensitivityKeywords`.
+        "Familienname MUSTER\nGeburtsort TESTSTADT\nDOK-XX00", "Surname EXAMPLE\nPlace of birth TEST\nNo 00", "Cognome PROVA Luogo di nascita TEST 1",
         // A driving licence without its title, a health card.
         "1. MUSTERMANN 2. ERIKA 3. 12.08.83 BERLIN 4a. 10.02.2015 4b. 09.02.2030", "Gesundheitskarte\nAOK\nX110411675", "AOK X110411675",
         "Carte Vitale", "Tessera sanitaria",
@@ -93,6 +95,7 @@ struct TextMinimizerDoubtTests {
         "Scan QR code\nEntrance 150 m", "QR-Code scannen\nEingang 200 m", "Audioguide: QR-Code scannen\nHaus 1650 erbaut", "QR Code Portal 1482",
         "Scan the QR code to enter Building 114", "Booking code QWERTY\nGate 12 14:30", "Confirmation code HMABCDEF\nApartment 12\n3 nights",
         "Haustür: 1912 erbaut", "Haustür 120 x 210 cm", "Internet Code 24h", "Code of conduct\nEntrance 12:30", "Dress code\nEntrance 15 EUR",
+        "Mozarts Geburtsort 1756", "Lieu de naissance de Victor Hugo, 1802",
         "WLAN-Code an der Rezeption", "Free WiFi  Ask for the code", "Code of the road 1931", "Porta Nigra 170 n. Chr.", "Porte de Versailles 1200 m",
         "Puerta del Sol 1766", "Porta Romana 1328", "Brandenburger Tor 1791", "PW 3.5t", "Parkplatz PW 10 CHF", "Hausnummer 4711", "Wohnung 12 zu vermieten",
         "Dress code smart", "Postleitzahl 10115", "Portal 1482", "Port Kembla 1898", "Kodak 1888", "Pin Up 1955", "PIN-Up Bar 1950",

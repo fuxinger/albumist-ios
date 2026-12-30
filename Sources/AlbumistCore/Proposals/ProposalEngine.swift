@@ -641,8 +641,7 @@ public struct ProposalEngine: Sendable {
                 guard let c = facts[id]?.asset.usableLocation, let day = day(id) else { continue }
                 byDay[day, default: []].append((id, c))
             }
-            for day in byDay.keys.sorted() {
-                let items = byDay[day] ?? []
+            for (day, items) in byDay.sorted(by: { $0.key < $1.key }) {
                 // The median, not the mean: the drive there does not move the spot.
                 let lat = items.map(\.1.latitude).sorted()[items.count / 2]
                 let lon = items.map(\.1.longitude).sorted()[items.count / 2]
@@ -684,8 +683,7 @@ public struct ProposalEngine: Sendable {
             let there = Set(members)
             var here = Dictionary(routine.map { (trips[$0].id, there.intersection(trips[$0].geotaggedAssetIDs)) }, uniquingKeysWith: { $0.union($1) })
             for i in cluster.memberIndices where routine.contains(points[i].trip) {
-                let trip = trips[points[i].trip]
-                here[trip.id, default: []].formUnion(points[i].members + Self.photos(of: trip, around: regular[i], facts: facts))
+                here[trips[points[i].trip].id, default: []].formUnion(Self.photos(on: points[i], of: trips, around: regular[i], facts: facts))
             }
             result.destinations.append(.init(members: members, center: cluster.centroid, anchor: anchor,
                                              trips: routine.sorted().map { trips[$0].id }, routinePhotos: here))

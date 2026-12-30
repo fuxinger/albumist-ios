@@ -20,10 +20,11 @@ extension ProposalEngine {
         return result
     }
 
-    /// The photos of `trip` around `place`: out and about around a home nobody is on a trip, and around such a place neither.
-    static func photos(of trip: Trip, around place: RegularPlace?, facts: [AssetID: AssetFacts]) -> [AssetID] {
-        guard let place else { return [] }
-        return trip.geotaggedAssetIDs.filter { id in
+    /// The photos of `day`, and if it was spent at `place` those of its whole trip around it: out and about around a home nobody is on a trip, and
+    /// around such a place neither.
+    static func photos(on day: DayPoint, of trips: [Trip], around place: RegularPlace?, facts: [AssetID: AssetFacts]) -> [AssetID] {
+        guard let place else { return day.members }
+        return day.members + trips[day.trip].geotaggedAssetIDs.filter { id in
             facts[id]?.asset.usableLocation.map { GeoMath.distance($0, place.center) <= RegularPlaces.awayMeters } ?? false
         }
     }

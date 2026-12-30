@@ -29,8 +29,8 @@ public enum PassportMoment: Sendable, Equatable, Identifiable {
     /// later, they do, unless a yes to older photos made the visit no first one (Z789).
     public static func next(_ passport: Passport, stamped: Set<String>?, celebrated: Bool,
                             today: LocalDay) -> (moment: PassportMoment?, stamped: Set<String>?) {
-        // Nothing counted yet: an app that has just started, or a library without a trip.
-        guard !passport.isEmpty else { return (nil, stamped) }
+        // Nothing counted yet: an app that has just started, or a library without a trip, though the passport may ask about a country there.
+        guard !passport.count.trips.isEmpty else { return (nil, stamped) }
         let visited = passport.countries.filter { !$0.isTapped }, codes = Set(visited.map(\.code)), known = codes.union(stamped ?? [])
         if !celebrated, visited.count >= fewestForTheFirst { return (.firstStamps, known) }
         guard let stamped else { return (nil, known) }

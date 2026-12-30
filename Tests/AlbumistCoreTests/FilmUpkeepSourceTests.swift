@@ -38,10 +38,14 @@ struct FilmUpkeepSourceTests {
     /// that closes late never takes the next one's.
     @Test func whateverClosesAFilmGivesTheGroundBack() throws {
         let file = Self.film + "TripFlightView.swift", code = AppSource.code(try AppSource.read(file))
-        #expect(code.contains("if !playsAgain { letGo() }"))
-        let letGo = try Self.body("private func letGo()", file)
+        #expect(code.contains("leave()"))
+        let leave = try Self.body("private func leave()", file)
+        #expect(leave.contains("let ended = film") && leave.contains("guard playsAgain else { return letGo() }"))
+        // After "Nochmal" once more, for a film that is closed while no other one plays (Z793).
+        #expect(leave.contains("if !AppStateReporter.shared.states.showsAFilm { letGo() }"))
+        let letGo = try #require(AppSource.body(of: ["private func leave()", "func letGo()"], in: code))
         #expect(letGo.contains("FilmWarmMapPool.shared.purge()")
-            && letGo.contains("if film == FilmSnapshotGround.shared.film { FilmSnapshotGround.shared.rest() }"))
+            && letGo.contains("if ended == FilmSnapshotGround.shared.film { FilmSnapshotGround.shared.rest() }"))
         #expect(try Self.body("private func again()", file).contains("playsAgain = true"))
         #expect(try Self.body("func take(_ shots: [FilmGroundShot]", Self.film + "FilmSnapshotGround.swift").contains("film += 1"))
         let room = try Self.body("private func makeRoom()", Self.film + "FilmSnapshotGround.swift")
@@ -72,8 +76,12 @@ struct FilmUpkeepSourceTests {
 
     /// Z620: „Zeitreise ansehen“ asked a kept answer whether a photo is in „Ausgeblendet“, and one hidden just now came as large as the screen.
     @Test func aPhotoHiddenJustNowIsNotInTheJourney() throws {
-        let sight = try Self.body("func isInSight(_ id: AssetID)", "App/Albumist/Views/ThumbnailCache.swift")
-        let forgets = try #require(sight.range(of: "assets.removeObject(forKey:")), asks = try #require(sight.range(of: "await lookUpAsset(id)"))
-        #expect(forgets.lowerBound < asks.lowerBound && sight.contains("!asset.value.isHidden"))
+        let assets = "App/Albumist/Views/ThumbnailCache+Assets.swift"
+        #expect(try Self.body("func isInSight(_ id: AssetID)", assets).contains("await isKnownInSight(id) ?? false"))
+        let known = try Self.body("func isKnownInSight(_ id: AssetID)", assets)
+        #expect(known.contains("await lookUpAsset(id, anew: true)") && known.contains("!asset.value.isHidden"))
+        let lookUp = try Self.body("func lookUpAsset(_ id: AssetID, anew: Bool = false)", "App/Albumist/Views/ThumbnailCache.swift")
+        let forgets = try #require(lookUp.range(of: "if anew { assets.removeObject(forKey:"))
+        #expect(try forgets.lowerBound < #require(lookUp.range(of: "assets.object(forKey:")).lowerBound)
     }
 }

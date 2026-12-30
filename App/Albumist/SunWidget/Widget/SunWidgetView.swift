@@ -10,6 +10,7 @@ struct SunWidgetView: View {
     let entry: SunEntry
     @Environment(\.accessibilityReduceMotion) private var isCalm
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.redactionReasons) private var redaction
 
     private var now: SunWidgetTimeline.Entry { entry.now }
 
@@ -41,7 +42,9 @@ struct SunWidgetView: View {
     /// Without a trip a tap opens Albumist, as iOS does by itself.
     @ViewBuilder private var tap: some View {
         let clear = Color.white.opacity(0.001).contentShape(Rectangle())
-        let spoken = Text(verbatim: entry.words.spoken(now, size: entry.size)), hint = Text(verbatim: entry.words.hint(now))
+        // What iOS covers on the locked iPhone is not read out either.
+        let spoken = Text(verbatim: entry.words.spoken(now, size: entry.size, hidesAppointment: redaction.contains(.privacy)))
+        let hint = Text(verbatim: entry.words.hint(now))
         if entry.size.showsPhotos, now.isSunk, let film = now.scene?.trip.flatMap(SunWidgetLink.film(of:)) {
             Link(destination: film) { clear }.accessibilityLabel(spoken).accessibilityHint(hint)
         } else if entry.size.showsPhotos, now.scene?.trip != nil {

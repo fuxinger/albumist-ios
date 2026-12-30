@@ -59,6 +59,11 @@ public struct TextResult: Hashable, Sendable, Codable {
     /// one that never came in two weeks: like a photo given up (`ContentAnalysis.isGivenUp`) it kept "Den Rest holt Albumist später nach" there for good.
     var isLate: Bool { comesLast && failedInCloud != false && tries < Self.maxDailyRetries }
 
+    /// Its original is only in iCloud and is asked for again soon: the sheet "Analyse" says that it is read later.
+    var isReadLater: Bool {
+        waitingForOriginal || isLate || tries < Self.maxRetries && (failedInCloud ?? (text?.source == .localPreview))
+    }
+
     /// After one more read without a result. `isMissing`: its original did not come.
     func failedAgain(isMissing: Bool, at now: Date) -> TextResult {
         var result = self

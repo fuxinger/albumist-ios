@@ -5,6 +5,8 @@ import Foundation
 public struct SunWidgetNotes: Codable, Hashable, Sendable {
     /// By size, the photos' identifiers.
     private var full: [String: Set<String>] = [:]
+    /// Photos that were not there sharp enough when they were last asked for (only in iCloud), and the day that was.
+    private var away: [String: Int]?
     /// Photos that suit by their labels and the trips they are from; scenes made, and photos passed over because they were not sharp on the
     /// iPhone or not in sight, since it was installed.
     public var photos = 0
@@ -21,6 +23,21 @@ public struct SunWidgetNotes: Codable, Hashable, Sendable {
 
     public func hasNoRoom(_ photo: String, _ size: SunWidgetSize) -> Bool { full[size.rawValue]?.contains(photo) ?? false }
     public mutating func noRoom(_ photo: String, _ size: SunWidgetSize) { full[size.rawValue, default: []].insert(photo) }
+
+    /// Asked for in vain on that day: once a day is enough, for every size (BEFUNDE Z784).
+    public func isAway(_ photo: String, on day: Int) -> Bool { away?[photo] == day }
+    /// Asked for in vain within the last days.
+    public func wasAway(_ photo: String) -> Bool { away?[photo] != nil }
+    public mutating func notHere(_ photo: String, on day: Int) {
+        notHere += 1
+        away = (away ?? [:]).merging([photo: day]) { $1 }
+    }
+
+    /// What is remembered of photos that suit no more goes with them, and what is older than the days prepared ahead.
+    public mutating func forget(allBut names: Set<String>, on day: Int, ahead: Int) {
+        full = full.mapValues { $0.intersection(names) }.filter { !$0.value.isEmpty }
+        away = away?.filter { names.contains($0.key) && (day - ahead...day).contains($0.value) }
+    }
 
     public mutating func took(_ time: Double) { (seconds, longest) = (time, max(longest, time)) }
 

@@ -179,11 +179,13 @@ public struct TravelCount: Sendable, Equatable {
         public var firstDay: LocalDay
         /// None of the photos was taken ashore.
         public var isOffshore = false
+        /// It only changed planes there, also with one or two photos of it, which are too few for `transfers`.
+        public var isTransfer = false
     }
 
     /// Why the passport asks.
     public enum OpenReason: Sendable, Equatable {
-        /// Every trip there only changed planes (`transferCountries`).
+        /// Every trip there only changed planes: „ein Umstieg steht als ‚Umstieg‘ da“ (E30-173), however few photos there are (Z793).
         case planes
         /// Fewer photos than a visit needs, or none on a trip.
         case few

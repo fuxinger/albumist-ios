@@ -64,6 +64,23 @@ struct ReminderSettingsTests {
         #expect(reminders.isOn == true)
     }
 
+    @Test("A trip left out and split later: wanting one part back leaves the other one out (BEFUNDE Z792)")
+    func onePartWantedAgain() {
+        let parts = [id("trip"): 100...105, id("second"): 106...110, id("other"): 200...210]
+        for (wanted, stays) in [("second", "trip"), ("trip", "second")] {
+            var reminders = ReminderSettings(isOn: true)
+            reminders.mute(id("trip"), days: 100...110)
+            reminders.unmute(id(wanted), days: parts[id(wanted)] ?? 0...0, others: parts)
+            #expect(!reminders.isMuted(id(wanted), days: parts[id(wanted)] ?? 0...0))
+            #expect(reminders.isMuted(id(stays), days: parts[id(stays)] ?? 0...0) && !reminders.isMuted(id("other"), days: 200...210))
+        }
+        // The same trip, whose days the analysis moved a little: nothing of it stays behind.
+        var moved = ReminderSettings(isOn: true)
+        moved.mute(id("trip"), days: 100...110)
+        moved.unmute(id("trip"), days: 100...108, others: [id("trip"): 100...108, id("next"): 110...118])
+        #expect(!moved.isMuted(id("trip"), days: 100...110) && !moved.isMuted(id("next"), days: 110...118))
+    }
+
     @Test("A copy never brings back a reminder the user said no to meanwhile")
     func copies() {
         var copy = ReminderSettings(isOn: true), meanwhile = ReminderSettings(isOn: false)

@@ -20,6 +20,7 @@ final class SunWidgetMaker {
     private(set) var isDenied = false
 
     @ObservationIgnored private let folder: SunWidgetFolder?
+    @ObservationIgnored private let turns = SunWidgetTurns()
     private static let key = "sunWidget.appointments"
 
     /// The sizes in use are prepared for so many days; the sun's times for longer, as after them the photos come again.
@@ -42,6 +43,7 @@ final class SunWidgetMaker {
 
     private struct Order: Sendable {
         var trips: [OrderedTrip]
+        var ignored: Set<AssetID>
         var facts: [AssetFacts]
         var home: GeoCoordinate?
         var inUse: Set<SunWidgetSize>
@@ -62,7 +64,8 @@ final class SunWidgetMaker {
         guard let folder, let pipeline = model.pipeline, model.knowsTrips else { return }
         let inUse = await Self.sizesInUse(), travel = model.startTravelKey
         await model.travel.load(model, for: travel)
-        guard !Task.isCancelled else { return }
+        // „Analyse neu aufbauen“ may have come meanwhile: then these trips are gone.
+        guard !Task.isCancelled, model.knowsTrips else { return }
         // A trip without a film would end in „Kein Film zu dieser Reise“. Where nobody knows yet, all may come.
         let films = model.travel.films(for: travel)
         let trips = model.proposals.compactMap { trip -> OrderedTrip? in
@@ -71,60 +74,80 @@ final class SunWidgetMaker {
             return OrderedTrip(plan: .init(id: trip.id.rawValue, firstDay: days.lowerBound, title: model.name(of: trip), month: .distantPast),
                                photos: model.photos(of: trip))
         }
-        let order = Order(trips: trips, facts: model.facts, home: MapSummary.exactHome(settings: model.homeSettings, detected: model.detectedHome, now: .now),
+        let order = Order(trips: trips, ignored: model.ignoredIDs, facts: model.facts,
+                          home: MapSummary.exactHome(settings: model.homeSettings, detected: model.detectedHome, now: .now),
                           inUse: inUse, showsAppointments: showsAppointments,
                           isGerman: Bundle.main.preferredLocalizations.first?.hasPrefix("de") ?? true, scale: UITraitCollection.current.displayScale)
-        let work = Task.detached(priority: .utility) { await Self.work(order, in: folder, pipeline) }
-        await withTaskCancellationHandler { await work.value } onCancel: { work.cancel() }
+        await turns.run(mayStop: true) { await Self.work(order, in: folder, pipeline) }
+    }
+
+    private nonisolated static func round(in folder: SunWidgetFolder) -> SunWidgetRound {
+        SunWidgetRound(in: folder) { WidgetCenter.shared.reloadTimelines(ofKind: SunWidgetLink.kind) }
+    }
+
+    /// At once on every opening, also while an analysis runs, and to its end when Albumist is left right away: a photo that was deleted, hidden,
+    /// ignored or taken out of its trip leaves the widget (BEFUNDE Z780). New pictures come later (`keep`).
+    func tidy(_ model: AppModel) async {
+        guard let folder else { return }
+        let named = await Task.detached(priority: .userInitiated) { Set(folder.readPlan()?.scenes.values.joined().compactMap(\.trip?.id) ?? []) }.value
+        guard !named.isEmpty else { return }
+        // A trip nobody can name right now, as while the suggestions are made anew, keeps its photos until `keep` knows.
+        var photos: [String: Set<AssetID>] = [:]
+        for trip in model.knowsTrips ? model.proposals : [] where named.contains(trip.id.rawValue) {
+            guard let days = model.days(of: trip) else { continue }
+            photos[trip.id.rawValue] = model.mayRemind(of: trip, days: days) ? model.photos(of: trip) : []
+        }
+        let known = photos, ignored = model.ignoredIDs, isOn = showsAppointments
+        await turns.run(mayStop: false) {
+            var gone = Set<String>()
+            for photo in folder.readPlan()?.photos ?? [] where await ThumbnailCache.shared.isKnownInSight(AssetID(photo)) == false { gone.insert(photo) }
+            Self.round(in: folder).tidy(showsAppointments: isOn) { scene in
+                guard let trip = scene.trip else { return true }
+                let photo = AssetID(scene.source)
+                return !gone.contains(scene.source) && !ignored.contains(photo) && known[trip.id]?.contains(photo) ?? true
+            }
+        }
     }
 
     private nonisolated static func work(_ order: Order, in folder: SunWidgetFolder, _ pipeline: AnalysisPipeline) async {
-        let calendar = Calendar.autoupdatingCurrent, now = Date.now, zone = TimeZone.autoupdatingCurrent
-        let today = LocalTime.day(LocalTime.wallClock(now, in: zone)), mark = order.mark(today), old = folder.readPlan()
-        let notes = folder.readNotes(), trips = Dictionary(order.trips.map { ($0.plan.id, $0) }, uniquingKeysWith: { first, _ in first })
+        guard !Task.isCancelled else { return }
+        let calendar = Calendar.autoupdatingCurrent, now = Date.now, zone = TimeZone.autoupdatingCurrent, round = Self.round(in: folder)
+        let today = LocalTime.day(LocalTime.wallClock(now, in: zone)), mark = order.mark(today), old = folder.readPlan(), notes = folder.readNotes()
+        let known = order.trips.map { OrderedTrip(plan: $0.plan, photos: $0.photos.subtracting(order.ignored)) }
+        let trips = Dictionary(known.map { ($0.plan.id, $0) }, uniquingKeysWith: { first, _ in first })
+        let shown = old?.photos ?? []
         var inSight = Set<String>()
-        let shown = Set((old?.scenes.values.flatMap { $0 } ?? []).filter { $0.trip != nil }.map(\.source))
-        for photo in shown where await ThumbnailCache.shared.isInSight(AssetID(photo)) { inSight.insert(photo) }
-        guard old == nil || notes.done != mark || inSight != shown else { return }
+        for photo in shown {
+            // No answer says nothing about the photo: the next opening asks again.
+            guard let isInSight = await ThumbnailCache.shared.isKnownInSight(AssetID(photo)) else { return }
+            if isInSight { inSight.insert(photo) }
+        }
+        guard inSight != shown || !round.isDone(old, notes, for: mark) else { return }
         guard let drawing = SunWidgetDrawing(folder: folder, scale: order.scale),
               let candidates = try? await pipeline.sunWidgetCandidates(
-                SunWidgetPhotos(of: order.trips.map { .init(id: AlbumistID($0.plan.id), photos: $0.photos) }, in: order.facts, zone: zone)) else { return }
-        var supply = SunWidgetSupply(from: old, at: now, today: today, inUse: order.inUse, ahead: ahead, choice: SunWidgetChoice(candidates),
-                                     landscapes: SunWidgetDrawing.landscapes, notes: notes, calendar: calendar) { scene in
+                SunWidgetPhotos(of: known.map { .init(id: AlbumistID($0.plan.id), photos: $0.photos) }, in: order.facts, zone: zone)),
+              !Task.isCancelled else { return }
+        let supply = SunWidgetSupply(from: old, at: now, today: today, inUse: order.inUse, ahead: ahead, choice: SunWidgetChoice(candidates),
+                                     landscapes: SunWidgetDrawing.landscapes, notes: notes, calendar: calendar, isThere: folder.hasScene) { scene in
             guard let id = scene.trip?.id, let trip = trips[id], inSight.contains(scene.source), trip.photos.contains(AssetID(scene.source)) else { return nil }
             return trip.plan
         }
         let days = (0..<sunDays).compactMap { calendar.date(byAdding: .day, value: $0, to: now) }.map {
             SunWidgetDay(holding: $0, home: order.home, calendar: calendar).plan
         }
-        var written = old
-        func write(_ supply: SunWidgetSupply) async {
-            let plan = SunWidgetPlan(days: days, scenes: supply.scenes, firstDay: calendar.startOfDay(for: now), showsAppointments: order.showsAppointments,
-                                     isGerman: order.isGerman)
-            guard plan != written, (try? folder.put(plan)) != nil else { return }
-            written = plan
-            WidgetCenter.shared.reloadTimelines(ofKind: SunWidgetLink.kind)
-        }
-        let clock = ContinuousClock()
-        var seconds: [Double] = []
-        let isDone = await supply.fill { source, size, day in
-            let start = clock.now, night = (calendar.date(byAdding: .day, value: day, to: calendar.startOfDay(for: now)) ?? now) + 21 * 3_600
+        await round.fill(supply, over: old, for: mark) { scenes in
+            SunWidgetPlan(days: days, scenes: scenes, firstDay: calendar.startOfDay(for: now), showsAppointments: order.showsAppointments,
+                          isGerman: order.isGerman)
+        } make: { source, size, day in
+            let night = (calendar.date(byAdding: .day, value: day, to: calendar.startOfDay(for: now)) ?? now) + 21 * 3_600
             var trip: SunWidgetPlan.Trip?
             if case .photo(let photo) = source {
                 trip = trips[photo.trip.rawValue]?.plan
                 // The middle of the photo's day: its month is what counts.
                 trip?.month = Date(timeIntervalSinceReferenceDate: Double(photo.day) * 86_400 + 43_200)
             }
-            let outcome = await drawing.make(source, size, night: night, trip: trip)
-            if case .made = outcome { seconds.append((clock.now - start) / .seconds(1)) }
-            return outcome
-        } isUsable: { await write($0) }
-        var after = supply.notes
-        for time in seconds { after.took(time) }
-        after.done = isDone ? mark : nil
-        // Stopped halfway: what is made shows, and the next opening goes on.
-        if !isDone { await write(supply) }
-        folder.write(after)
+            return await drawing.make(source, size, night: night, trip: trip)
+        }
     }
 
     private nonisolated static func sizesInUse() async -> Set<SunWidgetSize> {
@@ -138,11 +161,14 @@ final class SunWidgetMaker {
 
     // MARK: Taking it back
 
-    /// "Analyse neu aufbauen", and photo access taken away: nothing made from photos stays behind.
+    /// "Analyse neu aufbauen", and photo access taken away: nothing made from photos stays behind. Pictures being made right now stop first, as
+    /// they wrote their plan again otherwise (BEFUNDE Z779).
     func forget() async {
         guard let folder else { return }
-        await Task.detached(priority: .userInitiated) { try? folder.clear() }.value
-        WidgetCenter.shared.reloadTimelines(ofKind: SunWidgetLink.kind)
+        await turns.run(mayStop: false) {
+            try? folder.clear()
+            WidgetCenter.shared.reloadTimelines(ofKind: SunWidgetLink.kind)
+        }
     }
 
     // MARK: The appointments
@@ -156,6 +182,15 @@ final class SunWidgetMaker {
         }
         showsAppointments = isOn
         UserDefaults.standard.set(isOn, forKey: Self.key)
+        // The widget follows at once, whatever else goes on (BEFUNDE Z780).
+        guard let folder else { return }
+        await turns.run(mayStop: false) { Self.round(in: folder).tidy(showsAppointments: isOn) { _ in true } }
+    }
+
+    /// Albumist is left: an appointment may have been made, moved or called off since the widget looked last (BEFUNDE Z782).
+    func isLeft() {
+        guard isOffered, showsAppointments else { return }
+        WidgetCenter.shared.reloadTimelines(ofKind: SunWidgetLink.kind)
     }
 
     // MARK: The report
@@ -166,7 +201,7 @@ final class SunWidgetMaker {
         return await Task.detached(priority: .userInitiated) {
             let plan = folder.readPlan(), calendar = Calendar.autoupdatingCurrent
             let days = SunWidgetSize.allCases.compactMap { size in
-                plan.map { (size, $0.ahead(size, from: .now, days: Self.ahead, calendar: calendar) { _ in true }.count { $0 != nil }) }
+                plan.map { (size, $0.ahead(size, from: .now, days: Self.ahead, calendar: calendar).count { $0 != nil }) }
             }
             return [(folder.readRecord() ?? SunWidgetRecord()).line,
                     folder.readNotes().line(days: Dictionary(uniqueKeysWithValues: days), bytes: folder.bytes)]
@@ -182,28 +217,34 @@ struct SunWidgetKeeper: ViewModifier {
 
     private struct Wanted: Equatable {
         var isOpen: Bool
+        var isAnalyzing: Bool
         var isWithoutPhotos: Bool
         var suggestions: Date?
         var choices: Int
+        var ignored: Int
         var day: Int
         var showsAppointments: Bool
         var home: StartTravel.Homes
     }
 
     func body(content: Content) -> some View {
-        let wanted = Wanted(isOpen: scenePhase == .active && model.phase == .ready && !model.analysis.isRunning, isWithoutPhotos: model.phase == .noAccess,
-                            suggestions: model.snapshot?.generatedAt, choices: model.choicesMade,
+        let wanted = Wanted(isOpen: scenePhase == .active && model.phase == .ready, isAnalyzing: model.analysis.isRunning,
+                            isWithoutPhotos: model.phase == .noAccess, suggestions: model.snapshot?.generatedAt, choices: model.choicesMade,
+                            ignored: model.ignoredIDs.count,
                             day: LocalTime.day(LocalTime.wallClock(.now, in: .current)), showsAppointments: maker.showsAppointments, home: model.homes)
         content
             .task(id: wanted) {
                 guard maker.isOffered else { return }
                 if wanted.isWithoutPhotos { return await maker.forget() }
                 guard wanted.isOpen else { return }
+                await maker.tidy(model)
+                guard !wanted.isAnalyzing else { return }
                 // After what the page does first, and once for several changes in a row.
                 try? await Task.sleep(for: .seconds(3))
                 guard !Task.isCancelled else { return }
                 await maker.keep(model)
             }
+            .onChange(of: scenePhase) { _, phase in if phase == .background { maker.isLeft() } }
             .onOpenURL { url in
                 guard let film = SunWidgetLink.film(url) else { return }
                 model.arrival = .film(TripReminderTarget(trip: AlbumistID(film.trip), firstDay: film.firstDay))

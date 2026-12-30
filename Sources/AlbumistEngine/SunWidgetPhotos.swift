@@ -26,7 +26,8 @@ public struct SunWidgetPhotos: Sendable {
         var tripOf: [AssetID: AlbumistID] = [:], finder = TimeZoneFinder()
         for trip in trips { for photo in trip.photos { tripOf[photo] = trip.id } }
         taken = facts.compactMap { fact in
-            guard let trip = tripOf[fact.asset.id], fact.asset.kind == .image, let date = fact.asset.creationDate else { return nil }
+            // One taken at home, as at the airport on the way, stands under no trip's name; the film leaves it out too.
+            guard let trip = tripOf[fact.asset.id], !fact.atHome, fact.asset.kind == .image, let date = fact.asset.creationDate else { return nil }
             let clock = LocalTime.wallClock(date, in: finder.zone(of: fact.place, at: fact.asset.usableLocation) ?? zone)
             return Taken(asset: fact.asset, trip: trip, day: LocalTime.day(clock))
         }

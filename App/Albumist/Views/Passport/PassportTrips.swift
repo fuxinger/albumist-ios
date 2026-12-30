@@ -26,11 +26,11 @@ struct PassportTrip: Identifiable {
         Dictionary(make(trips, model: model).map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
     }
 
-    /// The name of a trip the user dismissed, as its card showed it: it is still on the map and in the count.
+    /// Name and time of a trip the user dismissed, as its card showed them: it is still on the map and in the count.
     @MainActor
-    private static func name(of proposal: AlbumProposal, _ trip: TravelCount.CountedTrip, model: AppModel) -> String {
+    private static func words(of proposal: AlbumProposal, _ trip: TravelCount.CountedTrip, model: AppModel) -> (name: String, when: String) {
         let title = model.name(of: proposal), isOwn = model.userTitles[proposal.id] == nil && title == proposal.title
-        return TripTime.apart(from: trip.firstDay, to: trip.lastDay, title: title, ownName: isOwn).name
+        return TripTime.apart(from: trip.firstDay, to: trip.lastDay, title: title, ownName: isOwn)
     }
 
     @MainActor
@@ -40,13 +40,14 @@ struct PassportTrip: Identifiable {
         return trips.map { trip in
             guard let proposal = proposals[trip.id] else {
                 let photos = String(localized: "\(trip.photoCount) \(trip.photoCount.formatted()) Fotos")
-                let month = TripTime.monthAndYear(trip.firstDay)
                 let known = aside ?? Dictionary((model.snapshot?.dismissed ?? []).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
                 aside = known
-                let place = known[trip.id].map { name(of: $0, trip, model: model) } ?? trip.mainPlace ?? trip.areaName
-                    ?? trip.mainCountry.map(PassportStyle.countryName) ?? String(localized: "Reise")
-                let line = Counted.join([month, photos])
-                return PassportTrip(id: trip.id, title: place, line: line, lines: [line, month], fullTitle: place, spoken: Text(verbatim: "\(place), \(line)"),
+                let words = known[trip.id].map { words(of: $0, trip, model: model) }
+                let place = words?.name ?? trip.mainPlace ?? trip.areaName ?? trip.mainCountry.map(PassportStyle.countryName) ?? String(localized: "Reise")
+                let when = words?.when ?? TripTime.words(from: trip.firstDay, to: trip.lastDay, title: place)
+                let line = Counted.join([when, photos].filter { !$0.isEmpty })
+                return PassportTrip(id: trip.id, title: place, line: line, lines: when.isEmpty ? [line] : [line, when], fullTitle: place,
+                                    spoken: Text(verbatim: "\(place), \(line)"),
                                     covers: trip.covers.values.max().map { [$0.id] } ?? [], hidesPreview: false)
             }
             let text = model.proposalCard(for: proposal), words = model.tripWords(for: proposal, card: text)

@@ -1034,21 +1034,23 @@ final class AppModel {
         guard case .failed = phase else { return }
         if let url = try? Self.databaseURL() {
             AlbumistStore.quarantineDatabase(at: url)
+            // The new database starts from nothing: no "Macht da weiter … 64 %" over an empty one. Where the old one could not be moved it may
+            // open after all, and goes on where it was (BEFUNDE Z792).
+            if !FileManager.default.fileExists(atPath: url.path) { AnalysisMarker.reset() }
         }
-        // The new database starts from nothing: no "Macht da weiter … 64 %" over an empty one.
-        AnalysisMarker.reset()
         await startOver()
     }
 
     /// "Erneut versuchen" on the start error screen, and by itself each time the app comes back (finding Z636): the start once more on the
     /// same database. With room on a full iPhone again, or a file that can be read again, everything is there as before; until then
     /// "Neu aufbauen" was the only way, and hours of analysis were gone.
-    func startAgain() async {
+    /// The night does so too (`refine`), without a run of the app's: else it did nothing until Albumist was opened (BEFUNDE Z792).
+    func startAgain(analyses: Bool = true) async {
         guard case .failed = phase else { return }
-        await startOver()
+        await startOver(analyses: analyses)
     }
 
-    private func startOver() async {
+    private func startOver(analyses: Bool = true) async {
         bootstrapTask = nil
         // The check of the failed start no longer counts: from here until the new start checked the
         // copy, nothing writes it, also not the database set aside (second review of PRIV-14, K5).
@@ -1058,7 +1060,7 @@ final class AppModel {
         // The analysis starts right away, as at a normal launch.
         if phase == .ready && access.canRead && !UITestSupport.isRunning {
             LibraryChangeWatcher.shared.start()
-            startAnalysis()
+            if analyses { startAnalysis() }
         }
     }
 
@@ -1877,7 +1879,8 @@ final class AppModel {
                     analysisFinished = AnalysisFinished(photos: analysisCounts.analyzed, proposals: openProposals.count)
                     updateCard()
                 }
-                if shown.notification { ContinuedAnalysis.notifyFinished(openSuggestions: openProposals.count) }
+                // Done only at night on the charger: without a sound, as the night's own work (Z639, Z792).
+                if shown.notification { ContinuedAnalysis.notifyFinished(openSuggestions: openProposals.count, quietly: isAwaitedByRefinement) }
             }
             // The overview is refreshed after this end: the card shows the analysis as it is now (Z181).
             runEndSettled(generation)
@@ -2439,6 +2442,7 @@ final class AppModel {
     /// went on only when the app was opened). At most three passes; what is left then goes on in
     /// the next window or when the app is opened (`needsResume`).
     private func refine() async -> (succeeded: Bool, next: AnalysisRunEnd.Next) {
+        if case .failed(_, isDamaged: false) = phase { await startAgain(analyses: false) }
         if phase == .loading { await bootstrap() }
         // What of the copy did not come back holds the refinement like every run (second review of
         // PRIV-14, S2): it would analyse with the standard settings, place names online included. The
@@ -2467,7 +2471,9 @@ final class AppModel {
         // not ended when the window closes; it is held again and goes on later. Its end is waited
         // for too: begun during it, this run made it skip its "Analyse fertig" (third review of
         // the labels fix, finding 6).
+        isAwaitedByRefinement = true
         await runsEnded()
+        isAwaitedByRefinement = false
         if let previous, analysisGeneration != previous { return nil }
         guard let pipeline, !analysis.isRunning, !analysisResetting, access.canRead, !refinementHeldByPause,
               restoreFailed == nil, !Task.isCancelled else { return nil }
@@ -2612,6 +2618,9 @@ final class AppModel {
         if analysis.pausedByUser != paused { analysis.pausedByUser = paused }
         AnalysisMarker.pausedByUser = paused
     }
+
+    /// The refinement's charging window, mostly at night, waits for the end of a run begun in the app.
+    @ObservationIgnored private var isAwaitedByRefinement = false
 
     /// Until no run is busy and the end of the last one is done too (its overview refresh, its
     /// "Analyse fertig"), or the refinement's window ends.

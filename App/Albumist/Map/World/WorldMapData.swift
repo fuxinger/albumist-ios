@@ -199,16 +199,7 @@ enum WorldMapText {
     }
 
     /// "August 2025"; a trip over two months "Juli – August 2025".
-    static func when(_ geometry: TripGeometry) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = geometry.timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? .current
-        let style = Date.FormatStyle(date: .omitted, time: .omitted, calendar: calendar, timeZone: calendar.timeZone)
-        let end = style.month(.wide).year().format(geometry.end.addingTimeInterval(-1))
-        let start = style.month(.wide).year().format(geometry.start)
-        guard start != end else { return start }
-        let sameYear = calendar.component(.year, from: geometry.start) == calendar.component(.year, from: geometry.end.addingTimeInterval(-1))
-        return "\(sameYear ? style.month(.wide).format(geometry.start) : start) – \(end)"
-    }
+    static func when(_ geometry: TripGeometry) -> String { TripTime.words(of: geometry) }
 
     /// Under a trip's name in the list: when, and how many photos; the time only when the name does not say it
     /// already (S-37: "Kyoto, Oktober 2024" stood over "Oktober 2024"), also in other words ("Juli–August 2025" over

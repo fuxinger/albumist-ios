@@ -111,7 +111,7 @@ struct OwnerSameNumbersTests {
         try #require(trips.count > 1)
         var views = Dictionary(uniqueKeysWithValues: trips.map { ($0, said($0)) })
         let sound = OwnerSameNumbers.views(views, numbers: numbers)
-        #expect(sound.count == 5 && sound.allSatisfy { $0.count == 0 && $0.isFault && $0.how == nil }, "\(sound)")
+        #expect(sound.count == TripFigures.What.allCases.count && sound.allSatisfy { $0.count == 0 && $0.isFault && $0.how == nil }, "\(sound)")
         #expect(sound[0].tried == "\(trips.count) trips: card \(trips.count), map \(trips.count), film 0, passport 0, siri \(trips.count)")
 
         views[trips[0]] = said(trips[0], siri: 4, map: "GEHEIM")

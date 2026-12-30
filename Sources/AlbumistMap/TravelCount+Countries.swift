@@ -76,7 +76,7 @@ extension TravelCount {
             open[code] = country
         }
         for trip in trips {
-            for (code, few) in trip.few { add(code, few, trip.transfers.contains(code) ? .planes : few.isOffshore ? .water : .few, trip: trip.id) }
+            for (code, few) in trip.few { add(code, few, few.isTransfer ? .planes : few.isOffshore ? .water : .few, trip: trip.id) }
         }
         for (code, there) in loose {
             let day = there.days.min() ?? LocalDay(year: there.visit.year, month: 1, day: 1)
@@ -109,9 +109,9 @@ extension TripReading {
             let ashore = shots(in: there.filter { !ground[$0].isOffshore }), isTransfer = isTransfer(key, trip: trip, homes: homes, rules: rules)
             if isTransfer || ashore < rules.minimumPhotos {
                 guard input.countedTransfers.contains(key) else {
-                    // As before, a change of planes is one with enough photos of it: one or two are only few.
+                    // The map hatches a change of planes with enough photos of it; the passport calls one or two photos so, too.
                     if ashore >= rules.minimumPhotos { found.transfers.append(key) }
-                    found.few[key] = TravelCount.Few(visit: visit, firstDay: ground[first].day, isOffshore: ashore == 0)
+                    found.few[key] = TravelCount.Few(visit: visit, firstDay: ground[first].day, isOffshore: ashore == 0, isTransfer: isTransfer)
                     continue
                 }
                 found.tapped.insert(key)

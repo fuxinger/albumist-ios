@@ -20,19 +20,23 @@ public struct TripFigures: Sendable, Equatable {
     public var photos: Int?
     /// The countries visited (`TravelCount`, P4-R13).
     public var countries: Int?
+    /// When it was, "Oktober – November 2024" (`TripTime.words(of:)`). The card says only what its name does not, so it is not compared.
+    public var when: String?
 
-    public init(_ view: View, name: String? = nil, days: Int? = nil, places: Int? = nil, photos: Int? = nil, countries: Int? = nil) {
+    public init(_ view: View, name: String? = nil, days: Int? = nil, places: Int? = nil, photos: Int? = nil, countries: Int? = nil, when: String? = nil) {
         self.view = view
         self.name = name
         self.days = days
         self.places = places
         self.photos = photos
         self.countries = countries
+        self.when = when
     }
 
     /// As the map has it, whose pins and globe cards take name and days from here.
     public init(map trip: MapTrip) {
-        self.init(.map, name: trip.title, days: trip.geometry.days, photos: trip.geometry.photoCount, countries: trip.countries?.count)
+        self.init(.map, name: trip.title, days: trip.geometry.days, photos: trip.geometry.photoCount, countries: trip.countries?.count,
+                  when: TripTime.words(of: trip.geometry))
     }
 
     /// As its film says it: `FilmFacts` names countries only from two up.
@@ -42,27 +46,30 @@ public struct TripFigures: Sendable, Equatable {
 
     /// As the passport counts it (`TravelCount`, the one count of A159 point 4); `name`: as its row has it.
     public init(passport trip: TravelCount.CountedTrip, name: String?) {
-        self.init(.passport, name: name, days: trip.days, photos: trip.photoCount, countries: trip.countries.count)
+        self.init(.passport, name: name, days: trip.days, photos: trip.photoCount, countries: trip.countries.count,
+                  when: TripTime.words(from: trip.firstDay, to: trip.lastDay, title: ""))
     }
 
     public init(siri trip: SpokenTrip) {
-        self.init(.siri, name: trip.title, days: trip.days.upperBound - trip.days.lowerBound + 1, photos: trip.photos, countries: trip.countries.count)
+        self.init(.siri, name: trip.title, days: trip.days.upperBound - trip.days.lowerBound + 1, photos: trip.photos,
+                  countries: trip.countries.count,
+                  when: TripTime.words(from: LocalDay(wallDay: trip.days.lowerBound), to: LocalDay(wallDay: trip.days.upperBound), title: ""))
     }
 }
 
 extension TripFigures {
     /// What the views say of a trip.
-    public enum What: String, Sendable, CaseIterable { case name, days, places, photos, countries }
+    public enum What: String, Sendable, CaseIterable { case name, when, days, places, photos, countries }
 
     /// One thing the views do not agree on.
     public struct Difference: Sendable, Equatable, CustomStringConvertible {
         public var what: What
         /// Who says the same stands together, the largest group first, then in the views' order.
         public var groups: [[View]]
-        /// The numbers of the groups; none for a name.
+        /// The numbers of the groups; none for a name and a time.
         public var numbers: [Int]
 
-        /// "days: card, map 5 | siri 4". Never a name: it stands in the diagnosis and in public logs, and a trip's name says where one was.
+        /// "days: card, map 5 | siri 4". Never a name or a time: it stands in the diagnosis and in public logs, and they say where one was and when.
         public var description: String {
             let sides = groups.enumerated().map { index, views in
                 views.map(\.rawValue).joined(separator: ", ") + (numbers.indices.contains(index) ? " \(numbers[index])" : "")
@@ -76,8 +83,9 @@ extension TripFigures {
         let numbers: [(What, KeyPath<TripFigures, Int?>)] = [
             (.days, \.days), (.places, \.places), (.photos, \.photos), (.countries, \.countries)
         ]
-        let names = groups(all, \.name).map { Difference(what: .name, groups: $0.map(\.views), numbers: []) }
-        return (names.map { [$0] } ?? []) + numbers.compactMap { what, path in
+        let words: [(What, KeyPath<TripFigures, String?>)] = [(.name, \.name), (.when, \.when)]
+        let said = words.compactMap { what, path in groups(all, path).map { Difference(what: what, groups: $0.map(\.views), numbers: []) } }
+        return said + numbers.compactMap { what, path in
             groups(all, path).map { Difference(what: what, groups: $0.map(\.views), numbers: $0.map(\.value)) }
         }
     }

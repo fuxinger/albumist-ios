@@ -18,8 +18,6 @@ public struct SunWidgetSpot: Hashable, Sendable {
     public let x: Double, y: Double, width: Double, height: Double
     /// The sun's way from sunrise to sunset, a place for each sixteenth of the day, none of them with something before the date.
     public let way: [Place]
-    public var morning: Place { way[0] }
-    public var noon: Place { way[Self.parts / 2] }
     public var evening: Place { way[Self.parts] }
 
     static let parts = 16

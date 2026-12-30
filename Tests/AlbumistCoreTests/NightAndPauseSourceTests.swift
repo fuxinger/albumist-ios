@@ -48,9 +48,19 @@ import AlbumistTestSupport
     /// Z636: most of what stops a start passes (a full iPhone); "Neu aufbauen" alone threw hours of analysis away.
     @Test func aFailedStartIsTriedAgain() throws {
         #expect(Self.order(try Self.body("func sceneBecameActive()"), "if case .failed(_, isDamaged: false) = phase {", "await startAgain()", "return"))
-        #expect(try !Self.body("func startAgain()").contains("quarantine"))
+        #expect(try !Self.body("func startAgain(").contains("quarantine"))
         let view = try Self.body("struct StartFailedView: View", in: "App/Albumist/Views/RootView.swift")
         #expect(Self.order(view, "if isDamaged {", "rebuild()", "} else {", "startAgain()", ".borderedProminent", "rebuild()"))
+    }
+
+    /// Z792: the night tries a failed start again too, without a run of the app's; and only a database that is gone takes the mark of the
+    /// unfinished analysis with it.
+    @Test func theNightTriesAFailedStartAgain() throws {
+        #expect(Self.order(try Self.body("private func refine() async"), "if case .failed(_, isDamaged: false) = phase { await startAgain(analyses: false) }",
+                           "if phase == .loading { await bootstrap() }"))
+        #expect(Self.order(try Self.body("private func startOver("), "LibraryChangeWatcher.shared.start()", "if analyses { startAnalysis() }"))
+        #expect(Self.order(try Self.body("func rebuildAfterFailure()"), "AlbumistStore.quarantineDatabase(at: url)",
+                           "if !FileManager.default.fileExists(atPath: url.path) { AnalysisMarker.reset() }", "await startOver()"))
     }
 
     /// Z637: the paused card after a restart stands where it stood.
@@ -71,6 +81,9 @@ import AlbumistTestSupport
                            "let finishedAway = end.isFinished && (AnalysisMarker.unfinished != nil || !AnalysisMarker.completedOnce)",
                            "AnalysisMarker.finished()",
                            "if finishedAway { ContinuedAnalysis.notifyFinished(openSuggestions: openProposals.count, quietly: true) }"))
+        // Also of a run begun in the app that gets done only in that window (Z792).
+        #expect(Self.order(try Self.body("private func refinePass("), "isAwaitedByRefinement = true", "await runsEnded()", "isAwaitedByRefinement = false"))
+        #expect(try AppSource.code(AppSource.read(Self.model)).contains("openSuggestions: openProposals.count, quietly: isAwaitedByRefinement)"))
         let file = "App/Albumist/Platform/ContinuedAnalysis.swift"
         #expect(Self.order(try Self.body("static func notifyFinished(", in: file), "applicationState != .active", "forgetPausedNotification()",
                            "if quietly { content.interruptionLevel = .passive } else { content.sound = .default }"))

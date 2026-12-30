@@ -101,6 +101,7 @@ final class AppStateReporter {
 /// Nor the self-test that plays every film (`OwnerFilms`): no film of the box has one watching.
 @MainActor
 final class OwnerFilmWatch {
+    func plays(_ player: FilmPlayer) {}
     func ended(_ film: FilmMeasurement) {}
 }
 

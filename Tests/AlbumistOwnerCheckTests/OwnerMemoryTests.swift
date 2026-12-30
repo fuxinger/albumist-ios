@@ -185,7 +185,7 @@ struct OwnerMemoryTests {
         let world = try await OwnerCheckWorld(), iphone = Iphone(), watch = iphone.watch()
         iphone.has(3_000, left: 300)
         var work = world.work, surroundings = world.surroundings()
-        work.tooHot = { watch.isShort() }
+        work.halts = { watch.isShort() ? .room : nil }
         surroundings.diagnosis = ["one", "\(OwnerMemoryLog.mark), of before"]
         surroundings.memory = { watch.lines }
         let looked = Locked(0)
@@ -193,7 +193,10 @@ struct OwnerMemoryTests {
                                       look: { _ in looked.withLock { $0 += 1 }; return nil }, keep: { _ in })
         let report = try await work.run(surroundings) { stage, _ in watch.enters("pass \(stage.rawValue)") }
         watch.ends()
-        #expect(report.checks.contains { $0.code == OwnerChecks.detectedNow && $0.count == nil } && looked.withLock { $0 } == 0)
+        #expect(looked.withLock { $0 } == 0)
+        for code in [OwnerChecks.detectedNow, OwnerPicture.Rule.kind.rawValue] {
+            #expect(report.checks.first { $0.code == code }.map { $0.count == nil && $0.why == "stopped: memory ran short" } == true, "\(code)")
+        }
         #expect(report.library.assets.count == world.assets.count)
         let memory = report.diagnosis.filter { $0.hasPrefix(OwnerMemoryLog.mark) }
         #expect(report.diagnosis.contains("one") && memory.count == 1, "\(report.diagnosis)")

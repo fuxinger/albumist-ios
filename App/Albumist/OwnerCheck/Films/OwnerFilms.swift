@@ -34,17 +34,19 @@ final class OwnerFilms {
 
     @ObservationIgnored private var run: Task<Void, Never>?
     @ObservationIgnored private let defaults: UserDefaults
+    /// Whether there is too little room for the next film.
+    @ObservationIgnored private let isShort: @MainActor () -> Bool
     private static let key = "ownerCheck.films"
 
     var isOpen: Bool { if case .closed = stage { false } else { true } }
     var left: [AlbumistID] { kept.left(of: (trips ?? []).map(\.rawValue)).map { AlbumistID($0) } }
     /// A film with its album, before one was measured, and the pause after each, seconds.
-    static let usual = 110.0, between = 6.0
+    static let usual = 110.0, between = 8.0
     /// What is left, or all of it again when nothing is: how long it takes, seconds.
     var secondsLeft: Double { kept.seconds(for: left.isEmpty ? trips?.count ?? 0 : left.count, usual: Self.usual, between: Self.between) }
 
-    init(defaults: UserDefaults = .standard, build: String = AppInfo.version) {
-        self.defaults = defaults
+    init(defaults: UserDefaults = .standard, build: String = AppInfo.version, isShort: @escaping @MainActor () -> Bool = { OwnerMemory.needsNewStart() }) {
+        (self.defaults, self.isShort) = (defaults, isShort)
         kept = OwnerKept(defaults.data(forKey: Self.key), build: build)
     }
 
@@ -74,6 +76,7 @@ final class OwnerFilms {
                 OwnerMemoryWatch.shared.enters("film \(place.number)")
                 await plays(trip, request: request)
             }
+            if !Task.isCancelled, let last = trips.last { await warns(after: last) }
             WorldMapDiagnostics.keptFilm = watched
             let isDone = !Task.isCancelled
             (stage, run) = (.closed, nil)
@@ -108,8 +111,29 @@ final class OwnerFilms {
             try? await Task.sleep(for: .seconds(2))
             FilmWarmMapPool.shared.purge()
             FilmSnapshotGround.shared.rest()
-            change { $0.keep(OwnerFilm(trip: trip.rawValue, played: played, build: $0.build, end: end, seconds: seconds, measured: watch.measured)) }
+            // Apple's map gives back what it has a moment later.
+            try? await Task.sleep(for: .seconds(2))
+            let left = watch.left()
+            change {
+                $0.keep(OwnerFilm(trip: trip.rawValue, played: played, build: $0.build, end: end, seconds: seconds, measured: watch.measured, left: left))
+            }
             return
+        }
+    }
+
+    /// Tells the app, and Apple's map in it, once that memory runs short, as iOS would: graphics memory that goes then was only kept in store, what stays
+    /// is held by somebody (BEFUNDE Z802). The diagnostic report goes on naming iOS' own last warning.
+    private func warns(after trip: AlbumistID) async {
+        let real = BackgroundRunLog.entry.lastMemoryWarning
+        OwnerMemoryWatch.shared.enters("memory warning of its own")
+        NotificationCenter.default.post(name: UIApplication.didReceiveMemoryWarningNotification, object: UIApplication.shared)
+        try? await Task.sleep(for: .seconds(3))
+        BackgroundRunLog.update { $0.lastMemoryWarning = real }
+        let graphics = FilmMemory.reading()?.graphics
+        change { kept in
+            guard var film = kept.items.first(where: { $0.trip == trip.rawValue }) else { return }
+            film.left?.warned = graphics
+            kept.keep(film)
         }
     }
 
@@ -120,23 +144,24 @@ final class OwnerFilms {
             guard begun.duration(to: .now) < .seconds(OwnerFilm.longest) else { return false }
             try? await Task.sleep(for: .milliseconds(500))
             _ = OwnerMemoryWatch.shared.isShort()
+            watch.look()
             guard !Task.isCancelled, isActive, timesLeft == before else { return nil }
         }
         return true
     }
 
     private func isReady() async {
-        while !Task.isCancelled, let wait = OwnerWait(Self.iphone(isActive: isActive)) {
+        while !Task.isCancelled, let wait = OwnerWait(Self.iphone(isActive: isActive, isShort: isShort())) {
             if case .between(let shown) = stage, shown != wait { stage = .between(wait) }
             try? await Task.sleep(for: .seconds(2))
         }
     }
 
-    static func iphone(isActive: Bool) -> OwnerWait.Iphone {
+    static func iphone(isActive: Bool, isShort: Bool? = nil) -> OwnerWait.Iphone {
         UIDevice.current.isBatteryMonitoringEnabled = true
         let battery = UIDevice.current.batteryState, info = ProcessInfo.processInfo
         return .init(isActive: isActive, isOnPower: battery == .unknown ? nil : battery != .unplugged, savesPower: info.isLowPowerModeEnabled,
-                     isHot: [.serious, .critical].contains(info.thermalState), isShort: OwnerMemory.needsNewStart())
+                     isHot: [.serious, .critical].contains(info.thermalState), isShort: isShort ?? OwnerMemory.needsNewStart())
     }
 
     /// The film as the start page plays it (`StartTravel.film`), without counting for the free films.
@@ -152,13 +177,5 @@ final class OwnerFilms {
         step(&kept)
         defaults.set(try? JSONEncoder().encode(kept), forKey: Self.key)
     }
-}
-
-/// Hears from a film that plays for the self-test how it went.
-@MainActor
-final class OwnerFilmWatch {
-    private(set) var measured: FilmMeasurement?
-
-    func ended(_ film: FilmMeasurement) { if measured == nil { measured = film } }
 }
 #endif

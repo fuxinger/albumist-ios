@@ -34,6 +34,12 @@ extension OwnerMemory {
 }
 
 extension OwnerMemoryWatch {
+    /// Why what runs has to leave out the rest now; nil: it goes on.
+    func halts() -> OwnerStop.Reason? {
+        if isShort() { return .room }
+        return [.serious, .critical].contains(ProcessInfo.processInfo.thermalState) ? .heat : nil
+    }
+
     /// The one of the app: everything the big self-test does tells it what it does, and what it kept is there after a crash.
     static let shared = {
         let key = "ownerCheck.memory", defaults = UserDefaults.standard

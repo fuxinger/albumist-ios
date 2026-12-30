@@ -37,17 +37,23 @@ def missing(box, package, app):
     here = list(box.values()) + list(package.values())
     types = {name for text in here for name in re.findall(rf"\b{kind}\s+(\w+)", text)}
     members = {name for text in here for name in re.findall(r"\b(?:func|var|let|case)\s+(\w+)", text)}
-    app_types, added = set(), set()
+    app_types, added, own = set(), set(), {}
     for text in app.values():
         app_types |= set(re.findall(rf"(?m)^(?:@\w+\s+)*(?:(?:nonisolated|final|public|indirect)\s+)*{kind}\s+(\w+)", text))
-        for body in re.findall(r"(?ms)^(?:@MainActor |nonisolated )*extension [^\n]*\n(.*?)^\}", text):
-            added |= set(re.findall(r"(?m)^    (?:(?:@\w+|static|nonisolated|mutating|final) )*(?:func|var|let) (\w+)", body))
+        for name, body in re.findall(r"(?ms)^(?:@MainActor |nonisolated )*extension (\w+)[^\n]*\n(.*?)^\}", text):
+            new = set(re.findall(r"(?m)^    (?:(?:@\w+|static|nonisolated|mutating|final) )*(?:func|var|let) (\w+)", body))
+            added |= new
+            own.setdefault(name, set()).update(new)
     added -= members | {"disablesAnimations"}  # SwiftUI's own as well (`Transaction`)
     found = []
     for path, text in box.items():
         name = os.path.basename(path)
         found += [(name, word) for word in set(re.findall(r"\b[A-Z]\w+", text)) & app_types - types]
         found += [(name, word) for word in set(re.findall(r"\.(\w+)", text)) & added]
+        # What a type calls of itself without a dot, though the file that adds it is not in the box (`tellFlight()`).
+        of = set(re.findall(rf"(?m)^(?:@?\w+ )*(?:{kind}|extension) (\w+)", text))
+        asks = set(re.findall(r"(?<![.\w])(?<!func )(\w+)\(", text))
+        found += [(name, word) for word in asks & set().union(*(own.get(t, set()) for t in of)) - members]
     stand_ins = next(text for path, text in box.items() if path.endswith("FilmBoxStandIns.swift"))
     for name, body in re.findall(r"(?ms)^(?:final )?(?:class|enum) (\w+) \{\n(.*?)^\}", stand_ins):
         has = set(re.findall(r"\b(?:func|var|let|case|struct|enum) (\w+)", body))
@@ -55,6 +61,26 @@ def missing(box, package, app):
             used = set(re.findall(rf"\b{name}(?:\.shared)?\.(\w+)", text)) - {"shared", "self"}
             found += [(os.path.basename(path), f"{name}.{word}") for word in used - has]
     return sorted(found)
+
+
+def hidden(files):
+    """What a file uses of a type from another file though it is private there, each (file, Type.name). Only the Mac builds the film box, and it
+    stopped there after 13 minutes: `AddressSpace.list()` had become private (#319, run 52751796696, 30.12.2026)."""
+    kept, open_ = {}, set()
+    for path, text in files.items():
+        names = set(re.findall(r"(?m)^(?:@?\w+ )*(?:class|struct|enum|actor|extension) (\w+)", text))
+        for line in re.findall(r"(?m)^ {4}(\S[^\n]*)", text):
+            found = re.match(r"((?:@\w+ |\w+(?:\(set\))? )*?)(?:func|var|let|case) (\w+)", line)
+            if not found:
+                continue
+            for name in names:
+                if re.search(r"\b(?:private|fileprivate) ", found[1]):
+                    kept.setdefault((name, found[2]), set()).add(path)
+                else:
+                    open_.add((name, found[2]))
+    return sorted((os.path.basename(path), f"{name}.{word}") for path, text in files.items()
+                  for name, word in set(re.findall(r"\b([A-Z]\w+)\.(\w+)", text))
+                  if (name, word) in kept and (name, word) not in open_ and path not in kept[name, word])
 
 
 class FilmBoxTests(unittest.TestCase):
@@ -122,6 +148,14 @@ class FilmBoxTests(unittest.TestCase):
         without = {**box, stand_ins: box[stand_ins].replace("enum EarthRenderer", "enum A").replace("func film(appears", "func a("),
                    pieces: box[pieces].replace("var bytesInMemory", "var a")}
         self.assertEqual({name for _, name in missing(without, package, app)}, {"EarthRenderer", "AppStateReporter.film", "bytesInMemory"})
+        # And what a type calls of itself: run 52790934022 (30.12.2026) stopped after 12 minutes at `tellFlight()`, whose file was not in the box.
+        exact = os.path.join(ROOT, "App", "Albumist", "OwnWorld", "OwnWorld+Exact.swift")
+        less = {p: text for p, text in box.items() if p != exact}
+        self.assertIn(("OwnWorld.swift", "tellFlight"), missing(less, package, {**app, exact: box[exact]}))
+        # And nothing it uses is private where it is written.
+        self.assertEqual(hidden({**box, **package}), [])
+        welt = os.path.join(ROOT, ".github", "film-box", "FilmBoxWelt.swift")
+        self.assertEqual(hidden({**box, **package, welt: box[welt] + "\nlet a = AddressSpace.list()"}), [("FilmBoxWelt.swift", "AddressSpace.list")])
 
     def swift(self):
         """Every Swift file the box compiles, without its comments and strings."""

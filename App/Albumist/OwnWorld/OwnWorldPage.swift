@@ -62,6 +62,7 @@ struct OwnWorldPage: View {
         .navigationTitle(Text(verbatim: "Eigene Landschaft"))
         .navigationBarTitleDisplayMode(.inline)
         .accessibilityIdentifier("ownWorld.page")
+        .task { await store.prepare() }
         .fileImporter(isPresented: $picks, allowedContentTypes: [.zip]) { result in
             switch result {
             case .success(let file): Task { await store.load(file) }

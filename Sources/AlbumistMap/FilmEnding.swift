@@ -186,10 +186,12 @@ extension TripFlight {
     /// How strongly stop `index`'s mark shows at `t` over a ground that draws the trip's line itself (Fuchs 29.12.2026: „Der Zielpunkt war auch
     /// immer Random auf der Karte“). The film's marks lie over everything: the dot of a place behind a mountain lay on the forest in front of
     /// it. There the line alone shows the way and where it ends: no dot, and a photo that has gone back into its place goes out on it. Once the
-    /// light runs along the whole trip, seen from above, the photos stand on their places as in every film.
-    public func markOnDrawnLine(_ index: Int, at t: Double) -> Double {
+    /// light runs along the whole trip, seen from above, the photos stand on their places as in every film. `softly`: the photo went back into the
+    /// ground's own light (`FilmSoftLanding`), which marks the place instead.
+    public func markOnDrawnLine(_ index: Int, softly: Bool = false, at t: Double) -> Double {
         guard visits.indices.contains(index), t >= visits[index].closed else { return 0 }
         let back = runTime.map { Self.ramp(t, from: $0.lowerBound - Self.markFade, seconds: Self.markFade) } ?? 0
+        guard !softly else { return back }
         return max(1 - Self.ramp(t, from: visits[index].closed, seconds: Self.markFade), back)
     }
 

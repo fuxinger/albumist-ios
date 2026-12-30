@@ -62,7 +62,8 @@ jobs:
     name: Analyze (swift)
     if: github.event_name != 'pull_request'
     runs-on: xcode-27
-    timeout-minutes: 45
+    # 75 since 30.12.2026 (Z808): the traced build grew from 12 to 41 minutes in ten nights, 44 of 45 on 30.12.; its night slot is 3 h.
+    timeout-minutes: 75
     permissions:
       contents: read
       actions: read

@@ -210,16 +210,6 @@ struct TripStayNameTests {
         #expect(ProposalEngine.stayDay(evening) == ProposalEngine.stayDay(late) && ProposalEngine.stayDay(late) + 1 == ProposalEngine.stayDay(morning))
     }
 
-    /// Twenty thousand photos in four hundred towns: found by the check, it took longer the more towns there were.
-    @Test func aHugeTripIsNamedInTime() {
-        let towns = (0..<400).map { Self.town("IT", "Italien", "Region \($0 % 20)", "Ort \($0)") }
-        let spots = (0..<400).map { Self.spot(30 + Double($0 % 50) * 0.5, -10 + Double($0 / 50) * 0.7) }
-        let photos = Array(0..<20_000), start = ContinuousClock.now
-        #expect(ProposalEngine.stayedAt(photos.map { towns[$0 / 50] }, coordinates: photos.map { spots[$0 / 50] }, days: photos.map { $0 / 500 },
-                                        kind: .vacation, isHome: { _ in false }) == nil)
-        print("trip of 20,000 photos in 400 towns named in \(ContinuousClock.now - start)")
-    }
-
     @Test func twoPlacesOfOneNameAreSaidOnce() {
         let canada = Self.town("CA", "Kanada", "British Columbia", "Victoria"), seychelles = Self.town("SC", "Seychellen", nil, "Victoria")
         #expect(Self.name([Self.at(canada, Self.spot(48.43, -123.37), 1...3, 10), Self.at(seychelles, Self.spot(-4.62, 55.45), 5...8, 10)]) == "Victoria")

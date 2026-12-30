@@ -119,7 +119,7 @@ struct HomeLivesTests {
     @Test(arguments: HomeLife.all, [false, true])
     func everyLifeIsReadRight(life: HomeLife, answered: Bool) {
         let (wrong, home) = life.wrong(answered: answered)
-        withKnownIssue("Z775: „Kein Zuhause“ and three months in each city, the first and the last at the ends of the library") {
+        withKnownIssue("Z776: „Kein Zuhause“ and three months in each city, the first and the last at the ends of the library") {
             #expect(wrong.isEmpty, "photos per stay: \(wrong.sorted { $0.key < $1.key })")
         } when: { life.name == "T03" && answered }
         guard !answered else { return }

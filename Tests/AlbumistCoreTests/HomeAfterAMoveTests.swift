@@ -46,6 +46,20 @@ struct HomeAfterAMoveTests {
         #expect(trips(lib) == away)
     }
 
+    /// From city to city, some weeks in each and in none a second time (E30-106): each stay is a trip of its own, before the return as
+    /// after it, and the last one, where the photos end, for less than five weeks. Two months in each are living there.
+    @Test(arguments: [22, 28, 34, 35, 45, 59, 60], [false, true])
+    func weeksInEachCityAreAJourney(stay: Int, back: Bool) {
+        var lib = LibraryBuilder()
+        lib.daily(from: "2022-01-01", to: "2024-06-01", at: Self.munich, perDay: 2, everyNthDay: 3)
+        let stays = (0..<5).map {
+            Set(lib.daily(from: day("2024-06-02", plus: $0 * stay), to: day("2024-06-01", plus: ($0 + 1) * stay), at: Self.elsewhere[$0], perDay: 3))
+        }
+        if back { lib.daily(from: day("2024-06-02", plus: 5 * stay), to: "2025-12-31", at: Self.munich, perDay: 2, everyNthDay: 3) }
+        let livesThere = back ? stay * 5 > 365 : stay >= 60
+        #expect(trips(lib) == (livesThere ? [] : back || stay < 35 ? stays : stays.dropLast()))
+    }
+
     /// Z609: photos of holidays only, a week a year. Every one is a trip, none is a home, and „Dein Zuhause?“ still has a place to ask
     /// about (Fuchs 28.12.2026, E30-172). The one with the most photo days was home before, and its holidays were none.
     @Test(arguments: [1, 2, 6, 12])

@@ -365,8 +365,8 @@
   Zuhause kann ein Ort sein, an dem man einmal fünf Wochen am Stück war (jeder Fototag steht für die Woche um ihn, nie mehr als drei
   Wochen ohne Foto dort) oder zu dem man mindestens fünfmal kam, über mindestens vier Monate eines Jahres verteilt. Welcher dieser Orte wann das
   Zuhause war, entscheidet die Zeit dort, nicht die Zahl der Fotos oder Fototage; ein Umzug zählt erst, wenn dadurch mindestens
-  fünf Wochen mehr zu Hause liegen. Bis zu einem Jahr anderswo mit
-  Rückkehr ist eine Reise (E30-83). Die Sollwerte stehen fest, bevor die Regel sie sah: 91 erfundene Lebensläufe, je mit und ohne
+  fünf Wochen mehr zu Hause liegen. Bis zu einem Jahr anderswo mit Rückkehr ist eine Reise (E30-83), ebenso ein Ort, von dem man
+  binnen zwei Monaten weiterzog (E30-106, Test `weeksInEachCityAreAJourney`). Die Sollwerte stehen fest, bevor die Regel sie sah: 91 erfundene Lebensläufe, je mit und ohne
   Antwort auf „Dein Zuhause?“ (Test `HomeLives`). Diese Grenzen bleiben, und in allen hilft die Antwort auf „Dein Zuhause?“ sofort:
   - Reichen die Fotos keine fünf Wochen zurück oder gibt es vom Zuhause weniger als fünf Abschnitte, nimmt Albumist kein Zuhause an
     (E30-172: Urlaube sind immer Reisen). Bis zur Antwort kann so auch ein Tag zu Hause eine Reise sein; gefragt wird nach dem Ort, an
@@ -384,7 +384,7 @@
     `aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout`, `weeksAtHomeBetweenWeeksAtWorkAreAskedAbout`).
   - Kurz nach einem Umzug in eine Stadt, die man nur einmal im Monat fotografiert, kann ein Besuch in der alten Stadt fehlen (Test
     `aVisitToTheOldHomeAfterAMoveWithFewPhotosCanBeMissing`).
-  - „Kein Zuhause“ und je drei Monate in jeder Stadt: Die erste und die letzte am Rand der Mediathek zählen als Zuhause (Befund Z775).
+  - „Kein Zuhause“ und je drei Monate in jeder Stadt: Die erste und die letzte am Rand der Mediathek zählen als Zuhause (Befund Z776).
 - Routine-Besuche nur binnen eines Jahres (E30-50): Bei halbjährlichen kurzen Reisen an denselben Ort
   entscheidet ein Tag, ob drei davon binnen 365 Tagen beginnen (24.12.2024 bis 24.12.2025 sind 365 Tage,
   über den Schalttag, 24.12.2023 bis 24.12.2024, sind es 366). Sind Tagesausflüge und Städte-Alben aus (nicht ab

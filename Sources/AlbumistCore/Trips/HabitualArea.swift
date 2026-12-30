@@ -12,7 +12,8 @@ import Foundation
 ///    holiday is a trip (Fuchs 28.12.2026, E30-172).
 /// 2. **Where home was when** (`residences`): the time between the photo days at these places decides, not how many there are, so few
 ///    photos at home weigh as much as many on a holiday. Home changes where the other place has five weeks more of that time.
-/// 3. **Up to a year away with a return is time away**, longer is living there (`withoutTimesAway`; Fuchs 17.12.2026, E30-83).
+/// 3. **Up to a year away with a return is time away**, longer is living there (`withoutTimesAway`; Fuchs 17.12.2026, E30-83), and
+///    so is a place the user moved on from within two months (`withoutStops`).
 ///
 /// Beside home there can be a second place of everyday life, a commute or a flat for every weekend (`+Stays`).
 struct HabitualArea: Sendable {
@@ -56,6 +57,8 @@ struct HabitualArea: Sendable {
     /// Five weeks: whoever was at one place for that long can live there, and home moves with that much more time at the other place.
     /// A month in every city is still a journey (E30-106).
     static let livingDays = 35
+    /// Two months: whoever moved on earlier from one place to the next only stopped there.
+    static let settledDays = 60
 
     /// - Precondition: `assets` are in time order (`TripDetector.analyse` sorts them by date and
     ///   id). The point of a day with more than `GeoMath.daySample` photos is taken from photos
@@ -211,13 +214,25 @@ extension HabitualArea {
             for first in homes.indices {
                 for back in homes.indices.dropFirst(first + 2) where homes[back].place == homes[first].place {
                     let length = daysBetween(homes[first + 1].start, homes[back - 1].end)
-                    if length <= Self.yearAway, length < shortest?.length ?? .max { shortest = (first..<back, length) }
+                    guard length <= Self.yearAway else { break }
+                    if length < shortest?.length ?? .max { shortest = (first..<back, length) }
                 }
             }
-            guard let between = shortest?.between else { return homes }
+            guard let between = shortest?.between else { return withoutStops(homes) }
             homes[between.lowerBound].end = homes[between.upperBound].end
             homes.removeSubrange(between.lowerBound + 1...between.upperBound)
         }
+    }
+
+    /// Without the places the user moved on from within two months (`settledDays`): six weeks in each city are a journey, before the
+    /// return as after it (E30-106). Not the first and the last: nobody knows how long before the photos or after them.
+    private func withoutStops(_ homes: [Period]) -> [Period] {
+        var result: [Period] = []
+        for (index, home) in homes.enumerated() where index == 0 || index == homes.count - 1
+            || daysBetween(home.start, homes[index + 1].start) >= Self.settledDays {
+            if result.last?.place == home.place { result[result.count - 1].end = home.end } else { result.append(home) }
+        }
+        return result
     }
 
     /// The same life once the user said that they live at `chosen` since `day` (Fuchs 17.12.2026, E30-91 R9): what the photos show

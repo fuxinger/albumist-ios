@@ -141,20 +141,22 @@ struct OwnerCheckWork: Sendable {
             checks += (surroundings.albums?.checks ?? []) + [surroundings.answers.check(numbers)].compactMap { $0 }
             return OwnerReport(owned, numbers: numbers, checks: checks, countries: countries, films: OwnerReport.Film.all(films, numbers: numbers),
                                screens: OwnerReport.Screen.all(screens, numbers: numbers), pictures: pictures.found,
-                               diagnosis: try await Self.diagnosis(surroundings, owned.facts, trips), app: surroundings.app, made: made)
+                               diagnosis: try await Self.diagnosis(surroundings, owned.facts, trips, count), app: surroundings.app, made: made)
         }
         return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
     }
 
-    private static func diagnosis(_ surroundings: Surroundings, _ facts: [AssetFacts], _ trips: [Trip]) async throws -> [String] {
+    private static func diagnosis(_ surroundings: Surroundings, _ facts: [AssetFacts], _ trips: [Trip], _ count: TravelCount) async throws -> [String] {
         // Those of the pass until now, in place of those from its beginning.
         let diagnosis = surroundings.memory.map { lines in surroundings.diagnosis.filter { !$0.hasPrefix(OwnerMemoryLog.mark) } + lines() }
             ?? surroundings.diagnosis
         guard let added = surroundings.added else { return diagnosis }
-        do { return diagnosis + OwnerArrivals(facts, trips: trips, added: try await added(facts.map(\.id))).lines } catch {
-            try Task.checkCancellation()
-            return diagnosis + ["photos added later than taken: Photos did not say"]
-        }
+        var dates: [AssetID: Date] = [:], came = ["photos added later than taken: Photos did not say"]
+        do {
+            dates = try await added(facts.map(\.id))
+            came = OwnerArrivals(facts, trips: trips, added: dates).lines
+        } catch { try Task.checkCancellation() }
+        return diagnosis + came + OwnerFileNumbers(facts, trips: trips, countries: Set(count.countryCodes), added: dates).lines
     }
 
     /// The search page's own index (`AppModel.searchIndex`), asked for each country, town, month and year.

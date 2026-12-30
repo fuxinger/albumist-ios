@@ -128,9 +128,7 @@ struct TripFlightView: View {
             leave()
         }
         #if ALBUMIST_OWNER
-        .onChange(of: player?.isFinished) {
-            if let player, player.isFinished { request.check?.ended(player.measurement) }
-        }
+        .onChange(of: player?.isFinished) { if let player, player.isFinished { request.check?.ended(player.measurement) } }
         #endif
     }
 

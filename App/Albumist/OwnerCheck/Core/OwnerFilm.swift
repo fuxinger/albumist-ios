@@ -28,18 +28,18 @@ struct OwnerFilm: Codable, Equatable, Sendable {
     /// What was still there once it was gone; nil: a build before 30.12.2026 played it.
     var left: Left?
 
+    /// Something the film had, by what it is; how many of it there were and how many are still there.
+    struct Thing: Codable, Equatable, Sendable {
+        var name: String
+        var had: Int
+        var stays: Int
+        /// What the pictures of those that are still there take on the graphics chip at most, megabytes; nil: they have none of their own.
+        var megabytes: Int?
+    }
+
     /// What stays in memory after a film (BEFUNDE Z802: on 30.12.2026 the graphics memory before each of 19 films had grown from 19 to 1,603 MB, after
     /// nine of them by about one full-screen picture or several, and nothing said whose it was).
     struct Left: Codable, Equatable, Sendable {
-        /// Something the film had, by what it is; how many of it there were and how many are still there.
-        struct Thing: Codable, Equatable, Sendable {
-            var name: String
-            var had: Int
-            var stays: Int
-            /// What the pictures of those that are still there take on the graphics chip at most, megabytes; nil: they have none of their own.
-            var megabytes: Int?
-        }
-
         /// What the app has on the graphics chip and in all, and what the globe under the film takes of it, megabytes.
         var graphics: Int?
         var whole: Int?

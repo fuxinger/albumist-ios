@@ -88,9 +88,8 @@ struct OwnerCheckSourceTests {
                                "FilmStart.swift: var check: OwnerFilmWatch?", "FilmStart.swift: var isCheck: Bool { check != nil }",
                                "TripFlightView.swift: request.check?.plays(made)",
                                "TripFlightView.swift: if let player { request.check?.ended(player.measurement) }",
-                               "TripFlightView.swift: .onChange(of: player?.isFinished) {",
-                               "TripFlightView.swift: if let player, player.isFinished { request.check?.ended(player.measurement) }",
-                               "TripFlightView.swift: }",
+                               "TripFlightView.swift: .onChange(of: player?.isFinished) { "
+                                   + "if let player, player.isFinished { request.check?.ended(player.measurement) } }",
                                "WorldMapDiagnostics.swift: static var keptFilm: Data? {",
                                "WorldMapDiagnostics.swift: get { UserDefaults.standard.data(forKey: filmKey) }",
                                "WorldMapDiagnostics.swift: set { UserDefaults.standard.set(newValue, forKey: filmKey) }",

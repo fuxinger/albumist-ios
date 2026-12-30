@@ -54,9 +54,9 @@ final class OwnerFilmWatch {
     /// To be asked when the film is off the screen for some seconds.
     func left() -> OwnerFilm.Left {
         let now = FilmMemory.reading()
-        let all = Dictionary(grouping: things.filter { !$0.isBefore }, by: \.name).map { name, some -> OwnerFilm.Left.Thing in
+        let all = Dictionary(grouping: things.filter { !$0.isBefore }, by: \.name).map { name, some -> OwnerFilm.Thing in
             let stay = some.filter { $0.object != nil }, sizes = stay.compactMap(\.megabytes)
-            return OwnerFilm.Left.Thing(name: name, had: some.count, stays: stay.count, megabytes: sizes.isEmpty ? nil : sizes.reduce(0, +))
+            return OwnerFilm.Thing(name: name, had: some.count, stays: stay.count, megabytes: sizes.isEmpty ? nil : sizes.reduce(0, +))
         }
         return .init(graphics: now?.graphics, whole: now?.whole, globe: EarthRenderer.megabytes, things: all.sorted { $0.name < $1.name })
     }

@@ -39,7 +39,7 @@ struct TripFiguresAppTests {
         // As the refresh after the tap hands it over: Doha, where the trip to Bangkok only changed planes.
         model.setTravelCountForTesting(PassportFixture.count(countedTransfers: ["QA"]), answered: ["QA"])
         // The tap on the film alone, before any page made the map anew.
-        let trip = try #require(model.travelCount.trips.first { $0.countries.contains("QA") }).id
+        let trip = try #require(model.travelCount.trips.first { $0.countries["QA"] != nil }).id
         _ = await model.travel.film(trip, in: model)
         let after = countries(compare(model, "after the yes"))
         #expect(try #require(after[trip]) == #require(before[trip]) + 1)

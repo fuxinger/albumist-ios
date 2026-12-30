@@ -22,6 +22,10 @@ Suites: noble-security
 Components: main universe restricted multiverse
 """
 
+# The same file of the Arm image (ubuntu:24.04 for arm64, read 29.12.2026): one other host, one other folder.
+ARM_SOURCES = UBUNTU_SOURCES.replace("archive.ubuntu.com/ubuntu/", "ports.ubuntu.com/ubuntu-ports/").replace(
+    "security.ubuntu.com/ubuntu/", "ports.ubuntu.com/ubuntu-ports/")
+
 # A fake apt-get: logs each call; "update" fails while the sources name a host listed in
 # $FAIL_HOSTS (a dead mirror), "install" fails when $FAIL_INSTALL is set.
 FAKE_APT = """#!/usr/bin/env bash
@@ -92,6 +96,16 @@ class AptInstallTests(unittest.TestCase):
         self.assertNotIn("archive.ubuntu.com/ubuntu", final.replace("azure.archive.ubuntu.com", ""))
         self.assertNotIn("security.ubuntu.com", final)
         self.assertIn("URIs: http://azure.archive.ubuntu.com/ubuntu/", final)
+        self.assertIn("install -y -qq libsqlite3-dev python3", calls[-1])
+
+    def test_a_dead_mirror_switches_to_the_azure_copy_on_arm_too(self):
+        # A188: the engine's part runs on Arm since 30.12.2026, and Ubuntu for Arm comes from ports.ubuntu.com.
+        result, calls, final = self.run_script(fail_hosts="ports.ubuntu.com", sources=ARM_SOURCES)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("CI_INFRA_RETRY apt: switched to azure.ports.ubuntu.com\n", result.stdout)
+        self.assertIn("installed on attempt 3 (fallback mirror)", result.stdout)
+        self.assertEqual(final.count("URIs: http://azure.ports.ubuntu.com/ubuntu-ports/"), 2)
+        self.assertNotIn("//ports.ubuntu.com", final)
         self.assertIn("install -y -qq libsqlite3-dev python3", calls[-1])
 
     def test_it_fails_clearly_when_both_mirrors_are_dead(self):

@@ -40,6 +40,34 @@ struct TwoHomesAtOnceTests {
         #expect(detector.detect(in: lib.assets).isEmpty)
     }
 
+    /// 30 weeks of it with photos in Berlin on 60 of 100 days, and at home on 80 of 100 days of the weekends.
+    @Test(arguments: [0, 3, 6, 20], [UInt64(1), 2, 3])
+    func aCommuteWithFewPhotosIsNoTrip(after: Int, seed: UInt64) {
+        var state = seed
+        func isPhotoDay(_ percent: UInt64) -> Bool {
+            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return (state >> 33) % 100 < percent
+        }
+        let lib = library(days: (30 + after) * 7) { lib, number, date in
+            if number >= 210 { return _ = lib.daily(from: date, to: date, at: Self.munich, perDay: 2) }
+            if isPhotoDay(number % 7 < 5 ? 60 : 80) { commute(&lib, number, date) }
+        }
+        #expect(detector.detect(in: lib.assets).isEmpty)
+    }
+
+    /// Four weeks of holiday in the middle of it, and the Sunday evening in Berlin: the holiday is the only trip, and home stays Munich.
+    @Test(arguments: [5, 7, 26], [2, 6, 8, 20])
+    func aLongHolidayMakesNoTripOfTheWeekendsAtHome(before: Int, later: Int) throws {
+        guard before + later > 9 else { return } // less than two months: trips
+        let lib = library(days: (before + 4 + later) * 7) { lib, number, date in
+            if (before..<before + 4).contains(number / 7) { return _ = lib.daily(from: date, to: date, at: Self.palma, perDay: 3, hour: 13) }
+            commute(&lib, number, date)
+            if number % 7 == 6 { lib.daily(from: date, to: date, at: Self.berlin, perDay: 1, hour: 21) }
+        }
+        let analysis = detector.analyse(in: lib.assets), home = try #require(analysis.detectedHome)
+        #expect(analysis.trips.count == 1 && GeoMath.distance(home.center, Self.munich) < 5_000)
+    }
+
     /// While it goes on, a holiday is a trip, whichever home it starts from, and so is a weekend elsewhere.
     @Test func holidaysFromEitherHomeAreTrips() {
         var holidays: [Set<AssetID>] = []
@@ -174,6 +202,17 @@ struct TwoHomesAtOnceTests {
             }
             #expect(detector.detect(in: lib.assets).count == (start == -365 ? 26 : 27), "from day \(start), \(once) days there once")
         }
+    }
+
+    /// Every weekend from Friday evening to Monday morning at the lake, at home a photo around noon on the other days, on Monday too.
+    @Test func weekendsUntilMondayMorningAreTrips() {
+        let lib = library(days: 26 * 7) { lib, number, date in
+            let weekday = number % 7
+            if weekday > 3 { return _ = lib.daily(from: date, to: date, at: Self.lake, perDay: 4, hour: weekday == 4 ? 19 : 14) }
+            if weekday == 0, number > 0 { lib.daily(from: date, to: date, at: Self.lake, perDay: 1, hour: 7) }
+            lib.daily(from: date, to: date, at: Self.munich, perDay: 2, hour: 12)
+        }
+        #expect(detector.detect(in: lib.assets).count == 26)
     }
 
     /// The first photo day of the library was at the parents', and two years later the user looks after them for 14 weekends, or from Monday to

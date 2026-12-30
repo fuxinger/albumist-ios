@@ -34,16 +34,25 @@ extension HabitualArea {
 
     /// The weeks in which the user went to and fro between two places, given by their days (indices of `days`): from the first to the last of
     /// nine, more than two months, in no more than twelve, in which they came there from the other. So a visit from Saturday to Monday is
-    /// one week, not two. `only`: the weeks that count.
-    private func weeksToAndFro(_ one: [Int], _ other: [Int], only: Set<Int>? = nil) -> [ClosedRange<Int>] {
+    /// one week, not two. A week with photos only elsewhere, on a holiday, does not count.
+    private func weeksToAndFro(_ one: [Int], _ other: [Int]) -> [ClosedRange<Int>] {
         let (one, other) = (Set(one), Set(other)), both = one.union(other).sorted()
         func arrivals(at place: Set<Int>) -> Set<Int> {
             Set(zip(both, both.dropFirst()).filter { !place.contains($0) && place.contains($1) }.map { week($1) })
         }
-        let weeks = [arrivals(at: one), arrivals(at: other)].max { $0.count < $1.count }!.filter { only?.contains($0) ?? true }.sorted()
-        var spans: [ClosedRange<Int>] = []
-        for (first, last) in zip(weeks, weeks.dropFirst(8)) where last - first < 12 {
-            if let before = spans.last, first <= before.upperBound + 1 { spans[spans.count - 1] = before.lowerBound...last } else { spans.append(first...last) }
+        let weeks = [arrivals(at: one), arrivals(at: other)].max { $0.count < $1.count }!.sorted()
+        guard weeks.count >= 9 else { return [] }
+        let holidays = Set(days.indices.map(week)).subtracting(both.map(week)).sorted()
+        var passed = 0, spans: [ClosedRange<Int>] = []
+        let counted = weeks.map { week in
+            while passed < holidays.count, holidays[passed] < week { passed += 1 }
+            return week - passed
+        }
+        for last in 8..<weeks.count where counted[last] - counted[last - 8] < 12 {
+            let span = weeks[last - 8]...weeks[last]
+            if let before = spans.last, span.lowerBound <= before.upperBound + 1 {
+                spans[spans.count - 1] = before.lowerBound...span.upperBound
+            } else { spans.append(span) }
         }
         return spans
     }
@@ -51,21 +60,21 @@ extension HabitualArea {
     /// From Monday to Sunday, counted from 1 January 2001.
     private func week(_ index: Int) -> Int { Int((Double(days[index].number) / 7).rounded(.down)) }
 
-    /// The weeks the user was for the most part at a place, given by its days: on four days, with the days between without a photo elsewhere.
-    /// Between two places without a photo nobody knows, and that is no day at the second one.
-    private func weeksMostly(at place: [Int]) -> Set<Int> {
-        var count = [Int: Int]()
-        for (index, day) in place.enumerated() {
-            let isStay = index > 0 && place[index - 1] + 1 == day && week(place[index - 1]) == week(day)
-            count[week(day), default: 0] += isStay ? days[day].number - days[place[index - 1]].number : 1
+    /// On how many of the seven weekdays the user was at a place more often than at the `other` in these weeks, both given by their days.
+    /// A photo every few days is enough to tell a working week there from a flat for the weekends.
+    private func weekdays(at place: [Int], than other: [Int], in weeks: ClosedRange<Int>) -> Int {
+        var more = [Int](repeating: 0, count: 7)
+        for (list, sign) in [(place, 1), (other, -1)] {
+            for index in list where weeks ~= week(index) { more[days[index].number - 7 * week(index)] += sign }
         }
-        return Set(count.filter { $1 >= 4 }.keys)
+        return more.count { $0 > 0 }
     }
 
-    /// Per place the time in which it was one of two homes: weeks of going to and fro between a home (`lived`) and another one, or a place the
-    /// user was at for the most part of these weeks. Whoever moved and is in the old town every week, for work or friends, leaves the same
-    /// photos as someone who works away and comes home at weekends, so neither place is time away. A flat for the weekends is, and so are
-    /// the first visits after a move: both stay trips (E30-72). So do the days at a place the user called trips (Z219).
+    /// Per place the time in which it was one of two homes: weeks of going to and fro between a home (`lived`) and another one, or a place
+    /// where the user was for the most part of these weeks, on four of the seven weekdays. Whoever moved and is in the old town every week,
+    /// for work or friends, leaves the same photos as someone who works away and comes home at weekends, so neither place is time away. A
+    /// flat for the weekends is, and so are the first visits after a move: both stay trips (E30-72). So do the days at a place the user
+    /// called trips (Z219).
     func weeksAtBoth(_ lived: Set<Int>, _ seen: [Int: [Int]], _ atHome: [Int: [Int]]) -> [Int: [ClosedRange<Date>]] {
         func day(_ number: Int) -> Date {
             calendar.startOfDay(for: calendar.date(byAdding: .day, value: number - days[0].number, to: days[0].day) ?? days[0].day)
@@ -74,7 +83,9 @@ extension HabitualArea {
         var result: [Int: [ClosedRange<Date>]] = [:]
         for home in lived {
             for (place, there) in seen where place > home || !lived.contains(place) {
-                let spans = weeksToAndFro(seen[home]!, there, only: lived.contains(place) ? nil : weeksMostly(at: atHome[place]!))
+                let spans = weeksToAndFro(seen[home]!, there).filter { weeks in
+                    lived.contains(place) || weekdays(at: atHome[place]!, than: atHome[home]!, in: weeks) >= 4
+                }
                 for place in [home, place] where !spans.isEmpty && !called.contains(place) {
                     // From the week before they first came back: they had moved, or begun to work there, then.
                     result[place, default: []] += spans.map { day($0.lowerBound * 7 - 7)...day($0.upperBound * 7 + 6) }

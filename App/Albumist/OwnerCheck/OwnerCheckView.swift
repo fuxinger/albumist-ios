@@ -211,6 +211,7 @@ enum OwnerCheckText {
         case .detection: "Reisen werden noch einmal gesucht"
         case .pictures: "Titelbilder und Filmfotos werden groß nachgesehen"
         case .edits: "Bearbeiten wird an einer Kopie geprobt"
+        case .rooms: "Fotos aus deinen Räumen werden verglichen"
         case .report: "Bericht wird gepackt"
         }
     }

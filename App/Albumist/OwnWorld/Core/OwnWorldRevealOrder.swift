@@ -16,7 +16,7 @@ struct OwnWorldRevealOrder {
         let land = OwnWorldOrder((0..<count).lazy.filter { !isSky[$0] }.map { far[$0] })
         guard land.sorted.count > count / 50 else { return nil }
         // By the distance, and as much by how many points are farther away.
-        let last = land.value(at: 0.99), first = land.value(at: 0.03)
+        let last = land.value(at: 1 - 0.01), first = land.value(at: 0.03)
         let plain = (0..<count).map { isSky[$0] ? 0 : min(max((last - min(far[$0], last)) / (last - first + 0.001), 0), 1) }
         let ranks = OwnWorldOrder((0..<count).lazy.filter { !isSky[$0] }.map { plain[$0] })
         var order = (0..<count).map { isSky[$0] ? 0 : 0.12 + 0.88 * (0.45 * plain[$0] + 0.55 * ranks.share(under: plain[$0].nextUp)) }

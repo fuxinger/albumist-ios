@@ -1,7 +1,7 @@
 import Foundation
 
 // "Dein Zuhause" (settings): where the user lives, as they say it. Albumist finds a home by
-// itself (`HabitualArea`: the town and its surroundings where most everyday photos are taken).
+// itself (`HabitualArea`: the one place the user lived at, at every time).
 // The user can confirm it, choose another place from their own photos, say there is none, and
 // name the homes they had before ("Bis 2019: Hamburg"). Whatever the user said wins over the
 // detection; where they said nothing, the detection decides as before.
@@ -263,7 +263,7 @@ public struct DetectedHome: Hashable, Sendable, Codable {
     /// Days with photos there.
     public var photoDays: Int
     /// The day the settings name: the first with photos there, as „Dein Zuhause?“ proposes it (`HomeCandidates.stayStart`). `since` is
-    /// up to two months before the move, from when on the place holds a quarter of the days around (BEFUNDE Z646).
+    /// mostly the same day, but follows the analysis: with rare photos around the move the two can differ (BEFUNDE Z646).
     public var movedIn: Date?
 
     public init(center: GeoCoordinate, since: Date?, photoDays: Int) {

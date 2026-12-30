@@ -90,6 +90,24 @@ struct FilmMoveTests {
         #expect(known.atStart[rome.trip.id]?.coordinate == berlin && known.atEnd[rome.trip.id]?.coordinate == berlin)
     }
 
+    /// While no home is sure, the place „Dein Zuhause?“ asks about is kept off the pictures to share like one (A249), until the user answers.
+    @Test func thePlaceAskedAboutIsOnNoPictureToShare() throws {
+        let rome = Self.rome
+        var input = MapInput(facts: rome.facts, trips: [rome.trip], calendar: MapFixture.calendar, now: MapFixture.date("2026-12-23"))
+        let nothing = MapSummary.make(input).summary
+        let trip = try #require(nothing.trip(rome.trip.id))
+        #expect(nothing.everyHome == [] && nothing.homes(of: trip) == nil)
+        #expect(MapShare.picture(of: rome.trip.id, in: nothing) != .failure(.nearHome))
+        input.likelyHome = DetectedHome(center: Fixture.Places.rome, since: nil, photoDays: 1)
+        let asked = MapSummary.make(input).summary
+        #expect(asked.home == nil && asked.everyHome == [MapHome.rounded(Fixture.Places.rome)])
+        #expect(MapShare.picture(of: rome.trip.id, in: asked) == .failure(.nearHome))
+        for answer in [Self.settings(.all), HomeSettings(mode: .none)] {
+            input.homeSettings = answer
+            #expect(MapSummary.make(input).summary.everyHome?.contains(MapHome.rounded(Fixture.Places.rome)) == false)
+        }
+    }
+
     /// Where the home at the end of the trip is not known nothing is asked, nor in map data stored before the homes were all listed.
     @Test func anUnknownHomeAsksNothing() throws {
         let rome = Self.rome

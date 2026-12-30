@@ -30,8 +30,7 @@ extension TripShortStaysAwayTests {
     }
 
     /// A home photographed in blocks of three days, holidays in Paris and short trips elsewhere (Fable's world of seed
-    /// 366, round 2): every Paris photo is on a trip. Not yet (Befund Z278): every home photo at home. Paris is the
-    /// place the user was at most in the years around two of the blocks, and without them on its side home loses.
+    /// 366, round 2; Befund Z278): every Paris photo is on a trip, every home photo at home.
     @Test func blocksAtHomeBetweenHolidaysAreNoTrips() {
         let timeline = "Mün0-2 Par30-36 Mün55-57 Gar78 Mün116 Wie117-120 Aug132 Par143-149 Mün162-164 Mün222-224 Gar237 Gar239 Par258-264 "
             + "Mün270-272 Gar285 Bar290-293 Ham324-327 Par376-382 Gar398 Mün430-432 Aug435 Bar447-449 Mün471-473 Par496-502 Aug523 "
@@ -51,10 +50,8 @@ extension TripShortStaysAwayTests {
         }
         let analysis = detector.analyse(in: lib.assets)
         let onTrips = Set(analysis.trips.flatMap(\.geotaggedAssetIDs))
-        withKnownIssue("Z278: two blocks at home are „trips“ home, without a question") {
-            #expect(ids["Mün"]!.isDisjoint(with: onTrips))
-            #expect(ids["Mün"]!.isSubset(of: analysis.atHome))
-        }
+        #expect(ids["Mün"]!.isDisjoint(with: onTrips))
+        #expect(ids["Mün"]!.isSubset(of: analysis.atHome))
         #expect(ids["Par"]!.isSubset(of: onTrips))
     }
 }

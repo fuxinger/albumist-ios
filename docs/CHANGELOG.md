@@ -2,6 +2,12 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.12. Albumist erkennt Zuhause und Urlaube besser (A249, E30-172): Zu jeder Zeit wohnt man an einem Ort, und welcher das ist, entscheidet die
+  Zeit dort, nicht die Zahl der Fotos. Wer nur im Urlaub fotografiert, bekommt jeden Urlaub als Reise (Z609). Nach einem Umzug macht ein Besuch in
+  der alten Stadt die Monate am neuen Wohnort nicht mehr zur Reise (Z608), „Dein Zuhause“ springt nicht mehr zurück (Z645, Z664), und Besuche am
+  künftigen Wohnort bleiben Reisen (Z292, Z283). Ohne sicheres Zuhause nimmt Albumist keines an und fragt; bis zur Antwort kann auch ein Tag zu
+  Hause eine Reise sein. Wer immer wieder zwischen zwei Orten hin und her fährt, behält die bisherige Erkennung. Angelegte Alben bleiben, wie sie
+  sind, und gewählte oder benannte Reisen werden weiter gefunden wie vorher.
 - 30.12. Eine Reise als Bild teilen (A68, E30-130, E30-135): Auf der Seite einer Reise steht oben der Teilen-Knopf, am Ende ihres Films „Bild teilen“.
   Das Bild zeigt ein Foto der Reise (vier Vorschläge, alle Fotos oder ohne Foto), den Namen, Tage, Orte und Fotos und den Weg als Linie zwischen den
   Städten; bei einer Reise in eine Stadt den Umriss des Landes. Das Foto lässt sich mit dem Finger verschieben. Nie darauf: das Zuhause und alles in

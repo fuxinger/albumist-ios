@@ -705,13 +705,18 @@ extension ProposalCurationRuleTests {
 
 @Suite("Proposals for unusual libraries")
 struct UnusualLibraryProposalTests {
-    /// B6: a library of a dozen photos at home gives nothing to sort, not "Deutschland".
+    /// B6: a library of a dozen photos at home gives nothing to sort, not "Deutschland", once „Dein Zuhause?“ is answered. Before,
+    /// the four days could be a holiday just as well and are a trip (Fuchs 28.12.2026, E30-172).
     @Test func tinyLibrary() {
         var lib = LibraryBuilder()
         lib.daily(from: "2026-11-01", to: "2026-11-04", at: Fixture.Places.munichHome, perDay: 3)
-        let proposals = germanEngine().proposals(for: AnalysisSnapshot(facts: FixtureGeocoder.facts(for: lib.assets),
-                                                                      trips: TripDetector(calendar: Fixture.calendar).detect(in: lib.assets)))
-        #expect(proposals.isEmpty, "\(proposals.map(\.title))")
+        let home = HomeSettings().choosing(HomePlace(center: Fixture.Places.munichHome, components: nil), from: Fixture.date("2026-11-01"),
+                                           date: Fixture.date("2026-11-05"))
+        for (home, titles) in [(HomeSettings(), ["München, November 2026"]), (home, [])] {
+            let trips = TripDetector(calendar: Fixture.calendar).detect(in: lib.assets, home: home)
+            let proposals = germanEngine().proposals(for: AnalysisSnapshot(facts: FixtureGeocoder.facts(for: lib.assets), trips: trips, home: home))
+            #expect(proposals.map(\.title) == titles)
+        }
 
         // Fifteen photos of one weekend in Rome and nothing else: that weekend.
         var rome = LibraryBuilder()

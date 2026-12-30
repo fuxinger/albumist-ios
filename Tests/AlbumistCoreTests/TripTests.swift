@@ -110,15 +110,21 @@ struct TripTests {
         #expect(tripPhotos == expectedPhotos && found.compactMap(\.homeAirport).map { $0.out.count + $0.back.count } == [1])
     }
 
-    /// A brand-new library (two weeks at home, then a weekend away) keeps its home: the
-    /// spread rule must not turn the first weeks into a trip.
-    @Test func newLibraryKeepsItsHome() {
+    /// A brand-new library: five weeks at home and a weekend away tell the home. Two weeks could be a holiday just as well: no home
+    /// is assumed (Fuchs 28.12.2026, E30-172), and „Dein Zuhause?“ asks about it; the answer leaves the weekend alone as the trip.
+    @Test(arguments: [("2026-02-08", true), ("2026-03-01", false)])
+    func aNewLibraryHasAHomeAfterFiveWeeks(since: String, isSure: Bool) throws {
         var lib = LibraryBuilder()
-        lib.daily(from: "2026-03-01", to: "2026-03-14", at: Fixture.Places.munichHome, perDay: 3)
+        lib.daily(from: since, to: "2026-03-14", at: Fixture.Places.munichHome, perDay: 3)
         let away = lib.daily(from: "2026-03-15", to: "2026-03-16", at: Fixture.Places.gardaLake, perDay: 5)
-        let trips = detector.detect(in: lib.assets)
-        #expect(trips.count == 1)
-        #expect(Set(trips.first?.geotaggedAssetIDs ?? []) == Set(away))
+        let found = detector.analyse(in: lib.assets)
+        #expect((found.detectedHome != nil) == isSure && (found.likelyHome == nil) == isSure)
+        let home = HomePlace(center: try #require(found.detectedHome ?? found.likelyHome).center, components: nil)
+        #expect(GeoMath.distance(home.center, Fixture.Places.munichHome) < 1_000)
+        let answered = HomeSettings().choosing(home, from: Fixture.date(since), date: Fixture.date("2026-03-17"))
+        for trips in [isSure ? found.trips : nil, detector.analyse(in: lib.assets, home: answered).trips].compactMap({ $0 }) {
+            #expect(trips.map { Set($0.geotaggedAssetIDs) } == [Set(away)])
+        }
     }
 
     /// Daily photos at home plus a three-week holiday at one place: still one trip.

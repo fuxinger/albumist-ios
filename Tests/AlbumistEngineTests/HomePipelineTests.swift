@@ -230,16 +230,18 @@ struct HomePipelineTests {
         #expect(try await s.pipeline.latestProposals()?.proposals.filter { $0.kind == .trip }.count == 10)
     }
 
-    /// "Bis 2019: Hamburg": the weekend in Munich before the move becomes the trip it was.
+    /// "Bis 2019: Hamburg", of which the library only knows four weeks: too few to be sure of a home, so they were trips there. Named as
+    /// the former home, the weekend in Munich before the move is the trip.
     @Test func formerHomeBringsBackTheTripBeforeTheMove() async throws {
-        var weekend: [AssetID] = []
+        var weekend: [AssetID] = [], weeks: [AssetID] = []
         let s = try setup { lib in
-            lib.daily(from: "2017-01-01", to: "2018-12-31", at: Self.hamburg, perDay: 2, hour: 19, skipping: [("2018-11-09", "2018-11-11")])
-            weekend = lib.daily(from: "2018-11-09", to: "2018-11-11", at: Fixture.Places.munichHome, perDay: 4, hour: 11)
+            weeks = lib.daily(from: "2018-11-20", to: "2018-12-17", at: Self.hamburg, perDay: 2, hour: 19, skipping: [("2018-12-07", "2018-12-09")])
+            weekend = lib.daily(from: "2018-12-07", to: "2018-12-09", at: Fixture.Places.munichHome, perDay: 4, hour: 11)
             lib.daily(from: "2019-01-01", to: "2020-12-31", at: Fixture.Places.munichHome, perDay: 2, hour: 19)
         }
         _ = try await s.pipeline.run()
-        #expect(try await s.pipeline.latestProposals()?.proposals.contains { $0.kind == .trip } == false)
+        let before = try #require(try await s.pipeline.latestProposals()).proposals.filter { $0.kind == .trip }
+        #expect(before.reduce(into: Set<AssetID>()) { $0.formUnion($1.assetIDs) } == Set(weeks))
         let home = HomeSettings().addingFormer(FormerHome(place: HomePlace(center: Self.hamburg, components: nil), until: Fixture.date("2019-01-01")), date: now)
         try await s.pipeline.setHomeSettings(home)
         let notice = try #require(try await s.pipeline.resuggest())
@@ -317,8 +319,8 @@ struct HomePipelineTests {
 }
 
 extension HomePipelineTests {
-    /// Moved from Munich to Hamburg on 2 October: „Dein Zuhause“ names that day like the question on the start page, not one two months
-    /// before it (BEFUNDE Z646). Without a move there is no day to name.
+    /// Moved from Munich to Hamburg on 2 October: „Dein Zuhause“ names that day like the question on the start page, and home is there
+    /// from that day on, not from one two months before it (BEFUNDE Z646). Without a move there is no day to name.
     @Test func theSettingsNameTheDayTheQuestionProposes() async throws {
         let moved = try setup { lib in
             lib.daily(from: "2024-01-01", to: "2025-10-01", at: Fixture.Places.munichHome, perDay: 2, everyNthDay: 3)
@@ -332,8 +334,7 @@ extension HomePipelineTests {
         clock.timeZone = try #require(TimeZone(identifier: "Europe/Berlin"))
         #expect(home.movedIn == HomeCandidates.stayStart(near: home.center, assets: moved.lib.assets, calendar: clock))
         #expect(home.movedIn.map { clock.dateComponents([.month, .day], from: $0) } == DateComponents(month: 10, day: 2))
-        let since = try #require(home.since)
-        #expect(since < Fixture.date("2025-09-01"), "from when on Hamburg holds a quarter of the days around: \(since)")
+        #expect(home.since == home.movedIn)
         let stayed = try setup(Self.munichAndRome)
         _ = try await stayed.pipeline.run()
         #expect(try await stayed.pipeline.detectedHome()?.movedIn == nil)

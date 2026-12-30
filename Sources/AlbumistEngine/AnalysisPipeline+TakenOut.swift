@@ -30,7 +30,8 @@ extension AnalysisPipeline {
     /// whole (`TripIdentity.otherPartsDeclined`). Stored with the suggestions, for the trips they still do not want then (`save`).
     ///
     /// Not where the user made it fall apart: split or merged in the workshop, which shows in other `corrections` than the suggestions
-    /// on screen were made with, or by a change in "Dein Zuhause" (then this is not asked).
+    /// on screen were made with, or by a change in "Dein Zuhause" (then this is not asked). Nor where the home is found another way since
+    /// (`HomeRule`): the holidays inside a wrong long trip were never shown.
     /// - Parameter corrections: those `trips` were found with.
     func otherPartsDeclined(_ trips: [Trip], corrections: TripCorrections?, _ overrides: [UserOverride]) async throws -> [UserOverride] {
         // Mostly none: then the suggestions on screen are not read.
@@ -39,7 +40,8 @@ extension AnalysisPipeline {
             return id
         })
         guard !said.isEmpty, let known = try await store.value([TripIdentity].self, forKey: Key.tripIdentities),
-              known.contains(where: { said.contains($0.id) }), let shown = try await latestProposals() else { return [] }
+              known.contains(where: { said.contains($0.id) }), let shown = try await latestProposals(),
+              try await recurringPlaceReport()?.homeRule ?? .photoDays == shown.homeRule ?? .photoDays else { return [] }
         // Not noted yet by a build before: any split or merge at a trip may be new.
         let before = try await store.value(TripCorrections.self, forKey: Key.suggestedCorrections) ?? TripCorrections()
         let now = corrections ?? TripCorrections(), chosen = try await chosenSuggestions()
@@ -64,9 +66,13 @@ extension AlbumistStore {
 
     /// The detected trips with the ids of the remembered ones (`known`), and those with what the user did not want of them: a trip that
     /// has grown far beyond it is another one (Z648).
-    func carryOver(_ detected: [Trip], from known: [TripIdentity]) throws -> (known: [TripIdentity], trips: [Trip]) {
+    /// - Parameter homeRule: how the home was found for `detected`; the suggestions on screen may have been made with the other one.
+    func carryOver(_ detected: [Trip], from known: [TripIdentity], homeRule: HomeRule?) throws -> (known: [TripIdentity], trips: [Trip]) {
         let albums = try albumSources(), known = TripIdentity.withWhatTheUserDeclined(known, try overrides(), albums: albums)
-        return (known, TripIdentity.carryOver(detected, from: known, albums: albums))
+        // Mostly none: then the suggestions are not read.
+        let anotherWay = try known.contains { $0.declined != nil || albums.contains($0.id) }
+            && value(ProposalSnapshot.self, forKey: Key.proposals)?.homeRule ?? .photoDays != homeRule ?? .photoDays
+        return (known, TripIdentity.carryOver(detected, from: known, albums: albums, homeFoundAnotherWay: anotherWay))
     }
 
     /// The user did not want a trip that has grown far beyond what they saw of it, and said so after the trips were stored.

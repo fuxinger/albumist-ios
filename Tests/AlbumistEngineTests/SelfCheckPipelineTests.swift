@@ -233,19 +233,17 @@ struct SelfCheckPipelineTests {
         #expect(found.skipped.values.allSatisfy { $0 == .stopped })
     }
 
-    /// Weekends in a second home are a hint and no fault at night: every other weekend from Saturday evening on is no trip as
-    /// two days each and one as one day (`SelfCheckDetectionTests.aSecondHomeIsNoFault`).
+    /// A stay that is home or a trip as midnight falls is a hint and no fault at night: five weeks at the lake at the end of the library,
+    /// their last photo late in the evening (`SelfCheckDetectionTests.aSecondHomeIsNoFault`).
     @Test func aSecondHomeIsOnlyAHint() throws {
         var builder = LibraryBuilder()
-        builder.daily(from: "2025-01-02", to: "2025-12-30", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 3)
-        for weekend in 0..<26 {
-            let saturday = Fixture.date("2025-01-04 19:00").addingTimeInterval(Double(weekend) * 14 * 86_400)
-            for hour in [0.0, 1, 2, 11, 12] { _ = builder.photo(at: saturday.addingTimeInterval(hour * 3_600), Fixture.Places.gardaLake) }
-        }
+        builder.daily(from: "2025-01-02", to: "2025-11-24", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 3)
+        builder.daily(from: "2025-11-26", to: "2025-12-28", at: Fixture.Places.gardaLake, perDay: 2)
+        _ = builder.photo(at: Fixture.date("2025-12-29 23:30"), Fixture.Places.gardaLake)
         let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
         let night = try #require((0..<12).first { SelfCheckDetection.changes(ofNight: $0).contains(.hoursLater(7)) })
         let found = AnalysisPipeline.findings(of: detection, stored: try detection.baseline().trips, night: night) { false }
-        #expect(found.counts[.tripsChangeWithMidnight] == 0 && found.counts[.tripsDependOnTheHome] == 26, "\(found)")
+        #expect(found.counts[.tripsChangeWithMidnight] == 0 && found.counts[.tripsDependOnTheHome] == 1, "\(found)")
     }
 
     // MARK: The digest of a library

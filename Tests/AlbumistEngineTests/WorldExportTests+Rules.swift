@@ -79,10 +79,9 @@ extension WorldExportTests {
 
     // MARK: Tests
 
-    /// Two photo days in a town, three weeks apart, a weekend 26 km east of it, and six weeks after the first photo a day
-    /// 600 km away that ends in the town at half past eleven at night. That day belongs to the place far away, and two days
-    /// make no home; an hour later the late photo has a day of its own, the third in the town: it is home, and the weekend
-    /// next to it is no trip any more.
+    /// A photo a week in a town for four weeks, a weekend 26 km east of it, and in the fifth a day 600 km away that ends in the town at
+    /// half past eleven at night. That day belongs to the place far away, and four weeks make no home; an hour later the late photo has
+    /// a day of its own, the five weeks are full (`HabitualArea.livingDays`): the town is home, and the weekend next to it no trip.
     static func homeOnTheEdge() -> [AssetSnapshot] {
         let start = Fixture.calendar.date(from: DateComponents(year: 2025, month: 3, day: 3))!
         let town = GeoCoordinate(latitude: 48.0, longitude: 11.0), near = GeoCoordinate(latitude: 48.0, longitude: 11.35)
@@ -90,8 +89,8 @@ extension WorldExportTests {
         func photos(_ count: Int = 1, day: Int, from hour: Double, at place: GeoCoordinate) -> [(time: Double, place: GeoCoordinate)] {
             (0..<count).map { (Double(day) * 86_400 + (hour + Double($0)) * 3_600, place) }
         }
-        let rows = photos(day: 0, from: 9, at: town) + photos(day: 20, from: 9, at: town) + photos(8, day: 30, from: 9, at: near)
-            + photos(8, day: 31, from: 9, at: near) + photos(3, day: 40, from: 9, at: away) + photos(day: 40, from: 23.5, at: town)
+        let rows = [0, 7, 14, 21, 28].flatMap { photos(day: $0, from: 9, at: town) } + photos(8, day: 30, from: 9, at: near)
+            + photos(8, day: 31, from: 9, at: near) + photos(3, day: 33, from: 9, at: away) + photos(day: 33, from: 23.5, at: town)
         return rows.enumerated().map { index, row in
             AssetSnapshot(id: AssetID("edge-\(index)"), kind: .image, subtypes: [],
                           creationDate: start.addingTimeInterval(row.time), location: row.place,

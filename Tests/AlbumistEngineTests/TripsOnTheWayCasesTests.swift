@@ -18,20 +18,19 @@ struct TripsOnTheWayCasesTests {
     /// A photo with the number of its stay and the day it stands for in the file.
     struct Photo { let asset: AssetSnapshot, stay: Int, day: String }
 
-    /// Days that are not as expected yet, with their finding and the clocks. Once fixed, the test turns red here ("known issue was not
-    /// recorded"): the fix takes the entry out.
+    /// Days that are not as expected, with the reason and the clocks. Once they are, the test turns red here ("known issue was not
+    /// recorded"): the fix takes the entry out. The one rule about home (A249) took out all of Z466, Z283 and Z534.
     static let open: [String: (finding: String, clocks: [Int])] = [
-        // The last trip, in a town of an earlier holiday, comes only with the first photo at home (Z466, docs/KNOWN_LIMITATIONS.md).
-        "Z466-01 2025-09-16": ("Z466", clocks), "Z466-01 2025-09-17": ("Z466", clocks), "Z466-07 2025-08-27": ("Z466", clocks),
-        "Z466-07 2025-09-02": ("Z466", clocks), "Z466-07 2025-09-03": ("Z466", clocks), "Z466-08 2025-06-21": ("Z466", clocks),
-        "Z466-09 2025-04-23": ("Z466", clocks), "Z466-10 2025-09-06": ("Z466", clocks), "Z466-13 2025-08-23": ("Z466", clocks),
-        "Z466-13 2025-08-24": ("Z466", clocks), "Z466-14 2025-06-08": ("Z466", [11]), "Z466-14 2025-07-06": ("Z466", [0, 5, 17]),
-        "Z466-14 2025-07-07": ("Z466", [0, 5, 17]), "Z466-17 2025-08-27": ("Z466", [11]), "Z466-17 2025-08-28": ("Z466", [11]),
-        // A holiday in the town the user moved to later is gone once they live there.
-        "Z466-10 2025-10-02": ("Z283", clocks), "Z466-10 2025-11-22": ("Z283", clocks),
-        // The old town is still called home after a move.
-        "Z466-13 2025-06-14": ("Z534", clocks), "Z497-05 2025-08-12": ("Z534", clocks), "Z497-05 2025-09-06": ("Z534", clocks),
-        "Z497-05 2025-09-13": ("Z534", clocks), "Z497-06 2025-07-15": ("Z534", clocks),
+        // Home photographed in three or four blocks of a week makes no sure home: the blocks are trips as well, until „Dein Zuhause?“ is
+        // answered (Fuchs 28.12.2026, E30-172, after these expectations).
+        "Z466-06 2025-08-17": ("E30-172", clocks), "Z466-06 2025-08-18": ("E30-172", clocks), "Z466-06 2025-08-29": ("E30-172", clocks),
+        "Z466-06 2025-09-21": ("E30-172", clocks),
+        // So do four weeks at home before a long journey, and the first weeks after it: the days at home are a trip with the journey.
+        "Z465-01 2024-08-27": ("E30-172", clocks), "Z465-01 2024-09-23": ("E30-172", clocks), "Z465-02 2025-07-08": ("E30-172", clocks),
+        "Z465-02 2025-07-09": ("E30-172", clocks), "Z465-02 2025-07-15": ("E30-172", clocks), "Z465-03 2025-08-14": ("E30-172", clocks),
+        "Z465-04 2025-06-13": ("E30-172", clocks),
+        // The first weeks after a move are a trip for five weeks (`HabitualArea.livingDays`), not for three.
+        "Z466-10 2025-10-02": ("five weeks", clocks),
     ]
     /// Hours added to every photo: where midnight falls must not decide.
     static let clocks = [0, 5, 11, 17]
@@ -100,13 +99,13 @@ struct TripsOnTheWayCasesTests {
 
     // MARK: The rarest lives
 
-    /// Lives the campaigns found among thousands, where home by the photos alone is not enough: the library begins four weeks before a
-    /// journey of six (Z465), few photos at home and a holiday in the town next to the one before (Z497), three days at home between two
-    /// holidays in one town (Z498). A known limit (docs/KNOWN_LIMITATIONS.md); once home is confirmed, every photo of the trips is in a
-    /// trip and none of everyday life, wherever midnight falls.
+    /// Lives the campaigns found among thousands, where home by the photos alone was not enough until the one rule about it (A249): the
+    /// library begins four weeks before a journey of six (Z465), few photos at home and a holiday in the town next to the one before
+    /// (Z497), three days at home between two holidays in one town (Z498). Every photo of the trips is in a trip and none of everyday
+    /// life, wherever midnight falls, with and without home confirmed.
     @Test(arguments: [LibraryKindTests.Case(kind: .long, seed: 1278), .init(kind: .sparse, seed: 4978), .init(kind: .sparse, seed: 4882),
                       .init(kind: .sparse, seed: 4622)])
-    func theRarestLivesAreRightWithTheHomeConfirmed(one: LibraryKindTests.Case) {
+    func theRarestLivesAreRight(one: LibraryKindTests.Case) {
         let scene = LibraryKindTests.scene(one.kind, seed: one.seed), library = scene.library
         let located = Set(library.assets.filter { $0.usableLocation != nil && $0.creationDate != nil && !$0.isScreenshotLike }.map(\.id))
         let travelled = Set(library.trips.flatMap(\.photos)).intersection(located), everyday = located.subtracting(travelled).subtracting(scene.unsettled)
@@ -124,6 +123,7 @@ struct TripsOnTheWayCasesTests {
             }
         }
         #expect(wrong(confirmed).allSatisfy { $0 == 0 })
-        withKnownIssue("Z465, Z497, Z498, open") { #expect(wrong(HomeSettings()).allSatisfy { $0 == 0 }) }
+        // It goes to and fro as well, so the detection stays as it was (`HomeRule`).
+        withKnownIssue("Z465 in a library with weeks to and fro") { #expect(wrong(HomeSettings()).allSatisfy { $0 == 0 }) } when: { one.kind == .long }
     }
 }

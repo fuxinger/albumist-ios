@@ -191,15 +191,14 @@ struct LifePatternTripTests {
         let before = outcome(library)
         let moved = Fixture.date("2024-07-01")
         #expect(before.trips.allSatisfy { $0.start > moved })
-        // The first visit (August 2024) is still inside the old habitual area.
-        expectOneTripPerStay(before, Array(library.stays.dropFirst()))
+        expectOneTripPerStay(before, library.stays)
         let question = try #require(before.questions.first)
         #expect(GeoMath.distance(question.center, LifePatterns.Places.hamburg) < 1_000)
 
         let yes = outcome(library, answers: answer(true, question))
         #expect(yes.trips.isEmpty)
         let place = try #require(yes.placeAlbums.first)
-        #expect(place.assetIDs == Set(library.stays.dropFirst().joined()))
+        #expect(place.assetIDs == Set(library.stays.joined()))
     }
 
     // MARK: Long times away

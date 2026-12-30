@@ -27,9 +27,9 @@ extension TripShortStaysAwayTests {
     /// Two days in Johor Bahru in July, five in Singapur, 22 km away, in September with a day trip to Johor Bahru, at home in
     /// Munich a photo now and then (random library sparse 13002, reduced to its days). The day trip spreads the three days in
     /// Johor Bahru over ten weeks, a quarter of the photo days there: it is home on the day trip and on the days in Singapur,
-    /// within the home radius. The first photo at home afterwards shows that the user came back, and the holiday is a trip.
-    /// While the library still ends on that day trip, the holiday is in no trip: a known limit, not a wanted one
-    /// (docs/KNOWN_LIMITATIONS.md); leaving out the town of an open stay too made the home wrong in other random lives.
+    /// within the home radius. The first photo at home afterwards made the holiday a trip. Since the one rule about home (A249) four
+    /// short stays in Munich make no sure home (E30-172): the holidays are trips from the first day on, the days at home as well
+    /// until the fifth or the answer to „Dein Zuhause?“.
     @Test(arguments: [false, true])
     func aHolidayNextToTheTownOfAnEarlierOneIsATripOnceHome(backHome: Bool) throws {
         var lib = LibraryBuilder()
@@ -42,16 +42,16 @@ extension TripShortStaysAwayTests {
         let september = lib.daily(from: "2025-09-08", to: "2025-09-11", at: singapore, perDay: 5, hour: 9)
             + lib.daily(from: "2025-09-12", to: "2025-09-12", at: johor, perDay: 5, hour: 9)
         let analysis = detector.analyse(in: lib.assets)
-        #expect(name(try #require(analysis.detectedHome).center) == "München")
-        withKnownIssue("Z327: Johor Bahru is home on the days in Singapur until the next photo at home") {
-            #expect(analysis.trips.map { Set($0.geotaggedAssetIDs) } == [Set(july), Set(september)])
-        } when: { !backHome }
+        #expect(analysis.detectedHome.map { name($0.center) } == (backHome ? "München" : nil))
+        #expect(name(try #require(analysis.detectedHome ?? analysis.likelyHome).center) == "München")
+        let trips = analysis.trips.map { Set($0.geotaggedAssetIDs) }
+        #expect(trips.contains(Set(july)) && trips.contains(Set(september)))
+        if backHome { #expect(trips.count == 2) }
     }
 
     /// Three holidays in Paris, each going on to London, 44 days in Paris with photos in a year, at home in Berlin one photo
-    /// every 45 days. On most days neither place is habitual, and home is then the place with the most photo days: Paris, so
-    /// only the days in London are trips. A known limit, not a wanted one (docs/KNOWN_LIMITATIONS.md): home by the time spent
-    /// at a place instead of the photo days corrected this case and made a holiday town home in others (the two tests below).
+    /// every 45 days: Berlin is home, and each holiday one trip. Paris, with the most photo days, was home before the one rule about
+    /// home (A249), and only the days in London were trips.
     @Test(arguments: [0, 5, 11, 17])
     func aHomePhotographedEverySixWeeksIsHomeAmongHolidaysFullOfPhotos(hoursLater: Int) {
         var lib = LibraryBuilder()
@@ -64,9 +64,7 @@ extension TripShortStaysAwayTests {
                 + lib.daily(from: second.0, to: second.1, at: Places.london, perDay: second.2, hour: 9))
         }
         let analysis = detector.analyse(in: later(lib.assets, hours: hoursLater))
-        withKnownIssue("Home with a photo every 45 days loses to a town with many photo days on holiday") {
-            #expect(Set(analysis.trips.map { Set($0.geotaggedAssetIDs) }) == Set(trips))
-        }
+        #expect(Set(analysis.trips.map { Set($0.geotaggedAssetIDs) }) == Set(trips))
     }
 
     /// Photo days at home in Berlin beside the five of a year, by day and hour.
@@ -92,32 +90,27 @@ extension TripShortStaysAwayTests {
         let analysis = detector.analyse(in: later(lib.assets, hours: hoursLater))
         // With so few days at home, where that is can stay open; it is never Vienna.
         #expect(analysis.detectedHome.map { GeoMath.distance($0.center, Places.vienna) > 100_000 } != false)
-        withKnownIssue("With the last day at home doubled one of the two is missing, as before Z327") {
-            #expect(Set(analysis.trips.map { Set($0.geotaggedAssetIDs) }) == [Set(first), Set(second)])
-        } when: { Self.moreDaysAtHome[more].first?.day == "2023-11-24" }
+        #expect(Set(analysis.trips.map { Set($0.geotaggedAssetIDs) }) == [Set(first), Set(second)])
     }
 
     /// At home in Berlin photos in one block of nine days a year, four holidays in Milan in the first year (random life 1266 of
-    /// the second check). The first correction made the block of June time away from Milan: Milan was home, the later blocks in
-    /// Berlin were trips, and the first day in Milan was none. The other holidays are missing for a reason of their own: around
-    /// them the user was more in Milan than at home (Z223, docs/KNOWN_LIMITATIONS.md), and the block between them is a trip home
-    /// (Z278).
+    /// the second check). Three blocks make no sure home, and four holidays in one town none either: every holiday is a trip, and
+    /// until „Dein Zuhause?“ is answered the blocks are as well (E30-172); Berlin is the place it asks about. With the answer
+    /// everything is right. Before the one rule about home (A249) three of the holidays were missing (Z223, Z278).
     @Test(arguments: [0, 5, 11, 17])
     func aHomePhotographedInOneBlockAYearStaysHomeBesideHolidaysInOneTown(hoursLater: Int) throws {
         var lib = LibraryBuilder()
-        let june = lib.daily(from: "2023-06-14", to: "2023-06-22", at: Places.berlin, perDay: 1, hour: 9)
-        let nextYears = lib.daily(from: "2024-04-29", to: "2024-05-07", at: Places.berlin, perDay: 1, hour: 9)
-            + lib.daily(from: "2025-03-15", to: "2025-03-23", at: Places.berlin, perDay: 1, hour: 9)
+        for block in [("2023-06-14", "2023-06-22"), ("2024-04-29", "2024-05-07"), ("2025-03-15", "2025-03-23")] {
+            lib.daily(from: block.0, to: block.1, at: Places.berlin, perDay: 1, hour: 9)
+        }
         let holidays = [("2023-04-08", "2023-04-08", 16), ("2023-08-24", "2023-08-31", 13), ("2023-11-24", "2023-11-26", 11),
                         ("2023-12-24", "2023-12-26", 17)].map { Set(lib.daily(from: $0.0, to: $0.1, at: Places.milan, perDay: $0.2, hour: 9)) }
-        let analysis = detector.analyse(in: later(lib.assets, hours: hoursLater))
-        let trips = analysis.trips.map { Set($0.geotaggedAssetIDs) }
-        #expect(name(try #require(analysis.detectedHome).center) == "Berlin")
-        #expect(trips.contains(holidays[0]))
-        #expect(trips.allSatisfy { $0.isDisjoint(with: nextYears) })
-        withKnownIssue("Z223, Z278: around these holidays the user was more in Milan than at home") {
-            #expect(holidays.allSatisfy(trips.contains) && trips.allSatisfy { $0.isDisjoint(with: june) })
-        }
+        let assets = later(lib.assets, hours: hoursLater), unanswered = detector.analyse(in: assets)
+        #expect(unanswered.detectedHome == nil)
+        #expect(name(try #require(unanswered.likelyHome).center) == "Berlin")
+        #expect(holidays.allSatisfy(unanswered.trips.map { Set($0.geotaggedAssetIDs) }.contains))
+        let home = HomeSettings(mode: .confirmed, confirmed: HomePlace(center: Places.berlin, components: nil))
+        #expect(Set(detector.analyse(in: assets, home: home).trips.map { Set($0.geotaggedAssetIDs) }) == Set(holidays))
     }
 
     /// Moved from Berlin to Munich in June, a photo at home about once a month, four days back in Berlin three weeks later.
@@ -151,10 +144,7 @@ extension TripShortStaysAwayTests {
         let inMilan = milan.map { lib.daily(from: $0.0, to: $0.1, at: Places.milan, perDay: $0.2, hour: 9) }
         let analysis = detector.analyse(in: later(lib.assets, hours: hoursLater))
         #expect(name(try #require(analysis.detectedHome).center) == "Berlin")
-        withKnownIssue("Z347: with a photo at home every 45 days the first of the two is cut on this clock, as before Z327") {
-            #expect(Set(analysis.trips.map { Set($0.geotaggedAssetIDs) })
-                    == [Set(inVienna[0] + inMilan[0]), Set(inVienna[1] + inMilan[1]), Set(inVienna[2])])
-        } when: { days == 45 && hoursLater == 11 }
+        #expect(Set(analysis.trips.map { Set($0.geotaggedAssetIDs) }) == [Set(inVienna[0] + inMilan[0]), Set(inVienna[1] + inMilan[1]), Set(inVienna[2])])
     }
 
     /// Moved from Berlin to Munich in June, a photo at home every week, much of the spring in London, three days back in

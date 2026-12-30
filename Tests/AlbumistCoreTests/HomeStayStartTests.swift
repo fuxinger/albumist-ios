@@ -70,9 +70,8 @@ struct HomeStayStartTests {
 
     /// With the proposed date the trips around a move are the analysis' own (before the date it decides): the trip to
     /// Rome between the stays in Berlin (late-2) stays a trip, the first weeks in Berlin are none (late-1). The visits of
-    /// four days to Berlin before the move should be trips from Munich (A154 §3: early-1 one, early-2 two); the analysis
-    /// misses them when Munich is photographed every two weeks, and the second visit of early-2 always (Befund Z283, with
-    /// or without the date).
+    /// four days to Berlin before the move are trips from Munich (A154 §3: early-1 one, early-2 two; some were missing until the
+    /// one rule about home, A249, Befund Z283).
     @Test(arguments: MoveWorld.allCases, [1, 7, 14])
     func tripsAroundAMoveAreTheAnalysisOwn(world: MoveWorld, every: Int) throws {
         let assets = world.library(every: every)
@@ -80,11 +79,7 @@ struct HomeStayStartTests {
         let picked = detector.analyse(in: assets, home: picking(Self.berlin, from: since))
         #expect(picked.trips.map(\.allAssetIDs) == detector.analyse(in: assets).trips.map(\.allAssetIDs))
         let soll = [MoveWorld.early1: 1, .early2: 2, .late1: 0, .late2: 1][world] ?? 0
-        if world == .early2 || world == .early1 && every == 14 {
-            withKnownIssue("Z283: visits to the new town before a move are not all trips") { #expect(picked.trips.count == soll) }
-        } else {
-            #expect(picked.trips.count == soll)
-        }
+        #expect(picked.trips.count == soll)
     }
 
     /// Fewer than every three weeks a photo in the old town: the days between are not counted as days there, and a

@@ -131,9 +131,7 @@ struct TripFlightView: View {
             leave()
         }
         #if ALBUMIST_OWNER
-        .onChange(of: player?.isFinished) {
-            if let player, player.isFinished { request.check?.ended(player.measurement) }
-        }
+        .onChange(of: player?.isFinished) { if let player, player.isFinished { request.check?.ended(player.measurement) } }
         #endif
         .sheet(isPresented: $sharesPicture) { if let trip = request.tripID { TripShareSheet(trip: trip).sheetSize(.page) } }
     }
@@ -239,6 +237,7 @@ struct TripFlightView: View {
         sound.join(made)
         #if ALBUMIST_OWNER
         made.goOnOwnWorld(request, fanCounts: fanCounts)
+        request.check?.plays(made)
         #endif
         player = made
         begin(made)

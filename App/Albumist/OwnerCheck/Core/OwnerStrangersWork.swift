@@ -13,7 +13,7 @@ struct OwnerStrangersWork: Sendable {
     /// The iPhone's own map of the countries.
     var map: OfflineWorldMap?
     var app: OwnerReport.App
-    var tooHot: @Sendable () -> Bool = { false }
+    var halts: @Sendable () -> OwnerStop.Reason? = { nil }
     /// Returns when the next library may begin (`OwnerStrangersWait`).
     var isReady: @Sendable () async throws -> Void = {}
     /// Told the number of each library as it begins, from 1: never its name.
@@ -58,7 +58,7 @@ struct OwnerStrangersWork: Sendable {
         guard try await pipeline.run(scope: scope).isComplete else { throw Unfinished() }
         let analysed = begun.duration(to: .now) / .seconds(1)
         progress(0.2)
-        let work = OwnerCheckWork(pipeline: pipeline, store: store, tooHot: tooHot)
+        let work = OwnerCheckWork(pipeline: pipeline, store: store, halts: halts)
         let report = try await work.run(.init(app: app, settings: settings, scope: scope, map: map), made: clock) { stage, part in
             progress(0.2 + 0.8 * stage.fraction(part))
         }

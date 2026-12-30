@@ -2,6 +2,9 @@ import Foundation
 
 public enum TripKind: String, Sendable, Codable, CaseIterable {
     case dayTrip, weekendTrip, shortTrip, vacation, roadTrip
+
+    /// One to three days.
+    var isShort: Bool { self == .dayTrip || self == .weekendTrip || self == .shortTrip }
 }
 
 /// A detected trip (prompt §4.2). The date range is the span of the photos (`albumAssetIDs`), not
@@ -537,7 +540,11 @@ public struct TripDetector: Sendable {
         var members = [[AssetSnapshot]](repeating: [], count: answers.count)
         for asset in photos {
             let coordinate = asset.usableLocation!, date = asset.creationDate!
-            let distances = often.map { $0.holds(at: date) ? GeoMath.distance($0.center, coordinate) : .infinity }
+            let homes = home.referenceCenters(at: date)
+            let distances = often.map { place in
+                place.holds(at: date) && place.counts(beside: homes, radius: configuration.homeRadiusMeters)
+                    ? GeoMath.distance(place.center, coordinate) : .infinity
+            }
             guard let nearest = distances.indices.min(by: { distances[$0] < distances[$1] }),
                   distances[nearest] <= configuration.homeRadiusMeters,
                   distances[nearest] < home.distanceToUsualHome(coordinate, at: date),
@@ -786,13 +793,13 @@ struct HomeReference: Sendable {
 
     /// Distance to the home of `date` or a place the user is often at, whichever is closer.
     func distanceToHome(_ coordinate: GeoCoordinate, at date: Date) -> Double {
-        extraHomes.nearest(distanceToUsualHome(coordinate, at: date), to: coordinate, at: date)
+        extraHomes.nearest(distanceToUsualHome(coordinate, at: date), to: coordinate, at: date, radius: radius, homes: referenceCenters(at: date))
     }
 
     /// The shortest way from `a` to `b` through the home of `date` (or a place the user is often at).
     func wayViaHome(_ a: GeoCoordinate, _ b: GeoCoordinate, at date: Date) -> Double {
-        (referenceCenters(at: date) + extraHomes.filter { $0.holds(at: date) }.map(\.center))
-            .map { GeoMath.distance(a, $0) + GeoMath.distance($0, b) }.min() ?? .infinity
+        let homes = referenceCenters(at: date), often = extraHomes.filter { $0.holds(at: date) && $0.counts(beside: homes, radius: radius) }
+        return (homes + often.map(\.center)).map { GeoMath.distance(a, $0) + GeoMath.distance($0, b) }.min() ?? .infinity
     }
 
     /// Taken at home: within the home radius of the home of its date. Places the user is often

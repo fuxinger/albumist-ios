@@ -9,9 +9,10 @@ extension RecurringPlaceAnswers {
     /// The places found by itself that the user gave no answer for: theirs always wins, also „Nein, das sind Reisen“.
     public var regularWithoutAnswer: [RegularPlace] { regular.filter { answer(near: $0.center) == nil } }
 
-    /// Those „Dein Zuhause“ lists beside `homes`, the home of today and those the user set: one they moved to since, or from, is listed as that.
-    public func regularToShow(homes: [GeoCoordinate]) -> [RegularPlace] {
-        regularWithoutAnswer.filter { place in homes.allSatisfy { GeoMath.distance($0, place.center) >= RegularPlaces.awayMeters } }
+    /// Those „Dein Zuhause“ lists beside `home`, that of today: one they moved to since is listed as that. A town they lived in before and are
+    /// regularly at since is listed, for only so they can take it back.
+    public func regularToShow(home: GeoCoordinate?) -> [RegularPlace] {
+        regularWithoutAnswer.filter { place in home.map { GeoMath.distance($0, place.center) >= RegularPlaces.awayMeters } ?? true }
     }
 
     /// Whether Albumist found the place at `coordinate` by itself: then it does not ask about it.
@@ -31,12 +32,22 @@ struct OftenPlace: Hashable, Sendable {
     var found: RegularPlace?
 
     func holds(at date: Date) -> Bool { found?.holds(at: date) ?? true }
+
+    /// Whether it counts beside the `homes` of a day. One found by Albumist does not within `radius` of one of them: seen from another home, a
+    /// friend's flat 20 km from where one lived is such a place too, and day trips from that home went 30 km around it.
+    func counts(beside homes: [GeoCoordinate], radius: Double) -> Bool {
+        found == nil || homes.allSatisfy { GeoMath.distance($0, center) > radius }
+    }
 }
 
 extension [OftenPlace] {
-    /// `distance`, or that to one of them that holds at `date`, whichever is shorter.
-    func nearest(_ distance: Double, to coordinate: GeoCoordinate, at date: Date) -> Double {
-        reduce(distance) { $1.holds(at: date) ? Swift.min($0, GeoMath.distance($1.center, coordinate)) : $0 }
+    /// `distance` to the nearest of `homes`, or that to one of these places that counts beside them at `date`, whichever is shorter.
+    func nearest(_ distance: Double, to coordinate: GeoCoordinate, at date: Date, radius: Double, homes: @autoclosure () -> [GeoCoordinate]) -> Double {
+        reduce(distance) { shortest, place in
+            guard place.holds(at: date) else { return shortest }
+            let own = GeoMath.distance(place.center, coordinate)
+            return own < shortest && place.counts(beside: homes(), radius: radius) ? own : shortest
+        }
     }
 }
 
@@ -55,4 +66,21 @@ public struct RecurringPlace: Hashable, Sendable, Codable, Identifiable {
     public var kind: PersonalPlaceKind?
     /// Of a place Albumist found by itself the trips there that stay some (`RegularPlace.trips`); nil: the user said they are often there.
     public var keptTrips: [DateInterval]?
+    /// And the trips there as they are without it: only among all of them it shows which visits outside its times are a habit.
+    public var visits: [Trip]?
+}
+
+extension TripAnalysis {
+    /// Each place Albumist found by itself with its visits (`RecurringPlace.visits`): those of `usual`, the trips found without such places.
+    public func withVisits(of usual: [Trip], in photos: [AssetSnapshot], radius: Double) -> TripAnalysis {
+        var result = self
+        guard places.contains(where: { $0.keptTrips != nil }) else { return self }
+        let located = Dictionary(photos.compactMap { photo in photo.usableLocation.map { (photo.id, $0) } }, uniquingKeysWith: { first, _ in first })
+        for index in places.indices where places[index].keptTrips != nil {
+            result.places[index].visits = usual.filter { trip in
+                trip.geotaggedAssetIDs.contains { id in located[id].map { GeoMath.distance($0, places[index].center) <= radius } ?? false }
+            }
+        }
+        return result
+    }
 }

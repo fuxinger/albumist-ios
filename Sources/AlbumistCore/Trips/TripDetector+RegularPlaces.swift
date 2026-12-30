@@ -45,9 +45,19 @@ extension TripDetector {
         let next = known.map { before in
             found.indices.filter { before.isNear(found[$0].center) }.min { before.distance(found[$0].center) < before.distance(found[$1].center) }
         }
-        return found.indices.map { index in
+        try check()
+        return found.indices.compactMap { index in
             let before = known.indices.filter { next[$0] == index }.map { known[$0] }
-            return regularPlace(found[index], before.min { $0.distance(found[index].center) < $1.distance(found[index].center) })
+            let place = regularPlace(found[index], before.min { $0.distance(found[index].center) < $1.distance(found[index].center) })
+            return !before.isEmpty || isAway(place, in: photos, home) ? place : nil
+        }
+    }
+
+    /// Whether some stay there was away from the home of its day. The flat one lived in, seen from the home of today, is no such place.
+    private func isAway(_ place: RegularPlace, in photos: [AssetSnapshot], _ home: HomeReference) -> Bool {
+        photos.contains { photo in
+            place.isNear(photo.usableLocation!) && place.holds(at: photo.creationDate!)
+                && home.distanceToUsualHome(place.center, at: photo.creationDate!) > configuration.homeRadiusMeters
         }
     }
 
@@ -58,7 +68,11 @@ extension TripDetector {
     }
 
     private func regularPlace(_ place: RegularPlaces.Found, _ before: RegularPlace?) -> RegularPlace {
-        func start(of day: Int) -> Date { calendar.startOfDay(for: Date(timeIntervalSinceReferenceDate: (Double(day) + 0.5) * 86_400)) }
+        // Noon on the clock of home: that of Greenwich is the next day already in Auckland.
+        func start(of day: Int) -> Date {
+            let noon = Date(timeIntervalSinceReferenceDate: (Double(day) + 0.5) * 86_400)
+            return calendar.startOfDay(for: noon - Double(calendar.timeZone.secondsFromGMT(for: noon)))
+        }
         let times = RegularPlaces.joined(place.days).map { days in
             DateInterval(start: start(of: days.lowerBound), end: days.upperBound == .max ? .distantFuture : start(of: days.upperBound + 1))
         }
@@ -92,7 +106,7 @@ extension RegularPlaces {
                 nextDay = calendar.date(byAdding: .day, value: 1, to: dayStart) ?? date
                 day = HabitualArea.dayNumber(dayStart, in: calendar)
             }
-            result.append(Photo(place: place, day: day, second: date.timeIntervalSince(dayStart),
+            result.append(Photo(place: place, day: day, second: date.timeIntervalSince(dayStart), time: date.timeIntervalSinceReferenceDate,
                                 isSure: photo.locationAccuracy.map { $0 <= sureMeters } ?? true))
         }
         return result

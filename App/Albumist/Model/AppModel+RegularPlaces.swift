@@ -14,12 +14,15 @@ extension AppModel {
         #endif
     }
 
-    /// Those the user gave no answer for (an answer of theirs is listed as such), but not the home of today or one before.
+    /// Those the user gave no answer for (an answer of theirs is listed as such), but not the home of today.
     var regularPlaces: [RegularPlace] {
         guard Self.findsRegularPlaces, let found = recurringPlaceReport?.regular else { return [] }
-        let detected = homeSettings.currentMode == .automatic ? detectedHome?.center : nil
-        let homes = homeSettings.chosenPlaces.map(\.center) + [detected].compactMap(\.self)
-        return RecurringPlaceAnswers(places: recurringPlaces.places, regular: found).regularToShow(homes: homes)
+        let home: GeoCoordinate? = switch homeSettings.currentMode {
+        case .automatic: detectedHome?.center
+        case .confirmed: homeSettings.confirmed?.center
+        case .none: nil
+        }
+        return RecurringPlaceAnswers(places: recurringPlaces.places, regular: found).regularToShow(home: home)
     }
 
     /// As its album is called, else the town near it; nil while that is worked out, and for a place without a town's name.

@@ -1,0 +1,195 @@
+import Foundation
+import Testing
+@testable import AlbumistCore
+import AlbumistTestSupport
+
+/// Places found by themselves (`RegularPlace`, A274) with more than one home, more than one person and other clocks: what the review of the rule
+/// found (30.12.2026). Invented places and lives.
+@Suite("Places the user is regularly at: homes, other people's photos, clocks")
+struct RegularPlacesHomesTests {
+    private static let home = VisitLife.home, partner = VisitLife.partner
+    /// 20 km from the flat, and 45 km: a day trip.
+    private static let friend = GeoCoordinate(latitude: 48.1, longitude: 11.87), lake = GeoCoordinate(latitude: 48.1, longitude: 12.2)
+
+    /// Photos at hours of days, on the clock of one zone.
+    private struct Life {
+        var calendar = Fixture.calendar, photos: [AssetSnapshot] = [], random = SeededRandom(seed: 11)
+        init(_ zone: String = "Europe/Berlin") { calendar.timeZone = TimeZone(identifier: zone)! }
+
+        var start: Date { calendar.date(from: DateComponents(year: 2024, month: 1, day: 1))! }
+        var detector: TripDetector { TripDetector(calendar: calendar) }
+        func day(_ day: Int) -> Date { calendar.date(byAdding: .day, value: day, to: start)! }
+
+        mutating func add(_ days: some Sequence<Int>, _ hours: [Double], _ place: GeoCoordinate) {
+            for day in days { for hour in hours {
+                let at = GeoCoordinate(latitude: place.latitude + random.double(-0.0001, 0.0001), longitude: place.longitude + random.double(-0.0001, 0.0001))
+                photos.append(AssetSnapshot(id: AssetID(String(format: "p%06d", photos.count)), kind: .image, creationDate: self.day(day) + hour * 3_600,
+                                            location: at))
+            } }
+            photos.sort { ($0.creationDate!, $0.id) < ($1.creationDate!, $1.id) }
+        }
+        /// Friday evening to Sunday.
+        mutating func weekends(_ fridays: some Sequence<Int>, at place: GeoCoordinate = partner) {
+            for friday in fridays {
+                add([friday], [20, 20.2, 20.4, 20.6], place)
+                add([friday + 1], [8, 14, 19, 22], place)
+                add([friday + 2], [8, 15], place)
+            }
+        }
+        /// Two photos on every day without any.
+        mutating func atHome(_ days: Range<Int>, _ place: GeoCoordinate = home) {
+            let taken = Set(photos.map { HabitualArea.dayNumber($0.creationDate!, in: calendar) })
+            add(days.filter { !taken.contains(HabitualArea.dayNumber(day($0) + 43_200, in: calendar)) }, [8.5, 19.5], place)
+        }
+        func ids(at place: GeoCoordinate) -> Set<AssetID> { Set(photos.filter { GeoMath.distance($0.location!, place) < 1_000 }.map(\.id)) }
+        /// Without the rule and with it: the trips with photos at `place`, and how many of its photos the places' albums have.
+        func compared(at place: GeoCoordinate, _ settings: HomeSettings = .init()) throws -> (before: [Int], now: [Int], inAlbums: Int, found: [RegularPlace]) {
+            let there = ids(at: place), found = try detector.regularPlaces(in: photos, home: settings)
+            func trips(_ analysis: TripAnalysis) -> [Int] { analysis.trips.map { there.intersection($0.allAssetIDs).count }.filter { $0 > 0 } }
+            let now = detector.analyse(in: photos, places: .init(regular: found), home: settings)
+            return (trips(detector.analyse(in: photos, home: settings)), trips(now), there.intersection(now.places.flatMap(\.assetIDs)).count, found)
+        }
+    }
+
+    // MARK: Photos of someone else
+
+    /// In a library shared with the partner their photos at their flat, on every third evening and the morning after it, look like arrivals, while
+    /// the user is there on every fifth weekend only: those are trips. The same when it is the partner who stays at home and takes photos there.
+    @Test func thePhotosOfASharedLibraryMakeNoPlace() throws {
+        var own = Life()
+        own.weekends(stride(from: 100, to: 520, by: 35))
+        own.atHome(0..<560)
+        #expect(try own.compared(at: Self.partner).before.count == 12)
+        var theirs = own, atHome = own
+        theirs.add(stride(from: 60, to: 560, by: 3), [21], Self.partner)
+        theirs.add(stride(from: 61, to: 560, by: 3), [8], Self.partner)
+        atHome.add(stride(from: 0, to: 560, by: 1), [9, 13, 18.5, 21], Self.home)
+        for life in [own, theirs, atHome] {
+            let trips = try life.compared(at: Self.partner)
+            #expect(trips.found.isEmpty)
+            #expect(trips.now == trips.before && trips.now.count == 12)
+        }
+    }
+
+    /// A photo now and then that cannot be the user's, or a camera with a wrong clock, does not hide a place.
+    @Test func aFewSuchPhotosDoNoHarm() throws {
+        var life = Life()
+        life.weekends(stride(from: 100, to: 400, by: 14))
+        life.atHome(0..<420)
+        life.add([115, 199, 311], [12], Self.home)
+        #expect(try life.compared(at: Self.partner).found.count == 1)
+    }
+
+    // MARK: Homes
+
+    /// A year in A with a friend 20 km away, one night every second week, and every second weekend with the partner in B; then moved to B. Seen from
+    /// B the friend's flat is a place one came to, but then one lived next to it: the day trips from A beyond it stay trips.
+    @Test func dayTripsFromAFormerHomeStay() throws {
+        var life = Life()
+        life.weekends((0..<26).map { 30 + $0 * 14 })
+        life.add([48, 104, 160, 216, 272], [9, 11, 13, 15, 17, 20], Self.lake)
+        life.add((0..<26).map { 37 + $0 * 14 }, [20.5], Self.friend)
+        life.add((0..<26).map { 38 + $0 * 14 }, [7.5], Self.friend)
+        life.atHome(0..<400)
+        life.atHome(400..<800, Self.partner)
+        let trips = try life.compared(at: Self.lake)
+        #expect(trips.before.count == 5 && trips.now == trips.before && trips.inAlbums == 0)
+    }
+
+    /// The same with two homes at once: Monday to Thursday in B, the rest of the week in A.
+    @Test func dayTripsWithTwoHomesStay() throws {
+        var life = Life()
+        for week in 0..<80 {
+            let monday = week * 7
+            life.add(monday..<monday + 4, [8, 19], Self.partner)
+            life.add([monday + 4], [21], Self.home)
+            if [9, 19, 29, 39, 49].contains(week) {
+                life.add([monday + 5], [10, 11, 12, 14, 15, 16], Self.lake)
+            } else {
+                life.add([monday + 5], [11], Self.home)
+                life.add([monday + 5], [20], week.isMultiple(of: 2) ? Self.friend : Self.home)
+                if week.isMultiple(of: 2) { life.add([monday + 6], [8], Self.friend) }
+            }
+            life.add([monday + 6], [13], Self.home)
+        }
+        let trips = try life.compared(at: Self.lake)
+        #expect(trips.before.count == 5 && trips.now == trips.before && trips.inAlbums == 0)
+    }
+
+    /// Moved from A to B, and every second weekend back in A since: those are no trips, and „Dein Zuhause“ lists A, or nobody could take it back.
+    @Test func visitsToAFormerHomeCanBeTakenBack() throws {
+        var life = Life()
+        life.weekends((0..<20).map { 485 + $0 * 14 }, at: Self.home)
+        life.atHome(0..<365)
+        life.atHome(365..<785, Self.partner)
+        let settings = HomeSettings(mode: .confirmed, confirmed: HomePlace(center: Self.partner, components: nil), confirmedFrom: life.day(365))
+            .addingFormer(FormerHome(place: HomePlace(center: Self.home, components: nil), until: life.day(365)), date: .now)
+        let answers = RecurringPlaceAnswers(regular: try life.detector.regularPlaces(in: life.photos, home: settings))
+        #expect(life.detector.analyse(in: life.photos, home: settings).trips.count == 20)
+        #expect(life.detector.analyse(in: life.photos, places: answers, home: settings).trips.isEmpty)
+        let shown = try #require(answers.regularToShow(home: Self.partner).first)
+        // Its album has the visits, not the year one lived there.
+        #expect(life.detector.analyse(in: life.photos, places: answers, home: settings).places.first?.distinctDays == 20 * 3)
+        let no = RecurringPlaceAnswers(places: answers.answering(false, at: shown.center, name: nil, date: .now).places, regular: answers.regular)
+        #expect(life.detector.analyse(in: life.photos, places: no, home: settings).trips.count == 20)
+    }
+
+    /// Moved from A to B, where one was every second weekend before, and never back: the flat in A, seen from B a place with an arrival every second
+    /// week, is no place of its own.
+    @Test func theFormerFlatIsNoPlace() throws {
+        var life = Life()
+        life.weekends((0..<26).map { 30 + $0 * 14 })
+        life.atHome(0..<400)
+        life.atHome(400..<900, Self.partner)
+        #expect(try life.detector.regularPlaces(in: life.photos).allSatisfy { GeoMath.distance($0.center, Self.home) > 30_000 })
+    }
+
+    /// Two such places 20 km apart: no visit is a trip, and each photo is in the album of one of them.
+    @Test func placesNextToEachOther() throws {
+        let second = GeoCoordinate(latitude: Self.partner.latitude + 0.18, longitude: Self.partner.longitude)
+        var life = Life()
+        life.weekends(stride(from: 100, to: 500, by: 28))
+        life.weekends(stride(from: 114, to: 500, by: 28), at: second)
+        life.weekends(stride(from: 107, to: 300, by: 14))
+        life.weekends(stride(from: 303, to: 500, by: 14), at: second)
+        life.atHome(0..<520)
+        let settings = HomeSettings(mode: .confirmed, confirmed: HomePlace(center: Self.home, components: nil))
+        let found = try life.detector.regularPlaces(in: life.photos, home: settings), there = life.ids(at: Self.partner).union(life.ids(at: second))
+        let now = life.detector.analyse(in: life.photos, places: .init(regular: found), home: settings)
+        let album = now.places.flatMap(\.assetIDs), trip = now.trips.flatMap(\.allAssetIDs)
+        #expect(found.count == 2)
+        #expect(album.count == Set(album).count && Set(album).isDisjoint(with: trip))
+        #expect(there.isSubset(of: Set(album).union(trip)))
+    }
+
+    /// A week by the sea in the time of a place, two of its days without a photo: one trip, as before.
+    @Test(arguments: [40.0, 90, 200]) func aHolidayNearThePlaceStaysOneTrip(kilometres: Double) throws {
+        let coast = GeoCoordinate(latitude: Self.partner.latitude + kilometres / 111.2, longitude: Self.partner.longitude)
+        var life = Life()
+        life.weekends(stride(from: 100, to: 330, by: 14))
+        life.add([188, 189, 190, 191, 194, 195, 196], [9, 11, 13, 15, 17, 20], coast)
+        life.atHome(0..<360)
+        let silent = [192, 193].map { life.day($0) }
+        life.photos.removeAll { photo in silent.contains { life.calendar.isDate(photo.creationDate!, inSameDayAs: $0) } }
+        let trips = try life.compared(at: coast)
+        #expect(trips.found.count == 1 && trips.before == [42] && trips.now == [42])
+    }
+
+    // MARK: Clocks
+
+    /// Its time starts with the first day of its first visit, and every visit is in it whole, on every clock: noon in Greenwich is the next day in
+    /// Auckland, and some midnights are missing.
+    @Test(arguments: ["Europe/Berlin", "America/New_York", "Pacific/Honolulu", "Australia/Sydney", "Pacific/Auckland", "Pacific/Kiritimati",
+                      "America/Santiago", "Africa/Cairo"])
+    func everyVisitIsWholeOnEveryClock(zone: String) throws {
+        var life = Life(zone)
+        life.weekends(stride(from: 60, to: 330, by: 14))
+        // Single visits between two regular times, each in days of its own.
+        life.weekends([420, 500])
+        life.weekends(stride(from: 560, to: 760, by: 14))
+        life.atHome(0..<780)
+        let trips = try life.compared(at: Self.partner), there = life.ids(at: Self.partner)
+        #expect(trips.found.first?.times.first?.start == life.calendar.startOfDay(for: life.day(60)))
+        #expect(trips.before.count > 30 && trips.now.isEmpty && trips.inAlbums == there.count)
+    }
+}

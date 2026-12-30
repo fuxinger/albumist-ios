@@ -202,11 +202,10 @@ struct RegularPlacesTests {
         let found = try detector.regularPlaces(in: photos, home: home)
         #expect(found.contains { GeoMath.distance($0.center, VisitLife.partner) < 1_000 })
         #expect(trips(found, home) == 0)
-        // „Dein Zuhause“ does not list the homes themselves as other places.
+        // „Dein Zuhause“ does not list the home itself as another place.
         let answers = RecurringPlaceAnswers(regular: found)
-        #expect(answers.regularToShow(homes: home.chosenPlaces.map(\.center)).isEmpty)
-        #expect(answers.regularToShow(homes: [VisitLife.home]).allSatisfy { GeoMath.distance($0.center, VisitLife.partner) < 1_000 })
-        #expect(answers.regularToShow(homes: [VisitLife.other]) == found)
+        #expect(answers.regularToShow(home: VisitLife.partner).isEmpty)
+        #expect(answers.regularToShow(home: VisitLife.home) == found && answers.regularToShow(home: nil) == found)
         // As long as the user has not said it, the photos tell of one home, and nothing was a trip.
         let unsaid = try detector.regularPlaces(in: photos)
         #expect(trips([], .init()) == 0 && trips(unsaid, .init()) == 0)

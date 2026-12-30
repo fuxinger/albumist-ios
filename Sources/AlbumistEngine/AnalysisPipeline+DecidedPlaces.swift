@@ -73,7 +73,9 @@ extension AnalysisPipeline {
                   mayLeave: (AssetID) -> Bool) async throws -> [AlbumProposal] {
         var held = try await heldSuggestions().filter { !goingOn.isRenamed($0.id) }
         if let pending = last.home {
-            held = HeldSuggestions.adding(goingOn.chosenAsTheyWere(pending.before.proposals), to: held, decisions: goingOn.decisions, new: new)
+            // Where the user changed nothing themselves (`RegularPlace`), a chosen visit that still went on grows as it always did.
+            held = HeldSuggestions.adding(goingOn.chosenAsTheyWere(pending.before.proposals), to: held, decisions: goingOn.decisions, new: new,
+                                          onlyTowns: pending.foundPlaces != nil, mayLeave: mayLeave)
         }
         guard let previous = last.shown else { return held }
         var shown = goingOn.chosenAsTheyWere(previous.proposals).filter { settings.enabledAreas.contains($0.kind.area) }

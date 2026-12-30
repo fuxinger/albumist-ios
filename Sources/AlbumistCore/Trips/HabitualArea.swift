@@ -316,7 +316,7 @@ extension HabitualArea {
 
     /// Distance to them or to a place the user is often at, whichever is closer.
     func distanceToHome(_ coordinate: GeoCoordinate, at date: Date) -> Double {
-        extraHomes.nearest(distanceToUsualHome(coordinate, at: date), to: coordinate, at: date)
+        extraHomes.nearest(distanceToUsualHome(coordinate, at: date), to: coordinate, at: date, radius: homeRadius, homes: centers(at: date))
     }
 
     /// The home at the end of the library as the settings show it, and since when (nil: as long as the photos go back). A photo or

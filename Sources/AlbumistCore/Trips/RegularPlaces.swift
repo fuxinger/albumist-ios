@@ -9,8 +9,8 @@ public struct RegularPlace: Hashable, Sendable, Codable, Identifiable {
     public var center: GeoCoordinate
     /// In order. The last one has no end (`Date.distantFuture`) as long as the user still goes there.
     public var times: [DateInterval]
-    /// The trips in them that stay trips, because the user chose or named them before the place was found: nothing they decided changes by
-    /// itself.
+    /// The trips in them that stay trips, because the user chose, named, joined or split them or made their album before the place was found:
+    /// nothing they decided changes by itself.
     public var trips: [DateInterval]
     /// The homes the visits were seen from: they are asked again, also once the photos tell of another one.
     public var homes: [GeoCoordinate]
@@ -24,7 +24,7 @@ public struct RegularPlace: Hashable, Sendable, Codable, Identifiable {
     }
 
     /// Whether stays there at `date` are no trips.
-    func holds(at date: Date) -> Bool { times.contains { $0.contains(date) } && !trips.contains { $0.contains(date) } }
+    public func holds(at date: Date) -> Bool { times.contains { $0.contains(date) } && !trips.contains { $0.contains(date) } }
 }
 
 extension [RegularPlace] {
@@ -40,8 +40,8 @@ extension [RegularPlace] {
 /// home again and again, close enough together and for long enough, stay overnight, and are at the very same spot: whoever comes back to
 /// one flat is with someone, whoever sees a town each time from another hotel travels.
 ///
-/// Measured before it was built: 16,000 random people with a yes for 141, none of whom got more trips; 45 of 48 of them right by the judgement
-/// of two readers who did not know the rule. Rare visits (every four weeks or more seldom) stay trips, however well the place is known.
+/// Measured: 16,000 random people with a yes for 131, none of whom got more trips; 40 of 41 of them right, by the judgement of readers who
+/// did not know the rule, and none clearly wrong. Rare visits (every four weeks or more seldom) stay trips, however well the place is known.
 enum RegularPlaces {
     /// Nearer than this to home nothing is a trip anyway (`TripDetector.Configuration.homeRadiusMeters`).
     static let awayMeters = 30_000.0
@@ -51,6 +51,8 @@ enum RegularPlaces {
     static let spotDegrees = 1 / 1_480.0
     /// A position less sure than this says nothing about the spot.
     static let sureMeters = 100.0
+    /// With more than one in this many stays the user cannot have made themselves (`Stay.isDoubtful`) the photos tell of someone else.
+    static let staysPerDoubtful = 4
     /// After more days than this without any photo nobody knows where the user was: whoever is there again has come again.
     static let pauseDays = 10
     /// Nobody visits for longer: they live there, or are on a long journey. Such a stay ends a regular time and is no part of one.
@@ -81,15 +83,22 @@ enum RegularPlaces {
         var place: GeoCoordinate
         /// The day by its number, and the seconds of it passed, on the clock of home.
         var day: Int, second: Double
+        /// When, whatever the clock.
+        var time: TimeInterval
         var isSure: Bool
         /// Seen from one home (`seen`): far from it, and how many photos at home and long pauses came before. Photos of one place with the same
         /// number are of one stay: a day out, or a holiday on from there, does not make a second arrival.
         var isAway = false, stay = 0
+        /// Whoever took the photos at home before and after it cannot have taken it: nobody is that fast (`TripDetector.minimumTravelTime`).
+        var isImpossible = false
     }
 
     /// One stay at a place, by the photos `photos` of the library.
     struct Stay {
         var first: Int, last: Int, hasNight: Bool, photos: ArraySlice<Int>
+        /// Not the user's own: in a library shared with a partner, theirs lie between the user's at home, or the other way round. Each looks
+        /// like an arrival, and five a month would make a place seen every fifth week a regular one.
+        var isDoubtful: Bool
         var days: Int { last - first }
     }
 
@@ -133,7 +142,25 @@ enum RegularPlaces {
             if !photos[index].isAway || index > 0 && photos[index].day - photos[index - 1].day > pauseDays { stay += 1 }
             photos[index].stay = stay
         }
+        markImpossible(&photos, photos.indices)
+        markImpossible(&photos, photos.indices.reversed())
         return photos
+    }
+
+    /// Those away from home too soon after the last photo at home, in the `order` of time or against it.
+    private static func markImpossible(_ photos: inout [Photo], _ order: some Sequence<Int>) {
+        var atHome: Photo?
+        for index in order {
+            let photo = photos[index]
+            guard photo.isAway else {
+                atHome = photo
+                continue
+            }
+            // Longer than any way takes: nothing to work out.
+            guard let atHome, abs(photo.time - atHome.time) < 86_400 else { continue }
+            let way = TripDetector.minimumTravelTime(meters: GeoMath.distance(photo.place, atHome.place))
+            if abs(photo.time - atHome.time) < way { photos[index].isImpossible = true }
+        }
     }
 
     // MARK: Places and stays
@@ -175,7 +202,8 @@ enum RegularPlaces {
             let hasNight = zip(own, own.dropFirst()).contains { before, after in
                 photos[after].day == photos[before].day + 1 && (photos[before].second >= 17 * 3_600 || photos[after].second < 11 * 3_600)
             }
-            stays.append(Stay(first: photos[own.first!].day, last: photos[own.last!].day, hasNight: hasNight, photos: own))
+            stays.append(Stay(first: photos[own.first!].day, last: photos[own.last!].day, hasNight: hasNight, photos: own,
+                              isDoubtful: own.contains { photos[$0].isImpossible }))
             start = end + 1
         }
         return stays
@@ -187,13 +215,15 @@ enum RegularPlaces {
         let everyFewWeeks = times(of: stays, often).map { time -> RegularTime in
             let own = stays[time], nights = own.count { $0.hasNight }, spot = busiestSpot(own, in: photos)
             // A quarter of the nights and a third at one spot, at least four of each.
-            let isProven = nights >= 4 && nights * 4 >= own.count && isFixed(spot.stays, of: own.count)
+            let isProven = nights >= 4 && nights * 4 >= own.count && isFixed(spot.stays, of: own.count) && areTheUsers(own)
             return RegularTime(stays: time, spot: spot.cell, isProven: isProven)
         }
         return everyFewWeeks + times(of: stays, weekly).map { time in
-            RegularTime(stays: time, spot: nil, isProven: stays[time].count { $0.hasNight } * 2 >= time.count)
+            RegularTime(stays: time, spot: nil, isProven: stays[time].count { $0.hasNight } * 2 >= time.count && areTheUsers(stays[time]))
         }
     }
+
+    private static func areTheUsers(_ stays: ArraySlice<Stay>) -> Bool { stays.count(where: \.isDoubtful) * staysPerDoubtful <= stays.count }
 
     /// The times in which one came in this `rhythm`.
     private static func times(of stays: [Stay], _ rhythm: Rhythm) -> [ClosedRange<Int>] {

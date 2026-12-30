@@ -34,6 +34,9 @@ struct HitTargetSourceTests {
             "EarthCards.swift: Button",
             // The places on a trip's unfolded card (E30-133).
             "EarthTripSheet.swift: Button",
+            // A place found by itself (A274): "Nein, das sind Reisen", and "Ansehen" on the start page's card.
+            "HomeSettingsView.swift: Button",
+            "HomeSettingsView.swift: NavigationLink",
             "LibraryView.swift: Button",
             // The places over a country's photos in the passport (E30-109).
             "PassportCountrySection.swift: Button",

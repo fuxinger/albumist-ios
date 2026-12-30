@@ -206,7 +206,7 @@ struct CommuterArea: HomeDetection {
     /// Distance to the habitual area or to a place the user is often at, whichever is closer.
     func distanceToHome(_ coordinate: GeoCoordinate, at date: Date) -> Double {
         let usual = distanceToUsualHome(coordinate, at: date)
-        return extraHomes.nearest(usual, to: coordinate, at: date)
+        return extraHomes.nearest(usual, to: coordinate, at: date, radius: homeRadius, homes: centers(at: date))
     }
 
     /// The centres of the habitual area at `date` (several near a border or during a long stay away).

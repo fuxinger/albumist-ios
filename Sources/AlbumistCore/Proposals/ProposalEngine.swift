@@ -624,7 +624,7 @@ public struct ProposalEngine: Sendable {
         let zone = calendar.timeZone
         func day(_ id: AssetID) -> Int? { facts[id]?.wallClock(or: zone).map(LocalTime.day) }
         for (index, trip) in trips.enumerated() {
-            let short = trip.kind == .dayTrip || trip.kind == .weekendTrip || trip.kind == .shortTrip
+            let short = trip.kind.isShort
             var byDay: [Int: [(AssetID, GeoCoordinate)]] = [:]
             for id in trip.geotaggedAssetIDs {
                 guard let c = facts[id]?.asset.usableLocation, let day = day(id) else { continue }

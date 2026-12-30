@@ -94,7 +94,7 @@ struct RegularPlacePipelineTests {
         #expect(try await back.pipeline.recurringPlaceReport()?.regular == nil)
     }
 
-    /// The update: the trips are there, one with an album, one chosen, one named. The album, its record, and those two trips stay as they are, the
+    /// The update: the trips are there, one with an album, one chosen, one named. The album, its record, and those three trips stay as they are, the
     /// others go, and the start page says so and names the place, once.
     @Test func anUpdateLeavesWhatTheUserDecided() async throws {
         let old = try start(finds: false)
@@ -112,14 +112,14 @@ struct RegularPlacePipelineTests {
         for _ in 1...2 {
             _ = try await s.pipeline.run()
             let now = try await trips(s)
-            #expect(now.count == 3)
-            for trip in [chosen, named] { #expect(now.contains { $0.id == trip.id && $0.assetIDs == trip.assetIDs }) }
+            #expect(now.count == 4)
+            for trip in [chosen, named, made] { #expect(now.contains { $0.id == trip.id && $0.assetIDs == trip.assetIDs }) }
             #expect(try await s.reader.currentInventory() == albums)
             #expect(try await s.store.managedAlbums() == [managed])
             let notice = try #require(try await s.pipeline.homeChangeNotice()), found = try await regular(s)
             #expect(notice.foundPlaces == found.map(\.id) && found.count == 1)
-            #expect(notice.removed == before.count - 3)
-            #expect(found.first?.trips.count == 2)
+            #expect(notice.removed == before.count - 4)
+            #expect(found.first?.trips.count == 3)
         }
         #expect(try await s.store.planHistory().isEmpty)
         // "OK": said once.
@@ -130,12 +130,21 @@ struct RegularPlacePipelineTests {
         // The analysis is built up again: the same trips.
         try await s.pipeline.resetAnalysis()
         _ = try await s.pipeline.run()
-        #expect(Set(try await trips(s).map(\.assetIDs)).isSuperset(of: [chosen.assetIDs, named.assetIDs]))
-        #expect(try await trips(s).count == 3)
-        // Not chosen any more: a visit like the others.
+        #expect(Set(try await trips(s).map(\.assetIDs)).isSuperset(of: [chosen.assetIDs, named.assetIDs, made.assetIDs]))
+        #expect(try await trips(s).count == 4)
+        // Not chosen any more, and the album taken back: suggestions as before, not gone.
         try await s.store.setValue([AlbumistID: ProposalDecision](), forKey: AnalysisPipeline.Key.decisions)
+        try await s.store.saveManagedAlbums([])
+        await s.reader.set(inventory: .init())
+        for _ in 1...2 {
+            _ = try await s.pipeline.run()
+            #expect(try await trips(s).filter { [chosen.assetIDs, made.assetIDs].contains($0.assetIDs) }.count == 2)
+        }
+        // „Nicht jetzt“: a visit like the others, in the album of the place.
+        try await s.store.addOverride(.notNow(chosen))
         _ = try await s.pipeline.run()
-        #expect(try await trips(s).count == 2)
+        #expect(try await trips(s).count == 3)
+        #expect(try await places(s).first?.assetIDs.isSuperset(of: chosen.assetIDs) == true)
     }
 
     /// „Nein, das sind Reisen“ brings the trips back at once, without an analysis, and stays; taken back, it is as Albumist found it.

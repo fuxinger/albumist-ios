@@ -1666,12 +1666,13 @@ public actor AnalysisPipeline {
     /// and GPS alone (no network, seconds even for a large library). Stored as it goes.
     /// Trips and places detected again when "Dein Zuhause" or the places the user is often at
     /// changed since `generation` (a run that was busy meanwhile follows the change), or the user said „Nicht jetzt“ to a suggestion on
-    /// screen whose trip has grown far beyond it since (Z648), or chose or named one that is found another way since (`TripsAsBefore`);
+    /// screen whose trip has grown far beyond it since (Z648), or chose or named one that is found another way since (`TripsAsBefore`, `RegularPlace`);
     /// `nil` when nothing changed.
     private func patternsAfterAHomeChange(since generation: inout Int, all: [AssetSnapshot]) async throws -> (trips: [Trip], frequent: [FrequentPlace])? {
         if generation == homeGeneration {
             let isAnother = try await store.aTripIsBeyondWhatTheUserDeclined()
-            guard try await isAnother ? true : aTripOfBeforeIsMeantSince() else { return nil }
+            let isMeant = try await isAnother ? true : aTripOfBeforeIsMeantSince()
+            guard try await isMeant ? true : aTripAtARegularPlaceIsMeantSince() else { return nil }
         }
         generation = homeGeneration
         let (trips, frequent) = try await detectPatterns(all: all)
@@ -1713,7 +1714,8 @@ public actor AnalysisPipeline {
         try checkPause(.tripsClockChosen)
         let ownHome = try await homeSettings()
         var detector = TripDetector(configuration: settings.trips.advanced, calendar: home, homeRule: testedHomeRule)
-        answers.regular = try await regularPlaces(by: detector, in: all, corrections: corrections, said: (answers, ownHome), stoppingWhen: paused)
+        let usual: [Trip]
+        (answers.regular, usual) = try await regularPlaces(by: detector, in: all, corrections: corrections, said: (answers, ownHome), stoppingWhen: paused)
         var tripAnalysis = try detector.analyse(in: all, corrections: corrections, places: answers, home: ownHome, progress: progress,
                                                 stoppingWhen: paused)
         // Those the user chose or named, when the home is found another way since: as they were found before.
@@ -1723,6 +1725,7 @@ public actor AnalysisPipeline {
             let other = try detector.analyse(in: all, corrections: corrections, places: answers, home: ownHome, stoppingWhen: paused)
             tripAnalysis = tripAnalysis.keeping(before.meantSpans, as: other, assets: all)
         }
+        if !usual.isEmpty { tripAnalysis = tripAnalysis.withVisits(of: usual, in: all, radius: detector.configuration.homeRadiusMeters) }
         try checkPause(.tripsDetected)
         let detected = tripAnalysis.trips
         // Trips keep their identity when their photos change a little (an older photo
@@ -1771,7 +1774,7 @@ public actor AnalysisPipeline {
         try await rememberIdentities(known, trips, library: Set(all.map(\.id)).union(setAside), setAside: setAside)
         asBefore?.found(trips, in: tripAnalysis.asBefore)
         try await remember(asBefore)
-        try await tellOfRegularPlaces(answers)
+        try await tellOfRegularPlaces(answers, trips: trips)
         var report = RecurringPlaceReport(tripAnalysis, trips: trips, answers: answers)
         report.regularHome = report.regular == nil ? nil : ownHome
         try await store.setValue(report, forKey: Key.recurringPlaceReport)

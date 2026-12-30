@@ -386,9 +386,8 @@ private struct RegularPlaceRow: View {
                 }
             }
             .accessibilityElement(children: .combine)
-            Button("Nein, das sind Reisen") { Task { await model.callTrips(place) } }
+            Button { Task { await model.callTrips(place) } } label: { Text("Nein, das sind Reisen").minimumHitTarget() }
                 .buttonStyle(.borderless)
-                .frame(minHeight: 44)
                 .disabled(!model.canChangeHome)
                 .accessibilityIdentifier("home.regularPlace.trips")
         }
@@ -729,8 +728,7 @@ struct HomeChangeCard: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("overview.homeChange.text")
             if !found.isEmpty {
-                NavigationLink("Ansehen") { HomeSettingsView() }
-                    .frame(minHeight: 44)
+                NavigationLink { HomeSettingsView() } label: { Text("Ansehen").minimumHitTarget() }
                     .accessibilityIdentifier("overview.homeChange.show")
             }
             Button("OK") { model.dismissHomeChangeNotice() }

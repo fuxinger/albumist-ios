@@ -31,52 +31,46 @@ extension ProposalEngine {
     ///   one, like those of `RegularPlace.trips`; one mostly at an airport is no visit.
     private func visitsJoiningTheirPlace(_ analysis: AnalysisSnapshot, albums: [AlbumProposal], facts: [AssetFacts],
                                          leftOut: LeftOut) -> (albums: [AlbumProposal], visits: [StandIn]) {
-        var albums = albums, visits: [StandIn] = [], joined = analysis.applied.union(analysis.chosen)
-        let trips = analysis.trips.filter { Self.shortKinds.contains($0.kind) && analysis.airportStays[$0.id]?.isMostOfTheTrip != true }
+        var albums = albums, standIns: [StandIn] = [], joined = analysis.applied.union(analysis.chosen)
+        let trips = analysis.trips.filter { $0.kind.isShort && analysis.airportStays[$0.id]?.isMostOfTheTrip != true }
         let byID = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        func day(_ id: AssetID) -> Int? { byID[id]?.wallClock(or: calendar.timeZone).map(LocalTime.day) }
+        // As in `tripProposals`.
+        var awayFromAirports = byID
+        for id in analysis.airportStays.values.flatMap(\.photos) { awayFromAirports[id] = nil }
         for place in analysis.recurringPlaces {
             guard let kept = place.keptTrips, let index = albums.firstIndex(where: { $0.id == RecurringPlaces.proposalID(for: place.id) }) else { continue }
-            let beside = trips.indices.filter { index in
-                let trip = trips[index]
-                return !joined.contains(trip.id) && !kept.contains(where: trip.span.intersects) && isMostly(trip, at: place.center, facts: byID)
+            let beside = trips.filter { trip in
+                !joined.contains(trip.id) && !kept.contains(where: trip.span.intersects) && trip.geotaggedAssetIDs.contains { id in
+                    byID[id]?.asset.usableLocation.map { GeoMath.distance($0, place.center) <= settings.trips.advanced.homeRadiusMeters } ?? false
+                }
             }
-            let first = beside.map { (trip: $0, day: trips[$0].geotaggedAssetIDs.compactMap(day).min() ?? 0) }
-            // Those in its times count with them, under numbers no trip has.
-            let habit = Self.habitualVisits(first + Self.shortVisits(on: place.assetIDs.compactMap(day)).enumerated().map { (-1 - $0.offset, $0.element) })
             var photos = Set<AssetID>(), maybe = Set<AssetID>()
-            for trip in beside.filter(habit.contains).map({ trips[$0] }) {
+            for trip in routineVisits(among: beside, at: place, facts: awayFromAirports) {
                 let visit = Set(trip.geotaggedAssetIDs.filter { byID[$0] != nil && !leftOut.byTheUser($0) })
                 guard !visit.isEmpty else { continue }
                 joined.insert(trip.id)
                 photos.formUnion(visit)
                 maybe.formUnion(trip.inferredAssetIDs)
-                visits.append(StandIn(area: .trips, suggestion: albums[index].id, dropped: trip.id, assetIDs: visit, reason: .routineVisit))
+                standIns.append(StandIn(area: .trips, suggestion: albums[index].id, dropped: trip.id, assetIDs: visit, reason: .routineVisit))
             }
             guard !photos.isEmpty else { continue }
             let album = takingOver(photos, into: albums[index], facts: byID)
             let own = leftOut.split(maybe, beside: album.assetIDs.sorted(), in: album.id, facts: byID)
             albums[index] = album.offering(own.offered, unoffered: own.unoffered)
         }
-        return (albums, visits)
+        return (albums, standIns)
     }
 
-    /// One to three days.
-    static let shortKinds: Set<TripKind> = [.dayTrip, .weekendTrip, .shortTrip]
-
-    /// Whether most of its photos (`routineShare`) are of the place.
-    private func isMostly(_ trip: Trip, at center: GeoCoordinate, facts: [AssetID: AssetFacts]) -> Bool {
-        let located = trip.geotaggedAssetIDs.compactMap { facts[$0]?.asset.usableLocation }
-        let there = located.count { GeoMath.distance($0, center) <= RegularPlaces.placeMeters }
-        return there > 0 && Double(there) >= Double(located.count) * Self.routineShare
-    }
-
-    /// The first days of the visits of one to three days with photos on `days`; three days without one are between two visits.
-    private static func shortVisits(on days: [Int]) -> [Int] {
-        var visits: [ClosedRange<Int>] = []
-        for day in Set(days).sorted() {
-            if let last = visits.last, day - last.upperBound <= 3 { visits[visits.count - 1] = last.lowerBound...day } else { visits.append(day...day) }
-        }
-        return visits.filter { $0.count <= 3 }.map(\.lowerBound)
+    /// Those of `trips` that are routine visits (`regularDestinations`) among all the visits to `place`, counted as if it had not been found, to
+    /// a destination they share with visits in its times. A weekend in the next town 11 km away is none of them.
+    private func routineVisits(among trips: [Trip], at place: RecurringPlace, facts: [AssetID: AssetFacts]) -> [Trip] {
+        guard !trips.isEmpty, let all = place.visits else { return [] }
+        let photos = Set(place.assetIDs), inItsTimes = Set(all.filter { !photos.isDisjoint(with: $0.geotaggedAssetIDs) }.map(\.id))
+        var regular = regularDestinations(all, facts: facts)
+        regular.destinations.removeAll { inItsTimes.isDisjoint(with: $0.trips) }
+        regular.outings = []
+        regular.markOutings(facts: facts)
+        let routine = Set(all.filter { regular.outings.contains($0.id) }.flatMap(\.geotaggedAssetIDs))
+        return trips.filter { !routine.isDisjoint(with: $0.geotaggedAssetIDs) }
     }
 }

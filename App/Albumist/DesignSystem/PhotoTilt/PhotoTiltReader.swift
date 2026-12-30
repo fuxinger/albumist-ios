@@ -21,7 +21,8 @@ final class PhotoTiltReader {
     /// Never in UI runs and the unit tests' host, whose pictures would show it halfway; where a test plays the hand itself, it may.
     static var isAllowed: Bool {
         let sensor = PhotoTiltSensor.shared
-        return sensor.isGiven || (sensor.isThere && FilmSwingMaker.isOn && !UITestSupport.isRunning && !Purchases.hostsUnitTests)
+        // The sensors last: asking for them sets them up.
+        return sensor.isGiven || (FilmSwingMaker.isOn && !UITestSupport.isRunning && !Purchases.hostsUnitTests && sensor.isThere)
     }
 
     /// The photo answers from now on.
@@ -83,8 +84,9 @@ extension PhotoDepth.Answer {
 final class PhotoTiltSensor: NSObject {
     static let shared = PhotoTiltSensor()
 
-    /// Apple allows one for the whole app.
-    private let motion = CMMotionManager()
+    /// Apple allows one for the whole app. Made when a photo may answer for the first time, never by a page that only comes to rest: the start
+    /// page does that at every start, and the main thread waited there for the sensors' own thread (finding Z797).
+    private lazy var motion = CMMotionManager()
     private var link: CADisplayLink?
     private var last: CFTimeInterval?
     private weak var reader: PhotoTiltReader?

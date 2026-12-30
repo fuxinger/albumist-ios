@@ -21,6 +21,8 @@ private struct PhotoGridScrollHost: ViewModifier {
     @State private var scroller = PhotoGridScroller()
 
     func body(content: Content) -> some View {
+        // For a UI run's stall line (Z798: 153.6 s in the layout of this scroll view, once): how often this was drawn again.
+        let _: Void = MainThreadWatch.shared.count("photo grid scroll body")
         // Read here, so a step the grid asks for (`scroll(by:)`, `show`) reaches the scroll view.
         let _: ScrollPosition = scroller.position
         // The instance the scroller's actions note (`reported`), for the transforms off the main actor.
@@ -53,7 +55,10 @@ private struct PhotoGridScrollHost: ViewModifier {
 @MainActor @Observable
 final class PhotoGridScroller {
     /// The scroll view's position (`scrollPosition`), which it writes as it moves.
-    var position = ScrollPosition(idType: AssetID.self)
+    var position = ScrollPosition(idType: AssetID.self) {
+        // Beside "photo grid scroll body" in a UI run's stall line: whether the two drive each other round (Z798).
+        didSet { MainThreadWatch.shared.count("photo grid position written") }
+    }
     /// The point of a photo and of the visible area that `show` lines up, while a zoom step lands;
     /// nil otherwise (the scroll view's plain scrolling).
     private(set) var anchor: UnitPoint?
@@ -117,6 +122,7 @@ final class PhotoGridScroller {
     }
 
     func reported(_ geometry: ScrollGeometry) {
+        MainThreadWatch.shared.count("photo grid scroll report")
         GeometryCycleWatch.note("PhotoGridScrolling.scrollGeometry", of: ObjectIdentifier(self), geometry)
         self.geometry = geometry
         let offset = Double(geometry.contentOffset.y)

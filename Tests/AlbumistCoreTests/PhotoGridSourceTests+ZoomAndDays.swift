@@ -276,6 +276,9 @@ extension PhotoGridSourceTests {
     @Test func theScrollViewLetsTheGridMoveIt() throws {
         let host = Self.squeezed(try Self.body(["private struct PhotoGridScrollHost", "func body(content: Content)"], in: Self.scrolling))
         #expect(host.contains(".scrollPosition($scroller.position,anchor:scroller.anchor)"), "\(host)")
+        // A stall of a UI run says how often the two drew and wrote each other (Z798: 153.6 s in this layout, seen once).
+        let counts = try Self.code(Self.scrolling).components(separatedBy: "MainThreadWatch.shared.count(\"photo grid ").count - 1
+        #expect(counts == 3, "\(counts)")
         // The transforms pass their values through the cycle watch unchanged (finding Z7).
         #expect(host.contains("letwatched=ObjectIdentifier(scroller)"), "\(host)")
         #expect(host.contains(".onScrollGeometryChange(for:ScrollGeometry.self){geometryin"

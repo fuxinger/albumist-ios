@@ -2568,7 +2568,8 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   (`welt.sicht`), die App rechnet daraus neben dem Bildschirm, in welcher Reihenfolge und mit welchen Farben das Foto entsteht (rund 0,2 s je Foto), und
   merkt es sich neben der Landschaft; gezeichnet wird es von der Seite (`welt.genau`). Das Foto kommt nur aus der Landschaftsdatei und verlässt das iPhone nie.
   Nimmt die Seite ein Foto nicht an oder ist der Weg zu hastig oder zu nah am Berg, bekommt sie den Flug ohne diesen Weg, und der Film endet dort weich. Der
-  Bericht nennt nur Zahlen („stops with an exactly found photo“). Bilder je Halt zeichnet `genau.cjs` (Projektlaufwerk, `film-eigene-welt-a244/a272-app`)
+  Bericht nennt nur Zahlen („stops with an exactly found photo“). In Städten endet der Film vorerst weich: Die Regeln für Häuserkanten sind noch
+  nicht in der App (A272, ruht seit 30.12.2026 auf Fuchs' Wort). Bilder je Halt zeichnet `genau.cjs` (Projektlaufwerk, `film-eigene-welt-a244/a272-app`)
   in Chromium, vor jeder neuen Fassung von Hand.
 - **Sonnen-Widget** (seit 29.12.2026, E30-203, A254): das Widget „Sonne“ für den Home-Bildschirm, klein, mittel und groß. Die Sonne trägt das Datum
   über einem Foto einer Reise, wandert mit dem Tag und geht nach einem Tipp unter; der nächste Tipp spielt den Film der Reise. Unten in den

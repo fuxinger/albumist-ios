@@ -35,7 +35,7 @@ extension ScreenImageTests {
         let model = try Self.modelOnTheDay(), trip = try #require(model.proposals.first)
         #expect(model.startAnniversaries(on: .now) == [trip.id: 1])
         Self.keepStagePhoto(try #require(model.proposalCoverIDs(for: trip).first), width: variant.width)
-        try await drawReminders("screen-reminders-start", variant, [TripReminderWords.title(years: 1)], model) { OverviewView() }
+        try await drawReminders("screen-reminders-start", variant, [TravelStageWords.anniversary(1)], model) { OverviewView() }
         try await drawReminders("screen-reminders-trip", variant, ["proposal.anniversary"], model) { ProposalDetailView(proposal: trip) }
         // The settings are one of the main screens, checked at every run; here only their picture down to the switch, for a pull request.
         guard FilmProofGate.isOn else { return }

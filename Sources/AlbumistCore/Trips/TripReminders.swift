@@ -1,9 +1,9 @@
 import Foundation
 
 /// The reminder of a trip on the day it began a year or more ago (A158, Fuchs 23.12.2026, „Ja, so bauen“, E30-126): which trip on
-/// which morning, worked out ahead while the app is open and handed to iOS, so nothing runs in the background. At most one in a
+/// which morning, worked out ahead while the app is open and at the end of a night run, and handed to iOS. At most one in a
 /// calendar week, each trip at most once a year. Which trips count: `TripAnniversary`, but for those the user wants no reminder of
-/// (`ReminderSettings`) or set aside with "Nicht jetzt".
+/// (`ReminderSettings`) or set aside with "Nicht jetzt". Beside them the trip that is just over (`TripReady`, A277).
 ///
 /// Several in one week take turns: the one whose turn is longest ago (school holidays bring the same week every year, and the trip with
 /// the most favourites would hide the others for good). Whose turn it was follows from the trips alone, year by year since the first:
@@ -25,12 +25,15 @@ public enum TripReminders {
         public var days: ClosedRange<Int>
         public var photos: Int
         public var favorites: Int
+        /// The question "Bist du hier öfter?" is open for its place: a week at work, not one to announce (`TripReady`).
+        public var isOftenHere: Bool
 
-        public init(id: AlbumistID, days: ClosedRange<Int>, photos: Int, favorites: Int = 0) {
+        public init(id: AlbumistID, days: ClosedRange<Int>, photos: Int, favorites: Int = 0, isOftenHere: Bool = false) {
             self.id = id
             self.days = days
             self.photos = photos
             self.favorites = favorites
+            self.isOftenHere = isOftenHere
         }
 
         /// One to remember (`TripAnniversary`).
@@ -42,17 +45,50 @@ public enum TripReminders {
         public var firstDay: Int
         /// The day it comes.
         public var day: Int
-        public var years: Int
+        public var occasion: Occasion
+
+        public enum Occasion: Hashable, Sendable {
+            /// The trip began so many years ago.
+            case anniversary(years: Int)
+            /// The trip is over (`TripReady`); its last day.
+            case ready(lastDay: Int)
+        }
 
         public init(trip: AlbumistID, firstDay: Int, day: Int, years: Int) {
             self.trip = trip
             self.firstDay = firstDay
             self.day = day
-            self.years = years
+            occasion = .anniversary(years: years)
+        }
+
+        /// "Deine Reise ist fertig".
+        public init(trip: AlbumistID, days: ClosedRange<Int>, day: Int) {
+            self.trip = trip
+            firstDay = days.lowerBound
+            self.day = day
+            occasion = .ready(lastDay: days.upperBound)
+        }
+
+        /// 0 for a trip that is just over.
+        public var years: Int {
+            if case .anniversary(let years) = occasion { years } else { 0 }
+        }
+        public var isReady: Bool {
+            if case .ready = occasion { true } else { false }
         }
     }
 
-    /// The reminders to come, the next first. `minute`: of the day now; this morning's only while it is still to come. `spent`: the weeks
+    /// All reminders to come, the next first: the anniversaries, and the trip that is just over in the first week without one. One list for
+    /// the open app and the night run, so neither takes back what the other gave iOS. `home`: the photos at home.
+    public static func plan(_ trips: [Trip], home: [TripReady.HomePhoto], log: TripReminderLog, today: Int, minute: Int) -> [Reminder] {
+        let spent = log.spent(today: today, minute: minute)
+        let anniversaries = plan(trips, today: today, minute: minute, spent: spent)
+        let taken = spent.union(anniversaries.map { week(of: $0.day) })
+        guard let ready = TripReady.reminder(trips, home: home, log: log, today: today, minute: minute, taken: taken) else { return anniversaries }
+        return Array((anniversaries + [ready]).sorted { $0.day < $1.day }.prefix(limit))
+    }
+
+    /// The anniversaries to come, the next first. `minute`: of the day now; this morning's only while it is still to come. `spent`: the weeks
     /// that had theirs (`TripReminderLog`), whatever changed about the trips since.
     public static func plan(_ trips: [Trip], today: Int, minute: Int, spent: Set<Int> = []) -> [Reminder] {
         // To the end of the last week, whose choice needs all of it.
@@ -140,14 +176,43 @@ public struct TripReminderLog: Hashable, Sendable, Codable {
     /// Those of `days` that were over once: it stays so when the clock goes back a day (BEFUNDE Z621, E3: a reminder shown on a Sunday in
     /// Auckland came again after the flight to Honolulu, where it was Saturday).
     private var shown: Set<Int> = []
+    /// The first day the reminders were looked at by a build that says "Deine Reise ist fertig": no trip that was over before is told.
+    public private(set) var since: Int?
+    /// The trips told of as ready, and the one iOS has for a morning to come. Those of the last `memory` days: older ones are never told.
+    public private(set) var ready: [Ready] = []
+
+    public struct Ready: Hashable, Sendable, Codable {
+        public var trip: AlbumistID
+        public var days: ClosedRange<Int>
+        /// Its morning.
+        public var day: Int
+        /// The morning was over once (as `shown`).
+        public var isOver: Bool
+    }
+
+    private static let memory = 60
 
     public init(days: [Int] = []) { self.days = days }
 
-    /// A log of an earlier build has no `shown`.
+    /// A log of an earlier build has no `shown`, one from before A277 no `since` and no `ready`.
     public init(from decoder: any Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         days = try values.decode([Int].self, forKey: .days)
         shown = try values.decodeIfPresent(Set<Int>.self, forKey: .shown) ?? []
+        since = try values.decodeIfPresent(Int.self, forKey: .since)
+        ready = try values.decodeIfPresent([Ready].self, forKey: .ready) ?? []
+    }
+
+    /// Over since the reminders know of it, and not told yet: neither under this id nor as another one that shares days with it (put
+    /// together, split, or found again under a new id).
+    public func mayTell(_ trip: TripReminders.Trip, today: Int, minute: Int) -> Bool {
+        guard let since, trip.days.upperBound >= since else { return false }
+        return !told(today: today, minute: minute).contains { $0.trip == trip.id || ReminderSettings.areOne($0.days, trip.days) }
+    }
+
+    /// Those whose morning is over.
+    public func told(today: Int, minute: Int) -> [Ready] {
+        ready.filter { $0.isOver || $0.day < today || ($0.day == today && minute >= TripReminders.hour * 60) }
     }
 
     /// The weeks that had their reminder, of those that still matter: this one.
@@ -160,6 +225,17 @@ public struct TripReminderLog: Hashable, Sendable, Codable {
         let sent = sent(today: today, minute: minute)
         days = sent + reminders.map(\.day)
         shown = Set(sent)
+        // The clock may have been wrong on the first day.
+        since = min(since ?? today, today)
+        ready = told(today: today, minute: minute).filter { $0.days.upperBound > today - Self.memory }.map { told in
+            var told = told
+            told.isOver = true
+            return told
+        }
+        for reminder in reminders {
+            guard case .ready(let lastDay) = reminder.occasion else { continue }
+            ready.append(Ready(trip: reminder.trip, days: reminder.firstDay...max(reminder.firstDay, lastDay), day: reminder.day, isOver: false))
+        }
     }
 
     private func sent(today: Int, minute: Int) -> [Int] {
@@ -198,7 +274,8 @@ public struct TripReminderNotice: Hashable, Sendable {
 
     public var target: TripReminderTarget { TripReminderTarget(trip: reminder.trip, firstDay: reminder.firstDay) }
 
-    public var identifier: String { "\(Self.start(of: reminder.trip))\(year)" }
+    /// Its own for the trip that is just over: a trip over New Year has its first anniversary in the same year.
+    public var identifier: String { "\(Self.start(of: reminder.trip))\(reminder.isReady ? "ready" : String(year))" }
 
     /// How the identifiers of all reminders of a trip begin.
     public static func start(of trip: AlbumistID) -> String { "\(prefix)\(trip.rawValue)." }

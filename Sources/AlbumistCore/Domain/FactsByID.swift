@@ -71,6 +71,15 @@ public struct FactsByID: Sendable {
         takenOut.isEmpty ? tripDays[trip.id] : days(of: trip.assetIDs.subtracting(takenOut), zone: zone)
     }
 
+    /// The photos taken at home, for "Deine Reise ist fertig" (`TripReady`). A walk over all photos: off the main thread.
+    public func photosAtHome(zone: TimeZone = .current) -> [TripReady.HomePhoto] {
+        facts.compactMap { fact in
+            guard fact.atHome, !SampleLibrary.mayBeSample(created: fact.asset.creationDate), let place = fact.asset.usableLocation,
+                  let day = Self.day(of: fact, zone: zone) else { return nil }
+            return TripReady.HomePhoto(day: day, place: place)
+        }
+    }
+
     /// The day of a photo on its own clock; none without a date.
     private static func day(of fact: AssetFacts, zone: TimeZone) -> Int? { fact.wallClock(or: zone).map { LocalTime.day($0) } }
 

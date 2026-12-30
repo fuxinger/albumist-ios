@@ -239,7 +239,9 @@ struct TripRemindersTests {
         #expect(try JSONDecoder().decode(TripReminderLog.self, from: JSONEncoder().encode(log)) == log)
         // The week after it is forgotten, as ever.
         log.planned([], today: sunday + 1, minute: 0)
-        #expect(log == TripReminderLog())
+        var fresh = TripReminderLog()
+        fresh.planned([], today: sunday - 2, minute: 600)
+        #expect(log == fresh, "only since when it knows of the reminders is left (A277)")
     }
 
     @Test("A plan taken back before its morning was never sent")

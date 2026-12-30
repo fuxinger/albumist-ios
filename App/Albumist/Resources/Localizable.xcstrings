@@ -19857,6 +19857,26 @@
         }
       }
     },
+    "Deine Reise ist fertig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your trip is ready"
+          }
+        }
+      }
+    },
+    "Deine Fotos sind geordnet. Erlebe die Reise noch einmal." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your photos are in order. Relive the trip."
+          }
+        }
+      }
+    },
     "Heute vor einem Jahr ging es los" : {
       "localizations" : {
         "en" : {
@@ -19907,12 +19927,12 @@
         }
       }
     },
-    "Mit einer Mitteilung, wenn eine Reise ein Jahr oder länger her ist. Höchstens eine pro Woche. Auf dem Sperrbildschirm steht nie, wo du warst." : {
+    "Mit einer Mitteilung, wenn eine Reise fertig ist und wenn sie ein Jahr oder länger her ist. Höchstens eine pro Woche. Auf dem Sperrbildschirm steht nie, wo du warst." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "With a notification when a trip was a year or more ago. At most one a week. Your Lock Screen never shows where you were."
+            "value" : "With a notification when a trip is ready, and when it was a year or more ago. At most one a week. Your Lock Screen never shows where you were."
           }
         }
       }
@@ -20007,12 +20027,12 @@
         }
       }
     },
-    "Am Jahrestag, höchstens einmal pro Woche. Auf dem Sperrbildschirm steht nie, wo du warst." : {
+    "Nach einer Reise und am Jahrestag, höchstens eine pro Woche, nie mit dem Ort der Reise." : {
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "On the anniversary, at most once a week. Your Lock Screen never shows where you were."
+            "value" : "After a trip and on its anniversary, at most one a week, never saying where you were."
           }
         }
       }

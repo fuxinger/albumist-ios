@@ -52,7 +52,8 @@ public struct ReminderSettings: Hashable, Sendable, Codable {
         return isMuted(trip, days: days) ? .unmute : .mute
     }
 
-    private static func areOne(_ a: ClosedRange<Int>, _ b: ClosedRange<Int>) -> Bool {
+    /// These are days of one trip.
+    static func areOne(_ a: ClosedRange<Int>, _ b: ClosedRange<Int>) -> Bool {
         func begins(_ inner: ClosedRange<Int>, in outer: ClosedRange<Int>) -> Bool {
             inner.lowerBound == outer.lowerBound || (inner.lowerBound > outer.lowerBound && inner.lowerBound < outer.upperBound)
         }

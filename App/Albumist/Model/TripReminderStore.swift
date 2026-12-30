@@ -87,12 +87,12 @@ final class TripReminderStore {
 
     // MARK: What iOS has
 
-    /// iOS has exactly the reminders `notices` makes of the weeks that had none yet. Nothing of it is cancelled half way: the next one waits.
-    func bring(today: Int, minute: Int, _ notices: @escaping @MainActor (_ spent: Set<Int>) async -> [TripReminderNotice]) async {
+    /// iOS has exactly the reminders `notices` makes of what it had before. Nothing of it is cancelled half way: the next one waits.
+    func bring(today: Int, minute: Int, _ notices: @escaping @MainActor (_ log: TripReminderLog) async -> [TripReminderNotice]) async {
         let previous = last
         let task = Task {
             await previous?.value
-            let wanted = await notices(log.spent(today: today, minute: minute))
+            let wanted = await notices(log)
             let has = await TripReminderUpkeep.bring(wanted, to: TripReminderNotifications())
             log.planned(has.map(\.reminder), today: today, minute: minute)
             Self.write(log, Self.logKey)
@@ -104,6 +104,8 @@ final class TripReminderStore {
     /// For the diagnosis: how many iOS has, and in how many days the next one comes. Never which trip or when.
     func summary(today: Int) -> String {
         let coming = log.days.filter { $0 >= today }.sorted()
-        return "planned \(coming.count), next in \(coming.first.map { "\($0 - today) days" } ?? "none")"
+        let told = log.ready.count { $0.isOver || $0.day < today }
+        return "planned \(coming.count), next in \(coming.first.map { "\($0 - today) days" } ?? "none"), "
+            + "ready trips told \(told), to be told \(log.ready.count - told), asked since \(log.since.map { "\(today - $0) days" } ?? "never")"
     }
 }

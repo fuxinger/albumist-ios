@@ -14,7 +14,7 @@ struct TripReminderNotificationsTests {
         let trip = TripReminders.Trip(id: AlbumistID("reminder-test"), days: (today - 300)...(today - 294), photos: 40, favorites: 3)
         let plan = TripReminders.plan([trip], today: today, minute: 600, spent: [])
         let reminder = try #require(plan.first)
-        return TripReminderNotice(reminder, title: TripReminderWords.title(years: reminder.years), body: TripReminderWords.body, calendar: "gregorian")
+        return TripReminderNotice(reminder, title: TripReminderWords.title(of: reminder), body: TripReminderWords.body(of: reminder), calendar: "gregorian")
     }
 
     /// Silent, once, at nine on the clock the iPhone has then, with nothing but the years.
@@ -32,6 +32,20 @@ struct TripReminderNotificationsTests {
         #expect(trigger.dateComponents.hour == TripReminders.hour && trigger.dateComponents.minute == 0)
         let next = try #require(trigger.nextTriggerDate()), day = Calendar(identifier: .gregorian).dateComponents([.year, .month, .day], from: next)
         #expect(day == DateComponents(year: notice.year, month: notice.month, day: notice.day))
+    }
+
+    /// A trip that is just over (A277): the same quiet notification, under an identifier of its own, and nothing of where it was.
+    @Test func aTripThatIsOverIsAsQuiet() throws {
+        let today = LocalTime.day(LocalTime.wallClock(.now, in: .current))
+        let reminder = TripReminders.Reminder(trip: AlbumistID("ready-test"), days: (today - 12)...(today - 4), day: today + 1)
+        let title = TripReminderWords.title(of: reminder), body = TripReminderWords.body(of: reminder)
+        let notice = TripReminderNotice(reminder, title: title, body: body, calendar: "gregorian")
+        let request = try #require(TripReminderNotifications.request(for: notice))
+        let isGerman = Bundle.main.preferredLocalizations.first?.hasPrefix("de") ?? true
+        #expect(request.identifier == "trip.anniversary.ready-test.ready")
+        #expect(request.content.title == (isGerman ? "Deine Reise ist fertig" : "Your trip is ready") && !request.content.body.isEmpty)
+        #expect(request.content.sound == nil && request.content.interruptionLevel == .passive && request.content.subtitle.isEmpty)
+        #expect(TripReminderNotifications.target(of: request.content) == TripReminderTarget(trip: reminder.trip, firstDay: today - 12))
     }
 
     /// Over a trip's name, and the number in words up to twelve; in the language the app speaks here.

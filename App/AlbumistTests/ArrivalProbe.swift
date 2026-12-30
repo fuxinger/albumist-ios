@@ -229,7 +229,7 @@ private enum ArrivalProbe {
             return TripReminders.Trip(id: AlbumistID("proof-\(days)"), days: first...(first + 4), photos: 40, favorites: 2)
         }
         let wanted = TripReminders.plan(trips, today: today, minute: 0, spent: []).map {
-            TripReminderNotice($0, title: TripReminderWords.title(years: $0.years), body: TripReminderWords.body, calendar: "\(Calendar.current.identifier)")
+            TripReminderNotice($0, title: TripReminderWords.title(of: $0), body: TripReminderWords.body(of: $0), calendar: "\(Calendar.current.identifier)")
         }
         #expect(wanted.count >= 3, "planned \(wanted.count)")
         let live = TripReminderNotifications()

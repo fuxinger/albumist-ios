@@ -2418,8 +2418,13 @@ final class AppModel {
     /// Called by the background task while charging.
     func runBackgroundRefinement() async -> Bool {
         NightRunStore.begin()
+        let refreshes = derivedCalls.lastShown
         let (succeeded, next) = await refine()
         NightRunStore.end(succeeded: succeeded, heldByPause: refinementHeldByPause)
+        // First, as what follows may use up the window. A refresh that failed leaves the trips of before on screen, or none.
+        if succeeded, next == .nothing, !refinementHeldByPause {
+            await keepRemindersAtNight(isFresh: derivedCalls.lastShown > refreshes && derivedCalls.isNewest(derivedCalls.lastShown))
+        }
         // With nothing left to do in this window: whether the trips stay when nothing that matters changes (A157).
         if succeeded, next == .nothing, !refinementHeldByPause, let pipeline { await selfCheck.lookAtNight(pipeline) }
         #if ALBUMIST_OWNER

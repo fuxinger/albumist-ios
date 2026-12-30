@@ -106,8 +106,9 @@ Startseite „Reisen“ der Stand des Film-Angebots (gezeigt, Zahl der App-Start
 mit wie viel Speicher (nur Zahlen, A195), die Kennungen
 der Reisen, deren Film schon mit dem ganzen Album lief (danach beginnt er mit dem kurzen), ob Filme Ton haben, der Stand der Frage
 nach dem Zuhause (beantwortet oder nicht, die übersprungenen Orte als Prüfwert ihrer Lage, ohne Namen), für die Erinnerungen an
-Reisen, an welchen Tagen iOS zuletzt eine bekam, ob schon ein Film lief und welche Reise du auf der Mitteilung abgewählt hast
-(Kennung und erster Tag, bis es in den Einstellungen steht), wie oft Siri, ein Kurzbefehl oder die iPhone-Suche eine Reise oder einen
+Reisen, an welchen Tagen iOS zuletzt eine bekam, ob schon ein Film lief, welche Reise du auf der Mitteilung abgewählt hast
+(Kennung und erster Tag, bis es in den Einstellungen steht), seit wann Albumist sagen kann, dass eine Reise fertig ist, und von welchen
+Reisen der letzten 60 Tage es das getan hat (Kennung, erster und letzter Tag), wie oft Siri, ein Kurzbefehl oder die iPhone-Suche eine Reise oder einen
 Film geöffnet hat (nur Zahlen), und
 ob der Hinweis zur Karte ohne Ortsnamen ausgeblendet ist, für den Reisepass, welche Länder schon gestempelt gezeigt wurden (nur
 ihre Länderkürzel, damit „Neues Land!“ einmal kommt) und welche Hinweise du schon befolgt hast, für die Weltkugel, welche Länder ihre Farbe
@@ -256,8 +257,9 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
 - Hintergrundverarbeitung (nachts beim Laden) und Fortsetzen der Analyse im Hintergrund mit
   Fortschritt auf dem Sperrbildschirm (`BGContinuedProcessingTask`, vom Nutzer gestartet).
 - Mitteilungen (optional, nach dem Onboarding gefragt): „Analyse fertig“ mit der Zahl der
-  Vorschläge und, nur wer es einschaltet, die Erinnerung am Jahrestag einer Reise („Heute vor einem Jahr“, „Da ging deine Reise
-  los. Weißt du noch, wohin?“). Beide ohne Fotos, Orte, Reise- oder Albumnamen auf dem Sperrbildschirm. Albumist gibt iOS
+  Vorschläge und, nur wer es einschaltet, die Erinnerungen an Reisen: am Jahrestag („Heute vor einem Jahr“, „Da ging deine Reise
+  los. Weißt du noch, wohin?“) und einmal, wenn du von einer Reise zurück bist („Deine Reise ist fertig“). Dafür prüft Albumist auf dem
+  iPhone, auch in der Nacht beim Laden, ob es nach der Reise wieder ein Foto von zu Hause gibt. Alle ohne Fotos, Orte, Reise- oder Albumnamen auf dem Sperrbildschirm. Albumist gibt iOS
   die nächsten Erinnerungen auf dem Gerät selbst, höchstens 30 für ein Jahr, ohne Server: den Text, den Tag und dazu, unsichtbar, die
   Kennung der Reise und ihren ersten Tag, damit ein Tipp sie öffnet. Schaltest du die Erinnerungen aus, sind alle geplanten weg.
 

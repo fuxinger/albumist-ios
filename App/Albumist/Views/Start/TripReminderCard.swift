@@ -48,7 +48,7 @@ private struct TripReminderQuestionView: View {
     var body: some View {
         TripReminderNote(symbol: "bell", title: Text("Soll Albumist dich an deine Reisen erinnern?"),
                          text: Text("""
-                             Mit einer Mitteilung, wenn eine Reise ein Jahr oder länger her ist. Höchstens eine pro Woche. \
+                             Mit einer Mitteilung, wenn eine Reise fertig ist und wenn sie ein Jahr oder länger her ist. Höchstens eine pro Woche. \
                              Auf dem Sperrbildschirm steht nie, wo du warst.
                              """))
         ViewThatFits(in: .horizontal) {
@@ -128,7 +128,7 @@ struct TripReminderSection: View {
             if isDenied {
                 Text("Mitteilungen sind für Albumist gerade ausgeschaltet.")
             } else {
-                Text("Am Jahrestag, höchstens einmal pro Woche. Auf dem Sperrbildschirm steht nie, wo du warst.")
+                Text("Nach einer Reise und am Jahrestag, höchstens eine pro Woche, nie mit dem Ort der Reise.")
             }
         }
     }
@@ -186,7 +186,7 @@ struct TripReminderKeeper: ViewModifier {
     }
 
     /// Not in the unit tests' host and in UI runs only where one asks for it: the simulator's list is no one's.
-    private static var isAllowed: Bool { UITestSupport.isRunning ? UITestSupport.asksTripReminders : !Purchases.hostsUnitTests }
+    static var isAllowed: Bool { UITestSupport.isRunning ? UITestSupport.asksTripReminders : !Purchases.hostsUnitTests }
 }
 
 /// "Nicht an diese Reise erinnern", "Wieder an diese Reise erinnern", in every menu of a trip.

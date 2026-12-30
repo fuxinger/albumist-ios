@@ -45,17 +45,22 @@ extension AppModel {
     }
 
     /// The trips to remind of, with how many of their photos are favourites (a walk over all their photos: off the main thread).
-    private func tripsToRemindOf() async -> [TripReminders.Trip] {
+    private func tripsToRemindOf(today: Int) async -> [TripReminders.Trip] {
         let days = daysOfTrips, favorites = factsByID.favorites
         let trips = proposals.filter { trip in days[trip.id].map { mayRemind(of: trip, days: $0) } ?? false }
         // Albumist's sample photos make a trip to try the app with, none to remember.
         let samples = SamplePhotos.shared.arePresent ? facts : []
         let photos = Dictionary(trips.map { ($0.id, self.photos(of: $0)) }, uniquingKeysWith: { first, _ in first })
+        // Asked only of the trips that may be told of as ready.
+        let recent = (today - TripReady.age.upperBound)...today
+        let oftenHere = Set(trips.filter { trip in days[trip.id].map { recent.contains($0.upperBound) } ?? false }
+            .filter { recurringPlaceQuestion(for: $0) != nil }.map(\.id))
         return await Task.detached(priority: .utility) {
             let films = FilmTrips.analysed(samples)
             return trips.compactMap { trip in
                 guard let days = days[trip.id], let photos = photos[trip.id], films.trip(trip.id)?.isSample != true else { return nil }
-                return TripReminders.Trip(id: trip.id, days: days, photos: photos.count, favorites: photos.count { favorites.contains($0) })
+                return TripReminders.Trip(id: trip.id, days: days, photos: photos.count, favorites: photos.count { favorites.contains($0) },
+                                          isOftenHere: oftenHere.contains(trip.id))
             }
         }.value
     }
@@ -183,17 +188,31 @@ extension AppModel {
             await TripReminderStore.shared.bring(today: today, minute: minute) { _ in [] }
         case .plan:
             takeThoseLeftOut()
-            let trips = await tripsToRemindOf()
+            let trips = await tripsToRemindOf(today: today), photos = factsByID
+            let home = await Task.detached(priority: .utility) { photos.photosAtHome() }.value
             // Another change since: the next call has it.
             guard !Task.isCancelled else { return }
             let calendar = "\(Calendar.current.identifier)"
-            await TripReminderStore.shared.bring(today: today, minute: minute) { spent in
-                let plan = await Task.detached(priority: .utility) { TripReminders.plan(trips, today: today, minute: minute, spent: spent) }.value
+            await TripReminderStore.shared.bring(today: today, minute: minute) { log in
+                let plan = await Task.detached(priority: .utility) {
+                    TripReminders.plan(trips, home: home, log: log, today: today, minute: minute)
+                }.value
                 return plan.map {
-                    TripReminderNotice($0, title: TripReminderWords.title(years: $0.years), body: TripReminderWords.body, calendar: calendar)
+                    TripReminderNotice($0, title: TripReminderWords.title(of: $0), body: TripReminderWords.body(of: $0), calendar: calendar)
                 }
             }
         }
+    }
+
+    /// At the end of a night run that went through: a trip that is over is told of on the next morning, also when Albumist was not opened
+    /// since. iOS may have started the app for the run without a screen: its answer about notifications is asked for first. `isFresh`: the
+    /// trips on screen are those of this run; else iOS keeps what it has.
+    func keepRemindersAtNight(isFresh: Bool) async {
+        guard TripReminderKeeper.isAllowed, phase == .ready, settings.reminders.isOn == true else { return }
+        let ask = FinishNotificationAsk.shared
+        await ask.refresh()
+        await keepReminders(TripReminderUpkeep.Input(isOn: settings.reminders.isOn, permission: ask.permission, hasPhotoAccess: access.canRead,
+                                                     knowsTrips: knowsTrips && isFresh))
     }
 
     /// For the diagnosis: only the switch, numbers and how far away the next one is.

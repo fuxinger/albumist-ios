@@ -13,10 +13,16 @@
   Entscheidung 30.11.2026, `BackgroundTimeGate`). Läufe, die die App selbst startet (neue Fotos,
   Fortsetzung nach einem Fehler oder Neustart, Kurzbefehl), laufen nur, solange Albumist offen ist;
   der Sperrbildschirm zeigt sie nicht.
-- Die Erinnerungen an Reisen (A158) plant Albumist, solange es offen ist, für ein Jahr im Voraus und höchstens 30: Wer die App länger
-  als ein Jahr nicht öffnet, bekommt danach keine mehr. Eine Reise, deren Fotos inzwischen gelöscht wurden, kann noch einmal eine
-  Mitteilung auslösen, wenn Albumist seitdem nicht offen war; der Tipp sagt dann, dass die Reise nicht mehr da ist. „Nicht an diese
-  Reise erinnern“ hängt an den Tagen der Reise: Zwei Vorschläge, die sich Tage teilen, gelten dabei als eine Reise.
+- Die Erinnerungen an Reisen (A158) plant Albumist, solange es offen ist und am Ende einer Nacht am Ladegerät, für ein Jahr im Voraus und
+  höchstens 30: Wer die App länger als ein Jahr nicht öffnet und wem iOS in dieser Zeit keine Nacht gibt, bekommt danach keine mehr. Eine
+  Reise, deren Fotos inzwischen gelöscht wurden, kann noch einmal eine Mitteilung auslösen, wenn Albumist seitdem nicht offen war; der Tipp
+  sagt dann, dass die Reise nicht mehr da ist. „Nicht an diese Reise erinnern“ hängt an den Tagen der Reise: Zwei Vorschläge, die sich Tage
+  teilen, gelten dabei als eine Reise.
+- „Deine Reise ist fertig“ (A277) kommt nur, wenn viel dafür spricht: drei bis vierzehn Tage nach dem letzten Tag der Reise und erst, wenn
+  es wieder ein Foto von zu Hause gibt, mit Ort und von einem Zuhause, das es schon vor der Reise war. Wer danach zu Hause nichts
+  fotografiert, bekommt sie nicht: An 57 echten Mediatheken meldete sich etwa jede fünfte Reise (30.12.2026). Kommen mitten in einer Reise
+  Fotos von zu Hause dazu, etwa aus der Familie, kann sie zu früh kommen (2 von 396 Reisen). Steht in derselben Woche eine Erinnerung an
+  eine frühere Reise an, wartet sie eine Woche. Ob sie ohne Öffnen der App kommt, hängt davon ab, ob iOS ihr nachts am Ladegerät Zeit gibt.
 - Siri (A217): Der Satz muss „Albumist“ enthalten, so will es iOS für die Sätze von Apps („Spiel meinen Film aus Italien in Albumist“).
   Ohne den Namen geht es nur mit einem eigenen Kurzbefehl, dem du einen Namen gibst. Ob Siri jeden Satz versteht, zeigt nur ein
   iPhone, kein Test. Kennt Albumist nach zehn Sekunden noch nicht jeden Film (sehr große Mediathek, App ganz neu gestartet), öffnet

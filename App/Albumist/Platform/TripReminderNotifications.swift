@@ -2,7 +2,7 @@ import Foundation
 import UserNotifications
 import AlbumistCore
 
-/// The reminders of trips as iOS gets them (A158, Fuchs 23.12.2026, E30-126; which and when: `TripReminders`): at nine in the morning on the
+/// The reminders of trips as iOS gets them (A158, Fuchs 23.12.2026, E30-126; A277; which and when: `TripReminders`): at nine in the morning on the
 /// clock the iPhone has then, without a sound and without lighting up the screen, and never with where the trip was, its photo or an
 /// album's name (`docs/PRIVACY.md`).
 struct TripReminderNotifications: TripReminderCenter {
@@ -82,10 +82,15 @@ struct TripReminderNotifications: TripReminderCenter {
 /// What a reminder and a trip's page say of the day the trip began.
 @MainActor
 enum TripReminderWords {
-    /// "Heute vor einem Jahr", as over the start page's big photo.
-    static func title(years: Int) -> String { TravelStageWords.anniversary(years) }
+    /// "Heute vor einem Jahr", as over the start page's big photo, or that a trip is over and can be relived (`TripReady`).
+    static func title(of reminder: TripReminders.Reminder) -> String {
+        reminder.isReady ? String(localized: "Deine Reise ist fertig") : TravelStageWords.anniversary(reminder.years)
+    }
 
-    static var body: String { String(localized: "Da ging deine Reise los. Weißt du noch, wohin?") }
+    static func body(of reminder: TripReminders.Reminder) -> String {
+        reminder.isReady ? String(localized: "Deine Fotos sind geordnet. Erlebe die Reise noch einmal.")
+            : String(localized: "Da ging deine Reise los. Weißt du noch, wohin?")
+    }
 
     /// Over the trip's name on its page, on the day and the days after it (`TripAnniversary.recent`), as the reminder is often read later:
     /// "Heute vor einem Jahr ging es los", "Vor drei Jahren ging es los".

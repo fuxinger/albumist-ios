@@ -29,7 +29,7 @@ struct TripReminderSourceTests {
         #expect(set == ["content.title", "content.body", "content.categoryIdentifier", "content.interruptionLevel", "content.userInfo"])
         #expect(request.contains("content.interruptionLevel = .passive"), "it may light up the screen")
         let plan = try Self.body(["func keepReminders("], in: Self.model)
-        #expect(plan.contains("TripReminderNotice($0, title: TripReminderWords.title(years: $0.years), body: TripReminderWords.body, calendar: calendar)"))
+        #expect(plan.contains("TripReminderNotice($0, title: TripReminderWords.title(of: $0), body: TripReminderWords.body(of: $0), calendar: calendar)"))
         let words = try Self.body(["enum TripReminderWords"], in: Self.center)
         for wrong in ["title:", "place", "proposal", "AlbumProposal"] { #expect(!words.contains(wrong), "\(wrong) in the words") }
     }
@@ -198,6 +198,37 @@ struct TripReminderSourceTests {
         #expect(try Self.code("App/Albumist/App/AlbumistApp.swift").contains(".modifier(TripReminderKeeper())"))
     }
 
+    /// A trip that is over is told of on the next morning although Albumist was not opened (A277). iOS starts the app for that without a
+    /// screen: its answer about notifications is not known yet, and after a refresh that failed the trips are none or those of before. Then
+    /// the plan would be empty and take back the reminders of a whole year.
+    @Test func theNightRunKeepsThemToo() throws {
+        let night = try Self.body(["func keepRemindersAtNight("], in: Self.model)
+        #expect(night.contains("guard TripReminderKeeper.isAllowed, phase == .ready, settings.reminders.isOn == true else { return }"))
+        let asked = try #require(night.range(of: "await ask.refresh()")), kept = try #require(night.range(of: "await keepReminders("))
+        #expect(asked.upperBound < kept.lowerBound)
+        #expect(night.contains("knowsTrips: knowsTrips && isFresh") && night.contains("permission: ask.permission"))
+        let run = try Self.body(["func runBackgroundRefinement("], in: Self.app)
+        let isFresh = "derivedCalls.lastShown > refreshes && derivedCalls.isNewest(derivedCalls.lastShown)"
+        let plan = try #require(run.range(of: "await keepRemindersAtNight(isFresh: \(isFresh))"))
+        #expect(run[..<plan.lowerBound].contains("if succeeded, next == .nothing, !refinementHeldByPause {"))
+        // What may use up the window comes after it.
+        for later in ["selfCheck.lookAtNight(", "OwnerCheckStore.shared.night("] {
+            #expect(try #require(run.range(of: later)).lowerBound > plan.upperBound, "\(later) before the reminders")
+        }
+    }
+
+    /// One plan for the open app and the night run, made from everything: two would take back each other's.
+    @Test func thereIsOnePlan() throws {
+        let plan = try Self.body(["func keepReminders("], in: Self.model)
+        #expect(plan.contains("TripReminders.plan(trips, home: home, log: log, today: today, minute: minute)"))
+        let trips = try Self.body(["func tripsToRemindOf("], in: Self.model)
+        #expect(trips.contains("mayRemind(of: trip, days: $0)") && trips.contains("films.trip(trip.id)?.isSample != true"))
+        #expect(trips.contains("recurringPlaceQuestion(for: $0) != nil") && trips.contains("isOftenHere: oftenHere.contains(trip.id)"))
+        for path in AppSource.swiftFiles(under: "App/Albumist") where path != Self.model {
+            #expect(!(try Self.code(path)).contains("TripReminders.plan("), "\(path) plans on its own")
+        }
+    }
+
     /// The diagnosis says how it stands, never which trip or when.
     @Test func theDiagnosisNamesNoTripAndNoDay() throws {
         #expect(try Self.body(["func diagnosticReport("], in: Self.app).contains("lines.append(reminderReport)"))
@@ -211,6 +242,7 @@ struct TripReminderSourceTests {
         let catalog = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let strings = try #require(catalog["strings"] as? [String: Any])
         for key in ["Nicht an diese Reise erinnern", "Wieder an diese Reise erinnern", "Eine deiner Reisen", "Da ging deine Reise los. Weißt du noch, wohin?",
+                    "Deine Reise ist fertig", "Deine Fotos sind geordnet. Erlebe die Reise noch einmal.",
                     "Heute vor einem Jahr ging es los", "Vor einem Jahr ging es los", "Heute vor %@ Jahren ging es los", "Vor %@ Jahren ging es los",
                     "Soll Albumist dich an deine Reisen erinnern?", "Ja, erinnern", "Nein, danke", "Albumist erinnert dich an deine Reisen.",
                     "Mitteilungen", "An deine Reisen erinnern", "In den iPhone-Einstellungen erlauben", "Reise nicht gefunden",

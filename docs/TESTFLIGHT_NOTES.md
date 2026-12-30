@@ -41,7 +41,7 @@ Danke fürs Testen! Dieser Build bringt die Vollversion: Die ersten 3 Reisen als
 - Neues Widget „Sonne“: Geht sie beim Tippen weich unter?
 - Einstellungen: Oben steht neu, wie viel sortiert ist. Hat der „Selbsttest“ recht?
 - Größte Schrift, dunkles Aussehen, VoiceOver: Alles lesbar?
-- Neu: Einstellungen › Mitteilungen: Erinnert dich Albumist an frühere Reisen?
+- Neu: Einstellungen › Mitteilungen: Erinnert dich Albumist an frühere Reisen und sagt, wenn eine fertig ist?
 - Ausflüge an denselben Ort: Drei kurze binnen eines Jahres kommen ins Album des Ortes, nicht als eigene Reisen. Stimmt das?
 - Flugreise: Sind auch die Fotos vom Flughafen zu Hause im Album, hin und zurück?
 - Urlaube am selben Ort, viermal kurz hintereinander: Ist jeder eine Reise mit „Bist du hier öfter?“? Bleiben sie nach „Nein, das sind Reisen“ Reisen? Reisen ab 5 Fotos haben ein Album.

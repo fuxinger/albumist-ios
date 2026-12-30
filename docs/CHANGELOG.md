@@ -2,6 +2,10 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.12. „Deine Reise ist fertig“ (A277, Fuchs: „Ja passt aber vorher nochmal gegenprüfen lassen. Dann machen“): Bist du von einer Reise zurück, sagt es
+  Albumist einmal am Morgen, ohne Ton und ohne Ort, Namen oder Foto, auch wenn du die App seitdem nicht geöffnet hast. Es gehört zu den Erinnerungen an
+  Reisen: dieselbe Frage, derselbe Schalter, zusammen höchstens eine Mitteilung in der Woche. Gemeldet wird nur, wenn es wieder ein Foto von zu Hause gibt
+  und die Reise mindestens drei Tage vorbei ist; Orte, an denen du öfter bist, bleiben still. Reisen, die vor diesem Build vorbei waren, meldet es nicht.
 - 30.12. Albumist erkennt Zuhause und Urlaube besser (A249, E30-172): Zu jeder Zeit wohnt man an einem Ort, und welcher das ist, entscheidet die
   Zeit dort, nicht die Zahl der Fotos. Wer nur im Urlaub fotografiert, bekommt jeden Urlaub als Reise (Z609). Nach einem Umzug macht ein Besuch in
   der alten Stadt die Monate am neuen Wohnort nicht mehr zur Reise (Z608), „Dein Zuhause“ springt nicht mehr zurück (Z645, Z664), und Besuche am

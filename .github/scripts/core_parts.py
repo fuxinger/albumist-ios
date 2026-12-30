@@ -5,7 +5,7 @@ One job built and ran all of them until 23.12.2026: the build took 6.7 min (long
 202 jobs since 22.12., and on a slow runner the watchdog stopped them after 15 (BEFUNDE Z413, Z509). Each part builds only the
 test programs it runs, which takes 2 to 5 min instead of 7.5 (container, 4 cores), and its tests take less than 4.
 
-  python3 .github/scripts/core_parts.py build PART   builds the test programs of the part
+  python3 .github/scripts/core_parts.py build PART   builds the test programs of the part, with CORE_CACHE from Swift's compile cache
   python3 .github/scripts/core_parts.py test PART    runs them one after the other, all of them also after a red one
   python3 .github/scripts/core_parts.py logs DIR     the log of every part (ci.yml) in DIR, one path a line
 
@@ -22,6 +22,9 @@ import signal
 import subprocess
 import sys
 import threading
+from collections.abc import Sequence
+
+import core_cache
 
 # The engine's suites over many made-up libraries: half of its time in six of its 164 suites (measured 23.12.2026: the program
 # took 448 s in one piece, 219 and 228 s in these two).
@@ -53,10 +56,10 @@ REST_SECONDS = 30  # for the rest of the output once a program has ended
 RAN = re.compile(r"Test run with (\d+) tests? ")
 
 
-def build(part: str, run=subprocess.call) -> int:
+def build(part: str, run=subprocess.call, options: Sequence[str] = ()) -> int:
     """swift build knows the program of a test target by this name; --product stops at the library without its runner."""
     for program in dict.fromkeys(name for name, _ in PARTS[part]):
-        if status := run(["swift", "build", "--target", f"{program}-test-runner"]):
+        if status := run(["swift", "build", "--target", f"{program}-test-runner", *options]):
             return status
     return 0
 
@@ -105,6 +108,9 @@ def log(part: str) -> str:
 def main(argv: list[str]) -> int:
     match argv:
         case ["build", part] if part in PARTS:
+            # Only where the workflow names the folder: a pull request and a push to main (T39, core_cache.py).
+            if folder := os.environ.get("CORE_CACHE"):
+                return core_cache.build(part, folder, lambda run, options: build(part, run, options))
             return build(part)
         case ["test", part] if part in PARTS:
             return test(part)

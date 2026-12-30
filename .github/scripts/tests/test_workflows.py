@@ -132,16 +132,29 @@ class AptTests(unittest.TestCase):
 
 
 class CacheTests(unittest.TestCase):
-    """No Actions cache anywhere: the owner's rule (a Mac build cache only if it provably cannot ship
-    stale code; none is used)."""
+    """The owner's rule: no build cache for the app, and none that could ship stale code. Since T39 (30.12.2026) one place has one:
+    the core tests on Linux of a pull request and of a push to main (core_cache.py; how it is used: test_core_cache.py)."""
+    CORE = {("ci.yml", "restore"), ("ci.yml", "save"), ("ui.yml", "restore")}
 
-    def test_no_workflow_restores_a_cache(self):
+    def test_only_the_core_tests_on_linux_use_a_cache(self):
         self.assertTrue(WORKFLOWS)
-        for path in WORKFLOWS:
-            text = "\n".join(line.split("#", 1)[0] for line in read(path).splitlines())
-            with self.subTest(workflow=os.path.basename(path)):
-                self.assertNotRegex(text, r"actions/cache(?:/restore|/save)?@")
-                self.assertNotRegex(text, r"\n\s+cache(?:-dependency-path)?:\s*\S")
+        found = []
+        actions = glob.glob(os.path.join(ROOT, ".github", "actions", "*", "action.y*ml"))
+        self.assertTrue(actions)
+        for path in WORKFLOWS + actions:
+            text = "\n".join(line.split("#", 1)[0].rstrip() for line in read(path).splitlines())
+            name = os.path.basename(path)
+            with self.subTest(workflow=name):
+                self.assertNotRegex(text, r"\n\s+cache(?:-dependency-path)?: *\S")
+                uses = re.findall(r"actions/cache([^@\s]*)@", text)
+                if name in ("ci.yml", "ui.yml"):
+                    block = job_blocks(text)["core-linux-part"]
+                    self.assertEqual(uses, re.findall(r"actions/cache([^@\s]*)@", block), "only in the job core-linux-part")
+                    self.assertNotRegex(text.replace(block, ""), r"CORE_CACHE|core_cache")
+                else:
+                    self.assertNotRegex(text, r"CORE_CACHE|core_cache")
+                found += [(name, use.lstrip("/")) for use in uses]
+        self.assertEqual(sorted(found), sorted(self.CORE))
 
     def test_no_checkout_of_another_ref(self):
         # CodeQL actions/cache-poisoning (PR #1, PR #7): nightly.yml checked out another ref

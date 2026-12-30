@@ -203,6 +203,11 @@ jobs:
         part: [libraries, engine, map, core, load]
     env:
       PART: ${{ matrix.part }}
+      # Swift's own compile cache (T39, core_cache.py): sources translated before are not translated again. Only here and in ui.yml's
+      # job of this name, for tests on Linux; nothing that goes into the app or a build ever reads it. A pull request reads it and
+      # saves what it added. A push to main reads nothing: it translates everything anew and saves that, so every merge is checked
+      # without it. A TestFlight run and a run by hand have none (empty: a plain build).
+      CORE_CACHE: ${{ (!inputs.release && (github.event_name == 'pull_request' || github.event_name == 'push')) && '/tmp/core-cache' || '' }}
     # Hang limits (20.11.2026: the core tests hung 30 min, until this job's limit of 30). A part builds in 2 to 5 min. The
     # engine's tests took 4.2 to 12.9 min in 126 green runs of 28.12.2026, by the runner; at 10 the watchdog stopped tests
     # that all passed (run 52217306355): watchdog 20 (the longest + 50 %), step 22. The job's 45 leave room for the container, apt's retries (11.6 min in the
@@ -218,12 +223,45 @@ jobs:
         with:
           persist-credentials: false
       - name: Install SQLite headers
-        run: bash .github/scripts/apt_install.sh libsqlite3-dev python3
+        # zstd: actions/cache packs with it.
+        run: bash .github/scripts/apt_install.sh libsqlite3-dev python3 zstd
+      - name: "Download the compile cache: its name"
+        id: cache
+        if: ${{ env.CORE_CACHE != '' }}
+        continue-on-error: true
+        run: python3 .github/scripts/core_cache.py key "$PART" >> "$GITHUB_OUTPUT"
+      - name: Download the compile cache
+        # Without it the build only takes longer; one that did not arrive whole is thrown away (core_cache.py).
+        id: restored
+        if: ${{ env.CORE_CACHE != '' && steps.cache.outputs.key != '' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.CORE_CACHE }}
+          key: ${{ steps.cache.outputs.key }}
+          restore-keys: ${{ steps.cache.outputs.prefix }}
+          # On main only whether it is there: nothing is loaded.
+          lookup-only: ${{ github.event_name != 'pull_request' }}
       - name: Build the core and its tests
+        id: build
         # Since 26.11.2026 a step of its own (Design strand's finding, runs 45903536608 and 45906029051): the watchdog
         # counted the build and on a slow runner stopped tests that all passed. The build cannot hang a test.
         timeout-minutes: 20
+        env:
+          CORE_CACHE_READ: ${{ github.event_name == 'pull_request' }}
+          CORE_CACHE_RESTORED: ${{ steps.restored.outcome }}
+          CORE_CACHE_SAVED: ${{ steps.restored.outputs.cache-hit }}
         run: python3 .github/scripts/core_parts.py build "$PART"
+      - name: Upload the compile cache
+        # Right after the build: a newer push may stop the tests.
+        if: ${{ steps.build.outputs.save == 'true' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.CORE_CACHE }}
+          key: ${{ steps.cache.outputs.key }}
       - name: Build and test
         id: tests
         # The part "load": 20,000 and 100,000 photos, time and memory limits.

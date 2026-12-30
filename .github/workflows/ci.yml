@@ -102,8 +102,9 @@ jobs:
         run: python3 scripts/gen_codemap.py --check
       - name: CI scripts (unit tests)
         # The retry rule of the UI jobs (ui_tests.py) and the test gate (ci_gate.py), with log
-        # snippets of real runs: a simulator failure is repeated, a real finding never.
-        run: python3 -m unittest discover -s .github/scripts/tests -v
+        # snippets of real runs: a simulator failure is repeated, a real finding never. All of them, on
+        # all four cores: one after the other they took up to 272 s of this job's 300 (Z805).
+        run: python3 .github/scripts/script_tests.py
       - name: Time limits only loosened with an entry
         # Review P5-13: Build 36 came from a commit that only let a test wait 20 s instead of 5 s.
         # A longer timeout in a test or a timeout-minutes in a workflow needs a row in

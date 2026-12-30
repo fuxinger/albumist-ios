@@ -623,8 +623,9 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Bekommt ein Teil keinen Rechner, startet der Wächter den Lauf wie bisher neu (`requeue_no_runner.py only_judges`): Die Summe ist dann
   auch rot, urteilt aber nur.
 - **Der Teil „engine“ läuft auf GitHubs Arm-Rechnern** (T29, A188, 30.12.2026; `runs-on` von `core-linux-part` in `ci.yml` und `ui.yml`),
-  kostenlos für öffentliche Repos, dieselbe Prozessor-Familie wie im iPhone. Gemessen am 29.12.2026: 637, 657, 754 und 766 Sekunden, in der
-  Mitte 705 statt 759 (45 grüne Jobs auf x86), weil der Bau dort schneller ist; die Tests dauern gleich lang. „load“ (611, 619, 804 und 833, in
+  kostenlos für öffentliche Repos, dieselbe Prozessor-Familie wie im iPhone. Schneller ist er dort in der Mitte nicht, aber gleichmäßiger:
+  in vollen Läufen 770 statt 768 Sekunden, der langsamste von zehn 819 statt 1.030 (22 grüne Jobs auf Arm, 49 auf x86, 28. bis 30.12.2026).
+  Die ersten vier Jobs hatten noch nach einer Minute Gewinn ausgesehen (705 statt 759). „load“ (611, 619, 804 und 833, in
   der Mitte 712 statt 704) und „map“ gewinnen nichts, was sich belegen lässt, und bleiben auf x86. Der Lasttest käme auf Arm seinen Zeitgrenzen
   auch näher: „early suggestions“ braucht dort bis 79 % seiner Grenze, auf x86 bis 70 %. Keine Grenze wurde geändert.
 - **Was der Compiler schon übersetzt hat, übersetzt CI für die Kerntests auf Linux nicht noch einmal** (T39, E30-224, 30.12.2026;
@@ -650,7 +651,13 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
     leerem Speicher, wie bei jedem Push auf `main`, dauert es eher länger als ohne; je eine Messung: „core“ 354, „load“ 441, „libraries“ 282,
     „engine“ 173, „map“ 145. Seit dem 29.12. bauten 17 von 30 CI-Läufen der Pull Requests Code, den ein früherer Lauf schon übersetzt hatte.
     Nach einer Änderung im Kern (`AlbumistCore`) hilft er kaum: Alles hängt an ihm.
+  - **Im Alltag** (40 CI-Läufe von Pull Requests am 30.12.2026): Kamen „core“ und „load“ aus dem Speicher, dauerte der längste Teil in der
+    Mitte 655 statt 830 Sekunden. Das gelang nur in 7 Läufen. In rund 8 weiteren war der Speicher da und wurde weggeworfen, weil er größer
+    war als die Grenze von damals (900 MB; Z799); in den übrigen war der Kern geändert.
   - **Platz**: GitHub hält je Repo 10 GB kostenlos vor und löscht das am längsten Ungelesene; die Grenze wird nie erhöht (das kostet Geld).
+    Ein Speicher fasst entpackt bis 688 MB für einen Stand und bis 1.259 MB mit einer Änderung im Kern darauf, gepackt bis 263 MB. Über
+    1.500 MB (`LIMIT_MB`) wird er nicht mehr gelesen: Der Bau beginnt leer und sichert einen frischen. Den Speicher für genau diesen Code
+    liest ein Lauf in jeder Größe, denn unter seinem Namen ließe sich kein kleinerer sichern.
 - **Höchstens acht Kerntests zugleich, auch auf Linux** (Z700, 28.12.2026; `core_parts.py`, `AT_ONCE`, und `nightly.yml`): Bis dahin
   begannen alle 1.309 Tests der Analyse auf einmal. Jeder wartete minutenlang auf einen Thread, während seine Zeitgrenze schon lief; auf
   einem langsamen Rechner wurde so jedes Mal ein anderer rot, ohne Fehler der App (fünf Jobs am 28.12.: Läufe 52203680179, 52207857782,

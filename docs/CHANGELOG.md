@@ -35,6 +35,10 @@
 - 29.12. Album am Anfang und Ende des Films: In einer flachen, türkisen Lagune stehen keine Bäume mehr. Die Farbe galt als Wiese, weil sie grüner ist als blau
   (gemessen an Bora Bora von oben). Nur in Fuchs' eigenen Builds: Endet der Film über der eigenen Landschaft, zeigt auch die Albumseite am Schluss diese
   Landschaft von genau oben, nicht mehr Apples Bild (A244, E30-201). Das geht ab Fassung 8 der Landschaft; ohne sie bleibt es wie bisher.
+- 30.12. Reise-Film: Der kleine Halt, kurz bevor das Album den Film schließt, soll verschwinden (Z517, K1). Auf Fuchs' iPhone stand die App dort 0,23 s
+  still, weil sie das letzte Bild des Films erst in diesem Moment ganz zeichnete. Jetzt zeichnet sie es im Hintergrund, sobald die Kamera steht (0,55 s
+  vorher), und im letzten Moment nur noch die kleinen Fotos an den Orten, denn das letzte richtet sich bis dahin noch auf. Die Diagnosezeile „map film
+  album“ nennt beide Zeiten; ob es hilft, zeigt erst der nächste Bericht vom iPhone.
 - 29.12. Reise-Film: Fotos, die groß stehen und nicht schwenken, sollen mit 60 statt 32 Bildern je Sekunde laufen (Z769, Diagnose von Build 134 und 136). Ihre Ebene
   hatte nur zwei Bilder zum Zeichnen, darum wartete die App sehr wahrscheinlich in jedem Bild auf den Bildschirm; jetzt sind es drei wie überall sonst im Film.
   Die neue Diagnosezeile „map film photo“ sagt, wie lange sie wartet. Ob es hilft, zeigt erst das iPhone.

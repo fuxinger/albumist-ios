@@ -17,6 +17,15 @@ extension MTLCommandQueue {
         return texture.withoutSmallerSizes
     }
 
+    /// The same again once single places of the picture have changed. Nobody waits: the chip makes them before whatever it gets later in this
+    /// queue, and where iOS refuses, the sizes made before stay.
+    func renewSmallerSizes(of texture: any MTLTexture) {
+        guard texture.mipmapLevelCount > 1, let commands = makeCommandBuffer(), let blit = commands.makeBlitCommandEncoder() else { return }
+        blit.generateMipmaps(for: texture)
+        blit.endEncoding()
+        commands.commit()
+    }
+
     /// Whether the chip works for the app right now: not in the background.
     var isAnswering: Bool {
         guard let commands = makeCommandBuffer() else { return false }

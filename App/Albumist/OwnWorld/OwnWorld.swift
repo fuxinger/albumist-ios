@@ -213,8 +213,9 @@ final class OwnWorld: NSObject {
         }
         guard !rests else { return }
         if measurement.from == nil, time > 0 { measurement.from = time }
-        // A film that stood still has not listened.
-        if now - led > 1 { heard = now }
+        // A film that stood still has not listened. A page that makes its last picture says nothing meanwhile, and for that the film waits only
+        // `FilmTimeline.longestStand` anyway.
+        if awaitsPicture || now - led > 1 { heard = now }
         led = now
         if isRunning, now - heard > Self.silence { return fail(.silent) }
         guard let order = clock.order(time: time, now: now, isRunning: isRunning, pace: pace) else { return }
@@ -236,13 +237,15 @@ final class OwnWorld: NSObject {
         (hasAskedPicture, awaitsPicture) = (true, true)
         let asked = CACurrentMediaTime()
         Task { [weak self] in
-            let answer = await self?.ask(OwnWorldWord.picture, [:]) as? String
-            let picture: CGImage? = if let answer { await OwnWorldFiles.picture(told: answer) } else { nil }
+            let answer = OwnWorldMessage.Picture(await self?.ask(OwnWorldWord.picture, [:])), told = CACurrentMediaTime()
+            let picture: CGImage? = if let answer { await OwnWorldFiles.picture(told: answer.told) } else { nil }
             guard let self else { return }
             awaitsPicture = false
-            guard let picture else { return }
+            guard let picture, let answer else { return }
             lastPicture = picture
-            measurement.picture = Int((CACurrentMediaTime() - asked) * 1_000)
+            let all = Int((CACurrentMediaTime() - asked) * 1_000), read = Int((CACurrentMediaTime() - told) * 1_000)
+            measurement.picture = all
+            measurement.pictureSteps = [answer.waited, answer.made, max(all - answer.waited - answer.made - read, 0), read]
         }
     }
 

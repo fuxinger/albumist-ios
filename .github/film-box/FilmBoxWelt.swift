@@ -124,11 +124,20 @@ enum FilmBoxWelt {
     // MARK: The films
 
     private static func wholeFilm(_ island: URL) async throws {
+        // Eight runs needed 1.5 to 3.8 s for the page's last picture, two 8.1 and 6.8 s: then the app rightly took Apple's, and the runs showed
+        // nothing of the album (52697967686, 52703416585). How long the film waits at most is tested on Linux (`theFilmWaitsForTheLastPicture`).
+        FilmPlayer.proofStand = 40
+        defer { FilmPlayer.proofStand = FilmTimeline.longestStand }
         let player = try await film(OwnWorldFiles(all: island), look: .own, album: true), own = try XCTUnwrap(player.own)
         try await until("the own ground shows", longest) { own.state == .shows && player.playback.time > 0 }
         note("ready=\(own.measurement.ready ?? -1) flight=\(own.measurement.flight ?? -1) legs=\(player.flight.route.legs.count)")
         try await network(own)
         player.pause()
+        // The same question as at the film's end, while nothing else is going on: what this Mac needs for it anyway.
+        for _ in 0..<3 {
+            let asked = CACurrentMediaTime(), answer = OwnWorldMessage.Picture(await own.look(OwnWorldWord.picture))
+            note("picture at a stand after \(Int((CACurrentMediaTime() - asked) * 1_000)) ms (waited \(answer?.waited ?? -1), made \(answer?.made ?? -1))")
+        }
         try await inFront(player, own) {
             try await measure(player, own, "still", stills, planted: true)
             player.resume()
@@ -143,6 +152,9 @@ enum FilmBoxWelt {
         XCTAssertEqual(own.measurement.problem, nil, "the own ground failed")
         XCTAssertEqual(own.measurement.hasLastPicture, true, "Apple's map lies in the closing album, not the own ground")
         XCTAssertEqual(own.measurement.hasOwnPage, true, "the closing album's page has Apple's picture, not the own ground's")
+        // Drawn ahead while the camera rests, and how long the main thread took to lay it in (Z517, K1).
+        note(player.measurement.book?.line ?? "no album")
+        XCTAssertEqual(player.measurement.book?.endAhead != nil, true, "the film's last picture was not drawn ahead")
         XCTAssertEqual(own.measurement.strays, 0, "the film's camera strayed from the page's")
         XCTAssertEqual(own.measurement.drawsLine, true, "the page does not draw the film's line")
         try await Task.sleep(for: .seconds(3))

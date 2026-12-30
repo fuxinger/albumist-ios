@@ -35,10 +35,8 @@ struct OwnerCheckSourceTests {
         "SettingsView.swift: OwnWorldSection()",
         // The album's double page at the film's end, printed from the landscape's own picture from above.
         "TravelBookFarewellPlayer.swift: private var ownLand: TravelBookPlayer.Land?", "TravelBookFarewellPlayer.swift: private(set) var hasOwnPage = false",
-        "TravelBookFarewellPlayer.swift: private(set) var laid: Int?", "TravelBookFarewellPlayer.swift: let began = CACurrentMediaTime()",
-        "TravelBookFarewellPlayer.swift: defer { laid = Int((CACurrentMediaTime() - began) * 1_000) }",
         "TravelBookFarewellPlayer.swift: ownLand = await book.ownLand()", "TravelBookFarewellPlayer.swift: guard !Task.isCancelled else { return }",
-        "TravelBookFarewellPlayer.swift: if lastPicture != nil, let ownLand {",
+        "TravelBookFarewellPlayer.swift: if laid.isOwn, let ownLand {",
         "TravelBookFarewellPlayer.swift: (renderer.relief, renderer.way, renderer.ground) = (ownLand.relief, ownLand.way, ownLand.ground)",
         "TravelBookFarewellPlayer.swift: farewell?.country = ownLand.country", "TravelBookFarewellPlayer.swift: hasOwnPage = true",
         "TravelBookFarewellPlayer.swift: }", "TravelBookFarewellPlayer.swift: ownLand = nil", "TravelBookPlayer.swift: @ObservationIgnored var parts: Parts?",

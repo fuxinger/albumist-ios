@@ -31,6 +31,18 @@ struct PhotoTiltSourceTests {
         #expect(end.contains("motion.stopDeviceMotionUpdates()") && end.contains("link?.invalidate()"), "\(end)")
     }
 
+    /// Z797: setting the sensors up waits for a thread of theirs. The start page comes to rest at every start, before any photo answers: that
+    /// must not set them up, nor may a run without sensors ask for them.
+    @Test func theSensorsAreSetUpOnlyWhenAPhotoMayAnswer() throws {
+        let reader = try Self.code(Self.folder + "PhotoTiltReader.swift")
+        #expect(reader.contains("private lazy var motion = CMMotionManager()"), "the sensor's object sets them up at once")
+        let stop = try #require(AppSource.body(of: "fileprivate func stop(_ reader: PhotoTiltReader) -> Bool", in: reader))
+        let first = stop.drop { $0.isWhitespace || $0 == "{" }
+        #expect(first.hasPrefix("guard self.reader === reader else { return false }") && !stop.contains("motion"), "\(stop)")
+        let allowed = try #require(AppSource.body(of: "static var isAllowed: Bool", in: reader)).filter { !$0.isWhitespace && $0 != "{" && $0 != "}" }
+        #expect(allowed.hasSuffix("&&sensor.isThere)") && allowed.components(separatedBy: "isThere").count == 2, "asked before the rest: \(allowed)")
+    }
+
     /// Never in UI runs and the unit tests' host, never while something else moves the photo, and off at once when the page goes.
     @Test func thePageLetsItAnswerOnlyAtRest() throws {
         let allowed = try #require(AppSource.body(of: "static var isAllowed: Bool", in: try Self.code(Self.folder + "PhotoTiltReader.swift")))

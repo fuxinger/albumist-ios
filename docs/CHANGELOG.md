@@ -42,9 +42,16 @@
 - 29.12. Album am Anfang und Ende des Films: In einer flachen, türkisen Lagune stehen keine Bäume mehr. Die Farbe galt als Wiese, weil sie grüner ist als blau
   (gemessen an Bora Bora von oben). Nur in Fuchs' eigenen Builds: Endet der Film über der eigenen Landschaft, zeigt auch die Albumseite am Schluss diese
   Landschaft von genau oben, nicht mehr Apples Bild (A244, E30-201). Das geht ab Fassung 8 der Landschaft; ohne sie bleibt es wie bisher.
+- 30.12. Reise-Film: Der kleine Halt, kurz bevor das Album den Film schließt, soll verschwinden (Z517, K1). Auf Fuchs' iPhone stand die App dort 0,23 s
+  still, weil sie das letzte Bild des Films erst in diesem Moment ganz zeichnete. Jetzt zeichnet sie es im Hintergrund, sobald die Kamera steht (0,55 s
+  vorher), und im letzten Moment nur noch die kleinen Fotos an den Orten, denn das letzte richtet sich bis dahin noch auf. Die Diagnosezeile „map film
+  album“ nennt beide Zeiten; ob es hilft, zeigt erst der nächste Bericht vom iPhone.
 - 29.12. Reise-Film: Fotos, die groß stehen und nicht schwenken, sollen mit 60 statt 32 Bildern je Sekunde laufen (Z769, Diagnose von Build 134 und 136). Ihre Ebene
   hatte nur zwei Bilder zum Zeichnen, darum wartete die App sehr wahrscheinlich in jedem Bild auf den Bildschirm; jetzt sind es drei wie überall sonst im Film.
   Die neue Diagnosezeile „map film photo“ sagt, wie lange sie wartet. Ob es hilft, zeigt erst das iPhone.
+- 30.12. Der Start hält den Bildschirm nicht mehr auf (Z797): Beim Aufräumen alter, beiseitegelegter Datenbanken richtete die App im Hintergrund Apples
+  Zeitzonen ein, und die Startseite wartete darauf; in einer Nacht stand sie 11,6 Sekunden. Jetzt braucht das Aufräumen sie nicht mehr. Auch die
+  Bewegungssensoren werden erst eingerichtet, wenn ein Foto auf das Neigen antworten darf, nicht schon beim Start.
 - 28.12. Umstieg auf Xcode 27.3 und iOS 27.3 (A147, E30-104): Die App wird mit dem neuen Xcode gebaut und auf iOS 27.3 geprüft. An der App
   ändert sich nichts, die Mindestversion bleibt iOS 26. XcodeGen 2.49.1 schreibt dasselbe Projekt wie vorher 2.46.0.
 - 29.12. Nach Pause und „Fortsetzen“ steht die Zeile „Orte“ nicht mehr still (Z758): Bei vielen Fotos zählte sie nur alle 1.000 Blicke auf die Karte weiter,
@@ -864,6 +871,9 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 30.12. Bau-Strecke: Ein langer Stillstand der App macht den Lauf auch dann rot, wenn erst eine spätere Lesung unseren Code zeigt, wenn der Hauptthread selbst
+  rechnet oder wenn er über 30 s dauert (Z798). Bisher entschied eine einzige Lesung 0,2 s nach Beginn; so blieb ein Stillstand von 153,6 s grün. In den
+  Bedienungstests zählt die App jetzt mit, wie oft sich das Blättern im Fotoraster dabei neu zeichnet.
 - 17.12. Rückgängig und „Anlegen“ nach der App-Prüfung (A159, Punkte 6, 7, 13, 15 und 20; Fuchs 17.12.: „Ja“ zu allen 20
   Punkten, E30-90): Überall heißt es „Rückgängig“ mit dem Pfeil, nicht mehr „Widerrufen“. Die Meldung mit „Rückgängig“
   bleibt stehen, bis man woanders tippt, statt nach ein paar Sekunden zu verschwinden; ein Tipp auf die Meldung selbst

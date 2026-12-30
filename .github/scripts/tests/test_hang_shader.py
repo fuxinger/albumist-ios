@@ -264,7 +264,8 @@ class ShaderCompilerTests(unittest.TestCase):
         for group, lines in gates.real_groups("red-z395-device-157589944545.txt").items():
             new, text = self.report(lines, output + "\n" + REAL)
             self.assertEqual(new, 0, group)
-            self.assertIn(" 0 new, 1 known (", text)
+            # The other real output beside it has a stall of its own, with no line in this system log (hangs_without_a_line).
+            self.assertIn(" 0 new, 1 known, 1 long not counted (", text)
             self.assertNotIn("UI_HANG_SHADER", text)
 
     # MARK: The rest of the report

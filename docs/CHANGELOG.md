@@ -5,6 +5,14 @@
 - 30.12. Nur in Fuchs' eigenen Builds: Albumist erkennt von selbst, wo man regelmäßig ist, etwa alle zwei oder drei Wochen in einer zweiten Wohnung (A274, E30-235).
   Besuche dort sind dann keine eigenen Reisen mehr, auch lange nicht: Ihre Fotos sind zusammen im Album der Stadt. „Dein Zuhause“ zeigt den Ort mit
   der Zeit, in der das galt, „Nein, das sind Reisen“ nimmt ihn mit einem Tipp zurück. Die Startseite sagt es einmal. Alben sowie gewählte und benannte Reisen bleiben.
+- 30.12. Nur in Fuchs' eigenen Builds: Bringt die Landschaft ein kleines Netz mit, das Himmel, Berge, Wasser und Boden im Bild unterscheidet, findet Albumist
+  für jedes Foto der Reise selbst heraus, wohin die Kamera sah (A272, E30-227): Es vergleicht Bergkante, Horizont und Ufer mit den Höhen der Landschaft.
+  Sicher heißt es nur, wenn alles zusammenpasst; sonst endet der Film dort weiter weich. Gerechnet wird einmal beim Laden der Landschaft und nur auf dem
+  iPhone, nie während des Films. Was herauskam, steht als Zahl im Diagnosebericht.
+- 30.12. Nur in Fuchs' eigenen Builds, über der eigenen Landschaft (A272, E30-227): Steht sicher fest, wohin ein Foto sah, fliegt der Film bis an die Stelle,
+  an der es gemacht wurde, und dort entsteht es in der Landschaft: erst der Himmel, dann von fern nach nah, zuletzt was direkt vor der Kamera stand. Danach
+  geht es ebenso zurück und der Flug weiter. Darüber steht nur der Name des Orts. Die Reihenfolge und die Farben rechnet die App vorher auf dem iPhone aus.
+  Kann die Landschaft das nicht oder passt der Weg nicht, endet der Film dort weiter weich.
 - 30.12. Reisen im Ausland heißen nach den Orten, an denen man wirklich war (E30-223, Z795): Vororte und ein Kleinstaat bis 15 km zählen zur Stadt,
   auch über eine Grenze; vorher nahmen sie der Stadt so viele Fotos weg, dass die Reise nach der Region hieß. Genau zwei Orte mit je mindestens
   zwei Tagen in verschiedenen Regionen stehen beide im Namen („Rom & Musterstrand“), höchstens 24 Zeichen, sonst der Hauptort. Seen, Rundreisen, zwei
@@ -63,6 +71,11 @@
   still, weil sie das letzte Bild des Films erst in diesem Moment ganz zeichnete. Jetzt zeichnet sie es im Hintergrund, sobald die Kamera steht (0,55 s
   vorher), und im letzten Moment nur noch die kleinen Fotos an den Orten, denn das letzte richtet sich bis dahin noch auf. Die Diagnosezeile „map film
   album“ nennt beide Zeiten; ob es hilft, zeigt erst der nächste Bericht vom iPhone.
+- 30.12. Nur in Fuchs' eigenen Builds, über der eigenen Landschaft (A272, E30-227): Der Film endet an jedem Halt weich im Foto. Am Ort geht ein Punkt
+  Licht an, die Landschaft wird unscharf und bleibt hell, und das Foto wächst aus dem Licht zu einer Karte in seinem eigenen Format; danach geht es ins
+  Licht zurück. Nichts wird dunkel, und kein Foto tut so, als stünde die Kamera genau dort. Verdeckt ein Berg den Ort, kommt das Foto aus der Mitte.
+  Das geht ab Fassung 10 der Landschaft; ohne sie und über Apples Karte bleibt der Film, wie er war. Zeile „own world“ in der Diagnose: wie viele Fotos
+  die Landschaft angenommen hat und wie weit ihr Licht neben dem Foto lag.
 - 29.12. Reise-Film: Fotos, die groß stehen und nicht schwenken, sollen mit 60 statt 32 Bildern je Sekunde laufen (Z769, Diagnose von Build 134 und 136). Ihre Ebene
   hatte nur zwei Bilder zum Zeichnen, darum wartete die App sehr wahrscheinlich in jedem Bild auf den Bildschirm; jetzt sind es drei wie überall sonst im Film.
   Die neue Diagnosezeile „map film photo“ sagt, wie lange sie wartet. Ob es hilft, zeigt erst das iPhone.

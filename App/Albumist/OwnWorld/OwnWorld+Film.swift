@@ -20,8 +20,9 @@ extension FilmPlayer {
             return WorldMapDiagnostics.store(ownWorld: measured)
         }
         // A stop without a photo shows its map like one with a fan (`decideFan`).
-        let fans = Set(fanCounts.indices.filter { fanCounts[$0] == 0 || flight.fans($0, photos: fanCounts[$0]) })
-        let own = OwnWorld(asked, flight: flight, fans: fans, size: map.view.bounds.size, addresses: addresses)
+        let soft = asked.files.takesPhotos ? OwnWorldPhotos.stops(flight, counts: fanCounts) : []
+        let fans = soft.union(fanCounts.indices.filter { fanCounts[$0] == 0 || flight.fans($0, photos: fanCounts[$0]) })
+        let own = OwnWorld(asked, flight: flight, fans: fans, soft: soft, size: map.view.bounds.size, addresses: addresses)
         #if DEBUG
         own.log = log
         if asked.isWatched { Self.watched = self }
@@ -48,7 +49,7 @@ extension FilmPlayer {
         frame.camera = view.camera
         map.field = view.field
         map.hold = FilmGroundHold(camera: view.camera, lens: map.lens, share: 1, ground: ground)
-        map.standsAlone(true, withLine: own.drawsLine)
+        map.standsAlone(true, withLine: own.drawsLine, softly: own.softStops, exactly: own.exactStops)
         own.view.carry(map.marks)
         return frame
     }

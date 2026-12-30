@@ -2542,16 +2542,35 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   aus einer Datei, die er selbst wählt, und spielt den heutigen Film einer erfundenen Reise darauf ab, abwechselnd mit Apples
   Karte zum Vergleich. Die Datei bringt auch die Reise mit ihren Straßen mit (`reise` in `paket.json`) und, ab Fassung 5, die Linie, die ihre Seite selbst
   zeichnet (`faden.js`, `welt.linie`). Ab Fassung 8 bringt sie ein Bild von genau oben mit (`oben`): Es liegt auf der Albumseite am Filmende
-  statt Apples Bild (`OwnWorldAbove`); wo die Seite weiter reicht als das Bild, geht das Meer seines Rands weiter, und wo dort Land wäre, bleibt Apples Bild. Die Kartendateien liegen nie im Repo und nie im Build. Code: `App/Albumist/OwnWorld` und die Zeilen im
+  statt Apples Bild (`OwnWorldAbove`); wo die Seite weiter reicht als das Bild, geht das Meer seines Rands weiter, und wo dort Land wäre, bleibt Apples Bild.
+  Ab Fassung 10 endet der Film an jedem Halt weich im Foto (`foto.js`, `welt.fotos`, `OwnWorldPhotos`, seit 30.12.2026, E30-227): Die Seite zeichnet Licht
+  und Unschärfe, die App legt das Foto darüber (`FilmSoftLanding`), beide nach denselben Zeiten; die Seite bekommt nie ein Foto. Die Kartendateien liegen nie im Repo und nie im Build. Code: `App/Albumist/OwnWorld` und die Zeilen im
   Film hinter `ALBUMIST_OWNER`; geprüft von `OwnWorldSourceTests` und `OwnWorldThreadTests` (Linux). Ob die Seite die Linie auch auf die Straßen zeichnet,
   misst `fadenlage.js` mit `fadenlage.py` an ihren echten Bildern, vor jeder neuen Fassung von Hand auf Linux; die beiden liegen wie die Karten nur auf
-  dem Projektlaufwerk (`film-eigene-welt-a244/werkzeuge`) und müssen eine um 3 Punkte versetzte Linie finden. Der Beweis auf dem Mac läuft von Hand:
+  dem Projektlaufwerk (`film-eigene-welt-a244/werkzeuge`) und müssen eine um 3 Punkte versetzte Linie finden. Dort legen `weich.cjs` und `karten.cjs` auch
+  die Fotos der App über die echten Bilder der Seite, je Halt vom Lichtpunkt bis zurück, zum Ansehen vor jeder neuen Fassung. Der Beweis auf dem Mac läuft von Hand:
   `mac-proof.yml`, Modus `filmbox`, `only_testing=welt`, mit einer erfundenen Insel (`.github/film-box/insel`) statt der Karten.
   Der Mac nimmt nur auf, der Job „Film on its own ground, measured“ misst danach auf Linux. Der Anhang `welt-<Lauf>` lässt sich 5 Tage
   lang ohne Mac neu messen: `python3 .github/scripts/own_world_proof.py measure <ordner>` (braucht ffmpeg). Apples Karte ist darin nie
   zu sehen: Darüber liegt Schwarz, und nimmt sie im Film doch einmal das Bild, wird die Aufnahme gelöscht. Die Seite des Albums, auf die
-  die App sonst Apples Bild des Landes druckt, ist im Beweis gezeichnet (seit Lauf 52346474450). Auch die Insel zeichnet die Linie selbst; zuletzt gemessen in
+  die App sonst Apples Bild des Landes druckt, ist im Beweis gezeichnet (seit Lauf 52346474450). Seit 30.12.2026 prüft er auch, dass die Seite
+  jedes Foto annimmt und ihr Licht weniger als einen Punkt neben dem Foto liegt. Auch die Insel zeichnet die Linie selbst; zuletzt gemessen in
   Lauf 52425839404 (29.12.2026, großes iPhone, 24 Minuten): 276 Stellen, höchstens 0,47 Punkte daneben, der eingebaute Fehler von 3 Punkten 20 von 20 Mal erkannt.
+  **Wohin ein Foto sieht** (A272, seit 30.12.2026, `OwnWorldLandings`, Regeln in `OwnWorld/Core/Landing*.swift`): Bringt die Landschaft `netz.mlpackage` mit
+  (Facebooks DETR, Apache 2.0, 42 MB, nie im Repo und nie in der App), sagt es je Foto, wo Himmel, Berg, Wasser und Boden sind. Albumist zieht die
+  Himmelskante an den Farben nach und vergleicht sie mit den Höhen der Landschaft, einmal beim Laden und nur auf dem iPhone. Die Regeln sind an 547
+  freien Fotos gemessen (von Hand auf Linux: 145 sicher erkannt, an falschen Orten 0,24 bis 0,66 %); keine Grenze wird gelockert, um mehr zu finden.
+  Core ML läuft auf keinem Linux: `mac-proof.yml`, Modus `filmbox`, `only_testing=landen`, macht das Netz aus den veröffentlichten Gewichten
+  (`.github/film-box/landen/network.py`), hält es gegen PyTorch und lässt die App fünf gezeichnete Fotos eines erfundenen Berglands beurteilen
+  (`land.py`, `FilmBoxLanden.swift`): dreimal muss sie die Richtung auf ein Grad finden, zweimal darf sie nie sicher sein.
+  **Genau im Foto landen** (A272, seit 30.12.2026, `OwnWorld+Exact.swift`, `OwnWorldExact`, `OwnWorldApproach`, `OwnWorldReveal`): An einem Halt mit genau einem
+  sicher erkannten Foto führt die App die Kamera vor dem Film bis an dessen Stelle (`OwnWorldApproach`). Die Seite zeichnet einmal, was sie von dort sieht
+  (`welt.sicht`), die App rechnet daraus neben dem Bildschirm, in welcher Reihenfolge und mit welchen Farben das Foto entsteht (rund 0,2 s je Foto), und
+  merkt es sich neben der Landschaft; gezeichnet wird es von der Seite (`welt.genau`). Das Foto kommt nur aus der Landschaftsdatei und verlässt das iPhone nie.
+  Nimmt die Seite ein Foto nicht an oder ist der Weg zu hastig oder zu nah am Berg, bekommt sie den Flug ohne diesen Weg, und der Film endet dort weich. Der
+  Bericht nennt nur Zahlen („stops with an exactly found photo“). In Städten endet der Film vorerst weich: Die Regeln für Häuserkanten sind noch
+  nicht in der App (A272, ruht seit 30.12.2026 auf Fuchs' Wort). Bilder je Halt zeichnet `genau.cjs` (Projektlaufwerk, `film-eigene-welt-a244/a272-app`)
+  in Chromium, vor jeder neuen Fassung von Hand.
 - **Sonnen-Widget** (seit 29.12.2026, E30-203, A254): das Widget „Sonne“ für den Home-Bildschirm, klein, mittel und groß. Die Sonne trägt das Datum
   über einem Foto einer Reise, wandert mit dem Tag und geht nach einem Tipp unter; der nächste Tipp spielt den Film der Reise. Unten in den
   Einstellungen steht der Schalter „Nächster Termin im Widget“. Es ersetzt den Bewegungstest „Fenster (Test)“ und „Vier Balken (Test)“ (E30-181).

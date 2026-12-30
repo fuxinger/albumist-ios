@@ -622,6 +622,35 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   der Tabelle. „Re-run failed jobs“ wiederholt nur den Teil, dem ein Download fehlte, und die Summe.
   Bekommt ein Teil keinen Rechner, startet der Wächter den Lauf wie bisher neu (`requeue_no_runner.py only_judges`): Die Summe ist dann
   auch rot, urteilt aber nur.
+- **Der Teil „engine“ läuft auf GitHubs Arm-Rechnern** (T29, A188, 30.12.2026; `runs-on` von `core-linux-part` in `ci.yml` und `ui.yml`),
+  kostenlos für öffentliche Repos, dieselbe Prozessor-Familie wie im iPhone. Gemessen am 29.12.2026: 637, 657, 754 und 766 Sekunden, in der
+  Mitte 705 statt 759 (45 grüne Jobs auf x86), weil der Bau dort schneller ist; die Tests dauern gleich lang. „load“ (611, 619, 804 und 833, in
+  der Mitte 712 statt 704) und „map“ gewinnen nichts, was sich belegen lässt, und bleiben auf x86. Der Lasttest käme auf Arm seinen Zeitgrenzen
+  auch näher: „early suggestions“ braucht dort bis 79 % seiner Grenze, auf x86 bis 70 %. Keine Grenze wurde geändert.
+- **Was der Compiler schon übersetzt hat, übersetzt CI für die Kerntests auf Linux nicht noch einmal** (T39, E30-224, 30.12.2026;
+  `core_cache.py`, Job `core-linux-part` in `ci.yml`): Swift legt jedes Ergebnis unter dem Inhalt von allem ab, was es dafür gelesen hat
+  (Dateien, Module, C-Köpfe, Schalter, eigene Fassung), nie unter einer Uhrzeit. Eine geänderte Datei wird darum immer neu übersetzt.
+  Zwischen den Läufen reist nur dieser Speicher, nie ein Bau-Ordner; einen solchen hatte die Bau-Strecke bis 16.11.2026, und er versteckte
+  eine Änderung im Kern.
+  - **Wer ihn hat**: In CI liest ein Pull Request den Speicher seines letzten Pushs oder den von `main` und sichert, was dazukam. Ein Push auf
+    `main` liest nie: Er übersetzt alles neu und sichert das, ein Schaden kann sich also nicht vererben. **Der volle Lauf vor dem
+    Zusammenführen (`ui.yml`), TestFlight-Läufe, der Nachtlauf, Läufe von Hand, die App und jeder Mac haben keinen.** So ist jeder Stand vor
+    und nach dem Merge auch ohne Speicher geprüft. `CacheTests` (`test_workflows.py`) wird rot, sobald ein anderer Job einen bekommt.
+    Übernimmt Fuchs' eigener Build die Kerntests aus CI (A189, A190), können die mit Speicher gelaufen sein.
+  - **Er kann Zeit kosten, nie ein Ergebnis**: Kam er nicht ganz an, wird er vor dem Bau gelöscht; musste das Laden abgebrochen werden, baut
+    der Teil ganz ohne. Scheitert ein Bau mit ihm oder dauert er länger als 10 Minuten, zählt dieser Bau nicht: Alle seine Prozesse beendet,
+    Speicher und Bau-Ordner weg, einmal neu ohne ihn, und nur dieser Bau entscheidet (`CORE_CACHE_DROPPED`, „Erlaubte Wiederholungen“). Ein
+    echter Fehler im Code wird so erst nach dem zweiten Bau rot. Nachgestellt mit dem echten Teil „map“: zufällige Bytes im Speicher, ein
+    Fehler im Code, ein Stopp mitten im Bau.
+  - **Im Log** steht je Teil `CORE_CACHE <Teil>: 52 of 60 compile jobs from the cache, …`. Zum Gegenprüfen eines Verdachts: `ci.yml` von Hand
+    auf dem Zweig starten, das übersetzt alles neu. `VERSION` in `core_cache.py` um eins erhöhen verwirft alle Speicher, auch einen
+    beschädigten, der sonst bei jedem Push wieder geladen und verworfen würde.
+  - **Gemessen** am 30.12.2026 in CI, derselbe Code noch einmal (Läufe 52661828286 und 52663235165), Laden und Übersetzen zusammen, in
+    Klammern bisher in der Mitte: „core“ 30 Sekunden (348), „load“ 32 (285), „libraries“ 13 (202), „engine“ 18 (168), „map“ 13 (135). Mit
+    leerem Speicher, wie bei jedem Push auf `main`, dauert es eher länger als ohne; je eine Messung: „core“ 354, „load“ 441, „libraries“ 282,
+    „engine“ 173, „map“ 145. Seit dem 29.12. bauten 17 von 30 CI-Läufen der Pull Requests Code, den ein früherer Lauf schon übersetzt hatte.
+    Nach einer Änderung im Kern (`AlbumistCore`) hilft er kaum: Alles hängt an ihm.
+  - **Platz**: GitHub hält je Repo 10 GB kostenlos vor und löscht das am längsten Ungelesene; die Grenze wird nie erhöht (das kostet Geld).
 - **Höchstens acht Kerntests zugleich, auch auf Linux** (Z700, 28.12.2026; `core_parts.py`, `AT_ONCE`, und `nightly.yml`): Bis dahin
   begannen alle 1.309 Tests der Analyse auf einmal. Jeder wartete minutenlang auf einen Thread, während seine Zeitgrenze schon lief; auf
   einem langsamen Rechner wurde so jedes Mal ein anderer rot, ohne Fehler der App (fünf Jobs am 28.12.: Läufe 52203680179, 52207857782,
@@ -766,8 +795,9 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Nachtlauf wich einem PR-Lauf (E30-22, Fuchs 2.12.2026) | Neustart im Fenster des Termins, höchstens 2-mal, `CONDUCTOR_DISPATCH … restart: run N was cancelled (k of 2)`; ein Rot vor dem Abbruch bleibt rot (`CONDUCTOR_NIGHT_RED`) | Lauf des Taktgebers | ja, im Log des Taktgebers |
 | „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“). Nach einem UI-Build, der mit Mac rot endete, starten die Gruppen neben dem neuen Build; hat er nach 5 Minuten keinen Mac, enden sie rot und geben ihren Mac frei (B3, Abschnitt „Kürzere Läufe ohne weniger Prüfungen“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
-| Ubuntu-Paketquelle (apt) | 2 Versuche, dann Azure-Kopie, 2 weitere, `CI_INFRA_RETRY` | seit 20.11. Anmerkung und Zusammenfassung | nein, Ziel: gezählt (Z83) |
+| Ubuntu-Paketquelle (apt) | 2 Versuche, dann Azure-Kopie (auch für Arm, A188), 2 weitere, `CI_INFRA_RETRY` | seit 20.11. Anmerkung und Zusammenfassung | nein, Ziel: gezählt (Z83) |
 | Simulator-Laufzeit fehlt im Abbild und lässt sich nicht laden (Netz, Platz, mehr als 7 Minuten; E30-215, 29.12.2026) | ein zweiter Versuch im selben Schritt („Select pinned Xcode“), `CI_INFRA_RETRY runtime:`; scheitert auch er: rot mit Grund, nie grün. Kein Test lief, darum zählt es als Technik wie „Install XcodeGen“ (`earlier_attempts.py`): kein Rot der App, „Re-run failed jobs“ ist erlaubt | Anmerkung und Zusammenfassung | im Log jedes Mac-Jobs (`RUNTIME_FETCH` mit Dauer, `CI_INFRA_RETRY`), noch nicht in `flaky_history.py` (Ziel: gezählt; Z83) |
+| Bau der Kerntests auf Linux mit dem Speicher des Compilers scheitert oder dauert länger als 10 Minuten (T39, 30.12.2026) | einmal ohne ihn, mit leerem Bau-Ordner; nur dieser Bau entscheidet, `CORE_CACHE_DROPPED` (`core_cache.py`). Kein Test wird wiederholt | Anmerkung, Log | nein, Ziel: gezählt (Z83) |
 | Artefakt-Upload ETIMEDOUT | nur der Retry-Record (`ui.yml`, `testflight.yml`): ein zweiter Versuch nach 60 s, `FLAKY_UPLOAD` | Log | nein, Ziel: gezählt (Z83); andere Uploads: „Re-run failed jobs“ als Technik, vom Upload-Job gelistet |
 | StoreKit „no product“ | keine | – | – (bleibt ein roter Testlauf, bis eine genaue Signatur vereinbart ist) |
 | Hängender Test (`swift_test_watch.py`, `UI_HANG`) | keine, immer rot | Anmerkung, Zusammenfassung | als Testfehler |
@@ -1634,7 +1664,7 @@ Mac, während der frühere 46748528487 auch noch wartete.
 - Die Warnung „cache poisoning“ in `nightly.yml` ist behoben (18.11.): Der nächtliche Lauf
   testet den Stand, auf dem er läuft (nachts main, von Hand der gewählte Branch), statt einen
   anderen Branch auszuchecken. Ein Test prüft, dass kein geplanter Workflow einen anderen Ref
-  auscheckt, und dass kein Workflow einen Actions-Cache liest.
+  auscheckt, und dass nur die Kerntests auf Linux einen Actions-Cache lesen (T39, 30.12.2026).
 
 ## Veraltete Schnittstellen: Wächter A81 (nur melden, 4.12.2026)
 
@@ -1984,6 +2014,8 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
    dieselben zwei Tore noch einmal wie auf dem Mac.
 4. **Apples Antwort** (Job `apple`, für beide Wege; `arrived`, `accepted`): Ein grünes Hochladen ist noch kein Build (Build 123, Z579). Der Job wartet, bis
    Apple die Datei gelesen hat, setzt „Was testen“ und ist rot mit Apples Grund, wenn Apple ablehnt. „Der Build ist da“ heißt: dieser Job ist grün.
+   Apples Eintrag zum Hochladen kann auf „in Bearbeitung“ stehen bleiben, obwohl der Build schon gültig ist (Z773, Build 137: eine halbe Stunde
+   gewartet, dann rot). Darum zählt auch: Apple führt den Build mit genau dieser Nummer als gültig (`VALID`). Jeder andere Stand zählt nicht.
 
 | Ausgang von `release-linux` | Was folgt |
 |---|---|
@@ -2272,6 +2304,14 @@ weiter weniger als vor A186. Nur was fehlt und nicht immer zwei: Das kostet nach
 die umsonst kommen. Grenze: Auf knappen Tagen hält etwa jeder vierte volle Lauf eine Zeit lang alle fünf Plätze des
 Kontos, meist einen Mac und vier wartende Anfragen, im Mittel 4 und höchstens 7 Minuten (nachgespielt in der Zweitprüfung); ein Build, der
 genau dann fragt, wartet so lange mit. Der Schalter für alle weiteren Anfragen ist die Repository-Variable `UI_REPLACE_LOST` (`off`).
+
+**Drei oder vier Gruppen statt zwei: gemessen und nicht gebaut** (A188, 30.12.2026). Eine weitere Gruppe kostet rund 8,5 Minuten, nicht 2,5 wie
+zuerst angenommen: Simulator löschen und neu starten 4,5, Anfang und Ende der Tests 2,6, der erste Test auf einem frischen Simulator 1,5
+länger (13 grüne volle Läufe seit 28.12.). Mit den Ankunftszeiten der Macs in den 12 vollen Läufen seit 28.12. 12:41 (ein dritter kam in 3 von 12)
+ist der letzte Test im Schnitt nach 39 Minuten fertig, mit drei Gruppen nach 45, mit vier nach 48. Die zwei Gruppen von heute sind für zwei
+Macs fast gleich lang, weil der Mac, der baut, später anfängt. **Wann es sich lohnt**: wenn der dritte Mac fast immer binnen 5 Minuten nach dem
+zweiten kommt; dann sparen drei Gruppen mit drei Anfragen 1 bis 2 Minuten, und 4 bis 5, wenn GitHub alle drei sofort gibt. Die Aufteilung dafür und
+die Rechnung: `sortly-review/bau-strecke/mac-warten/testgruppen-gemessen-2026-12-30.md`.
 
 **Durchgerechnet** mit allen 2.190 Anfragen seit 13.11.2026 (`mac_waits.py`, „Wie GitHub die Macs vergibt“; Bau, Tests und Warten). Nachgemessen wird
 am ersten echten Lauf.

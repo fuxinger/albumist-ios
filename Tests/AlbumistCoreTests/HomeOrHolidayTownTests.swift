@@ -94,12 +94,12 @@ struct HomeOrHolidayTownTests {
 
     // MARK: „Nein, das sind Reisen“ about a place the user lived at
 
-    /// Two years of everyday life in Hamburg, then the move to Munich and four visits to Hamburg a year. The visits are trips, the years
-    /// there are none, whatever the user answered about Hamburg.
-    @Test(arguments: [false, true])
-    func theAnswerNoForTheOldTownKeepsTheYearsThere(answered: Bool) {
+    /// Two years of everyday life in Hamburg, often or rarely photographed, then the move to Munich and four visits to Hamburg a year. The
+    /// visits are trips, the years there are none, whatever the user answered about Hamburg.
+    @Test(arguments: [false, true], [3, 21, 25, 40])
+    func theAnswerNoForTheOldTownKeepsTheYearsThere(answered: Bool, every: Int) {
         var lib = LibraryBuilder()
-        lib.daily(from: "2020-01-01", to: "2021-12-31", at: Self.hamburg, perDay: 2, everyNthDay: 3)
+        lib.daily(from: "2020-01-01", to: "2021-12-31", at: Self.hamburg, perDay: 2, everyNthDay: every)
         let visits = (2022...2025).flatMap { year in ["03", "06", "09", "12"].map { ("\(year)-\($0)-10", "\(year)-\($0)-13") } }
         lib.daily(from: "2022-01-03", to: "2026-01-20", at: Self.munich, perDay: 2, everyNthDay: 3, skipping: visits)
         let away = visits.map { Set(lib.daily(from: $0.0, to: $0.1, at: Self.hamburg, perDay: 6)) }
@@ -133,6 +133,38 @@ struct HomeOrHolidayTownTests {
         #expect(trips(lib).isEmpty)
     }
 
+    /// The same commute, but the weekends at home are photographed only every second, third or fourth week, or never: home is where there is a
+    /// photo every evening, though on every single day most photos are of the place of work (review, 30.12.2026).
+    @Test(arguments: [2, 3, 4, 1_000], [10, 20, 45])
+    func aCommuteWithFewWeekendsPhotographedIsNoTrip(weekend: Int, weeks: Int) {
+        var lib = LibraryBuilder()
+        lib.daily(from: "2022-06-01", to: "2023-01-01", at: Self.munich, perDay: 1)
+        for number in 0..<weeks * 7 {
+            let date = day("2023-01-02", plus: number), works = number % 7 < 5
+            if works { lib.daily(from: date, to: date, at: Self.berlin, perDay: 2, hour: 9) }
+            if works || (number / 7) % weekend == 1 { lib.daily(from: date, to: date, at: Self.munich, perDay: 1, hour: 19) }
+        }
+        #expect(trips(lib).isEmpty)
+    }
+
+    /// A Saturday every week in a town just out of reach of home, and photos at home every day, some of them within reach of that town: every
+    /// Saturday is a trip. A photo at home is none of the other place (review, 30.12.2026).
+    @Test(arguments: [32.0, 34, 40])
+    func aSaturdayEveryWeekJustOutsideOfHomeIsATrip(kilometres: Double) {
+        func east(_ km: Double) -> GeoCoordinate {
+            GeoCoordinate(latitude: Self.munich.latitude, longitude: Self.munich.longitude + km / (111.2 * cos(Self.munich.latitude * .pi / 180)))
+        }
+        var lib = LibraryBuilder(), saturdays: [Set<AssetID>] = []
+        lib.daily(from: "2022-06-01", to: "2023-01-01", at: Self.munich, perDay: 2)
+        for number in 0..<26 * 7 {
+            let date = day("2023-01-02", plus: number)
+            if number % 7 == 5 { saturdays.append(Set(lib.daily(from: date, to: date, at: east(kilometres), perDay: 8, hour: 9))) }
+            for (index, km) in [-4.0, 0, 5].enumerated() { lib.daily(from: date, to: date, at: east(km), perDay: 1, hour: 17 + index) }
+        }
+        let found = trips(lib)
+        #expect(found.count == 26 && saturdays.allSatisfy { saturday in found.contains { $0.isSuperset(of: saturday) } })
+    }
+
     /// Weeks at work in another town and every weekend at home, still going on: in the first year that is no move (E30-83), so the weeks
     /// away are trips, with the question „Bist du hier öfter?“ (E30-72), and the weekends at home are none.
     @Test(arguments: [4, 5], [10, 14, 20, 30, 45])
@@ -145,6 +177,29 @@ struct HomeOrHolidayTownTests {
             lib.daily(from: day(monday, plus: perWeek), to: day(monday, plus: 6), at: Self.munich, perDay: 3)
         }
         #expect(trips(lib) == away)
+    }
+
+    /// Half a year of weeks at work in Berlin with the weekends at home, and then weeks at work in Vienna, or living in Berlin for good: the
+    /// weekends at home are none of the trips, also with the answer since when they live in Berlin (review, 30.12.2026).
+    @Test(arguments: [6, 10, 14, 26], [false, true])
+    func weekendsAtHomeStayAtHomeWhateverComesAfter(weeks: Int, moves: Bool) {
+        var lib = LibraryBuilder(), atHome = Set<AssetID>(), inBerlin: [Set<AssetID>] = []
+        lib.daily(from: "2022-01-01", to: "2023-01-01", at: Self.munich, perDay: 2, everyNthDay: 2)
+        for week in 0..<26 + weeks {
+            let monday = day("2023-01-02", plus: 7 * week), sunday = day(monday, plus: 6)
+            if week >= 26 && moves {
+                lib.daily(from: monday, to: sunday, at: Self.berlin, perDay: 3, everyNthDay: 2)
+            } else {
+                let there = Set(lib.daily(from: monday, to: day(monday, plus: 4), at: week < 26 ? Self.berlin : HomeAfterAMoveTests.elsewhere[0], perDay: 3))
+                if week < 26 { inBerlin.append(there) }
+                atHome.formUnion(lib.daily(from: day(monday, plus: 5), to: sunday, at: Self.munich, perDay: 3))
+            }
+        }
+        for settings in moves ? [HomeSettings(), home(Self.berlin, since: day("2023-01-02", plus: 26 * 7))] : [HomeSettings()] {
+            let found = trips(lib, home: settings)
+            #expect(inBerlin.allSatisfy(found.contains))
+            #expect(found.allSatisfy(atHome.isDisjoint))
+        }
     }
 
     /// Moved for good, and a day in the old town nearly every week: nothing at the new home is a trip.

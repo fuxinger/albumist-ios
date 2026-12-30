@@ -126,17 +126,19 @@ struct SparseTimelineTests {
         #expect(try detection.difference(after: .hoursLater(5), from: before).isEmpty)
     }
 
-    /// A photo at the new home three weeks and a day before the first whole day there is one of the journey; five hours later it is of
-    /// the next day and at home, and the journey is two. The day elsewhere after it is away from home on both sides, but the photo it
-    /// goes on from is another one, so the first of that day counts as changed as well.
+    /// A photo at the new home in the evening, and after midnight the last one at the old home, three weeks before the next days at the new
+    /// one: the evening is one of the journey. Five hours later both are of one day, the day of the move, and it is at home. The day
+    /// elsewhere after it is away from home on both sides, but the photo it goes on from is another one, so its first counts as changed.
     @Test func aPhotoBetweenTwoTripsIsAtHomeOnOneSideOnly() throws {
         var builder = LibraryBuilder()
         builder.daily(from: "2012-06-01", to: "2012-11-05", at: Self.old, perDay: 1, everyNthDay: 5)
-        builder.daily(from: "2012-11-11", to: "2012-11-11", at: GeoCoordinate(latitude: -38, longitude: -35), perDay: 3)
-        let between = builder.photo(at: Fixture.date("2012-11-11 20:00"), Self.next, jitterMeters: 0), elsewhere = Self.elsewhere(on: 14, in: &builder)
+        builder.daily(from: "2012-11-09", to: "2012-11-11", at: GeoCoordinate(latitude: -38, longitude: -35), perDay: 3)
+        let between = builder.photo(at: Fixture.date("2012-11-11 20:00"), Self.next, jitterMeters: 0)
+        builder.photo(at: Fixture.date("2012-11-12 00:30"), Self.old, jitterMeters: 0)
+        let elsewhere = Self.elsewhere(on: 14, in: &builder)
         builder.daily(from: "2012-12-03", to: "2013-04-01", at: Self.next, perDay: 1, everyNthDay: 5)
         let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar), before = try detection.baseline()
-        #expect(!before.atHome.contains(between) && before.trips.contains { $0.isSuperset(of: elsewhere.union([between])) })
+        #expect(!before.atHome.contains(between) && before.trips.contains { $0.contains(between) })
         #expect(detection.photosWithAnotherHome(after: .hoursLater(5)) == [between, try #require(elsewhere.min())])
         let found = try detection.difference(after: .hoursLater(5), from: before, homeMayChange: true)
         #expect(found.isEmpty && found.byHome > 0, "\(found)")

@@ -382,8 +382,9 @@
     Woche anderswo: Dann gilt der andere Ort (Test `theDaysAtHomeBesideAWeeklyCommuteAreNoHolidaysOnceAnswered`).
   - Die ersten fünf Wochen nach einem Umzug sind eine Reise, solange noch nicht mehr Fotos vom neuen Ort da sind; danach nicht mehr. Wer
     nach dem Umzug fast jede Woche zwei Tage am alten Ort ist, sieht aus wie jemand, der auswärts arbeitet und am Wochenende heimkommt: Im
-    ersten Jahr bleibt das alte Zuhause, bis zur Antwort (E30-83, Test `weekendsAtHomeAreNoTripsWhileTheWorkGoesOn`; ein Tag je Woche ändert
-    nichts, Test `aDayAWeekInTheOldTownAfterAMoveKeepsTheNewHome`).
+    ersten Jahr bleibt das alte Zuhause, bis zur Antwort (E30-83, Test `weekendsAtHomeAreNoTripsWhileTheWorkGoesOn`). Ein Tag je Woche sieht
+    dagegen aus wie ein Besuch nach einem Umzug (Test `aDayAWeekInTheOldTownAfterAMoveKeepsTheNewHome`): Wer auswärts arbeitet und zu Hause
+    meist nur an einem Tag des Wochenendes fotografiert, dessen Tage zu Hause sind nach rund drei Monaten Reisen, bis zur Antwort.
   - Wer jede Woche ein paar Tage an einem anderen Ort ist, bekommt dafür Reisen, ab der vierten Ankunft mit „Bist du hier öfter?“ (Fuchs
     16.12.2026, E30-72: „Immer Reisen, mit Rückfrage“; Test `aWeeklyCommuteOfHalfAYearIsAskedAbout`). Alltag ist der zweite Ort ohne Frage
     erst nach mehr als einem Jahr mit zwei Fototagen je Woche dort oder wenn man an drei Tagen je Woche an beiden Orten fotografiert (E30-91

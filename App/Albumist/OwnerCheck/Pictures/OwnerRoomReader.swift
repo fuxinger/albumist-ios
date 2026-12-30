@@ -16,7 +16,7 @@ enum OwnerRoomReader {
     /// Empty where the whole picture has none.
     static func prints(_ photo: AssetID) async throws -> [PhotoPrint] {
         try await OwnerMemoryWatch.shared.measures("rooms") {
-            let image = try await ImageLoader.image(for: photo, quality: .localPreview, allowNetwork: false)
+            guard let image = try await ImageLoader.image(for: photo, quality: .localPreview, allowNetwork: false) else { return [] }
             let picture = image.cgImage, width = Double(picture.width), height = Double(picture.height)
             var prints: [PhotoPrint] = []
             for part in parts {

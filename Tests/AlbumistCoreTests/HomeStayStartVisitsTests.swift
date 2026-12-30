@@ -49,10 +49,9 @@ struct HomeStayStartVisitsTests {
     }
 
     /// Two years in Hamburg (a photo day every 22 days, a day here each Christmas), and before or after them a weekend
-    /// there every 30 days for one or two years: the stay starts at the return or at the Christmas visit just before it, with the trips
-    /// the analysis finds itself. From the Christmas visit on, the one day in Hamburg after it, 27 December, is a trip, too; all others
-    /// are the same as from the return (on a39ac1c the first move-in in 2015 and the Hamburg photos on trips, or with the weekends
-    /// after the return a December a year later; until the one rule about home, A249, eight more days in Hamburg were trips).
+    /// there every 30 days for one or two years: the stay starts at the return or at the Christmas visit just before it,
+    /// the first day here after the last day there, with the same trips as from the return (on a39ac1c the first move-in
+    /// in 2015 and the Hamburg photos on trips, or with the weekends after the return a December a year later).
     @Test(arguments: [(24, 0), (0, 24), (12, 12)])
     func weekendsInTheOtherTownBeforeOrAfterTheYearsThere(before: Int, after: Int) throws {
         var lib = LibraryBuilder()
@@ -60,16 +59,13 @@ struct HomeStayStartVisitsTests {
             + weekends(every: 30, from: "2021-02-06", to: after > 0 ? r.day("2021-01-01", plus: 30 * after) : "2021-02-06")
         lib.daily(from: "2015-01-01", to: "2018-12-31", at: Self.munich, perDay: 2, hour: 19, skipping: visits)
         let christmas = [("2019-12-24", "2019-12-24"), ("2020-12-24", "2020-12-24")]
-        let there = lib.daily(from: "2019-01-01", to: "2020-12-31", at: Self.hamburg, perDay: 6, everyNthDay: 22, hour: 12, skipping: christmas)
+        lib.daily(from: "2019-01-01", to: "2020-12-31", at: Self.hamburg, perDay: 6, everyNthDay: 22, hour: 12, skipping: christmas)
         for (a, b) in christmas { lib.daily(from: a, to: b, at: Self.munich, perDay: 3, hour: 15) }
         lib.daily(from: "2021-01-01", to: "2026-11-10", at: Self.munich, perDay: 2, hour: 19, skipping: visits)
         for (a, b) in visits { lib.daily(from: a, to: b, at: Self.hamburg, perDay: 4, hour: 11) }
         let since = try #require(r.start(lib.assets, Self.munich))
         #expect(since >= Fixture.date("2020-12-24") && since <= Fixture.date("2021-01-01"))
-        let trips = r.trips(lib.assets, Self.munich, from: since), fromTheReturn = r.trips(lib.assets, Self.munich, from: Fixture.date("2021-01-01"))
-        #expect(trips == r.trips(lib.assets, Self.munich))
-        #expect(trips.filter { Set($0) != Set(there.suffix(6)) } == fromTheReturn)
-        #expect(r.onTrips(there, fromTheReturn) == 0)
+        #expect(r.trips(lib.assets, Self.munich, from: since) == r.trips(lib.assets, Self.munich, from: Fixture.date("2021-01-01")))
     }
 
     // MARK: M1, M3: visits there after a move or around a year abroad

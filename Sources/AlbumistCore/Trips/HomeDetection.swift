@@ -30,13 +30,16 @@ struct LivedPlaces: Sendable {
     var movedOn: [Date] = []
 }
 
-/// How the home is found in a library. Stored with the trips and the suggestions: when it changes, what the user chose or named stays as it
-/// was (`ProposalSnapshot.homeRule`).
+/// How the home is found in a library. Stored with the trips and the suggestions: when it changes, the trips the user chose or named go on
+/// being found the way they were (`TripsAsBefore`).
 public enum HomeRule: String, Sendable, Codable {
     /// Where the user spent the time (`HabitualArea`).
     case time
     /// Where a quarter of the photo days are (`CommuterArea`), for whoever goes to and fro every week. Every library until 30.12.2026.
     case photoDays
+
+    /// The other of the two.
+    public var other: HomeRule { self == .time ? .photoDays : .time }
 
     /// The rule for these photos, in time order.
     init(for assets: [AssetSnapshot], calendar: Calendar) { self = WeeklyReturns.areShown(by: assets, calendar: calendar) ? .photoDays : .time }
@@ -59,11 +62,12 @@ public enum HomeRule: String, Sendable, Codable {
 /// weekends, the old town after a move. The photos do not tell which of the two is home, so for them the detection stays as it was
 /// (`CommuterArea`).
 ///
-/// Four weeks of six in which they came to the one place from the other are enough, at any time of the library. Once shown it stays: the
-/// photos of the past do not change, and newer ones change no place here (each photo is at the place of the one before, at the first within
-/// `reach` or at a new one). So a few photos more do not switch the detection back and forth.
+/// Four weeks of thirteen in which they came to the one place from the other are enough, at any time of the library: also whoever is home
+/// every second or third weekend only. With four of six those were not seen, and their weekends at home became trips (round 10 of the check).
+/// Once shown it stays: the photos of the past do not change, and newer ones change no place here (each photo is at the place of the one
+/// before, at the first within `reach` or at a new one). So a few photos more do not switch the detection back and forth.
 enum WeeklyReturns {
-    static let weeks = 4, within = 6
+    static let weeks = 4, within = 13
     /// Photos this close to the first one of a place are at it: a town and its suburbs.
     static let reach = 20_000.0
 

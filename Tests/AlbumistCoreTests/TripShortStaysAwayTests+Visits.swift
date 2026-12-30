@@ -101,11 +101,13 @@ extension TripShortStaysAwayTests {
         #expect(asked(analysis) == ["Sydney": 4])
     }
 
-    /// Five months mostly in Hamburg: stays of two and a half weeks there, with three days at home in Munich between, by someone
-    /// who otherwise photographs at home only every eight weeks. Less than a year away with a return is time away (Fuchs
-    /// 17.12.2026, E30-83): every stay is a trip, and Albumist asks about Hamburg (E30-72). Until the one rule about home (A249)
-    /// Hamburg was everyday life then, without a question; only the answer „Nein, das sind Reisen“ made the trips (Z219).
-    @Test func monthsMostlyAtAnotherPlaceAreTripsWithAQuestion() {
+    /// Five months mostly in Hamburg: stays of two and a half weeks there, with three days at home
+    /// in Munich between, by someone who otherwise photographs at home only every eight weeks. Every
+    /// stay is a visit within one long stay in Hamburg the user came back from, but Hamburg is where
+    /// the user is more in the year around them (`CommuterArea.Presence`, as for short stays, Z218):
+    /// no trip and no question, Hamburg is everyday life then. The answer „Nein, das sind Reisen“ for
+    /// Hamburg makes all eight trips (Z219). Before, no test noticed when either rule was missing.
+    @Test func monthsMostlyAtAnotherPlaceAreTripsOnlyWhenTheUserSaysSo() {
         var lib = LibraryBuilder()
         let cycle = 22, cycles = 8, first = "2025-03-03"
         let last = LifePatterns.ymd(LifePatterns.day(first, plus: cycle * cycles - 1))
@@ -123,13 +125,13 @@ extension TripShortStaysAwayTests {
             lib.daily(from: home, to: back, at: Places.munich, perDay: 2, hour: 19)
         }
         let unanswered = detector.analyse(in: lib.assets)
-        #expect(asked(unanswered) == ["Hamburg": cycles])
+        #expect(tripsByTown(unanswered).isEmpty, "\(tripsByTown(unanswered))")
+        #expect(asked(unanswered).isEmpty)
         let no = RecurringPlaceAnswers().answering(false, at: Places.hamburg, name: nil, date: Fixture.date("2026-12-31"))
-        for analysis in [unanswered, detector.analyse(in: lib.assets, places: no)] {
-            #expect(tripsByTown(analysis) == ["Hamburg": cycles], "\(tripsByTown(analysis))")
-            for stay in stays {
-                #expect(analysis.trips.contains { Set($0.geotaggedAssetIDs) == Set(stay) }, "a trip with the \(stay.count) photos")
-            }
+        let answered = detector.analyse(in: lib.assets, places: no)
+        #expect(tripsByTown(answered) == ["Hamburg": cycles], "\(tripsByTown(answered))")
+        for stay in stays {
+            #expect(answered.trips.contains { Set($0.geotaggedAssetIDs) == Set(stay) }, "a trip with the \(stay.count) photos")
         }
     }
 
@@ -200,11 +202,15 @@ extension TripShortStaysAwayTests {
 }
 
 extension TripShortStaysAwayTests {
-    /// Someone who photographs at home only every two or three weeks and is with their family in Frankfurt three days every month
-    /// (like the measured family „sparse“, Z218). Nobody can tell from the photos which of the two is home where both have a photo
-    /// every few weeks. Where the family wins, a stretch at home can be a trip to the home town, but never without the question
-    /// about it. Pinned over 40 such libraries, the trips to the home town, all held by the question: 22 (27 before the one rule
-    /// about home, A249).
+    /// Someone who photographs at home only every two or three weeks and is with their family in
+    /// Frankfurt three days every month (like the measured family „sparse“, Z218): photo days at
+    /// home under three weeks apart are long stays at home with the visits to the family between.
+    /// Their days at home are no visits away from the family where the user is at home more in the
+    /// year around them (`CommuterArea.Presence`) or at home most over the whole library. Where the
+    /// family wins, a stretch at home can be a trip to the home town, but never without the question
+    /// about it. Pinned over 40 such libraries, the trips to the home town, all held by the question:
+    /// 21 before Z255, 27 now; 31 without the rule about the place the user is at most, 28 without the
+    /// comparison, 44 without both (16.12.2026).
     @Test func tripsToTheHomeTownOfARareHomePhotographerAreAllAskedAbout() {
         var trips = 0, questions = 0
         for seed in 1...40 {
@@ -213,7 +219,7 @@ extension TripShortStaysAwayTests {
             questions += asked(analysis)["München"] ?? 0
         }
         let counted: [Int] = [trips, questions]
-        #expect(counted == [22, 22], "trips to the home town, trips the questions about it hold")
+        #expect(counted == [27, 27], "trips to the home town, trips the questions about it hold")
     }
 
     /// Photo days at home in Munich with gaps of 1 to 27, 35 or 43 days (on average every 14, 18 or

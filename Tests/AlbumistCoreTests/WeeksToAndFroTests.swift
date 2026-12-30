@@ -3,9 +3,9 @@ import Testing
 @testable import AlbumistCore
 import AlbumistTestSupport
 
-/// Whoever goes to and fro between two places every week (A249): the weeks at work elsewhere are trips with the question „Bist du hier öfter?“
-/// (E30-72), and no weekend at home is one. From four weeks on that is the detection every library had (`HomeRule.photoDays`), with fewer the
-/// new one: what holds for both.
+/// Whoever goes to and fro between two places (A249): the weeks at work elsewhere are trips with the question „Bist du hier öfter?“
+/// (E30-72), and no weekend at home is one. From four times in 13 weeks on that is the detection every library had (`HomeRule.photoDays`), with
+/// fewer the new one: what holds for both.
 @Suite("Weeks to and fro between two places (A249)")
 struct WeeksToAndFroTests {
     private static let munich = GeoCoordinate(latitude: 48.137, longitude: 11.575), berlin = GeoCoordinate(latitude: 52.52, longitude: 13.40)
@@ -225,6 +225,38 @@ struct WeeksToAndFroTests {
             lib.daily(from: date, to: date, at: isThird ? Self.palma : isOld ? Self.munich : Self.east(45), perDay: isThird ? 5 : 2, hour: isOld ? 12 : 19)
         }
         #expect(detector.detect(in: lib.assets).count == 10)
+    }
+
+    /// Moved to Berlin, every second or third weekend from Saturday to Monday in the old town: everyday life, no trips, as it always was.
+    @Test(arguments: [2, 3]) func weekendsInTheOldTownEverySecondOrThirdWeekAreNoTrips(every: Int) {
+        let lib = library(days: 30 * 7) { lib, number, date in
+            let away = number < 26 * 7 && [5, 6, 7].contains(number % (every * 7))
+            lib.daily(from: date, to: date, at: away ? Self.munich : Self.berlin, perDay: away ? 4 : 2, hour: away ? 13 : 18)
+        }
+        #expect(detector.detect(in: lib.assets).isEmpty)
+    }
+
+    /// Two flats, a week here and a week there: the weeks in Berlin are trips, those in Munich, where the life before was, are not.
+    @Test func aWeekHereAndAWeekThere() {
+        var weeks: [Set<AssetID>] = []
+        let lib = library(days: 26 * 7) { lib, number, date in
+            let photos = lib.daily(from: date, to: date, at: number % 14 < 7 ? Self.berlin : Self.munich, perDay: 2)
+            if number % 14 == 0 { weeks.append([]) }
+            if number % 14 < 7 { weeks[number / 14].formUnion(photos) }
+        }
+        #expect(detector.detect(in: lib.assets).map { Set($0.allAssetIDs) } == weeks)
+    }
+
+    /// Work in Berlin for a year, at home only every second or third weekend: no weekend at home is a trip (with four times in six weeks each
+    /// was one: the check of 30.12.2026).
+    @Test(arguments: [2, 3]) func aWeekendAtHomeEverySecondOrThirdWeekIsAtHome(every: Int) {
+        var home = Set<AssetID>()
+        let lib = library(days: 52 * 7) { lib, number, date in
+            let atHome = (number / 7) % every == every - 1 && number % 7 > 3
+            let photos = lib.daily(from: date, to: date, at: atHome ? Self.munich : Self.berlin, perDay: 3)
+            if atHome { home.formUnion(photos) }
+        }
+        #expect(detector.detect(in: lib.assets).allSatisfy { home.isDisjoint(with: $0.allAssetIDs) })
     }
 
     /// The summer at the lake, with a day at home every week for the flowers: each week is a trip.

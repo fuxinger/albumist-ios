@@ -25,23 +25,6 @@ public enum HeldSuggestions {
         return result
     }
 
-    /// `held` with the trips of `trips` that are another one in `new`, or none, only because the home is found another way since
-    /// (`HomeRule`): someone began to go to and fro every week, or these are the first suggestions since the update. The user changed
-    /// nothing, so no trip they chose or named changes by it. One with all its photos and its days is the same trip, and photos added to
-    /// it are its own as always.
-    /// - Parameter trips: those of the suggestions before that the user chose or named.
-    /// - Parameter mayLeave: photos that are gone or that the user took out since.
-    public static func adding(trips: [AlbumProposal], to held: [AlbumProposal], new: Suggestions,
-                              mayLeave: (AssetID) -> Bool = { _ in false }) -> [AlbumProposal] {
-        let heldIDs = Set(held.map(\.id))
-        let newByID = Dictionary((new.open + new.dismissed).map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        return held + trips.filter { trip in
-            guard !heldIDs.contains(trip.id) else { return false }
-            guard let now = newByID[trip.id] else { return true }
-            return now.dateRange != trip.dateRange || !trip.assetIDs.subtracting(now.assetIDs).allSatisfy(mayLeave)
-        }
-    }
-
     /// Puts the held suggestions that are still chosen into `suggestions` in place of their new
     /// version (or back, when they are gone). Returns those still held: one that is no longer
     /// chosen, or that the suggestions now make exactly as it was chosen, is let go.
@@ -98,29 +81,6 @@ public enum HeldSuggestions {
     private static func cover(of p: AlbumProposal) -> AssetID? {
         guard let cover = p.coverAssetID, !p.assetIDs.contains(cover), !p.optionalAssetIDs.contains(cover) else { return p.coverAssetID }
         return p.assetIDs.min()
-    }
-}
-
-extension AnalysisPipeline.DecisionsGoingOn {
-    /// The trips of `previous` that no other rule about home may change (`HeldSuggestions.adding(trips:)`): none while `rule` is the same.
-    /// All the user chose, and those they only named (`choices`) but for one that still went on then: it grows with every photo.
-    func tripsToKeep(of previous: ProposalSnapshot?, now rule: HomeRule?, choices: [AlbumistID: ProposalDecision]) -> [AlbumProposal] {
-        guard let previous, (previous.homeRule ?? .photoDays) != (rule ?? .photoDays) else { return [] }
-        return chosenAsTheyWere(previous.proposals).filter { trip in
-            let wentOn = trip.dateRange.map { previous.generatedAt.timeIntervalSince($0.end) < 2 * 86_400 } ?? false
-            return trip.kind == .trip && (decisions[trip.id]?.isAccepted == true || choices[trip.id]?.isAccepted == true && !wentOn)
-        }
-    }
-}
-
-extension AnalysisPipeline {
-    /// `decisions`, with each suggestion the user gave a name, decided nothing else about and has no album of, as if it was chosen.
-    func choicesAndNames(_ decisions: [AlbumistID: ProposalDecision]) async throws -> [AlbumistID: ProposalDecision] {
-        let titles = try await readable { try await store.value([AlbumistID: String].self, forKey: Key.titles) } ?? [:]
-        let named = titles.filter { UserTitle.stored($0.value) != nil && (decisions[$0.key] ?? .undecided) == .undecided }.keys
-        guard !named.isEmpty else { return decisions }
-        let made = try await store.managedAlbums().reduce(into: Set<AlbumistID>()) { $0.formUnion($1.allSourceIDs) }
-        return named.filter { !made.contains($0) }.reduce(into: decisions) { $0[$1] = .createNew(title: nil, folderPath: nil) }
     }
 }
 

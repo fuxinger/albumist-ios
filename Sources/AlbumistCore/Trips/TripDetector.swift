@@ -127,10 +127,13 @@ public struct TripDetector: Sendable {
 
     public var configuration: Configuration
     public var calendar: Calendar
+    /// How the home is found; nil: as these photos ask for it.
+    public var homeRule: HomeRule?
 
-    public init(configuration: Configuration = .init(), calendar: Calendar = .albumistDefault) {
+    public init(configuration: Configuration = .init(), calendar: Calendar = .albumistDefault, homeRule: HomeRule? = nil) {
         self.configuration = configuration
         self.calendar = calendar
+        self.homeRule = homeRule
     }
 
     /// - Parameters:
@@ -192,7 +195,7 @@ public struct TripDetector: Sendable {
         try check()
 
         let oftenHere = places.oftenHere
-        let rule = HomeRule(for: geotagged, calendar: calendar)
+        let rule = homeRule ?? HomeRule(for: geotagged, calendar: calendar)
         let detection = rule.detection(assets: geotagged, calendar: calendar, configuration: configuration, places: places)
         try check()
         // The home the user chose wins over the detection, date by date (`HomeSettings.home(at:)`).
@@ -390,7 +393,8 @@ public struct TripDetector: Sendable {
         guard !geotagged.isEmpty else { return nil }
         progress(0, geotagged.count)
         if stop() { throw CancellationError() }
-        let area = HomeRule(for: geotagged, calendar: calendar).detection(assets: geotagged, calendar: calendar, configuration: configuration, places: places)
+        let area = (homeRule ?? HomeRule(for: geotagged, calendar: calendar))
+            .detection(assets: geotagged, calendar: calendar, configuration: configuration, places: places)
         if stop() { throw CancellationError() }
         return area.today
     }

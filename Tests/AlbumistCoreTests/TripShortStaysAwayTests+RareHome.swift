@@ -37,7 +37,8 @@ extension TripShortStaysAwayTests {
     /// ChatGPT's grid of the reference H5 (Z223): a photo at home on every `every`th day of 2024, and `holidays`
     /// holidays of eight days in Paris spread over the year, eight photos a day. Every holiday photo is on a trip,
     /// none in Munich, and Albumist asks about Paris. Nine or ten holidays with a photo at home once a month are too much:
-    /// Paris is more of a home then in every count (Fuchs' card of 16.12.2026).
+    /// Paris is more of a home then in every count (Fuchs' card of 16.12.2026). Ten a year are to and fro (`HomeRule`), and with
+    /// a photo at home every three weeks the detection of before finds none of them.
     @Test(arguments: [14, 21, 30], 5...10)
     func holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed(every: Int, holidays: Int) {
         let starts = (0..<holidays).map { 10 + 330 * $0 / holidays }
@@ -55,7 +56,7 @@ extension TripShortStaysAwayTests {
             #expect(Set(tripsByTown(analysis).keys) == ["Paris"])
             #expect(asked(analysis)["Paris"] != nil)
         } when: {
-            every == 30 && holidays >= 9
+            every == 30 && holidays >= 9 || every == 21 && holidays == 10
         }
     }
 

@@ -3,9 +3,9 @@ import Testing
 @testable import AlbumistCore
 import AlbumistTestSupport
 
-/// Who gets which detection of the home (A249): whoever goes to and fro between two places every week keeps the one every library had
+/// Who gets which detection of the home (A249): whoever goes to and fro between two places keeps the one every library had
 /// (`CommuterArea`), because the photos do not tell which of the two is home; all others get the new one (`HabitualArea`).
-@Suite("Weeks to and fro: the detection stays as it was (A249)")
+@Suite("To and fro: the detection stays as it was (A249)")
 struct WeeklyReturnsTests {
     private static let munich = GeoCoordinate(latitude: 48.137, longitude: 11.575), berlin = GeoCoordinate(latitude: 52.52, longitude: 13.40)
     private static let palma = GeoCoordinate(latitude: 39.57, longitude: 2.65)
@@ -42,8 +42,9 @@ struct WeeklyReturnsTests {
         #expect(rule(library(days: (weeks + 20) * 7) { commute($0, weeks: weeks) }) == expected)
     }
 
-    /// A weekend at the lake every week is, every second week is not (four arrivals in seven weeks); four in six weeks are.
-    @Test(arguments: [([0, 1, 2, 3], HomeRule.photoDays), ([0, 2, 4, 6, 8, 10], .time), ([0, 1, 4, 5], .photoDays), ([0, 1, 5, 6, 10, 11], .time)])
+    /// A weekend at the lake every week is, and so is every second week, every third or every month; four in 14 weeks are not.
+    @Test(arguments: [([0, 1, 2, 3], HomeRule.photoDays), ([0, 2, 4, 6], .photoDays), ([0, 3, 6, 9], .photoDays), ([0, 4, 8, 12], .photoDays),
+                      ([0, 1, 2, 13], .time), ([0, 5, 10, 15], .time), ([0, 1, 14, 15], .time)])
     func howCloseTheWeeksAre(there: [Int], expected: HomeRule) {
         #expect(rule(library(days: 20 * 7) { there.contains($0 / 7) && $0 % 7 > 4 ? Self.berlin : Self.munich }) == expected)
     }

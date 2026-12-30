@@ -113,9 +113,11 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
     /// for a town's album (`Suggestions.withheld`, E30-23): never shown; an album that fits one
     /// still counts as sorted. Matched with the dismissed suggestions.
     public var withheld: [AlbumProposal] = []
-    /// How the homes of the trips were found (`RecurringPlaceReport.homeRule`). Is it another way in the next set, that holds the trips the
-    /// user chose or named (`HeldSuggestions.adding(trips:)`). None: before 30.12.2026, `HomeRule.photoDays`.
+    /// How the homes of the trips were found (`RecurringPlaceReport.homeRule`). Is it another way in the next set, the trips the user chose
+    /// or named stay found this way (`TripsAsBefore`). None: before 30.12.2026, `HomeRule.photoDays`.
     public var homeRule: HomeRule?
+    /// The trips found by the other rule for that, among those held (`HeldSuggestions`).
+    public var asBefore: Set<AlbumistID> = []
 
     public init(generatedAt: Date, scope: OrganizationScope, proposals: [AlbumProposal], matches: [AlbumistID: MatchResult],
                 dismissed: [AlbumProposal] = [], standIns: [StandIn] = [], isEarly: Bool = false,
@@ -131,7 +133,7 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case generatedAt, scope, proposals, matches, dismissed, standIns, isEarly, matcherVersion, datedAfterwards, homePlaces, withheld, homeRule
+        case generatedAt, scope, proposals, matches, dismissed, standIns, isEarly, matcherVersion, datedAfterwards, homePlaces, withheld, homeRule, asBefore
     }
 
     /// Snapshots stored before dismissed suggestions and stand-ins were kept still load.
@@ -150,6 +152,7 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
         withheld = try c.decodeIfPresent([AlbumProposal].self, forKey: .withheld) ?? []
         // One this build does not know (a newer build was here): as none.
         homeRule = try? c.decodeIfPresent(HomeRule.self, forKey: .homeRule)
+        asBefore = try c.decodeIfPresent(Set<AlbumistID>.self, forKey: .asBefore) ?? []
     }
 
     /// The suggestions matched with the dismissed ones (`AnalysisPipeline.match`): never shown,
@@ -1704,7 +1707,7 @@ public actor AnalysisPipeline {
         let clock = try await patternsClock(all: all, corrections: corrections, answers: answers, progress: progress, stoppingWhen: paused)
         home.timeZone = clock.zone
         try checkPause(.tripsClockChosen)
-        let tripAnalysis = try TripDetector(configuration: settings.trips.advanced, calendar: home)
+        let tripAnalysis = try TripDetector(configuration: settings.trips.advanced, calendar: home, homeRule: testedHomeRule)
             .analyse(in: all, corrections: corrections, places: answers, home: try await homeSettings(), progress: progress,
                      stoppingWhen: paused)
         try checkPause(.tripsDetected)
@@ -1717,7 +1720,7 @@ public actor AnalysisPipeline {
             known = (try await store.value([Trip].self, forKey: Key.trips) ?? []).map(TripIdentity.init)
         }
         let trips: [Trip]
-        (known, trips) = try await store.carryOver(detected, from: known)
+        (known, trips) = try await store.carryOver(detected, from: known, homeRule: tripAnalysis.homeRule)
         // Photos set aside under "Ausgewählte Fotos" are not deleted: identities bound to them
         // stay, so trips and places come back with their ids (second review of P1-07).
         let setAside = try await store.outOfViewAssetIDs()
@@ -1796,7 +1799,7 @@ public actor AnalysisPipeline {
         func homeFound(on zone: TimeZone, progress: (_ grouped: Int, _ of: Int) -> Void = { _, _ in }) throws -> DetectedHome? {
             var clock = calendar
             clock.timeZone = zone
-            return try TripDetector(configuration: settings.trips.advanced, calendar: clock)
+            return try TripDetector(configuration: settings.trips.advanced, calendar: clock, homeRule: testedHomeRule)
                 .detectedHome(in: all, corrections: corrections, places: answers, progress: progress, stoppingWhen: stop)
         }
         guard let found = try homeFound(on: zone, progress: progress),
@@ -1806,6 +1809,10 @@ public actor AnalysisPipeline {
               try await self.zone(ofHomeAt: again.center, components: nil, all: all)?.identifier == other.identifier else { return (zone, changed) }
         return (other, true)
     }
+
+    /// Tests only: finds the home by this rule, as the version before the update did (`HomeRule`).
+    private var testedHomeRule: HomeRule?
+    func setHomeRule(_ rule: HomeRule?) { testedHomeRule = rule }
 
     /// Where a run checks for a Pause in the middle of the trips and suggestions steps (tests:
     /// `setStopPointProbe`, called right before each check).
@@ -1821,6 +1828,13 @@ public actor AnalysisPipeline {
     /// zone (an evening in New York is already the next day in Munich): the zone the online
     /// lookup names, else the country's there (review P1-15). Stored when it changed.
     private func inDestinationTime(_ trips: [Trip], all: [AssetSnapshot]) async throws -> [Trip] {
+        let localTrips = try await onTheirClocks(trips, all: all)
+        if localTrips != trips { try await store.setValue(localTrips, forKey: Key.trips) }
+        return localTrips
+    }
+
+    /// `trips` in the destination's days (`inDestinationTime`), stored nowhere.
+    func onTheirClocks(_ trips: [Trip], all: [AssetSnapshot]) async throws -> [Trip] {
         // Only the trips' photos count: with the zones of countries known offline nearly every
         // photo with a location has one.
         let members = Set(trips.lazy.flatMap(\.geotaggedAssetIDs))
@@ -1829,10 +1843,8 @@ public actor AnalysisPipeline {
         var zones: [AssetID: String] = [:]
         for id in members { if let zone = placeZones[id] { zones[id] = zone.identifier } }
         guard !zones.isEmpty else { return trips }
-        let localTrips = TripDetector.inDestinationTime(trips, assets: Dictionary(uniqueKeysWithValues: travelled.map { ($0.id, $0) }),
-                                                        timeZones: zones, calendar: try await homeCalendar())
-        if localTrips != trips { try await store.setValue(localTrips, forKey: Key.trips) }
-        return localTrips
+        return TripDetector.inDestinationTime(trips, assets: Dictionary(uniqueKeysWithValues: travelled.map { ($0.id, $0) }),
+                                              timeZones: zones, calendar: try await homeCalendar())
     }
 
     /// How much work this run has (see `AnalysisWorkload`): the amounts over the part of the
@@ -2973,7 +2985,7 @@ public actor AnalysisPipeline {
     /// task is cancelled: the facts, the suggestions and the matching ask for that and end
     /// early with a result nobody reads, and the next run waits for it (`beginRun`), so a
     /// "Fortsetzen" never runs beside a copy of it. Without `stop`, plain `offActor`.
-    private func offActor<T: Sendable>(unless stop: WorkStop?, _ work: @escaping @Sendable () -> T) async throws -> T {
+    func offActor<T: Sendable>(unless stop: WorkStop?, _ work: @escaping @Sendable () -> T) async throws -> T {
         guard let stop, stop.control != nil || stop.whenCancelled else { return await offActor(work) }
         if stop.now { throw CancellationError() }
         let probe = offActorProbe
@@ -3107,13 +3119,22 @@ public actor AnalysisPipeline {
         // Chosen before a change in "Dein Zuhause", or before the towns came: stays as the user chose
         // it, in this and every later run, until it is created or deselected.
         let mayLeave = { (photo: AssetID) in !everyPhoto.contains(photo) || overrides.isExcluded(photo) || overrides.isIgnored(photo) }
+        let heldBefore = try await heldSuggestions()
         var held = try await toBeHeld(goingOn, since: (pending, previous), onlyTowns: onlyTowns, new: suggestions, mayLeave: mayLeave)
-        // The same for the trips they chose or named, when the home is found another way since. A change of their own keeps what they
-        // chose only: a place they call home now has no trips, whatever these are called.
-        let choices = pending == nil ? try await choicesAndNames(decisions) : decisions
-        held = HeldSuggestions.adding(trips: goingOn.tripsToKeep(of: previous, now: report?.homeRule, choices: choices), to: held, new: suggestions,
-                                      mayLeave: mayLeave)
+        // The trips they chose or named, when the home is found another way since: as they were found before. A change of their own keeps what
+        // they chose only: a place they call home now has no trips, whatever these are called.
+        let choices = pending == nil ? try await choicesAndNames(decisions, overrides) : decisions
+        let asBefore = TripsAsBefore(previous: pending == nil ? previous : nil, now: report?.homeRule, held: heldBefore, choices: choices) { trip in
+            settings.enabledAreas.contains(.trips) && (scope == .all || !scopedIDs.isDisjoint(with: trip.assetIDs))
+        }
+        held.removeAll { asBefore.before.union(asBefore.trips.map(\.id)).contains($0.id) }
+        let photos = asBefore.trips.isEmpty || everyPhoto.isSubset(of: inView) ? all : nil
+        let otherWay = try await tripsFound(asBefore, in: photos, analysis: known, overrides: overrides, unless: stop)
+        held += asBefore.held(against: suggestions, found: otherWay)
         held = HeldSuggestions.apply(held, decisions: choices, library: everyPhoto, inView: inView, to: &suggestions)
+        suggestions.open.removeAll { asBefore.hidden.contains($0.id) }
+        let foundAsBefore = Set(asBefore.trips.map(\.id)).intersection(held.map(\.id))
+        TripsAsBefore.leaveOutParts(of: held.filter { foundAsBefore.contains($0.id) }, in: &suggestions, choices: choices)
         // A country or town held as chosen (chosen before a change in "Dein Zuhause", not made
         // yet) is shown as chosen, never kept back as well: one suggestion, one match (E30-23).
         // A choice that is not held rests while its suggestion is kept back: nothing is made of it.
@@ -3171,7 +3192,7 @@ public actor AnalysisPipeline {
                                         dismissed: suggestions.dismissed, standIns: suggestions.standIns, isEarly: early)
         snapshot.homePlaces = suggestions.homePlaces
         snapshot.withheld = suggestions.withheld
-        snapshot.homeRule = report?.homeRule
+        (snapshot.homeRule, snapshot.asBefore) = (report?.homeRule, foundAsBefore)
         snapshot.datedAfterwards = Set(facts.filter { ($0.asset.creationDate ?? .distantPast) > snapshot.generatedAt }.map(\.id))
         var values: [String: any Encodable & Sendable] = [
             Key.proposals: snapshot, Key.heldSuggestions: held, Key.suggestionsLanguage: engine.settings.titleLanguage,

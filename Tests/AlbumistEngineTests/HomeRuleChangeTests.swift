@@ -72,6 +72,7 @@ struct HomeRuleChangeTests {
         await s.reader.set(assets: library(weeks: 0))
         _ = try await s.pipeline.run()
         #expect(try await trips(s).map(\.assetIDs) == before.map(\.assetIDs))
+        #expect(try await trips(s)[1...2].map(\.id) == before[1...2].map(\.id))
         #expect(try await s.pipeline.latestProposals()?.homeRule == .time)
         #expect(try await s.pipeline.heldSuggestions().isEmpty)
     }
@@ -100,55 +101,233 @@ struct HomeRuleChangeTests {
         #expect(shown.isDisjoint(with: before.map(\.id)))
     }
 
-    /// The first analysis after the update: suggestions of the version before say nothing of a rule. A trip the user named that is none any
-    /// more stays (Z608: the months at the new home until a visit to the old town), and so does a chosen one with other days.
-    @Test func theUpdateKeepsThemToo() async throws {
-        var months: [AssetID] = [], visit: [AssetID] = []
-        let s = try base.setup { lib in
-            lib.daily(from: "2021-01-01", to: "2023-02-15", at: HomePipelineTests.hamburg, perDay: 4, everyNthDay: 14)
-            months = lib.daily(from: "2023-02-20", to: "2023-12-17", at: Fixture.Places.munichHome, perDay: 4, everyNthDay: 5)
-            visit = lib.daily(from: "2023-12-20", to: "2024-01-06", at: HomePipelineTests.hamburg, perDay: 4)
-            lib.daily(from: "2024-01-09", to: "2026-06-01", at: Fixture.Places.munichHome, perDay: 4, everyNthDay: 5)
-        }
+    // MARK: The update
+
+    /// What the version before left: trips found by its rule, and suggestions that say nothing of a rule.
+    private func withTheVersionBefore(_ s: HomePipelineTests.Setup) async throws {
+        await s.pipeline.setHomeRule(.photoDays)
         _ = try await s.pipeline.run()
-        let new = try #require(try await trips(s).first)
-        #expect(new.assetIDs == Set(visit))
-        var old = try #require(try await s.pipeline.latestProposals()), gone = new, shorter = new
-        gone.id = AlbumistID("the months in Munich")
-        gone.assetIDs = Set(months)
-        gone.dateRange = DateInterval(start: Fixture.date("2023-02-20"), end: Fixture.date("2023-12-17"))
-        shorter.assetIDs = Set(visit.prefix(40))
-        shorter.dateRange = DateInterval(start: Fixture.date("2023-12-20"), end: Fixture.date("2023-12-29"))
-        old.proposals = old.proposals.filter { $0.id != new.id } + [gone, shorter]
+        await s.pipeline.setHomeRule(nil)
+        var old = try #require(try await s.pipeline.latestProposals())
         old.homeRule = nil
         try await s.store.setValue(old, forKey: AnalysisPipeline.Key.proposals)
-        try await choose([new.id], named: [gone.id: "Neue Wohnung"], s)
-        for _ in 1...2 {
-            _ = try await s.pipeline.run()
-            #expect(try await trips(s).map(\.assetIDs) == [Set(months), Set(visit.prefix(40))])
-        }
-        #expect(try await s.pipeline.homeChangeNotice() == nil)
+    }
+    /// What the self-check after a run finds broken.
+    private func brokenRules(_ s: HomePipelineTests.Setup) async throws -> [SelfCheckKind] {
+        let input = try #require(try await SelfCheckProbe.input(s.pipeline, settings: s.settings, managed: try await s.store.managedAlbums()))
+        let record = try #require(await s.pipeline.selfCheck(afterRunOn: input, startedWith: s.settings, userState: nil, offeredEarly: false, build: "1"))
+        return SelfCheck.afterRun.filter { !$0.isSuspicion && (record[$0].count ?? 0) > 0 }
+    }
+    private static let rome = GeoCoordinate(latitude: 41.9, longitude: 12.5)
+    private struct Life { var months = Set<AssetID>(), holidays: [Set<AssetID>] = [], visit = Set<AssetID>() }
+    /// Moved to Munich in February 2023, the next visit to Hamburg at Christmas (Z608): the version before made one trip of the months until then,
+    /// with the holidays in Rome and Palma in it. `more`: another evening in Munich on every fourth of those days.
+    private static func moved(_ lib: inout LibraryBuilder, more: Bool = false) -> Life {
+        let munich = Fixture.Places.munichHome
+        lib.daily(from: "2019-01-01", to: "2023-02-15", at: HomePipelineTests.hamburg, perDay: 4, everyNthDay: 14)
+        var months = lib.daily(from: "2023-02-20", to: "2023-05-07", at: munich, perDay: 4, everyNthDay: 5)
+        let inRome = lib.daily(from: "2023-05-10", to: "2023-05-17", at: rome, perDay: 8)
+        months += lib.daily(from: "2023-05-20", to: "2023-08-03", at: munich, perDay: 4, everyNthDay: 5)
+        let inPalma = lib.daily(from: "2023-08-06", to: "2023-08-16", at: palma, perDay: 8)
+        months += lib.daily(from: "2023-08-20", to: "2023-12-17", at: munich, perDay: 4, everyNthDay: 5)
+        let visit = lib.daily(from: "2023-12-20", to: "2024-01-06", at: HomePipelineTests.hamburg, perDay: 4)
+        lib.daily(from: "2024-01-09", to: "2026-06-01", at: munich, perDay: 4, everyNthDay: 5)
+        if more { months += lib.daily(from: "2023-09-01", to: "2023-11-01", at: munich, perDay: 2, everyNthDay: 20, hour: 20) }
+        return Life(months: Set(months), holidays: [Set(inRome), Set(inPalma)], visit: Set(visit))
     }
 
-    /// A named trip that still goes on takes its new photos, also in the analysis that finds the home another way: held, it would miss them.
-    @Test func aNamedTripThatStillGoesOnGrows() async throws {
-        let days: (inout LibraryBuilder, String) -> Void = { lib, last in
-            lib.daily(from: "2024-01-01", to: "2026-11-08", at: Fixture.Places.munichHome, perDay: 2, everyNthDay: 2)
-            lib.daily(from: "2026-11-10", to: last, at: Self.palma, perDay: 6)
+    /// Named or chosen, the long trip of before stays whole and takes the photos added to its days; the holidays in it are not shown twice.
+    /// Without the name it is what the analysis makes of it: the two holidays.
+    @Test(arguments: [true, false]) func theUpdateKeepsThemToo(named: Bool) async throws {
+        var life = Life()
+        let s = try base.setup { life = Self.moved(&$0) }
+        try await withTheVersionBefore(s)
+        let whole = life.holidays.reduce(life.months) { $0.union($1) }
+        #expect(try await trips(s).map(\.assetIDs) == [whole, life.visit])
+        let long = try #require(try await trips(s).first)
+        try await choose(named ? [] : [long.id], named: named ? [long.id: "Neue Wohnung"] : [:], s)
+        for _ in 1...2 {
+            _ = try await s.pipeline.run()
+            let now = try await trips(s)
+            #expect(now.map(\.assetIDs) == [whole, life.visit] && now.first?.id == long.id)
+            #expect(try await s.pipeline.latestProposals()?.homeRule == .time)
+            #expect(try await brokenRules(s).isEmpty)
         }
-        let s = try base.setup { days(&$0, "2026-11-14") }
-        _ = try await s.pipeline.run()
-        var old = try #require(try await s.pipeline.latestProposals())
-        let named = try #require(try await trips(s).last)
-        old.homeRule = nil
-        old.generatedAt = Fixture.date("2026-11-15")
-        try await s.store.setValue(old, forKey: AnalysisPipeline.Key.proposals)
-        try await choose([], named: [named.id: "Mallorca"], s)
         var more = LibraryBuilder()
-        days(&more, "2026-11-16")
+        let grown = Self.moved(&more, more: true)
         await s.reader.set(assets: more.assets)
         _ = try await s.pipeline.run()
-        let now = try #require(try await trips(s).last)
-        #expect(now.id == named.id && now.assetIDs.count == 42)
+        #expect(try await trips(s).first?.assetIDs == life.holidays.reduce(grown.months) { $0.union($1) })
+        #expect(try await s.pipeline.homeChangeNotice() == nil)
+
+        try await choose([], named: [:], s)
+        _ = try await s.pipeline.run()
+        #expect(try await trips(s).map(\.assetIDs) == life.holidays + [life.visit])
+        #expect(try await s.pipeline.heldSuggestions().isEmpty)
+    }
+
+    /// Nothing said about the long trip, or „Nicht jetzt“: the holidays in it were never shown, so they are offered.
+    @Test(arguments: [true, false]) func whatALongTripHidIsOffered(putAside: Bool) async throws {
+        var life = Life()
+        let s = try base.setup { life = Self.moved(&$0) }
+        try await withTheVersionBefore(s)
+        let long = try #require(try await trips(s).first)
+        if putAside {
+            try await s.store.addOverride(UserOverride.notNow(long))
+            try await s.store.setValue([long.id: ProposalDecision.reject], forKey: AnalysisPipeline.Key.decisions)
+        }
+        for _ in 1...2 {
+            _ = try await s.pipeline.run()
+            #expect(try await trips(s).map(\.assetIDs) == life.holidays + [life.visit])
+        }
+    }
+
+    /// A trip both rules find stays put aside.
+    @Test func whatWasPutAsideStaysAway() async throws {
+        let s = try base.setup { Self.summer(&$0) }
+        try await withTheVersionBefore(s)
+        let trip = try #require(try await palma(s).first)
+        try await s.store.addOverride(UserOverride.notNow(trip))
+        try await s.store.setValue([trip.id: ProposalDecision.reject], forKey: AnalysisPipeline.Key.decisions)
+        for _ in 1...2 {
+            _ = try await s.pipeline.run()
+            #expect(try await palma(s).isEmpty)
+            #expect(try await s.pipeline.latestProposals()?.dismissed.contains { $0.id == trip.id } == true)
+        }
+    }
+}
+
+extension HomeRuleChangeTests {
+    /// Two weeks in Palma, always at home in Munich: both rules find the same.
+    private static func summer(_ lib: inout LibraryBuilder, to last: String = "2024-06-18", weeks: Int = 0, evenings: Bool = false) {
+        lib.daily(from: "2023-01-01", to: "2024-12-31", at: Fixture.Places.munichHome, perDay: 2, everyNthDay: 2, skipping: [("2024-06-04", "2024-06-19")])
+        lib.daily(from: "2024-06-05", to: last, at: palma, perDay: 10)
+        if evenings { lib.daily(from: "2024-06-08", to: "2024-06-12", at: palma, perDay: 7, hour: 20) }
+        for day in 0..<12 * 7 {
+            let date = RecurringHolidayReferenceTests.day("2025-01-06", plus: day)
+            lib.daily(from: date, to: date, at: day < weeks * 7 && day % 7 < 5 ? berlin : Fixture.Places.munichHome, perDay: 3)
+        }
+    }
+    private func change(_ s: HomePipelineTests.Setup, _ build: (inout LibraryBuilder) -> Void) async throws {
+        var lib = LibraryBuilder()
+        build(&lib)
+        await s.reader.set(assets: lib.assets)
+        _ = try await s.pipeline.run()
+    }
+    private static func inPalma(_ assets: [AssetSnapshot]) -> [AssetID] {
+        assets.filter { $0.usableLocation.map { GeoMath.distance($0, palma) < 30_000 } ?? false }.map(\.id)
+    }
+    private func palma(_ s: HomePipelineTests.Setup) async throws -> [AlbumProposal] {
+        let there = Set(Self.inPalma(s.lib.assets))
+        return try await trips(s).filter { !there.isDisjoint(with: $0.assetIDs) }
+    }
+
+    /// Where both rules find the same trip, the update changes nothing about it: it takes the days that came in the same run, loses what was
+    /// deleted, grows later, and is split where the user splits it, right before the update or after it.
+    @Test(arguments: ["named", "chosen"]) func aTripBothRulesFindGoesOnAsAlways(how: String) async throws {
+        for (last, photos) in [("2024-06-18", 140), ("2024-06-14", 100)] {
+            let s = try base.setup { Self.summer(&$0, to: "2024-06-16") }
+            try await withTheVersionBefore(s)
+            let trip = try #require(try await palma(s).first)
+            #expect(trip.assetIDs.count == 120)
+            try await choose(how == "named" ? [] : [trip.id], named: how == "named" ? [trip.id: "Mallorca"] : [:], s)
+            try await change(s) { Self.summer(&$0, to: last) }
+            #expect(try await palma(s).map(\.id) == [trip.id])
+            #expect(try await palma(s).first?.assetIDs.count == photos)
+            #expect(try await s.pipeline.heldSuggestions().isEmpty)
+            try await change(s) { Self.summer(&$0, to: last, evenings: true) }
+            #expect(try await palma(s).first?.assetIDs.count == photos + 35)
+            try await s.pipeline.setTripCorrections(TripCorrections().splitting(at: Fixture.date("2024-06-12 00:00")))
+            _ = try await s.pipeline.run()
+            #expect(try await palma(s).map(\.assetIDs.count) == [98, photos - 63])
+        }
+        let s = try base.setup { Self.summer(&$0) }
+        try await withTheVersionBefore(s)
+        let trip = try #require(try await palma(s).first)
+        try await choose(how == "named" ? [] : [trip.id], named: how == "named" ? [trip.id: "Mallorca"] : [:], s)
+        try await s.pipeline.setTripCorrections(TripCorrections().splitting(at: Fixture.date("2024-06-12 00:00")))
+        for _ in 1...2 {
+            _ = try await s.pipeline.run()
+            #expect(try await palma(s).map(\.assetIDs.count) == [70, 70])
+        }
+    }
+
+    // MARK: More of the library in the run that begins with the commute
+
+    /// A selection of 50 of 140 photos, then all of them; or the library of a new iPhone that still loads. The weeks to and fro come with it.
+    @Test(arguments: ["named", "chosen"], [0, 12]) func aHalfTripIsNotKept(how: String, weeks: Int) async throws {
+        let s = try base.setup { Self.summer(&$0, weeks: weeks) }
+        let there = Self.inPalma(s.lib.assets)
+        await s.reader.set(selection: Set(there[30..<80]))
+        await s.reader.set(access: .limited)
+        _ = try await s.pipeline.run()
+        let half = try #require(try await trips(s).first)
+        #expect(half.assetIDs.count == 50)
+        try await choose(how == "named" ? [] : [half.id], named: how == "named" ? [half.id: "Mallorca"] : [:], s)
+        await s.reader.set(selection: nil)
+        await s.reader.set(access: .full)
+        for _ in 1...2 {
+            _ = try await s.pipeline.run()
+            let whole = try await palma(s)
+            #expect(whole.map(\.assetIDs) == [Set(there)] && whole.first?.id == half.id)
+            #expect(try await s.pipeline.latestProposals()?.homeRule == (weeks == 0 ? .time : .photoDays))
+        }
+
+        let new = try base.setup { Self.summer(&$0, to: "2024-06-10") }
+        await new.reader.set(assets: new.lib.assets.filter { $0.creationDate! < Fixture.date("2025-01-01") })
+        _ = try await new.pipeline.run()
+        let first = try #require(try await palma(new).first)
+        #expect(first.assetIDs.count == 60)
+        try await choose(how == "named" ? [] : [first.id], named: how == "named" ? [first.id: "Mallorca"] : [:], new)
+        try await change(new) { Self.summer(&$0, weeks: weeks) }
+        #expect(try await palma(new).map(\.assetIDs.count) == [140])
+    }
+
+    /// Another year than theirs, or trips switched off: they are not shown, and there again afterwards.
+    @Test func whileTheyAreNotShownTheyAreKept() async throws {
+        let s = try base.setup { Self.holidays(&$0, weeks: 0) }
+        _ = try await s.pipeline.run()
+        let before = try await trips(s), kept = [before[1], before[2]]
+        try await choose([before[2].id], named: [before[1].id: "Unser Sommer"], s)
+        await s.reader.set(assets: library(weeks: 8))
+        func shown() async throws -> [AlbumProposal] { try await trips(s).filter { [before[1].id, before[2].id].contains($0.id) } }
+        _ = try await s.pipeline.run()
+        #expect(try await shown() == kept)
+        _ = try await s.pipeline.run(scope: .year(2025))
+        #expect(try await shown().isEmpty)
+        _ = try await s.pipeline.run(scope: .year(2022))
+        #expect(try await shown().map(\.assetIDs) == [before[1].assetIDs])
+        _ = try await s.pipeline.run()
+        #expect(try await shown() == kept)
+        var without = s.settings
+        without.enabledAreas.remove(.trips)
+        await s.pipeline.update(settings: without)
+        _ = try await s.pipeline.run()
+        #expect(try await trips(s).isEmpty)
+        await s.pipeline.update(settings: s.settings)
+        _ = try await s.pipeline.run()
+        #expect(try await shown() == kept)
+    }
+
+    /// While photos are set aside under „Ausgewählte Fotos“ nothing can be found of all of them: a trip kept until then stays as it was.
+    @Test func whilePhotosAreSetAsideTheyStayAsTheyWere() async throws {
+        let s = try base.setup { Self.holidays(&$0, weeks: 0) }
+        _ = try await s.pipeline.run()
+        let before = try await trips(s)
+        try await choose([before[2].id], named: [before[1].id: "Unser Sommer"], s)
+        await s.reader.set(assets: library(weeks: 8))
+        _ = try await s.pipeline.run()
+        #expect(try await trips(s).filter { [before[1].id, before[2].id].contains($0.id) } == [before[1], before[2]])
+        let shared = before[1].assetIDs.union(before[2].assetIDs).union(before[3].assetIDs)
+        await s.reader.set(selection: shared)
+        await s.reader.set(access: .limited)
+        for _ in 1...2 {
+            _ = try await s.pipeline.run()
+            #expect(try await trips(s).map(\.assetIDs) == before.dropFirst().map(\.assetIDs))
+        }
+        await s.reader.set(selection: nil)
+        await s.reader.set(access: .full)
+        _ = try await s.pipeline.run()
+        #expect(try await trips(s).filter { [before[1].id, before[2].id].contains($0.id) }.map(\.assetIDs) == [before[1].assetIDs, before[2].assetIDs])
     }
 }

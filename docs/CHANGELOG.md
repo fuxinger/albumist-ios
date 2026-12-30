@@ -2,13 +2,12 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
-- 30.12. Albumist erkennt Zuhause und Urlaube richtig (A249, E30-172). Eine Regel ersetzt viele Ausnahmen: Zu jeder Zeit wohnt man an einem Ort, und
-  welcher das ist, entscheidet die Zeit dort, nicht die Zahl der Fotos. Wer nur im Urlaub fotografiert, bekommt jeden Urlaub als Reise (Z609). Nach einem
-  Umzug macht ein Besuch in der alten Stadt die Monate am neuen Wohnort nicht mehr zur Reise (Z608), „Dein Zuhause“ springt nicht mehr zurück (Z645,
-  Z664), und Besuche am künftigen Wohnort bleiben Reisen (Z292, Z283). Ohne sicheres Zuhause nimmt Albumist keines an und fragt nach dem Ort, an dem man am
-  meisten war; bis zur Antwort kann auch ein Tag zu Hause eine Reise sein. Wer jede Woche zwischen zwei Orten hin und her fährt, behält die bisherige Erkennung,
-  denn die Fotos verraten nicht, welcher der beiden Orte das Zuhause ist. Schon angelegte Alben und Reisen, die man gewählt oder benannt hat, bleiben,
-  wie sie sind, auch wenn jemand zu pendeln beginnt.
+- 30.12. Albumist erkennt Zuhause und Urlaube besser (A249, E30-172): Zu jeder Zeit wohnt man an einem Ort, und welcher das ist, entscheidet die
+  Zeit dort, nicht die Zahl der Fotos. Wer nur im Urlaub fotografiert, bekommt jeden Urlaub als Reise (Z609). Nach einem Umzug macht ein Besuch in
+  der alten Stadt die Monate am neuen Wohnort nicht mehr zur Reise (Z608), „Dein Zuhause“ springt nicht mehr zurück (Z645, Z664), und Besuche am
+  künftigen Wohnort bleiben Reisen (Z292, Z283). Ohne sicheres Zuhause nimmt Albumist keines an und fragt; bis zur Antwort kann auch ein Tag zu
+  Hause eine Reise sein. Wer immer wieder zwischen zwei Orten hin und her fährt, behält die bisherige Erkennung. Angelegte Alben bleiben, wie sie
+  sind, und gewählte oder benannte Reisen werden weiter gefunden wie vorher.
 - 30.12. Fehler aus den nachgeholten Prüfungen behoben:
   Dasselbe Foto mehrmals geladen macht kein Land und keine Stadt mehr zu „besucht“ (Z778): Ab drei verschiedenen Aufnahmen zählen beide von selbst, mit
   weniger fragt der Reisepass beim Land „Warst du hier?“. Ein „Ja“ behält seinen Stempel und sein Jahr auch neben einer späteren Reise dorthin (Z790) und

@@ -10,7 +10,7 @@ import AlbumistTestSupport
 /// Fable's second check of Z207 (M1, M2): with photo days deciding which of two places is the
 /// user's, a holiday place with more photo days than home stayed habitual, and „Nein, das sind
 /// Reisen“ never reached the detection. Since Z218 the days around the photo days decide
-/// (`HabitualArea.Presence`, pinned in `HabitualPresenceTests`); since Z219 the answer „Nein“ keeps
+/// (`CommuterArea.Presence`, pinned in `HabitualPresenceTests`); since Z219 the answer „Nein“ keeps
 /// the stays at its place trips, but never at the place the user is at most over the whole
 /// library. Fable's second check of Z218/Z219 (M1 to M3) added the edges: the home town, the
 /// place the user is at most, the newest holidays where home is rarely habitual (Z223, trips since
@@ -89,18 +89,20 @@ extension TripShortStaysAwayTests {
         #expect(tripsByTown(detector.analyse(in: assets, home: munichAsHome())) == ["Paris": 16])
     }
 
-    /// Munich every second day for a year, then stays of three or two days every 30 days in Munich and three in Hamburg, with more
-    /// photos in Hamburg: Munich stays home, all 24 visits to Hamburg are trips, Albumist asks about Hamburg, and nothing in Munich
-    /// is a trip. „Nein, das sind Reisen“, or taking back a „Ja“ for Hamburg in „Dein Zuhause“, changes nothing but that the
-    /// question does not come back. Until the one rule about home (A249) half of the visits were hidden without the answer, and with
-    /// two days in Munich its stays were trips, too (Z219, BEFUNDE Z226).
-    @Test(arguments: [3, 2])
-    func theAnswerNoKeepsThePlacesStaysTrips(munichDays: Int) throws {
-        let library = alternating(munichDays: munichDays)
+    /// Munich every second day for a year, then stays of three days every 30 days in Munich and in
+    /// Hamburg, with more photos in Hamburg. While the year in Munich is near, Munich is the user's
+    /// and the 12 visits to Hamburg in 2024 are trips; in 2025 the two places are alike, and the
+    /// other 12 are not. Albumist asks about Hamburg. „Nein, das sind Reisen“, or taking back a „Ja“
+    /// for Hamburg in „Dein Zuhause“, makes all 24 trips: Munich stays the user's, and the question
+    /// does not come back. Until Z219 the answer changed nothing. An answer only ever keeps trips,
+    /// it never hides one.
+    @Test func theAnswerNoKeepsThePlacesStaysTrips() throws {
+        let library = alternating(munichDays: 3)
         #expect(library.hamburg == 24)
         let unanswered = detector.analyse(in: library.assets)
-        #expect(tripsByTown(unanswered) == ["Hamburg": 24])
-        #expect(asked(unanswered) == ["Hamburg": 24])
+        #expect(tripsByTown(unanswered) == ["Hamburg": 12])
+        #expect(unanswered.trips.allSatisfy { $0.start < Fixture.date("2025-01-01") }, "the visits in 2024")
+        #expect(asked(unanswered) == ["Hamburg": 12])
         let date = Fixture.date("2026-12-31")
         let no = RecurringPlaceAnswers().answering(false, at: Places.hamburg, name: nil, date: date)
         let answered = detector.analyse(in: library.assets, places: no)
@@ -110,6 +112,23 @@ extension TripShortStaysAwayTests {
         let oftenAway = RecurringPlaceAnswers().answering(true, at: Places.hamburg, name: nil, date: date)
         let takenBack = oftenAway.withdrawing(try #require(oftenAway.places.first).id, date: date)
         #expect(tripsByTown(detector.analyse(in: library.assets, places: takenBack)) == ["Hamburg": 24])
+    }
+
+    /// The same with two days in Munich (Fable K2): without an answer, 10 visits to Hamburg and 12
+    /// stays in Munich are trips. After „Nein“ for Hamburg all 24 visits are trips, and the 12 stays
+    /// in Munich still are, where Hamburg is ahead: for a while nearly everything is a trip
+    /// (BEFUNDE Z226). Albumist then asks about Munich; its answer „Ja“ leaves the 24 visits to
+    /// Hamburg as the only trips.
+    @Test func theAnswerNoLeavesTheOtherPlaceToItsOwnQuestion() {
+        let library = alternating(munichDays: 2)
+        #expect(tripsByTown(detector.analyse(in: library.assets)) == ["Hamburg": 10, "München": 12])
+        let date = Fixture.date("2026-12-31")
+        let no = RecurringPlaceAnswers().answering(false, at: Places.hamburg, name: nil, date: date)
+        let answered = detector.analyse(in: library.assets, places: no)
+        #expect(tripsByTown(answered) == ["Hamburg": 24, "München": 12])
+        #expect(RecurringPlaceReport(answered, trips: answered.trips, answers: no).candidates.map { name($0.center) } == ["München"])
+        let both = no.answering(true, at: Places.munich, name: nil, date: date)
+        #expect(tripsByTown(detector.analyse(in: library.assets, places: both)) == ["Hamburg": 24])
     }
 
     /// „Nein“ for the town the user lives in, by mistake or for a place there taken back in „Dein
@@ -168,10 +187,10 @@ extension TripShortStaysAwayTests {
     /// A move to the place answered „Nein“ (Fable M3, Z224, a question for Fuchs): photos in Hamburg
     /// every third day for three years, four holidays in Munich in 2022 (Albumist asks, the user
     /// says „Nein, das sind Reisen“), then the move to Munich, with three photo days there and two in
-    /// Hamburg every 30 days. Without the answer Munich is home from the second month on: the four holidays, the first three days
-    /// there and the 28 visits to Hamburg after them are the trips. Hamburg is still the place the user is at most over the whole
-    /// library, so the answer holds: every stay in Munich is a trip, 34, and Hamburg stays home. Munich in „Dein
-    /// Zuhause“ from the move on leaves the four holidays and all 29 visits to Hamburg.
+    /// Hamburg every 30 days. Hamburg is still the place the user is at most over the whole library,
+    /// so the answer holds: every stay in Munich is a trip, 34, and Albumist asks about Hamburg.
+    /// Without the answer, 15 are. „Ja“ for Munich leaves 18 visits to Hamburg as the trips; Munich
+    /// in „Dein Zuhause“ from the move on leaves the four holidays and all 29 visits to Hamburg.
     @Test func aMoveToThePlaceAnsweredNoKeepsItsStaysTrips() throws {
         var lib = LibraryBuilder()
         let holidays = ["2022-03-05", "2022-06-04", "2022-09-03", "2022-12-03"].map { ($0, LifePatterns.ymd(LifePatterns.day($0, plus: 3))) }
@@ -183,14 +202,14 @@ extension TripShortStaysAwayTests {
         let inMunich = lib.stays(every: 30, during: "2024-01-05"..."2026-06-01", days: 3, at: Places.munich, perDay: 4)
         let visits = lib.stays(every: 30, during: "2024-01-20"..."2026-06-01", days: 2, at: Places.hamburg, perDay: 4)
         let unanswered = detector.analyse(in: lib.assets)
-        #expect(tripsByTown(unanswered) == ["Hamburg": visits - 1, "München": 5])
+        #expect(tripsByTown(unanswered) == ["Hamburg": 18, "München": 15])
         #expect(name(try #require(unanswered.detectedHome).center) == "München")
         let no = RecurringPlaceAnswers().answering(false, at: Places.munich, name: nil, date: Fixture.date("2023-01-31"))
         let answered = detector.analyse(in: lib.assets, places: no)
-        #expect(tripsByTown(answered) == ["München": 4 + inMunich])
-        #expect(RecurringPlaceReport(answered, trips: answered.trips, answers: no).candidates.isEmpty)
+        #expect(tripsByTown(answered) == ["Hamburg": 18, "München": 4 + inMunich])
+        #expect(RecurringPlaceReport(answered, trips: answered.trips, answers: no).candidates.map { name($0.center) } == ["Hamburg"])
         let yes = no.answering(true, at: Places.munich, name: nil, date: Fixture.date("2026-06-30"))
-        #expect(tripsByTown(detector.analyse(in: lib.assets, places: yes)) == ["Hamburg": visits - 1])
+        #expect(tripsByTown(detector.analyse(in: lib.assets, places: yes)) == ["Hamburg": 18])
         let moved = munichAsHome(from: Fixture.date("2024-01-01"))
         #expect(tripsByTown(detector.analyse(in: lib.assets, places: no, home: moved)) == ["Hamburg": visits, "München": 4])
     }

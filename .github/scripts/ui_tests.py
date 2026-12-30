@@ -2512,6 +2512,106 @@ def proven_shader_waits(hangs: list[dict], output: str, settings: dict, fail: in
         return {}
 
 
+# From how many percent of a core on the main thread counts as computing itself in the reading of every thread: the stall of Z798
+# read 100 %, every wait of the simulator 0 %.
+COMPUTES_FROM = 50.0
+MAIN_COMPUTES = re.compile(r"UI_STALL_THREAD \d+/\d+ 'main' qos \S+ running cpu (\d+(?:\.\d+)?) %: ")
+# Kinds that come from the frames of one reading alone, 0.2 s into the hang (HangKind), so later readings may know better.
+# `start`, `inactive` and `starved` come from the app's or the Mac's state and stay what they are, by design.
+WAYS_TO_WAIT = ("libsystem_", "libdispatch.", "libc++", "libobjc", "libRPAC.", "Foundation -[NSCondition")
+KINDS_OF_ONE_READING = ("system", "unknown", "test")
+
+
+def system_up_to(settings: dict) -> int:
+    """Up to how many ms a hang that no reading ties to Albumist stays uncounted (the gate's 'system_up_to_ms'); without a whole
+    number of ms every one of fail_ms or more counts, with a warning: a typo must not make the gate weaker (as known_up_to)."""
+    value = settings.get("system_up_to_ms")
+    if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
+        print(f"::warning::{GATE_FILE}: system_up_to_ms {value!r} is no whole number of ms: every hang of iOS alone counts too", flush=True)
+        return 0
+    return value
+
+
+def is_test_frame(frame: str) -> bool:
+    """XCTest and the accessibility runtime it reads the screen with (as HangKind.isTestFrame)."""
+    image = frame.strip().split(" ", 1)[0]
+    return "Accessibility" in image or image.startswith(("XCT", "libXCT", "libAX", "AXRuntime", "AXCore"))
+
+
+def place_of_ours(stack: str) -> str:
+    """Our place in a later reading's whole stack, written as the hang's own line writes it (HangKind.shortStack), when HangKind
+    would call that stack `app`; else empty: none of our code but the entry point, or XCTest asked for it."""
+    frames = [re.sub(r" \+ \d+$", "", frame.strip()) for frame in stack.split(" | ")]
+    own = [i for i, frame in enumerate(frames)
+           if frame.split(" ", 1)[0] in OWN_IMAGES and not is_entry_frame(frame) and "MainThreadWatch" not in frame]
+    if not own or any(is_test_frame(frame) for frame in frames[own[0]:]):
+        return ""
+    return " | ".join(([frames[own[0] - 1]] if own[0] else []) + [frames[i] for i in own[:6]])
+
+
+def waited_in(stack: str) -> str:
+    """One place of a whole stack for a line of the log: Metal's shader compiler, or the innermost frame that is not one of the
+    system's own ways to wait."""
+    if in_shader_compiler(stack):
+        return "Metal's shader compiler"
+    frames = [re.sub(r" \+ \d+$", "", frame.strip()) for frame in stack.split(" | ")]
+    return next((frame for frame in frames if not frame.startswith(WAYS_TO_WAIT)), frames[0])[:100]
+
+
+def what_was_read(readings: "StallReadings", starts: list[str]) -> str:
+    """For the log: where the later readings of the stalls saw the main thread."""
+    seen = [f"{after:.1f} s {waited_in(stack)}" for start in starts
+            for after, stack in sorted(readings.stacks.get(start, {}).items()) if stack]
+    return "; ".join(seen) or "no later reading of it"
+
+
+def late_hangs(hangs: list[dict], output: str, settings: dict, fail: int, slack: float = 0.06) -> tuple[dict[int, tuple[str, str]], dict[int, str]]:
+    """The hangs of fail_ms or more whose first reading did not call them `app` (Z798, 30.12.2026). In the night run 52650679563 the
+    main thread stood 153.6 s in SwiftUI's layout of our photo grid; the one reading 0.2 s into it saw only frames of iOS, so it was
+    `system` and the group green. Returns ({index: (place, proof)} of those that are Albumist's after all, {index: what the
+    readings saw} of the others, which are said loudly but do not count). Ours is a hang of KINDS_OF_ONE_READING
+    - when a later reading (2 s, 5 s, then every 5 s) saw our code (place_of_ours), or
+    - when the main thread itself computed in the reading of every thread at 10 s (COMPUTES_FROM) and no reading saw XCTest or Metal's
+      shader compiler: iOS computes on it only for our views, or
+    - when it is `system` or `unknown` and longer than system_up_to_ms, whatever it waited for."""
+    ours: dict[int, tuple[str, str]] = {}
+    others: dict[int, str] = {}
+    long = {i: hang for i, hang in enumerate(hangs) if hang["kind"] != "app" and hang["ms"] >= fail - MAIN_HANG_SLACK_MS}
+    if not long:
+        return ours, others
+    readings = StallReadings(output)
+    most = system_up_to(settings)
+    for index, hang in long.items():
+        same = [start for start, length in readings.lengths.items() if abs(length - hang["ms"] / 1000) <= slack]
+        stacks = [(start, after, stack) for start in same for after, stack in sorted(readings.stacks.get(start, {}).items())]
+        places = [(place, start, after) for start, after, stack in stacks if (place := place_of_ours(stack))]
+        computed = [(start, match[1]) for start in same for line in readings.threads.get(start, {}).values()
+                    if (match := MAIN_COMPUTES.search(line)) and float(match[1]) >= COMPUTES_FROM]
+        elsewhere = any(in_shader_compiler(stack) or any(map(is_test_frame, stack.split(" | "))) for _, _, stack in stacks)
+        if hang["kind"] in KINDS_OF_ONE_READING and places:
+            place, start, _ = places[0]
+            ours[index] = (place, f"our code was read {', '.join(f'{t:.1f}' for _, s, t in places if s == start)} s into the stall from {start} UTC")
+        elif hang["kind"] in KINDS_OF_ONE_READING and computed and not elsewhere:
+            start, cpu = computed[0]
+            ours[index] = (hang["stack"], f"the main thread itself computed (cpu {cpu} %) at the reading of every thread of the stall from {start} UTC")
+        elif hang["kind"] in ("system", "unknown") and hang["ms"] > most:
+            ours[index] = (hang["stack"], f"longer than {most} ms, whatever it waited for ({what_was_read(readings, same)})")
+        else:
+            others[index] = what_was_read(readings, same)
+    return ours, others
+
+
+def proven_late_hangs(hangs: list[dict], output: str, settings: dict, fail: int) -> tuple[dict[int, tuple[str, str]], dict[int, str]]:
+    """late_hangs; an error in it must not open the gate (as in proven_shader_waits): then every such hang of iOS alone counts."""
+    try:
+        return late_hangs(hangs, output, settings, fail)
+    except Exception as error:  # noqa: BLE001 - see above
+        print(f"::warning::the later readings of the main thread could not be checked ({error!r}): every long hang of iOS alone counts",
+              flush=True)
+        return {i: (hang["stack"], "its later readings could not be checked") for i, hang in enumerate(hangs)
+                if hang["kind"] in KINDS_OF_ONE_READING and hang["ms"] >= fail - MAIN_HANG_SLACK_MS}, {}
+
+
 def gate_fail_ms(settings: dict) -> int:
     """From how many ms an app hang counts for the gate (A110, 10.12.2026): the gate's 'fail_ms',
     never below 'limit_ms'. Without it every reported app hang counts (as before A110). A value
@@ -2539,7 +2639,8 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
     gate's fail_ms or more (gate_fail_ms; measured up to MAIN_HANG_SLACK_MS short, as limit_ms) and
     not in the gate's 'known' list, or longer than its entry there accepts (known_up_to). Shorter app
     hangs are reported the same way, but never count. `output`: the passes' test output with the app's
-    later readings; a hang they prove to be Metal's is `system`, never silently (shader_waits)."""
+    later readings; a hang they prove to be Metal's is `system`, never silently (shader_waits), and a long one they prove to be
+    ours counts although its first reading saw only iOS (late_hangs)."""
     settings = gate["hangs"]
     limit = int(settings["limit_ms"])
     fail = gate_fail_ms(settings)
@@ -2550,6 +2651,16 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
         text = ""
     hangs = parse_hangs(text, limit - MAIN_HANG_SLACK_MS)
     waits = proven_shader_waits(hangs, output, settings, fail)
+    late, others = proven_late_hangs(hangs, output, settings, fail)
+    for index, (place, proof) in late.items():
+        hang = hangs[index]
+        print(f"UI_HANG_LATE {name} {hang['ms']} ms counts as app: {proof}; its first reading saw ({hang['kind']}): {hang['stack']}", flush=True)
+        hang["kind"], hang["stack"] = "app", place
+    for index, seen in others.items():
+        hang = hangs[index]
+        print(f"UI_HANG_LONG {name} {hang['ms']} ms {hang['kind']}, not counted: {seen}; its first reading saw: {hang['stack']}", flush=True)
+        print(f"::warning title=UI {name} hangs::a hang of {hang['ms']} ms was not Albumist's code but {hang['kind']} and does not count "
+              f"({seen}; UI_HANG_LONG, docs/TESTFLIGHT.md, Hänger-Tor)", flush=True)
     for index, proof in waits.items():
         hang = hangs[index]
         hang["kind"] = "system"
@@ -2635,6 +2746,8 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
     if watch and ended:
         longest += f"; unchecked: pass {', '.join(ended)}"
     shader = f", {len(waits)} in Metal's shader compiler" if waits else ""
+    shader += f", {len(late)} seen by later readings" if late else ""
+    shader += f", {len(others)} long not counted" if others else ""
     print(f"UI_HANG_GATE {name} mode {settings['mode']}, counts from {fail} ms: {new} new, {known} known{shader} ({longest})",
           flush=True)
     if settings["mode"] == "fail" and new:

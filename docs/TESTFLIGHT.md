@@ -1738,7 +1738,24 @@ wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und t
 - **Was zählt:** nur die Art `app` (eigener Code auf dem Stapel, `HangKind`), nicht in `known`. XCTests eigenes
   Lesen des Bildschirms (`test`), der Start (`start`), eine App im Hintergrund (`inactive`), ein ganzer Prozess ohne
   Rechenzeit auf einem überlasteten Mac (`starved`) und iOS allein (`system`) bleiben gemeldet, auch über 10 s (im
-  vollen Lauf von #115 ein Stillstand `system` von 15,6 s).
+  vollen Lauf von #115 ein Stillstand `system` von 15,6 s). Seit 30.12.2026 sehen bei `system`, `unknown` und `test` auch die
+  späteren Lesungen mit (nächster Punkt).
+- **Die späteren Lesungen zählen mit (Z798, seit 30.12.2026):** Die Art kommt aus einer einzigen Lesung 0,2 s nach Beginn. Im
+  Nachtlauf 52650679563 stand die App beim Blättern in „Ohne Album“ 153,6 s still; diese eine Lesung sah nur iOS, also `system`,
+  und die Gruppe blieb grün. In 213 Mac-Jobs vom 14. bis 30.12. gab es fünf solche ungezählten Stillstände ab 10 s: diesen, einen
+  von 15,0 s, in dem unsere Datumszeile auf unser eigenes Aufräumen wartete (Z797, Lauf 52297111376, zwei Tage bevor es in einer Nacht
+  auffiel), und drei des Simulators (zweimal der Shader-Übersetzer, einmal die Tastatur; 13,6 bis 18,5 s). Ein Stillstand ab `fail_ms`,
+  den die erste Lesung `system`, `unknown` oder `test` nennt, zählt darum als `app`, wenn eins davon gilt:
+  - eine spätere Lesung (2 s, 5 s, dann alle 5 s) sah eigenen Code, den nicht XCTest aufgerufen hat; seine Stelle steht dann in
+    `UI_HANG_APP` und gilt auch für `known`;
+  - der Hauptthread rechnete bei der Lesung aller Threads (10 s) selbst (`running`, ab 50 % eines Kerns), und keine Lesung sah XCTest
+    oder den Shader-Übersetzer: iOS rechnet dort nur für unsere Ansichten;
+  - er ist `system` oder `unknown` und länger als `system_up_to_ms` (30 s in `.github/hang-gate.json`; der längste harmlose war 18,5 s),
+    worauf auch immer er wartete. Ohne ganze Zahl dort zählt jeder ab `fail_ms`.
+
+  Scheitert die Prüfung selbst, zählt jeder davon. Nie still: `UI_HANG_LATE` nennt den Beweis und was die erste Lesung sah; jeder andere
+  Stillstand ab `fail_ms`, der nicht zählt (auch `start`, `inactive`, `starved`), steht als `UI_HANG_LONG` mit dem, was die Lesungen
+  sahen, als Warnung am Lauf und als Zahl in `UI_HANG_GATE` („1 long not counted“). Tests: `test_hang_late.py` gegen diese fünf Fälle.
 - **Apples Shader-Übersetzer zählt nicht als eigener Code (Z168, seit 23.12.2026):** Die Art kommt aus einer einzigen Lesung
   0,2 s nach Beginn. Im vollen Lauf 51352477410 (#223, Gruppe undo) sah sie eine Karte beim Aufbau, und die vier späteren
   Lesungen (2, 5, 10 und 15 s) sahen alle Apples Zeichnen auf den Shader-Übersetzer des Simulators warten, auf einem Mac mit

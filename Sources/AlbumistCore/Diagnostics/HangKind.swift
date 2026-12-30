@@ -22,7 +22,8 @@ public enum HangKind: String, Sendable, CaseIterable {
     /// The whole process got no time in the hang (the watch's own sleep overran: a busy Mac),
     /// so the main thread's stack says nothing about who blocked it.
     case starved
-    /// Only iOS frames (drawing, layout, a system call).
+    /// Only iOS frames (drawing, layout, a system call) in this one reading. In a long hang the later readings may still
+    /// show our code: then `ui_tests.py` (`late_hangs`) counts it as `app` (Z798: 153.6 s read as `system`).
     case system
     /// No stack: the hang ended before the watch could take one.
     case unknown

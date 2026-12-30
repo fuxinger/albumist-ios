@@ -845,6 +845,9 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 30.12. Bau-Strecke: Ein langer Stillstand der App macht den Lauf auch dann rot, wenn erst eine spätere Lesung unseren Code zeigt, wenn der Hauptthread selbst
+  rechnet oder wenn er über 30 s dauert (Z798). Bisher entschied eine einzige Lesung 0,2 s nach Beginn; so blieb ein Stillstand von 153,6 s grün. In den
+  Bedienungstests zählt die App jetzt mit, wie oft sich das Blättern im Fotoraster dabei neu zeichnet.
 - 17.12. Rückgängig und „Anlegen“ nach der App-Prüfung (A159, Punkte 6, 7, 13, 15 und 20; Fuchs 17.12.: „Ja“ zu allen 20
   Punkten, E30-90): Überall heißt es „Rückgängig“ mit dem Pfeil, nicht mehr „Widerrufen“. Die Meldung mit „Rückgängig“
   bleibt stehen, bis man woanders tippt, statt nach ein paar Sekunden zu verschwinden; ein Tipp auf die Meldung selbst

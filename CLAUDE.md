@@ -214,6 +214,10 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     - Keine reinen Zwischenmeldungen im Strang, denn jede Nachricht weckt auch den Koordinator (Fuchs 30.12.2026, E30-222:
       „Der Projekt Koordinator, also der echte. Muss eigentlich nicht mitlesen“). Fortschritt gehört auf die Schrittliste;
       eine Nachricht gibt es für ein Ergebnis, ein Problem, eine Frage oder eine Antwort an Fuchs.
+16. Automatik zuerst (Fuchs 30.12.2026, 13:21, E30-231: „Automatismus ist gernerll besse. Kann in die Regeln. Aber
+    natürlich nur wenn er funktioniert.“): Die App entscheidet selbst, sobald das nachweislich funktioniert, also an echten
+    Mediatheken gemessen, mit Sollwerten vor dem Ergebnis und nie schlechter als vorher. Eine Frage an den Nutzer gibt es
+    nur, wo es nicht sicher geht. Der Schutz der Fotos bleibt: Alben entstehen nur, wenn er sie vorher sieht und antippt.
 
 ## Prüfen nach Risiko
 

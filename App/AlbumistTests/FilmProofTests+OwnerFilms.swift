@@ -43,7 +43,9 @@ extension FilmProofTests {
     }
 
     /// BEFUNDE Z802: over 19 films on Fuchs' iPhone the graphics memory grew from 19 to 1,603 MB, all of them over Apple's map. The same film again and
-    /// again, over Apple's map here and over the invented island below, each in a launch of its own: what stays after each, and whose it is.
+    /// again, over Apple's map here and over the invented island below, each in a launch of its own: nothing of any film may stay. The simulator says 0 MB
+    /// of graphics memory whatever happens (run 52733704368, 30.12.2026: six films over Apple's map, nothing of them left, 309 MB after each); how much
+    /// Apple's map itself keeps only an iPhone tells.
     func testLeftOverApplesMap() async throws {
         try FilmProofGate.require()
         try await left(over: nil)
@@ -96,7 +98,10 @@ extension FilmProofTests {
         XCTAssertTrue(isDone && films.kept.items.count == trips.count, "\(films.kept.items.count) of \(trips.count) have played")
         XCTAssertEqual(Set(films.kept.items.map(\.end)), [.whole])
         // Each film had a map, photos and an album, else this says nothing.
-        for film in films.kept.items { XCTAssertTrue((film.left?.things.count ?? 0) >= 7, "\(film.trip): \(film.left?.things ?? [])") }
+        for film in films.kept.items {
+            XCTAssertTrue((film.left?.things.count ?? 0) >= 7, "\(film.trip): \(film.left?.things ?? [])")
+            XCTAssertEqual(film.left?.stays, [], "\(film.trip)")
+        }
     }
 
     private static func window(for films: OwnerFilms) throws -> UIWindow {

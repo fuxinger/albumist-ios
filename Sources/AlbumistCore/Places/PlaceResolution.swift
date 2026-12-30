@@ -548,14 +548,7 @@ public actor PlaceResolutionService {
     /// the online town is not this photo's (second review of 752ba07).
     func merge(online: PlaceComponents, offline: OfflineWorldMap.Match?, at coordinate: GeoCoordinate,
                sample: OfflineWorldMap.Match? = nil, isAtABorder: Bool = false) -> (components: PlaceComponents, townIsValid: Bool)? {
-        var online = online
-        // An area without a code is a base or a strip between two countries. A far country in the answer (the one that runs the base) is no
-        // answer to where the photo was taken (BEFUNDE Z737).
-        if let map, offline?.country?.isoCode.isEmpty == true, let far = online.isoCountryCode,
-           !map.isNear(coordinate, countryCode: far, within: Self.besideAreaMeters) {
-            online.isoCountryCode = nil
-            online.country = nil
-        }
+        let online = withoutAFarCountry(online, offline: offline, at: coordinate)
         // A Danish postal district is its town (U-03); here, so answers from the cache are
         // named alike.
         var result = TownNames.named(online)
@@ -603,6 +596,17 @@ public actor PlaceResolutionService {
         }
         guard result.country != nil || result.isoCountryCode != nil else { return nil }
         return (result, townIsValid)
+    }
+
+    /// An area without a code is a base or a strip between two countries. A far country in the answer (the one that runs the base) is no
+    /// answer to where the photo was taken (BEFUNDE Z737).
+    private func withoutAFarCountry(_ online: PlaceComponents, offline: OfflineWorldMap.Match?, at coordinate: GeoCoordinate) -> PlaceComponents {
+        guard let map, offline?.country?.isoCode.isEmpty == true, let far = online.isoCountryCode,
+              !map.isNear(coordinate, countryCode: far, within: Self.besideAreaMeters) else { return online }
+        var here = online
+        here.isoCountryCode = nil
+        here.country = nil
+        return here
     }
 
     /// Guantánamo and Dhekelia reach up to 10 km from the country around them, the ice field between Argentina and Chile up to 20.

@@ -131,29 +131,29 @@ struct PlantedFaultAlbumTests {
     /// confirm is left out.
     @Test func theResultKeepsWhatFailedAndWhatIsOpen() throws {
         let now = Date()
-        func receipt(_ steps: [(PlannedOperation, StepState, open: Bool)]) -> PlanReceipt {
+        func receipt(_ steps: [(PlannedOperation, StepState)], open: Set<Int> = []) -> PlanReceipt {
             var plan = ChangePlan(id: AlbumistID("p"), createdAt: now, confirmedAt: now, status: .completedWithErrors, baseline: [:],
                                   baselineCollectionIDs: [], steps: [], conflicts: [], notes: [], resolvedKeys: [:])
             plan.steps = steps.enumerated().map { PlanStep(id: "s\($0)", operation: $1.0, sourceID: nil, state: $1.1) }
             var record = ExecutionRecord()
-            for (index, step) in steps.enumerated() where step.open { record.unverified.insert("s\(index)") }
+            for index in open { record.unverified.insert("s\(index)") }
             plan.record = record
             return PlanReceipt(plan: plan, inventory: CollectionInventory([CollectionSnapshot(id: "x", title: "Rom")]))
         }
         let done = StepState.succeeded(createdID: nil, verifiedAt: now), failed = StepState.failed(reason: "no"), running = StepState.running(startedAt: now)
         for operation in [PlannedOperation.addAssets(album: .existing("x"), assets: ["a"]), .removeAssets(album: "x", assets: ["a"])] {
-            let first = try #require(receipt([(operation, failed, false), (operation, done, false)]).albums.first)
+            let first = try #require(receipt([(operation, failed), (operation, done)]).albums.first)
             #expect(first.failed && !first.unconfirmed, "\(operation)")
-            let open = try #require(receipt([(operation, running, true), (operation, done, false)]).albums.first)
+            let open = try #require(receipt([(operation, running), (operation, done)], open: [0]).albums.first)
             #expect(open.unconfirmed && !open.failed, "\(operation)")
         }
         for operation in [PlannedOperation.createAlbum(key: "k", title: "Rom", parent: .topLevel), .deleteCollection("x", title: "Rom")] {
-            #expect(receipt([(operation, failed, false)]).albums.first?.failed == true, "\(operation)")
-            #expect(receipt([(operation, running, true)]).albums.first?.unconfirmed == true, "\(operation)")
-            #expect(receipt([(operation, .pending, false)]).albums.isEmpty, "\(operation)")
+            #expect(receipt([(operation, failed)]).albums.first?.failed == true, "\(operation)")
+            #expect(receipt([(operation, running)], open: [0]).albums.first?.unconfirmed == true, "\(operation)")
+            #expect(receipt([(operation, .pending)]).albums.isEmpty, "\(operation)")
         }
         // Taking its photos out went wrong, taking the album away worked: one line, and it still says that something went wrong.
-        let both = receipt([(.removeAssets(album: "x", assets: ["a"]), failed, false), (.deleteCollection("x", title: "Rom"), done, false)]).albums
+        let both = receipt([(.removeAssets(album: "x", assets: ["a"]), failed), (.deleteCollection("x", title: "Rom"), done)]).albums
         #expect(both.map(\.change) == [.deleted] && both.first?.failed == true)
     }
 }

@@ -23,6 +23,9 @@ struct SunWidgetPhotosTests {
         let taken = SunWidgetPhotos(of: [trip], in: facts, zone: Fixture.calendar.timeZone).taken
         #expect(taken.map(\.asset.id) == ["a", "b"] && taken.allSatisfy { $0.trip == AlbumistID("t") })
         #expect(taken[1].day == taken[0].day + 1, "In Sydney it was the next morning.")
+        var airport = Self.fact("a")
+        airport.atHome = true
+        #expect(SunWidgetPhotos(of: [trip], in: [airport], zone: Fixture.calendar.timeZone).taken.isEmpty, "taken at home, under no trip's name")
     }
 
     @Test("Read from the store in parts; what nobody looked at yet, people and photos without sky are not among them")

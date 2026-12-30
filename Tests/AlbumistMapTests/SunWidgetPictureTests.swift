@@ -4,6 +4,11 @@ import Testing
 @testable import AlbumistMap
 @testable import AlbumistSunWidget
 
+extension SunWidgetSpot {
+    var morning: Place { way[0] }
+    var noon: Place { way[Self.parts / 2] }
+}
+
 /// The sun widget's pictures (A254, E30-203), on drawn photos whose sky and houses are known to the point.
 @Suite("Sun widget: the sun finds its place in a photo and lights it")
 struct SunWidgetPictureTests {

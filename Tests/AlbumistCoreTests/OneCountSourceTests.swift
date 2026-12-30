@@ -33,7 +33,8 @@ struct OneCountSourceTests {
         #expect(refresh.contains("countedWithout = derived.removed"))
         #expect(try Self.code("Model/AppModel+Start.swift").contains("countedWithout: countedWithout"))
         let map = try Self.code("Map/World/WorldMapData.swift")
-        #expect(map.contains("(model.homes, model.removedFromProposals, model.countedWithout)") && map.contains("if madeWith == MadeWith(model)"))
+        #expect(map.contains("(model.homes, model.removedFromProposals, model.countedWithout, model.countedAnswers)"))
+        #expect(map.contains("if madeWith == MadeWith(model)"))
     }
 
     /// The card of an update says the count, not the open suggestions.
@@ -41,10 +42,11 @@ struct OneCountSourceTests {
         #expect(try Self.code("Views/AnalysisProgressCard.swift").contains("AlreadyDone.counts(model.travelCount, step:"))
     }
 
-    /// The month of a trip is the one its days say, whatever zone the iPhone is in.
+    /// The time of a trip is the one its days say, whatever zone the iPhone is in; from its first to its last, also in the passport (Z793).
     @Test func thePassportsMonthIsThatOfTheTripsDays() throws {
         let trips = try Self.code("Views/Passport/PassportTrips.swift")
-        #expect(trips.contains("TripTime.monthAndYear(trip.firstDay)"))
+        #expect(trips.contains("TripTime.words(from: trip.firstDay, to: trip.lastDay, title: place)"))
+        #expect(try Self.code("Map/World/WorldMapData.swift").contains("TripTime.words(of: geometry, short: short)"))
         #expect(!trips.contains("trip.start.formatted(.dateTime.month"))
     }
 

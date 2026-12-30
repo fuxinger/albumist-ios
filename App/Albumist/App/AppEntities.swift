@@ -112,7 +112,7 @@ enum IntentData {
 
     static func suggestions(_ model: AppModel) -> [SuggestionEntity] {
         model.openProposals.map {
-            SuggestionEntity(id: $0.id.rawValue, title: model.name(of: $0), photoCount: $0.assetIDs.count)
+            SuggestionEntity(id: $0.id.rawValue, title: model.name(of: $0), photoCount: model.photos(of: $0).count)
         }
     }
 

@@ -9,10 +9,8 @@ extension AddressSpace {
         return regions.isEmpty ? nil : AddressSpace(regions, in: room)
     }
 
-    /// Every region as the system lists them, in the order of their addresses.
-    static func list() -> [Region] { room.map(list) ?? [] }
-
-    /// Only the short answer about each region: the long one counts its pages, which takes many times as long.
+    /// Every region as the system lists them, in the order of their addresses. Only the short answer about each: the long
+    /// one counts its pages, which takes many times as long.
     private static func list(in room: Range<UInt64>) -> [Region] {
         var regions: [Region] = []
         regions.reserveCapacity(8_192)

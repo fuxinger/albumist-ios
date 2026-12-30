@@ -128,8 +128,7 @@ struct TripFlightView: View {
             #if ALBUMIST_OWNER
             if let player { request.check?.ended(player.measurement) }
             #endif
-            // Closed by a notification, Siri or VoiceOver's gesture, not by the X: up to 240 MB of the ground stayed (finding Z618).
-            if !playsAgain { letGo() }
+            leave()
         }
         #if ALBUMIST_OWNER
         .onChange(of: player?.isFinished) {
@@ -326,9 +325,17 @@ extension TripFlightView {
     }
 
     /// What only a film needs. The ground may be the next film's already.
-    private func letGo() {
-        FilmWarmMapPool.shared.purge()
-        if film == FilmSnapshotGround.shared.film { FilmSnapshotGround.shared.rest() }
+    private func leave() {
+        let ended = film
+        func letGo() {
+            FilmWarmMapPool.shared.purge()
+            if ended == FilmSnapshotGround.shared.film { FilmSnapshotGround.shared.rest() }
+        }
+        // Closed by a notification, Siri or VoiceOver's gesture, not by the X: up to 240 MB of the ground stayed (finding Z618).
+        guard playsAgain else { return letGo() }
+        // „Nochmal“: the next film stands already and goes on with what this one had. Not where the purchase sheet came instead and
+        // this one was closed from outside after it: nobody needs its ground any more (BEFUNDE Z793).
+        Task { if !AppStateReporter.shared.states.showsAFilm { letGo() } }
     }
 
     /// A call, or headphones pulled out: the film waits until the user lets it go on.

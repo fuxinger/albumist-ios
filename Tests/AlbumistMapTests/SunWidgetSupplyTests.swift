@@ -72,6 +72,67 @@ struct SunWidgetSupplyTests {
         #expect(cloud.notes.notHere == first && !cloud.notes.hasNoRoom("0-0", .large))
     }
 
+    /// Photos that lie only in iCloud: 336 were tried and 14 landscapes made anew every single day (BEFUNDE Z784).
+    @Test("A photo that is only in iCloud is asked for once a day, and the landscape in its place stays")
+    func cloud() async {
+        typealias Days = SunWidgetTimelineTests
+        let choice = SunWidgetChoice(SunWidgetChoiceTests.library(60, 12)), all: Set<SunWidgetSize> = [.large, .medium, .small]
+        var plan: SunWidgetPlan?, notes = SunWidgetNotes(), tried: [Int] = [], made: [Int] = []
+        func open(_ day: Int, stopsAfter most: Int = .max, isHere: @escaping (Source) -> Bool = { _ in false }) async -> Bool {
+            var supply = SunWidgetSupply(from: plan, at: Days.at(9, day: day), today: SunWidgetChoiceTests.today + day - 29, inUse: all, ahead: 7,
+                                         choice: choice, landscapes: ["hills", "sea"], notes: notes, calendar: Days.calendar,
+                                         isThere: { _ in true }, trip: { $0.trip })
+            var photos: [String] = [], away: Set<String> = [], landscapes = 0
+            let isDone = await supply.fill { source, size, number in
+                if photos.count + landscapes >= most { return .stopped }
+                if case .photo = source {
+                    photos.append(source.name)
+                    guard isHere(source) else {
+                        #expect(away.insert(source.name).inserted, "asked for twice on one day")
+                        return .notHere
+                    }
+                } else { landscapes += 1 }
+                var scene = Self.scene(source, size, day + number)
+                if case .landscape = source { scene.trip = nil }
+                return .made(scene)
+            } isUsable: { _ in }
+            plan = SunWidgetPlan(days: [], scenes: supply.scenes, firstDay: Days.at(0, day: day), showsAppointments: false, isGerman: true)
+            notes = supply.notes
+            (tried, made) = (tried + [photos.count], made + [landscapes])
+            return isDone
+        }
+        // Left again and again after 20 pictures it goes on where it was, and gets done: every photo of the seven days was asked for once.
+        let photos = Set((-1..<6).flatMap { choice.order(for: SunWidgetChoiceTests.today + $0).map(\.photo) }).count
+        var openings = 1
+        while await !open(28, stopsAfter: 20) { openings += 1 }
+        #expect(openings == (photos + 21 + 19) / 20 && tried.reduce(0, +) == photos && made.reduce(0, +) == 21, "\(openings) \(tried) \(made) \(photos)")
+        #expect(await open(28) && tried.last == 0 && made.last == 0, "the same day again: nothing to do")
+        #expect(await open(29) && (24...48).contains(tried.last ?? 0) && made.last == 3, "today's and the new day's, and the landscapes of the new day only")
+        // They came from iCloud: today shows one at once, and so does each new day.
+        #expect(await open(30) { _ in true })
+        #expect(plan?.scenes["large"]?.first?.trip != nil && plan?.scenes["medium"]?.first?.trip != nil && plan?.scenes["large"]?.last?.trip != nil)
+        #expect(plan?.scenes["small"]?.allSatisfy { $0.trip == nil } == true)
+    }
+
+    @Test("A scene without its pictures is made anew, and what is remembered of a photo goes with it")
+    func lost() {
+        typealias Days = SunWidgetTimelineTests
+        var notes = SunWidgetNotes()
+        for photo in ["0-0", "gone"] { notes.noRoom(photo, .large); notes.notHere(photo, on: SunWidgetChoiceTests.today) }
+        func supply(_ trips: Int, _ isThere: @escaping (String) -> Bool) -> SunWidgetSupply {
+            SunWidgetSupply(from: Days.plan, at: Days.at(9), today: SunWidgetChoiceTests.today, inUse: [.large], ahead: 2,
+                            choice: SunWidgetChoice(SunWidgetChoiceTests.library(trips, 1)), landscapes: [], notes: notes, calendar: Days.calendar,
+                            isThere: isThere) { $0.trip }
+        }
+        let some = supply(1) { $0 != "a" && $0 != "c" }
+        #expect(some.days[.large]?.map { $0?.name } == [nil, "b"] && some.days[.medium]?.map { $0?.name } == [nil])
+        #expect(some.notes.hasNoRoom("0-0", .large) && some.notes.wasAway("0-0") && !some.notes.hasNoRoom("gone", .large) && !some.notes.wasAway("gone"))
+        #expect((try? JSONEncoder().encode(supply(0) { _ in true }.notes)).map { String(bytes: $0, encoding: .utf8)?.contains("0-0") == false } == true)
+        var later = some.notes
+        later.forget(allBut: ["0-0"], on: SunWidgetChoiceTests.today + 8, ahead: 7)
+        #expect(!later.wasAway("0-0") && later.hasNoRoom("0-0", .large))
+    }
+
     @Test("Stopped, it keeps what it has; the day without a scene borrows one")
     func stopped() async {
         var supply = Self.supply(days: [.large: [nil, nil, nil]]), calls = 0
@@ -87,10 +148,11 @@ struct SunWidgetSupplyTests {
         typealias Days = SunWidgetTimelineTests
         func from(_ day: Int, inUse: Set<SunWidgetSize> = [.large, .small], trips: Int = 5, title: String? = "Italien") -> SunWidgetSupply {
             SunWidgetSupply(from: Days.plan, at: Days.at(9, day: day), today: SunWidgetChoiceTests.today, inUse: inUse, ahead: 2,
-                            choice: SunWidgetChoice(SunWidgetChoiceTests.library(trips, 1)), landscapes: ["photo-d"], notes: .init(), calendar: Days.calendar) {
+                            choice: SunWidgetChoice(SunWidgetChoiceTests.library(trips, 1)), landscapes: ["photo-d"], notes: .init(), calendar: Days.calendar,
+                            isThere: { _ in true }, trip: {
                 guard let title, let old = $0.trip else { return nil }
                 return .init(id: old.id, firstDay: old.firstDay + 1, title: title, month: .distantPast)
-            }
+            })
         }
         func names(_ supply: SunWidgetSupply) -> [[String?]] { [SunWidgetSize.large, .medium, .small].map { supply.days[$0]?.map { $0?.name } ?? [] } }
         // The small one's scene of these tests has a trip: a photo, which has no business there.
@@ -104,11 +166,11 @@ struct SunWidgetSupplyTests {
         for (trips, large) in [(5, [nil, nil]), (0, ["a", "b"])] as [(Int, [String?])] {
             let supply = SunWidgetSupply(from: plan, at: Days.at(9), today: 0, inUse: [.large, .small], ahead: 2,
                                          choice: SunWidgetChoice(SunWidgetChoiceTests.library(trips, 1)), landscapes: ["hills"], notes: .init(),
-                                         calendar: Days.calendar) { _ in nil }
+                                         calendar: Days.calendar, isThere: { _ in true }, trip: { _ in nil })
             #expect(names(supply)[0] == large && names(supply)[2] == ["d", nil])
         }
         let first = SunWidgetSupply(from: nil, at: Days.at(9), today: 0, inUse: [.large], ahead: 7, choice: SunWidgetChoice([]), landscapes: [], notes: .init(),
-                                    calendar: Days.calendar) { _ in nil }
+                                    calendar: Days.calendar, isThere: { _ in true }, trip: { _ in nil })
         #expect(names(first).map(\.count) == [7, 1, 1] && names(first).joined().allSatisfy { $0 == nil })
     }
 

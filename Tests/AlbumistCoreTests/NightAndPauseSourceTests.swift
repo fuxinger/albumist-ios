@@ -48,9 +48,19 @@ import AlbumistTestSupport
     /// Z636: most of what stops a start passes (a full iPhone); "Neu aufbauen" alone threw hours of analysis away.
     @Test func aFailedStartIsTriedAgain() throws {
         #expect(Self.order(try Self.body("func sceneBecameActive()"), "if case .failed(_, isDamaged: false) = phase {", "await startAgain()", "return"))
-        #expect(try !Self.body("func startAgain()").contains("quarantine"))
+        #expect(try !Self.body("func startAgain(").contains("quarantine"))
         let view = try Self.body("struct StartFailedView: View", in: "App/Albumist/Views/RootView.swift")
         #expect(Self.order(view, "if isDamaged {", "rebuild()", "} else {", "startAgain()", ".borderedProminent", "rebuild()"))
+    }
+
+    /// Z792: the night tries a failed start again too, without a run of the app's; and only a database that is gone takes the mark of the
+    /// unfinished analysis with it.
+    @Test func theNightTriesAFailedStartAgain() throws {
+        #expect(Self.order(try Self.body("private func refine() async"), "if case .failed(_, isDamaged: false) = phase { await startAgain(analyses: false) }",
+                           "if phase == .loading { await bootstrap() }"))
+        #expect(Self.order(try Self.body("private func startOver("), "LibraryChangeWatcher.shared.start()", "if analyses { startAnalysis() }"))
+        #expect(Self.order(try Self.body("func rebuildAfterFailure()"), "AlbumistStore.quarantineDatabase(at: url)",
+                           "if !FileManager.default.fileExists(atPath: url.path) { AnalysisMarker.reset() }", "await startOver()"))
     }
 
     /// Z637: the paused card after a restart stands where it stood.
@@ -71,6 +81,9 @@ import AlbumistTestSupport
                            "let finishedAway = end.isFinished && (AnalysisMarker.unfinished != nil || !AnalysisMarker.completedOnce)",
                            "AnalysisMarker.finished()",
                            "if finishedAway { ContinuedAnalysis.notifyFinished(openSuggestions: openProposals.count, quietly: true) }"))
+        // Also of a run begun in the app that gets done only in that window (Z792).
+        #expect(Self.order(try Self.body("private func refinePass("), "isAwaitedByRefinement = true", "await runsEnded()", "isAwaitedByRefinement = false"))
+        #expect(try AppSource.code(AppSource.read(Self.model)).contains("openSuggestions: openProposals.count, quietly: isAwaitedByRefinement)"))
         let file = "App/Albumist/Platform/ContinuedAnalysis.swift"
         #expect(Self.order(try Self.body("static func notifyFinished(", in: file), "applicationState != .active", "forgetPausedNotification()",
                            "if quietly { content.interruptionLevel = .passive } else { content.sound = .default }"))
@@ -83,5 +96,21 @@ import AlbumistTestSupport
         #expect(try Self.body("func resetAnalysis() async -> Bool").contains("AlbumistStore.forgetQuarantined(at: url)"))
         #expect(Self.order(try Self.body("private func load()"), "self.store = store",
                            "AlbumistStore.forgetQuarantined(at: real, olderThan: AlbumistStore.quarantineStays)"))
+    }
+
+    /// Z797: work of the lowest priority must not hold what the main thread waits for. The start's tidying up built a date formatter in the
+    /// background, the first of the process: it held the system's time zones, and the start page stood still for 11.6 s.
+    @Test func workInTheBackgroundHoldsNothingTheStartWaitsFor() throws {
+        let store = AppSource.code(try AppSource.read("Sources/AlbumistStore/Quarantine.swift"), keepStrings: true)
+        for formatter in ["DateFormatter", "Calendar", "TimeZone"] { #expect(!store.contains(formatter), "\(formatter) sets up the time zones") }
+        let forget = try #require(AppSource.body(of: "public static func forgetQuarantined(", in: store))
+        #expect(Self.order(forget, "!aside.isEmpty else { return }", "quarantineStamp("), "nothing set aside, nothing to work out: \(forget)")
+        // New work of this priority: look whether it formats a date, a number or a text, then add its file here.
+        let background = try AppSource.swiftFiles(under: "App/Albumist").flatMap { file in
+            AppSource.code(try AppSource.read(file)).components(separatedBy: "detached(priority: .background)").dropFirst().map { _ in
+                (file as NSString).lastPathComponent
+            }
+        }
+        #expect(background == ["AppModel.swift", "AppModel.swift"], "\(background)")
     }
 }

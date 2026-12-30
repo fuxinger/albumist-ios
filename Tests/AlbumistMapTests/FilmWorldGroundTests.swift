@@ -166,7 +166,7 @@ struct FilmWorldGroundTests {
         while !playback.isFinished, now < 200 {
             now += 1.0 / 60
             let before = playback.time, camera = playback.frame(at: now, drawn: false, ownGround: .shows).camera
-            // As the app has it (`FilmPlayer.leadOwnWorld`): asked once the camera stands still.
+            // As the app has it (`FilmPlayer.sayGoodbye`): asked once the camera stands still.
             if playback.time > ends - 0.55, asked == nil { asked = now }
             playback.stand(before: asked.map { now - $0 < answer } ?? false ? ends : nil)
             if playback.time >= ends, begins == nil { begins = now }
@@ -179,6 +179,13 @@ struct FilmWorldGroundTests {
         let expected = answer < 0.5 ? 0.55 : answer < 3 ? answer : 0.55 + FilmTimeline.longestStand
         #expect(abs(waited - expected) < 0.06, "\(waited) s")
         #expect((stood > 0) == (answer > 0.55) && playback.isFinished)
+        // Only a Mac proof lets it wait longer (`FilmPlayer.proofStand`).
+        var patient = FilmPlayback(flight)
+        #expect(patient.timeline.stand == FilmTimeline.longestStand)
+        patient.stand(before: ends, longest: 40)
+        #expect(patient.timeline.stand == 40 && patient.timeline.barrier == ends)
+        patient.stand(before: nil)
+        #expect(patient.timeline.stand == FilmTimeline.longestStand && patient.timeline.barrier == nil)
     }
 
     @Test("While it shows, the camera is the film's own in every frame")

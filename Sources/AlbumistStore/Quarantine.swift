@@ -9,24 +9,29 @@ extension AlbumistStore {
     /// with its time, so the names are compared; one that is not Albumist's own stays.
     public static func forgetQuarantined(at url: URL, olderThan age: TimeInterval = 0, now: Date = Date()) {
         let folder = url.deletingLastPathComponent().appendingPathComponent("Quarantine", isDirectory: true)
+        guard let aside = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil), !aside.isEmpty else { return }
         let limit = quarantineStamp(now.addingTimeInterval(-age))
-        for old in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for old in aside
         where age <= 0 || (old.lastPathComponent.first?.isNumber == true && old.lastPathComponent < limit) {
             try? FileManager.default.removeItem(at: old)
         }
     }
 
     /// "2026-12-28T01-30-00.000Z": milliseconds, and no colon in a file's name.
+    ///
+    /// Not with a formatter (`ISO8601DateFormatter`): its first one in a process sets up the system's time zones, under a lock without
+    /// priority. The start tidies up in the background, and the main thread waited 11.6 s for that lock with the start page's date
+    /// (finding Z797). This style counts for itself.
     static func quarantineStamp(_ date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: date).replacingOccurrences(of: ":", with: "-")
+        date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)).replacingOccurrences(of: ":", with: "-")
     }
 
     /// "Neu aufbauen" after a start error: moves the database together with its write-ahead
     /// log and shared memory file into a dated folder `Quarantine/<time>` next to it. The log
     /// can hold the last saved changes, so it is never just deleted; the two newest
-    /// quarantined databases are kept for support, older ones go. Stray logs the database move
+    /// quarantined databases are kept for support, and an older one that is larger than both; the others go. With a start that
+    /// fails again and again each further tap set an empty database aside, and the third one pushed out the only good one
+    /// (BEFUNDE Z792). Stray logs the database move
     /// set aside (`Quarantine/<time>-stray`, `DatabaseFile`) are counted on their own: they
     /// never push out a quarantined database; their two newest folders stay as well. Photos
     /// and albums are not involved.
@@ -78,7 +83,13 @@ extension AlbumistStore {
         let old = ((try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
             .sorted { $0.lastPathComponent > $1.lastPathComponent }
         let isStray = { (folder: URL) in folder.lastPathComponent.contains(DatabaseFile.straySuffix) }
-        for stale in old.filter({ !isStray($0) }).dropFirst(max(1, keep)) { try? fm.removeItem(at: stale) }
+        let databases = old.filter { !isStray($0) }.map { folder in
+            (folder: folder, size: ((try? fm.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.fileSizeKey])) ?? [])
+                .reduce(0) { $0 + ((try? $1.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) })
+        }
+        let newest = databases.prefix(max(1, keep)).map(\.size).max() ?? 0, older = databases.dropFirst(max(1, keep))
+        let best = older.map(\.size).max().flatMap { size in size > newest ? older.first { $0.size == size }?.folder : nil }
+        for stale in older.map(\.folder) where stale != best { try? fm.removeItem(at: stale) }
         for stale in old.filter(isStray).dropFirst(max(1, keep)) { try? fm.removeItem(at: stale) }
         return target
     }

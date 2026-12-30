@@ -28,9 +28,12 @@ iPhone einmal entsperrt wurde; stärker geht nicht, weil die Analyse auch nachts
 Gerät läuft).
 
 Für das Widget „Sonne“ (bisher nur in Fuchs' eigenen Builds, E30-203) rechnet Albumist einige Reisefotos in kleine Bilder um, für die nächsten
-sieben Tage. Sie liegen mit Reisename, Monat, Foto-Kennung und den Zeiten der Sonne in einem Ordner auf dem iPhone, den nur Albumist und sein
-Widget lesen können: gleicher Dateischutz, nicht im Backup. Das Foto selbst bleibt unberührt. Ein Foto, das gelöscht oder ausgeblendet wird,
-verschwindet daraus, sobald Albumist das nächste Mal offen ist, alles zusammen mit „Analyse neu aufbauen“ oder ohne Fotozugriff. Die kleine Größe
+sieben Tage. Sie liegen mit Reisename, Monat, erstem Tag und Kennung der Reise und der Foto-Kennung in einem Ordner auf dem iPhone, den nur
+Albumist und sein Widget lesen können: gleicher Dateischutz, nicht im Backup. Dazu die Zeiten der Sonne an deinem Zuhause für zwei Monate, auf
+die Minute gerundet (aus ihnen lässt sich höchstens die Gegend abschätzen), die Kennungen der Fotos, die nicht passen oder gerade nur in iCloud
+liegen, und ein paar Zahlen für den Diagnosebericht, darunter die Zeit des letzten Tipps. Das Foto selbst bleibt unberührt. Ein Foto, das du
+löschst, ausblendest oder in Albumist ignorierst, verschwindet daraus, sobald Albumist das nächste Mal offen ist, auch während einer Analyse;
+alles zusammen mit „Analyse neu aufbauen“ oder ohne Fotozugriff. Die kleine Größe
 zeigt nie ein eigenes Foto, weil iOS sie auch auf CarPlay und auf den Bildschirmen im Zuhause zeigt.
 
 Bei „Ausgewählte Fotos“ behält die Datenbank, was sie über die übrigen, gerade nicht
@@ -171,9 +174,10 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
   Nummer, Steuer-ID, Sozialversicherungs-, Ausweis-, Pass- und Kontonummern und die BLZ, auf
   Deutsch und Englisch; seit dem 28.12.2026 (Z596) auch Schlüssel für WLAN und Netzwerk, Codes für Tür,
   Safe und Schlüsselkasten, die Kartenprüfnummer und „Passwort“ in vielen anderen Sprachen (Zettel in der
-  Ferienwohnung), dazu WLAN-Schlüssel, Wiederherstellungscodes und Geheimzahlen in den Sprachen der Reiseländer. Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
+  Ferienwohnung), dazu WLAN-Schlüssel, Wiederherstellungscodes und Geheimzahlen in den Sprachen der Reiseländer, seit dem 30.12.2026 (Z786) auch
+  „Code Haustür“, „Digicode“ und „código puerta“. Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
   Texte, die eine ältere Version gespeichert hat, werden nach dem Update einmal nachgeprüft,
-  ebenso ihre gelesenen Angaben (Masken-Version 9).
+  ebenso ihre gelesenen Angaben (Masken-Version 10).
   Albumist erkennt sie an festen Wörtern vor dem Wert; was es dabei nicht erkennt (etwa ein
   Passwort ohne Wort davor), steht in `docs/KNOWN_LIMITATIONS.md`.
 - IBANs und gültige Kartennummern (Luhn-Prüfung) werden in allen anderen Texten maskiert.

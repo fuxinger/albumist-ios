@@ -63,7 +63,8 @@ public struct SunWidgetRecord: Codable, Hashable, Sendable {
 
     public mutating func loading(_ size: SunWidgetSize, isPrepared: Bool, readsCalendar: Bool?, memory: Memory?) {
         self[size].loads += 1
-        self[size].isLoading = true
+        // With nothing prepared it draws no picture, and none that is missing says that iOS stopped it (BEFUNDE Z791).
+        self[size].isLoading = isPrepared
         if self[size].answersTap { self[size].tappedAt = nil }
         self[size].answersTap = self[size].tappedAt != nil
         if !isPrepared { self[size].empty += 1 }

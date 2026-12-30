@@ -1,5 +1,7 @@
 import Foundation
 import Testing
+@testable import AlbumistCore
+@testable import AlbumistMap
 @testable import AlbumistSunWidget
 
 /// What the sun widget shows from when on, which appointment it names, and what lies in the folder it shares with Albumist (A254, E30-203).
@@ -38,6 +40,12 @@ struct SunWidgetTimelineTests {
     static let plan = SunWidgetPlan(days: (28...31).map(day), scenes: [.large: [scene("a"), scene("b")], .medium: [scene("c")], .small: [scene("d")]],
                                     firstDay: at(0), showsAppointments: true, isGerman: true)
 
+    static func plan(showsAppointments: Bool) -> SunWidgetPlan {
+        var plan = plan
+        plan.showsAppointments = showsAppointments
+        return plan
+    }
+
     static func answer(_ now: Date, _ size: SunWidgetSize = .large, plan: SunWidgetPlan? = plan, sunk: Date? = nil,
                        events: [Event] = []) -> SunWidgetTimeline.Answer {
         SunWidgetTimeline.answer(at: now, size: size, plan: plan, sunk: sunk, events: events, calendar: calendar)
@@ -47,7 +55,7 @@ struct SunWidgetTimelineTests {
 
     @Test("It changes with the sun, says when the sun sets, and asks again before it runs out")
     func day() {
-        let answer = Self.answer(Self.at(9))
+        let answer = Self.answer(Self.at(9), plan: Self.plan(showsAppointments: false))
         #expect(answer.entries.map(\.date) == [Self.at(9), Self.at(12), Self.at(16)])
         #expect(answer.entries.map(\.picture) == [1, 4, 0])
         #expect(answer.entries.map(\.sun) == [.until(Self.at(16)), .until(Self.at(16)), .from(Self.at(8, 17) + 86_400)])
@@ -56,11 +64,23 @@ struct SunWidgetTimelineTests {
         #expect(Self.answer(Self.at(3)).entries[0].sun == .from(Self.at(8, 17)))
     }
 
-    @Test("Never more than three entries at once, also with many appointments, and none is left out: iOS asks again at the next one")
+    /// At 14:05 it asked again after 595 minutes (BEFUNDE Z782).
+    @Test("With appointments it asks again within the hour, as they may be made, moved or called off; the small one names none")
+    func hourly() {
+        for (hour, minute) in [(0, 0), (3, 10), (9, 0), (14, 5), (22, 59), (23, 30)] {
+            let now = Self.at(hour, minute), again = Self.answer(now).again
+            #expect(again > now && again <= now + 3_600, "\(hour):\(minute)")
+            #expect(Self.answer(now, .small).again == Self.answer(now, .small, plan: Self.plan(showsAppointments: false)).again)
+        }
+        #expect(Self.answer(Self.at(14, 5), plan: Self.plan(showsAppointments: false)).again == Self.at(0, day: 30))
+        #expect(Self.answer(Self.at(23, 30)).again == Self.at(0, day: 30), "and at midnight in any case")
+    }
+
+    @Test("Never more than three entries at once, also with many appointments, and none is left out: iOS asks again before the next one")
     func few() {
         let events = (10...20).map { Self.event("Termin \($0)", $0, 30) }, answer = Self.answer(Self.at(9), events: events)
         #expect(answer.entries.map(\.date) == [Self.at(9), Self.at(10, 30), Self.at(11, 30)])
-        #expect(answer.again == Self.at(12))
+        #expect(answer.again == Self.at(10))
         #expect(answer.entries.map(\.line?.title) == ["Termin 10", "Termin 11", "Termin 12"])
     }
 
@@ -81,22 +101,31 @@ struct SunWidgetTimelineTests {
                                  isGerman: true)
         #expect(try [(5, 0), (5, 23), (6, 1), (6, 23), (7, 0), (8, 12)].map { plan.scene(.large, at: try at($0.0, $0.1), calendar: calendar)?.name }
             == ["a", "a", "b", "b", "c", "d"])
-        #expect(plan.ahead(.large, from: try at(6, 9), days: 3, calendar: calendar) { _ in true }.map { $0?.name } == ["b", "c", "d"])
+        #expect(plan.ahead(.large, from: try at(6, 9), days: 3, calendar: calendar).map { $0?.name } == ["b", "c", "d"])
     }
 
     @Test("From day to day only what is missing is made, and until then a day borrows its neighbour's photo")
     func ahead() {
-        func ahead(_ day: Int, _ isGood: (SunWidgetPlan.Scene) -> Bool = { _ in true }) -> [String?] {
-            Self.plan.ahead(.large, from: Self.at(9, day: day), days: 3, calendar: Self.calendar, isGood: isGood).map { $0?.name }
+        func ahead(_ day: Int) -> [String?] {
+            Self.plan.ahead(.large, from: Self.at(9, day: day), days: 3, calendar: Self.calendar).map { $0?.name }
         }
         #expect(ahead(29) == ["a", "b", nil] && ahead(30) == ["b", nil, nil] && ahead(31) == [nil, nil, nil])
         #expect(ahead(28) == [nil, "a", "b"], "The clock was set back.")
-        #expect(ahead(29) { $0.source != "photo-a" } == [nil, "b", nil], "The photo is gone.")
         let a = Self.scene("a"), b = Self.scene("b")
         #expect(SunWidgetPlan.filled([nil, a, nil, b, nil]).map(\.name) == ["a", "a", "a", "b", "b"] && SunWidgetPlan.filled([nil, nil]).isEmpty)
         var borrowed = Self.plan
         borrowed.scenes["large"] = SunWidgetPlan.filled([a, nil, b])
-        #expect(borrowed.ahead(.large, from: Self.at(9), days: 3, calendar: Self.calendar) { _ in true }.map { $0?.name } == ["a", nil, "b"])
+        #expect(borrowed.ahead(.large, from: Self.at(9), days: 3, calendar: Self.calendar).map { $0?.name } == ["a", nil, "b"])
+    }
+
+    @Test("What may not show any more goes from every day, and its day borrows a neighbour's photo")
+    func tidied() {
+        let gone = Self.plan.tidied(showsAppointments: true) { $0.source != "photo-a" }
+        #expect(gone.scenes["large"]?.map(\.name) == ["b", "b"] && gone.sceneNames == ["b", "c", "d"] && gone.photos == ["photo-b", "photo-c", "photo-d"])
+        #expect(gone.days == Self.plan.days && gone.firstDay == Self.plan.firstDay)
+        #expect(Self.plan.tidied(showsAppointments: true) { _ in true } == Self.plan)
+        #expect(Self.plan.tidied(showsAppointments: false) { _ in true } == Self.plan(showsAppointments: false))
+        #expect(Self.plan.tidied(showsAppointments: true) { _ in false }.scenes.isEmpty)
     }
 
     @Test("After a tap the sun stays down for a minute and rises by itself; the small one never sets")
@@ -220,55 +249,6 @@ struct SunWidgetTimelineTests {
         }
     }
 
-    // MARK: The folder
-
-    private func folder(_ body: (SunWidgetFolder) throws -> Void) rethrows {
-        let root = FileManager.default.temporaryDirectory.appending(path: "sun-widget-\(UUID().uuidString)")
-        defer { try? FileManager.default.removeItem(at: root) }
-        try body(SunWidgetFolder(root))
-    }
-
-    @Test("What the app writes the widget reads, and pictures no plan names are gone")
-    func written() throws {
-        try folder { folder in
-            #expect(folder.readPlan() == nil && folder.bytes == 0)
-            for name in ["a", "b", "c", "d", "old"] { try folder.add(scene: name, files: [.init("back", 0, Data([1, 2, 3])), .init("sun", 9, Data([4]))]) }
-            try folder.put(Self.plan)
-            #expect(folder.readPlan() == Self.plan)
-            #expect(folder.hasScene("a") && !folder.hasScene("old") && folder.bytes == 16)
-            #expect(try Data(contentsOf: folder.file("sun", of: 9, in: "a")) == Data([4]))
-            // The same scene once more replaces the one before.
-            try folder.add(scene: "a", files: [.init("back", 0, Data([9]))])
-            #expect(try Data(contentsOf: folder.file("back", of: 0, in: "a")) == Data([9]))
-            #expect(!FileManager.default.fileExists(atPath: folder.file("sun", of: 9, in: "a").path))
-        }
-    }
-
-    @Test("Everything from the library can be taken away at once; the numbers of the report stay")
-    func cleared() throws {
-        try folder { folder in
-            try folder.add(scene: "a", files: [.init("back", 0, Data([1]))])
-            try folder.put(Self.plan)
-            var record = SunWidgetRecord()
-            record.loading(.large, isPrepared: true, readsCalendar: true, memory: nil)
-            folder.write(record)
-            try folder.clear()
-            #expect(folder.readPlan() == nil && !folder.hasScene("a") && folder.bytes == 0 && folder.readRecord() == record)
-            try folder.clear()
-        }
-    }
-
-    @Test("A broken or a foreign file is no plan")
-    func foreign() throws {
-        try folder { folder in
-            try folder.put(Self.plan)
-            for text in ["", "{", "{\"version\":1}", String(repeating: "x", count: 9999)] {
-                try Data(text.utf8).write(to: folder.root.appending(path: "plan.json"))
-                #expect(folder.readPlan() == nil)
-            }
-        }
-    }
-
     // MARK: The report
 
     @Test("A widget iOS stopped while it drew is counted, one that drew is not")
@@ -278,6 +258,8 @@ struct SunWidgetTimelineTests {
         record.processStarted()
         record.loading(.large, isPrepared: true, readsCalendar: false, memory: .init(highest: 18, limit: 60))
         record.loading(.medium, isPrepared: false, readsCalendar: nil, memory: nil)
+        #expect({ var empty = record; empty.drew(.large, at: Self.at(9), memory: nil); empty.processStarted(); return empty.brokenOff }() == 0,
+                "nothing prepared draws no picture: that is no sign of little memory")
         record.drew(.medium, at: Self.at(9), memory: .init(highest: 12, limit: nil))
         record.processStarted()
         #expect(record.brokenOff == 1 && record.highest == 18)

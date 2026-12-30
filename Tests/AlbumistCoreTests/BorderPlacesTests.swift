@@ -212,6 +212,20 @@ struct BorderPlacesTests {
         #expect(Self.map.countryOffshore(ship)?.isoCode == "CY")
     }
 
+    /// A boat trip from the beach out to sea: every place on it lies in the map's country or off its coast, so none is left that is neither
+    /// counted nor asked about (BEFUNDE Z793: between 1.5 and 3 km there were). Beyond the territorial sea nobody is asked about.
+    @Test(arguments: [("FR", spot(43.690, 7.250), -0.0045, 0.0), ("GR", spot(36.450, 28.230), 0.0045, 0.0), ("FI", spot(60.160, 24.950), -0.0045, 0.0),
+                      ("AE", spot(25.200, 55.270), 0.0032, -0.0035)])
+    func noGapAtTheCoast(_ code: String, _ beach: GeoCoordinate, _ north: Double, _ east: Double) {
+        let trip = (0..<24).map { GeoCoordinate(latitude: beach.latitude + Double($0) * north, longitude: beach.longitude + Double($0) * east) }
+        let map = Self.map
+        #expect(trip.contains { map.lookup($0).country == nil && !map.isOpenWater($0) })
+        for (step, place) in trip.enumerated() {
+            #expect((map.lookup(place).country ?? map.countryOffshore(place))?.isoCode == code, "step \(step)")
+        }
+        #expect(map.countryOffshore(Self.spot(45.0, -30.0)) == nil)
+    }
+
     /// Only the few countries the map draws this small are asked about from farther away; in Andorra or Luxembourg nothing changes.
     @Test func onlyTinyCountriesAreInDoubtFromFarther() throws {
         let tiny = ["VA", "MC", "GI", "SM"], larger = ["AD", "LI", "LU", "CH", "SG", "MT"]

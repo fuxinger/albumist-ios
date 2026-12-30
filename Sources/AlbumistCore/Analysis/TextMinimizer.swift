@@ -113,15 +113,16 @@ public enum TextMinimizer {
     /// the date, sender, numbers, amount and words read from it (`DocumentInfo.classificationOnly`,
     /// audit 9.12.2026, PRIV-01). 8: the keys of a WLAN, codes of doors and safes, passwords in the languages of travel (Z596).
     /// 9: recovery codes, the keys of a WLAN and a card's PIN in the languages of travel.
-    public static let maskVersion = 9
+    /// 10: the code of a door in either order and in the languages of travel, a password after "PW" (Z786).
+    public static let maskVersion = 10
 
     /// The last mask version that changed what a text keeps, in the database or in the search
-    /// index: 9, more secrets (Z596). Version 7 changed only the facts of
+    /// index: 10, more codes of doors (Z786). Version 7 changed only the facts of
     /// documents (audit 9.12.2026, PRIV-01). A database at this version or later has its texts
     /// masked as now, so the one-time pass of a newer version reads only the rows with document
     /// facts (`AnalysisPipeline.remaskStoredTexts`). Raise it to `maskVersion` whenever a mask of
     /// the text itself changes.
-    public static let textMasksVersion = 9
+    public static let textMasksVersion = 10
 
     /// IBAN shape in any letter case. Between groups: up to four spaces of any kind, a line
     /// break (OCR splits long lines), nothing, or one dot, hyphen, slash or underscore with a

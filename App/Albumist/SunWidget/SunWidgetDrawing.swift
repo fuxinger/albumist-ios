@@ -31,10 +31,12 @@ struct SunWidgetDrawing: Sendable {
     ///   - trip: the photo's trip; nil for a landscape.
     func make(_ source: SunWidgetSupply.Source, _ size: SunWidgetSize, night: Date, trip: SunWidgetPlan.Trip?) async -> SunWidgetSupply.Outcome {
         guard Self.mayGoOn else { return .stopped }
+        // First whether it lies on the iPhone sharp enough: for one that is only in iCloud nothing is worked out (BEFUNDE Z784), and its small
+        // blurred stand-in does not say whether the sun has room.
+        let columns = (size.points.width * scale).rounded(), rows = (size.points.height * scale).rounded(), least = CGSize(width: columns, height: rows)
+        guard let first = await picture(source, least), ThumbnailRequest.isSharp(first, for: least) else { return Self.mayGoOn ? .notHere : .stopped }
         let side = Double(SunWidgetScenery.smallSide)
-        guard let first = await picture(source, CGSize(width: side, height: side)) else { return .notHere }
         guard let small = FilmCutoutPictures.pixels(first, longest: side), let scenery = SunWidgetScenery(small: small, size: size) else { return .noRoom }
-        let columns = (size.points.width * scale).rounded(), rows = (size.points.height * scale).rounded()
         let whole = CGSize(width: columns / scenery.spot.width, height: rows / scenery.spot.height)
         guard let photo = await picture(source, whole), ThumbnailRequest.isSharp(photo, for: whole) else { return Self.mayGoOn ? .notHere : .stopped }
         guard let part = Self.part(of: photo, at: scenery.spot, whole: whole, columns: Int(columns), rows: Int(rows)) else { return .notHere }

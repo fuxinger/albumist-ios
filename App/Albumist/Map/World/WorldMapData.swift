@@ -17,11 +17,13 @@ enum WorldMapSelection: Hashable {
 /// map opens (off the main thread), and each trip's film worked out on first use.
 @MainActor @Observable
 final class WorldMapData {
-    /// `counted`: the photos taken out as the count knows them (`AppModel.countedWithout`).
+    /// `counted`: the photos taken out as the count knows them (`AppModel.countedWithout`); `answered`: the countries with a yes, as it knows them (Z789).
     private struct MadeWith: Equatable {
-        var homes: StartTravel.Homes, takenOut: [AlbumistID: Set<AssetID>], counted: [AlbumistID: Set<AssetID>]
+        var homes: StartTravel.Homes, takenOut: [AlbumistID: Set<AssetID>], counted: [AlbumistID: Set<AssetID>], answered: Set<String>
 
-        @MainActor init(_ model: AppModel) { (homes, takenOut, counted) = (model.homes, model.removedFromProposals, model.countedWithout) }
+        @MainActor init(_ model: AppModel) {
+            (homes, takenOut, counted, answered) = (model.homes, model.removedFromProposals, model.countedWithout, model.countedAnswers)
+        }
     }
 
     private(set) var summary: MapSummary?
@@ -198,15 +200,7 @@ enum WorldMapText {
 
     /// "August 2025"; a trip over two months "Juli – August 2025". `short`: "Aug. 2025".
     static func when(_ geometry: TripGeometry, short: Bool = false) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = geometry.timeZoneIdentifier.flatMap(TimeZone.init(identifier:)) ?? .current
-        let style = Date.FormatStyle(date: .omitted, time: .omitted, calendar: calendar, timeZone: calendar.timeZone)
-        let month: Date.FormatStyle.Symbol.Month = short ? .abbreviated : .wide
-        let end = style.month(month).year().format(geometry.end.addingTimeInterval(-1))
-        let start = style.month(month).year().format(geometry.start)
-        guard start != end else { return start }
-        let sameYear = calendar.component(.year, from: geometry.start) == calendar.component(.year, from: geometry.end.addingTimeInterval(-1))
-        return "\(sameYear ? style.month(month).format(geometry.start) : start) – \(end)"
+        TripTime.words(of: geometry, short: short)
     }
 
     /// Under a trip's name in the list: when, and how many photos; the time only when the name does not say it

@@ -88,7 +88,14 @@ enum EarthRenderer {
 final class AppStateReporter {
     static let shared = AppStateReporter()
 
-    func film(appears: Bool) {}
+    /// A film that is played again keeps what the one before it had, as in the app (`TripFlightView.leave`).
+    struct States {
+        var films = 0
+        var showsAFilm: Bool { films > 0 }
+    }
+    private(set) var states = States()
+
+    func film(appears: Bool) { states.films = max(0, states.films + (appears ? 1 : -1)) }
 }
 
 /// Nor the self-test that plays every film (`OwnerFilms`): no film of the box has one watching.

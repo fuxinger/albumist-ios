@@ -64,10 +64,21 @@ public struct SunWidgetFolder: Sendable {
     }
 
     /// The new plan, then away with every scene it does not name. The plan comes first: a widget never reads one whose pictures are gone.
+    /// Where it cannot be written (no room on the iPhone), what it does not name goes all the same, which makes room; a photo the user deleted
+    /// stayed there otherwise (BEFUNDE Z791). If it cannot be written then either, the old plan goes too, as its pictures are gone.
     public func put(_ new: SunWidgetPlan) throws {
-        try prepare()
-        try JSONEncoder().encode(new).write(to: plan, options: Self.options)
-        clean(keeping: new.sceneNames)
+        defer { clean(keeping: new.sceneNames) }
+        let data = try JSONEncoder().encode(new)
+        do {
+            try prepare()
+            try data.write(to: plan, options: Self.options)
+        } catch {
+            clean(keeping: new.sceneNames)
+            do { try data.write(to: plan, options: Self.options) } catch {
+                try? FileManager.default.removeItem(at: plan)
+                throw error
+            }
+        }
     }
 
     private func clean(keeping names: Set<String>) {
@@ -96,6 +107,7 @@ public struct SunWidgetFolder: Sendable {
         clean(keeping: [])
     }
 
+    /// Whether a scene's pictures are there: a plan alone does not say so (BEFUNDE Z779).
     public func hasScene(_ name: String) -> Bool { FileManager.default.fileExists(atPath: scenes.appending(path: name).path) }
 
     /// How many bytes the pictures take.
@@ -113,9 +125,12 @@ public struct SunWidgetFolder: Sendable {
         (try? Data(contentsOf: notes)).flatMap { try? JSONDecoder().decode(SunWidgetNotes.self, from: $0) } ?? SunWidgetNotes()
     }
 
+    /// Where they cannot be written, the old ones go: they may say that all is done when it is not.
     public func write(_ new: SunWidgetNotes) {
-        try? prepare()
-        try? JSONEncoder().encode(new).write(to: notes, options: Self.options)
+        do {
+            try prepare()
+            try JSONEncoder().encode(new).write(to: notes, options: Self.options)
+        } catch { try? FileManager.default.removeItem(at: notes) }
     }
 
     // MARK: The widget reads

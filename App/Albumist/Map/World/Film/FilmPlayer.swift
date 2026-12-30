@@ -137,6 +137,8 @@ final class FilmPlayer {
     /// whole stretches at full pace, recording 2 of 3.12.2026); `onFrame` gets each frame's film time for a clock in the
     /// picture, by which the recording is set back to the film's own pace.
     static var proofSpeed = 1.0
+    /// A Mac proof may wait longer for the own ground's last picture: without a graphics chip it takes 1.5 to 8 s, on an iPhone 0.1 s.
+    static var proofStand = FilmTimeline.longestStand
     @ObservationIgnored var onFrame: (@MainActor (Double) -> Void)?
     @ObservationIgnored var proofClock: FilmProofClock?
     /// The marker the Mac proof follows (`noteMarker`).

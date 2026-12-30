@@ -6,6 +6,32 @@
   Das Bild zeigt ein Foto der Reise (vier Vorschläge, alle Fotos oder ohne Foto), den Namen, Tage, Orte und Fotos und den Weg als Linie zwischen den
   Städten; bei einer Reise in eine Stadt den Umriss des Landes. Das Foto lässt sich mit dem Finger verschieben. Nie darauf: das Zuhause und alles in
   dessen Nähe, Hotels und Sehenswürdigkeiten, Apples Karte. Eine Reise nahe am Zuhause hat kein Bild, das Blatt sagt warum.
+- 30.12. Fehler aus den nachgeholten Prüfungen behoben:
+  Dasselbe Foto mehrmals geladen macht kein Land und keine Stadt mehr zu „besucht“ (Z778): Ab drei verschiedenen Aufnahmen zählen beide von selbst, mit
+  weniger fragt der Reisepass beim Land „Warst du hier?“. Ein „Ja“ behält seinen Stempel und sein Jahr auch neben einer späteren Reise dorthin (Z790) und
+  lässt sich jederzeit rückgängig machen. Der Film nennt nach einem „Ja“ sofort die neue Zahl der Länder (Z789).
+  Die Analyse endet nicht mehr bei „Texte“, wenn einige Bildschirmfotos nicht zu lesen sind und kein Foto zur Gegenprobe auf dem iPhone liegt (Z787). Scheitert
+  das Laden aus iCloud mehrmals, versucht Albumist es bei diesen Fotos zwei Wochen lang täglich, dann wöchentlich weiter, statt aufzugeben (Z788).
+  Zettel wie „Code Haustür: 4711“, „Digicode 4711A“ oder „WiFi code sonne2024“ gelten als Geheimnis, in beiden Reihenfolgen und 13 Sprachen (Z786, Masken-Version
+  10; der gespeicherte Text wird einmal nachgeprüft, kein Foto neu angesehen). Vermutet Apple auch nur eine Eintrittskarte, einen Beleg oder einen
+  Brief im Bild, wird der Text gelesen, bevor das Foto Titelbild sein kann, und die Zeitreise lässt es weg (Z785).
+  Ein Dokument-Album bekommt so ein Foto nicht. QR- und Buchungscodes gelten nicht als Geheimnis.
+  Die neueste Reise steht auf der Startseite vorn im Regal, auch solange der Gratis-Film angeboten wird; ab 13 Reisen fehlte sie dort (Z775).
+- 30.12. Kleine Punkte aus denselben Prüfungen behoben:
+  Reisepass und Film (Z793): Ein Umstieg heißt auch mit zwei Fotos „Umstieg“. Nach Fotos vom Wasser fragt „Warst du hier?“ jetzt auch zwischen dem Strand
+  und drei Kilometern davor; vorher zählten sie nicht und niemand fragte. Der Reisepass öffnet auch ohne eine einzige Reise, wenn er etwas zu fragen hat.
+  Endet eine Reise an dem Tag, an dem die nächste beginnt, ist das ein Tag unterwegs. Karte und Film nennen denselben Zeitraum wie die Karte der
+  Reise, der Reisepass bei weggelegten Reisen auch, und Siri dieselbe Zahl der Fotos. Kauft man nach „Nochmal“ nicht, wird der Speicher des Films frei.
+  Nachtarbeit und Neustart (Z792): „Analyse fertig“ kommt am Ladegerät ohne Ton. „Wieder an diese Reise erinnern“ gilt nach dem Teilen nur für diese Reise.
+  Mehrmals „Neu aufbauen“ behält neben den zwei neuesten beiseitegelegten Datenbanken die größte. Scheiterte der Start, versucht die Nacht es noch einmal.
+  Texte aus iCloud (Z800): Die Übersicht nennt wartende Dokumente in jedem Lauf, nicht nur im ersten. In einem WLAN, das hängt, wartet ein Lauf
+  etwa zehn Minuten am Stück auf Originale, dann kommen die Vorschläge und der Rest ist beim nächsten Lauf dran.
+  Tausende Fotos mit derselben Sekunde bremsen die Zählung nicht mehr (Z801).
+- 30.12. Sonnen-Widget (nur in Fuchs' eigenen Builds), Fehler aus der nachgeholten Prüfung behoben: Auf Reisen wechselt das Datum um Mitternacht der
+  iPhone-Uhr (Z781). Neue Termine kommen spätestens nach einer Stunde an (Z782). Gelöschte, ausgeblendete und in Albumist ignorierte Fotos und ein
+  ausgeschalteter Termin verschwinden beim nächsten Öffnen sofort, auch während einer Analyse und bei vollem iPhone (Z780, Z791). Nach „Analyse neu
+  aufbauen“ bleibt keine leere Kachel (Z779). Bei gesperrtem iPhone liest VoiceOver den verdeckten Termin nicht vor (Z783). Fotos, die nur in iCloud
+  liegen, werden einmal am Tag gefragt statt jedes Mal alles neu zu rechnen (Z784).
 - 29.12. Nur in Fuchs' eigenen Builds: das Widget „Sonne“ in drei Größen (A254, E30-203). Die Sonne trägt Wochentag und Datum über einem Foto einer
   Reise und wandert mit dem Tag, nachts steht der Mond in seiner echten Phase da. Darunter steht der nächste Termin, wenn man es in den Einstellungen
   einschaltet, sonst Sonnenuntergang oder Sonnenaufgang. Ein Tipp lässt die Sonne untergehen, der nächste spielt den Film der Reise. Die kleine Größe
@@ -13,9 +39,16 @@
 - 29.12. Album am Anfang und Ende des Films: In einer flachen, türkisen Lagune stehen keine Bäume mehr. Die Farbe galt als Wiese, weil sie grüner ist als blau
   (gemessen an Bora Bora von oben). Nur in Fuchs' eigenen Builds: Endet der Film über der eigenen Landschaft, zeigt auch die Albumseite am Schluss diese
   Landschaft von genau oben, nicht mehr Apples Bild (A244, E30-201). Das geht ab Fassung 8 der Landschaft; ohne sie bleibt es wie bisher.
+- 30.12. Reise-Film: Der kleine Halt, kurz bevor das Album den Film schließt, soll verschwinden (Z517, K1). Auf Fuchs' iPhone stand die App dort 0,23 s
+  still, weil sie das letzte Bild des Films erst in diesem Moment ganz zeichnete. Jetzt zeichnet sie es im Hintergrund, sobald die Kamera steht (0,55 s
+  vorher), und im letzten Moment nur noch die kleinen Fotos an den Orten, denn das letzte richtet sich bis dahin noch auf. Die Diagnosezeile „map film
+  album“ nennt beide Zeiten; ob es hilft, zeigt erst der nächste Bericht vom iPhone.
 - 29.12. Reise-Film: Fotos, die groß stehen und nicht schwenken, sollen mit 60 statt 32 Bildern je Sekunde laufen (Z769, Diagnose von Build 134 und 136). Ihre Ebene
   hatte nur zwei Bilder zum Zeichnen, darum wartete die App sehr wahrscheinlich in jedem Bild auf den Bildschirm; jetzt sind es drei wie überall sonst im Film.
   Die neue Diagnosezeile „map film photo“ sagt, wie lange sie wartet. Ob es hilft, zeigt erst das iPhone.
+- 30.12. Der Start hält den Bildschirm nicht mehr auf (Z797): Beim Aufräumen alter, beiseitegelegter Datenbanken richtete die App im Hintergrund Apples
+  Zeitzonen ein, und die Startseite wartete darauf; in einer Nacht stand sie 11,6 Sekunden. Jetzt braucht das Aufräumen sie nicht mehr. Auch die
+  Bewegungssensoren werden erst eingerichtet, wenn ein Foto auf das Neigen antworten darf, nicht schon beim Start.
 - 28.12. Umstieg auf Xcode 27.3 und iOS 27.3 (A147, E30-104): Die App wird mit dem neuen Xcode gebaut und auf iOS 27.3 geprüft. An der App
   ändert sich nichts, die Mindestversion bleibt iOS 26. XcodeGen 2.49.1 schreibt dasselbe Projekt wie vorher 2.46.0.
 - 29.12. Nach Pause und „Fortsetzen“ steht die Zeile „Orte“ nicht mehr still (Z758): Bei vielen Fotos zählte sie nur alle 1.000 Blicke auf die Karte weiter,
@@ -835,6 +868,9 @@
   (Flug in echter Zeit, feste Kameras, „Werte kopieren“ ohne Koordinaten). Die Testseite wird vor
   der ersten App-Store-Einreichung entfernt.
 ### Geändert
+- 30.12. Bau-Strecke: Ein langer Stillstand der App macht den Lauf auch dann rot, wenn erst eine spätere Lesung unseren Code zeigt, wenn der Hauptthread selbst
+  rechnet oder wenn er über 30 s dauert (Z798). Bisher entschied eine einzige Lesung 0,2 s nach Beginn; so blieb ein Stillstand von 153,6 s grün. In den
+  Bedienungstests zählt die App jetzt mit, wie oft sich das Blättern im Fotoraster dabei neu zeichnet.
 - 17.12. Rückgängig und „Anlegen“ nach der App-Prüfung (A159, Punkte 6, 7, 13, 15 und 20; Fuchs 17.12.: „Ja“ zu allen 20
   Punkten, E30-90): Überall heißt es „Rückgängig“ mit dem Pfeil, nicht mehr „Widerrufen“. Die Meldung mit „Rückgängig“
   bleibt stehen, bis man woanders tippt, statt nach ein paar Sekunden zu verschwinden; ein Tipp auf die Meldung selbst

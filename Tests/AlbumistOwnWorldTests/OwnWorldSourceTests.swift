@@ -52,9 +52,19 @@ struct OwnWorldSourceTests {
     /// on Apple's. The opening keeps Apple's picture, whose finer ones the camera dives into.
     @Test func theAlbumEndsInTheWorldTheFilmFlewOver() throws {
         let book = "App/Albumist/Map/World/Film/Book/", farewell = try Self.code(book + "TravelBookFarewellPlayer.swift")
-        let take = try #require(farewell.range(of: "if lastPicture != nil, let ownLand {"))
-        let forget = try #require(farewell.range(of: "lastPicture) = (nil, nil)"))
+        let take = try #require(farewell.range(of: "if laid.isOwn, let ownLand {"))
+        let forget = try #require(farewell.range(of: "(ground, lastPicture, self.laid, taken) = (nil, nil, nil,"))
         #expect(take.lowerBound < forget.lowerBound, "it is asked for before it is forgotten")
+        #expect(farewell.contains("let isOwn = lastPicture != nil"))
+        #expect(farewell.contains("laid = Laid(picture: picture, draft: draft, isOwn: lastPicture != nil)"))
+        // Apple's still is not drawn ahead while the page still makes its picture, and the film waits for both.
+        #expect(farewell.contains("!map.isOwn || lastPicture != nil, let ground = lastPicture ?? ground"))
+        #expect(try Self.code("App/Albumist/OwnWorld/OwnWorld+Film.swift").contains("farewell.awaitsPicture = own.awaitsPicture && own.state == .shows"))
+        // Busy with that picture for more than `silence`, the page was taken for dead, and the film ended on Apple's map (run 52703416585).
+        let world = try Self.code("App/Albumist/OwnWorld/OwnWorld.swift")
+        let listens = try #require(world.range(of: "if awaitsPicture || now - led > 1 { heard = now }"))
+        let fails = try #require(world.range(of: "if isRunning, now - heard > Self.silence { return fail(.silent) }"))
+        #expect(listens.upperBound < fails.lowerBound)
         let country = try Self.code(book + "TravelBookPlayer+Country.swift")
         #expect(country.contains("async let picture = TravelBookLand.picture(sheet, .init(width: TravelBookSheet.width"))
         let store = try Self.code("App/Albumist/OwnWorld/OwnWorldStore.swift")

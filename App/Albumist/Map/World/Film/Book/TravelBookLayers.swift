@@ -72,6 +72,12 @@ extension FilmPlayer {
         if time > -TravelBookFarewellPlayer.before {
             farewell.prepare { [weak self] stop in self.flatMap { $0.pictures.finalePrints[stop] ?? $0.pictures.gallery[stop] ?? $0.pictures.round[stop] } }
         }
+        if time > -TravelBookFarewellPlayer.rest, time < 0 { farewell.lay() }
+        #if DEBUG
+        playback.stand(before: farewell.isWaiting ? starts : nil, longest: Self.proofStand)
+        #else
+        playback.stand(before: farewell.isWaiting ? starts : nil)
+        #endif
         guard time >= 0 else { return }
         guard farewell.isReady || isInAlbum else {
             // No album: the map stands under the titles, which come right away.

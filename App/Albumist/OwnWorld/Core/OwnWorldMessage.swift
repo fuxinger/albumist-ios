@@ -76,6 +76,17 @@ enum OwnWorldMessage: Hashable, Sendable {
         return heights.count == rows.count ? heights : nil
     }
 
+    /// The answer to `OwnWorldWord.picture`: the picture as the page tells it, and the milliseconds it waited for its frame and made it.
+    struct Picture: Hashable, Sendable {
+        let told: String, waited: Int, made: Int
+
+        init?(_ answer: Any?) {
+            guard let row = answer as? [Any], row.count == 3, let told = row[0] as? String,
+                  let waited = number(row[1]), let made = number(row[2]) else { return nil }
+            (self.told, self.waited, self.made) = (told, Int(waited.rounded()), Int(made.rounded()))
+        }
+    }
+
     /// `kamera` in its answer to `welt.fahrt`: the way it looks along itself; nil without one.
     static func ways(_ answer: Any?) -> [[Double]]? {
         guard let rows = (answer as? [String: Any])?["kamera"] as? [Any], !rows.isEmpty else { return nil }
@@ -94,10 +105,14 @@ enum OwnWorldWord {
         const linie = JSON.parse(weg);
         return window.welt.linie({...linie, faden: window.welt.orte(linie.halte).map(p => ({p}))}) === linie.wege.length;
         """
-    /// The page's picture as it is on the screen, drawn in the same moment: a copy taken later is empty.
+    /// The page's picture as it is on the screen, drawn in the same moment: a copy taken later is empty. With the milliseconds until that moment
+    /// came and those the picture took.
     static let picture = """
+        const von = performance.now();
         return await new Promise(fertig => requestAnimationFrame(() => {
-            try { fertig(document.querySelector('canvas').toDataURL('image/jpeg', 0.95)); } catch (e) { fertig(''); }
+            const ab = performance.now(); let bild = '';
+            try { bild = document.querySelector('canvas').toDataURL('image/jpeg', 0.95); } catch (e) {}
+            fertig([bild, ab - von, performance.now() - ab]);
         }));
         """
 

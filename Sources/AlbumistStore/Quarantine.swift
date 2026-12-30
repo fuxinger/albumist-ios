@@ -9,18 +9,21 @@ extension AlbumistStore {
     /// with its time, so the names are compared; one that is not Albumist's own stays.
     public static func forgetQuarantined(at url: URL, olderThan age: TimeInterval = 0, now: Date = Date()) {
         let folder = url.deletingLastPathComponent().appendingPathComponent("Quarantine", isDirectory: true)
+        guard let aside = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil), !aside.isEmpty else { return }
         let limit = quarantineStamp(now.addingTimeInterval(-age))
-        for old in (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for old in aside
         where age <= 0 || (old.lastPathComponent.first?.isNumber == true && old.lastPathComponent < limit) {
             try? FileManager.default.removeItem(at: old)
         }
     }
 
     /// "2026-12-28T01-30-00.000Z": milliseconds, and no colon in a file's name.
+    ///
+    /// Not with a formatter (`ISO8601DateFormatter`): its first one in a process sets up the system's time zones, under a lock without
+    /// priority. The start tidies up in the background, and the main thread waited 11.6 s for that lock with the start page's date
+    /// (finding Z797). This style counts for itself.
     static func quarantineStamp(_ date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: date).replacingOccurrences(of: ":", with: "-")
+        date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)).replacingOccurrences(of: ":", with: "-")
     }
 
     /// "Neu aufbauen" after a start error: moves the database together with its write-ahead

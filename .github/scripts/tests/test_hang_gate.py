@@ -37,7 +37,7 @@ def shipped_gate() -> dict:
 
 
 def gate(mode="fail", fail_ms=None, known=()):
-    hangs = {"mode": mode, "limit_ms": 250, "known": list(known)}
+    hangs = {"mode": mode, "limit_ms": 250, "system_up_to_ms": 30000, "known": list(known)}
     if fail_ms is not None:
         hangs["fail_ms"] = fail_ms
     return {"hangs": hangs, "main_thread_checker": {"mode": "fail", "probe": True, "known": []}}
@@ -172,7 +172,7 @@ class ThresholdTests(unittest.TestCase):
         # The watch measures a wait up to 50 ms short (MAIN_HANG_SLACK_MS), so 9,950 ms counts and 9,949 ms does not.
         (new, total), out, summary = self.report.hangs("g", gate(fail_ms=10000))
         self.assertEqual((new, total), (2, 5))
-        self.assertIn("UI_HANG_GATE g mode fail, counts from 10000 ms: 2 new, 0 known (longest app hang 12541 ms)", out)
+        self.assertIn("UI_HANG_GATE g mode fail, counts from 10000 ms: 2 new, 0 known, 5 long not counted (longest app hang 12541 ms)", out)
         self.assertIn("UI_HANG_APP g 2x longest 12541 ms (new, 1x 10000 ms or more) in [unmarked]: "
                       "Albumist.debug.dylib Long.stall()", out)
         self.assertIn("UI_HANG_APP g 1x longest 9950 ms (new, 1x 10000 ms or more) in [plan review]", out)
@@ -202,7 +202,7 @@ class ThresholdTests(unittest.TestCase):
         self.assertEqual((new, total), (0, 5))
         self.assertIn("::warning title=UI g hangs::5 hang(s) of 250 ms or more in Albumist's own code "
                       "(reported only, under the gate's 13000 ms", out)
-        self.assertIn("UI_HANG_GATE g mode fail, counts from 13000 ms: 0 new, 0 known (longest app hang 12541 ms)", out)
+        self.assertIn("UI_HANG_GATE g mode fail, counts from 13000 ms: 0 new, 0 known, 4 long not counted (longest app hang 12541 ms)", out)
         self.assertNotIn("::error", out)
 
     def test_a_known_place_counts_as_known_not_new(self):

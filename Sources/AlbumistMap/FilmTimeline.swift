@@ -76,8 +76,9 @@ public struct FilmTimeline: Sendable {
     /// The user has tapped while the album closes: the film's time runs `hurried` times as fast to its end.
     public private(set) var isHurried = false
     static let hurried = 9.0
-    /// While set, the film goes no further than right before this moment, `longestStand` at most (`FilmPlayback.stand(before:)`).
+    /// While set, the film goes no further than right before this moment, `stand` seconds at most (`FilmPlayback.stand(before:)`).
     var barrier: Double?
+    var stand = FilmTimeline.longestStand
     /// The screen's time since when it stands there.
     private var standsSince: Double?
     /// How fast the film's time runs now against the screen's, a tap included.
@@ -182,7 +183,7 @@ public struct FilmTimeline: Sendable {
             pace = wanted < pace ? max(pace - change, wanted) : min(pace + change, wanted)
         }
         var next = min(time + step * rate, end)
-        if let barrier, time < barrier, next >= barrier, now - (standsSince ?? now) < Self.longestStand {
+        if let barrier, time < barrier, next >= barrier, now - (standsSince ?? now) < stand {
             standsSince = standsSince ?? now
             next = max(time, barrier - 0.001)
         }

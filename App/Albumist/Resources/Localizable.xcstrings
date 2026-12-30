@@ -5609,6 +5609,17 @@
         }
       }
     },
+    "Dann zählen hier nur noch deine Reisen." : {
+      "comment" : "Spoken with the button that takes back the yes to the question whether the user was there",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Then only your trips count here."
+          }
+        }
+      }
+    },
     "Daraus werden zwei Reisen" : {
       "localizations" : {
         "en" : {
@@ -17336,6 +17347,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nothing removed"
+          }
+        }
+      }
+    },
+    "Antwort „Ja“ zurücknehmen" : {
+      "comment" : "The passport's page of a country: takes back the yes to the question whether the user was there",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Take Back Your “Yes”"
           }
         }
       }

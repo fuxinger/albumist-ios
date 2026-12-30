@@ -34,6 +34,8 @@ public struct Passport: Sendable, Equatable {
         public var isStopover: Bool
         /// Counted only because the user said yes to „Warst du hier?“, also a change of planes; the page has the way back.
         public var isTapped: Bool
+        /// The user's yes counts some of its photos, though a trip counts it too: the page has the way back here as well (Z793).
+        public var hasAnswer = false
 
         public var id: String { code }
         /// The trip that brought it into the passport; nil for a change of planes.
@@ -110,7 +112,9 @@ public struct Passport: Sendable, Equatable {
         years = count.years
         let trips = Dictionary(count.trips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         countries = count.countries.enumerated().map { index, country in
-            Self.country(country, number: index + 1, trips: country.tripIDs.compactMap { trips[$0] }, loose: count.loose[country.code])
+            var page = Self.country(country, number: index + 1, trips: country.tripIDs.compactMap { trips[$0] }, loose: count.loose[country.code])
+            page.hasAnswer = count.countsByAnswer(country.code)
+            return page
         }
     }
 
@@ -121,9 +125,9 @@ public struct Passport: Sendable, Equatable {
         for trip in trips {
             for (town, count) in trip.towns where town.country == code { photos[town.name, default: 0] += count }
         }
-        // A yes is to all photos the passport asked about, also those on no trip.
         let isTapped = trips.allSatisfy { $0.tapped.contains(code) }
-        let days = trips.reduce(into: isTapped ? loose?.days ?? [] : []) { $0.formUnion($1.countryDays[code] ?? []) }
+        // A yes is to all photos the passport asked about, also those on no trip.
+        let days = trips.reduce(into: loose.map { $0.isCounted ? $0.days : [] } ?? []) { $0.formUnion($1.countryDays[code] ?? []) }
         return Country(
             code: code, number: number, firstDay: days.min() ?? LocalDay(year: country.firstVisit.year, month: 1, day: 1),
             tripIDs: newestFirst.map(\.id),

@@ -13,7 +13,7 @@ import AlbumistCore
 ///   home. Photos at home are never travel photos: those the analysis found at home, and on a trip made from today's
 ///   home those near it (`Homes.isFromToday`).
 /// - A country is visited on a trip with `Rules.minimumPhotos` of its photos on the ground (none taken in flight,
-///   `FlightJudgement`), unless it is the home country (today's, or the one of the home the user had then, T1-F2 b) or
+///   `FlightJudgement`; a picture loaded again is no second one, `SameShot`, BEFUNDE Z778), unless it is the home country (today's, or the one of the home the user had then, T1-F2 b) or
 ///   the trip only changed planes there (`TripReading.isTransfer`: every stay there at one airport for less than a day,
 ///   between two flights):
 ///   such a country is hatched, and a tap counts it (`countedTransfers`). The visited countries
@@ -28,8 +28,9 @@ import AlbumistCore
 ///   long as one is left, all of them tell whether it was a visit, or only a change of planes: two photos of thirty are one.
 /// - Any other country with a photo on the ground is not counted in silence: with fewer photos than that, on no trip, only next to an
 ///   airport, or only from the water off its coast, the passport shows it pale and asks („Warst du hier?“, `OpenCountry`; Fuchs
-///   28.12.2026, E30-173, E30-174). One tap counts it like any other, on every screen (`countedTransfers`); a no takes the question away
-///   (`declined`). It makes no trip, and a country goes with its last photo here too.
+///   28.12.2026, E30-173, E30-174). One tap counts it like any other, on every screen (`countedTransfers`), and its photos on no trip
+///   stay counted beside a later trip there (BEFUNDE Z790); a no takes the question away (`declined`). It makes no trip, and a country
+///   goes with its last photo here too.
 public struct TravelCount: Sendable, Equatable {
     /// Fuchs' answers to the open questions of the rule (sortly-review/a159-sollwerte/OFFENE-FRAGEN.md). Until he
     /// answers, the recommendations: one place in the code each.
@@ -207,11 +208,26 @@ public struct TravelCount: Sendable, Equatable {
 
     /// Photos of a country on no counted trip (`TravelCountInput`): what the passport asks about, and what a yes counts.
     struct Loose: Sendable, Equatable {
-        var visit: Visit
-        var days: Set<LocalDay>
-        var isOffshore: Bool
+        struct Part: Sendable, Equatable {
+            var visit: Visit
+            var days: Set<LocalDay>
+            var isOffshore: Bool
+        }
+
+        /// By the local year of the photos, never empty: a year shows its own (`only(year:)`).
+        var parts: [Int: Part]
         /// The user counts the country.
         var isCounted: Bool
+
+        /// The first of all, with how many there are.
+        var visit: Visit {
+            var first = parts.values.map(\.visit).min { $0.date < $1.date } ?? Visit(date: .distantPast, year: 1, photos: 0)
+            first.photos = parts.values.reduce(0) { $0 + $1.visit.photos }
+            return first
+        }
+        var days: Set<LocalDay> { parts.values.reduce(into: []) { $0.formUnion($1.days) } }
+        /// None of them was taken ashore.
+        var isOffshore: Bool { parts.values.allSatisfy(\.isOffshore) }
     }
 
     /// The counted trips, by start.
@@ -240,6 +256,10 @@ public struct TravelCount: Sendable, Equatable {
 
     /// Every town of the counted trips.
     public var towns: Set<Town> { Set(trips.flatMap(\.towns.keys)) }
+    /// The country counts, wholly or in part, because the user said yes to „Warst du hier?“: that can be taken back.
+    public func countsByAnswer(_ country: String) -> Bool {
+        loose[country]?.isCounted == true || trips.contains { $0.tapped.contains(country) }
+    }
     /// The visited countries' codes.
     public var countryCodes: Set<String> { Set(countries.map(\.code)) }
     /// „unterwegs seit“ (P4-R10): the local year of the earliest photo of a counted trip.
@@ -262,7 +282,7 @@ public struct TravelCount: Sendable, Equatable {
         count.rules = rules
         count.homeCountry = homeCountry
         count.trips = trips.filter { $0.firstPhoto.year == year }
-        count.loose = loose.filter { $0.value.visit.year == year }
+        count.loose = loose.compactMapValues { there in there.parts[year].map { Loose(parts: [year: $0], isCounted: there.isCounted) } }
         count.declined = declined
         count.offshore = offshore
         count.gatherCountries()

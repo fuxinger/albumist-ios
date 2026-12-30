@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.12. Nur in Fuchs' eigenen Builds: Der große Selbsttest probt das Bearbeiten an der Kopie, bevor er die Fotos groß liest; die brauchen so viel Platz,
+  dass danach nichts mehr übrig war (Z803). Solange er läuft, bleibt der Bildschirm an. Lässt er etwas aus, sagt der Bericht warum: Speicher, Wärme oder
+  Zeit. Nach jedem Film zählt er, was von ihm noch im Speicher liegt, und nach dem letzten, was eine Speicherwarnung freigibt (Z802).
 - 30.12. Fehler aus den nachgeholten Prüfungen behoben:
   Dasselbe Foto mehrmals geladen macht kein Land und keine Stadt mehr zu „besucht“ (Z778): Ab drei verschiedenen Aufnahmen zählen beide von selbst, mit
   weniger fragt der Reisepass beim Land „Warst du hier?“. Ein „Ja“ behält seinen Stempel und sein Jahr auch neben einer späteren Reise dorthin (Z790) und

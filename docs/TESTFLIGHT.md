@@ -2556,6 +2556,13 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   die App sonst Apples Bild des Landes druckt, ist im Beweis gezeichnet (seit Lauf 52346474450). Seit 30.12.2026 prüft er auch, dass die Seite
   jedes Foto annimmt und ihr Licht weniger als einen Punkt neben dem Foto liegt. Auch die Insel zeichnet die Linie selbst; zuletzt gemessen in
   Lauf 52425839404 (29.12.2026, großes iPhone, 24 Minuten): 276 Stellen, höchstens 0,47 Punkte daneben, der eingebaute Fehler von 3 Punkten 20 von 20 Mal erkannt.
+  **Wohin ein Foto sieht** (A272, seit 30.12.2026, `OwnWorldLandings`, Regeln in `OwnWorld/Core/Landing*.swift`): Bringt die Landschaft `netz.mlpackage` mit
+  (Facebooks DETR, Apache 2.0, 42 MB, nie im Repo und nie in der App), sagt es je Foto, wo Himmel, Berg, Wasser und Boden sind. Albumist zieht die
+  Himmelskante an den Farben nach und vergleicht sie mit den Höhen der Landschaft, einmal beim Laden und nur auf dem iPhone. Die Regeln sind an 547
+  freien Fotos gemessen (von Hand auf Linux: 145 sicher erkannt, an falschen Orten 0,24 bis 0,66 %); keine Grenze wird gelockert, um mehr zu finden.
+  Core ML läuft auf keinem Linux: `mac-proof.yml`, Modus `filmbox`, `only_testing=landen`, macht das Netz aus den veröffentlichten Gewichten
+  (`.github/film-box/landen/network.py`), hält es gegen PyTorch und lässt die App fünf gezeichnete Fotos eines erfundenen Berglands beurteilen
+  (`land.py`, `FilmBoxLanden.swift`): dreimal muss sie die Richtung auf ein Grad finden, zweimal darf sie nie sicher sein.
 - **Sonnen-Widget** (seit 29.12.2026, E30-203, A254): das Widget „Sonne“ für den Home-Bildschirm, klein, mittel und groß. Die Sonne trägt das Datum
   über einem Foto einer Reise, wandert mit dem Tag und geht nach einem Tipp unter; der nächste Tipp spielt den Film der Reise. Unten in den
   Einstellungen steht der Schalter „Nächster Termin im Widget“. Es ersetzt den Bewegungstest „Fenster (Test)“ und „Vier Balken (Test)“ (E30-181).

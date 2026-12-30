@@ -72,6 +72,9 @@ struct OwnWorldShelf: Sendable {
     private var place: URL { folder.appendingPathComponent("welt", isDirectory: true) }
     private var fresh: URL { folder.appendingPathComponent("neu", isDirectory: true) }
     private static let index = "verzeichnis.json"
+    /// The network of `OwnWorldLandings`, ready for this iPhone, and what it found out.
+    var network: URL { folder.appendingPathComponent("netz.mlmodelc", isDirectory: true) }
+    private var found: URL { folder.appendingPathComponent("landungen.json") }
 
     /// Takes the landscape out of `file`: first every checksum, then every file, then it replaces the one before.
     func load(_ file: URL) throws(Problem) -> OwnWorldPackage {
@@ -147,6 +150,22 @@ struct OwnWorldShelf: Sendable {
 
     func remove() {
         try? FileManager.default.removeItem(at: folder)
+    }
+
+    /// What is known of the photos of the landscape that lies here; nil once the rules are others.
+    func landings() -> LandingResults? {
+        guard let data = try? Data(contentsOf: found), let known = try? JSONDecoder().decode(LandingResults.self, from: data) else { return nil }
+        return known.rules == LandingResults.rules ? known : nil
+    }
+
+    func keep(_ landings: LandingResults) {
+        guard let data = try? JSONEncoder().encode(landings) else { return }
+        try? data.write(to: found, options: .atomic)
+    }
+
+    /// Another landscape has come: neither its network nor its photos are the old ones.
+    func forgetLandings() {
+        for place in [network, found] { try? FileManager.default.removeItem(at: place) }
     }
 
     /// Its files for the page.

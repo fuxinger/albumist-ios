@@ -87,6 +87,8 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
     var drawsLine: Bool?
     /// Nil where the landscape takes none.
     var photos: Photos?
+    /// How the film may end in its photos (`OwnWorldLandings`); nil where the landscape brings no network for it.
+    var landings: LandingResults?
     /// Milliseconds until the page had given it, also where the album did not wait so long.
     var picture: Int?
     /// Where they went: until the page's next frame, for making the picture, on its way into the app, for unpacking it.
@@ -128,6 +130,7 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
             lines.append("own world: \(photos.asked) stops end softly in their photo, \(photos.taken) taken by the page, place hidden at \(photos.hidden)"
                          + (photos.apart.map { ", page and app at most \(say($0)) points apart" } ?? ""))
         }
+        lines += landings?.lines ?? []
         lines.append("own world: clock set right \(corrections) times, at most \(say(farthest * 1_000, 0)) ms"
                      + (offsets.isEmpty ? "" : ", off by \(say(Self.middle(offsets.map(abs)))) ms (most \(say(offsets.map(abs).max())))")
                      + ", strayed pictures \(strays)" + (hasLastPicture.map { ", last picture \($0 ? "ours" : "Apple's")" } ?? "")

@@ -2,6 +2,10 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.12. Nur in Fuchs' eigenen Builds: Bringt die Landschaft ein kleines Netz mit, das Himmel, Berge, Wasser und Boden im Bild unterscheidet, findet Albumist
+  für jedes Foto der Reise selbst heraus, wohin die Kamera sah (A272, E30-227): Es vergleicht Bergkante, Horizont und Ufer mit den Höhen der Landschaft.
+  Sicher heißt es nur, wenn alles zusammenpasst; sonst endet der Film dort weiter weich. Gerechnet wird einmal beim Laden der Landschaft und nur auf dem
+  iPhone, nie während des Films. Was herauskam, steht als Zahl im Diagnosebericht; am Film selbst ändert sich dadurch noch nichts.
 - 30.12. Eine Reise als Bild teilen (A68, E30-130, E30-135): Auf der Seite einer Reise steht oben der Teilen-Knopf, am Ende ihres Films „Bild teilen“.
   Das Bild zeigt ein Foto der Reise (vier Vorschläge, alle Fotos oder ohne Foto), den Namen, Tage, Orte und Fotos und den Weg als Linie zwischen den
   Städten; bei einer Reise in eine Stadt den Umriss des Landes. Das Foto lässt sich mit dem Finger verschieben. Nie darauf: das Zuhause und alles in

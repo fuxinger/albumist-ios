@@ -19,6 +19,8 @@ final class OwnWorld: NSObject {
         var look: OwnWorldLook
         var number: Int?
         var files: OwnWorldFiles
+        /// How the film may end in its photos; nil: the landscape does not say what is where in them.
+        var landings: LandingResults?
         #if DEBUG
         /// The Mac proof looks at the page itself.
         var isWatched = false
@@ -78,7 +80,7 @@ final class OwnWorld: NSObject {
         (self.asked, self.flight, self.soft) = (asked, flight, soft)
         track = OwnWorldTrack(flight, fans: fans)
         measurement = OwnWorldMeasurement(look: asked.look)
-        measurement.number = asked.number
+        (measurement.number, measurement.landings) = (asked.number, asked.landings)
         measurement.addresses = addresses
         Self.opened = addresses.opened
         let ear = OwnWorldEar(), librarian = OwnWorldLibrarian(files: asked.files), configuration = WKWebViewConfiguration()

@@ -84,4 +84,20 @@ import AlbumistTestSupport
         #expect(Self.order(try Self.body("private func load()"), "self.store = store",
                            "AlbumistStore.forgetQuarantined(at: real, olderThan: AlbumistStore.quarantineStays)"))
     }
+
+    /// Z797: work of the lowest priority must not hold what the main thread waits for. The start's tidying up built a date formatter in the
+    /// background, the first of the process: it held the system's time zones, and the start page stood still for 11.6 s.
+    @Test func workInTheBackgroundHoldsNothingTheStartWaitsFor() throws {
+        let store = AppSource.code(try AppSource.read("Sources/AlbumistStore/Quarantine.swift"), keepStrings: true)
+        for formatter in ["DateFormatter", "Calendar", "TimeZone"] { #expect(!store.contains(formatter), "\(formatter) sets up the time zones") }
+        let forget = try #require(AppSource.body(of: "public static func forgetQuarantined(", in: store))
+        #expect(Self.order(forget, "!aside.isEmpty else { return }", "quarantineStamp("), "nothing set aside, nothing to work out: \(forget)")
+        // New work of this priority: look whether it formats a date, a number or a text, then add its file here.
+        let background = try AppSource.swiftFiles(under: "App/Albumist").flatMap { file in
+            AppSource.code(try AppSource.read(file)).components(separatedBy: "detached(priority: .background)").dropFirst().map { _ in
+                (file as NSString).lastPathComponent
+            }
+        }
+        #expect(background == ["AppModel.swift", "AppModel.swift"], "\(background)")
+    }
 }

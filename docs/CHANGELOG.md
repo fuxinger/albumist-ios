@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.12. Der Start hält den Bildschirm nicht mehr auf (Z797): Beim Aufräumen alter, beiseitegelegter Datenbanken richtete die App im Hintergrund Apples
+  Zeitzonen ein, und die Startseite wartete darauf; in einer Nacht stand sie 11,6 Sekunden. Jetzt braucht das Aufräumen sie nicht mehr. Auch die
+  Bewegungssensoren werden erst eingerichtet, wenn ein Foto auf das Neigen antworten darf, nicht schon beim Start.
 - 29.12. Nur in Fuchs' eigenen Builds: das Widget „Sonne“ in drei Größen (A254, E30-203). Die Sonne trägt Wochentag und Datum über einem Foto einer
   Reise und wandert mit dem Tag, nachts steht der Mond in seiner echten Phase da. Darunter steht der nächste Termin, wenn man es in den Einstellungen
   einschaltet, sonst Sonnenuntergang oder Sonnenaufgang. Ein Tipp lässt die Sonne untergehen, der nächste spielt den Film der Reise. Die kleine Größe

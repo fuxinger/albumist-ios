@@ -25,7 +25,8 @@ public enum PassportMoment: Sendable, Equatable, Identifiable {
     /// The moment due now, and the countries stamped from then on. `stamped`: those the user knows already, nil when Albumist
     /// never looked; `celebrated`: a moment was shown before. Without one the first comes as soon as there are enough countries,
     /// also when Albumist saw fewer before: with a few photos allowed only, or with trips at home alone. Of several new countries
-    /// of one trip the newest celebrates for all. Countries that count only by the user's tap never do; visited later, they do.
+    /// of one trip the newest celebrates for all. Countries that count only by the user's tap never do; visited
+    /// later, they do, unless a yes to older photos made the visit no first one (Z789).
     public static func next(_ passport: Passport, stamped: Set<String>?, celebrated: Bool,
                             today: LocalDay) -> (moment: PassportMoment?, stamped: Set<String>?) {
         // Nothing counted yet: an app that has just started, or a library without a trip.

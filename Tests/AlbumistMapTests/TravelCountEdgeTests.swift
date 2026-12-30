@@ -37,6 +37,15 @@ struct TravelCountEdgeTests {
         return rules
     }
 
+    /// One picture of Zermatt loaded five times and four photos of Cahors: the trip went to Cahors, as its map says (Z778).
+    @Test func copiesAreNoMainPlace() throws {
+        let zermatt = MapFixture.at(46.0207, 7.7491), noon = MapFixture.date("2024-05-02").addingTimeInterval(43_200.25)
+        let copies = (0..<5).map { MapFixture.photo("zer-\($0)", at: noon, zermatt, country: "CH", town: "Zermatt") }
+        let cahors = MapFixture.burst("cah", count: 4, at: MapFixture.at(44.4475, 1.4419), day: "2024-05-04", minutes: 120, country: "FR", town: "Cahors")
+        let count = Self.count(copies + cahors), trip = try #require(count.trips.first)
+        #expect(trip.mainPlace == "Cahors" && trip.mainCountry == "FR" && count.countryCodes == ["FR"])
+    }
+
     /// B1-F1: a drive or a short flight to a hub less than 300 km from home (Prague, about 200 km from Regensburg), then
     /// on to New York: Prague is a change of planes, though home is near it (S3: home farther than 173 km, S4: New York).
     @Test func aHubNearHomeIsAChangeOfPlanes() throws {

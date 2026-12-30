@@ -44,9 +44,10 @@ struct JourneyReferenceTests {
     /// "analysis.townLookups" counts the open cells at a border too (`bordersOpen`, Z713, 28.12.2026): without that number all eight are those
     /// of before.
     /// "analysis.borderCells" became "analysis.borderCells.2" on 28.12.2026 (Z737): with the old name in the rows all eight are those of before.
+    /// On 30.12.2026 the masks went up to 10 (Z786): with 9 in the code all eight are those of before.
     static let expected: [Case: String] = [
-        .whole: "872bba0e2a103b8a", .paused: "872bba0e2a103b8a", .labelsLater: "c31f85cfea69b8fa", .oneYear: "4d375c0baebbd081",
-        .later: "2039dc18b7e7e2f9", .young: "a9ef0d748d360e89", .atHome: "8f6771e700c61c10", .empty: "2f60a24f6a55c11f",
+        .whole: "a135bfc8e2030500", .paused: "a135bfc8e2030500", .labelsLater: "1cd632c528dc07f0", .oneYear: "235ff6bad82e7e91",
+        .later: "94f6f5f1a0476263", .young: "2247a3c2a05175fb", .atHome: "375fbdda335b591a", .empty: "ab43db297c433253",
     ]
 
     @Test(arguments: Case.allCases)

@@ -9,9 +9,10 @@ struct MainPlace {
     var place: String?
     var area: String?
 
+    /// A picture loaded five times is one here as well (Z778): Zermatt stood over a trip whose four photos are from Cahors.
     init(_ ground: [GroundPhoto]) {
-        var countries: [String: Int] = [:], names: [String: Int] = [:]
-        for photo in ground where !photo.isTakenOut && !photo.isOffshore {
+        var countries: [String: Int] = [:], names: [String: Int] = [:], shots: Set<Int> = []
+        for photo in ground where !photo.isTakenOut && !photo.isOffshore && shots.insert(photo.shot).inserted {
             countries[photo.key, default: 0] += 1
             names[photo.town ?? photo.countryName ?? photo.key, default: 0] += 1
         }

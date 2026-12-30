@@ -33,7 +33,8 @@ struct OneCountSourceTests {
         #expect(refresh.contains("countedWithout = derived.removed"))
         #expect(try Self.code("Model/AppModel+Start.swift").contains("countedWithout: countedWithout"))
         let map = try Self.code("Map/World/WorldMapData.swift")
-        #expect(map.contains("(model.homes, model.removedFromProposals, model.countedWithout)") && map.contains("if madeWith == MadeWith(model)"))
+        #expect(map.contains("(model.homes, model.removedFromProposals, model.countedWithout, model.countedAnswers)"))
+        #expect(map.contains("if madeWith == MadeWith(model)"))
     }
 
     /// The card of an update says the count, not the open suggestions.

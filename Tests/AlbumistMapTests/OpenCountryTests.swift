@@ -38,7 +38,7 @@ struct OpenCountryTests {
         let yes = Self.count(Self.twoInMalmo) { $0.countedTransfers = ["SE"] }
         #expect(yes.countryCodes == ["DK", "SE"] && yes.openCountries.isEmpty && yes.trips.count == 1)
         let page = try #require(Passport(count: yes).country("SE"))
-        #expect(page.number == 2 && page.days == 1 && !page.isStopover && page.isTapped && page.tripIDs == [AlbumistID("trip")])
+        #expect(page.number == 2 && page.days == 1 && !page.isStopover && page.isTapped && page.hasAnswer && page.tripIDs == [AlbumistID("trip")])
         #expect(Passport(count: yes).country("DK")?.isTapped == false && Passport(count: yes).trips(askedIn: "SE").map(\.id) == [AlbumistID("trip")])
         #expect(TravelAtlas(count: yes).countryCodes.contains("SE") && yes.stateCount == 2 && yes.countries(ofTrip: AlbumistID("trip")) == ["DK", "SE"])
 
@@ -74,10 +74,33 @@ struct OpenCountryTests {
         #expect(before.openCountries.map(\.firstDay) == [march] && before.openCountries.first?.first.photos == 3)
         let page = try #require(Passport(count: yes).country("SE")), country = try #require(yes.countries.first { $0.code == "SE" })
         #expect(page.firstDay == march && page.days == 2 && country.photoCount == 3 && country.firstVisit.year == 2022 && yes.countryCodes == ["SE", "DK"])
-        // Visited on a trip by itself, a photo on none changes nothing.
-        let extra = MapFixture.burst("cph-old", count: 1, at: Self.copenhagen, day: "2022-03-04", country: "DK", town: "Kopenhagen")
-        let visited = Self.count(loose: extra) { $0.countedTransfers = ["DK"] }
-        #expect(Passport(count: visited).country("DK") == Passport(count: Self.count()).country("DK"))
+    }
+
+    /// The yes came first, the trip there later: the stamp keeps its month, every year shows its own photos, and the yes can be taken back
+    /// (BEFUNDE Z790, Z793). Without a yes a photo on no trip changes nothing beside a trip.
+    @Test func aYesStaysBesideALaterTrip() throws {
+        let march = MapFixture.burst("cph-22", count: 1, at: Self.copenhagen, day: "2022-03-04", country: "DK", town: "Kopenhagen")
+        let august = MapFixture.burst("cph-23", count: 2, at: Self.copenhagen, day: "2023-08-20", country: "DK", town: "Kopenhagen")
+        let plain = Self.count(), silent = Self.count(loose: march + august), yes = Self.count(loose: march + august) { $0.countedTransfers = ["DK"] }
+        #expect(Passport(count: silent).countries == Passport(count: plain).countries && !plain.countsByAnswer("DK") && silent.openCountries.isEmpty)
+        let page = try #require(Passport(count: yes).country("DK")), before = try #require(Passport(count: plain).country("DK"))
+        #expect(page.firstDay == LocalDay(year: 2022, month: 3, day: 4) && page.days == before.days + 2 && page.tripIDs == before.tripIDs)
+        #expect(page.hasAnswer && !page.isTapped && !before.hasAnswer && yes.countries.first?.photoCount == 15)
+        for (year, photos) in [2022: 1, 2023: 2, 2024: 12] {
+            #expect(yes.only(year: year).countries.map(\.photoCount) == [photos], "\(year)")
+        }
+        #expect(TravelAtlas(count: yes, year: 2022).newCountryCodes == ["DK"] && TravelAtlas(count: yes, year: 2024).newCountryCodes.isEmpty)
+        #expect(Passport(count: yes).trips(askedIn: "DK").isEmpty && yes.trips == plain.trips)
+        // The stamp of March 2022 is not on the card of the trip of 2024, which had one of its own.
+        #expect(Passport(count: plain).countriesByFirstTrip.mapValues(\.code) == [AlbumistID("trip"): "DK"])
+        #expect(page.firstTrip == nil && Passport(count: yes).countriesByFirstTrip.isEmpty)
+    }
+
+    /// The yes is to photos from after the trip: the trip stays the one that brought the country.
+    @Test func aYesToLaterPhotosLeavesTheStampOnTheTrip() throws {
+        let later = MapFixture.burst("cph-25", count: 1, at: Self.copenhagen, day: "2024-09-04", country: "DK", town: "Kopenhagen")
+        let yes = Self.count(loose: later) { $0.countedTransfers = ["DK"] }, page = try #require(Passport(count: yes).country("DK"))
+        #expect(page.hasAnswer && page.firstTrip == AlbumistID("trip") && page.firstDay == LocalDay(year: 2024, month: 6, day: 3))
     }
 
     /// The globe says what the passport says: it asks, the user said no, or the country counts; and the numbers of a year are the same.

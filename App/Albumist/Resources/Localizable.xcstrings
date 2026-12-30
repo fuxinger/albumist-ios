@@ -5609,6 +5609,17 @@
         }
       }
     },
+    "Dann zählen hier nur noch Reisen mit genug Fotos." : {
+      "comment" : "Spoken with the button that takes back the yes to the question whether the user was there",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Then only trips with enough photos count here."
+          }
+        }
+      }
+    },
     "Daraus werden zwei Reisen" : {
       "localizations" : {
         "en" : {
@@ -15074,6 +15085,17 @@
         }
       }
     },
+    "Fotos ohne Reise wieder mitzählen" : {
+      "comment" : "Button on a country's page in the passport, right after the yes to „Were you here?“ was undone: photos that belong to no trip count again",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Count Photos Outside Trips Again"
+          }
+        }
+      }
+    },
     "Fotos ohne Ort" : {
       "localizations" : {
         "en" : {
@@ -17336,6 +17358,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nothing removed"
+          }
+        }
+      }
+    },
+    "Antwort „Ja“ rückgängig machen" : {
+      "comment" : "The passport's page of a country: takes back the yes to the question whether the user was there",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo Your “Yes”"
           }
         }
       }

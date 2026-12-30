@@ -99,8 +99,11 @@ struct CountedTransferTests {
         _ = try await library.launch().run()
         let pipeline = library.launch(), snapshot = try await pipeline.latestProposals()
         func count(_ settings: OrganizationSettings) async throws -> TravelCount {
-            try await pipeline.derivedLibrary(snapshot: snapshot, settings: settings, managed: [], scope: .all, ownAlbums: [], shown: [],
-                                              probe: nil).travelCount
+            let derived = try await pipeline.derivedLibrary(snapshot: snapshot, settings: settings, managed: [], scope: .all, ownAlbums: [], shown: [],
+                                                            probe: nil)
+            // The maps and films of the app are made anew when it changes (Z789).
+            #expect(derived.answered == settings.countedTransfers)
+            return derived.travelCount
         }
         let before = try await count(settings), codes = Set(before.openCountries.map(\.code))
         #expect(before.countryCodes == ["DK"] && codes.contains("SE"), "\(before.openCountries)")

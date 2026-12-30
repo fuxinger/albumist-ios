@@ -199,7 +199,9 @@ enum WorldMapText {
     }
 
     /// "August 2025"; a trip over two months "Juli – August 2025".
-    static func when(_ geometry: TripGeometry) -> String { TripTime.words(of: geometry) }
+    static func when(_ geometry: TripGeometry) -> String {
+        TripTime.words(of: geometry)
+    }
 
     /// Under a trip's name in the list: when, and how many photos; the time only when the name does not say it
     /// already (S-37: "Kyoto, Oktober 2024" stood over "Oktober 2024"), also in other words ("Juli–August 2025" over

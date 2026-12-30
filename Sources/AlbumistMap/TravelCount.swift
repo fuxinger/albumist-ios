@@ -13,9 +13,9 @@ import AlbumistCore
 ///   home. Photos at home are never travel photos: those the analysis found at home, and on a trip made from today's
 ///   home those near it (`Homes.isFromToday`).
 /// - A country is visited on a trip with `Rules.minimumPhotos` of its photos on the ground (none taken in flight,
-///   `FlightJudgement`; a picture loaded again is no second one, `SameShot`, BEFUNDE Z778), unless it is the home country (today's, or the one of the home the user had then, T1-F2 b) or
-///   the trip only changed planes there (`TripReading.isTransfer`: every stay there at one airport for less than a day,
-///   between two flights):
+///   `FlightJudgement`; a picture loaded again is no second one, `SameShot`, BEFUNDE Z778), unless it is the home country
+///   (today's, or the one of the home the user had then, T1-F2 b) or the trip only changed planes there
+///   (`TripReading.isTransfer`: every stay there at one airport for less than a day, between two flights):
 ///   such a country is hatched, and a tap counts it (`countedTransfers`). The visited countries
 ///   are those of the trips, together.
 /// - A town counts with as many photos on one trip, from the same photos (in the home country too); a disputed area is
@@ -208,14 +208,8 @@ public struct TravelCount: Sendable, Equatable {
 
     /// Photos of a country on no counted trip (`TravelCountInput`): what the passport asks about, and what a yes counts.
     struct Loose: Sendable, Equatable {
-        struct Part: Sendable, Equatable {
-            var visit: Visit
-            var days: Set<LocalDay>
-            var isOffshore: Bool
-        }
-
         /// By the local year of the photos, never empty: a year shows its own (`only(year:)`).
-        var parts: [Int: Part]
+        var parts: [Int: LooseYear]
         /// The user counts the country.
         var isCounted: Bool
 
@@ -228,6 +222,13 @@ public struct TravelCount: Sendable, Equatable {
         var days: Set<LocalDay> { parts.values.reduce(into: []) { $0.formUnion($1.days) } }
         /// None of them was taken ashore.
         var isOffshore: Bool { parts.values.allSatisfy(\.isOffshore) }
+    }
+
+    /// Those of one local year.
+    struct LooseYear: Sendable, Equatable {
+        var visit: Visit
+        var days: Set<LocalDay>
+        var isOffshore: Bool
     }
 
     /// The counted trips, by start.

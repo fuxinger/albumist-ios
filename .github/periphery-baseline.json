@@ -9,6 +9,18 @@
     "App/Albumist/DesignSystem/Theme.swift": {
       "function.method.instance wideNumber(_:weight:)": 1
     },
+    "App/Albumist/OwnWorld/Core/OwnWorldShelf.swift": {
+      "function.constructor init(all:)": 1
+    },
+    "App/Albumist/OwnWorld/Core/OwnWorldThread.swift": {
+      "var.instance takt": 1
+    },
+    "App/Albumist/OwnWorld/Core/OwnWorldTrack.swift": {
+      "var.instance end": 1
+    },
+    "App/Albumist/OwnWorld/OwnWorld.swift": {
+      "function.method.instance look(_:_:)": 1
+    },
     "App/Albumist/Platform/DemoLibraryPlan.swift": {
       "var.instance date": 1
     },
@@ -154,9 +166,6 @@
     "Sources/AlbumistCore/Proposals/ProposalEngine.swift": {
       "function.method.instance proposals(for:overrides:)": 1
     },
-    "Sources/AlbumistCore/Proposals/ProposalWords.swift": {
-      "var.static english": 1
-    },
     "Sources/AlbumistCore/Proposals/SuggestionMenu.swift": {
       "function.method.instance isEnabled(_:)": 1,
       "var.instance isEmpty": 1,
@@ -237,7 +246,6 @@
       "var.instance share": 1
     },
     "Sources/AlbumistEngine/DerivedLibrary.swift": {
-      "function.method.instance derivedLibrary(snapshot:settings:managed:scope:ownAlbums:)": 1,
       "var.static nothing": 1
     },
     "Sources/AlbumistEngine/IgnoreChange.swift": {
@@ -360,6 +368,9 @@
       "enum PinGrouping": 1,
       "function.method.static visible(_:in:limit:spacingPoints:)": 1
     },
+    "Sources/AlbumistMap/TravelBookCountry+Draws.swift": {
+      "var.static frontLit": 1
+    },
     "Sources/AlbumistMap/TravelBookCover.swift": {
       "var.instance photoHeight": 1
     },
@@ -421,6 +432,7 @@
       "function.method.instance set(hidden:)": 1,
       "function.method.instance set(inventory:)": 1,
       "function.method.instance set(missingFromFetchByID:)": 1,
+      "function.method.instance set(missingFromWholeRead:)": 1,
       "function.method.instance set(onChangedRead:)": 1,
       "function.method.instance set(onWholeReadProgress:)": 1,
       "function.method.instance set(pauseAfterChecks:wifi:)": 1,
@@ -432,21 +444,29 @@
       "var.static lakeVillage": 1,
       "var.static munichWork": 1,
       "var.static naples": 1,
+      "var.static romeEast": 1,
       "var.static sydney": 1
     },
     "Sources/AlbumistTestSupport/InMemoryPhotoLibrary.swift": {
       "enumelement silentlyIgnored": 1,
       "function.method.instance setBlankInventoryReads(_:skipping:)": 1,
-      "function.method.instance setDeletionBehavior(_:times:)": 1,
       "function.method.instance setFailAfterWrites(_:afterApplying:)": 1,
       "function.method.instance setFailingCollectionReads(_:)": 1,
+      "function.method.instance setUnseen(photos:albums:)": 1,
       "function.method.instance setWriteAllowed(_:)": 1,
+      "function.method.instance userBringsBack(_:)": 1,
       "function.method.instance userDeletesAssets(_:)": 1,
       "function.method.instance userEdit(_:)": 1,
       "var.instance latest": 1
     },
+    "Sources/AlbumistTestSupport/MachineSpeed.swift": {
+      "enum MachineSpeed": 1
+    },
     "Sources/AlbumistTestSupport/TimingLimit.swift": {
-      "enum TimingLimit": 1
+      "function.method.static holds(_:under:orEqual:_:file:line:)": 1,
+      "function.method.static holds(_:under:orEqual:_:reporting:file:line:report:)": 1,
+      "function.method.static reportsOnly(in:)": 1,
+      "var.static reportsOnly": 1
     }
   }
 }

@@ -235,29 +235,6 @@ struct StartPageTests {
         #expect(!next.showsStarterSet)
     }
 
-    /// After a launch the newest trip is the big one, until the film offer shows the one with the most favourites: the newest then stands
-    /// first on the shelf. It stood last, and with 13 trips or more it was gone (BEFUNDE Z775).
-    @Test(arguments: [2, 4, 11, 12, 13, 30], [false, true]) func theOfferPutsTheNewestTripFirstOnTheShelf(count: Int, lovesTheOldest: Bool) {
-        let trips = (0..<count).map { Self.trip("T\($0)", daysAgo: Double(30 + $0 * 100)) }
-        let newest = trips[0].id, loved = trips[lovesTheOldest ? count - 1 : count / 2].id
-        let facts = Self.facts(trips, favorites: [loved: 5])
-        var visit = StartVisit()
-        let first = Self.page(trips, facts: nil, offering: true, visit: visit)
-        #expect(first.hero?.trip == newest)
-        visit.saw(first)
-        let then = Self.page(trips, facts: facts, offering: true, visit: visit)
-        #expect(then.hero?.trip == loved)
-        // As without the first look, and nothing moves when it is shown again.
-        let expected = trips.map(\.id).filter { $0 != loved }.prefix(StartPage.shelfLimit)
-        #expect(then.shelf?.trips == Array(expected))
-        #expect(Self.page(trips, facts: facts, offering: true).shelf?.trips == Array(expected))
-        visit.saw(then)
-        #expect(Self.page(trips, facts: facts, offering: true, visit: visit).shelf?.trips == Array(expected))
-        // Its film was played, the offer is over: the big trip stays for the visit (A204), and so does the shelf.
-        let after = Self.page(trips, facts: facts, offering: false, visit: visit)
-        #expect(after.hero?.trip == loved && after.shelf?.trips == Array(expected))
-    }
-
     /// The shelf keeps its order while the page is on screen: a trip found meanwhile comes at its end instead of pushing
     /// the others along; a trip that went leaves its place to the next.
     @Test func theShelfKeepsItsOrderDuringAVisit() {

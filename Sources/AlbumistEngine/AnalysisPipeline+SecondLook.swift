@@ -45,17 +45,23 @@ extension AnalysisPipeline {
                 let answer = try await stillReadsText(looks.last, of: all, done: done, control: control) { [analyzer] in
                     _ = try await analyzer.previewShowsNoText($0)
                 }
-                switch answer {
-                case .reads: try await giveUpSuspects(of: &looks, done: done)
-                case .fails: return nil
-                // Nobody can say it: these wait for the next run, the others are looked at.
-                case .unknown: looks.suspects = []
-                }
+                guard try await goesOn(after: answer, &looks, done: done) else { return nil }
             }
         } catch is CancellationError where control.isPaused && !Task.isCancelled {
             return .userPaused
         }
         return nil
+    }
+
+    /// Whether the look at the others goes on, once it is known what the failures in a row mean.
+    private func goesOn(after answer: VisionAnswer, _ looks: inout SecondLooks, done: [AssetID: TextResult]) async throws -> Bool {
+        switch answer {
+        case .reads: try await giveUpSuspects(of: &looks, done: done)
+        case .fails: return false
+        // Nobody can say it: these wait for the next run.
+        case .unknown: looks.suspects = []
+        }
+        return true
     }
 
     /// Where the second look stands.

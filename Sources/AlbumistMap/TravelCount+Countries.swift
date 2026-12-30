@@ -20,7 +20,7 @@ extension TravelCount {
                 part.isOffshore = part.isOffshore && isOffshore
                 there.parts[day.year] = part
             } else {
-                there.parts[day.year] = Loose.Part(visit: Visit(date: date, year: day.year), days: [day], isOffshore: isOffshore)
+                there.parts[day.year] = LooseYear(visit: Visit(date: date, year: day.year), days: [day], isOffshore: isOffshore)
             }
             loose[key] = there
         }

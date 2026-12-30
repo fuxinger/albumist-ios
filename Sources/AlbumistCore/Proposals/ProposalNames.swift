@@ -167,12 +167,20 @@ extension ProposalEngine {
     /// Of two places in a name the smaller one has at least this share of the photos. On real libraries (30.12.2026) a few photos on the way
     /// were 1 %, every place one would name 10 % and more.
     static let smallestStay = 0.03
+    /// The same for a place only seen on the first and the last day: the airport, the harbour, a stop on the way there and back.
+    static let smallestStayOnTheWay = 0.1
+    /// Until this time of the night a photo belongs to the evening before: one evening is no second day.
+    static let nightEnds: TimeInterval = 4 * 3_600
 
     /// One place of a trip: a town and all around it, as the numbers of its photos.
     struct Stay {
+        /// What names it.
         var town: PlaceComponents
+        /// How many of its photos say that town.
+        var own: Int
         var middle: GeoCoordinate?
         var photos: [Int]
+        var days: Set<Int>
 
         /// Whether the two lie in different regions: also when their countries differ. Not when a region is not known.
         func isElsewhere(than other: Stay) -> Bool {
@@ -181,37 +189,46 @@ extension ProposalEngine {
             guard let region = town.key(at: .administrativeArea), let otherRegion = other.town.key(at: .administrativeArea) else { return false }
             return region != otherRegion
         }
+
+        /// Whether it is a place of a trip of `all` photos and not a day out or a stop on the way. `ends`: the trip's first and last day.
+        func isLong(of all: Int, ends: Set<Int>) -> Bool {
+            days.count >= 2 && Double(photos.count) >= Double(all) * (days.isSubset(of: ends) ? smallestStayOnTheWay : smallestStay)
+        }
     }
 
     /// The name of a trip abroad after where it really was (Fuchs 30.12.2026, E30-223, BEFUNDE Z795). A suburb and a city state beside the
     /// town count for the town: they took so many photos from it that the trip was named after the region.
-    /// - Two places with photos on two days or more each, in different regions and with 80 % of the photos together, are both the name, in
-    ///   the order they were visited („Rom & Musterstrand“); the one with most photos where two names are too long. Not a few photos on the way
-    ///   (`smallestStay`), and of two countries never one alone.
+    /// - Two places with photos on two days or more each (`Stay.isLong`), in different regions and with 80 % of the photos together, are both
+    ///   the name, in the order they were visited („Rom & Musterstrand“). Where two names are too long: the one with most photos, but in two
+    ///   countries as before.
     /// - Else the place with 60 % of the photos, when 80 % lie within 50 km of it and the town itself has a third: on a small island all lies
     ///   near every town, and the island's name says more than that of the one with some photos more.
     /// - Nil for all others, named as before: two places in one region („Sardinien“), three or more, a road trip, a lake, the home country,
     ///   and while the towns of most photos are not known yet.
     /// - Parameters:
     ///   - coordinates: where each of `places` was taken, in the order of time.
-    ///   - days: the day of each on its own clock (`LocalTime.day`).
+    ///   - days: the day of each on its own clock (`stayDay`).
     static func stayedAt(_ places: [PlaceComponents], coordinates: [GeoCoordinate?], days: [Int?], kind: TripKind, isHome: (PlaceKey) -> Bool) -> String? {
         guard kind != .roadTrip, lakeOfTheTrip(places) == nil, let country = countryOfMost(places), !isHome(country) else { return nil }
-        let stays = stays(places, coordinates: coordinates), all = Double(places.count)
-        guard let main = stays.first else { return nil }
-        let long = stays.filter { Set($0.photos.compactMap { days[$0] }).count >= 2 }
-        if long.count == 2, long[0].isElsewhere(than: long[1]), Double(long[0].photos.count + long[1].photos.count) >= all * townShare,
-           long.allSatisfy({ Double($0.photos.count) >= all * smallestStay }) {
+        let stays = stays(places, coordinates: coordinates, days: days), all = Double(places.count), known = days.compactMap(\.self)
+        guard let main = stays.max(by: { isSmaller($0.photos, than: $1.photos) }) else { return nil }
+        let ends = Set([known.min(), known.max()].compactMap(\.self)), long = stays.filter { $0.isLong(of: places.count, ends: ends) }
+        if long.count == 2, long[0].isElsewhere(than: long[1]), Double(long[0].photos.count + long[1].photos.count) >= all * townShare {
             let most = long[1].photos.count > long[0].photos.count ? long[1] : long[0]
             return bothTowns(long.sorted { $0.photos[0] < $1.photos[0] }.compactMap(\.town.locality))
                 ?? (long[0].town.key(at: .country) == long[1].town.key(at: .country) ? most.town.locality : nil)
         }
-        let own = main.photos.count { places[$0].locality != nil && places[$0].key(at: .locality) == main.town.key(at: .locality) }
-        guard Double(main.photos.count) >= all * 0.6, own * 3 >= places.count else { return nil }
+        guard Double(main.photos.count) >= all * 0.6, main.own * 3 >= places.count else { return nil }
         let there = Set(main.photos)
         let around = places.indices.filter { there.contains($0) || isNear(coordinates[$0], main.middle, within: townRadiusMeters) }
         return Double(around.count) >= all * townShare ? main.town.locality : nil
     }
+
+    /// The day a photo counts for where a trip stayed, by its own clock.
+    static func stayDay(_ wallClock: Date) -> Int { LocalTime.day(wallClock.addingTimeInterval(-nightEnds)) }
+
+    /// Of as many photos the one visited first is the bigger one.
+    private static func isSmaller(_ photos: [Int], than others: [Int]) -> Bool { (photos.count, -photos[0]) < (others.count, -others[0]) }
 
     /// The country of most photos.
     private static func countryOfMost(_ places: [PlaceComponents]) -> PlaceKey? {
@@ -221,27 +238,46 @@ extension ProposalEngine {
     }
 
     private static func isNear(_ coordinate: GeoCoordinate?, _ middle: GeoCoordinate?, within meters: Double) -> Bool {
-        guard let coordinate, let middle, coordinate.isPlausible else { return false }
+        // A degree of latitude is 111 km: most photos of a long trip need no more than this.
+        guard let coordinate, let middle, abs(coordinate.latitude - middle.latitude) * 110_000 <= meters, coordinate.isPlausible else { return false }
         return GeoMath.distance(coordinate, middle) <= meters
     }
 
-    /// The places of a trip: the town with most photos and every photo near it, then the same with the rest. Empty while fewer than half of
-    /// the photos have a town.
-    static func stays(_ places: [PlaceComponents], coordinates: [GeoCoordinate?]) -> [Stay] {
-        let towns = places.map { $0.locality == nil ? nil : $0.key(at: .locality) }
-        guard towns.count(where: { $0 != nil }) * 2 >= places.count else { return [] }
+    /// The places of a trip: the town with most photos and every photo near it, then the same with the rest, until what is left is too little
+    /// for a place. Empty while fewer than half of the photos have a town.
+    static func stays(_ places: [PlaceComponents], coordinates: [GeoCoordinate?], days: [Int?]) -> [Stay] {
+        var numbers: [PlaceKey: Int] = [:], photosOf: [[Int]] = []
+        let towns = places.indices.map { photo -> Int? in
+            guard places[photo].locality != nil, let key = places[photo].key(at: .locality) else { return nil }
+            if let town = numbers[key] {
+                photosOf[town].append(photo)
+                return town
+            }
+            numbers[key] = photosOf.count
+            photosOf.append([photo])
+            return photosOf.count - 1
+        }
+        guard photosOf.reduce(0, { $0 + $1.count }) * 2 >= places.count else { return [] }
         var stays: [Stay] = [], rest = Array(places.indices)
-        while !rest.isEmpty {
-            var photosOf: [PlaceKey: [Int]] = [:]
-            for photo in rest { if let town = towns[photo] { photosOf[town, default: []].append(photo) } }
-            // Of as many photos the one visited first.
-            guard let own = photosOf.values.max(by: { ($0.count, -$0[0]) < ($1.count, -$1[0]) }) else { break }
-            let town = towns[own[0]], middle = GeoMath.centroid(own.compactMap { coordinates[$0] }.filter(\.isPlausible))
+        while Double(rest.count) >= Double(places.count) * smallestStay,
+              let town = photosOf.indices.filter({ !photosOf[$0].isEmpty }).max(by: { isSmaller(photosOf[$0], than: photosOf[$1]) }) {
+            let middle = GeoMath.centroid(photosOf[town].compactMap { coordinates[$0] }.filter(\.isPlausible))
             let photos = rest.filter { towns[$0] == town || isNear(coordinates[$0], middle, within: townReachMeters) }
-            stays.append(Stay(town: places[own[0]], middle: middle, photos: photos))
+            let there = Dictionary(grouping: photos.filter { towns[$0] != nil }) { towns[$0] ?? town }
+            let own = naming(there, of: photos.count, most: town, days: days)
+            stays.append(Stay(town: places[own[0]], own: own.count, middle: middle, photos: photos, days: Set(photos.compactMap { days[$0] })))
             let taken = Set(photos)
+            for town in there.keys { photosOf[town].removeAll { taken.contains($0) } }
             rest.removeAll { taken.contains($0) }
         }
         return stays
+    }
+
+    /// The photos of the town that names a place: the one with most (`most`). But not after a day out to a suburb or a city state with many
+    /// photos: a town with a third of them on twice as many days goes before it.
+    private static func naming(_ towns: [Int: [Int]], of all: Int, most: Int, days: [Int?]) -> [Int] {
+        func count(_ photos: [Int]) -> Int { Set(photos.compactMap { days[$0] }).count }
+        let own = towns[most] ?? [], longer = towns.values.filter { $0.count * 3 >= all && count($0) >= count(own) * 2 && count($0) >= 2 }
+        return longer.max { (count($0), $0.count, -$0[0]) < (count($1), $1.count, -$1[0]) } ?? own
     }
 }

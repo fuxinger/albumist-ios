@@ -186,6 +186,10 @@
   mehreren etwas entschieden, gilt die Entscheidung am größeren, und nimmt er sie zurück, die andere. Ein Album, das schon in
   Fotos steht, bleibt unverändert, auch „Singapur 2“. Ein Album mehrerer Reisen dorthin heißt jetzt nach der Stadt, wo es nach
   dem Land hieß, weil kein Stadtteil genug Fotos hatte; was am alten entschieden war, gilt für das neue nicht.
+- Eine Reise im Ausland heißt seit 30.12.2026 nach den Orten, an denen man war (E30-223), vorher oft nach der Region. Ihr Album
+  behält seinen Namen, und Albumist kennt es an seiner Kennung. Nur wer alle Daten von Albumist verloren hat (gelöscht, keine
+  Sicherung) und in ein solches Album eigene Fotos gelegt hat, bekommt für die Reise ein neues Album vorgeschlagen: Über den
+  Namen findet Albumist das alte nicht mehr. Der Vorschlag steht vorher da, angelegt wird nichts von selbst.
 - Nahe der Grenze einer Region steht Apples Name für sie neben dem der Karte („TX“ neben „Texas“, „BS“ neben „Kanton
   Basel-Stadt“; am Mac gemessen 23.12.2026). Das betrifft nur Alben je Region und Reisetitel nach einer Region, keine Städte.
 - Dänische Städte (U-03, Bedienbarkeits-Prüfung 28.11.): Apples Ortssuche nennt dort den

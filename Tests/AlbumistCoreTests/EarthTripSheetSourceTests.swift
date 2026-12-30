@@ -91,6 +91,10 @@ struct EarthTripSheetSourceTests {
                               + "identifier: \"proposal.places\")"))
         #expect(page.contains("ProposalPhotosView(days: shown.days, selecting: selecting,"))
         #expect(page.contains("return there.isEmpty ? (days, nil) : (there, place)"))
+        // A ticked photo that another place does not show would be taken out unseen. And its number may be another place's once it is empty.
+        #expect(page.contains("identifier: \"proposal.places\") { choose($0, of: places) }")
+                && page.contains("selected.formIntersection(model.photos(of: proposal.id, at: places[next]))"))
+        #expect(page.contains(".onChange(of: shown.place) { _, now in if now == nil { place = nil } }"))
         let chips = AppSource.code(try AppSource.read("App/Albumist/Map/World/TripPlaces.swift"), keepStrings: true)
         #expect(chips.contains(".accessibilityLabel(Text(\"Nach Ort filtern\"))") && chips.contains(".accessibilityAddTraits(isOn ? .isSelected : [])"))
     }

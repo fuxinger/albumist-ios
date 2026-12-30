@@ -654,6 +654,12 @@ struct ProposalDetailView: View {
         return there.isEmpty ? (days, nil) : (there, place)
     }
 
+    /// Another place: a ticked photo that is not shown there is let go, so that „entfernen“ takes none one does not see.
+    private func choose(_ next: Int?, of places: [TripPlace]) {
+        place = next
+        if let next, places.indices.contains(next) { selected.formIntersection(model.photos(of: proposal.id, at: places[next])) }
+    }
+
     /// The page's ground: in light mode the cover's calm colour, else the plain one (`PhotoTintGround`); in dark mode the
     /// cover shines onto it (`cover`).
     private var ground: Color { PhotoTintGround.color(tint?.tint) } // Design W3 H13: photo tint
@@ -726,8 +732,10 @@ struct ProposalDetailView: View {
                 .padding(.horizontal, Theme.Spacing.l)
                 .padding(.top, Theme.Spacing.l)
                 if places.count > 1 {
-                    TripPlaceChips(places: places, chosen: shown.place, identifier: "proposal.places") { place = $0 }
+                    TripPlaceChips(places: places, chosen: shown.place, identifier: "proposal.places") { choose($0, of: places) }
                         .padding(.top, Theme.Spacing.l)
+                        // Its last photo was taken out: all of them, also once the map has counted again and the next place has its number.
+                        .onChange(of: shown.place) { _, now in if now == nil { place = nil } }
                 }
                 ProposalPhotosView(days: shown.days, selecting: selecting, selected: $selected, hidden: photosHidden,
                                    disabled: busy, isCurrent: isCurrent) {

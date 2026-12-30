@@ -360,7 +360,7 @@ public struct ProposalEngine: Sendable {
             let isHome = { home.isHome($0, at: trip.start) }
             let (place, key, country) = Self.primaryPlaceName(places, coordinates: coordinates, kind: trip.kind, labels: labels, isHome: isHome)
             // Abroad the places it stayed at name it (E30-223), at home its towns (E30-171). The place it is of stays, with the album beside it.
-            let days = located.map { $0.0.wallClock(or: calendar.timeZone).map(LocalTime.day) }
+            let days = located.map { $0.0.wallClock(or: calendar.timeZone).map(Self.stayDay) }
             let name = Self.stayedAt(places, coordinates: coordinates, days: days, kind: trip.kind, isHome: isHome)
                 ?? Self.primaryPlaceName(places, coordinates: coordinates, kind: trip.kind, labels: labels, atHomeByTowns: true, isHome: isHome).0
             // The first day where the first photo was taken, the last day where the last one was

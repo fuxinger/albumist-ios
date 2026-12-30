@@ -164,6 +164,62 @@ struct TripStayNameTests {
         #expect(Self.names(two).rule == nil && Self.name(two) == "Beispielstadt-sur-Mer & Stockholm")
     }
 
+    /// Found by the check (30.12.2026): one photo at the airport on the way out and one on the way back made it a second place.
+    @Test func aStopOnTheWayThereAndBackIsNoPlace() {
+        let airport = Self.town("IT", "Italien", "Musterland", "Musterflughafen"), atHome = Self.town("DE", "Deutschland", "Bayern", "Musterhausen")
+        func trip(_ stop: PlaceComponents, _ spot: GeoCoordinate, _ photos: Int, rom perDay: Int) -> String? {
+            Self.name([Self.at(stop, spot, 1...1, photos), Self.at(Self.rom, Self.north(0), 1...4, perDay), Self.at(stop, spot, 4...4, photos)])
+        }
+        for perDay in [6, 10, 15] {
+            #expect(trip(airport, Self.north(18), 1, rom: perDay) == "Rom")
+            #expect(trip(atHome, Self.spot(48.35, 11.79), 1, rom: perDay) == "Rom")
+        }
+        #expect(trip(airport, Self.north(18), 2, rom: 30) == "Rom")
+        // Where one looked around on both days it is a place: a tenth of the photos.
+        #expect(trip(airport, Self.north(18), 2, rom: 9) == "Musterflughafen & Rom")
+        // Nor does it make a third place out of two.
+        #expect(Self.name([Self.at(airport, Self.north(18), 1...1, 1), Self.at(Self.rom, Self.north(0), 1...4, 10),
+                           Self.at(Self.strand, Self.strandSpot, 5...8, 10), Self.at(airport, Self.north(18), 8...8, 1)]) == "Rom & Musterstrand")
+        let few = Self.town("IT", "Italien", "Umbrien", "Drittort")
+        #expect(Self.name([Self.at(Self.rom, Self.north(0), 1...5, 20), Self.at(few, Self.north(60), 5...6, 1),
+                           Self.at(Self.strand, Self.strandSpot, 6...9, 20)]) == "Rom & Musterstrand")
+    }
+
+    /// Found by the check: the place with 60 % was only looked for at the town with most photos of its own.
+    @Test func theTownWithItsSurroundingsCountsAsAWhole() {
+        let village = Self.town("IT", "Italien", "Umbrien", "Musterdorf")
+        #expect(Self.name([Self.at(Self.rom, Self.north(0), 1...2, 17), Self.at(Self.vatikan, Self.spot(41.902, 12.453), 1...2, 14),
+                           Self.at(village, Self.north(28), 3...3, 36)]) == "Rom")
+    }
+
+    /// Found by the check: one day with many photos in the city state or a park named the whole trip.
+    @Test func aDayOutNextDoorDoesNotNameTheTown() {
+        let park = Self.town("IT", "Italien", "Musterregion", "Musterpark"), vatikan = Self.spot(41.902, 12.453)
+        #expect(Self.name([Self.at(Self.rom, Self.north(0), 1...3, 12), Self.at(Self.vatikan, vatikan, 2...2, 40)]) == "Rom")
+        #expect(Self.name([Self.at(Self.rom, Self.north(0), 1...5, 12), Self.at(Self.vatikan, vatikan, 2...2, 61)]) == "Rom")
+        #expect(Self.name([Self.at(Self.rom, Self.north(0), 1...4, 10), Self.at(park, Self.north(12), 3...3, 41)]) == "Rom")
+        #expect(Self.name([Self.at(Self.rom, Self.north(0), 1...4, 10), Self.at(Self.vatikan, vatikan, 2...2, 45),
+                           Self.at(Self.strand, Self.strandSpot, 5...7, 10)]) == "Rom & Musterstrand")
+        // On nearly as many days the one with most photos names it: a hotel in a suburb does not.
+        #expect(Self.name([Self.at(Self.rom, Self.north(0), 1...4, 20), Self.at(park, Self.north(12), 1...5, 10)]) == "Rom")
+    }
+
+    /// One evening past midnight is no second day.
+    @Test func anEveningPastMidnightIsOneDay() {
+        let evening = Fixture.date("2026-05-04 23:30"), late = Fixture.date("2026-05-05 03:30"), morning = Fixture.date("2026-05-05 04:30")
+        #expect(ProposalEngine.stayDay(evening) == ProposalEngine.stayDay(late) && ProposalEngine.stayDay(late) + 1 == ProposalEngine.stayDay(morning))
+    }
+
+    /// Twenty thousand photos in four hundred towns: found by the check, it took longer the more towns there were.
+    @Test func aHugeTripIsNamedInTime() {
+        let towns = (0..<400).map { Self.town("IT", "Italien", "Region \($0 % 20)", "Ort \($0)") }
+        let spots = (0..<400).map { Self.spot(30 + Double($0 % 50) * 0.5, -10 + Double($0 / 50) * 0.7) }
+        let photos = Array(0..<20_000), start = ContinuousClock.now
+        #expect(ProposalEngine.stayedAt(photos.map { towns[$0 / 50] }, coordinates: photos.map { spots[$0 / 50] }, days: photos.map { $0 / 500 },
+                                        kind: .vacation, isHome: { _ in false }) == nil)
+        print("trip of 20,000 photos in 400 towns named in \(ContinuousClock.now - start)")
+    }
+
     @Test func twoPlacesOfOneNameAreSaidOnce() {
         let canada = Self.town("CA", "Kanada", "British Columbia", "Victoria"), seychelles = Self.town("SC", "Seychellen", nil, "Victoria")
         #expect(Self.name([Self.at(canada, Self.spot(48.43, -123.37), 1...3, 10), Self.at(seychelles, Self.spot(-4.62, 55.45), 5...8, 10)]) == "Victoria")

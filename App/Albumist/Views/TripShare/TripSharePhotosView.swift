@@ -36,7 +36,8 @@ struct TripSharePhotosView: View {
                         }
                     }
                 }
-                .onAppear { if let chosen { scroll.scrollTo(chosen, anchor: .center) } }
+                // One in the first row is seen without it, and the note over the photos too.
+                .onAppear { if let chosen, share.days.first?.ids.prefix(3).contains(chosen) != true { scroll.scrollTo(chosen, anchor: .center) } }
             }
         }
         .background(Theme.background)

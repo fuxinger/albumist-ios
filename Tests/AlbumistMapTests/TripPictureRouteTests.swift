@@ -47,6 +47,32 @@ struct TripPictureRouteTests {
         }
     }
 
+    /// The names the drawn line runs through: walked along it in small steps, as wide as it is drawn.
+    static func crossed(_ drawing: TripPictureDrawing) -> [String] {
+        var here = Point(x: 0, y: 0), line: [Point] = []
+        for step in drawing.line {
+            let from = here
+            switch step {
+            case .move(let to): here = to
+            case .line(let to):
+                line += (0...80).map { Point(x: from.x + (to.x - from.x) * Double($0) / 80, y: from.y + (to.y - from.y) * Double($0) / 80) }
+                here = to
+            case .curve(let to, let one, let two):
+                line += (0...80).map {
+                    let t = Double($0) / 80, u = 1 - t
+                    return Point(x: u * u * u * from.x + 3 * u * u * t * one.x + 3 * u * t * t * two.x + t * t * t * to.x,
+                                 y: u * u * u * from.y + 3 * u * u * t * one.y + 3 * u * t * t * two.y + t * t * t * to.y)
+                }
+                here = to
+            }
+        }
+        return drawing.names.filter { name in
+            let frame = TripPictureFrame(left: name.start.x, top: name.start.y - name.size * 0.78, right: name.start.x + name.width,
+                                         bottom: name.start.y + name.size * 0.2)
+            return line.contains { frame.meets(TripPictureFrame(round: $0, drawing.lineWidth / 2)) }
+        }.map(\.text)
+    }
+
     static func moves(_ drawing: TripPictureDrawing) -> Int {
         drawing.line.count { if case .move = $0 { true } else { false } }
     }
@@ -174,6 +200,34 @@ struct TripPictureRouteTests {
                     let own = TripPictureWords.shortened(stops[end].town ?? "", to: box.width * 0.46) { Self.width($0, box.nameSize) }
                     #expect(drawing.names.contains { $0.text == own }, "\(round): \(own)")
                 }
+            }
+        }
+    }
+
+    /// Seen on the first picture from the Mac (30.12.2026): the soft line swings out over a long leg and ran through „San Gimignano“.
+    @Test func theLineRunsThroughNoName() {
+        let arezzo = [Self.stop("Arezzo", 43.463, 11.880)] + Self.tuscany.dropFirst()
+        for stops in [arezzo, Self.tuscany, Self.europe] {
+            for box in [TripPictureBox.underPhoto, Self.alone] {
+                let drawing = Self.drawing(stops, nil, box)
+                #expect(Self.crossed(drawing).isEmpty, "\(Self.crossed(drawing))")
+                Self.expectTidy(drawing, box)
+            }
+        }
+        #expect(Self.texts(Self.drawing(arezzo)).isSuperset(of: ["Arezzo", "San Gimignano", "Siena", "Montepulciano"]))
+        // Any journey: only the first and the last place may lie on the line, where nothing round them is free.
+        var random = SplitMix64(seed: 3_012)
+        for round in 0..<100 {
+            let count = 3 + Int(random.next() % 8)
+            let stops = (0..<count).map { index in
+                Self.stop(String("Ort \(index) abcdefgh".prefix(6 + Int(random.next() % 9))), 40 + Double(random.next() % 1_000) / 200,
+                          5 + Double(random.next() % 1_000) / 150)
+            }
+            var order = Array(0..<count)
+            if round % 3 == 0 { order.append(0) }
+            for box in [TripPictureBox.underPhoto, Self.alone] {
+                let names = Self.crossed(Self.drawing(stops, order, box)).filter { !$0.hasPrefix("Ort 0") && !$0.hasPrefix("Ort \(order.last ?? 0)") }
+                #expect(names.isEmpty, "round \(round): \(names)")
             }
         }
     }

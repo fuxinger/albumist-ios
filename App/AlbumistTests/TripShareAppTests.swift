@@ -73,7 +73,8 @@ struct TripShareAppTests {
             let source = try #require(CGImageSourceCreateWithData(file as CFData, nil)), picture = try #require(CGImageSourceCreateImageAtIndex(source, 0, nil))
             #expect(CGImageSourceGetType(source) as String? == "public.jpeg")
             #expect(picture.width == 1_215 && picture.height == 1_620)
-            let tags = Self.tags(of: file)
+            // „ColorModel“ says RGB, no camera's model.
+            let tags = Self.tags(of: file).subtracting(["ColorModel"])
             print("SCREEN_FACT trip picture \(photo == nil ? "alone" : "with a photo"): \(file.count / 1_024) KB, \(tags.sorted())")
             for tag in ["GPS", "DateTime", "Make", "Model", "Lens", "Serial", "Software", "Owner", "IPTC", "MakerApple", "Location"] {
                 #expect(!tags.contains { $0.contains(tag) }, "\(tag) is in the file: \(tags.sorted())")

@@ -36,8 +36,11 @@ extension ScreenImageTests {
             var read: [String] = []
             for element in elements where element.identifier.hasPrefix("tripShare.") && read.last != element.identifier { read.append(element.identifier) }
             print("SCREEN_TREE \(name) \(variant.name): \(elements.map { "'\($0.label)' #\($0.identifier) \($0.frame)" })")
-            // At the largest sizes „Teilen“ stays at the bottom while the rest scrolls: only that everything is there.
-            #expect(variant.largest ? Set(read).isSuperset(of: state.order.filter { $0 != "tripShare.note" }) : read == state.order,
+            // The bar's own buttons come last in the list, as on every screen drawn here. At the largest sizes „Teilen“ stays at the bottom while
+            // the rest scrolls: only that everything is there.
+            let bar = "tripShare.close", words = state.order.filter { $0 != bar }
+            #expect(read.contains(bar) == state.order.contains(bar), "\(name) \(variant.name): \(read)")
+            #expect(variant.largest ? Set(read).isSuperset(of: words.filter { $0 != "tripShare.note" }) : read.filter { $0 != bar } == words,
                     "\(name) \(variant.name): \(read)")
             if state == .route || state == .town {
                 let preview = try #require(elements.first { $0.identifier == "tripShare.preview" }).frame

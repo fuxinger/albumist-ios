@@ -61,13 +61,13 @@ private struct TripShareRefusal: View {
     var body: some View {
         ContentUnavailableView {
             Label("Von dieser Reise gibt es kein Bild", systemImage: "house")
+                .accessibilityIdentifier("tripShare.none")
         } description: {
             switch why {
             case .nearHome: Text("Sie war nah an deinem Zuhause. So kann niemand daran erkennen, wo du wohnst.")
             case .placeUnknown: Text("Albumist weiß nicht genau, wo sie war. So kann niemand daran erkennen, wo du wohnst.")
             }
         }
-        .accessibilityIdentifier("tripShare.none")
     }
 }
 
@@ -288,18 +288,18 @@ private struct TripShareTile: ViewModifier {
 /// The words under a tile, wider than it; at the accessibility sizes VoiceOver and the picture on it say them.
 private struct TripShareCaption: ViewModifier {
     var words: Text?
+    /// A line of words and a little room.
+    @ScaledMetric(relativeTo: .caption) private var room = 19
     @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
         content
             .buttonStyle(.plain)
+            .padding(.bottom, typeSize.isAccessibilitySize ? 0 : room)
             .overlay(alignment: .bottom) {
                 if let words, !typeSize.isAccessibilitySize {
-                    words.font(.caption).foregroundStyle(.noteText).fixedSize()
-                        .alignmentGuide(.bottom) { $0[.top] - 3 }
-                        .accessibilityHidden(true)
+                    words.font(.caption).foregroundStyle(.noteText).fixedSize().accessibilityHidden(true)
                 }
             }
-            .padding(.bottom, typeSize.isAccessibilitySize ? 0 : 18)
     }
 }

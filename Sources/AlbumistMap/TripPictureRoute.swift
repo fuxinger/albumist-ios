@@ -218,6 +218,30 @@ public struct TripPictureRoute {
         return steps
     }
 
+    /// Points on a drawn line, about three apart.
+    static func along(_ steps: [TripPictureDrawing.Step]) -> [Point] {
+        var here = Point(x: 0, y: 0), found: [Point] = []
+        for step in steps {
+            let from = here, to: Point, one: Point, two: Point
+            switch step {
+            case .move(let start):
+                here = start
+                continue
+            case .line(let end): (to, one, two) = (end, from, end)
+            case .curve(let end, let control1, let control2): (to, one, two) = (end, control1, control2)
+            }
+            let length = hypot(one.x - from.x, one.y - from.y) + hypot(two.x - one.x, two.y - one.y) + hypot(to.x - two.x, to.y - two.y)
+            let count = max(1, Int((length / 3).rounded(.up)))
+            for index in 1...count {
+                let there = Double(index) / Double(count), left = 1 - there
+                let a = left * left * left, b = 3 * left * left * there, c = 3 * left * there * there, d = there * there * there
+                found.append(Point(x: a * from.x + b * one.x + c * two.x + d * to.x, y: a * from.y + b * one.y + c * two.y + d * to.y))
+            }
+            here = to
+        }
+        return found
+    }
+
     // MARK: Names
 
     /// The eight spots round a dot: right, left, over, under, and the four corners.
@@ -240,14 +264,9 @@ public struct TripPictureRoute {
 
     /// The names: the first and the last place always, where they fit best, then the others that find a free spot.
     private func placed(_ texts: [String?], _ widths: [Double], at points: [Point], first: Int, last: Int) -> Names {
+        // The line as it is drawn: a soft one swings out beside the straight way between two stops.
         var used = points.map { TripPictureFrame(round: $0, 5) }
-        for leg in legs {
-            let from = points[leg.from], to = points[leg.to]
-            for step in 1..<16 {
-                let share = Double(step) / 16
-                used.append(TripPictureFrame(round: Point(x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share), 2.5))
-            }
-        }
+        used += Self.along(line(points)).map { TripPictureFrame(round: $0, box.lineWidth / 2 + 1.2) }
         var placed = Names()
         for stop in [first, last] + points.indices.filter({ $0 != first && $0 != last }) where placed.names[stop] == nil {
             guard let text = texts[stop], !text.isEmpty else { continue }

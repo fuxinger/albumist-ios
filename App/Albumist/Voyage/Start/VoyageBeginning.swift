@@ -30,7 +30,6 @@ struct VoyageBeginning: View {
             VoyageStoryThread(story: story).allowsHitTesting(false).accessibilityHidden(true)
             if story.phase == .words { fullStop }
             if story.phase != .words, let score = story.score { captions(score) }
-            skip
         }
         .frame(width: screen.size.width, height: screen.size.height)
         .coordinateSpace(.named(Self.space))
@@ -236,26 +235,6 @@ struct VoyageBeginning: View {
         var calendar = Calendar(identifier: .gregorian)
         calendar.locale = Locale(identifier: "de_DE")
         return calendar.shortStandaloneMonthSymbols.indices.contains(number - 1) ? calendar.standaloneMonthSymbols[number - 1] : ""
-    }
-
-    // MARK: Away
-
-    private var skip: some View {
-        Button(action: onSkip) {
-            Text(verbatim: "Überspringen")
-                .font(.subheadline.weight(.medium))
-                .foregroundStyle(VoyageLook.words)
-                .padding(.horizontal, 16)
-                .frame(minHeight: 44)
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        .glassEffect(.regular.tint(.black.opacity(contrast == .increased ? 0.6 : 0.28)).interactive(), in: .capsule)
-        .padding(.trailing, 16)
-        .padding(.top, story.stage.top + 2)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .accessibilityIdentifier("voyage.beginning.skip")
     }
 }
 

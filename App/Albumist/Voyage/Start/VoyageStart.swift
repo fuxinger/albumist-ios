@@ -60,7 +60,7 @@ struct VoyageStart: View {
             VoyageSwitch.shared.beginningWasSeen()
             withAnimation(.easeInOut(duration: 0.8)) { story = nil }
         }
-        .toolbar { bar }
+        .toolbar { if begins || story != nil { away } else { bar } }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
@@ -251,25 +251,30 @@ struct VoyageStart: View {
 
     @ToolbarContentBuilder
     private var bar: some ToolbarContent {
-        // The first opening has the page for itself; the bar keeps its place.
-        if story == nil {
-            ToolbarItem(placement: .topBarLeading) {
-                Button { Navigator.push(.voyage(VoyageEntry(place: .search, zoom: zoom)), on: navigator) } label: { Image(systemName: "magnifyingglass") }
-                    .accessibilityLabel(Text(verbatim: "Suchen"))
-                    .accessibilityIdentifier("voyage.search")
+        ToolbarItem(placement: .topBarLeading) {
+            Button { Navigator.push(.voyage(VoyageEntry(place: .search, zoom: zoom)), on: navigator) } label: { Image(systemName: "magnifyingglass") }
+                .accessibilityLabel(Text(verbatim: "Suchen"))
+                .accessibilityIdentifier("voyage.search")
+        }
+        .matchedTransitionSource(id: VoyageEntry.source, in: zoom)
+        ToolbarItem(placement: .principal) {
+            if let first = VoyageNeed.first(of: model.voyageNeeds(asksForAccess: asksForAccess)) {
+                VoyageCapsule(need: first.need, more: first.more) { showsNeeds = true }
             }
-            .matchedTransitionSource(id: VoyageEntry.source, in: zoom)
-            ToolbarItem(placement: .principal) {
-                if let first = VoyageNeed.first(of: model.voyageNeeds(asksForAccess: asksForAccess)) {
-                    VoyageCapsule(need: first.need, more: first.more) { showsNeeds = true }
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                // First to the earth under the photo, from there to the large one.
-                Button { if isUp { openWorld() } else { goesUp() } } label: { Image(systemName: "globe.europe.africa") }
-                    .accessibilityLabel(Text(verbatim: isUp ? "Weltkugel und Reisepass" : "Zur Weltkugel und zu allem anderen"))
-                    .accessibilityIdentifier("voyage.world")
-            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            // First to the earth under the photo, from there to the large one.
+            Button { if isUp { openWorld() } else { goesUp() } } label: { Image(systemName: "globe.europe.africa") }
+                .accessibilityLabel(Text(verbatim: isUp ? "Weltkugel und Reisepass" : "Zur Weltkugel und zu allem anderen"))
+                .accessibilityIdentifier("voyage.world")
+        }
+    }
+
+    /// The first opening has the page for itself. Its way out stands in the bar too: so the bar keeps its height, and the thread its place at the end.
+    private var away: some ToolbarContent {
+        ToolbarItem(placement: .topBarTrailing) {
+            Button { story?.ends() } label: { Text(verbatim: "Überspringen") }
+                .accessibilityIdentifier("voyage.beginning.skip")
         }
     }
 }

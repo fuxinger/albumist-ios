@@ -145,7 +145,8 @@ enum VoyageProbe {
         (format.scale, format.opaque) = (2, true)
         return try UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
             window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-            guard let machine, let top = threads.last, window.rootViewController?.presentedViewController == nil else { return }
+            // The first one lies on top (`ScreenTree.views`).
+            guard let machine, let top = threads.first, window.rootViewController?.presentedViewController == nil else { return }
             let size = top.bounds.size, screen = SilkScreen(width: size.width, height: size.height, scale: 2)
             guard let drawn = try? SilkPictureTests.drawn(top.strands, screen, machine) else { return }
             clear(drawn.bytes, Int(size.width * 2), Int(size.height * 2))?.draw(in: top.convert(top.bounds, to: window))

@@ -1,5 +1,6 @@
 #if ALBUMIST_OWNER
 import QuartzCore
+import simd
 import SwiftUI
 import Testing
 import UIKit
@@ -73,12 +74,27 @@ extension VoyageProbe {
             story.goes(to: score.grows + (score.arrives - score.grows) * share)
             try await picture("grows\(Int(share * 100))")
         }
+        let last = thread(in: window)
         try #require(await until(20) { VoyageStory.playing == nil }, "it does not end")
         try #require(await until(10) { object("voyage.film", in: window) != nil }, "no start page after it: \(known(window))")
         try? await Task.sleep(for: .seconds(1.5))
         try await picture("after")
+        goesOn(from: last, in: window, look)
         #expect(!VoyageSwitch.shared.beginningIsDue)
         print("VOYAGE_FACT \(look) the opening: \(UserDefaults.standard.string(forKey: VoyageStory.paceKey) ?? "no numbers")")
+    }
+
+    /// How far the start page's thread lies from the line of before, at its farthest point on the screen.
+    private static func goesOn(from last: [SIMD2<Double>], in window: UIWindow, _ look: VoyageLookOf) {
+        let moved = thread(in: window).filter { (0...Double(window.bounds.width)).contains($0.x) }
+            .map { point in last.map { simd_distance($0, point) }.min() ?? .infinity }.max() ?? .infinity
+        print("VOYAGE_FACT \(look) from the opening's last picture to the start page the thread moved \(moved) points")
+        #expect(moved < 8, "the thread jumps when the start page comes")
+    }
+
+    /// The points of the topmost thread.
+    private static func thread(in window: UIWindow) -> [SIMD2<Double>] {
+        ScreenTree.views(in: window, of: SilkView.self).first { $0.window != nil }?.strands.first?.way.points.map { SIMD2($0.x, $0.y) } ?? []
     }
 
     /// A finger on the two photos of one place brings the older one back.

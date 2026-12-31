@@ -15,7 +15,6 @@ struct VoyageBelow: View {
     var showsAccess: Bool
     var onWorld: @MainActor () -> Void
     var onNeeds: @MainActor () -> Void
-    var onSettings: @MainActor () -> Void
     @Environment(AppModel.self) private var model
     @Environment(Navigator.self) private var navigator: Navigator?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -144,7 +143,7 @@ struct VoyageBelow: View {
             row("Album-Vorschläge", model.voyageOpenAlbums, "voyage.suggestions") { Navigator.push(.moreAlbums(withTrips: false), on: navigator) }
             row("Alben", nil, "voyage.albums") { Navigator.push(.voyage(VoyageEntry(place: .albums)), on: navigator) }
             row("Verlauf und Rückgängig", nil, "voyage.history") { Navigator.push(.history, on: navigator) }
-            row("Einstellungen", nil, "voyage.settings", action: onSettings)
+            row("Einstellungen", nil, "voyage.settings") { Navigator.push(.voyage(VoyageEntry(place: .settings)), on: navigator) }
         }
     }
 

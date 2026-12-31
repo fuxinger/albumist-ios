@@ -150,7 +150,7 @@ extension VoyageProbe {
 
         /// The ways under the earth, there and back.
         func rows() async throws {
-            for row in ["voyage.trips", "voyage.suggestions", "voyage.albums", "voyage.history"] {
+            for row in ["voyage.trips", "voyage.suggestions", "voyage.albums", "voyage.history", "voyage.settings"] {
                 try await tap(row) { pages == 2 }
                 try await wait(1)
                 try await picture(String(row.dropFirst(7)))

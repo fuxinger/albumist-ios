@@ -27,7 +27,6 @@ struct VoyageStart: View {
     @State private var seen: AlbumistID?
     @State private var playing: AlbumistID?
     @State private var showsNeeds = false
-    @State private var showsSettings = false
     @State private var asksForAccess = VoyageAccessAsk.isDue
     @Namespace private var zoom
 
@@ -56,7 +55,6 @@ struct VoyageStart: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         .modifier(TripPageFilm(playing: $playing))
         .sheet(isPresented: $showsNeeds) { VoyageNeedsSheet().sheetSize(.short) }
-        .sheet(isPresented: $showsSettings) { NavigationRoot { SettingsView() }.sheetSize(.page) }
         // Which trips play as a film (`StartTravel`), as on today's start page.
         .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
         .onChange(of: scenePhase) { _, phase in
@@ -83,7 +81,7 @@ struct VoyageStart: View {
                     }
                     .frame(width: screen.size.width, height: height)
                     VoyageBelow(earth: earth, screen: screen, sky: sky, isUp: isUp, showsAccess: model.access == .limited && !asksForAccess,
-                                onWorld: openWorld, onNeeds: { showsNeeds = true }, onSettings: { showsSettings = true })
+                                onWorld: openWorld, onNeeds: { showsNeeds = true })
                 }
             }
             .scrollPosition($pull)

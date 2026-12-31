@@ -162,7 +162,6 @@ extension SheetSizeSourceTests {
         "VoyageFirstDay.swift: VoyageNeedsSheet .short",
         "VoyageNeeds.swift: AnalysisSummarySheet .short",
         "VoyageRoot.swift: UnlockSheet .fitted",
-        "VoyageStart.swift: SettingsView .page",
         "VoyageStart.swift: VoyageNeedsSheet .short",
         "WorldMapSheet.swift: CountryPhotosView .page",
         "WorldMapView.swift: WorldMapSheet (the map's own)",

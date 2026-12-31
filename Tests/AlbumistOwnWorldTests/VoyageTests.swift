@@ -178,10 +178,11 @@ struct VoyageRootSourceTests {
 
     /// The first screen shows one trip; albums, undo and the settings are two taps away: the globe or a pull, then a row under the earth.
     @Test func theRowsUnderTheEarthLeadToTodaysPages() throws {
-        let ways = ["VoyageBelow": [".areaProposals(.trips)", ".moreAlbums(withTrips: false)", "VoyageEntry(place: .albums)", ".history", "action: onSettings",
-                                    "action: onNeeds"],
-                    "VoyageStart": ["SettingsView()", "VoyageNeedsSheet()", ".push(.world(", "VoyageEntry(place: .search"],
-                    "VoyageEntry": ["AlbumsView()", "LibraryView()", "VoyageSearch()"], "VoyageSearch": ["SearchView(input: input)"],
+        let ways = ["VoyageBelow": [".areaProposals(.trips)", ".moreAlbums(withTrips: false)", "VoyageEntry(place: .albums)", ".history",
+                                    "VoyageEntry(place: .settings)", "action: onNeeds"],
+                    "VoyageSettings": ["SettingsView()"],
+                    "VoyageStart": ["VoyageNeedsSheet()", ".push(.world(", "VoyageEntry(place: .search"],
+                    "VoyageEntry": ["AlbumsView()", "LibraryView()", "VoyageSearch()", "VoyageSettings()"], "VoyageSearch": ["SearchView(input: input)"],
                     "VoyageNeeds": ["StartTopCards(empty: EmptyLibraryCard.state(for: model)"]]
         for (file, parts) in ways {
             let code = try AppSource.read("App/Albumist/Voyage/Start/\(file).swift")

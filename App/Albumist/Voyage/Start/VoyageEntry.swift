@@ -4,7 +4,7 @@ import AlbumistCore
 
 /// The pages the new start page opens itself (A299).
 struct VoyageEntry: Hashable {
-    enum Place: Hashable { case search, albums, unsorted }
+    enum Place: Hashable { case search, albums, unsorted, settings }
 
     var place: Place
     /// The magnifier it comes out of and goes back into; not part of which page it is.
@@ -22,6 +22,7 @@ struct VoyageEntry: Hashable {
             if let zoom { VoyageSearch().navigationTransition(.zoom(sourceID: Self.source, in: zoom)) } else { VoyageSearch() }
         case .albums: VoyageAlbums()
         case .unsorted: LibraryView()
+        case .settings: VoyageSettings()
         }
     }
 }

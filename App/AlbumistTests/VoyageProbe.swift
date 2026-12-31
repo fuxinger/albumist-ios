@@ -97,7 +97,7 @@ enum VoyageProbe {
         #expect(object("overview.settings", in: window) == nil)
         try await tap("voyage.world", in: window) { object("voyage.settings", in: window) != nil }
         try? await Task.sleep(for: .seconds(1))
-        try await tap("voyage.settings", in: window) { window.rootViewController?.presentedViewController != nil }
+        try await tap("voyage.settings", in: window) { pages(in: window) == 2 }
         try? await Task.sleep(for: .seconds(1))
         VoyageSwitch.shared.turn(false)
         let isBack = await until(8) { object("overview.settings", in: window) != nil && window.rootViewController?.presentedViewController == nil }

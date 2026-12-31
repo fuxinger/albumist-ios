@@ -142,7 +142,8 @@ struct StatusRowsSourceTests {
         let first = try #require(form.range(of: "return Form {"))
         let section = try #require(form.range(of: "LibraryStatusSection(sheet: $statusSheet) { countingRequests += 1 }"))
         let above = form[first.upperBound..<section.lowerBound].trimmingCharacters(in: .whitespacesAndNewlines)
-        #expect(above.isEmpty, "above it: \(above)")
+        // Only the title of „Neue Startseite (Test)“ (A299) may stand over it: a head without rows, nil in the settings' own sheet.
+        #expect(above == "if let head { Section {} header: { head } }", "above it: \(above)")
         let body = try #require(AppSource.body(of: ["struct SettingsView", "var body: some View"], in: settings))
         #expect(body.contains("case .sorted: SortedSheet(model: model) { goesToCounting = true }"), "\(body)")
         #expect(body.contains("case .analysis: AnalysisSummarySheet()"), "\(body)")

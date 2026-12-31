@@ -10,6 +10,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.settingsHead) private var head
     @State private var confirmReset = false
     @State private var redeeming = false
     @State private var rejectedCount = 0
@@ -41,6 +42,7 @@ struct SettingsView: View {
     private var form: some View {
         @Bindable var model = model
         return Form {
+            if let head { Section {} header: { head } }
             LibraryStatusSection(sheet: $statusSheet) { countingRequests += 1 }
 
             Section {
@@ -277,9 +279,7 @@ struct SettingsView: View {
         .animation(reduceMotion ? nil : .smooth, value: model.tripChangeWait)
         .navigationTitle("Einstellungen")
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() }.accessibilityIdentifier("settings.done") }
-        }
+        .toolbar { done }
         .onChange(of: model.settings) { model.saveSettings() }
         .task { rejectedCount = await model.rejectedProposalCount() }
         .confirmationDialog("Analyse neu aufbauen?", isPresented: $confirmReset, titleVisibility: .visible) {
@@ -295,6 +295,20 @@ struct SettingsView: View {
             Text("Die Analyse läuft danach noch einmal über alle Fotos, mit denen Albumist arbeitet.")
         }
     }
+}
+
+extension SettingsView {
+    @ToolbarContentBuilder
+    private var done: some ToolbarContent {
+        if head == nil {
+            ToolbarItem(placement: .confirmationAction) { Button("Fertig") { dismiss() }.accessibilityIdentifier("settings.done") }
+        }
+    }
+}
+
+extension EnvironmentValues {
+    /// A page of a stack that shows the settings gives them its own head, and has its own way back; nil: the sheet as it always was.
+    @Entry var settingsHead: AnyView?
 }
 
 // The settings' bindings, outside the view's body.

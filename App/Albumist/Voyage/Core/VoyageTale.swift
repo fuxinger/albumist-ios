@@ -107,6 +107,12 @@ struct VoyageTale: Hashable, Sendable {
 
     private init(parts: [Part]) { self.parts = parts }
 
+    private struct Pair {
+        var old: Photo
+        var new: Photo
+        var worth: Double
+    }
+
     private struct Cell: Hashable {
         var trip: Int
         var north: Int
@@ -119,7 +125,7 @@ struct VoyageTale: Hashable, Sendable {
     }
 
     /// The most beautiful return: the same place on two trips, long after.
-    private static func again(_ photos: [Photo]) -> (old: Photo, new: Photo)? {
+    private static func again(_ photos: [Photo]) -> Pair? {
         // Of each trip only the best one within some 400 metres: thousands of photos of one trip are a few hundred places.
         var kept: [Cell: Photo] = [:]
         for photo in photos {
@@ -129,7 +135,7 @@ struct VoyageTale: Hashable, Sendable {
         }
         // From south to north: only those on nearly the same latitude can be near.
         let placed = kept.values.sorted { ($0.spot?.x ?? 0, $0.day, $0.id) < ($1.spot?.x ?? 0, $1.day, $1.id) }, band = near / 111.2 * 1.01
-        var found: (old: Photo, new: Photo, worth: Double)?, first = 0, end = 0
+        var found: Pair?, first = 0, end = 0
         for old in placed {
             let north = old.spot?.x ?? 0
             while first < placed.count, (placed[first].spot?.x ?? 0) < north - band { first += 1 }
@@ -140,23 +146,23 @@ struct VoyageTale: Hashable, Sendable {
                 // Many years between count a little, the photos themselves more.
                 let worth = min(old.worth, new.worth) + (old.worth + new.worth) / 4 + min(Double(new.day - old.day) / 365, 10) * 0.02
                 let isSame = worth == found?.worth, isEarlier = found.map { (old.id, new.id) < ($0.old.id, $0.new.id) } ?? true
-                if worth > found?.worth ?? -.infinity || isSame && isEarlier { found = (old, new, worth) }
+                if worth > found?.worth ?? -.infinity || isSame && isEarlier { found = Pair(old: old, new: new, worth: worth) }
             }
         }
-        return found.map { ($0.old, $0.new) }
+        return found
     }
 
     /// Never at the same place twice: two memories from different times of the year, the better the further apart.
-    private static func unlike(_ photos: [Photo]) -> (old: Photo, new: Photo)? {
-        var found: (old: Photo, new: Photo, worth: Double)?
+    private static func unlike(_ photos: [Photo]) -> Pair? {
+        var found: Pair?
         for (index, old) in photos.enumerated() {
             for new in photos[(index + 1)...] {
                 let months = abs(old.month - new.month), season = Double(min(months, 12 - months)) / 6
                 let worth = min(old.worth, new.worth) + season * 0.3 + Double(new.trip - old.trip) / Double(max(photos.count, 1)) * 0.3
-                if worth > found?.worth ?? -.infinity { found = (old, new, worth) }
+                if worth > found?.worth ?? -.infinity { found = Pair(old: old, new: new, worth: worth) }
             }
         }
-        return found.map { ($0.old, $0.new) }
+        return found
     }
 
     /// Up to `most` of them, the best of equal stretches, in their order.

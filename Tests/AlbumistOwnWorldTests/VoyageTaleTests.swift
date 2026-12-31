@@ -31,10 +31,10 @@ struct VoyageTaleTests {
         photos += [photo(3, "lake", worth: 0.9, spot: lake), photo(20, "lake", worth: 0.8, spot: lake + SIMD2(0.002, 0.002))]
         let tale = try #require(VoyageTale(from: photos, last: photo(30, "last")))
         #expect(tale.parts.first == .calm(photo(3, "lake", worth: 0.9, spot: lake)))
-        let pairs = tale.parts.compactMap { part -> (Int, Int, Bool)? in
-            if case .again(let old, let new, let same) = part { (old.trip, new.trip, same) } else { nil }
+        let pairs = tale.parts.compactMap { part -> [Int]? in
+            if case .again(let old, let new, true) = part { [old.trip, new.trip] } else { nil }
         }
-        #expect(pairs.count == 1 && pairs[0] == (3, 20, true))
+        #expect(pairs == [[3, 20]])
         #expect(tale.parts.last == .arrival(photo(30, "last")))
         let order = trips(tale.parts)
         #expect(order == order.sorted() && Set(order).count == order.count, "\(order)")
@@ -116,35 +116,48 @@ struct VoyageTaleTests {
         return try #require(VoyageTale(from: photos, last: photo(trips, "last")))
     }
 
-    @Test("The thread never runs back, never rushes, and stands where there is something to read")
+    @Test("One photo after the other, never more than two new ones a second, and at the end it stands")
     func score() throws {
         let two = try #require(VoyageTale(from: [photo(0)], last: photo(1, "last"))), one = try #require(VoyageTale(from: [], last: photo(0, "last")))
         for tale in [try full(), try full(12), two, one] {
-            let score = VoyageTaleScore(tale)
-            #expect(score.pages.last == tale.photos.last && score.arrives < 55, "\(score.arrives) s")
-            var last = -1e-9, quickest = 0.0
-            for step in 0...Int(score.arrives * 60) + 60 {
-                let place = score.place(at: Double(step) / 60)
-                #expect(place >= last - 1e-9, "it runs back at \(Double(step) / 60) s")
-                if step > 0 { quickest = max(quickest, (place - last) * 60) }
-                last = place
+            let score = VoyageTaleScore(tale), scenes = score.scenes
+            #expect(score.arrives < 50, "\(score.arrives) s")
+            #expect(scenes.first?.from == 0 && scenes.last?.photo == tale.photos.last && scenes.last?.kind == .arrival)
+            #expect(scenes.allSatisfy { $0.from < $0.stands && $0.stands < $0.until })
+            for (old, new) in zip(scenes, scenes.dropFirst()) {
+                #expect(old.until == new.from && new.from - old.from >= 1 / VoyageTaleScore.fastest - 1e-9, "\(new.from - old.from) s")
+                #expect(old.photo.trip < new.photo.trip)
             }
-            #expect(last == Double(score.pages.count - 1) && quickest < 2.45, "\(quickest) photos a second")
+            for (number, scene) in scenes.enumerated() {
+                #expect(score.scene(at: scene.from) == number && score.scene(at: scene.until - 1e-6) == number)
+                #expect(score.isThere(number, at: scene.from) == 0 && score.isThere(number, at: scene.stands) == 1)
+            }
+            #expect(score.scene(at: score.arrives + 9) == scenes.count - 1 && score.scene(at: -1) == 0)
+            #expect(score.grown(at: score.grows) == 0 && score.grown(at: score.arrives) == 1 && score.grows == scenes.last?.until)
         }
     }
 
-    @Test("Words stand only over a photo that stands")
+    @Test("Never two names at once, and never a blink between the years")
     func words() throws {
-        let score = VoyageTaleScore(try full()), again = try #require(score.again), returns = try #require(score.returns)
-        #expect(score.pages[again.page].trip == 40 && again.old.trip == 3 && again.isSamePlace)
-        #expect(score.place(at: returns) == Double(again.page) && score.place(at: returns + VoyageTaleScore.pause) == Double(again.page))
-        #expect(score.words(of: again.page, at: returns + 1) == 1 && score.words(of: 0, at: 2) == 1)
-        for step in 0...Int(score.arrives * 20) {
-            let time = Double(step) / 20, place = score.place(at: time), seen = score.pages.indices.filter { score.words(of: $0, at: time) > 0.01 }
-            #expect(seen.count <= 1, "\(time) s: \(seen)")
-            if let page = seen.first { #expect(abs(place - Double(page)) < 0.12, "\(time) s: words of \(page) at \(place)") }
-            #expect((0...1).contains(score.distance(at: time)))
+        let score = VoyageTaleScore(try full()), again = try #require(score.again), scenes = score.scenes
+        #expect(scenes[again.scene].photo.trip == 40 && scenes[again.scene].kind == .again(old: photo(3, "lake", worth: 0.9, spot: lake), isSamePlace: true))
+        #expect(score.words(of: again.scene, at: again.stands + 1) == 1 && abs(again.until - again.stands - VoyageTaleScore.pause) < 1e-9)
+        for step in 0...Int(score.arrives * 30) {
+            let time = Double(step) / 30, seen = scenes.indices.filter { score.words(of: $0, at: time) > 0.01 }
+            #expect(seen.count <= 2, "\(time) s: \(seen)")
+            // Two at once only from year to year.
+            if seen.count == 2 { #expect(seen.allSatisfy { scenes[$0].kind == .quick }, "\(time) s: \(seen)") }
+            // Every name and year is over its own photo.
+            for number in seen where scenes[number].kind != .quick { #expect(score.scene(at: time) == number, "\(time) s: words of \(number)") }
         }
-        #expect(score.distance(at: 2) == 0 && score.distance(at: score.arrives) < 1e-9)
+        let hurry = scenes.indices.filter { scenes[$0].kind == .quick && $0 > 0 && scenes[$0 - 1].kind == .quick }
+        #expect(hurry.count > 3)
+        for number in hurry {
+            for part in stride(from: 0.0, to: 0.55, by: 0.05) {
+                let time = scenes[number].from + (scenes[number].until - scenes[number].from) * part
+                #expect(score.words(of: number - 1, at: time) + score.words(of: number, at: time) > 0.45, "\(time) s")
+            }
+        }
+        #expect(VoyageTaleScore.shows(after: 0) == 0 && VoyageTaleScore.shows(after: 3) == 1 && VoyageTaleScore.shows(after: VoyageTaleScore.pause) == 0)
     }
 }

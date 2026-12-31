@@ -17,10 +17,21 @@ extension VoyageProbe {
         private let began = CACurrentMediaTime()
 
         /// The picture, and when it was: so the log says where a slow walk lost its time.
-        private func picture(_ name: String) async throws {
+        @discardableResult
+        private func picture(_ name: String) async throws -> UIImage {
             let from = CACurrentMediaTime(), shown = try await VoyageProbe.shot(window), until = CACurrentMediaTime()
             AtlasRenderingTests.emit("voyage-\(name)-\(look.rawValue)-\(Int(window.bounds.width))", shown.jpegData(compressionQuality: 0.6))
             print("VOYAGE_FACT \(look) \(name) at \(String(format: "%.1f s, drawn in %.1f s", from - began, until - from))")
+            return shown
+        }
+
+        /// The dark ground reaches the screen's edge, beside the keyboard too: there was a white strip.
+        private func isDarkToTheFoot(_ shown: UIImage, _ name: String) {
+            guard let whole = shown.cgImage, let foot = whole.cropping(to: CGRect(x: 0, y: whole.height - 2, width: 16, height: 2)) else { return }
+            var grey = [UInt8](repeating: 255, count: 1)
+            CGContext(data: &grey, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 1, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: 0)?
+                .draw(foot, in: CGRect(x: 0, y: 0, width: 1, height: 1))
+            #expect(grey[0] < 140, "\(name): the foot of the page is \(grey[0]) of 255 bright")
         }
 
         /// Large enough for a finger, and on the screen.
@@ -81,7 +92,8 @@ extension VoyageProbe {
             print("VOYAGE_FACT words \(ScreenTree.objects(in: window).compactMap(\.accessibilityLabel))")
             isLargeEnough(["voyage.film", "voyage.older"])
             // The bar's own buttons: what UIKit says of them is without the glass around.
-            isLargeEnough(["voyage.search", "voyage.world"], least: 36)
+            // UIKit names the sign alone; the round glass around it is 44 points wide.
+            isLargeEnough(["voyage.search", "voyage.world"], least: 28)
             // The page lies exactly on the screen (it was 136 points higher, and its button below the edge).
             let photo = VoyageProbe.object("voyage.open", in: window)?.accessibilityFrame ?? .zero
             print("VOYAGE_FACT \(look) the photo at \(photo)")
@@ -125,6 +137,8 @@ extension VoyageProbe {
             let isDrawn = await VoyageProbe.until(20) { live?.earth.still != nil }
             print("VOYAGE_FACT \(look) \(VoyageEarth.reportLine), below \(pull.contentSize.height - height)")
             try #require(isDrawn, "the earth was not drawn")
+            let still = live?.earth.still?.cgImage, row = (still?.dataProvider?.data as Data?)?.prefix((still?.width ?? 0) * 4)
+            #expect(row?.isEmpty == false && row?.allSatisfy { $0 == 0 } == true, "the glow over the earth ends with an edge")
             for part in look == .usual ? [0.2, 0.45, 0.7] : [0.45] {
                 pull.contentOffset.y = height * part
                 try await wait(0.6)
@@ -197,7 +211,7 @@ extension VoyageProbe {
         func search() async throws {
             try await tap("voyage.search") { isThere("voyage.search.field") }
             try await wait(1.5)
-            try await picture("searchLoose")
+            isDarkToTheFoot(try await picture("searchLoose"), "searchLoose")
             let field = try #require(ScreenTree.views(in: window, of: UITextField.self).first, "no field")
             let silk = ScreenTree.views(in: window, of: SilkView.self).last
             #expect(field.becomeFirstResponder())
@@ -206,7 +220,7 @@ extension VoyageProbe {
             try await picture("searchTight")
             field.insertText("Rom")
             try await wait(1.6)
-            try await picture("searchHits")
+            isDarkToTheFoot(try await picture("searchHits"), "searchHits")
             print("VOYAGE_FACT \(look) search: \(known)")
             field.resignFirstResponder()
             try await goBack(to: 1)

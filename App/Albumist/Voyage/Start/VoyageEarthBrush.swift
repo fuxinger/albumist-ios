@@ -21,20 +21,20 @@ struct VoyageEarthScene: Sendable {
 struct VoyageEarthBrush: @unchecked Sendable {
     let textures: EarthTextures
     let machine: SilkMachine
-    private let earth, knots: any MTLRenderPipelineState
+    private let earth, knots, dusk: any MTLRenderPipelineState
     private let inks: any MTLBuffer
 
     /// `width`: of the earth's pictures; the globe's whole ones take about 170 MB, half as wide a quarter of it.
     init?(width: Int, countries: [String], on machine: SilkMachine) {
         let box = EarthDevice(device: machine.device)
         guard case .success(let textures) = EarthImages.load(box, width: width), case .success(let built) = EarthRenderer.pipeline(box),
-              let knots = try? Self.knots(on: machine.device),
+              let own = try? Self.programs(on: machine.device),
               let inks = machine.device.makeBuffer(length: MemoryLayout<EarthRenderer.Ink>.stride * EarthRenderer.countries, options: .storageModeShared)
         else { return nil }
         let table = inks.contents().bindMemory(to: EarthRenderer.Ink.self, capacity: EarthRenderer.countries)
         for number in 0..<EarthRenderer.countries { table[number] = EarthRenderer.Ink() }
         for code in countries { if let number = EarthCountries.numbers[code] { table[number].level.x = 1 } }
-        (self.textures, self.machine, earth, self.knots, self.inks) = (textures, machine, built.state, knots, inks)
+        (self.textures, self.machine, earth, knots, dusk, self.inks) = (textures, machine, built.state, own.knots, own.dusk, inks)
     }
 
     /// The fibres of the thread on the earth: they stay while it turns.
@@ -68,7 +68,15 @@ struct VoyageEarthBrush: @unchecked Sendable {
             bundle.map { SilkStrand(way: globe.way(of: thread), bundle: $0, light: light, shadows: [SilkShadow(beside: SIMD2(0, 2), spread: 1.5, dark: 0.5)]) }
         }
         machine.draw(strands, SilkScreen(width: scene.size.width, height: scene.size.height, scale: scene.scale), with: pen)
+        // The glow ends in the dark, not at the picture's edge.
+        var high = Float(Self.duskHeight * scene.scale)
+        pen.setRenderPipelineState(dusk)
+        pen.setFragmentBytes(&high, length: MemoryLayout<Float>.stride, index: 0)
+        pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
+
+    /// Over so many points from its upper edge the picture comes out of the dark.
+    static let duskHeight = 44.0
 
     /// The whole picture in memory.
     func picture(_ scene: VoyageEarthScene) -> CGImage? {
@@ -80,8 +88,8 @@ struct VoyageEarthBrush: @unchecked Sendable {
         }
     }
 
-    /// A small red knot with its gleam.
-    private static func knots(on device: any MTLDevice) throws -> any MTLRenderPipelineState {
+    /// A small red knot with its gleam, and the dusk at the picture's upper edge: it only takes from what is drawn.
+    private static func programs(on device: any MTLDevice) throws -> (knots: any MTLRenderPipelineState, dusk: any MTLRenderPipelineState) {
         let library = try device.makeLibrary(source: """
         #include <metal_stdlib>
         using namespace metal;
@@ -98,15 +106,24 @@ struct VoyageEarthBrush: @unchecked Sendable {
             float3 colour = mix(float3(0.80, 0.09, 0.17), float3(1.0, 0.80, 0.76), core);
             return float4(colour * share, share) * in.share;
         }
+        vertex float4 duskCorner(uint corner [[vertex_id]]) { return float4(corner == 1 ? 3 : -1, corner == 2 ? 3 : -1, 0, 1); }
+        fragment float4 duskPoint(float4 place [[position]], constant float &high [[buffer(0)]]) {
+            return float4(0, 0, 0, smoothstep(0.0, high, place.y - 0.5));
+        }
         """, options: nil)
+        return (try program("knot", in: library, (.one, .oneMinusSourceAlpha)), try program("dusk", in: library, (.zero, .sourceAlpha)))
+    }
+
+    private static func program(_ name: String, in library: any MTLLibrary,
+                                _ mixed: (new: MTLBlendFactor, old: MTLBlendFactor)) throws -> any MTLRenderPipelineState {
         let asked = MTLRenderPipelineDescriptor()
-        (asked.vertexFunction, asked.fragmentFunction) = (library.makeFunction(name: "knotCorner"), library.makeFunction(name: "knotPoint"))
+        (asked.vertexFunction, asked.fragmentFunction) = (library.makeFunction(name: name + "Corner"), library.makeFunction(name: name + "Point"))
         guard let colour = asked.colorAttachments[0] else { throw SilkMachine.Missing() }
         colour.pixelFormat = SilkMachine.format
         colour.isBlendingEnabled = true
-        (colour.sourceRGBBlendFactor, colour.destinationRGBBlendFactor) = (.one, .oneMinusSourceAlpha)
-        (colour.sourceAlphaBlendFactor, colour.destinationAlphaBlendFactor) = (.one, .oneMinusSourceAlpha)
-        return try device.makeRenderPipelineState(descriptor: asked)
+        (colour.sourceRGBBlendFactor, colour.destinationRGBBlendFactor) = mixed
+        (colour.sourceAlphaBlendFactor, colour.destinationAlphaBlendFactor) = mixed
+        return try library.device.makeRenderPipelineState(descriptor: asked)
     }
 }
 #endif

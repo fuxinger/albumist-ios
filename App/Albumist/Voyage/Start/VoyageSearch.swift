@@ -28,7 +28,8 @@ struct VoyageSearch: View {
                 .padding(.top, isTight ? 10 : VoyageLine.depth + 24)
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: isTight)
-        .background { ground.ignoresSafeArea() }
+        // The page's own ground, not one behind its content: that ended above the keyboard and left a white strip.
+        .containerBackground(for: .navigation) { ground }
         .environment(\.colorScheme, .dark)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
@@ -41,15 +42,17 @@ struct VoyageSearch: View {
     }
 
     private var ground: some View {
-        ZStack {
-            Color.black
-            if let photo = backdrop?.photo {
-                Image(decorative: photo, scale: 1).resizable().interpolation(.high).scaledToFill().blur(radius: 22, opaque: true)
-                    .accessibilityIgnoresInvertColors()
-                Color.black.opacity(0.66)
+        Color.black
+            .overlay {
+                if let photo = backdrop?.photo {
+                    Image(decorative: photo, scale: 1).resizable().interpolation(.high).scaledToFill().blur(radius: 22, opaque: true)
+                        .accessibilityIgnoresInvertColors()
+                        .overlay { Color.black.opacity(0.66) }
+                }
             }
-        }
-        .accessibilityHidden(true)
+            .clipped()
+            .ignoresSafeArea()
+            .accessibilityHidden(true)
     }
 
     private var head: some View {

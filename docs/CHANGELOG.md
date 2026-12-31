@@ -1173,6 +1173,30 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 31.12. Alben anlegen und rückgängig machen, Fehler aus der Code-Prüfung (A288): „Fehlendes erneut versuchen“ und „Rest anlegen“ kennen, was der Nutzer
+  danach entschieden hat. Ein schon wiederholter Beleg bietet nichts ein zweites Mal an, ein mit „passt nicht“ abgelehntes Album bekommt keine Fotos mehr und
+  behält Namen und Platz, und ein wiederholtes Rückgängig lässt Fotos liegen, die der Nutzer selbst zurückgelegt hat. Sind alle Änderungen
+  zurückgenommen, bleibt in keiner Reihenfolge etwas liegen (Z825). Bricht die App beim Rückgängigmachen ab oder nennt iOS kurz
+  eine leere Albumliste, bleibt kein Album stehen, zu dem schon „zurückgenommen“ da steht (Z830). Ein eigenes Album mit fremden Fotos ist bei „Deine ersten
+  Alben“ nicht mehr angehakt (Z827). Vorschau und Beleg zählen jedes Foto je Album einmal und Alben ohne Ordner; „Zu Album“ sagt, wenn Fotos ignoriert
+  sind, und hebt es mit einem Tipp auf (Z826).
+- 31.12. Reisen, Fehler aus der Code-Prüfung (A288): Die Werkstatt verbindet eine Reise nur mit ihrem direkten Nachbarn. Liegt dazwischen eine Reise mit
+  fertigem Album oder eine abgewählte, bietet sie es nicht an; vorher kam die dritte still mit. Nach dem Teilen sagt sie, wenn nur ein Teil ein eigener
+  Vorschlag ist (Z828). „Nein, das sind Reisen“ bringt fehlende Reisen sofort, nicht erst mit der nächsten Analyse (Z829). Buchungen von Hotels,
+  Bahnkarten und Konzerten landen nicht mehr bei den Flügen (Z836).
+- 31.12. Kleinere Fehler aus der Code-Prüfung (A288): Rechnungstexte mit besonderen Buchstaben oder sehr langen Zahlen bringen die Analyse nicht mehr zum
+  Absturz (Z811). Findet die Nacht für einen Ort keinen Städtenamen, bleibt der vom Tag stehen; verlorene Namen kommen einmal von selbst zurück, ohne neue
+  Anfrage bei Apple (Z812). Jede Vorschau zeigt nur ihr eigenes Ergebnis (Z813). Der Rest aus Z836: Laden viele Fotos nacheinander, beginnt die Suche nach
+  neuen Fotos spätestens nach einer Minute. „Orte“ eines Jahres im Reisepass zählt die Fotos dieses Jahres. Die Suche findet nach dem Ändern einer Zeit die
+  richtigen Tage. Der vorgeschlagene Name einer Reise nennt die Tage am Ort der Reise. Ausgewählte Fotos, die eine Ansicht verlassen haben, werden nicht
+  mehr mit ignoriert. Ein früheres Zuhause steht auch nach zweimaligem Tippen nur einmal da, und sein Blatt bleibt offen, wenn eine Analyse dazwischenkommt.
+- 31.12. Der Film einer Reise, zehn Fehler aus der Code-Prüfung (A288): Wer mindestens acht Tage lang zwischen Hotel und einem zweiten Ort pendelt, bekommt
+  wieder einen Film (Z819). Kommt man am selben Tag an einen Ort zurück, zeigt jeder Besuch seine eigenen Fotos (Z820). Mit einer Autostrecke steht die
+  Reise im Schlussbild wieder in der Mitte, und auch ein ferner letzter Ort ist darauf (Z821). Ein einzelnes Strandfoto lässt eine Stadt nicht mehr nach
+  Meer klingen (Z822). Ein geschlossener Film lädt keine Bilder nach, wenn der Speicher knapp ist, und geht nach „Nochmal“ und gleich danach ✕ nicht von
+  selbst wieder auf; das kurze Buch leuchtet bei langsamem Netz nicht mehr als leere Seite (Z823). Ein extrem flaches Foto beendet die App nicht mehr, und
+  über die Datumsgrenze bleibt die Reihenfolge richtig (Z834). Nach dem Tipp auf eine ganze Reise zeigt ihr Blatt alle Fotos, und eine offene Karte
+  kennt vor dem Film den Stand der letzten Analyse (Z836).
 - 25.12. Zwei Beschreibungen von Kurzbefehlen nennen Siri nicht mehr (Z580): „Warst du dort mehrmals, wählst du die Reise aus.“ Apple nimmt
   keinen Build an, in dem die Beschreibung einer Aktion „Siri“ oder „Apple“ sagt. Build 123 war hochgeladen und erschien nie in TestFlight.
 - 24.12. Zwei Städte mit gleichem Namen stehen im Namen einer Reise nur noch einmal: „Victoria & Seattle“ statt „Victoria, Victoria &

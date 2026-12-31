@@ -111,6 +111,8 @@ public struct ResultHeadline: Hashable, Sendable {
         let extended = receipt.albumsExtended
         let photos = receipt.photosAdded
         let deleted = receipt.containersDeleted
+        // Albums only: with its two empty folders gone too, one album was „3 Alben“, and „Rückgängig“ promised three (Z809, Z826).
+        let albumsDeleted = min(deleted, HistoryLine.albumsRemoved(by: plan))
         let takenOut = receipt.membershipsRemoved
         // The albums that got photos: an album counts as extended only with photos the library
         // confirmed in it.
@@ -142,9 +144,9 @@ public struct ResultHeadline: Hashable, Sendable {
                 self.init(kind: kind, lead: .plain, detail: nil, showsWhereNewAlbumsAre: false, undoNote: .general)
             }
         case .removed:
-            if deleted > 0 {
-                self.init(kind: kind, lead: .removedAlbums(deleted), detail: .photosStay, showsWhereNewAlbumsAre: false,
-                          undoNote: .bringsBackAlbums(deleted))
+            if albumsDeleted > 0 {
+                self.init(kind: kind, lead: .removedAlbums(albumsDeleted), detail: .photosStay, showsWhereNewAlbumsAre: false,
+                          undoNote: .bringsBackAlbums(albumsDeleted))
             } else if takenOut > 0 {
                 self.init(kind: kind, lead: .takenOutPhotos(takenOut), detail: .photosStay, showsWhereNewAlbumsAre: false,
                           undoNote: .putsBackPhotos)

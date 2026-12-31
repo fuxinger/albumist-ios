@@ -511,6 +511,7 @@ struct HomePlacePicker: View {
         .navigationBarTitleDisplayMode(.inline)
         .sheet(item: $askingSince) { question in
             HomeSinceSheet(candidate: question.candidate, proposed: question.proposed) { since in
+                guard model.canChangeHome else { return }
                 askingSince = nil
                 onPick(.home(question.candidate, since: since))
                 dismiss()
@@ -561,6 +562,7 @@ struct HomePlacePicker: View {
 /// "Seit wann wohnst du dort?" after picking the current home under "Ändern": proposed from the
 /// photos (the first move there, E30-77), changeable. Before that day nothing changes.
 struct HomeSinceSheet: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     var candidate: HomeCandidate
     var onConfirm: (Date) -> Void
@@ -580,7 +582,12 @@ struct HomeSinceSheet: View {
                     DatePicker("Seit wann wohnst du dort?", selection: $since, in: ...Date.now, displayedComponents: .date)
                         .accessibilityIdentifier("home.since")
                 } footer: {
-                    Text("Vorgeschlagen nach deinen Fotos. Für Fotos von davor bleibt alles wie bisher.")
+                    // An analysis began meanwhile: place and day stay, instead of a sheet that closes with nothing stored (Z836).
+                    if model.canChangeHome {
+                        Text("Vorgeschlagen nach deinen Fotos. Für Fotos von davor bleibt alles wie bisher.")
+                    } else {
+                        Text("Während die Analyse oder das Anlegen läuft, kannst du hier nichts ändern.")
+                    }
                 }
             }
             .onPageGround()
@@ -592,6 +599,7 @@ struct HomeSinceSheet: View {
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Festlegen") { onConfirm(since) }
+                        .disabled(!model.canChangeHome)
                         .accessibilityIdentifier("home.since.confirm")
                 }
             }

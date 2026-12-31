@@ -314,7 +314,8 @@ extension LibraryKindTests {
             let first = photos.photo(at: date, place, jitterMeters: meters)
             guard kind == .bursts, chance(0.3) else { return [first] }
             let position = photos.assets.last?.location
-            let more = (0..<number(2...14)).map { photos.photo(at: date.addingTimeInterval(Double($0 / 8)), position, jitterMeters: 0) }
+            // Ten a second, as an iPhone takes them: at one and the same time they would be one picture loaded again (`SameShot`, Z839).
+            let more = (1...number(2...14)).map { photos.photo(at: date.addingTimeInterval(Double($0) / 10), position, jitterMeters: 0) }
             for id in [first] + more { bursts[id] = "burst-\(first.rawValue)" }
             return [first] + more
         }

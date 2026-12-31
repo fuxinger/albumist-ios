@@ -9,8 +9,12 @@
     "App/Albumist/DesignSystem/Theme.swift": {
       "function.method.instance wideNumber(_:weight:)": 1
     },
-    "App/Albumist/OwnWorld/Core/OwnWorldShelf.swift": {
-      "function.constructor init(all:)": 1
+    "App/Albumist/OwnWorld/Core/OwnWorldExact.swift": {
+      "function.method.instance forget()": 1
+    },
+    "App/Albumist/OwnWorld/Core/OwnWorldReveal.swift": {
+      "function.constructor init(colours:kinds:near:)": 1,
+      "function.constructor init(colours:metres:)": 1
     },
     "App/Albumist/OwnWorld/Core/OwnWorldThread.swift": {
       "var.instance takt": 1
@@ -238,6 +242,7 @@
       "function.method.instance pause()": 1,
       "function.method.instance setAfterPendingCheck(_:)": 1,
       "function.method.instance setEarlyProbe(_:)": 1,
+      "function.method.instance setHomeRule(_:)": 1,
       "function.method.instance setHomeSettings(_:)": 1,
       "function.method.instance setOffActorProbe(_:)": 1,
       "function.method.instance setStopPointProbe(_:)": 1,
@@ -328,12 +333,8 @@
       "var.instance isFinite": 1,
       "var.instance normalized": 1
     },
-    "Sources/AlbumistMap/MapArcs.swift": {
-      "function.method.static leads(_:before:)": 1
-    },
     "Sources/AlbumistMap/MapBasics.swift": {
       "enum MapDistance": 1,
-      "enum MapShare": 1,
       "function.method.instance isSmall(_:)": 1,
       "function.method.instance shareOrigin(countryCode:)": 1
     },
@@ -344,7 +345,6 @@
     "Sources/AlbumistMap/MapModel+Share.swift": {
       "function.constructor init(from:to:weight:)": 1,
       "struct SharePassport": 1,
-      "struct SharePhoto": 1,
       "struct SharePostcard": 1,
       "struct ShareWorld": 1,
       "struct ShareYear": 1,
@@ -358,8 +358,14 @@
       "var.instance routeCoordinates": 1
     },
     "Sources/AlbumistMap/MapShareBuilder.swift": {
-      "enum ShareBuilding": 1,
-      "extension.enum MapShare": 1
+      "function.method.static byFirstVisit(_:)": 1,
+      "function.method.static passport(_:newCountries:)": 1,
+      "function.method.static photos(of:homes:)": 1,
+      "function.method.static postcard(for:in:)": 1,
+      "function.method.static tripsByID(_:)": 1,
+      "function.method.static world(_:geometry:)": 1,
+      "function.method.static year(_:of:)": 1,
+      "struct ArcGroup": 1
     },
     "Sources/AlbumistMap/MapSummaryBuilder.swift": {
       "function.method.static build(_:previous:)": 1
@@ -391,6 +397,12 @@
     },
     "Sources/AlbumistMap/TripPhotos.swift": {
       "function.method.static collect(geometry:facts:looks:)": 1
+    },
+    "Sources/AlbumistMap/TripPictureGround.swift": {
+      "function.method.instance contrastOverWhite(opacity:)": 1,
+      "function.method.static contrast(_:_:)": 1,
+      "function.method.static opacity(_:title:)": 1,
+      "var.static warm": 1
     },
     "Sources/AlbumistMap/WorldRegions.swift": {
       "var.instance continent": 1

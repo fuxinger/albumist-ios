@@ -118,7 +118,7 @@ extension AlbumWorldExportTests {
         guard let stored = try await w.store.plan(executed.id) else { throw Refused(reason: "the applied plan is not in the history") }
         let plan = UndoPlanner().undoPlan(for: stored, albums: check.managedAlbums, current: check.inventory,
                                           foldersByAlbumist: try await w.store.collectionsMadeByAlbumist(),
-                                          keptForOthers: try await w.store.keptForOthers(undoing: stored),
+                                          wishes: try await w.store.wishes(undoing: stored),
                                           earlierUndos: try await w.store.reverts(of: stored.id))
         if let refusal = PlanGate.refusal(for: plan, interrupted: try await w.store.openInterruptedPlan()) {
             throw Refused(reason: "PlanGate refused the undo: \(refusal)")

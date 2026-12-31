@@ -47,6 +47,24 @@ extension AnalysisPipeline {
         if let answers { return found.without(answers) }
         return found.without(try await recurringPlaceAnswers())
     }
+
+    /// Whether the answers find other trips than `old` did: at a place Albumist found by itself, or one whose stays count as time at home.
+    func makesOtherTrips(_ answers: RecurringPlaceAnswers, after old: RecurringPlaceAnswers) async throws -> Bool {
+        if try await regularPlacesWithoutAnswer(old) != regularPlacesWithoutAnswer(answers) { return true }
+        return try await turnsStaysAtHomeIntoTrips(answers, after: old)
+    }
+
+    /// „Nein, das sind Reisen“ to a place whose stays count in part as time at home: where someone is every month and takes more photos than
+    /// at home, half the visits were no trips, and the answer brought them back only with the next analysis (Z829). Everywhere else they are
+    /// trips already, and it changes nothing.
+    private func turnsStaysAtHomeIntoTrips(_ answers: RecurringPlaceAnswers, after old: RecurringPlaceAnswers) async throws -> Bool {
+        let before = Set(old.staysAreTrips.map(\.id)), new = answers.staysAreTrips.filter { !before.contains($0.id) }
+        guard !new.isEmpty, let home = try await store.value(Set<AssetID>.self, forKey: Key.home), !home.isEmpty else { return false }
+        return try await store.allAssets().contains { asset in
+            guard home.contains(asset.id), let place = asset.usableLocation else { return false }
+            return new.contains { GeoMath.distance($0.center, place) <= RecurringPlaceAnswers.matchRadiusMeters }
+        }
+    }
 }
 
 enum RegularPlacesNews {

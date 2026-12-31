@@ -157,7 +157,9 @@ public struct TravelBookOpening: Sendable {
         values.land = SIMD4(Float(max(0, (land - 0.05) * 0.6)), Float(country == nil ? 0 : shrink), Float(TravelBook.smooth(0, 2.8, land)),
                             Float(TravelBook.smooth(5.9, 7.8, land) * (Double(max(sides.count, 1)) * 0.42 + 0.3)))
         let turned = (score.turns.last ?? 0) + TravelBookScore.turnSeconds
-        values.way = SIMD4(Float(TravelBook.smooth(1.7, 5.2, land) * 1.02), Float(1 - TravelBook.smooth(6.6, 7.4, land)), time < turned ? 1 : 0,
+        // No line without a country: with nothing to say where it runs, the whole open page glowed (Z823).
+        values.way = SIMD4(Float(country == nil ? 0 : TravelBook.smooth(1.7, 5.2, land) * 1.02), Float(1 - TravelBook.smooth(6.6, 7.4, land)),
+                           time < turned ? 1 : 0,
                            Float(1 - clear))
         values.place = SIMD4(Float(landing.x), Float(landing.z), Float(sides.count), hasPicture ? 1 : 0)
         for (index, side) in sides.prefix(8).enumerated() { values.sides[index] = Float(side) }

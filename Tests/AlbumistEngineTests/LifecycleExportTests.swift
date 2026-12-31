@@ -166,7 +166,7 @@ struct LifecycleExportTests {
         let stored = try #require(try await w.store.plan(executed.id), "the applied plan is in the history")
         let plan = UndoPlanner().undoPlan(for: stored, albums: check.managedAlbums, current: check.inventory,
                                           foldersByAlbumist: try await w.store.collectionsMadeByAlbumist(),
-                                          keptForOthers: try await w.store.keptForOthers(undoing: stored),
+                                          wishes: try await w.store.wishes(undoing: stored),
                                           earlierUndos: try await w.store.reverts(of: stored.id))
         if let refusal = PlanGate.refusal(for: plan, interrupted: try await w.store.openInterruptedPlan()) {
             throw ExportError.stopped("PlanGate refused the undo: \(refusal)")

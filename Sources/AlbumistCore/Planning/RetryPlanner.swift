@@ -10,6 +10,8 @@ extension StepState {
     public static let unclearReason = "outcome unclear after interruption"
     /// A step left out because the user deleted the album for this suggestion meanwhile.
     public static let deletedByUserReason = "album deleted by the user meanwhile"
+    /// A step left out because the user said meanwhile that this album does not fit the suggestion (Z825).
+    public static let doesNotFitReason = "album does not fit, the user said meanwhile"
     /// The user answered "Don't Allow" when iOS asked whether Albumist may delete albums.
     public static let deletionDeclinedReason = "deletion declined in Photos"
     /// Photos took the deletion without an error, but the albums or folders were still there
@@ -62,10 +64,53 @@ extension StepState {
 public struct RetryPlanner: Sendable {
     public init() {}
 
+    /// The change whose open steps "Fehlendes erneut versuchen" on `executed` runs: its last retry that finished and was not taken back,
+    /// for it took over all that was open, and what it did not manage is open there. Made from the first change alone, a second tap on its
+    /// receipt made a second album with the same photos (Z825); and an album the user deleted after the retry came back. A retry in the
+    /// middle that was taken back changes nothing about the one after it: what that one made stands. (What the user took back with the one
+    /// in the middle is offered with the suggestions again, not here.)
+    /// - Parameter plans: Albumist's changes, oldest first. `undone`: the targets of completed undos.
+    public static func standing(for executed: ChangePlan, plans: [ChangePlan], undone: Set<AlbumistID>) -> ChangePlan {
+        var family: Set<AlbumistID> = [executed.id], last = executed, grew = true
+        while grew {
+            let more = plans.filter { plan in plan.retries.map(family.contains) == true && !family.contains(plan.id) }
+            family.formUnion(more.map(\.id))
+            grew = !more.isEmpty
+        }
+        for plan in plans where plan.id != executed.id && family.contains(plan.id) && !undone.contains(plan.id) {
+            if plan.status == .completed || plan.status == .completedWithErrors { last = plan }
+        }
+        return last
+    }
+
+    /// The retry as the preview shows it: with what the user decided since they confirmed `executed`, and without the steps that leaves
+    /// out, which counted among its albums, its photos and the free albums it needs (Z825). Nil: nothing is left to do.
+    public static func offered(_ retry: ChangePlan, of executed: ChangePlan, respecting overrides: OverrideSet) -> ChangePlan? {
+        var plan = retry.respecting(overrides, confirmed: executed.confirmedAt ?? executed.createdAt)
+        plan.steps.removeAll { step in
+            if case .addAssets(_, let assets) = step.operation, assets.isEmpty { return true }
+            return step.state != .pending
+        }
+        // A new album all of whose photos the user ignored since, and a new folder nothing comes into any more, are not offered either.
+        let filled = retry.steps.reduce(into: Set<String>()) { $0.formUnion($1.operation.fillsPlanned) }
+        while true {
+            let still = plan.steps.reduce(into: Set<String>()) { $0.formUnion($1.operation.fillsPlanned) }
+            let count = plan.steps.count
+            plan.steps.removeAll { step in step.operation.plannedKey.map { filled.contains($0) && !still.contains($0) } ?? false }
+            if plan.steps.count == count { break }
+        }
+        // What the user changes in an album the retry leaves alone now does not stop it.
+        let touched = plan.steps.reduce(into: Set<CollectionID>()) { $0.formUnion($1.operation.existingTargets) }
+        plan.baseline = plan.baseline.filter { touched.contains($0.key) }
+        return plan.steps.isEmpty ? nil : plan
+    }
+
     /// - Parameter answered: ids of new albums whose create request returned in this launch
     ///   (`PhotoLibraryWriting.createAnswered`): such an album is there or never comes.
+    /// - Parameter owned: per album, what is Albumist's in it by its records now: a photo the user took out and put back since is theirs,
+    ///   so a removal tried again leaves it, and with it the album (Z825), as the ordinary undo does (`UndoPlanner`). Nil: not known.
     public func retryPlan(for executed: ChangePlan, current: CollectionInventory, answered: Set<CollectionID> = [],
-                          id: AlbumistID = AlbumistID(), now: Date = Date()) -> ChangePlan? {
+                          owned: [CollectionID: Set<AssetID>]? = nil, id: AlbumistID = AlbumistID(), now: Date = Date()) -> ChangePlan? {
         guard executed.reverts == nil else { return nil }
         let retried = executed.steps.filter { $0.state.canBeRetried }
         guard !retried.isEmpty else { return nil }
@@ -106,7 +151,7 @@ public struct RetryPlanner: Sendable {
         }
 
         var steps: [PlanStep] = []
-        var touched = Set<CollectionID>()
+        var touched = Set<CollectionID>(), going = Set<CollectionID>()
         func append(_ op: PlannedOperation, _ source: AlbumistID?) {
             steps.append(PlanStep(id: "\(id.rawValue)-\(steps.count)-\(StableHash.hex(String(describing: op)).prefix(12))",
                                   operation: op, sourceID: source))
@@ -125,7 +170,9 @@ public struct RetryPlanner: Sendable {
                 guard case .ref(let a) = album(ref) else { continue }
                 // Photos the first run already added (and the user kept) are not added again.
                 var wanted = assets
-                if case .existing(let albumID) = a, let members = current[albumID]?.assetIDs {
+                if case .existing(let albumID) = a {
+                    // Gone since: made by the first run and deleted, or taken back with the retry in the middle.
+                    guard let members = current[albumID]?.assetIDs else { continue }
                     wanted = assets.filter { !members.contains($0) }
                 }
                 guard !wanted.isEmpty else { continue }
@@ -141,12 +188,27 @@ public struct RetryPlanner: Sendable {
                 append(.moveCollection(cid, from: from, to: target), step.sourceID)
             case let .removeAssets(cid, assets):
                 guard let members = current[cid]?.assetIDs else { continue }
-                let still = assets.filter { members.contains($0) }
+                let still = assets.filter { members.contains($0) && owned?[cid, default: []].contains($0) ?? true }
                 guard !still.isEmpty else { continue }
                 touched.insert(cid)
                 append(.removeAssets(album: cid, assets: still), step.sourceID)
             case let .deleteCollection(cid, title):
-                guard current[cid] != nil else { continue }
+                guard let collection = current[cid] else { continue }
+                if collection.kind == .folder {
+                    // One that keeps something stays as well.
+                    let stays = owned != nil && current.collections.values.contains { $0.parentID == cid && !going.contains($0.id) }
+                    if stays { continue }
+                } else if let owned {
+                    let may = owned[cid, default: []].intersection(executed.deleteGuards?[cid] ?? collection.assetIDs)
+                    let ours = collection.assetIDs.intersection(may)
+                    if ours != collection.assetIDs {
+                        guard !ours.isEmpty else { continue }
+                        touched.insert(cid)
+                        append(.removeAssets(album: cid, assets: ours.sorted()), step.sourceID)
+                        continue
+                    }
+                }
+                going.insert(cid)
                 append(.deleteCollection(cid, title: title), step.sourceID)
             }
         }
@@ -179,6 +241,7 @@ public struct RetryPlanner: Sendable {
         if let guards = executed.deleteGuards {
             let deleting = Set(steps.compactMap { if case .deleteCollection(let cid, _) = $0.operation { return cid }; return nil })
             plan.deleteGuards = guards.filter { deleting.contains($0.key) }
+            if let owned { plan.deleteGuards = plan.deleteGuards?.reduce(into: [:]) { $0[$1.key] = $1.value.intersection(owned[$1.key, default: []]) } }
         }
         return plan
     }
@@ -207,5 +270,25 @@ public struct RetryPlanner: Sendable {
     static func lateCreate(_ key: String, _ executed: ChangePlan, answered: Set<CollectionID>, now: Date) -> Date? {
         guard let record = executed.record, let maybe = record.maybeCreated[key] else { return nil }
         return record.lateCreateWaitsUntil(key, answered: answered.contains(maybe), now: now)
+    }
+}
+
+extension PlannedOperation {
+    /// The planned album or folder this step puts something into.
+    var fillsPlanned: Set<String> {
+        switch self {
+        case .addAssets(.planned(let key), _), .createAlbum(_, _, .planned(let key)), .createFolder(_, _, .planned(let key)),
+             .moveCollection(_, _, .planned(let key)): [key]
+        default: []
+        }
+    }
+
+    /// The albums and folders in Photos this step changes or makes something in.
+    var existingTargets: Set<CollectionID> {
+        switch self {
+        case .addAssets(.existing(let id), _), .createAlbum(_, _, .existing(let id)), .createFolder(_, _, .existing(let id)),
+             .renameCollection(let id, _, _), .moveCollection(let id, _, _), .removeAssets(let id, _), .deleteCollection(let id, _): [id]
+        default: []
+        }
     }
 }

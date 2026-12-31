@@ -54,9 +54,9 @@ struct TwoPlansOneAlbumTests {
         }
 
         func undoPlan(_ plan: ChangePlan) async throws -> ChangePlan {
-            let keep = UndoPlanner.keptForOthers(undoing: plan, plans: plans, undone: undone)
+            let wishes = UndoPlanner.wishes(undoing: plan, plans: plans, undone: undone)
             return UndoPlanner().undoPlan(for: plan, albums: states, current: try await library.currentInventory(),
-                                          keptForOthers: keep, earlierUndos: [])
+                                          wishes: wishes, earlierUndos: [])
         }
 
         func undo(_ plan: ChangePlan) async throws -> ChangePlan { try await run(undoPlan(plan)) }

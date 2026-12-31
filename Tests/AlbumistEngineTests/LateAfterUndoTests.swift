@@ -110,7 +110,7 @@ struct LateAfterUndoTests {
         let checked = try await check()
         var undo = UndoPlanner().undoPlan(for: plan, albums: checked.managedAlbums, current: checked.inventory,
                                           foldersByAlbumist: try await store.collectionsMadeByAlbumist(),
-                                          keptForOthers: try await store.keptForOthers(undoing: plan), earlierUndos: try await store.reverts(of: plan.id))
+                                          wishes: try await store.wishes(undoing: plan), earlierUndos: try await store.reverts(of: plan.id))
         undo.status = .confirmed
         undo.confirmedAt = Date()
         await finalize(try await ChangeExecutor(library: photos, store: store).execute(undo))

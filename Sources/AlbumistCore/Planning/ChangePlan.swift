@@ -377,6 +377,8 @@ public struct ExecutionRecord: Hashable, Sendable, Codable {
     public var deletedFolders: [CollectionID: DeletedAlbumRecord] = [:]
     /// Step id → number of planned media that were no longer in the library.
     public var unavailable: [String: Int] = [:]
+    /// Step id → those media, since one that several albums wait for is still one photo (Z826); missing in plans of older versions.
+    public var gone: [String: [AssetID]] = [:]
     /// Existing albums and folders the plan touched, with the name and folder path they had
     /// when it ran, so the receipt keeps showing those names after a later rename (audit 2, 7.2).
     public var names: [CollectionID: RecordedName] = [:]
@@ -412,8 +414,18 @@ public struct ExecutionRecord: Hashable, Sendable, Codable {
     /// It is still there.
     mutating func stays(_ id: CollectionID) { (deletedAlbums[id], deletedFolders[id]) = (nil, nil) }
 
+    /// The different planned media of `steps` that were no longer in the library: by their ids, as numbers only where an older version
+    /// wrote no more down.
+    public func unavailablePhotos(of steps: some Sequence<PlanStep>) -> Int {
+        var ids = Set<AssetID>(), others = 0
+        for step in steps {
+            if let gone = gone[step.id] { ids.formUnion(gone) } else { others += unavailable[step.id] ?? 0 }
+        }
+        return ids.count + others
+    }
+
     enum CodingKeys: String, CodingKey {
-        case media, unverified, adoptedKeys, deletedAlbums, deletedFolders, unavailable, names, maybeCreated, maybeCreatedAt, earlierMaybeCreated, unclear
+        case media, unverified, adoptedKeys, deletedAlbums, deletedFolders, unavailable, gone, names, maybeCreated, maybeCreatedAt, earlierMaybeCreated, unclear
     }
 
     public init(from decoder: any Decoder) throws {
@@ -424,6 +436,7 @@ public struct ExecutionRecord: Hashable, Sendable, Codable {
         deletedAlbums = try c.decodeIfPresent([CollectionID: DeletedAlbumRecord].self, forKey: .deletedAlbums) ?? [:]
         deletedFolders = try c.decodeIfPresent([CollectionID: DeletedAlbumRecord].self, forKey: .deletedFolders) ?? [:]
         unavailable = try c.decodeIfPresent([String: Int].self, forKey: .unavailable) ?? [:]
+        gone = try c.decodeIfPresent([String: [AssetID]].self, forKey: .gone) ?? [:]
         names = try c.decodeIfPresent([CollectionID: RecordedName].self, forKey: .names) ?? [:]
         maybeCreated = try c.decodeIfPresent([String: CollectionID].self, forKey: .maybeCreated) ?? [:]
         maybeCreatedAt = try c.decodeIfPresent([String: Date].self, forKey: .maybeCreatedAt) ?? [:]
@@ -594,7 +607,6 @@ public struct PlanSummary: Hashable, Sendable {
                 distinct.formUnion(added)
                 totalAssignments += added.count
                 if case .existing(let id) = album, !added.isEmpty { extended.insert(id) }
-                unavailableAssets += record?.unavailable[step.id] ?? 0
             case .renameCollection: if succeeded { renamedCollections += 1 }
             case .moveCollection: if succeeded { movedCollections += 1 }
             case .removeAssets:
@@ -602,6 +614,7 @@ public struct PlanSummary: Hashable, Sendable {
             case .deleteCollection: if succeeded { deletedContainers += 1 }
             }
         }
+        unavailableAssets = record?.unavailablePhotos(of: plan.steps) ?? 0
         extendedAlbums = extended.count
         distinctAssets = distinct.count
     }
@@ -609,13 +622,14 @@ public struct PlanSummary: Hashable, Sendable {
     public init(_ plan: ChangePlan) {
         var distinct = Set<AssetID>()
         var extended = Set<CollectionID>()
+        var placed: [AlbumRef: Set<AssetID>] = [:]
         for step in plan.steps {
             switch step.operation {
             case .createFolder: newFolders += 1
             case .createAlbum: newAlbums += 1
             case .addAssets(let album, let assets):
                 distinct.formUnion(assets)
-                totalAssignments += assets.count
+                placed[album, default: []].formUnion(assets)
                 if case .existing(let id) = album { extended.insert(id) }
             case .renameCollection: renamedCollections += 1
             case .moveCollection: movedCollections += 1
@@ -623,6 +637,8 @@ public struct PlanSummary: Hashable, Sendable {
             case .deleteCollection: deletedContainers += 1
             }
         }
+        // A photo two suggestions bring into the same album lies in it once: „22 Zuordnungen“ stood for 16 photos in one album (Z826).
+        totalAssignments = placed.values.reduce(0) { $0 + $1.count }
         extendedAlbums = extended.count
         distinctAssets = distinct.count
     }
@@ -667,9 +683,10 @@ extension ChangePlan {
     /// Per album, the photos this plan wants there (`wanted`, resolved through `resolvedKeys`).
     /// Plans without `wanted` (older versions, undo, removal and retry plans): what their adds
     /// put in, as the record says (planned media of a step that succeeded, for plans without
-    /// a record). `albums`: just these.
-    public func wantedMembers(in albums: Set<CollectionID>? = nil) -> [CollectionID: Set<AssetID>] {
-        if let wanted { return wishedMembers(wanted, in: albums) }
+    /// a record). `albums`: just these. `retries`: retries of it that stand: what one of them carried out counts as this plan's own,
+    /// asked only where another change is taken back (`UndoPlanner.keptForOthers`).
+    public func wantedMembers(in albums: Set<CollectionID>? = nil, retries: [ChangePlan] = []) -> [CollectionID: Set<AssetID>] {
+        if let wanted { return wishedMembers(wanted, in: albums, retries: retries) }
         var result: [CollectionID: Set<AssetID>] = [:]
         for step in steps {
             guard case .addAssets(let ref, let assets) = step.operation, let album = resolved(ref), albums?.contains(album) ?? true else { continue }
@@ -698,7 +715,7 @@ extension ChangePlan {
     /// there, and whether one was carried out. A wish whose adds all failed or were skipped
     /// wants nothing (second review of P2-09: its plan finished because of another
     /// suggestion); one that needed no add (everything was there already) holds.
-    private func wishedMembers(_ wanted: [AlbumWish], in albums: Set<CollectionID>?) -> [CollectionID: Set<AssetID>] {
+    private func wishedMembers(_ wanted: [AlbumWish], in albums: Set<CollectionID>?, retries: [ChangePlan]) -> [CollectionID: Set<AssetID>] {
         func key(_ source: AlbumistID?, _ album: CollectionID) -> String { "\(source?.rawValue ?? "")|\(album.rawValue)" }
         var hadAdds = Set<String>(), carriedOut = Set<String>()
         for step in steps {
@@ -706,6 +723,12 @@ extension ChangePlan {
             hadAdds.insert(key(step.sourceID, album))
             let done: Bool = if case .succeeded = step.state { true } else { !(record?.media[step.id] ?? []).isEmpty }
             if done { carriedOut.insert(key(step.sourceID, album)) }
+        }
+        for retry in retries {
+            for step in retry.steps where !retry.confirmedMedia(of: step).isEmpty {
+                guard case .addAssets(let ref, _) = step.operation, let album = retry.resolved(ref) else { continue }
+                carriedOut.insert(key(step.sourceID, album))
+            }
         }
         var result: [CollectionID: Set<AssetID>] = [:]
         for wish in wanted {

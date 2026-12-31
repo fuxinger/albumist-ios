@@ -113,7 +113,7 @@ extension UndoCampaignTests {
         let checked = try await ManagedAlbumCheck(store: store, library: library, pause: .zero).run(access: .full)
         let plan = UndoPlanner().undoPlan(for: executed, albums: checked.managedAlbums, current: checked.inventory,
                                           foldersByAlbumist: try await store.collectionsMadeByAlbumist(),
-                                          keptForOthers: try await store.keptForOthers(undoing: executed),
+                                          wishes: try await store.wishes(undoing: executed),
                                           earlierUndos: try await store.reverts(of: executed.id))
         return confirmed(plan)
     }

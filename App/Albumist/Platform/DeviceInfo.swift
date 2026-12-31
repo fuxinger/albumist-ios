@@ -45,6 +45,8 @@ enum StepProblemText {
             String(localized: "Die Fotos dafür sind nicht mehr in deiner Mediathek. Ein leeres Album legt Albumist nicht an.")
         case StepState.deletedByUserReason:
             String(localized: "Ein Album hattest du inzwischen gelöscht. Albumist legt es nicht wieder an.")
+        case StepState.doesNotFitReason:
+            String(localized: "Von einem Album hattest du inzwischen gesagt, dass es nicht passt. Albumist hat dort nichts hinzugefügt.")
         case StepState.deletionDeclinedReason:
             String(localized: "Du hast das Löschen in der Frage von iOS nicht erlaubt. Die Alben sind noch da. Versuche es noch einmal und tippe dann auf „Löschen“.")
         case StepState.deletionNotAppliedReason:

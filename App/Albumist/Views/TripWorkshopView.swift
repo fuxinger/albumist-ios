@@ -26,6 +26,8 @@ struct TripWorkshopView: View {
     @State private var splitIndex: Int?
     @State private var working: Outcome?
     @State private var done: Outcome?
+    /// The days of the trip a split was asked for: the suggestions are others once it is applied.
+    @State private var splitSpan: DateInterval?
     /// The change is saved and a longer run applies it (`TripWorkshop.AfterChange.savedForLater`).
     @State private var saved = false
     @State private var merging: Side?
@@ -315,12 +317,15 @@ struct TripWorkshopView: View {
                 PartRow(number: 1, part: preview.first)
                 PartRow(number: 2, part: preview.second)
             }
-            if TripWorkshop.smallerPart(of: proposal.assetIDs, splitBefore: day, dates: model.creationDates) < minimum {
+            let facts = model.factsByID
+            if TripWorkshop.smallerPart(of: proposal.assetIDs, splitBefore: day, dates: model.creationDates,
+                                        atHome: { facts[$0]?.atHome == true }) < minimum {
                 Text("Ein Teil hat weniger als \(minimum) Fotos mit Ort. Er wird kein eigener Reise-Vorschlag.")
                     .font(.footnote).foregroundStyle(.noteText)
                     .fixedSize(horizontal: false, vertical: true)
             }
             Button {
+                splitSpan = proposal.dateRange
                 perform(.split) { await model.splitTrip(at: day) }
             } label: {
                 Label("Reise aufteilen", systemImage: "scissors")
@@ -444,7 +449,7 @@ struct TripWorkshopView: View {
                 } else {
                     Group {
                         switch outcome {
-                        case .split: Text("Aus einer Reise sind zwei geworden.")
+                        case .split: splitText
                         case .merged: Text("Die zwei Reisen sind jetzt eine.")
                         case .undone: Text("Deine Änderung ist rückgängig gemacht.")
                         }
@@ -475,6 +480,14 @@ struct TripWorkshopView: View {
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets())
             .accessibilityIdentifier("workshop.done")
+        }
+    }
+
+    private var splitText: Text {
+        if let splitSpan, !model.splitMadeTwo(of: splitSpan) {
+            Text("Die Reise ist geteilt. Ein Teil hat zu wenige Fotos mit Ort für einen eigenen Vorschlag.")
+        } else {
+            Text("Aus einer Reise sind zwei geworden.")
         }
     }
 

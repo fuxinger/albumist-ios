@@ -17,12 +17,16 @@ enum WorldMapSelection: Hashable {
 /// map opens (off the main thread), and each trip's film worked out on first use.
 @MainActor @Observable
 final class WorldMapData {
-    /// `counted`: the photos taken out as the count knows them (`AppModel.countedWithout`); `answered`: the countries with a yes, as it knows them (Z789).
+    /// `counted`: the photos taken out as the count knows them (`AppModel.countedWithout`); `answered`: the countries with a yes, as it knows them (Z789);
+    /// `facts`: how far the analysis was (`AppModel.factsVersion`), for a map left open while a run ends (Z836). Asked only before a film
+    /// (`upToDate`), so a run going on makes no map anew by itself.
     private struct MadeWith: Equatable {
         var homes: StartTravel.Homes, takenOut: [AlbumistID: Set<AssetID>], counted: [AlbumistID: Set<AssetID>], answered: Set<String>
+        var facts: Int
 
         @MainActor init(_ model: AppModel) {
             (homes, takenOut, counted, answered) = (model.homes, model.removedFromProposals, model.countedWithout, model.countedAnswers)
+            facts = model.factsVersion
         }
     }
 
@@ -79,7 +83,7 @@ final class WorldMapData {
         pinsByID = Dictionary(named.pins.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     }
 
-    /// This map, or one made anew when the home or the photos taken out of trips changed since: only from such a one a film may start.
+    /// This map, or one made anew when the home, the photos taken out of trips or the analysis changed since: only from such a one a film may start.
     func upToDate(_ model: AppModel) async -> WorldMapData {
         if madeWith == MadeWith(model) {
             name(as: model.tripNames)

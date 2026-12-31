@@ -290,6 +290,8 @@ public struct TripDetector: Sendable {
                     currentSplit = false
                 }
             } else if var seg = current {
+                // As above: held here too, each photo at home copied all since the trip (Z836).
+                current = nil
                 seg.home.append((date, coordinate))
                 current = seg
             }

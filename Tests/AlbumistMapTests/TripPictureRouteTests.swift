@@ -161,7 +161,8 @@ struct TripPictureRouteTests {
 
     /// Without a photo the route ends over the small line, also over a name on two lines.
     @Test func withoutAPhotoTheRouteEndsOverTheWords() {
-        for title in [48 * 1.06, 40 * 1.06, 34 * 1.06 * 2, 28 * 1.06 * 2] {
+        let titles: [Double] = [50.88, 42.4, 72.08, 59.36]
+        for title in titles {
             let box = TripPictureBox.alone(title: title), words = TripPictureLayout.height - TripPictureLayout.rowTop - title - TripPictureLayout.kicker
             let drawing = Self.drawing(Self.europe, nil, box)
             Self.expectTidy(drawing, box)

@@ -1219,14 +1219,14 @@ public actor AlbumistStore: PlanJournal {
     }
 
     /// Per album the undo of `executed` touches, the photos the other changes the user still
-    /// has want there (review P2-09, `UndoPlanner.keptForOthers`): from every finished plan of
-    /// the journal, not one page of it.
-    public func keptForOthers(undoing executed: ChangePlan) throws -> [CollectionID: Set<AssetID>] {
-        UndoPlanner.keptForOthers(undoing: executed, plans: try finishedPlans(), undone: try undoneTargets())
+    /// has want there (review P2-09), and those nobody wants after it (`UndoPlanner.wishes`):
+    /// from every finished plan of the journal, not one page of it.
+    public func wishes(undoing executed: ChangePlan) throws -> UndoPlanner.Wishes {
+        UndoPlanner.wishes(undoing: executed, plans: try finishedPlans(), undone: try undoneTargets())
     }
 
     /// Every finished plan of the journal, the oldest first.
-    func finishedPlans() throws -> [ChangePlan] {
+    public func finishedPlans() throws -> [ChangePlan] {
         try db.query("SELECT payload FROM plans WHERE status IN ('completed', 'completedWithErrors') ORDER BY created_at")
             .compactMap { try loadPlan($0["payload"]) }
     }

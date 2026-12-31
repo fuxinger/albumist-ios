@@ -104,6 +104,40 @@ struct FlightDetectionTests {
         #expect(ryanair.categories[.flight] != nil)
     }
 
+    /// A boarding pass with nothing but „Bordkarte“ and its route, or its number, is a flight (Z836).
+    @Test(arguments: ["Bordkarte\nMUC → BCN\n14A", "Boarding pass\nLH 1234", "Buchungscode X7K2LM\nAbflug 06:15 Ankunft 08:20",
+                      "E-Ticket\nEW 584\nSitzplatz 12C"])
+    func aBoardingPassWithFewWordsIsAFlight(text: String) {
+        #expect(classifier.classify(text: text).categories[.flight] != nil)
+    }
+
+    /// Bookings of airlines the app has no name for, or whose name is an ordinary word: a booking reference and an airport (Z836).
+    @Test(arguments: [
+        "KLM\nBooking reference X7K9PQ\nDeparture 10:45 Gate D12\nBoarding 10:15 Terminal 2 Seat 14A\nAmsterdam Schiphol",
+        "SWISS\nBuchungscode ABC123\nGate A52 Boarding 09:10\nSitzplatz 12F\nFlughafen Zürich",
+        "Austrian e-ticket 257 1234567890\nDeparture Vienna Airport 07:15\nArrival Barcelona Airport 09:35 Terminal 3",
+        "Discover Airlines\nBuchungscode QWERTZ\nFrankfurt Flughafen Terminal 1\nAnkunft 14:20 Gepäck 23 kg",
+        "Check-in schließt 10:20\nGate B12 Boarding 10:50 Terminal 2",
+        "Vueling\nBooking reference ZX12CV\nTerminal 1 Gate C40 Seat 21C\nBaggage 1 x 23 kg",
+        "British Airways\nBooking reference ABC123\nLondon Heathrow Airport Terminal 5\nDeparture 18:05",
+        "Air France\nBooking reference ABC123\nParis Airport Terminal 2F\nDeparture 18:05 Seat 3A",
+        "Your trip\nBooking reference ABC123\nKLM Amsterdam Airport\nBaggage included",
+        "Turkish Airlines\nBuchungscode ABC123\nIstanbul Airport Gate F9 Boarding 21:40",
+        "Norwegian\nBooking reference ABC123\nOslo Airport Boarding 12:10 Gate 31",
+    ])
+    func aBookingWithAnAirportIsAFlight(text: String) {
+        #expect(classifier.classify(text: text).categories[.flight] != nil)
+    }
+
+    /// Hotels, trains and concerts have a booking reference, an arrival and a seat too (Z836: they went into the flights' album).
+    @Test(arguments: ["Hotel Musterhof\nBooking reference 48213\nArrival 12 May\nDeparture 15 May", "Ihre Buchung\nBuchungscode QX81\nAnkunft ab 15 Uhr",
+                      "Hotel am Flughafen\nBuchungscode QX81\nAnkunft 12. Mai", "Fahrkarte\nBuchungscode QX81\nSitzplatz 45 Ankunft 12:10",
+                      "E-Ticket Konzert\nSitzplatz 12 Reihe 4", "Check-in schließt um 22 Uhr\nAnkunft 12. Mai",
+                      "Fähre\nBordkarte\nBuchungscode ABC123\nKabine 7012 Deck 7"])
+    func aHotelATrainAndAConcertAreNoFlights(text: String) {
+        #expect(classifier.classify(text: text).categories[.flight] == nil)
+    }
+
     @Test func everydayScreenshotsAreNotFlights() {
         let samples = [
             "Einstellungen\nFlugmodus\nWLAN\nBluetooth\nMobilfunk",          // Settings

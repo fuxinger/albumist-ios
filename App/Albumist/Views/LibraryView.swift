@@ -270,6 +270,8 @@ struct LibraryView: View {
         guard let made, !Task.isCancelled else { return }
         days = made
         daysBucket = bucket
+        // What a run moved elsewhere meanwhile is not in sight any more: „Ignorieren“ took it too (Z836).
+        if !selection.isEmpty { selection = LibraryBuckets.stillThere(selection, in: members) }
     }
 
     /// The tab's filters as chips; at the largest text sizes a menu, so every filter stays
@@ -647,8 +649,10 @@ struct AddToAlbumSheet: View {
 
     var body: some View {
         let _ = MainThreadWatch.shared.count("add to album body")
+        let pick = AlbumPick(assets, ignored: model.ignoredIDs)
         NavigationRoot(navigator) {
             List {
+                if !pick.ignored.isEmpty { IgnoredPhotosNote(photos: pick.ignored) }
                 Section {
                     HStack {
                         TextField("Name des neuen Albums", text: $newTitle)
@@ -665,7 +669,7 @@ struct AddToAlbumSheet: View {
                                     .accessibilityHidden(true)
                             }
                         }
-                        .disabled(UserTitle.stored(newTitle) == nil)
+                        .disabled(UserTitle.stored(newTitle) == nil || !pick.canAdd)
                         .accessibilityLabel(Text("Vorschau des neuen Albums ansehen"))
                         .accessibilityIdentifier("addToAlbum.create")
                     }
@@ -689,7 +693,8 @@ struct AddToAlbumSheet: View {
                                 Text(album.assetIDs.count.formatted()).foregroundStyle(.secondary).monospacedDigit()
                             }
                         }
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(pick.canAdd ? .primary : .secondary)
+                        .disabled(!pick.canAdd)
                     }
                 } header: {
                     Text("Deine Alben")
@@ -725,6 +730,7 @@ struct AddToAlbumSheet: View {
         // SwiftUI drawing that preview.
         let hadKeyboard = naming
         naming = false
+        guard AlbumPick(assets, ignored: model.ignoredIDs).canAdd else { return }
         let title = target == nil ? newTitle.trimmingCharacters(in: .whitespaces) : nil
         guard let built = await model.manualPlan(assets: assets, target: target, newTitle: title) else { return }
         // The keyboard takes about a quarter of a second to go down.

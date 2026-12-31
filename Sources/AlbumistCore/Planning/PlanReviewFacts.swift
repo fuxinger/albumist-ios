@@ -93,11 +93,15 @@ extension ChangePlan {
         var order: [AlbumRef] = []
         var lastStep: [AlbumRef: Int] = [:]
         var assets: [AlbumRef: [AssetID]] = [:]
+        var inAlbum: [AlbumRef: Set<AssetID>] = [:]
         for (index, step) in steps.enumerated() {
             guard case .addAssets(let ref, let ids) = step.operation, !ids.isEmpty else { continue }
             if lastStep[ref] == nil { order.append(ref) }
             lastStep[ref] = index
-            assets[ref, default: []].append(contentsOf: ids)
+            let own = inAlbum[ref] ?? []
+            // As in the preview: a photo two suggestions bring into one album comes in once (Z826).
+            assets[ref, default: []].append(contentsOf: own.isEmpty ? ids : ids.filter { !own.contains($0) })
+            inAlbum[ref, default: []].formUnion(ids)
         }
         return order.map { ref in
             let title: String? = switch ref {

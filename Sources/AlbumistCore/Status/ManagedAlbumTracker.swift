@@ -364,7 +364,8 @@ public struct OverrideSet: Sendable {
     private var excludedAssets: Set<AssetID> = []
     private var rejectedSources: Set<AlbumistID> = []
     private var deletedSources: Set<AlbumistID> = []
-    private var rejectedMatches: Set<String> = []
+    /// Each with when it was said last.
+    private var rejectedMatches: [String: Date] = [:]
 
     public init(_ overrides: [UserOverride] = []) {
         for o in overrides { insert(o) }
@@ -378,7 +379,9 @@ public struct OverrideSet: Sendable {
         case let (.asset(a), .excludeFromAnalysis): excludedAssets.insert(a)
         case let (.source(s), .rejectProposal): rejectedSources.insert(s)
         case let (.source(s), .doNotRecreateAlbum): deletedSources.insert(s)
-        case let (.albumForSource(c, s), .notMatchingAlbum): rejectedMatches.insert(c.rawValue + "|" + s.rawValue)
+        case let (.albumForSource(c, s), .notMatchingAlbum):
+            let match = c.rawValue + "|" + s.rawValue
+            rejectedMatches[match] = max(rejectedMatches[match] ?? o.createdAt, o.createdAt)
         // No screen records "always add" or an album left out of the analysis (Periphery,
         // 21.11.2026: nothing read them); the cases stay in `Decision` and `Scope` so stored
         // overrides still decode.
@@ -421,7 +424,11 @@ public struct OverrideSet: Sendable {
     public func mustNotRecreate(_ source: AlbumistID) -> Bool { deletedSources.contains(source) }
     /// The user said this album does not fit this suggestion.
     public func isRejectedMatch(_ album: CollectionID, for source: AlbumistID) -> Bool {
-        rejectedMatches.contains(album.rawValue + "|" + source.rawValue)
+        rejectedMatches[album.rawValue + "|" + source.rawValue] != nil
+    }
+    /// They said so after `date`, when they had confirmed a change that fills it: one from before counts no more, they chose the album since.
+    public func isRejectedMatch(_ album: CollectionID, for source: AlbumistID, since date: Date) -> Bool {
+        rejectedMatches[album.rawValue + "|" + source.rawValue].map { $0 > date } ?? false
     }
 }
 

@@ -196,7 +196,7 @@ struct UpdateFromEarlierBuildsTests {
         let photos = InMemoryPhotoLibrary(assets: Set(try await s.allAssets().map(\.id)), collections: collections)
 
         let undoA = UndoPlanner().undoPlan(for: planA, albums: try await s.managedAlbums(), current: try await photos.currentInventory(),
-                                           keptForOthers: try await s.keptForOthers(undoing: planA), earlierUndos: try await s.reverts(of: planA.id))
+                                           wishes: try await s.wishes(undoing: planA), earlierUndos: try await s.reverts(of: planA.id))
         #expect(PlanGate.refusal(for: undoA, interrupted: interrupted) == .interruptedPlanOpen)
 
         // "Fortsetzen" (`AppModel.resumeInterruptedPlan`).
@@ -209,7 +209,7 @@ struct UpdateFromEarlierBuildsTests {
 
         // "Rückgängig" for plan A: its album goes, the photos stay in the library.
         let undo = UndoPlanner().undoPlan(for: planA, albums: try await s.managedAlbums(), current: try await photos.currentInventory(),
-                                          keptForOthers: try await s.keptForOthers(undoing: planA), earlierUndos: try await s.reverts(of: planA.id))
+                                          wishes: try await s.wishes(undoing: planA), earlierUndos: try await s.reverts(of: planA.id))
         #expect(PlanGate.refusal(for: undo, interrupted: try await s.openInterruptedPlan()) == nil)
         var confirmed = undo
         confirmed.status = .confirmed
@@ -307,7 +307,7 @@ extension UpdateFromEarlierBuildsTests {
         // Plans of build 41 have no `wanted` (schema 7): the undo reads what they added instead.
         // Plan B was taken back and plan C did not finish, so no other plan needs plan A's photos
         // (the undo itself runs in afterTheUpdateTheInterruptedPlanGoesOn…).
-        #expect(try await s.keptForOthers(undoing: planA).isEmpty)
+        #expect(try await s.wishes(undoing: planA).others.isEmpty)
         try await expectDecisions(s, m)
         try await expectSettingsAndAnalysis(s, m)
     }

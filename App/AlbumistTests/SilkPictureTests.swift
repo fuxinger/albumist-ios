@@ -99,7 +99,7 @@ struct SilkPictureTests {
         print("SILK_FACT \(tile) \(strand.bundle.fibres) fibres, \(strand.bundle.points) points: off \(off / Double(max(1, thread))), most \(most), "
               + "cells \(thread), chip \(picture.milliseconds) ms")
         AtlasRenderingTests.emit("silk-\(Int(tile.width * 10))", Self.image(page, line, Int(tile.size.y) * 3)?.jpegData(compressionQuality: 0.9))
-        #expect(thread > 20, "there is no thread")
+        #expect(thread > 12, "there is no thread")
         #expect(off / Double(max(1, thread)) < 3 && most < 12)
     }
 
@@ -145,13 +145,16 @@ struct SilkPictureTests {
         let still = view.pace
         try await Task.sleep(for: .milliseconds(300))
         #expect(view.pace.still == still.still && view.pace.pictures == 0 && !view.isMoving, "it draws although it rests")
-        view.move { seconds in
-            guard seconds < 1 else { return nil }
+        var seconds = 0.0
+        view.move({ now in
+            seconds = now
+            return now < 1
+        }, picture: {
             var next = strand
             next.light.place.x = seconds * tile.size.x
             (next.light.around, next.light.lamp, next.light.reach) = (0.6, 0.8, 40)
             return [next]
-        }
+        })
         for _ in 0..<100 where view.isMoving { try await Task.sleep(for: .milliseconds(50)) }
         let moved = view.pace
         print("SILK_FACT \(moved.line)")

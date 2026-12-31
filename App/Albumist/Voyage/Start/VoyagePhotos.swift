@@ -106,7 +106,8 @@ private enum VoyagePhotoLoader {
                 if colours.isEmpty { colours = found }
             }
         }
-        return second.map { .photo($0) } ?? .colours(colours)
+        if let second { return .photo(second) }
+        return .colours(colours)
     }
 
     @concurrent

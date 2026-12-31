@@ -74,6 +74,7 @@ private enum VoyageProbe {
     }
 
     /// One walk through the pages.
+    @MainActor
     struct Walk {
         let window: UIWindow
         let look: VoyageLookOf

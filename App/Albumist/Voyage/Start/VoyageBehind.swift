@@ -161,7 +161,7 @@ struct VoyageBehind: View {
                     .foregroundStyle(goesOn ? Color.black : VoyageLook.words)
                     .padding(.horizontal, 18)
                     .frame(minHeight: 44)
-                    .background(goesOn ? AnyShapeStyle(VoyageLook.words) : AnyShapeStyle(.white.opacity(0.16)), in: .capsule)
+                    .background(goesOn ? AnyShapeStyle(VoyageLook.words) : AnyShapeStyle(Color.white.opacity(0.16)), in: .capsule)
                     .contentShape(Capsule())
             }
             .buttonStyle(.plain)

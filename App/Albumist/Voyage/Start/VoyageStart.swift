@@ -34,7 +34,7 @@ struct VoyageStart: View {
             if trips.isEmpty {
                 VoyageFirstDay()
             } else if screen.isMeasured {
-                strip(trips)
+                sideBySide(trips)
             }
         }
         .onGeometryChange(for: VoyageScreen.self) { proxy in
@@ -66,7 +66,7 @@ struct VoyageStart: View {
 
     // MARK: The trips side by side
 
-    private func strip(_ trips: [AlbumProposal]) -> some View {
+    private func sideBySide(_ trips: [AlbumProposal]) -> some View {
         let ids = trips.map(\.id), middle = seen.flatMap(ids.firstIndex(of:)) ?? trips.count - 1, name = self.name, step = screen.size.width + VoyageRoom.gap
         let near = [0, -1, 1, -2, 2].map { middle + $0 }.filter(trips.indices.contains)
         let loading = Loading(wanted: near.map { VoyagePhotos.Wanted(trip: ids[$0], photos: model.voyagePhotos(of: trips[$0])) }, size: size(name),

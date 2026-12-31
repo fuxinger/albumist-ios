@@ -17,6 +17,11 @@ struct RootView: View {
             OnboardingView()
         case .noAccess:
             NoPhotoAccessView()
+        #if ALBUMIST_OWNER
+        case .ready where VoyageSwitch.shared.isOn:
+            VoyageRoot()
+                .modifier(JourneyOverTheApp())
+        #endif
         case .ready:
             MainTabs()
                 .modifier(JourneyOverTheApp())

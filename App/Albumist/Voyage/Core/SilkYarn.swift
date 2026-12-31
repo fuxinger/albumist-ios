@@ -34,14 +34,15 @@ struct SilkYarn: Hashable, Sendable {
     /// For each place from the back to the front, for each point: which fibre lies there up to the next point.
     let order: [UInt16]
 
-    init(along way: SilkWay, spin: Spin) {
+    /// `from`: how much of the thread lies before this piece of it, in half widths. Two pieces made one after the other fit at their seam.
+    init(along way: SilkWay, spin: Spin, from: Double = 0) {
         let points = way.points, count = points.count, fibres = max(1, min(spin.fibres, Int(UInt16.max)))
         (self.points, self.fibres) = (count, fibres)
         guard count > 1 else {
             (table, kinds, order) = ([], [], [])
             return
         }
-        let course = Course(points)
+        let course = Course(points, from: from)
         var chance = SilkChance(spin.seed)
         let made = (0..<fibres).map { Fibre(number: $0, spin: spin, chance: &chance) }
         kinds = made.map { SIMD4(Float($0.width), Float($0.shade), Float($0.loose), 0) }
@@ -68,16 +69,17 @@ struct SilkYarn: Hashable, Sendable {
         /// The way gone, in half widths; the turns made; how far apart the plies are.
         let gone, turns, plies: [Double]
 
-        init(_ points: [SilkPoint]) {
+        init(_ points: [SilkPoint], from: Double) {
             let near = points.map { point -> Double in
                 let share = min(1, max(0, (point.width - 3.5) / 9.5))
                 return share * share * (3 - 2 * share)
             }
-            var gone = [0.0], turns = [0.0]
+            func turn(_ index: Int) -> Double { 34 - 21 * near[index] }
+            var gone = [from], turns = [from / turn(0)]
             for index in points.indices.dropFirst() {
                 let long = hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y) / max(0.5, points[index].width / 2)
                 gone.append(gone[index - 1] + long)
-                turns.append(turns[index - 1] + long / (34 - 21 * near[index]))
+                turns.append(turns[index - 1] + long / turn(index))
             }
             (self.gone, self.turns, plies) = (gone, turns, near.map { 0.17 + 0.20 * $0 })
         }

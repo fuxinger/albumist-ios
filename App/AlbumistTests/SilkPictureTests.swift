@@ -58,7 +58,7 @@ struct SilkPictureTests {
     static let ground = SIMD3(0.03, 0.035, 0.045)
 
     /// Blue, green, red and share of every pixel.
-    private static func drawn(_ strands: [SilkStrand], _ screen: SilkScreen, _ machine: SilkMachine) throws -> (bytes: [UInt8], milliseconds: Double) {
+    static func drawn(_ strands: [SilkStrand], _ screen: SilkScreen, _ machine: SilkMachine) throws -> (bytes: [UInt8], milliseconds: Double) {
         let width = Int(screen.width * screen.scale), height = Int(screen.height * screen.scale)
         let form = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: SilkMachine.format, width: width, height: height, mipmapped: false)
         form.usage = [.renderTarget, .shaderRead]
@@ -103,7 +103,7 @@ struct SilkPictureTests {
         #expect(off / Double(max(1, thread)) < 3 && most < 12)
     }
 
-    private static func image(_ bytes: [UInt8], _ width: Int, _ height: Int) -> UIImage? {
+    static func image(_ bytes: [UInt8], _ width: Int, _ height: Int) -> UIImage? {
         let form = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue)
         guard let data = CGDataProvider(data: Data(bytes) as CFData), let colours = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
         return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: colours, bitmapInfo: form,

@@ -3,7 +3,8 @@ import QuartzCore
 import UIKit
 
 /// The silk thread over a photo or over black: clear where it is not. It draws one picture when it is told to (`show`), or one for every beat of
-/// the screen while something moves (`move`), and nothing at all while the thread rests.
+/// the screen while something moves (`move`), and nothing at all while the thread rests. Drawn when the screen's next picture is put together, once,
+/// so the thread stands where the photo under it stands.
 @MainActor
 final class SilkView: UIView {
     override static var layerClass: AnyClass { CAMetalLayer.self }
@@ -11,8 +12,9 @@ final class SilkView: UIView {
     private var metal: CAMetalLayer? { layer as? CAMetalLayer }
     private let machine: SilkMachine
     private let chip = SilkChipTimes()
-    private var strands: [SilkStrand] = []
-    private var step: (@MainActor (Double) -> [SilkStrand]?)?
+    /// The thread as it is now.
+    private var picture: @MainActor () -> [SilkStrand] = { [] }
+    private var step: (@MainActor (Double) -> Bool)?
     private var link: CADisplayLink?
     private var began: Double?
     private var measured = SilkPace()
@@ -48,19 +50,23 @@ final class SilkView: UIView {
     /// Rests like this.
     func show(_ strands: [SilkStrand]) {
         stop()
-        self.strands = strands
-        draw()
+        picture = { strands }
+        layer.setNeedsDisplay()
     }
 
-    /// Asks `step` for the thread at every beat, with the seconds since the start; nil: it rests as it was drawn last.
-    func move(_ step: @escaping @MainActor (Double) -> [SilkStrand]?) {
+    /// Asks `step` at every beat, with the seconds since the start, whether the thread still moves, and `picture` for the thread when it is drawn;
+    /// false: it rests after one more picture.
+    func move(_ step: @escaping @MainActor (Double) -> Bool, picture: @escaping @MainActor () -> [SilkStrand]) {
         stop()
-        self.step = step
+        (self.step, self.picture) = (step, picture)
         let link = CADisplayLink(target: SilkBeat(self), selector: #selector(SilkBeat.beat(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
         self.link = link
     }
+
+    /// Whatever the thread hangs on moved before the next beat.
+    func changed() { layer.setNeedsDisplay() }
 
     func stop() {
         link?.invalidate()
@@ -69,16 +75,19 @@ final class SilkView: UIView {
     }
 
     var isMoving: Bool { link != nil }
+    /// The thread as it would be drawn now, for the tests' pictures.
+    var strands: [SilkStrand] { picture() }
 
     fileprivate func beat(_ link: CADisplayLink) {
         guard let step else { return stop() }
         measured.beats(at: link.timestamp, every: link.targetTimestamp - link.timestamp)
         let start = began ?? link.targetTimestamp
         began = start
-        guard let next = step(link.targetTimestamp - start) else { return stop() }
-        strands = next
-        draw()
+        if !step(link.targetTimestamp - start) { stop() }
+        layer.setNeedsDisplay()
     }
+
+    override func display(_ layer: CALayer) { draw() }
 
     override func layoutSubviews() {
         super.layoutSubviews()
@@ -86,24 +95,24 @@ final class SilkView: UIView {
         let scale = max(1, traitCollection.displayScale), size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
         guard size.width > 0, size.height > 0, metal.drawableSize != size || metal.contentsScale != scale else { return }
         (metal.contentsScale, metal.drawableSize) = (scale, size)
-        draw()
+        layer.setNeedsDisplay()
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { stop() } else { draw() }
+        if window == nil { stop() } else { layer.setNeedsDisplay() }
     }
 
     private func draw() {
         guard let metal, window != nil, metal.drawableSize.width > 0, UIApplication.shared.applicationState != .background else { return }
         let from = CACurrentMediaTime(), scale = metal.contentsScale
-        guard let picture = metal.nextDrawable(), let buffer = machine.queue.makeCommandBuffer() else { return }
-        machine.draw(strands, on: picture.texture, SilkScreen(width: bounds.width, height: bounds.height, scale: scale), with: buffer)
+        guard let sheet = metal.nextDrawable(), let buffer = machine.queue.makeCommandBuffer() else { return }
+        machine.draw(picture(), on: sheet.texture, SilkScreen(width: bounds.width, height: bounds.height, scale: scale), with: buffer)
         // `@Sendable`: Metal calls it on a thread of its own.
         buffer.addCompletedHandler { @Sendable [chip] in chip.add($0.gpuEndTime - $0.gpuStartTime) }
         buffer.commit()
         buffer.waitUntilScheduled()
-        picture.present()
+        sheet.present()
         measured.worked(CACurrentMediaTime() - from)
         if !isMoving { measured.drewOnce() }
     }

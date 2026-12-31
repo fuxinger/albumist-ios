@@ -38,6 +38,7 @@ final class VoyageStory {
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var beat: Double?
     @ObservationIgnored private var pace = SilkPace()
+    @ObservationIgnored private var order: Order?
     /// For the report: how many photos were ready, and how long they took.
     @ObservationIgnored private var bringing = "no photos"
     /// The finger on the two photos, or the year it tapped.
@@ -74,6 +75,8 @@ final class VoyageStory {
     /// Brings the photos and begins with them when the words have been read; false: there is nothing to tell with.
     func prepares(_ order: Order) async -> Bool {
         let tale = isCalm ? order.tale.calmed : order.tale, began = ContinuousClock.now
+        self.order = order
+        defer { self.order = nil }
         await brings(tale, order, until: began + .seconds(Self.patience))
         bringing = "\(pictures.count) of \(tale.photos.count) photos after \(Int((ContinuousClock.now - began) / .milliseconds(1))) ms"
         guard phase == .words, let left = tale.without(Set(tale.photos.map(\.id)).subtracting(pictures.keys)), let last = left.photos.last,
@@ -104,16 +107,19 @@ final class VoyageStory {
                 // Those that hurry past are cut a little coarser.
                 let size = VoyagePhotos.Size(width: stage.width, height: stage.photo, scale: order.scale * (quick.contains(photo.id) ? 0.6 : 1), words: 2,
                                              isStage: true)
-                group.addTask { @MainActor [weak self] in
-                    let found = await VoyagePhotoLoader.first(of: [AssetID(photo.id)], size: size, from: order.source, front: order.finder)
-                    if case .photo(let made)? = found { self?.pictures[photo.id] = made }
-                }
+                group.addTask { [weak self] in await self?.brings(photo.id, size: size) }
             }
             for _ in 0..<3 { next() }
             while await group.next() != nil {
                 if ContinuousClock.now > end || phase == .over { group.cancelAll() } else { next() }
             }
         }
+    }
+
+    private func brings(_ photo: String, size: VoyagePhotos.Size) async {
+        guard let order else { return }
+        let found = await VoyagePhotoLoader.first(of: [AssetID(photo)], size: size, from: order.source, front: order.finder)
+        if case .photo(let made)? = found { pictures[photo] = made }
     }
 
     private func poses(for score: VoyageTaleScore, rest: VoyageRest, growth: VoyageStage.Growth) -> [VoyageStage.Pose] {

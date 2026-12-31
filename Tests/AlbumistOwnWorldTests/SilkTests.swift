@@ -130,3 +130,37 @@ struct VoyageSourceTests {
         }
     }
 }
+
+/// What the graphics chip is told, and how the thread's pictures are counted (A299).
+struct SilkLookTests {
+    @Test func everythingIsToldInPixels() {
+        let light = SilkLight(around: 0.6, lamp: 0.7, place: SIMD2(120, 456), reach: 110, gold: .init(place: SIMD2(10, 20), reach: 46, strength: 1.1))
+        let cover = SilkCoverPlace(place: SIMD4(-2, 56, 406, 507.5), part: SIMD4(0, 0.1, 1, 0.8))
+        let values = SilkValues(light, on: SilkScreen(width: 402, height: 874, scale: 3), points: 300, solid: 0.9, cover: cover)
+        #expect(values.screen == SIMD4(1206, 2622, 3, 300) && values.light == SIMD4(0.6, 0.7, 330, 0))
+        #expect(values.lamp == SIMD4(360, 1368, 0.9, 1) && values.gold == SIMD4(30, 60, 138, 1.1))
+        #expect(values.coverPlace == SIMD4(-6, 168, 1218, 1522.5) && values.coverPart == SIMD4(0, 0.1, 1, 0.8))
+        let plain = SilkValues(SilkLight(), on: SilkScreen(width: 375, height: 667, scale: 2), points: 300)
+        #expect(plain.lamp.w == 0 && plain.gold.w == 0 && plain.screen == SIMD4(750, 1334, 2, 300))
+        let cast = values.casting(SilkShadow(beside: SIMD2(1, 3), spread: 1.4, dark: 0.7, part: 0.5...1), points: 301)
+        #expect(cast.shadow == SIMD4(1, 3, 1.4, 0.7) && cast.shadowPart == SIMD4(150, 300, 0, 0) && cast.lamp == values.lamp)
+        #expect(values.casting(SilkShadow(beside: .zero), points: 0).shadowPart == .zero)
+        let way = SilkWay(points: [SilkPoint(x: 1, y: 2, width: 3, blur: 4, alpha: 0.5, light: 0.6, hidden: 0.7)])
+        #expect(way.forTheChip == [SIMD4(1, 2, 3, 4), SIMD4(0.5, 0.6, 0.7, 0)])
+    }
+
+    @Test func aLatePictureIsCountedAndARestIsNone() {
+        var pace = SilkPace()
+        for beat in [0, 1, 2, 4, 5] { pace.beats(at: Double(beat) / 60, every: 1.0 / 60) }
+        #expect(pace.pictures == 5 && pace.late == 1 && abs(pace.longest - 33.3) < 0.1)
+        pace.rests()
+        pace.beats(at: 20, every: 1.0 / 60)
+        #expect(pace.late == 1 && pace.longest < 34, "the rest counts as a wait")
+        pace.worked(0.002)
+        pace.worked(0.001)
+        for time in [0.001, 0.003, -1, .nan] { pace.drew(time) }
+        pace.drewOnce()
+        #expect(pace.chipPictures == 2 && abs(pace.chip - 4) < 1e-9 && abs(pace.mostChip - 3) < 1e-9 && pace.still == 1)
+        #expect(pace.line == "silk 6 pictures, late 1, longest 33.3 ms at a beat of 16.7 ms, app 0.5/2.0 ms, chip 2.0/3.0 ms, single 1")
+    }
+}

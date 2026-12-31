@@ -1848,7 +1848,9 @@ final class AccessibilityUITests: XCTestCase {
            opened(app.descendants(matching: .any)["world.sheet.title"].firstMatch, "\(tag) unfolded card") {
             UITestWait.screenAtRest(app, "\(tag) unfolded card at rest")
             check("\(tag) globe card", english: english)
-            tap(app.buttons["world.sheet.close"].firstMatch, "\(tag) fold the card up", timeout: 5)
+            // Not `tap`: at the largest size the card lies over the navigation bar, `tap` took its button for one under the
+            // bar and swiped down for it, and that swipe folds the card up itself (night 52888003576, 31.12.2026, Z851).
+            tapOverMap(app.buttons["world.sheet.close"].firstMatch, "\(tag) fold the card up", timeout: 5)
             UITestWait.disappears(app.buttons["world.sheet.close"].firstMatch, "\(tag) card folded up", timeout: 10)
         }
         return tap(UITestScreens.World.map(app), "\(tag) map button of the globe", timeout: 10)

@@ -111,6 +111,7 @@ pass are printed from its log.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import glob
 import json
 import os
@@ -2463,6 +2464,39 @@ class StallReadings:
                     self.thread_count[reading] = max(int(match[4]), self.thread_count.get(reading, 0))
             elif reading and (match := READING_THREAD.search(line)):
                 self.keep(self.threads.setdefault(reading, {}), int(match[2]), line)
+        self.ambiguous = self.match_starts()
+
+    def match_starts(self) -> set[str]:
+        """The stacks use the original clock, the duration line uses end minus whole milliseconds.
+        A rounding boundary can separate them by one tenth. Never share a reading between stalls."""
+        day = 864000
+        by_time = {}
+        for start in self.stacks.keys() | self.thread_count.keys():
+            if (tick := self.tenth(start)) is not None:
+                by_time.setdefault(tick % day, []).append(start)
+        candidates, used = {}, {}
+        for start in self.lengths:
+            if (tick := self.tenth(start)) is None:
+                continue
+            matches = [name for delta in (-1, 0, 1) for name in by_time.get((tick + delta) % day, [])]
+            if matches:
+                candidates[start] = matches
+                for name in matches:
+                    used[name] = used.get(name, 0) + 1
+        ambiguous = set()
+        for start, matches in candidates.items():
+            if len(matches) != 1 or used[matches[0]] != 1:
+                ambiguous.add(start)
+            elif start != matches[0]:
+                self.lengths[matches[0]] = self.lengths.pop(start)
+        return ambiguous
+
+    @staticmethod
+    def tenth(start: str) -> int | None:
+        # Swift rounds the seconds field on its own, so 59.99 can print as 60.0.
+        if m := re.fullmatch(r"([01]\d|2[0-3]):([0-5]\d):([0-5]\d\.\d|60\.0)", start):
+            return int(m[1]) * 36000 + int(m[2]) * 600 + int(m[3].replace(".", ""))
+        return None
 
     @staticmethod
     def keep(seen: dict, key, text: str) -> None:
@@ -2471,6 +2505,8 @@ class StallReadings:
 
     def in_the_compiler(self, start: str) -> str:
         """What proves that the stall from `start` was a wait for Metal's shader compiler; empty when nothing does."""
+        if start in self.ambiguous:
+            return ""
         length, seen, threads = self.lengths[start], self.stacks.get(start, {}), self.threads.get(start, {})
         due = 1 + int(max(length - READING_LATE, 0) // 5)
         times = [0.0, *sorted(seen), length]
@@ -2635,15 +2671,18 @@ def late_hangs(hangs: list[dict], output: str, settings: dict, fail: int, slack:
         stacks = [(start, after, stack) for start in starts for after, stack in sorted(readings.stacks.get(start, {}).items())]
         places = [(place, start, after) for start, after, stack in stacks
                   if (kind != "test" or is_whole(stack)) and (place := place_of_ours(stack))]
-        computed = [(start, match[1]) for start in starts for line in readings.threads.get(start, {}).values()
+        # A compiler or XCTest reading explains only its own stall, never another of the same length.
+        elsewhere = {start for start, after, stack in stacks if after <= THREADS_READ_BY
+                     and (in_shader_compiler(stack) or any(map(is_test_frame, stack.split(" | "))))}
+        computed = [(start, match[1]) for start in starts if start not in elsewhere for line in readings.threads.get(start, {}).values()
                     if (match := MAIN_THREAD.search(line)) and float(match[1]) >= COMPUTES_FROM]
-        elsewhere = any(in_shader_compiler(stack) or any(map(is_test_frame, stack.split(" | ")))
-                        for _, after, stack in stacks if after <= THREADS_READ_BY)
         if kind in KINDS_OF_ONE_READING and places:
             place, start, _ = places[0]
             when = ", ".join(f"{after:.1f}" for _, other, after in places if other == start)
             ours[index] = (place, f"our code was read {when} s into the stall from {start} UTC")
-        elif kind in IOS_ALONE and computed and not elsewhere:
+        elif kind in KINDS_OF_ONE_READING and readings.ambiguous.intersection(starts):
+            ours[index] = (hang["stack"], "ambiguous start times for the later readings")
+        elif kind in IOS_ALONE and computed:
             start, cpu = computed[0]
             ours[index] = (hang["stack"], f"the main thread itself computed (cpu {cpu} %) at the reading of every thread of the stall from {start} UTC")
         elif kind in IOS_ALONE and hang["ms"] > most:
@@ -2680,6 +2719,15 @@ def gate_fail_ms(settings: dict) -> int:
               flush=True)
         return limit
     return max(value, limit)
+
+
+@contextlib.contextmanager
+def quality_report(name: str, part: str):
+    """Keep the other gate's findings and the count already measured before a summary write."""
+    try:
+        yield
+    except Exception as error:  # noqa: BLE001 - a broken report must not hide the test result
+        print(f"::warning title=UI {name}::{part} report failed: {error!r}", flush=True)
 
 
 def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None, watch: bool = True,
@@ -2822,7 +2870,7 @@ def hang_report(name: str, log_path: str, gate: dict, summary: str | None = None
     path = summary if summary is not None else os.environ.get("GITHUB_STEP_SUMMARY")
     if path:
         counts = ", ".join(f"{k} {len(kinds.get(k, []))}" for k in HANG_KINDS)
-        with open(path, "a", encoding="utf-8") as out:
+        with quality_report(name, "hang summary"), open(path, "a", encoding="utf-8") as out:
             out.write(f"\n**Hangs ≥ {limit} ms ({name}, mode {settings['mode']}, app hangs count from {fail} ms; "
                       f"measured up to {MAIN_HANG_SLACK_MS} ms short, so counted from {limit - MAIN_HANG_SLACK_MS} ms):** "
                       f"{counts}{shader}\n")
@@ -2899,7 +2947,7 @@ def main_thread_checker_report(name: str, console_text: str, system_log: str, ga
               flush=True)
     path = summary if summary is not None else os.environ.get("GITHUB_STEP_SUMMARY")
     if path:
-        with open(path, "a", encoding="utf-8") as out:
+        with quality_report(name, "Main Thread Checker summary"), open(path, "a", encoding="utf-8") as out:
             out.write(f"\n**Main Thread Checker ({name}, mode {settings['mode']}):** {len(real)} report(s), "
                       f"{states.count('active')} launch(es) watched, probe {'seen' if probes else 'not seen'}"
                       + (f"; {'; '.join(warnings)}" if warnings else "") + "\n")
@@ -3078,27 +3126,26 @@ def quality_gates(name: str, system_log_path: str, console: str, gate: dict, wat
     """Hang watch and Main Thread Checker for the group; True when a gate in mode 'fail' found
     something new. Never raises: a report that cannot be made is a warning, not a red run.
     `watch`, `ended` and `output`: hang_report."""
-    try:
+    new_hangs = new_mtc = 0
+    with quality_report(name, "hang"):
         new_hangs, _ = hang_report(name, system_log_path, gate, watch=watch, ended=ended, output=output)
+    with quality_report(name, "Main Thread Checker"):
         try:
             with open(system_log_path, encoding="utf-8", errors="replace") as f:
                 system_log = f.read()
         except OSError:
             system_log = ""
         new_mtc = main_thread_checker_report(name, console, system_log, gate)
-    except Exception as error:  # noqa: BLE001 - a broken report must not hide the test result
-        print(f"::warning title=UI {name}::hang and Main Thread Checker report failed: {error!r}", flush=True)
-        return False
-    checker = gate["main_thread_checker"]
+    checker = gate.get("main_thread_checker", {})
     # A group that ran without the checker (its library not found, or the preflight launch failed
     # twice on a settling simulator) has no verdict on it. Loud, but not red: making it red let a
     # simulator hiccup block a TestFlight upload through release-smoke and stress, which run the
     # same groups code (second review 21.11.). UI_MTC_UNCHECKED counts such groups.
-    if checker["mode"] == "fail" and checker.get("inject", True) and not MTC_DYLIB:
+    if checker.get("mode") == "fail" and checker.get("inject", True) and not MTC_DYLIB:
         print(f"UI_MTC_UNCHECKED {name}", flush=True)
         print(f"::warning title=UI {name} Main Thread Checker::the group ran WITHOUT the checker (UI_MTC_DYLIB): "
               "its launches were not checked", flush=True)
-    red = (gate["hangs"]["mode"] == "fail" and new_hangs > 0) or (checker["mode"] == "fail" and new_mtc > 0)
+    red = (new_hangs > 0 and gate["hangs"]["mode"] == "fail") or (new_mtc > 0 and checker["mode"] == "fail")
     if red:
         print(f"UI_QUALITY_GATE {name} red (hangs {new_hangs}, Main Thread Checker {new_mtc})", flush=True)
     return red

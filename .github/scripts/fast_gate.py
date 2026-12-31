@@ -55,9 +55,15 @@ DENIED = (
     "App/Albumist/Views/PlanReceiptView.swift",
     "App/Albumist/Views/OverviewView.swift",
     "App/Albumist/Views/DeleteQuestionNote.swift",
+    "App/Albumist/Views/AlbumsView.swift",
+    "App/Albumist/Views/Albums/AlbumTiles.swift",
     "App/Albumist/Views/ManagedAlbumsView.swift",
     "App/Albumist/Views/TripWorkshopView.swift",
     "App/Albumist/Views/SettingsView.swift",
+    "App/Albumist/Views/ProposalViews.swift",
+    "App/Albumist/Views/Albums/SimilarAlbumsView.swift",
+    "App/Albumist/Views/Frame/QuickCreateBar.swift",
+    "App/Albumist/Views/Start/StartSections.swift",
 )
 DOCUMENT = re.compile(r"\.md$")
 TAG = re.compile(r"^build-(\d+)$")

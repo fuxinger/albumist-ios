@@ -296,8 +296,8 @@ def linux_core_state(history: list[tuple[dict, list[dict]]], app: str, tests: st
 def load_green(elsewhere: list[tuple], same) -> dict | None:
     """The newest run of `elsewhere` (core_elsewhere) that passed "Core tests (Linux)" with the hard time limits and the load
     test on exactly this code. `same`: whether a commit has the same files as this one, all of them."""
-    return newest(run for run, jobs, name in elsewhere if same(ui_evidence.tested_sha(run) or "")
-                  and any(j.get("name") == name and j.get("conclusion") == "success" for j in jobs))
+    return newest(run for run, jobs, name in elsewhere if (name != LINUX_JOB or run.get("event") == "push")
+                  and same(ui_evidence.tested_sha(run) or "") and any(j.get("name") == name and j.get("conclusion") == "success" for j in jobs))
 
 
 def load_in_pull_request(call, history: list[tuple[dict, list[dict]]], linux: dict, same, now: datetime) -> dict | None:
@@ -366,8 +366,8 @@ def limits_held(logs: list[str]) -> int:
 
 def load_coming(run: dict, jobs: list[dict], same) -> bool:
     """Whether this run of CI on main still tests exactly this code: its core tests have not ended."""
-    return ((run.get("path") or "").endswith("/" + CI) and run.get("status") != "completed" and same(run.get("head_sha") or "")
-            and not any(j.get("name") == LINUX_JOB and j.get("status") == "completed" for j in jobs))
+    return ((run.get("path") or "").endswith("/" + CI) and run.get("event") == "push" and run.get("status") != "completed"
+            and same(run.get("head_sha") or "") and not any(j.get("name") == LINUX_JOB and j.get("status") == "completed" for j in jobs))
 
 
 def core_before(history: list[tuple[dict, list[dict]]], linux: dict, elsewhere: list[tuple], same) -> dict | None:
@@ -401,11 +401,11 @@ def hard_run(jobs: list[dict]) -> bool:
 
 
 def main_ci(call, now: datetime, days: int = ui_evidence.HISTORY_DAYS) -> list[dict]:
-    """The runs of CI for a push to main of this repository; never a pull request's, whose time limits only report and whose
-    branch in a fork may be called main too."""
+    """CI on main of this repository. A manual run also enforces hard limits, so its reds count. Only pushes may
+    supply the green or stand for a load test still running (load_green, load_coming)."""
     start = max(now - timedelta(days=days), ui_evidence.FINGERPRINTS_SINCE)
-    listed = ui_evidence.list_runs(call, CI, start, now + timedelta(hours=1), branch="main", event="push")
-    return [run for run in listed if run.get("event") == "push" and run.get("head_branch") == "main"
+    listed = ui_evidence.list_runs(call, CI, start, now + timedelta(hours=1), branch="main")
+    return [run for run in listed if run.get("event") in ("push", "workflow_dispatch") and run.get("head_branch") == "main"
             and (run.get("head_repository") or {}).get("full_name") == os.environ["GITHUB_REPOSITORY"]]
 
 
@@ -520,7 +520,7 @@ def same_files(sha: str) -> bool:
 def red_text(red: dict) -> str:
     job = red["job"]
     doubt = "" if red["known"] else ", commit not readable here (may be this app)"
-    return (f"{job.get('name')}: {job.get('conclusion')} in {', '.join(red['steps'])} "
+    return (f"{job.get('name')}: {job.get('conclusion') or 'failure'} in {', '.join(red['steps'])} "
             f"(run {red['run'].get('id')}, {(ui_evidence.tested_sha(red['run']) or '?')[:7]}{doubt}; {job.get('html_url', '')})")
 
 
@@ -568,10 +568,12 @@ def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress:
     call = ui_evidence.counted(call or ui_evidence.api)
     try:
         info: dict = {}
-        history = ui_evidence.fetch_history(app, run_id, verifier, call=call, now=now, info=info, core=True,
-                                            keys=ui_evidence.keys(groups, size.groups(), core=core_tests))
+        wanted = ui_evidence.keys(groups, size.groups(), core=core_tests)
+        history = ui_evidence.fetch_history(app, run_id, verifier, call=call, now=now, info=info, core=True, keys=wanted)
         history += testflight_history(app, verifier, call, now, {run["id"] for run, _ in history})
         entries = ui_evidence.results(history, logs=ui_evidence.log_reader(call), now=now)
+        # What the light gate does not ask for holds no build, a red or a lost result alike.
+        waiting = ui_evidence.unsettled(history, run_id, ui_evidence.group_keys(groups, required if light else names), verifier)
     except (ui_evidence.ApiError, KeyError) as error:
         print(f"UI_API_CALLS {call.count} (budget {ui_evidence.MAX_CALLS})")
         text = ui_evidence.unreadable(error) if isinstance(error, ui_evidence.ApiError) else \
@@ -621,6 +623,10 @@ def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress:
         short.append(f"{word} ({state})")
         print(command("warning", f"Accepted on the owner's word: {word}", f"{what}; owner_accepts, not green"))
 
+    # Until the group is known, this could be a required test that no word accepts.
+    for url in waiting:
+        parts.append(f"UI red not settled: {url}")
+        block("UI red not settled", f"{url} has a Mac result still to check. Check the group jobs before the upload.")
     aside = [d for d in decisions + [pass_of, core] if light and d["group"] not in required]
     called = lambda d: CORE_WORD if d is core else d["group"]  # noqa: E731
     for d in aside:
@@ -735,6 +741,8 @@ def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress:
     scope = f"owner build, no new test in this run; must be green: {' '.join(required)}" + ("" if light else f", stress pass {stress}")
     md = [f"### UI groups for app {app[:ui_groups.SHORT]} ({scope}): {'NOT green' if blocked else 'green'}", "",
           ui_evidence.table(rows), check_rows(checks + [linux])]
+    if waiting:
+        md += [f"- UI red not settled: {url}" for url in waiting] + [""]
     if taken:
         md += ["Accepted on the owner's word (owner_accepts), not green:", ""] + [f"- {t}" for t in taken] + [""]
     if missing:

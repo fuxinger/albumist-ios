@@ -10,6 +10,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import ui_tests  # noqa: E402
@@ -209,6 +210,18 @@ class GateTests(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             self.assertFalse(ui_tests.quality_gates("g", "/nonexistent", CONSOLE, {"hangs": {}}))
         self.assertIn("report failed", out.getvalue())
+
+    def test_each_gate_keeps_its_red_when_the_other_report_breaks(self):
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, GITHUB_STEP_SUMMARY=""):
+            path = os.path.join(folder, "g-swiftui.txt")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(SYSTEM_LOG)
+            for report in ("hang_report", "main_thread_checker_report"):
+                with self.subTest(report=report), mock.patch.object(ui_tests, report, side_effect=ValueError("broken")):
+                    with contextlib.redirect_stdout(io.StringIO()) as out:
+                        self.assertTrue(ui_tests.quality_gates("g", path, CONSOLE, gate("fail", "fail")))
+                    self.assertIn("report failed", out.getvalue())
+                    self.assertIn("UI_QUALITY_GATE g red", out.getvalue())
 
     def test_the_system_log_does_not_list_our_lines_as_runtime_warnings(self):
         with tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False) as f:

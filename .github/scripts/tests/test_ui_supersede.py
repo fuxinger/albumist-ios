@@ -5,6 +5,7 @@ Run: python3 -m unittest discover -s .github/scripts/tests -v
 """
 import contextlib
 import io
+import json
 import os
 import sys
 import unittest
@@ -25,12 +26,12 @@ JOB_CREATED = "2026-11-19T10:00:00Z"  # this job's own run
 def run(run_id, sha=OLD, status="in_progress", branch=BRANCH, event="pull_request",
         path=".github/workflows/ui.yml", repo=REPO, created="2026-11-19T09:00:00Z"):
     return {"id": run_id, "head_sha": sha, "status": status, "head_branch": branch, "event": event,
-            "path": path, "head_repository": {"full_name": repo}, "created_at": created}
+            "path": path, "head_repository": {"full_name": repo}, "created_at": created, "pull_requests": [{"number": 9}]}
 
 
 class OlderRunsTests(unittest.TestCase):
     def ids(self, runs):
-        return ui_supersede.older_runs(runs, REPO, BRANCH, NEW, JOB_CREATED)
+        return ui_supersede.older_runs(runs, REPO, BRANCH, NEW, JOB_CREATED, 9)
 
     def test_the_run_of_an_older_commit_is_cancelled_waiting_or_running(self):
         # PR #9, 19.11.2026: the UI run of 8d0db8f ran on for an hour after 945446e had the fix,
@@ -79,7 +80,7 @@ class ReadyForReviewTests(unittest.TestCase):
     the draft's smoke run of that commit gives way to the full run of the ready event."""
 
     def ids(self, runs, ready=True):
-        return ui_supersede.older_runs(runs, REPO, BRANCH, NEW, JOB_CREATED, same_commit=ready)
+        return ui_supersede.older_runs(runs, REPO, BRANCH, NEW, JOB_CREATED, 9, same_commit=ready)
 
     def test_the_smoke_run_of_the_same_commit_is_cancelled_when_ready(self):
         self.assertEqual(self.ids([run(1, sha=NEW, created="2026-11-19T09:40:00Z")]), [1])
@@ -145,6 +146,24 @@ class MainTests(unittest.TestCase):
         with contextlib.redirect_stdout(out):
             code = ui_supersede.main(api, self.env)
         return code, out.getvalue()
+
+    def test_only_its_own_pr_can_lose_a_run(self):
+        path = os.path.join(os.path.dirname(__file__), "fixtures", "a100-queue", "evening-runs.json")
+        with open(path, encoding="utf-8") as f:
+            other = next(r for r in json.load(f)["workflow_runs"] if r["id"] == 46724728078)
+        self.assertEqual(other["pull_requests"], [{"number": 70}])
+        for action, sha in (("ready_for_review", NEW), ("synchronize", OLD)):
+            with self.subTest(action=action):
+                self.env["ACTION"] = action
+                own = run(1, sha=sha)
+                foreign = dict(other, head_sha=sha, head_branch=BRANCH, head_repository={"full_name": REPO},
+                               status="in_progress", conclusion=None, created_at=own["created_at"])
+                unclear = dict(own, id=2, pull_requests=own["pull_requests"] + foreign["pull_requests"])
+                unknown = dict(own, id=3)
+                del unknown["pull_requests"]
+                api = FakeApi(runs=[own, foreign, unclear, unknown, dict(own, id=4, pull_requests=[])])
+                self.assertEqual(self.main(api)[0], 0)
+                self.assertEqual(api.cancelled, [1])
 
     def test_cancels_the_older_runs_and_says_which(self):
         api = FakeApi(runs=[run(11), run(12, sha=NEW, status="queued"), run(13, status="completed")])

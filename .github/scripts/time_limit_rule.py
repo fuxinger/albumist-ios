@@ -121,6 +121,7 @@ def loosened(diff: str) -> list[dict]:
         new = [(i, text, limits(text, patterns)) for i, text in enumerate(added)]
         new = [(i, t, s) for i, t, s in new if s]
         free = list(range(len(old)))
+        matched, deferred = [], []
         for i, text, spots in new:
             if not free:
                 break
@@ -131,8 +132,14 @@ def loosened(diff: str) -> list[dict]:
                 ratio = lambda k: difflib.SequenceMatcher(None, masked(old[k][0], old[k][1]), masked(text, spots)).ratio()  # noqa: E731
                 k = max(free, key=ratio)
                 if ratio(k) < 0.6:
+                    if patterns is WORKFLOW_LIMITS:
+                        deferred.append((i, text, spots))
                     continue
             free.remove(k)
+            matched.append((k, (i, text, spots)))
+        # Every workflow limit is a timeout-minutes line. Compare the rest despite changed comments, after keeping the closer matches.
+        matched.extend(zip(free, deferred))
+        for k, (i, text, spots) in matched:
             before = [s for _, _, s in old[k][1]]
             after = [s for _, _, s in spots]
             pairs = zip(before, after) if len(before) == len(after) else [(max(before), max(after))]

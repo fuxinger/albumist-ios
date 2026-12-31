@@ -206,7 +206,7 @@ class LinuxWayTests(unittest.TestCase):
         """The job's steps as GitHub runs them: (result, steps that ran, outputs). `red`: ids or names of steps that fail."""
         steps, ran, failed, outputs = {}, [], False, {}
         given = {"secrets": {"there": str(secrets).lower()}, "source": {"found": found, "run": "7", "name": "n", "commit": "c"} if found else {},
-                 "send": dict([sends.split("=")]) if sends else {}, "mac": {"mac": "true"}}
+                 "send": dict(line.split("=", 1) for line in (sends or "").splitlines()), "mac": {"mac": "true"}}
         context = {"steps": steps, "github": {"run_attempt": "2"},
                    "needs": {"check": {"outputs": {"light": "true" if light else "", "core_green": core}}}}
         for name, step in self.steps():
@@ -226,20 +226,22 @@ class LinuxWayTests(unittest.TestCase):
             outputs[output] = gh_expr(value[4:-3], dict(context, github={"run_attempt": "2"})) or ""
         return "failure" if failed else "success", ran, outputs
 
-    def run_after(self, result, outputs, **checks):
-        """Which jobs run once release-linux has ended so."""
+    def run_after(self, result, outputs, mac=None, **checks):
+        """Which jobs run once release-linux has ended so. `mac`: (job, result, outputs) of a Mac that had the upload then."""
         needs = {job: {"result": "success", "outputs": {}} for job in ("check", "tests", "ui", "ui-gate")}
         needs.update({job: {"result": "skipped", "outputs": {}} for job in ("ui-fast", "stress", "release-smoke", "tsan", "release-again")})
         needs["check"]["outputs"] = {"ready": "true", "gate": "small", "light": "true", **checks}
         needs["release-linux"] = {"result": result, "outputs": outputs}
         needs["release"] = {"result": "skipped", "outputs": {}}
+        if mac:
+            needs[mac[0]] = {"result": mac[1], "outputs": mac[2]}
 
         def runs(job):
             rule = job_field(TEXT, job, "if")[4:-3].replace("!cancelled()", "true").replace("always()", "true")
             results = [need["result"] for name, need in needs.items() if name in JOBS[job]["needs"]]
             rule = re.sub(r"contains\(needs\.\*\.result, '(\w+)'\)", lambda m: str(m[1] in results).lower(), rule)
             return bool(gh_expr(rule, {"needs": needs, "inputs": {"way": "auto"}, "vars": {}}))
-        return [job for job in ("release", "release-more", "apple", "tag", "uploaded") if runs(job)]
+        return [job for job in (() if mac else ("release", "release-more")) + ("apple", "tag", "uploaded") if runs(job)]
 
     def test_the_same_gates_as_the_mac_way(self):
         mac, linux = job_field(TEXT, "release", "if"), job_field(TEXT, "release-linux", "if")
@@ -284,10 +286,67 @@ class LinuxWayTests(unittest.TestCase):
         self.assertEqual((result, outputs["attempt"], outputs["mac"], outputs["archive_run"]), ("success", "2", "", "7"))
         self.assertEqual(ran, ["actions/checkout", "Not uploaded by this run yet", "earlier", "secrets", "source", "download", "unpack", "tool",
                                "keys", "sign", "Core tests of this app again right before the upload", "UI gate again right before the upload",
-                               "send", "upload", "Remove keys"])
+                               "send", "upload", "cleanup"])
         self.assertEqual(self.run_after(result, outputs), ["apple", "tag"])
         # A build that is not light has its core tests in this run: they are not asked for again, as on the Mac.
         self.assertNotIn("Core tests of this app again right before the upload", self.play(light=False)[1])
+
+    def test_a_failed_cleanup_keeps_the_upload_but_stays_red(self):
+        result, ran, outputs = self.play(red=("Remove keys",))
+        self.assertEqual((result, outputs["attempt"], outputs["mac"], ran.count("send")), ("failure", "2", "", 1))
+        self.assertEqual(self.run_after(result, outputs), ["apple", "tag"])
+        self.assertEqual(self.run_after(result, dict(outputs, cleanup="success")), [])
+        for mac in ("release", "release-again"):  # the same on the way over a Mac, which every build for testers takes
+            for cleanup, attempt, follow in (("failure", "1", ["apple", "tag"]), ("success", "1", []), ("failure", "", [])):
+                with self.subTest(mac=mac, cleanup=cleanup, attempt=attempt):
+                    self.assertEqual(self.run_after("skipped", {}, mac=(mac, "failure", {"attempt": attempt, "cleanup": cleanup})), follow)
+            self.assertEqual(JOBS[mac]["outputs"]["cleanup"], "${{ steps.cleanup.outcome }}")
+        self.assertEqual([s["name"] for s in JOBS["release"]["steps"] if s.get("id") == "cleanup"], ["Remove key"])
+        for step in ("earlier", "UI gate again right before the upload", "send", "upload"):
+            with self.subTest(step=step):
+                result, _, outputs = self.play(red=(step, "Remove keys"))
+                self.assertEqual((result, outputs["attempt"], self.run_after(result, outputs)), ("failure", "", []))
+
+    def test_earlier_attempts_keep_the_upload_and_block_after_failed_cleanup(self):
+        job = {"name": upload_mac.LINUX, "conclusion": "failure", "steps": [
+            {"name": upload_mac.UPLOAD_STEP, "conclusion": "success"}, {"name": "Remove keys", "conclusion": "failure"}]}
+        rows = earlier_attempts.earlier_failures([(1, {"jobs": [job]})])
+        lines, summary, blocked = earlier_attempts.report(rows, 2)
+        self.assertTrue(blocked)
+        self.assertIn("Remove keys", lines[0])
+        self.assertNotIn("**Not uploaded**", summary)
+        self.assertIn("**Already uploaded**", summary)
+
+    def test_the_tag_and_summary_distinguish_a_recovered_upload(self):
+        upload = dict(self.steps())[upload_mac.UPLOAD_STEP]
+        tag = JOBS["tag"]["steps"][0]
+        stub = 'gh() { case "$*" in *git/ref/tags/*) return 1 ;; *) echo "gh $*" ;; esac; }\n'
+        for recovered in (True, False):
+            with self.subTest(recovered=recovered), tempfile.TemporaryDirectory() as folder:
+                sends = ("recovered=true\n" if recovered else "") + "sent=true"
+                result, _, outputs = self.play(sends=sends)
+                self.assertEqual(self.run_after(result, outputs), ["apple", "tag"])
+                context = {"steps": {"source": {"outputs": {"run": "7"}},
+                                     "send": {"outputs": dict(line.split("=") for line in sends.splitlines())}},
+                           "needs": {"release-linux": {"outputs": outputs}}}
+                for step in (upload, tag):
+                    with self.subTest(step=step["name"]):
+                        path = os.path.join(folder, step["name"])
+                        env = {"PATH": os.environ["PATH"], "GITHUB_RUN_NUMBER": "141", "GITHUB_RUN_ID": "10", "GITHUB_SHA": "a" * 40,
+                               "GITHUB_RUN_ATTEMPT": "3" if step == tag else "2", "GITHUB_STEP_SUMMARY": path, "GATE": "small", "TAG": "build-141"}
+                        for key, value in step["env"].items():
+                            if key in ("ATTEMPT", "ARCHIVE_RUN", "RECOVERED"):
+                                env[key] = gh_expr(value[4:-3], context) or ""
+                        subprocess.run(["bash", "-eo", "pipefail", "-c", stub + step["run"]], env=env, check=True, capture_output=True)
+                        message = read(path)
+                        if recovered:
+                            self.assertIn("sent earlier, confirmed in attempt 2", message)
+                            self.assertNotIn("archive of", message)
+                            self.assertNotIn("uploaded on Linux", message)
+                            self.assertNotIn("uploaded from Linux", message)
+                        else:
+                            self.assertIn("archive of", message)
+                            self.assertNotIn("sent earlier", message)
 
     def test_a_mac_takes_over(self):
         """No archive, no secret, anything broken before the upload, or Apple refused it before the last step."""
@@ -305,7 +364,7 @@ class LinuxWayTests(unittest.TestCase):
             with self.subTest(case):
                 result, ran, outputs = self.play(**{**case, "red": (*case.get("red", ()), "mac")})
                 self.assertEqual((result, outputs["attempt"], outputs["mac"]), ("failure", "", ""))
-                self.assertEqual((ran[-1], self.run_after(result, outputs)), ("Remove keys", []))
+                self.assertEqual((ran[-1], self.run_after(result, outputs)), ("cleanup", []))
         self.assertTrue(earlier_attempts.is_machinery("Upload handed to a Mac"))
         step = dict(self.steps())["Upload handed to a Mac"]
         for kind, code in (("app-extension", 1), ("bundle.unit-test", 0)):
@@ -333,7 +392,7 @@ class LinuxWayTests(unittest.TestCase):
                 result, ran, outputs = self.play(red=(step,))
                 self.assertEqual((result, outputs["attempt"], outputs["mac"]), ("failure", "", ""))
                 self.assertNotIn("upload", ran)
-                self.assertEqual(ran[-1], "Remove keys")
+                self.assertEqual(ran[-1], "cleanup")
                 self.assertEqual(self.run_after(result, outputs), [])
         self.assertEqual(self.run_after("cancelled", {"attempt": "", "mac": ""}), [])
         # The step after the upload has no question in it that could go wrong once the build is at Apple.
@@ -345,10 +404,11 @@ class LinuxWayTests(unittest.TestCase):
         """send() ends green only after it has written sent=true or mac=true: read from its own lines."""
         with open(os.path.join(ROOT, ".github", "scripts", "linux_upload.py"), encoding="utf-8") as f:
             send = f.read().split("def send(", 1)[1].split("\ndef ", 1)[0]
-        self.assertEqual(re.findall(r"give\((\w+)=\"true\"\)", send), ["sent", "mac", "sent"])
+        recovered = 'give(recovered="true", sent="true")'
+        self.assertEqual(re.findall(r"give\(.*?\)", send), [recovered, 'give(mac="true")', 'give(sent="true")'])
         self.assertEqual(send.count("return\n"), 2)
-        for way in ("sent", "mac"):
-            self.assertRegex(send, r'give\(%s="true"\)\n        return\n' % way)
+        for word in (recovered, 'give(mac="true")'):
+            self.assertIn(word + "\n        return\n", send)
 
     def test_which_steps_may_fail_and_how_the_keys_are_held(self):
         steps = self.steps()

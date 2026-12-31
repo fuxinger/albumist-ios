@@ -875,6 +875,50 @@ class SelectionTests(unittest.TestCase):
         self.assertEqual(self.run_with_passes([TESTMANAGERD_CRASH, FLOW_ASSERTION])[:2], (1, False))
         self.assertEqual(self.run_with_passes([TESTMANAGERD_CRASH, "** TEST SUCCEEDED **\n" + PASSED_ONE])[:2], (0, False))
 
+    def stress_step(self, elapsed, photos=10000, minutes=15):
+        import subprocess
+        import test_workflows as workflows
+        text = workflows.read(os.path.join(workflows.ROOT, ".github", "workflows", "ui-stress.yml"))
+        step = next(run for name, _, run in workflows.job_steps(text, "stress") if name == "Stress run")
+        # Exercise the actual limit, invocation and verdict without starting the background processes.
+        limit = step[step.index("limit=$(("):step.index("\n( sleep")]
+        check = step[step.index("WATCHDOG=$!") + len("WATCHDOG=$!"):step.index('kill "$WATCHDOG"')]
+        script = """
+started=1000
+LOG=first.log
+date() { echo "$end"; }
+python3() { echo "$@" > arguments; echo "UI_RESULT stress pass"; }
+""" + limit + "\n" + check + '\ncat arguments\nexit "$status"\n'
+        with tempfile.TemporaryDirectory() as folder:
+            with open(os.path.join(folder, "first.log"), "w", encoding="utf-8") as log:
+                log.write("Test Case '-[AlbumistUITests.DeviceConditionUITests test12_StressManyPhotosICloudOnlyOffline]' passed (1689 s).\n")
+            return subprocess.run(["bash", "-c", script], cwd=folder, capture_output=True, text=True,
+                                  env=dict(os.environ, STRESS_PHOTOS=str(photos), STRESS_MINUTES=str(minutes), end=str(1000 + elapsed)))
+
+    def test_stress_deadline_reaches_the_retry(self):
+        step = self.stress_step(47 * 60)
+        self.assertEqual(step.returncode, 0, step.stderr)
+        match = re.search(r"--deadline (\d+)", step.stdout)
+        deadline = int(match[1]) if match else 0
+        crash = TESTMANAGERD_CRASH.replace("AlbumistFlowUITests test6_AnalysisKeepsGoingThroughBackgroundAndTabs",
+                                          "DeviceConditionUITests test12_StressManyPhotosICloudOnlyOffline")
+        calls = []
+        with mock.patch.object(time, "time", return_value=1000 + 47 * 60):
+            code, _, log = self.run_with_passes([crash, "** TEST SUCCEEDED **\n" + PASSED_ONE], deadline=deadline, calls=calls)
+        self.assertEqual(code, ui_tests.NO_TEST_EXIT, log)
+        self.assertIn("retry skipped", log)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(deadline, 1000 + 48 * 60)
+
+    def test_a_late_stress_pass_cannot_turn_green(self):
+        import ui_evidence
+        for photos, minutes, limit in ((10000, 15, 48), (50000, 45, 130), (60000, 45, 130)):
+            with self.subTest(photos=photos):
+                self.assertEqual(self.stress_step(limit * 60 - 1, photos, minutes).returncode, 0)
+                late = self.stress_step(limit * 60, photos, minutes)
+                self.assertEqual(late.returncode, 1, late.stdout)
+                self.assertTrue(ui_evidence.red_in_log(late.stdout, "stress"))
+
     def test_a_pass_past_the_deadline_is_stopped_and_red(self):
         import subprocess
         import time

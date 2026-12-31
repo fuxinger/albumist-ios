@@ -134,28 +134,33 @@ class TooLong(Exception):
 
 class Api:
     """Counted GET calls to the REST API of the repository. `get(path, query)` gives (answer,
-    calls left in the hour or None); one try each, an error goes to the caller."""
+    calls left or None, optional reset time in epoch seconds). One try each, an error goes to the caller."""
 
     def __init__(self, get, max_calls=MAX_CALLS, reserve=RESERVE, too_long=lambda: False):
         self.get, self.max_calls, self.reserve, self.too_long = get, max_calls, reserve, too_long
-        self.calls, self.left = 0, None
+        self.calls, self.left, self.reset = 0, None, None
 
     def __call__(self, path, **query):
         if self.calls >= self.max_calls:
             raise Budget(f"{self.calls} calls, the most for one run")
         if self.left is not None and self.left < self.reserve:
-            raise Budget(f"{self.left} calls of the hour left, kept for the plans and verdicts of other runs")
+            if self.reset is None or time.time() < self.reset:
+                raise Budget(f"{self.left} calls of the hour left, kept for the plans and verdicts of other runs")
+            # One fresh reading at the window boundary. No new allowance if that reading fails or lacks the counter.
+            self.reset = None
         if self.too_long():
             raise TooLong()
         self.calls += 1
-        answer, left = self.get(path, query)
+        requested = time.time()
+        answer, left, *window = self.get(path, query)
         if left is not None:
             self.left = left
+            self.reset = window[0] if window and window[0] and window[0] > requested else None
         return answer
 
 
 def http_get(path, query):
-    """One GET of the REST API (the token of the job): (answer, calls left in the hour)."""
+    """One GET of the REST API (the token of the job): (answer, calls left, reset time)."""
     api = os.environ.get("GITHUB_API_URL", "https://api.github.com")
     url = f"{api}/repos/{os.environ['GITHUB_REPOSITORY']}/{path}"
     if query:
@@ -165,7 +170,8 @@ def http_get(path, query):
         "Authorization": f"Bearer {os.environ['GH_TOKEN']}"})
     with urllib.request.urlopen(request, timeout=READ_TIMEOUT) as response:
         left = response.headers.get("X-RateLimit-Remaining")
-        return json.load(response), int(left) if left and left.isdigit() else None
+        reset = response.headers.get("X-RateLimit-Reset")
+        return json.load(response), int(left) if left and left.isdigit() else None, int(reset) if reset and reset.isdigit() else None
 
 
 def parse_time(text):

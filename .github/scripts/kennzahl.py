@@ -331,6 +331,9 @@ def collect(api, now: datetime.datetime, days: int, report_only_path: str) -> di
     report["capped"] = "; ".join(capped)
     report["calls"] = api.count
     report["limits"] = limits(report["full_runs"], report["reds"])
+    if capped:
+        for limit in report["limits"]:
+            limit["possibly"] = True
     return report
 
 
@@ -433,6 +436,8 @@ def log_lines(report: dict) -> list[str]:
               for e in report["report_only"]]
     if report["stopped"]:
         lines.append(f"KENNZAHL_STOPPED {report['stopped']}")
+    if report["capped"]:
+        lines.append(f"KENNZAHL_INCOMPLETE {report['capped']}")
     median = f"{statistics.median(times):.0f}" if times else "-"
     entries = len(report["report_only"])
     # As notices on the job (check-run annotations), escaped as the runner reads them ('%', ',' and ':' in a title).

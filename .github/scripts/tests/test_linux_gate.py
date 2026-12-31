@@ -230,6 +230,26 @@ class OtherRunsTests(unittest.TestCase):
             with self.subTest(what=what):
                 self.assertEqual(self.look({}, ci={2: jobs})[0], 0)
 
+    def test_red_load_step_blocks_while_the_log_is_uploading(self):
+        # A real failed step, now in CI's load part. The verdict reads the job before the upload ends.
+        with open(os.path.join(FIXTURES, "..", "kurzbefund", "jobs-48251522500.json"), encoding="utf-8") as f:
+            core = next(j for j in json.load(f)["jobs"] if j["name"] == linux_gate.CORE)
+        steps = core["steps"][:7]
+        upload = {"name": "Upload the log for the job core-linux", "status": "in_progress", "conclusion": None}
+        part = dict(core, id=7, name="Core tests, load (Linux)", status="in_progress", conclusion=None, steps=[*steps, upload])
+        status, text = self.look({}, ci={2: [part]})
+        self.assertEqual(status, 1)
+        self.assertIn("failure in Build and test", text)
+        upload.update(status="completed", conclusion="cancelled")
+        self.assertEqual(self.look({}, ci={2: [dict(part, status="completed", conclusion="cancelled")]})[0], 1)
+
+    def test_open_or_skipped_load_step_is_no_failure(self):
+        for result in (None, "skipped"):
+            part = self.job(None, [("Download the compile cache", "failure"), ("Build and test", result)], name="Core tests, load (Linux)")
+            part["steps"][-1].update(status="in_progress" if result is None else "completed", started_at=part["started_at"])
+            with self.subTest(result=result):
+                self.assertEqual(self.look({}, ci={2: [dict(part, status="in_progress")]})[0], 0)
+
     def test_what_is_no_red_test_does_not_block(self):
         for what, jobs in {"green": [self.job("success")], "no job": [], "still going": [dict(self.job(None), status="in_progress")],
                            "apt": [self.job("failure", [("Time limits reported", "failure")])],

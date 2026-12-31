@@ -107,7 +107,9 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
    das Urteil zählt ihn nicht. Darum nach jedem Lauf die Prüfung selbst lesen, nicht die Farbe des Laufs
    (9.12.2026: #103 war 43 Minuten mergebar, ohne dass es jemand merkte). Kommt nichts mehr nach, meldet der Strang den PR
    dafür an, dann führt GitHub ihn bei Grün selbst zusammen (`docs/TESTFLIGHT.md`, „Von selbst zusammenführen und bauen“).
-   „Ready“ erst, wenn nichts mehr nachkommt (Zweitprüfung durch, Linux grün). Solange der volle Lauf läuft, kein
+   „Ready“ erst, wenn nichts mehr nachkommt (Zweitprüfung durch, Linux grün), und nie in derselben Sekunde wie der letzte
+   Push: Dafür gibt es `bereit.sh` (`docs/TESTFLIGHT.md`), sonst gilt für GitHub der Rauchtest als letzter Lauf und der
+   Merge wird trotz grünem Urteil abgelehnt (Z364). Solange der volle Lauf läuft, kein
    Commit auf diesen PR, außer der Lauf ist schon rot (30.11.2026: seit 27.11. gingen 24 % der Mac-Zeit an Läufe,
    die ein neuer Commit überholte; Fuchs: „Die Läufe brauchen wir auch alle und immer wieder?“).
    Reine Sicherungs-Pushes tragen `[skip ci]` im Commit-Text und starten keinen Lauf; der letzte Commit vor „Ready“
@@ -160,47 +162,52 @@ nennt der Strang Fuchs jedes Rot dieser App; in `owner_accepts` kommt nur, was e
     nicht. Ein Tag verbraucht etwa ein Siebtel des Wochenlimits; mehr nur, wenn Fuchs es ausdrücklich freigibt und die
     Schätzung kennt, und was kurz vor dem Reset übrig ist, darf verbraucht werden (Plan 1.12.2026, E30-26). Vor jedem
     neuen Strang zählt der Koordinator die arbeitenden Stränge und sieht auf das Limit (Lehre 9.12.2026).
-    Seit 30.12.2026, 04:00, sind es höchstens vier, bis Fuchs es ändert (E30-225: „Schau das ab 4:00 Uhr nur noch
-    4 Stränge laufen. Sicher“); freie Plätze vergibt der Fragen-Strang.
+    Seit 31.12.2026 arbeiten zwei Stränge normal und zwei bis drei sparsam, bis Fuchs es ändert (E30-244: „Lass 2 normale
+    Stränge laufen und 2-3 sparsame“; vorher höchstens vier, E30-225). Sparsam heißt: nur der nächste nötige Schritt, lange
+    Pausen, keine Verbesserungen von sich aus. Welche das sind, vergibt der Fragen-Strang.
 14. Die ganze Infrastruktur im Blick behalten und für jede Arbeit die beste Möglichkeit nehmen: GitHub-Linux und
     -Macs, Oracle, Kaggle, Deepnote, ChatGPT und Work, der eigene Container, Plugins. Das gilt auch, um Limit zu sparen,
     aber nur, wenn die Qualität gleich bleibt (Fuchs 16.12.2026, E30-64: „Bitte immer die komplette Infrastruktur im Auge
     behalten und die beste Option nutzen. Das gilt auch um Limit zu sparen aber nur wenn es gleichbleibend Qualität
     bringt“). Bei den Macs hat die Bau-Strecke Vorrang.
-15. Den Verlauf kurz halten, ohne an Qualität zu verlieren (Fuchs 16.12.2026, A153: „Kann man das Problem lösen, dass
-    soviel Limit für das lesen des Verlaufs drauf geht? Natürlich nur ohne irgendetwas an Qualität einzubüßen“; neu
-    gemessen 29.12.2026, A264, E30-221): Jeder Schritt liest den ganzen bisherigen Verlauf neu, das ist rund ein Drittel
-    des Verbrauchs; ein Viertel bis ein Drittel ist Denken und Schreiben, gut 20 % neue Ausgaben, rund 15 % das
-    automatische Zusammenfassen. Darum:
-    zusammengehörige Befehle in einem Schritt (ein Skript statt vieler Einzelaufrufe, Unabhängiges gleichzeitig); lange
-    Logs, große Dateien und breite Suchen liest ein Helfer: Er schreibt alles vollständig in seine Datei und gibt eine
-    kurze Zusammenfassung zurück, in der jeder schwere und mittlere Befund ungekürzt steht (die Seitengrenze gilt nur
-    für den Rest; Prüfer und Kritiker kürzen ihre Befunde nie; der Strang liest in der Datei nach, was er umsetzt);
-    Ausgaben filtern, nie ein ganzes Log oder eine ganze große Datei in den Verlauf, aber nie allein aus einer
-    gefilterten Ausgabe auf „grün“ oder „erledigt“ schließen: Das Gesamtergebnis (Urteil, Fehlercode) wird immer
-    mitgelesen, und passt beides nicht zusammen, liest der Strang gezielt nach (Fuchs 16.12.2026: „Das klappt aber
-    schon immer auf Spitzen Niveau?“); beim Warten nicht nachsehen, sondern sich zur erwarteten Endzeit wecken lassen.
-    Endet etwas voraussichtlich erst nach 60 bis 110 Minuten, einmal nach 55 Minuten nachsehen und einmal am Ende;
-    endet es später, nur eine Erinnerung zum Ende. Grund: Nach 60 Minuten Ruhe verfällt der Zwischenspeicher, und der
-    nächste Schritt liest den ganzen Verlauf zum vollen Preis ein (gemessen 1,05 bis 1,81 $ statt 0,03 bis 0,06 $). Auf
-    einen eigenen langen Befehl in einem einzigen Aufruf warten, der endet, sobald der Befehl fertig ist, nicht mehrmals
-    kurz hintereinander: Der Befehl läuft im Hintergrund weiter, das Warten dauert höchstens 4,5 Minuten; hat Fuchs in
-    den letzten zehn Minuten in diesem Strang geschrieben, höchstens 1 Minute, damit er nicht wartet. Was länger dauert,
-    bekommt im Strang eine Erinnerung; ein Unter-Agent wartet stattdessen weiter, bis der Befehl fertig ist. Nach
-    zusammen etwa einem vollen Arbeitstag (rund 20 automatische Zusammenfassungen; oder ab etwa 200 $ Rechenwert in
-    `sortly-review/limit-messung/`, das sind keine Kosten für Fuchs) mit aktueller Übergabedatei an einen frischen Strang
-    übergeben (der Strang bittet den Koordinator darum), an einer ruhigen Stelle: nach einem Merge oder beim Warten auf
-    einen Mac, nie mitten in einer Änderung, die noch nicht gesichert ist. Das ersetzt die Grenze von 250.000 Token, auch
-    im Skill „Übergabe an einen frischen Strang“, denn ein frischer Strang liegt schon nach dem Einlesen darüber. Einen
-    ruhenden Strang, der etwa einen Arbeitstag hinter sich hat, nicht für neue Arbeit wecken, sondern frisch starten.
-    Modell, Denkstufe, Tests und Prüfungen bleiben unverändert. Das automatische Verdichten wird nicht früher gestellt:
-    Es verdichtet auch mitten in einer Arbeit.
+15. Den Verlauf kurz halten, ohne an Qualität zu verlieren (alle Prozentangaben hier sind Schätzungen; eine unabhängige
+    Nachmessung vom 30.12.2026 konnte eine Ersparnis nicht sicher belegen, die Qualität war nicht messbar schlechter;
+    Fuchs 16.12.2026, A153: „Kann man das Problem lösen, dass soviel Limit für das lesen des Verlaufs drauf geht?
+    Natürlich nur ohne irgendetwas an Qualität einzubüßen“; neu gemessen 29.12.2026, A264, E30-221): Jeder Schritt liest
+    den ganzen bisherigen Verlauf neu, das ist rund ein Drittel des Verbrauchs; ein Viertel bis ein Drittel ist Denken
+    und Schreiben, gut 20 % neue Ausgaben, rund 15 % das automatische Zusammenfassen. Darum: zusammengehörige Befehle in
+    einem Schritt (ein Skript statt vieler Einzelaufrufe, Unabhängiges gleichzeitig); lange Logs, große Dateien und
+    breite Suchen liest ein Helfer: Er schreibt alles vollständig in seine Datei und gibt eine kurze Zusammenfassung
+    zurück, in der jeder schwere und mittlere Befund ungekürzt steht (die Seitengrenze gilt nur für den Rest; Prüfer und
+    Kritiker kürzen ihre Befunde nie; der Strang liest in der Datei nach, was er umsetzt); Ausgaben filtern, nie ein
+    ganzes Log oder eine ganze große Datei in den Verlauf, aber nie allein aus einer gefilterten Ausgabe auf „grün“ oder
+    „erledigt“ schließen: Das Gesamtergebnis (Urteil, Fehlercode) wird immer mitgelesen, und passt beides nicht
+    zusammen, liest der Strang gezielt nach (Fuchs 16.12.2026: „Das klappt aber schon immer auf Spitzen Niveau?“); beim
+    Warten nicht nachsehen, sondern sich zur erwarteten Endzeit wecken lassen. Wartet Fuchs auf einen Lauf, einmal rund
+    10 Minuten nach dem Start nachsehen, ob er wirklich läuft (ein Lauf war einmal nach 6 Minuten tot, 35 Minuten gingen
+    verloren). Endet etwas erst nach 60 Minuten bis rund 10 Stunden, alle 55 Minuten still nachsehen und einmal am Ende;
+    endet es noch später, nur eine Erinnerung zum Ende. Grund: Nach 60 Minuten Ruhe verfällt der Zwischenspeicher, und
+    der nächste Schritt liest den ganzen Verlauf zum vollen Preis ein (gemessen 1,05 bis 1,81 $ statt 0,03 bis 0,06 $).
+    Auf einen eigenen langen Befehl in einem einzigen Aufruf warten, der endet, sobald der Befehl fertig ist, nicht
+    mehrmals kurz hintereinander: Der Befehl läuft im Hintergrund weiter, das Warten dauert im Strang höchstens 9,5
+    Minuten, bei einem Unter-Agenten 4,5; hat Fuchs in den letzten zehn Minuten in diesem Strang geschrieben, höchstens
+    1 Minute, damit er nicht wartet. Was länger dauert, bekommt im Strang eine Erinnerung; ein Unter-Agent wartet
+    stattdessen weiter, bis der Befehl fertig ist. Nach zusammen etwa einem vollen Arbeitstag (rund 20 automatische
+    Zusammenfassungen; oder ab etwa 200 $ Rechenwert in `sortly-review/limit-messung/`, das sind keine Kosten für Fuchs)
+    mit aktueller Übergabedatei an einen frischen Strang übergeben (der Strang bittet den Koordinator darum), an einer
+    ruhigen Stelle: nach einem Merge oder beim Warten auf einen Mac, nie mitten in einer Änderung, die noch nicht
+    gesichert ist. Das ersetzt die Grenze von 250.000 Token, auch im Skill „Übergabe an einen frischen Strang“, denn ein
+    frischer Strang liegt schon nach dem Einlesen darüber. Einen ruhenden Strang, der etwa einen Arbeitstag hinter sich
+    hat, nicht für neue Arbeit wecken, sondern frisch starten. Modell, Denkstufe, Tests und Prüfungen bleiben
+    unverändert. Das automatische Verdichten wird nicht früher gestellt: Es verdichtet auch mitten in einer Arbeit.
     Seit 29.12.2026 kommen fünf Punkte dazu (A264, Runden 2 bis 4, zusammen rund 6 %), seit 30.12.2026 der sechste:
     - Vor jedem Aufruf fragen: Was tue ich danach, wenn es klappt? Das kommt mit `&&` oder als Skript gleich mit hinein:
       ändern, prüfen, starten, warten, Ergebnis zeigen. Getrennt bleibt nur, was vom Inhalt des Ergebnisses abhängt oder
-      sich nicht zurücknehmen lässt.
+      sich nicht zurücknehmen lässt. Steht ein Test vor Commit, Push, Merge oder Start, dann nur mit `set -o pipefail` und
+      `&&`, nie mit `;` hinter einer gekürzten Ausgabe: Sonst geht es auch nach einem roten Test weiter.
     - Das Aufhören gehört in den letzten Arbeitsschritt: `post_message` mit `last_message: true` oder `no_reply_needed` im
-      selben Aufruf wie der letzte Befehl, außer dessen Ergebnis entscheidet noch etwas.
+      selben Aufruf wie der letzte Befehl, außer dessen Ergebnis entscheidet noch etwas. Nie mit einem Test zusammen, dessen
+      Ergebnis noch niemand gelesen hat.
     - Nach dem Zusammenführen eines eigenen Pull Requests noch im selben Abschnitt einmal `ReadNotifications` aufrufen,
       zusammen mit einem Befehl, der sowieso ansteht; sonst wecken die Nachrichten darüber den Strang später noch einmal.
       Kleine Änderungen in den privaten Repos kommen gesammelt in einen Pull Request je Abschnitt, außer jemand wartet darauf.

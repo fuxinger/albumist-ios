@@ -1,7 +1,10 @@
 # Analyse und Bilderkennung
 
 ## Verwendete Modelle
-Ausschließlich Apples Vision-Framework auf dem Gerät (Lizenz: Teil des iOS SDK):
+Die Analyse der Fotos nutzt ausschließlich Apples Vision-Framework auf dem Gerät (Lizenz: Teil des iOS SDK). Für die Bewegung
+einzelner Fotos im Film und auf der Startseite kommt ein weiteres Modell dazu, das nur die Entfernung im Bild schätzt und ebenfalls
+auf dem Gerät läuft: Depth Anything V2 in Apples Core-ML-Fassung (`App/Models/`, Lizenz liegt daneben). Es entscheidet nie, was in
+ein Album kommt. Aus Vision kommen:
 - `ClassifyImageRequest` – Bildklassifikation (1303 Begriffe, gezählt im iOS-26-Simulator; dass jeder verwendete Begriff
   auch unter iOS 27 existiert, prüft der Test `taxonomyUsesKnownIdentifiers` auf dem Simulator der Bau-Strecke)
 - `RecognizeTextRequest` – Texterkennung (Deutsch, Englisch, Genauigkeitsstufe „accurate“)

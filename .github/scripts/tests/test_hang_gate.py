@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import ui_evidence  # noqa: E402
@@ -451,7 +452,7 @@ class RunGroupTests(unittest.TestCase):
         """The real lines of the red Mac proof 48641979696: 12,111 ms in MainThreadStallProbe and three shorter."""
         return [PREFIX + "UI_FACT main thread checker active"] + real_groups("red-gate-proof-48641979696.txt")["proof"]
 
-    def run_group(self, logs, system_log, no_hang_watch=False, ended=None):
+    def run_group(self, logs, system_log, no_hang_watch=False, ended=None, summary=None):
         """(exit code, whether the 'no test result' marker was written, log). `ended`: {pass label: exit status} of
         passes whose log stream ended by itself."""
         folder = tempfile.TemporaryDirectory()
@@ -480,6 +481,8 @@ class RunGroupTests(unittest.TestCase):
         saved = {k: getattr(ui_tests, k) for k in fakes}
         env = dict(os.environ)
         os.environ.pop("GITHUB_STEP_SUMMARY", None)
+        if summary:
+            os.environ["GITHUB_STEP_SUMMARY"] = summary
         for k, v in fakes.items():
             setattr(ui_tests, k, v)
         try:
@@ -505,6 +508,28 @@ class RunGroupTests(unittest.TestCase):
         self.assertIn("::error title=UI device hangs::1 hang(s) of 10000 ms or more in Albumist's own code, not in 'known' "
                       "or longer than accepted there (longest 12111 ms in [unmarked]: libRPAC.dylib interposed_dispatch_semaphore_wait | "
                       "Albumist.debug.dylib static Albumist.MainThreadStallProbe.(stall in", log)
+
+    def test_a_summary_write_error_cannot_erase_a_measured_hang(self):
+        with tempfile.TemporaryDirectory() as folder:
+            summary = os.path.join(folder, "summary.md")
+
+            def write(path, *args, **kwargs):
+                nonlocal calls
+                if path == summary:
+                    calls += 1
+                    if calls == fail_at:
+                        raise OSError(28, "No space left on device")
+                return open(path, *args, **kwargs)
+
+            for fail_at in (2, 1):
+                calls = 0
+                with self.subTest(fail_at=fail_at), mock.patch.object(ui_tests, "open", write, create=True):
+                    code, marker, log = self.run_group([self.GREEN], self.stalled(), summary=summary)
+                    self.assertEqual((code, marker), (1, False), log)
+                    self.assertEqual(calls, 3)  # hangs, checker and the final pass table
+                    self.assertIn("No space left on device", log)
+                    self.assertIn("UI_QUALITY_GATE device red (hangs 1, Main Thread Checker 0)", log)
+                    self.assertIn("UI_RESULT device fail", log)
 
     def test_shorter_hangs_leave_the_group_green(self):
         code, marker, log = self.run_group([self.GREEN], self.CALM)

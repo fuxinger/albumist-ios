@@ -91,6 +91,11 @@ class LoosenedTests(unittest.TestCase):
         self.assertEqual(found(diff(flow, ["    timeout-minutes: 60  # the archive"], ["    timeout-minutes: 85  # archive and upload"])),
                          [("ui.yml", 3600, 5100)])
 
+    def test_a_new_timeout_cannot_steal_a_match_from_a_longer_one(self):
+        old = ["    timeout-minutes: 5"]
+        new = ["    timeout-minutes: 1  # only this new step checks the generated files", "    timeout-minutes: 10"]
+        self.assertEqual(found(diff(".github/workflows/ci.yml", old, new)), [("ci.yml", 300, 600)])
+
     def test_only_tests_and_workflows(self):
         self.assertEqual(found(diff("Sources/AlbumistCore/A.swift", ["wait(timeout: 5)"], ["wait(timeout: 50)"])), [])
         self.assertEqual(found(diff("App/Albumist/A.swift", ["wait(timeout: 5)"], ["wait(timeout: 50)"])), [])
@@ -166,6 +171,20 @@ class CheckTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("::error file=App/AlbumistUITests/FlowUITests.swift,line=2,title=Time limit loosened without an entry::5 s -> 20 s", out)
         self.assertIn("TIME_LIMIT_ENTRIES 0", out)
+
+    def test_a_workflow_comment_cannot_hide_a_longer_limit(self):
+        path = ".github/workflows/ci.yml"
+        before = "jobs:\n  lint:\n    name: App rules and strings\n    runs-on: ubuntu-24.04\n    timeout-minutes: 5\n"
+        self.write(path, before)
+        base = self.commit()
+        self.write(path, before.replace("minutes: 5", "minutes: 10  # include the growing number of CI script tests"))
+        self.commit()
+        code, out = self.check(base)
+        self.assertEqual(code, 1, out)
+        self.assertIn("TIME_LIMIT loosened .github/workflows/ci.yml:5 300 s -> 600 s (NO ENTRY)", out)
+        self.write(rule.ENTRY_FILE, "| 🔜 | Zeitgrenze gelockert: ci.yml, 5 -> 10 min |\n")
+        self.commit()
+        self.assertEqual(self.check(base)[0], 0)
 
     def test_a_longer_wait_with_an_entry_is_green_and_counted(self):
         self.write("App/AlbumistUITests/FlowUITests.swift", "func test1() {\n    XCTAssertTrue(note.waitForExistence(timeout: 20))\n}\n")

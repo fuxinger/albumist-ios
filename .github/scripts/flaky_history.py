@@ -179,17 +179,30 @@ def records_of(blob: bytes) -> list[dict]:
 def listing(api: Api, path: str, key: str, capped: list[str], label: str, **params) -> list[dict]:
     """Every item of a paged list, at most api.max_pages pages of 100; a cut list is noted in
     `capped` ("<label>: N of M <key> listed")."""
-    items, total = [], None
+    items, total, shifted = [], None, False
     for page in range(1, api.max_pages + 1):
         api.in_time()
         answer = api.get(path, per_page=100, page=page, **params)
         found = answer.get(key, [])
         items += found
-        total = answer.get("total_count", total)
+        count = answer.get("total_count", total)
+        shifted |= total is not None and count != total
+        total = count
         if len(found) < 100 or (total is not None and len(items) >= total):
-            return items
-    if total is None or len(items) < total:
+            shifted |= total is not None and len(items) != total
+            break
+    else:
         capped.append(f"{label}: {len(items)} of {total if total is not None else 'more'} {key.replace('workflow_', '')} listed")
+    if key == "workflow_runs":
+        # A new run can push the previous page's last row onto this one. Read its jobs once, including all attempts.
+        runs = {}
+        for run in items:
+            old = runs.get(run["id"])
+            if old is None or (run.get("run_attempt") or 1) >= (old.get("run_attempt") or 1):
+                runs[run["id"]] = run
+        if shifted or len(runs) != len(items):
+            capped.append(f"{label}: inconsistent pages, {len(runs)} unique runs in {len(items)} rows, total {total}")
+        return list(runs.values())
     return items
 
 

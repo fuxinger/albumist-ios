@@ -66,6 +66,7 @@ RUN_STEP = "Run UI tests"  # on the Mac with the place behind it: "Run UI tests 
 OUT, STATUS, INFRA = "ui-tests-out.txt", "ui-status", "no-test-result"  # the last: ui_tests.py, with the exit code below
 NO_TEST_RESULT = 75  # ui_tests.py: every pass failed on the simulator or XCTest alone
 LOST = "lost-"  # with the id of the Mac's job behind it
+LOST_LOG = "lost.log"
 # The attempt and the Mac a result comes from: two Macs with a result of one group never overwrite each other's.
 ATTEMPT = r"-attempt-(\d+)(?:-by-[a-z0-9-]+)?"
 BEGINS = "MAC_KEEP begins "  # with the group behind it: the first line of its tests in the Mac's log (ui.yml)
@@ -166,10 +167,25 @@ def ask(what: str, names: set[str]) -> dict:
     return {"go": "true", "group": left[0]["group"], "entry": json.dumps(left[0], separators=(",", ":"))}
 
 
+def took_archive(job: dict) -> bool:
+    return any(step.get("name") == TAKES_ARCHIVE and step.get("conclusion") == "success" for step in job.get("steps") or [])
+
+
+def can_resume_archive(jobs: list[dict]) -> bool:
+    """Only the last active Mac can inherit a marker. Its previous owner must have ended, even across attempts."""
+    macs = [j for j in jobs if base(j) in MACS.values()]
+    active = [j for j in macs if j.get("status") not in ("completed", "queued", "waiting")]
+    if len(active) != 1 or base(active[0]) != MACS[os.environ["GITHUB_JOB"]]:
+        return False
+    if active[0].get("status") != "in_progress" or active[0].get("run_attempt") != attempt():
+        return False
+    return any(j.get("status") == "completed" and took_archive(j) for j in macs)
+
+
 def archive(names: set[str], jobs, there) -> dict:
     """The outputs of `archive`: whether this Mac builds the app's archive now. Not while a group is open, when one has ended
     without a result (the run is restarted: nothing may hold it), when another Mac of this run has the archive, or when there is one
-    of this app already. `jobs`: the jobs of this attempt; `there`: whether an artifact of that name is kept (archive_source.py)."""
+    of this app already. `jobs`: all attempts of this run; `there`: whether an artifact of that name is kept (archive_source.py)."""
     import archive_source  # it reads this module
 
     key = archive_source.key()
@@ -180,10 +196,14 @@ def archive(names: set[str], jobs, there) -> dict:
         why = "a group is still open"
     elif missing and not any(j.get("status") == "in_progress" for j in others):
         why = f"no result of {' '.join(missing)}"
-    elif names & {archive_source.BEGUN + key, archive_source.ARCHIVE + key}:
+    elif archive_source.ARCHIVE + key in names:
+        why = "another Mac of this run has it"
+    elif archive_source.BEGUN + key in names and (missing or not can_resume_archive(jobs())):
         why = "another Mac of this run has it"
     elif there(archive_source.ARCHIVE + key):
         why = "there is one of this app"
+    elif archive_source.BEGUN + key in names:
+        return {"go": "true", "key": key, "commit": commit, "resume": "true"}
     else:
         return {"go": "true", "key": key, "commit": commit}
     print(f"MAC_KEEP no archive here: {why}", flush=True)
@@ -198,8 +218,7 @@ def left_a_result(names: set[str], group: str) -> bool:
 
 def still_tests(job: dict) -> bool:
     """Whether a Mac, or the job that asks for one, can still bring a result: not once it has begun with the archive, its last work."""
-    return job.get("status") != "completed" and not any(
-        step.get("name") == TAKES_ARCHIVE and step.get("conclusion") == "success" for step in job.get("steps") or [])
+    return job.get("status") != "completed" and not took_archive(job)
 
 
 def settled(read_names, read_jobs, sleep=time.sleep, clock=time.monotonic) -> str:
@@ -448,11 +467,22 @@ def lost_text(group: str, log: str | None) -> str | None:
     return re.sub(r"(?m)^\ufeff?\d{4}-\d\d-\d\dT[\d:.]+Z ", "", log[begin:].lstrip("\n"))
 
 
-def replay(group: str, artifact: str, folder: str = "build", logs=None) -> int:
+def fetch_lost(artifact: str, folder: str = "build", logs=None) -> int:
+    """The log of a lost Mac, for replay. A step before "Run UI tests": when GitHub does not answer, this step is red and the
+    tests' step does not run, so the result stays open (ui_evidence.unsettled) until "Re-run failed jobs" has read it."""
+    log = again(lambda: (logs or ui_evidence.log_reader(ui_evidence.api))(artifact[len(LOST):]))
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, LOST_LOG), "w", encoding="utf-8") as f:
+        f.write(log or "")
+    return 0
+
+
+def replay(group: str, artifact: str, folder: str = "build") -> int:
     """The step "Run UI tests" on Linux: prints the Mac's output and ends as its tests did."""
     if artifact.startswith(LOST):
         job_id = artifact[len(LOST):]
-        text = lost_text(group, again(lambda: (logs or ui_evidence.log_reader(ui_evidence.api))(job_id)))
+        with open(os.path.join(folder, LOST_LOG), encoding="utf-8") as f:
+            text = lost_text(group, f.read())
         status = ""
         print("::warning title=UI group lost::the Mac was lost while these tests ran; what its log says of them follows")
         if text is None and approved(job_id):
@@ -488,6 +518,7 @@ def main(argv: list[str] | None = None) -> int:
     sub.add_parser("archive")
     sub.add_parser("settled")
     sub.add_parser("results").add_argument("folder")
+    sub.add_parser("fetch-lost").add_argument("--artifact", required=True)
     r = sub.add_parser("replay")
     r.add_argument("group")
     r.add_argument("--artifact", required=True)
@@ -514,7 +545,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "archive":
         import archive_source  # it reads this module
 
-        output(**archive(again(artifacts), lambda: again(wait_build.attempt_jobs),
+        output(**archive(again(artifacts), lambda: ui_evidence.job_list(ui_evidence.api, {"id": os.environ["GITHUB_RUN_ID"]}),
                          lambda name: archive_source.kept(name, lambda path: again(lambda: read(path)))))
         return 0
     if args.command == "settled":
@@ -526,6 +557,8 @@ def main(argv: list[str] | None = None) -> int:
         if missing := missing_results(args.folder):
             print(f"::error title=UI Macs::no finished result of {' '.join(missing)}; \"Re-run failed jobs\" is allowed when no test of it was red")
         return 1 if missing else 0
+    if args.command == "fetch-lost":
+        return fetch_lost(args.artifact)
     return replay(args.group, args.artifact)
 
 

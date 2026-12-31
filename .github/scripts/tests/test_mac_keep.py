@@ -549,6 +549,24 @@ class ArchiveTests(Case):
         self.assertFalse(self.asked({"ui-result-full-attempt-1", "ui-take-small-attempt-1"}))
         self.assertIn("no result of small", self.said)
 
+    def test_the_last_mac_can_take_over_an_abandoned_archive(self):
+        names = self.DONE | {"archive-begun-" + self.APP}
+        owner = {"name": "UI Mac 2", "run_attempt": 1, "status": "completed", "steps": [
+            {"name": "Take the archive", "conclusion": "success"}, {"name": "Upload the archive", "conclusion": "failure"}]}
+        for number in (1, 2):
+            me = {"name": "UI Mac 1", "run_attempt": number, "status": "in_progress"}
+            with self.subTest(attempt=number), mock.patch.dict(os.environ, GITHUB_RUN_ATTEMPT=str(number)), \
+                    mock.patch("archive_source.key", return_value=self.APP), mock.patch("subprocess.run", return_value=mock.Mock(stdout="c" * 40)):
+                def ask(*jobs, kept=False):
+                    return self.quiet(mac_keep.archive, names, lambda: list(jobs), lambda _: kept)[0]
+
+                self.assertEqual(ask(owner, me), {"go": "true", "key": self.APP, "commit": "c" * 40, "resume": "true"})
+                self.assertEqual(ask(owner, me, kept=True), {"go": "false"})
+                self.assertEqual(ask(dict(owner, status="in_progress"), me), {"go": "false"})
+                self.assertEqual(ask(owner, me, dict(me, name="UI Mac 1 (asked for once more)")), {"go": "false"})
+                self.assertEqual(ask(me), {"go": "false"})
+                self.assertEqual(ask(owner), {"go": "false"})
+
     def test_one_archive_of_an_app_is_enough(self):
         for name in ("archive-begun-", "unsigned-app-"):
             self.assertFalse(self.asked(self.DONE | {name + self.APP}))
@@ -679,8 +697,9 @@ class ReplayTests(Case):
                 continue
             with open(path, "w", encoding="utf-8") as f:
                 f.write(f"{content}")
-        with mock.patch("time.sleep"):
-            return self.quiet(mac_keep.replay, "full", artifact, logs=logs)
+        if artifact.startswith(mac_keep.LOST):
+            self.quiet(mac_keep.fetch_lost, artifact, logs=logs)
+        return self.quiet(mac_keep.replay, "full", artifact)
 
     def verdict(self, artifact, status=None, text=PASS, logs=None, infra=None):
         """What ui_evidence.py makes of the job: its step red or green, the log its output, and the step after it, which
@@ -749,6 +768,17 @@ class ReplayTests(Case):
                 job = tue.job("full", "failure", "failure", job_id=1)
                 found = ui_evidence.results([tue.run(1, "a" * 40, [job])], logs=lambda _: out)[0]
                 self.assertEqual((found["result"], found["log"]), state)
+
+    def test_a_lost_macs_log_that_cannot_be_read_is_no_result(self):
+        """GitHub does not answer: this step is red, and "Run UI tests" behind it is skipped instead of red without a word."""
+        def silent(job):
+            raise ui_evidence.ApiError("502")
+        waits = []
+        with mock.patch.object(mac_keep.again, "__defaults__", (5, 15, waits.append)), contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaises(ui_evidence.ApiError):
+            mac_keep.fetch_lost("lost-5", logs=silent)
+        self.assertEqual(waits, [15] * 4)
+        self.assertFalse(os.path.exists(os.path.join("build", mac_keep.LOST_LOG)))
 
     def test_the_output_is_there_word_for_word(self):
         text = "UI_FLAKY_RETRY full test01_Hot\nUI_LIVE x\n" + PASS
@@ -931,6 +961,16 @@ class WorkflowTests(unittest.TestCase):
             ctx["github"]["event"]["pull_request"]["head"] = {"repo": {"fork": fork}}
             self.assertEqual(tw.gh_expr(expr, dict(ctx, steps={"plan": {"outputs": {"keep": "true"}}})), keep)
 
+    def test_an_abandoned_archive_reuses_the_existing_start_marker(self):
+        steps = self.steps["mac-1"]
+        for go, resume, taken, upload, build in (("true", "true", "skipped", False, True), ("true", "", "success", True, True),
+                                                ("true", "", "failure", True, False), ("false", "", "skipped", False, False)):
+            ctx = {"steps": {"ask_archive": {"outcome": "success", "outputs": {"go": go, "resume": resume}},
+                             "take_archive": {"outcome": taken}}}
+            for step, expected in (("Take the archive", upload), ("XcodeGen for the archive", build)):
+                expr = steps[step]["if"].replace("${{", "").replace("}}", "").strip()
+                self.assertEqual(tw.gh_expr(expr, ctx), expected, (go, resume, taken, step))
+
     def test_the_token_is_there_only_where_github_is_asked(self):
         self.assertNotIn("GH_TOKEN", self.jobs["mac-1"]["env"])
         asks = {name for name, step in self.steps["mac-1"].items() if "GH_TOKEN" in step.get("env", {})}
@@ -1052,6 +1092,12 @@ class WorkflowTests(unittest.TestCase):
             self.assertTrue(self.steps["mac-1"][f"Upload the result ({n})"]["with"]["name"].endswith(
                 f"-${{{{ steps.ask_{n}.outputs.group }}}}-attempt-${{{{ github.run_attempt }}}}-by-${{{{ github.job }}}}"))
         self.assertEqual(steps["Download the Mac's result"]["if"], "${{ !startsWith(matrix.artifact, '" + mac_keep.LOST + "') }}")
+        lost = steps["Download the lost Mac's log"]
+        self.assertEqual(lost["if"], "${{ startsWith(matrix.artifact, '" + mac_keep.LOST + "') }}")
+        self.assertIn("mac_keep.py fetch-lost", lost["run"])
+        self.assertNotIn("continue-on-error", lost)
+        self.assertNotIn("if", steps[ui_evidence.TEST_STEP])  # so it is skipped after a red download
+        self.assertTrue(ui_evidence.earlier_attempts.is_machinery("Download the lost Mac's log"))
 
 
 class UnsettledTests(unittest.TestCase):

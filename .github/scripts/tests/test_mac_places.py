@@ -2,8 +2,11 @@
 import contextlib
 import io
 import os
+import subprocess
 import sys
+import tempfile
 import unittest
+from unittest import mock
 
 import yaml
 
@@ -13,7 +16,7 @@ import conductor  # noqa: E402
 import mac_places  # noqa: E402
 import mac_queue  # noqa: E402
 import upload_mac  # noqa: E402
-from test_workflows import ROOT, read  # noqa: E402
+from test_workflows import ROOT, dispatch_context, gh_expr, read  # noqa: E402
 
 UI, CI, PROOF, FLIGHT, NIGHT = "ui.yml", "ci.yml", "mac-proof.yml", "testflight.yml", "nightly.yml"
 WORKS, WAITS, DONE = "in_progress", "queued", "completed"
@@ -97,6 +100,40 @@ class TakenTests(unittest.TestCase):
 
 
 class WaitTests(unittest.TestCase):
+    def test_a_low_reserve_expires_at_github_reset(self):
+        for reset, minutes in (("1001", 0), ("1120", 2), ("1240", 4), (None, 180), ("?", 180)):
+            with self.subTest(reset=reset):
+                now, calls = [1000], []
+
+                def answer(request, timeout):
+                    response = io.BytesIO(b'{"workflow_runs":[]}')
+                    response.headers = {"X-RateLimit-Remaining": "499" if not calls else "999", "X-RateLimit-Reset": reset}
+                    calls.append(now[0])
+                    if reset == "1001":
+                        now[0] = 1001  # The window changed in flight.
+                    return response
+
+                def sleep(seconds):
+                    now[0] += seconds
+
+                reader = mac_places.reader(1200)
+                with mock.patch.dict(os.environ, GITHUB_REPOSITORY="example/app", GH_TOKEN="unused"), \
+                        mock.patch.object(mac_queue.urllib.request, "urlopen", answer), mock.patch.object(mac_queue.time, "time", lambda: now[0]), \
+                        contextlib.redirect_stdout(io.StringIO()):
+                    went = mac_places.wait(reader, 9, sleep=sleep, clock=lambda: now[0])
+                    if minutes == 180:
+                        self.assertTrue(went.startswith("time limit after 180 min"), went)
+                        self.assertEqual(calls, [1000])
+                        continue
+                    self.assertEqual(went, f"a place is free after {minutes} min")
+                    expected = [1000] + [int(reset)] * (4 if minutes else 3)
+                    self.assertEqual(calls, expected)
+                    self.assertEqual(reader.calls, len(expected))
+                    reader.calls = 1200
+                    with self.assertRaises(mac_queue.Budget):
+                        reader("actions/runs")
+                    self.assertEqual(calls, expected)
+
     def wait(self, *githubs, me=9, limit=mac_places.LIMIT):
         """`githubs`: the answer of each look; the last one stays."""
         left, slept, now = list(githubs), [], [0.0]
@@ -161,6 +198,39 @@ class ProofWorkflowTests(unittest.TestCase):
         for name in macs:
             self.assertEqual(jobs[name]["needs"], "places")
             self.assertTrue(jobs[name]["if"].startswith("${{ !cancelled() && "))
+
+    def test_a_film_box_that_is_not_whole_asks_for_no_mac(self):
+        # The step is green or red on Linux, before the wait; without its green the film box has no Mac job. A commit that comes later
+        # (waits) and every other proof go as before.
+        text = read(os.path.join(ROOT, ".github", "workflows", PROOF))
+        jobs = yaml.safe_load(text)["jobs"]
+        names = [step.get("name", "") for step in jobs["places"]["steps"]]
+        self.assertLess(names.index("Is the film box whole?"), names.index("Mac place"))
+        check = jobs["places"]["steps"][names.index("Is the film box whole?")]
+        self.assertNotIn("continue-on-error", check)
+        self.assertEqual(jobs["places"]["outputs"]["film"], "${{ steps.film.outcome }}")
+        self.assertEqual(check["id"], "film")
+        whole = jobs["places"]["steps"][0]["with"]["sparse-checkout"]
+        for mode, waits, outcome, checks, mac in (("filmbox", "false", "success", True, True), ("filmbox", "false", "failure", True, False),
+                                                  ("filmbox", "false", "", True, False), ("filmbox", "true", "skipped", False, True),
+                                                  ("unit", "false", "skipped", False, False)):
+            with self.subTest(mode=mode, waits=waits, outcome=outcome):
+                context = dict(dispatch_context("refs/heads/x"), inputs={"mode": mode, "waits": waits}, needs={"places": {"outputs": {"film": outcome}}})
+                self.assertEqual(bool(gh_expr(check["if"][3:-2], context)), checks)
+                self.assertEqual(bool(gh_expr(jobs["film-box"]["if"][3:-2].replace("!cancelled() && ", ""), context)), mac)
+                self.assertEqual(gh_expr(whole[3:-2], context), "" if mode == "filmbox" else ".github")
+
+    def test_the_film_check_stops_at_its_first_red(self):
+        check = next(s for s in yaml.safe_load(read(os.path.join(ROOT, ".github", "workflows", PROOF)))["jobs"]["places"]["steps"] if s.get("id") == "film")
+        for probe, red, status, ran in (("welt", "", 0, ["test_film_box.py"]), ("landen", "", 0, ["test_film_box.py", "test_landen.py"]),
+                                        ("welt", "test_film_box.py", 1, ["test_film_box.py"]), ("landen", "test_film_box.py", 1, ["test_film_box.py"]),
+                                        ("landen", "test_landen.py", 1, ["test_film_box.py", "test_landen.py"])):
+            with self.subTest(probe=probe, red=red), tempfile.TemporaryDirectory() as folder:
+                script = 'python3() { echo "${@: -1}" >> ran; [ "${@: -1}" != "$RED" ]; }\n' + check["run"]
+                # The runner's own shell for `run` without `shell`: bash -e.
+                done = subprocess.run(["bash", "-e", "-c", script], cwd=folder, env=dict(os.environ, PROBE=probe, RED=red))
+                with open(os.path.join(folder, "ran"), encoding="utf-8") as f:
+                    self.assertEqual((done.returncode, f.read().split()), (status, ran))
 
     def test_the_night_asks_for_as_many_as_it_has(self):
         # The Mac jobs a night run starts with. The UI night run asks for more than all five after its build (24.12.2026, run

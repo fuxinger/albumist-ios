@@ -40,15 +40,6 @@ class TooLong(BaseException):
     """LIMIT is over. No Exception: whoever repeats a failed question (mac_keep.again) must not catch it."""
 
 
-def being_built(key: str, get) -> str | None:
-    """The run whose Mac has begun with this archive and has not ended. However long ago: until the upload there is an hour left."""
-    for artifact in archive_source.kept(archive_source.BEGUN + key, get):
-        run = artifact["workflow_run"]["id"]
-        if get(f"actions/runs/{run}").get("status") != "completed":
-            return str(run)
-    return None
-
-
 def built(key: str, get, commits, repository: str) -> tuple[dict | None, bool]:
     """(the archive with this key, whether git could not read the commit of one that has its name)."""
     unread = []
@@ -74,7 +65,7 @@ def why_not(project: str, linux: bool, wanted, get, commits, repository: str, sl
         return f"{only}, but this run is to take the Mac way (its input way, or the variable LINUX_UPLOAD)."
     key = wanted()
     for left in reversed(range(ASKED)):
-        busy = being_built(key, get)  # first, as in archive_source.find: an archive that arrives between the two questions is seen
+        busy = archive_source.under_way(key, get)  # first, as in archive_source.find: an archive that arrives between the two questions is seen
         found, unread = built(key, get, commits(), repository)
         if found or busy:
             print(f"ARCHIVE_EARLY key {key}: " + (f"run {found['run']} built it" if found else f"a Mac of run {busy} builds it now"))

@@ -85,7 +85,7 @@ class TimingReportTests(unittest.TestCase):
         runs = core_parts.PARTS["load"]
         self.assertEqual(sorted(product for product, _ in runs), ["AlbumistEngineTests", "AlbumistMapTests", "AlbumistOwnerCheckTests"])
         for product, arguments in runs:
-            self.assertEqual(arguments, ("--filter", "LoadTests"), product)
+            self.assertEqual(arguments, ("--no-parallel", "--filter", "LoadTests"), product)
         switched = []
         with redirect_stdout(io.StringIO()):
             core_parts.test("load", run=lambda command, env: (switched.append(env.get("ALBUMIST_LOAD_TEST")), (0, 9))[1])

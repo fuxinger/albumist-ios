@@ -30,6 +30,8 @@ LIBRARIES = ("ForwardedCasesTests", "LibraryKindTests", "LibraryPropertyTests", 
 ENGINE = "AlbumistEngineTests"
 OF_LIBRARIES = rf"^{ENGINE}\.({'|'.join(LIBRARIES)})/"
 LOAD_TESTS = "LoadTests"
+# .serialized orders tests within a suite. Journal load and Load test must not measure each other.
+LOAD_OPTIONS = ("--no-parallel", "--filter", LOAD_TESTS)
 
 # At most eight tests at once. Without it all 1,309 tests of the engine begin together: each waits minutes for a thread while its
 # time limit runs, so whichever has one is red on a slow machine without a fault of the app (BEFUNDE Z663, Z697, Z698, Z700). With
@@ -45,8 +47,7 @@ PARTS = {
     "map": (("AlbumistMapTests", AT_ONCE),),
     "core": (("AlbumistCoreTests", AT_ONCE), ("AlbumistStoreTests", AT_ONCE), ("AlbumistDemoPlanTests", AT_ONCE),
              ("AlbumistUITestLogicTests", AT_ONCE), ("AlbumistOwnerCheckTests", AT_ONCE), ("AlbumistOwnWorldTests", AT_ONCE)),
-    "load": ((ENGINE, ("--filter", LOAD_TESTS)), ("AlbumistMapTests", ("--filter", LOAD_TESTS)),
-             ("AlbumistOwnerCheckTests", ("--filter", LOAD_TESTS))),
+    "load": ((ENGINE, LOAD_OPTIONS), ("AlbumistMapTests", LOAD_OPTIONS), ("AlbumistOwnerCheckTests", LOAD_OPTIONS)),
 }
 LOAD = "load"  # ci.yml only
 REST_SECONDS = 30  # for the rest of the output once a program has ended

@@ -124,7 +124,7 @@ def pack(archive: str, out: str, commit: str, symbols: str | None) -> str:
 
 def symbols_of(archive: str, folder: str, run=subprocess.run) -> None:
     """Apple's symbol files, as Xcode's export writes them with uploadSymbols: one <UUID>.symbols per architecture, for the folder
-    Symbols of the ipa. Without them the app is the same: Linux compares with the last build and says what is missing."""
+    Symbols of the ipa. A cached archive without them can block a replacement for seven days."""
     os.makedirs(folder, exist_ok=True)
     app = find_app(archive)
     done = run(["xcrun", "symbols", "-noTextInSOD", "-noDaemon", "-arch", "all", "-symbolsPackageDir", folder,
@@ -132,7 +132,10 @@ def symbols_of(archive: str, folder: str, run=subprocess.run) -> None:
                stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace", check=False)
     if done.returncode:
         print("\n".join(done.stdout.splitlines()[-5:]))
-        print("::warning title=Unsigned archive::xcrun symbols failed")
+        raise Refused(f"xcrun symbols failed with {done.returncode}")
+    with os.scandir(folder) as entries:
+        if not any(e.name.endswith(".symbols") and e.is_file(follow_symlinks=False) and e.stat().st_size for e in entries):
+            raise Refused("xcrun symbols left no non-empty symbol file")
 
 
 def facts(archive: str, run=subprocess.run) -> None:

@@ -85,26 +85,27 @@ def archive(wanted: str, get, commits, repository: str) -> dict | None:
     return None
 
 
-def under_way(wanted: str, get, now: dt.datetime) -> str | None:
-    """The run whose Mac builds this archive now: it said so less than WAIT_MINUTES ago and has not ended."""
+def under_way(wanted: str, get) -> str | None:
+    """The run whose Mac has begun this archive and has not ended. Setup and upload have their own time limits."""
     for artifact in kept(BEGUN + wanted, get):
-        age = (now - dt.datetime.fromisoformat(artifact["created_at"].replace("Z", "+00:00"))).total_seconds() / 60
         run = artifact["workflow_run"]["id"]
-        if age < WAIT_MINUTES and get(f"actions/runs/{run}").get("status") != "completed":
+        if get(f"actions/runs/{run}").get("status") != "completed":
             return str(run)
     return None
 
 
 def find(wanted: str, get, commits, repository: str, sleep=time.sleep, now=lambda: dt.datetime.now(dt.timezone.utc)) -> dict:
-    """The outputs of `find`. Asked again only while a Mac builds the archive, so it ends WAIT_MINUTES after that Mac began."""
+    """The wait belongs to this search. A Mac may already have worked for a while, or another may take over."""
+    deadline = now() + dt.timedelta(minutes=WAIT_MINUTES)
     while True:
-        busy = under_way(wanted, get, now())  # first: an archive that arrives between the two questions is seen
+        busy = now() < deadline and under_way(wanted, get)  # first: an archive arriving between the two questions is seen
         found = archive(wanted, get, commits, repository)
-        if found or not busy:
+        left = (deadline - now()).total_seconds()
+        if found or not busy or left <= 0:
             print(f"ARCHIVE_SOURCE key {wanted}: " + (f"run {found['run']} built it" if found else "no Mac has built it"), flush=True)
             return found or {"found": "false"}
         print(f"ARCHIVE_SOURCE key {wanted}: a Mac of run {busy} builds it now", flush=True)
-        sleep(POLL)
+        sleep(min(POLL, left))
 
 
 def main() -> int:

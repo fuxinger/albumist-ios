@@ -193,7 +193,7 @@ class BuildTests(unittest.TestCase):
         self.enterContext(unittest.mock.patch.dict(os.environ, {"RUNNER_TEMP": self.root}))
         self.out = os.path.join(self.root, "handover")
 
-    def program(self, archive=0, symbols=0, leaves=True):
+    def program(self, archive=0, symbols=0, leaves=True, symbol_data=b"names"):
         def run(command, cwd=None, check=False, **_):
             self.ran.append((command, cwd))
             code, text = 0, ""
@@ -205,8 +205,8 @@ class BuildTests(unittest.TestCase):
                     write(os.path.join(at, "Info.plist"), plistlib.dumps({"ApplicationProperties": {}}))
             elif command[:2] == ["xcrun", "symbols"]:
                 code = symbols
-                if not symbols:
-                    write(os.path.join(command[command.index("-symbolsPackageDir") + 1], "ABC.symbols"), b"names")
+                if not symbols and symbol_data is not None:
+                    write(os.path.join(command[command.index("-symbolsPackageDir") + 1], "ABC.symbols"), symbol_data)
             if check and code:
                 raise subprocess.CalledProcessError(code, command)
             return subprocess.CompletedProcess(command, code, stdout=text)
@@ -248,11 +248,20 @@ class BuildTests(unittest.TestCase):
         self.assertTrue(self.build(leaves=False)[0])
         self.assertFalse(os.path.exists(os.path.join(self.out, hand.LIST)))
 
-    def test_without_symbols_it_says_so_and_goes_on(self):
-        """Linux compares with the last build and then hands over to a Mac (linux_upload.py)."""
+    def test_a_failed_symbol_export_is_reported(self):
         error, said = self.build(symbols=1)
-        self.assertEqual(error, "")
-        self.assertIn("xcrun symbols failed", said)
+        self.assertIn("xcrun symbols failed", error)
+        self.assertNotIn("ARCHIVE_READY", said)
+
+    def test_no_reusable_archive_without_symbols(self):
+        # ui.yml publishes a successful build for seven days. That name alone prevents another Mac from replacing it.
+        for code, data in ((1, None), (0, None), (0, b"")):
+            with self.subTest(code=code, data=data):
+                error, said = self.build(symbols=code, symbol_data=data)
+                self.assertIn("** ARCHIVE SUCCEEDED **", said)
+                self.assertNotIn("ARCHIVE_READY", said)
+                self.assertIn("Refused:", error)
+                self.assertFalse(os.path.exists(self.out))
 
     def test_only_the_proof_tells_what_is_in_it(self):
         self.build()

@@ -351,7 +351,7 @@ def run(number, sha, status="completed", conclusion="success"):
 
 class DailyBuildTests(unittest.TestCase):
     def decide(self, runs=(), tags=None, approval=APPROVED, passed=lambda r: True, docs_only=lambda sha: False):
-        return daily_build.decide(HEAD, APPS[HEAD], list(runs), tags or {}, approval, APPS.get, passed, docs_only)
+        return daily_build.decide(HEAD, APPS[HEAD], list(runs), tags or {}, approval, APPS.get, passed, docs_only, jobs_of=lambda run: [])
 
     def test_a_new_app_starts_the_small_gate(self):
         start, why = self.decide([run(40, OLD)], {"build-40": OLD})
@@ -468,7 +468,7 @@ class DailyBuildTests(unittest.TestCase):
 
         def runs(path, **params):
             if path.endswith("/runs"):
-                return {"workflow_runs": [run(50, OLD, status="waiting", conclusion=None)]}
+                return {"total_count": 1, "workflow_runs": [run(50, OLD, status="waiting", conclusion=None)]}
             raise AssertionError(path)
         upload_approval.fetch, ui_evidence.api = (lambda: SET_UP), runs
         with contextlib.redirect_stdout(io.StringIO()) as log:

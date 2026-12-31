@@ -266,6 +266,35 @@ class LimitTests(unittest.TestCase):
         self.assertFalse(kennzahl.limits([self.run_row(95.0, mac=0)], self.reds(1, 0, 0))[0]["over"])
         self.assertEqual(kennzahl.limits([], self.reds(0, 0, 0))[0]["text"], "no full run in the window")
 
+    def test_a_repeated_green_run_cannot_hide_the_warning(self):
+        answers = copy.deepcopy(REAL["answers"])
+        template = next(r for r in answers[UI_RUNS]["workflow_runs"] if r["conclusion"] == "success")
+        for key in answers:
+            if "/runs?" in key and "created=" in key:
+                answers[key] = {"total_count": 0, "workflow_runs": []}
+        runs = []
+        for i in range(1, 110):
+            result = "failure" if i <= 11 else "success"
+            runs.append(dict(template, id=i, run_attempt=1, status="completed", conclusion=result))
+            job = dict(id=i, name="UI Mac 1", run_attempt=1, runner_id=0, steps=[], status="completed", conclusion=result)
+            answers[f"actions/runs/{i}/jobs?per_page=100&page=1&filter=all"] = {"total_count": 1, "jobs": [job]}
+        # A new run at the front moves row 100 to the next page too.
+        answers[UI_RUNS] = {"total_count": 109, "workflow_runs": runs[:100]}
+        second = UI_RUNS.replace("page=1&", "page=2&")
+        answers[second] = {"total_count": 110, "workflow_runs": runs[99:]}
+        report, github = read(answers)
+        self.assertEqual(kennzahl.mark(report["limits"][1]), "OVER")
+        self.assertEqual((report["reds"]["unreal_at_least"], report["reds"]["finished"]), (11, 109))
+        self.assertEqual(sum(key.startswith("actions/runs/100/jobs?") for _, key in github.asked), 1)
+        self.assertIn("ui.yml", report["capped"])
+        self.assertEqual(kennzahl.mark(report["limits"][0]), "to judge")
+        self.assertIn("KENNZAHL_INCOMPLETE", "\n".join(kennzahl.log_lines(report)))
+        self.assertTrue(any("::warning title=Kennzahl over its limit" in line for line in kennzahl.log_lines(report)))
+        answers[second] = {"total_count": 109, "workflow_runs": runs[100:]}
+        clean, _ = read(answers)
+        self.assertEqual(clean["reds"], report["reds"])
+        self.assertEqual(clean["capped"], "")
+
     def test_one_in_ten_is_allowed_two_are_over(self):
         self.assertEqual(kennzahl.mark(kennzahl.limits([], self.reds(10, 1, 0))[1]), "ok")
         self.assertEqual(kennzahl.mark(kennzahl.limits([], self.reds(10, 2, 0))[1]), "OVER")

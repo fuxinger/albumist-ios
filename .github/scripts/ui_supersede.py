@@ -5,8 +5,8 @@ Why: every UI run of every branch shares the Mac queue "mac-queue" (ui.yml, "con
 which a running run is never cancelled. On 19.11.2026 the UI run of PR #9's commit 8d0db8f ran
 on for about an hour after 945446e had the fix, and the run of 945446e waited behind it. A
 concurrency setting cannot cancel per branch there (one group for all branches), so this
-script does it: it cancels the runs of ui.yml that belong to this pull request (same branch,
-same repository, event pull_request), are still waiting or running, and test another commit.
+script does it: it cancels the runs of ui.yml that belong to this pull request (same number,
+branch and repository, event pull_request), are still waiting or running, and test another commit.
 Since 26.11.2026 every pull request has a group of its own ("ui-pr-<number>"); GitHub then
 replaces a waiting older run by itself, but still never cancels a running one, so this script
 stays: it stops the running run of an outdated commit.
@@ -82,7 +82,7 @@ def api(path: str, method: str = "GET", **params):
     raise ApiError(f"{path}: {last}", getattr(last, "code", None))
 
 
-def older_runs(runs: list[dict], repo: str, branch: str, head_sha: str, before: str,
+def older_runs(runs: list[dict], repo: str, branch: str, head_sha: str, before: str, number: int,
                same_commit: bool = False) -> list[int]:
     """Ids of the runs of ui.yml for this pull request that have not ended, test another commit
     than `head_sha` (with `same_commit`, also that commit: the smoke run of a draft that is now
@@ -93,6 +93,10 @@ def older_runs(runs: list[dict], repo: str, branch: str, head_sha: str, before: 
     the full run then waits for it)."""
     ids = []
     for run in runs:
+        # Two PRs can have the same head and different bases. Only a unique association identifies the run.
+        pulls = run.get("pull_requests")
+        if not isinstance(pulls, list) or len(pulls) != 1 or not isinstance(pulls[0], dict) or pulls[0].get("number") != number:
+            continue
         source = (run.get("head_repository") or {}).get("full_name")
         created = run.get("created_at") or ""
         if (run.get("path") == WORKFLOW and run.get("event") == "pull_request"
@@ -123,7 +127,7 @@ def main(call=api, env=os.environ) -> int:
         runs = call("actions/workflows/ui.yml/runs", branch=branch, event="pull_request",
                     per_page=100)["workflow_runs"]
         ready = env.get("ACTION") == "ready_for_review"
-        ids = older_runs(runs, repo, branch, head_sha, before, same_commit=ready)
+        ids = older_runs(runs, repo, branch, head_sha, before, int(number), same_commit=ready)
         if ids and (newer := moved()):
             lines.append(f"A newer commit ({newer[:7]}) was pushed meanwhile; its own job cancels "
                          f"the older UI runs. Nothing cancelled for {head_sha[:7]}.")

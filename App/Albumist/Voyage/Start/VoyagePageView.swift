@@ -14,15 +14,28 @@ enum VoyageLook {
     static let air = 16.0
 }
 
-/// The screen as the page has it: its size, and what the bars take of it above and below.
-struct VoyageScreen: Equatable {
-    var size = CGSize.zero
-    var top = 0.0
-    var foot = 0.0
-    /// So much more the note at the bottom takes while it is there („Rückgängig“): the words make room, the photo and the thread stay.
-    var note = 0.0
+/// Measures the screen where nothing on it can change the answer: an empty view of its own beside the pages. They are as large as what it finds; when
+/// they were measured themselves they grew by the bars, and on the first day that went on for ever and held the app (Mac proof 53015406545).
+struct VoyageMeasure: View {
+    @Binding var screen: VoyageScreen
+    /// What it finds does not count now.
+    var holds: Bool
 
-    var isMeasured: Bool { size.width > 0 && size.height > 0 }
+    var body: some View {
+        Color.clear
+            .onGeometryChange(for: VoyageScreen.self) { proxy in
+                let bars = proxy.safeAreaInsets
+                let size = CGSize(width: TravelStage.measured(proxy.size.width + bars.leading + bars.trailing),
+                                  height: TravelStage.measured(proxy.size.height + bars.top + bars.bottom))
+                return GeometryCycleWatch.noteTransform("VoyageMeasure.screen", VoyageScreen(size: size, top: TravelStage.measured(bars.top),
+                                                                                             foot: TravelStage.measured(bars.bottom)))
+            } action: { now in
+                GeometryCycleWatch.note("VoyageMeasure.screen", now)
+                let next = screen.measured(now)
+                if !holds, next != screen { screen = next }
+            }
+            .accessibilityHidden(true)
+    }
 }
 
 /// One trip over the whole screen: its photo, the place, when it was, and the film. The photo is the button that opens the trip.

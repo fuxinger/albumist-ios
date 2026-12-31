@@ -176,6 +176,36 @@ struct VoyageRootSourceTests {
         }
     }
 
+    /// The first day held the app for good (Mac proof 53015406545): the pages were as large as their own measure, and that grew with them.
+    @Test func theScreenIsMeasuredBesideThePages() throws {
+        let start = try AppSource.read("App/Albumist/Voyage/Start/VoyageStart.swift")
+        #expect(!start.contains("onGeometryChange") && start.contains("ZStack {\n            // A pushed page has another bar for a moment; the photos stay as "
+            + "they are cut.\n            VoyageMeasure(screen: $screen"))
+        #expect(start.components(separatedBy: "ignoresSafeArea").count == 2, "the whole page once, no part of it")
+        let pages = try AppSource.read("App/Albumist/Voyage/Start/VoyagePageView.swift")
+        #expect(pages.contains("Color.clear\n            .onGeometryChange(for: VoyageScreen.self)"))
+        // They lie in the scroll view that is pulled up; one of their own would share its place and its stops.
+        for file in ["VoyageFirstDay", "VoyageBelow", "VoyagePageView"] {
+            #expect(!(try AppSource.read("App/Albumist/Voyage/Start/\(file).swift")).contains("ScrollView("), "\(file)")
+        }
+    }
+
+    @Test func aNoteAtTheFootMovesOnlyTheWords() {
+        let bare = VoyageScreen(size: CGSize(width: 402, height: 874), top: 116, foot: 34)
+        #expect(!VoyageScreen().isMeasured && VoyageScreen().measured(bare) == bare)
+        var noted = bare
+        noted.foot = 96
+        let with = bare.measured(noted)
+        #expect(with == VoyageScreen(size: bare.size, top: 116, foot: 34, note: 62))
+        // Asked again it says the same, and without the note it is as before.
+        #expect(with.measured(noted) == with && with.measured(bare) == bare)
+        // It came up with the note there: the first one without it counts from then on.
+        #expect(VoyageScreen().measured(noted).measured(bare) == bare)
+        // Another screen, turned: its own foot. Nothing measured: as it was.
+        let turned = VoyageScreen(size: CGSize(width: 874, height: 402), top: 54, foot: 21)
+        #expect(with.measured(turned) == turned && with.measured(VoyageScreen()) == with)
+    }
+
     /// The first screen shows one trip; albums, undo and the settings are two taps away: the globe or a pull, then a row under the earth.
     @Test func theRowsUnderTheEarthLeadToTodaysPages() throws {
         let ways = ["VoyageBelow": [".areaProposals(.trips)", ".moreAlbums(withTrips: false)", "VoyageEntry(place: .albums)", ".history",

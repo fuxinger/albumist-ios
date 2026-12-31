@@ -40,6 +40,7 @@ enum VoyageProbe {
         func cover(for id: AssetID, pixels: CGSize) async -> CoverFetch {
             guard let trip = Self.names.keys.first(where: { id.rawValue.contains("-\($0)-") }), let name = Self.names[trip],
                   let photo = FilmProofTests.photo(named: name) else { return .missing }
+            VoyageProbe.given += 1
             // As large as Photos would give it: it fills what is asked for. Made once: Photos does not draw on the main thread either.
             let scale = max(pixels.width / photo.size.width, pixels.height / photo.size.height, 1)
             let size = CGSize(width: (photo.size.width * scale).rounded(.up), height: (photo.size.height * scale).rounded(.up))
@@ -54,6 +55,20 @@ enum VoyageProbe {
         private static var drawn: [String: UIImage] = [:]
 
         func lookUp(_ ids: [AssetID]) async {}
+    }
+
+    /// How many photos were given, and looked at for what stands in front. A test build takes many seconds for the sky of one, so only the usual
+    /// look has it.
+    private(set) static var given = 0
+    private(set) static var looked = 0
+
+    static func front(_ look: VoyageLookOf) -> VoyagePhotos.Finder {
+        (given, looked) = (0, 0)
+        return { photo in
+            let found = look == .usual ? await VoyagePhotoFront.found(in: photo) : .init()
+            await MainActor.run { looked += 1 }
+            return found
+        }
     }
 
     static func open(_ view: some View, _ model: AppModel, _ look: VoyageLookOf = .usual) throws -> UIWindow {
@@ -72,7 +87,7 @@ enum VoyageProbe {
         let model = try PassportFixture.modelOfTrips(in: folder)
         if look == .firstDay { model.snapshot = nil }
         let stalls = VoyageStalls()
-        let window = try open(VoyageRoot(photos: FreePhotos()), model, look), page = Walk(window: window, look: look, model: model)
+        let window = try open(VoyageRoot(photos: FreePhotos(), front: front(look)), model, look), page = Walk(window: window, look: look, model: model)
         defer {
             stalls.ends()
             window.isHidden = true

@@ -38,15 +38,20 @@ struct VoyageStart: View {
     var body: some View {
         let trips = model.voyageTrips, begins = begins(trips)
         ZStack {
-            Color.black.ignoresSafeArea()
-            if screen.isMeasured { pages(trips).accessibilityHidden(begins || story != nil) }
-            if let story {
-                VoyageBeginning(story: story, screen: screen, words: { words(of: $0, trips) }, onSkip: { story.ends() })
-                    .ignoresSafeArea()
-                    .transition(.opacity)
-            } else if begins {
-                Color.black.ignoresSafeArea()
-            }
+            // A pushed page has another bar for a moment; the photos stay as they are cut.
+            VoyageMeasure(screen: $screen, holds: navigator?.path.isEmpty == false)
+            Color.black
+                .overlay {
+                    ZStack {
+                        if screen.isMeasured { pages(trips).accessibilityHidden(begins || story != nil) }
+                        if let story {
+                            VoyageBeginning(story: story, screen: screen, words: { words(of: $0, trips) }, onSkip: { story.ends() }).transition(.opacity)
+                        } else if begins {
+                            Color.black
+                        }
+                    }
+                }
+                .ignoresSafeArea()
         }
         // Not a `task`: an analysis that starts meanwhile does not end it.
         .onChange(of: begins && screen.isMeasured, initial: true) { _, isTime in if isTime { Task { await tells(trips) } } }
@@ -54,17 +59,6 @@ struct VoyageStart: View {
             guard isOver else { return }
             VoyageSwitch.shared.beginningWasSeen()
             withAnimation(.easeInOut(duration: 0.8)) { story = nil }
-        }
-        .onGeometryChange(for: VoyageScreen.self) { proxy in
-            let bars = proxy.safeAreaInsets
-            return VoyageScreen(size: CGSize(width: proxy.size.width + bars.leading + bars.trailing, height: proxy.size.height + bars.top + bars.bottom),
-                                top: bars.top, foot: bars.bottom)
-        } action: { now in
-            // A pushed page has another bar for a moment; the photos stay as they are cut.
-            guard navigator?.path.isEmpty != false else { return }
-            // The bar's own foot is the lowest one seen; what comes on top is a note.
-            let foot = screen.isMeasured && screen.size == now.size ? min(screen.foot, now.foot) : now.foot
-            screen = VoyageScreen(size: now.size, top: now.top, foot: foot, note: now.foot - foot)
         }
         .toolbar { bar }
         .navigationBarTitleDisplayMode(.inline)
@@ -117,7 +111,6 @@ struct VoyageStart: View {
             }
         }
         .frame(width: screen.size.width, height: height)
-        .ignoresSafeArea()
         .onChange(of: Standing(height: height, isCalm: isCalm), initial: true) { _, now in
             strip.rise = VoyageRise(height: now.height, way: strip.rise?.way ?? 0, isCalm: now.isCalm)
         }

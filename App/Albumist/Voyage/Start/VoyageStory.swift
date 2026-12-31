@@ -105,7 +105,7 @@ final class VoyageStory {
                 let size = VoyagePhotos.Size(width: stage.width, height: stage.photo, scale: order.scale * (quick.contains(photo.id) ? 0.6 : 1), words: 2,
                                              isStage: true)
                 group.addTask { @MainActor [weak self] in
-                    let found = await VoyagePhotoLoader.first(of: [AssetID(rawValue: photo.id)], size: size, from: order.source, front: order.finder)
+                    let found = await VoyagePhotoLoader.first(of: [AssetID(photo.id)], size: size, from: order.source, front: order.finder)
                     if case .photo(let made)? = found { self?.pictures[photo.id] = made }
                 }
             }

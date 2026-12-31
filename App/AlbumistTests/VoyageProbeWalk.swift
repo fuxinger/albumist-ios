@@ -24,12 +24,20 @@ extension VoyageProbe {
         }
 
         /// Large enough for a finger, and on the screen.
-        private func isLargeEnough(_ ids: [String]) {
+        private func isLargeEnough(_ ids: [String], least: Double = 44) {
+            let all = ScreenTree.objects(in: window)
             for id in ids {
-                let place = VoyageProbe.object(id, in: window)?.accessibilityFrame ?? .zero
+                let place = all.last { ScreenTree.identifier(of: $0) == id }?.accessibilityFrame ?? .zero
                 print("VOYAGE_FACT \(look) \(id) at \(place) of \(window.bounds)")
-                #expect(place.width >= 44 && place.height >= 44 && window.bounds.contains(place.insetBy(dx: 1, dy: 1)), "\(id) at \(place)")
+                #expect(place.width >= least && place.height >= least && window.bounds.contains(place.insetBy(dx: 1, dy: 1)), "\(id) at \(place)")
             }
+        }
+
+        /// Every photo that was given is cut and looked at.
+        private func photos() async throws {
+            let isThere = await VoyageProbe.until(25) { VoyageProbe.given > 0 && VoyageProbe.looked >= VoyageProbe.given }
+            if !isThere { print("VOYAGE_FACT \(look) \(VoyageProbe.looked) of \(VoyageProbe.given) photos looked at") }
+            try await wait(0.8)
         }
 
         private func wait(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
@@ -67,11 +75,17 @@ extension VoyageProbe {
         func start() async throws {
             try #require(await VoyageProbe.until(15) { isThere("voyage.open") }, "the page did not draw: \(known)")
             #expect(model.voyageTrips.count >= 5, "\(model.voyageTrips.count) trips")
-            try await wait(4)
+            try await photos()
             try await picture("start")
             print("VOYAGE_FACT \(look) \(model.voyageTrips.count) trips, on the page \(known)")
             print("VOYAGE_FACT words \(ScreenTree.objects(in: window).compactMap(\.accessibilityLabel))")
-            isLargeEnough(["voyage.open", "voyage.film", "voyage.search", "voyage.world", "voyage.older"])
+            isLargeEnough(["voyage.film", "voyage.older"])
+            // The bar's own buttons: what UIKit says of them is without the glass around.
+            isLargeEnough(["voyage.search", "voyage.world"], least: 36)
+            // The page lies exactly on the screen (it was 136 points higher, and its button below the edge).
+            let photo = VoyageProbe.object("voyage.open", in: window)?.accessibilityFrame ?? .zero
+            print("VOYAGE_FACT \(look) the photo at \(photo)")
+            #expect(abs(photo.minY) < 1 && abs(photo.height - window.bounds.height) < 1, "the page lies at \(photo)")
         }
 
         /// By hand between two photos, as a finger holds them.
@@ -97,7 +111,8 @@ extension VoyageProbe {
             #expect(!silk.isMoving, "the thread does not come to rest")
             for number in 1...min(4, model.voyageTrips.count - 2) {
                 if number > 1 { try await tap("voyage.older") { abs(strip.contentOffset.x - (last - step * Double(number))) < 1 } }
-                try await wait(2)
+                try await wait(1)
+                try await photos()
                 try await picture("older\(number)")
             }
         }

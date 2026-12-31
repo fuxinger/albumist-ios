@@ -36,7 +36,7 @@ extension VoyageProbe {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
         let model = try model(in: folder), stalls = VoyageStalls()
         VoyageSwitch.shared.beginsAgain()
-        let window = try open(VoyageRoot(photos: FreePhotos()), model, look)
+        let window = try open(VoyageRoot(photos: FreePhotos(), front: front(.contrast)), model, look)
         defer {
             stalls.ends()
             VoyageSwitch.shared.beginningWasSeen()

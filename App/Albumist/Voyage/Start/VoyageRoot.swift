@@ -9,6 +9,8 @@ import AlbumistCore
 struct VoyageRoot: View {
     /// Where the photos come from; the tests give their own.
     var photos: any CoverSource = ThumbnailCache.shared
+    /// What stands in front in a photo; the tests give their own.
+    var front: VoyagePhotos.Finder = { await VoyagePhotoFront.found(in: $0) }
     @Environment(AppModel.self) private var model
     @Environment(\.requestReview) private var requestReview
     @Environment(\.scenePhase) private var scenePhase
@@ -18,7 +20,7 @@ struct VoyageRoot: View {
     var body: some View {
         // Read here, not in the sheet's binding (as in `MainTabs`).
         let purchase = model.quickCreatePurchase
-        NavigationRoot(navigator, quickCreate: true) { VoyageStart(photos: VoyagePhotos(from: photos)) }
+        NavigationRoot(navigator, quickCreate: true) { VoyageStart(photos: VoyagePhotos(from: photos, front: front)) }
             .showsQuickCreateBanner()
             .environment(backdrop)
             .watchesTheNextTap()

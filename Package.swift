@@ -120,9 +120,17 @@ let package = Package(
             path: "App/Albumist/OwnWorld/Core",
             swiftSettings: strictSettings + [.define("ALBUMIST_OWNER")]
         ),
+        // „Eine Reise durch deine Reisen“ (A299), only in Fuchs' own builds: the silk thread's way, its fibres and what the graphics chip gets,
+        // built here as well so Linux tests them. Its tests run with the own world's, the other part only his builds have.
+        .target(
+            name: "AlbumistVoyage",
+            dependencies: ["AlbumistCore"],
+            path: "App/Albumist/Voyage/Core",
+            swiftSettings: strictSettings + [.define("ALBUMIST_OWNER")]
+        ),
         .testTarget(
             name: "AlbumistOwnWorldTests",
-            dependencies: ["AlbumistOwnWorld", "AlbumistCore", "AlbumistMap", "AlbumistTestSupport"],
+            dependencies: ["AlbumistOwnWorld", "AlbumistVoyage", "AlbumistCore", "AlbumistMap", "AlbumistTestSupport"],
             swiftSettings: strictSettings
         ),
         .testTarget(

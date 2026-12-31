@@ -122,7 +122,7 @@ jobs:
   proof:
     name: Mac proof (one test class)
     needs: places
-    if: ${{ !cancelled() && (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' && inputs.mode != 'archive' && inputs.mode != 'test-archive' && inputs.mode != 'cache' && inputs.mode != 'voiceover' }}
+    if: ${{ !cancelled() && (inputs.mode || 'unit') != 'ui' && inputs.mode != 'filmbox' && inputs.mode != 'keychain' && inputs.mode != 'archive' && inputs.mode != 'test-archive' && inputs.mode != 'cache' && inputs.mode != 'tempo' && inputs.mode != 'voiceover' }}
     runs-on: xcode-27
     # The app build of CI's iOS job took 6-12 min; the test itself seconds. Mode film records films and compresses the
     # recording: six films took 32 min to record and 31 min to compress on 3.12.2026 (run 47211920293) and over 43 min
@@ -719,6 +719,75 @@ jobs:
         run: python3 .github/scripts/toolchain.py xcodegen
       - name: Rounds
         run: bash .github/scripts/cache_proof.sh Domain/AssetFacts.swift
+
+  tempo:
+    # A263 (31.12.2026), only on this proof branch: what Apple's own extras cost our UI tests (a263_tempo.py): the film of every
+    # test, the checker inside the app, a million debug lines, and why the app needs 7 processor seconds before its first line.
+    name: Mac proof (what the tests' extras cost)
+    needs: places
+    if: ${{ !cancelled() && inputs.mode == 'tempo' }}
+    runs-on: xcode-27
+    timeout-minutes: 50
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Select pinned Xcode
+        run: python3 .github/scripts/toolchain.py xcode --runtime
+      - name: What this Mac says about itself
+        run: |
+          set +e
+          echo "A263_MAC $(sysctl -n hw.model machdep.cpu.brand_string hw.ncpu hw.memsize | tr '\n' ' ') $(sw_vers -productVersion)"
+          xcrun simctl runtime 2>&1 | head -40 | sed 's/^/A263_HELP /'
+          xcrun simctl runtime dyld_shared_cache 2>&1 | head -20 | sed 's/^/A263_HELP /'
+          xcrun simctl help boot 2>&1 | head -40 | sed 's/^/A263_HELP /'
+          xcodebuild -help 2>&1 | grep -iE "diagnost|capture|record|attachment" | sed 's/^/A263_HELP /'
+          ls -la /Library/Developer/CoreSimulator/Caches/dyld/* 2>&1 | head -20 | sed 's/^/A263_CACHE /'
+          ROOT=$(xcrun simctl list runtimes -j | python3 -c 'import json,sys; print([r["runtimeRoot"] for r in json.load(sys.stdin)["runtimes"] if r["identifier"].endswith("iOS-27-3")][0])')
+          echo "A263_CACHE root $ROOT"
+          find "$ROOT" -name '*dyld_sim_shared_cache*' 2>/dev/null | head | while read -r f; do ls -la "$f"; done | sed 's/^/A263_CACHE /'
+          ls "$ROOT/System/Library/PrivateFrameworks" | wc -l | sed 's/^/A263_CACHE private frameworks /'
+          ls -la "$ROOT/System/Library/PrivateFrameworks/UIKitCore.framework" 2>&1 | head -8 | sed 's/^/A263_CACHE /'
+          true
+      - name: Boot simulator (in the background)
+        id: sim
+        run: |
+          UDID=$(python3 .github/scripts/ui_tests.py pick --device pro)
+          [ -n "$UDID" ] || { echo "no simulator"; exit 1; }
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+          nohup python3 .github/scripts/ui_tests.py boot --udid "$UDID" --ready-file sim-ready > sim-boot.log 2>&1 &
+      - name: Download build products
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ui-products
+          path: products-download
+          run-id: ${{ inputs.products_run }}
+          github-token: ${{ github.token }}
+      - name: Unpack build products
+        run: |
+          mkdir -p products
+          tar -xzf products-download/ui-products.tgz -C products
+      - name: Wait for the simulator
+        run: |
+          for _ in $(seq 1 380); do [ -f sim-ready ] && break; sleep 5; done
+          cat sim-boot.log
+          [ "$(cat sim-ready 2>/dev/null)" = ok ] || { echo "simulator did not boot"; exit 1; }
+      - name: Measure
+        timeout-minutes: 38
+        env:
+          UDID: ${{ steps.sim.outputs.udid }}
+          ONLY: ${{ inputs.only_testing }}
+          ORDER: ${{ inputs.commit }}
+        run: |
+          XCTESTRUN=$(find products -maxdepth 1 -name '*.xctestrun' | sort | head -1)
+          PYTHONUNBUFFERED=1 python3 .github/scripts/a263_tempo.py --udid "$UDID" --xctestrun "$XCTESTRUN" --only "$ONLY" \
+            ${ORDER:+--order "$ORDER"} 2>&1 | tee tempo.txt | grep -E "^A263_|UI_VERDICT|error:|Traceback" | cut -c1-420
 
   voiceover:
     # A263 (29.12.2026), only on this proof branch: does XCUIVoiceOverService (Xcode 27) read our pages aloud on a simulator?

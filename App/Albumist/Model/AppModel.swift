@@ -3198,7 +3198,7 @@ final class AppModel {
         guard await changeRecurringPlaces(rerun: false, { $0.answering(false, at: center, name: name, date: .now) }) else { return false }
         // Where some stays there counted as time at home, they are trips now (Z829): made at once beside the next question, or as soon
         // as an analysis or a plan lets them.
-        if (try? await pipeline?.pendingHomeChange()) != nil {
+        if (try? await pipeline?.homeChangeWaits()) == true {
             Task {
                 await remakeSuggestionsForSettings()
                 await refreshDerived()

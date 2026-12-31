@@ -3391,6 +3391,9 @@ public actor AnalysisPipeline {
         try await readable { try await store.value(PendingHomeChange.self, forKey: Key.pendingHomeChange) }
     }
 
+    /// Whether a change in "Dein Zuhause" still waits for its suggestions (the app asks after a "Nein" to a place).
+    public func homeChangeWaits() async throws -> Bool { try await pendingHomeChange() != nil }
+
     /// Suggestions held as the user chose them; one this build cannot read is left out.
     func heldSuggestions() async throws -> [AlbumProposal] {
         (try await readable { try await store.value([Lenient<AlbumProposal>].self, forKey: Key.heldSuggestions) } ?? []).compactMap(\.value)

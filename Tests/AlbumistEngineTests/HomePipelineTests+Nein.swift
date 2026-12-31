@@ -26,17 +26,17 @@ extension HomePipelineTests {
         let before = try await trips()
         let nothing = RecurringPlaceAnswers().answering(false, at: Fixture.Places.rome, name: "Rom", date: now)
         try await s.pipeline.setRecurringPlaceAnswers(nothing)
-        #expect(try await s.pipeline.pendingHomeChange() == nil)
+        #expect(try await s.pipeline.homeChangeWaits() == false)
         try await s.pipeline.setRecurringPlaceAnswers(nothing.answering(false, at: Self.hamburg, name: "Hamburg", date: now))
-        #expect(try await s.pipeline.pendingHomeChange() != nil)
+        #expect(try await s.pipeline.homeChangeWaits())
         try #require(try await s.pipeline.resuggest() != nil)
         let after = try await trips()
         #expect(after > before)
-        #expect(try await s.pipeline.pendingHomeChange() == nil)
+        #expect(try await s.pipeline.homeChangeWaits() == false)
         // The next analysis finds the same, and the same answer again changes nothing.
         _ = try await s.pipeline.run()
         #expect(try await trips() == after)
         try await s.pipeline.setRecurringPlaceAnswers(s.pipeline.recurringPlaceAnswers())
-        #expect(try await s.pipeline.pendingHomeChange() == nil)
+        #expect(try await s.pipeline.homeChangeWaits() == false)
     }
 }

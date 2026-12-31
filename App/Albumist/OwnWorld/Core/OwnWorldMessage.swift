@@ -50,7 +50,8 @@ enum OwnWorldMessage: Hashable, Sendable {
                               pictures: Self.number(words["bilder"]) ?? 0, milliseconds: Self.number(words["ms"]) ?? 0,
                               slowest: Self.number(words["ms95"]) ?? 0,
                               step: Self.number(words["stufe"]).map { Int(min(max($0, 0), 99)) } ?? 0, scale: Self.number(words["skala"]) ?? 1,
-                              graphics: Self.number(words["speicher"]), hitches: Self.number(words["ruckler"]).map { Int(min(max($0, 0), 999)) },
+                              graphics: Self.number(words["speicher"]).map { min(max($0, 0), Self.most) },
+                              hitches: Self.number(words["ruckler"]).map { Int(min(max($0, 0), 999)) },
                               worst: Self.hitch(words["schlimm"])))
         default: return nil
         }
@@ -63,6 +64,9 @@ enum OwnWorldMessage: Hashable, Sendable {
         guard let row = value as? [Any], row.count >= 4, let time = number(row[0]), let milliseconds = number(row[1]) else { return nil }
         return Hitch(time: time, milliseconds: milliseconds, cause: String((row[3] as? String ?? "").prefix(80)))
     }
+
+    /// The most megabytes or milliseconds it may say: a number no `Int` holds ended the app (Z835).
+    static let most = 99_999.0
 
     static func number(_ value: Any?) -> Double? {
         let found = (value as? NSNumber)?.doubleValue ?? value as? Double ?? (value as? Int).map(Double.init)
@@ -83,7 +87,7 @@ enum OwnWorldMessage: Hashable, Sendable {
         init?(_ answer: Any?) {
             guard let row = answer as? [Any], row.count == 3, let told = row[0] as? String,
                   let waited = number(row[1]), let made = number(row[2]) else { return nil }
-            (self.told, self.waited, self.made) = (told, Int(waited.rounded()), Int(made.rounded()))
+            (self.told, self.waited, self.made) = (told, Int(min(max(waited, 0), most).rounded()), Int(min(max(made, 0), most).rounded()))
         }
     }
 

@@ -152,8 +152,11 @@ struct OwnWorldPage: View {
     private func play() {
         guard !isStarting else { return }
         isStarting = true
+        let shown = playing?.id
         Task {
-            playing = await store.film()
+            let film = await store.film()
+            // „Nochmal“ and then „Fertig“ while the photos load: the film stays closed (Z823).
+            if playing?.id == shown { playing = film }
             isStarting = false
         }
     }

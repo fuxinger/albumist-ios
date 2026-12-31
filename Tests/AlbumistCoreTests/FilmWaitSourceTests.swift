@@ -27,7 +27,7 @@ struct FilmWaitSourceTests {
     /// (Z473, Z474; `FilmBigTripSourceTests`): one after the other, so each has its own short limit.
     @Test("The film waits for Apple's answers only so long")
     func waitsOnlySoLong() throws {
-        let places = try Self.code("FilmSnapshotGround.swift"), roads = try Self.code("FilmRoads.swift")
+        let places = try Self.code("FilmLookAroundProbe.swift"), roads = try Self.code("FilmRoads.swift")
         #expect(places.contains("static let hardTimeout: Duration = .milliseconds(650)") && places.contains("return Array(picked.prefix(1))"))
         #expect(roads.contains("static var hardTimeout: Duration = .seconds(4)"))
     }

@@ -25,10 +25,12 @@ extension LibraryKindTests {
         let counted = Dictionary(count.trips.map { ($0.id, $0) }) { first, _ in first }, hurried = hurried(result)
         // At the airport near home, or on the way to a day somewhere, out of the window too.
         let onTheWay = scene.airportDays.reduce(into: Set(scene.atTheAirport.map(\.id))) { $0.formUnion($1.way) }
+        // The app counts shots: a picture loaded again is none of its own (Z778).
+        let copies = Set(SameShot.copies(in: result.library.assets).keys)
         for trip in result.tripSuggestions {
             let text = "„\(trip.title)“ with \(trip.assetIDs.count) photos"
             guard let read = counted[trip.id] else { return text + " is not counted" }
-            let photos = PhotosPerCountry(of: trip.assetIDs.subtracting(onTheWay), result, night: night, hurried: hurried)
+            let photos = PhotosPerCountry(of: trip.assetIDs.subtracting(onTheWay).subtracting(copies), result, night: night, hurried: hurried)
             let homes = Set([today, scene.home.code, scene.second?.code].compactMap { $0 })
             if let fault = photos.missing(in: read, homes: homes) ?? photos.tooMany(in: read, today: today) { return text + fault }
         }

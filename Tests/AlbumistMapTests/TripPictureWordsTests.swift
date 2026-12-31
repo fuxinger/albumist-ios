@@ -88,7 +88,9 @@ struct TripPictureWordsTests {
 
     /// The small line stands at 4.5 to 1 or more over a photo that is white everywhere, whatever the name's height and the photo's tone.
     @Test func theSmallLineIsReadableOnAWhitePhoto() {
-        for title in [48 * 1.06, 40 * 1.06, 34 * 1.06 * 2, 28 * 1.06, 28 * 1.06 * 2] {
+        // Finished numbers: the Mac's compiler gave up on the products (run 52875008300, Z838).
+        let titles: [Double] = [50.88, 42.4, 72.08, 29.68, 59.36]
+        for title in titles {
             // Its top lies 110 points under the veil's.
             let opacity = TripPictureGround.opacity(110, title: title)
             for hue in stride(from: 0.0, to: 1, by: 0.05) {

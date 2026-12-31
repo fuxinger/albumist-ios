@@ -66,6 +66,8 @@ public enum FilmRoundTrip {
         var place: Int
         var order: Int
         var day: LocalDay
+        /// The day it comes in the film: never before the visit before it, as eastwards over the date line the calendar goes back a day (Z834).
+        var comes: LocalDay
         var arrival: Date
         var departure: Date
     }
@@ -77,7 +79,8 @@ public enum FilmRoundTrip {
             let place = geometry.places[point.placeIndex]
             guard place.coordinate.isPlausible else { continue }
             let lo = min(point.arrival, point.departure), hi = max(point.arrival, point.departure)
-            raw.append(RawVisit(place: point.placeIndex, order: order, day: point.day, arrival: lo, departure: hi))
+            raw.append(RawVisit(place: point.placeIndex, order: order, day: point.day, comes: max(raw.last?.comes ?? point.day, point.day),
+                                arrival: lo, departure: hi))
         }
         let routed = Set(raw.map(\.place))
         for index in geometry.places.indices where !routed.contains(index) && geometry.places[index].coordinate.isPlausible {
@@ -85,10 +88,10 @@ public enum FilmRoundTrip {
             let matching = geometry.dayPlaces.filter { $0.placeIndex == index }
             let lo = matching.map(\.firstPhoto).min() ?? geometry.start
             let hi = matching.map(\.lastPhoto).max() ?? lo
-            raw.append(RawVisit(place: index, order: geometry.route.count + index, day: day,
+            raw.append(RawVisit(place: index, order: geometry.route.count + index, day: day, comes: day,
                                 arrival: min(lo, hi), departure: max(lo, hi)))
         }
-        raw.sort { ($0.day, $0.order) < ($1.day, $1.order) }
+        raw.sort { ($0.comes, $0.order) < ($1.comes, $1.order) }
 
         var deduped: [RawVisit] = []
         for item in raw {
@@ -183,30 +186,6 @@ public enum FilmRoundTrip {
             out.append(v)
         }
         return out.count >= 2 ? out : visits
-    }
-
-    /// Filters each revisited station's photos to its own visit time window so Day 9 does not repeat Day 1's photos.
-    public static func scopedPhotos(
-        visits: [StationVisit],
-        baseShown: [[AssetID]],
-        looks: [AssetID: PhotoPair.Look]
-    ) -> [[AssetID]] {
-        var occurrences: [Int: Int] = [:]
-        for visit in visits {
-            for p in visit.station.placeIndices { occurrences[p, default: 0] += 1 }
-        }
-        let slack: TimeInterval = 6 * 3_600
-        return visits.indices.map { idx in
-            let pool = baseShown.indices.contains(idx) ? baseShown[idx] : []
-            let isRevisited = visits[idx].station.placeIndices.contains { (occurrences[$0] ?? 0) > 1 }
-            guard isRevisited, let window = visits[idx].window else { return pool }
-            let expanded = window.lowerBound.addingTimeInterval(-slack)...window.upperBound.addingTimeInterval(slack)
-            let inWindow = pool.filter { id in
-                guard let taken = looks[id]?.taken else { return false }
-                return expanded.contains(taken)
-            }
-            return inWindow.isEmpty ? pool : inWindow
-        }
     }
 
     /// Deduplicates assets globally across stop choices, multi-photo stop fans, 3-photo opening trio, and 5 finale prints.

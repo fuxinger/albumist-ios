@@ -267,10 +267,10 @@ struct WorldMapView: View {
 
     // MARK: The film
 
-    /// Plays the trip's film through the free films' gate (`FilmStarter`, KAUF-06), as the free films count the trip.
+    /// Plays the trip's film through the free films' gate (`FilmStarter`, KAUF-06), as the free films count it; closed meanwhile it stays so (Z823).
     private func play(_ trip: MapTrip, through starter: FilmStarter) {
         guard data.film(trip).kind == .film else { return }
-        starter.start({ await film(trip.id) }, purchases: purchases, play: playFilm)
+        starter.start({ await film(trip.id) }, purchases: purchases, isWanted: { [shown = playing?.id] in playing?.id == shown }, play: playFilm)
     }
 
     /// The film for a tap, as on the start page (`StartTravel.film(_:in:)`), from a map of today's home and photos (Z387, Z489): one

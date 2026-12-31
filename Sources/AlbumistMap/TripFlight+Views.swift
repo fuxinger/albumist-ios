@@ -24,20 +24,22 @@ extension TripFlight {
     /// home is at most `finaleHomeFactor` farther away (else the way home leaves the picture).
     static func finaleView(stops: [Stop], home: GeoCoordinate?, lens: FilmLens, band: Band = finaleBand, vias: [GeoCoordinate] = []) -> Finale {
         // The big trip: also the places its legs run through (`FilmRoute.Leg.vias`), so the whole line shows.
-        let points = stops.map(\.coordinate) + vias
-        let trip = finaleFraming(points, lens: lens, band: band)
+        let places = stops.map(\.coordinate)
+        let trip = finaleFraming(places, line: vias, lens: lens, band: band)
         if let home {
-            var withHome = finaleFraming(points + [home], lens: lens, band: band)
+            var withHome = finaleFraming(places + [home], line: vias, lens: lens, band: band)
             withHome.showsHome = true
             if withHome.fits, withHome.distance <= trip.distance * finaleHomeFactor { return withHome }
         }
         return trip
     }
 
-    /// `points` in `band` (`finaleBand`), with the tilt for the distance that takes (`finalePitch(at:)`); the globe with the
-    /// trip's middle when no picture up to `farthestFinaleDistance` has them all in the band.
-    static func finaleFraming(_ points: [GeoCoordinate], lens: FilmLens, band: Band = finaleBand) -> Finale {
-        let center = GeoMath.centroid(points) ?? points[0]
+    /// `places` and the points of the `line` between them in `band` (`finaleBand`), with the tilt for the distance that takes
+    /// (`finalePitch(at:)`); the globe with the trip's middle when no picture up to `farthestFinaleDistance` has them all in the band.
+    /// The middle is that of the places alone: a leg by road is 31 points of the line and pulled the picture to itself, so that a far last
+    /// place lay outside it (Z821).
+    static func finaleFraming(_ places: [GeoCoordinate], line: [GeoCoordinate] = [], lens: FilmLens, band: Band = finaleBand) -> Finale {
+        let center = GeoMath.centroid(places) ?? places[0], points = places + line
         func framed(_ pitch: Double) -> View? {
             framing(Framing(points: points, center: center, heading: 0, pitch: pitch, band: band, smallest: smallestFinaleDistance,
                             farthest: farthestFinaleDistance), lens: lens)
@@ -50,21 +52,21 @@ extension TripFlight {
             pitch = wanted
             view = next
         }
-        guard let view else { return globeView(points, center: center, lens: lens) }
+        guard let view else { return globeView(places, line: line, center: center, lens: lens) }
         return Finale(target: view.target, distance: view.distance, pitch: pitch, showsHome: false)
     }
 
     /// No picture has the whole trip above the closing titles (a trip across nearly half the globe, second check
     /// 2.12.2026, `docs/KNOWN_LIMITATIONS.md`): the Earth looking at the trip's middle, from as near as all its places
-    /// are on the screen, at most from `farthestFinaleDistance`. Where even that shows none of them (upright the Earth
-    /// is then wider than the screen; ends nearly opposite lie behind its rim), the picture turns from the middle
-    /// towards the last place just until that one is on the screen.
+    /// are on the screen, at most from `farthestFinaleDistance`. Where even that does not show the last one (upright the Earth
+    /// is then wider than the screen; ends nearly opposite lie behind its rim; several places near each other pull the middle
+    /// to themselves, Z821), the picture turns from the middle towards the last place just until that one is on the screen.
     ///
     /// The glide under the closing titles comes up to `exp(-endGlideRate * Glide.slowing)` closer (`Glide`): the Earth's
     /// rim comes in, and a place just on the screen slips behind it (second check 2.12.2026, round 3, Z90: München–
     /// Auckland showed no end of the trip from a second after the last picture on). So a place counts as on the screen
     /// only when it is there from the glide's nearest point too.
-    static func globeView(_ points: [GeoCoordinate], center: GeoCoordinate, lens: FilmLens) -> Finale {
+    static func globeView(_ places: [GeoCoordinate], line: [GeoCoordinate] = [], center: GeoCoordinate, lens: FilmLens) -> Finale {
         let nearest = exp(-endGlideRate * Glide.slowing)
         func shows(_ point: GeoCoordinate, from target: GeoCoordinate, _ distance: Double) -> Bool {
             [distance, distance * nearest].allSatisfy { gliding in
@@ -74,11 +76,11 @@ extension TripFlight {
         }
         var distance = smallestFinaleDistance
         while distance < farthestFinaleDistance {
-            if points.allSatisfy({ shows($0, from: center, distance) }) { break }
+            if places.allSatisfy({ shows($0, from: center, distance) }), line.allSatisfy({ shows($0, from: center, distance) }) { break }
             distance = min(distance * 1.06, farthestFinaleDistance)
         }
         var target = center
-        if let last = points.last, !points.contains(where: { shows($0, from: center, distance) }) {
+        if let last = places.last, !shows(last, from: center, distance) {
             let projection = AzimuthalEquidistantProjection(center: center)
             let end = projection.project(last)
             var low = 0.0, high = 1.0

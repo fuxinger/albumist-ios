@@ -76,6 +76,21 @@ extension TripGeometryTests {
         #expect(significance == [0, 0, 0, 0, 0, 0])
     }
 
+    /// A long trip to and fro between the same few places: all these visits stand out equally, and until 31.12.2026 all of them went
+    /// together (Z836). Now the route has its points, spread over the whole trip.
+    @Test(arguments: [[0, 1, 0, 2], [0, 1, 2]]) func aLongTripToAndFroKeepsItsRoute(round: [Int]) {
+        let hotel = Places.vik
+        let coordinates = [hotel, Self.offset(hotel, east: 40_000), Self.offset(hotel, north: 60_000)]
+        let visits = (0..<900).map { TripGeometryBuilder.Visit(place: round[$0 % round.count], first: $0, last: $0) }
+        let kept = TripGeometryBuilder.simplified(visits, coordinates: coordinates, limit: TripGeometry.maxRoutePoints).visits
+        #expect(kept.count <= TripGeometry.maxRoutePoints)
+        for quarter in 0..<4 {
+            let days = quarter * 225..<(quarter + 1) * 225
+            #expect(kept.count { days.contains($0.first) } >= 20, "quarter \(quarter) of \(kept.count) points")
+        }
+        #expect(Set(kept.map(\.place)) == [0, 1, 2])
+    }
+
     @Test func legsWithoutPhotos() throws {
         let day = MapFixture.date("2023-09-05")
         func photos(_ prefix: String, at place: GeoCoordinate, from hour: Double) -> [AssetFacts] {

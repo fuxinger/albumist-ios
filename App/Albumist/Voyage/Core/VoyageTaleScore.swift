@@ -89,8 +89,14 @@ struct VoyageTaleScore: Hashable, Sendable {
     func grown(at time: Double) -> Double { VoyageGlobe.smooth(time, grows, arrives) }
 
     /// When the page with the two photos stands, and until when; nil: there is none.
-    var again: (scene: Int, stands: Double, until: Double)? {
-        scenes.firstIndex { if case .again = $0.kind { true } else { false } }.map { ($0, scenes[$0].stands, scenes[$0].until) }
+    var again: Again? {
+        scenes.firstIndex { if case .again = $0.kind { true } else { false } }.map { Again(scene: $0, stands: scenes[$0].stands, until: scenes[$0].until) }
+    }
+
+    struct Again: Hashable, Sendable {
+        var scene: Int
+        var stands: Double
+        var until: Double
     }
 }
 #endif

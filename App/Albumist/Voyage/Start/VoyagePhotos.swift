@@ -9,6 +9,8 @@ import AlbumistMap
 struct VoyagePhoto: Equatable, @unchecked Sendable {
     let id: AssetID
     let picture: CGImage
+    /// Which part of the photo that is, in shares of it.
+    let window: CGRect
     /// How much of the screen's height it takes (`VoyagePhotoPlan`).
     let height: Double
     /// What the shade under the words is worked out from.
@@ -33,8 +35,9 @@ final class VoyageStand: Sendable, Equatable {
     /// How much of the page's height the photo takes.
     let height: Double
 
-    init(faces: [CGRect] = [], people: [CGRect] = [], full: VoyageFront.Full? = nil, height: Double = 1, shape: Double = 2.17) {
-        let seen = full?.melting(from: VoyagePhotoPlan.isSeen(to: height)), front = seen.flatMap { VoyageFront($0, height: height, shape: shape) }
+    /// `melts`: from where on the photo is lost in the dark, in shares of its height; nil: as the start page has it.
+    init(faces: [CGRect] = [], people: [CGRect] = [], full: VoyageFront.Full? = nil, height: Double = 1, shape: Double = 2.17, melts: Double? = nil) {
+        let seen = full?.melting(from: melts ?? VoyagePhotoPlan.isSeen(to: height)), front = seen.flatMap { VoyageFront($0, height: height, shape: shape) }
         (self.faces, self.people, self.height, self.front) = (faces, people, height, front)
         self.full = front == nil ? nil : seen
     }
@@ -64,16 +67,18 @@ final class VoyagePhotos {
         var scale: Double
         /// Where the words begin, in shares of the page's height.
         var words: Double
+        /// Every photo fills it, one in landscape format too: on the first opening's stage, where all stand in the same place.
+        var isStage = false
     }
 
     private(set) var shown: [AlbumistID: Shown] = [:]
     @ObservationIgnored private var made: [AlbumistID: Wanted] = [:]
     @ObservationIgnored private var size: Size?
     /// Photos; the tests give their own.
-    @ObservationIgnored private let source: any CoverSource
+    @ObservationIgnored let source: any CoverSource
     /// Finds what stands in front; the tests give their own, for a simulator cannot tell.
     typealias Finder = @Sendable (CGImage) async -> VoyagePhotoFront.Found?
-    @ObservationIgnored private let finder: Finder
+    @ObservationIgnored let finder: Finder
 
     init(from source: any CoverSource = ThumbnailCache.shared, front finder: @escaping Finder = { await VoyagePhotoFront.found(in: $0) }) {
         (self.source, self.finder) = (source, finder)
@@ -109,7 +114,7 @@ final class VoyagePhotos {
 }
 
 /// Finds and cuts one photo: only from the iPhone, only sharp ones, the first one where no face lies under the words.
-private enum VoyagePhotoLoader {
+enum VoyagePhotoLoader {
     /// Old photos have fewer pixels than the screen: so much of it is sharp enough.
     static let least = 0.55
 
@@ -141,7 +146,8 @@ private enum VoyagePhotoLoader {
     nonisolated private static func cut(_ image: UIImage, id: AssetID, focus: UnitPoint, size: VoyagePhotos.Size,
                                         front finder: VoyagePhotos.Finder) async -> (photo: VoyagePhoto, hidesFace: Bool)? {
         guard image.size.width > 0, image.size.height > 0, let found = await TravelStageFaces.found(in: image) else { return nil }
-        let aspect = image.size.width / image.size.height, height = VoyagePhotoPlan.height(aspect: aspect, width: size.width, height: size.height)
+        let aspect = image.size.width / image.size.height
+        let height = size.isStage ? 1 : VoyagePhotoPlan.height(aspect: aspect, width: size.width, height: size.height)
         let faces = found.map { TravelStageCrop.Face(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
         let crop = TravelStageCrop(aspect: aspect, shape: size.width / (size.height * height), usual: (focus.x, focus.y), faces: faces)
         let window = CGRect(x: crop.left, y: crop.top, width: crop.width, height: crop.height)
@@ -158,8 +164,9 @@ private enum VoyagePhotoLoader {
         let who = if let half { await finder(half) } else { VoyagePhotoFront.Found?.none }
         guard !Task.isCancelled else { return nil }
         let people = (who?.people ?? []).map { CGRect(x: $0.minX, y: $0.minY * height, width: $0.width, height: $0.height * height) }
-        let stand = VoyageStand(faces: onPage, people: people, full: who?.front, height: height, shape: size.height / size.width)
-        return (VoyagePhoto(id: id, picture: picture, height: height, look: look, stand: stand, soft: soft),
+        let stand = VoyageStand(faces: onPage, people: people, full: who?.front, height: height, shape: size.height / size.width,
+                                melts: size.isStage ? VoyageStage.melts : nil)
+        return (VoyagePhoto(id: id, picture: picture, window: window, height: height, look: look, stand: stand, soft: soft),
                 crop.hidesFace(faces, under: size.words / height))
     }
 }

@@ -39,25 +39,29 @@ struct VoyageStage: Hashable, Sendable {
     static var points: Int { (knots - 1) * pieces + 1 }
     static var inside: Int { near * pieces }
 
-    /// The fibres: the same for the whole opening.
-    static var yarn: SilkYarn {
-        let way = SilkWay(points: (0..<points).map { SilkPoint(x: Double($0) * VoyageThread.nominalStep, y: 0, width: VoyageThread.nominalWidth) })
-        return SilkYarn(along: way, spin: VoyageThread.spin)
+    /// The fibres: the same for the whole opening, thick by the person and fine in the photo.
+    var yarn: SilkYarn {
+        let usual = lying(in: 1, people: [], front: nil, side: .right)
+        return SilkYarn(along: Self.way(from: usual, to: usual, 1), spin: .init(width: 11))
     }
 
     /// The photo as the thread's room: it lies in its lower part.
     var room: VoyageRoom { VoyageRoom(width: width, height: photo, top: photo * 0.30, foot: photo * 0.95) }
+
+    /// From here on a photo is lost in the dark at its foot, and up to here at its top, in shares of its height.
+    static let melts = 0.80
+    static let comesOut = 0.12
 
     // MARK: In the dark
 
     /// Part I: from the lower edge up at the right, and its tip is the full stop of the first sentence (`stop`).
     func rising(to stop: SIMD2<Double>) -> Pose {
         let right = max(0.94 * width, stop.x + 12)
-        let ways = [(-0.06 * width, 1.04 * height, 15.0), (0.20 * width, 0.985 * height, 14.0), (0.50 * width, 0.945 * height, 12.0),
-                    (0.78 * width, 0.895 * height, 10.0), (right - 0.02 * width, 0.81 * height, 8.2), (right, 0.70 * height, 6.6),
-                    (right - 0.015 * width, max(0.60 * height, stop.y + 70), 5.2), (right - 0.03 * width, stop.y + 34, 4.0),
-                    (stop.x + (right - stop.x) * 0.52, stop.y + 9, 3.2), (stop.x, stop.y, 2.8)]
-        return Pose(knots: Self.even(ways.map(Self.point)))
+        let ways = [Self.at(-0.06 * width, 1.04 * height, 15.0), Self.at(0.20 * width, 0.985 * height, 14.0), Self.at(0.50 * width, 0.945 * height, 12.0),
+                    Self.at(0.78 * width, 0.895 * height, 10.0), Self.at(right - 0.02 * width, 0.81 * height, 8.2), Self.at(right, 0.70 * height, 6.6),
+                    Self.at(right - 0.015 * width, max(0.60 * height, stop.y + 70), 5.2), Self.at(right - 0.03 * width, stop.y + 34, 4.0),
+                    Self.at(stop.x + (right - stop.x) * 0.52, stop.y + 9, 3.2), Self.at(stop.x, stop.y, 2.8)]
+        return Pose(knots: Self.even(ways))
     }
 
     // MARK: In a photo
@@ -75,8 +79,20 @@ struct VoyageStage: Hashable, Sendable {
             let edge = 0.045 * width * max(0, 1 - Double(index) / 4), x = knot.x + edge
             return SilkPoint(x: isRight ? width - x : x, y: top + knot.y, width: knot.width)
         }
-        let way = beside(inside[0], side)
-        return Pose(knots: way + inside, seen: rest.seen.map(padded), isBehind: rest.isBehind)
+        return Pose(knots: Self.rounded(beside(inside[0], side) + inside), seen: rest.seen.map(padded), isBehind: rest.isBehind)
+    }
+
+    /// Where the way beside the words turns into the photo it bends like silk, without a corner.
+    private static func rounded(_ knots: [SilkPoint]) -> [SilkPoint] {
+        var made = knots
+        for _ in 0..<6 {
+            let old = made
+            for index in 2...near + 4 {
+                made[index].x = (old[index - 1].x + old[index].x * 2 + old[index + 1].x) / 4
+                made[index].y = (old[index - 1].y + old[index].y * 2 + old[index + 1].y) / 4
+            }
+        }
+        return made
     }
 
     /// The way from the person past the words up to where it enters the photo.
@@ -84,9 +100,9 @@ struct VoyageStage: Hashable, Sendable {
         let isRight = side == .right, enters = isRight ? width - entry.x : entry.x
         // Drawn for the left side; the right one is its mirror.
         let last = min(entry.y + 0.05 * height, 0.62 * height)
-        var ways = [(1.06 * width, 1.04 * height, 15.0), (0.80 * width, 0.985 * height, 14.0), (0.50 * width, 0.945 * height, 12.0),
-                    (0.22 * width, 0.895 * height, 10.0), (0.075 * width, 0.82 * height, 8.4), (0.04 * width, 0.74 * height, 7.0),
-                    (0.045 * width, 0.665 * height, 5.8), (enters * 0.5 + 0.02 * width, last, 4.6), (enters, entry.y, entry.width)].map(Self.point)
+        var ways = [Self.at(1.06 * width, 1.04 * height, 15.0), Self.at(0.80 * width, 0.985 * height, 14.0), Self.at(0.50 * width, 0.945 * height, 12.0),
+                    Self.at(0.22 * width, 0.895 * height, 10.0), Self.at(0.075 * width, 0.82 * height, 8.4), Self.at(0.04 * width, 0.74 * height, 7.0),
+                    Self.at(0.045 * width, 0.665 * height, 5.8), Self.at(enters * 0.5 + 0.02 * width, last, 4.6), Self.at(enters, entry.y, entry.width)]
         if isRight { for index in ways.indices { ways[index].x = width - ways[index].x } }
         return Array(Self.even(ways, count: Self.near + 1).dropLast())
     }
@@ -100,9 +116,34 @@ struct VoyageStage: Hashable, Sendable {
             let share = Double(index) / Double(Self.near), out = edge + sign * (0.16 * width)
             let foot = min(entry.y + 0.075 * height, top + photo * 1.0)
             // Out over the edge and down a little, as if the photo lay on the table.
-            made.knots[index] = SilkPoint(x: out + (entry.x - out) * share, y: foot + (entry.y - foot) * pow(share, 1.6), width: 5.0 + (entry.width - 5.0) * share)
+            made.knots[index] = SilkPoint(x: out + (entry.x - out) * share, y: foot + (entry.y - foot) * pow(share, 1.6),
+                                          width: 5.0 + (entry.width - 5.0) * share)
         }
         return made
+    }
+
+    /// The line of the years, from edge to edge through the words: it hangs down where a finger lies on it (`touch`, in points of the screen).
+    /// `gaps`: where the words stand.
+    func years(at line: Double, gaps: [ClosedRange<Double>], touch: Double?, pressed: Double) -> SilkWay {
+        let knots = (0...Self.yearKnots).map { number -> SilkPoint in
+            let x = (-0.04 + 1.08 * Double(number) / Double(Self.yearKnots)) * width
+            let down = touch.map { 17 * pressed * exp(-pow((x - $0) / 34, 2)) } ?? 0
+            return SilkPoint(x: x, y: line + down, width: 2.7)
+        }
+        var points = SilkWay(through: knots, pieces: Array(repeating: 9, count: Self.yearKnots)).points
+        for index in points.indices {
+            for gap in gaps {
+                let inside = min(points[index].x - gap.lowerBound, gap.upperBound - points[index].x)
+                points[index].alpha *= 1 - VoyageGlobe.smooth(inside, -7, 1)
+            }
+        }
+        return SilkWay(points: points)
+    }
+
+    static let yearKnots = 30
+    static var yearYarn: SilkYarn {
+        let way = SilkWay(points: (0...yearKnots * 9).map { SilkPoint(x: Double($0) * VoyageThread.nominalStep, y: 0, width: 2.7) })
+        return SilkYarn(along: way, spin: .init(width: 2.7))
     }
 
     // MARK: Into the start page
@@ -195,8 +236,8 @@ struct VoyageStage: Hashable, Sendable {
     }
 
     /// Thick means close by, and close by it is out of focus.
-    private static func point(_ way: (x: Double, y: Double, width: Double)) -> SilkPoint {
-        SilkPoint(x: way.x, y: way.y, width: way.width, blur: max(0, (way.width - 8.5) * 0.2))
+    private static func at(_ x: Double, _ y: Double, _ width: Double) -> SilkPoint {
+        SilkPoint(x: x, y: y, width: width, blur: max(0, (width - 8.5) * 0.2))
     }
 
     /// The same way with knots at equal distances.

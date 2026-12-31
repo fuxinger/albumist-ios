@@ -12,7 +12,12 @@ final class VoyageSwitch {
     static let brokenKey = "voyage.brokenStarts"
     static let mostBroken = 2
 
+    /// The first opening was seen, or the person did not want to.
+    static let seenKey = "voyage.beginningSeen"
+
     private(set) var isOn: Bool
+    /// The new start page begins with its first opening (`VoyageBeginning`): once, and again when it is asked for in the settings.
+    private(set) var beginningIsDue: Bool
     /// The new page did not come up twice in a row, and today's page is back by itself.
     private(set) var gaveUp = false
     @ObservationIgnored private let kept: UserDefaults?
@@ -23,6 +28,7 @@ final class VoyageSwitch {
         let wasOn = kept?.bool(forKey: Self.key) ?? false, isBroken = (kept?.integer(forKey: Self.brokenKey) ?? 0) >= Self.mostBroken
         isOn = wasOn && !isBroken
         gaveUp = wasOn && isBroken
+        beginningIsDue = kept.map { !$0.bool(forKey: Self.seenKey) } ?? false
         if gaveUp {
             kept?.set(false, forKey: Self.key)
             kept?.set(0, forKey: Self.brokenKey)
@@ -35,6 +41,13 @@ final class VoyageSwitch {
         kept?.set(on, forKey: Self.key)
         kept?.set(0, forKey: Self.brokenKey)
     }
+
+    func beginningWasSeen() {
+        beginningIsDue = false
+        kept?.set(true, forKey: Self.seenKey)
+    }
+
+    func beginsAgain() { beginningIsDue = true }
 
     /// For the diagnostic report: whether it is on, and how the thread's last motion went (`SilkPace.line`).
     static var reportLine: String {
@@ -53,6 +66,7 @@ final class VoyageSwitch {
 /// The switch's row at the end of the settings.
 struct VoyageSection: View {
     @State private var store = VoyageSwitch.shared
+    @Environment(Navigator.self) private var navigator: Navigator?
 
     var body: some View {
         Section {
@@ -60,6 +74,15 @@ struct VoyageSection: View {
                 Label { Text(verbatim: "Neue Startseite (Test)") } icon: { Image(systemName: "photo") }.symbolAboveRowWords()
             }
             .accessibilityIdentifier("settings.voyage")
+            if store.isOn {
+                Button {
+                    store.beginsAgain()
+                    navigator?.path = []
+                } label: {
+                    Label { Text(verbatim: "Den Anfang noch einmal ansehen") } icon: { Image(systemName: "arrow.counterclockwise") }.symbolAboveRowWords()
+                }
+                .accessibilityIdentifier("settings.voyage.beginning")
+            }
         } footer: {
             Text(verbatim: store.gaveUp
                  ? "Die neue Startseite ist zweimal nicht gestartet und darum wieder aus. Nur in deinen eigenen Builds."

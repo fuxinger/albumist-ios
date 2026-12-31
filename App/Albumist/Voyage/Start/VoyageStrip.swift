@@ -100,25 +100,36 @@ final class VoyageStrip {
         return false
     }
 
+    /// How the thread lies in the newest trip's photo, once that is there: the first opening ends with it.
+    var newest: VoyageRest? {
+        guard let room, let last = pages.indices.last, pages[last].stand != nil else { return nil }
+        return rest(of: last, in: room)
+    }
+
     private func rest(of number: Int, in room: VoyageRoom) -> VoyageRest {
         if let known = rests[number] { return known }
         // The oldest photo's thread comes from before the first trip.
         let older = number > 0 ? pages[number - 1].trip : ~pages[number].trip
         let stand = pages[number].stand
-        func onScreen(_ part: CGRect) -> CGRect {
-            CGRect(x: part.minX * room.width, y: part.minY * room.height, width: part.width * room.width, height: part.height * room.height)
-        }
-        let faces = (stand?.faces ?? []).map(onScreen)
-        let seen = faces.map { VoyageBox.person(face: $0.minX, $0.minY, width: $0.width, height: $0.height) }
-        // Those from behind, whose face nobody knows.
-        let others = (stand?.people ?? []).map(onScreen).filter { person in !faces.contains { person.contains(CGPoint(x: $0.midX, y: $0.midY)) } }
-            .map { VoyageBox.person(whole: VoyageBox(left: $0.minX, top: $0.minY, right: $0.maxX, foot: $0.maxY)) }
+        let people = stand.map { Self.people(in: $0, width: room.width, height: room.height) } ?? []
         let height = stand?.height ?? 1, ground = VoyagePhotoPlan.melts(from: height).map { _ in room.height * height * VoyagePhotoPlan.isSeen(to: height) }
         let made = VoyageRest(from: VoyageRest.seam(after: older, in: room),
                               until: number == pages.count - 1 ? nil : VoyageRest.seam(after: pages[number].trip, in: room),
-                              trip: pages[number].trip, people: seen + others, front: stand?.front, ground: ground, in: room)
+                              trip: pages[number].trip, people: people, front: stand?.front, ground: ground, in: room)
         rests[number] = made
         return made
+    }
+
+    /// Who stands in a photo, in points of a page of this size.
+    static func people(in stand: VoyageStand, width: Double, height: Double) -> [(head: VoyageBox, body: VoyageBox)] {
+        func onScreen(_ part: CGRect) -> CGRect {
+            CGRect(x: part.minX * width, y: part.minY * height, width: part.width * width, height: part.height * height)
+        }
+        let faces = stand.faces.map(onScreen)
+        // Those from behind, whose face nobody knows.
+        let others = stand.people.map(onScreen).filter { person in !faces.contains { person.contains(CGPoint(x: $0.midX, y: $0.midY)) } }
+        return faces.map { VoyageBox.person(face: $0.minX, $0.minY, width: $0.width, height: $0.height) }
+            + others.map { VoyageBox.person(whole: VoyageBox(left: $0.minX, top: $0.minY, right: $0.maxX, foot: $0.maxY)) }
     }
 
     private func picture() -> [SilkStrand] {

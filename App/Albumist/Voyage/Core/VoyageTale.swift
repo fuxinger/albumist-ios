@@ -9,13 +9,14 @@ struct VoyageTale: Hashable, Sendable {
         /// Which one, and its trip: 0 is the oldest.
         var id: String
         var trip: Int
-        /// Days since 1.1.1970, where it was taken in degrees (nil: not known).
+        /// Its day, counted through (`LocalTime.day`), and where it was taken, in degrees (nil: not known, or one is there often).
         var day: Int
         var spot: SIMD2<Double>?
         /// How good it is, 0 to 1.
         var worth: Double
         /// 1 to 12.
         var month: Int
+        var year = 0
     }
 
     enum Part: Hashable, Sendable {
@@ -103,6 +104,11 @@ struct VoyageTale: Hashable, Sendable {
         // Without the last one there is nowhere to arrive.
         guard case .arrival? = left.last else { return nil }
         return VoyageTale(parts: left)
+    }
+
+    /// With Reduce Motion: no hurry through the years.
+    var calmed: VoyageTale {
+        VoyageTale(parts: parts.filter { if case .quick = $0 { false } else { true } })
     }
 
     private init(parts: [Part]) { self.parts = parts }

@@ -28,15 +28,32 @@ struct VoyageStart: View {
     @State private var playing: AlbumistID?
     @State private var showsNeeds = false
     @State private var asksForAccess = VoyageAccessAsk.isDue
+    /// The first opening while it lies over the page.
+    @State private var story: VoyageStory?
+    @Environment(\.accessibilityVoiceOverEnabled) private var speaks
     @Namespace private var zoom
 
     init(photos: VoyagePhotos = VoyagePhotos()) { _photos = State(initialValue: photos) }
 
     var body: some View {
-        let trips = model.voyageTrips
+        let trips = model.voyageTrips, begins = begins(trips)
         ZStack {
             Color.black.ignoresSafeArea()
-            if screen.isMeasured { pages(trips) }
+            if screen.isMeasured { pages(trips).accessibilityHidden(begins || story != nil) }
+            if let story {
+                VoyageBeginning(story: story, screen: screen, words: { words(of: $0, trips) }, onSkip: { story.ends() })
+                    .ignoresSafeArea()
+                    .transition(.opacity)
+            } else if begins {
+                Color.black.ignoresSafeArea()
+            }
+        }
+        // Not a `task`: an analysis that starts meanwhile does not end it.
+        .onChange(of: begins && screen.isMeasured, initial: true) { _, isTime in if isTime { Task { await tells(trips) } } }
+        .onChange(of: story?.phase == .over) { _, isOver in
+            guard isOver else { return }
+            VoyageSwitch.shared.beginningWasSeen()
+            withAnimation(.easeInOut(duration: 0.8)) { story = nil }
         }
         .onGeometryChange(for: VoyageScreen.self) { proxy in
             let bars = proxy.safeAreaInsets
@@ -106,7 +123,7 @@ struct VoyageStart: View {
         .onAppear { earth.moved = { [strip] in strip.spot = $0 } }
         .onChange(of: isUp) { _, up in if up { earth.wakes() } }
         .task(id: Ground(trips: trips.map(\.id), map: model.travel.map.map(ObjectIdentifier.init), width: Double(screen.size.width), height: height, sky: sky,
-                         scale: Double(displayScale), highContrast: contrast == .increased)) { await drawsEarth(trips, sky) }
+                         scale: Double(displayScale), highContrast: contrast == .increased, waits: story != nil)) { await drawsEarth(trips, sky) }
     }
 
     private struct Standing: Equatable {
@@ -123,6 +140,8 @@ struct VoyageStart: View {
         var sky: VoyageGlobe.Sky
         var scale: Double
         var highContrast: Bool
+        /// The first opening needs the graphics chip for itself.
+        var waits: Bool
     }
 
     private func pulled(_ rise: VoyageRise) {
@@ -136,6 +155,7 @@ struct VoyageStart: View {
     /// The photo comes first, then the earth. The places come with the trips' map; without one the middles of the countries stand in after a while.
     private func drawsEarth(_ trips: [AlbumProposal], _ sky: VoyageGlobe.Sky) async {
         earth.opens = openWorld
+        guard story == nil else { return }
         // One stands there already: while an analysis finds trip after trip it is not drawn for each of them.
         let wait = earth.still != nil ? 5_000 : model.travel.map == nil && !trips.isEmpty ? 4_000 : 600
         try? await Task.sleep(for: .milliseconds(wait))
@@ -237,23 +257,61 @@ struct VoyageStart: View {
 
     @ToolbarContentBuilder
     private var bar: some ToolbarContent {
-        ToolbarItem(placement: .topBarLeading) {
-            Button { Navigator.push(.voyage(VoyageEntry(place: .search, zoom: zoom)), on: navigator) } label: { Image(systemName: "magnifyingglass") }
-                .accessibilityLabel(Text(verbatim: "Suchen"))
-                .accessibilityIdentifier("voyage.search")
-        }
-        .matchedTransitionSource(id: VoyageEntry.source, in: zoom)
-        ToolbarItem(placement: .principal) {
-            if let first = VoyageNeed.first(of: model.voyageNeeds(asksForAccess: asksForAccess)) {
-                VoyageCapsule(need: first.need, more: first.more) { showsNeeds = true }
+        // The first opening has the page for itself; the bar keeps its place.
+        if story == nil {
+            ToolbarItem(placement: .topBarLeading) {
+                Button { Navigator.push(.voyage(VoyageEntry(place: .search, zoom: zoom)), on: navigator) } label: { Image(systemName: "magnifyingglass") }
+                    .accessibilityLabel(Text(verbatim: "Suchen"))
+                    .accessibilityIdentifier("voyage.search")
+            }
+            .matchedTransitionSource(id: VoyageEntry.source, in: zoom)
+            ToolbarItem(placement: .principal) {
+                if let first = VoyageNeed.first(of: model.voyageNeeds(asksForAccess: asksForAccess)) {
+                    VoyageCapsule(need: first.need, more: first.more) { showsNeeds = true }
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                // First to the earth under the photo, from there to the large one.
+                Button { if isUp { openWorld() } else { goesUp() } } label: { Image(systemName: "globe.europe.africa") }
+                    .accessibilityLabel(Text(verbatim: isUp ? "Weltkugel und Reisepass" : "Zur Weltkugel und zu allem anderen"))
+                    .accessibilityIdentifier("voyage.world")
             }
         }
-        ToolbarItem(placement: .topBarTrailing) {
-            // First to the earth under the photo, from there to the large one.
-            Button { if isUp { openWorld() } else { goesUp() } } label: { Image(systemName: "globe.europe.africa") }
-                .accessibilityLabel(Text(verbatim: isUp ? "Weltkugel und Reisepass" : "Zur Weltkugel und zu allem anderen"))
-                .accessibilityIdentifier("voyage.world")
+    }
+}
+
+// MARK: The first opening
+
+extension VoyageStart {
+    /// Once there are trips, never over another page, and not while the first analysis still finds more. For VoiceOver the start page says it all.
+    private func begins(_ trips: [AlbumProposal]) -> Bool {
+        VoyageSwitch.shared.beginningIsDue && !trips.isEmpty && (model.analysedOnce || !model.analysisRunsOrSettles) && !speaks
+            && navigator?.path.isEmpty != false
+    }
+
+    private func words(of number: Int, _ trips: [AlbumProposal]) -> VoyageBeginning.Words {
+        guard trips.indices.contains(number) else { return .init(place: "", when: "") }
+        let words = model.tripWords(for: trips[number], card: model.proposalCard(for: trips[number]))
+        return .init(place: words.name, when: words.when)
+    }
+
+    private func tells(_ trips: [AlbumProposal]) async {
+        guard story == nil, let newest = trips.last else { return }
+        let stage = VoyageStage(width: screen.size.width, height: screen.size.height, bar: max(screen.top - 54, 20))
+        let made = VoyageStory(stage: stage, isCalm: reduceMotion)
+        story = made
+        // The start page's own photo comes first, under it: the opening ends with it.
+        var waits = 0
+        while photos[newest.id] == nil || strip.newest == nil, waits < 80, made.phase != .over {
+            waits += 1
+            try? await Task.sleep(for: .milliseconds(100))
         }
+        if let page = photos[newest.id], let rest = strip.newest, let tale = await model.voyageTale(trips, last: page.id),
+           await made.prepares(.init(tale: tale, newest: page, rest: rest, screen: screen.size, scale: displayScale, source: photos.source,
+                                     finder: photos.finder)) { return }
+        // Nothing to tell with: its two sentences, and the start page.
+        while made.phase == .words, made.time < VoyageStory.words { try? await Task.sleep(for: .milliseconds(100)) }
+        made.ends()
     }
 }
 

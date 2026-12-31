@@ -24,6 +24,36 @@ extension AppModel {
         })
     }
 
+    /// What the first opening tells with (`VoyageTale`): good photos of all trips, never screens, papers, what the person took out of a trip or
+    /// whose preview is hidden. `last`: the photo the start page shows for the newest trip. It looks at every photo of the trips, off the main thread.
+    func voyageTale(_ trips: [AlbumProposal], last: AssetID) async -> VoyageTale? {
+        let removed = removedFromProposals, open = trips.map { previewHidden(for: $0) ? [] : $0.assetIDs.subtracting(removed[$0.id] ?? []) }
+        return await Self.voyageTale(open, last: last, facts: factsByID)
+    }
+
+    @concurrent
+    nonisolated private static func voyageTale(_ trips: [Set<AssetID>], last: AssetID, facts: FactsByID) async -> VoyageTale? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        func photo(_ id: AssetID, _ trip: Int, _ worth: Double) -> VoyageTale.Photo? {
+            guard let fact = facts[id], let taken = fact.wallClock(or: .current) else { return nil }
+            // One does not come back to where one lives or often is.
+            let isUsual = fact.atHome || fact.frequentPlaceID != nil, place = fact.asset.location.flatMap { $0.isPlausible && !isUsual ? $0 : nil }
+            return VoyageTale.Photo(id: id.rawValue, trip: trip, day: LocalTime.day(taken), spot: place.map { SIMD2($0.latitude, $0.longitude) }, worth: worth,
+                                    month: calendar.component(.month, from: taken), year: calendar.component(.year, from: taken))
+        }
+        var good: [VoyageTale.Photo] = []
+        for (number, ids) in trips.enumerated() {
+            guard !Task.isCancelled else { return nil }
+            for id in ids {
+                guard let fact = facts[id], fact.asset.kind == .image, PreviewRank(fact) == .photo, let beauty = fact.aestheticsScore,
+                      beauty > PreviewPicker.poorScore, min(fact.asset.pixelWidth, fact.asset.pixelHeight) >= 1_000 else { continue }
+                photo(id, number, min(beauty + (fact.asset.isFavorite ? 0.25 : 0), 1)).map { good.append($0) }
+            }
+        }
+        return VoyageTale(from: good, last: photo(last, trips.count - 1, 1))
+    }
+
     /// Where the trips were, from the oldest to the newest, as today's globe on the start page has them (`StartGlobe`): the trip's own place, or
     /// the middle of its country as long as the map with the places is not made.
     func voyagePlaces(of trips: [AlbumProposal]) -> [GeoCoordinate] {

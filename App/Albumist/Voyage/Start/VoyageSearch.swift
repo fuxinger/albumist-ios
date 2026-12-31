@@ -94,7 +94,7 @@ struct VoyageSearch: View {
             if !input.text.isEmpty {
                 Button { input.text = "" } label: {
                     Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(VoyageLook.words.opacity(0.7))
-                        .frame(width: 44, height: 44)
+                        .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)

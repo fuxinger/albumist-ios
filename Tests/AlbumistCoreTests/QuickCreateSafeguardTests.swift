@@ -25,6 +25,8 @@ struct QuickCreateSafeguardTests {
     static let navigation = "App/Albumist/Views/Navigation.swift"
     static let tabs = "App/Albumist/Views/RootView.swift"
     static let list = "App/Albumist/Views/ProposalViews.swift"
+    /// The one stack that stands in for the tabs in Fuchs' own builds (`VoyageSwitch`, A299).
+    static let voyage = "App/Albumist/Voyage/Start/VoyageRoot.swift"
 
     static func code(_ path: String) throws -> String {
         AppSource.code(try AppSource.read(path))
@@ -57,7 +59,7 @@ struct QuickCreateSafeguardTests {
         }
     }
 
-    /// The four tabs make albums at once, and each shows the banner; no other stack does.
+    /// The four tabs make albums at once, and each shows the banner; so does the one stack that stands in for them; no other stack does.
     @Test func onlyTheTabsMakeAtOnceAndEachShowsTheBanner() throws {
         let tabs = try Self.body("struct MainTabs", in: Self.tabs)
         let roots = AppSource.calls(of: "NavigationRoot(", in: tabs)
@@ -65,8 +67,12 @@ struct QuickCreateSafeguardTests {
         #expect(roots.allSatisfy { $0.contains("quickCreate: true") }, "\(roots)")
         #expect(tabs.firstMatch(of: /NavigationRoot\s*\{/) == nil, "a tab's stack without quickCreate: true")
         #expect(tabs.components(separatedBy: ".showsQuickCreateBanner()").count - 1 == 4)
+        let voyage = try Self.body("struct VoyageRoot", in: Self.voyage)
+        #expect(AppSource.calls(of: "NavigationRoot(", in: voyage).count == 1)
+        #expect(voyage.components(separatedBy: "quickCreate: true").count - 1 == 1)
+        #expect(voyage.contains(/NavigationRoot\(navigator, quickCreate: true\) \{[^\n]*\}\s*\.showsQuickCreateBanner\(\)/), "the banner is not on that stack")
         // The self-test of Fuchs' own builds draws the pages as the tabs do, and none of them can be tapped (`OwnerCheckSourceTests.itsPagesAreNotSeen`).
-        for path in AppSource.swiftFiles(under: "App/Albumist") where path != Self.tabs && !path.contains("/OwnerCheck/Screens/") {
+        for path in AppSource.swiftFiles(under: "App/Albumist") where ![Self.tabs, Self.voyage].contains(path) && !path.contains("/OwnerCheck/Screens/") {
             #expect(!(try Self.code(path)).contains("quickCreate: true"), "\(path) makes albums at once on a stack without the banner")
         }
     }

@@ -122,7 +122,7 @@ struct VoyagePageView: View {
                 Image(systemName: symbol)
                     .font(.body.weight(.semibold))
                     .foregroundStyle(VoyageLook.quiet)
-                    .frame(width: 48, height: 44)
+                    .frame(minWidth: 48, minHeight: 44)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)

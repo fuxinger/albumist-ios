@@ -711,6 +711,20 @@ class OwnerGateTests(tog.FilesTestCase):
             self.assertNotIn("UI red not settled", log)
             self.assertEqual("::error title=UI full::red" in log, state == "failure")
 
+    def test_a_lost_mac_holds_the_groups_the_build_asks_for(self):
+        with open(os.path.join(os.path.dirname(__file__), "fixtures", "lost_mac", "52896811600.json"), encoding="utf-8") as f:
+            mac, collect = json.load(f)
+        # The light gate asks for full and small; without it every group's red holds the build, also one not named in `must`.
+        for shared, light, held in (("full", True, True), ("device", True, False), ("full", False, True), ("device", False, True)):
+            with self.subTest(shared=shared, light=light):
+                keys = {g: tue.FPS[g] if g == shared else f"{n}" * 64 for n, g in enumerate(tue.NAMES)}
+                runs = [tog.ui_run(), tog.stress_run(), tog.tf_run(), tue.run(8, "e" * 40, [mac, collect], event="pull_request")]
+                with mock.patch.dict(tog.VERIFIER.commits, {"e" * 40: (tue.APP, keys)}):
+                    code, log = self.gate(runs, light=light)
+                self.assertEqual("UI red not settled" in log, held, log)
+                if held:
+                    self.assertEqual(code, 1, log)
+
     def test_the_small_gates_groups_and_the_linux_checks_are_enough(self):
         runs = [tog.ui_run(groups=("full", "small"), core=None), tog.tf_run(changed=self.LIGHT_RUN)]
         code, log = self.gate(runs)

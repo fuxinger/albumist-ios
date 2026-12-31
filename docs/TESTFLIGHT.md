@@ -2441,7 +2441,9 @@ am ersten echten Lauf.
   Ergebnisses, gilt das auch im eigenen Lauf. Erst wenn der Gruppenjob desselben Laufs das Ergebnis auswertet, entscheidet der Befund.
   Geht der Mac mitten im Test verloren, lässt GitHub dessen Schritt für immer offen stehen (Lauf 52896811600, 31.12.2026); auch das
   sperrt. Das Log eines verlorenen Macs holt ein eigener Schritt: Antwortet GitHub dort nicht, bleibt die Gruppe offen, bis
-  „Re-run failed jobs“ es gelesen hat. Es sperren nur Gruppen, die das jeweilige Tor überhaupt verlangt.
+  „Re-run failed jobs“ es gelesen hat, längstens 14 Tage (so lange gibt es die Marke des Macs). „Re-run all jobs“ spielt genau diese Gruppe
+  noch einmal, auch wenn ein anderer Lauf sie schon grün hat. Es sperren nur Gruppen, die das jeweilige Tor überhaupt verlangt; solange noch
+  kein Gruppenjob da ist, zur Sicherheit auch der ganze Lauf.
 - **Der überzählige Mac hält nichts auf**: Seine Anfragen enden nach höchstens 22 Minuten, früher ist ein Lauf ohnehin nicht fertig. Findet er
   nichts mehr zu tun, endet er sofort. Ein grünes Urteil startet nichts neu (`requeue_no_runner.py`), und der nächste volle Lauf wartet nur auf den
   ersten Mac (`mac_queue.py`).

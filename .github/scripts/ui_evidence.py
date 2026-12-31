@@ -1470,9 +1470,9 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
         call = counted(call or api)
         try:
             info = {}
-            entries = results(fetch_history(app, None, verifier, call=call, now=now, keys=keys(groups, core=core_tests),
-                                            info=info, core=bool(core_tests)),
-                              logs=log_reader(call), now=now)
+            history = fetch_history(app, None, verifier, call=call, now=now, keys=keys(groups, core=core_tests),
+                                    info=info, core=bool(core_tests))
+            entries = results(history, logs=log_reader(call), now=now)
             if info.get("older_skipped"):
                 print(f"UI_PLAN {info['older_skipped']} run(s) with only older test code of this app not read "
                       "(call budget); their reds are not listed")
@@ -1480,7 +1480,11 @@ def plan(choice: str, call=None, verifier=None, tree=None, quick: bool = False, 
                 core = decide(ui_groups.CORE_GROUP, app, core_tests, entries, verifier)
                 core["night"] = night
             decisions = [decide_mode(n, app, groups, entries, verifier, quick) for n in names if not only or n in only]
-            run = [d["group"] for d in decisions if d["state"] != "green"]
+            # "Re-run all jobs": a group whose Mac of an earlier attempt still owes its result runs here even with a green of
+            # another run. Only a job of the group in this run can settle that (unsettled).
+            mine = [(r, jobs) for r, jobs in history if str(r["id"]) == os.environ.get("GITHUB_RUN_ID")]
+            owed = {n for n in names if unsettled(mine, None, group_keys(groups, [n]), verifier)}
+            run = [d["group"] for d in decisions if d["state"] != "green" or d["group"] in owed]
             decisions += smoke_red(app, groups, entries, verifier)
         except (ApiError, KeyError) as error:
             run, core = [n for n in names if not only or n in only], None

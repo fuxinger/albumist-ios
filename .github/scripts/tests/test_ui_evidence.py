@@ -1274,6 +1274,39 @@ class CommandTests(unittest.TestCase):
             self.assertIn("UI red not settled", log)
             self.assertIn("Re-run failed jobs", log)
 
+    def test_a_lost_mac_holds_only_the_gates_that_ask_for_its_group(self):
+        with open(os.path.join(os.path.dirname(__file__), "fixtures", "lost_mac", "52896811600.json"), encoding="utf-8") as f:
+            mac, collect = json.load(f)
+        green = run(9, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES])
+        for shared, only, held in (("full", "full", True), ("other", "full", False), ("other", "", True)):
+            with self.subTest(shared=shared, only=only):
+                # The other run has the test code of this one group in common with the gate's commit.
+                keys = {g: TEST_ONLY_FPS[g] if g == shared else f"{n}" * 64 for n, g in enumerate(NAMES)}
+                verifier = FakeVerifier({**VERIFIER.commits, "e" * 40: (APP, keys)})
+                with contextlib.redirect_stdout(io.StringIO()) as log:
+                    code = ui_evidence.gate(9, call=fake_api([run(8, "e" * 40, [mac, collect]), green]), verifier=verifier,
+                                            tree=TEST_ONLY, now=NOW, only=only)
+                self.assertEqual((code, "UI red not settled" in log.getvalue()), (int(held), held), log.getvalue())
+
+    def test_a_restart_of_all_jobs_runs_the_group_whose_mac_was_lost(self):
+        with open(os.path.join(os.path.dirname(__file__), "fixtures", "lost_mac", "52896811600.json"), encoding="utf-8") as f:
+            mac, collect = json.load(f)
+        green = run(9, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES])
+        unread = dict(job("small", "failure", "skipped", job_id=702, tests=TEST_ONLY_FPS["small"]), status="completed")
+        rest = [dict(job(g, tests=TEST_ONLY_FPS[g], job_id=703 + n), status="completed") for n, g in enumerate(NAMES) if g != "small"]
+        for jobs, runs in (([mac, collect, unread, *rest], "small"), ([mac, collect], " ".join(NAMES))):
+            history = [run(8, "b" * 40, jobs), green]
+            for here, expected in (("8", runs), ("10", "nothing")):
+                with self.subTest(runs=runs, here=here), mock.patch.dict(os.environ, {"GITHUB_RUN_ID": here}):
+                    code, log = self.plan("auto", history)
+                    self.assertEqual(code, 0, log)
+                    self.assertIn(f"UI_PLAN runs: {expected} (", log)
+            # Its job of the new attempt settles it, for both runs.
+            again = [dict(job(g, tests=TEST_ONLY_FPS[g], job_id=720 + n, end="2026-11-19T13:00:00Z"), status="completed", run_attempt=2)
+                     for n, g in enumerate(NAMES) if g in runs.split()]
+            for current in (8, 9):
+                self.assertEqual(self.gate([run(8, "b" * 40, jobs + again), green], run_id=current)[0], 0)
+
     def test_a_failed_download_cannot_hide_a_mac_failure(self):
         mac = {"id": 700, "name": "UI Mac 1", "status": "completed", "conclusion": "success", "steps": [
             {"name": "Run UI tests (1)", "status": "completed", "conclusion": "success"},

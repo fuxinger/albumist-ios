@@ -90,6 +90,19 @@ struct VoyageTaleTests {
         #expect(tale.without(Set(tale.photos.map(\.id)).subtracting(["30-last"]))?.parts == [.arrival(photo(30, "last"))])
     }
 
+    @Test("What the tale cannot do without is asked for first, and every photo once")
+    func theLastPhotoIsBroughtFirst() throws {
+        var photos = (0..<30).map { photo($0) }
+        photos += [photo(3, "lake", worth: 0.9, spot: lake), photo(20, "lake", worth: 0.8, spot: lake)]
+        let tale = try #require(VoyageTale(from: photos, last: photo(30, "last"))), asked = tale.asBrought.map(\.id)
+        #expect(asked.prefix(3) == ["30-last", "3-lake", "20-lake"])
+        #expect(asked.count == tale.photos.count && Set(asked) == Set(tale.photos.map(\.id)))
+        // Time runs out after three: it still arrives, and the place is found again.
+        let left = try #require(tale.without(Set(asked.dropFirst(3))))
+        #expect(left.parts.last == .arrival(photo(30, "last")) && Set(left.photos.map(\.id)) == Set(asked.prefix(3)), "\(left.parts)")
+        #expect(left.parts.contains { if case .again = $0 { true } else { false } }, "\(left.parts)")
+    }
+
     @Test("Thousands of photos are looked through in a moment, and a broken place is none")
     func aTaleOfManyPhotos() throws {
         let photos = (0..<200).flatMap { trip in

@@ -40,6 +40,7 @@ extension VoyageProbe {
         let window = try open(VoyageRoot(photos: FreePhotos(), front: front(.contrast)), model, look)
         defer {
             stalls.ends()
+            printPictures()
             VoyageSwitch.shared.beginningWasSeen()
             window.isHidden = true
             window.rootViewController = nil
@@ -47,7 +48,7 @@ extension VoyageProbe {
         }
         func picture(_ name: String) async throws {
             let shown = try await shot(window)
-            AtlasRenderingTests.emit("voyage-\(name)-\(look.rawValue)-\(Int(window.bounds.width))", shown.jpegData(compressionQuality: 0.6))
+            keep(shown, as: "\(name)-\(look.rawValue)", window)
         }
         try #require(await until(20) { VoyageStory.playing != nil }, "the opening does not begin: \(known(window))")
         let story = try #require(VoyageStory.playing), from = CACurrentMediaTime()

@@ -20,7 +20,7 @@ extension VoyageProbe {
         @discardableResult
         private func picture(_ name: String) async throws -> UIImage {
             let from = CACurrentMediaTime(), shown = try await VoyageProbe.shot(window), until = CACurrentMediaTime()
-            AtlasRenderingTests.emit("voyage-\(name)-\(look.rawValue)-\(Int(window.bounds.width))", shown.jpegData(compressionQuality: 0.6))
+            VoyageProbe.keep(shown, as: "\(name)-\(look.rawValue)", window)
             print("VOYAGE_FACT \(look) \(name) at \(String(format: "%.1f s, drawn in %.1f s", from - began, until - from))")
             return shown
         }
@@ -192,7 +192,7 @@ extension VoyageProbe {
             var scene = try #require(earth.scene)
             scene.globe = try #require(live.globe)
             let drawn = try #require(earth.brush?.picture(scene), "no picture")
-            AtlasRenderingTests.emit("voyage-turned-\(Int(window.bounds.width))", UIImage(cgImage: drawn).jpegData(compressionQuality: 0.7))
+            VoyageProbe.keep(UIImage(cgImage: drawn), as: "turned", window)
         }
 
         /// The ways under the earth, there and back.
@@ -206,6 +206,33 @@ extension VoyageProbe {
             let pull = try pull
             #expect(abs(pull.contentOffset.y - window.bounds.height) < 1, "back it lies at \(pull.contentOffset.y)")
             try await picture("back")
+        }
+
+        /// After „Anlegen“ the note with „Rückgängig“ stands on an opened page and on the start page too, whole and on the screen. No album is made here:
+        /// the walk only shows the note (`QuickCreateTests` hold what it does).
+        func undoNote() async throws {
+            let trip = try #require(model.voyageTrips.last), state = QuickCreateState.shared
+            let plan = OrganizationPlanner().makePlan(from: [ConfirmedProposal(proposal: trip, decision: .createNew(title: "Eine Reise", folderPath: nil))],
+                                                      inventory: CollectionInventory(), overrides: OverrideSet())
+            let note = try #require(QuickCreateBanner(plan: plan, proposalID: trip.id))
+            defer { state.banner = nil }
+            try await tap("voyage.trips") { pages == 2 }
+            state.banner = note
+            try #require(await VoyageProbe.until(5) { isThere("quickCreate.undo") }, "no way back on an opened page: \(known)")
+            try await wait(1)
+            try await picture("notePage")
+            isLargeEnough(["quickCreate.undo"], least: 28)
+            try await goBack(to: 1)
+            state.banner = note
+            let pull = try pull, height = pull.contentOffset.y
+            for (place, name) in [(height, "noteBelow"), (0, "noteStart")] {
+                pull.contentOffset.y = place
+                try #require(await VoyageProbe.until(5) { isThere("quickCreate.undo") }, "no way back on the start page: \(known)")
+                try await wait(1)
+                try await picture(name)
+                isLargeEnough(["quickCreate.undo"], least: 28)
+            }
+            pull.contentOffset.y = height
         }
 
         /// Up again: the photo as it was, and nothing of the turned earth is kept.

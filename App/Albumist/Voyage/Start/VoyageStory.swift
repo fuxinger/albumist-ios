@@ -95,13 +95,13 @@ final class VoyageStory {
         return true
     }
 
-    /// Three at a time, in the order they are seen.
+    /// Three at a time, the ones it cannot do without first (`VoyageTale.asBrought`).
     private func brings(_ tale: VoyageTale, _ order: Order, until end: ContinuousClock.Instant) async {
         var quick: Set<String> = []
         for case .quick(let photos) in tale.parts { quick.formUnion(photos.map(\.id)) }
         let stage = stage
         await withTaskGroup(of: Void.self) { group in
-            var waiting = tale.photos[...]
+            var waiting = tale.asBrought[...]
             func next() {
                 guard let photo = waiting.popFirst() else { return }
                 // Those that hurry past are cut a little coarser.

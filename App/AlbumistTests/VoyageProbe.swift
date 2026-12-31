@@ -81,6 +81,18 @@ enum VoyageProbe {
         return window
     }
 
+    /// The pictures of a walk are printed at its end: printing them holds the main thread for seconds, and with it what is measured.
+    private static var kept: [(name: String, data: Data?)] = []
+
+    static func keep(_ picture: UIImage, as name: String, _ window: UIWindow) {
+        kept.append(("voyage-\(name)-\(Int(window.bounds.width))", picture.jpegData(compressionQuality: 0.6)))
+    }
+
+    static func printPictures() {
+        for picture in kept { AtlasRenderingTests.emit(picture.name, picture.data) }
+        kept = []
+    }
+
     static func walk(_ look: VoyageLookOf) async throws {
         guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
@@ -90,6 +102,7 @@ enum VoyageProbe {
         let window = try open(VoyageRoot(photos: FreePhotos(), front: front(look)), model, look), page = Walk(window: window, look: look, model: model)
         defer {
             stalls.ends()
+            printPictures()
             window.isHidden = true
             window.rootViewController = nil
             try? FileManager.default.removeItem(at: folder)
@@ -102,6 +115,7 @@ enum VoyageProbe {
         if look == .usual {
             try await page.turnsTheEarth()
             try await page.rows()
+            try await page.undoNote()
         }
         try await page.photoAgain()
         try await page.search()

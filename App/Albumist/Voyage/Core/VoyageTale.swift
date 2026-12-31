@@ -85,6 +85,20 @@ struct VoyageTale: Hashable, Sendable {
         }.filter { seen.insert($0.id).inserted }
     }
 
+    /// The same photos in the order they are asked for: what the tale cannot do without comes first, in case time runs out. That is the one it
+    /// arrives at, and the two of the place found again.
+    var asBrought: [Photo] {
+        let first = parts.reversed().flatMap { part -> [Photo] in
+            switch part {
+            case .arrival(let photo): [photo]
+            case .again(let old, let new, _): [old, new]
+            case .calm, .quick: []
+            }
+        }
+        var seen: Set<String> = []
+        return (first + photos).filter { seen.insert($0.id).inserted }
+    }
+
     /// The same without the photos that did not come (iCloud, offline): never a gap in the dark.
     func without(_ missing: Set<String>) -> VoyageTale? {
         guard !missing.isEmpty else { return self }

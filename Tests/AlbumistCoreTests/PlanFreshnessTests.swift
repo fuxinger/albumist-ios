@@ -102,7 +102,7 @@ struct PlanFreshnessAppTests {
         }
         let change = try Self.body("private func changeTrips(", in: Self.model)
         #expect(change.contains("outdatedTrips.formUnion(proposals.filter { $0.isChanged(from: before, to: updated) }.map(\\.id))"))
-        for declaration in ["private func changeHome(", "private func remakeSuggestions("] {
+        for declaration in ["func changeHome(", "private func remakeSuggestions("] {
             let body = try Self.body(declaration, in: Self.model)
             let made = try #require(body.range(of: "pipeline.resuggest("), "\(declaration)")
             #expect(body[made.upperBound...].contains("suggestionsRemade = true"), "\(declaration)")

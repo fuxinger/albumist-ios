@@ -20632,6 +20632,66 @@
           }
         }
       }
+    },
+    "Hier bist du regelmäßig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re Here Regularly"
+          }
+        }
+      }
+    },
+    "Besuche in %@ sind keine Reisen mehr. Deine Alben bleiben, wie sie sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visits to %@ no longer count as trips. Your albums stay as they are."
+          }
+        }
+      }
+    },
+    "Besuche dort sind keine Reisen mehr. Deine Alben bleiben, wie sie sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visits there no longer count as trips. Your albums stay as they are."
+          }
+        }
+      }
+    },
+    "Von Albumist erkannt, %@ bis %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found by Albumist, %1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "Besuche in %@ sind wieder Reisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visits to %@ are trips again"
+          }
+        }
+      }
+    },
+    "Besuche dort sind wieder Reisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visits there are trips again"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

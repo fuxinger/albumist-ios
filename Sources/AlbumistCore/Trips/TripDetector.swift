@@ -401,7 +401,7 @@ public struct TripDetector: Sendable {
 
     /// The photos the trips are detected from: with a date and a location, no screenshots,
     /// none the user took out; in time order.
-    private static func located(_ assets: [AssetSnapshot], corrections: TripCorrections) -> [AssetSnapshot] {
+    static func located(_ assets: [AssetSnapshot], corrections: TripCorrections) -> [AssetSnapshot] {
         assets
             .filter { $0.usableLocation != nil && $0.creationDate != nil && !$0.isScreenshotLike && !corrections.excludedAssets.contains($0.id) }
             .sorted { ($0.creationDate!, $0.id) < ($1.creationDate!, $1.id) }
@@ -763,6 +763,15 @@ struct HomeReference: Sendable {
         case .chosen(let place): [place.center]
         case .none: detection.centers(at: date, of: lived)
         case .detected: detection.centers(at: date)
+        }
+    }
+
+    /// The one home at `date`, as the user set it or as the photos tell; nil: none.
+    func main(at date: Date) -> GeoCoordinate? {
+        switch settings.home(at: date) {
+        case .chosen(let place): place.center
+        case .none: nil
+        case .detected: detection.main(at: date)
         }
     }
 

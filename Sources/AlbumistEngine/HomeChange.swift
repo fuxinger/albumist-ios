@@ -119,6 +119,8 @@ public struct HomeChangeNotice: Hashable, Sendable, Codable {
     /// Suggestions the user had chosen that stay as they were chosen.
     public var held: Int
     public var date: Date
+    /// The user changed nothing: Albumist found these places to be ones they are regularly at (`RegularPlace`), and the card names them.
+    public var foundPlaces: [AlbumistID]?
 
     /// Titles kept for the card.
     static let titleCount = 3

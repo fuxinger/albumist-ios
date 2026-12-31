@@ -3,8 +3,7 @@ import Foundation
 // "Bist du hier öfter?" – places the user goes to again and again (a holiday flat, a weekend
 // place, family in another town, a second workplace). Albumist notices them by the trips that
 // keep going to the same place and asks once per place. Only the user's answer turns a place
-// into one where stays are no longer trips; Albumist never decides that by itself and never
-// calls a place "home" or anything else. The place's album is named after the place.
+// into one where stays are no longer trips; its album is named after the place. `RegularPlace`: proven by the photos (A274).
 // In "Dein Zuhause" the user can also add such a place themselves and say what it is to them
 // ("Eltern", "Zweitwohnung", "Arbeit" or a name of their own): the settings call it that; the
 // album keeps the place's name.
@@ -104,8 +103,7 @@ public struct RecurringPlaceAnswers: Hashable, Sendable, Codable {
             copy.places[index].answeredAt = date
             if let name, !name.isEmpty { copy.places[index].name = name }
         } else {
-            let id = AlbumistID.stable("place-answer", String(format: "%.4f,%.4f", center.latitude, center.longitude))
-            copy.places.append(PlaceAnswer(id: id, center: center, oftenHere: oftenHere, name: name, answeredAt: date))
+            copy.places.append(PlaceAnswer(id: Self.answerID(center), center: center, oftenHere: oftenHere, name: name, answeredAt: date))
         }
         return copy
     }
@@ -221,6 +219,8 @@ public struct RecurringPlaceReport: Hashable, Sendable, Codable {
     public var places: [RecurringPlace] = []
     /// Without a home found, the place to ask „Dein Zuhause?“ about. And how homes were found (none: before 30.12.2026, `HomeRule.photoDays`).
     public var likelyHome: DetectedHome?, homeRule: HomeRule?
+    /// The places Albumist found by itself (nil: none, or this build does not look for them), and with which „Dein Zuhause“.
+    public var regular: [RegularPlace]?, regularHome: HomeSettings?
 
     public init(candidates: [RecurringPlaceCandidate] = [], tripPlaces: [AlbumistID: GeoCoordinate] = [:], places: [RecurringPlace] = []) {
         self.candidates = candidates

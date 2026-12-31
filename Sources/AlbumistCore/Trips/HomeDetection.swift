@@ -8,6 +8,8 @@ protocol HomeDetection: Sendable {
     var today: DetectedHome? { get }
     /// Without one, the place to ask „Dein Zuhause?“ about.
     var likely: DetectedHome? { get }
+    /// The one home at `date`: where the user lived, without a second place of everyday life.
+    func main(at date: Date) -> GeoCoordinate?
     /// The centres of the homes at `date`, and the distance to the nearest of them.
     func centers(at date: Date) -> [GeoCoordinate]
     func distanceToUsualHome(_ coordinate: GeoCoordinate, at date: Date) -> Double

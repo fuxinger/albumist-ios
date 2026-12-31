@@ -296,6 +296,8 @@ extension HabitualArea {
     /// The home at `date` (nil: none the photos tell). Periods start with a day, so the time of `date` does not matter.
     func home(at date: Date) -> Int? { (periods.last { $0.start <= date } ?? periods.first)?.place }
 
+    func main(at date: Date) -> GeoCoordinate? { home(at: date).map { centers[$0] } }
+
     /// The home at `date`, on the days of a move both, and the other places of everyday life then.
     func homes(at date: Date) -> [Int] {
         let homes = moves.first { $0.days.contains(date) }?.homes ?? home(at: date).map { [$0] } ?? []

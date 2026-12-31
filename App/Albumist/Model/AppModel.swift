@@ -840,6 +840,9 @@ final class AppModel {
         factsIndex = FactsByID(facts)
     }
 
+    /// AlbumistTests only: what the analysis found about places visited again and again.
+    func setRecurringPlacesForTesting(_ report: RecurringPlaceReport) { recurringPlaceReport = report }
+
     /// AlbumistTests only: the stored trips the suggestions were made from (`tripsOfCount`).
     func setTripsForTesting(_ trips: [Trip]) { tripsOfCount = trips }
 
@@ -936,7 +939,8 @@ final class AppModel {
                 map: map, conditions: UITestSupport.conditions(DeviceConditions()), settings: settings,
                 foregroundOnlineBudget: 60,
                 // UI tests slow each photo down to see a run in progress: one lane keeps that.
-                contentLanes: UITestSupport.slowsAnalysis ? 1 : 4
+                contentLanes: UITestSupport.slowsAnalysis ? 1 : 4,
+                findsRegularPlaces: Self.findsRegularPlaces
             )
             tripCorrections = (try? await pipeline?.tripCorrections()) ?? TripCorrections()
             recurringPlaces = (try? await pipeline?.recurringPlaceAnswers()) ?? RecurringPlaceAnswers()
@@ -3376,8 +3380,8 @@ final class AppModel {
     /// makes them the same way. No analysis, plan or rebuild starts while this runs; one asked
     /// for meanwhile starts after it.
     /// While it cannot run (an analysis or a plan is busy) the user is told, nothing is stored.
-    private func changeHome(home: (HomeSettings) -> HomeSettings = { $0 },
-                            places: (RecurringPlaceAnswers) -> RecurringPlaceAnswers = { $0 }) async -> Bool {
+    func changeHome(home: (HomeSettings) -> HomeSettings = { $0 },
+                    places: (RecurringPlaceAnswers) -> RecurringPlaceAnswers = { $0 }) async -> Bool {
         guard let pipeline else { return false }
         guard canChangeHome else {
             message = .busy
@@ -4233,6 +4237,7 @@ final class AppModel {
         lines.append("place albums towns \(placeAlbums.includesCities), countries \(placeAlbums.includesCountries), levels \(levels)")
         // Where the question after the first analysis stands (A154), no places, no names.
         lines.append(HomeQuestionStore.shared.diagnosticLine)
+        if Self.findsRegularPlaces { lines.append((recurringPlaceReport?.regular ?? []).diagnosticLine(answers: recurringPlaces)) }
         lines.append(reminderReport)
         lines.append(TripVoiceStore.shared.use.report)
         lines.append("photos \(progress.total), fully sorted \(progress.fully), partly \(progress.partially), unsorted \(progress.unorganized), pending \(progress.pending), ignored \(progress.ignored), excluded \(progress.excluded)")

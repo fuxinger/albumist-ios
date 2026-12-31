@@ -250,7 +250,7 @@ struct VoyageStart: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
             // First to the earth under the photo, from there to the large one.
-            Button(action: isUp ? openWorld : goesUp) { Image(systemName: "globe.europe.africa") }
+            Button { if isUp { openWorld() } else { goesUp() } } label: { Image(systemName: "globe.europe.africa") }
                 .accessibilityLabel(Text(verbatim: isUp ? "Weltkugel und Reisepass" : "Zur Weltkugel und zu allem anderen"))
                 .accessibilityIdentifier("voyage.world")
         }

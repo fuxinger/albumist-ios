@@ -622,6 +622,12 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   der Tabelle. „Re-run failed jobs“ wiederholt nur den Teil, dem ein Download fehlte, und die Summe.
   Bekommt ein Teil keinen Rechner, startet der Wächter den Lauf wie bisher neu (`requeue_no_runner.py only_judges`): Die Summe ist dann
   auch rot, urteilt aber nur.
+- **Die Tests der Bau-Skripte laufen auf allen Kernen** (Z805, 31.12.2026; `script_tests.py`, Job „App rules and strings“ in `ci.yml`): jede
+  Testdatei in einem eigenen Prozess, vier zugleich. Nacheinander brauchten sie auf GitHub 151 bis 272 Sekunden (28 Läufe vom 29. und
+  30.12.2026), der ganze Job bis 293 von 300. Am 30.12. brach GitHub ihn 2 Sekunden nach dem letzten grünen Schritt ab, und ein Build stand
+  (Lauf 52737765322). Jetzt sind es rund 73 Sekunden, die Grenze des Jobs bleibt. Auch jeder volle UI-Lauf wartet auf diesen Job, bevor er einen Mac
+  holt. Grün nur, wenn jede Datei sagt, dass sie mindestens einen Test ausgeführt hat und alle bestanden sind; eine Datei, die vorher endet, nichts
+  ausführt oder nicht lesbar ist, ist rot. Im Log steht am Ende `SCRIPT_TESTS: … red: none`, davor jede rote Datei mit ihrem Fehler.
 - **Der Teil „engine“ läuft auf GitHubs Arm-Rechnern** (T29, A188, 30.12.2026; `runs-on` von `core-linux-part` in `ci.yml` und `ui.yml`),
   kostenlos für öffentliche Repos, dieselbe Prozessor-Familie wie im iPhone. Schneller ist er dort in der Mitte nicht, aber gleichmäßiger:
   in vollen Läufen 770 statt 768 Sekunden, der langsamste von zehn 819 statt 1.030 (22 grüne Jobs auf Arm, 49 auf x86, 28. bis 30.12.2026).
@@ -2059,6 +2065,11 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
 
 - **Immer über den Mac:** das Tor `big` (Builds für Tester und den App Store), denn Fuchs' Ja galt seinen eigenen Builds.
 - **Nie über den Mac:** eine App mit einer Erweiterung („Eine Erweiterung in der App“, unten). Solange eine in `main` ist, gibt es diese Reserve nicht.
+  Darum fragt schon der erste Job des Builds, ob es das Archiv genau dieser App gibt oder ein Mac es gerade baut („Upload archive there or on its
+  way“, `archive_early.py`, Z807), und stoppt sonst vor jedem Test. Am 30.12.2026 hatte Lauf 52744275565 dafür fast zwei Stunden gebraucht: Nach dem
+  vollen Lauf des letzten Pull Requests war noch ein anderer nach `main` gekommen, und diese App hatte nie ein Mac gebaut. Dann braucht es
+  den vollen Lauf eines Pull Requests, der alles aus `main` enthält, und nach dessen Merge den Build neu. Antwortet GitHub dabei nicht, läuft der
+  Build weiter, und `release-linux` entscheidet am Ende wie bisher.
 - **Schalter:** `way: mac` beim Start eines einzelnen Laufs; für alles die Repository-Variable `LINUX_UPLOAD` mit dem Wert `off` (setzt nur Fuchs). Dann
   baut auch kein Mac mehr ein Archiv vorab.
 - **Neues Xcode oder neues iOS:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste geht wieder über Linux.

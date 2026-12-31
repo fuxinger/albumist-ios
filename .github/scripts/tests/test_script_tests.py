@@ -34,14 +34,15 @@ class ScriptTestsTests(unittest.TestCase):
 
     def test_green_only_with_every_file(self):
         self.write("test_a.py")
-        self.write("test_b.py", "print('::notice::said', file=sys.stderr)")
+        self.write("test_b.py", "print('::notice::said'); print('to stderr', file=sys.stderr)")
         self.write("test_c.py", "self.skipTest('not here')")
         self.write("helper.py", text="raise SystemExit('no test')")
         code, log = self.run_all()
         self.assertEqual(code, 0)
         self.assertIn("SCRIPT_TESTS: 3 files, 3 tests green, 4 at once", log)
         self.assertTrue(log.endswith("red: none\n"))
-        self.assertIn("::notice::said", log)
+        # In the order it was said: without that, the first run on GitHub (31.12.2026) took what a test printed for the end of the file.
+        self.assertRegex(log, r"(?s)::notice::said\nto stderr\n.*\nOK\n")
 
     def test_one_red_file_is_red(self):
         cases = {"fails": dict(body="self.fail('the reason')"), "raises": dict(body="raise ValueError('the reason')"),

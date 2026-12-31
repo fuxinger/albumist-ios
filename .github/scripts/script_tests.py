@@ -33,8 +33,9 @@ def files(folder: str) -> list[str]:
 def run(folder: str, name: str) -> tuple[str, int, str, float]:
     """(file, tests that ran, 0 when it is red, everything it wrote, seconds)."""
     begun = time.monotonic()
-    ended = subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", folder, "-p", name, "-v"], stdin=subprocess.DEVNULL,
-                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
+    # -u: what a test prints stands where it was printed, not after the last line, at which END looks.
+    ended = subprocess.run([sys.executable, "-u", "-m", "unittest", "discover", "-s", folder, "-p", name, "-v"],
+                           stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="replace")
     end = END.search(ended.stdout)
     return name, int(end[1]) if end and not ended.returncode else 0, ended.stdout, time.monotonic() - begun
 
@@ -53,7 +54,7 @@ def main(argv: list[str], folder: str = FOLDER) -> int:
                 red.append((name, text))
     for name, text in red:
         # Once more at the end, where one looks first: from the first failure on.
-        print(f"\n=== RED {name}", text[max(0, text.find("\n======")):].strip()[-6000:], sep="\n", flush=True)
+        print(f"\n=== RED {name}", text[max(0, text.find("\n======")):].strip()[:6000], sep="\n", flush=True)
     print(f"\nSCRIPT_TESTS: {len(names)} files, {tests} tests green, {jobs} at once, {time.monotonic() - begun:.0f} s, slowest "
           f"{slowest[1]} {slowest[0]:.0f} s, red: {', '.join(sorted(name for name, _ in red)) or 'none'}", flush=True)
     return 1 if red or not names else 0

@@ -100,7 +100,7 @@ struct OwnerCopy: Sendable {
         let store = try AlbumistStore(url: edited)
         return Opened(store: store, pipeline: AnalysisPipeline(
             store: store, reader: Photos(store: store), analyzer: Nobody(), geocoder: nil, map: setting.map, conditions: conditions,
-            settings: setting.settings, calendar: setting.calendar, now: setting.now))
+            settings: setting.settings, calendar: setting.calendar, now: setting.now, findsRegularPlaces: true))
     }
 
     struct Opened: Sendable {

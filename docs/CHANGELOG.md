@@ -2,6 +2,9 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 30.12. Nur in Fuchs' eigenen Builds: Albumist erkennt von selbst, wo man regelmäßig ist, etwa alle zwei oder drei Wochen in einer zweiten Wohnung (A274, E30-235).
+  Besuche dort sind dann keine eigenen Reisen mehr, auch lange nicht: Ihre Fotos sind zusammen im Album der Stadt. „Dein Zuhause“ zeigt den Ort mit
+  der Zeit, in der das galt, „Nein, das sind Reisen“ nimmt ihn mit einem Tipp zurück. Die Startseite sagt es einmal. Alben sowie gewählte und benannte Reisen bleiben.
 - 30.12. Nur in Fuchs' eigenen Builds: Bringt die Landschaft ein kleines Netz mit, das Himmel, Berge, Wasser und Boden im Bild unterscheidet, findet Albumist
   für jedes Foto der Reise selbst heraus, wohin die Kamera sah (A272, E30-227): Es vergleicht Bergkante, Horizont und Ufer mit den Höhen der Landschaft.
   Sicher heißt es nur, wenn alles zusammenpasst; sonst endet der Film dort weiter weich. Gerechnet wird einmal beim Laden der Landschaft und nur auf dem

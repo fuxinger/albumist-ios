@@ -38,7 +38,7 @@ struct RoutinePlaces {
             for i in named.indices { named[i].members = named[i].destination.members }
             for trip in regular.trips where held.contains(trip.id) {
                 let own = placesOf[trip.id] ?? []
-                for id in trip.geotaggedAssetIDs where !skipping(id) && !own.contains(where: { there[$0].contains(id) }) {
+                for id in regular.photos(of: trip) where !skipping(id) && !own.contains(where: { there[$0].contains(id) }) {
                     let at = facts[id]?.asset.usableLocation ?? trip.centroid
                     guard let nearest = own.min(by: { distance(at, $0) < distance(at, $1) }) else { continue }
                     named[nearest].members.append(id)

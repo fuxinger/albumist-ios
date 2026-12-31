@@ -28,20 +28,24 @@ struct HomePipelineTests {
         var lib: LibraryBuilder
     }
 
-    func setup(_ build: (inout LibraryBuilder) -> Void, inventory: CollectionInventory = CollectionInventory()) throws -> Setup {
+    /// `store`: that of an earlier start of the app, or of the version before.
+    func setup(_ build: (inout LibraryBuilder) -> Void, inventory: CollectionInventory = CollectionInventory(), store earlier: AlbumistStore? = nil,
+               findsRegularPlaces: Bool = false, answers: [(GeoCoordinate, PlaceComponents)] = Self.answers,
+               change: (inout OrganizationSettings) -> Void = { _ in }) throws -> Setup {
         var lib = LibraryBuilder()
         build(&lib)
         var settings = OrganizationSettings()
         settings.titleLanguage = .german
         settings.privacy.allowOnlineGeocoding = true
-        let store = try AlbumistStore(url: nil)
+        change(&settings)
+        let store = try earlier ?? AlbumistStore(url: nil)
         let reader = InMemoryLibraryReader(assets: lib.assets, inventory: inventory)
         let analyzer = FakeContentAnalyzer()
-        let geocoder = FakeGeocoder(answers: Self.answers)
+        let geocoder = FakeGeocoder(answers: answers)
         let pipeline = AnalysisPipeline(
             store: store, reader: reader, analyzer: analyzer, geocoder: geocoder, map: PipelineTests.map,
             conditions: FakeConditions(), settings: settings, calendar: Fixture.calendar, time: ManualTime().source,
-            now: { Fixture.date("2026-11-16") }
+            now: { Fixture.date("2026-11-16") }, findsRegularPlaces: findsRegularPlaces
         )
         return Setup(pipeline: pipeline, store: store, reader: reader, analyzer: analyzer, geocoder: geocoder, settings: settings, lib: lib)
     }

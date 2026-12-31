@@ -32,6 +32,8 @@ struct WorldExportTests {
     /// charges (`Mode.refinement`: it waits for Apple's limit of place lookups instead of leaving the rest for later), and
     /// what it left (`night`). Everything else in the file stays the first analysis, as the user sees it first.
     static let night = environment["ALBUMIST_WORLDS_NIGHT"] == "1"
+    /// `ALBUMIST_WORLDS_REGULAR=1`: as in the owner's builds, which look for the places the user is regularly at (`RegularPlace`).
+    static let findsRegularPlaces = environment["ALBUMIST_WORLDS_REGULAR"] == "1"
 
     enum WorldError: Error, CustomStringConvertible {
         case unsupported(String)
@@ -175,7 +177,8 @@ struct WorldExportTests {
         let pipeline = AnalysisPipeline(
             store: store, reader: reader, analyzer: FakeContentAnalyzer(labels: { _ in [] }, text: { _ in "" }),
             geocoder: geocoder, map: DecisionLifecycleTests.map, conditions: FakeConditions(pauseAfterChecks: nil),
-            settings: settings, calendar: Fixture.calendar, time: ManualTime().source, batchSize: 200, now: { clock }
+            settings: settings, calendar: Fixture.calendar, time: ManualTime().source, batchSize: 200, now: { clock },
+            findsRegularPlaces: Self.findsRegularPlaces
         )
         let homeSettings = Self.home(home, assets: assets)
         if let homeSettings { try await pipeline.setHomeSettings(homeSettings) }

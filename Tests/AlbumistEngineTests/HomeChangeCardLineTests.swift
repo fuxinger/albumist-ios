@@ -42,7 +42,7 @@ struct HomeChangeCardLineTests {
     /// Fuchs' words, one short sentence for each case, no count and no name of a suggestion.
     @Test func theCardSaysItInOneShortSentence() throws {
         let code = AppSource.code(try AppSource.read("App/Albumist/Views/HomeSettingsView.swift"), keepStrings: true)
-        let body = try #require(AppSource.body(of: ["struct HomeChangeCard", "var body"], in: code))
+        let body = try #require(AppSource.body(of: "struct HomeChangeCard", in: code))
         #expect(body.contains("Label(\"Dein Zuhause wurde geändert\", systemImage: \"house\")"))
         #expect(!body.contains("\"Zuhause geändert\""))
         #expect(body.contains("switch notice.line {"))

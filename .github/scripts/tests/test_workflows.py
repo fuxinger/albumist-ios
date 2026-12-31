@@ -330,7 +330,7 @@ class TestFlightWiringTests(unittest.TestCase):
         self.assertEqual(sorted(starters), ["build-after-merge.yml", "daily-build.yml"])
         for name, code in starters.items():
             with self.subTest(workflow=name):
-                self.assertIn("gh workflow run testflight.yml --repo \"$GITHUB_REPOSITORY\" --ref main -f gate=small\n", code)
+                self.assertIn("gh workflow run testflight.yml --repo \"$GITHUB_REPOSITORY\" --ref main -f gate=small -f automatic=true\n", code)
                 self.assertEqual(len(re.findall(r"workflow run", code)), 1)
                 self.assertNotRegex(code, r"secrets[.\[]|secrets:\s*inherit")
         self.assertIn("if: github.ref == 'refs/heads/main'", starters["daily-build.yml"])
@@ -2502,6 +2502,24 @@ class LinuxGateWiringTests(unittest.TestCase):
         self.assertEqual(env["HEAD_SHA"], "github.event.pull_request.head.sha || github.sha")
         self.assertIn('linux_gate.py --sha "$HEAD_SHA" ${BY_HAND:+--wait 0 --core-only}\n', text + "\n")
 
+    def test_a_full_hand_start_rechecks_linux_after_the_queue(self):
+        from test_linux_gate import linux_gate, only
+        rules = {name: rule[4:-3] for name, rule, _ in job_steps(self.ui, "plan")}
+        full = dispatch_context("refs/heads/claude/x")
+        full["inputs"] = {"quick": False, "night": False, "release": False}
+        red = dict(only("be07af56", linux_gate.CORE)[0], name="Core tests, load (Linux)")
+        pending = dict(red, status="in_progress", conclusion=None)
+        self.assertTrue(gh_expr(rules[self.STEP], full))
+        self.assertEqual(linux_gate.gate(lambda: [pending], wait=0)[0], 0)
+        for outcome in ("success", "failure", "skipped"):
+            with self.subTest(queue=outcome):
+                ctx = dict(full, steps={"queue": {"outcome": outcome}})
+                checked = gh_expr(rules[self.AGAIN], ctx)
+                status = linux_gate.gate(lambda: [red], wait=0)[0] if checked else 0
+                self.assertEqual(status, 0 if outcome == "skipped" else 1)
+        for other in ("quick", "night", "release"):
+            self.assertFalse(gh_expr(rules[self.AGAIN], dict(full, inputs={other: True}, steps={"queue": {"outcome": "success"}})))
+
     def test_the_gate_runs_after_the_plan_and_before_every_mac_job(self):
         names = [name for name, _, _ in job_steps(self.ui, "plan")]
         # B2: after the plan, whose minute covers most of the wait for the quick checks; then the
@@ -2515,10 +2533,11 @@ class LinuxGateWiringTests(unittest.TestCase):
         # Its failure fails the plan job, and no Mac job starts without a plan job that passed.
         runs = dict((name, run) for name, _, run in job_steps(self.ui, "plan"))
         self.assertIn("python3 .github/scripts/linux_gate.py --sha \"$HEAD_SHA\"", runs[self.STEP])
-        self.assertEqual(runs[self.AGAIN], "python3 .github/scripts/linux_gate.py --sha \"$HEAD_SHA\" --wait 0")
+        self.assertEqual(runs[self.AGAIN], 'python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA" --wait 0 ${BY_HAND:+--core-only}')
         again = job_blocks(self.ui)["plan"].split(f"- name: {self.AGAIN}\n", 1)[1].split("\n      - ", 1)[0]
         self.assertNotIn("continue-on-error", again)  # a red there fails the plan job
-        self.assertIn("HEAD_SHA: ${{ github.event.pull_request.head.sha }}", again)
+        self.assertIn("HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}", again)
+        self.assertIn("BY_HAND: ${{ github.event_name == 'workflow_dispatch' && 'true' || '' }}", again)
         rounds = dict(zip(("again", "third", "fourth"), mac_keep.ROUNDS))
         later = {f"mac-{n}-{word}": f"needs.{job}.outputs.{key} == 'true'" for word, job in rounds.items() for n, key in ((1, "first"), (2, "second"))}
         for job in ("build", "core-macos", *mac_keep.MACS):

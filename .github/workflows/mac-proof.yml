@@ -101,18 +101,33 @@ jobs:
   places:
     # A211 (24.12.2026, BEFUNDE Z528): a request that waits takes one of the account's five Mac places too, and a short proof
     # was among the five in 62 of the 74 cases in which a build or a full run had no place. So a proof asks for its Mac only
-    # when nobody more important needs it (mac_places.py); at the latest after three hours. Never red, so it stops no proof.
+    # when nobody more important needs it (mac_places.py); at the latest after three hours. The wait itself is never red, so it stops no proof.
     name: Mac place (a short proof waits here while a build needs the Macs)
     runs-on: ubuntu-24.04
     timeout-minutes: 195
     permissions:
       contents: read
       actions: read
+    outputs:
+      film: ${{ steps.film.outcome }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          sparse-checkout: .github
+          # The film box is held against the whole app, everything else here needs only the scripts.
+          sparse-checkout: ${{ inputs.mode != 'filmbox' && '.github' || '' }}
           persist-credentials: false
+      # Fuchs 31.12.2026: "Unsere mac strategie kann auch nochmal überprüft werden". Three of the film box's last four red runs held a Mac for 9 to
+      # 13 minutes over a name the box did not have, which these tests see in two seconds (52264650117, 52751796696, 52790934022; the
+      # fourth, 52802214528, only a Mac could see). Red here asks for no Mac. Not with `waits`: there the commit comes later.
+      - name: Is the film box whole?
+        id: film
+        if: ${{ inputs.mode == 'filmbox' && inputs.waits != 'true' }}
+        timeout-minutes: 5
+        env:
+          PROBE: ${{ inputs.only_testing }}
+        run: |
+          python3 -m unittest discover -s .github/scripts/tests -p test_film_box.py
+          [ "$PROBE" != landen ] || python3 -m unittest discover -s .github/scripts/tests -p test_landen.py
       - name: Mac place
         continue-on-error: true
         env:
@@ -434,7 +449,7 @@ jobs:
     # Mac only encrypted, as in mode film. Each step's time is in the run's own list of steps.
     name: Film recording (film box)
     needs: places
-    if: ${{ !cancelled() && inputs.mode == 'filmbox' }}
+    if: ${{ !cancelled() && inputs.mode == 'filmbox' && (inputs.waits == 'true' || needs.places.outputs.film == 'success') }}
     runs-on: xcode-27
     timeout-minutes: ${{ inputs.waits == 'true' && 50 || 35 }}
     env:

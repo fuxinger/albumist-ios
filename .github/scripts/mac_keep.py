@@ -166,10 +166,25 @@ def ask(what: str, names: set[str]) -> dict:
     return {"go": "true", "group": left[0]["group"], "entry": json.dumps(left[0], separators=(",", ":"))}
 
 
+def took_archive(job: dict) -> bool:
+    return any(step.get("name") == TAKES_ARCHIVE and step.get("conclusion") == "success" for step in job.get("steps") or [])
+
+
+def can_resume_archive(jobs: list[dict]) -> bool:
+    """Only the last active Mac can inherit a marker. Its previous owner must have ended, even across attempts."""
+    macs = [j for j in jobs if base(j) in MACS.values()]
+    active = [j for j in macs if j.get("status") not in ("completed", "queued", "waiting")]
+    if len(active) != 1 or base(active[0]) != MACS[os.environ["GITHUB_JOB"]]:
+        return False
+    if active[0].get("status") != "in_progress" or active[0].get("run_attempt") != attempt():
+        return False
+    return any(j.get("status") == "completed" and took_archive(j) for j in macs)
+
+
 def archive(names: set[str], jobs, there) -> dict:
     """The outputs of `archive`: whether this Mac builds the app's archive now. Not while a group is open, when one has ended
     without a result (the run is restarted: nothing may hold it), when another Mac of this run has the archive, or when there is one
-    of this app already. `jobs`: the jobs of this attempt; `there`: whether an artifact of that name is kept (archive_source.py)."""
+    of this app already. `jobs`: all attempts of this run; `there`: whether an artifact of that name is kept (archive_source.py)."""
     import archive_source  # it reads this module
 
     key = archive_source.key()
@@ -180,10 +195,14 @@ def archive(names: set[str], jobs, there) -> dict:
         why = "a group is still open"
     elif missing and not any(j.get("status") == "in_progress" for j in others):
         why = f"no result of {' '.join(missing)}"
-    elif names & {archive_source.BEGUN + key, archive_source.ARCHIVE + key}:
+    elif archive_source.ARCHIVE + key in names:
+        why = "another Mac of this run has it"
+    elif archive_source.BEGUN + key in names and (missing or not can_resume_archive(jobs())):
         why = "another Mac of this run has it"
     elif there(archive_source.ARCHIVE + key):
         why = "there is one of this app"
+    elif archive_source.BEGUN + key in names:
+        return {"go": "true", "key": key, "commit": commit, "resume": "true"}
     else:
         return {"go": "true", "key": key, "commit": commit}
     print(f"MAC_KEEP no archive here: {why}", flush=True)
@@ -198,8 +217,7 @@ def left_a_result(names: set[str], group: str) -> bool:
 
 def still_tests(job: dict) -> bool:
     """Whether a Mac, or the job that asks for one, can still bring a result: not once it has begun with the archive, its last work."""
-    return job.get("status") != "completed" and not any(
-        step.get("name") == TAKES_ARCHIVE and step.get("conclusion") == "success" for step in job.get("steps") or [])
+    return job.get("status") != "completed" and not took_archive(job)
 
 
 def settled(read_names, read_jobs, sleep=time.sleep, clock=time.monotonic) -> str:
@@ -514,7 +532,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "archive":
         import archive_source  # it reads this module
 
-        output(**archive(again(artifacts), lambda: again(wait_build.attempt_jobs),
+        output(**archive(again(artifacts), lambda: ui_evidence.job_list(ui_evidence.api, {"id": os.environ["GITHUB_RUN_ID"]}),
                          lambda name: archive_source.kept(name, lambda path: again(lambda: read(path)))))
         return 0
     if args.command == "settled":

@@ -47,6 +47,7 @@ COUNT_FROM = 0  # only nights after this run count; a new level that somebody ha
 LIMITS = {"launch": 2.0, "analysis": 1.6}  # what PerformanceUITests prints -> its factor
 VALUE = re.compile(r"(?:^|\s)UI_PERF (\w+) (\d+(?:\.\d+)?) s\s*$", re.M)
 ON = re.compile(r"(?:^|\s)SPEED_ON (.+?)\s*$", re.M)
+MEASURED = re.compile(r"(?:^|\s)SPEED_JOB (\d+)\s*$", re.M)
 
 
 def machine(path: str = TOOLCHAIN) -> str:
@@ -92,25 +93,68 @@ def judged(now: dict, nights: list[dict]) -> tuple[list[dict], list[str]]:
 
 def history(call, run_id: int, branch: str) -> tuple[dict, list[dict]]:
     """of_log of run `run_id` and of the nights before it on `branch` whose own verdict was green, the newest first."""
+    read = ui_evidence.log_reader(call)
+
     def of_run(run: dict, past: bool = True) -> dict:
         listed = ui_evidence.job_list(call, run)
-        if past and not any(j.get("name") == JUDGE and j.get("conclusion") == "success" for j in listed):
-            return {}
+        jobs = [j for j in listed if j.get("name") == JOB]
+        attempt = lambda j: j.get("run_attempt", 1)  # noqa: E731
+        if past:
+            green = [j for j in listed if j.get("name") == JUDGE and j.get("conclusion") == "success"]
+            if not green:
+                return {}
+            verdict = max(green, key=attempt)
+            # A verdict cannot have seen a later measurement. A rerun of just the verdict can see an earlier one.
+            jobs = [j for j in jobs if attempt(j) <= attempt(verdict)]
+            if len(jobs) > 1:
+                ids = MEASURED.findall(read(verdict["id"]) or "")
+                if not ids:
+                    # A verdict from before the marker (run 52650679563, 30.12.2026) names nothing. Do not guess, do not count that night.
+                    print(earlier_attempts.command("notice", "Speed of the app", f"night {run['id']} not counted: its verdict names no measurement"))
+                    return {}
+                jobs = [j for j in jobs if ids == [str(j["id"])]]
+                if not jobs:
+                    raise ui_evidence.ApiError(f"run {run['id']}: unclear measurement for verdict {verdict['id']}")
+        elif jobs:
+            latest = max(map(attempt, jobs))
+            jobs = [j for j in jobs if attempt(j) == latest]
+            if len(jobs) != 1:
+                raise ui_evidence.ApiError(f"run {run['id']}: unclear speed job in attempt {latest}")
+            print(f"SPEED_JOB {jobs[0]['id']}")
         # A red speed job counts with the values it has: a slow UI test beside them may have failed.
-        jobs = [j for j in listed if j.get("name") == JOB and j.get("conclusion") in ("success", "failure")]
-        return of_log(ui_evidence.log_reader(call)(max(jobs, key=lambda j: j["id"])["id"]) if jobs else None)
+        return of_log(read(jobs[0]["id"]) if jobs and jobs[0].get("conclusion") in ("success", "failure") else None)
+
     now = of_run({"id": run_id}, past=False)
-    # More runs than nights are needed: the red ones between them do not count.
-    answer = call(f"actions/workflows/{WORKFLOW}/runs", branch=branch, status="completed", per_page=50)
-    nights = []
-    for run in sorted(answer["workflow_runs"], key=lambda r: r["id"], reverse=True):
-        if COUNT_FROM < run["id"] != run_id and len(nights) < NIGHTS and len(found := of_run(run)) > 1:
-            nights.append(found)
-    return now, nights
+    # Red nights and other machines may fill whole pages without contributing a single value.
+    nights, seen, total, page = [], set(), None, 1
+    while True:
+        answer = call(f"actions/workflows/{WORKFLOW}/runs", branch=branch, status="completed", per_page=50, page=page)
+        count = ui_evidence.listed_count(answer, WORKFLOW)
+        batch = answer.get("workflow_runs", [])
+        ids = {run["id"] for run in batch}
+        if (total is not None and count != total or len(ids) != len(batch) or ids & seen
+                or len(seen) + len(ids) > count or not ids and len(seen) < count):
+            raise ui_evidence.ApiError(f"{WORKFLOW}: missing or inconsistent history on page {page}")
+        total = count
+        seen.update(ids)
+        for run in sorted(batch, key=lambda r: r["id"], reverse=True):
+            if COUNT_FROM < run["id"] < run_id:
+                found = of_run(run)
+                if found.get("on") == now["on"] and len(found) > 1:
+                    nights.append(found)
+                    if all(sum(name in n for n in nights) >= NIGHTS for name in LIMITS):
+                        return now, nights
+        if len(seen) == total or min(ids) <= COUNT_FROM:
+            return now, nights
+        page += 1
 
 
 def judge(run_id: int, branch: str, call=ui_evidence.api) -> int:
-    now, nights = history(ui_evidence.counted(call), run_id, branch)
+    try:
+        now, nights = history(ui_evidence.counted(call), run_id, branch)
+    except ui_evidence.ApiError as error:
+        print(earlier_attempts.command("error", "Speed of the app", f"incomplete comparison: {error}"))
+        return 1
     rows, errors = judged(now, nights)
     seconds = lambda value: "-" if value is None else f"{value:.1f} s"  # noqa: E731
     table = [f"### Speed against its own average ({now['on'] or 'unknown'}; a simulator, for trends between nights)", "",

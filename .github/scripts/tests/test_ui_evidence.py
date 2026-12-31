@@ -190,6 +190,20 @@ class ClassifyTests(unittest.TestCase):
         lost["steps"].append({"name": "No test result (simulator or XCTest failed in every pass)", "conclusion": "failure"})
         self.assertEqual(ui_evidence.classify(lost), "none")
 
+    def test_no_mac_is_no_result(self):
+        from test_ui_replace import LOST_74, PR74, Z28, job_by_id, load
+        lost = job_by_id(load(Z28, PR74), next(iter(LOST_74.values())))
+        self.assertEqual(ui_evidence.results([run(7, "a" * 40, [lost])], logs=lambda _: self.fail("no Mac"))[0]["result"], "none")
+
+    def test_a_simulator_that_never_booted_is_no_result(self):
+        runs = [run(7, "a" * 40, [job("device", "boot")])]
+        self.assertEqual(ui_evidence.results(runs, logs=lambda _: self.fail("no tests"))[0]["result"], "none")
+
+    def test_cancel_before_the_first_test_is_no_result(self):
+        runs = [run(7, "a" * 40, [job("device", "cancelled", "cancelled")])]
+        log = "UI_PASS device first: -only-testing:AlbumistUITests/DeviceUITests\n##[error]The operation was canceled.\n"
+        self.assertEqual(ui_evidence.results(runs, logs=lambda _: log)[0]["result"], "none")
+
     def test_job_names_from_ui_yml_are_found(self):
         with open(os.path.join(ui_groups.ROOT, ".github", "workflows", "ui.yml"), encoding="utf-8") as f:
             workflow = f.read()
@@ -668,6 +682,24 @@ class RedFromTheLogTests(unittest.TestCase):
     def entries(self, logs, **changes):
         runs = [run(1, "a" * 40, [dict(job("device", "cancelled", "cancelled", job_id=11), **changes)])]
         return ui_evidence.results(runs, logs=ui_evidence.log_reader(fake_api(runs, logs=logs)))[0]["result"]
+
+    def test_quality_error_before_cancel_blocks_a_later_green(self):
+        with open(os.path.join(FIXTURES, "hang_gate", "red-gate-proof-48641979696.txt"), encoding="utf-8") as f:
+            proof = f.read().split("UI_RESULT proof fail")[0].replace(" proof ", " device ")
+        runs = [run(1, "a" * 40, [job("device", "cancelled", "cancelled", job_id=11)]),
+                run(9, "a" * 40, [job("device", end="2026-11-19T13:00:00Z")])]
+        stamp = "2026-11-19T11:58:10.0000000Z "
+        for error in (proof.split("UI_MTC_STATE")[0], stamp + proof.splitlines()[-1],
+                      stamp + "##[error]SwiftUI navigation warning in the UI run (a link leads nowhere)",
+                      "::error::SwiftUI navigation warning in the UI run (a link leads nowhere)",
+                      stamp + "##[error]1 report(s) of UI work off the main thread (UI_MTC lines)"):
+            with self.subTest(error=error[-80:]):
+                entries = ui_evidence.results(runs, logs=lambda _: error + "\n##[error]The operation was canceled.\n")
+                self.assertEqual(ui_evidence.decide("device", APP, FPS["device"], entries, VERIFIER)["state"], "red")
+        for line in ("echo UI_QUALITY_GATE device red", "UI_QUALITY_GATE contrast red",
+                     "UI_HANG_GATE device mode report, counts from 10000 ms: 1 new, 0 known",
+                     "##[error]The first pass did not end before the job's deadline; no test was running, stopped."):
+            self.assertEqual(self.entries({11: stamp + line}), "none", line)
 
     def test_the_last_result_line_of_this_group_decides(self):
         stamp = "2026-11-19T02:01:06.8217400Z "
@@ -1149,6 +1181,93 @@ class CommandTests(unittest.TestCase):
             code = ui_evidence.gate(run_id, call=fake_api(runs, annotations), verifier=verifier, tree=tree,
                                     quick=quick, now=NOW)
         return code, log.getvalue()
+
+    def test_a_failed_test_blocks_during_the_upload(self):
+        with open(os.path.join(Build53Tests.FIXTURES, "testflight-46803029597.json"), encoding="utf-8") as f:
+            steps = next(j["steps"] for j in json.load(f)["jobs"] if j["id"] == Build53Tests.FLOW_FULL_JOB)
+        at = next(i for i, step in enumerate(steps) if step["name"] == "Upload results")
+        active = dict(job("full", tests=TEST_ONLY_FPS["full"], job_id=700), status="in_progress", conclusion=None,
+                      completed_at=None, steps=steps[:at] + [dict(steps[at], status="in_progress", conclusion=None)])
+        green = run(9, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES])
+        with mock.patch.object(ui_evidence, "late_log", side_effect=AssertionError("no log until the job ends")):
+            code, log = self.gate([run(8, "b" * 40, [active]), green])
+        self.assertEqual(code, 1)
+        self.assertIn("UI full::", log)
+        active["name"] = name("full", tests=FPS["full"])
+        self.assertEqual(self.gate([run(8, "a" * 40, [active]), green])[0], 0)
+
+    def test_a_kept_mac_cannot_clear_the_gate_during_either_upload(self):
+        green = run(9, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES])
+        for n in (1, 2):
+            for upload in ("Upload the result", "Upload video of the sorting show"):
+                with self.subTest(n=n, upload=upload):
+                    steps = [{"name": f"Run UI tests ({n})", "status": "completed", "conclusion": "success"},
+                             {"name": f"{upload} ({n})", "status": "in_progress", "conclusion": None},
+                             {"name": f"Upload results ({n})", "status": "queued", "conclusion": None}]
+                    mac = {"id": 700, "name": "UI Mac 2", "status": "in_progress", "steps": steps}
+                    runs = [run(8, "b" * 40, [mac]), green]
+                    self.assertEqual(self.gate(runs)[0], 1)
+                    steps[-1].update(status="completed", conclusion="skipped")
+                    self.assertEqual(self.gate(runs)[0], 0)
+
+    def test_a_mac_lost_after_the_test_still_needs_its_result(self):
+        mac = {"id": 700, "name": "UI Mac 2", "status": "completed", "conclusion": "cancelled", "steps": [
+            {"name": "Run UI tests (1)", "status": "completed", "conclusion": "success"},
+            {"name": "Upload the result (1)", "status": "completed", "conclusion": "cancelled"}]}
+        green = run(9, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES])
+        history = [run(8, "b" * 40, [mac]), green]
+        self.assertEqual(self.gate(history)[0], 1)
+        mac["steps"].clear()
+        self.assertEqual(self.gate(history)[0], 0)
+
+    def test_an_old_group_cannot_settle_a_new_mac_upload(self):
+        old = dict(job("small", tests=TEST_ONLY_FPS["small"]), status="completed", run_attempt=1)
+        mac = {"id": 700, "name": "UI Mac 2", "status": "in_progress", "run_attempt": 2, "steps": [
+            {"name": "Run UI tests (1)", "status": "completed", "conclusion": "success"},
+            {"name": "Upload the result (1)", "status": "in_progress", "conclusion": None}]}
+        green = run(9, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES])
+        history = [run(8, "b" * 40, [old, mac]), green]
+        self.assertEqual(self.gate(history)[0], 1)
+        mac["steps"].append({"name": "Upload results (1)", "status": "completed", "conclusion": "success"})
+        self.assertEqual(self.gate(history)[0], 1)
+
+        history[0][1].append(dict(old, id=703, run_attempt=2))
+        self.assertEqual(self.gate(history)[0], 1)
+        mac["steps"][-1]["conclusion"] = "skipped"
+        self.assertEqual(self.gate(history)[0], 0)
+
+    def test_a_failed_collection_cannot_hide_a_mac_failure_from_its_own_run(self):
+        mac = {"id": 700, "name": "UI Mac 2", "status": "completed", "steps": [
+            {"name": "Upload results (1)", "status": "completed", "conclusion": "success"}]}
+        collect = {"id": 701, "name": "UI results of the Macs", "status": "completed", "conclusion": "failure",
+                   "steps": [{"name": "Download the results", "status": "completed", "conclusion": "failure"}]}
+        green = run(8, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES])
+        for status in ("completed", "in_progress"):
+            with self.subTest(status=status):
+                self.assertEqual(self.gate([green, run(9, "b" * 40, [dict(mac, status=status), collect])])[0], 1)
+
+    def test_a_failed_download_cannot_hide_a_mac_failure(self):
+        mac = {"id": 700, "name": "UI Mac 1", "status": "completed", "conclusion": "success", "steps": [
+            {"name": "Run UI tests (1)", "status": "completed", "conclusion": "success"},
+            {"name": "Upload results (1)", "status": "completed", "conclusion": "success"}]}
+        lost = dict(job("full", "failure", "skipped", job_id=701, tests=TEST_ONLY_FPS["full"]), status="completed")
+        lost["steps"][1] = {"name": "Download the Mac's result", "status": "completed", "conclusion": "failure"}
+        other = dict(job("small", tests=TEST_ONLY_FPS["small"]), status="completed")
+        green = run(9, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES])
+        history = [run(8, "b" * 40, [mac, other, lost]), green]
+        for current in (9, 8):
+            with self.subTest(current=current):
+                code, log = self.gate(history, run_id=current)
+                self.assertEqual(code, 1)
+                self.assertIn("UI red not settled", log)
+        # A replay of this very group in the same run settles the transfer. Now its own red blocks.
+        replay = dict(job("full", "failure", "failure", job_id=702, tests=TEST_ONLY_FPS["full"],
+                          end="2026-11-19T13:00:00Z"), status="completed", run_attempt=2)
+        history[0][1].append(replay)
+        code, log = self.gate(history)
+        self.assertEqual(code, 1)
+        self.assertNotIn("UI red not settled", log)
+        self.assertIn("UI full::red for this app", log)
 
     def test_a_red_on_a_mac_that_still_tests_holds_the_gate(self):
         # A186, second check M1: another run of this content; its Mac ended a group red and tests the next one. The red shows

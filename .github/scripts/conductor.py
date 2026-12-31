@@ -429,10 +429,17 @@ def mac_jobs(run: dict, get=None) -> list[dict]:
             if mac_queue.is_mac(job) and job.get("status") != "completed"]
 
 
+class CancelNotSent(ApiError):
+    """Only a failed read makes it certain that the cancel was never sent."""
+
+
 def cancel_run(run: dict, get=None) -> bool:
     """E30-22: cancels one of this clock's own running night runs, read again just before; anything else stays."""
     get = get or api
-    fresh = get(f"actions/runs/{int(run['id'])}")
+    try:
+        fresh = get(f"actions/runs/{int(run['id'])}")
+    except ApiError as error:
+        raise CancelNotSent(str(error)) from error
     if not own(fresh) or fresh.get("status") == "completed":
         return False
     get(f"actions/runs/{int(run['id'])}/cancel", method="POST")
@@ -579,7 +586,10 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
     started, judged, told, problems = set(), set(), set(), 0  # told: done and hold lines once a hop (looks are frequent)
     quiet: dict = {}  # E30-121: slots left out because main did not change, and why
     yielded = set()  # E30-22: runs this hop cancelled (a cancel takes a while; never sent twice)
-    first, cancels_since = warn_only, iso(since)  # E30-31 (1): cancelled runs judged by this hop
+    # A future hand-over is the planned end in conductor.yml. Its predecessor may have died before judging a cancel.
+    # Recheck from that hop's start without moving the cutoff for blind starts.
+    first = warn_only
+    cancels_since = iso(since if since <= begun else min(begun, since - dt.timedelta(minutes=HOP_MINUTES)))
     say(f"CONDUCTOR_START started={iso(begun)} since={iso(since)} until={iso(end)}")
     while True:
         now = clock()
@@ -692,11 +702,15 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
                     try:
                         if cancel(newest):
                             say(f"::warning::CONDUCTOR_YIELD {workflow_of(newest)} run {newest['id']} cancelled: {pr}")
-                    except ApiError as error:  # the run goes on; its result counts as always
+                    except ApiError as error:
+                        if isinstance(error, CancelNotSent):
+                            yielded.remove(newest["id"])
                         say(f"::warning::CONDUCTOR_YIELD_FAILED {workflow_of(newest)} run {newest['id']}: {error}")
                     break
             for run in mine:
-                if run.get("conclusion") != "cancelled" or run["id"] in judged or (run.get("updated_at") or "") <= cancels_since:
+                if run.get("conclusion") != "cancelled" or run["id"] in judged:
+                    continue
+                if run["id"] not in yielded and (run.get("updated_at") or "") <= cancels_since:
                     continue
                 judged.add(run["id"])
                 problems += night_after_cancel(run, now, judge, first and (run.get("updated_at") or "") < iso(begun))
@@ -720,18 +734,19 @@ def run_clock(since: dt.datetime | None, clock=None, sleep=time.sleep, start=dis
         if soon:
             wake = min(wake, now + dt.timedelta(minutes=RETRY_MINUTES))
         while clock() < wake:
-            sleep(min(1800.0, max(1.0, (wake - clock()).total_seconds())))
+            if sleep(min(1800.0, max(1.0, (wake - clock()).total_seconds()))) is True:
+                break  # A restart during the rest may already have taken a Mac.
 
 
 def rest_and_look(look, nap=None, clock=time.monotonic):
     """The clock's sleep: `look`, then at most RETRY_MINUTES of rest less what the look took (run_clock sleeps on until its
     next slot). With less than LOOK_NEEDS seconds to the next slot nothing is looked at: a look and one very slow answer
     fit into them (LOOK_NEEDS)."""
-    def rest(seconds: float) -> None:
+    def rest(seconds: float) -> bool:
         begun = clock()
-        if seconds >= LOOK_NEEDS:
-            look()
+        recheck = seconds >= LOOK_NEEDS and look() is True
         (nap or time.sleep)(max(0.0, min(seconds, RETRY_MINUTES * 60) - (clock() - begun)))
+        return recheck
     return rest
 
 

@@ -1155,9 +1155,10 @@ class BuildTests(AppleCase):
 
     def test_a_number_apple_has_already_is_never_sent(self):
         """The number is this run's own. What Apple has of it came from an earlier attempt: tagged and asked after, never sent again."""
+        found = "recovered=true\nsent=true\n"
         for uploads, builds, code, said in (
-                ([("121", "PROCESSING")], [], 0, "sent=true\n"), ([("121", "COMPLETE")], [], 0, "sent=true\n"), ([], ["121"], 0, "sent=true\n"),
-                ([("121", "FAILED"), ("121", "COMPLETE")], [], 0, "sent=true\n"),
+                ([("121", "PROCESSING")], [], 0, found), ([("121", "COMPLETE")], [], 0, found), ([], ["121"], 0, found),
+                ([("121", "FAILED"), ("121", "COMPLETE")], [], 0, found),
                 # Red, not handed over: a Mac would send the same app with the same number.
                 ([("121", "FAILED")], [], 1, ""), ([("121", "FAILED"), ("121", "AWAITING_UPLOAD")], [], 1, ""),
                 ([("122", "PROCESSING")], [], 1, ""), ([], ["122"], 1, "")):
@@ -1171,6 +1172,19 @@ class BuildTests(AppleCase):
         self.apple.uploads = [("119", "FAILED"), ("120.1", "COMPLETE"), ("999.1", "COMPLETE"), ("122", "AWAITING_UPLOAD")]
         self.apple.builds = [self.apple.build("120.1"), self.apple.build("120")]
         self.assertEqual(self.send()[:2], (0, "sent=true\n"))
+
+    def test_after_a_lost_answer_send_marks_the_earlier_upload(self):
+        self.apple.states = [{"state": "AWAITING_UPLOAD"}]
+        with mock.patch.object(linux, "deliver", wraps=linux.deliver) as deliver:
+            code, wrote, log = self.send("141")
+            self.assertEqual((code, wrote), (1, ""))
+            self.assertIn("no final answer from Apple", log)
+            self.apple.calls.clear()
+            self.apple.uploads = [("141", "COMPLETE")]
+            self.apple.builds.insert(0, self.apple.build("141"))
+            code, wrote, log = self.send("141")
+            self.assertEqual((code, self.writes(), deliver.call_count), (0, [], 1), log)
+            self.assertEqual(wrote, "recovered=true\nsent=true\n")
 
     def test_an_upload_an_earlier_attempt_left_open(self):
         """Attempt 1 got no answer to its last step. Attempt 2 takes that upload away first, else it is red: nobody may guess."""

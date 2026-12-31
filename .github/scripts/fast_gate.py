@@ -55,6 +55,8 @@ DENIED = (
     "App/Albumist/Views/PlanReceiptView.swift",
     "App/Albumist/Views/OverviewView.swift",
     "App/Albumist/Views/DeleteQuestionNote.swift",
+    "App/Albumist/Views/AlbumsView.swift",
+    "App/Albumist/Views/Albums/AlbumTiles.swift",
     "App/Albumist/Views/ManagedAlbumsView.swift",
     "App/Albumist/Views/TripWorkshopView.swift",
     "App/Albumist/Views/SettingsView.swift",

@@ -14,6 +14,8 @@ import os
 import re
 import sys
 
+import ui_groups
+
 
 def sources(folder):
     """The Swift files under `folder` without their line comments."""
@@ -24,21 +26,52 @@ def sources(folder):
     return found
 
 
+def swift_tests(source):
+    """Swift Testing selectors in this target, including the suite path and external parameter labels."""
+    stack, kind, marked = [], None, False
+    tokens = r"\b(?:struct|class|enum|actor|extension)\s+([\w.]+)|[{}]|@Test\b|\bfunc\s+(\w+)(?:\s*\(([^()]*)\))?"
+    for token in re.finditer(tokens, ui_groups.strip_swift(source)):
+        if token[1]:
+            kind = token[1].replace(".", "/")
+        elif token[0] == "{":
+            stack.append(kind)
+            kind, marked = None, False
+        elif token[0] == "}":
+            if stack:
+                stack.pop()
+            marked = False
+        elif token[0] == "@Test":
+            marked = True
+        elif token[2]:
+            test, marked = marked, False
+            if not test or not stack or not all(stack) or token[3] is None:
+                continue
+            labels = []
+            for part in token[3].split(",") if token[3].strip() else []:
+                label = re.match(r"\s*(\w+)(?:\s+\w+)?\s*:", part)
+                if not label:
+                    break
+                labels.append(label[1] + ":")
+            else:
+                yield f"{'/'.join(stack)}/{token[2]}({''.join(labels)})"
+
+
+def selectors(folder):
+    files = sources(folder)
+    # Use the UI plan's XCTest inventory for inherited methods and extensions too.
+    names = set(ui_groups.all_tests({str(i): ui_groups.SwiftFile(str(i), text) for i, text in enumerate(files)}))
+    names.update(name for text in files for name in swift_tests(text))
+    return names | {name.rsplit("/", 1)[0] for name in names}
+
+
 def in_vain(names, app="App"):
     """The names of which the target, a type or the test does not exist."""
     targets, wrong = {}, []
     for name in names:
-        target, *types = name.split("/")
-        files = targets.setdefault(target, sources(os.path.join(app, target)))
-        # The last part is a test when it has brackets, or when it begins with a small letter as XCTest's do.
-        test = types.pop() if len(types) > 1 and re.match(r"[a-z_`]|.*\(", types[-1]) else None
-        for kind in types:
-            files = [text for text in files if re.search(rf"\b(?:struct|class|enum|actor|extension)\s+(?:\w+\.)*{re.escape(kind)}\b", text)]
-        if test and "(" not in test and not any("XCTestCase" in text for text in files):
-            files = []  # a Swift test without its brackets: xcodebuild does not know that name
-        if test:
-            files = [text for text in files if re.search(rf"\bfunc\s+{re.escape(test.split('(')[0])}\s*[(<]", text)]
-        if not types or not all(types) or not files:
+        target, _, selector = name.partition("/")
+        if target not in targets:
+            targets[target] = selectors(os.path.join(app, target))
+        if selector not in targets[target]:
             wrong.append(name)
     return wrong
 

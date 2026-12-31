@@ -676,6 +676,41 @@ class OwnerGateTests(tog.FilesTestCase):
 
     LIGHT_RUN = {tog.MAC_CI: "skipped", "Release build smoke test (UI)": "skipped"}
 
+    def test_an_unsettled_mac_blocks_the_direct_upload(self):
+        _, passed = self.full_run(run_id=7)
+        runs = [tog.tf_run(run_id=6, changed=self.LIGHT_RUN), tue.run(7, tog.THIS, passed, event="pull_request")]
+        # The failure-only upload has finished, but the Mac still tests the second group.
+        upload = {"name": "Upload results (1)", "status": "completed", "conclusion": "skipped"}
+        mac = {"id": 800, "name": "UI Mac 1", "run_attempt": 1, "status": "in_progress", "conclusion": None, "steps": [
+            {"name": "Run UI tests (1)", "status": "completed", "conclusion": "success"}, upload,
+            {"name": "Run UI tests (2)", "status": "in_progress", "conclusion": None}]}
+        other, jobs = tue.run(8, tog.SAME_APP, [mac], event="pull_request")
+        other["status"] = "in_progress"
+        runs.append((other, jobs))
+        self.assertEqual(self.gate(runs)[0], 0)
+        upload["conclusion"] = "success"
+        code, log = self.gate(runs)
+        self.assertEqual(code, 1, log)
+        self.assertIn("::error title=UI red not settled::run 8", log)
+        self.assertIn("NOT green", self.read(self.summary))
+        self.assertIn("UI red not settled: run 8", self.read(self.summary))
+        self.assertIn("UI red not settled: run 8", self.outputs()["text"])
+        ci = tog.tf_run(run_id=6, changed=dict(self.LIGHT_RUN, **{"Tests / App rules and strings": "failure"}))
+        code, log = self.gate([ci] + runs[1:], accepts="ci")
+        self.assertEqual(self.outputs()["accepted"], "ci")
+        self.assertEqual(code, 1, log)
+        self.assertIn("::error title=UI red not settled::run 8", log)
+        # Once the named groups have finished, their own results decide.
+        other["status"] = mac["status"] = mac["steps"][-1]["status"] = "completed"
+        mac["conclusion"] = mac["steps"][-1]["conclusion"] = "success"
+        for state, expected in (("failure", 1), ("success", 0)):
+            jobs[1:] = [dict(tue.job("full", state, state, job_id=801), status="completed"),
+                        dict(tue.job("small", job_id=802), status="completed")]
+            code, log = self.gate(runs)
+            self.assertEqual(code, expected, log)
+            self.assertNotIn("UI red not settled", log)
+            self.assertEqual("::error title=UI full::red" in log, state == "failure")
+
     def test_the_small_gates_groups_and_the_linux_checks_are_enough(self):
         runs = [tog.ui_run(groups=("full", "small"), core=None), tog.tf_run(changed=self.LIGHT_RUN)]
         code, log = self.gate(runs)
@@ -876,6 +911,26 @@ class OwnerGateTests(tog.FilesTestCase):
         with mock.patch.object(tog, "VERIFIER", older):
             self.assertEqual(self.before([self.main_ci(), self.main_ci(88, "failure", sha="d" * 40)])[1], "core_green=8\n")
 
+    def test_a_manual_ci_red_on_main_blocks_reuse_and_upload(self):
+        push = self.main_ci(10)
+        run, _ = self.main_ci(11, "failure", event="workflow_dispatch", created_at="2026-11-19T10:30:00Z")
+        part = dict(tog.linux_job("failure", job_id=1101), name="Core tests, engine (Linux)")
+        total = dict(tog.linux_job("failure", job_id=1102), steps=[{"name": earlier_attempts.CORE_LINUX_SUM, "conclusion": "failure"}])
+        runs = [push, (run, [part, total])]
+        setup, last = self.before(runs), self.before(runs, last=True)
+        owner = self.gate([self.full_run(), tog.tf_run(changed=self.LEFT_OUT), *runs])
+        self.assertEqual((setup[:2], last[0], owner[0]), ((0, ""), 1, 1))
+        for log in (setup[2], last[2], owner[1]):
+            self.assertIn("Core tests, engine (Linux): failure in Build and test (run 11,", log)
+
+    def test_a_manual_ci_run_is_no_new_source_of_green(self):
+        manual = self.main_ci(11, event="workflow_dispatch")
+        waiting = self.main_ci(11, linux=None, event="workflow_dispatch")
+        for runs in ([manual], [self.full_run(), waiting]):
+            self.assertEqual(self.before(runs)[:2], (0, ""))
+            self.assertEqual(self.before(runs, last=True)[0], 1)
+        self.assertEqual(self.gate([self.full_run(), tog.tf_run(changed=self.LEFT_OUT), manual])[0], 1)
+
     def test_the_last_look_before_the_upload(self):
         # M3 and R1: the green with the load test must be there, else nothing is uploaded.
         code, handed, log = self.before([self.full_run(), self.main_ci()], last=True)
@@ -892,6 +947,14 @@ class OwnerGateTests(tog.FilesTestCase):
         code, _, log = self.before([self.main_ci()], last=True, fail=True)
         self.assertEqual(code, 1)
         self.assertIn("::error title=Core tests::earlier results not readable", log)
+
+    def test_the_last_look_reports_a_red_part_during_upload(self):
+        run, _ = self.main_ci(9, linux=None)
+        part = dict(tog.linux_job("failure", job_id=900), name="Core tests, load (Linux)", status="in_progress", conclusion=None, completed_at=None)
+        part["steps"].append({"name": "Upload the log for the job core-linux", "status": "in_progress", "conclusion": None})
+        code, _, log = self.before([self.main_ci(), (run, [part])], last=True)
+        self.assertEqual(code, 1, log)
+        self.assertIn("Core tests, load (Linux): failure in Build and test", log)
 
     def test_the_last_look_waits_for_ci_on_main(self):
         for after, how, expected in ((3, "success", 0), (1, "failure", 1), (2, "cancelled", 1), (99, "success", 1)):

@@ -123,10 +123,21 @@ class WaitTests(Case):
         self.assertEqual(self.find()["found"], "true")
         self.assertEqual(self.slept, 8 * 60)
 
+    def test_the_search_has_its_own_budget_after_a_late_start(self):
+        # The Mac began 24 min before this job. Setup, archive and upload end in minute 31, seven minutes from now.
+        self.artifacts = [artifact("archive-begun-" + APP, minutes=24), artifact("unsigned-app-" + APP, minutes=-7)]
+        self.assertEqual((self.find()["found"], self.slept), ("true", 7 * 60))
+
+    def test_a_second_start_does_not_renew_the_search_budget(self):
+        self.runs[8] = ui_run(id=8, status="in_progress", conclusion=None)
+        self.artifacts = [artifact("archive-begun-" + APP, minutes=0), artifact("archive-begun-" + APP, run=8, minutes=-27),
+                          artifact("unsigned-app-" + APP, run=8, minutes=-31)]
+        self.assertEqual((self.find()["found"], self.slept), ("false", 30 * 60))
+
     def test_one_that_never_brings_it_is_left_behind(self):
         self.artifacts = [artifact("archive-begun-" + APP, minutes=4)]
         self.assertEqual(self.find(), {"found": "false"})
-        self.assertEqual(self.slept, (source.WAIT_MINUTES - 4) * 60)
+        self.assertEqual(self.slept, source.WAIT_MINUTES * 60)
         # The workflow gives this step a little more than that, else it would end without an answer (test_upload_mac.py).
         self.assertLessEqual(self.slept / 60, source.WAIT_MINUTES)
 

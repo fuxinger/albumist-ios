@@ -35,8 +35,8 @@ Usage: linux_gate.py --sha <head sha> [--wait seconds] [--core-only]
 all of them are green, a red test stands in a part.
 `--core-only`: only "Core tests (Linux)" (a full run by hand, whose verdict carries the merge gate's name).
 `--other-runs` (step of the verdict, second review of A176): "Core tests (Linux)" in every attempt of every other run of
-ui.yml and of every run of ci.yml on this commit, as far as they have ended; red outside the machinery (earlier_attempts.red_steps) in one of them ends 1, and so does an API that
-does not answer: this one is a gate, it fails closed.
+ui.yml and of every run of ci.yml on this commit. A failed step outside the machinery (earlier_attempts.red_steps) blocks
+even while the job uploads its log. An API that does not answer blocks too: this gate fails closed.
 Environment: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_API_URL (as ui_evidence.py).
 """
 import argparse
@@ -157,7 +157,7 @@ def other_runs(sha, run_id, call=ui_evidence.api):
     if not red:
         return 0, [f"OTHER_RUNS {len(others)} other run(s) of {sha[:7]}: no red {CORE}"]
     return 1, [earlier_attempts.command("error", f"{CORE} red on this commit",
-                                        f"run {run['id']}, attempt {job.get('run_attempt')}: {job['conclusion']} in {', '.join(steps)} "
+                                        f"run {run['id']}, attempt {job.get('run_attempt')}: {job.get('conclusion') or 'failure'} in {', '.join(steps)} "
                                         f"({job.get('html_url')}). A red test is never run again to green, in no other run either: "
                                         "fix it in a new commit") for run, job, steps in red.values()]
 

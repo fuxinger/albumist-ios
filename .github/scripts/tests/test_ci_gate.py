@@ -3,6 +3,7 @@
 Run: python3 -m unittest discover -s .github/scripts/tests -v
 """
 import io
+import json
 import os
 import sys
 import tempfile
@@ -32,7 +33,7 @@ class CiPartTests(unittest.TestCase):
 
         def api(path, **params):
             if path == "actions/workflows/ci.yml/runs":
-                return {"workflow_runs": [run]}
+                return {"total_count": 1, "workflow_runs": [run]}
             if path == "actions/workflows/ui.yml/runs":
                 raise AssertionError("a red CI run must not wait for the UI run")
             return {"jobs": [{"name": "iOS build and tests (macOS)", "status": "completed", "conclusion": ios},
@@ -48,7 +49,7 @@ class CiPartTests(unittest.TestCase):
         # Fable P5-01: build 36 went out after a red run was re-run to green.
         api = self.fake("success", "success")
         ci_gate.api = lambda path, **params: (
-            {"workflow_runs": [dict(r, run_attempt=2) for r in api(path)["workflow_runs"]]}
+            {"total_count": 1, "workflow_runs": [dict(r, run_attempt=2) for r in api(path)["workflow_runs"]]}
             if path == "actions/workflows/ci.yml/runs" else api(path, **params))
         done, ok, reason = ci_gate.check()
         self.assertEqual((done, ok), (True, False))
@@ -60,7 +61,7 @@ class CiPartTests(unittest.TestCase):
                "head_sha": os.environ["SHA"], "status": "completed", "conclusion": "failure"}
         cancelled = dict(red, id=5, run_number=10, conclusion="cancelled")
         ci_gate.api = lambda path, **params: (
-            {"workflow_runs": api(path)["workflow_runs"] + [red, cancelled]}
+            {"total_count": 3, "workflow_runs": api(path)["workflow_runs"] + [red, cancelled]}
             if path == "actions/workflows/ci.yml/runs" else api(path, **params))
         done, ok, reason = ci_gate.check()
         self.assertEqual((done, ok), (True, False))
@@ -74,7 +75,7 @@ class CiPartTests(unittest.TestCase):
                  "html_url": "https://example/6", "head_sha": os.environ["SHA"], "status": "completed",
                  "conclusion": "success"}
         ci_gate.api = lambda path, **params: (
-            {"workflow_runs": api(path)["workflow_runs"] + [rerun]} if path == "actions/workflows/ci.yml/runs"
+            {"total_count": 2, "workflow_runs": api(path)["workflow_runs"] + [rerun]} if path == "actions/workflows/ci.yml/runs"
             else {"jobs": [{"name": "iOS build and tests (macOS)", "conclusion": "success"}]} if path == "actions/runs/6/jobs"
             else api(path, **params))
         done, ok, reason = ci_gate.check()
@@ -113,9 +114,9 @@ class FullGateTests(unittest.TestCase):
             ui_runs = [(12, *ui_state, verdict)] if ui_state else []
             ui_runs += list(more)
             if path == "actions/workflows/ci.yml/runs":
-                return {"workflow_runs": [self.run_("ci", *ci_state)] if ci_state else []}
+                return {"total_count": int(bool(ci_state)), "workflow_runs": [self.run_("ci", *ci_state)] if ci_state else []}
             if path == "actions/workflows/ui.yml/runs":
-                return {"workflow_runs": [dict(self.run_("ui", s, c, n), id=100 + n) for n, s, c, _ in ui_runs]}
+                return {"total_count": len(ui_runs), "workflow_runs": [dict(self.run_("ui", s, c, n), id=100 + n) for n, s, c, _ in ui_runs]}
             if path == "actions/runs/7/jobs":
                 return {"jobs": [{"name": "iOS build and tests (macOS)", "status": "completed",
                                   "conclusion": "success"}]}
@@ -125,6 +126,55 @@ class FullGateTests(unittest.TestCase):
                             + ([{"name": f"UI verdict ({v[0]})", "conclusion": v[1]}] if v else [])}
             raise AssertionError(path)
         return api
+
+    def test_a_green_pull_request_mac_is_not_proof_for_the_head_commit(self):
+        # The PR lists the head SHA but CI tests the merge. The push of the head skipped the Mac.
+        folder = os.path.join(os.path.dirname(__file__), "fixtures", "a100-queue")
+        with open(os.path.join(folder, "evening-runs.json"), encoding="utf-8") as f:
+            pr = next(r for r in json.load(f)["workflow_runs"] if r["id"] == 46724728117)
+        with open(os.path.join(folder, "evening-jobs.json"), encoding="utf-8") as f:
+            jobs = json.load(f)[str(pr["id"])]
+        self.assertEqual((pr["event"], pr["conclusion"]), ("pull_request", "success"))
+        self.assertTrue(any(j["name"] == ci_gate.CI_JOB and j["conclusion"] == "success" for j in jobs))
+        pr.update(run_number=11, html_url="https://example/11")
+        base = self.fake(ui=("completed", "success"))
+        push = dict(self.run_("ci", "completed", "success"), head_sha=pr["head_sha"])
+        mac = {"name": ci_gate.CI_JOB, "conclusion": "skipped"}
+
+        def api(path, **params):
+            if path == "actions/workflows/ci.yml/runs":
+                return {"total_count": 2, "workflow_runs": [push, pr]}
+            if path == f"actions/runs/{pr['id']}/jobs":
+                return {"total_count": len(jobs), "jobs": jobs}
+            if path == "actions/runs/7/jobs":
+                return {"total_count": 1, "jobs": [mac]}
+            return base(path, **params)
+
+        with unittest.mock.patch.object(ci_gate, "SHA", pr["head_sha"]), unittest.mock.patch.dict(os.environ, SHA=pr["head_sha"]):
+            ci_gate.api = api
+            self.assertEqual(ci_gate.check()[:2], (True, False))
+            push["event"] = "workflow_dispatch"
+            mac["conclusion"] = "success"
+            self.assertEqual(ci_gate.check()[:2], (True, True))
+            pr["conclusion"] = "failure"
+            self.assertEqual(ci_gate.check()[:2], (True, False))
+            pr.update(conclusion="success", run_attempt=2)
+            self.assertEqual(ci_gate.check()[:2], (True, False))
+
+    def test_a_newer_green_merge_cannot_replace_the_latest_direct_ci_result(self):
+        base = self.fake(ui=("completed", "success"))
+        merge = dict(self.run_("ci", "completed", "success", 15), id=15, event="pull_request")
+        cancelled = dict(self.run_("ci", "completed", "cancelled", 14), id=14)
+
+        def api(path, **params):
+            if path == "actions/workflows/ci.yml/runs":
+                return {"total_count": 3, "workflow_runs": [merge, cancelled, self.run_("ci", "completed", "success")]}
+            if path in ("actions/runs/15/jobs", "actions/runs/14/jobs"):
+                return {"total_count": 1, "jobs": [{"name": ci_gate.CI_JOB, "conclusion": "skipped"}]}
+            return base(path, **params)
+
+        ci_gate.api = api
+        self.assertEqual(ci_gate.check()[:2], (True, False))
 
     def test_a_quick_ui_run_never_counts(self):
         ci_gate.api = self.fake(ui=("completed", "success"), verdict=("quick", "success"))
@@ -156,14 +206,14 @@ class FullGateTests(unittest.TestCase):
         for event in ("pull_request", "schedule"):
             with self.subTest(event=event):
                 ci_gate.api = lambda path, **params: (
-                    {"workflow_runs": [dict(r, event=event) for r in api(path)["workflow_runs"]]}
+                    {"total_count": 1, "workflow_runs": [dict(r, event=event) for r in api(path)["workflow_runs"]]}
                     if path == "actions/workflows/ui.yml/runs" else api(path, **params))
                 self.assertEqual(ci_gate.check()[:2], (False, False))
         # A72: the night run started on time by conductor.yml, still running and without a verdict
         # job, never makes the release wait for it (second review R1 (6)).
         night = self.fake(ui=("in_progress", None), verdict=None)
         ci_gate.api = lambda path, **params: (
-            {"workflow_runs": [dict(r, event="workflow_dispatch", actor={"login": "github-actions[bot]"})
+            {"total_count": 1, "workflow_runs": [dict(r, event="workflow_dispatch", actor={"login": "github-actions[bot]"})
                                for r in night(path)["workflow_runs"]]}
             if path == "actions/workflows/ui.yml/runs" else night(path, **params))
         done, ok, reason = ci_gate.check()
@@ -182,10 +232,59 @@ class FullGateTests(unittest.TestCase):
                 self.assertEqual((done, ok), (True, False))
                 self.assertIn("no green 'UI verdict (full)' job", reason)
 
+    def test_reds_and_repeats_on_later_pages_still_block_the_tag(self):
+        base = self.fake(ui=("completed", "success"))
+        for workflow in ("ui", "ci"):
+            for count in (31, 101):
+                for problem in ({"run_attempt": 2}, {"conclusion": "failure"}):
+                    with self.subTest(workflow=workflow, count=count, problem=problem):
+                        path = f"actions/workflows/{workflow}.yml/runs"
+                        latest = dict(base(path)["workflow_runs"][0], run_number=count, event="workflow_dispatch")
+                        # A full manual run after the nights of one commit. Its oldest run still vetoes release.
+                        older = [dict(latest, id=1000 + n, run_number=n, actor={"login": "github-actions[bot]"}) for n in range(count - 1, 0, -1)]
+                        older[-1].update(problem)
+
+                        def api(query, **params):
+                            if query != path:
+                                return base(query, **params)
+                            self.assertEqual(params["head_sha"], ci_gate.SHA)
+                            size = params["per_page"]
+                            start = (params.get("page", 1) - 1) * size
+                            return {"total_count": count, "workflow_runs": [latest, *older][start:start + size]}
+
+                        ci_gate.api = api
+                        done, ok, reason = ci_gate.check()
+                        self.assertEqual((done, ok), (True, False))
+                        self.assertIn("attempt 2" if "run_attempt" in problem else "failure", reason)
+                        older[-1].update(run_attempt=1, conclusion="success")
+                        self.assertEqual(ci_gate.check()[:2], (True, True))
+
+    def test_a_missing_or_repeated_page_cannot_clear_a_release(self):
+        base = self.fake(ui=("completed", "success"))
+        ci_gate.NO_RUN, ci_gate.WAIT = 0, 0
+        for problem in ("no count", "missing", "duplicate", "changed count"):
+            with self.subTest(problem=problem):
+                def api(query, **params):
+                    answer = base(query, **params)
+                    if query != "actions/workflows/ui.yml/runs":
+                        return answer
+                    if problem == "no count":
+                        return {"workflow_runs": answer["workflow_runs"]}
+                    page = params.get("page", 1)
+                    self.assertLessEqual(page, 2)
+                    if page == 2 and problem == "missing":
+                        return {"total_count": 2, "workflow_runs": []}
+                    if page == 2 and problem == "changed count":
+                        return {"total_count": 3, "workflow_runs": [dict(answer["workflow_runs"][0], id=80)]}
+                    return dict(answer, total_count=2)
+
+                ci_gate.api = api
+                self.assertIn("ok=false", self.run_main([0.0])[1])
+
     def test_a_re_run_ui_attempt_is_not_green(self):
         api = self.fake(ui=("completed", "success"))
         ci_gate.api = lambda path, **params: (
-            {"workflow_runs": [dict(r, run_attempt=3) for r in api(path)["workflow_runs"]]}
+            {"total_count": 1, "workflow_runs": [dict(r, run_attempt=3) for r in api(path)["workflow_runs"]]}
             if path == "actions/workflows/ui.yml/runs" else api(path, **params))
         done, ok, reason = ci_gate.check()
         self.assertEqual((done, ok), (True, False))
@@ -293,7 +392,7 @@ class ExactCommitTests(unittest.TestCase):
     def test_a_run_of_another_commit_never_counts(self):
         other = {"id": 9, "run_number": 99, "name": "CI", "event": "push", "html_url": "https://example/9",
                  "head_sha": "f" * 40, "status": "completed", "conclusion": "success"}
-        with unittest.mock.patch.object(ci_gate, "api", lambda path, **params: {"workflow_runs": [other]}):
+        with unittest.mock.patch.object(ci_gate, "api", lambda path, **params: {"total_count": 1, "workflow_runs": [other]}):
             self.assertEqual(ci_gate.runs("ci.yml"), [])
 
 

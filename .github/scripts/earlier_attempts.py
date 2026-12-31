@@ -150,13 +150,14 @@ def only_sum(job: dict) -> bool:
 
 def red_steps(job: dict) -> list[str]:
     """The steps outside the machinery that make a job a red of its commit, for a reader of other runs: every one it did
-    not pass; of a cancelled job only a failed one. A newer push cancels the runs of older commits, and the step it stops
+    not pass; of a running or cancelled job only a failed one. A newer push cancels the runs of older commits, and the step it stops
     ends "cancelled" (48 of the last 500 "Core tests (Linux)", 22.12.2026, not one of them red); a step at its own time
     limit and one the job's limit stopped end "failure" (ui_evidence.classify_core), so a hang stays red."""
     if job.get("conclusion") in ("failure", "timed_out"):
         steps = failed_steps(job)
-    elif job.get("conclusion") == "cancelled":
-        steps = [s.get("name", "?") for s in job.get("steps") or [] if s.get("conclusion") == "failure"]
+    elif job.get("conclusion") in (None, "cancelled"):
+        # A failed test counts during cleanup. A step that is simply still running or was stopped by a new push does not.
+        steps = [s.get("name", "?") for s in job.get("steps") or [] if s.get("conclusion") in ("failure", "timed_out")]
     else:
         return []
     return [step for step in steps if not is_machinery(step)]
@@ -188,7 +189,8 @@ def valid_answer(answer, attempt: int, run_id: int | None = None) -> str:
 
 def earlier_failures(attempts: list[tuple[int, dict]]) -> list[dict]:
     """One entry per job name that did not pass in an earlier attempt, in order of appearance:
-    {"job", "attempts", "results", "steps", "machinery"}. Copies that a re-run carried over
+    {"job", "attempts", "results", "steps", "machinery"}, also "uploaded" after a failed cleanup
+    of a successful upload. Copies that a re-run carried over
     (same name, start and end) are counted once, in the attempt that ran them."""
     seen = set()
     rows: dict[str, dict] = {}
@@ -205,6 +207,10 @@ def earlier_failures(attempts: list[tuple[int, dict]]) -> list[dict]:
                                                          "results": [], "steps": [], "machinery": True})
             row["attempts"].append(attempt)
             row["results"].append(job["conclusion"])
+            if "Remove keys" in steps:
+                import upload_mac
+                if upload_mac.uploaded([job]):
+                    row["uploaded"] = True
             row["steps"] += [s for s in steps if s not in row["steps"]]
             # No step that did not pass: the job ended outside its steps (no runner, or lost between two).
             row["machinery"] = row["machinery"] and all(is_machinery(s) for s in steps)
@@ -228,23 +234,34 @@ def report(rows: list[dict], attempt: int) -> tuple[list[str], str, bool]:
     for r in rows:
         what = f"{r['job']}: {'/'.join(r['results'])}" + (f" in {', '.join(r['steps'])}" if r["steps"] else " (no failed step)")
         when = ", ".join(map(str, r["attempts"]))
-        if r["machinery"]:
+        if r.get("uploaded"):
+            blocked = True
+            lines.append(command("error", f"Cleanup in attempt {when}", f"{what}. Already uploaded. Do not send this build again."))
+        elif r["machinery"]:
             lines.append(command("warning", f"Re-run after attempt {when}", f"{what}; machinery, a re-run is allowed"))
         else:
             blocked = True
             lines.append(command("error", f"Red in attempt {when}", f"{what}. A red test is never re-run to green: "
                                  "fix it and start a new run."))
+
+    def counts_as(row):
+        if row.get("uploaded"):
+            return "already uploaded"
+        return "machinery: re-run allowed" if row["machinery"] else "not machinery: fix it and start a new run"
+
     cell = lambda text: text.replace("|", "\\|")  # noqa: E731
     md = [f"### Attempt {attempt} of this run: the earlier attempts", ""]
     if rows:
         md += ["| Job | Attempt | Result | Failed steps | Counts as |", "|---|---|---|---|---|"]
         md += [f"| {cell(r['job'])} | {', '.join(map(str, r['attempts']))} | {'/'.join(r['results'])} | "
                f"{cell(', '.join(r['steps']) or 'none')} | "
-               f"{'machinery: re-run allowed' if r['machinery'] else 'not machinery: fix it and start a new run'} |"
+               f"{counts_as(r)} |"
                for r in rows]
     else:
         md.append(f"No job failed in attempts 1 to {attempt - 1}.")
-    if blocked:
+    if any(r.get("uploaded") for r in rows):
+        md += ["", "**Already uploaded**. Cleanup failed. Check the tag and Apple's answer. Do not send this build again."]
+    elif blocked:
         md += ["", "**Not uploaded**: an earlier attempt failed outside the machinery (a test, a rule, a build "
                    "or the archive). A red test is never re-run to green: fix it and start a new run."]
     return lines, "\n".join(md) + "\n", blocked

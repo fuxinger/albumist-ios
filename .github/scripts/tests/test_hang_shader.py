@@ -84,6 +84,18 @@ class ShaderCompilerTests(unittest.TestCase):
                       "hang 1144 ms)", text)
         self.assertIn("starved 0, system 1, unknown 0, 1 in Metal's shader compiler\n", self.summary)
 
+    def test_only_unique_rounded_starts_can_prove_a_shader_wait(self):
+        def shifted(text, start):
+            return text.replace("main stall 18.2 s from " + START, "main stall 18.2 s from " + start)
+
+        later = "15:12:37.6"
+        other = f"\nUI_FACT main stack after 2.0 s of the stall from 15:12:37.7 UTC: {OWN_STACK}"
+        self.assertEqual(self.real(shifted(REAL, later) + other)[0], 1)
+        self.assertEqual(self.real(shifted(REAL, later) + f"\nUI_FACT main stall 7.0 s from {START} UTC")[0], 1)
+        self.assertEqual(self.real(shifted(REAL, "15:12:37.7"))[0], 1)
+        self.assertEqual(self.real(shifted(without(REAL, f"main stack after 5.0 {WAITS}"), later))[0], 1)
+        self.assertEqual(self.real(shifted(REAL, later))[0], 0)
+
     def test_without_the_readings_it_is_red_as_in_the_run(self):
         for output in ("", without(REAL, "UI_FACT main stack"), without(REAL, "UI_FACT main stall")):
             new, text = self.real(output)

@@ -104,6 +104,8 @@ import linux_gate  # noqa: E402
 import speed  # noqa: E402
 import ui_evidence  # noqa: E402
 import mac_keep  # noqa: E402
+import mac_places  # noqa: E402
+import mac_queue  # noqa: E402
 import ui_replace  # noqa: E402
 import upload_mac  # noqa: E402
 
@@ -408,6 +410,26 @@ def decide(run_id: int, attempt: int, call=ui_evidence.api, repository: str = ""
             return no("this run uploaded the build (A209)")
         lost = (TESTFLIGHT_TAG,)
         begin = next(job["id"] for job in jobs if job.get("name") == TESTFLIGHT_TAG)
+    elif run["path"] == f".github/workflows/{mac_places.PROOF}":
+        # A failed-jobs restart skips a green place check. Starting there runs all its dependents, so never replay a completed proof.
+        places = [job for job in jobs if (job.get("name") or "").startswith(mac_places.PLACES)]
+        failed = red(jobs)
+        macs = [job for job in failed if mac_queue.is_mac(job)]
+        if any(not job.get("labels") for job in failed):
+            return no("unknown runner type for a lost proof job")
+        if places and (macs or any(job in failed for job in places)):
+            if len(places) != 1 or not any(label.startswith("ubuntu-") for label in places[0].get("labels") or []):
+                return no("no unique Linux place check")
+            place_id = places[0].get("id")
+            if type(place_id) is not int or place_id <= 0 or places[0].get("conclusion") in ("skipped", "neutral"):
+                return no("unclear place check")
+            if any(job not in places and job not in macs and job.get("conclusion") != "skipped" for job in jobs) or len(macs) > 1:
+                return no("a restart at Mac place could repeat another job")
+            begin = place_id
+        elif macs:
+            # Proofs from before A211 have no wait job. Only their lost jobs may run, and only if there is room now.
+            if why := mac_places.before(call, run_id) or mac_places.taken(call, need=len(macs), me=run_id):
+                return no(why)
     elif set(lost) <= set(upload_mac.JOBS):
         begin = next((job["id"] for job in jobs if job.get("name") == TESTFLIGHT_UI_GATE and job.get("conclusion") == "success"), None)
     # A186: a run that keeps its Macs asks for two, and one is enough (mac_keep.py). A green verdict: nothing is missing.
@@ -511,11 +533,12 @@ def main(env=os.environ, call=ui_evidence.api, send=post) -> int:
     return status
 
 
-def sweep(seen: dict, call=ui_evidence.api, restart=main, now=None, clock=time.monotonic, env=os.environ) -> None:
+def sweep(seen: dict, call=ui_evidence.api, restart=main, now=None, clock=time.monotonic, env=os.environ) -> bool:
     """One look for failed runs that a workflow started (ui-requeue.yml never sees them; the module's text): each attempt
     goes to main() once a clock's run (`seen`: attempt -> tries), one without an answer at most SWEEP_TRIES times. Never
-    raises, and asks nothing more after SWEEP_SECONDS: the clock that calls it starts the night runs."""
+    raises, and asks nothing more after SWEEP_SECONDS. True if the clock should check for a possible restart."""
     begun, now = clock(), now or dt.datetime.now(dt.timezone.utc)
+    recheck = False
 
     def in_time(path, **params):
         if clock() - begun > SWEEP_SECONDS:
@@ -531,13 +554,15 @@ def sweep(seen: dict, call=ui_evidence.api, restart=main, now=None, clock=time.m
                     (run.get("updated_at") or "") < fresh or seen.get(attempt, 0) >= SWEEP_TRIES:
                 continue
             if clock() - begun > SWEEP_SECONDS:
-                return
+                break
             seen[attempt] = seen.get(attempt, 0) + 1
+            recheck = True  # Even a lost response may mean a new Mac request.
             if restart(dict(env, RUN_ID=str(attempt[0]), RUN_ATTEMPT=str(attempt[1])), in_time) == 0:
                 seen[attempt] = SWEEP_TRIES
     except Exception as error:  # noqa: BLE001 - the clock goes on, the next look tries again
         print(f"::warning title=Jobs without a Mac::the runs a workflow started could not be read "
               f"({type(error).__name__}: {error})", flush=True)
+    return recheck
 
 
 if __name__ == "__main__":

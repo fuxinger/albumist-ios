@@ -396,16 +396,16 @@ jobs:
           MAC_QUEUE_RELEASE: ${{ inputs.release && 'true' || '' }}
         run: python3 .github/scripts/mac_queue.py ${MAC_QUEUE_RELEASE:+--release}
       - name: Linux checks of this commit again (after the Mac queue)
-        # Second review of A100 step 2, M2: the run may have waited up to 90 min for its turn, long
-        # enough for the Linux core tests of its commit (8 to 15 min) to end. Red by now: this job
-        # fails and no Mac starts (A71, CLAUDE.md rule 9). One read, no waiting (--wait 0); open or
-        # unreadable never blocks (linux_gate.py). Only where the queue step ran.
-        if: ${{ github.event_name == 'pull_request' && steps.docs.outputs.docs_only != 'true' && steps.queue.outcome != 'skipped' }}
+        # Core tests may finish red while the queue waits. By hand, keep the same core-only scope as before the queue.
+        if: >-
+          ${{ steps.queue.outcome != 'skipped' && ((github.event_name == 'pull_request' && steps.docs.outputs.docs_only != 'true')
+          || (github.event_name == 'workflow_dispatch' && !inputs.release && !inputs.quick && !inputs.night)) }}
         timeout-minutes: 5
         env:
           GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA" --wait 0
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          BY_HAND: ${{ github.event_name == 'workflow_dispatch' && 'true' || '' }}
+        run: python3 .github/scripts/linux_gate.py --sha "$HEAD_SHA" --wait 0 ${BY_HAND:+--core-only}
 
   known-red:
     # Tempo plan 20.11.: a group that is red for exactly this app and its test code makes the
@@ -1762,10 +1762,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/scripts/mac_keep.py archive
       - name: Take the archive
-        # Tells the other Mac, and a build that starts meanwhile and then waits for it (archive_source.py). With the name taken
-        # already the other Mac has it.
+        # An abandoned marker still tells TestFlight to wait. Never delete or upload it a second time.
         id: take_archive
-        if: ${{ steps.ask_archive.outputs.go == 'true' }}
+        if: ${{ steps.ask_archive.outputs.go == 'true' && steps.ask_archive.outputs.resume != 'true' }}
         continue-on-error: true
         timeout-minutes: 5
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -1777,7 +1776,9 @@ jobs:
       - name: XcodeGen for the archive
         # The Mac that made the UI build has it.
         id: xcodegen_archive
-        if: ${{ steps.take_archive.outcome == 'success' }}
+        if: >-
+          ${{ steps.take_archive.outcome == 'success' || (steps.ask_archive.outcome == 'success'
+          && steps.ask_archive.outputs.go == 'true' && steps.ask_archive.outputs.resume == 'true') }}
         continue-on-error: true
         timeout-minutes: 10
         run: command -v xcodegen || python3 .github/scripts/toolchain.py xcodegen
@@ -2266,7 +2267,8 @@ jobs:
         id: merge_content
         # Only in a run by hand on a branch. The full run of a ready pull request (stage 1,
         # 26.11.2026) tests the merge commit itself (refs/pull/N/merge), so its content is the
-        # merge's at run time; "Require branches to be up to date" covers a later change of main.
+        # merge's at run time. A later change of main is not caught here: "Require branches to be up to date" is off on purpose (A85,
+        # docs/TESTFLIGHT.md); the build tests exactly what it uploads.
         # The full pass before the merge (decision 20.11.2026): its greens stand for the merge
         # only when merging this commit into main gives the same app fingerprint and the same
         # full test fingerprint of every group (ui_evidence.py merge-content, git merge-tree).

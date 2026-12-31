@@ -270,11 +270,20 @@ jobs:
             limit=130
           fi
           echo "STRESS_LIMIT $limit min"
-          ( sleep $(( limit * 60 )); echo "::error::Stress run stopped after $limit minutes"; pkill -INT -f "xcodebuild test-without-building" ) &
+          # A reset can outlive the watchdog signal. The retry and the final verdict need the same cutoff.
+          deadline=$(( started + limit * 60 ))
+          ( sleep $(( deadline - $(date +%s) ))
+            echo "::error::Stress run stopped after $limit minutes"
+            pkill -INT -f "xcodebuild test-without-building" ) &
           WATCHDOG=$!
-          python3 .github/scripts/ui_tests.py run --udid "$UDID" --name stress --xctestrun "$XCTESTRUN" \
+          python3 .github/scripts/ui_tests.py run --udid "$UDID" --name stress --xctestrun "$XCTESTRUN" --deadline "$deadline" \
             --only DeviceConditionUITests/test12_StressManyPhotosICloudOnlyOffline | grep -av "PREVIEW_JPEG"
           status=${PIPESTATUS[0]}
+          if [ "$status" -eq 0 ] && ! [ "$(date +%s)" -lt "$deadline" ]; then
+            echo "::error title=Stress pass::No passing result before the deadline of $limit minutes"
+            echo "UI_RESULT stress fail"
+            status=1
+          fi
           # ui_tests.py counts a skipped test as done; a pass needs test12 to have passed (in the
           # first run or in its repeat after a simulator failure, build/stress-retry-log.txt).
           PASSED="Test Case '-[AlbumistUITests.DeviceConditionUITests test12_StressManyPhotosICloudOnlyOffline]' passed"

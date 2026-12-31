@@ -70,7 +70,7 @@ GitHub's run list would need a token that can write from the test runs; not done
     list: `plan` runs every group and `gate` fails with "re-run this job", never a red that no
     test showed (review P5-08 d).
   - no result: the step never started (a simulator that did not boot, a download, the
-    toolchain, a run cancelled before it); a job still running; a cancel or a lost runner while
+    toolchain, a run cancelled before it); a test step still running; a cancel or a lost runner while
     the tests ran with nothing failed in the log (ui-supersede.yml cancels the waiting or
     running UI runs of a pull request's older commits when a newer push comes; such a run leaves
     no evidence, and a test that had already failed in it stays red); every pass failed on the simulator or XCTest alone (ui_tests.py exits 75, "UI_RESULT
@@ -204,6 +204,12 @@ RESULT_LINE = re.compile(r"^(?:\ufeff)?(?:\d{4}-\d\d-\d\dT[\d:.]+Z )?UI_RESULT (
 RED_IN_LOG = re.compile(r"Test Case '-\[[^\]]+\]' failed|UI_LIVE .*: error: -\[|UI_VERDICT \S+ (?:first|retry|contrast|contrast-retry): fail|the failed pass stays red"
                         r"|has exceeded the maximum execution time")
 FAILED_PASS = re.compile(r"UI_VERDICT \S+ (?:first|retry|contrast|contrast-retry): fail|the failed pass stays red")
+# These app findings are final even if the Mac disappears before UI_RESULT. GitHub removes the title of an ::error::.
+QUALITY_ERROR = re.compile(
+    r"^\ufeff?(?:\d{4}-\d\d-\d\dT[\d:.]+Z )?(?:UI_QUALITY_GATE (\S+) red\b"
+    r"|UI_HANG_GATE (\S+) mode fail, counts from \d+ ms: [1-9]\d* new\b"
+    r"|(?:::error title=UI (\S+) Main Thread Checker::|##\[error\])[1-9]\d* report\(s\) of UI work off the main thread \(UI_MTC lines\)"
+    r"|(?:::error::|##\[error\])SwiftUI navigation warning)", re.M)
 
 
 class ApiError(Exception):
@@ -285,10 +291,10 @@ def stress_keys(groups) -> dict[str, str]:
 def classify(job: dict, step: str = TEST_STEP) -> str:
     """green, red or none (see the top of this file); "red" here is confirmed from the log by
     results(). `step`: the test step (the stress pass's is STRESS_STEP)."""
-    if job.get("status") not in (None, "completed"):
-        return "none"  # still running
     steps = {s.get("name"): s for s in job.get("steps") or []}
     test = steps.get(step)
+    if job.get("status") not in (None, "completed"):
+        return "red" if test and test.get("conclusion") in ("failure", "timed_out") else "none"
     if job.get("conclusion") == "success":
         return "green" if test and test.get("conclusion") == "success" else "none"
     if test and step in earlier_attempts.failed_steps(job):
@@ -324,13 +330,15 @@ def classify_core(job: dict) -> str:
 def red_in_log(log: str | None, group: str) -> bool:
     """Whether a job log shows a test result that is red. The last UI_RESULT line of ui_tests.py
     for this group decides when there is one (so a testmanagerd crash in every pass is no result,
-    though a test case "failed" in it); otherwise the markers of RED_IN_LOG (a failure echoed
+    though a test case "failed" in it); otherwise QUALITY_ERROR or RED_IN_LOG (a failure echoed
     while the pass ran, UI_LIVE, then a cancel; older logs). A log that is gone (None) is red."""
     if log is None:
         return True
     verdicts = [v for g, v in RESULT_LINE.findall(log) if g == group]
     if verdicts:
         return verdicts[-1] == "fail"
+    if any(not group or mark.lastindex is None or group in mark.groups() for mark in QUALITY_ERROR.finditer(log)):
+        return True
     # A pass ui_tests.py judged machinery ("UI_VERDICT <group> <pass>: retry") runs once more; the
     # failures it echoed are no result. Only its fail verdicts count before the last such line
     # (job 142475965033: cancelled in the repeat after a late launch, "no test found a problem").
@@ -436,7 +444,7 @@ def approved_unreadable(path: str = UNREADABLE_FILE) -> set[int]:
 #     no XCTest restart and no hang.
 # Every failed test needs at least one listed error line, and no test may start and never end.
 # A red that no failed test shows stays red too (A103, reviewer A, Ü1, 2.12.2026: a new finding of the Main Thread
-# Checker beside a listed failure counted as reported): a line of ui_tests.py that marks one (REPORT_ONLY_RED_MARK:
+# Checker beside a listed failure counted as reported): a line of ui_tests.py that marks one (QUALITY_ERROR or REPORT_ONLY_RED_MARK:
 # a red quality gate, a cut report, a SwiftUI navigation error, a pass stopped at the job's deadline), and the verdict
 # line of any pass but a green one or a "retry" that its allowed repeat replaced (REPEAT_OF) whose reasons are not all
 # explained (verdict_explained): only the reasons of the lines checked one by one (REPORT_ONLY_REASONS) and the result
@@ -467,7 +475,7 @@ REPORT_ONLY_ALWAYS_RED = re.compile(r"\bUI_CRASH_REPORT\b|Restarting after|\bUI_
 # At the start of a line of ui_tests.py (GitHub's job log shows its "::error ...::" as "##[error]", without the title;
 # a workflow's script, which the job log also shows, never starts a line with these). The deadline line (run_pass)
 # marks a pass stopped before all its tests ran (second review of Ü1, M1).
-REPORT_ONLY_RED_MARK = re.compile(r"^(?:UI_QUALITY_GATE \S+ red\b|UI_REPORT_CUT\b|(?:::error::|##\[error\])SwiftUI navigation warning"
+REPORT_ONLY_RED_MARK = re.compile(r"^(?:UI_REPORT_CUT\b"
                                   r"|(?:::error title=UI [^:]*::|##\[error\])The \S+ pass did not end before the job's deadline)")
 # "UI_VERDICT <group> <pass>: <verdict> (<reasons>)" (ui_tests.py run_phase, contrast_phase), the reasons joined by
 # "; ". A line that starts so (VERDICT_START) but does not end its reasons on the same line (a message over several
@@ -674,7 +682,7 @@ def reported_only(log: str, entries: list[dict]) -> list[dict]:
         live = line.startswith("UI_LIVE ")
         if live:
             line = line[len("UI_LIVE "):].strip()
-        if REPORT_ONLY_ALWAYS_RED.search(line) or REPORT_ONLY_RED_MARK.match(line):
+        if REPORT_ONLY_ALWAYS_RED.search(line) or QUALITY_ERROR.match(line) or REPORT_ONLY_RED_MARK.match(line):
             return []
         if start := VERDICT_START.match(line):
             verdict = VERDICT_LINE.match(line)
@@ -834,7 +842,10 @@ def results(runs_and_jobs, logs=None, now: datetime | None = None) -> list[dict]
             stress, core = is_stress(match.group(1)), match.group(1) == ui_groups.CORE_GROUP
             result, log_state = classify_core(job) if core else classify(job, STRESS_STEP if stress else TEST_STEP), ""
             limit = STRESS_TIMEOUT_MINUTES if stress else GROUP_TIMEOUT_MINUTES
-            if result == "red" and logs is not None and not core and not ran_out_of_time(job, limit):
+            # A failed step already blocks. GitHub serves its log only when the job ends, including uploads.
+            if result == "red" and job.get("status") not in (None, "completed"):
+                log_state = "test step failed, job still running"
+            elif result == "red" and logs is not None and not core and not ran_out_of_time(job, limit):
                 text = late_log(logs, job)
                 if text is None:
                     text = kept_log(job, match.group(1))
@@ -1187,21 +1198,60 @@ class Verifier:
             return None
 
 
+def mac_pending(job: dict) -> bool:
+    """The Mac step exits successfully even on a failed test. Until its failure-only upload is skipped,
+    the result or video upload can still be hiding a failure."""
+    steps = {step.get("name") or "": step for step in job.get("steps") or []}
+    for name, step in steps.items():
+        result = step.get("conclusion")
+        if MAC_NOT_GREEN.match(name) and step.get("status") in ("in_progress", "completed") and result != "skipped":
+            return True
+        if MAC_TESTS.match(name):
+            if result in ("failure", "cancelled", "timed_out"):
+                return True
+            upload = steps.get(name.replace("Run UI tests", "Upload results"), {})
+            if result == "success" and upload.get("conclusion") != "skipped":
+                return True
+    return False
+
+
+def original_jobs(jobs: list[dict]):
+    """A completed job copied into a later attempt still belongs to the first one (as in results)."""
+    seen = set()
+    for job in sorted(jobs, key=lambda j: j.get("run_attempt") or 1):
+        if job.get("completed_at"):
+            key = (job.get("name"), job.get("started_at"), job["completed_at"])
+            if key in seen:
+                continue
+            seen.add(key)
+        yield job
+
+
 def unsettled(history: list[tuple[dict, list[dict]]], run_id: int | None, wanted: set[str], verifier) -> list[str]:
-    """The other runs of this app in which a Mac that goes on testing (A186, jobs "UI Mac n") has ended a group's tests not
-    green, while the group's own job, which says which group and which test code (kept), has not ended yet: that red may be
-    this content's. It shows on the Mac's job alone: its step "Upload results (n)" runs only then. `wanted`: the keys of now;
-    a run whose commit has none of them does not count."""
+    """Runs with a possible Mac failure not yet accounted for by the group's own job."""
     found = []
     for run, jobs in history:
-        if run["id"] == run_id or not any(
-                UI_MAC.search(job.get("name", "")) and any(
-                    MAC_NOT_GREEN.match(s.get("name", "")) and s.get("status") in ("in_progress", "completed") and s.get("conclusion") != "skipped"
-                    or MAC_TESTS.match(s.get("name", "")) and s.get("conclusion") in ("failure", "cancelled", "timed_out")
-                    for s in job.get("steps") or []) for job in jobs):
+        jobs = list(original_jobs(jobs))
+        macs = [j for j in jobs if UI_MAC.search(j.get("name", "")) and mac_pending(j)]
+        if not macs:
             continue
-        groups = [job for job in jobs if (m := JOB_NAME.search(job.get("name", ""))) and m.group(1) != ui_groups.CORE_GROUP]
-        if groups and all(job.get("status") == "completed" for job in groups):
+        groups = [(j, m.groups()) for j in jobs if (m := JOB_NAME.search(j.get("name", ""))) and m.group(1) != ui_groups.CORE_GROUP]
+        if (run["id"] == run_id and not groups and all(j.get("status") == "in_progress" for j in macs)
+                and not any(j.get("name", "").endswith("UI results of the Macs") for j in jobs)):
+            continue  # This run still waits for its own jobs.
+        latest = max(j.get("run_attempt") or 1 for j in macs)
+        # A failed download ends the job without ever replaying the Mac's result. Only a later replay of that same
+        # group in this run can settle it, even for this run's own verdict.
+        played, missing = {}, {}
+        for job, key in groups:
+            if key[2] not in wanted or job.get("status") != "completed":
+                continue
+            steps = {s.get("name"): s.get("conclusion") for s in job.get("steps") or []}
+            attempts = played if steps.get(TEST_STEP) in ("success", "failure") else missing
+            attempts[key] = max(attempts.get(key, 0), job.get("run_attempt") or 1)
+        unplayed = any(played.get(key, 0) <= attempt for key, attempt in missing.items())
+        recent = any((j.get("run_attempt") or 1) >= latest for j, _ in groups)
+        if not unplayed and recent and all(job.get("status") == "completed" for job, _ in groups):
             continue
         sha = tested_sha(run)
         own = verifier.test_keys(sha) if sha else set()
@@ -1765,10 +1815,9 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     hangs = hang_gate_notes() if testers else []
     parts, blocked = [], bool(unreleased) or bool(hangs) or bool(flow_reds) or bool(waiting)
     for url in waiting:
-        parts.append("another run of this app has a red group whose result is not there yet")
-        print(earlier_attempts.command("error", "UI red not settled", f"{url} tests this app too, and a group ended red or without a "
-                                       "result on its Mac; which one shows when that run has ended. Then \"Re-run failed jobs\" here "
-                                       "(its Macs or \"UI results of the Macs\" failed: there first)."))
+        parts.append("a Mac result for this app is still unresolved")
+        print(earlier_attempts.command("error", "UI red not settled", f"{url} has a Mac result still to check. "
+                                       "Check the group jobs and the download of the Mac's result first."))
     for note in flow_reds:
         parts.append(note)
         print(earlier_attempts.command("error", "UI flow red", note + ". With a red UI flow only a red that "

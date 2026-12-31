@@ -1155,7 +1155,109 @@ class DailyBuildTests(unittest.TestCase):
     def decide(self, runs, tags=None, owner_built=frozenset(), passed=lambda run: True):
         apps = {self.owner["head_sha"]: self.app, self.daily["head_sha"]: self.app}
         return daily_build.decide(self.owner["head_sha"], self.app, runs, tags or {}, ([], [], []), apps.get, passed,
-                                  lambda sha: False, owner_built=owner_built)
+                                  lambda sha: False, owner_built=owner_built, jobs_of=lambda run: [])
+
+    @unittest.skipIf(yaml is None, NO_YAML)
+    def test_automatic_order_rechecks_tags_after_a_manual_build(self):
+        # The owner build 57 finished while the daily order waited. Even a different commit can have the same app.
+        self.assertTrue(self.decide([])[0])
+        tags = {"build-57": self.owner["head_sha"]}
+        steps = FLOW["jobs"]["check"]["steps"]
+        self.assertEqual(FLOW["concurrency"], {"group": "testflight", "cancel-in-progress": False})
+
+        def setup(automatic):
+            for step in steps:
+                command = step.get("run", "")
+                if step.get("name") == "Choose the gate":
+                    break
+                if "if" in step and not holds(step["if"], {"inputs": {"automatic": automatic}}):
+                    continue
+                if command.startswith("python3 .github/scripts/daily_build.py "):
+                    self.assertEqual(step["env"]["GH_TOKEN"], "${{ github.token }}")
+                    self.assertNotIn("continue-on-error", step)
+                    self.assertTrue(automatic)
+                    if daily_build.main(command.split()[2:]):
+                        return 1
+                if command.endswith("upload_approval.py not-uploaded") and upload_approval.not_uploaded(lambda _: None):
+                    return 1
+            return 0
+
+        with mock.patch.object(daily_build, "build_tags", return_value=tags), \
+                mock.patch.object(daily_build, "owner_tags", return_value=set()), \
+                mock.patch.object(ui_groups, "app_fingerprint", return_value=self.app), \
+                mock.patch.object(ui_evidence.Verifier, "app", return_value=self.app) as app, \
+                mock.patch.object(daily_build, "runs_of", return_value=[]), \
+                mock.patch.dict(os.environ, GITHUB_RUN_NUMBER="58", GITHUB_RUN_ID="10058"), contextlib.redirect_stdout(io.StringIO()) as log:
+            self.assertEqual(setup(True), 1, log.getvalue())
+            self.assertIn("build-57", log.getvalue())
+            self.assertEqual(setup(False), 0)
+            app.return_value = "2" * 64
+            self.assertEqual(setup(True), 0)
+            app.return_value = None
+            self.assertEqual(setup(True), 1)
+        marker = FLOW[True]["workflow_dispatch"]["inputs"]["automatic"]
+        self.assertEqual((marker["type"], marker["default"]), ("boolean", False))
+
+    def automatic_order(self, runs, command="decide", api=None):
+        with tempfile.TemporaryDirectory() as folder:
+            out = os.path.join(folder, "out")
+            files = {"GITHUB_OUTPUT": out, "GITHUB_STEP_SUMMARY": os.devnull, "GITHUB_EVENT_NAME": "workflow_dispatch", "GITHUB_RUN_ID": "10058"}
+            with mock.patch.object(daily_build, "build_tags", return_value={}), mock.patch.object(daily_build, "owner_tags", return_value=set()), \
+                    mock.patch.object(ui_groups, "app_fingerprint", return_value=self.app), \
+                    mock.patch.object(ui_evidence.Verifier, "app", return_value=self.app), \
+                    mock.patch.object(daily_build, "docs_only_since", return_value=False), \
+                    mock.patch.object(ui_evidence, "api", api or tue.fake_api(runs, per_page=1)), \
+                    mock.patch.object(upload_approval, "fetch", return_value={}), mock.patch.object(upload_approval, "fetch_public", return_value=True), \
+                    mock.patch.object(upload_approval, "review", return_value=([], [], [])), \
+                    mock.patch.dict(os.environ, files), contextlib.redirect_stdout(io.StringIO()) as log:
+                code = daily_build.main([command])
+            if command == "recheck":
+                return code == 0, log.getvalue()
+            return tw.read(out) == "start=true\n", log.getvalue()
+
+    def test_upload_without_tag_stops_both_automatic_decisions(self):
+        # The real owner upload. Apple accepts, but the tag job fails. Even a change to tests keeps this app.
+        owner, jobs = real_run("testflight-46938410115.json")
+        upload = next(j for j in jobs if j["name"] == "Archive and upload to TestFlight")
+        tag = dict(next(j for j in jobs if j["name"] == "Tag the TestFlight build"), conclusion="failure")
+        apple = {"id": 701, "name": "Apple's answer to the build", "conclusion": "success"}
+        for run in (owner, self.daily):
+            for command in ("decide", "recheck"):
+                with self.subTest(gate=run["run_number"], command=command):
+                    start, why = self.automatic_order([(dict(run, conclusion="failure"), [upload, tag, apple])], command)
+                    self.assertFalse(start, why)
+                    self.assertIn(f"build-{run['run_number']}", why)
+
+    def test_the_first_attempt_and_a_lost_reply_do_not_start_another_build(self):
+        # A later attempt or a job after the upload may have failed. A handover to a Mac alone sent nothing.
+        later = dict(self.owner, id=900, run_number=59, created_at="2026-12-03T00:00:00Z", conclusion="failure")
+        failed = dict(self.owner, conclusion="failure")
+        gate = {"id": 801, "name": "UI gate", "conclusion": "failure"}
+        send = {"name": "Upload sent to Apple", "conclusion": "success"}
+        hand = {"name": "Upload handed to a Mac", "conclusion": "success"}
+        done = {"name": "Upload to TestFlight", "conclusion": "success"}
+        for steps in ([send, done], [dict(send, conclusion="failure")], [send, dict(done, conclusion="cancelled")]):
+            job = {"id": 802, "name": "Sign on Linux and upload to TestFlight", "run_attempt": 1, "conclusion": "failure", "steps": steps}
+            with self.subTest(steps=steps):
+                start, why = self.automatic_order([(later, [gate]), (failed, [job, dict(gate, run_attempt=2)])])
+                self.assertFalse(start, why)
+                self.assertIn("build-57", why)
+        for steps in ([], [dict(send, conclusion=None, started_at="2026-12-03T00:00:00Z")]):
+            with self.subTest(steps=steps):
+                self.assertFalse(self.automatic_order([(failed, [dict(job, steps=steps)])])[0])
+        self.assertTrue(self.automatic_order([(failed, [gate])])[0])
+        self.assertTrue(self.automatic_order([(failed, [dict(job, steps=[send, hand])])])[0])
+        active = dict(later, id=10058, status="in_progress", conclusion=None)
+        self.assertTrue(self.automatic_order([(active, [])], "recheck")[0])
+
+    def test_an_unknown_upload_blocks_the_automatic_order(self):
+        def incomplete(path, **params):
+            if path.endswith("/runs"):
+                return {"total_count": 1, "workflow_runs": [self.owner]}
+            return {"total_count": 2, "jobs": []}
+        for command in ("decide", "recheck"):
+            with self.subTest(command=command):
+                self.assertFalse(self.automatic_order([], command, incomplete)[0])
 
     def test_an_owner_run_tested_nothing(self):
         # The review's case: the owner build on exactly this commit ended red in its UI gate; the daily build, which
@@ -1166,7 +1268,7 @@ class DailyBuildTests(unittest.TestCase):
                 start, why = self.decide([dict(self.owner, conclusion=conclusion)],
                                          passed=lambda run: asked.append(run["id"]) or True)
                 self.assertTrue(start, why)
-                self.assertEqual(asked, [])  # not even asked for its jobs
+                self.assertEqual(asked, [])  # never asked whether this run tested
         # A run of another gate on exactly this commit tested it, as before.
         big = dict(self.owner, name="TestFlight", display_title="TestFlight", conclusion="failure")
         start, why = self.decide([big])

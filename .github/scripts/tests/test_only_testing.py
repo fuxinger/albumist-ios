@@ -33,6 +33,25 @@ class OnlyTestingTests(unittest.TestCase):
             with self.subTest(wrong=wrong):
                 self.assertEqual(only_testing.in_vain([*PROOF, wrong], APP), [wrong])
 
+    def test_a_real_test_cannot_hide_a_helper_or_a_wrong_signature(self):
+        suite = "AlbumistTests/ScreenImageTests/"
+        good = suite + "theRunDrawsInItsOwnLanguage()"
+        wrong = [suite + "checkSkipInReach(_:)", suite + "mainScreens()", suite + "mainScreens(variant:)",
+                 "AlbumistTests/FilmSprintBAppTests/makeColorImage", "AlbumistTests/VisionTaxonomyTests/authorizationMapping()"]
+        code, said = self.run_main(" ".join([good, *wrong]))
+        self.assertEqual(code, 1)
+        self.assertEqual(said.count("::error"), len(wrong))
+        self.assertNotIn(good, said)
+        for bad in wrong:
+            self.assertIn(bad + " is not in this commit", said)
+
+    def test_external_argument_labels_of_tests_in_extensions(self):
+        suite = "AlbumistTests/EarthModelTests/"
+        good = [suite + "aSmallZoomKeepsTheTrip(by:)", suite + "theTappedPlaceStaysInSight(width:height:top:bottom:card:)",
+                "AlbumistTests/TimeJourneyTests/itLandsOnACardThatIsSeen(_:_:)", "AlbumistUITests/AlbumistFlowUITests/test1_FullFlow"]
+        bad = [suite + "aSmallZoomKeepsTheTrip(zoom:)", suite + "theTappedPlaceStaysInSight(height:width:top:bottom:card:)"]
+        self.assertEqual(only_testing.in_vain(good + bad, APP), bad)
+
     def test_a_comment_is_no_test(self):
         self.assertEqual(only_testing.sources(os.path.join(HERE, "nothing here")), [])
         self.assertFalse(any(re.search(r"^\s*//", text, re.M) for text in only_testing.sources(os.path.join(APP, "AlbumistTests"))))

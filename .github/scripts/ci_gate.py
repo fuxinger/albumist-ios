@@ -6,6 +6,7 @@ Used before a release tag (release.yml, without waiting). Green means:
      same commit. When it was skipped everywhere (only documentation changed since the last
      tested commit, or the merged pull request's full UI run had passed exactly this content,
      A75), the gate is not green: start CI by hand on the commit.
+     Only a push or a manual CI run proves this commit. A pull request tests its merge, even though GitHub lists its head.
      No CI run of this commit may have been red or re-run ("Re-run failed jobs" or a new run
      on the same commit never turns a red green; Fable P5-01).
   2. The newest UI flow run (ui.yml) for exactly this commit succeeded too, and no UI flow run
@@ -96,14 +97,23 @@ def api(path, **params):
 
 
 def runs(workflow):
-    # The API filters by head_sha; checking it here too keeps the gate exact even if that
-    # filter were ever ignored (a run of another commit must never count).
-    found = api(f"actions/workflows/{workflow}/runs", head_sha=SHA, per_page=30).get("workflow_runs", [])
-    return [run for run in found if run.get("head_sha") == SHA]
-
-
-def newest_run(workflow):
-    return max(runs(workflow), key=lambda r: r["run_number"], default=None)
+    # A red or re-run on a later page still vetoes release. Gaps or shifting pages cannot prove the absence of one.
+    found, total, page = {}, None, 1
+    while True:
+        answer = api(f"actions/workflows/{workflow}/runs", head_sha=SHA, per_page=100, page=page)
+        count, batch = answer.get("total_count"), answer.get("workflow_runs")
+        if type(count) is not int or count < 0 or (total is not None and count != total) or not isinstance(batch, list):
+            raise RuntimeError(f"{workflow}: missing or changed run count on page {page}")
+        total = count
+        for run in batch:
+            if type(run.get("id")) is not int or run["id"] in found:
+                raise RuntimeError(f"{workflow}: missing or duplicate run id on page {page}")
+            found[run["id"]] = run
+        if len(found) == total:
+            return [run for run in found.values() if run.get("head_sha") == SHA]
+        if not batch or len(found) > total:
+            raise RuntimeError(f"{workflow}: {len(found)} of {total} runs listed")
+        page += 1
 
 
 def describe(run):
@@ -125,25 +135,23 @@ def spoiled(found):
 
 def check():
     """(done, ok, reason) for the current state of the runs."""
-    ci = newest_run(CI)
-    if ci is None:
+    ci_runs = sorted(runs(CI), key=lambda r: -r["run_number"])
+    if not ci_runs:
         return False, False, f"{NO_CI} for {SHA[:7]} yet"
-    if ci["status"] != "completed":
-        return False, False, f"waiting for {describe(ci)}"
-    if ci["conclusion"] != "success":
-        return True, False, f"{describe(ci)} ended with '{ci['conclusion']}'"
-    # A red is fixed in a new commit, never re-run to green (the owner's rule; Fable P5-01): no CI
-    # run of this commit may have been red or re-run ("Re-run failed jobs" turns a red run green
-    # in a later attempt, a new run on the same commit would skip the iOS job that run passed).
-    # A run cancelled by a newer push is not red.
-    bad = spoiled(runs(CI))
+    # PR failures and re-runs still block. Their greens belong to the merge and cannot stand for the head.
+    bad = spoiled(ci_runs)
     if bad:
         return True, False, bad
-    # The iOS job must have passed in this run, or in an earlier run of the same commit (then
-    # this run skipped it because that exact code was tested already).
+    direct = [r for r in ci_runs if r.get("event") in ("push", "workflow_dispatch")]
+    # Keep the veto of the newest run and require the latest direct run itself to have passed.
+    for ci in (ci_runs[0], *direct[:1]):
+        if ci["status"] != "completed":
+            return False, False, f"waiting for {describe(ci)}"
+        if ci["conclusion"] != "success":
+            return True, False, f"{describe(ci)} ended with '{ci['conclusion']}'"
     ios, state = False, []
-    for run in sorted(runs(CI), key=lambda r: -r["run_number"]):
-        if run["status"] != "completed":
+    for run in direct:
+        if run["status"] != "completed" or run["conclusion"] != "success":
             continue
         jobs = [j for j in api(f"actions/runs/{run['id']}/jobs", per_page=100).get("jobs", [])
                 if j["name"].startswith(CI_JOB)]
@@ -179,10 +187,10 @@ def check():
             return True, False, (f"CI passed, but {describe(ui)} has no green '{UI_VERDICT}' job "
                                  f"({', '.join(str(j.get('conclusion')) for j in verdict) or 'none'}); start 'UI flow' "
                                  "by hand on this commit")
-        return True, True, f"{describe(ci)} and {describe(ui)} ({UI_VERDICT}) passed"
+        return True, True, f"{describe(direct[0])} and {describe(ui)} ({UI_VERDICT}) passed"
     # Not green, ever: main() waits NO_RUN_MINUTES for one to appear, then gives up.
     only_quick = f", only {quick} run(s) that never count (quick, smoke, nightly or pull request runs)" if quick else ""
-    return False, False, f"{NO_UI} in full mode for {SHA[:7]} yet ({describe(ci)} passed{only_quick})"
+    return False, False, f"{NO_UI} in full mode for {SHA[:7]} yet ({describe(direct[0])} passed{only_quick})"
 
 
 def missing_run(kind):

@@ -187,6 +187,10 @@ on:
         type: choice
         options: [big, small, fast, owner]
         default: big
+      automatic:
+        description: 'For daily and merge orders only. Stop if this app was uploaded while waiting for TestFlight.'
+        type: boolean
+        default: false
       ui_groups:
         description: 'UI groups of the big gate: auto (only those without a green result for this app and their test code) or all'
         type: choice
@@ -276,6 +280,12 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
+      - name: Upload still needed for this automatic order
+        # A manual build may have won the TestFlight group after daily_build.py decided to start this one.
+        if: ${{ inputs.automatic }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/scripts/daily_build.py recheck
       - name: Upload setup checked
         id: setup
         env:
@@ -877,10 +887,13 @@ jobs:
       actions: read
       checks: read
     outputs:
-      # As in the job release: set only by the job that uploaded.
+      # On recovery this is the attempt that confirmed receipt. Its archive was never sent.
       attempt: ${{ steps.upload.outcome == 'success' && github.run_attempt || '' }}
       earlier: ${{ steps.earlier.outputs.text }}
-      archive_run: ${{ steps.source.outputs.run }}
+      # A cleanup error stays red. The successful upload still needs its tag and Apple's verdict.
+      cleanup: ${{ steps.cleanup.outcome }}
+      recovered: ${{ steps.send.outputs.recovered }}
+      archive_run: ${{ steps.send.outputs.recovered != 'true' && steps.source.outputs.run || '' }}
       mac: ${{ steps.mac.outputs.mac }}
     # Every step that may hand over to the Mac has continue-on-error, and the next one asks for its success. The steps without it stop
     # the build. The names "Upload ..." and "Download ...": machinery for earlier_attempts.py, no test.
@@ -1052,9 +1065,15 @@ jobs:
         if: ${{ steps.send.outputs.sent == 'true' }}
         env:
           ARCHIVE_RUN: ${{ steps.source.outputs.run }}
+          RECOVERED: ${{ steps.send.outputs.recovered }}
         run: |
-          echo "TESTFLIGHT_BUILD $GITHUB_RUN_NUMBER uploaded from Linux (archive of run $ARCHIVE_RUN); Apple's answer: the job after this one."
-          echo "### TestFlight build $GITHUB_RUN_NUMBER uploaded (${GITHUB_SHA:0:7}), from Linux, archive of run $ARCHIVE_RUN" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$RECOVERED" = true ]; then
+            source="sent earlier, confirmed in attempt $GITHUB_RUN_ATTEMPT"
+          else
+            source="uploaded from Linux (archive of run $ARCHIVE_RUN)"
+          fi
+          echo "TESTFLIGHT_BUILD $GITHUB_RUN_NUMBER $source; Apple's answer: the job after this one."
+          echo "### TestFlight build $GITHUB_RUN_NUMBER $source (${GITHUB_SHA:0:7})" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload handed to a Mac
         # Only when no step above was red: every gate holds, and Apple has nothing of this build. An app with an extension goes up from
         # Linux only (E30-181): then it ends here, red and with the cause above, instead of a Mac that builds it and refuses it.
@@ -1068,6 +1087,7 @@ jobs:
           echo "::warning title=Upload from Linux::not this time (${failed:-no archive or no secret, see above}): a Mac builds and uploads this build"
           echo "mac=true" >> "$GITHUB_OUTPUT"
       - name: Remove keys
+        id: cleanup
         if: always()
         run: rm -rf "$RUNNER_TEMP/keys" "$RUNNER_TEMP/tree" "$RUNNER_TEMP/Albumist.ipa"
 
@@ -1458,7 +1478,8 @@ jobs:
     name: Apple's answer to the build
     needs: [check, ui-gate, release-linux, release, release-again]
     if: >-
-      ${{ !cancelled() && ((needs.release-linux.result == 'success' && needs.release-linux.outputs.attempt != '')
+      ${{ !cancelled() && ((needs.release-linux.outputs.attempt != '' && (needs.release-linux.result == 'success'
+      || (needs.release-linux.result == 'failure' && needs.release-linux.outputs.cleanup == 'failure')))
       || (needs.release.result == 'success' && needs.release.outputs.attempt != '')
       || (needs.release-again.result == 'success' && needs.release-again.outputs.attempt != '')) }}
     environment: testflight-upload
@@ -1526,7 +1547,8 @@ jobs:
     # cancelled after the upload. A209: green and with its attempt is the Mac that uploaded; the other one had nothing to do
     # (green without an attempt), never came (cancelled) or was not asked for (skipped).
     if: >-
-      ${{ always() && ((needs.release-linux.result == 'success' && needs.release-linux.outputs.attempt != '')
+      ${{ always() && ((needs.release-linux.outputs.attempt != '' && (needs.release-linux.result == 'success'
+      || (needs.release-linux.result == 'failure' && needs.release-linux.outputs.cleanup == 'failure')))
       || (needs.release.result == 'success' && needs.release.outputs.attempt != '')
       || (needs.release-again.result == 'success' && needs.release-again.outputs.attempt != '')) }}
     runs-on: ubuntu-24.04
@@ -1538,8 +1560,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: build-${{ github.run_number }}
-          # The attempt whose upload job uploaded (a re-run of this job alone keeps it) and,
-          # from attempt 2 on, what failed before it (earlier_attempts.py).
+          # A re-run of the tag keeps the attempt that uploaded or confirmed receipt, and what failed before it.
+          RECOVERED: ${{ needs.release-linux.outputs.recovered }}
           ATTEMPT: ${{ needs.release-linux.outputs.attempt || needs.release.outputs.attempt || needs.release-again.outputs.attempt }}
           EARLIER: ${{ needs.release-linux.outputs.earlier || needs.release.outputs.earlier || needs.release-again.outputs.earlier }}
           # The run whose Mac built the archive that Linux signed; empty when the upload's own Mac built it.
@@ -1553,7 +1575,9 @@ jobs:
           OWNER_WORD: ${{ needs.check.outputs.owner_word }}
           ACCEPTED: ${{ needs.ui-gate.outputs.accepted }}
         run: |
-          about="TestFlight build $GITHUB_RUN_NUMBER of $GITHUB_SHA (run $GITHUB_RUN_ID, attempt ${ATTEMPT:-$GITHUB_RUN_ATTEMPT}${ARCHIVE_RUN:+; signed and uploaded on Linux, archive of UI run $ARCHIVE_RUN}${EARLIER:+; $EARLIER}${UI_GATE:+; $UI_GATE})"
+          source="attempt ${ATTEMPT:-$GITHUB_RUN_ATTEMPT}${ARCHIVE_RUN:+; signed and uploaded on Linux, archive of UI run $ARCHIVE_RUN}"
+          if [ "$RECOVERED" = true ]; then source="sent earlier, confirmed in attempt $ATTEMPT"; fi
+          about="TestFlight build $GITHUB_RUN_NUMBER of $GITHUB_SHA (run $GITHUB_RUN_ID, $source${EARLIER:+; $EARLIER}${UI_GATE:+; $UI_GATE})"
           if [ "$GATE" = small ]; then
             message="$about: small gate (daily build for the owner, not for testers): CI, the UI groups of the small gate and the stress pass green"
             if [ "$LIGHT" = true ]; then

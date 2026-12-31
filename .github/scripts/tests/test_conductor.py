@@ -441,6 +441,45 @@ class JobsWithoutAMacTests(unittest.TestCase):
         gaps = [(b - a).total_seconds() for a, b in zip(looks, looks[1:])]
         self.assertLessEqual(max(gaps), 420)
 
+    def test_a_night_restarted_during_a_long_rest_gives_way(self):
+        import test_requeue_no_runner as guard
+
+        for lost_reply in (False, True):
+            with self.subTest(lost_reply=lost_reply):
+                clock = FakeClock("2026-12-22T03:30:00Z")
+                api = guard.Api(guard.NIGHT)
+                run = dict(api.run, actor={"login": conductor.BOT})
+                api.answers["actions/runs"] = {"total_count": 1, "workflow_runs": [run]}
+                runs = ClockTests.night_done("2026-12-22", but=("daily-build.yml", "kennzahl.yml"))
+                runs["ui.yml"] = [run]
+                github = NightGitHub(clock, runs, length=105)
+                seen, sent, checks = {}, [], []
+
+                def send(path):
+                    sent.append(path)
+                    run.update(run_attempt=2, status="in_progress", conclusion=None)
+                    api.answers["actions/runs"] = {"total_count": 0, "workflow_runs": []}
+                    if lost_reply:
+                        raise conductor.ui_evidence.ApiError("lost reply")
+
+                def look():
+                    return conductor.requeue_no_runner.sweep(seen, call=api, now=clock.now, env={"GITHUB_REPOSITORY": guard.REPO},
+                                                             restart=lambda env, get: conductor.requeue_no_runner.main(env, get, send))
+
+                def waiting(now):
+                    checks.append(now)
+                    return (200, "a pull request") if now < t("2026-12-22T03:40:00Z") else (-1, "")
+
+                rest = conductor.rest_and_look(look, nap=clock.sleep, clock=lambda: clock.now.timestamp())
+                with mock.patch.object(conductor, "say"), mock.patch("builtins.print"):
+                    _, problems = conductor.run_clock(t("2026-12-22T03:29:00Z"), clock=clock, sleep=rest, start=github.start,
+                                                      reader=github.reader, waiting=waiting, cancel=lambda r: conductor.cancel_run(r, github.get),
+                                                      judge=lambda r: (False, "no result"), flights=no_testflight, still=main_moved)
+                self.assertEqual(sent, ["actions/runs/50956806863/rerun-failed-jobs"])
+                self.assertEqual(checks[:1], [t("2026-12-22T03:35:00Z")])
+                self.assertEqual(github.posted, [50956806863])
+                self.assertEqual(problems, 0)
+
     def test_the_clock_uses_it_and_may_read_what_it_needs(self):
         rows, calls = [], []
         with mock.patch.object(conductor, "run_clock", lambda since, sleep: (sleep(300), (since, 0))[1]), \
@@ -734,6 +773,36 @@ class YieldTests(unittest.TestCase):
         self.assertIn(("daily-build.yml", "2026-12-03T03:30:00Z"), [(w, when) for w, when, _ in github.started])
         self.assertEqual(problems, 0)
 
+    def test_a_failed_read_before_a_cancel_does_not_count_as_a_request(self):
+        for failed in ("GET", "POST"):
+            with self.subTest(failed=failed):
+                clock = FakeClock("2026-12-03T02:05:00Z")
+                github = NightGitHub(clock, ClockTests.night_done("2026-12-03", but=("ui.yml",)))
+                calls, said = [], []
+
+                def get(path, method="GET", **params):
+                    calls.append((method, clock.now.minute))
+                    if method == failed and clock.now.minute == 20:
+                        raise conductor.ApiError(f"{method} {path}: HTTP Error 502")
+                    return github.get(path, method)
+
+                def reader(after):
+                    if failed == "POST" and clock.now >= t("2026-12-03T02:30:00Z"):
+                        github.runs["ui.yml"][0].update(status="completed", conclusion="cancelled", updated_at="2026-12-03T02:30:00Z")
+                    return github.reader(after)
+
+                def waiting(now):
+                    return (200, "a pull request") if 20 <= now.minute < 40 else (-1, "")
+
+                with mock.patch.object(conductor, "say", said.append):
+                    _, problems = conductor.run_clock(t("2026-12-03T02:04:00Z"), clock=clock, sleep=clock.sleep, start=github.start,
+                                                      reader=reader, hop_minutes=45, waiting=waiting, cancel=lambda r: conductor.cancel_run(r, get),
+                                                      judge=lambda r: (False, "no result"), flights=no_testflight, still=main_moved)
+                self.assertEqual(calls, [("GET", 20), ("GET", 25), ("POST", 25)] if failed == "GET" else [("GET", 20), ("POST", 20)])
+                self.assertEqual("\n".join(said).count("CONDUCTOR_YIELD_FAILED"), 1)
+                self.assertEqual("\n".join(said).count("CONDUCTOR_NO_RESULT ui.yml run 1001"), 1)
+                self.assertEqual(problems, 0)
+
     def test_a_slow_cancel_is_looked_at_again_soon(self):
         runs = ClockTests.night_done("2026-12-03", but=("ui.yml", "daily-build.yml"))
 
@@ -782,6 +851,26 @@ class YieldTests(unittest.TestCase):
         self.assertEqual(problems, 1)
         self.assertEqual("\n".join(said).count("::error::CONDUCTOR_NIGHT_RED ui.yml run 1001"), 1)
         self.assertEqual(len([w for w, _, _ in github.started if w == "ui.yml"]), 2)  # not done: it starts again
+
+    def test_an_early_takeover_keeps_the_cancelled_nights_red(self):
+        # The previous clock asked for its successor at 00:00 with its planned end, then died early.
+        def judge(run):
+            return self.judge(run["id"], NIGHT["jobs"]["46792965880"], {143161634032: fixture_log("143161634032")})
+
+        def waiting(now, github):
+            return "a pull request" if t("2026-12-02T02:40:00Z") <= now < t("2026-12-02T03:00:00Z") else ""
+
+        for start, cancelled in (("02:05", 1001), ("02:55", 46792965880)):
+            with self.subTest(start=start):
+                runs = ClockTests.night_done("2026-12-02", but=("ui.yml",))
+                if start == "02:55":
+                    runs["ui.yml"] = [next(r for r in NIGHT["night_runs"] if r["id"] == cancelled)]
+                problems, github, said, judged = night_hop(f"2026-12-02T{start}:00Z", "2026-12-02T04:50:00Z", waiting,
+                                                           judge=judge, runs=runs)
+                self.assertEqual(github.runs["ui.yml"][-1]["conclusion"], "success")
+                self.assertEqual(problems, 1)
+                self.assertEqual(judged, [cancelled])
+                self.assertEqual("\n".join(said).count(f"::error::CONDUCTOR_NIGHT_RED ui.yml run {cancelled}"), 1)
 
     def test_no_endless_cancel_and_restart(self):
         runs = ClockTests.night_done("2026-12-03", but=("ui.yml", "daily-build.yml"))

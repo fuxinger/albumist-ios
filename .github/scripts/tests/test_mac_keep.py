@@ -549,6 +549,24 @@ class ArchiveTests(Case):
         self.assertFalse(self.asked({"ui-result-full-attempt-1", "ui-take-small-attempt-1"}))
         self.assertIn("no result of small", self.said)
 
+    def test_the_last_mac_can_take_over_an_abandoned_archive(self):
+        names = self.DONE | {"archive-begun-" + self.APP}
+        owner = {"name": "UI Mac 2", "run_attempt": 1, "status": "completed", "steps": [
+            {"name": "Take the archive", "conclusion": "success"}, {"name": "Upload the archive", "conclusion": "failure"}]}
+        for number in (1, 2):
+            me = {"name": "UI Mac 1", "run_attempt": number, "status": "in_progress"}
+            with self.subTest(attempt=number), mock.patch.dict(os.environ, GITHUB_RUN_ATTEMPT=str(number)), \
+                    mock.patch("archive_source.key", return_value=self.APP), mock.patch("subprocess.run", return_value=mock.Mock(stdout="c" * 40)):
+                def ask(*jobs, kept=False):
+                    return self.quiet(mac_keep.archive, names, lambda: list(jobs), lambda _: kept)[0]
+
+                self.assertEqual(ask(owner, me), {"go": "true", "key": self.APP, "commit": "c" * 40, "resume": "true"})
+                self.assertEqual(ask(owner, me, kept=True), {"go": "false"})
+                self.assertEqual(ask(dict(owner, status="in_progress"), me), {"go": "false"})
+                self.assertEqual(ask(owner, me, dict(me, name="UI Mac 1 (asked for once more)")), {"go": "false"})
+                self.assertEqual(ask(me), {"go": "false"})
+                self.assertEqual(ask(owner), {"go": "false"})
+
     def test_one_archive_of_an_app_is_enough(self):
         for name in ("archive-begun-", "unsigned-app-"):
             self.assertFalse(self.asked(self.DONE | {name + self.APP}))
@@ -930,6 +948,16 @@ class WorkflowTests(unittest.TestCase):
             ctx = tw.pr_context()
             ctx["github"]["event"]["pull_request"]["head"] = {"repo": {"fork": fork}}
             self.assertEqual(tw.gh_expr(expr, dict(ctx, steps={"plan": {"outputs": {"keep": "true"}}})), keep)
+
+    def test_an_abandoned_archive_reuses_the_existing_start_marker(self):
+        steps = self.steps["mac-1"]
+        for go, resume, taken, upload, build in (("true", "true", "skipped", False, True), ("true", "", "success", True, True),
+                                                ("true", "", "failure", True, False), ("false", "", "skipped", False, False)):
+            ctx = {"steps": {"ask_archive": {"outcome": "success", "outputs": {"go": go, "resume": resume}},
+                             "take_archive": {"outcome": taken}}}
+            for step, expected in (("Take the archive", upload), ("XcodeGen for the archive", build)):
+                expr = steps[step]["if"].replace("${{", "").replace("}}", "").strip()
+                self.assertEqual(tw.gh_expr(expr, ctx), expected, (go, resume, taken, step))
 
     def test_the_token_is_there_only_where_github_is_asked(self):
         self.assertNotIn("GH_TOKEN", self.jobs["mac-1"]["env"])

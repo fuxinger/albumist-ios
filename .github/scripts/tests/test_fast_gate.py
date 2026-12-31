@@ -112,6 +112,14 @@ class CheckTests(unittest.TestCase):
         self.assertIn("`Sources/AlbumistStore/Migrations.swift`", summary)
         self.assertNotIn("Views/A.swift`", summary)
 
+    def test_undo_selection_blocks_fast(self):
+        for view in ("AlbumsView.swift", "Albums/AlbumTiles.swift", "ManagedAlbumsView.swift"):
+            path = "App/Albumist/Views/" + view
+            with self.subTest(path=path):
+                code, _, summary = self.check(["build-137"], [path])
+                self.assertEqual(code, 1)
+                self.assertIn(f"`{path}`", summary)
+
     def test_no_earlier_build_refuses(self):
         self.assertEqual(self.check([], ["docs/x.md"])[0], 1)
 

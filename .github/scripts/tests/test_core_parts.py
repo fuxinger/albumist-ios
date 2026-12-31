@@ -84,6 +84,18 @@ class PartsTests(unittest.TestCase):
                     with_load.add(target)
         self.assertEqual({program for program, _ in core_parts.PARTS[core_parts.LOAD]}, with_load)
 
+    def test_load_commands_disable_parallel_testing(self):
+        commands = []
+        with contextlib.redirect_stdout(io.StringIO()):
+            status = core_parts.test("load", lambda command, env: (commands.append(command), (0, 1))[1])
+        self.assertEqual(status, 0)
+        self.assertTrue(commands)
+        self.assertEqual(len(commands), len(core_parts.PARTS["load"]))
+        for command in commands:
+            with self.subTest(program=command[command.index("--test-product") + 1]):
+                self.assertIn("--no-parallel", command)
+                self.assertEqual(command[command.index("--filter") + 1], "LoadTests")
+
     def test_eight_tests_at_once_and_the_load_test_alone(self):
         # Z700: with all 1,309 at once a test's time limit ran while it waited for a thread.
         width = ("--parallel", "--experimental-maximum-parallelization-width", "8")

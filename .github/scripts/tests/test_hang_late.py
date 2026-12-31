@@ -90,6 +90,23 @@ class LateHangTests(unittest.TestCase):
         self.assertRegex(text, r"(?m)^UI_HANG_APP g 1x longest 15030 ms .*: Foundation Foundation\.Date\.formatted.* \| Albumist\.debug\.dylib "
                                r"static AlbumistMap\.TripTime\.")
 
+    def test_rounding_the_stall_start_cannot_hide_our_stack(self):
+        for start, printed in ((DATES_START, "13:18:47.9"), ("23:59:59.9", "00:00:00.0"), ("13:18:60.0", "13:19:00.0")):
+            with self.subTest(start=start):
+                output = DATES.replace(DATES_START, start).replace("main stall 15.0 s from " + start, "main stall 15.0 s from " + printed)
+                new, text = self.report([hang(longest(DATES))], output)
+                self.assertEqual(new, 1)
+                self.assertIn(f"our code was read 2.0, 5.0, 10.0 s into the stall from {start} UTC", text)
+
+    def test_one_stall_cannot_excuse_another_of_the_same_length(self):
+        first = only_ios(START_UP)
+        for start in ("04:23:54.2", "04:23:54.3"):
+            with self.subTest(start=start):
+                other = without(COMPILER, "main stack after 15.0").replace("main stall 18.5 s from 04:23:54.2", "main stall 11.6 s from " + start)
+                new, text = self.report([hang(11618), hang(11620)], first + "\n" + other)
+                self.assertGreaterEqual(new, 1)
+                self.assertIn("the main thread itself computed (cpu 75.8 %)", text)
+
     def test_the_waits_of_the_simulator_stay_green_and_are_said_loudly(self):
         for output, ms, seen in ((KEYBOARD, 13625, "2.0 s UIKitCore -[UIKeyboardTaskQueue _lockWhenReadyForMainThread]; 5.0 s "),
                                  (COMPILER, 18458, "2.0 s Metal's shader compiler; 5.0 s Metal's shader compiler; "),

@@ -140,13 +140,19 @@ jobs:
           # The tested code never sees a token in .git/config.
           persist-credentials: false
       - name: Select pinned Xcode
-        run: python3 .github/scripts/toolchain.py xcode --runtime
+        # A failed simulator download must not block a macOS-only core build.
+        env:
+          TEST_APP: ${{ !inputs.only_core && 'true' || '' }}
+        run: python3 .github/scripts/toolchain.py xcode ${TEST_APP:+--runtime}
       - name: Install XcodeGen
+        if: ${{ !inputs.only_core }}
         # The pinned version (.github/toolchain.json), checked against its sha256.
         run: python3 .github/scripts/toolchain.py xcodegen
       - name: Generate Xcode project
+        if: ${{ !inputs.only_core }}
         run: cd App && xcodegen generate
       - name: Pick simulator
+        if: ${{ !inputs.only_core }}
         id: sim
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 .github/scripts/pick_simulator.py --role default)

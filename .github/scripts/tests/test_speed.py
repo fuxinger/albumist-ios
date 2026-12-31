@@ -80,21 +80,26 @@ class SpeedTests(unittest.TestCase):
         """The jobs of a night: the speed job and the one that judged it."""
         return [{"id": number, "name": speed.JOB, "conclusion": conclusion}, {"id": number + 1000, "name": speed.JUDGE, "conclusion": verdict}]
 
-    def judge(self, logs, jobs=None, branch="main"):
+    def judge(self, logs, jobs=None, branch="main", extra_logs=None, page_two=None):
         """`logs`: {run id: log of its speed job}; run 100 is this one."""
         self.asked = []
+        job_logs = {**logs, **(extra_logs or {})}
 
         def call(path, **params):
             self.asked.append((path, params))
             if path == "actions/workflows/nightly.yml/runs":
-                return {"total_count": len(logs), "workflow_runs": [{"id": i} for i in sorted(logs)]}
+                ids = sorted(logs.keys() - {100}, reverse=True)
+                page, size = params.get("page", 1), params["per_page"]
+                if page == 2 and page_two is not None:
+                    return page_two
+                return {"total_count": len(ids), "workflow_runs": [{"id": i} for i in ids[(page - 1) * size:page * size]]}
             number = int(re.search(r"/(?:runs|jobs)/(\d+)/", path).group(1))
             if path.endswith("/jobs"):
                 listed = (jobs or {}).get(number, self.jobs(number))
                 return {"total_count": len(listed), "jobs": listed}
-            if logs[number] is None:
+            if job_logs[number] is None:
                 raise ui_evidence.LogGone("404")
-            return logs[number]
+            return job_logs[number]
         with mock.patch.dict(os.environ, {"GITHUB_STEP_SUMMARY": os.devnull}), contextlib.redirect_stdout(io.StringIO()) as out:
             status = speed.judge(100, branch, call=call)
         return status, out.getvalue()
@@ -123,6 +128,34 @@ class SpeedTests(unittest.TestCase):
         self.assertEqual(self.judge({**logs, 100: log(analysis=None)})[0], 1)
         self.assertEqual(self.judge({**logs, 100: None})[0], 1)
 
+    def test_green_does_not_cover_a_later_red_measurement(self):
+        logs = {i: log(150 if i < 95 else 200) for i in range(91, 99)}
+        logs.update({99: log(150), 100: log(300)})
+        first = [dict(j, run_attempt=1) for j in self.jobs(99, conclusion="failure")]
+        second = [dict(j, run_attempt=2) for j in self.jobs(199, verdict="failure")]
+        status, text = self.judge(logs, jobs={99: first + second}, extra_logs={199: log(400)})
+        self.assertEqual(status, 1, text)
+        self.assertIn("| analysis | 300.0 s | 150.0 s | 9 | 1.6 times | TOO SLOW |", text)
+        self.assertNotIn("actions/jobs/199/logs", [path for path, _ in self.asked])
+
+    def test_the_verdict_identifies_its_measurement(self):
+        logs = {i: log(150) for i in range(93, 101)}
+        first = [dict(j, run_attempt=1) for j in self.jobs(99, verdict="failure")]
+        second = [dict(j, run_attempt=2) for j in self.jobs(199, verdict="failure")]
+        again = dict(second[1], id=1299, run_attempt=3, conclusion="success")
+        # The third attempt only repeated the verdict. It must name the job it actually read.
+        for marker, expected in (("SPEED_JOB 199", 0), ("SPEED_JOB 999", 1), ("", 0)):
+            with self.subTest(marker=marker):
+                status, text = self.judge(logs, jobs={99: first + second + [again]},
+                                          extra_logs={199: log(150), 1299: "2026-12-23T01:20:00Z " + marker})
+                self.assertEqual(status, expected, text)
+                self.assertIn("SPEED_JOB 100", text)
+                if marker == "SPEED_JOB 199":
+                    self.assertIn("| 7 | 1.6 times | within its limit |", text)
+                elif not marker:  # A night from before the marker (30.12.2026) is left out and does not turn every later night red.
+                    self.assertIn("night 99 not counted", text)
+                    self.assertIn("reported only: 6 of 7 nights", text)
+
     def test_a_slowdown_stays_red_until_somebody_accepts_it(self):
         # Second check of package 4 (22.12.2026, M3): with the red nights in the average, twice the time was green from the
         # eighth night on.
@@ -143,6 +176,37 @@ class SpeedTests(unittest.TestCase):
             self.assertEqual([night_of(number, 300.0) for number in range(92, 99)], [0] * 7)
             self.assertEqual(night_of(99, 500.0), 1)
         self.assertEqual(speed.COUNT_FROM, 0)
+
+    def test_the_seventh_green_night_on_page_two_still_counts(self):
+        logs = {i: log(150 if i <= 7 else 300) for i in range(1, 52)}
+        jobs = {i: self.jobs(i, verdict="failure") for i in range(8, 52)}
+        for reds in (43, 44):
+            with self.subTest(reds=reds):
+                past = {i: text for i, text in logs.items() if i <= 7 + reds}
+                status, text = self.judge({**past, 100: log(300)}, jobs)
+                self.assertEqual(status, 1, text)
+                self.assertIn("| analysis | 300.0 s | 150.0 s | 7 | 1.6 times | TOO SLOW |", text)
+                pages = [p.get("page", 1) for path, p in self.asked if path.endswith("nightly.yml/runs")]
+                self.assertEqual(pages, [1] if reds == 43 else [1, 2])
+
+    def test_incomplete_pages_never_start_a_new_average(self):
+        logs = {i: log() for i in range(1, 52)}
+        jobs = {i: self.jobs(i, verdict="failure") for i in range(8, 52)}
+        for count, page in ((51, []), (51, [{"id": 2}]), (52, [{"id": 1}])):
+            with self.subTest(count=count, page=page):
+                status, text = self.judge({**logs, 100: log(150)}, jobs, page_two={"total_count": count, "workflow_runs": page})
+                self.assertEqual(status, 1, text)
+                self.assertIn("incomplete comparison", text)
+        with mock.patch.object(ui_evidence, "MAX_CALLS", 59):
+            status, text = self.judge({**logs, 100: log(150)}, jobs)
+            self.assertEqual(status, 1, text)
+            self.assertIn("more than 59 API calls needed", text)
+
+    def test_only_matching_machines_fill_the_history(self):
+        logs = {i: log(on=ON if i <= 7 else "older Xcode") for i in range(1, 22)}
+        status, text = self.judge({**logs, 100: log(300)})
+        self.assertEqual(status, 1, text)
+        self.assertIn("| analysis | 300.0 s | 150.0 s | 7 | 1.6 times | TOO SLOW |", text)
 
     def test_the_machine_is_the_pinned_one(self):
         with open(os.path.join(ROOT, ".github", "toolchain.json"), encoding="utf-8") as f:
@@ -205,6 +269,28 @@ class SpeedWiringTests(unittest.TestCase):
             for only_core in (False, True):
                 context = dict(tw.dispatch_context("refs/heads/main"), inputs={"only_core": only_core}, steps={"corebuild": {"outcome": "success"}})
                 self.assertEqual(bool(tw.gh_expr(rule, context)), not (app and only_core), f"{name}, only_core {only_core}: {rule}")
+
+    def test_only_core_needs_no_simulator(self):
+        steps = {name: (rule, run) for name, rule, run in tw.job_steps(self.nightly, "macos")}
+        mac = tw.job_blocks(self.nightly)["macos"]
+        pick = mac.split("- name: Select pinned Xcode\n", 1)[1].split("\n      - ", 1)[0]
+        app = re.search(r"TEST_APP: \$\{\{ (.*?) \}\}", pick)
+        stress = next(name for name in steps if name.startswith("Stress test with "))
+        for inputs in ({"only_core": True}, {"only_core": False}, {}):
+            with self.subTest(inputs=inputs):
+                context = dict(tw.dispatch_context("refs/heads/main"), inputs=inputs, steps={"corebuild": {"outcome": "success"}})
+                wants_app = not inputs.get("only_core")
+                rule, command = steps["Select pinned Xcode"]
+                self.assertFalse(rule)
+                flag = "--runtime" if app and tw.gh_expr(app[1], context) else ""
+                actual = command.replace("${TEST_APP:+--runtime}", flag).split()
+                self.assertEqual(actual, ["python3", ".github/scripts/toolchain.py", "xcode"] + (["--runtime"] if wants_app else []))
+                for name in ("Install XcodeGen", "Generate Xcode project", "Pick simulator"):
+                    rule = steps[name][0]
+                    self.assertEqual(not rule or bool(tw.gh_expr(rule[3:-2], context)), wants_app, name)
+                self.assertEqual(steps["Build the core and its tests"], ("", "swift build --build-tests"))
+                for name in ("Core tests", stress, "Load tests"):
+                    self.assertTrue(tw.gh_expr(steps[name][0][3:-2].replace("cancelled()", "false"), context), name)
 
     def test_every_limited_value_is_printed_by_a_test(self):
         printed = set(re.findall(r'print\("UI_PERF (\w+) \\\(String\(format: "%\.1f", seconds\)\) s"\)', self.swift))

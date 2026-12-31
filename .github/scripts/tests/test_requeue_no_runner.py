@@ -99,6 +99,9 @@ class Api:
         # The checks of its commit (since 29.12.2026, not in the fixtures): none is red.
         self.checks = f"commits/{self.run['head_sha']}/check-runs"
         self.answers.setdefault(self.checks, {"total_count": 0, "check_runs": []})
+        if name == PROOF:
+            # This run predates the Linux wait job. Model free places unless the test supplies a queue.
+            self.answers["actions/runs"] = {"total_count": 0, "workflow_runs": []}
         self.as_read = as_read
         self.calls = []
 
@@ -1019,6 +1022,33 @@ class MacProofTests(unittest.TestCase):
     (mac-proof.yml, run-name), so only a newer run of the same proof replaces one."""
 
     JOBS = ("Mac proof (one test class)",)
+
+    def test_a_lost_mac_starts_at_the_place_check(self):
+        api = Api(PROOF)
+        name = job_field(read(".github/workflows/mac-proof.yml"), "places", "name")
+        place = {"id": 41, "name": name, "status": "completed", "conclusion": "success", "labels": ["ubuntu-24.04"]}
+        jobs = api.answers["actions/runs/51125411496/attempts/4/jobs"]
+        jobs["jobs"].append(place)
+        jobs["total_count"] += 1
+        self.assertEqual(MainTests.main(self, api)[3], ["actions/jobs/41/rerun"])
+        # Restarting at the common predecessor would run every successful sibling again.
+        sibling = api.job("Mac proof (UI machinery)")
+        sibling.update(conclusion="success", labels=["xcode-27"])
+        self.assertEqual(MainTests.main(self, api)[3], [])
+        sibling.update(conclusion="skipped")
+        del place["id"]
+        self.assertEqual(MainTests.main(self, api)[3], [])
+
+    def test_a_proof_without_a_place_job_yields_to_waiting_pr_macs(self):
+        api = Api(PROOF)
+        pr = dict(api.run, id=1, path=".github/workflows/ui.yml", event="pull_request", status="in_progress", conclusion=None)
+        api.answers["actions/runs"] = {"total_count": 1, "workflow_runs": [pr]}
+        jobs = [{"name": f"UI Mac {n}", "status": "queued", "labels": ["xcode-27"]} for n in (1, 2)]
+        api.answers["actions/runs/1/jobs"] = {"total_count": 2, "jobs": jobs}
+        self.assertEqual(MainTests.main(self, api)[3], [])
+        self.assertIn("UI Mac 1 waits for a Mac", decide(api).reason)
+        jobs[0]["status"] = "in_progress"
+        self.assertEqual(MainTests.main(self, api)[3], ["actions/runs/51125411496/rerun-failed-jobs"])
 
     def test_the_real_proof_without_a_mac_is_restarted(self):
         # 22.12.2026: four attempts in a row without a Mac, each restarted by hand.

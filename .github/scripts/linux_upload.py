@@ -8,7 +8,8 @@ testflight.yml, jobs release-linux and apple, for the builds only the owner gets
                              the Info.plist, profile in, signed with rcodesign, read again by ios_signature.py, compared with
                              what Apple read in the newest build it accepted
   send IPA                   to App Store Connect. sent=true once Apple says that it has the file; mac=true when Apple certainly has
-                             nothing of it, so that the Mac way may build; red when that is not known, or when Apple refused it
+                             nothing of it, so that the Mac way may build; red when that is not known, or when Apple refused it.
+                             recovered=true when an earlier attempt already sent it
   arrived                    waits until Apple has taken the upload of this number, from Linux or from Xcode; red with Apple's
                              reasons when it refused it (Build 123, 25.12.2026: a green upload job, and no build, Z579)
   accepted                   waits until the build is VALID; with --internal it must be for internal testers only. Warns when
@@ -1048,7 +1049,7 @@ def send(ipa: str, number: str) -> None:
     at_apple = [version for version, state, _ in listed if state in AT_APPLE] + [b["version"] for b in builds(app)]
     if number in at_apple:
         summary(f"::warning title=Upload from Linux::Apple has build {number} from an earlier attempt of this run: not sent again")
-        give(sent="true")
+        give(recovered="true", sent="true")
         return
     if newer := [version for version in at_apple if WHOLE.fullmatch(version) and int(version) > int(number)]:
         raise There(f"Apple has build {newer[0]} already, a newer one: nothing was sent")

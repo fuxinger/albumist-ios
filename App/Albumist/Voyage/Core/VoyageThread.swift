@@ -47,10 +47,9 @@ struct VoyageLay: Hashable, Sendable {
     ]
 
     /// Ways into the newest photo, where the thread ends: over to the right, then it curls.
-    static let ending: [VoyageLay] = [
-        free(long: 1.60, wave: 0.55, turns: 4.30, from: 0.38), free(long: 1.48, wave: 0.50, turns: 3.90, from: 0.40),
-        free(long: 1.72, wave: 0.60, turns: 4.70, from: 0.40)
-    ]
+    static let curls = [Curl(long: 1.60, wave: 0.55, turns: 4.30, from: 0.38), Curl(long: 1.48, wave: 0.50, turns: 3.90, from: 0.40),
+                        Curl(long: 1.72, wave: 0.60, turns: 4.70, from: 0.40)]
+    static let ending = curls.map(\.lay)
 
     /// The other way round, up for down.
     var turned: VoyageLay { VoyageLay(ways: ways.map { Knot(x: $0.x, y: -$0.y, width: $0.width) }) }
@@ -62,19 +61,36 @@ struct VoyageLay: Hashable, Sendable {
         })
     }
 
-    /// A curve that bends more and more, as silk does that lies down. `long`: in page widths, `turns`: how far it has turned at its end, in radians,
-    /// `from`: where along it the curl begins.
-    private static func free(long: Double, wave: Double, turns: Double, from: Double) -> VoyageLay {
-        let fine = 20, count = (knots - 1) * fine
-        var ways = [Knot(x: 0, y: 0, width: edge)], x = 0.0, y = 0.0
-        for index in 0..<count {
-            let share = (Double(index) + 0.5) / Double(count), curl = max(0, (share - from) / (1 - from))
-            let heading = -wave * sin(.pi * min(1, share / (from + 0.1))) * (share < from + 0.1 ? 1 : 0) + turns * pow(curl, 1.25)
-            x += cos(heading) * long / Double(count)
-            y += sin(heading) * long / Double(count)
-            if (index + 1) % fine == 0 { ways.append(Knot(x: x, y: y, width: edge + 1.2 * sin(.pi * min(1, share * 0.62)) * min(1, share * 3))) }
+    /// A curve that bends more and more, as silk does that lies down.
+    struct Curl: Hashable, Sendable {
+        /// In page widths.
+        var long: Double
+        var wave: Double
+        /// How far it has turned at its end, in radians.
+        var turns: Double
+        /// Where along it the curl begins.
+        var from: Double
+
+        /// The page is pulled up (`share`, 0 to 1): the curl opens until its end hangs down. `isTurned`: it lies the other way round.
+        func loosened(_ share: Double, isTurned: Bool) -> Curl {
+            var open = self
+            open.long += (1.02 - long) * share
+            open.turns += ((isTurned ? -1.7 : 1.7) - turns) * share
+            return open
         }
-        return VoyageLay(ways: ways)
+
+        var lay: VoyageLay {
+            let fine = 20, count = (VoyageLay.knots - 1) * fine
+            var ways = [Knot(x: 0, y: 0, width: edge)], x = 0.0, y = 0.0
+            for index in 0..<count {
+                let share = (Double(index) + 0.5) / Double(count), curl = max(0, (share - from) / (1 - from))
+                let heading = -wave * sin(.pi * min(1, share / (from + 0.1))) * (share < from + 0.1 ? 1 : 0) + turns * pow(curl, 1.25)
+                x += cos(heading) * long / Double(count)
+                y += sin(heading) * long / Double(count)
+                if (index + 1) % fine == 0 { ways.append(Knot(x: x, y: y, width: edge + 1.2 * sin(.pi * min(1, share * 0.62)) * min(1, share * 3))) }
+            }
+            return VoyageLay(ways: ways)
+        }
     }
 }
 
@@ -104,6 +120,15 @@ struct VoyageRest: Hashable, Sendable {
     let isFree: Bool
     /// How much of the thread is seen at each of its points; nil: all of it. Where no way leads past a person it goes behind them.
     let seen: [Double]?
+    /// The curl at its end; nil: the thread goes on.
+    private let bend: Bend?
+
+    private struct Bend: Hashable, Sendable {
+        var curl: VoyageLay.Curl
+        var isTurned: Bool
+        /// How large it is drawn, in points.
+        var size: SIMD2<Double>
+    }
 
     /// The height at which the thread goes from the photo of trip `older` into the one after it, in points: always the same for the same trip, and
     /// a little another one for each.
@@ -122,21 +147,34 @@ struct VoyageRest: Hashable, Sendable {
         var chance = SilkChance(UInt32(truncatingIfNeeded: trip ^ trip >> 32) | 1)
         _ = chance.next()
         let first = Int(chance.next() * Double(ways.count)) % ways.count
-        var best: (cost: Double, knots: [SilkPoint])?
+        var best: (cost: Double, knots: [SilkPoint], way: Int, isTurned: Bool)?
         for turn in 0..<(people.isEmpty ? 1 : ways.count) {
             for (row, way) in [ways[(first + turn) % ways.count], ways[(first + turn) % ways.count].turned].enumerated() where row == 0 || !people.isEmpty {
                 for lift in people.isEmpty ? [0] : [0, -0.12, 0.12, -0.24, 0.22, -0.36, -0.46] {
                     let knots = Self.placed(way, from: from, until: until, lift: lift, in: room)
                     // A little dearer the further it is from the way it would take: the first one that is free of people wins.
                     let cost = Self.hits(knots, people) + Double(turn) * 0.01 + Double(row) * 0.015 + abs(lift) * 0.02
-                    if best.map({ cost < $0.cost }) ?? true { best = (cost, knots) }
+                    if best.map({ cost < $0.cost }) ?? true { best = (cost, knots, (first + turn) % ways.count, row == 1) }
                 }
             }
         }
-        let found = best ?? (0, Self.placed(ways[first], from: from, until: until, lift: 0, in: room))
+        let found = best ?? (0, Self.placed(ways[first], from: from, until: until, lift: 0, in: room), first, false)
         knots = found.knots
+        bend = until == nil ? Bend(curl: VoyageLay.curls[found.way], isTurned: found.isTurned, size: SIMD2(room.width, Self.tall(in: room))) : nil
         let pieces = Array(repeating: VoyageThread.pieces, count: found.knots.count - 1)
         seen = found.cost < 1 ? nil : Self.behind(people, SilkWay(through: found.knots, pieces: pieces))
+    }
+
+    /// The curl opens while the page is pulled up, until its end hangs down (`share`, 0 to 1): the thread goes on from there (`VoyageFall`).
+    func loosened(_ share: Double) -> [SilkPoint] {
+        guard let bend, share > 0 else { return knots }
+        let lies = bend.curl.lay.ways, open = bend.curl.loosened(min(share, 1), isTurned: bend.isTurned).lay.ways, side = bend.isTurned ? -1.0 : 1
+        return knots.indices.map { index in
+            var made = knots[index]
+            made.x += (open[index].x - lies[index].x) * bend.size.x
+            made.y += (open[index].y - lies[index].y) * bend.size.y * side
+            return made
+        }
     }
 
     /// Nothing of the thread on a person, and a soft end on both sides.
@@ -151,9 +189,11 @@ struct VoyageRest: Hashable, Sendable {
         }
     }
 
+    /// Of a low screen less: the way stays as it is drawn, only flatter.
+    private static func tall(in room: VoyageRoom) -> Double { min(room.width, (room.foot - room.top) * 0.86) }
+
     private static func placed(_ way: VoyageLay, from: Double, until: Double?, lift: Double, in room: VoyageRoom) -> [SilkPoint] {
-        // Of a low screen less: the way stays as it is drawn, only flatter.
-        let high = room.foot - room.top, tall = min(room.width, high * 0.86)
+        let high = room.foot - room.top, tall = tall(in: room)
         let ends = until == nil, last = Double(way.ways.count - 1)
         var made = way.ways.enumerated().map { index, knot in
             let share = Double(index) / last, base = until.map { from + ($0 - from) * share * share * (3 - 2 * share) } ?? from
@@ -242,8 +282,12 @@ struct VoyageThread: Hashable, Sendable {
     static let spin = SilkYarn.Spin(width: 4.8)
     /// What a page takes of the thread, in half widths: its fibres go on where those of the page before it end.
     static var length: Double { Double(points - 1) * nominalStep / (nominalWidth / 2) }
-    private static let nominalWidth = 3.8
-    private static let nominalStep = 1.6
+    static var freeLength: Double { Double(freePoints - 1) * nominalStep / (nominalWidth / 2) }
+    static let nominalWidth = 3.8
+    static let nominalStep = 1.6
+
+    /// From one page's sheen to the next one's.
+    static let shimmer = 607.0
 
     struct Page: Hashable, Sendable {
         /// Which photo, the oldest trip's is 0.
@@ -263,12 +307,13 @@ struct VoyageThread: Hashable, Sendable {
         return SilkYarn(along: way, spin: spin, from: Double(number) * length)
     }
 
-    /// The thread on the screen: `pages` next to each other from the oldest on, `place` is in the middle of the screen.
-    static func pieces(of pages: [Page], at place: Double, _ sway: VoyageSway, in room: VoyageRoom) -> [Piece] {
+    /// The thread on the screen: `pages` next to each other from the oldest on, `place` is in the middle of the screen. `rise`: the page is pulled up.
+    static func pieces(of pages: [Page], at place: Double, _ sway: VoyageSway, _ rise: VoyageRise? = nil, in room: VoyageRoom) -> [Piece] {
         guard !pages.isEmpty else { return [] }
+        let up = rise?.photoUp ?? 0, loose = VoyageFall.loose(rise?.share ?? 0)
         var knots: [SilkPoint] = [], counts: [Int] = []
         for (index, page) in pages.enumerated() {
-            let left = (Double(page.number) - place) * room.step, rest = page.rest.knots, last = rest.count - 1
+            let left = (Double(page.number) - place) * room.step, rest = page.rest.loosened(loose), last = rest.count - 1
             if index > 0 { counts.append(gapPieces) }
             counts += Array(repeating: Self.pieces, count: last)
             let end = page.rest.isFree ? SIMD2(room.width * 0.66, rest[0].y + (room.foot - room.top) * 0.10) : SIMD2(rest[last].x, rest[last].y)
@@ -276,7 +321,7 @@ struct VoyageThread: Hashable, Sendable {
                 let share = Double(number) / Double(last), inside = page.rest.isFree ? share : sin(.pi * share)
                 let taut = SIMD2(rest[0].x + (end.x - rest[0].x) * share, rest[0].y + (end.y - rest[0].y) * share)
                 var place = SIMD2(knot.x, knot.y) + (taut - SIMD2(knot.x, knot.y)) * sway.pull
-                place.x += left + sway.lag * inside
+                place += SIMD2(left + sway.lag * inside, -up)
                 // Through the fingers: the thread close to it comes over, a little.
                 let away = place - sway.finger, near = exp(-(away.x * away.x) / 9_800) * exp(-(away.y * away.y) / 48_000)
                 place.y -= away.y * near * 0.5 * sway.hold
@@ -299,8 +344,8 @@ struct VoyageThread: Hashable, Sendable {
             var made = Array(whole[from..<(from + count)])
             if let seen = page.rest.seen { for index in seen.indices where index < made.count { made[index].alpha *= seen[index] } }
             var way = SilkWay(points: made)
-            if page.rest.isFree { way = way.tapered(over: 34) }
-            return Piece(number: page.number, way: way.shimmering(from: Double(page.number) * 607))
+            if page.rest.isFree { way = way.tapered(over: 34, after: rise.map { VoyageFall.grown($0.share) * 400 } ?? 0) }
+            return Piece(number: page.number, way: way.shimmering(from: Double(page.number) * shimmer))
         }
     }
 }

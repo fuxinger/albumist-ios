@@ -47,15 +47,40 @@ struct SilkWay: Hashable, Sendable {
         zip(knots, knots.dropFirst()).map { max(2, Int((hypot($0.x - $1.x, $0.y - $1.y) * 1.25 / max(0.1, step)).rounded(.up))) }
     }
 
-    /// The free end: it grows thinner over the last stretch.
-    func tapered(over length: Double = 26, to least: Double = 0.06) -> SilkWay {
-        var made = self, gone = 0.0
+    /// The free end: it grows thinner over the last stretch. `after`: so much more thread hangs on it, so the end is not here yet.
+    func tapered(over length: Double = 26, to least: Double = 0.06, after: Double = 0) -> SilkWay {
+        var made = self, gone = after
         for index in points.indices.reversed() {
             if index < points.count - 1 { gone += hypot(points[index].x - points[index + 1].x, points[index].y - points[index + 1].y) }
             let share = gone / max(1, length)
             guard share < 1 else { break }
             made.points[index].width *= least + (1 - least) * pow(max(0, share), 0.62)
         }
+        return made
+    }
+
+    /// Only its first part is there yet, 0 to 1: it grows out of what it hangs on. Its end is thin until it has arrived.
+    func grown(_ share: Double, over length: Double = 34) -> SilkWay {
+        guard share < 1 else { return self }
+        let until = self.length * max(0, share), thin = 0.06 + 0.94 * VoyageGlobe.smooth(share, 0.85, 1)
+        var made = self, gone = 0.0
+        for index in points.indices {
+            if index > 0 { gone += hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y) }
+            let left = (until - gone) / max(1, length)
+            if left <= 0 {
+                (made.points[index].width, made.points[index].alpha) = (points[index].width * thin, 0)
+            } else if left < 1 {
+                made.points[index].width *= thin + (1 - thin) * pow(left, 0.62)
+            }
+        }
+        return made
+    }
+
+    /// It is lost upwards between two heights, under the clock and the buttons.
+    func lost(above high: Double, whole low: Double, by amount: Double = 1) -> SilkWay {
+        guard amount > 0 else { return self }
+        var made = self
+        for index in points.indices { made.points[index].alpha *= 1 - amount * (1 - VoyageGlobe.smooth(points[index].y, high, low)) }
         return made
     }
 

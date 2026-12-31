@@ -59,9 +59,14 @@ struct SilkMachine: @unchecked Sendable {
         pass.colorAttachments[0].storeAction = .store
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         guard let pen = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        draw(strands, screen, with: pen)
+        pen.endEncoding()
+    }
+
+    /// Into a picture something else is drawn in too (`VoyageEarth`).
+    func draw(_ strands: [SilkStrand], _ screen: SilkScreen, with pen: any MTLRenderCommandEncoder) {
         pen.setFragmentSamplerState(sampler, index: 0)
         for strand in strands { draw(strand, screen, with: pen) }
-        pen.endEncoding()
     }
 
     private func draw(_ strand: SilkStrand, _ screen: SilkScreen, with pen: any MTLRenderCommandEncoder) {

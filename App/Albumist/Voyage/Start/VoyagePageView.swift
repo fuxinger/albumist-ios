@@ -18,8 +18,9 @@ enum VoyageLook {
 /// they were measured themselves they grew by the bars, and on the first day that went on for ever and held the app (Mac proof 53015406545).
 struct VoyageMeasure: View {
     @Binding var screen: VoyageScreen
-    /// What it finds does not count now.
+    /// What it finds does not count now, only once the page is seen again.
     var holds: Bool
+    @State private var last = VoyageScreen()
 
     var body: some View {
         Color.clear
@@ -31,7 +32,12 @@ struct VoyageMeasure: View {
                                                                                              foot: TravelStage.measured(bars.bottom)))
             } action: { now in
                 GeometryCycleWatch.note("VoyageMeasure.screen", now)
+                last = now
                 let next = screen.measured(now)
+                if !holds, next != screen { screen = next }
+            }
+            .onChange(of: holds) { _, holds in
+                let next = screen.back(with: last)
                 if !holds, next != screen { screen = next }
             }
             .accessibilityHidden(true)

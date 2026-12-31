@@ -142,7 +142,7 @@ struct VoyageBelow: View {
         }
         // The largest letters get the room: „Rückgängig“ is one word.
         .padding(.horizontal, typeSize.isAccessibilitySize ? 20 : 36)
-        .padding(.bottom, max(screen.foot, 12) + (typeSize.isAccessibilitySize ? 16 : 0))
+        .padding(.bottom, max(screen.foot, 12) + screen.note + (typeSize.isAccessibilitySize ? 16 : 0))
         .frame(minHeight: height - sky.foot, alignment: .top)
         // They come when the earth stands almost still.
         .visualEffect { words, proxy in

@@ -206,6 +206,20 @@ struct VoyageRootSourceTests {
         #expect(with.measured(turned) == turned && with.measured(VoyageScreen()) == with)
     }
 
+    /// „Anlegen“ on another page, and back: the button lay under the note, because what came meanwhile was not looked at any more.
+    @Test func aNoteThatCameOnAnotherPageCountsOnTheWayBack() {
+        let bare = VoyageScreen(size: CGSize(width: 375, height: 667), top: 74, foot: 0)
+        // The other page has another bar: only the foot is taken over.
+        let there = VoyageScreen(size: bare.size, top: 126, foot: 56), noted = bare.back(with: there)
+        #expect(noted == VoyageScreen(size: bare.size, top: 74, foot: 0, note: 56))
+        // Gone on another page: gone here too. Nothing new, nothing measured: as it was.
+        #expect(noted.back(with: VoyageScreen(size: bare.size, top: 126, foot: 0)) == bare)
+        #expect(bare.back(with: bare) == bare && noted.back(with: VoyageScreen()) == noted)
+        // Turned meanwhile: all of it.
+        let turned = VoyageScreen(size: CGSize(width: 667, height: 375), top: 32, foot: 0)
+        #expect(noted.back(with: turned) == turned && VoyageScreen().back(with: there) == there)
+    }
+
     /// The first screen shows one trip; albums, undo and the settings are two taps away: the globe or a pull, then a row under the earth.
     @Test func theRowsUnderTheEarthLeadToTodaysPages() throws {
         let ways = ["VoyageBelow": [".areaProposals(.trips)", ".moreAlbums(withTrips: false)", "VoyageEntry(place: .albums)", ".history",

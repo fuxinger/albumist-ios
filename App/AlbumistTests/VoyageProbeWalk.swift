@@ -229,8 +229,15 @@ extension VoyageProbe {
                 pull.contentOffset.y = place
                 try #require(await VoyageProbe.until(5) { isThere("quickCreate.undo") }, "no way back on the start page: \(known)")
                 try await wait(1)
+                // Under the earth the last row is a pull away where the screen is low.
+                if place > 0 { pull.contentOffset.y = pull.contentSize.height - window.bounds.height }
+                try await wait(0.5)
                 try await picture(name)
                 isLargeEnough(["quickCreate.undo"], least: 28)
+                // What is under it makes room.
+                let button = VoyageProbe.object(place > 0 ? "voyage.settings" : "voyage.film", in: window)?.accessibilityFrame ?? .zero
+                let way = VoyageProbe.object("quickCreate.undo", in: window)?.accessibilityFrame ?? .zero
+                #expect(button.height > 0 && button.maxY <= way.minY, "\(name): the note lies on the button, \(way) on \(button)")
             }
             pull.contentOffset.y = height
         }

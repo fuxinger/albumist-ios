@@ -17,5 +17,12 @@ struct VoyageScreen: Equatable, Sendable {
         let least = isMeasured && size == now.size ? min(foot, now.foot) : now.foot
         return VoyageScreen(size: now.size, top: now.top, foot: least, note: now.foot - least)
     }
+
+    /// Back from another page: what was measured meanwhile counts, but for its bar. A note that came or went there is there or gone here too.
+    func back(with last: VoyageScreen) -> VoyageScreen {
+        guard last.isMeasured else { return self }
+        guard isMeasured, last.size == size else { return measured(last) }
+        return measured(VoyageScreen(size: last.size, top: top, foot: last.foot))
+    }
 }
 #endif

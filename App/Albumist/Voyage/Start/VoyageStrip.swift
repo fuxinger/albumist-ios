@@ -17,6 +17,10 @@ final class VoyageStrip {
 
     /// Which photo is in the middle, 3.5 is halfway between two.
     var place = 0.0 { didSet { if place != oldValue { moves() } } }
+    /// How far the page is pulled up; nil: the page has no earth below.
+    var rise: VoyageRise? { didSet { if rise != oldValue { moves() } } }
+    /// The newest trip's place on the earth once the page is up, and how far in front it is; nil: there is no earth yet.
+    var spot: VoyageGlobe.Sight? { didSet { if spot != oldValue, rise?.way ?? 0 > 0 { moves() } } }
     /// Where the finger is that moves the photos.
     var touch: CGPoint? { didSet { if touch != oldValue { moves() } } }
     /// Reduce Motion: it goes along with the photos and does nothing of its own.
@@ -30,11 +34,13 @@ final class VoyageStrip {
     private var bundles: [Yarn: SilkBundle] = [:]
     private var making: Set<Yarn> = []
     private var sway = VoyageSway()
-    private var last = (time: 0.0, place: 0.0, speed: 0.0)
+    private var last = (time: 0.0, place: 0.0, speed: 0.0, way: 0.0)
 
-    private struct Yarn: Hashable {
+    private struct Yarn: Hashable, Sendable {
         var number: Int
         var isFree: Bool
+        /// Its way down to the earth.
+        var isFall = false
     }
 
     /// The kept numbers of the thread's motion, for the report.
@@ -51,7 +57,7 @@ final class VoyageStrip {
         let isNew = pages.count != self.pages.count || room != self.room || zip(pages, self.pages).contains { $0.trip != $1.trip }
         if isNew {
             rests = [:]
-            bundles = bundles.filter { $0.key.isFree == ($0.key.number == pages.count - 1) }
+            bundles = bundles.filter { $0.key.isFree == ($0.key.number == pages.count - 1) && (!$0.key.isFall || $0.key.isFree) }
         } else {
             for number in pages.indices where pages[number] != self.pages[number] { rests[number] = nil }
         }
@@ -71,21 +77,21 @@ final class VoyageStrip {
     private func moves() {
         guard let view else { return }
         guard !view.isMoving else { return view.changed() }
-        last = (0, place, 0)
+        last = (0, place, 0, rise?.way ?? 0)
         view.move({ [weak self] in self?.goesOn(until: $0) ?? false }, picture: { [weak self] in self?.picture() ?? [] })
     }
 
     private func goesOn(until time: Double) -> Bool {
-        let seconds = min(max(time - last.time, 0), 0.05), way = place - last.place
+        let seconds = min(max(time - last.time, 0), 0.05), way = place - last.place, up = rise?.way ?? 0, isPulled = up != last.way
         // The finger's own trembling is no speed.
         let speed = seconds > 0 ? last.speed + (way / seconds - last.speed) * 0.4 : last.speed
-        last = (time, place, speed)
+        last = (time, place, speed, up)
         if isCalm {
             sway.rest()
         } else {
             sway.goesOn(by: seconds, place: place, speed: speed, touch: touch.map { SIMD2(Double($0.x), Double($0.y)) })
         }
-        guard way == 0, touch == nil, sway.rests, abs(speed) < 0.01, abs(place - place.rounded()) < 0.002 else { return true }
+        guard way == 0, !isPulled, touch == nil, sway.rests, abs(speed) < 0.01, abs(place - place.rounded()) < 0.002 else { return true }
         sway.rest()
         if let view { UserDefaults.standard.set(view.pace.line, forKey: Self.paceKey) }
         return false
@@ -112,12 +118,28 @@ final class VoyageStrip {
         // One more on each side: the thread comes from there.
         let near = max(first - 1, 0)...min(end + 1, pages.count - 1)
         for number in near { _ = bundle(number) }
-        let made = VoyageThread.pieces(of: near.map { VoyageThread.Page(number: $0, rest: rest(of: $0, in: room)) }, at: place, sway, in: room)
-        return made.compactMap { piece in
+        let made = VoyageThread.pieces(of: near.map { VoyageThread.Page(number: $0, rest: rest(of: $0, in: room)) }, at: place, sway, rise, in: room)
+        let share = rise?.share ?? 0
+        var strands = made.compactMap { piece -> SilkStrand? in
             guard piece.number >= first, piece.number <= end, let bundle = bundle(piece.number) else { return nil }
-            return SilkStrand(way: piece.way, bundle: bundle, light: light(on: piece),
+            return SilkStrand(way: VoyageFall.lost(piece.way, share, in: room), bundle: bundle, light: light(on: piece),
                               shadows: [SilkShadow(beside: SIMD2(1, 4.5), spread: 1.7, dark: 0.42)])
         }
+        if let fall = fall(from: made, in: room) { strands.append(fall) }
+        return strands
+    }
+
+    /// The thread on its way from the photo to the earth.
+    private func fall(from pieces: [VoyageThread.Piece], in room: VoyageRoom) -> SilkStrand? {
+        // Made ready with the page, so nothing comes late when the finger pulls.
+        guard let rise, let bundle = bundle(pages.count - 1, isFall: true), let spot, rise.way > 0 else { return nil }
+        let isNewest = abs(place - Double(pages.count - 1)) < 0.5, end = isNewest ? pieces.first { $0.number == pages.count - 1 }?.way : nil
+        guard let way = VoyageFall.way(from: end, number: pages.count - 1, to: SIMD2(spot.x, rise.onEarth(spot.y)), rise, in: room) else { return nil }
+        // The earth is turned and the place goes behind it: the thread goes with it.
+        let seen = VoyageGlobe.smooth(spot.front, 0.02, 0.2)
+        let light = SilkLight(around: 0.62, lamp: 0.9, place: SIMD2(room.width * 0.6, room.height * (0.5 - 0.3 * rise.share)), reach: 110)
+        return SilkStrand(way: VoyageFall.lost(way, rise.share, in: room), bundle: bundle, light: light,
+                          shadows: [SilkShadow(beside: SIMD2(1, 3), spread: 1.4, dark: 0.45 * (1 - rise.share * 0.6))], solid: seen)
     }
 
     /// The lamp stands where the thread is thickest; between the fingers it goes there.
@@ -128,25 +150,25 @@ final class VoyageStrip {
     }
 
     /// The fibres of a page, made once and off the main thread; the thread is drawn there as soon as they are.
-    private func bundle(_ number: Int) -> SilkBundle? {
-        let key = Yarn(number: number, isFree: number == pages.count - 1)
+    private func bundle(_ number: Int, isFall: Bool = false) -> SilkBundle? {
+        let key = Yarn(number: number, isFree: number == pages.count - 1, isFall: isFall)
         if let known = bundles[key] { return known }
         guard let machine, making.insert(key).inserted else { return nil }
         Task {
-            let made = await Self.spun(key.number, isFree: key.isFree, on: machine)
+            let made = await Self.spun(key, on: machine)
             making.remove(key)
             bundles[key] = made
             // Only what is near stays.
             let middle = Int(place.rounded())
-            bundles = bundles.filter { abs($0.key.number - middle) <= 6 }
+            bundles = bundles.filter { $0.key.isFall || abs($0.key.number - middle) <= 6 }
             if view?.isMoving == true { view?.changed() } else { rest() }
         }
         return nil
     }
 
     @concurrent
-    nonisolated private static func spun(_ number: Int, isFree: Bool, on machine: SilkMachine) async -> SilkBundle? {
-        SilkBundle(VoyageThread.yarn(for: number, isFree: isFree), on: machine)
+    nonisolated private static func spun(_ key: Yarn, on machine: SilkMachine) async -> SilkBundle? {
+        SilkBundle(key.isFall ? VoyageFall.yarn(after: key.number) : VoyageThread.yarn(for: key.number, isFree: key.isFree), on: machine)
     }
 }
 
@@ -163,7 +185,7 @@ struct VoyageThreadView: UIViewRepresentable {
     func updateUIView(_ room: SilkRoom, context: Context) {}
 }
 
-/// A thread that lies still: over the page behind the magnifier and on the first day.
+/// A thread that lies still: on the first day.
 struct VoyageStillThread: UIViewRepresentable {
     /// Its knots for a size.
     var knots: @Sendable (CGSize) -> [SilkPoint]

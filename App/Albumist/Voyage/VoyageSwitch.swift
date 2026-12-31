@@ -39,7 +39,7 @@ final class VoyageSwitch {
     /// For the diagnostic report: whether it is on, and how the thread's last motion went (`SilkPace.line`).
     static var reportLine: String {
         let pace = UserDefaults.standard.string(forKey: VoyageStrip.paceKey) ?? "not moved yet"
-        return "new start page \(shared.isOn ? "on" : shared.gaveUp ? "gave up" : "off"), thread \(pace)"
+        return "new start page \(shared.isOn ? "on" : shared.gaveUp ? "gave up" : "off"), thread \(pace), \(VoyageEarth.reportLine)"
     }
 
     /// The new page comes up now.

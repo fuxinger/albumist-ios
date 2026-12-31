@@ -15,7 +15,7 @@ struct VoyagePhoto: Equatable, @unchecked Sendable {
     let look: TravelStageShade.Look
     /// Faces in shares of the page: the thread lies beside them.
     let faces: [CGRect]
-    /// The same picture, small and soft: for the page behind the magnifier.
+    /// The same picture, small and soft: for the search behind the magnifier.
     let soft: CGImage?
 
     static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.picture === b.picture }

@@ -21,7 +21,7 @@ enum VoyageLookOf: String, CaseIterable, Sendable {
 }
 
 @MainActor
-private enum VoyageProbe {
+enum VoyageProbe {
     /// The project's free photos (`FilmProof/FOTOS.md`) stand for the made-up trips' own; those of a trip not named here are not on the iPhone.
     struct FreePhotos: CoverSource {
         static let names = ["wien": "castellina", "rom": "montepulciano", "paris": "paris", "newyork": "lissabon-bica", "kopenhagen": "kopenhagen",
@@ -67,124 +67,14 @@ private enum VoyageProbe {
         try await page.start()
         try await page.betweenTwoPhotos()
         try await page.older()
-        try await page.behind()
-        guard look == .usual else { return }
-        try await page.rows()
-        try await page.tripAndNeeds()
-    }
-
-    /// One walk through the pages.
-    @MainActor
-    struct Walk {
-        let window: UIWindow
-        let look: VoyageLookOf
-        let model: AppModel
-
-        private func picture(_ name: String) async throws {
-            let shown = try await VoyageProbe.shot(window)
-            AtlasRenderingTests.emit("voyage-\(name)-\(look.rawValue)-\(Int(window.bounds.width))", shown.jpegData(compressionQuality: 0.7))
+        try await page.below()
+        if look == .usual {
+            try await page.turnsTheEarth()
+            try await page.rows()
         }
-
-        private func wait(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
-        private func tap(_ id: String, until isDone: () -> Bool) async throws { try await VoyageProbe.tap(id, in: window, until: isDone) }
-        private func isThere(_ id: String) -> Bool { VoyageProbe.object(id, in: window) != nil }
-        private var pages: Int { VoyageProbe.pages(in: window) }
-        private var known: [String] { VoyageProbe.known(window).sorted() }
-        private var step: Double { window.bounds.width + VoyageRoom.gap }
-
-        private var strip: UIScrollView {
-            get throws { try #require(ScreenTree.views(in: window, of: UIScrollView.self).max { $0.contentSize.width < $1.contentSize.width }) }
-        }
-
-        private func goBack(to count: Int) async throws {
-            VoyageProbe.stack(in: window)?.popViewController(animated: false)
-            try #require(await VoyageProbe.until(5) { pages == count }, "no way back to \(count) pages")
-            try await wait(0.7)
-        }
-
-        func firstDay() async throws {
-            try #require(await VoyageProbe.until(10) { isThere("voyage.first.title") }, "no first day: \(known)")
-            try await wait(1)
-            try await picture("first")
-        }
-
-        func start() async throws {
-            try #require(await VoyageProbe.until(15) { isThere("voyage.open") }, "the page did not draw: \(known)")
-            #expect(model.voyageTrips.count >= 5, "\(model.voyageTrips.count) trips")
-            try await wait(4)
-            try await picture("start")
-            print("VOYAGE_FACT \(look) \(model.voyageTrips.count) trips, on the page \(known)")
-            print("VOYAGE_FACT words \(ScreenTree.objects(in: window).compactMap(\.accessibilityLabel))")
-            for id in ["voyage.open", "voyage.film", "voyage.behind", "voyage.world", "voyage.older"] {
-                let place = VoyageProbe.object(id, in: window)?.accessibilityFrame ?? .zero
-                #expect(place.width >= 44 && place.height >= 44 && window.bounds.contains(place.insetBy(dx: 1, dy: 1)), "\(id) at \(place)")
-            }
-        }
-
-        /// By hand between two photos, as a finger holds them.
-        func betweenTwoPhotos() async throws {
-            let strip = try strip, last = strip.contentOffset.x
-            #expect(abs(last / step - Double(model.voyageTrips.count - 1)) < 0.01, "it begins at \(last / step), not with the newest")
-            strip.contentOffset.x = last - step * 0.45
-            try await wait(0.5)
-            try await picture("between")
-            strip.contentOffset.x = last
-            try await wait(2)
-        }
-
-        /// The button „Frühere Reise“: the thread hears of every step of the way.
-        func older() async throws {
-            let strip = try strip, last = strip.contentOffset.x, silk = try #require(ScreenTree.views(in: window, of: SilkView.self).first, "no thread")
-            let before = silk.pace.pictures
-            try await tap("voyage.older") { abs(strip.contentOffset.x - (last - step)) < 1 }
-            try await wait(2.5)
-            let drawn = silk.pace.pictures - before
-            print("VOYAGE_FACT \(look) thread while the button moves the photos: \(drawn) pictures, rests \(!silk.isMoving), \(silk.pace.line)")
-            #expect(drawn > 30, "the thread did not go along")
-            #expect(!silk.isMoving, "the thread does not come to rest")
-            for number in 1...min(4, model.voyageTrips.count - 2) {
-                if number > 1 { try await tap("voyage.older") { abs(strip.contentOffset.x - (last - step * Double(number))) < 1 } }
-                try await wait(2)
-                try await picture("older\(number)")
-            }
-        }
-
-        func behind() async throws {
-            try await tap("voyage.behind") { isThere("voyage.search") }
-            try await wait(1.5)
-            try await picture("behind")
-            print("VOYAGE_FACT behind: \(known)")
-        }
-
-        /// The ways of the page behind the magnifier, there and back.
-        func rows() async throws {
-            for row in ["voyage.trips", "voyage.suggestions", "voyage.albums", "voyage.history", "voyage.search"] {
-                try await tap(row) { pages == 3 }
-                try await wait(1)
-                try await picture(String(row.dropFirst(7)))
-                try await goBack(to: 2)
-            }
-            try await goBack(to: 1)
-            try await picture("back")
-        }
-
-        /// A tap on the photo, and what waits for the person: the capsule, and today's cards behind it.
-        func tripAndNeeds() async throws {
-            try await tap("voyage.open") { pages == 2 }
-            try await wait(1.5)
-            try await picture("trip")
-            try await goBack(to: 1)
-            model.recheckedSuggestions = 3
-            try #require(await VoyageProbe.until(5) { isThere("voyage.need") }, "no capsule: \(known)")
-            try await wait(0.7)
-            try await picture("need")
-            try await tap("voyage.need") { window.rootViewController?.presentedViewController != nil }
-            try await wait(1.5)
-            try await picture("needs")
-            model.recheckedSuggestions = 0
-            try #require(await VoyageProbe.until(5) { window.rootViewController?.presentedViewController == nil }, "the sheet stays though nothing waits")
-            try await tap("voyage.world") { pages == 2 }
-        }
+        try await page.photoAgain()
+        try await page.search()
+        if look == .usual { try await page.tripAndNeeds() }
     }
 
     /// Off: today's tabs. On in the settings, over them: the new page, and no sheet left. And back the same way.
@@ -205,7 +95,7 @@ private enum VoyageProbe {
         try #require(await until(8) { object("voyage.open", in: window) != nil && window.rootViewController?.presentedViewController == nil },
                      "the new page did not come: \(known(window))")
         #expect(object("overview.settings", in: window) == nil)
-        try await tap("voyage.behind", in: window) { object("voyage.settings", in: window) != nil }
+        try await tap("voyage.world", in: window) { object("voyage.settings", in: window) != nil }
         try? await Task.sleep(for: .seconds(1))
         try await tap("voyage.settings", in: window) { window.rootViewController?.presentedViewController != nil }
         try? await Task.sleep(for: .seconds(1))

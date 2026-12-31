@@ -42,11 +42,14 @@ struct VoyagePageView: View {
     var onOpen: () -> Void
     var onPlay: () -> Void
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let height = Double(screen.size.height), isCalm = reduceMotion
         ZStack(alignment: .top) {
             // A tap, not a button: the photo stays as it is under a finger that is about to swipe.
             photo
+                .clipped()
                 .contentShape(Rectangle())
                 .onTapGesture(perform: onOpen)
                 .accessibilityElement(children: .ignore)
@@ -56,6 +59,11 @@ struct VoyagePageView: View {
                 .accessibilityHint(Text(verbatim: "Öffnet die Reise"))
                 .accessibilityAddTraits([.isHeader, .isButton])
                 .accessibilityIdentifier("voyage.open")
+                // Pulled up it goes slower than the page: the earth rises in front of it.
+                .visualEffect { photo, proxy in
+                    let way = -Double(proxy.frame(in: .scrollView(axis: .vertical)).minY)
+                    return photo.offset(y: way - VoyageRise(height: height, way: way, isCalm: isCalm).photoUp)
+                }
             VStack(spacing: 0) {
                 Spacer(minLength: 0)
                 VoyageName(text: words.name, room: name)
@@ -65,9 +73,13 @@ struct VoyagePageView: View {
                 film.padding(.top, 10)
             }
             .padding(.bottom, screen.foot + screen.note + VoyageLook.foot)
+            .frame(height: height)
+            .visualEffect { words, proxy in
+                let rise = VoyageRise(height: height, way: -Double(proxy.frame(in: .scrollView(axis: .vertical)).minY), isCalm: isCalm)
+                return words.opacity(1 - VoyageGlobe.smooth(rise.share, 0, 0.42)).offset(y: rise.way - rise.photoUp)
+            }
         }
         .frame(width: screen.size.width, height: screen.size.height)
-        .clipped()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("voyage.page")
     }

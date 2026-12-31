@@ -138,6 +138,14 @@ struct VoyageRest: Hashable, Sendable {
         return room.top + (room.foot - room.top) * (0.50 + 0.16 * chance.next())
     }
 
+    /// One way through the photo and what speaks against it.
+    private struct Try {
+        var cost: Double
+        var knots: [SilkPoint]
+        var way: Int
+        var isTurned: Bool
+    }
+
     /// - Parameters:
     ///   - from: the height at the page's left edge, `until`: at its right edge; nil: the thread ends in this photo.
     ///   - people: heads and bodies in the photo.
@@ -147,18 +155,18 @@ struct VoyageRest: Hashable, Sendable {
         var chance = SilkChance(UInt32(truncatingIfNeeded: trip ^ trip >> 32) | 1)
         _ = chance.next()
         let first = Int(chance.next() * Double(ways.count)) % ways.count
-        var best: (cost: Double, knots: [SilkPoint], way: Int, isTurned: Bool)?
+        var best: Try?
         for turn in 0..<(people.isEmpty ? 1 : ways.count) {
             for (row, way) in [ways[(first + turn) % ways.count], ways[(first + turn) % ways.count].turned].enumerated() where row == 0 || !people.isEmpty {
                 for lift in people.isEmpty ? [0] : [0, -0.12, 0.12, -0.24, 0.22, -0.36, -0.46] {
                     let knots = Self.placed(way, from: from, until: until, lift: lift, in: room)
                     // A little dearer the further it is from the way it would take: the first one that is free of people wins.
                     let cost = Self.hits(knots, people) + Double(turn) * 0.01 + Double(row) * 0.015 + abs(lift) * 0.02
-                    if best.map({ cost < $0.cost }) ?? true { best = (cost, knots, (first + turn) % ways.count, row == 1) }
+                    if best.map({ cost < $0.cost }) ?? true { best = Try(cost: cost, knots: knots, way: (first + turn) % ways.count, isTurned: row == 1) }
                 }
             }
         }
-        let found = best ?? (0, Self.placed(ways[first], from: from, until: until, lift: 0, in: room), first, false)
+        let found = best ?? Try(cost: 0, knots: Self.placed(ways[first], from: from, until: until, lift: 0, in: room), way: first, isTurned: false)
         knots = found.knots
         bend = until == nil ? Bend(curl: VoyageLay.curls[found.way], isTurned: found.isTurned, size: SIMD2(room.width, Self.tall(in: room))) : nil
         let pieces = Array(repeating: VoyageThread.pieces, count: found.knots.count - 1)

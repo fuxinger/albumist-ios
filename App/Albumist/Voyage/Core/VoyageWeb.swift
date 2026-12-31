@@ -78,7 +78,9 @@ struct VoyageWeb: Hashable, Sendable {
 
     private static func between(_ four: [Point], _ share: Double) -> Point {
         var times = [0.0]
-        for (one, next) in zip(four, four.dropFirst()) { times.append(times[times.count - 1] + max(1e-3, VoyageGlobe.angle(one.place, next.place).squareRoot())) }
+        for (one, next) in zip(four, four.dropFirst()) {
+            times.append(times[times.count - 1] + max(1e-3, VoyageGlobe.angle(one.place, next.place).squareRoot()))
+        }
         let time = times[1] + (times[2] - times[1]) * share
         var row = four.map { SIMD4($0.place, $0.lift) }
         for level in 1...3 {

@@ -124,7 +124,7 @@ struct SearchTabSourceTests {
     /// keyboard never comes back with the page (second check of the search, 25.11.2026).
     @Test func theFieldSitsWhereTheSystemPutsItAndKeepsTheSearch() throws {
         let modifier = Self.squeezed(try Self.body(["private struct SearchFieldModifier", "func body(content: Content)"], in: Self.search))
-        #expect(modifier == "{ifhost!=MainTabs.searchField{content}else{\(Self.field).searchFocused($focused)"
+        #expect(modifier == "{ifhost!=MainTabs.searchField||input.hasOwnField{content}else{\(Self.field).searchFocused($focused)"
                 + ".onChange(of:input.keyboardAway){focused=false}.onDisappear{focused=false}}}", "\(modifier)")
         let type = Self.squeezed(try Self.body(["private struct SearchFieldModifier"], in: Self.search))
         #expect(type.contains("@Bindablevarinput:SearchInput"), "\(type)")
@@ -283,8 +283,9 @@ struct SearchTabSourceTests {
                 // The text the field binds is the view's own.
                 #expect(code.contains("@State private var query = \"\""), "\(path): the field binds a text that is not the view's own")
             }
-            // The self-test of Fuchs' own builds draws the search page with a text of its own.
-            if path != Self.root, !path.contains("/OwnerCheck/Screens/") {
+            // The self-test of Fuchs' own builds draws the search page with a text of its own, and so does his new start page, which has its own
+            // field too (A299): never the tabs' search.
+            if path != Self.root, !path.contains("/OwnerCheck/Screens/"), !path.hasSuffix("/Voyage/Start/VoyageSearch.swift") {
                 #expect(!code.contains("SearchInput") || path == Self.search, "\(path) knows the tabs' search")
             }
             #expect(!code.contains(".tabViewSearchActivation("), "\(path): choosing the tab activates the field")

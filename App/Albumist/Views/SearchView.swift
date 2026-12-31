@@ -89,7 +89,7 @@ struct SearchView: View {
             }
             .padding(.horizontal, Theme.Spacing.l)
         }
-        .background(Theme.background)
+        .background(input.hasOwnField ? Color.clear : Theme.background)
         .navigationTitle("Suchen")
         .fullScreenCover(item: $viewing) { start in
             PhotoViewer(ids: start.ids, current: start.id, showsInfo: true, found: start.reasons)
@@ -394,6 +394,8 @@ extension SearchView {
 /// there never starts a search.
 @MainActor @Observable
 final class SearchInput {
+    /// The page has a field of its own and its own ground: neither the system's field nor today's background is drawn („Neue Startseite“, A299).
+    @ObservationIgnored let hasOwnField: Bool
     var text = ""
     var isPresented = false
     /// Raised to take the keyboard away (`leftInCode`); the field's modifier answers each raise
@@ -402,6 +404,8 @@ final class SearchInput {
     /// the field focused (iOS 26 draws it in the tab bar's place), so nothing changed and the
     /// keyboard stayed. Asking a field without focus to give it up costs nothing.
     private(set) var keyboardAway = 0
+
+    init(hasOwnField: Bool = false) { self.hasOwnField = hasOwnField }
 
     /// A route (Siri, Shortcuts, Spotlight, a notification) leaves the search tab in code
     /// (`MainTabs`; review T2 of H14's round 2): only the keyboard goes; the query, the hits and
@@ -449,7 +453,7 @@ private struct SearchFieldModifier: ViewModifier {
     @FocusState private var focused: Bool
 
     @ViewBuilder func body(content: Content) -> some View {
-        if host != MainTabs.searchField {
+        if host != MainTabs.searchField || input.hasOwnField {
             content
         } else {
             // Only the field: it becomes active when it is tapped (Apple's default activation),

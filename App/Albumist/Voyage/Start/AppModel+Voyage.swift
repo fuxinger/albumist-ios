@@ -2,6 +2,7 @@
 import Foundation
 import AlbumistCore
 import AlbumistEngine
+import AlbumistMap
 
 /// What the new start page asks of the app (A299). It only reads.
 extension AppModel {
@@ -21,6 +22,17 @@ extension AppModel {
             let photo = facts[id]?.asset
             return (id, photo.flatMap { $0.pixelHeight > 0 ? Double($0.pixelWidth) / Double($0.pixelHeight) : nil })
         })
+    }
+
+    /// Where the trips were, from the oldest to the newest, as today's globe on the start page has them (`StartGlobe`): the trip's own place, or
+    /// the middle of its country as long as the map with the places is not made.
+    func voyagePlaces(of trips: [AlbumProposal]) -> [GeoCoordinate] {
+        let summary = travel.map?.summary
+        let countries = Dictionary(travelCount.trips.map { ($0.id, $0.mainCountry) }, uniquingKeysWith: { first, _ in first })
+        return trips.compactMap { trip in
+            if let place = summary?.trip(trip.id)?.geometry.destination, place.isPlausible { return place }
+            return countries[trip.id].flatMap { $0 }.flatMap { PassportGeography.shared.middle(of: $0) }
+        }
     }
 
     /// The open suggestions that are no trips: the number today's start page has in „Weitere Alben“ (`StartPage.MoreAlbums.openCount`).
@@ -58,19 +70,6 @@ extension VoyageNeed {
         case .access: "Fotos freigeben"
         case .paused: "Analyse pausiert"
         case .waiting: "Analyse wartet"
-        }
-    }
-
-    /// One line more, on the page behind the magnifier.
-    var line: String {
-        switch self {
-        case .unfinishedAlbums: "Das Anlegen wurde unterbrochen."
-        case .backup: "Was aus der Sicherung zurückkam."
-        case .home: "Damit deine Reisen stimmen."
-        case .rechecked: "Bitte noch einmal ansehen."
-        case .access: "Albumist sieht nur wenige Fotos."
-        case .paused: "Weiter geht es, wo sie aufgehört hat."
-        case .waiting: "Sie geht bald von selbst weiter."
         }
     }
 

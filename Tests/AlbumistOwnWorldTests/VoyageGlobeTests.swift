@@ -66,6 +66,20 @@ struct VoyageGlobeTests {
         #expect(back.suffix(back.count / 2).allSatisfy { VoyageGlobe.angle($0.place, middle) > 0.08 })
     }
 
+    /// Under the finger the ground goes along, however far it turns, also over the date line.
+    @Test func itTurnsWithTheFinger() {
+        let sky = Self.screens[0].sky
+        for place in Self.places.prefix(3) {
+            let globe = VoyageGlobe(showing: place, width: 402, sky: sky), before = globe.sight(of: place), after = globe.turned(by: 60).sight(of: place)
+            #expect(after.x > before.x + 25 && after.x < before.x + 75, "\(place): \(after.x - before.x)")
+            var turning = globe
+            for _ in 0..<500 { turning = turning.turned(by: -37) }
+            #expect(abs(turning.middle.longitude) <= 180 && turning.middle.latitude == globe.middle.latitude)
+        }
+        let globe = VoyageGlobe(showing: Self.places[0], width: 402, sky: sky), place = Self.places[1]
+        #expect(abs(globe.seen(from: 86).sight(of: place).y - globe.sight(of: place).y + 86) < 1e-9)
+    }
+
     @Test func fewOrNoTripsAreNoFault() {
         let rome = GeoCoordinate(latitude: 41.9, longitude: 12.5)
         #expect(VoyageWeb(through: []).thread.isEmpty && VoyageWeb(through: [rome]).thread.isEmpty && VoyageWeb(through: [rome, rome]).thread.isEmpty)
@@ -167,5 +181,38 @@ struct VoyageFallTests {
         #expect(VoyageRise.rest(at: 30, from: 0, height: 0) == 30)
         let rise = VoyageRise(height: 874, way: 874)
         #expect(rise.share == 1 && rise.onEarth(320) == 320 && VoyageRise(height: 874, way: 900).onEarth(320) == 294)
+    }
+}
+
+/// The line one searches on (A299): it hangs, tightens and swings out without a jump.
+struct VoyageLineTests {
+    @Test func itTightensAndSwingsOut() {
+        var last = VoyageLine.tightening(0), most = 0.0, over = 0.0
+        #expect(last == 1)
+        for step in 1...300 {
+            let now = VoyageLine.tightening(Double(step) / 240)
+            most = max(most, abs(now - last))
+            over = min(over, now)
+            last = now
+        }
+        // Never faster than it is pulled, and it swings a few points over the line.
+        #expect(most < 1.1 * .pi / 2 / VoyageLine.pull / 240 && last == 0, "\(most)")
+        #expect(over * VoyageLine.depth < -2 && over * VoyageLine.depth > -8, "\(over)")
+        #expect(abs(VoyageLine.tightening(VoyageLine.tightAfter - 0.001)) < 0.001)
+    }
+
+    @Test func itSinksAgain() {
+        let row = (0...200).map { VoyageLine.loosening(Double($0) / 240) }
+        #expect(row[0] == 0 && row[200] == 1 && zip(row, row.dropFirst()).allSatisfy { $0 <= $1 && $1 - $0 < 0.02 })
+    }
+
+    @Test(arguments: [402.0, 375, 440]) func itGoesFromEdgeToEdge(width: Double) {
+        let line = VoyageLine(width: width, line: 14), tight = line.way(hanging: 0).points, loose = line.way(hanging: 1).points
+        #expect(tight.count == loose.count && tight.allSatisfy { abs($0.y - 14) < 1e-9 })
+        #expect((tight.first?.x ?? 0) < 0 && (tight.last?.x ?? 0) > width && zip(tight, tight.dropFirst()).allSatisfy { $0.x < $1.x })
+        let lowest = loose.map(\.y).max() ?? 0
+        #expect(abs(lowest - 14 - VoyageLine.depth) < 2 && loose.allSatisfy { $0.y > 13 })
+        // Under the prompt's end it is back at the line.
+        #expect(loose.last.map { abs($0.y - 14) < 0.5 } == true)
     }
 }

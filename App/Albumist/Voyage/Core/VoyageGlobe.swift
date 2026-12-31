@@ -29,21 +29,37 @@ struct VoyageGlobe: Hashable, Sendable {
     let centre: SIMD2<Double>
     private let right, up, back: SIMD3<Double>
 
-    /// A little wider than the screen: one sees the upper half, as from high above. `place`: where the newest trip was; nil: Europe.
-    init(showing place: GeoCoordinate?, width: Double, sky: Sky) {
-        radius = max(width, 1) * 1.045
-        centre = SIMD2(width / 2, sky.rim + radius)
-        let place = place ?? GeoCoordinate(latitude: 46, longitude: 9), high = sky.rim + (sky.foot - sky.rim) * 0.6
-        let lift = asin(min(max((centre.y - high) / radius, 0.2), 0.92)) * 180 / .pi
-        // Never over a pole: north stays above.
-        middle = GeoCoordinate(latitude: min(max(place.latitude - lift, -86), 40), longitude: Self.turned(place.longitude - 6))
+    init(middle: GeoCoordinate, radius: Double, centre: SIMD2<Double>) {
+        (self.middle, self.radius, self.centre) = (middle, radius, centre)
         let longitude = middle.longitude * .pi / 180
         back = Self.vector(middle)
         right = SIMD3(-sin(longitude), cos(longitude), 0)
         up = Self.cross(back, right)
     }
 
+    /// A little wider than the screen: one sees the upper half, as from high above. `place`: where the newest trip was; nil: Europe.
+    init(showing place: GeoCoordinate?, width: Double, sky: Sky) {
+        let radius = max(width, 1) * 1.045, centre = SIMD2(width / 2, sky.rim + radius)
+        let place = place ?? GeoCoordinate(latitude: 46, longitude: 9), high = sky.rim + (sky.foot - sky.rim) * 0.6
+        let lift = asin(min(max((centre.y - high) / radius, 0.2), 0.92)) * 180 / .pi
+        // Never over a pole: north stays above.
+        self.init(middle: GeoCoordinate(latitude: min(max(place.latitude - lift, -86), 40), longitude: Self.turned(place.longitude - 6)),
+                  radius: radius, centre: centre)
+    }
+
+    /// The finger drew over it sideways, this far in points: the ground goes along.
+    func turned(by way: Double) -> VoyageGlobe {
+        // Where the finger lies, well over the middle of the earth.
+        let under = min(max(middle.latitude + 35, -60), 60), degrees = way / (radius * cos(under * .pi / 180)) * 180 / .pi
+        return VoyageGlobe(middle: GeoCoordinate(latitude: middle.latitude, longitude: Self.turned(middle.longitude - degrees)), radius: radius, centre: centre)
+    }
+
+    /// The same, in a picture whose upper edge lies at `top`.
+    func seen(from top: Double) -> VoyageGlobe { VoyageGlobe(middle: middle, radius: radius, centre: SIMD2(centre.x, centre.y - top)) }
+
     func sight(of place: GeoCoordinate) -> Sight { sight(of: Self.vector(place), lifted: 0) }
+    /// Of a place on a ball of radius 1 (`VoyageWeb.stops`).
+    func sight(on ball: SIMD3<Double>) -> Sight { sight(of: ball, lifted: 0) }
 
     private func sight(of point: SIMD3<Double>, lifted: Double) -> Sight {
         let far = radius * (1 + lifted)
@@ -82,7 +98,7 @@ struct VoyageGlobe: Hashable, Sendable {
         return atan2((across * across).sum().squareRoot(), (one * other).sum())
     }
 
-    private static func turned(_ longitude: Double) -> Double { longitude < -180 ? longitude + 360 : longitude > 180 ? longitude - 360 : longitude }
+    private static func turned(_ longitude: Double) -> Double { remainder(longitude, 360) }
     static func smooth(_ value: Double, _ from: Double, _ until: Double) -> Double {
         let share = min(max((value - from) / (until - from), 0), 1)
         return share * share * (3 - 2 * share)
@@ -94,6 +110,8 @@ struct VoyageRise: Hashable, Sendable {
     /// How high the photo's page is, and how far it is pulled up, in points.
     var height: Double
     var way = 0.0
+    /// Reduce Motion: photo and earth go exactly as the finger does.
+    var isCalm = false
 
     /// Of the photo's page: 0 one sees the photo, 1 the earth.
     var share: Double { height > 0 ? min(max(way / height, 0), 1) : 0 }
@@ -103,12 +121,12 @@ struct VoyageRise: Hashable, Sendable {
     static let earth = 0.808
 
     /// Where the photo is, how far up from where it lies at rest.
-    var photoUp: Double { way * Self.photo }
+    var photoUp: Double { isCalm || way < 0 ? way : way * Self.photo }
 
     /// Where something on the earth stands on the screen, that stands at `y` once the page is up.
     func onEarth(_ y: Double) -> Double {
         let left = height - way
-        return y + (left > 0 ? left * Self.earth : left)
+        return y + (left > 0 && !isCalm ? left * Self.earth : left)
     }
 
     /// Where the page comes to rest when the finger lets it go: at the photo or at the earth, below that wherever it runs out.

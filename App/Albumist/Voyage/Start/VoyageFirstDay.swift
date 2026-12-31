@@ -5,6 +5,7 @@ import AlbumistEngine
 
 /// The new start page before there is a trip (A299): the thread's free end in the dark and what Albumist does; or why there is nothing.
 struct VoyageFirstDay: View {
+    var screen: VoyageScreen
     @Environment(AppModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -43,16 +44,20 @@ struct VoyageFirstDay: View {
                 .padding(.bottom, VoyageLook.foot)
                 .frame(maxWidth: .infinity, minHeight: proxy.size.height, alignment: .bottom)
             }
+            // What fits does not move by itself: the finger moves the page with the earth.
             .scrollBounceBehavior(.basedOnSize)
         }
+        .padding(.top, screen.top)
+        .padding(.bottom, screen.foot + screen.note)
         .foregroundStyle(VoyageLook.words)
+        .frame(width: screen.size.width, height: screen.size.height)
         .background {
             if !typeSize.isAccessibilitySize {
-                VoyageStillThread(knots: Self.thread, isFree: true).ignoresSafeArea().accessibilityHidden(true)
+                VoyageStillThread(knots: Self.thread, isFree: true).accessibilityHidden(true)
             }
         }
         .environment(\.colorScheme, .dark)
-        .sheet(isPresented: $showsWays) { VoyageNeedsSheet() }
+        .sheet(isPresented: $showsWays) { VoyageNeedsSheet().sheetSize(.short) }
         .task { await ask.refresh() }
         .onChange(of: scenePhase) { _, phase in if phase == .active { Task { await ask.refresh() } } }
     }

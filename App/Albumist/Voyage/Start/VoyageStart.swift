@@ -4,7 +4,7 @@ import AlbumistCore
 import AlbumistEngine
 
 /// The new start page (A299, draft A289 part VI): one trip, one photo, one name, and the silk thread that leads from trip to trip and ends in the
-/// newest. A swipe leads through time, the globe to the world, and behind the magnifier lies everything else.
+/// newest. A swipe leads through time, the magnifier to the search. Pulled up, the earth rises, and under it stands everything else.
 struct VoyageStart: View {
     @Environment(AppModel.self) private var model
     @Environment(Purchases.self) private var purchases
@@ -14,14 +14,20 @@ struct VoyageStart: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.displayScale) private var displayScale
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .largeTitle) private var letters: CGFloat = 92
     @State private var photos: VoyagePhotos
     @State private var strip = VoyageStrip()
+    @State private var earth = VoyageEarth()
+    /// The page with the photo and, under it, the one with the earth.
+    @State private var pull = ScrollPosition(edge: .top)
+    @State private var isUp = false
     @State private var screen = VoyageScreen()
     /// The trip in the middle; nil until somebody swiped: the newest.
     @State private var seen: AlbumistID?
     @State private var playing: AlbumistID?
     @State private var showsNeeds = false
+    @State private var showsSettings = false
     @State private var asksForAccess = VoyageAccessAsk.isDue
     @Namespace private var zoom
 
@@ -31,11 +37,7 @@ struct VoyageStart: View {
         let trips = model.voyageTrips
         ZStack {
             Color.black.ignoresSafeArea()
-            if trips.isEmpty {
-                VoyageFirstDay()
-            } else if screen.isMeasured {
-                sideBySide(trips)
-            }
+            if screen.isMeasured { pages(trips) }
         }
         .onGeometryChange(for: VoyageScreen.self) { proxy in
             let bars = proxy.safeAreaInsets
@@ -53,15 +55,97 @@ struct VoyageStart: View {
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .modifier(TripPageFilm(playing: $playing))
-        .sheet(isPresented: $showsNeeds) { VoyageNeedsSheet() }
+        .sheet(isPresented: $showsNeeds) { VoyageNeedsSheet().sheetSize(.short) }
+        .sheet(isPresented: $showsSettings) { NavigationRoot { SettingsView() }.sheetSize(.page) }
         // Which trips play as a film (`StartTravel`), as on today's start page.
         .task(id: model.startTravelKey) { await model.travel.load(model, for: model.startTravelKey) }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active { strip.returns() }
-            if phase == .background { model.startPageLeft() }
+            if phase == .background {
+                model.startPageLeft()
+                earth.sleeps()
+            }
+            if phase == .active, isUp { earth.wakes() }
         }
         .onDisappear { model.startPageLeft() }
         .onAppear { VoyageAccessAsk.wasSeen(limited: model.access == .limited) }
+    }
+
+    // MARK: The photo, and the earth under it
+
+    private func pages(_ trips: [AlbumProposal]) -> some View {
+        let height = Double(screen.size.height), sky = VoyageGlobe.Sky(top: screen.top, height: height), isCalm = reduceMotion
+        return ZStack {
+            ScrollView(.vertical) {
+                VStack(spacing: 0) {
+                    Group {
+                        if trips.isEmpty { VoyageFirstDay(screen: screen) } else { sideBySide(trips) }
+                    }
+                    .frame(width: screen.size.width, height: height)
+                    VoyageBelow(earth: earth, screen: screen, sky: sky, isUp: isUp, showsAccess: model.access == .limited && !asksForAccess,
+                                onWorld: openWorld, onNeeds: { showsNeeds = true }, onSettings: { showsSettings = true })
+                }
+            }
+            .scrollPosition($pull)
+            .scrollTargetBehavior(VoyagePull(height: height))
+            .scrollIndicators(.hidden)
+            .scrollEdgeEffectHidden(true, for: .all)
+            .onScrollGeometryChange(for: Double.self) { Double($0.contentOffset.y + $0.contentInsets.top) } action: { _, way in
+                pulled(VoyageRise(height: height, way: way, isCalm: isCalm))
+            }
+            .accessibilityIdentifier("voyage.pull")
+            if !trips.isEmpty {
+                VoyageThreadView(strip: strip)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(width: screen.size.width, height: height)
+        .ignoresSafeArea()
+        .onChange(of: Standing(height: height, isCalm: isCalm), initial: true) { _, now in
+            strip.rise = VoyageRise(height: now.height, way: strip.rise?.way ?? 0, isCalm: now.isCalm)
+        }
+        .onAppear { earth.moved = { [strip] in strip.spot = $0 } }
+        .onChange(of: isUp) { _, up in if up { earth.wakes() } }
+        .task(id: Ground(trips: trips.map(\.id), map: model.travel.map.map(ObjectIdentifier.init), width: Double(screen.size.width), height: height, sky: sky,
+                         scale: Double(displayScale), highContrast: contrast == .increased)) { await drawsEarth(trips, sky) }
+    }
+
+    private struct Standing: Equatable {
+        var height: Double
+        var isCalm: Bool
+    }
+
+    /// What the picture of the earth hangs on.
+    private struct Ground: Equatable {
+        var trips: [AlbumistID]
+        var map: ObjectIdentifier?
+        var width: Double
+        var height: Double
+        var sky: VoyageGlobe.Sky
+        var scale: Double
+        var highContrast: Bool
+    }
+
+    private func pulled(_ rise: VoyageRise) {
+        strip.rise = rise
+        let up = rise.share > 0.5
+        if up != isUp { isUp = up }
+        // The photo is back: the earth stands as it stood, and what turning needs is let go of.
+        if rise.way <= 0 { earth.sleeps() }
+    }
+
+    /// The photo comes first, then the earth. The places come with the trips' map; without one the middles of the countries stand in after a while.
+    private func drawsEarth(_ trips: [AlbumProposal], _ sky: VoyageGlobe.Sky) async {
+        earth.opens = openWorld
+        try? await Task.sleep(for: .milliseconds(model.travel.map == nil && !trips.isEmpty ? 4_000 : 600))
+        guard !Task.isCancelled else { return }
+        await PassportGeography.shared.load(from: model.worldMap, countries: [])
+        guard !Task.isCancelled else { return }
+        await earth.draw(VoyageEarth.Order(places: model.voyagePlaces(of: trips), countries: model.travelCount.countries.map(\.code).sorted(),
+                                           width: Double(screen.size.width), height: Double(screen.size.height), sky: sky, scale: Double(displayScale),
+                                           highContrast: contrast == .increased))
+        if isUp { earth.wakes() }
     }
 
     // MARK: The trips side by side
@@ -72,34 +156,27 @@ struct VoyageStart: View {
         let loading = Loading(wanted: near.map { VoyagePhotos.Wanted(trip: ids[$0], photos: model.voyagePhotos(of: trips[$0])) }, size: size(name),
                               times: BackOnScreen.shared.times)
         let lying = Lying(pages: ids.map { VoyageStrip.Page(trip: VoyageHash.of($0.rawValue), faces: photos[$0]?.faces) }, room: room(name))
-        return ZStack {
-            ScrollView(.horizontal) {
-                LazyHStack(spacing: VoyageRoom.gap) {
-                    ForEach(Array(trips.enumerated()), id: \.element.id) { index, trip in
-                        page(trip, name: name, older: index > 0 ? ids[index - 1] : nil, newer: index < trips.count - 1 ? ids[index + 1] : nil)
-                    }
+        return ScrollView(.horizontal) {
+            LazyHStack(spacing: VoyageRoom.gap) {
+                ForEach(Array(trips.enumerated()), id: \.element.id) { index, trip in
+                    page(trip, name: name, older: index > 0 ? ids[index - 1] : nil, newer: index < trips.count - 1 ? ids[index + 1] : nil)
                 }
-                .scrollTargetLayout()
             }
-            .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
-            .scrollPosition(id: $seen)
-            .defaultScrollAnchor(.trailing)
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
-            .onScrollGeometryChange(for: Double.self) { step > 0 ? $0.contentOffset.x / step : 0 } action: { _, place in strip.place = place }
-            .gesture(VoyageFinger(strip: strip))
-            // Two fingers together: away from the photo, to the world. The globe does the same.
-            .simultaneousGesture(MagnifyGesture().onEnded { if $0.magnification < 0.8 { openWorld() } })
-            .accessibilityIdentifier("voyage.strip")
-            VoyageThreadView(strip: strip)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+            .scrollTargetLayout()
         }
-        .frame(width: screen.size.width, height: screen.size.height)
-        .ignoresSafeArea()
+        .scrollTargetBehavior(.viewAligned(limitBehavior: .alwaysByOne))
+        .scrollPosition(id: $seen)
+        .defaultScrollAnchor(.trailing)
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .onScrollGeometryChange(for: Double.self) { step > 0 ? $0.contentOffset.x / step : 0 } action: { _, place in strip.place = place }
+        .gesture(VoyageFinger(strip: strip))
+        // Two fingers together: away from the photo, to the earth. The globe does the same.
+        .simultaneousGesture(MagnifyGesture().onEnded { if $0.magnification < 0.8 { goesUp() } })
+        .accessibilityIdentifier("voyage.strip")
         .task(id: loading) { await photos.load(loading.wanted, size: loading.size) }
         .onChange(of: lying, initial: true) { _, now in strip.shows(now.pages, in: now.room) }
-        // The page behind the magnifier lies over this photo.
+        // The search behind the magnifier lies over this photo.
         .onChange(of: photos[ids[middle]]?.id, initial: true) { backdrop?.photo = photos[ids[middle]]?.soft }
         .onChange(of: reduceMotion, initial: true) { strip.isCalm = reduceMotion }
         .onChange(of: ids) { old, new in
@@ -154,12 +231,16 @@ struct VoyageStart: View {
 
     private func openWorld() { Navigator.push(.world(WorldEntry()), on: navigator) }
 
+    private func goesUp() {
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.8)) { pull.scrollTo(y: screen.size.height) }
+    }
+
     @ToolbarContentBuilder
     private var bar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            Button { Navigator.push(.voyage(VoyageEntry(place: .behind, zoom: zoom)), on: navigator) } label: { Image(systemName: "magnifyingglass") }
-                .accessibilityLabel(Text(verbatim: "Suche, Alben und Einstellungen"))
-                .accessibilityIdentifier("voyage.behind")
+            Button { Navigator.push(.voyage(VoyageEntry(place: .search, zoom: zoom)), on: navigator) } label: { Image(systemName: "magnifyingglass") }
+                .accessibilityLabel(Text(verbatim: "Suchen"))
+                .accessibilityIdentifier("voyage.search")
         }
         .matchedTransitionSource(id: VoyageEntry.source, in: zoom)
         ToolbarItem(placement: .principal) {
@@ -168,8 +249,9 @@ struct VoyageStart: View {
             }
         }
         ToolbarItem(placement: .topBarTrailing) {
-            Button(action: openWorld) { Image(systemName: "globe.europe.africa") }
-                .accessibilityLabel(Text(verbatim: "Weltkugel und Reisepass"))
+            // First to the earth under the photo, from there to the large one.
+            Button(action: isUp ? openWorld : goesUp) { Image(systemName: "globe.europe.africa") }
+                .accessibilityLabel(Text(verbatim: isUp ? "Weltkugel und Reisepass" : "Zur Weltkugel und zu allem anderen"))
                 .accessibilityIdentifier("voyage.world")
         }
     }
@@ -180,7 +262,7 @@ enum VoyageHash {
     static func of(_ text: String) -> UInt64 { text.utf8.reduce(14_695_981_039_346_656_037) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 } }
 }
 
-/// „Fotos freigeben“ is said on the first three visits only, then it stays behind the magnifier.
+/// „Fotos freigeben“ is said on the first three visits only, then it stands under the earth.
 enum VoyageAccessAsk {
     static let key = "voyage.accessSeen"
     static var isDue: Bool { UserDefaults.standard.integer(forKey: key) < 3 }

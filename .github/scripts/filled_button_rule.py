@@ -96,8 +96,8 @@ TAKE_TURNS = {
         "in its way (`obstacleCard`), and \"Fotos-App öffnen\" only on the result, when `previewed` is nil",
         [("App/Albumist/Views/PlanReviewView.swift", r"if let previewed, previewed\.obstacle == nil"),
          ("App/Albumist/Views/PlanReviewView.swift", r"if let obstacle \{ obstacleCard\("),
-         ("App/Albumist/Views/PlanReviewView.swift", r"guard show == nil, !model\.execution\.isRunning, "
-                                                     r"model\.execution\.finished == nil")],
+         ("App/Albumist/Views/PlanReviewView.swift", r"guard show == nil, !model\.execution\.isRunning, result == nil"),
+         ("App/Albumist/Views/PlanReviewView.swift", r"else if let result, !model\.execution\.isRunning \{\s*resultCard\(")],
     )],
     "ProposalDetailView": [(
         {"ProposalDetailView.primaryButton", "FullAccessCard.body"},

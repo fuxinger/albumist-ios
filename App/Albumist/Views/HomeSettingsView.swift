@@ -582,10 +582,11 @@ struct HomeSinceSheet: View {
                     DatePicker("Seit wann wohnst du dort?", selection: $since, in: ...Date.now, displayedComponents: .date)
                         .accessibilityIdentifier("home.since")
                 } footer: {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.s) {
+                    // An analysis began meanwhile: place and day stay, instead of a sheet that closes with nothing stored (Z836).
+                    if model.canChangeHome {
                         Text("Vorgeschlagen nach deinen Fotos. Für Fotos von davor bleibt alles wie bisher.")
-                        // An analysis began meanwhile: place and day stay, instead of a sheet that closes with nothing stored (Z836).
-                        if !model.canChangeHome { Text("Während die Analyse oder das Anlegen läuft, kannst du hier nichts ändern.") }
+                    } else {
+                        Text("Während die Analyse oder das Anlegen läuft, kannst du hier nichts ändern.")
                     }
                 }
             }

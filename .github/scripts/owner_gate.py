@@ -572,7 +572,8 @@ def gate(run_id: int | None, accepts: str = "", must: str = "flow-full", stress:
         history = ui_evidence.fetch_history(app, run_id, verifier, call=call, now=now, info=info, core=True, keys=wanted)
         history += testflight_history(app, verifier, call, now, {run["id"] for run, _ in history})
         entries = ui_evidence.results(history, logs=ui_evidence.log_reader(call), now=now)
-        waiting = ui_evidence.unsettled(history, run_id, wanted, verifier)
+        # What the light gate does not ask for holds no build, a red or a lost result alike.
+        waiting = ui_evidence.unsettled(history, run_id, ui_evidence.group_keys(groups, required if light else names), verifier)
     except (ui_evidence.ApiError, KeyError) as error:
         print(f"UI_API_CALLS {call.count} (budget {ui_evidence.MAX_CALLS})")
         text = ui_evidence.unreadable(error) if isinstance(error, ui_evidence.ApiError) else \

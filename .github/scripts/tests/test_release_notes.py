@@ -50,3 +50,11 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertIn("- Repariert", body)
         self.assertNotIn("Ältere Version", body)
         self.assertIn(LINK, body)
+
+    def test_excerpt_has_every_entry_that_fits_but_the_owners_own(self):
+        own = "- 30.12. Nur in Fuchs' eigenen Builds: ein Versuch\n  auf zwei Zeilen"
+        few = "\n".join(f"- Punkt {n}" for n in range(9))
+        body = self.notes(f"### Hinzugefügt\n{own}\n{few}\n- " + "x" * 125000 + f"\n### Nur dort\n{own}\n### Korrigiert\n- Repariert")
+        self.assertIn(f"\n\n## Hinzugefügt\n{few}\n\n## Korrigiert\n- Repariert\n", body)
+        for left_out in ("Fuchs", "zwei Zeilen", "Nur dort"):
+            self.assertNotIn(left_out, body)

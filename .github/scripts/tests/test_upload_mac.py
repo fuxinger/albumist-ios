@@ -226,20 +226,22 @@ class LinuxWayTests(unittest.TestCase):
             outputs[output] = gh_expr(value[4:-3], dict(context, github={"run_attempt": "2"})) or ""
         return "failure" if failed else "success", ran, outputs
 
-    def run_after(self, result, outputs, **checks):
-        """Which jobs run once release-linux has ended so."""
+    def run_after(self, result, outputs, mac=None, **checks):
+        """Which jobs run once release-linux has ended so. `mac`: (job, result, outputs) of a Mac that had the upload then."""
         needs = {job: {"result": "success", "outputs": {}} for job in ("check", "tests", "ui", "ui-gate")}
         needs.update({job: {"result": "skipped", "outputs": {}} for job in ("ui-fast", "stress", "release-smoke", "tsan", "release-again")})
         needs["check"]["outputs"] = {"ready": "true", "gate": "small", "light": "true", **checks}
         needs["release-linux"] = {"result": result, "outputs": outputs}
         needs["release"] = {"result": "skipped", "outputs": {}}
+        if mac:
+            needs[mac[0]] = {"result": mac[1], "outputs": mac[2]}
 
         def runs(job):
             rule = job_field(TEXT, job, "if")[4:-3].replace("!cancelled()", "true").replace("always()", "true")
             results = [need["result"] for name, need in needs.items() if name in JOBS[job]["needs"]]
             rule = re.sub(r"contains\(needs\.\*\.result, '(\w+)'\)", lambda m: str(m[1] in results).lower(), rule)
             return bool(gh_expr(rule, {"needs": needs, "inputs": {"way": "auto"}, "vars": {}}))
-        return [job for job in ("release", "release-more", "apple", "tag", "uploaded") if runs(job)]
+        return [job for job in (() if mac else ("release", "release-more")) + ("apple", "tag", "uploaded") if runs(job)]
 
     def test_the_same_gates_as_the_mac_way(self):
         mac, linux = job_field(TEXT, "release", "if"), job_field(TEXT, "release-linux", "if")
@@ -294,6 +296,12 @@ class LinuxWayTests(unittest.TestCase):
         self.assertEqual((result, outputs["attempt"], outputs["mac"], ran.count("send")), ("failure", "2", "", 1))
         self.assertEqual(self.run_after(result, outputs), ["apple", "tag"])
         self.assertEqual(self.run_after(result, dict(outputs, cleanup="success")), [])
+        for mac in ("release", "release-again"):  # the same on the way over a Mac, which every build for testers takes
+            for cleanup, attempt, follow in (("failure", "1", ["apple", "tag"]), ("success", "1", []), ("failure", "", [])):
+                with self.subTest(mac=mac, cleanup=cleanup, attempt=attempt):
+                    self.assertEqual(self.run_after("skipped", {}, mac=(mac, "failure", {"attempt": attempt, "cleanup": cleanup})), follow)
+            self.assertEqual(JOBS[mac]["outputs"]["cleanup"], "${{ steps.cleanup.outcome }}")
+        self.assertEqual([s["name"] for s in JOBS["release"]["steps"] if s.get("id") == "cleanup"], ["Remove key"])
         for step in ("earlier", "UI gate again right before the upload", "send", "upload"):
             with self.subTest(step=step):
                 result, _, outputs = self.play(red=(step, "Remove keys"))

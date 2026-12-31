@@ -5,6 +5,7 @@ Run: python3 -m unittest discover -s .github/scripts/tests -v
 import contextlib
 import io
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -119,6 +120,20 @@ class CheckTests(unittest.TestCase):
                 code, _, summary = self.check(["build-137"], [path])
                 self.assertEqual(code, 1)
                 self.assertIn(f"`{path}`", summary)
+
+    def test_every_view_that_changes_albums_is_denied(self):
+        # What these four calls of the model do ends in the user's library (second check of 31.12.2026: four views were missing).
+        root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+        views = os.path.join(root, "App", "Albumist", "Views")
+        calls = re.compile(r"\bmodel\.(?:createNow|undoQuickCreate|takeOut|mergePlan)\(")
+        found = set()
+        for folder, _, names in os.walk(views):
+            for name in names:
+                path = os.path.join(folder, name)
+                if name.endswith(".swift") and calls.search(open(path, encoding="utf-8").read()):
+                    found.add(os.path.relpath(path, root))
+        self.assertGreaterEqual(len(found), 4)
+        self.assertEqual(found - set(fast_gate.DENIED), set())
 
     def test_no_earlier_build_refuses(self):
         self.assertEqual(self.check([], ["docs/x.md"])[0], 1)

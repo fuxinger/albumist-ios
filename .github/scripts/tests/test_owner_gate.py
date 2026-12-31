@@ -1237,7 +1237,7 @@ class DailyBuildTests(unittest.TestCase):
         hand = {"name": "Upload handed to a Mac", "conclusion": "success"}
         done = {"name": "Upload to TestFlight", "conclusion": "success"}
         for steps in ([send, done], [dict(send, conclusion="failure")], [send, dict(done, conclusion="cancelled")]):
-            job = {"id": 802, "name": "Sign on Linux and upload to TestFlight", "run_attempt": 1, "conclusion": "failure", "steps": steps}
+            job = {"id": 802, "name": "Sign on Linux and upload to TestFlight", "run_attempt": 1, "conclusion": "failure", "runner_id": 7, "steps": steps}
             with self.subTest(steps=steps):
                 start, why = self.automatic_order([(later, [gate]), (failed, [job, dict(gate, run_attempt=2)])])
                 self.assertFalse(start, why)
@@ -1247,8 +1247,28 @@ class DailyBuildTests(unittest.TestCase):
                 self.assertFalse(self.automatic_order([(failed, [dict(job, steps=steps)])])[0])
         self.assertTrue(self.automatic_order([(failed, [gate])])[0])
         self.assertTrue(self.automatic_order([(failed, [dict(job, steps=[send, hand])])])[0])
+        # Cancelled before a runner came: GitHub gives such a job no runner_id (runs 54, 93, 106) or 0. It sent nothing.
+        for runner in (None, 0):
+            self.assertTrue(self.automatic_order([(failed, [dict(job, conclusion="cancelled", runner_id=runner, steps=[])])])[0], runner)
+        self.assertTrue(daily_build.upload_unclear(dict(job, status="in_progress", conclusion=None, runner_id=None, steps=[])))
         active = dict(later, id=10058, status="in_progress", conclusion=None)
         self.assertTrue(self.automatic_order([(active, [])], "recheck")[0])
+
+    def test_an_order_that_waited_behind_a_red_run_does_not_test_again(self):
+        """Started by hand and automatically on one commit: the first ends red, the second one would run the same tests to green."""
+        ready, red = {"id": 811, "name": daily_build.CHECK_JOB, "conclusion": "success"}, {"id": 812, "name": "Core tests (Linux)", "conclusion": "failure"}
+        head = daily_build.subprocess.run(["git", "rev-parse", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+        first = dict(self.daily, id=901, head_sha=head, status="completed", conclusion="failure")
+        for command in ("decide", "recheck"):
+            with self.subTest(command=command):
+                start, why = self.automatic_order([(first, [ready, red])], command)
+                self.assertFalse(start, why)
+                self.assertIn("tested exactly this commit already (failure)", why)
+                # It tested nothing: its first job was red, or it was an owner build. Another commit is another matter.
+                self.assertTrue(self.automatic_order([(first, [dict(ready, conclusion="failure")])], command)[0])
+                self.assertTrue(self.automatic_order([(dict(first, display_title=daily_build.OWNER_RUN), [ready, red])], command)[0])
+                self.assertTrue(self.automatic_order([(dict(first, head_sha="c" * 40), [ready, red])], command)[0])
+        self.assertTrue(self.automatic_order([(dict(first, id=10058), [ready, red])], "recheck")[0])  # this run itself
 
     def test_an_unknown_upload_blocks_the_automatic_order(self):
         def incomplete(path, **params):

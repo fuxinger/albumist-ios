@@ -312,7 +312,8 @@ def classify_core(job: dict) -> str:
     runner took has no steps and started_at = created_at: its wait is no hang (Runde 2, N2; job
     142037310657 waited 54.7 minutes)."""
     if job.get("status") not in (None, "completed"):
-        return "none"
+        # Two more steps, up to 55 minutes, run on after a red "Build and test app".
+        return "red" if earlier_attempts.red_steps(job) else "none"
     if job.get("conclusion") == "success":
         steps = {s.get("name"): s.get("conclusion") for s in job.get("steps") or []}
         return "green" if all(steps.get(name) == "success" for name in CORE_TEST_STEPS) else "none"
@@ -1200,7 +1201,8 @@ class Verifier:
 
 def mac_pending(job: dict) -> bool:
     """The Mac step exits successfully even on a failed test. Until its failure-only upload is skipped,
-    the result or video upload can still be hiding a failure."""
+    the result or video upload can still be hiding a failure. A Mac lost during a test leaves that step "in_progress"
+    for good, without a result, in a job that ended "failure" (run 52896811600, 31.12.2026)."""
     steps = {step.get("name") or "": step for step in job.get("steps") or []}
     for name, step in steps.items():
         result = step.get("conclusion")
@@ -1208,6 +1210,8 @@ def mac_pending(job: dict) -> bool:
             return True
         if MAC_TESTS.match(name):
             if result in ("failure", "cancelled", "timed_out"):
+                return True
+            if job.get("status") == "completed" and step.get("status") == "in_progress":
                 return True
             upload = steps.get(name.replace("Run UI tests", "Upload results"), {})
             if result == "success" and upload.get("conclusion") != "skipped":
@@ -1408,6 +1412,11 @@ def keys(groups, stress: tuple[str, str] | None = None, core: str = "") -> set[s
     if core:
         found.add(core[:ui_groups.SHORT])
     return found
+
+
+def group_keys(groups, names) -> set[str]:
+    """The short test fingerprints, full and quick, of these groups alone: whose Mac results a gate has to wait for."""
+    return {fp[:ui_groups.SHORT] for quick in (False, True) for name, fp in groups.fingerprints(quick).items() if name in names}
 
 
 def current(tree=None):
@@ -1755,7 +1764,7 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
         wanted = keys(groups, size.groups() if size else None, core=core_tests)
         history = fetch_history(app, run_id, verifier, call=call, now=now, keys=wanted, info=info, core=bool(core_tests))
         entries = results(history, logs=log_reader(call), now=now)
-        waiting = unsettled(history, run_id, wanted, verifier) if checked else []
+        waiting = unsettled(history, run_id, group_keys(groups, checked), verifier) if checked else []
         if info.get("older_skipped"):
             print(earlier_attempts.command("notice", "UI gate", f"{info['older_skipped']} run(s) with only older "
                                            "test code of this app not read (call budget); the warning 'UI red cleared "
@@ -1817,7 +1826,9 @@ def gate(run_id: int | None, call=None, verifier=None, tree=None, quick: bool = 
     for url in waiting:
         parts.append("a Mac result for this app is still unresolved")
         print(earlier_attempts.command("error", "UI red not settled", f"{url} has a Mac result still to check. "
-                                       "Check the group jobs and the download of the Mac's result first."))
+                                       "Check the group jobs and the download of the Mac's result first. When only "
+                                       "that download or a lost Mac's log failed, use \"Re-run failed jobs\" there; "
+                                       "once its group jobs have ended, re-run this verdict."))
     for note in flow_reds:
         parts.append(note)
         print(earlier_attempts.command("error", "UI flow red", note + ". With a red UI flow only a red that "

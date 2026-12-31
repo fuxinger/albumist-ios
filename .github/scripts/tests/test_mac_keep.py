@@ -697,8 +697,9 @@ class ReplayTests(Case):
                 continue
             with open(path, "w", encoding="utf-8") as f:
                 f.write(f"{content}")
-        with mock.patch("time.sleep"):
-            return self.quiet(mac_keep.replay, "full", artifact, logs=logs)
+        if artifact.startswith(mac_keep.LOST):
+            self.quiet(mac_keep.fetch_lost, artifact, logs=logs)
+        return self.quiet(mac_keep.replay, "full", artifact)
 
     def verdict(self, artifact, status=None, text=PASS, logs=None, infra=None):
         """What ui_evidence.py makes of the job: its step red or green, the log its output, and the step after it, which
@@ -767,6 +768,17 @@ class ReplayTests(Case):
                 job = tue.job("full", "failure", "failure", job_id=1)
                 found = ui_evidence.results([tue.run(1, "a" * 40, [job])], logs=lambda _: out)[0]
                 self.assertEqual((found["result"], found["log"]), state)
+
+    def test_a_lost_macs_log_that_cannot_be_read_is_no_result(self):
+        """GitHub does not answer: this step is red, and "Run UI tests" behind it is skipped instead of red without a word."""
+        def silent(job):
+            raise ui_evidence.ApiError("502")
+        waits = []
+        with mock.patch.object(mac_keep.again, "__defaults__", (5, 15, waits.append)), contextlib.redirect_stdout(io.StringIO()), \
+                self.assertRaises(ui_evidence.ApiError):
+            mac_keep.fetch_lost("lost-5", logs=silent)
+        self.assertEqual(waits, [15] * 4)
+        self.assertFalse(os.path.exists(os.path.join("build", mac_keep.LOST_LOG)))
 
     def test_the_output_is_there_word_for_word(self):
         text = "UI_FLAKY_RETRY full test01_Hot\nUI_LIVE x\n" + PASS
@@ -1080,6 +1092,12 @@ class WorkflowTests(unittest.TestCase):
             self.assertTrue(self.steps["mac-1"][f"Upload the result ({n})"]["with"]["name"].endswith(
                 f"-${{{{ steps.ask_{n}.outputs.group }}}}-attempt-${{{{ github.run_attempt }}}}-by-${{{{ github.job }}}}"))
         self.assertEqual(steps["Download the Mac's result"]["if"], "${{ !startsWith(matrix.artifact, '" + mac_keep.LOST + "') }}")
+        lost = steps["Download the lost Mac's log"]
+        self.assertEqual(lost["if"], "${{ startsWith(matrix.artifact, '" + mac_keep.LOST + "') }}")
+        self.assertIn("mac_keep.py fetch-lost", lost["run"])
+        self.assertNotIn("continue-on-error", lost)
+        self.assertNotIn("if", steps[ui_evidence.TEST_STEP])  # so it is skipped after a red download
+        self.assertTrue(ui_evidence.earlier_attempts.is_machinery("Download the lost Mac's log"))
 
 
 class UnsettledTests(unittest.TestCase):

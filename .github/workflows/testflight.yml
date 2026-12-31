@@ -1135,6 +1135,7 @@ jobs:
     outputs:
       attempt: ${{ steps.upload.outcome == 'success' && github.run_attempt || '' }}
       earlier: ${{ steps.earlier.outputs.text }}
+      cleanup: ${{ steps.cleanup.outcome }}
     # The App Store Connect key reaches this job's steps only after the archive is built: its
     # ids are in the environment of the upload step and of "Was testen", the private key is
     # written to disk in the step before the export and removed at the end. The build steps (the
@@ -1380,6 +1381,7 @@ jobs:
           [ $status -eq 0 ] && echo "### TestFlight build ${{ github.run_number }} uploaded (${GITHUB_SHA:0:7})" >> "$GITHUB_STEP_SUMMARY"
           exit $status
       - name: Remove key
+        id: cleanup
         if: always()
         run: if [ -n "${KEY_PATH:-}" ]; then rm -rf "$(dirname "$KEY_PATH")"; fi
 
@@ -1445,6 +1447,7 @@ jobs:
     outputs:
       attempt: ${{ steps.upload.outcome == 'success' && github.run_attempt || '' }}
       earlier: ${{ steps.earlier.outputs.text }}
+      cleanup: ${{ steps.cleanup.outcome }}
     steps: *upload-steps
 
   uploaded:
@@ -1480,8 +1483,10 @@ jobs:
     if: >-
       ${{ !cancelled() && ((needs.release-linux.outputs.attempt != '' && (needs.release-linux.result == 'success'
       || (needs.release-linux.result == 'failure' && needs.release-linux.outputs.cleanup == 'failure')))
-      || (needs.release.result == 'success' && needs.release.outputs.attempt != '')
-      || (needs.release-again.result == 'success' && needs.release-again.outputs.attempt != '')) }}
+      || (needs.release.outputs.attempt != '' && (needs.release.result == 'success'
+      || (needs.release.result == 'failure' && needs.release.outputs.cleanup == 'failure')))
+      || (needs.release-again.outputs.attempt != '' && (needs.release-again.result == 'success'
+      || (needs.release-again.result == 'failure' && needs.release-again.outputs.cleanup == 'failure')))) }}
     environment: testflight-upload
     runs-on: ubuntu-24.04
     # Apple's answer to the upload (at most 30 min), "Was testen" (20), the build itself (30).
@@ -1549,8 +1554,10 @@ jobs:
     if: >-
       ${{ always() && ((needs.release-linux.outputs.attempt != '' && (needs.release-linux.result == 'success'
       || (needs.release-linux.result == 'failure' && needs.release-linux.outputs.cleanup == 'failure')))
-      || (needs.release.result == 'success' && needs.release.outputs.attempt != '')
-      || (needs.release-again.result == 'success' && needs.release-again.outputs.attempt != '')) }}
+      || (needs.release.outputs.attempt != '' && (needs.release.result == 'success'
+      || (needs.release.result == 'failure' && needs.release.outputs.cleanup == 'failure')))
+      || (needs.release-again.outputs.attempt != '' && (needs.release-again.result == 'success'
+      || (needs.release-again.result == 'failure' && needs.release-again.outputs.cleanup == 'failure')))) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

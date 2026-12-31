@@ -6,6 +6,7 @@ import os
 import re
 import sys
 import unittest
+from datetime import date, timedelta
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
@@ -80,7 +81,7 @@ class SpeedTests(unittest.TestCase):
         """The jobs of a night: the speed job and the one that judged it."""
         return [{"id": number, "name": speed.JOB, "conclusion": conclusion}, {"id": number + 1000, "name": speed.JUDGE, "conclusion": verdict}]
 
-    def judge(self, logs, jobs=None, branch="main", extra_logs=None, page_two=None):
+    def judge(self, logs, jobs=None, branch="main", extra_logs=None, page_two=None, ends_meanwhile=None):
         """`logs`: {run id: log of its speed job}; run 100 is this one."""
         self.asked = []
         job_logs = {**logs, **(extra_logs or {})}
@@ -92,7 +93,11 @@ class SpeedTests(unittest.TestCase):
                 page, size = params.get("page", 1), params["per_page"]
                 if page == 2 and page_two is not None:
                     return page_two
-                return {"total_count": len(ids), "workflow_runs": [{"id": i} for i in ids[(page - 1) * size:page * size]]}
+                # The night `ends_meanwhile` ends after the first page was read: the pages behind it move by one.
+                total = len(ids)
+                if page > 1 and ends_meanwhile:
+                    ids, total = [ends_meanwhile] + ids, total + 1
+                return {"total_count": total, "workflow_runs": [{"id": i} for i in ids[(page - 1) * size:page * size]]}
             number = int(re.search(r"/(?:runs|jobs)/(\d+)/", path).group(1))
             if path.endswith("/jobs"):
                 listed = (jobs or {}).get(number, self.jobs(number))
@@ -177,30 +182,47 @@ class SpeedTests(unittest.TestCase):
             self.assertEqual(night_of(99, 500.0), 1)
         self.assertEqual(speed.COUNT_FROM, 0)
 
+    @staticmethod
+    def many(reds):
+        """Seven green nights, and after them this many red ones; this run is 1000."""
+        return {i: log(150 if i <= 7 else 300) for i in range(1, 8 + reds)}, {i: SpeedTests.jobs(i, verdict="failure") for i in range(8, 8 + reds)}
+
     def test_the_seventh_green_night_on_page_two_still_counts(self):
-        logs = {i: log(150 if i <= 7 else 300) for i in range(1, 52)}
-        jobs = {i: self.jobs(i, verdict="failure") for i in range(8, 52)}
-        for reds in (43, 44):
-            with self.subTest(reds=reds):
-                past = {i: text for i, text in logs.items() if i <= 7 + reds}
-                status, text = self.judge({**past, 100: log(300)}, jobs)
-                self.assertEqual(status, 1, text)
-                self.assertIn("| analysis | 300.0 s | 150.0 s | 7 | 1.6 times | TOO SLOW |", text)
-                pages = [p.get("page", 1) for path, p in self.asked if path.endswith("nightly.yml/runs")]
-                self.assertEqual(pages, [1] if reds == 43 else [1, 2])
+        for reds in (93, 94):
+            for new in (None, 999):  # another night may end while the list is read
+                with self.subTest(reds=reds, new=new):
+                    logs, jobs = self.many(reds)
+                    logs = {(i if i < 100 else i + 1): text for i, text in logs.items()}  # 100 is this run
+                    jobs = {(i if i < 100 else i + 1): entry for i, entry in jobs.items()}
+                    # Nights after this run are not read, so they only fill the pages.
+                    status, text = self.judge({**logs, 100: log(300)}, jobs, ends_meanwhile=new)
+                    self.assertEqual(status, 1, text)
+                    self.assertIn("| analysis | 300.0 s | 150.0 s | 7 | 1.6 times | TOO SLOW |", text)
+                    pages = [p.get("page", 1) for path, p in self.asked if path.endswith("nightly.yml/runs")]
+                    self.assertEqual(pages, [1] if reds == 93 else [1, 2])
 
     def test_incomplete_pages_never_start_a_new_average(self):
-        logs = {i: log() for i in range(1, 52)}
-        jobs = {i: self.jobs(i, verdict="failure") for i in range(8, 52)}
-        for count, page in ((51, []), (51, [{"id": 2}]), (52, [{"id": 1}])):
-            with self.subTest(count=count, page=page):
-                status, text = self.judge({**logs, 100: log(150)}, jobs, page_two={"total_count": count, "workflow_runs": page})
-                self.assertEqual(status, 1, text)
-                self.assertIn("incomplete comparison", text)
+        logs, jobs = self.many(94)
+        logs = {(i if i < 100 else i + 1): text for i, text in logs.items()}
+        status, text = self.judge({**logs, 100: log(150)}, jobs, page_two={"total_count": 101, "workflow_runs": []})
+        self.assertEqual(status, 1, text)
+        self.assertIn("incomplete comparison", text)
         with mock.patch.object(ui_evidence, "MAX_CALLS", 59):
             status, text = self.judge({**logs, 100: log(150)}, jobs)
             self.assertEqual(status, 1, text)
             self.assertIn("more than 59 API calls needed", text)
+
+    def test_the_nights_are_read_60_days_back_and_no_further(self):
+        # After a new Xcode no older night matches: without a limit every night of the past was read, and from about 145 green
+        # ones on that alone was more than MAX_CALLS and turned the night red.
+        self.judge({99: log(), 100: log()})
+        listing = next(params for path, params in self.asked if path.endswith("nightly.yml/runs"))
+        self.assertEqual(listing["created"], f">={date.today() - timedelta(days=60)}")
+        logs = {i: log(on="older Xcode") for i in range(40, 100)}
+        status, text = self.judge({**logs, 100: log(300)})
+        self.assertEqual(status, 0, text)
+        self.assertIn("reported only: 0 of 7 nights", text)
+        self.assertLess(2 * len(self.asked), ui_evidence.MAX_CALLS)  # room for a second green verdict in every night
 
     def test_only_matching_machines_fill_the_history(self):
         logs = {i: log(on=ON if i <= 7 else "older Xcode") for i in range(1, 22)}

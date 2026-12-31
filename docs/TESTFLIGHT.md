@@ -228,8 +228,9 @@ Actions > **TestFlight feedback** > Run workflow.
   Lauf **UI flow** genau dieses Commits; die Tests im TestFlight-Lauf zählen dafür nicht
   (`.github/scripts/ci_gate.py`). Das Tor liest alle Seiten der CI- und UI-Läufe dieses Commits. Auch das älteste Rot
   oder eine frühere Wiederholung sperrt das Tag. Fehlen Läufe oder widersprechen sich die Seiten, bleibt es gesperrt.
-  Übersteigt der Text der Veröffentlichung mit Schlusszeile 125.000 Zeichen, nimmt `release_notes.py` aus jeder Rubrik
-  den ersten Eintrag, soweit er hineinpasst, und verlinkt auf die vollständige `docs/CHANGELOG.md` des veröffentlichten Commits.
+  Übersteigt der Text der Veröffentlichung mit Schlusszeile 125.000 Zeichen, nimmt `release_notes.py` je Rubrik die neuesten
+  Einträge, soweit sie hineinpassen, und verlinkt auf die vollständige `docs/CHANGELOG.md` des veröffentlichten Commits.
+  Einträge „Nur in Fuchs' eigenen Builds“ lässt der Auszug aus.
 - Welcher Commit in einem Build steckt: die App trägt ihn in ihrer Info.plist (`AlbumistCommit`,
   daneben die Build-Nummer `CFBundleVersion` und das Xcode `DTXcodeBuild`). Vor dem Hochladen prüft
   der Lauf alle drei. Archiv und Export laufen im selben Job auf demselben Mac, dazwischen wird
@@ -1426,7 +1427,7 @@ average“ (`speed.py`):
   die Nummer des letzten roten Laufs mit dem Grund in `speed.COUNT_FROM`; dann melden sieben Nächte nur und bilden den neuen Mittelwert.
   Ein grünes Urteil gilt nie für einen späteren Messversuch. Es nennt den gelesenen Messjob als `SPEED_JOB`.
   Kommen mehrere Messjobs infrage und fehlt die eindeutige Zuordnung, scheitert der Vergleich.
-  Das Skript blättert bis zu 14 passenden Werten je Messgröße oder bis zum Ende der Vergleichszeit zurück.
+  Das Skript geht zurück, bis es 14 passende Werte je Messgröße hat, höchstens 60 Tage: Nach einem neuen Xcode passt keine ältere Nacht.
   Widersprüchliche Seiten oder ein erschöpftes Abrufbudget machen die Prüfung rot.
 - **Langsame Bedienungstests**: „100 Prozent nur einmal“ (Show test1, 7,7 Minuten: zwei gebremste volle Analysen) und das Halten der
   Versionszeile (Show test5, 1 Minute). Beide verließen den vollen Lauf erst, als eingebaute Fehler zeigten, dass Linux dieselben fängt
@@ -2109,7 +2110,7 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
 | Ausgang von `release-linux` | Was folgt |
 |---|---|
 | hochgeladen | Markierung und Apples Antwort; kein Mac wird angefragt |
-| Hochladen bestätigt, danach scheitert „Remove keys“ | Der Job bleibt rot. Markierung und Apples Antwort folgen trotzdem. Kein zweiter Versand. |
+| Hochladen bestätigt, danach scheitert „Remove keys“ (Linux) oder „Remove key“ (Mac) | Der Job bleibt rot. Markierung und Apples Antwort folgen trotzdem. Kein zweiter Versand. |
 | kein Archiv, ein Geheimnis fehlt, etwas geht vor dem Hochladen schief, oder Apple nimmt die Datei nicht an und hat sicher nichts davon | grün mit gelber Warnung, ein Mac baut und lädt hoch wie bisher (`release`, `release-more`, `release-again`) |
 | ein Tor ist rot, der Build sendet seinen Bericht und die App hat nicht genau einen internen Tester (E30-162; dann die Gruppen in App Store Connect ändern und „Re-run failed jobs“), Apple hat den Build abgelehnt, oder es ist offen, ob Apple ihn hat | rot, kein Upload, auch nicht über den Mac: Dieselbe Nummer geht nie zweimal hoch |
 
@@ -2438,6 +2439,9 @@ am ersten echten Lauf.
 - **Zwei Läufe mit demselben Stand zugleich**: Der Job einer Gruppe erscheint erst, wenn jede Gruppe seines Laufs ein Ergebnis hat. Hat dort ein Mac
   eine Gruppe nicht grün beendet, bleibt das Urteil offen und die Freigabe gesperrt („UI red not settled“). Scheitert der Download des
   Ergebnisses, gilt das auch im eigenen Lauf. Erst wenn der Gruppenjob desselben Laufs das Ergebnis auswertet, entscheidet der Befund.
+  Geht der Mac mitten im Test verloren, lässt GitHub dessen Schritt für immer offen stehen (Lauf 52896811600, 31.12.2026); auch das
+  sperrt. Das Log eines verlorenen Macs holt ein eigener Schritt: Antwortet GitHub dort nicht, bleibt die Gruppe offen, bis
+  „Re-run failed jobs“ es gelesen hat. Es sperren nur Gruppen, die das jeweilige Tor überhaupt verlangt.
 - **Der überzählige Mac hält nichts auf**: Seine Anfragen enden nach höchstens 22 Minuten, früher ist ein Lauf ohnehin nicht fertig. Findet er
   nichts mehr zu tun, endet er sofort. Ein grünes Urteil startet nichts neu (`requeue_no_runner.py`), und der nächste volle Lauf wartet nur auf den
   ersten Mac (`mac_queue.py`).
@@ -2470,7 +2474,8 @@ TestFlight > Run workflow auf `main`, **gate** `fast`.
   oder Reisen ändern oder nach dem Löschen fragen (`UnlockButton`, `PlanReviewView`,
   `PlanReceiptView`, `OverviewView`, `DeleteQuestionNote`, `ManagedAlbumsView`,
   `TripWorkshopView`, `SettingsView`), und die Texte der Zugriffsfragen (`InfoPlist.xcstrings`).
-  Auch `AlbumsView` und `Albums/AlbumTiles` sind gesperrt, weil sie das Album für „Rückgängig“ auswählen.
+  Auch `AlbumsView` und `Albums/AlbumTiles` sind gesperrt, weil sie das Album für „Rückgängig“ auswählen, und jede Ansicht, die
+  Alben anlegt, Fotos herausnimmt oder zusammenführt (ein Test in `test_fast_gate.py` findet neue von selbst).
 - **Schalter auf Fuchs' Wort** (Fuchs 2.12.2026, 19:03: „Bau sofort einen Schalter ein“; E30-35 (3), E30-36): Stehen
   Fuchs' eigene Worte in der Eingabe **owner_word** (eine Zeile, mindestens 20 Zeichen ohne Leerzeichen, mit einem Datum
   wie 2.12. oder 2.12.2026; geprüft im Schritt „The owner's words checked“, `owner_gate.py words`), wendet „Upload
@@ -2538,7 +2543,8 @@ TestFlight > Run workflow auf `main`, **gate** `owner`, Fuchs' eigene Worte in *
   Tag neu an, auch nicht, wenn danach nur Doku dazukommt. Von Hand geht es trotzdem.
 - Morgenlauf und Merge setzen `automatic=true`. Sobald der bestellte Lauf in der Gruppe `testflight` an der Reihe ist,
   prüft er die Build-Tags für die tatsächlich bestellte App erneut. Hat ein Handstart dieselbe App inzwischen hochgeladen
-  oder ist der Vergleich unklar, stoppt die Automatik vor den Tests. Bei einem direkten Handstart bleibt `automatic` aus.
+  oder ist der Vergleich unklar, stoppt die Automatik vor den Tests. Sie stoppt auch, wenn ein TestFlight-Lauf genau diesen Commit
+  inzwischen geprüft hat: Ein Rot wird nie grün wiederholt. Bei einem direkten Handstart bleibt `automatic` aus.
 - Fehlt der Tag, lesen beide Automatiken auch die Jobs aller noch sichtbaren TestFlight-Versuche derselben App.
   Ein belegter Versand oder eine verlorene Antwort sperrt die nächste Bestellung bis zur Klärung, auch nach einem
   Owner-Build und nach Änderungen nur an Tests. Ein Owner-Build, der schon am Tor scheiterte, sperrt so keinen Tagesbuild.

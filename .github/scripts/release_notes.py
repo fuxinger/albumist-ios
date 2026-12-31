@@ -9,6 +9,7 @@ import re
 import sys
 
 LIMIT = 125000  # GitHub rejects longer release bodies (cli/cli#7705).
+OWNER_ONLY = re.compile(r"- [\d. ]*Nur in Fuchs['’] eigenen Builds")  # no published version has it
 
 
 def version():
@@ -44,9 +45,15 @@ def notes(value):
         path = f"{os.getenv('GITHUB_SERVER_URL', 'https://github.com')}/{repo}/blob/{sha}/{path}"
     link = f"\n\n[Vollständige Liste für {value}]({path})\n"
     short = f"Albumist {value} (Auszug)"
-    for entry in re.findall(r"^## [^\n]+\n- [^\n]+(?:\n  [^\n]*)*", body, re.M):
-        if len(short) + 2 + len(entry) + len(link) <= LIMIT:
-            short += "\n\n" + entry
+    for heading, entries in re.findall(r"^(## [^\n]+)\n(.*?)(?=^## |\Z)", body, re.S | re.M):
+        shown = False
+        for entry in re.findall(r"^- [^\n]+(?:\n  [^\n]*)*", entries, re.M):
+            if OWNER_ONLY.match(entry):
+                continue
+            more = ("\n" if shown else f"\n\n{heading}\n") + entry
+            if len(short) + len(more) + len(link) > LIMIT:
+                break
+            short, shown = short + more, True
     print(short + link, end="")
 
 

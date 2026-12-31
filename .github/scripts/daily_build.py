@@ -137,7 +137,8 @@ def upload_unclear(job: dict) -> bool:
     if name not in (*upload_mac.JOBS, upload_mac.LINUX):
         return False
     if not job.get("steps"):
-        return job.get("conclusion") != "skipped" and job.get("runner_id") != 0
+        # A job cancelled before a runner came has runner_id 0 or none (runs 54, 93 and 106): it sent nothing.
+        return job.get("conclusion") != "skipped" and (bool(job.get("runner_id")) or job.get("status") == "in_progress")
     if name == upload_mac.LINUX:
         return upload_mac.unclear([[job]]) or any(step.get("name") == upload_mac.SENDS and step.get("started_at") and not step.get("conclusion")
                                                   for step in job["steps"])
@@ -168,6 +169,24 @@ def already_uploaded(app: str, tags: dict[str, str], app_of, owner_built: frozen
     return ""
 
 
+def already_tested(head: str, app: str, runs: list[dict], app_of, passed_check, docs_only) -> str:
+    """A reason not to test this commit again: a red test is never re-run to green, nor by an order that waited behind it."""
+    for r in runs:
+        if is_owner_run(r):
+            continue  # an owner build tested nothing (M2)
+        sha = r.get("head_sha") or ""
+        same = sha == head
+        # The cheap local checks first; passed_check asks the API.
+        if not (same or (app_of(sha) == app and docs_only(sha))) or not passed_check(r):
+            continue
+        what = "exactly this commit" if same else f"this app on {sha[:7]} (only documentation changed since)"
+        return (f"TestFlight run {r.get('run_number')} tested {what} already "
+                f"({r.get('conclusion')}): a red test is fixed in a new commit that changes code, tests or "
+                f"the pipeline, never re-run to green; "
+                f"start TestFlight by hand to build it anyway ({r.get('html_url', '')})")
+    return ""
+
+
 def decide(head: str, app: str, runs: list[dict], tags: dict[str, str], setup: tuple[list, list, list],
            app_of, passed_check, docs_only=lambda sha: False, owner_built: frozenset[str] = frozenset(), *, jobs_of) -> tuple[bool, str]:
     """(start, why). app_of(sha) -> app fingerprint or None; passed_check(run) -> bool;
@@ -185,19 +204,8 @@ def decide(head: str, app: str, runs: list[dict], tags: dict[str, str], setup: t
                        f"started behind it ({r.get('html_url', '')})")
     if reason := already_uploaded(app, tags, app_of, owner_built, runs, jobs_of):
         return False, reason
-    for r in runs:
-        if is_owner_run(r):
-            continue  # an owner build tested nothing (M2)
-        sha = r.get("head_sha") or ""
-        same = sha == head
-        # The cheap local checks first; passed_check asks the API.
-        if not (same or (app_of(sha) == app and docs_only(sha))) or not passed_check(r):
-            continue
-        what = "exactly this commit" if same else f"this app on {sha[:7]} (only documentation changed since)"
-        return False, (f"TestFlight run {r.get('run_number')} tested {what} already "
-                       f"({r.get('conclusion')}): a red test is fixed in a new commit that changes code, tests or "
-                       f"the pipeline, never re-run to green; "
-                       f"start TestFlight by hand to build it anyway ({r.get('html_url', '')})")
+    if reason := already_tested(head, app, runs, app_of, passed_check, docs_only):
+        return False, reason
     return True, f"new app {app[:ui_groups.SHORT]} on {head[:7]}: starting TestFlight with the small gate"
 
 
@@ -217,7 +225,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "recheck":
         try:
             others = [run for run in runs_of(call) if str(run["id"]) != os.environ["GITHUB_RUN_ID"]]
-            reason = already_uploaded(app, build_tags(), ui_evidence.Verifier().app, owner_tags(), others, jobs_of)
+            app_of = ui_evidence.Verifier().app
+            reason = (already_uploaded(app, build_tags(), app_of, owner_tags(), others, jobs_of)
+                      or already_tested(head, app, others, app_of, lambda run: got_past_the_check(call, run), lambda sha: docs_only_since(sha, head)))
         except ui_evidence.ApiError as error:
             reason = f"cannot verify earlier uploads ({error})"
         if reason:

@@ -33,6 +33,7 @@ import os
 import re
 import statistics
 import sys
+from datetime import date, timedelta
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import earlier_attempts  # noqa: E402
@@ -43,6 +44,7 @@ JOB = "Speed and slow UI tests (macOS)"
 JUDGE = "Speed against its own average"  # the job of `judge`
 WORKFLOW = "nightly.yml"
 NIGHTS, NEEDED = 14, 7
+DAYS = 60  # how far back the nights are read
 COUNT_FROM = 0  # only nights after this run count; a new level that somebody has accepted (above)
 LIMITS = {"launch": 2.0, "analysis": 1.6}  # what PerformanceUITests prints -> its factor
 VALUE = re.compile(r"(?:^|\s)UI_PERF (\w+) (\d+(?:\.\d+)?) s\s*$", re.M)
@@ -125,28 +127,25 @@ def history(call, run_id: int, branch: str) -> tuple[dict, list[dict]]:
         return of_log(read(jobs[0]["id"]) if jobs and jobs[0].get("conclusion") in ("success", "failure") else None)
 
     now = of_run({"id": run_id}, past=False)
-    # Red nights and other machines may fill whole pages without contributing a single value.
-    nights, seen, total, page = [], set(), None, 1
-    while True:
-        answer = call(f"actions/workflows/{WORKFLOW}/runs", branch=branch, status="completed", per_page=50, page=page)
-        count = ui_evidence.listed_count(answer, WORKFLOW)
+    # The whole list first: a run that ends while the nights are read moves its pages (daily_build.runs_of reads the same way).
+    # DAYS bounds it: after a new Xcode no night matches, and reading every night of the past would cost more calls than allowed.
+    listed, total, page = {}, 0, 1
+    while page == 1 or len(listed) < total and batch:
+        answer = call(f"actions/workflows/{WORKFLOW}/runs", branch=branch, status="completed", per_page=100, page=page,
+                      created=f">={date.today() - timedelta(days=DAYS)}")
+        total = total or ui_evidence.listed_count(answer, WORKFLOW)
         batch = answer.get("workflow_runs", [])
-        ids = {run["id"] for run in batch}
-        if (total is not None and count != total or len(ids) != len(batch) or ids & seen
-                or len(seen) + len(ids) > count or not ids and len(seen) < count):
-            raise ui_evidence.ApiError(f"{WORKFLOW}: missing or inconsistent history on page {page}")
-        total = count
-        seen.update(ids)
-        for run in sorted(batch, key=lambda r: r["id"], reverse=True):
-            if COUNT_FROM < run["id"] < run_id:
-                found = of_run(run)
-                if found.get("on") == now["on"] and len(found) > 1:
-                    nights.append(found)
-                    if all(sum(name in n for n in nights) >= NIGHTS for name in LIMITS):
-                        return now, nights
-        if len(seen) == total or min(ids) <= COUNT_FROM:
-            return now, nights
+        listed.update({run["id"]: run for run in batch})
         page += 1
+    nights = []
+    for run in sorted(ui_evidence.complete(listed, total, WORKFLOW), key=lambda r: r["id"], reverse=True):
+        if COUNT_FROM < run["id"] < run_id:
+            found = of_run(run)
+            if found.get("on") == now["on"] and len(found) > 1:
+                nights.append(found)
+                if all(sum(name in n for n in nights) >= NIGHTS for name in LIMITS):
+                    break
+    return now, nights
 
 
 def judge(run_id: int, branch: str, call=ui_evidence.api) -> int:

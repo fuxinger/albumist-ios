@@ -1246,6 +1246,34 @@ class CommandTests(unittest.TestCase):
             with self.subTest(status=status):
                 self.assertEqual(self.gate([green, run(9, "b" * 40, [dict(mac, status=status), collect])])[0], 1)
 
+    def test_a_mac_lost_during_a_test_holds_every_verdict(self):
+        # Run 52896811600 (31.12.2026): GitHub ended the job "failure" and left its step "Run UI tests (1)" in progress for good.
+        with open(os.path.join(os.path.dirname(__file__), "fixtures", "lost_mac", "52896811600.json"), encoding="utf-8") as f:
+            mac, collect = json.load(f)
+        step = next(s for s in mac["steps"] if s["name"] == "Run UI tests (1)")
+        self.assertEqual((mac["status"], mac["conclusion"], step["status"], step["conclusion"]), ("completed", "failure", "in_progress", None))
+        green = run(9, "b" * 40, [job(g, tests=TEST_ONLY_FPS[g]) for g in NAMES])
+        for state in ({"status": "in_progress", "conclusion": None}, {"status": "completed", "conclusion": "failure"}):
+            for current in (9, 8):
+                with self.subTest(collecting=state["status"], current=current):
+                    code, log = self.gate([run(8, "b" * 40, [mac, dict(collect, **state)]), green], run_id=current)
+                    self.assertEqual(code, 1, log)
+                    self.assertIn("UI red not settled", log)
+        # The group's own job shows what the Mac's log says: then that decides.
+        for failed, expected in ((("failure", "failure"), 1), ((), 0)):
+            shown = dict(job("small", *failed, job_id=701, tests=TEST_ONLY_FPS["small"]), status="completed")
+            code, log = self.gate([run(8, "b" * 40, [mac, collect, shown]), green])
+            self.assertEqual(code, expected, log)
+            self.assertNotIn("UI red not settled", log)
+        # Its log could not be read: that step is red, the tests' step did not run, and nothing is settled.
+        unread = dict(job("small", "failure", "skipped", job_id=702, tests=TEST_ONLY_FPS["small"]), status="completed")
+        unread["steps"].insert(1, {"name": "Download the lost Mac's log", "status": "completed", "conclusion": "failure"})
+        for current in (9, 8):
+            code, log = self.gate([run(8, "b" * 40, [mac, collect, unread]), green], run_id=current)
+            self.assertEqual(code, 1, log)
+            self.assertIn("UI red not settled", log)
+            self.assertIn("Re-run failed jobs", log)
+
     def test_a_failed_download_cannot_hide_a_mac_failure(self):
         mac = {"id": 700, "name": "UI Mac 1", "status": "completed", "conclusion": "success", "steps": [
             {"name": "Run UI tests (1)", "status": "completed", "conclusion": "success"},
@@ -2030,6 +2058,9 @@ class CoreReuseTests(CommandTests):
         self.assertEqual(ui_evidence.classify_core(core_job("failure", failed="Fresh simulator (erased and booted)")), "none")
         self.assertEqual(ui_evidence.classify_core(dict(core_job("failure"), steps=[])), "none")
         self.assertEqual(ui_evidence.classify_core(dict(core_job(), status="in_progress", conclusion=None)), "none")
+        # Red while the job runs on: pictures and a second build follow a red test step for up to 55 minutes.
+        for step, state in (("Build and test app", "red"), ("Fresh simulator (erased and booted)", "none")):
+            self.assertEqual(ui_evidence.classify_core(dict(core_job("failure", failed=step), status="in_progress", conclusion=None)), state, step)
         # A cancel by a newer push: its running step "cancelled", long before the time limit: no result.
         pushed = core_job("cancelled", end="2026-11-19T11:10:00Z")
         pushed["steps"][-1]["conclusion"] = "cancelled"

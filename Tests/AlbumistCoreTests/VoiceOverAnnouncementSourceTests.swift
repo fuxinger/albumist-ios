@@ -78,9 +78,9 @@ struct VoiceOverAnnouncementSourceTests {
     @Test func theEndOfARunIsSaid() throws {
         let source = try AppSource.read("App/Albumist/Views/PlanReviewView.swift")
         let body = AppSource.code(try #require(AppSource.body(of: ["struct PlanReviewView", "var body: some View"], in: source)))
-        #expect(body.contains(".modifier(ExecutionAnnouncements(shown: shownResult))"))
+        #expect(body.contains(".modifier(ExecutionAnnouncements(shown: shownResult, result: result, failure: failure))"))
         let shown = squeezed(AppSource.code(try #require(AppSource.body(of: ["struct PlanReviewView", "private var shownResult"], in: source))))
-        #expect(shown == "{guardshow==nil,!model.execution.isRunningelse{returnnil}returnmodel.execution.finished?.id}")
+        #expect(shown == "{guardshow==nil,!model.execution.isRunningelse{returnnil}returnresult?.id}")
 
         let said = AppSource.code(try #require(AppSource.body(of: "private struct ExecutionAnnouncements", in: source)), keepStrings: true)
         #expect(said.contains("ResultHeadline(receipt, plan: plan, albumistAlbums: model.albumistAlbums)"))
@@ -97,8 +97,7 @@ struct VoiceOverAnnouncementSourceTests {
         #expect(squeezedSaid.contains("ErrorAnnouncer.say(ResultAnnouncement.sentence([String(localized:\"Nichtalleshatgeklappt\"),failure]),"
                                       + "event:event,of:.execution,onScreen:onScreen)"))
         // Nothing but saying (M3): the model is only read, and only these.
-        let read: Set<String> = ["model.execution.finished", "model.execution.failure", "model.executionFailures", "model.inventory",
-                                 "model.albumistAlbums"]
+        let read: Set<String> = ["model.executionFailures", "model.inventory", "model.albumistAlbums"]
         let uses = AppSource.code(said).matches(of: /model(\s*\.\s*[A-Za-z_]+)+/).map { String($0.output.0).filter { !$0.isWhitespace } }
         #expect(!uses.isEmpty)
         for use in uses { #expect(read.contains(use), "\(use)") }

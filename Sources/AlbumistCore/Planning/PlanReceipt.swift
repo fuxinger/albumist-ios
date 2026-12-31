@@ -188,7 +188,6 @@ public struct PlanReceipt: Hashable, Sendable {
                 let unavailable = record?.unavailable[step.id] ?? 0
                 addedPhotos.formUnion(added)
                 assignmentsAdded += added.count
-                unavailablePhotos += unavailable
                 guard !added.isEmpty || failed || unconfirmed || unavailable > 0 else { continue }
                 var album: Album
                 switch ref {
@@ -229,6 +228,11 @@ public struct PlanReceipt: Hashable, Sendable {
                     album.change = .deleted
                     containersDeleted += 1
                 }
+                // Kept for the user's photos: Albumist's own left it all the same, as `HistoryLine` counts them (Z826).
+                if !succeeded, !unconfirmed, let taken = record?.media[step.id] {
+                    membershipsRemoved += taken.count
+                    album.removed += taken.count
+                }
                 if let keptReason {
                     // A folder by the album list; one the user deleted since by its reason.
                     let isFolder = inventory[id].map { $0.kind == .folder } ?? (keptReason == StepState.folderNotEmptyReason)
@@ -246,6 +250,7 @@ public struct PlanReceipt: Hashable, Sendable {
             }
         }
         albums = order.compactMap { lines[$0] }
+        unavailablePhotos = record?.unavailablePhotos(of: plan.steps) ?? 0
         photosAdded = addedPhotos.count
         albumsExtended = extended.count
         createdFolders = created

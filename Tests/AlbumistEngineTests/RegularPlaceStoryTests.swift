@@ -61,7 +61,7 @@ struct RegularPlaceStoryTests {
         /// „Alles rückgängig machen“.
         func undo(_ plan: ChangePlan) async throws {
             var undo = UndoPlanner().undoPlan(for: plan, albums: try await store.managedAlbums(), current: try await library.currentInventory(),
-                                              foldersByAlbumist: [], keptForOthers: [:], earlierUndos: [])
+                                              foldersByAlbumist: [], earlierUndos: [])
             (undo.confirmedAt, undo.status) = (Date(), .confirmed)
             _ = try await execute(undo)
             #expect(try await library.currentInventory().albums.isEmpty)

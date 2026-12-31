@@ -5,7 +5,8 @@ import AlbumistCore
 extension Passport {
     public struct Place: Sendable, Equatable, Identifiable {
         public var name: String
-        /// All photos there, also those of no counted trip: as many as its page shows (`CountryPhotos.townCounts`).
+        /// All photos there, also those of no counted trip: as many as its page shows (`CountryPhotos.townCounts`). In one year those of
+        /// its trips.
         public var photos: Int
         /// Its best photo that may be shown large; nil: none may.
         public var cover: AssetID?
@@ -69,7 +70,7 @@ extension Passport {
         }
         let numbers = Dictionary(countries.map { ($0.code, $0.number) }, uniquingKeysWith: { first, _ in first })
         return photos.map { country, towns in
-            let counted = towns.map { name, photos in (key: name, value: all[country]?[name] ?? photos) }
+            let counted = towns.map { name, photos in (key: name, value: year == nil ? all[country]?[name] ?? photos : photos) }
             let places = counted.sorted { ($1.value, $0.key) < ($0.value, $1.key) }.map { name, photos in
                 Place(name: name, photos: photos, cover: covers[TravelCount.Town(country: country, name: name)]?.id)
             }

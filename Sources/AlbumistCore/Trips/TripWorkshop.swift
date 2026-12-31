@@ -56,7 +56,13 @@ extension AlbumProposal {
     /// Also a trip up to a week away, which may be the other side of an undone split.
     public func isChanged(from before: TripCorrections, to after: TripCorrections) -> Bool {
         guard case .trip = kind, let dateRange else { return false }
-        return before.changes(around: dateRange) != after.changes(around: dateRange)
+        if before.changes(around: dateRange) != after.changes(around: dateRange) { return true }
+        // A split inside trips joined by hand made parts as far apart as the join is long: taken back, all of them are one trip again,
+        // also the first, more than a week before it. Its old suggestion stayed open for an album (Z828).
+        return Set(before.forcedJoins + after.forcedJoins).contains { join in
+            func splits(_ corrections: TripCorrections) -> [Date] { corrections.forcedBreaks.filter { $0 > join.start && $0 <= join.end } }
+            return join.intersects(dateRange) && splits(before) != splits(after)
+        }
     }
 }
 
@@ -128,11 +134,20 @@ public enum TripWorkshop {
     }
 
     /// How many photos the smaller of the two trips has that a split before `day` makes, with those the user took out of the trip: the
-    /// detection counts them too, so it says whether both become a suggestion.
-    public static func smallerPart(of photos: some Collection<AssetID>, splitBefore day: Day, dates: [AssetID: Date]) -> Int {
-        let first = photos.count { (dates[$0] ?? .distantFuture) < day.start }
-        let dated = photos.count { dates[$0] != nil }
+    /// detection counts them too, so it says whether both become a suggestion. Without those at home (`AssetFacts.atHome`): photos at the
+    /// airport near home belong to a trip but make none, and „Daraus werden zwei Reisen“ was said of five of them and Rome (Z828).
+    public static func smallerPart(of photos: some Collection<AssetID>, splitBefore day: Day, dates: [AssetID: Date],
+                                   atHome: (AssetID) -> Bool = { _ in false }) -> Int {
+        let away = photos.filter { !atHome($0) }
+        let first = away.count { (dates[$0] ?? .distantFuture) < day.start }
+        let dated = away.count { dates[$0] != nil }
         return min(first, dated - first)
+    }
+
+    /// Whether the trip that lasted `span` is two suggestions now, for what the workshop says after a split: a part with too few photos
+    /// away from home is none, and „Aus einer Reise sind zwei geworden“ was said all the same (Z828).
+    public static func madeTwo(of span: DateInterval, trips: [DateInterval]) -> Bool {
+        trips.count { $0.start <= span.end && $0.end >= span.start } > 1
     }
 
     /// The instant a split before `day` is stored as: the start of that calendar day.
@@ -162,6 +177,16 @@ public enum TripWorkshop {
             }
         }
         return (before, after)
+    }
+
+    /// The trips `trip` can be joined with: right before and after it, and free to change (`canJoin`, an index of `shown`). One that is
+    /// not keeps its place: with a trip that has its album, or one put away with „Nicht jetzt“ (`apart`), between them, two trips are no
+    /// neighbours. Joined around it they swallowed it: „12 Fotos“ asked, 22 joined, and its album was offered the 12 (Z828).
+    public static func partners(of trip: DateInterval, among shown: [DateInterval], apart: [DateInterval],
+                                canJoin: (Int) -> Bool) -> (before: Int?, after: Int?) {
+        let around = neighbours(of: trip, among: shown + apart)
+        func free(_ index: Int?) -> Int? { index.flatMap { $0 < shown.count && canJoin($0) ? $0 : nil } }
+        return (free(around.before), free(around.after))
     }
 
     /// What a split, a merge, "Rückgängig machen" and "Reisen wieder automatisch erkennen" wait for. A

@@ -47,6 +47,7 @@ extension ChangePlan {
         var seen = Set<AlbumRef>()
         var added: [AlbumRef: [AssetID]] = [:]
         var source: [AlbumRef: AlbumistID] = [:]
+        var inAlbum: [AlbumRef: Set<AssetID>] = [:]
         for step in steps {
             switch step.operation {
             case let .createFolder(key, title, parent):
@@ -58,7 +59,10 @@ extension ChangePlan {
             case let .addAssets(ref, ids):
                 if seen.insert(ref).inserted { refs.append(ref) }
                 if source[ref] == nil { source[ref] = step.sourceID }
-                added[ref, default: []].append(contentsOf: ids)
+                let own = inAlbum[ref] ?? []
+                // Two suggestions for one album name a photo of both twice; it goes in once (Z826).
+                added[ref, default: []].append(contentsOf: own.isEmpty ? ids : ids.filter { !own.contains($0) })
+                inAlbum[ref, default: []].formUnion(ids)
             default:
                 break
             }

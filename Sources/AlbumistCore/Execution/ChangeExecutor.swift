@@ -350,7 +350,8 @@ public actor ChangeExecutor {
         // With the ids written down inside a change Photos ran late (S1, as in `execute`).
         var plan = try await store.withNotedIDs(input)
         if plan.record == nil { plan.record = ExecutionRecord() }
-        let inventory = try await library.currentInventory()
+        // An album the list lacks for a moment is not gone: asked for singly, or the undo of the rest left it and said it was done (Z830).
+        let inventory = try await ManagedAlbumTracker.completed(library.currentInventory(), with: plan.touchedCollections.sorted(), in: library)
         let now = clock()
         for index in plan.steps.indices {
             guard case .running = plan.steps[index].state else { continue }
@@ -410,10 +411,14 @@ public actor ChangeExecutor {
                     state = .succeeded(createdID: nil, verifiedAt: now)
                 }
             case .deleteCollection(let id, _):
-                if inventory[id] == nil {
-                    state = .succeeded(createdID: nil, verifiedAt: now)
-                } else {
+                if let album = inventory[id] {
                     plan.record?.stays(id)
+                    // Kept for the user's photos, and Albumist's own were being taken out of it: what really left it is this plan's (Z830).
+                    if plan.record?.unverified.contains(step.id) == true, let intent = plan.record?.media[step.id] {
+                        plan.record?.settle(step.id, intent.filter { !album.assetIDs.contains($0) })
+                    }
+                } else {
+                    state = .succeeded(createdID: nil, verifiedAt: now)
                 }
             }
             plan.steps[index].state = state
@@ -650,8 +655,11 @@ public actor ChangeExecutor {
             // again; in someone else's album it cannot be proven, so they are noted as unclear:
             // undo leaves them, and the app names them (`UndoRemainder`).
             let earlier = mayHaveRun ? assets.filter { album.assetIDs.contains($0) } : []
-            let unavailable = assets.count - assets.filter { available.contains($0) }.count
-            if unavailable > 0 { plan.record?.unavailable[step.id] = unavailable }
+            let gone = assets.filter { !available.contains($0) }
+            if !gone.isEmpty {
+                plan.record?.unavailable[step.id] = gone.count
+                plan.record?.gone[step.id] = gone
+            }
             plan.record?.begin(step.id, missing)
             if !earlier.isEmpty, !plan.createdVerifiably(albumID) { plan.record?.unclear[step.id] = earlier }
             plan.steps[index].state = .running(startedAt: now)
@@ -763,7 +771,8 @@ public actor ChangeExecutor {
         var expected: [CollectionID: Set<AssetID>] = [:]
         var before = CollectionInventory()
         do {
-            before = try await library.currentInventory()
+            // With each of them the list lacks looked up singly: one it leaves out for a moment was never asked to go (Z830).
+            before = try await ManagedAlbumTracker.completed(library.currentInventory(), with: Set(targets.values).sorted(), in: library)
             for (i, id) in targets {
                 guard let album = before[id], album.kind != .folder, let guarded = plan.deleteGuards?[id] else { continue }
                 if !album.assetIDs.isSubset(of: guarded) {
@@ -860,6 +869,8 @@ public actor ChangeExecutor {
                 plan.record?.stays(id)
                 plan.record?.begin(plan.steps[i].id, ours)
                 guard !ours.isEmpty else { continue }
+                // Written down before they leave, as everything that goes: ended right after, the undo could not put them back (Z809).
+                try await store.save(plan)
                 do {
                     try await sending(&sent) { try await library.removeAssets(ours, from: id) }
                 } catch let notResponding as PhotosNotResponding {
@@ -872,6 +883,7 @@ public actor ChangeExecutor {
             }
             if !keptByTheChange.isEmpty { after = await readBack(after: before, deleting: allowed.subtracting(keptByTheChange)) }
         }
+        var isSilent = false
         if let after {
             // Why a folder is still there (Z204), see `foldersThatStay`.
             let stay = Self.foldersThatStay(after: after, plan: plan, kept: Set(kept.values.map(\.album)), allowed: allowed)
@@ -887,7 +899,7 @@ public actor ChangeExecutor {
                             : .failed(reason: "removal could not be verified")
                     }
                 } else if after[id] == nil {
-                    states[i] = .succeeded(createdID: nil, verifiedAt: now)
+                    states[i] = await stateOfOneNotListed(id, notGone: notGone, now: now, silent: &isSilent)
                 } else {
                     plan.record?.stays(id)
                     if states[i] == nil {
@@ -895,6 +907,13 @@ public actor ChangeExecutor {
                             : .failed(reason: !allowed.contains(id) || stay.holdingOther.contains(id) ? "folder is not empty" : notGone)
                     }
                 }
+            }
+        }
+        // The deletion raised an error and the list could not be read either: each is asked for on its own. One that went all the same keeps
+        // what is written down of it, and so does one Photos says nothing about (Z809: its undo had nothing left to bring back).
+        if after == nil, deletionError != nil {
+            for (i, id) in targets.sorted(by: { $0.key < $1.key }) where kept[i] == nil && states[i] == nil {
+                states[i] = await stateOfOneNotListed(id, notGone: notGone, now: now, silent: &isSilent)
             }
         }
         let unread = deletionError == nil ? StepState.deletionUnverifiedReason : notGone
@@ -911,6 +930,23 @@ public actor ChangeExecutor {
         }
         try await store.save(plan)
         for i in indices { onEvent(.stepFinished(index: i, state: plan.steps[i].state)) }
+    }
+
+    /// An album or folder the list after a batch deletion lacks. Only Photos asked for it on its own proves it gone (Z830: „rückgängig
+    /// gemacht“ over an album that was still there), also after a deletion without an error: the iPhone finds what it deletes in that same
+    /// list, so of one the list lacks nothing was sent, and a folder with an album of the user's in it was held back. Without an answer it is
+    /// not known, and the next ones are not asked for either (`silent`): each would wait for Photos as long again. Asked twice before that, as
+    /// the list is read twice: an album that went and is not called deleted looks deleted by the user at the next check.
+    private func stateOfOneNotListed(_ id: CollectionID, notGone: String, now: Date, silent: inout Bool) async -> StepState {
+        for isSecond in [false, true] where !silent {
+            if isSecond { try? await Task.sleep(for: .milliseconds(500)) }
+            do {
+                return try await library.collection(id) == nil ? .succeeded(createdID: nil, verifiedAt: now) : .failed(reason: notGone)
+            } catch {
+                silent = isSecond || error is PhotosNotResponding
+            }
+        }
+        return .failed(reason: StepState.deletionUnverifiedReason)
     }
 
     /// The album list after a batch deletion, as proof of what is gone. A read that lost
@@ -1099,9 +1135,12 @@ extension ChangePlan {
     /// photos the user has taken out of an album since (or ignored or excluded) are not added
     /// anymore.
     /// Albums for suggestions whose album the user deleted since are not made again, nor the
-    /// folders that would only have held them, nor filled (audit 2, 1.3).
-    public func respecting(_ overrides: OverrideSet) -> ChangePlan {
+    /// folders that would only have held them, nor filled (audit 2, 1.3). Nor is an album of the user's filled, renamed or moved of which
+    /// they said since that it does not fit the suggestion (Z825).
+    /// - Parameter date: when the user last saw and confirmed what the plan does; nil: with this plan.
+    public func respecting(_ overrides: OverrideSet, confirmed date: Date? = nil) -> ChangePlan {
         var copy = self
+        let seen = date ?? confirmedAt ?? createdAt
         var dropped = Set<String>()
         for index in copy.steps.indices where copy.steps[index].state == .pending {
             guard case .createAlbum(let key, _, _) = copy.steps[index].operation,
@@ -1109,7 +1148,16 @@ extension ChangePlan {
             copy.steps[index].state = .skipped(reason: StepState.deletedByUserReason)
             dropped.insert(key)
         }
-        var foldersChanged = !dropped.isEmpty
+        for index in copy.steps.indices where copy.steps[index].state == .pending {
+            let album: CollectionID
+            switch copy.steps[index].operation {
+            case .addAssets(.existing(let id), _), .renameCollection(let id, _, _), .moveCollection(let id, _, _): album = id
+            default: continue
+            }
+            guard let source = copy.steps[index].sourceID, overrides.isRejectedMatch(album, for: source, since: seen) else { continue }
+            copy.steps[index].state = .skipped(reason: StepState.doesNotFitReason)
+        }
+        var foldersChanged = copy.steps != steps
         while foldersChanged {
             foldersChanged = false
             for index in copy.steps.indices where copy.steps[index].state == .pending {
@@ -1123,7 +1171,7 @@ extension ChangePlan {
                         if !dropped.contains(child) { kept += 1 }
                     case .moveCollection(_, _, .planned(key)):
                         children += 1
-                        kept += 1
+                        if other.state != .skipped(reason: StepState.doesNotFitReason) { kept += 1 }
                     default:
                         break
                     }
@@ -1148,11 +1196,11 @@ extension ChangePlan {
                 copy.steps[index].state = .skipped(reason: StepState.deletedByUserReason)
                 continue
             }
+            let source = copy.steps[index].sourceID
             let album: CollectionID? = switch ref {
             case .existing(let id): id
             case .planned(let key): resolvedKeys[key]
             }
-            let source = copy.steps[index].sourceID
             let kept = assets.filter { asset in
                 if let album, !overrides.mayAdd(asset, toAlbum: album) { return false }
                 if let source, !overrides.mayAdd(asset, toSource: source) { return false }
@@ -1204,7 +1252,7 @@ public struct UndoPlanner: Sendable {
     ///   several changes; taken back one by one, the last undo leaves no empty folder behind).
     public func undoPlan(for executed: ChangePlan, current: CollectionInventory, owned: [CollectionID: Set<AssetID>]? = nil,
                          createdByAlbumist: Set<CollectionID> = [], foldersByAlbumist: Set<CollectionID> = [],
-                         keptForOthers: [CollectionID: Set<AssetID>] = [:],
+                         keptForOthers: [CollectionID: Set<AssetID>] = [:], ending: [CollectionID: Set<AssetID>]? = nil,
                          earlierUndos: [ChangePlan] = [], id: AlbumistID = AlbumistID(), now: Date = Date()) -> ChangePlan {
         var steps: [PlanStep] = []
         var notes: [PlanNote] = []
@@ -1266,12 +1314,10 @@ public struct UndoPlanner: Sendable {
         if let owned {
             for (albumID, ours) in addedByUs { addedByUs[albumID] = ours.intersection(owned[albumID] ?? []) }
             // What this plan wants that is Albumist's: photos it found there already, which an
-            // earlier undo of the plan that put them there left for this one (P2-09).
-            if executed.wanted != nil {
-                for (albumID, wish) in executed.wantedMembers() {
-                    let left = wish.intersection(owned[albumID] ?? [])
-                    if !left.isEmpty { addedByUs[albumID, default: []].formUnion(left) }
-                }
+            // earlier undo of the plan that put them there left for this one (P2-09), or for the change it is a part of (`Wishes.ending`).
+            for (albumID, wish) in ending ?? (executed.wanted == nil ? [:] : executed.wantedMembers()) {
+                let left = wish.intersection(owned[albumID] ?? [])
+                if !left.isEmpty { addedByUs[albumID, default: []].formUnion(left) }
             }
         }
         /// Of this plan's photos in an album, those another change still wants there (P2-09).

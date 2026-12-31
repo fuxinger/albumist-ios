@@ -365,6 +365,8 @@ public actor AnalysisPipeline {
         static let townNamesVersion = "analysis.townNamesVersion"
         /// The `OfflineWorldMap.countryNamesVersion` the stored places' countries are named by (`renameCountries`).
         static let countryNamesVersion = "analysis.countryNamesVersion"
+        /// The photos that lost their town to an empty answer have it back (`giveBackLostTowns`).
+        static let lostTownsGivenBack = "analysis.lostTownsGivenBack"
         /// The region part of place keys, fixed per region (`OfflineWorldMap.RegionKeys`). The
         /// user's decisions hang on the ids made from it, so it is kept like them: "Analyse neu
         /// aufbauen" leaves it and the safety copy carries it (third review of P1-12).
@@ -2031,6 +2033,7 @@ public actor AnalysisPipeline {
         try await renamePlaces(to: policy.language)
         try await renameTowns()
         try await renameCountries(of: all, in: policy.language)
+        if policy.deepestLevel >= .locality { try await giveBackLostTowns(cellMeters: policy.fastCellMeters) }
         let existing = try await store.places()
         let tripMembers = Set(trips.flatMap(\.geotaggedAssetIDs))
         let frequentMembers = Set(frequent.flatMap(\.assetIDs))
@@ -2057,7 +2060,8 @@ public actor AnalysisPipeline {
             let priority = tripMembers.contains(asset.id) ? 10 : (frequentMembers.contains(asset.id) ? 5 : 0)
             let stored = existing[asset.id]
             return .init(assetID: asset.id, coordinate: coordinate, priority: priority, hasTown: stored?.precisionMeters != nil,
-                         hasCountry: stored != nil && stored?.precisionMeters == nil, isAskedAnew: askedAnew.contains(asset.id))
+                         hasCountry: stored != nil && stored?.precisionMeters == nil, isAskedAnew: askedAnew.contains(asset.id),
+                         place: stored?.components)
         }
         // By the photos still without a town: the next look asks for the rest around the home, not for a cell it knows.
         let homes = try await homeCells(of: all.filter { existing[$0.id]?.precisionMeters == nil }, near: asking.places,
@@ -3352,7 +3356,7 @@ public actor AnalysisPipeline {
             let old = try await recurringPlaceAnswers()
             changes = changes || old.oftenHere != places.oftenHere
             // Also „Nein, das sind Reisen“ to a place Albumist found by itself, and that taken back.
-            if !changes { changes = try await regularPlacesWithoutAnswer(old) != regularPlacesWithoutAnswer(places) }
+            if !changes { changes = try await makesOtherTrips(places, after: old) }
         }
         guard !values.isEmpty else { return }
         // Should that fail, the choice is stored all the same.
@@ -3367,7 +3371,7 @@ public actor AnalysisPipeline {
         if changes, let afterPendingCheck { await afterPendingCheck() }
         try await store.setValues(values)
         // After the write, and only when something the suggestions are made from changed ("Nein,
-        // das sind Reisen" changes nothing): suggestions made from what was read before stay
+        // das sind Reisen" mostly changes nothing): suggestions made from what was read before stay
         // pending (see makeProposals).
         if changes { homeGeneration += 1 }
     }

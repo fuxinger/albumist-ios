@@ -380,8 +380,11 @@ extension ProposalDecision {
     /// auswählen“ made a second album of the name with them (Fable review of A160 F16, M-B2-1).
     public static func isSafeToAcceptUnseen(_ proposal: AlbumProposal, match: MatchResult?) -> Bool {
         let recommended = recommended(for: proposal, match: match)
+        // Also an album that is mostly the suggestion's: "Italien" with 180 of its photos and 20 of the user's others was chosen
+        // unseen, because only the two looser relations counted as mixed (Z827).
+        let holdsOthers = match?.reasons.contains { if case .albumHasOtherItems = $0 { true } else { false } } == true
         let extendsMixedAlbum = recommended.extendedAlbum != nil
-            && (match?.best?.relation == .partialOverlap || match?.best?.relation == .broaderCollection)
+            && (holdsOthers || match?.best?.relation == .partialOverlap || match?.best?.relation == .broaderCollection)
         let doublesAnAlbumOfTheName = match?.status == .nameConflict && match?.reasons.contains {
             if case .sameNameDifferentContent(_, let shared) = $0 { return shared > 0 }
             return false

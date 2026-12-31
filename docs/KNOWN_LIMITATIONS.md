@@ -1147,6 +1147,8 @@ So zählt die App seit der Kauf-Oberfläche (9.12.2026, E30-21, E30-28).
   noch nicht angelegt hat (sonst erst rückgängig machen) und kein unterbrochener Plan darauf wartet, es
   fertig anzulegen (erst „Rest anlegen“ oder rückgängig machen). Tage richten sich nach der Zeitzone des
   Geräts, nicht nach der am Reiseort.
+  Zusammenlegen geht nur mit dem direkten Nachbarn: Liegt dazwischen eine Reise, deren Album schon steht oder die abgewählt ist,
+  fehlt das Angebot (Z828, Test `aTripThatStaysIsNeverJoinedOver`).
 - Reiseart (Tagesausflug, Wochenende) richtet sich nach der Zielzeitzone nur, wenn die
   Online-Ortsbestimmung sie geliefert hat; sonst nach dem Gerätekalender.
 - Eine Änderung nur der GPS-Genauigkeit eines Fotos wird nicht als Ortsänderung erkannt.

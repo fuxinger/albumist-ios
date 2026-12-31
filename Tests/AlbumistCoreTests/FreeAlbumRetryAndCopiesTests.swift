@@ -55,9 +55,9 @@ struct FreeAlbumRetryAndCopiesTests {
 
         /// "Rückgängig" of `plan` as `AppModel.undo` plans it; once complete, its albums go back.
         mutating func undo(_ plan: ChangePlan) async throws {
-            let keep = UndoPlanner.keptForOthers(undoing: plan, plans: [first, retry], undone: [])
+            let wishes = UndoPlanner.wishes(undoing: plan, plans: [first, retry], undone: [])
             let draft = UndoPlanner().undoPlan(for: plan, albums: records, current: try await library.currentInventory(),
-                                               keptForOthers: keep, earlierUndos: [], id: AlbumistID("undo-\(plan.id.rawValue)"))
+                                               wishes: wishes, earlierUndos: [], id: AlbumistID("undo-\(plan.id.rawValue)"))
             let undo = try await ChangeExecutor(library: library, store: store).execute(Self.confirmed(draft))
             #expect(undo.status == .completed)
             ledger.giveBack(plan: plan.id, albums: plan.freeAlbumUse(applied: true))

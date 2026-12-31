@@ -3034,6 +3034,66 @@
         }
       }
     },
+    "%lld %@ Fotos ignorierst du gerade. Albumist legt ignorierte Fotos in kein Album." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Foto ignorierst du gerade. Albumist legt ignorierte Fotos in kein Album."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%2$@ Fotos ignorierst du gerade. Albumist legt ignorierte Fotos in kein Album."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%#@photos@"
+          },
+          "substitutions" : {
+            "photos" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "You’re ignoring %2$@ photo right now. Albumist puts ignored photos in no album."
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "You’re ignoring %2$@ photos right now. Albumist puts ignored photos in no album."
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld weitere" : {
       "localizations" : {
         "de" : {
@@ -6099,6 +6159,16 @@
         }
       }
     },
+    "Die Reise ist geteilt. Ein Teil hat zu wenige Fotos mit Ort für einen eigenen Vorschlag." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The trip is split. One part has too few photos with a location to become a suggestion of its own."
+          }
+        }
+      }
+    },
     "Die Vorschläge sind schon angepasst. Albumist hält sich daran, auch bei jeder neuen Analyse. Rückgängig machen kannst du es hier an der Reise oder in den Einstellungen." : {
       "localizations" : {
         "en" : {
@@ -7485,6 +7555,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Places"
+          }
+        }
+      }
+    },
+    "Orte %@" : {
+      "comment" : "A year: Orte 2025",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Places %@"
           }
         }
       }
@@ -15721,6 +15802,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Set by you"
+          }
+        }
+      }
+    },
+    "Von einem Album hattest du inzwischen gesagt, dass es nicht passt. Albumist hat dort nichts hinzugefügt." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You have since said that one album doesn’t fit. Albumist added nothing there."
           }
         }
       }

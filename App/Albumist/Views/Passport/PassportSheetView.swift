@@ -74,7 +74,7 @@ struct PassportSheetView: View {
         switch sheet {
         case .countries: PassportCountryList(passport: passport, year: $year, act: act)
         case .continents: PassportContinentList(passport: passport, act: act)
-        case .places: PassportPlaceList(passport: passport, act: act)
+        case .places: PassportPlaceList(passport: passport, year: year, act: act)
         case .trips: PassportTripList(passport: passport, year: year, act: act)
         case .home: PassportHomeList(passport: passport, act: act)
         case .transfers: PassportTransferList(passport: passport, act: act)
@@ -269,11 +269,13 @@ private struct PassportContinentList: View {
 private struct PassportPlaceList: View {
     @Environment(AppModel.self) private var model
     var passport: Passport
+    /// The year chosen on the page, as its tile counts (Z836).
+    var year: Int?
     var act: (PassportAction) -> Void
 
     var body: some View {
         List {
-            ForEach(passport.places(photos: model.townCounts)) { group in
+            ForEach(passport.places(year: year, photos: model.townCounts)) { group in
                 Section {
                     ForEach(group.places) { place in
                         PassportRow { act(.photos(country: group.country, place: place.name)) } label: {
@@ -293,7 +295,7 @@ private struct PassportPlaceList: View {
             }
         }
         .onPageGround()
-        .navigationTitle("Orte")
+        .navigationTitle(year.map { Text("Orte \(String($0))") } ?? Text("Orte"))
     }
 }
 

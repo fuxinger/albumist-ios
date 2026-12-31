@@ -45,6 +45,14 @@ public struct LibraryBuckets: Sendable, Equatable {
     /// The photos of one area, newest first.
     public subscript(bucket: InboxBucket) -> [Item] { members[bucket] ?? [] }
 
+    /// The chosen photos that are still in `area`: one a run put elsewhere meanwhile is not in sight any more, and what the user does with
+    /// the choice must not take it along (Z836).
+    public static func stillThere(_ chosen: Set<AssetID>, in area: [Item]) -> Set<AssetID> {
+        var there = Set<AssetID>()
+        for item in area where chosen.contains(item.id) { there.insert(item.id) }
+        return there
+    }
+
     /// Every photo (`facts`) in the areas its state puts it in (`OrganizationStatusResolver.buckets`);
     /// a photo without a state yet is only in "Alle". Newest first; photos without a date last,
     /// photos with the same date in the order of `facts`. `inScope`: the photo is in the part of

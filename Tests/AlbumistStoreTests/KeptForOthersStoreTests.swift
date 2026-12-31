@@ -24,10 +24,10 @@ struct KeptForOthersStoreTests {
         try await store.save(p)
         try await store.save(q)
         try await store.save(running)
-        #expect(try await store.keptForOthers(undoing: p) == ["rom": ["a-2", "a-3"]])
+        #expect(try await store.wishes(undoing: p).others == ["rom": ["a-2", "a-3"]])
         // Q taken back: it wants nothing any more.
         try await store.save(plan("undo-q", status: .completed, reverts: q.id, wants: []))
-        #expect(try await store.keptForOthers(undoing: p) == [:])
+        #expect(try await store.wishes(undoing: p).others == [:])
     }
 
     /// What a plan wants is a row of its own (v7), not part of the header that is written again

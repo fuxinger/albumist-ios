@@ -598,7 +598,8 @@ struct ProposalDetailView: View {
         // alone three trips to one place had one name (Fuchs 17.12.2026, A160 F4: „Dreimal das gleiche“).
         let others = model.proposals.filter { $0.id != proposal.id }.map { model.name(of: $0) }
         let taken = Set((others + model.inventory.albums.map(\.title)).map(AlbumTitle.normalized))
-        let formatter = DateRangeFormatter(language: model.settings.titleLanguage)
+        let facts = model.factsByID
+        let formatter = DateRangeFormatter(language: model.settings.titleLanguage, trip: proposal.assetIDs) { facts[$0] }
         // Said in a note with "Rückgängig", which gives the name before back (A159 point 15).
         model.suggestedName(UserTitle.suggestedTrip(title, range: proposal.dateRange, formatter: formatter, taken: taken), for: proposal)
     }

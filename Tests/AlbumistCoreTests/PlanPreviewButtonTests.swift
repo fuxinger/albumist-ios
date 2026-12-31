@@ -153,7 +153,7 @@ struct PlanPreviewButtonTests {
         let conditions: [(String, Regex<Substring>)] = [
             ("no sorting show", /\bshow\s*==\s*nil/),
             ("not running", /!\s*model\.execution\.isRunning\b/),
-            ("no result", /model\.execution\.finished\s*==\s*nil/),
+            ("no result", /\bresult\s*==\s*nil/),
             ("not loading", /!\s*loading\b/),
             ("facts of this plan", /factsKey\.samePlan\(\s*as:\s*factsMadeFor\s*\)/),
             ("what stops it", /obstacle\(\s*for:\s*plan\s*,\s*facts\s*\)/),

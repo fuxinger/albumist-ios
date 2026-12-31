@@ -69,7 +69,7 @@ struct FinishAnnouncementSourceTests {
             let line = try #require(raw.split(separator: "\n").first { $0.contains(call) }, "\(call)")
             #expect(line.contains(Self.mark), "unmarked: \(line)")
         }
-        #expect(raw.components(separatedBy: Self.mark).count - 1 == 3 + 5, "more of H14 in AppModel.swift")
+        #expect(raw.components(separatedBy: Self.mark).count - 1 == 3 + 4, "more of H14 in AppModel.swift")
     }
 
     /// The store lives outside the card (one per app), so the card made anew keeps what the end

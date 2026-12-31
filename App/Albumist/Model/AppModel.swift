@@ -160,8 +160,8 @@ final class AppModel {
     /// Whether a plan runs and how it ended. The step counter is `ExecutionProgress`.
     struct ExecutionState: Equatable {
         var isRunning = false
-        /// The plan this state belongs to.
-        var planID: AlbumistID?
+        /// The plan this state belongs to, and the one it takes back.
+        var planID: AlbumistID?, reverts: AlbumistID?
         var finished: ChangePlan?
         var failure: String?
     }
@@ -2315,7 +2315,7 @@ final class AppModel {
     /// The clock or the time zone was changed (`significantTimeChangeNotification`): the
     /// finish time is a clock time, so it is measured anew (review minor).
     func timeChanged() {
-        searchRevision &+= 1 // Design W3 H14: a search reads the day ("heute", "letzte Woche"; Q1)
+        resetSearchIndex() // A search reads the day („heute“, „letzte Woche“), and the index the zone it was made in (Z836)
         guard analysis.isRunning, let last = lastTickClock else { return }
         let now = (ContinuousClock.now, Date())
         lastTickClock = now
@@ -3000,12 +3000,26 @@ final class AppModel {
         return !managedAlbums.contains { $0.allSourceIDs.contains(proposal.id) }
     }
 
-    /// The trips right before and after this one that it could be merged with.
+    /// The suggestions that are trips with days.
+    private var tripsWithDays: [AlbumProposal] {
+        proposals.filter { if case .trip = $0.kind { $0.dateRange != nil } else { false } }
+    }
+
+    /// The trips right before and after this one that it could be merged with: none beyond a trip that has its album or was put away.
     func tripNeighbours(of proposal: AlbumProposal) -> (before: AlbumProposal?, after: AlbumProposal?) {
         guard let span = proposal.dateRange else { return (nil, nil) }
-        let trips = proposals.filter { canReshape($0) }
-        let around = TripWorkshop.neighbours(of: span, among: trips.compactMap(\.dateRange))
+        let trips = tripsWithDays, shown = Set(trips.map(\.id))
+        let putAway = (tripsOfCount ?? []).filter {
+            !shown.contains($0.id) && (userOverrides.isRejected($0.id) || userOverrides.mustNotRecreate($0.id))
+        }
+        let around = TripWorkshop.partners(of: span, among: trips.compactMap(\.dateRange),
+                                           apart: putAway.map { DateInterval(start: $0.start, end: $0.end) }) { canReshape(trips[$0]) }
         return (around.before.map { trips[$0] }, around.after.map { trips[$0] })
+    }
+
+    /// Whether the trip that lasted `span` is two suggestions now (`TripWorkshop.madeTwo`).
+    func splitMadeTwo(of span: DateInterval) -> Bool {
+        TripWorkshop.madeTwo(of: span, trips: tripsWithDays.compactMap(\.dateRange))
     }
 
     /// "Reise aufteilen": a new trip starts on `day`. The analysis runs again right away.
@@ -3151,8 +3165,8 @@ final class AppModel {
     /// das sind Reisen", for the place of this suggestion. The answer is kept by position,
     /// stored next to the trip corrections and part of the decisions copy in the backup. A
     /// "Ja" changes the trips, so the analysis runs again. A "Nein" keeps the place's stays trips,
-    /// which they are when Albumist asks: only the question goes now, and later analyses keep them
-    /// trips (Z219, with the limits in docs/KNOWN_LIMITATIONS.md).
+    /// which they mostly are when Albumist asks: only the question goes then, and later analyses keep them
+    /// trips (Z219, with the limits in docs/KNOWN_LIMITATIONS.md). Those that were none come at once (Z829).
     /// `question`: the question the card asks, which can be about another destination of the trip, with its `named`
     /// place (Z266); without it, the place the suggestion mostly was at (`RecurringPlaceReport.placeToMark`, never
     /// another destination: Fable review of Z266, S1).
@@ -3181,7 +3195,16 @@ final class AppModel {
         if oftenHere {
             return await changeHome(places: { $0.answering(true, at: center, name: name, date: .now) })
         }
-        return await changeRecurringPlaces(rerun: false) { $0.answering(false, at: center, name: name, date: .now) }
+        guard await changeRecurringPlaces(rerun: false, { $0.answering(false, at: center, name: name, date: .now) }) else { return false }
+        // Where some stays there counted as time at home, they are trips now (Z829): made at once beside the next question, or as soon
+        // as an analysis or a plan lets them.
+        if (try? await pipeline?.pendingHomeChange()) != nil {
+            Task {
+                await remakeSuggestionsForSettings()
+                await refreshDerived()
+            }
+        }
+        return true
     }
 
     /// The album suggestion of a place the user is often at, for its name in the settings.
@@ -3697,12 +3720,12 @@ final class AppModel {
         // while its plan waited for the tap: the plan would make the one before (Z642).
         let isCutOff = PlanGate.refusal(for: plan, interrupted: interruptedPlan) != nil
         if isCutOff || !resume && plan.fills(outdatedTrips) {
-            execution = ExecutionState(planID: plan.id, failure: isCutOff ? interruptedPlanFirst : tripIsOutdated.text)
+            execution = ExecutionState(planID: plan.id, reverts: plan.reverts, failure: isCutOff ? interruptedPlanFirst : tripIsOutdated.text)
             return
         }
         // The free albums are checked here too, not only on the review screen.
         if let refusal = await freeAlbumsRefusal(plan, resume: resume) {
-            execution = ExecutionState(planID: plan.id, failure: refusal)
+            execution = ExecutionState(planID: plan.id, reverts: plan.reverts, failure: refusal)
             return
         }
         // Every plan runs only once the results of finished plans are stored (after a full disk
@@ -3716,7 +3739,7 @@ final class AppModel {
         if confirmed.confirmedAt == nil { confirmed.confirmedAt = Date() }
         let planID = confirmed.id
         executionProgress.start(planID: planID, totalSteps: plan.steps.count)
-        execution = ExecutionState(isRunning: true, planID: planID)
+        execution = ExecutionState(isRunning: true, planID: planID, reverts: plan.reverts)
         // No auto-lock in the middle of a plan, and a little time to finish a step if the
         // user switches away (see `ExecutionGuard`).
         let keepAwake = ExecutionGuard()
@@ -3956,6 +3979,8 @@ final class AppModel {
     /// otherwise a new album is created (in the Albumist folder). Goes through the normal review.
     func manualPlan(assets: [AssetID], target: CollectionID?, newTitle: String?) async -> ChangePlan? {
         guard let store, !assets.isEmpty else { return nil }
+        // "Nicht mehr ignorieren" just before (`IgnoredPhotosNote`): no plan takes a photo that is still stored as ignored.
+        await ignoreWrites?.value
         guard let current = await reconcileManagedAlbums() else { return nil }
         do {
             let title = newTitle ?? target.flatMap { current[$0]?.title } ?? ""
@@ -4095,17 +4120,18 @@ final class AppModel {
         defer { releaseExecution() }
         // Without write access nothing could be taken back: nothing changes, the card stays.
         guard await library.canWrite() else {
-            execution = ExecutionState(planID: interrupted.id, failure: ConflictText.text(.writeAccessMissing, inventory: inventory))
+            execution = ExecutionState(planID: interrupted.id, reverts: nil, failure: ConflictText.text(.writeAccessMissing, inventory: inventory))
             return
         }
         execution = ExecutionState()
         // The selection before: a completed undo gives it back to the suggestions the plan
         // carried out (they leave it with the plan's results).
-        let selection = decisions
-        let previews = previewPicks
+        let (selection, previews) = (decisions, previewPicks)
         do {
             let settled = try await ChangeExecutor(library: library, store: store).reconcileInterrupted(interrupted)
-            let way = InterruptedPlanUndo(settled: settled, current: try await library.currentInventory())
+            // An album the list lacks for a moment is not gone (Z830).
+            let current = try await ManagedAlbumTracker.completed(library.currentInventory(), with: settled.touchedCollections.sorted(), in: library)
+            let way = InterruptedPlanUndo(settled: settled, current: current)
             // If the app ends before the plan's results are stored, the next launch stores them.
             try await setPendingFinalization(adding: interrupted.id)
             let outcome = try await way.carryOut(journal: store, finalize: { await self.finalize($0) }, run: { await self.run($0) })
@@ -4200,8 +4226,23 @@ final class AppModel {
 
     /// "Erneut versuchen" for a plan that did not finish everything: a plan with only the
     /// steps that did not happen, for the normal review. Nil when nothing is left to do.
-    func retryPlan(for executed: ChangePlan) async -> ChangePlan? {
-        guard let pipeline, let current = await reconcileManagedAlbums() else { return nil }
+    func retryPlan(for original: ChangePlan) async -> ChangePlan? {
+        let said = message
+        guard let pipeline, let store, claimExecution() else {
+            if message == said { message = .busy }
+            return nil
+        }
+        defer { releaseExecution() }
+        // The results that still wait first: what is Albumist's in an album is read from its records (Z825).
+        guard await storeWaitingResults(), let current = await reconcileManagedAlbums() else { return nil }
+        let executed: ChangePlan
+        do {
+            executed = RetryPlanner.standing(for: original, plans: try await store.finishedPlans(), undone: try await store.undoneTargets())
+        } catch {
+            message = .failure(error.localizedDescription)
+            return nil
+        }
+        let owned = Dictionary(managedAlbums.map { ($0.albumID, $0.addedByAlbumist) }) { $0.union($1) }
         // A new album the plan asked for whose request got no answer may still land: nothing
         // is retried before then, so it is never made twice (`RetryPlanner.waitsForLateCreate`).
         var answered = Set<CollectionID>()
@@ -4215,9 +4256,9 @@ final class AppModel {
             return nil
         }
         do {
-            guard let retry = RetryPlanner().retryPlan(for: executed, current: current, answered: answered) else { return nil }
+            guard let retry = RetryPlanner().retryPlan(for: executed, current: current, answered: answered, owned: owned) else { return nil }
             // Photos the user took out of an album since then are not added again.
-            return retry.respecting(try await pipeline.overrides(for: retry))
+            return RetryPlanner.offered(retry, of: executed, respecting: try await pipeline.overrides(for: retry))
         } catch {
             message = .failure(error.localizedDescription)
             return nil
@@ -4358,17 +4399,17 @@ final class AppModel {
         // of them brought back gets the photos still missing, never a second album.
         let earlier: [ChangePlan]
         // Photos other changes the user still has want in the same albums stay (review P2-09).
-        let keep: [CollectionID: Set<AssetID>]
+        let wishes: UndoPlanner.Wishes
         // Folders any change of Albumist made: one this undo leaves empty goes too (E30-23).
         let folders: Set<CollectionID>
         do {
             earlier = try await store.reverts(of: executed.id)
-            keep = try await store.keptForOthers(undoing: executed)
+            wishes = try await store.wishes(undoing: executed)
             folders = try await store.collectionsMadeByAlbumist()
         } catch { message = .failure(error.localizedDescription); return }
         // The same planning as the question before it (`DeleteQuestion.undo`).
         let undoPlan = UndoPlanner().undoPlan(for: executed, albums: albums, current: current, foldersByAlbumist: folders,
-                                              keptForOthers: keep, earlierUndos: earlier)
+                                              wishes: wishes, earlierUndos: earlier)
         // A plan that was cut off is settled first (plugin review K2).
         if PlanGate.refusal(for: undoPlan, interrupted: interruptedPlan) != nil {
             message = interruptedFirstMessage
@@ -4489,10 +4530,10 @@ final class AppModel {
         let albums = managedAlbums
         let waiting = (try? await store?.plansAwaitingFinalization()) ?? []
         let earlier = (try? await store?.reverts(of: executed.id)) ?? []
-        let keep = (try? await store?.keptForOthers(undoing: executed)) ?? [:]
+        let wishes = (try? await store?.wishes(undoing: executed)) ?? .init()
         let folders = (try? await store?.collectionsMadeByAlbumist()) ?? []
         return await DeleteQuestion(library: library).undo(executed, albums: albums, waiting: waiting, earlierUndos: earlier,
-                                                           foldersByAlbumist: folders, keptForOthers: keep, cached: inventory)
+                                                           foldersByAlbumist: folders, wishes: wishes, cached: inventory)
     }
 
     /// Whether "Alles rückgängig machen" for the interrupted plan deletes an album or folder.

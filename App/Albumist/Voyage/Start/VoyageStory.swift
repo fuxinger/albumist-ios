@@ -112,6 +112,7 @@ final class VoyageStory {
 
     private func poses(for score: VoyageTaleScore, rest: VoyageRest, growth: VoyageStage.Growth) -> [VoyageStage.Pose] {
         let again = score.again?.scene
+        var turned: Bool?
         return score.scenes.enumerated().map { number, scene in
             // Up to the place it comes back to the thread lies on the right, afterwards on the left, where the start page has it.
             let side = again.map { number <= $0 } ?? false ? VoyageStage.Side.right : .left, trip = VoyageHash.of(scene.photo.id)
@@ -120,9 +121,12 @@ final class VoyageStory {
             case .again(let old, _):
                 // The same bow in both photos: clear of the people in either, and in front of what stands there.
                 let both = people(in: pictures[old.id]) + people(in: pictures[scene.photo.id])
-                return stage.leaving(stage.lying(in: trip, people: both, front: nil, side: side), side)
+                return stage.leaving(stage.lying(in: trip, people: both, front: nil, side: side, turned: turned), side)
             case .calm, .quick:
-                return stage.lying(in: trip, people: people(in: pictures[scene.photo.id]), front: pictures[scene.photo.id]?.stand.front, side: side)
+                let photo = pictures[scene.photo.id], who = people(in: photo)
+                let pose = stage.lying(in: trip, people: who, front: photo?.stand.front, side: side, turned: scene.kind == .quick ? turned : nil)
+                turned = pose.isTurned
+                return pose
             }
         }
     }
@@ -229,7 +233,7 @@ final class VoyageStory {
         guard let thread, let stop else { return [] }
         let dark = stage.rising(to: stop), drift = isCalm ? nil : beat
         guard phase == .photos, let score else {
-            let share = isCalm ? 1 : VoyageGlobe.smooth(time, 0.5, 4.0), way = VoyageStage.way(from: dark, to: dark, 1, drift: drift).grown(share)
+            let share = isCalm ? 1 : VoyageGlobe.smooth(time, 0.5, 4.0), way = stage.way(from: dark, to: dark, 1, drift: drift).grown(share)
             return [strand(way, thread, solid: isCalm ? VoyageGlobe.smooth(time, 0.5, 2) : 1)]
         }
         let number = score.scene(at: time), there = score.isThere(number, at: time), before = number > 0 ? poses[number - 1] : dark
@@ -239,7 +243,7 @@ final class VoyageStory {
         }
         // With Reduce Motion it goes and comes instead of moving.
         let share = isCalm ? (there < 0.5 ? 0.0 : 1) : there
-        var made = strand(VoyageStage.way(from: before, to: now, share, drift: drift).tapered(over: 34), thread, solid: isCalm ? abs(there * 2 - 1) : 1)
+        var made = strand(stage.way(from: before, to: now, share, drift: drift).tapered(over: 34), thread, solid: isCalm ? abs(there * 2 - 1) : 1)
         made.cover = cover(of: share < 0.5 ? number - 1 : number, score)
         if let again = score.again, number == again.scene, time > again.stands {
             made.light.gold = SilkLight.Gold(place: made.way.points[min(made.way.points.count - 1, Int((time - again.stands) * 210))].spot, reach: 60,

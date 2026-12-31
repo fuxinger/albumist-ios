@@ -35,6 +35,8 @@ struct VoyageRest: Hashable, Sendable {
     let seen: [Double]?
     /// Something stands in front of it in the photo (`VoyageFront`).
     let isBehind: Bool
+    /// Which way round it lies, up for down.
+    let isTurned: Bool
     /// The curl at its end; nil: the thread goes on.
     private let bend: Bend?
 
@@ -66,14 +68,15 @@ struct VoyageRest: Hashable, Sendable {
     ///   - people: heads and bodies in the photo.
     ///   - front: what stands in front in it; the thread goes behind that. nil: nothing is known of it.
     ///   - ground: where the photo melts into the dark, in points; nil: it fills the screen. The thread lies in the photo, not under it.
+    ///   - turned: which way round it should rather lie, for it comes from a photo where it lay so; nil: it does not matter.
     init(from: Double, until: Double?, trip: UInt64, people: [(head: VoyageBox, body: VoyageBox)], front: VoyageFront? = nil, ground: Double? = nil,
-         in room: VoyageRoom) {
+         turned: Bool? = nil, in room: VoyageRoom) {
         isFree = until == nil
-        let asked = Asked(from: from, until: until, trip: trip, people: people, ground: ground, room: room)
+        let asked = Asked(from: from, until: until, trip: trip, people: people, ground: ground, turned: turned, room: room)
         var found = Self.found(asked, front), behind = front
         // Under a wide sky too little of it might be seen: then it lies on the photo as without.
         if front?.isGround == true, found.cost > 0.9 { (found, behind) = (Self.found(asked, nil), nil) }
-        (knots, isBehind) = (found.knots, behind != nil)
+        (knots, isBehind, isTurned) = (found.knots, behind != nil, found.isTurned)
         let size = SIMD2(room.width, Self.tall(in: room))
         bend = until == nil ? Bend(curl: (VoyageLay.curls + VoyageLay.tight)[found.way], isTurned: found.isTurned, size: size) : nil
         let whole = SilkWay(through: found.knots, pieces: Array(repeating: VoyageThread.pieces, count: found.knots.count - 1))
@@ -87,6 +90,7 @@ struct VoyageRest: Hashable, Sendable {
         var trip: UInt64
         var people: [(head: VoyageBox, body: VoyageBox)]
         var ground: Double?
+        var turned: Bool?
         var room: VoyageRoom
     }
 
@@ -110,7 +114,8 @@ struct VoyageRest: Hashable, Sendable {
         func placed(_ way: VoyageLay, _ lift: Double) -> [SilkPoint] { Self.placed(way, from: asked.from, until: asked.until, lift: lift, in: room) }
         // Nothing to look out for: the trip's own way.
         guard !people.isEmpty || front != nil || asked.ground ?? room.foot < room.foot else {
-            return Try(cost: 0, knots: placed(ways[first], 0), way: first, isTurned: false)
+            let isTurned = asked.turned ?? false
+            return Try(cost: 0, knots: placed(isTurned ? ways[first].turned : ways[first], 0), way: first, isTurned: isTurned)
         }
         var best: Try?
         for turn in ways.indices {
@@ -120,6 +125,7 @@ struct VoyageRest: Hashable, Sendable {
                 for lift in lifts {
                     // A little dearer the further it is from the way it would take: the first one that suits wins.
                     var cost = Double(turn) * 0.01 + (turn < usual ? 0 : 0.05) + Double(row) * 0.015 + abs(lift) * 0.02
+                    if let turned = asked.turned, turned != (row == 1) { cost += 0.25 }
                     guard cost < best?.cost ?? .infinity else { continue }
                     let knots = placed(way, lift), points = steps(along: knots)
                     cost += hits(points, bare) + lassos(points, people)

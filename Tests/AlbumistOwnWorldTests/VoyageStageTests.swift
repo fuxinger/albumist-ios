@@ -9,7 +9,7 @@ struct VoyageStageTests {
     static let stages = [VoyageStage(width: 402, height: 874, bar: 62), VoyageStage(width: 375, height: 667, bar: 20),
                          VoyageStage(width: 390, height: 844, bar: 47)]
 
-    private func points(_ pose: VoyageStage.Pose) -> [SilkPoint] { VoyageStage.way(from: pose, to: pose, 1).points }
+    private func points(_ pose: VoyageStage.Pose) -> [SilkPoint] { Self.stages[0].way(from: pose, to: pose, 1).points }
 
     @Test("Beside the words, never over them: in every photo, on both sides, on every iPhone", arguments: stages)
     func besideTheWords(_ stage: VoyageStage) {
@@ -88,14 +88,44 @@ struct VoyageStageTests {
         var old = stage.lying(in: 1, people: [], front: nil, side: .right), new = stage.lying(in: 99, people: [], front: nil, side: .right)
         (old.isBehind, new.isBehind) = (true, true)
         new.seen = Array(repeating: 0, count: VoyageStage.points)
-        #expect(VoyageStage.way(from: old, to: new, 0).points.allSatisfy { $0.hidden == 1 && $0.alpha == 1 })
-        #expect(VoyageStage.way(from: old, to: new, 0.5).points.allSatisfy { $0.hidden == 0 && abs($0.alpha - 0.5) < 1e-9 })
-        #expect(VoyageStage.way(from: old, to: new, 1).points.allSatisfy { $0.hidden == 1 && $0.alpha == 0 })
+        #expect(stage.way(from: old, to: new, 0).points.allSatisfy { $0.hidden == 1 && $0.alpha == 1 })
+        #expect(stage.way(from: old, to: new, 0.5).points.allSatisfy { $0.hidden == 0 && abs($0.alpha - 0.5) < 1e-9 })
+        #expect(stage.way(from: old, to: new, 1).points.allSatisfy { $0.hidden == 1 && $0.alpha == 0 })
         // Drifting it stays where it enters the photo.
-        let still = points(old), moved = VoyageStage.way(from: old, to: old, 1, drift: 3).points
+        let still = points(old), moved = stage.way(from: old, to: old, 1, drift: 3).points
         #expect(zip(still, moved).suffix(200).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 0.5 })
         #expect(zip(still, moved).contains { hypot($0.x - $1.x, $0.y - $1.y) > 1 })
-        #expect(VoyageStage.way(from: .init(knots: []), to: new, 1).points.isEmpty)
+        #expect(stage.way(from: .init(knots: []), to: new, 1).points.isEmpty)
+    }
+
+    /// Where a piece of thread ends on the screen: only its tip in the photo may.
+    private func looseEnds(_ way: [SilkPoint], on stage: VoyageStage) -> Int {
+        way[0].x > -4 && way[0].x < stage.width + 4 && way[0].y < stage.height + 4 ? 1 : 0
+    }
+
+    @Test("On its way the thread neither folds up nor shows its near end", arguments: stages)
+    func neverFolds(_ stage: VoyageStage) {
+        let room = VoyageRoom(width: stage.width, height: stage.height, top: 130, foot: stage.height * 0.68)
+        for trip in 0..<24 as Range<UInt64> {
+            let rest = VoyageRest(from: VoyageRest.seam(after: trip, in: room), until: nil, trip: trip &* 31_337, people: [], in: room).knots
+            func lying(_ number: UInt64, _ side: VoyageStage.Side, _ turned: Bool) -> VoyageStage.Pose {
+                stage.lying(in: number &* 7_919_191, people: [], front: nil, side: side, turned: turned)
+            }
+            let growth = VoyageStage.Growth(scale: 0.62, left: stage.width * 0.17, top: stage.top - 14)
+            let poses = [stage.rising(to: SIMD2(stage.width * 0.72, stage.height * 0.42)), lying(trip, .right, false), lying(trip + 1, .right, true),
+                         stage.leaving(lying(trip + 2, .right, true), .right), lying(trip + 3, .left, false), lying(trip + 4, .left, true),
+                         stage.arriving(rest, growth, share: 0, seen: nil, isBehind: false)]
+            var ways = zip(poses, poses.dropFirst()).flatMap { one, next in (0...12).map { stage.way(from: one, to: next, Double($0) / 12).points } }
+            ways += (0...12).map { points(stage.arriving(rest, growth, share: Double($0) / 12, seen: nil, isBehind: false)) }
+            for (number, way) in ways.enumerated() {
+                #expect(looseEnds(way, on: stage) == 0, "trip \(trip), \(number): it ends at \(way[0].x), \(way[0].y)")
+                for index in 6..<(way.count - 6) {
+                    let one = SIMD2(way[index].x - way[index - 6].x, way[index].y - way[index - 6].y)
+                    let two = SIMD2(way[index + 6].x - way[index].x, way[index + 6].y - way[index].y)
+                    #expect(abs(atan2(one.x * two.y - one.y * two.x, one.x * two.x + one.y * two.y)) < 1.15, "trip \(trip), \(number): a fold at \(index)")
+                }
+            }
+        }
     }
 
     @Test("The line of the years has gaps for them and gives way under the finger")

@@ -68,14 +68,7 @@ extension VoyageProbe {
             try? await Task.sleep(for: .milliseconds(120))
             try await picture("photo\(number < 10 ? "0" : "")\(number)")
         }
-        if let again = score.again {
-            story.goes(to: again.stands + 0.3)
-            story.touches(Double(window.bounds.width) * 0.3)
-            try? await Task.sleep(for: .seconds(1))
-            try await picture("touched")
-            #expect(story.blend > 0.5, "the finger brought no older photo: \(story.blend)")
-            story.letsGo()
-        }
+        try await touches(story, score, width: Double(window.bounds.width)) { try await picture("touched") }
         for share in [0.3, 0.7, 0.97] {
             story.goes(to: score.grows + (score.arrives - score.grows) * share)
             try await picture("grows\(Int(share * 100))")
@@ -85,6 +78,17 @@ extension VoyageProbe {
         try? await Task.sleep(for: .seconds(1.5))
         try await picture("after")
         #expect(!VoyageSwitch.shared.beginningIsDue)
+    }
+
+    /// A finger on the two photos of one place brings the older one back.
+    private static func touches(_ story: VoyageStory, _ score: VoyageTaleScore, width: Double, picture: () async throws -> Void) async throws {
+        guard let again = score.again else { return }
+        story.goes(to: again.stands + 0.3)
+        story.touches(width * 0.3)
+        try? await Task.sleep(for: .seconds(1))
+        try await picture()
+        #expect(story.blend > 0.5, "the finger brought no older photo: \(story.blend)")
+        story.letsGo()
     }
 
     /// In the middle of the first change, of every photo one has time for, and of a few that hurry.

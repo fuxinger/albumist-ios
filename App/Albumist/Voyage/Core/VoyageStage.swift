@@ -28,8 +28,8 @@ struct VoyageStage: Hashable, Sendable {
         var seen: [Double]?
         /// Something stands in front of it in the photo.
         var isBehind = false
-        /// Its end is no end, it goes on beyond the screen.
-        var goesOn = false
+        /// Which way round its curl lies.
+        var isTurned = false
     }
 
     /// Knots from the person to the photo, and those in it (`VoyageLay.knots`).
@@ -42,7 +42,7 @@ struct VoyageStage: Hashable, Sendable {
     /// The fibres: the same for the whole opening, thick by the person and fine in the photo.
     var yarn: SilkYarn {
         let usual = lying(in: 1, people: [], front: nil, side: .right)
-        return SilkYarn(along: Self.way(from: usual, to: usual, 1), spin: .init(width: 11))
+        return SilkYarn(along: way(from: usual, to: usual, 1), spin: .init(width: 11))
     }
 
     /// The photo as the thread's room: it lies in its lower part.
@@ -69,21 +69,23 @@ struct VoyageStage: Hashable, Sendable {
     /// - Parameters:
     ///   - people: heads and bodies in the photo, in points of `room`.
     ///   - side: the thread always enters from there.
-    func lying(in trip: UInt64, people: [(head: VoyageBox, body: VoyageBox)], front: VoyageFront?, side: Side) -> Pose {
-        func turned(_ box: VoyageBox) -> VoyageBox { VoyageBox(left: width - box.right, top: box.top, right: width - box.left, foot: box.foot) }
-        let isRight = side == .right, room = room
-        let rest = VoyageRest(from: VoyageRest.seam(after: ~trip, in: room), until: nil, trip: trip,
-                              people: isRight ? people.map { (turned($0.head), turned($0.body)) } : people, front: isRight ? front?.turned : front, in: room)
+    ///   - turned: how its curl lay in the photo before: it rather stays so than to swing over.
+    func lying(in trip: UInt64, people: [(head: VoyageBox, body: VoyageBox)], front: VoyageFront?, side: Side, turned: Bool? = nil) -> Pose {
+        func mirrored(_ box: VoyageBox) -> VoyageBox { VoyageBox(left: width - box.right, top: box.top, right: width - box.left, foot: box.foot) }
+        let isRight = side == .right, room = room, who = isRight ? people.map { (mirrored($0.head), mirrored($0.body)) } : people
+        let rest = VoyageRest(from: VoyageRest.seam(after: ~trip, in: room), until: nil, trip: trip, people: who, front: isRight ? front?.turned : front,
+                              turned: turned, in: room)
         // It enters where the way beside the words ends, a little inside the edge.
         let inside = rest.knots.enumerated().map { index, knot -> SilkPoint in
             let edge = 0.045 * width * max(0, 1 - Double(index) / 4), x = knot.x + edge
             return SilkPoint(x: isRight ? width - x : x, y: top + knot.y, width: knot.width)
         }
-        return Pose(knots: Self.rounded(beside(inside[0], side) + inside), seen: rest.seen.map(padded), isBehind: rest.isBehind)
+        return Pose(knots: Self.rounded(beside(inside[0], side) + inside), seen: rest.seen.map(padded), isBehind: rest.isBehind, isTurned: rest.isTurned)
     }
 
     /// Where the way beside the words turns into the photo it bends like silk, without a corner.
-    private static func rounded(_ knots: [SilkPoint]) -> [SilkPoint] {
+    private static func rounded(_ knots: [SilkPoint], by share: Double = 1) -> [SilkPoint] {
+        guard share > 0 else { return knots }
         var made = knots
         for _ in 0..<6 {
             let old = made
@@ -92,7 +94,7 @@ struct VoyageStage: Hashable, Sendable {
                 made[index].y = (old[index - 1].y + old[index].y * 2 + old[index + 1].y) / 4
             }
         }
-        return made
+        return share < 1 ? zip(knots, made).map { between($0, $1, share) } : made
     }
 
     /// The way from the person past the words up to where it enters the photo.
@@ -179,38 +181,38 @@ struct VoyageStage: Hashable, Sendable {
     /// The newest photo's thread is the start page's own (`rest`, in points of the page) from the first moment on: it grows with the photo.
     func arriving(_ rest: [SilkPoint], _ growth: Growth, share: Double, seen: [Double]?, isBehind: Bool) -> Pose {
         let now = growth.grown(share), inside = rest.map(now.place), entry = inside[0]
-        let small = beside(growth.place(rest[0]), .left)
         // At the end it comes from the left edge, from the trip before.
         let gone = (0..<Self.near).map { index -> SilkPoint in
-            SilkPoint(x: rest[0].x - Double(Self.near - index) * 14, y: rest[0].y, width: rest[0].width)
+            SilkPoint(x: entry.x - Double(Self.near - index) * 14, y: entry.y, width: entry.width)
         }
-        let start = growth.place(rest[0])
-        let near = zip(small, gone).enumerated().map { index, pair -> SilkPoint in
-            // The nearer to the photo, the more it goes along with it.
-            let close = pow(Double(index) / Double(Self.near), 2)
-            var made = Self.between(pair.0, pair.1, share)
-            made.x += (entry.x - (start.x + (rest[0].x - start.x) * share)) * close
-            made.y += (entry.y - (start.y + (rest[0].y - start.y) * share)) * close
-            return made
-        }
-        return Pose(knots: near + inside, seen: seen.map(padded), isBehind: isBehind)
+        let way = Self.passing(from: beside(entry, .left), over: under(entry, .left), to: gone, share)
+        return Pose(knots: Self.rounded(way + inside, by: 1 - VoyageGlobe.smooth(share, 0.3, 1)), seen: seen.map(padded), isBehind: isBehind)
     }
 
     // MARK: From one to the other
 
     /// The thread on its way from one pose to the next, `share` 0 to 1; `drift`: seconds, for it never lies quite still.
-    static func way(from old: Pose, to new: Pose, _ share: Double, drift: Double? = nil) -> SilkWay {
-        guard old.knots.count == knots, new.knots.count == knots else { return SilkWay(points: []) }
-        var made = zip(old.knots, new.knots).map { between($0, $1, share) }
+    func way(from old: Pose, to new: Pose, _ share: Double, drift: Double? = nil) -> SilkWay {
+        guard old.knots.count == Self.knots, new.knots.count == Self.knots else { return SilkWay(points: []) }
+        let near = Self.near, entry = Self.between(old.knots[near], new.knots[near], share), low = height * 1.0
+        var made: [SilkPoint]
+        if old.knots[0].y > low, new.knots[0].y < low {
+            // Its near end goes along under the screen: a thread has no end there that one could see.
+            made = Self.passing(from: Array(old.knots.prefix(near)), over: under(entry, new.knots[0].x > width / 2 ? .right : .left),
+                                to: Array(new.knots.prefix(near)), share)
+        } else {
+            made = zip(old.knots, new.knots).prefix(near).map { Self.between($0, $1, share) }
+        }
+        made += Self.swinging(from: Array(old.knots[near...]), to: Array(new.knots[near...]), at: entry, share)
         if let drift {
             for index in made.indices {
                 // Most of it close by the person, none in the photo.
-                let part = 1 - VoyageGlobe.smooth(Double(index), 3, Double(near)), beat = drift * 0.9 - Double(index) * 0.55
+                let part = 1 - VoyageGlobe.smooth(Double(index), 3, Double(Self.near)), beat = drift * 0.9 - Double(index) * 0.55
                 made[index].x += sin(beat) * 3.4 * part
                 made[index].y += cos(beat * 0.83 + 0.6) * 2.2 * part
             }
         }
-        var way = SilkWay(through: made, pieces: Array(repeating: pieces, count: knots - 1)).points
+        var way = SilkWay(through: made, pieces: Array(repeating: Self.pieces, count: Self.knots - 1)).points
         // What stands in front hides it only as long as its photo is the one that is seen.
         let hidden = share < 0.5 ? (old.isBehind ? 1 - share * 2 : 0) : (new.isBehind ? share * 2 - 1 : 0)
         for index in way.indices {
@@ -219,6 +221,57 @@ struct VoyageStage: Hashable, Sendable {
             way[index].alpha *= before + (after - before) * share
         }
         return SilkWay(points: way)
+    }
+
+    /// In the photo the curl opens and closes, as silk does: it turns from one heading into the other. Moved straight from place to place it would
+    /// fold up flat halfway.
+    private static func swinging(from old: [SilkPoint], to new: [SilkPoint], at entry: SilkPoint, _ share: Double) -> [SilkPoint] {
+        let one = headings(old), other = headings(new)
+        var made = [entry], place = SIMD2(entry.x, entry.y)
+        for index in one.indices {
+            let long = one[index].long + (other[index].long - one[index].long) * share
+            let heading = one[index].heading + (other[index].heading - one[index].heading) * share
+            place += SIMD2(cos(heading), sin(heading)) * long
+            var knot = between(old[index + 1], new[index + 1], share)
+            (knot.x, knot.y) = (place.x, place.y)
+            made.append(knot)
+        }
+        return made
+    }
+
+    /// From knot to knot: how far, and where to, counted on over a whole turn. From the right side to the left it swings over the top.
+    private static func headings(_ knots: [SilkPoint]) -> [(long: Double, heading: Double)] {
+        var made: [(long: Double, heading: Double)] = []
+        for (one, next) in zip(knots, knots.dropFirst()) {
+            var heading = atan2(next.y - one.y, next.x - one.x)
+            if let last = made.last {
+                heading = last.heading + remainder(heading - last.heading, 2 * .pi)
+            } else if heading > .pi / 2 {
+                heading -= 2 * .pi
+            }
+            made.append((hypot(next.x - one.x, next.y - one.y), heading))
+        }
+        return made
+    }
+
+    /// The near part from one way to another over a third.
+    private static func passing(from old: [SilkPoint], over middle: [SilkPoint], to new: [SilkPoint], _ share: Double) -> [SilkPoint] {
+        // Both halves without a stop between them.
+        let first = 1 - share
+        return old.indices.map { index in
+            let one = between(old[index], middle[index], share), two = between(middle[index], new[index], share)
+            return between(one, two, 1 - first)
+        }
+    }
+
+    /// The near part while its end goes along under the screen's lower corner: from there up beside the screen and in to where it enters the photo.
+    private func under(_ entry: SilkPoint, _ side: Side) -> [SilkPoint] {
+        let foot = side == .right ? width * 1.5 : -width * 0.5
+        return (0..<Self.near).map { index in
+            let share = Double(index) / Double(Self.near)
+            return SilkPoint(x: foot + (entry.x - foot) * pow(share, 1.4), y: height * 1.3 + (entry.y - height * 1.3) * share,
+                             width: 9 + (entry.width - 9) * share)
+        }
     }
 
     /// `VoyageRest` knows only the part in the photo; its points are other ones (`VoyageThread.pieces`).

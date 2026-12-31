@@ -81,6 +81,16 @@ extension VoyageProbe {
             try await wait(3)
             try await picture("first")
             try await below()
+            // In the largest letters its words still fit on the page.
+            let pull = try pull
+            pull.contentOffset.y = 0
+            window.rootViewController?.traitOverrides.preferredContentSizeCategory = .accessibilityExtraExtraExtraLarge
+            try await wait(1)
+            try await picture("firstLargest")
+            for id in ["voyage.first.title", "voyage.first.empty"] {
+                let place = VoyageProbe.object(id, in: window)?.accessibilityFrame ?? .zero
+                #expect(place.height > 0 && window.bounds.contains(place), "\(id) at \(place)")
+            }
         }
 
         func start() async throws {
@@ -91,8 +101,7 @@ extension VoyageProbe {
             print("VOYAGE_FACT \(look) \(model.voyageTrips.count) trips, on the page \(known)")
             print("VOYAGE_FACT words \(ScreenTree.objects(in: window).compactMap(\.accessibilityLabel))")
             isLargeEnough(["voyage.film", "voyage.older"])
-            // The bar's own buttons: what UIKit says of them is without the glass around.
-            // UIKit names the sign alone; the round glass around it is 44 points wide.
+            // The bar's own buttons: UIKit names the sign alone, the round glass around it is 44 points wide.
             isLargeEnough(["voyage.search", "voyage.world"], least: 28)
             // The page lies exactly on the screen (it was 136 points higher, and its button below the edge).
             let photo = VoyageProbe.object("voyage.open", in: window)?.accessibilityFrame ?? .zero

@@ -27,10 +27,13 @@ struct VoyageEntry: Hashable {
     }
 }
 
-/// The photo the person came from, small and soft: the ground of the search.
+/// What the pages of the new start page know of each other.
 @MainActor @Observable
 final class VoyageBackdrop {
+    /// The photo the person came from, small and soft: the ground of the search.
     var photo: CGImage?
+    /// What is taken of the screen below, a note with „Rückgängig“ included (`VoyageFootMeasure`).
+    var foot = 0.0
 }
 
 /// Today's page „Alben“, with the way to „Unsortiert“, which has no place of its own here.

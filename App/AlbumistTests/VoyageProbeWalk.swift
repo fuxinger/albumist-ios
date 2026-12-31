@@ -221,6 +221,9 @@ extension VoyageProbe {
             try #require(await VoyageProbe.until(5) { isThere("quickCreate.undo") }, "no way back on an opened page: \(known)")
             try await wait(1)
             try await picture("notePage")
+            // Does an opened page know of the note? Its list then ends above it.
+            let ends = ScreenTree.views(in: window, of: UIScrollView.self).map { Int($0.adjustedContentInset.bottom) }
+            print("VOYAGE_FACT \(look) the lists of the opened page end \(ends) above the screen's foot, the edge itself is \(window.safeAreaInsets.bottom)")
             isLargeEnough(["quickCreate.undo"], least: 28)
             try await goBack(to: 1)
             state.banner = note

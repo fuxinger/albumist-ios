@@ -70,7 +70,9 @@ struct QuickCreateSafeguardTests {
         let voyage = try Self.body("struct VoyageRoot", in: Self.voyage)
         #expect(AppSource.calls(of: "NavigationRoot(", in: voyage).count == 1)
         #expect(voyage.components(separatedBy: "quickCreate: true").count - 1 == 1)
-        #expect(voyage.contains(/NavigationRoot\(navigator, quickCreate: true\) \{[^\n]*\}\s*\.showsQuickCreateBanner\(\)/), "the banner is not on that stack")
+        // Between the two only what measures the note.
+        let stack = /NavigationRoot\(navigator, quickCreate: true\) \{[^\n]*\}\s*(\.background\(VoyageFootMeasure[^\n]*\s*)?\.showsQuickCreateBanner\(\)/
+        #expect(voyage.contains(stack), "the banner is not on that stack")
         // The self-test of Fuchs' own builds draws the pages as the tabs do, and none of them can be tapped (`OwnerCheckSourceTests.itsPagesAreNotSeen`).
         for path in AppSource.swiftFiles(under: "App/Albumist") where ![Self.tabs, Self.voyage].contains(path) && !path.contains("/OwnerCheck/Screens/") {
             #expect(!(try Self.code(path)).contains("quickCreate: true"), "\(path) makes albums at once on a stack without the banner")

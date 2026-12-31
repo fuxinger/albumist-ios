@@ -180,7 +180,7 @@ struct VoyageRootSourceTests {
     @Test func theScreenIsMeasuredBesideThePages() throws {
         let start = try AppSource.read("App/Albumist/Voyage/Start/VoyageStart.swift")
         #expect(!start.contains("onGeometryChange") && start.contains("ZStack {\n            // A pushed page has another bar for a moment; the photos stay as "
-            + "they are cut.\n            VoyageMeasure(screen: $screen"))
+            + "they are cut.\n            VoyageMeasure(screen: $bare"))
         #expect(start.components(separatedBy: "ignoresSafeArea").count == 2, "the whole page once, no part of it")
         let pages = try AppSource.read("App/Albumist/Voyage/Start/VoyagePageView.swift")
         #expect(pages.contains("Color.clear\n            .onGeometryChange(for: VoyageScreen.self)"))
@@ -206,18 +206,18 @@ struct VoyageRootSourceTests {
         #expect(with.measured(turned) == turned && with.measured(VoyageScreen()) == with)
     }
 
-    /// „Anlegen“ on another page, and back: the button lay under the note, because what came meanwhile was not looked at any more.
-    @Test func aNoteThatCameOnAnotherPageCountsOnTheWayBack() {
-        let bare = VoyageScreen(size: CGSize(width: 375, height: 667), top: 74, foot: 0)
-        // The other page has another bar: only the foot is taken over.
-        let there = VoyageScreen(size: bare.size, top: 126, foot: 56), noted = bare.back(with: there)
-        #expect(noted == VoyageScreen(size: bare.size, top: 74, foot: 0, note: 56))
-        // Gone on another page: gone here too. Nothing new, nothing measured: as it was.
-        #expect(noted.back(with: VoyageScreen(size: bare.size, top: 126, foot: 0)) == bare)
-        #expect(bare.back(with: bare) == bare && noted.back(with: VoyageScreen()) == noted)
-        // Turned meanwhile: all of it.
-        let turned = VoyageScreen(size: CGSize(width: 667, height: 375), top: 32, foot: 0)
-        #expect(noted.back(with: turned) == turned && VoyageScreen().back(with: there) == there)
+    /// „Film ansehen“ lay under the note after „Anlegen“: the stack tells its pages nothing of it, so it is measured outside.
+    @Test func aNoteOutsideTheStackMakesRoomToo() throws {
+        let small = VoyageScreen(size: CGSize(width: 375, height: 667), top: 74, foot: 0)
+        #expect(small.under(foot: 56) == VoyageScreen(size: small.size, top: 74, foot: 0, note: 56))
+        let large = VoyageScreen(size: CGSize(width: 402, height: 874), top: 116, foot: 34)
+        #expect(large.under(foot: 96).note == 62 && large.under(foot: 34) == large && large.under(foot: 0) == large)
+        // Told of it both ways: counted once. Nothing measured yet: nothing to make room on.
+        var told = large
+        told.foot = 96
+        #expect(large.measured(told).under(foot: 96).note == 62 && VoyageScreen().under(foot: 96) == VoyageScreen())
+        let root = try AppSource.read("App/Albumist/Voyage/Start/VoyageRoot.swift")
+        #expect(root.contains(/\.background\(VoyageFootMeasure\(backdrop: backdrop\)\)\s*\.showsQuickCreateBanner\(\)/), "measured where no note is")
     }
 
     /// The first screen shows one trip; albums, undo and the settings are two taps away: the globe or a pull, then a row under the earth.

@@ -21,6 +21,7 @@ struct VoyageRoot: View {
         // Read here, not in the sheet's binding (as in `MainTabs`).
         let purchase = model.quickCreatePurchase
         NavigationRoot(navigator, quickCreate: true) { VoyageStart(photos: VoyagePhotos(from: photos, front: front)) }
+            .background(VoyageFootMeasure(backdrop: backdrop))
             .showsQuickCreateBanner()
             .environment(backdrop)
             .watchesTheNextTap()

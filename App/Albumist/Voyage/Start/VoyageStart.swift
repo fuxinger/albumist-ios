@@ -22,7 +22,8 @@ struct VoyageStart: View {
     /// The page with the photo and, under it, the one with the earth.
     @State private var pull = ScrollPosition(edge: .top)
     @State private var isUp = false
-    @State private var screen = VoyageScreen()
+    /// The screen as the page finds it, without a note.
+    @State private var bare = VoyageScreen()
     /// The trip in the middle; nil until somebody swiped: the newest.
     @State private var seen: AlbumistID?
     @State private var playing: AlbumistID?
@@ -33,13 +34,15 @@ struct VoyageStart: View {
     @Environment(\.accessibilityVoiceOverEnabled) private var speaks
     @Namespace private var zoom
 
+    private var screen: VoyageScreen { bare.under(foot: backdrop?.foot ?? 0) }
+
     init(photos: VoyagePhotos = VoyagePhotos()) { _photos = State(initialValue: photos) }
 
     var body: some View {
         let trips = model.voyageTrips, begins = begins(trips)
         ZStack {
             // A pushed page has another bar for a moment; the photos stay as they are cut.
-            VoyageMeasure(screen: $screen, holds: navigator?.path.isEmpty == false)
+            VoyageMeasure(screen: $bare, holds: navigator?.path.isEmpty == false)
             Color.black
                 .overlay {
                     ZStack {

@@ -67,7 +67,7 @@ struct FilmWaitSourceTests {
     func groundStays() throws {
         let ground = try Self.code("FilmSnapshotGround.swift")
         #expect(ground.contains("owner: self) { $0.makeRoom() }") && !ground.contains("owner: self) { $0.clear() }"))
-        let room = try #require(AppSource.body(of: "private func makeRoom()", in: ground))
+        let room = try #require(AppSource.body(of: "func makeRoom()", in: ground))
         #expect(room.contains("pictures.values.allSatisfy(\\.isAside) else { return clear() }") && room.contains("follow(time)"))
         let open = try #require(AppSource.body(of: "private func isOpen(_ index: Int) -> Bool", in: ground))
         #expect(open.contains("pictures[index]?.isPatchy != false") && open.contains("asked[index, default: 0] < 2"))

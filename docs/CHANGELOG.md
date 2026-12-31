@@ -1173,6 +1173,13 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 31.12. Der Film einer Reise, zehn Fehler aus der Code-Prüfung (A288): Wer mindestens acht Tage lang zwischen Hotel und einem zweiten Ort pendelt, bekommt
+  wieder einen Film (Z819). Kommt man am selben Tag an einen Ort zurück, zeigt jeder Besuch seine eigenen Fotos (Z820). Mit einer Autostrecke steht die
+  Reise im Schlussbild wieder in der Mitte, und auch ein ferner letzter Ort ist darauf (Z821). Ein einzelnes Strandfoto lässt eine Stadt nicht mehr nach
+  Meer klingen (Z822). Ein geschlossener Film lädt keine Bilder nach, wenn der Speicher knapp ist, und geht nach „Nochmal“ und gleich danach ✕ nicht von
+  selbst wieder auf; das kurze Buch leuchtet bei langsamem Netz nicht mehr als leere Seite (Z823). Ein extrem flaches Foto beendet die App nicht mehr, und
+  über die Datumsgrenze bleibt die Reihenfolge richtig (Z834). Nach dem Tipp auf eine ganze Reise zeigt ihr Blatt alle Fotos, und eine offene Karte
+  kennt vor dem Film den Stand der letzten Analyse (Z836).
 - 25.12. Zwei Beschreibungen von Kurzbefehlen nennen Siri nicht mehr (Z580): „Warst du dort mehrmals, wählst du die Reise aus.“ Apple nimmt
   keinen Build an, in dem die Beschreibung einer Aktion „Siri“ oder „Apple“ sagt. Build 123 war hochgeladen und erschien nie in TestFlight.
 - 24.12. Zwei Städte mit gleichem Namen stehen im Namen einer Reise nur noch einmal: „Victoria & Seattle“ statt „Victoria, Victoria &

@@ -134,6 +134,31 @@ def variant(source: str, name: str, film: bool, checker: bool, lines: bool, repo
     return path
 
 
+CHAOS_TESTS = "AlbumistFlowUITests/test1c_UndoFromHistory AlbumistFlowUITests/test5_InterruptedPlanCanBeLeftAndRetried"
+
+
+def chaotic(source: str, seed: int) -> str:
+    """The test run file with a library in the app that hands Swift's concurrent jobs on in a random order (a263_chaos.c)."""
+    library = "/tmp/a263-chaos.dylib"
+    if not os.path.exists(library):
+        code = os.path.join(os.path.dirname(os.path.abspath(__file__)), "a263_chaos.c")
+        status, out = run(["xcrun", "--sdk", "iphonesimulator", "clang", "-arch", "arm64", "-mios-simulator-version-min=26.0", "-O2",
+                           "-dynamiclib", "-o", library, code], 120)
+        say(f"CHAOS built status={status} {' '.join(out.split())[:300]}")
+    with open(source, "rb") as file:
+        plan = plistlib.load(file)
+    for key, target in plan.items():
+        if key.startswith("__") or not isinstance(target, dict):
+            continue
+        app = target.setdefault("UITargetAppEnvironmentVariables", {})
+        app["DYLD_INSERT_LIBRARIES"] = ":".join(filter(None, [app.get("DYLD_INSERT_LIBRARIES", ""), library]))
+        app["CHAOS"] = str(seed)
+    path = os.path.join(os.path.dirname(source), f"a263-chaos-{seed}.xctestrun")
+    with open(path, "wb") as file:
+        plistlib.dump(plan, file)
+    return path
+
+
 ACTIVITY = re.compile(r"^\s*t = +([0-9.]+)s +(.*)$")
 
 
@@ -284,7 +309,7 @@ def main() -> int:
     parser.add_argument("--xctestrun", required=True)
     parser.add_argument("--only", required=True)
     parser.add_argument("--out", default="build")
-    parser.add_argument("--order", default="today nostream lean today lean quiet lean today2")
+    parser.add_argument("--order", default="today nostream lean today lean quiet lean today2 chaos chaos")
     args = parser.parse_args()
     import ui_tests as ui
     os.makedirs(args.out, exist_ok=True)
@@ -300,6 +325,12 @@ def main() -> int:
         try:
             if step == "quiet":
                 quiet(args)
+            elif step == "chaos":
+                theirs = argparse.Namespace(**{**vars(args), "only": CHAOS_TESTS})
+                one_pass(ui, theirs, label, chaotic(source, counts[step]), stream=True)
+                console = ui.CONSOLES[-1] if ui.CONSOLES else ""
+                for line in re.findall(r"A263_CHAOS .*", console if isinstance(console, str) else console.decode(errors="replace"))[-3:]:
+                    say(line[5:])
             elif step == "profile":
                 start_of_the_app(args, "today", ui.MTC_DYLIB, products, sampled=False)
                 start_of_the_app(args, "today-sampled", ui.MTC_DYLIB, products, sampled=True)

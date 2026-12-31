@@ -136,7 +136,9 @@ struct VoyageStart: View {
     /// The photo comes first, then the earth. The places come with the trips' map; without one the middles of the countries stand in after a while.
     private func drawsEarth(_ trips: [AlbumProposal], _ sky: VoyageGlobe.Sky) async {
         earth.opens = openWorld
-        try? await Task.sleep(for: .milliseconds(model.travel.map == nil && !trips.isEmpty ? 4_000 : 600))
+        // One stands there already: while an analysis finds trip after trip it is not drawn for each of them.
+        let wait = earth.still != nil ? 5_000 : model.travel.map == nil && !trips.isEmpty ? 4_000 : 600
+        try? await Task.sleep(for: .milliseconds(wait))
         guard !Task.isCancelled else { return }
         await PassportGeography.shared.load(from: model.worldMap, countries: [])
         guard !Task.isCancelled else { return }

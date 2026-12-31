@@ -107,6 +107,12 @@ struct VoyageTale: Hashable, Sendable {
 
     private init(parts: [Part]) { self.parts = parts }
 
+    private struct Cell: Hashable {
+        var trip: Int
+        var north: Int
+        var east: Int
+    }
+
     private static func better(_ photo: Photo, _ other: Photo?) -> Bool {
         guard let other else { return true }
         return (photo.worth, other.id) > (other.worth, photo.id)
@@ -114,15 +120,27 @@ struct VoyageTale: Hashable, Sendable {
 
     /// The most beautiful return: the same place on two trips, long after.
     private static func again(_ photos: [Photo]) -> (old: Photo, new: Photo)? {
-        let placed = photos.filter { $0.spot != nil }.sorted { ($0.day, $0.id) < ($1.day, $1.id) }
-        var found: (old: Photo, new: Photo, worth: Double)?
-        for (index, old) in placed.enumerated() {
-            let here = placed.filter { distance(old, $0) <= near }
-            guard Set(here.map(\.trip)).count <= often else { continue }
-            for new in placed[(index + 1)...] where new.trip != old.trip && new.day - old.day >= apart && distance(old, new) <= near {
+        // Of each trip only the best one within some 400 metres: thousands of photos of one trip are a few hundred places.
+        var kept: [Cell: Photo] = [:]
+        for photo in photos {
+            guard let spot = photo.spot, spot.x.isFinite, spot.y.isFinite, abs(spot.x) <= 90, abs(spot.y) <= 180 else { continue }
+            let cell = Cell(trip: photo.trip, north: Int((spot.x / 0.004).rounded(.down)), east: Int((spot.y / 0.004).rounded(.down)))
+            if better(photo, kept[cell]) { kept[cell] = photo }
+        }
+        // From south to north: only those on nearly the same latitude can be near.
+        let placed = kept.values.sorted { ($0.spot?.x ?? 0, $0.day, $0.id) < ($1.spot?.x ?? 0, $1.day, $1.id) }, band = near / 111.2 * 1.01
+        var found: (old: Photo, new: Photo, worth: Double)?, first = 0, end = 0
+        for old in placed {
+            let north = old.spot?.x ?? 0
+            while first < placed.count, (placed[first].spot?.x ?? 0) < north - band { first += 1 }
+            while end < placed.count, (placed[end].spot?.x ?? 0) <= north + band { end += 1 }
+            let here = placed[first..<end].filter { distance(old, $0) <= near }
+            guard here.count > 1, Set(here.map(\.trip)).count <= often else { continue }
+            for new in here where new.trip > old.trip && new.day - old.day >= apart {
                 // Many years between count a little, the photos themselves more.
                 let worth = min(old.worth, new.worth) + (old.worth + new.worth) / 4 + min(Double(new.day - old.day) / 365, 10) * 0.02
-                if worth > found?.worth ?? -.infinity { found = (old, new, worth) }
+                let isSame = worth == found?.worth, isEarlier = found.map { (old.id, new.id) < ($0.old.id, $0.new.id) } ?? true
+                if worth > found?.worth ?? -.infinity || isSame && isEarlier { found = (old, new, worth) }
             }
         }
         return found.map { ($0.old, $0.new) }

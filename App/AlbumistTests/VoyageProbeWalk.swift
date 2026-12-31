@@ -1,4 +1,5 @@
 #if ALBUMIST_OWNER
+import QuartzCore
 import SwiftUI
 import Testing
 import UIKit
@@ -13,9 +14,22 @@ extension VoyageProbe {
         let look: VoyageLookOf
         let model: AppModel
 
+        private let began = CACurrentMediaTime()
+
+        /// The picture, and when it was: so the log says where a slow walk lost its time.
         private func picture(_ name: String) async throws {
-            let shown = try await VoyageProbe.shot(window)
-            AtlasRenderingTests.emit("voyage-\(name)-\(look.rawValue)-\(Int(window.bounds.width))", shown.jpegData(compressionQuality: 0.7))
+            let from = CACurrentMediaTime(), shown = try await VoyageProbe.shot(window), until = CACurrentMediaTime()
+            AtlasRenderingTests.emit("voyage-\(name)-\(look.rawValue)-\(Int(window.bounds.width))", shown.jpegData(compressionQuality: 0.6))
+            print("VOYAGE_FACT \(look) \(name) at \(String(format: "%.1f s, drawn in %.1f s", from - began, until - from))")
+        }
+
+        /// Large enough for a finger, and on the screen.
+        private func isLargeEnough(_ ids: [String]) {
+            for id in ids {
+                let place = VoyageProbe.object(id, in: window)?.accessibilityFrame ?? .zero
+                print("VOYAGE_FACT \(look) \(id) at \(place) of \(window.bounds)")
+                #expect(place.width >= 44 && place.height >= 44 && window.bounds.contains(place.insetBy(dx: 1, dy: 1)), "\(id) at \(place)")
+            }
         }
 
         private func wait(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
@@ -57,10 +71,7 @@ extension VoyageProbe {
             try await picture("start")
             print("VOYAGE_FACT \(look) \(model.voyageTrips.count) trips, on the page \(known)")
             print("VOYAGE_FACT words \(ScreenTree.objects(in: window).compactMap(\.accessibilityLabel))")
-            for id in ["voyage.open", "voyage.film", "voyage.search", "voyage.world", "voyage.older"] {
-                let place = VoyageProbe.object(id, in: window)?.accessibilityFrame ?? .zero
-                #expect(place.width >= 44 && place.height >= 44 && window.bounds.contains(place.insetBy(dx: 1, dy: 1)), "\(id) at \(place)")
-            }
+            isLargeEnough(["voyage.open", "voyage.film", "voyage.search", "voyage.world", "voyage.older"])
         }
 
         /// By hand between two photos, as a finger holds them.
@@ -106,14 +117,12 @@ extension VoyageProbe {
             }
             pull.contentOffset.y = 0
             try await wait(0.6)
+            print("VOYAGE_FACT \(look) before the globe is tapped it lies at \(pull.contentOffset.y)")
             try await tap("voyage.world") { abs(pull.contentOffset.y - height) < 1 }
             try await wait(1.5)
             try await picture("below")
             print("VOYAGE_FACT \(look) under the photo: \(known)")
-            for id in ["voyage.trips", "voyage.albums", "voyage.history"] where look == .usual {
-                let place = VoyageProbe.object(id, in: window)?.accessibilityFrame ?? .zero
-                #expect(place.width >= 44 && place.height >= 44 && window.bounds.contains(place.insetBy(dx: 1, dy: 1)), "\(id) at \(place)")
-            }
+            if look == .usual { isLargeEnough(["voyage.trips", "voyage.albums", "voyage.history"]) }
             let rest = pull.contentSize.height - height * 2
             guard rest > 1 else { return }
             pull.contentOffset.y = height + rest

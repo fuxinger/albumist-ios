@@ -9,14 +9,24 @@ import AlbumistCore
 /// „Neue Startseite (Test)“ (A299) as a Mac shows it, once in the Mac proof (`FilmProofGate`): its pages with free photos, the thread while the
 /// photos pass, what the buttons open, and the way back to today's app. Among the picture tests, so it never has the screen together with one.
 extension ScreenImageTests {
-    @Test(.enabled(if: FilmProofGate.isOn), arguments: VoyageLookOf.allCases)
-    func theNewStartPage(_ look: VoyageLookOf) async throws { try await VoyageProbe.walk(look) }
+    // Each by itself, so a proof can ask for one of them.
+    @Test(.enabled(if: FilmProofGate.isOn))
+    func theNewStartPage() async throws { try await VoyageProbe.walk(.usual) }
+
+    @Test(.enabled(if: FilmProofGate.isOn))
+    func theNewStartPageInTheLargestText() async throws { try await VoyageProbe.walk(.largest) }
+
+    @Test(.enabled(if: FilmProofGate.isOn))
+    func theNewStartPageWithMoreContrast() async throws { try await VoyageProbe.walk(.contrast) }
+
+    @Test(.enabled(if: FilmProofGate.isOn))
+    func theNewStartPageOnTheFirstDay() async throws { try await VoyageProbe.walk(.firstDay) }
 
     @Test(.enabled(if: FilmProofGate.isOn))
     func theSwitchTurnsTheAppAndBack() async throws { try await VoyageProbe.turn() }
 }
 
-enum VoyageLookOf: String, CaseIterable, Sendable {
+enum VoyageLookOf: String, Sendable {
     case usual, largest, contrast, firstDay
 }
 
@@ -30,14 +40,18 @@ enum VoyageProbe {
         func cover(for id: AssetID, pixels: CGSize) async -> CoverFetch {
             guard let trip = Self.names.keys.first(where: { id.rawValue.contains("-\($0)-") }), let name = Self.names[trip],
                   let photo = FilmProofTests.photo(named: name) else { return .missing }
-            // As large as Photos would give it: it fills what is asked for.
+            // As large as Photos would give it: it fills what is asked for. Made once: Photos does not draw on the main thread either.
             let scale = max(pixels.width / photo.size.width, pixels.height / photo.size.height, 1)
             let size = CGSize(width: (photo.size.width * scale).rounded(.up), height: (photo.size.height * scale).rounded(.up))
+            if let known = Self.drawn[name], known.size == size { return .image(known, screenshot: false) }
             let format = UIGraphicsImageRendererFormat()
             (format.scale, format.opaque) = (1, true)
             let large = UIGraphicsImageRenderer(size: size, format: format).image { _ in photo.draw(in: CGRect(origin: .zero, size: size)) }
+            Self.drawn[name] = large
             return .image(large, screenshot: false)
         }
+
+        private static var drawn: [String: UIImage] = [:]
 
         func lookUp(_ ids: [AssetID]) async {}
     }
@@ -57,8 +71,10 @@ enum VoyageProbe {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
         let model = try PassportFixture.modelOfTrips(in: folder)
         if look == .firstDay { model.snapshot = nil }
+        let stalls = VoyageStalls()
         let window = try open(VoyageRoot(photos: FreePhotos()), model, look), page = Walk(window: window, look: look, model: model)
         defer {
+            stalls.ends()
             window.isHidden = true
             window.rootViewController = nil
             try? FileManager.default.removeItem(at: folder)
@@ -131,7 +147,9 @@ enum VoyageProbe {
     static func tap(_ id: String, in window: UIWindow, until isDone: () -> Bool) async throws {
         try #require(await until(8) { object(id, in: window) != nil }, "no \(id) among \(known(window))")
         #expect(object(id, in: window)?.accessibilityActivate() == true || press(id, in: window), "\(id) took no tap")
-        try #require(await until(8, isDone), "\(id) opened nothing")
+        let isOpen = await until(8, isDone)
+        if !isOpen { print("VOYAGE_FACT \(id) opened nothing: \(pages(in: window)) pages, \(known(window).sorted())") }
+        try #require(isOpen, "\(id) opened nothing")
     }
 
     /// A button of a bar is one of UIKit's own, which leaves VoiceOver's tap to a touch in its middle.

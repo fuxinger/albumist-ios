@@ -90,6 +90,17 @@ struct VoyageTaleTests {
         #expect(tale.without(Set(tale.photos.map(\.id)).subtracting(["30-last"]))?.parts == [.arrival(photo(30, "last"))])
     }
 
+    @Test("Thousands of photos are looked through in a moment, and a broken place is none")
+    func many() throws {
+        let photos = (0..<200).flatMap { trip in
+            (0..<60).map { photo(trip, "\($0)", spot: SIMD2(-40 + Double(trip) * 0.4, 10 + Double($0) * 0.01)) }
+        } + [photo(3, "x", worth: 0.9, spot: SIMD2(.nan, 8)), photo(90, "x", worth: 0.9, spot: SIMD2(400, 8))]
+        let from = ContinuousClock.now
+        let tale = try #require(VoyageTale(from: photos, last: photo(200, "last")))
+        #expect(ContinuousClock.now - from < .seconds(8), "\(ContinuousClock.now - from)")
+        #expect(!tale.parts.contains { if case .again(_, _, true) = $0 { true } else { false } })
+    }
+
     @Test("The same library tells the same, in whatever order its photos come")
     func sameEachTime() {
         let photos = (0..<40).flatMap { trip in ["a", "b", "c"].map { photo(trip, $0, worth: 0.5) } }
@@ -98,5 +109,42 @@ struct VoyageTaleTests {
             let mixed = photos.sorted { ($0.day * turn % 97, $0.id) < ($1.day * turn % 97, $1.id) }
             #expect(VoyageTale(from: mixed, last: photo(40, "last")) == one)
         }
+    }
+
+    private func full(_ trips: Int = 60) throws -> VoyageTale {
+        let photos = (0..<trips).map { photo($0) } + [photo(3, "lake", worth: 0.9, spot: lake), photo(trips * 2 / 3, "lake", worth: 0.8, spot: lake)]
+        return try #require(VoyageTale(from: photos, last: photo(trips, "last")))
+    }
+
+    @Test("The thread never runs back, never rushes, and stands where there is something to read")
+    func score() throws {
+        let two = try #require(VoyageTale(from: [photo(0)], last: photo(1, "last"))), one = try #require(VoyageTale(from: [], last: photo(0, "last")))
+        for tale in [try full(), try full(12), two, one] {
+            let score = VoyageTaleScore(tale)
+            #expect(score.pages.last == tale.photos.last && score.arrives < 55, "\(score.arrives) s")
+            var last = -1e-9, quickest = 0.0
+            for step in 0...Int(score.arrives * 60) + 60 {
+                let place = score.place(at: Double(step) / 60)
+                #expect(place >= last - 1e-9, "it runs back at \(Double(step) / 60) s")
+                if step > 0 { quickest = max(quickest, (place - last) * 60) }
+                last = place
+            }
+            #expect(last == Double(score.pages.count - 1) && quickest < 2.45, "\(quickest) photos a second")
+        }
+    }
+
+    @Test("Words stand only over a photo that stands")
+    func words() throws {
+        let score = VoyageTaleScore(try full()), again = try #require(score.again), returns = try #require(score.returns)
+        #expect(score.pages[again.page].trip == 40 && again.old.trip == 3 && again.isSamePlace)
+        #expect(score.place(at: returns) == Double(again.page) && score.place(at: returns + VoyageTaleScore.pause) == Double(again.page))
+        #expect(score.words(of: again.page, at: returns + 1) == 1 && score.words(of: 0, at: 2) == 1)
+        for step in 0...Int(score.arrives * 20) {
+            let time = Double(step) / 20, place = score.place(at: time), seen = score.pages.indices.filter { score.words(of: $0, at: time) > 0.01 }
+            #expect(seen.count <= 1, "\(time) s: \(seen)")
+            if let page = seen.first { #expect(abs(place - Double(page)) < 0.12, "\(time) s: words of \(page) at \(place)") }
+            #expect((0...1).contains(score.distance(at: time)))
+        }
+        #expect(score.distance(at: 2) == 0 && score.distance(at: score.arrives) < 1e-9)
     }
 }

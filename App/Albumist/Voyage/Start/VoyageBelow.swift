@@ -32,6 +32,7 @@ struct VoyageBelow: View {
         .frame(width: screen.size.width)
         .frame(minHeight: screen.size.height, alignment: .top)
         .background(alignment: .top) { sight }
+        .overlay(alignment: .top) { veil }
         .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("voyage.below")
@@ -109,6 +110,19 @@ struct VoyageBelow: View {
         .offset(y: top)
     }
 
+    /// Where the rows need more room than the screen has, the words go away in the dark before they come under the bar.
+    private var veil: some View {
+        LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black.opacity(0.9), location: 0.7), .init(color: .clear, location: 1)],
+                       startPoint: .top, endPoint: .bottom)
+            .frame(height: screen.top + 40)
+            .visualEffect { veil, proxy in
+                let past = -Double(proxy.frame(in: .scrollView(axis: .vertical)).minY)
+                return veil.opacity(VoyageGlobe.smooth(past, 4, 60)).offset(y: max(past, 0))
+            }
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
     // MARK: The words
 
     private var words: some View {
@@ -126,7 +140,8 @@ struct VoyageBelow: View {
             Spacer(minLength: isLow ? 8 : 20)
             rows
         }
-        .padding(.horizontal, 36)
+        // The largest letters get the room: „Rückgängig“ is one word.
+        .padding(.horizontal, typeSize.isAccessibilitySize ? 20 : 36)
         .padding(.bottom, max(screen.foot, 12) + (typeSize.isAccessibilitySize ? 16 : 0))
         .frame(minHeight: height - sky.foot, alignment: .top)
         // They come when the earth stands almost still.

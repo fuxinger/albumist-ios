@@ -57,8 +57,10 @@ extension FilmPlayer {
     /// Decided as the name comes: whatever is ready by then stays.
     private func stage(_ stop: Int) -> FilmShowcaseStage {
         if let known = showcases[stop] { return known }
-        decideSwing(stop)
-        let wanted = pictures.showcases[stop], swings = swing(stop), cut = swings == nil ? pictures.cutouts[stop] : nil
+        // Over a photo that the ground shows itself the name stands as over one without depth.
+        let isExact = map.exactStops.contains(stop)
+        if !isExact { decideSwing(stop) }
+        let wanted = pictures.showcases[stop], swings = isExact ? nil : swing(stop), cut = swings == nil && !isExact ? pictures.cutouts[stop] : nil
         let depth = swings == nil ? cut?.stage : swings?.stage
         let made = FilmShowcaseStage(depth: depth, name: depth?.name ?? wanted.flatMap { FilmDepthStage.nameAbove($0.words, on: $0.screen) })
         showcases[stop] = made

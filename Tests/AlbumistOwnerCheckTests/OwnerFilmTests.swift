@@ -126,6 +126,41 @@ struct OwnerFilmTests {
         #expect(report.films == nil && !report.checks.contains { $0.code.hasPrefix("F") })
     }
 
+    // MARK: What stays after it
+
+    /// The film was gone, and its map and two of its layers still there: worth a look, with what they take. Nothing there is nothing to say.
+    @Test func whatStaysAfterAFilmIsSaid() async throws {
+        var film = Self.film(Self.good()), left = OwnerFilm.Left(graphics: 135, whole: 900, globe: 12)
+        left.things = [.init(name: "album", had: 1, stays: 0), .init(name: "layer in MTKView", had: 5, stays: 2, megabytes: 232),
+                       .init(name: "map of Apple", had: 1, stays: 1)]
+        film.left = left
+        #expect(film.faults.map(\.rule) == [.stays] && !OwnerFilm.Rule.stays.isFault)
+        #expect(film.faults.first?.words == "2 of 5 layer in MTKView (232 MB), 1 of 1 map of Apple")
+        #expect(left.line == "after it: graphics 135 MB, in all 900 MB, globe 12 MB; still there: 2 of 5 layer in MTKView (232 MB), 1 of 1 map of Apple")
+        (left.things, left.warned) = ([.init(name: "album", had: 1, stays: 0), .init(name: "layer", had: 3, stays: 0)], 40)
+        film.left = left
+        #expect(film.faults.isEmpty)
+        #expect(left.line.hasSuffix("still there: nothing of 4; graphics after a memory warning of the self-test's own: 40 MB"), "\(left.line)")
+
+        // In the report, and in what the iPhone keeps until then.
+        let world = try await OwnerReportTests.decided.value
+        var surroundings = world.surroundings()
+        surroundings.films = [film]
+        let report = try await world.work.run(surroundings, made: OwnerCheckWorld.made)
+        let back = try OwnerReport.decoded(report.encoded()).films?.first
+        #expect(back?.left == left && back?.lines.last == left.line && back?.lines.count == Self.good().lines.count + 1)
+        #expect(try JSONDecoder().decode(OwnerFilm.self, from: JSONEncoder().encode(film)).left == left)
+    }
+
+    /// A film the build before kept, which knew nothing of what stays.
+    @Test func aFilmKeptBeforeIsStillRead() throws {
+        var kept = try #require(JSONSerialization.jsonObject(with: JSONEncoder().encode(Self.film(Self.good()))) as? [String: Any])
+        #expect(kept["left"] == nil)
+        kept["played"] = 0
+        let film = try JSONDecoder().decode(OwnerFilm.self, from: JSONSerialization.data(withJSONObject: kept))
+        #expect(film.left == nil && film.faults.isEmpty)
+    }
+
     // MARK: Which films are left
 
     @Test func aStoppedTimeGoesOnWithWhatIsLeft() throws {

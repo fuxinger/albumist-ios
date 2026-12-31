@@ -69,7 +69,7 @@ extension VideoViewerSourceTests {
         // memory: a thumbnail from the image cache passes no lookup that would write it again.
         #expect(thumbnails.contains("private var videoLengths = RecentRecords<Double>(limit: ThumbnailCache.recordLimit)"))
         #expect(thumbnails.contains("private var keptSides = RecentRecords<CGFloat>(limit: ThumbnailCache.recordLimit)"))
-        for owner in ["private func keep(", "private func lookUpWaiting(", "private func lookUpAsset(", "private func remember("] {
+        for owner in ["private func keep(", "private func lookUpWaiting(", "func lookUpAsset(", "private func remember("] {
             let body = try #require(AppSource.body(of: owner, in: thumbnails))
             #expect(!body.contains("removeAll()"), "\(owner): the records emptied whole")
         }

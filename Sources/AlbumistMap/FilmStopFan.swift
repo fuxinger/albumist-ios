@@ -25,14 +25,17 @@ public struct FilmStopFanCard: Hashable, Sendable {
     public var rotationDegrees: Double
     /// How far the print has become the place's round photo on the map: 0 the print, 1 the marker (`roundSide`).
     public var round: Double
+    /// How much of the light it comes out of still lies on it (`FilmSoftLanding`): 0 none, 1 white.
+    public var bright: Double
 
-    public init(index: Int, rect: PhotoPair.Rect, opacity: Double, scale: Double, rotationDegrees: Double, round: Double = 0) {
+    public init(index: Int, rect: PhotoPair.Rect, opacity: Double, scale: Double, rotationDegrees: Double, round: Double = 0, bright: Double = 0) {
         self.index = index
         self.rect = rect
         self.opacity = opacity
         self.scale = scale
         self.rotationDegrees = rotationDegrees
         self.round = round
+        self.bright = bright
     }
 
     /// The side of a place's round photo on the map, in points.
@@ -128,6 +131,8 @@ public enum FilmStopFanLayout {
     ///
     /// At a landing that takes its time (`Visit.show`) the lead photo stands larger and longer by itself, under the place's name
     /// (`FilmDepthStage.room`); `stage`: its card there where it is taken apart.
+    ///
+    /// `softly`: the film ends softly in the photo, also in a single one (`FilmSoftLanding`).
     public static func evaluateStop(
         stop: Int,
         time: Double,
@@ -139,12 +144,17 @@ public enum FilmStopFanLayout {
         anchor: (x: Double, y: Double),
         marker: (x: Double, y: Double)? = nil,
         stage: PhotoPair.Rect? = nil,
+        softly: Bool = false,
         screen: (width: Double, height: Double)
     ) -> FilmStopFanState? {
-        let qualifies = availableCount >= 2 || (availableCount == 1 && showcase3D)
+        let qualifies = availableCount >= 2 || (availableCount == 1 && (showcase3D || softly))
         guard visit.pass == nil, qualifies else { return nil }
         let count = min(availableCount, 4)
         let w = max(screen.width, 1), h = max(screen.height, 1)
+        if softly {
+            let lead = stage ?? FilmSoftLanding.card(aspects.first ?? 1, underName: visit.show != nil, screen: (w, h))
+            return FilmSoftStop(stop: stop, time: time, visit: visit, count: count, aspects: aspects, place: anchor, lead: lead, screen: (w, h)).state
+        }
         let timeAppear = FlightPace.smootherstep((time - visit.open) / max(visit.standing - visit.open, 0.25))
         let timeShrink = time >= visit.shrink
             ? 1.0 - FlightPace.smoothstep((time - visit.shrink) / max(visit.closed - visit.shrink, 0.25))
@@ -242,18 +252,18 @@ public enum FilmStopFanLayout {
                                rotationDegrees: card.rotationDegrees * left, round: max(card.round, share * share))
     }
 
-    private static func fittedBox(aspect: Double, maxW: Double, maxH: Double) -> (w: Double, h: Double) {
+    static func fittedBox(aspect: Double, maxW: Double, maxH: Double) -> (w: Double, h: Double) {
         let a = min(max(aspect, 0.45), 2.4)
         let w = min(maxW, maxH * a)
         return (w, w / a)
     }
 
-    private static func ensembleSlots(
+    static func ensembleSlots(
         count: Int,
-        screen: (w: Double, h: Double),
+        screen: (width: Double, height: Double),
         aspects: [Double]
     ) -> [PhotoPair.Rect] {
-        let w = screen.w, h = screen.h
+        let w = screen.width, h = screen.height
         let specs: [(cx: Double, cy: Double, mw: Double, mh: Double)]
         switch count {
         case 1:

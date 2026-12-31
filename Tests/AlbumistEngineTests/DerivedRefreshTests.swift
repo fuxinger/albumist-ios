@@ -485,7 +485,7 @@ struct DerivedRefreshAppTests {
     static let onDemand = [
         OnDemand(getter: "var homeCandidates: [HomeCandidate]?", make: "private func makeHomeCandidates(", pass: "HomeCandidates.make(",
                  cache: "homeCandidatesCache", task: "homeCandidatesTask"),
-        OnDemand(getter: "var detectedHomePlace: HomePlace?", make: "private func nameDetectedHome(", pass: "DerivedLibrary.namedHome(",
+        OnDemand(getter: "var askedHomePlace: HomePlace?", make: "private func nameDetectedHome(", pass: "DerivedLibrary.namedHome(",
                  cache: "detectedHomePlaceCache", task: "detectedHomeNameTask"),
     ]
 

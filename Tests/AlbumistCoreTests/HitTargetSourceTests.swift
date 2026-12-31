@@ -32,14 +32,17 @@ struct HitTargetSourceTests {
             "AlbumsView.swift: Button",
             // "Überspringen" under the globe's story (E30-111).
             "EarthCards.swift: Button",
-            // The places on a trip's unfolded card (E30-133).
-            "EarthTripSheet.swift: Button",
+            // A place found by itself (A274): "Nein, das sind Reisen", and "Ansehen" on the start page's card.
+            "HomeSettingsView.swift: Button",
+            "HomeSettingsView.swift: NavigationLink",
             "LibraryView.swift: Button",
             // The places over a country's photos in the passport (E30-109).
             "PassportCountrySection.swift: Button",
             "SettingsView.swift: Button",
             "SettingsView.swift: Button",
             "SettingsView.swift: Button",
+            // The places on a trip's unfolded card (E30-133) and on its page (E30-223).
+            "TripPlaces.swift: Button",
             // "Rückgängig" of every note (A159 point 7).
             "UndoNotes.swift: Button",
             "VideoControls.swift: Button",

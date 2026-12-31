@@ -60,7 +60,7 @@ extension TravelBookPlayer {
     }
 
     /// What the country is made of, but for its colours.
-    private struct Parts {
+    struct Parts {
         let sheet: TravelBookSheet
         let shape: TravelBookLand.Shape
         let words: TravelBookPrinter.Letters?
@@ -76,8 +76,24 @@ extension TravelBookPlayer {
         guard !Task.isCancelled else { return }
         land = Land(machine: machine, sheet: parts.sheet, country: nameless, relief: field.relief, way: field.way, ground: colours?.texture,
                     prints: parts.photos?.sheet.texture, cover: cover)
+        #if ALBUMIST_OWNER
+        if request.ownPage != nil { self.parts = parts }
+        #endif
         show(country, field: field, colours: colours, words: parts.words, photos: parts.photos?.sheet)
     }
+
+    #if ALBUMIST_OWNER
+    /// The country for the album's end as the film's own ground looks from above; nil: there is no such picture.
+    func ownLand() async -> Land? {
+        guard let page = request.ownPage, let parts, let land, let image = await page(parts.sheet),
+              let colours = await TravelBookLand.colours(image, press: land.machine.press) else { return nil }
+        let made = await TravelBookLand.withLakes(parts.shape, colours.ground)
+        guard let field = await TravelBookLand.field(made, press: land.machine.press) else { return nil }
+        let country = await Self.country(made, ground: colours.ground, words: nil, photos: parts.photos?.photos ?? [])
+        return Land(machine: land.machine, sheet: parts.sheet, country: country, relief: field.relief, way: field.way, ground: colours.texture,
+                    prints: land.prints, cover: land.cover)
+    }
+    #endif
 
     @concurrent
     nonisolated private static func country(_ shape: TravelBookLand.Shape, ground: TravelBookGround?, words: TravelBookPrinter.Letters?,

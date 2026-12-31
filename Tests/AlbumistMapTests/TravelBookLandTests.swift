@@ -182,6 +182,19 @@ struct TravelBookLandTests {
         #expect(TravelBookGround(rgba: [1, 2, 3]) == nil)
     }
 
+    /// The colours of the lagoon of Bora Bora from above, and of woods there and in haze (A244): palms stood in the shallow sea.
+    @Test("A lagoon is water, though it is greener than blue; a wood in haze stays a wood")
+    func lagoon() throws {
+        for colour in [[63, 193, 179, 255], [43, 155, 143, 255], [85, 160, 146, 255], [20, 90, 85, 255]] as [[UInt8]] {
+            let ground = try #require(Self.ground(colour)), country = Self.country(Self.six, ground: ground)
+            #expect(ground.isWater(x: 0, z: 0) && !ground.isGreen(x: 0, z: 0) && country.trees.isEmpty && country.houses.isEmpty, "\(colour)")
+        }
+        for colour in [[39, 54, 45, 255], [59, 96, 70, 255], [62, 92, 44, 255], [78, 107, 88, 255]] as [[UInt8]] {
+            let ground = try #require(Self.ground(colour))
+            #expect(ground.isGreen(x: 0, z: 0) && !ground.isWater(x: 0, z: 0), "\(colour)")
+        }
+    }
+
     /// The trip's name stood white on the paper country (1.5 to 2.4 : 1, the big review, A229): the letters are dark there, and over snow and
     /// sand. Large words need 3 : 1 on every ground.
     @Test("The trip's name stands out on every ground, light or dark")

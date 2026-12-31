@@ -181,12 +181,12 @@ extension AnalysisPipeline {
         }
     }
 
-    /// Where the user lives today (chosen, or found from the photos), then the former homes, the latest first.
+    /// Where the user lives today (chosen, or found from the photos, or else the place „Dein Zuhause?“ asks about), then the former homes, the latest first.
     private func homes() async throws -> [GeoCoordinate] {
         let settings = try await homeSettings()
         let today: GeoCoordinate? = switch settings.home(at: nil) {
         case .chosen(let place): place.center
-        case .detected: try await detectedHome()?.center
+        case .detected: if let home = try await detectedHome() { home.center } else { try await recurringPlaceReport()?.likelyHome?.center }
         case .none: nil
         }
         return (today.map { [$0] } ?? []) + settings.former.sorted { $0.until > $1.until }.map(\.place.center)

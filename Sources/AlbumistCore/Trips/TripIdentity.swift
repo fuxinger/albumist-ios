@@ -138,21 +138,27 @@ public struct TripIdentity: Hashable, Sendable, Codable {
     ///
     /// One the user did not want (`declined`) gives its id only to a trip that is mostly those photos. Another one is a new
     /// trip, with an id of its own, so it is suggested; what the user said stays with the photos it was said of.
-    /// - Parameter albums: the suggestions with an album. Such a trip keeps its id before one the user did not want takes the photos.
-    public static func carryOver(_ trips: [Trip], from previous: [TripIdentity], albums: Set<AlbumistID> = []) -> [Trip] {
+    /// - Parameters:
+    ///   - albums: the suggestions with an album. Such a trip keeps its id before one the user did not want takes the photos.
+    ///   - homeFoundAnotherWay: `trips` were found with another rule about the home than `previous` (`HomeRule`). A trip the user did not want
+    ///     then gives its id only to one with at least half of its photos: the holidays inside a wrong long trip were never shown. And one with
+    ///     an album only to a trip that is at least half its photos: a wrong long trip around it is not what the album lacks.
+    public static func carryOver(_ trips: [Trip], from previous: [TripIdentity], albums: Set<AlbumistID> = [], homeFoundAnotherWay: Bool = false) -> [Trip] {
         guard !previous.isEmpty, !trips.isEmpty else { return trips }
         var result = trips
         var carried = Set<Int>()
         var usedPrevious = Set<Int>()
-        for pair in pairs(trips, previous, albums) where !carried.contains(pair.current) && !usedPrevious.contains(pair.previous) {
+        for pair in pairs(trips, previous, albums, whole: homeFoundAnotherWay) where !carried.contains(pair.current) && !usedPrevious.contains(pair.previous) {
             carried.insert(pair.current)
             usedPrevious.insert(pair.previous)
             result[pair.current].id = previous[pair.previous].id
         }
         // A trip that kept its own id must not collide with an id carried over to another one
         // (after a split the first photo can end up in the smaller part).
-        // Nor with that of a trip the user did not want, which is this one's when both begin with the same photo.
-        var taken = Set(carried.map { result[$0].id }).union(previous.filter { $0.declined != nil }.map(\.id))
+        // Nor with that of a trip the user did not want, which is this one's when both begin with the same photo. Nor then with that of one with
+        // an album that no trip got (`homeFoundAnotherWay`).
+        var taken = Set(carried.map { result[$0].id })
+        taken.formUnion(previous.filter { $0.declined != nil || homeFoundAnotherWay && albums.contains($0.id) }.map(\.id))
         for index in result.indices where !carried.contains(index) {
             var id = result[index].id
             var salt = 1
@@ -170,7 +176,8 @@ public struct TripIdentity: Hashable, Sendable, Codable {
     private struct Pair { var late = false; var overlap: Int; var current: Int; var previous: Int }
 
     /// The detected trips (`current`) with the remembered ones they share enough photos with, the ones to be paired first in front.
-    private static func pairs(_ trips: [Trip], _ previous: [TripIdentity], _ albums: Set<AlbumistID>) -> [Pair] {
+    /// - Parameter whole: `homeFoundAnotherWay`. What two trips share is half of the unwanted one, and half of the trip that gets an album's id.
+    private static func pairs(_ trips: [Trip], _ previous: [TripIdentity], _ albums: Set<AlbumistID>, whole: Bool) -> [Pair] {
         var holders: [AssetID: [Int]] = [:]
         for (index, identity) in previous.enumerated() {
             for asset in Set(identity.members) { holders[asset, default: []].append(index) }
@@ -200,7 +207,8 @@ public struct TripIdentity: Hashable, Sendable, Codable {
             let unwanted = !declined.isEmpty && isMostly(declined, trip.geotaggedAssetIDs)
             for (counts, late) in [(counts, false), (late, true)] {
                 for (p, shared) in counts where unwanted || !isUnwanted[p] {
-                    let smaller = min(trip.geotaggedAssetIDs.count, previous[p].members.count)
+                    let all = previous[p].members.count, now = trip.geotaggedAssetIDs.count
+                    let smaller = !whole ? min(now, all) : isUnwanted[p] ? all : hasAlbum[p] ? now : min(now, all)
                     if shared * 2 >= smaller { pairs.append(Pair(late: late, overlap: shared, current: c, previous: p)) }
                 }
             }

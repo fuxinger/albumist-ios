@@ -145,23 +145,23 @@ struct HomeStayStartResidenceTests {
     // MARK: M3: weeks in the new town, back in the old town, a holiday, then the move
 
     /// Years in Munich, weeks in Berlin, days back in Munich, a holiday at the lake longer than those, then the move:
-    /// the stay starts at the move, and „Stimmt“ makes the analysis' own trips (before: at the first weeks in Berlin,
-    /// the days back in Munich a trip).
+    /// the stay starts at the move. Two months in Berlin are everyday life there, with „Stimmt“ as without; a month before the day
+    /// the user moved in is a visit (Fuchs 17.12.2026, E30-91 R9), and the days back in Munich are at home.
     @Test(arguments: [(60, 20, 25), (30, 20, 25), (21, 14, 21), (60, 30, 35)])
     func weeksInTheNewTownThenTheOldTownAndAHoliday(new: Int, old: Int, holiday: Int) throws {
         var lib = LibraryBuilder()
         lib.daily(from: "2019-01-01", to: "2023-06-30", at: Self.munich, perDay: 2, hour: 19)
         var from = "2023-07-01"
-        lib.daily(from: from, to: day(from, plus: new - 1), at: Self.berlin, perDay: 2, hour: 19)
+        let weeks = lib.daily(from: from, to: day(from, plus: new - 1), at: Self.berlin, perDay: 2, hour: 19)
         from = day(from, plus: new)
         lib.daily(from: from, to: day(from, plus: old - 1), at: Self.munich, perDay: 2, hour: 19)
         from = day(from, plus: old)
-        lib.daily(from: from, to: day(from, plus: holiday - 1), at: Fixture.Places.gardaLake, perDay: 6, hour: 10)
+        let lake = lib.daily(from: from, to: day(from, plus: holiday - 1), at: Fixture.Places.gardaLake, perDay: 6, hour: 10)
         from = day(from, plus: holiday)
         lib.daily(from: from, to: "2024-12-31", at: Self.berlin, perDay: 2, hour: 19)
         let since = try #require(start(lib.assets, Self.berlin))
         #expect(since == Fixture.date(from))
-        #expect(trips(lib.assets, Self.berlin, from: since) == trips(lib.assets, Self.berlin))
+        #expect(trips(lib.assets, Self.berlin, from: since) == (new >= HabitualArea.livingDays ? trips(lib.assets, Self.berlin) : [weeks, lake]))
     }
 
     /// Four months in Berlin are living there (`HomeCandidates.shortTimeAwayDays`): the stay starts with them, and the

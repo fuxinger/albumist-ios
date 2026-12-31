@@ -234,7 +234,7 @@ final class OwnerStrangersStore {
         var work = OwnerStrangersWork(strangers: strangers, answers: await Task.detached { kept.answers() }.value, map: map, app: Self.app)
         let memory = OwnerMemoryWatch.shared
         memory.ends()
-        work.tooHot = { memory.isShort() || [.serious, .critical].contains(ProcessInfo.processInfo.thermalState) }
+        work.halts = { memory.halts() }
         work.begins = { memory.enters("strangers' library \($0)") }
         work.isReady = { [weak self] in try await self?.mayWork(model) }
         let result = try await work.run(stretches: log.stretches) { [weak self] part in Task { @MainActor in self?.works(part) } }

@@ -40,7 +40,7 @@ extension AppModel {
     var knowsTrips: Bool { snapshot != nil && !suggestionsRebuilding && restoreFailed == nil }
 
     /// A trip the reminders and the start page's day of a trip may bring up: not set aside with "Nicht jetzt", not left out.
-    private func mayRemind(of trip: AlbumProposal, days: ClosedRange<Int>) -> Bool {
+    func mayRemind(of trip: AlbumProposal, days: ClosedRange<Int>) -> Bool {
         decisions[trip.id] != .reject && settings.reminders.choice(for: trip.id, days: days, photos: photos(of: trip).count) == .mute
     }
 
@@ -107,7 +107,7 @@ extension AppModel {
             // At once, not with the next plan two seconds later: the user may leave Albumist before that (Z621, E5).
             Task { await TripReminderNotifications.remove(of: trip.id) }
         case .unmute:
-            settings.reminders.unmute(trip.id, days: days)
+            settings.reminders.unmute(trip.id, days: days, others: daysOfTrips)
             TripReminderStore.shared.wantedAgain(trip.id, days: days)
         }
         saveSettings()

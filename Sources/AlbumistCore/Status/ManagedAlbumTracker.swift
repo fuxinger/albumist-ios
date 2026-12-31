@@ -411,6 +411,8 @@ public struct OverrideSet: Sendable {
         }
         return assets.count - barred.count
     }
+    /// The suggestions the user took a photo out of.
+    public var sourcesWithPhotosTakenOut: Set<AlbumistID> { Set(neverAddInSource.keys) }
     public func isIgnored(_ asset: AssetID) -> Bool { ignoredAssets.contains(asset) }
     /// Every photo the user ignored.
     public var ignored: Set<AssetID> { ignoredAssets }

@@ -156,12 +156,12 @@ Map (29 Nov): in 1.0, “Your World” is Apple’s flat map with pins (`App/Alb
 globe was only in the prototype (map thread, 29 Nov). So “A map of everywhere you’ve taken
 photos …” and ““Play Trip” turns a trip into a calm movie” (“Play Trip” is the button’s English
 name in `Localizable.xcstrings`; “movie”, not “film”, as the app says since #55, F-09 1 Dec). “Stop by stop” and “share your world as an image” are gone:
-only the Passport can be shared as an image (`Views/Passport/PassportShareView.swift`), not the map. Same wording
+the Passport (`Views/Passport/PassportShareView.swift`) and, since A68, a single trip (`Views/TripShare/`) can be shared as an image, not the map. Same wording
 in the press kit and the nomination.
 
 Map for everyone (30 Nov, #51): “Your World” opens the map in every build, so there are no
 no-map lines or markers anymore. The Passport (the Travel Atlas until 22 Dec, E30-109) is one sentence under
-YOUR WORLD: it stands beside the map on the start page, and its pages are what can be shared as an image.
+YOUR WORLD: it stands beside the map on the start page, and its pages can be shared as an image (since A68 a trip too; the description does not say so yet).
 
 New defaults for trips and countries (Fuchs, 2 Dec 2026, E30-23, A102): every trip is its own
 album in its country’s folder (“Trips › Portugal”). Cities visited more than once get their own

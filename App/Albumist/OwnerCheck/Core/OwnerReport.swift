@@ -112,6 +112,16 @@ struct OwnerReport: Codable, Equatable {
         var former: [Former]
         /// Where Albumist itself takes home to be.
         var detected: Point?
+        /// Where it found the user to be regularly, and when (`RegularPlace`), also where their own answer decides.
+        var regular: [Regular]?
+    }
+
+    struct Regular: Codable, Equatable {
+        var place: Point
+        /// The last one ends in the year 4001: the user still goes there.
+        var times: [Span]
+        /// What the user said of it, if they were asked.
+        var answered: Bool?
     }
 
     struct Former: Codable, Equatable {

@@ -35,6 +35,11 @@ final class TravelBookPlayer {
         let ground, prints, cover: (any MTLTexture)?
     }
 
+    #if ALBUMIST_OWNER
+    /// What the country was made of, for the same one in the colours of the film's own ground (`ownLand`).
+    @ObservationIgnored var parts: Parts?
+    #endif
+
     /// Nothing of it is seen any more, or it cannot be shown at all.
     private(set) var isOver = false
     /// Its first picture is there.

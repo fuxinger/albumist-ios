@@ -58,6 +58,14 @@ final class FilmAtmosphereView: UIView {
         CATransaction.commit()
     }
 
+    /// What it shows now, the lowest first, to be drawn without its layers (`TravelBookStill.Picture`).
+    var glows: [FilmSkyGlow] {
+        [twilightLayer, horizonLayer, sunLayer].map { layer in
+            FilmSkyGlow(place: layer.frame, colours: layer.colors as? [CGColor] ?? [], stops: (layer.locations ?? []).map { CGFloat($0.doubleValue) },
+                        from: layer.startPoint, to: layer.endPoint, isRound: layer.type == .radial)
+        }
+    }
+
     func update(solar frame: FilmSolarFrame, isLightMap: Bool, constellationDim: Double, safeBottom: CGFloat) {
         let height = max(bounds.height, 1)
         let mapScale = isLightMap ? 0.45 : 1.0
@@ -138,6 +146,32 @@ final class FilmAtmosphereView: UIView {
         a.getRed(&r1, green: &g1, blue: &b1, alpha: &a1)
         b.getRed(&r2, green: &g2, blue: &b2, alpha: &a2)
         return UIColor(red: r1 + (r2 - r1) * t, green: g1 + (g2 - g1) * t, blue: b1 + (b2 - b1) * t, alpha: 1)
+    }
+}
+
+/// One of the sky's lights in numbers. Core Animation's layers are no way to draw off the main thread: other apps crashed there on their
+/// commits (Apple's forums, 773107), and Apple calls it „extremely inefficient relative to just drawing your content directly“ (774527).
+struct FilmSkyGlow {
+    let place: CGRect, colours: [CGColor], stops: [CGFloat]
+    /// In shares of `place`, as a `CAGradientLayer` has them: along the line between them, or round `from` with `to` on its edge.
+    let from: CGPoint, to: CGPoint, isRound: Bool
+
+    func draw(in context: CGContext) {
+        guard !place.isEmpty, colours.count == stops.count, let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let fade = CGGradient(colorsSpace: space, colors: colours as CFArray, locations: stops) else { return }
+        let options: CGGradientDrawingOptions = [.drawsBeforeStartLocation, .drawsAfterEndLocation]
+        context.saveGState()
+        context.clip(to: place)
+        context.translateBy(x: place.minX, y: place.minY)
+        context.scaleBy(x: place.width, y: place.height)
+        if isRound {
+            context.translateBy(x: from.x, y: from.y)
+            context.scaleBy(x: max(abs(to.x - from.x), 0.001), y: max(abs(to.y - from.y), 0.001))
+            context.drawRadialGradient(fade, startCenter: .zero, startRadius: 0, endCenter: .zero, endRadius: 1, options: options)
+        } else {
+            context.drawLinearGradient(fade, start: from, end: to, options: options)
+        }
+        context.restoreGState()
     }
 }
 

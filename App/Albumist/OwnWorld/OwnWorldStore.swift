@@ -23,6 +23,8 @@ final class OwnWorldStore {
     @ObservationIgnored private let shelf: OwnWorldShelf
     @ObservationIgnored private let defaults: UserDefaults
     private static let key = "ownWorld.look"
+    /// How the film may end in the landscape's photos (`findLandings`).
+    @ObservationIgnored private var landings: LandingResults?
 
     /// `folder`, `defaults`: the tests' own.
     init(folder: URL? = nil, defaults: UserDefaults = .standard) {
@@ -51,6 +53,9 @@ final class OwnWorldStore {
         defer { isLoading = false }
         do {
             package = try await Self.taken(file, to: shelf)
+            landings = nil
+            shelf.forgetLandings()
+            await findLandings()
         } catch {
             problem = error as? OwnWorldShelf.Problem ?? .notStored
         }
@@ -60,6 +65,7 @@ final class OwnWorldStore {
     func couldNotPick() { problem = .notStored }
 
     func remove() {
+        landings = nil
         shelf.remove()
         (package, problem) = (nil, nil)
     }
@@ -81,13 +87,37 @@ final class OwnWorldStore {
         return package
     }
 
+    /// The page opens: what the landscape's loading did not come to (the app was closed meanwhile, or the rules are others) is made up for.
+    func prepare() async {
+        guard !isLoading, landings == nil, package != nil else { return }
+        isLoading = true
+        defer { isLoading = false }
+        await findLandings()
+    }
+
+    /// How the film may end in the photos (A272): once for each landscape, as a part of its loading, so never while a film flies.
+    private func findLandings() async {
+        guard let package else { return }
+        let finder = OwnWorldLandings(files: shelf.files(of: package), ready: shelf.network, reveals: shelf.reveals)
+        guard finder.isOffered else { return }
+        if let known = shelf.landings() { return landings = known }
+        let found = await finder.results(package)
+        // Broken off: the next time begins anew.
+        guard !Task.isCancelled else { return }
+        landings = found
+        // An iPhone short of room or memory may manage the network the next time.
+        if found.problem != .noNetwork { shelf.keep(found) }
+    }
+
     /// The sample trip as a film on the ground that shows (`FilmRequest.ownSample`).
     func film() async -> FilmRequest {
-        let trip = package?.trip ?? .sample
-        var request = FilmRequest.ownSample(trip, title: package?.place ?? "Bora Bora", photos: await photos(of: trip))
-        if look != .apple, let package {
-            request.ownWorld = OwnWorld.Asked(look: look, number: package.number, files: shelf.files(of: package))
-        }
+        let trip = package?.trip ?? .sample, title = package?.place ?? "Bora Bora", photos = await photos(of: trip)
+        guard look != .apple, let package else { return .ownSample(trip, title: title, photos: photos) }
+        let files = shelf.files(of: package)
+        var page: TravelBookRequest.OwnPage?
+        if let above = package.above { page = { sheet in await files.page(above, on: sheet) } }
+        var request = FilmRequest.ownSample(trip, title: title, photos: photos, page: page)
+        request.ownWorld = OwnWorld.Asked(look: look, number: package.number, files: files, photos: package.photos, landings: landings, reveals: shelf.reveals)
         return request
     }
 

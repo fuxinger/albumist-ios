@@ -220,7 +220,7 @@ extension RecurringHolidayReferenceTests {
             let here = analysis.trips.filter { GeoMath.distance($0.centroid, library.place) <= 15_000 }.count
             holidays += library.holidays
             trips += here
-            if here == library.holidays { everyOne += 1 }
+            if here == library.holidays { everyOne += 1 } else { print("HOLIDAY_COUNT \(here) of \(library.holidays): \(library.note)") }
             let report = RecurringPlaceReport(analysis, trips: analysis.trips, answers: .init())
             if report.candidates.contains(where: { GeoMath.distance($0.center, library.place) <= 15_000 }) { asked += 1 }
         }

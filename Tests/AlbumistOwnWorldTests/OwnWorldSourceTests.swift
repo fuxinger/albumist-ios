@@ -11,7 +11,7 @@ struct OwnWorldSourceTests {
     static func code(_ path: String) throws -> String { AppSource.code(try AppSource.read(path), keepStrings: true) }
 
     @Test func everyFileStandsBehindTheCondition() throws {
-        #expect(Self.files.count >= 13, "\(Self.files)")
+        #expect(Self.files.count >= 14, "\(Self.files)")
         for file in Self.files {
             let text = try AppSource.read(file).trimmingCharacters(in: .whitespacesAndNewlines)
             #expect(text.hasPrefix("#if ALBUMIST_OWNER\n") && text.hasSuffix("\n#endif"), "\(file)")
@@ -20,7 +20,7 @@ struct OwnWorldSourceTests {
 
     /// The film, its report and the settings name it, always inside the same condition.
     @Test func theRestOfTheAppNamesItOnlyBehindTheCondition() throws {
-        let names = ["OwnWorld", ".ownWorld", "player.own", "ownSample"]
+        let names = ["OwnWorld", ".ownWorld", "player.own", "ownSample", "ownPage", "OwnPage", "ownLand"]
         var places: Set<String> = []
         for file in AppSource.swiftFiles(under: "App/Albumist") where !Self.files.contains(file) {
             var conditions: [Bool] = []
@@ -35,7 +35,8 @@ struct OwnWorldSourceTests {
             }
         }
         #expect(places == ["SettingsView.swift", "FilmPlayer.swift", "FilmStage.swift", "FilmStart.swift", "TripFlightView.swift",
-                           "WorldMapDiagnostics.swift", "OwnerMemory+iPhone.swift"], "\(places)")
+                           "WorldMapDiagnostics.swift", "OwnerMemory+iPhone.swift", "OwnerFilmWatch.swift", "TravelBookRequest.swift",
+                           "TravelBookPlayer+Country.swift", "TravelBookFarewellPlayer.swift"], "\(places)")
     }
 
     /// What turns Apple's map off in a film is called by the own world alone: without it `isOwn` is false for good.
@@ -45,6 +46,29 @@ struct OwnWorldSourceTests {
         #expect(film.components(separatedBy: "isOwn = ").count == 3, "its start and the one place that changes it")
         let callers = try AppSource.swiftFiles(under: "App/Albumist").filter { try Self.code($0).contains("map.standsAlone(") }
         #expect(!callers.isEmpty && callers.allSatisfy(Self.files.contains), "\(callers)")
+    }
+
+    /// The album has the landscape from above only together with the landscape's last picture: a film that went back to Apple's map also ends
+    /// on Apple's. The opening keeps Apple's picture, whose finer ones the camera dives into.
+    @Test func theAlbumEndsInTheWorldTheFilmFlewOver() throws {
+        let book = "App/Albumist/Map/World/Film/Book/", farewell = try Self.code(book + "TravelBookFarewellPlayer.swift")
+        let take = try #require(farewell.range(of: "if laid.isOwn, let ownLand {"))
+        let forget = try #require(farewell.range(of: "(ground, lastPicture, self.laid, taken) = (nil, nil, nil,"))
+        #expect(take.lowerBound < forget.lowerBound, "it is asked for before it is forgotten")
+        #expect(farewell.contains("let isOwn = lastPicture != nil"))
+        #expect(farewell.contains("laid = Laid(picture: picture, draft: draft, isOwn: lastPicture != nil)"))
+        // Apple's still is not drawn ahead while the page still makes its picture, and the film waits for both.
+        #expect(farewell.contains("!map.isOwn || lastPicture != nil, let ground = lastPicture ?? ground"))
+        #expect(try Self.code("App/Albumist/OwnWorld/OwnWorld+Film.swift").contains("farewell.awaitsPicture = own.awaitsPicture && own.state == .shows"))
+        // Busy with that picture for more than `silence`, the page was taken for dead, and the film ended on Apple's map (run 52703416585).
+        let world = try Self.code("App/Albumist/OwnWorld/OwnWorld.swift")
+        let listens = try #require(world.range(of: "if awaitsPicture || now - led > 1 { heard = now }"))
+        let fails = try #require(world.range(of: "if isRunning, now - heard > Self.silence { return fail(.silent) }"))
+        #expect(listens.upperBound < fails.lowerBound)
+        let country = try Self.code(book + "TravelBookPlayer+Country.swift")
+        #expect(country.contains("async let picture = TravelBookLand.picture(sheet, .init(width: TravelBookSheet.width"))
+        let store = try Self.code("App/Albumist/OwnWorld/OwnWorldStore.swift")
+        #expect(store.contains("guard look != .apple, let package else { return .ownSample(trip, title: title, photos: photos) }"))
     }
 
     /// Every other film asks Apple's map for its roads (`FilmRoads.between`): only the sample film brings its own.
@@ -75,7 +99,7 @@ struct OwnWorldSourceTests {
     @Test func noLandscapeLiesInTheRepository() throws {
         let island = AppSource.root.appendingPathComponent(".github/film-box/insel")
         let files = try FileManager.default.contentsOfDirectory(atPath: island.path).sorted()
-        #expect(files == ["faden.js", "index.html", "insel.js", "kamera.js"])
+        #expect(files == ["faden.js", "foto.js", "index.html", "insel.js", "kamera.js"])
         let bytes = try files.reduce(0) { try $0 + Data(contentsOf: island.appendingPathComponent($1)).count }
         #expect(bytes < 100_000, "\(bytes)")
         let project = try AppSource.read("App/project.yml")

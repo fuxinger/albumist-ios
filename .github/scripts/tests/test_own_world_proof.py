@@ -260,6 +260,10 @@ class OwnWorldProofTests(unittest.TestCase):
         self.assertIn("player.map.marks.alpha = 0", probe.split("func inFront(", 1)[1].split("try await measure()", 1)[0])
         # What run 52346474450 showed: Apple's picture on the closing album's page.
         self.assertLess(probe.index("TravelBookLand.drawnForTesting = "), order[0])
+        # Since then the film's end has the landscape from above: read by iOS from a file, measured, and seen in the whole film.
+        self.assertLess(probe.index("FilmBoxWeltAlbum.check(trip)"), order[0])
+        self.assertIn("page: album ? try FilmBoxWeltAlbum.page(trip) : nil", probe)
+        self.assertIn("XCTAssertEqual(own.measurement.hasOwnPage, true,", probe)
         # The page ends in the film by its process's number; the Mac, which took up to 176 s for it (run 52378722544), is asked only if that is refused.
         ended = probe.split("func endedPage(", 1)[1]
         steps = [ended.index(step) for step in ("try end(own)", 'until("the page\'s process ends", 20)', 'until("Apple\'s map comes back", 12)',

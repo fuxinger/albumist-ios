@@ -80,21 +80,19 @@ struct SelfCheckDetectionTests {
         for change in Self.changes { #expect(try detection.difference(after: change, from: detection.baseline()).isEmpty, "\(change)") }
     }
 
-    /// Every other weekend from Saturday evening to Sunday morning in a second home, a photo in the first one every third day:
-    /// as two days each the weekends make the second home a place the user lives, as one day, seven hours later, they are trips.
-    /// Nobody but the user knows better, so on the iPhone this is suspicious and no fault; the tests, who know, get it as one.
+    /// Nearly a year in Munich, then five weeks at the lake at the end of the library: an hour later their last photo is of the next
+    /// day, and with it the lake is home (`HabitualArea.livingDays`) and no trip. Nobody but the user knows better, so on the
+    /// iPhone this is suspicious and no fault; the tests, who know, get it as one.
     @Test func aSecondHomeIsNoFault() throws {
         var builder = LibraryBuilder()
-        builder.daily(from: "2025-01-02", to: "2025-12-30", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 3)
-        for weekend in 0..<26 {
-            let saturday = Fixture.date("2025-01-04 19:00").addingTimeInterval(Double(weekend) * 14 * 86_400)
-            for hour in [0.0, 1, 2, 11, 12] { builder.photo(at: saturday.addingTimeInterval(hour * 3_600), Fixture.Places.gardaLake) }
-        }
+        builder.daily(from: "2025-01-02", to: "2025-11-24", at: Fixture.Places.munichHome, perDay: 1, everyNthDay: 3)
+        builder.daily(from: "2025-11-26", to: "2025-12-28", at: Fixture.Places.gardaLake, perDay: 2)
+        builder.photo(at: Fixture.date("2025-12-29 23:30"), Fixture.Places.gardaLake)
         let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar)
-        let before = try detection.baseline(), change = SelfCheckDetection.Change.hoursLater(7)
+        let before = try detection.baseline(), change = SelfCheckDetection.Change.hoursLater(1)
         let known = try detection.difference(after: change, from: before)
         let onTheIPhone = try detection.difference(after: change, from: before, homeMayChange: true)
-        #expect(known.before == 0 && known.after == 26 && known.count == 26 && known.byHome == 0)
+        #expect(known.before == 1 && known.after == 0 && known.count == 1 && known.byHome == 0)
         #expect(onTheIPhone.isEmpty && onTheIPhone.byHome == known.count)
         // A trip that is really gone is one still.
         let sound = try Self.detection.baseline(), rome = try #require(sound.trips.first)
@@ -104,8 +102,8 @@ struct SelfCheckDetectionTests {
     }
 
     /// Home in the middle of Salzburg, 3 km from its airport, a few days in Rome and twenty in Singapore: a turned world is
-    /// compared without the photos within reach of an airport, and then nobody lives in Salzburg and Singapore is home. The
-    /// trip to Rome is still compared; only where one moved then does nobody know why (`aWorldThatMovesTheHomeSaysNothing`).
+    /// compared without the photos within reach of an airport, and then nobody lives in Salzburg. Both trips are still compared; only
+    /// where one moved then does nobody know why (`aWorldThatMovesTheHomeSaysNothing`).
     @Test func aHomeAtAnAirportIsStillCompared() throws {
         var builder = LibraryBuilder()
         let salzburg = GeoCoordinate(latitude: 47.799, longitude: 13.044), singapore = GeoCoordinate(latitude: 1.2834, longitude: 103.8607)
@@ -115,9 +113,7 @@ struct SelfCheckDetectionTests {
         let detection = SelfCheckDetection(assets: builder.assets, calendar: Fixture.calendar), before = try detection.baseline()
         for change in Self.changes {
             let difference = try detection.difference(after: change, from: before, homeMayChange: true)
-            var trips = 2
-            if case .world = change { trips = 1 }
-            #expect(difference.isEmpty && difference.before == trips, "\(change): \(difference)")
+            #expect(difference.isEmpty && difference.before == 2, "\(change): \(difference)")
         }
     }
 

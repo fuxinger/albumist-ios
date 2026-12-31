@@ -228,6 +228,13 @@ public struct OfflineWorldMap: Sendable {
         return evaluate(coordinate, among: countries, within: meters, work: &work).count { $0.inside || $0.distance <= meters } > 1
     }
 
+    /// Drawn less than 15 km across: the Vatican, Monaco, Gibraltar, San Marino, Macau, single small islands.
+    func isDrawnTiny(_ country: Region) -> Bool {
+        let south = Double(country.minLat) / scale, north = Double(country.maxLat) / scale
+        let width = (Double(country.maxLon) - Double(country.minLon)) / scale * cos(south * .pi / 180)
+        return max(north - south, width) * GeoMath.metersPerDegreeLatitude < 15_000
+    }
+
     /// Out on open water: no land of the map within `coastMeters`, and no disputed waters. An answer that names no country
     /// is then the last word on the place (E30-106 rule 4, BEFUNDE Z313). Near land it is not, the photo may well lie on
     /// it: the map's coast is simplified, and harbours and beaches of the reference points (research
@@ -239,13 +246,15 @@ public struct OfflineWorldMap: Sendable {
             && DisputedAreas.area(outlineContaining: coordinate, mapCountry: nil) == nil
     }
 
-    /// The country off whose coast a place on open water lies (`isOpenWater`), within its territorial sea of 12 nautical miles: a photo from a
-    /// ship is no visit there (E30-106 rule 4), but a reason to ask (E30-174).
-    public func countryOffshore(_ coordinate: GeoCoordinate, coastMeters: Double = 3_000, seaMeters: Double = 22_224) -> Region? {
+    /// The country off whose coast a photo without a country was taken, within its territorial sea of 12 nautical miles: a photo from a ship is
+    /// no visit there (E30-106 rule 4), but a reason to ask (E30-174). Only for a photo whose last word is that it lies in none: asked right
+    /// at the coast too, or a boat trip two kilometers off the beach is neither counted nor asked about (BEFUNDE Z793).
+    public func countryOffshore(_ coordinate: GeoCoordinate, seaMeters: Double = 22_224) -> Region? {
         var work = LookupWork()
-        let countries = regions.lazy.filter { $0.level == .country }.map(\.index)
-        guard let nearest = evaluate(coordinate, among: countries, within: seaMeters, work: &work).first, !nearest.inside,
-              nearest.distance > coastMeters, nearest.distance <= seaMeters,
+        // Off a base without a code (Akrotiri on Cyprus) it is the country beside it (BEFUNDE Z737).
+        let countries = regions.lazy.filter { $0.level == .country && !$0.isoCode.isEmpty }.map(\.index)
+        guard let nearest = evaluate(coordinate, among: countries, within: seaMeters, work: &work).first,
+              nearest.inside || nearest.distance <= seaMeters,
               DisputedAreas.area(outlineContaining: coordinate, mapCountry: nil) == nil else { return nil }
         let country = regions[nearest.index]
         return DisputedAreas.area(mapCountry: country.nameEN, mapRegion: nil) == nil ? country : nil
@@ -281,8 +290,15 @@ public struct OfflineWorldMap: Sendable {
         countryOfCode[code.uppercased()].map { regions[$0] }
     }
 
+    /// Whether land of the country with this code lies here or within `meters`.
+    func isNear(_ coordinate: GeoCoordinate, countryCode: String, within meters: Double) -> Bool {
+        guard let country = country(code: countryCode) else { return false }
+        var work = LookupWork()
+        return evaluate(coordinate, among: [country.index], within: meters, work: &work).contains { $0.inside || $0.distance <= meters }
+    }
+
     private static func countryOfCode(in regions: [Region]) -> [String: Int] {
-        Dictionary(grouping: regions.filter { $0.level == .country }) { $0.isoCode.uppercased() }.compactMapValues { matches in
+        Dictionary(grouping: regions.filter { $0.level == .country && !$0.isoCode.isEmpty }) { $0.isoCode.uppercased() }.compactMapValues { matches in
             let undisputed = matches.filter { DisputedAreas.area(mapCountry: $0.nameEN, mapRegion: nil) == nil }
             return (undisputed.isEmpty ? matches : undisputed).max { ($0.span, $1.index) < ($1.span, $0.index) }?.index
         }

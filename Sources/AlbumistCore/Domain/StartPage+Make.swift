@@ -40,10 +40,12 @@ extension StartPage {
     }
 
     /// The shelf: its trips in the order shown before in this visit (nothing moves under the finger, a trip found
-    /// meanwhile comes at the end), then the newest others, up to `shelfLimit`.
+    /// meanwhile comes at the end), then the newest others, up to `shelfLimit`. The trip that was the big one until now, as the newest is
+    /// until the film offer takes its place, comes first: it was no part of the shelf, and at the end the newest of many trips was gone (Z775).
     static func shelf(_ input: Input, trips: [AlbumProposal], made: Set<AlbumistID>, showsAll: Bool) -> Shelf? {
         guard !trips.isEmpty else { return nil }
-        let ids = pick(trips.map(\.id), keeping: input.visit.shelf, limit: shelfLimit)
+        let shown = input.visit.shelf, before = input.visit.hero.map { [$0.trip] } ?? []
+        let ids = pick(trips.map(\.id), keeping: before.filter { !shown.contains($0) } + shown, limit: shelfLimit)
         let done = Set(ids.filter { input.complete.contains($0) && !input.open.contains($0) && !made.contains($0) })
         return Shelf(trips: ids, done: done, finding: !input.analysedOnce, showsAll: showsAll)
     }

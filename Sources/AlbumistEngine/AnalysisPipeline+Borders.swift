@@ -29,6 +29,7 @@ extension AnalysisPipeline {
         }
         checked(pass)
         try await store.setValue(cells, forKey: Key.borderCells)
+        try await store.removeValue(forKey: Key.earlierBorderCells)
         return settings.privacy.allowOnlineGeocoding ? cells : []
     }
 

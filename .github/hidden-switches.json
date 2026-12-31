@@ -84,17 +84,38 @@
       }
     },
     {
-      "name": "Fenster-Widget (Test)",
-      "decision": "E30-181",
+      "name": "Sonnen-Widget",
+      "decision": "E30-203",
       "date": "2026-12-28",
-      "what": "Two widgets for the Home Screen, „Fenster (Test)“ and „Vier Balken (Test)“, a program of its own inside the app (App/Albumist/OwnerWidget, target AlbumistWidget): they show on Fuchs' iPhone whether iOS moves the shade of the window widget (E30-178) or lets it jump, as the simulator does. A free sample photo, nothing of the library; their numbers stay in the widgets' own folder.",
-      "remove": "Once the movement is answered, at the latest before the first build for testers: delete App/Albumist/OwnerWidget, the target AlbumistWidget and its line among the app's dependencies and excludes in App/project.yml, AlbumistOwnerWidget in Package.swift, its tests and its rows in docs/TEST_PLAN.md and docs/TEST_COVERAGE_MAP.txt. An empty extension left in the app would reach testers all the same.",
+      "what": "The widget „Sonne“ for the Home Screen, a program of its own inside the app (App/Albumist/SunWidget/Widget, target AlbumistWidget): the sun carries the date over a photo of a trip, a tap lets it set, the next one plays the trip's film; on wish it names the next appointment, read on the iPhone. The app prepares its pictures in a folder both share (App/Albumist/SunWidget) and has its switch in the settings. Everything stays on the iPhone. First only for Fuchs; it comes for everybody with a pull request of its own.",
+      "remove": "Not by deleting it: when Fuchs opens it for everybody (docs/PRIVACY.md, the texts outside, English texts, the postponed checks in sortly-review/a113-tester-build.md), take the condition ALBUMIST_OWNER from the files of App/Albumist/SunWidget, from the lines that name them and from the target AlbumistWidget in App/project.yml, then this entry; the gate big goes over a Mac, which takes no extension yet (app_right.py embed): that way needs its own pull request first (docs/TESTFLIGHT.md). Should it go instead: delete App/Albumist/SunWidget, the target with its lines, both entries of the shared folder in App/Signing, NSCalendarsFullAccessUsageDescription, the products AlbumistSunWidget and SunWidget*.swift, their tests and rows. An empty extension left in the app would reach testers all the same.",
       "marks": {
-        "App/Albumist/OwnerWidget/MovementTestWidgets.swift": [
-          "struct MovementTestWidgets: WidgetBundle"
+        "App/Albumist/SunWidget/Widget/SunWidget.swift": [
+          "struct AlbumistWidgets: WidgetBundle"
         ],
-        "App/Albumist/OwnerWidget/WindowTestView.swift": [
-          "struct WindowTestView: View"
+        "App/Albumist/SunWidget/Widget/SunWidgetView.swift": [
+          "struct SunWidgetView: View"
+        ],
+        "App/Albumist/Views/SettingsView.swift": [
+          "SunWidgetSection()"
+        ],
+        "App/Albumist/App/AlbumistApp.swift": [
+          ".modifier(SunWidgetKeeper())"
+        ]
+      }
+    },
+    {
+      "name": "Regelmäßige Orte",
+      "decision": "E30-235",
+      "date": "2026-12-30",
+      "what": "Nothing to switch on: in Fuchs' own builds the analysis finds the places far from home the user is regularly at (a partner every second weekend, a second flat) by itself, and visits there are no trips of their own any more: their photos are in the album of the town, as those of short visits always were. Settings, page „Dein Zuhause“, section „Andere Orte“ lists them with „Nein, das sind Reisen“, which takes one back; the start page says once that one was found. No album in Photos changes. The rule itself is in every build (Sources/AlbumistCore/Trips/RegularPlaces.swift), only nobody asks for it without `AppModel.findsRegularPlaces`. First only for Fuchs, to try it.",
+      "remove": "Not by deleting it: once Fuchs opens it for everybody, let `AppModel.findsRegularPlaces` go (and with it the parameter of `AnalysisPipeline`) with the postponed checks in sortly-review/a113-tester-build.md, then this entry. Should it go instead: make it false, delete AppModel+RegularPlaces.swift, `RegularPlaceRow`, RegularPlaces*.swift, RecurringPlaces+Regular.swift, TripDetector+RegularPlaces.swift, AnalysisPipeline+RegularPlaces.swift, `regularVisits` in ProposalEngine.swift and their tests.",
+      "marks": {
+        "App/Albumist/Model/AppModel+RegularPlaces.swift": [
+          "static var findsRegularPlaces: Bool"
+        ],
+        "App/Albumist/Model/AppModel.swift": [
+          "findsRegularPlaces: Self.findsRegularPlaces"
         ]
       }
     }

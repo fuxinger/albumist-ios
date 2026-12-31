@@ -12,15 +12,16 @@ extension TravelCount {
                   !key.hasPrefix(MapCountries.disputedPrefix), GroundPhoto.isOnTheGround(fact, homes: homes, fromToday: true, flights: flights),
                   fact.tripID.map({ input.takenOut[$0]?.contains(fact.id) != true }) ?? true, let date = fact.asset.creationDate else { continue }
             let day = LocalDay(date, timeZone: fact.timeZone ?? input.deviceTimeZone), isOffshore = fact.gpsPlace == nil
-            guard var there = loose[key] else {
-                loose[key] = Loose(visit: Visit(date: date, year: day.year), days: [day], isOffshore: isOffshore,
-                                   isCounted: input.countedTransfers.contains(key))
-                continue
+            var there = loose[key] ?? Loose(parts: [:], isCounted: input.countedTransfers.contains(key))
+            if var part = there.parts[day.year] {
+                part.visit.date = min(part.visit.date, date)
+                part.visit.photos += 1
+                part.days.insert(day)
+                part.isOffshore = part.isOffshore && isOffshore
+                there.parts[day.year] = part
+            } else {
+                there.parts[day.year] = LooseYear(visit: Visit(date: date, year: day.year), days: [day], isOffshore: isOffshore)
             }
-            if date < there.visit.date { (there.visit.date, there.visit.year) = (date, day.year) }
-            there.visit.photos += 1
-            there.days.insert(day)
-            there.isOffshore = there.isOffshore && isOffshore
             loose[key] = there
         }
     }
@@ -40,14 +41,13 @@ extension TravelCount {
                 byCode[code] = country
             }
         }
-        // What the user said yes to is all of the country's photos the passport asked about, not only those on a trip.
-        let tapped = Set(byCode.keys).subtracting(trips.flatMap { trip in trip.countries.keys.filter { !trip.tapped.contains($0) } })
+        // What the user said yes to is all of the country's photos the passport asked about, not only those on a trip; and it stays so when
+        // a trip there comes later: the first visit does not move from 2019 to 2025 (BEFUNDE Z790).
         for (code, there) in loose where there.isCounted {
             guard var country = byCode[code] else {
                 byCode[code] = Country(code: code, firstVisit: there.visit, tripIDs: [], photoCount: there.visit.photos)
                 continue
             }
-            guard tapped.contains(code) else { continue }
             if there.visit.date < country.firstVisit.date { country.firstVisit = there.visit }
             country.photoCount += there.visit.photos
             byCode[code] = country
@@ -76,7 +76,7 @@ extension TravelCount {
             open[code] = country
         }
         for trip in trips {
-            for (code, few) in trip.few { add(code, few, trip.transfers.contains(code) ? .planes : few.isOffshore ? .water : .few, trip: trip.id) }
+            for (code, few) in trip.few { add(code, few, few.isTransfer ? .planes : few.isOffshore ? .water : .few, trip: trip.id) }
         }
         for (code, there) in loose {
             let day = there.days.min() ?? LocalDay(year: there.visit.year, month: 1, day: 1)
@@ -106,12 +106,12 @@ extension TripReading {
             let indices = there.filter { !ground[$0].isTakenOut }
             guard let first = indices.min(by: { ground[$0].date < ground[$1].date }) else { continue }
             let visit = TravelCount.Visit(date: ground[first].date, year: ground[first].day.year, photos: indices.count)
-            let ashore = there.count { !ground[$0].isOffshore }, isTransfer = isTransfer(key, trip: trip, homes: homes, rules: rules)
+            let ashore = shots(in: there.filter { !ground[$0].isOffshore }), isTransfer = isTransfer(key, trip: trip, homes: homes, rules: rules)
             if isTransfer || ashore < rules.minimumPhotos {
                 guard input.countedTransfers.contains(key) else {
-                    // As before, a change of planes is one with enough photos of it: one or two are only few.
+                    // The map hatches a change of planes with enough photos of it; the passport calls one or two photos so, too.
                     if ashore >= rules.minimumPhotos { found.transfers.append(key) }
-                    found.few[key] = TravelCount.Few(visit: visit, firstDay: ground[first].day, isOffshore: ashore == 0)
+                    found.few[key] = TravelCount.Few(visit: visit, firstDay: ground[first].day, isOffshore: ashore == 0, isTransfer: isTransfer)
                     continue
                 }
                 found.tapped.insert(key)
@@ -122,6 +122,10 @@ extension TripReading {
         }
         return found
     }
+
+    /// How many shots the photos at `places` of `ground` are: a picture loaded again is one with the first (`GroundPhoto.shot`). Where a
+    /// number of photos makes a visit; the numbers the app shows count every photo, as the albums hold them.
+    func shots(in places: [Int]) -> Int { Set(places.map { ground[$0].shot }).count }
 
     /// `found` and the days without a photo between two of them (`TravelCount.CountedTrip.countryDays`). `days`: of all its photos, in order.
     private static func stayed(on found: Set<LocalDay>, of days: [LocalDay]) -> Set<LocalDay> {

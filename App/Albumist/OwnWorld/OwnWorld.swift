@@ -19,6 +19,10 @@ final class OwnWorld: NSObject {
         var look: OwnWorldLook
         var number: Int?
         var files: OwnWorldFiles
+        var photos: [OwnWorldPhoto] = []
+        /// How the film may end in its photos; nil: the landscape does not say what is where in them.
+        var landings: LandingResults?
+        var reveals: OwnWorldReveals?
         #if DEBUG
         /// The Mac proof looks at the page itself.
         var isWatched = false
@@ -29,11 +33,17 @@ final class OwnWorld: NSObject {
 
     /// The page and, over it, the film's markers.
     let view: OwnWorldView
-    private(set) var track: OwnWorldTrack
+    var track: OwnWorldTrack
     /// How high it lies where the film puts its markers and its line.
     private(set) var ground: FilmWorldGround?
     /// The page draws the film's line in its own picture (`OwnWorldThread`): the film leaves its light line out.
-    private(set) var drawsLine = false
+    var drawsLine = false
+    /// The stops whose photos the film ends softly in (`OwnWorldPhotos`), each with whether the page shows their place then.
+    private(set) var softStops: [Int: Bool] = [:]
+    /// The stops whose photo arises in the page's landscape itself (`OwnWorldExactLanding`): the app lays nothing over it but its words.
+    var exactStops: Set<Int> = []
+    /// The film's times in which the camera is on its way into such a photo and out again, not on the film's own.
+    var ways: [ClosedRange<Double>] = []
     var measurement: OwnWorldMeasurement
     /// Told once Apple's map has to take over.
     var gone: (@MainActor () -> Void)?
@@ -42,8 +52,9 @@ final class OwnWorld: NSObject {
     /// The page has been asked for it and has not answered yet.
     private(set) var awaitsPicture = false
 
-    private let flight: TripFlight
-    private let asked: Asked
+    let flight: TripFlight
+    let soft: Set<Int>
+    let asked: Asked
     private let web: WKWebView
     private let made = CACurrentMediaTime()
     private var stage = Stage.loads
@@ -71,11 +82,11 @@ final class OwnWorld: NSObject {
     /// The room for the next page, asked before it is made.
     static func addresses() -> OwnWorldMeasurement.Addresses { .init(opened: opened + 1, before: AddressSpace.now()) }
 
-    init(_ asked: Asked, flight: TripFlight, fans: Set<Int>, size: CGSize, addresses: OwnWorldMeasurement.Addresses) {
-        (self.asked, self.flight) = (asked, flight)
+    init(_ asked: Asked, flight: TripFlight, fans: Set<Int>, soft: Set<Int>, size: CGSize, addresses: OwnWorldMeasurement.Addresses) {
+        (self.asked, self.flight, self.soft) = (asked, flight, soft)
         track = OwnWorldTrack(flight, fans: fans)
         measurement = OwnWorldMeasurement(look: asked.look)
-        measurement.number = asked.number
+        (measurement.number, measurement.landings) = (asked.number, asked.landings)
         measurement.addresses = addresses
         Self.opened = addresses.opened
         let ear = OwnWorldEar(), librarian = OwnWorldLibrarian(files: asked.files), configuration = WKWebViewConfiguration()
@@ -144,9 +155,9 @@ final class OwnWorld: NSObject {
         log?("OWN_WORLD says \(message)")
         #endif
         switch message {
-        case .ready(let isRight):
+        case .ready(let isRight, let rate):
             guard stage == .loads else { return }
-            measurement.ready = since()
+            (measurement.ready, measurement.rate) = (since(), rate)
             guard isRight else { return fail(.wrongPicture) }
             stage = .draws
             work = Task { [weak self] in await self?.prepare() }
@@ -171,13 +182,13 @@ final class OwnWorld: NSObject {
         guard let list = (try? JSONEncoder().encode(places)).flatMap({ String(data: $0, encoding: .utf8) }),
               let heights = OwnWorldMessage.heights(await ask(OwnWorldWord.heights, ["orte": list])),
               let ground = FilmWorldGround(flight, heights: heights) else { return fail(.heights) }
-        guard let way = OwnWorldWord.flight(track, look: asked.look, below: flight.lens.below, height: flight.lens.height, lead: Self.lead),
-              let answer = await ask(OwnWorldWord.flight, ["werte": way]) else { return fail(.way) }
-        if asked.look == .wide {
-            guard let ways = OwnWorldMessage.ways(answer), track.take(ways) else { return fail(.way) }
-        }
-        if asked.files.drawsLine, let line = await Self.thread(flight) {
-            drawsLine = await ask(OwnWorldWord.thread, ["weg": line]) as? Bool == true
+        guard await tellFlight() else { return fail(.way) }
+        let photos = OwnWorldPhotos(flight, stops: soft.subtracting(exactStops), ground: ground)
+        if let list = photos.json {
+            // The page's landscape goes out of focus behind them; where it does not take them, they come all the same.
+            let answer = OwnWorldPhotosAnswer(await ask(OwnWorldWord.photos, ["fotos": list]), of: photos)
+            softStops = answer.shown
+            measurement.photos = photos.measured(answer, track: track, flight: flight, ground: ground)
         }
         guard stage == .draws else { return }
         measurement.drawsLine = drawsLine
@@ -188,12 +199,8 @@ final class OwnWorld: NSObject {
         stage = .shows
     }
 
-    /// Beside the screen's work: it goes through every moment of the film.
-    @concurrent
-    nonisolated private static func thread(_ flight: TripFlight) async -> String? { OwnWorldThread(flight).json }
-
     /// The page's answer; nil if it has none.
-    private func ask(_ script: String, _ arguments: [String: Any]) async -> Any? {
+    func ask(_ script: String, _ arguments: [String: Any]) async -> Any? {
         do {
             return try await web.callAsyncJavaScript(script, arguments: arguments, in: nil, contentWorld: .page)
         } catch {
@@ -213,8 +220,9 @@ final class OwnWorld: NSObject {
         }
         guard !rests else { return }
         if measurement.from == nil, time > 0 { measurement.from = time }
-        // A film that stood still has not listened.
-        if now - led > 1 { heard = now }
+        // A film that stood still has not listened. A page that makes its last picture says nothing meanwhile, and for that the film waits only
+        // `FilmTimeline.longestStand` anyway.
+        if awaitsPicture || now - led > 1 { heard = now }
         led = now
         if isRunning, now - heard > Self.silence { return fail(.silent) }
         guard let order = clock.order(time: time, now: now, isRunning: isRunning, pace: pace) else { return }
@@ -225,7 +233,7 @@ final class OwnWorld: NSObject {
     /// The camera at `time` as the page has it, for whatever lies on its ground. `film`: the film's own, to see where the page was told wrong.
     func camera(at time: Double, film: FilmCamera) -> (camera: FilmCamera, field: Double?) {
         let view = track.view(at: time)
-        if asked.look == .own, abs(Foundation.log(view.camera.distance / max(film.distance, 1))) > 0.01
+        if asked.look == .own, !ways.contains(where: { $0.contains(time) }), abs(Foundation.log(view.camera.distance / max(film.distance, 1))) > 0.01
             || abs(FilmCamera.turn(from: view.camera.heading, to: film.heading)) > 0.5 { measurement.strays += 1 }
         return view
     }
@@ -236,13 +244,15 @@ final class OwnWorld: NSObject {
         (hasAskedPicture, awaitsPicture) = (true, true)
         let asked = CACurrentMediaTime()
         Task { [weak self] in
-            let answer = await self?.ask(OwnWorldWord.picture, [:]) as? String
+            let answer = OwnWorldMessage.Picture(await self?.ask(OwnWorldWord.picture, [:])), told = CACurrentMediaTime()
+            let picture: CGImage? = if let answer { await OwnWorldFiles.picture(told: answer.told) } else { nil }
             guard let self else { return }
             awaitsPicture = false
-            guard let answer, let comma = answer.firstIndex(of: ","),
-                  let data = Data(base64Encoded: String(answer[answer.index(after: comma)...])) else { return }
-            lastPicture = UIImage(data: data)?.cgImage
-            measurement.picture = Int((CACurrentMediaTime() - asked) * 1_000)
+            guard let picture, let answer else { return }
+            lastPicture = picture
+            let all = Int((CACurrentMediaTime() - asked) * 1_000), read = Int((CACurrentMediaTime() - told) * 1_000)
+            measurement.picture = all
+            measurement.pictureSteps = [answer.waited, answer.made, max(all - answer.waited - answer.made - read, 0), read]
         }
     }
 

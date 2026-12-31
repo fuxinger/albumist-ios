@@ -52,6 +52,30 @@ struct FilmAlbumTests {
         #expect(middle.endRows[0] > middle.endRows[1] && middle.endRows[1] > middle.endRows[2])
     }
 
+    /// The album's first picture is drawn ahead from there on (`TravelBookFarewellPlayer.lay`, `rest`): all of it that is not a place's mark must
+    /// rest by then. The marks must not be drawn ahead: the last place's photo rises on its stem until a moment before the end.
+    @Test("0.55 s before the album all but the places' photos rests: the camera, the line, the house, the sky", arguments: [1, 2, 3, 6])
+    func restsBeforeAlbum(count: Int) throws {
+        let taken = Date(timeIntervalSince1970: 1_757_260_800)
+        for lens in [AppleMap.pro, FilmGroundPicturesTests.small] {
+            let flight = Self.film(.album, .album, stops: Array(FilmFingerprint.tuscany.prefix(count)), lens: lens)
+            let ends = try #require(flight.farewell), last = flight.frame(at: ends)
+            let sky = FilmSolarTimeline(anchors: flight.stops.indices.map {
+                .init(coordinate: flight.stops[$0].coordinate, taken: taken.addingTimeInterval(Double($0) * 4 * 3_600))
+            })
+            var rises = false
+            for time in stride(from: ends - 0.55, to: ends, by: 1.0 / 60) {
+                let frame = flight.frame(at: time)
+                #expect(frame.camera == last.camera && frame.lineTips == last.lineTips && frame.lineOpacities == last.lineOpacities
+                    && frame.house == last.house && frame.photo == nil && frame.postcard == nil && frame.mapShows, "\(ends - time) s before")
+                #expect(sky.frame(at: time, visits: flight.visits, camera: frame.camera) == sky.frame(at: ends, visits: flight.visits, camera: last.camera))
+                #expect(flight.editorialFinale.constellationDim(at: time, lineupStart: flight.lineupStart) == 0)
+                rises = rises || zip(frame.markers, last.markers).contains { abs($0.lift - $1.lift) > 0.05 }
+            }
+            #expect(rises == (count > 1))
+        }
+    }
+
     @Test("Reduce Motion, a trip without a place and the film of Build 73 know no album")
     func withoutAlbum() {
         #expect(Self.film(.album, .album, calm: true).opening == .titleCard && Self.film(.album, .album, calm: true).farewell == nil)
@@ -168,6 +192,11 @@ struct FilmAlbumTests {
         #expect(book.line.contains("country 3.2 s in paper, finer 0, seen"))
         (book.ending, book.endPictures, book.endLongest) = ("shown", 900, 14)
         #expect(book.line.hasSuffix("at the end shown, pictures 900, slow 0, longest 14 ms"))
+        // Whether its first picture was drawn ahead, and how long it held the film (Z517, K1).
+        book.endLaid = 231
+        #expect(book.line.hasSuffix("longest 14 ms, last picture not drawn ahead, laid in 231 ms"))
+        (book.endAhead, book.endLaid) = (180, 6)
+        #expect(book.line.hasSuffix("longest 14 ms, last picture drawn ahead in 180 ms, laid in 6 ms"))
         book.ending = "late"
         #expect(book.line.hasSuffix("at the end none (late)"))
         book = TravelBookMeasurement()

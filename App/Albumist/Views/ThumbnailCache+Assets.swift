@@ -42,4 +42,16 @@ extension ThumbnailCache {
     func asset(for id: AssetID) async -> ThumbnailRequest.Asset? {
         await photoAsset(for: id)
     }
+
+    /// Photos knows it, and the user has not put it into „Ausgeblendet“ („Deine Zeitreise“, A195). Asked anew (finding Z620).
+    func isInSight(_ id: AssetID) async -> Bool { await isKnownInSight(id) ?? false }
+
+    /// The same, nil where Photos did not answer or the question was cancelled: that says nothing about the photo.
+    func isKnownInSight(_ id: AssetID) async -> Bool? {
+        switch await lookUpAsset(id, anew: true) {
+        case .found(let asset): !asset.value.isHidden
+        case .unknown: false
+        case .noAnswer: nil
+        }
+    }
 }

@@ -54,8 +54,10 @@ enum FilmBoxWelt {
         // As in the film's other recordings: the simulator reckons the page's pictures without a graphics chip, and the very first page after
         // the app's start took longer than the title card stays on an iPhone (run 52302971757: more than 15 s, the film's later pages 6 to 8).
         FilmPlayer.longestLoad = patience
-        // The album's own page has Apple's picture of the country from above, also in this film: it lay there once ours had faded (run 52346474450).
+        // The album's page at the film's beginning has Apple's picture of the country from above, also in this film. At its end it lay there too
+        // once ours had faded (run 52346474450); since then the landscape brings its own (`FilmBoxWeltAlbum`).
         TravelBookLand.drawnForTesting = { $0.width == TravelBookSheet.width ? sheet : nil }
+        await part("the picture from above") { note(try await FilmBoxWeltAlbum.check(trip)) }
         await addresses("before the first page", pause: 0)
         await part("whole film") { try await wholeFilm(island) }
         await addresses("after page 1")
@@ -89,7 +91,6 @@ enum FilmBoxWelt {
 
     /// Before the first page, then after each (crash of 28.12., 19:23: the app had memory left, but no addresses).
     private static var spaces: [AddressSpace] = []
-    private static var known: Set<UInt64> = []
 
     /// What the films' pages leave behind: the app's memory and addresses now, and what changed since before the first page and since the last
     /// call. `pause`: the seconds the system gets to take back what a closed film had. A Mac has far more addresses than an iPhone, and
@@ -98,16 +99,12 @@ enum FilmBoxWelt {
         try? await Task.sleep(for: .seconds(pause))
         let began = CACurrentMediaTime()
         guard let now = AddressSpace.now() else { return note("addresses \(when): the system does not say") }
-        let took = (CACurrentMediaTime() - began) * 1_000, regions = AddressSpace.list()
+        let took = (CACurrentMediaTime() - began) * 1_000
         note(String(format: "addresses %@: memory %ld MB, read in %.1f ms; %@", when, FilmMemory.megabytes() ?? -1, took, now.line))
         if let first = spaces.first, let last = spaces.last {
             note("addresses \(when), since before the first page: \(now.change(since: first))")
             note("addresses \(when), since the page before: \(now.change(since: last))")
         }
-        // The large blocks that are new; the first call only learns which there are.
-        let large = regions.filter { $0.size >= 64 << 20 && !known.contains($0.start) }.sorted { $0.size > $1.size }
-        for region in large where !spaces.isEmpty { note("addresses \(when), new block: \(region.size >> 20) MB, tag \(region.tag)") }
-        known.formUnion(large.map(\.start))
         spaces.append(now)
     }
 
@@ -122,11 +119,20 @@ enum FilmBoxWelt {
     // MARK: The films
 
     private static func wholeFilm(_ island: URL) async throws {
+        // Eight runs needed 1.5 to 3.8 s for the page's last picture, two 8.1 and 6.8 s: then the app rightly took Apple's, and the runs showed
+        // nothing of the album (52697967686, 52703416585). How long the film waits at most is tested on Linux (`theFilmWaitsForTheLastPicture`).
+        FilmPlayer.proofStand = 40
+        defer { FilmPlayer.proofStand = FilmTimeline.longestStand }
         let player = try await film(OwnWorldFiles(all: island), look: .own, album: true), own = try XCTUnwrap(player.own)
         try await until("the own ground shows", longest) { own.state == .shows && player.playback.time > 0 }
         note("ready=\(own.measurement.ready ?? -1) flight=\(own.measurement.flight ?? -1) legs=\(player.flight.route.legs.count)")
         try await network(own)
         player.pause()
+        // The same question as at the film's end, while nothing else is going on: what this Mac needs for it anyway.
+        for _ in 0..<3 {
+            let asked = CACurrentMediaTime(), answer = OwnWorldMessage.Picture(await own.look(OwnWorldWord.picture))
+            note("picture at a stand after \(Int((CACurrentMediaTime() - asked) * 1_000)) ms (waited \(answer?.waited ?? -1), made \(answer?.made ?? -1))")
+        }
         try await inFront(player, own) {
             try await measure(player, own, "still", stills, planted: true)
             player.resume()
@@ -136,18 +142,41 @@ enum FilmBoxWelt {
         // Pictures of the film as it is, to be looked at.
         while !player.isFinished, !closed {
             try await look("film", player)
-            try await Task.sleep(for: .seconds(2.5))
+            // Closer together where a photo comes out of its light or goes back into it.
+            if !isLanding(player) { try await Task.sleep(for: .seconds(2.5)) }
         }
         XCTAssertEqual(own.measurement.problem, nil, "the own ground failed")
         XCTAssertEqual(own.measurement.hasLastPicture, true, "Apple's map lies in the closing album, not the own ground")
+        XCTAssertEqual(own.measurement.hasOwnPage, true, "the closing album's page has Apple's picture, not the own ground's")
+        // Drawn ahead while the camera rests, and how long the main thread took to lay it in (Z517, K1).
+        note(player.measurement.book?.line ?? "no album")
+        XCTAssertEqual(player.measurement.book?.endAhead != nil, true, "the film's last picture was not drawn ahead")
         XCTAssertEqual(own.measurement.strays, 0, "the film's camera strayed from the page's")
         XCTAssertEqual(own.measurement.drawsLine, true, "the page does not draw the film's line")
+        landed(own, stops: player.flight.visits.count { $0.pass == nil })
         try await Task.sleep(for: .seconds(3))
         try await look("ende", player)
         try await close(player)
         // Three seconds after the end the report gets its last numbers.
         try await Task.sleep(for: .seconds(4))
         for line in WorldMapDiagnostics.lines() where line.contains("own world") { note(line) }
+    }
+
+    private static func isLanding(_ player: FilmPlayer) -> Bool {
+        let time = player.playback.time
+        return player.softLandings.keys.contains { stop in
+            let visit = player.flight.visits[stop]
+            return (-0.6...1.4).contains(time - visit.open) || (-0.4...1.2).contains(visit.closed - time)
+        }
+    }
+
+    /// Every stop has photos here: the film ends softly in all of them, and the page puts its lights where the app's photos come from (A272).
+    private static func landed(_ own: OwnWorld, stops: Int) {
+        guard let photos = own.measurement.photos else { return FilmBoxChecks.failures.append("the page was not told of the photos") }
+        note("photos asked=\(photos.asked) taken=\(photos.taken) hidden=\(photos.hidden) apart=\(photos.apart ?? -1)")
+        XCTAssertEqual(photos.asked, stops, "the film does not end softly in every photo")
+        XCTAssertEqual(photos.taken, stops, "the page did not take every photo")
+        XCTAssertEqual((photos.apart ?? 99) < 1, true, "the photos grow \(photos.apart ?? -1) points beside their lights")
     }
 
     /// iOS ends the page's process while it shows: Apple's map plays the film on.
@@ -235,7 +264,8 @@ enum FilmBoxWelt {
 
     private static func film(_ files: OwnWorldFiles, look: OwnWorldLook, album: Bool = false) async throws -> FilmPlayer {
         let names = [["lissabon-morgen", "lissabon-gasse"], ["montalcino", "pienza"], ["lissabon-abend", "lissabon-tram"], ["san-quirico", "siena"]]
-        var request = FilmRequest.ownSample(trip, title: "Insel", photos: names.map { $0.compactMap { FilmProofTests.photo(named: $0) } })
+        var request = FilmRequest.ownSample(trip, title: "Insel", photos: names.map { $0.compactMap { FilmProofTests.photo(named: $0) } },
+                                            page: album ? try FilmBoxWeltAlbum.page(trip) : nil)
         // A recording has no sound; the album only once, in its short form.
         request.sound = nil
         if album { TravelBookSeen.insert(FilmRequest.tripID) } else { request.book = nil }

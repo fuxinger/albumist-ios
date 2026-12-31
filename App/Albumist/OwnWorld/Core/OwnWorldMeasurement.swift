@@ -44,11 +44,22 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         var hasRoom: Bool { (before?.largest ?? .max) >= (opened > 1 ? Self.least.later : Self.least.first) }
     }
 
+    /// The photos the film was to end in softly (`OwnWorldPhotos`), how many of them the page took, at how many it does not show their place,
+    /// and how many points at most its place and the app's lay apart.
+    struct Photos: Codable, Hashable, Sendable {
+        var asked: Int
+        var taken: Int
+        var hidden: Int
+        var apart: Double?
+    }
+
     var look: OwnWorldLook
     var number: Int?
     /// Milliseconds from the film's making to the page's first right picture, and to the finished flight.
     var ready: Int?
     var flight: Int?
+    /// The pictures a second the page means to draw: 60, or 30 where the iPhone cannot do more.
+    var rate: Int?
     /// The film's time from which it showed, and until when, where Apple's map came back.
     var from: Double?
     var until: Double?
@@ -70,10 +81,20 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
     var lowPower = false
     /// The closing album got the page's picture, not Apple's.
     var hasLastPicture: Bool?
+    /// The closing album's double page shows the landscape from above, not Apple's picture (`OwnWorldAbove`).
+    var hasOwnPage: Bool?
     /// The page drew the film's line itself (`OwnWorldThread`), not the film.
     var drawsLine: Bool?
+    /// Nil where the landscape takes none.
+    var photos: Photos?
+    /// Nil where no photo was found exactly.
+    var exact: OwnWorldExactMeasurement?
+    /// How the film may end in its photos (`OwnWorldLandings`); nil where the landscape brings no network for it.
+    var landings: LandingResults?
     /// Milliseconds until the page had given it, also where the album did not wait so long.
     var picture: Int?
+    /// Where they went: until the page's next frame, for making the picture, on its way into the app, for unpacking it.
+    var pictureSteps: [Int]?
 
     /// A film of ten minutes at most; the page beats once a second.
     static let mostBeats = 600
@@ -89,6 +110,7 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
         func say(_ value: Double?, _ places: Int = 1) -> String { value.map { String(format: "%.\(places)f", $0) } ?? "?" }
         var lines = ["own world: look \(look.rawValue), edition \(say(number)), page ready after \(say(ready)) ms, flight after \(say(flight)) ms, "
                      + "shown from \(say(from)) s" + (until.map { " until \(say($0)) s" } ?? "")
+                     + (rate.map { ", made for \($0) pictures a second" } ?? "")
                      + (drawsLine.map { ", line drawn by \($0 ? "the page" : "the film")" } ?? "")]
         if let problem { lines.append("own world: Apple's map instead, \(problem.rawValue)" + (word.map { ": \(Self.plain($0))" } ?? "")) }
         if !beats.isEmpty {
@@ -106,10 +128,18 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
                 ", the longest \(say($0.milliseconds, 0)) ms at \(say($0.time)) s" + ($0.cause.isEmpty ? "" : ": \(Self.plain($0.cause))")
             } ?? ""))
         }
+        if let photos {
+            lines.append("own world: \(photos.asked) stops end softly in their photo, \(photos.taken) taken by the page, place hidden at \(photos.hidden)"
+                         + (photos.apart.map { ", page and app at most \(say($0)) points apart" } ?? ""))
+        }
+        if let exact { lines.append(exact.line) }
+        lines += landings?.lines ?? []
         lines.append("own world: clock set right \(corrections) times, at most \(say(farthest * 1_000, 0)) ms"
                      + (offsets.isEmpty ? "" : ", off by \(say(Self.middle(offsets.map(abs)))) ms (most \(say(offsets.map(abs).max())))")
                      + ", strayed pictures \(strays)" + (hasLastPicture.map { ", last picture \($0 ? "ours" : "Apple's")" } ?? "")
-                     + (picture.map { ", the page gave it after \($0) ms" } ?? ""))
+                     + (picture.map { ", the page gave it after \($0) ms" } ?? "")
+                     + (pictureSteps.flatMap { $0.count == 4 ? " (waited \($0[0]), made \($0[1]), sent \($0[2]), read \($0[3]))" : nil } ?? "")
+                     + (hasOwnPage.map { ", the album's page \($0 ? "ours" : "Apple's")" } ?? ""))
         lines.append("own world: app memory \(say(memory.before)) MB before, \(say(memory.both)) with both maps, \(say(memory.most)) most, "
                      + "\(say(memory.after)) after; page ended \(ends) times; heat \(say(heat.min())) to \(say(heat.max())), low power \(lowPower ? 1 : 0)")
         if let addresses, let before = addresses.before {

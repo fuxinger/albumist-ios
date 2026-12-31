@@ -305,9 +305,8 @@ struct HomeStayHistory {
         return answer.day
     }
 
-    /// The place elsewhere the user was at in the most months (blocks of 30 days; the analysis also counts months to tell
-    /// where the user is, `HabitualArea`), then on the most photo days, of the photo days elsewhere from `from` to `to`,
-    /// within `radius`; the newest on a tie. Months first: holidays photographed every day do not outweigh the town the
+    /// The place elsewhere the user was at in the most months (blocks of 30 days), then on the most photo days, of the photo days
+    /// elsewhere from `from` to `to`, within `radius`; the newest on a tie. Months first: holidays photographed every day do not outweigh the town the
     /// user lived in, photographed once a month (Fable round 1, probe P1b); photo days next: in a few weeks the town
     /// photographed on five days outweighs an outing on two (P21).
     func mostPresent(from: Int, to: Int) -> GeoCoordinate? {

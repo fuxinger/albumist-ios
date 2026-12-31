@@ -27,6 +27,15 @@ einen Code hat (`completeUntilFirstUserAuthentication`: nach einem Neustart unle
 iPhone einmal entsperrt wurde; stärker geht nicht, weil die Analyse auch nachts bei gesperrtem
 Gerät läuft).
 
+Für das Widget „Sonne“ (bisher nur in Fuchs' eigenen Builds, E30-203) rechnet Albumist einige Reisefotos in kleine Bilder um, für die nächsten
+sieben Tage. Sie liegen mit Reisename, Monat, erstem Tag und Kennung der Reise und der Foto-Kennung in einem Ordner auf dem iPhone, den nur
+Albumist und sein Widget lesen können: gleicher Dateischutz, nicht im Backup. Dazu die Zeiten der Sonne an deinem Zuhause für zwei Monate, auf
+die Minute gerundet (aus ihnen lässt sich höchstens die Gegend abschätzen), die Kennungen der Fotos, die nicht passen oder gerade nur in iCloud
+liegen, und ein paar Zahlen für den Diagnosebericht, darunter die Zeit des letzten Tipps. Das Foto selbst bleibt unberührt. Ein Foto, das du
+löschst, ausblendest oder in Albumist ignorierst, verschwindet daraus, sobald Albumist das nächste Mal offen ist, auch während einer Analyse;
+alles zusammen mit „Analyse neu aufbauen“ oder ohne Fotozugriff. Die kleine Größe
+zeigt nie ein eigenes Foto, weil iOS sie auch auf CarPlay und auf den Bildschirmen im Zuhause zeigt.
+
 Bei „Ausgewählte Fotos“ behält die Datenbank, was sie über die übrigen, gerade nicht
 freigegebenen Fotos schon weiß: Metadaten, Orte, Analyseergebnisse und den erkannten Text in der
 verkleinerten, maskierten Fassung (strengere Masken gelten auch für sie). Ab dem nächsten
@@ -45,7 +54,8 @@ Eine kleine Kopie nur der Entscheidungen liegt in *Application Support/Albumist 
 (`decisions.json`, gleicher Dateischutz) und ist Teil des Geräte-Backups: Ausnahmen, Regeln,
 Einstellungen (auch Länder, die nur zählen, weil du im Reisepass Ja gesagt hast, oder zu denen du Nein gesagt hast, und Reisen, an die Albumist
 dich nicht erinnern soll, als Kennung mit ihren Tagen), eigene
-Namen, Reise-Kennungen, die von Albumist angelegten Alben und der Verlauf
+Namen, Reise-Kennungen, Kennung und Zeit der Reisen, die nach einem Update wie vorher bleiben (`user.tripsAsBefore`), die von Albumist
+angelegten Alben und der Verlauf
 (Album- und Foto-Kennungen, Albumtitel), dazu die Regionen, aus denen die Fotos stammen
 (`user.regionKeys`), die Heim-Zeitzone, ausgewählte Vorschläge mit Titel, Fotos, Zeitraum und Orten
 (`user.heldSuggestions`), die Namen der Orte, für die Albumist ein Album angelegt hat
@@ -165,9 +175,10 @@ Die Analyse liest den vollen Text, gespeichert wird nur eine verkleinerte Fassun
   Nummer, Steuer-ID, Sozialversicherungs-, Ausweis-, Pass- und Kontonummern und die BLZ, auf
   Deutsch und Englisch; seit dem 28.12.2026 (Z596) auch Schlüssel für WLAN und Netzwerk, Codes für Tür,
   Safe und Schlüsselkasten, die Kartenprüfnummer und „Passwort“ in vielen anderen Sprachen (Zettel in der
-  Ferienwohnung), dazu WLAN-Schlüssel, Wiederherstellungscodes und Geheimzahlen in den Sprachen der Reiseländer. Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
+  Ferienwohnung), dazu WLAN-Schlüssel, Wiederherstellungscodes und Geheimzahlen in den Sprachen der Reiseländer, seit dem 30.12.2026 (Z786) auch
+  „Code Haustür“, „Digicode“ und „código puerta“. Laborwerte („Blutbild“, „Leukozyten“, „HbA1c“) gelten als medizinisch.
   Texte, die eine ältere Version gespeichert hat, werden nach dem Update einmal nachgeprüft,
-  ebenso ihre gelesenen Angaben (Masken-Version 9).
+  ebenso ihre gelesenen Angaben (Masken-Version 10).
   Albumist erkennt sie an festen Wörtern vor dem Wert; was es dabei nicht erkennt (etwa ein
   Passwort ohne Wort davor), steht in `docs/KNOWN_LIMITATIONS.md`.
 - IBANs und gültige Kartennummern (Luhn-Prüfung) werden in allen anderen Texten maskiert.
@@ -250,6 +261,11 @@ Albumist beendet wird; der Diagnosebericht nennt nur Anzahl und Dauer.
   die nächsten Erinnerungen auf dem Gerät selbst, höchstens 30 für ein Jahr, ohne Server: den Text, den Tag und dazu, unsichtbar, die
   Kennung der Reise und ihren ersten Tag, damit ein Tipp sie öffnet. Schaltest du die Erinnerungen aus, sind alle geplanten weg.
 
+- Kalender, lesen (`NSCalendarsFullAccessUsageDescription`), bisher nur in Fuchs' eigenen Builds (E30-203): erst, wenn der Nutzer in den
+  Einstellungen „Nächster Termin im Widget“ einschaltet. Das Widget „Sonne“ liest dann die Termine von heute und morgen auf dem iPhone,
+  jedes Mal neu, und zeigt den nächsten mit Uhrzeit und Titel. Gespeichert, geändert oder weitergegeben wird keiner; im Diagnosebericht steht
+  nur, ob das Lesen erlaubt ist. Ist das iPhone gesperrt, verdeckt iOS den Termin.
+
 ## Externe Dienste
 - **Apple-Geocoder**: Für Ortsnamen werden einzelne Aufnahmeorte als Koordinaten
   (genau, wie sie im Foto stehen, keine Fotos) und die Sprache der Ortsnamen (`preferredLocale`, die Sprache
@@ -329,6 +345,15 @@ selbst schickst, etwa die Diagnose (Prüfbefund V-05, 1.12.2026). Diese Wege gib
 - **Eine Seite des Reisepasses als Bild:** wird auf dem Gerät gezeichnet und über das iOS-Teilen-Menü
   weitergegeben. Es enthält Ländernamen, Stempel mit Monat und Jahr und Zahlen, keine Ortsnamen, keine Fotos und nicht dein
   Zuhause; vor dem Teilen siehst du genau dieses Bild. Es hat keine EXIF- oder GPS-Daten und kein Kartenbild von Apple.
+- **Eine Reise als Bild** („Als Bild teilen“ auf der Seite einer Reise, „Bild teilen“ am Ende ihres Films; A68, E30-135): wird auf dem
+  Gerät gezeichnet, ohne Internet, und über das iOS-Teilen-Menü weitergegeben. Es zeigt den Namen der Reise, Land und Monat, Tage,
+  Orte und Fotos als Zahlen, den Weg als Linie zwischen Städten mit ihren Namen (bei einer Reise in eine Stadt den Umriss des Landes)
+  und auf Wunsch ein Foto, das du aussuchst. Nie darauf: dein Zuhause, etwas in dessen Nähe, Namen von Hotels oder Sehenswürdigkeiten
+  und ein Kartenbild von Apple. Zu einer Reise nahe an deinem Zuhause gibt es kein Bild. Vor dem Teilen siehst du genau dieses Bild.
+  Solange Albumist kein Zuhause sicher erkennt, gilt das alles für den Ort, nach dem „Dein Zuhause?“ fragt.
+  Die Datei wird neu gezeichnet: Sie sagt nichts über Ort, Zeit oder Kamera des Fotos. Bildschirmfotos, Dokumente und Ausweise bietet
+  Albumist dafür nicht an, und es lädt für das Bild nichts aus iCloud. Die Diagnose nennt vom letzten geteilten Bild nur Zahlen
+  (Zahl der Orte, Größe, Dauer), keinen Namen.
 - **„Liste teilen“** (Beleg einer Änderung): Zahlen und die Namen der angelegten oder ergänzten Alben, keine Fotos.
 - **Ein Foto** in der Fotoansicht: Albumist gibt die Datei weiter, wie Fotos sie teilt (die
   bearbeitete Fassung, sonst das Original), mit ihren Aufnahmedaten (EXIF), auch dem Aufnahmeort,

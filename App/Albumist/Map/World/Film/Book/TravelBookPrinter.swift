@@ -140,6 +140,10 @@ struct TravelBookPrinter: Sendable {
         }
     }
 
+    /// The film's last picture but for the places' marks, which come into it last (`TravelBookFarewellPlayer.take`).
+    @concurrent
+    func last(_ picture: TravelBookStill.Picture) async -> TravelBookPress.Draft? { try? press.draft(picture.width, picture.height) { picture.draw(in: $0) } }
+
     // MARK: The cover
 
     /// The photo on the cover, point for point as it was cut (`TravelBookRequest.cover`), in its own strong colours (Display P3).

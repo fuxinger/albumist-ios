@@ -364,6 +364,9 @@ final class AppModel {
     /// The photos taken out of each trip that `travelCount` leaves out: after "Aus Vorschlag entfernen" it follows `removedFromProposals` with
     /// the next refresh, and the maps made with the count before are made anew.
     private(set) var countedWithout: [AlbumistID: Set<AssetID>] = [:]
+    /// The countries answered with yes („Warst du hier?“) that `travelCount` knows: a moment after the tap, and the maps and films made with
+    /// the count before are made anew (Z789).
+    private(set) var countedAnswers: Set<String> = []
 
     /// A screen asked for something made only on demand from the facts (the places of "Dein
     /// Zuhause", the name of the detected home), and it is made or being made: a refresh whose
@@ -837,12 +840,15 @@ final class AppModel {
         factsIndex = FactsByID(facts)
     }
 
+    /// AlbumistTests only: what the analysis found about places visited again and again.
+    func setRecurringPlacesForTesting(_ report: RecurringPlaceReport) { recurringPlaceReport = report }
+
     /// AlbumistTests only: the stored trips the suggestions were made from (`tripsOfCount`).
     func setTripsForTesting(_ trips: [Trip]) { tripsOfCount = trips }
 
     /// AlbumistTests only: the one count, as a refresh hands it over (the passport's screens).
-    func setTravelCountForTesting(_ count: TravelCount) {
-        travelCount = count
+    func setTravelCountForTesting(_ count: TravelCount, answered: Set<String> = []) {
+        (travelCount, countedAnswers) = (count, answered)
     }
     #endif
 
@@ -933,7 +939,8 @@ final class AppModel {
                 map: map, conditions: UITestSupport.conditions(DeviceConditions()), settings: settings,
                 foregroundOnlineBudget: 60,
                 // UI tests slow each photo down to see a run in progress: one lane keeps that.
-                contentLanes: UITestSupport.slowsAnalysis ? 1 : 4
+                contentLanes: UITestSupport.slowsAnalysis ? 1 : 4,
+                findsRegularPlaces: Self.findsRegularPlaces
             )
             tripCorrections = (try? await pipeline?.tripCorrections()) ?? TripCorrections()
             recurringPlaces = (try? await pipeline?.recurringPlaceAnswers()) ?? RecurringPlaceAnswers()
@@ -1031,21 +1038,23 @@ final class AppModel {
         guard case .failed = phase else { return }
         if let url = try? Self.databaseURL() {
             AlbumistStore.quarantineDatabase(at: url)
+            // The new database starts from nothing: no "Macht da weiter … 64 %" over an empty one. Where the old one could not be moved it may
+            // open after all, and goes on where it was (BEFUNDE Z792).
+            if !FileManager.default.fileExists(atPath: url.path) { AnalysisMarker.reset() }
         }
-        // The new database starts from nothing: no "Macht da weiter … 64 %" over an empty one.
-        AnalysisMarker.reset()
         await startOver()
     }
 
     /// "Erneut versuchen" on the start error screen, and by itself each time the app comes back (finding Z636): the start once more on the
     /// same database. With room on a full iPhone again, or a file that can be read again, everything is there as before; until then
     /// "Neu aufbauen" was the only way, and hours of analysis were gone.
-    func startAgain() async {
+    /// The night does so too (`refine`), without a run of the app's: else it did nothing until Albumist was opened (BEFUNDE Z792).
+    func startAgain(analyses: Bool = true) async {
         guard case .failed = phase else { return }
-        await startOver()
+        await startOver(analyses: analyses)
     }
 
-    private func startOver() async {
+    private func startOver(analyses: Bool = true) async {
         bootstrapTask = nil
         // The check of the failed start no longer counts: from here until the new start checked the
         // copy, nothing writes it, also not the database set aside (second review of PRIV-14, K5).
@@ -1055,7 +1064,7 @@ final class AppModel {
         // The analysis starts right away, as at a normal launch.
         if phase == .ready && access.canRead && !UITestSupport.isRunning {
             LibraryChangeWatcher.shared.start()
-            startAnalysis()
+            if analyses { startAnalysis() }
         }
     }
 
@@ -1874,7 +1883,8 @@ final class AppModel {
                     analysisFinished = AnalysisFinished(photos: analysisCounts.analyzed, proposals: openProposals.count)
                     updateCard()
                 }
-                if shown.notification { ContinuedAnalysis.notifyFinished(openSuggestions: openProposals.count) }
+                // Done only at night on the charger: without a sound, as the night's own work (Z639, Z792).
+                if shown.notification { ContinuedAnalysis.notifyFinished(openSuggestions: openProposals.count, quietly: isAwaitedByRefinement) }
             }
             // The overview is refreshed after this end: the card shows the analysis as it is now (Z181).
             runEndSettled(generation)
@@ -2436,6 +2446,7 @@ final class AppModel {
     /// went on only when the app was opened). At most three passes; what is left then goes on in
     /// the next window or when the app is opened (`needsResume`).
     private func refine() async -> (succeeded: Bool, next: AnalysisRunEnd.Next) {
+        if case .failed(_, isDamaged: false) = phase { await startAgain(analyses: false) }
         if phase == .loading { await bootstrap() }
         // What of the copy did not come back holds the refinement like every run (second review of
         // PRIV-14, S2): it would analyse with the standard settings, place names online included. The
@@ -2464,7 +2475,9 @@ final class AppModel {
         // not ended when the window closes; it is held again and goes on later. Its end is waited
         // for too: begun during it, this run made it skip its "Analyse fertig" (third review of
         // the labels fix, finding 6).
+        isAwaitedByRefinement = true
         await runsEnded()
+        isAwaitedByRefinement = false
         if let previous, analysisGeneration != previous { return nil }
         guard let pipeline, !analysis.isRunning, !analysisResetting, access.canRead, !refinementHeldByPause,
               restoreFailed == nil, !Task.isCancelled else { return nil }
@@ -2610,6 +2623,9 @@ final class AppModel {
         AnalysisMarker.pausedByUser = paused
     }
 
+    /// The refinement's charging window, mostly at night, waits for the end of a run begun in the app.
+    @ObservationIgnored private var isAwaitedByRefinement = false
+
     /// Until no run is busy and the end of the last one is done too (its overview refresh, its
     /// "Analyse fertig"), or the refinement's window ends.
     private func runsEnded() async {
@@ -2721,6 +2737,7 @@ final class AppModel {
             }
             tripsOfCount = derived.trips
             if derived.removed != countedWithout { countedWithout = derived.removed }
+            if derived.answered != countedAnswers { countedAnswers = derived.answered }
             self.inventory = derived.inventory
             mergeSuggestions = derived.merges
             historyHasMore = refreshed.historyHasMore
@@ -3221,9 +3238,18 @@ final class AppModel {
     /// the settings), never at a refresh (second review of P4-09, SHOULD-1: 299 ms at 50,000
     /// photos, 590 ms at 100,000).
     var detectedHomePlace: HomePlace? {
+        detectedHome == nil ? nil : askedHomePlace
+    }
+
+    /// The home „Dein Zuhause?“ asks about: the detected one, or where the photos tell none, the place the user is at most
+    /// (`RecurringPlaceReport.likelyHome`), which nothing but the question may take for their home (Fuchs 28.12.2026, E30-172).
+    var askedHome: DetectedHome? { detectedHome ?? recurringPlaceReport?.likelyHome }
+
+    /// `askedHome` with its name, made as the detected home's.
+    var askedHomePlace: HomePlace? {
         access(keyPath: \.facts)
-        guard let detectedHome else { return nil }
-        if let cached = detectedHomePlaceCache, cached.center == detectedHome.center { return cached }
+        guard let askedHome else { return nil }
+        if let cached = detectedHomePlaceCache, cached.center == askedHome.center { return cached }
         nameDetectedHome()
         return nil
     }
@@ -3239,7 +3265,7 @@ final class AppModel {
     /// named; facts that change meanwhile (and with them the detected home) cancel the naming
     /// (it stops early and gives nothing, delta review N3) and drop any result (`factsVersion`).
     private func nameDetectedHome() {
-        guard detectedHomeNameTask == nil, let center = detectedHome?.center else { return }
+        guard detectedHomeNameTask == nil, let center = askedHome?.center else { return }
         let facts = facts, version = factsVersion
         detectedHomeNameTask = Task { [weak self] in
             let naming = Task.detached(priority: .userInitiated) { DerivedLibrary.namedHome(at: center, facts: facts) }
@@ -3354,8 +3380,8 @@ final class AppModel {
     /// makes them the same way. No analysis, plan or rebuild starts while this runs; one asked
     /// for meanwhile starts after it.
     /// While it cannot run (an analysis or a plan is busy) the user is told, nothing is stored.
-    private func changeHome(home: (HomeSettings) -> HomeSettings = { $0 },
-                            places: (RecurringPlaceAnswers) -> RecurringPlaceAnswers = { $0 }) async -> Bool {
+    func changeHome(home: (HomeSettings) -> HomeSettings = { $0 },
+                    places: (RecurringPlaceAnswers) -> RecurringPlaceAnswers = { $0 }) async -> Bool {
         guard let pipeline else { return false }
         guard canChangeHome else {
             message = .busy
@@ -4211,6 +4237,7 @@ final class AppModel {
         lines.append("place albums towns \(placeAlbums.includesCities), countries \(placeAlbums.includesCountries), levels \(levels)")
         // Where the question after the first analysis stands (A154), no places, no names.
         lines.append(HomeQuestionStore.shared.diagnosticLine)
+        if Self.findsRegularPlaces { lines.append((recurringPlaceReport?.regular ?? []).diagnosticLine(answers: recurringPlaces)) }
         lines.append(reminderReport)
         lines.append(TripVoiceStore.shared.use.report)
         lines.append("photos \(progress.total), fully sorted \(progress.fully), partly \(progress.partially), unsorted \(progress.unorganized), pending \(progress.pending), ignored \(progress.ignored), excluded \(progress.excluded)")
@@ -4303,6 +4330,7 @@ final class AppModel {
         lines.append(await albumMemoryLine())
         #if ALBUMIST_OWNER
         lines += OwnerMemoryWatch.shared.lines
+        lines += await SunWidgetMaker.shared.lines()
         #endif
         return lines.joined(separator: "\n")
     }
@@ -4852,6 +4880,9 @@ final class AppModel {
             SpotlightIndex.clear()
             TileGlobeStore.shared.forget()
         }
+        #if ALBUMIST_OWNER
+        await SunWidgetMaker.shared.forget()
+        #endif
         await refreshDerived()
         return true
     }

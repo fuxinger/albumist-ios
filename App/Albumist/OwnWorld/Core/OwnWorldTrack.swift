@@ -9,10 +9,12 @@ import AlbumistMap
 struct OwnWorldTrack: Hashable, Sendable {
     /// Rows a second.
     static let rate = 60.0
+    /// Degrees from top to bottom where a row says nothing: Apple's map (`BILD30` in the page's `kamera.js`).
+    static let field = 30.0
 
     /// The film's time of the first row.
     let start: Double
-    private var rows: [Row]
+    private(set) var rows: [Row]
 
     struct Row: Hashable, Sendable {
         var latitude: Double
@@ -25,10 +27,13 @@ struct OwnWorldTrack: Hashable, Sendable {
         var heading: Double
         /// Degrees from the picture's top to its bottom; nil: Apple's.
         var field: Double?
+        /// How far the top of the world leans to the left, as the page has it the other way round; nil: not at all.
+        var roll: Double?
 
+        /// Only on the way into a photo the camera may look above the horizon.
         var isRight: Bool {
-            [latitude, longitude, aim, distance, pitch, heading, field ?? 1].allSatisfy(\.isFinite) && abs(latitude) <= 90
-                && abs(longitude) <= 540 && distance > 1 && (0...90).contains(pitch) && (1...120).contains(field ?? 30)
+            [latitude, longitude, aim, distance, pitch, heading, field ?? 1, roll ?? 0].allSatisfy(\.isFinite) && abs(latitude) <= 90
+                && abs(longitude) <= 540 && distance > 1 && (0...(roll == nil ? 90 : 150)).contains(pitch) && (1...130).contains(field ?? 30)
         }
     }
 
@@ -48,12 +53,21 @@ struct OwnWorldTrack: Hashable, Sendable {
 
     var end: Double { start + Double(rows.count - 1) / Self.rate }
 
-    /// As the page takes them: latitude, longitude, height looked at, distance, pitch, heading.
+    /// As the page takes them: latitude, longitude, height looked at, distance, pitch, heading; on the way into a photo also field and roll.
     var values: [[Double]] {
         func short(_ value: Double, _ places: Double) -> Double { (value * places).rounded() / places }
-        return rows.map {
-            [short($0.latitude, 1e8), short($0.longitude, 1e8), short($0.aim, 1e3), short($0.distance, 1e3), short($0.pitch, 1e5), short($0.heading, 1e5)]
+        return rows.map { row in
+            [short(row.latitude, 1e8), short(row.longitude, 1e8), short(row.aim, 1e3), short(row.distance, 1e3), short(row.pitch, 1e5), short(row.heading, 1e5)]
+                + (row.roll.map { [short(row.field ?? Self.field, 1e5), short(-$0, 1e5)] } ?? [])
         }
+    }
+
+    /// Another way for a part of the film, from the row `first` on. False, and nothing changes, unless every one of them is right.
+    mutating func fly(_ way: [Row], from first: Int) -> Bool {
+        guard rows.indices.contains(first), rows.count - first >= way.count, way.allSatisfy(\.isRight) else { return false }
+        rows.replaceSubrange(first..<first + way.count, with: way)
+        unwind()
+        return true
     }
 
     /// The page looks along a way of its own instead (`kamera` in its answer): the same rows with the field of view as a seventh number.
@@ -77,7 +91,7 @@ struct OwnWorldTrack: Hashable, Sendable {
         let camera = FilmCamera(center: GeoCoordinate(latitude: mix(a.latitude, b.latitude), longitude: mix(a.longitude, b.longitude)),
                                 distance: exp(mix(log(a.distance), log(b.distance))), pitch: mix(a.pitch, b.pitch), heading: mix(a.heading, b.heading),
                                 aim: mix(a.aim, b.aim))
-        return (camera, a.field.flatMap { from in b.field.map { mix(from, $0) } })
+        return (camera, a.field == nil && b.field == nil ? nil : mix(a.field ?? Self.field, b.field ?? Self.field))
     }
 
     private mutating func unwind() {

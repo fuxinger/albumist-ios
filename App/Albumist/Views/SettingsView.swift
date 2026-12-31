@@ -258,6 +258,9 @@ struct SettingsView: View {
             }
 
             #if ALBUMIST_OWNER
+            SunWidgetSection()
+            #endif
+            #if ALBUMIST_OWNER
             OwnerCheckSection()
             #endif
             #if ALBUMIST_OWNER

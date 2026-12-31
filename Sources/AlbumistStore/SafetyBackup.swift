@@ -232,14 +232,15 @@ extension AlbumistStore {
     /// database to prove the list): the home time zone (`AnalysisPipeline`, the trips step of the
     /// first run), the trip identities (every trips step), the region keys (every naming of places)
     /// and the suggestions kept across a change in "Dein Zuhause" (every making of suggestions, an
-    /// empty list without such a change); beside album records, which albums are a place's
+    /// empty list without such a change), the trips found as before where the home is found another way since
+    /// (`TripsAsBefore`); beside album records, which albums are a place's
     /// (`PlaceAlbums`), and beside decisions, the photos of the places they are about
     /// (`DecidedPlaces`). The copy carries them and a restore brings them back, as
     /// the decisions hang on their ids; but they are no decisions: they never make a database hold
     /// decisions (`hasSafetyData`, which would refuse the restore for good) or a snapshot not empty
     /// (`SafetyBackup.isEmpty`, which would let it replace a full copy).
     public static let automaticValues: Set<String> = ["user.homeTimeZone", "user.tripIdentities", "user.regionKeys", "user.heldSuggestions",
-                                                      "user.placeAlbums", "user.decidedPlaces"]
+                                                      "user.placeAlbums", "user.decidedPlaces", "user.tripsAsBefore"]
 
     /// Whether a value is the user's own: kept in the copy and not one a run or the album check (`missingAlbumPrefix`) stores by itself.
     public static func isDecisionValue(_ key: String) -> Bool {

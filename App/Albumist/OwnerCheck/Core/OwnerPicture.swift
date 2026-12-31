@@ -143,9 +143,10 @@ struct OwnerPictures: Sendable {
         var suggestion: Int?, photo: Int?, place: OwnerPicture.Place
     }
 
-    /// One line for each rule over the photos looked at, and those with something wrong; none if none is shown.
+    /// One line for each rule over the photos looked at, and those with something wrong; none if none is shown. `isOver`: the pass had no more time
+    /// for the others.
     static func checks(_ shown: [OwnerPicture.Shown], _ kept: OwnerKept<OwnerPicture>, facts: [AssetFacts],
-                       numbers: OwnerNumbers) -> Looked {
+                       numbers: OwnerNumbers, isOver: Bool = false) -> Looked {
         guard !shown.isEmpty else { return .init() }
         let ranks = PreviewRank.ranks(of: facts), pictures = Dictionary(kept.items.map { ($0.photo, $0) }, uniquingKeysWith: { $1 })
         let photos = Set(shown.map(\.photo)), looked = photos.count { pictures[$0.rawValue] != nil }
@@ -167,7 +168,8 @@ struct OwnerPictures: Sendable {
             return OwnerReport.CheckResult(code: rule.rawValue, isFault: rule.isFault, count: looked == 0 ? nil : broken.count,
                                            why: looked == 0 ? SelfCheckKind.Skip.stopped.rawValue : nil, suggestions: Array(numbers), seconds: nil,
                                            how: how.isEmpty ? nil : Array(how),
-                                           tried: "\(looked) of \(photos.count) photos" + (rule == .unread ? pace(kept.items) : ""))
+                                           tried: "\(looked) of \(photos.count) photos" + (rule == .unread ? pace(kept.items) : "")
+                                               + (isOver && looked < photos.count ? ", time over" : ""))
         }
         return .init(checks: checks, found: found)
     }

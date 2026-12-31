@@ -3,6 +3,7 @@
 // height lies far beside its place. The real landscape never lies in this repository.
 import {ortLokal,filmZeilen,filmZwischen,filmBlick,filmStelle} from './kamera.js';
 import {fadenBau,fadenMalen} from './faden.js';
+import {stand,beiFoto,fotoMalen,verdeckt} from './foto.js';
 
 const ort={lon0:-153,sued:1,x:0,y:0};
 { const m=ortLokal(ort,-16.5145,-151.7405); ort.x=m[0]; ort.y=m[1]; }
@@ -45,14 +46,16 @@ gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER,
 gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,dreiecke,gl.STATIC_DRAW);
 gl.useProgram(P); { const o=gl.getAttribLocation(P,'o'); gl.enableVertexAttribArray(o); gl.vertexAttribPointer(o,3,gl.FLOAT,false,0,0); } gl.enable(gl.DEPTH_TEST);
 
-let kreuze=[],F=null,zeiten=[],letzte=0,Faden=null;
+let kreuze=[],F=null,zeiten=[],letzte=0,Faden=null,Fotos=[];
 function bild(k,t=0){
   const dichte=devicePixelRatio||1,W=Math.round(innerWidth*dichte),H=Math.round(innerHeight*dichte);
   if(canvas.width!==W||canvas.height!==H){ canvas.width=W; canvas.height=H; }
   gl.viewport(0,0,W,H); gl.disable(gl.SCISSOR_TEST); gl.clearColor(.10,.13,.17,1); gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   gl.uniform3fv(U.p,k.p); gl.uniform3fv(U.r,k.r); gl.uniform3fv(U.u,k.u); gl.uniform3fv(U.f,k.f); gl.uniform2f(U.s,H/W/k.tan,1/k.tan);
   gl.drawElements(gl.TRIANGLES,dreiecke.length,gl.UNSIGNED_INT,0);
-  if(Faden){ fadenMalen(gl,Faden,k,[H/W/k.tan,1/k.tan],3*dichte,t); gl.useProgram(P); gl.bindVertexArray(null); }
+  const f=beiFoto(Fotos,t),jetzt=f?stand(f,t):null;
+  if(Faden&&!(jetzt?.u>.5)){ fadenMalen(gl,Faden,k,[H/W/k.tan,1/k.tan],3*dichte,t); gl.useProgram(P); gl.bindVertexArray(null); }
+  if(f){ const q=f.sichtbar?filmStelle(k,...f.an,innerWidth,F.hoehe):null; fotoMalen(gl,jetzt,q&&[q[0]*dichte,H-q[1]*dichte],dichte); gl.useProgram(P); }
   // The crosses of the proof: 13 points, in the same picture as the ground.
   if(!kreuze.length) return;
   gl.enable(gl.SCISSOR_TEST); gl.clearColor(1,0,1,1);
@@ -84,6 +87,10 @@ window.welt={
   stelle:(t,x,y,z)=>filmStelle(kameraBei(t),x,y,z,innerWidth,F.hoehe),
   // The film's line in the page's own picture, as the real page draws its thread; answers with the number of roads.
   linie:q=>{ Faden=q&&fadenBau(gl,{...q,wege:q.wege.map(w=>w.map(zuOrt))}); return Faden&&q.wege.length; },
+  // The photos the film ends in, once after the flight; answers with how many it took.
+  fotos:async l=>{ Fotos=(l||[]).filter(f=>f.ort?.length===3&&f.weg>f.da).map(f=>({...f,an:zuOrt(f.ort)})); for(const f of Fotos) f.sichtbar=!verdeckt(kameraBei(f.da),f.an,hoehe); return Fotos.length; },
+  // Where such a stop's place lies in the picture at `da`, in shares from the upper left, and whether it is to be seen.
+  fotoOrt:h=>{ const f=Fotos.find(f=>f.halt===h),s=f&&filmStelle(kameraBei(f.da),...f.an,innerWidth,F.hoehe); if(!s) return null; const x=s[0]/innerWidth,y=s[1]/F.hoehe; return [x,y,f.sichtbar&&x>0&&x<1&&y>0&&y<1]; },
   probe:l=>{ kreuze=(l||[]).map(zuOrt); },
   stand:()=>({ort,quellen:'Erfundene Insel',film:F&&{t:F.t,steht:F.steht!==null}}),
 };

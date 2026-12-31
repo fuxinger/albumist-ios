@@ -41,6 +41,215 @@
         }
       }
     },
+    "Bild teilen" : {
+      "comment" : "Button under a trip's film",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share"
+          }
+        }
+      }
+    },
+    "Ohne Foto" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Photo"
+          }
+        }
+      }
+    },
+    "Foto wählen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose Photo"
+          }
+        }
+      }
+    },
+    "Die Route zeigt nur Städte, nie dein Zuhause. Geteilt wird genau dieses Bild." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The route shows only towns, never your home. This exact picture is shared."
+          }
+        }
+      }
+    },
+    "Dein Zuhause steht nie drauf. Geteilt wird genau dieses Bild." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your home is never shown. This exact picture is shared."
+          }
+        }
+      }
+    },
+    "Geteilt wird genau dieses Bild." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This exact picture is shared."
+          }
+        }
+      }
+    },
+    "Von dieser Reise gibt es kein Bild" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No Picture for This Trip"
+          }
+        }
+      }
+    },
+    "Sie war nah an deinem Zuhause. So kann niemand daran erkennen, wo du wohnst." : {
+      "comment" : "Sie: the trip",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "It was close to your home. This way, nobody can tell where you live."
+          }
+        }
+      }
+    },
+    "Albumist weiß nicht genau, wo sie war. So kann niemand daran erkennen, wo du wohnst." : {
+      "comment" : "sie: the trip",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Albumist doesn’t know exactly where it was. This way, nobody can tell where you live."
+          }
+        }
+      }
+    },
+    "Bild: %@" : {
+      "comment" : "VoiceOver: the picture to share, then what it says",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Picture: %@"
+          }
+        }
+      }
+    },
+    "Route von %@ nach %@" : {
+      "comment" : "VoiceOver: a town to a town",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route von %1$@ nach %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route from %1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "Route von %@ und zurück" : {
+      "comment" : "VoiceOver: a town",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Route from %@ and back"
+          }
+        }
+      }
+    },
+    "Umriss von %@ mit %@" : {
+      "comment" : "VoiceOver: a country with a town",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Umriss von %1$@ mit %2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outline of %1$@ with %2$@"
+          }
+        }
+      }
+    },
+    "Foto nach oben schieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Photo Up"
+          }
+        }
+      }
+    },
+    "Foto nach unten schieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Photo Down"
+          }
+        }
+      }
+    },
+    "Foto nach links schieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Photo Left"
+          }
+        }
+      }
+    },
+    "Foto nach rechts schieben" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move Photo Right"
+          }
+        }
+      }
+    },
+    "Nur in iCloud" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only in iCloud"
+          }
+        }
+      }
+    },
+    "Fotos mit Wolke liegen nur in iCloud. Öffne sie einmal in Fotos, dann kannst du sie hier nehmen." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Photos with a cloud are only in iCloud. Open them once in Photos, then you can use them here."
+          }
+        }
+      }
+    },
     "Als Bild teilen" : {
       "localizations" : {
         "en" : {
@@ -5605,6 +5814,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Redeem Code"
+          }
+        }
+      }
+    },
+    "Dann zählen hier nur noch Reisen mit genug Fotos." : {
+      "comment" : "Spoken with the button that takes back the yes to the question whether the user was there",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Then only trips with enough photos count here."
           }
         }
       }
@@ -15074,6 +15294,17 @@
         }
       }
     },
+    "Fotos ohne Reise wieder mitzählen" : {
+      "comment" : "Button on a country's page in the passport, right after the yes to „Were you here?“ was undone: photos that belong to no trip count again",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Count Photos Outside Trips Again"
+          }
+        }
+      }
+    },
     "Fotos ohne Ort" : {
       "localizations" : {
         "en" : {
@@ -15300,6 +15531,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Before that: %@"
+          }
+        }
+      }
+    },
+    "Bild wird geladen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loading picture"
           }
         }
       }
@@ -17336,6 +17577,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nothing removed"
+          }
+        }
+      }
+    },
+    "Antwort „Ja“ rückgängig machen" : {
+      "comment" : "The passport's page of a country: takes back the yes to the question whether the user was there",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo Your “Yes”"
           }
         }
       }
@@ -20377,6 +20629,66 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Its photos are only in iCloud right now."
+          }
+        }
+      }
+    },
+    "Hier bist du regelmäßig" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You’re Here Regularly"
+          }
+        }
+      }
+    },
+    "Besuche in %@ sind keine Reisen mehr. Deine Alben bleiben, wie sie sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visits to %@ no longer count as trips. Your albums stay as they are."
+          }
+        }
+      }
+    },
+    "Besuche dort sind keine Reisen mehr. Deine Alben bleiben, wie sie sind." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visits there no longer count as trips. Your albums stay as they are."
+          }
+        }
+      }
+    },
+    "Von Albumist erkannt, %@ bis %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Found by Albumist, %1$@ to %2$@"
+          }
+        }
+      }
+    },
+    "Besuche in %@ sind wieder Reisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visits to %@ are trips again"
+          }
+        }
+      }
+    },
+    "Besuche dort sind wieder Reisen" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Visits there are trips again"
           }
         }
       }

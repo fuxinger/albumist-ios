@@ -66,6 +66,21 @@ extension AnsweredCasesTests {
         #expect(told.placeAlbums.contains { Set($0.assetIDs).isSuperset(of: work) }, "\(told.text)")
     }
 
+    /// R7 without an answer about home: half a year of work in the next town on three or five days a week, still going on, more photos there
+    /// than at home. No trip, no question, one album of the place.
+    @Test(arguments: [3, 5])
+    func aCommuteWithoutAnAnswerAboutHomeAsksNothing(perWeek: Int) async throws {
+        var life = Life(), work: Set<AssetID> = []
+        for day in Self.days("2022-06-01", "2023-06-30") {
+            _ = life.builder.photo(at: Life.moment(day, 20, Self.munich.timeZone), Self.munich.place, jitterMeters: 300)
+            guard day >= Self.day("2023-01-02"), (day - Self.day("2023-01-02")) % 7 < perWeek else { continue }
+            for hour in [10.0, 13] { work.insert(life.builder.photo(at: Life.moment(day, hour, Self.munich.timeZone), Self.augsburg.place, jitterMeters: 300)) }
+        }
+        let told = try await Self.told(life)
+        #expect(told.questions.isEmpty && told.tripAlbums.isEmpty, "\(told.text)")
+        #expect(told.placeAlbums.contains { Set($0.assetIDs).isSuperset(of: work) }, "\(told.text)")
+    }
+
     static let holidays = [("2023-01-20", "2023-01-28"), ("2023-04-01", "2023-04-09"), ("2023-06-24", "2023-07-02"), ("2023-10-14", "2023-10-22")]
 
     /// O7, O9 and O10: four longer holidays in one place within ten months: „Nein“ keeps the trips, „Ja“ makes them one

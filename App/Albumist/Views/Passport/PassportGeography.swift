@@ -127,7 +127,22 @@ final class PassportGeography {
     }
 
     nonisolated static func land(of code: String, in map: OfflineWorldMap, shapes: [AtlasShape]) -> [[NaturalEarthProjection.Point]] {
-        let land = CountryOutline.flat(of: code, in: map), areas = CountryOutline.disputed(over: code, in: shapes)
+        withoutDisputed(CountryOutline.flat(of: code, in: map), of: code, shapes: shapes)
+    }
+
+    /// The land round one place in the country, for the picture of a trip there (A68, `CountryOutline.flat(of:around:in:)`); empty when the map
+    /// cannot be read.
+    func land(of code: String, around place: GeoCoordinate, from given: OfflineWorldMap? = nil) async -> [[NaturalEarthProjection.Point]] {
+        await load(from: given, countries: [])
+        guard let map = source, let shapes = world?.shapes else { return [] }
+        return await Task.detached(priority: .userInitiated) {
+            Self.withoutDisputed(CountryOutline.flat(of: code, around: place, in: map), of: code, shapes: shapes)
+        }.value
+    }
+
+    nonisolated private static func withoutDisputed(_ land: [[NaturalEarthProjection.Point]], of code: String,
+                                                    shapes: [AtlasShape]) -> [[NaturalEarthProjection.Point]] {
+        let areas = CountryOutline.disputed(over: code, in: shapes)
         guard !areas.isEmpty else { return land }
         let whole = path(land), least = whole.boundingRect.width * whole.boundingRect.height * 0.002
         let left = rings(of: areas.reduce(whole) { $0.subtracting(path($1)) }).filter { ring in

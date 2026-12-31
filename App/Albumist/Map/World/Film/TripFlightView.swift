@@ -41,12 +41,15 @@ struct TripFlightView: View {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.displayScale) private var displayScale
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// The trip as a picture, from the closing titles (A68); not where a check plays the film, nor without the app's model.
+    @State private var sharesPicture = false
+    @Environment(AppModel.self) private var model: AppModel?
 
     var body: some View {
         ZStack {
             FilmStyle.cover.opacity(request.stage?.isLeaving == true ? 0 : 1).ignoresSafeArea()
             if let player {
-                FilmStage(player: player, onClose: close, onAgain: again, stage: request.stage)
+                FilmStage(player: player, onShare: share, onClose: close, onAgain: again, stage: request.stage)
                     .filmHoldToInspect(
                         enabled: scenePhase == .active && player.flight.edition == .journey
                             && !player.isFinished && player.endButtons < 0.5,
@@ -83,7 +86,7 @@ struct TripFlightView: View {
                 controls
             }
             if activePlan?.ending == .lightRun, player == nil {
-                FilmEndCard(title: request.title, when: request.when, facts: request.facts, buttons: 1, album: true, onClose: {},
+                FilmEndCard(title: request.title, when: request.when, facts: request.facts, buttons: 1, album: true, onShare: share, onClose: {},
                             onAgain: {}, onBand: { titlesTop = $0 })
                     .opacity(0)
                     .allowsHitTesting(false)
@@ -125,14 +128,12 @@ struct TripFlightView: View {
             #if ALBUMIST_OWNER
             if let player { request.check?.ended(player.measurement) }
             #endif
-            // Closed by a notification, Siri or VoiceOver's gesture, not by the X: up to 240 MB of the ground stayed (finding Z618).
-            if !playsAgain { letGo() }
+            leave()
         }
         #if ALBUMIST_OWNER
-        .onChange(of: player?.isFinished) {
-            if let player, player.isFinished { request.check?.ended(player.measurement) }
-        }
+        .onChange(of: player?.isFinished) { if let player, player.isFinished { request.check?.ended(player.measurement) } }
         #endif
+        .sheet(isPresented: $sharesPicture) { if let trip = request.tripID { TripShareSheet(trip: trip).sheetSize(.page) } }
     }
 
     private var showsBook: Bool { album.isShown(before: player == nil, of: request, calm: reduceMotion) }
@@ -144,11 +145,6 @@ struct TripFlightView: View {
     /// How far under the screen's middle Apple's map shows the point its camera looks at (`FilmLens.below`): in the middle of
     /// its safe area.
     private static var mapMiddle: Double { Double(insets.top - insets.bottom) / 2 }
-
-    private static var insets: UIEdgeInsets {
-        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-        return scenes.compactMap(\.keyWindow).first?.safeAreaInsets ?? .zero
-    }
 
     private func prepare() async {
         guard player == nil, screen.width > 0, screen.height > 0 else { return }
@@ -241,6 +237,7 @@ struct TripFlightView: View {
         sound.join(made)
         #if ALBUMIST_OWNER
         made.goOnOwnWorld(request, fanCounts: fanCounts)
+        request.check?.plays(made)
         #endif
         player = made
         begin(made)
@@ -308,6 +305,13 @@ struct TripFlightView: View {
 }
 
 extension TripFlightView {
+    private var share: (() -> Void)? { model == nil || request.tripID == nil || request.isCheck ? nil : { sharesPicture = true } }
+
+    private static var insets: UIEdgeInsets {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        return scenes.compactMap(\.keyWindow).first?.safeAreaInsets ?? .zero
+    }
+
     /// The whole film once more, as at the first time, with the whole album (E30-147).
     private func again() {
         if let trip = request.tripID { TravelBookSeen.forget(trip) }
@@ -320,9 +324,17 @@ extension TripFlightView {
     }
 
     /// What only a film needs. The ground may be the next film's already.
-    private func letGo() {
-        FilmWarmMapPool.shared.purge()
-        if film == FilmSnapshotGround.shared.film { FilmSnapshotGround.shared.rest() }
+    private func leave() {
+        let ended = film
+        func letGo() {
+            FilmWarmMapPool.shared.purge()
+            if ended == FilmSnapshotGround.shared.film { FilmSnapshotGround.shared.rest() }
+        }
+        // Closed by a notification, Siri or VoiceOver's gesture, not by the X: up to 240 MB of the ground stayed (finding Z618).
+        guard playsAgain else { return letGo() }
+        // „Nochmal“: the next film stands already and goes on with what this one had. Not where the purchase sheet came instead and
+        // this one was closed from outside after it: nobody needs its ground any more (BEFUNDE Z793).
+        Task { if !AppStateReporter.shared.states.showsAFilm { letGo() } }
     }
 
     /// A call, or headphones pulled out: the film waits until the user lets it go on.

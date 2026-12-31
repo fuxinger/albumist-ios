@@ -135,7 +135,7 @@ struct TripTimeZoneTests {
     /// first photo would be Friday's and the hike a two-day trip.
     @Test func dayTripStartingAtNightUsesTheDeviceCalendar() throws {
         var lib = LibraryBuilder()
-        Self.everyday(&lib, from: "2026-08-01", to: "2026-08-31", except: ["2026-08-15"])
+        Self.everyday(&lib, from: "2026-07-01", to: "2026-08-31", except: ["2026-08-15"])
         _ = Self.photos(&lib, at: LifePatterns.Places.garmisch, [
             "2026-08-15 01:30", "2026-08-15 04:00", "2026-08-15 06:10", "2026-08-15 08:00", "2026-08-15 11:00", "2026-08-15 14:00",
         ])
@@ -169,7 +169,8 @@ struct TripTimeZoneTests {
         let local = TripDetector.inDestinationTime(trips, assets: Dictionary(uniqueKeysWithValues: lib.assets.map { ($0.id, $0) }),
                                                    timeZones: zones, calendar: Self.berlin)
         #expect(local.first?.kind == .vacation)
-        #expect(titles(lib, trips: trips) == ["Tokio & New York, Mai 2026"])
+        // In the order they were visited (E30-223), not by the number of photos.
+        #expect(titles(lib, trips: trips) == ["New York & Tokio, Mai 2026"])
     }
 
     /// The family pattern in German local time: same trips, same question as in UTC.

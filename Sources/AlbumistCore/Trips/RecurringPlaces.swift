@@ -3,8 +3,7 @@ import Foundation
 // "Bist du hier öfter?" – places the user goes to again and again (a holiday flat, a weekend
 // place, family in another town, a second workplace). Albumist notices them by the trips that
 // keep going to the same place and asks once per place. Only the user's answer turns a place
-// into one where stays are no longer trips; Albumist never decides that by itself and never
-// calls a place "home" or anything else. The place's album is named after the place.
+// into one where stays are no longer trips; its album is named after the place. `RegularPlace`: proven by the photos (A274).
 // In "Dein Zuhause" the user can also add such a place themselves and say what it is to them
 // ("Eltern", "Zweitwohnung", "Arbeit" or a name of their own): the settings call it that; the
 // album keeps the place's name.
@@ -104,8 +103,7 @@ public struct RecurringPlaceAnswers: Hashable, Sendable, Codable {
             copy.places[index].answeredAt = date
             if let name, !name.isEmpty { copy.places[index].name = name }
         } else {
-            let id = AlbumistID.stable("place-answer", String(format: "%.4f,%.4f", center.latitude, center.longitude))
-            copy.places.append(PlaceAnswer(id: id, center: center, oftenHere: oftenHere, name: name, answeredAt: date))
+            copy.places.append(PlaceAnswer(id: Self.answerID(center), center: center, oftenHere: oftenHere, name: name, answeredAt: date))
         }
         return copy
     }
@@ -206,21 +204,23 @@ public struct TripAnalysis: Sendable {
     public var trips: [Trip]
     public var stays: [AwayStay]
     public var places: [RecurringPlace]
-    /// Photos taken where the user lives: the home town and its surroundings (within the home
-    /// radius of the habitual area of their time). Places the user is often at are not home.
+    /// Photos taken in the home town of their time and its surroundings (home radius). Places the user is often at are not home.
     public var atHome: Set<AssetID> = []
-    /// The home Albumist found by itself at the end of the library, for "Dein Zuhause".
-    public var detectedHome: DetectedHome?
+    /// The home at the end of the library; without one the place to ask about; how homes were found; the times found the other way (`keeping`).
+    public var detectedHome: DetectedHome?, likelyHome: DetectedHome?, homeRule = HomeRule.time, asBefore: [DateInterval] = []
 }
 
-/// What the app needs to ask about recurring places and to offer "Keine Reise, hier bin ich
-/// öfter" (store key `analysis.recurringPlaces`, rebuilt by every analysis).
+/// What the app asks about recurring places and "Keine Reise, hier bin ich öfter" (key `analysis.recurringPlaces`, rebuilt by every analysis).
 public struct RecurringPlaceReport: Hashable, Sendable, Codable {
     public var candidates: [RecurringPlaceCandidate] = []
     /// Where each trip mostly was: the place the button on a trip suggestion marks.
     public var tripPlaces: [AlbumistID: GeoCoordinate] = [:]
     /// The places the user is often at, with their photos.
     public var places: [RecurringPlace] = []
+    /// Without a home found, the place to ask „Dein Zuhause?“ about. And how homes were found (none: before 30.12.2026, `HomeRule.photoDays`).
+    public var likelyHome: DetectedHome?, homeRule: HomeRule?
+    /// The places Albumist found by itself (nil: none, or this build does not look for them), and with which „Dein Zuhause“.
+    public var regular: [RegularPlace]?, regularHome: HomeSettings?
 
     public init(candidates: [RecurringPlaceCandidate] = [], tripPlaces: [AlbumistID: GeoCoordinate] = [:], places: [RecurringPlace] = []) {
         self.candidates = candidates
@@ -241,6 +241,7 @@ public struct RecurringPlaceReport: Hashable, Sendable, Codable {
             tripPlaces: tripPlaces,
             places: analysis.places
         )
+        (likelyHome, homeRule) = (analysis.likelyHome, analysis.homeRule)
     }
 
     /// The open question to show on a trip, if a place it was at is visited again and again: about the place it mostly

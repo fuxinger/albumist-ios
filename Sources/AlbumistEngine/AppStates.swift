@@ -27,8 +27,11 @@ public struct AppStates: Sendable, Equatable {
     public mutating func filmAppears() { films += 1 }
     public mutating func filmIsGone() { films = max(0, films - 1) }
 
+    /// A film view is up.
+    public var showsAFilm: Bool { films > 0 }
+
     /// The state in `screenDomain`.
-    public var screen: String { isInBackground ? Self.background : films > 0 ? Self.film : page.rawValue }
+    public var screen: String { isInBackground ? Self.background : showsAFilm ? Self.film : page.rawValue }
     /// The state in `workDomain`; nil while there is none.
     public var work: String? { isAnalyzing ? Self.analysis : nil }
 

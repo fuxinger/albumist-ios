@@ -152,9 +152,10 @@
   Sicherheitskopie zurück). Die Tabelle zählt wie die Reise-Kennungen (`user.tripIdentities`) als Inhalt der Sicherheitskopie,
   auch wenn der Nutzer noch nichts entschieden hat. Offen: Eine Region, die die Offline-Karte nicht kennt (Apple nennt sie anders
   als die Karte), behält ihren Namen als Schlüssel; bei ihr entsteht nach Sprachwechsel und Neuaufbau eine neue Kennung.
-- Fotos an einer Grenze (Z630, 28.12.2026): Bis 3 km neben der Grenzlinie der Karte im iPhone fragt Albumist Apple je Feld von 100 m
-  statt 5 km, und Apples Antwort bestimmt das Land. Im selben Feld von 100 m kann weiter ein Foto von der anderen Seite das Land
-  bestimmen. Die Linie der Karte liegt an manchen Grenzen über 3 km daneben (gemessen an europäischen Landgrenzen: 1 von 100
+- Fotos an einer Grenze (Z630, 28.12.2026): Bis 3 km neben der Grenzlinie der Karte im iPhone, in winzigen Ländern wie Monaco bis 10 km
+  und in Gebieten ohne eigenes Länderkürzel immer (Z737), fragt Albumist Apple je Feld von 100 m statt 5 km, und Apples Antwort bestimmt das
+  Land. In einem Gebiet ohne Kürzel (Dhekelia auf Zypern, Guantánamo) zählt nur ein Land, das höchstens 30 km entfernt ist, nicht das, dem
+  der Stützpunkt gehört. Im selben Feld von 100 m kann weiter ein Foto von der anderen Seite das Land bestimmen. Die Linie der Karte liegt an manchen Grenzen über 3 km daneben (gemessen an europäischen Landgrenzen: 1 von 100
   Stellen); dort bekommen Fotos das falsche Land. Ohne „Orte online genauer bestimmen“ gilt die Karte allein: bis 1,5 km neben
   ihrer Linie haben Fotos kein Land, dahinter an manchen Grenzen das falsche. Antworten von vor diesem Stand fragt
   der nächste Lauf dort einmal neu; der Ort ändert sich dabei nur, wo das Land falsch war. Bis Apple geantwortet hat (spätestens
@@ -162,7 +163,7 @@
   der ersten Analyse noch warteten. Kurz kann der Pass also ein Land zu viel zeigen, und ein Länder-Album, das in dieser Zeit angelegt
   wird, ein Foto von nebenan enthalten; nennt Apple danach ein anderes Land, nimmt Albumist es nicht von
   selbst aus dem Album. Wer die Online-Bestimmung vor der Antwort ausschaltet, behält das Land der Karte (Z675). Sind nur Länder
-  gewählt, haben diese Fotos bis zur Antwort keins. Ebenso fragt Albumist auf Wasser
+  gewählt, haben Fotos bis 1,5 km neben der Linie bis zur Antwort keins, die übrigen das der Karte. Ebenso fragt Albumist auf Wasser
   ohne Land der Karte, wenn zwei Länder höchstens 10 km entfernt sind (Bodensee, Genfersee, Öresund, Gibraltar). Auf offener
   See gilt eine Antwort weiter für 5 km (E30-106, Regel 4).
 - Der Ort eines Feldes (Z455, 23.12.2026): Apple wird je Feld von 5 km (über Nacht 1 km) einmal gefragt, für das Foto in der Mitte
@@ -185,6 +186,10 @@
   mehreren etwas entschieden, gilt die Entscheidung am größeren, und nimmt er sie zurück, die andere. Ein Album, das schon in
   Fotos steht, bleibt unverändert, auch „Singapur 2“. Ein Album mehrerer Reisen dorthin heißt jetzt nach der Stadt, wo es nach
   dem Land hieß, weil kein Stadtteil genug Fotos hatte; was am alten entschieden war, gilt für das neue nicht.
+- Eine Reise im Ausland heißt seit 30.12.2026 nach den Orten, an denen man war (E30-223), vorher oft nach der Region. Ihr Album
+  behält seinen Namen, und Albumist kennt es an seiner Kennung. Nur wer alle Daten von Albumist verloren hat (gelöscht, keine
+  Sicherung) und in ein solches Album eigene Fotos gelegt hat, bekommt für die Reise ein neues Album vorgeschlagen: Über den
+  Namen findet Albumist das alte nicht mehr. Der Vorschlag steht vorher da, angelegt wird nichts von selbst.
 - Nahe der Grenze einer Region steht Apples Name für sie neben dem der Karte („TX“ neben „Texas“, „BS“ neben „Kanton
   Basel-Stadt“; am Mac gemessen 23.12.2026). Das betrifft nur Alben je Region und Reisetitel nach einer Region, keine Städte.
 - Dänische Städte (U-03, Bedienbarkeits-Prüfung 28.11.): Apples Ortssuche nennt dort den
@@ -322,7 +327,10 @@
   für die Stadt am Flughafen selten noch ein Stadtalbum bekommen.
 - „Warst du hier?“ (E30-173, E30-174, 28.12.2026): Jedes Land mit einem Foto am Boden, das nicht von selbst zählt, steht als blasser Stempel
   im Reisepass: zu wenige Fotos, keine Reise, nur ein Umstieg oder nur vom Wasser aus. Ein Tipp zählt es überall, eine Reise entsteht dadurch
-  nicht; in der Liste der Orte und im Film ändert sich nichts. Vom Wasser aus gilt ein Land bis zwölf Seemeilen vor seiner Küste, nach der
+  nicht, und in der Liste der Orte ändert sich nichts. Hat eine Reise nur ein oder zwei Aufnahmen aus dem Land oder stieg man dort nur um, zählt es nach
+  dem „Ja“ auch in ihrem Film (Z789). Dasselbe Foto mehrmals geladen ist eine Aufnahme (Z778). Zählt ein „Ja“ ältere Fotos
+  ohne Reise mit, war das Land schon in deren Jahr neu: Der Atlas bietet dieses Jahr nur an, wenn darin auch eine Reise begann, und die Reise danach
+  bekommt weder den Stempel auf ihrer Karte noch „Neues Land!“. Vom Wasser aus gilt ein Land bis zwölf Seemeilen vor seiner Küste, nach der
   Karte im iPhone und nur, wenn für das Foto feststeht, dass es in keinem Land liegt. Nie gefragt wird nach dem Land deines Zuhauses, auch
   eines früheren, nach umstrittenen Gebieten, Bildschirmfotos und Fotos aus dem Flugzeug. Ein falscher Ort in einem Foto (etwa aus einer
   Nachricht) fragt also auch; „Nein“ nimmt die Frage weg.
@@ -358,102 +366,121 @@
   Ein „Nein“ an der eigenen Stadt ändert so nichts (Tests `theAnswerNoForTheHomeTownChangesNothing`,
   `theAnswerNoForThePlaceTheUserIsMostAtChangesNothing`). Zieht man an einen Ort, zu dem man „Nein“ gesagt hat, bleiben
   die Aufenthalte dort Reisen, bis man ihn unter „Dein Zuhause“ als Zuhause wählt oder dort als Ort hinzufügt (Befund
-  Z224, Test `aMoveToThePlaceAnsweredNoKeepsItsStaysTrips`). Welcher von zwei Orten der eigene ist, entscheiden seit Z218 nicht mehr die
-  Fototage, sondern die Tage rund um die Fototage (jeder Fototag zählt für die Woche um ihn, Fototage derselben Woche
-  teilen sie): Acht Tage Urlaub zählen so 14 Tage, ein Fototag jede Woche zu Hause das ganze Jahr. Liegen Urlaube am
-  selben Ort weniger als drei Wochen auseinander, mit Tagen zu Hause dazwischen, zählt seit Z255 jeder für sich, wie
-  lange man dazwischen auch zurück war (vorher waren sie ein langer Aufenthalt dort, und der Ort wurde zum gewohnten:
-  vier Reisen in drei Monaten galten als Tage zu Hause, ohne Rückfrage, Befunde Z255, Z231). Die Fotos unterscheiden
-  das nicht vom Pendeln, und im Zweifel sind es Reisen mit Rückfrage (Fuchs 16.12.2026, E30-72: „Immer Reisen, mit
-  Rückfrage“): Wer unter einem Jahr jede Woche ein paar Tage an einem anderen Ort ist und dort mindestens
-  die Hälfte der Fototage hat, bekommt jede Woche eine Reise dorthin, ab der vierten Ankunft mit „Bist du hier öfter?“;
-  „Ja“ macht sie zum Alltag (Test `aWeeklyCommuteOfHalfAYearIsAskedAbout`). Ist man in diesen Monaten im Jahr darum
-  mehr dort als zu Hause, bleibt der Ort Alltag, ohne Rückfrage, außer nach „Nein, das sind Reisen“ (Test
-  `monthsMostlyAtAnotherPlaceAreTripsOnlyWhenTheUserSaysSo`). Noch nicht erfüllt (Befund Z259): Solange das neueste
-  Foto noch dort ist, zählen auch die früheren Besuche desselben Aufenthalts nicht als Reisen; sie kommen mit dem
-  ersten Foto zu Hause zurück. Umgekehrt nach einem Umzug mit häufigen Besuchen in der alten Stadt: Ist das neueste
-  Foto dort, erscheinen die Wochen in der neuen Stadt als Reisen mit dieser Rückfrage, bis wieder ein Foto in der neuen
-  Stadt folgt (Test `afterAMoveTheNewHomeIsAskedAboutWhileTheNewestPhotoIsAtTheOldOne`; in Fables Probe bei 92 von 123
-  solchen Mediatheken, vor Z255 bei 37). Wer an einem Ort weniger als die Hälfte der Fototage seiner Zeit dort hat, etwa zwei Tage die
-  Woche, oder länger als ein Jahr pendelt, bleibt dort im Alltag, ohne Rückfrage (Befund Z260). Seit Z223 und Z228 ist
-  ein Urlaub auch dann eine Reise, wenn rund um ihn kein Ort gewohnt ist, weil man zu Hause selten oder nur in wenigen
-  Abschnitten fotografiert: Es reicht, dass man im Jahr davor und im Jahr danach am meisten am selben anderen Ort war
-  und dort je mindestens so viel wie am Urlaubsort, in einem davon mehr; ein Zwischenhalt auf dem Weg, ein
-  Tagesausflug nach der Rückkehr oder ein Ort neben dem Urlaubsort ändert daran nichts (Tests
-  `holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed`, `holidaysAreTripsWhateverLiesNextToThem`,
-  `threeShortVisitsWithAHomePhotographedInBlocksAreAwayFromHome`,
-  `theNewestHolidaysAreTripsAlsoWhereHomeIsRarelyHabitual`). Seit Z327 gilt ein
-  Urlaubsort, an dem man an keinem seiner eigenen Fototage zu Hause war, auch an anderen Tagen nicht als Zuhause, wenn es
-  dann einen anderen gewohnten Ort gibt: Eine Reise, die vom Ort zweier Urlaube weiterging, war geteilt (Test
-  `aTownOfTwoHolidaysIsNoHomeOnTheDaysAfterOne`). Ist der Urlaubsort dann der einzige gewohnte Ort, bleibt es, wie es war:
-  Jeder Ort, den man stattdessen einsetzte, teilte andere Reisen, nach einem Umzug die am alten Wohnort vorbei (Test
-  `aJourneyPastTheOldHomeStaysOneTrip`). Vier
-  Grenzen bleiben, wie vor Z327: Zwei Reisen über Wien nach Mailand, zu Hause nur alle 45 Tage ein Foto, werden auf manchen
-  Uhren geteilt (Z347, Test `aTripToTwoTownsTwiceIsOneTripEach`). Endet die Mediathek mit einem Tagesausflug in den Ort eines früheren Urlaubs, fehlt der
-  Urlaub in der Nachbarstadt bis zum ersten Foto zu Hause (Test `aHolidayNextToTheTownOfAnEarlierOneIsATripOnceHome`). Zu
-  Hause nur alle 45 Tage ein Foto und viele Fototage an einem Urlaubsort, dann gilt dieser an Tagen ohne gewohnten Ort
-  als Zuhause, und die Urlaube dort fehlen (Test `aHomePhotographedEverySixWeeksIsHomeAmongHolidaysFullOfPhotos`); das
-  Zuhause nach der verbrachten Zeit zu bestimmen, hat das behoben und dafür in anderen Mediatheken den Urlaubsort zum
-  Zuhause gemacht (Tests `aHomeOfFivePhotoDaysStaysHomeBesideTwoHolidaysInOneTown`,
-  `aHomePhotographedInOneBlockAYearStaysHomeBesideHolidaysInOneTown`). Und nach einem Umzug in eine Stadt, die man nur alle
-  paar Wochen fotografiert, kann ein Besuch in der alten Stadt fehlen, solange die Mediathek dort die meisten Fototage hat
-  (Test `aVisitToTheOldHomeAfterAMoveWithFewPhotosCanBeMissing`). Das Zuhause unter „Dein Zuhause“ hilft in den beiden
-  letzten Fällen für die Zeit, für die es gilt.
-  Die letzte Reise in eine Stadt, in der man in den Monaten davor schon im Urlaub war, fehlt bis zum ersten Foto zu Hause (Befund
-  Z466, Test `aSecondWeekInOneTownIsATripAtOnce`): Ein Aufenthalt zählt nur als Zeit weg, wenn man davor und danach am selben Ort zu
-  Hause war. Eine Lösung war am 24.12.2026 gebaut und dreimal geprüft, brachte aber in seltenen Fällen andere Reisen zum Verschwinden
-  oder zeigte nach einem Umzug das alte Zuhause; darum bleibt es vorerst so. Welche Tage nicht so sind, wie sie sein sollten, steht
-  mit Befund in `TripsOnTheWayCasesTests`; ein bestätigtes Zuhause hilft sofort. Ebenso in drei sehr seltenen Fällen (einzelne unter
-  Tausenden ausgedachter Mediatheken, Test `theRarestLivesAreRightWithTheHomeConfirmed`): Die Mediathek beginnt wenige Wochen vor
-  einer langen Reise, dann fehlt deren erste Woche (Z465); zu Hause kaum Fotos und zwei Urlaube in Nachbarstädten, dann kann der
-  zweite fehlen (Z497); zu Hause ein bis drei Fototage im Monat und zwei Urlaube in derselben Stadt, dann können drei Tage zu Hause
-  dazwischen eine Reise sein (Z498).
-  Die Regel gilt nur für einen Urlaubsort, in dessen Nähe (150 km) man nur zu Besuch war, also davor und danach am selben
-  anderen Ort. Wer dorthin zieht, bei dem bleibt alles wie vor Z327 (Tests `lifeNextToATownOfFormerHolidaysIsNoTrip`,
-  `everyPhotoAtTheNewHomeIsEverydayLife`, `theFirstWeeksAfterAMoveStayAsTheyWere`); eine Reise, die dort schon vorher geteilt
-  war, ist es also weiter. Fährt man in den ersten Wochen nach dem Umzug in die alte Stadt zurück und gilt der neue Ort in der
-  Mediathek noch nirgends als Zuhause, sehen diese Wochen wie ein Besuch aus und sind eine Reise, wie nach jedem anderen
-  Umzug auch. Dasselbe kann mit einem Tag gleich nach so einer Fahrt geschehen.
-  Liegt der Ort, von dem man kommt und zu dem man zurückkehrt, keine 30 km vom Aufenthaltsort, ist man
-  dort zu Hause: Tage bei der Familie oder an der Arbeit 20 km vom Zuhause sind nie eine Reise (Test
-  `aSecondPlaceNearHomeIsNoTrip`). Noch nicht erfüllt (Befund Z277): Ist man zwei Tage an einem Zwischenhalt oder an
-  einem Ort neben dem Urlaubsort, gilt dieser selbst als gewohnt und steht für das Zuhause; die Urlaube bleiben dann
-  ohne Rückfrage zu Hause (sechs Urlaube mit je zwei Tagen 25 km neben Paris davor und danach: keiner ist eine Reise,
-  wie vor Z223). Noch nicht erfüllt (Befund Z278): Ist der Urlaubsort im Jahr davor und im Jahr danach der Ort mit der
-  meisten Anwesenheit, kann ein Block zu Hause zwischen den Urlauben als „Reise“ nach Hause gelten, auch ohne
-  Rückfrage (Test `blocksAtHomeBetweenHolidaysAreNoTrips`). Noch nicht erfüllt (Befund Z223, Frage an Fuchs vom
-  16.12.2026): Ist man nach den Tagen rund um die Fototage rund um die Urlaube mehr am Urlaubsort als zu Hause, sind
-  sie weiter keine Reisen, ohne Rückfrage. In ChatGPTs Sollfällen (Urlaube von acht Tagen mit acht Fotos am Tag, ein
-  Foto zu Hause) ist das so bei Fotos zu Hause jeden 14. Tag und zehn Urlauben im Jahr, jeden 21. Tag und sieben, neun
-  oder zehn und jeden 30. Tag ab sechs (19 von 28 Sollfällen erfüllt, vor Z223 13; Test
-  `manyHolidaysAndAHomePhotographedEveryThreeWeeksAreStillHidden`). Noch nicht erfüllt (Befund Z275): Wer zu Hause nur
-  in Abschnitten fotografiert und über Jahre im Wechsel kurz an einem anderen Ort ist, bei dem bleiben die Besuche, um
-  die herum das Zuhause gewohnt ist, zu Hause, ohne Rückfrage: Dort nimmt der Vergleich beide Jahre zusammen, und der
-  Besuch zählt selbst mit (drei Jahre, drei Tage zu Hause und zwei in Rom, alle 120 Tage: 3 von 9 Besuchen sind
-  Reisen; Test `shortVisitsOverThreeYearsWithAHomePhotographedInBlocksAreAwayFromHome`). Ist dort nach den Fotos die
-  Familie der Ort, an dem man am meisten ist, zählen seit Z255 auch Tage zu Hause als Besuche weg von ihr; vereinzelt
-  ist dann ein Besuch
-  bei der Familie keine Reise mehr (2 von rund 15.000 in Fables Probe), die Rückfrage zum Ort bleibt. Das Zuhause
-  unter „Dein Zuhause“ mit dem Tag, seit dem man dort wohnt, holt alle zurück (in den Sollfällen 28 von 28). In Fables
-  Raster (2.016 Urlaube, zu Hause jeden 3. bis 30. Tag) sind 1.815 Urlaube Reisen (vor Z223 1.764, mit Fototagen:
-  1.186); in einer dieser Mediatheken ist seither ein einzelner Fototag zu Hause zwischen vielen Urlauben eine „Reise“
-  in die eigene Stadt ohne Rückfrage (vorher lag er mit vier weiteren in einem falschen Album der eigenen Stadt). In
-  der Messung Z207 sind 5.033 von 5.220 Urlauben Reisen (vor Z232 5.017, vor Z255 4.980, mit Fototagen: 4.595). Die
-  Fotos allein unterscheiden ein
-  zweites Zuhause, oder bei wenigen Fotos zu Hause sogar das Zuhause, nicht von Urlauben: Wer zu Hause nur in
-  Abschnitten fotografiert und regelmäßig an einem anderen Ort ist, kann „Reisen“ in die eigene Stadt bekommen, fast
-  immer mit dieser Rückfrage; die Antwort oder das Zuhause unter „Dein Zuhause“ räumt sie weg (Tests
-  `aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout`, `weeksAtHomeBetweenWeeksAtWorkAreAskedAbout`).
-  Ebenso nach einem Umzug in eine Stadt, die man selten fotografiert, mit Besuchen in der alten: In Fables 300
-  Umzugs-Mediatheken haben 327 Reisen Fotos am neuen Zuhause, 54 davon ohne Rückfrage (vor Z223 285 und 75). In
-  175 Testmediatheken mit Zuhause nur in 2 bis 12 Abschnitten im Jahr und einem Ort alle 30 Tage sind das 1.483 solche
-  „Reisen“ (vor Z223 1.482, vor Z232, als eine Reise erst ab 10 Fotos ein Album bekam, 843; vor Z255 800, mit Fototagen 655, vor Z207
-  289), 58 ohne Rückfrage (vor Z232 28, vor Z255 29, mit Fototagen 34, vor Z207 106), und die Besuche an dem Ort stehen
-  bei 8 und 12 Abschnitten im Jahr nicht mehr in seinem Album (9 statt 135 von 1.716). Wer zu Hause selten
-  fotografiert und alle 30 Tage drei Tage bei der Familie ist, sieht dagegen mehr dieser Besuche (3.182, vor Z223 3.126, statt 940 von
-  6.862 in 200 Testmediatheken); seit Z232 haben dort 67 „Reisen“ in die eigene Stadt mit 5 bis 9 Fotos ein Album,
-  alle mit der Rückfrage zum Zuhause. Die Antwort „Ja, hier bin ich öfter“ gilt für alles im Umkreis, auch für Urlaube
-  wenige Kilometer daneben (Befund Z216), und zwei Orte binnen 15 km zählen für die Rückfrage als einer (Befund Z217).
+  Z224, Test `aMoveToThePlaceAnsweredNoKeepsItsStaysTrips`). Die Antwort „Ja, hier bin ich öfter“ gilt für alles im Umkreis, auch für
+  Urlaube wenige Kilometer daneben (Befund Z216), und zwei Orte binnen 15 km zählen für die Rückfrage als einer (Befund Z217). Ein
+  zweiter Ort, keine 30 km vom Zuhause, ist nie eine Reise (Test `aSecondPlaceNearHomeIsNoTrip`).
+- Zuhause aus den Fotos (A249, `HabitualArea`, seit 30.12.2026 eine Regel statt vieler Ausnahmen): Zu jeder Zeit wohnt man an einem Ort.
+  Zuhause kann ein Ort sein, an dem man einmal fünf Wochen am Stück war (jeder Fototag steht für die Woche um ihn, nie mehr als drei Wochen
+  ohne Foto dort) oder zu dem man über mindestens vier Monate eines Jahres verteilt immer wieder kam: mindestens fünfmal für höchstens vier
+  Tage oder öfter als alle zwei Monate. Dieselbe Ferienwohnung in allen Schulferien ist damit keins. Welcher dieser Orte wann das Zuhause
+  war, entscheidet die Zeit dort, nicht die Zahl der Fotos oder Fototage; ein Umzug zählt erst, wenn dadurch mindestens fünf Wochen mehr zu
+  Hause liegen. Bis zu einem Jahr anderswo mit Rückkehr ist eine Reise (E30-83), ebenso ein Ort, von dem man binnen zwei Monaten weiterzog
+  (E30-106, Test `weeksInEachCityAreAJourney`). Die Sollwerte stehen fest, bevor die Regel sie sah: 91 erfundene Lebensläufe, je mit und
+  ohne Antwort auf „Dein Zuhause?“ (Test `HomeLives`). Diese Grenzen bleiben. In allen hilft die Antwort auf „Dein Zuhause?“ sofort, mit
+  einem Tag bei „Seit wann“ für die Zeit ab diesem Tag; davor entscheiden weiter die Fotos (Test
+  `weekendsInOneTownCountAsHomeUntilTheAnswer`):
+  - Reichen die Fotos keine fünf Wochen zurück oder gibt es vom Zuhause weniger als fünf kurze Abschnitte, zum Beispiel nur vier Wochen in
+    jedem Sommer, nimmt Albumist kein Zuhause an (E30-172: Urlaube sind immer Reisen). Bis zur Antwort kann so auch ein Tag zu Hause eine
+    Reise sein; gefragt wird nach dem Ort, an dem man am meisten war (Tests `holidaysAloneAreAllTrips`, `aNewLibraryHasAHomeAfterFiveWeeks`,
+    `aHomePhotographedInOneBlockAYearStaysHomeBesideHolidaysInOneTown`, `aHomePhotographedInOneSeasonIsAskedAbout`).
+  - Wer nichts zu Hause fotografiert, aber mindestens fünfmal für zwei bis vier Tage in derselben Stadt war, über das Jahr verteilt: So
+    sieht auch ein selten fotografiertes Zuhause aus, darum gilt die Stadt bis zur Antwort als Zuhause (Test
+    `weekendsInOneTownCountAsHomeUntilTheAnswer`). Ebenso ein Urlaub von fünf Wochen und mehr an einem Ort oder ein Ort, an dem man sechsmal
+    im Jahr Urlaub macht. Und wer zu Hause nur alle paar Monate eine Woche lang fotografiert, daneben aber ein halbes Jahr lang vier Tage je
+    Woche anderswo: Dann gilt der andere Ort (Test `theDaysAtHomeBesideAWeeklyCommuteAreNoHolidaysOnceAnswered`).
+  - Die ersten fünf Wochen nach einem Umzug sind eine Reise, solange noch nicht mehr Fotos vom neuen Ort da sind; danach nicht mehr. Wer in
+    dieser Zeit noch oft am alten Ort ist, wartet länger, bis der neue fünf Wochen mehr hat (mit zwei Abenden je Woche dort bis zu zwölf).
+    Sind an einem Tag Fotos an beiden Orten, zählt der, an dem das letzte Foto des Abends entstand; ohne Foto am Abend zählen beide.
+  - Wer immer wieder zwischen zwei Orten hin und her fährt, für den bleibt die Erkennung, wie sie bis zum 30.12.2026 für alle war
+    (`HomeRule`, `CommuterArea`): Aus den Fotos lässt sich nicht sicher sagen, welcher der beiden Orte das Zuhause ist, und jede Regel dafür
+    machte in anderen Lebensläufen Wochenenden daheim zu Reisen. Das sind alle Mediatheken, in denen man viermal in höchstens 13 Wochen vom
+    einen Ort zum anderen kam (Orte ab 20 km Abstand), irgendwann in der ganzen Zeit: Arbeit in einer anderen Stadt, auch wenn man nur jedes
+    zweite oder dritte Wochenende heimfährt, ein Partner oder eine Wohnung für die Wochenenden, jeden Monat ein Wochenende bei den Eltern,
+    tägliches Pendeln mit Fotos bei der Arbeit, nach einem Umzug oft in der alten Stadt (Tests `WeeklyReturnsTests`). Für sie gilt weiter:
+    - Die Wochen bei der Arbeit sind Reisen mit „Bist du hier öfter?“, ein „Ja“ beendet sie (Fuchs 16.12.2026, E30-72; Tests
+      `WeeksToAndFroTests`, `aWeeklyCommuteIsAskedAbout`). Fuchs will, dass für solche Pendler nach zwei Monaten beide Orte Zuhause sind,
+      von selbst und ohne eine Frage in der App (30.12.2026, E30-226). Das ist noch nicht erfüllt: Zeit und Ort der Fotos allein reichen
+      dafür nicht.
+    - Zwei Wohnungen im Wechsel, eine Woche hier und eine dort: Die Wochen am zweiten Ort sind Reisen mit Rückfrage (Test
+      `aWeekHereAndAWeekThere`).
+    - Wer umgezogen ist und jedes zweite oder dritte Wochenende in der alten Stadt verbringt, bekommt dafür keine Reisen (Test
+      `weekendsInTheOldTownEverySecondOrThirdWeekAreNoTrips`).
+    - Wer nur jedes zweite oder dritte Wochenende heimfährt, für den gilt der Arbeitsort als Zuhause, sobald er länger dort arbeitet, als er
+      vorher daheim gewohnt hat; dann sind die Wochenenden daheim Reisen, bis zur Antwort. Vorher nicht (Test
+      `aWeekendAtHomeEverySecondOrThirdWeekIsAtHome`).
+    - Endet das Pendeln mit einem Umzug an den Arbeitsort, sind die Wochen davor keine Reisen mehr (Test
+      `weekendsAtHomeStayAtHomeWhateverComesAfter`). Ist man mehr dort als zu Hause oder länger als ein Jahr, ist der Ort Alltag ohne Frage
+      (Befund Z260).
+    - Endet die Mediathek an einem Arbeitstag, können Tage zu Hause Reisen sein; sie verschwinden mit dem nächsten Foto daheim. Umgekehrt
+      nach einem Umzug: Ist das neueste Foto in der alten Stadt, sind die Tage am neuen Ort Reisen mit Rückfrage (Befund Z259, Test
+      `afterAMoveTheNewHomeIsAskedAboutWhileTheNewestPhotoIsAtTheOldOne`).
+    - Fotos bei der Arbeit und zu Hause am selben Tag können Reisen ergeben (Tests `aDailyCommuteGoingOnIsNoTrip`,
+      `aCommuteWithFewWeekendsPhotographedIsNoTrip`, `aCommuteWithAPhotoADayAtHomeIsNoMove`).
+    - Wer jeden Monat am selben Ort ist und dort mehr fotografiert als zu Hause, dem fehlt ein Teil dieser Besuche; „Nein, das sind Reisen“
+      oder „Dein Zuhause“ bringt sie zurück (Befund Z226, Tests `theAnswerNoKeepsThePlacesStaysTrips`,
+      `theAnswerNoLeavesTheOtherPlaceToItsOwnQuestion`, `monthsMostlyAtAnotherPlaceAreTripsOnlyWhenTheUserSaysSo`). Zieht er an diesen Ort,
+      können Tage am neuen Wohnort Reisen sein (Befund Z224, Tests `aMoveToThePlaceAnsweredNoKeepsItsStaysTrips`,
+      `everydayLifeAfterAMoveToAPlaceAnsweredNoIsNoTrip`).
+    - Auch was die neue Regel an anderen Stellen behebt, fehlt ihnen: Wer nur im Urlaub fotografiert hat und dann zu pendeln beginnt, für
+      den kann ein mehrmals besuchter Urlaubsort wieder als Zuhause gelten; diese Urlaube sind dann keine Vorschläge mehr. „Dein Zuhause“
+      hilft sofort.
+  - Fängt jemand an zu pendeln oder kommt das Update, ändert sich dadurch kein Album und keine Reise, die der Nutzer gewählt oder benannt hat:
+    Sie wird weiter so gefunden wie vorher, mit späteren und ohne gelöschte Fotos, bis er sie abwählt oder ihr Album entfernt (Tests
+    `HomeRuleChangeTests`, `HomeRuleChangeCasesTests`). Urlaube, die in ihr liegen, sind so lange keine eigenen Vorschläge. Zurück wechselt die Erkennung nicht, solange die
+    Fotos in der Mediathek sind; löscht man die Fotos vom Pendeln oder gibt unter „Ausgewählte Fotos“ nur einen Teil frei, kann sie es, und
+    auch dann bleiben diese Reisen.
+  - Auch sonst sind Besuche immer Reisen, ab der vierten Ankunft mit „Bist du hier öfter?“ (Fuchs 16.12.2026, E30-72: „Immer Reisen, mit
+    Rückfrage“): die ersten Wochenenden in der alten Stadt nach einem Umzug (Test `theFirstWeekendsInTheOldTownAreTrips`), Wochenenden bei
+    den Eltern (Test `aPlaceOfOneDayYearsAgoIsNoHome`), ein Sommer am See mit einem Tag zu Hause je Woche (Test
+    `aSummerAtTheLakeWithADayAtHomeEveryWeek`). Alltag ohne Frage ist auch ein Ort, an dem man länger als ein Jahr zwei Fototage je Woche
+    hat, oder wenn man an drei Tagen je Woche an beiden Orten fotografiert (E30-91 R7).
+  - In den Tagen eines Umzugs, höchstens drei Wochen, sind beide Orte Zuhause: an den Tagen mit Fotos in beiden Wohnungen und an denen nach
+    dem letzten Tag am alten Ort. Wer in dieser Zeit eine Wohnung sucht und nicht mehr heimfährt, bekommt dafür keine Reise.
+  - Wer auswärts arbeitet und zu Hause so selten fotografiert, dass kein Hin und Her zu sehen ist, für den gilt nach rund drei Monaten der
+    Arbeitsort als Zuhause, und die Tage zu Hause sind Reisen, bis zur Antwort. In rund 14.000 erfundenen Lebensläufen war das und Ähnliches
+    neunmal deutlich schlechter als vorher. Ebenso, wer im Wechsel jeweils drei bis sechs Wochen auswärts und daheim ist (Schichten auf See,
+    Montage): Mit 28 Tagen im Wechsel wurden in 12 von 54 erfundenen Mediatheken Wochen daheim zu Reisen.
+  - Ist man nach den Tagen um die Fototage mehr an einem Urlaubsort als zu Hause, gilt der Urlaubsort als Zuhause: zu Hause nur alle 30 Tage
+    ein Foto und neun oder zehn Urlaube von acht Tagen im Jahr am selben Ort, oder alle 21 Tage und zehn (Befund Z223, Test
+    `holidaysAtOnePlaceAreTripsHoweverRarelyHomeIsPhotographed`). Ebenso, wer zu Hause nur selten fotografiert und jeden Monat an einem
+    anderen Ort ist: Dann sind die Tage zu Hause Reisen, mit Rückfrage (Tests `aHomeWithFewerPhotoDaysThanAPlaceVisitedMonthlyIsAskedAbout`,
+    `weeksAtHomeBetweenWeeksAtWorkAreAskedAbout`).
+  - Kurz nach einem Umzug in eine Stadt, die man nur einmal im Monat fotografiert, kann ein Besuch in der alten Stadt fehlen (Test
+    `aVisitToTheOldHomeAfterAMoveWithFewPhotosCanBeMissing`).
+  - „Kein Zuhause“ und je drei Monate in jeder Stadt: Die erste und die letzte am Rand der Mediathek zählen als Zuhause (Befund Z776).
+- Regelmäßige Orte (A274, E30-229, E30-235; bisher nur in Fuchs' eigenen Builds, `AppModel.findsRegularPlaces`): Wer von zu Hause alle zwei bis
+  drei Wochen an denselben Ort kommt (mindestens fünf Ankünfte, in der Mitte höchstens 24 Tage auseinander, über vier Monate) und dort an derselben
+  Stelle übernachtet, ist auch dort zu Hause; ebenso, wer zwei Monate lang jede Woche kommt, auch ohne feste Stelle. Besuche in dieser Zeit
+  (`RegularPlaces`) sind dann keine eigenen Reisen mehr: Ihre Fotos kommen ins Album der Stadt, wie es kurze Besuche schon immer tun, die eine
+  Gewohnheit sind (E30-50). Gefunden werden die Reisen wie bisher, nur die Vorschläge ändern sich. Gemessen an 16.000 zufälligen Menschen: 131 mit
+  einem solchen Ort, 40 von 41 davon richtig nach unabhängigen Lesern und keiner klar falsch. Durch die ganze App-Logik haben 56 von 91 danach
+  weniger Reisen, niemand mehr, und jedes Foto, das in einem Vorschlag stand, steht noch in einem. Eine Antwort des Nutzers für den Ort gilt
+  immer, „Nein, das sind Reisen“ in „Dein Zuhause“ nimmt ihn zurück. Grenzen:
+  - Besuche alle vier Wochen und seltener bleiben Reisen, so gut man den Ort auch kennt (Test `everyLifeHasItsTrips`).
+  - Wer von dort weiterfährt und woanders übernachtet, ist auf Reisen: Die Reise bleibt ganz, samt den Tagen dort (Test
+    `whoGoesOnFromThereIsOnAJourney`). Sagt der Nutzer „Ja, hier bin ich öfter“, beginnt sie erst nach dem Besuch. Ein Tagesausflug von dort
+    gehört zum Besuch. Wer in der Gegend war, aber an keinem Tag an der Stelle selbst (5 km), hat eine Reise (Test `daysOutFromThere`). Bleibt
+    neben den Besuchen eine Reise dorthin stehen, sind ihre Fotos auch im Album der Stadt, wie bei jeder Stadt.
+  - Will der Nutzer das Album der Stadt nicht („Nicht jetzt“, oder in Fotos gelöscht), bleiben die Besuche Reisen: Sonst wäre für ihre Fotos
+    nichts mehr vorgeschlagen (Test `whoDoesNotWantTheTownsAlbumKeepsTheTrips`). Dasselbe gilt, wenn dieses Album aus einem anderen
+    Grund nicht offen ist oder ein Foto eines Besuchs in keinem Album eines Ortes stünde; das wird am Ende jeder Analyse nachgesehen (Test
+    `aVisitNothingOffersIsATrip`). Auch eine Reise, aus der er ein Foto herausgenommen hat, bleibt. Nimmt er ein Foto aus dem offenen Album der
+    Stadt, steht es in keinem anderen Vorschlag, wie bei kurzen Besuchen schon immer.
+  - Mediathek mit dem Partner geteilt: Passen mehr als ein Viertel der Aufenthalte nicht zu den Fotos zu Hause (so schnell ist niemand), sind es
+    Fotos von jemand anderem, und es bleibt bei Reisen (Test `thePhotosOfASharedLibraryMakeNoPlace`). Ist die Wohnung des Partners nah (rund
+    100 km und weniger) oder gibt es in der Zeit wenige Fotos von zu Hause, sind seine Fotos nicht von eigenen zu unterscheiden: Dann gelten auch
+    die eigenen, seltenen Besuche dort als regelmäßig, bis der Nutzer „Nein, das sind Reisen“ tippt.
+  - Ein weiterer Besuch kann einen Ort auch wieder zurücknehmen, zum Beispiel ohne Nacht oder in einer anderen Wohnung, wenn es vorher knapp war.
+  - Eine Ferienwohnung oder ein Dauercamper alle zwei bis drei Wochen zählt ebenso, auch wenn es sich wie Urlaub anfühlt. Hotels nicht: Dort ist
+    man jedes Mal an einer anderen Stelle, außer man kommt jede Woche.
+  - Ohne Zuhause, mit weniger als fünf Besuchen, ohne Fotos am Abend oder Morgen oder nur mit ungenauen Orten findet Albumist keinen.
+  - Ein gefundener Ort wird mit jeder Analyse neu geprüft, auch von dem Zuhause aus, von dem er gefunden wurde: So kommt und geht er nicht, wenn
+    die Fotos inzwischen ein anderes Zuhause zeigen (Test `aPlaceIsAskedForAgainFromItsHome`). Sprechen die Fotos vom Ort selbst nicht mehr
+    dafür, sind die Besuche wieder Reisen, und die Startseite sagt, dass sich Vorschläge geändert haben.
+  - Reisen dorthin, die der Nutzer gewählt, benannt, verbunden oder geteilt hat oder zu denen es ein Album gibt, bleiben Reisen (Tests
+    `anUpdateLeavesWhatTheUserDecided`, `aTripJoinedOrSplitStays`). Wird das Album rückgängig gemacht, ist es ein Besuch wie die anderen.
+  - Zieht jemand an den Ort, steht er nicht mehr unter „Andere Orte“, denn dann ist er „Dein Zuhause“. Die Besuche vorher sind keine Reisen;
+    zurücknehmen lassen sie sich dann nicht einzeln. Eine frühere Wohnung als Ort steht dort weiter mit „Nein, das sind Reisen“.
 - Routine-Besuche nur binnen eines Jahres (E30-50): Bei halbjährlichen kurzen Reisen an denselben Ort
   entscheidet ein Tag, ob drei davon binnen 365 Tagen beginnen (24.12.2024 bis 24.12.2025 sind 365 Tage,
   über den Schalttag, 24.12.2023 bis 24.12.2024, sind es 366). Sind Tagesausflüge und Städte-Alben aus (nicht ab
@@ -656,6 +683,14 @@
 - Ob sie auf einem iPhone 60 Bilder in der Sekunde erreicht, ist nicht gemessen (im Simulator rund 27). Der Diagnosebericht sagt es nach
   jedem Abspielen (Zeilen „time journey“).
 
+## Sonnen-Widget (E30-203, nur in Fuchs' eigenen Builds)
+- Bis Albumist das nächste Mal offen ist, zeigt es, was vorbereitet war: Ein gelöschtes Foto oder eine neue Reise merkt es erst dann. Vorbereitet
+  sind sieben Tage; danach kommen dieselben Fotos wieder, nach zwei Monaten bittet es, Albumist zu öffnen.
+- Auf Reisen gelten die Sonnenzeiten von zu Hause, solange die Uhr höchstens drei Stunden davon abweicht, weiter weg Licht von 7 bis 19 Uhr ohne
+  eine Zeit für den Sonnenuntergang (Z781). Albumist fragt dafür nicht nach dem Standort.
+- Ein neuer oder verschobener Termin steht spätestens nach einer Stunde da, wenn iOS das Widget dann zeichnen lässt (Z782).
+- Liegt ein Foto nur in iCloud, steht an seinem Tag eine Landschaft von Albumist; gefragt wird einmal am Tag (Z784).
+
 ## Häufige Orte
 
 - Ein häufiger Ort behält seine Kennung (und damit Name, „Nicht jetzt“, Entscheidung und Album)
@@ -791,7 +826,23 @@
   dazwischen, „Code: 4711“), bleibt durchsuchbar, das Foto ist aber kein Titelbild und nicht im Film. Das trifft auch Harmloses: einen
   Automaten mit langer Seriennummer in Vierergruppen, eine Tafel mit zwei vollen Daten, das zweite nach dem Jahr 2000. Seit
   Masken-Version 9 gilt das auch für WLAN-Schlüssel, Wiederherstellungscodes und Geheimzahlen auf Spanisch, Französisch, Italienisch,
-  Türkisch, Portugiesisch und Japanisch; andere Sprachen nur, soweit ihre Wörter in der Liste stehen.
+  Türkisch, Portugiesisch und Japanisch; andere Sprachen nur, soweit ihre Wörter in der Liste stehen. Seit Masken-Version 10 (Z786,
+  30.12.2026) darf bei Türen und Safes das Wort „Code“ vorn oder hinten stehen, mit bis zu drei Wörtern dazwischen („Code für die Haustür: 4711“).
+  QR-, Buchungs- und Bestätigungscodes sind ausgenommen, Maße und Uhrzeiten auch. Steht nur „Der Code ist 4711“ da oder die Zahl vorn
+  („4711 ist der Code für die Haustür“), ist nur das Foto kein Titelbild, der Text bleibt.
+  Eine Tür ohne das Wort „Code“ zählt nur bei „Haustür“, Schlüsselbox und Schlüsselkasten; nach „Safe“ oder „Tresor“ mit vier bis acht
+  Ziffern, die kein Jahr sind, ist nur das Foto kein Titelbild.
+- Liegt das Original eines Bildschirmfotos oder Dokuments nur in iCloud und kommt es an drei Abenden nicht, fragt Albumist zwei Wochen lang einmal am Tag
+  danach, dann einmal in der Woche, je Lauf höchstens fünf vergeblich (Z788, 30.12.2026). Wartet ein Lauf zehn Minuten am Stück vergeblich auf
+  Originale, fragt er nach keinem mehr und liest neue Bilder aus der kleinen Vorschau; der nächste Lauf fragt wieder (Z800). Nach den zwei Wochen sagt die App nicht mehr, dass der Rest
+  später kommt; der Text fehlt in der Suche, bis das Original kommt.
+- Einen Text sucht Albumist auf einem Foto schon bei einer Spur von Papier (Z785, 30.12.2026): Eintrittskarte, Beleg, Brief, gedruckte Seite, Bank- oder
+  Ausweiskarte ab jeder gespeicherten Sicherheit, `document` ab 0,3. Bis er gelesen ist, ist das Foto kein Titelbild. An 4.995 freien Reisefotos
+  gezählt sind das 537 statt 502 gelesene Fotos. In ein Dokument-Album kommt so ein Foto nicht, der Text sagt nur, ob ein Name, ein Code oder ein
+  Geheimnis darauf steht. Videos werden nie gelesen: Mit einer solchen Spur werden sie nie ein Titelbild und fehlen im Film. Dasselbe gilt für
+  Fotos, solange das Lesen von Texten aus ist oder das Original nur in iCloud liegt und nicht geladen werden darf. Eine Spur `document` unter
+  0,3 allein bleibt ungelesen (72 weitere); in der Zeitreise und im Sonnen-Widget nimmt auch sie das Foto heraus, das kostete keines der 607
+  dort möglichen.
 - Bordkarten und Eintrittskarten (E30-177, 28.12.2026) sind nie Kachel, Titelbild oder groß im Film, sobald ein Name oder ein Code darauf zu
   lesen ist. Erkannt werden sie an Wörtern wie „Bordkarte“, „Ticket“, „billete“ oder „搭乗券“ zusammen mit einem Namen hinter seinem Feld
   („Passagier“, „Name“), in der Form „MUSTER/ERIKA“, einer eigenen Zeile wie „Erika Muster“ oder einem Code. Ohne eines dieser Wörter

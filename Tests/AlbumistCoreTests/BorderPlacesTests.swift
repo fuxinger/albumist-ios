@@ -180,6 +180,59 @@ struct BorderPlacesTests {
         }
     }
 
+    /// BEFUNDE Z737: the map draws Monaco at many times its size and is sure of it in the French town Cap-d'Ail, more than 3 km from the
+    /// drawn border. On Cyprus it is sure of the British base Dhekelia, which has no code of its own; people there are on Cyprus.
+    @Test(arguments: [(spot(43.7213, 7.4056), "FR", "MC"), (spot(34.9918, 33.7772), "CY", ""), (spot(19.9158, -75.1439), "CU", "")])
+    func whereTheMapDrawsACountryTooLargeTheLookupDecides(_ town: GeoCoordinate, _ country: String, _ drawn: String) async throws {
+        let match = Self.map.lookup(town)
+        try #require(match.countryIsCertain && match.country?.isoCode == drawn && !Self.map.isNearABorder(town, within: 3_000))
+        let requests = (0..<4).map { Request(assetID: AssetID("p\($0)"), coordinate: Fixture.jitter(town, seed: $0, meters: 20)) }
+        let (places, outcome) = try await Self.resolve(requests, Truth { _ in country })
+        #expect(places.count == 4 && places.values.allSatisfy { $0.components.isoCountryCode == country && $0.components.locality != nil })
+        #expect(outcome.pendingOnline.isEmpty)
+        // Without an answer the map's word stays, but never an empty code.
+        let (unanswered, _) = try await Self.resolve(requests, Truth { _ in nil })
+        #expect(unanswered.values.allSatisfy { $0.components.isoCountryCode == (drawn.isEmpty ? nil : drawn) })
+    }
+
+    /// The country that runs the base is not where the photo was taken, and an empty code is none, wherever it comes from.
+    @Test(arguments: [(spot(34.9918, 33.7772), "GB"), (spot(19.9158, -75.1439), "US"), (spot(34.9918, 33.7772), ""), (spot(43.7213, 7.4056), "")])
+    func aFarCountryOrAnEmptyCodeIsNoAnswer(_ place: GeoCoordinate, _ answer: String) async throws {
+        let requests = (0..<4).map { Request(assetID: AssetID("p\($0)"), coordinate: Fixture.jitter(place, seed: $0, meters: 20)) }
+        let (places, _) = try await Self.resolve(requests, Truth { _ in answer })
+        let own = try #require(Self.map.lookup(place).country)
+        #expect(places.count == 4)
+        #expect(places.values.allSatisfy { $0.components.isoCountryCode == (own.isoCode.isEmpty ? nil : own.isoCode) }, "\(places.values.map(\.components))")
+        #expect(places.values.allSatisfy { $0.components.country == own.name(.german) })
+        #expect(Self.map.country(code: "") == nil)
+    }
+
+    /// Off a base on Cyprus a ship's photo asks about Cyprus.
+    @Test(arguments: [spot(34.600, 33.090), spot(34.520, 32.960)]) func offABaseTheCountryBesideItCounts(_ ship: GeoCoordinate) {
+        #expect(Self.map.countryOffshore(ship)?.isoCode == "CY")
+    }
+
+    /// A boat trip from the beach out to sea: every place on it lies in the map's country or off its coast, so none is left that is neither
+    /// counted nor asked about (BEFUNDE Z793: between 1.5 and 3 km there were). Beyond the territorial sea nobody is asked about.
+    @Test(arguments: [("FR", spot(43.690, 7.250), -0.0045, 0.0), ("GR", spot(36.450, 28.230), 0.0045, 0.0), ("FI", spot(60.160, 24.950), -0.0045, 0.0),
+                      ("AE", spot(25.200, 55.270), 0.0032, -0.0035)])
+    func noGapAtTheCoast(_ code: String, _ beach: GeoCoordinate, _ north: Double, _ east: Double) {
+        let trip = (0..<24).map { GeoCoordinate(latitude: beach.latitude + Double($0) * north, longitude: beach.longitude + Double($0) * east) }
+        let map = Self.map
+        #expect(trip.contains { map.lookup($0).country == nil && !map.isOpenWater($0) })
+        for (step, place) in trip.enumerated() {
+            #expect((map.lookup(place).country ?? map.countryOffshore(place))?.isoCode == code, "step \(step)")
+        }
+        #expect(map.countryOffshore(Self.spot(45.0, -30.0)) == nil)
+    }
+
+    /// Only the few countries the map draws this small are asked about from farther away; in Andorra or Luxembourg nothing changes.
+    @Test func onlyTinyCountriesAreInDoubtFromFarther() throws {
+        let tiny = ["VA", "MC", "GI", "SM"], larger = ["AD", "LI", "LU", "CH", "SG", "MT"]
+        for code in tiny { #expect(Self.map.isDrawnTiny(try #require(Self.map.country(code: code))), "\(code)") }
+        for code in larger { #expect(!Self.map.isDrawnTiny(try #require(Self.map.country(code: code))), "\(code)") }
+    }
+
     /// Asked for once: the answer of a small cell is kept, and nothing finer is asked for there at night.
     @Test func aSmallCellIsAskedForOnce() async throws {
         let requests = Self.photos("VA", Self.vatican, each: 6), cache = MemoryPlaceCache()

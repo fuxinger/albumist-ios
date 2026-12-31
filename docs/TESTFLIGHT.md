@@ -622,6 +622,35 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   der Tabelle. „Re-run failed jobs“ wiederholt nur den Teil, dem ein Download fehlte, und die Summe.
   Bekommt ein Teil keinen Rechner, startet der Wächter den Lauf wie bisher neu (`requeue_no_runner.py only_judges`): Die Summe ist dann
   auch rot, urteilt aber nur.
+- **Der Teil „engine“ läuft auf GitHubs Arm-Rechnern** (T29, A188, 30.12.2026; `runs-on` von `core-linux-part` in `ci.yml` und `ui.yml`),
+  kostenlos für öffentliche Repos, dieselbe Prozessor-Familie wie im iPhone. Gemessen am 29.12.2026: 637, 657, 754 und 766 Sekunden, in der
+  Mitte 705 statt 759 (45 grüne Jobs auf x86), weil der Bau dort schneller ist; die Tests dauern gleich lang. „load“ (611, 619, 804 und 833, in
+  der Mitte 712 statt 704) und „map“ gewinnen nichts, was sich belegen lässt, und bleiben auf x86. Der Lasttest käme auf Arm seinen Zeitgrenzen
+  auch näher: „early suggestions“ braucht dort bis 79 % seiner Grenze, auf x86 bis 70 %. Keine Grenze wurde geändert.
+- **Was der Compiler schon übersetzt hat, übersetzt CI für die Kerntests auf Linux nicht noch einmal** (T39, E30-224, 30.12.2026;
+  `core_cache.py`, Job `core-linux-part` in `ci.yml`): Swift legt jedes Ergebnis unter dem Inhalt von allem ab, was es dafür gelesen hat
+  (Dateien, Module, C-Köpfe, Schalter, eigene Fassung), nie unter einer Uhrzeit. Eine geänderte Datei wird darum immer neu übersetzt.
+  Zwischen den Läufen reist nur dieser Speicher, nie ein Bau-Ordner; einen solchen hatte die Bau-Strecke bis 16.11.2026, und er versteckte
+  eine Änderung im Kern.
+  - **Wer ihn hat**: In CI liest ein Pull Request den Speicher seines letzten Pushs oder den von `main` und sichert, was dazukam. Ein Push auf
+    `main` liest nie: Er übersetzt alles neu und sichert das, ein Schaden kann sich also nicht vererben. **Der volle Lauf vor dem
+    Zusammenführen (`ui.yml`), TestFlight-Läufe, der Nachtlauf, Läufe von Hand, die App und jeder Mac haben keinen.** So ist jeder Stand vor
+    und nach dem Merge auch ohne Speicher geprüft. `CacheTests` (`test_workflows.py`) wird rot, sobald ein anderer Job einen bekommt.
+    Übernimmt Fuchs' eigener Build die Kerntests aus CI (A189, A190), können die mit Speicher gelaufen sein.
+  - **Er kann Zeit kosten, nie ein Ergebnis**: Kam er nicht ganz an, wird er vor dem Bau gelöscht; musste das Laden abgebrochen werden, baut
+    der Teil ganz ohne. Scheitert ein Bau mit ihm oder dauert er länger als 10 Minuten, zählt dieser Bau nicht: Alle seine Prozesse beendet,
+    Speicher und Bau-Ordner weg, einmal neu ohne ihn, und nur dieser Bau entscheidet (`CORE_CACHE_DROPPED`, „Erlaubte Wiederholungen“). Ein
+    echter Fehler im Code wird so erst nach dem zweiten Bau rot. Nachgestellt mit dem echten Teil „map“: zufällige Bytes im Speicher, ein
+    Fehler im Code, ein Stopp mitten im Bau.
+  - **Im Log** steht je Teil `CORE_CACHE <Teil>: 52 of 60 compile jobs from the cache, …`. Zum Gegenprüfen eines Verdachts: `ci.yml` von Hand
+    auf dem Zweig starten, das übersetzt alles neu. `VERSION` in `core_cache.py` um eins erhöhen verwirft alle Speicher, auch einen
+    beschädigten, der sonst bei jedem Push wieder geladen und verworfen würde.
+  - **Gemessen** am 30.12.2026 in CI, derselbe Code noch einmal (Läufe 52661828286 und 52663235165), Laden und Übersetzen zusammen, in
+    Klammern bisher in der Mitte: „core“ 30 Sekunden (348), „load“ 32 (285), „libraries“ 13 (202), „engine“ 18 (168), „map“ 13 (135). Mit
+    leerem Speicher, wie bei jedem Push auf `main`, dauert es eher länger als ohne; je eine Messung: „core“ 354, „load“ 441, „libraries“ 282,
+    „engine“ 173, „map“ 145. Seit dem 29.12. bauten 17 von 30 CI-Läufen der Pull Requests Code, den ein früherer Lauf schon übersetzt hatte.
+    Nach einer Änderung im Kern (`AlbumistCore`) hilft er kaum: Alles hängt an ihm.
+  - **Platz**: GitHub hält je Repo 10 GB kostenlos vor und löscht das am längsten Ungelesene; die Grenze wird nie erhöht (das kostet Geld).
 - **Höchstens acht Kerntests zugleich, auch auf Linux** (Z700, 28.12.2026; `core_parts.py`, `AT_ONCE`, und `nightly.yml`): Bis dahin
   begannen alle 1.309 Tests der Analyse auf einmal. Jeder wartete minutenlang auf einen Thread, während seine Zeitgrenze schon lief; auf
   einem langsamen Rechner wurde so jedes Mal ein anderer rot, ohne Fehler der App (fünf Jobs am 28.12.: Läufe 52203680179, 52207857782,
@@ -766,8 +795,9 @@ Wiederholungen für die Freigabe-Zahl F2 („grün ohne Wiederholung“) zählen
 | Nachtlauf wich einem PR-Lauf (E30-22, Fuchs 2.12.2026) | Neustart im Fenster des Termins, höchstens 2-mal, `CONDUCTOR_DISPATCH … restart: run N was cancelled (k of 2)`; ein Rot vor dem Abbruch bleibt rot (`CONDUCTOR_NIGHT_RED`) | Lauf des Taktgebers | ja, im Log des Taktgebers |
 | „Re-run failed jobs“ von Hand | nur wenn allein Technik rot war (Runner, Download, Checkout, Simulator-Start; `earlier_attempts.py`); ein Lauf in Versuch 2 zählt für ein Release-Tag nie (`ci_gate.py`). Verliert GitHub den Runner (Mac) vor dem Testschritt, ist das Technik: einmal neu, gezählt. Verliert er ihn mitten im Testschritt (etwa „Run UI tests“), gibt es kein Testergebnis: Der Job wird nicht neu gestartet, der nächste volle Lauf prüft mit (Befund Z67, #71 am 2.12.2026; Fragen-Strang und Bau-Strecke 2.12.: Das lockert nichts, die Liste ist nur so streng wie das Werkzeug). Nach einem Rot, das das TestFlight-Tor nur gemeldet hat, hilft kein Wiederholen: neuer Lauf (Abschnitt „Nur melden, gezählt“). Nach einem UI-Build, der mit Mac rot endete, starten die Gruppen neben dem neuen Build; hat er nach 5 Minuten keinen Mac, enden sie rot und geben ihren Mac frei (B3, Abschnitt „Kürzere Läufe ohne weniger Prüfungen“) | Upload-Job („Earlier attempts of this run“) | ja, als früherer Versuch |
 | StoreKit-Testsitzung hat eine Erstattung nicht vermerkt (Z10) | `refundTransaction` noch einmal, `STOREKIT_REFUND_REISSUED` | Anmerkung, Zusammenfassung (CI) | nur in CI (Anmerkung mit Anzahl) |
-| Ubuntu-Paketquelle (apt) | 2 Versuche, dann Azure-Kopie, 2 weitere, `CI_INFRA_RETRY` | seit 20.11. Anmerkung und Zusammenfassung | nein, Ziel: gezählt (Z83) |
+| Ubuntu-Paketquelle (apt) | 2 Versuche, dann Azure-Kopie (auch für Arm, A188), 2 weitere, `CI_INFRA_RETRY` | seit 20.11. Anmerkung und Zusammenfassung | nein, Ziel: gezählt (Z83) |
 | Simulator-Laufzeit fehlt im Abbild und lässt sich nicht laden (Netz, Platz, mehr als 7 Minuten; E30-215, 29.12.2026) | ein zweiter Versuch im selben Schritt („Select pinned Xcode“), `CI_INFRA_RETRY runtime:`; scheitert auch er: rot mit Grund, nie grün. Kein Test lief, darum zählt es als Technik wie „Install XcodeGen“ (`earlier_attempts.py`): kein Rot der App, „Re-run failed jobs“ ist erlaubt | Anmerkung und Zusammenfassung | im Log jedes Mac-Jobs (`RUNTIME_FETCH` mit Dauer, `CI_INFRA_RETRY`), noch nicht in `flaky_history.py` (Ziel: gezählt; Z83) |
+| Bau der Kerntests auf Linux mit dem Speicher des Compilers scheitert oder dauert länger als 10 Minuten (T39, 30.12.2026) | einmal ohne ihn, mit leerem Bau-Ordner; nur dieser Bau entscheidet, `CORE_CACHE_DROPPED` (`core_cache.py`). Kein Test wird wiederholt | Anmerkung, Log | nein, Ziel: gezählt (Z83) |
 | Artefakt-Upload ETIMEDOUT | nur der Retry-Record (`ui.yml`, `testflight.yml`): ein zweiter Versuch nach 60 s, `FLAKY_UPLOAD` | Log | nein, Ziel: gezählt (Z83); andere Uploads: „Re-run failed jobs“ als Technik, vom Upload-Job gelistet |
 | StoreKit „no product“ | keine | – | – (bleibt ein roter Testlauf, bis eine genaue Signatur vereinbart ist) |
 | Hängender Test (`swift_test_watch.py`, `UI_HANG`) | keine, immer rot | Anmerkung, Zusammenfassung | als Testfehler |
@@ -1634,7 +1664,7 @@ Mac, während der frühere 46748528487 auch noch wartete.
 - Die Warnung „cache poisoning“ in `nightly.yml` ist behoben (18.11.): Der nächtliche Lauf
   testet den Stand, auf dem er läuft (nachts main, von Hand der gewählte Branch), statt einen
   anderen Branch auszuchecken. Ein Test prüft, dass kein geplanter Workflow einen anderen Ref
-  auscheckt, und dass kein Workflow einen Actions-Cache liest.
+  auscheckt, und dass nur die Kerntests auf Linux einen Actions-Cache lesen (T39, 30.12.2026).
 
 ## Veraltete Schnittstellen: Wächter A81 (nur melden, 4.12.2026)
 
@@ -1679,7 +1709,10 @@ Periphery sie jede Nacht nannte: Der Bericht machte nie rot. Seitdem scheitert d
   den Wächter selbst ändert. Kein Merge wartet darauf; er steht wie jeder Nachtlauf in der Kennzahl und im Morgenbericht.
 - **Bekannt** ist, was in `.github/periphery-baseline.json` steht: je Datei die Deklaration und wie oft. Ohne Zeilennummer,
   Verschieben ändert also nichts. Darin stehen Teile, deren Nutzung Periphery nicht sieht (Kurzbefehle, Vorschauen, nur vom
-  Kern-Test auf Linux benutzt), und kleine Reste.
+  Kern-Test auf Linux benutzt), und kleine Reste. Am 30.12.2026 (Z794, 21 neue Funde in Lauf 52637174408) kamen 14 dazu, jeder nachgesehen:
+  Hilfen in `AlbumistTestSupport`, `frontLit`, `OwnWorldTrack.end` und `OwnWorldFiles(all:)` brauchen nur die Tests; `OwnWorldThread.takt`
+  geht als JSON an die Seite des Films; `OwnWorld.look` steht nur im Debug-Bau und fragt die Seite beim Mac-Beweis. Vier Funde waren toter
+  Code und sind gelöscht, drei gehören zum Sonnen-Widget und gehen mit dessen Korrektur; vier alte Einträge gibt es nicht mehr.
 - **Was rot macht:** nur ein Fund „unused“ im Code der App oder des Kerns über die Liste hinaus (`PERIPHERY_NEW` im Log,
   Hinweis an der Zeile). Gezählt, aber nie rot: nur geschriebene Werte, unnötiges `public`, Parameter, Importe, der Code
   der Tests und Werte, die als Bindung (`$name`) benutzt sind. Im ersten Lauf (24.12.2026, 51527898825) waren alle fünf
@@ -1705,7 +1738,31 @@ wird“). Anlass war Z158: Der Hauptfaden stand am 9.12. 53 Minuten still, und t
 - **Was zählt:** nur die Art `app` (eigener Code auf dem Stapel, `HangKind`), nicht in `known`. XCTests eigenes
   Lesen des Bildschirms (`test`), der Start (`start`), eine App im Hintergrund (`inactive`), ein ganzer Prozess ohne
   Rechenzeit auf einem überlasteten Mac (`starved`) und iOS allein (`system`) bleiben gemeldet, auch über 10 s (im
-  vollen Lauf von #115 ein Stillstand `system` von 15,6 s).
+  vollen Lauf von #115 ein Stillstand `system` von 15,6 s). Seit 30.12.2026 sehen bei `system`, `unknown` und `test` auch die
+  späteren Lesungen mit (nächster Punkt).
+- **Die späteren Lesungen zählen mit (Z798, seit 30.12.2026):** Die Art kommt aus einer einzigen Lesung 0,2 s nach Beginn. Im
+  Nachtlauf 52650679563 stand die App beim Blättern in „Ohne Album“ 153,6 s still; diese eine Lesung sah nur iOS, also `system`,
+  und die Gruppe blieb grün. In 213 Mac-Jobs vom 14. bis 30.12. gab es fünf solche ungezählten Stillstände ab 10 s: diesen, einen
+  von 15,0 s, in dem unsere Datumszeile auf unser eigenes Aufräumen wartete (Z797, Lauf 52297111376, zwei Tage bevor es in einer Nacht
+  auffiel), und drei des Simulators (zweimal der Shader-Übersetzer, einmal die Tastatur; 13,6 bis 18,5 s). Ein Stillstand ab `fail_ms`,
+  den die erste Lesung `system`, `unknown` oder `test` nennt, zählt darum als `app`, wenn eins davon gilt:
+  - eine spätere Lesung (2 s, 5 s, dann alle 5 s) sah eigenen Code, den nicht XCTest aufgerufen hat; seine Stelle steht dann in
+    `UI_HANG_APP` und gilt auch für `known`. Bei `test` muss der Stapel ganz sein: Eine Lesung hält die 64 innersten Zeilen, und XCTest
+    steht ganz unten;
+  - er ist `system` oder `unknown`, der Hauptthread rechnete bei der Lesung aller Threads (10 s) selbst (ab 50 % eines Kerns, gleich
+    welchen Zustand Mach nennt), und bis dahin sah keine Lesung XCTest oder den Shader-Übersetzer: iOS rechnet dort nur für unsere
+    Ansichten;
+  - er ist `system` oder `unknown` und länger als `system_up_to_ms` (30 s in `.github/hang-gate.json`; der längste harmlose war 18,5 s),
+    worauf auch immer er wartete. Ohne ganze Zahl dort zählt jeder ab `fail_ms`.
+
+  Die Lesungen gehören zum Hänger über seine Dauer (`UI_FACT main stall`); fehlt diese Zeile, über die letzte Lesung (höchstens 6 s vor
+  dem Ende). Ein Stillstand ab `fail_ms`, den nur die Datei der App kennt, weil seine Zeile im System-Log verloren ging (Z107: 1 von 26
+  Starts), wird als `unknown` mitgeprüft. Scheitert die Prüfung selbst, zählt jeder davon. Nie still: `UI_HANG_LATE` nennt den Beweis und
+  was die erste Lesung sah; jeder andere Stillstand ab `fail_ms`, der nicht zählt (auch `start`, `inactive`, `starved`), steht als
+  `UI_HANG_LONG` mit dem, was die Lesungen sahen, als Warnung am Lauf und als Zahl in `UI_HANG_GATE` („1 long not counted“).
+  **Bekannte Grenze:** Wartet der Hauptthread unter 30 s auf einen eigenen Hintergrund-Thread, ohne dass eine Lesung unseren Code auf ihm
+  selbst sieht, bleibt die Gruppe grün. `UI_HANG_LONG` nennt diesen Thread („a thread of ours beside it“); rot macht er nicht, weil
+  auch jede laufende Analyse so einen Thread hat. Solche Warnungen von Hand lesen. Tests: `test_hang_late.py` gegen diese Fälle.
 - **Apples Shader-Übersetzer zählt nicht als eigener Code (Z168, seit 23.12.2026):** Die Art kommt aus einer einzigen Lesung
   0,2 s nach Beginn. Im vollen Lauf 51352477410 (#223, Gruppe undo) sah sie eine Karte beim Aufbau, und die vier späteren
   Lesungen (2, 5, 10 und 15 s) sahen alle Apples Zeichnen auf den Shader-Übersetzer des Simulators warten, auf einem Mac mit
@@ -1984,6 +2041,8 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
    dieselben zwei Tore noch einmal wie auf dem Mac.
 4. **Apples Antwort** (Job `apple`, für beide Wege; `arrived`, `accepted`): Ein grünes Hochladen ist noch kein Build (Build 123, Z579). Der Job wartet, bis
    Apple die Datei gelesen hat, setzt „Was testen“ und ist rot mit Apples Grund, wenn Apple ablehnt. „Der Build ist da“ heißt: dieser Job ist grün.
+   Apples Eintrag zum Hochladen kann auf „in Bearbeitung“ stehen bleiben, obwohl der Build schon gültig ist (Z773, Build 137: eine halbe Stunde
+   gewartet, dann rot). Darum zählt auch: Apple führt den Build mit genau dieser Nummer als gültig (`VALID`). Jeder andere Stand zählt nicht.
 
 | Ausgang von `release-linux` | Was folgt |
 |---|---|
@@ -2040,11 +2099,11 @@ mit einem Mac für wenige Minuten. `step: profile` macht nur 3, falls es dort h�
 Ein weiteres Recht braucht Fuchs' Wort und eine Zeile in `linux_upload.py`, `SWITCHED_ON`; `test_linux_upload.py` hält sonst an. Geprüft von
 `test_app_right.py` und `test_linux_upload.py` (`ProfileTests`).
 
-## Eine Erweiterung in der App: das Fenster-Widget im Test (A213, E30-181, Fuchs 28.12.2026: „Ja, dann Test auf meinem iPhone“)
+## Eine Erweiterung in der App: das Widget (A213, E30-181, Fuchs 28.12.2026: „Ja, dann Test auf meinem iPhone“; seit 29.12.2026 A254, E30-203)
 
 **Warum**: Ein Widget ist ein eigenes Programm in der App (`PlugIns/AlbumistWidget.appex`, Ziel `AlbumistWidget` in `App/project.yml`, Quelltext in
-`App/Albumist/OwnerWidget`). Es braucht bei Apple eine eigene Kennung und ein eigenes Profil und wird für sich signiert. Fuchs' Ja gilt dieser einen
-Erweiterung, nur in seinen eigenen Builds und ohne weiteres Recht: keine App-Gruppe, das Profil der App bleibt, wie es ist.
+`App/Albumist/SunWidget/Widget`). Es braucht bei Apple eine eigene Kennung und ein eigenes Profil und wird für sich signiert. Fuchs' Ja gilt dieser einen
+Erweiterung, nur in seinen eigenen Builds; ihr einziges weiteres Recht ist der gemeinsame Ordner (nächster Abschnitt).
 
 - **Linux nimmt genau diese eine** (`linux_upload.py`, `EXTENSION`): zuerst wird sie signiert, dann die App, danach liest unser eigener Prüfer beide
   Signaturen nach. Vor dem Signieren stoppt jede andere: eine zweite Erweiterung, auch eine leere, ein Framework, eine App für die Uhr, eine
@@ -2076,8 +2135,8 @@ TestFlight-Lauf, auch nicht bei „Re-run failed jobs“. Geändert oder gelösc
 | Apple lehnt ab oder antwortet nicht | rot, kein zweiter Versuch; `widget-look` sagt, was bei Apple steht |
 | Build mit Widget, aber noch kein Profil | Linux stoppt vor dem Hochladen, kein Mac wird angefragt: rot, nichts hochgeladen |
 
-**Geht wieder raus**, sobald die Frage beantwortet ist, spätestens vor dem ersten Build für Tester; was dazugehört, steht im Eintrag der Liste. Geprüft von
-`test_widget_upload.py`, `test_app_right.py`, `test_unsigned_archive.py`, `test_hidden_switches.py` (`ExtensionTests`) und `OwnerWidgetSourceTests` (Linux).
+**Bleibt nur in Fuchs' Builds**, bis ein eigener Pull Request das Widget für alle öffnet; was dazugehört, steht im Eintrag der Liste. Geprüft von
+`test_widget_upload.py`, `test_app_right.py`, `test_unsigned_archive.py`, `test_hidden_switches.py` (`ExtensionTests`) und `SunWidgetSourceTests` (Linux).
 
 ### Das echte Widget und sein gemeinsamer Ordner (E30-203, vorbereitet 28.12.2026)
 
@@ -2273,6 +2332,14 @@ die umsonst kommen. Grenze: Auf knappen Tagen hält etwa jeder vierte volle Lauf
 Kontos, meist einen Mac und vier wartende Anfragen, im Mittel 4 und höchstens 7 Minuten (nachgespielt in der Zweitprüfung); ein Build, der
 genau dann fragt, wartet so lange mit. Der Schalter für alle weiteren Anfragen ist die Repository-Variable `UI_REPLACE_LOST` (`off`).
 
+**Drei oder vier Gruppen statt zwei: gemessen und nicht gebaut** (A188, 30.12.2026). Eine weitere Gruppe kostet rund 8,5 Minuten, nicht 2,5 wie
+zuerst angenommen: Simulator löschen und neu starten 4,5, Anfang und Ende der Tests 2,6, der erste Test auf einem frischen Simulator 1,5
+länger (13 grüne volle Läufe seit 28.12.). Mit den Ankunftszeiten der Macs in den 12 vollen Läufen seit 28.12. 12:41 (ein dritter kam in 3 von 12)
+ist der letzte Test im Schnitt nach 39 Minuten fertig, mit drei Gruppen nach 45, mit vier nach 48. Die zwei Gruppen von heute sind für zwei
+Macs fast gleich lang, weil der Mac, der baut, später anfängt. **Wann es sich lohnt**: wenn der dritte Mac fast immer binnen 5 Minuten nach dem
+zweiten kommt; dann sparen drei Gruppen mit drei Anfragen 1 bis 2 Minuten, und 4 bis 5, wenn GitHub alle drei sofort gibt. Die Aufteilung dafür und
+die Rechnung: `sortly-review/bau-strecke/mac-warten/testgruppen-gemessen-2026-12-30.md`.
+
 **Durchgerechnet** mit allen 2.190 Anfragen seit 13.11.2026 (`mac_waits.py`, „Wie GitHub die Macs vergibt“; Bau, Tests und Warten). Nachgemessen wird
 am ersten echten Lauf.
 
@@ -2443,7 +2510,9 @@ Vertrag für kostenpflichtige Apps braucht (A86).
   Datenbank, die danach gelöscht wird (`OwnerCopy`, `OwnerEdits`), nie an der echten und nie in Fotos (`OwnerEditsTests`).
   Ein zweiter Knopf spielt jeden Reisefilm einmal von selbst und legt in den Bericht, was jeder gemessen hat: Ruckler, graue
   Stellen, Sprünge der Linie, fehlende Fotos, Speicher, Wärme (`OwnerFilms`, `OwnerFilm`, `OwnerFilmTests`). Ein Film so
-  gespielt zählt nicht als angesehen (`FilmRequest.isCheck`).
+  gespielt zählt nicht als angesehen (`FilmRequest.isCheck`). Nach jedem Film zählt er, was von ihm noch im Speicher liegt, und nach dem
+  letzten, was eine Speicherwarnung freigibt (`OwnerFilmWatch`, Z802). Reicht Speicher oder Wärme für einen Teil des Durchgangs nicht, nennt der
+  Bericht den Grund (`OwnerStop`); das Bearbeiten kommt vor den Fotos, die am meisten Platz brauchen, und der Bildschirm bleibt an (Z803).
   Ein dritter Knopf öffnet jeden Bildschirm von selbst, hell und dunkel mit größter Schrift, und misst Ladezeit, Ruckler,
   leere Seiten, Titelbilder und abgeschnittene Texte (`OwnerScreens`, `OwnerScreen`, `OwnerScreenTests`, `OwnerScreensTests`).
   In den Bericht kommen nur die Art des Bildschirms und seine Nummer.
@@ -2472,19 +2541,40 @@ Vertrag für kostenpflichtige Apps braucht (A86).
 - **Eigene Landschaft im Film** (seit 28.12.2026, E30-186, A244): ganz unten in den Einstellungen lädt Fuchs eine Landschaft
   aus einer Datei, die er selbst wählt, und spielt den heutigen Film einer erfundenen Reise darauf ab, abwechselnd mit Apples
   Karte zum Vergleich. Die Datei bringt auch die Reise mit ihren Straßen mit (`reise` in `paket.json`) und, ab Fassung 5, die Linie, die ihre Seite selbst
-  zeichnet (`faden.js`, `welt.linie`). Die Kartendateien liegen nie im Repo und nie im Build. Code: `App/Albumist/OwnWorld` und die Zeilen im
+  zeichnet (`faden.js`, `welt.linie`). Ab Fassung 8 bringt sie ein Bild von genau oben mit (`oben`): Es liegt auf der Albumseite am Filmende
+  statt Apples Bild (`OwnWorldAbove`); wo die Seite weiter reicht als das Bild, geht das Meer seines Rands weiter, und wo dort Land wäre, bleibt Apples Bild.
+  Ab Fassung 10 endet der Film an jedem Halt weich im Foto (`foto.js`, `welt.fotos`, `OwnWorldPhotos`, seit 30.12.2026, E30-227): Die Seite zeichnet Licht
+  und Unschärfe, die App legt das Foto darüber (`FilmSoftLanding`), beide nach denselben Zeiten; die Seite bekommt nie ein Foto. Die Kartendateien liegen nie im Repo und nie im Build. Code: `App/Albumist/OwnWorld` und die Zeilen im
   Film hinter `ALBUMIST_OWNER`; geprüft von `OwnWorldSourceTests` und `OwnWorldThreadTests` (Linux). Ob die Seite die Linie auch auf die Straßen zeichnet,
   misst `fadenlage.js` mit `fadenlage.py` an ihren echten Bildern, vor jeder neuen Fassung von Hand auf Linux; die beiden liegen wie die Karten nur auf
-  dem Projektlaufwerk (`film-eigene-welt-a244/werkzeuge`) und müssen eine um 3 Punkte versetzte Linie finden. Der Beweis auf dem Mac läuft von Hand:
+  dem Projektlaufwerk (`film-eigene-welt-a244/werkzeuge`) und müssen eine um 3 Punkte versetzte Linie finden. Dort legen `weich.cjs` und `karten.cjs` auch
+  die Fotos der App über die echten Bilder der Seite, je Halt vom Lichtpunkt bis zurück, zum Ansehen vor jeder neuen Fassung. Der Beweis auf dem Mac läuft von Hand:
   `mac-proof.yml`, Modus `filmbox`, `only_testing=welt`, mit einer erfundenen Insel (`.github/film-box/insel`) statt der Karten.
   Der Mac nimmt nur auf, der Job „Film on its own ground, measured“ misst danach auf Linux. Der Anhang `welt-<Lauf>` lässt sich 5 Tage
   lang ohne Mac neu messen: `python3 .github/scripts/own_world_proof.py measure <ordner>` (braucht ffmpeg). Apples Karte ist darin nie
   zu sehen: Darüber liegt Schwarz, und nimmt sie im Film doch einmal das Bild, wird die Aufnahme gelöscht. Die Seite des Albums, auf die
-  die App sonst Apples Bild des Landes druckt, ist im Beweis gezeichnet (seit Lauf 52346474450). Auch die Insel zeichnet die Linie selbst; zuletzt gemessen in
+  die App sonst Apples Bild des Landes druckt, ist im Beweis gezeichnet (seit Lauf 52346474450). Seit 30.12.2026 prüft er auch, dass die Seite
+  jedes Foto annimmt und ihr Licht weniger als einen Punkt neben dem Foto liegt. Auch die Insel zeichnet die Linie selbst; zuletzt gemessen in
   Lauf 52425839404 (29.12.2026, großes iPhone, 24 Minuten): 276 Stellen, höchstens 0,47 Punkte daneben, der eingebaute Fehler von 3 Punkten 20 von 20 Mal erkannt.
-- **Fenster-Widget (Test)** (seit 28.12.2026, E30-181): zwei Widgets für den Home-Bildschirm, „Fenster (Test)“ und „Vier Balken (Test)“, die auf Fuchs'
-  iPhone zeigen, ob iOS das Rollo bewegt oder springen lässt. Ein freies Beispielfoto, nichts aus der Mediathek. Sie sind ein eigenes Programm in der
-  App; warum auch ein leeres nie zu Testern kommt, steht in „Eine Erweiterung in der App“.
+  **Wohin ein Foto sieht** (A272, seit 30.12.2026, `OwnWorldLandings`, Regeln in `OwnWorld/Core/Landing*.swift`): Bringt die Landschaft `netz.mlpackage` mit
+  (Facebooks DETR, Apache 2.0, 42 MB, nie im Repo und nie in der App), sagt es je Foto, wo Himmel, Berg, Wasser und Boden sind. Albumist zieht die
+  Himmelskante an den Farben nach und vergleicht sie mit den Höhen der Landschaft, einmal beim Laden und nur auf dem iPhone. Die Regeln sind an 547
+  freien Fotos gemessen (von Hand auf Linux: 145 sicher erkannt, an falschen Orten 0,24 bis 0,66 %); keine Grenze wird gelockert, um mehr zu finden.
+  Core ML läuft auf keinem Linux: `mac-proof.yml`, Modus `filmbox`, `only_testing=landen`, macht das Netz aus den veröffentlichten Gewichten
+  (`.github/film-box/landen/network.py`), hält es gegen PyTorch und lässt die App fünf gezeichnete Fotos eines erfundenen Berglands beurteilen
+  (`land.py`, `FilmBoxLanden.swift`): dreimal muss sie die Richtung auf ein Grad finden, zweimal darf sie nie sicher sein.
+  **Genau im Foto landen** (A272, seit 30.12.2026, `OwnWorld+Exact.swift`, `OwnWorldExact`, `OwnWorldApproach`, `OwnWorldReveal`): An einem Halt mit genau einem
+  sicher erkannten Foto führt die App die Kamera vor dem Film bis an dessen Stelle (`OwnWorldApproach`). Die Seite zeichnet einmal, was sie von dort sieht
+  (`welt.sicht`), die App rechnet daraus neben dem Bildschirm, in welcher Reihenfolge und mit welchen Farben das Foto entsteht (rund 0,2 s je Foto), und
+  merkt es sich neben der Landschaft; gezeichnet wird es von der Seite (`welt.genau`). Das Foto kommt nur aus der Landschaftsdatei und verlässt das iPhone nie.
+  Nimmt die Seite ein Foto nicht an oder ist der Weg zu hastig oder zu nah am Berg, bekommt sie den Flug ohne diesen Weg, und der Film endet dort weich. Der
+  Bericht nennt nur Zahlen („stops with an exactly found photo“). In Städten endet der Film vorerst weich: Die Regeln für Häuserkanten sind noch
+  nicht in der App (A272, ruht seit 30.12.2026 auf Fuchs' Wort). Bilder je Halt zeichnet `genau.cjs` (Projektlaufwerk, `film-eigene-welt-a244/a272-app`)
+  in Chromium, vor jeder neuen Fassung von Hand.
+- **Sonnen-Widget** (seit 29.12.2026, E30-203, A254): das Widget „Sonne“ für den Home-Bildschirm, klein, mittel und groß. Die Sonne trägt das Datum
+  über einem Foto einer Reise, wandert mit dem Tag und geht nach einem Tipp unter; der nächste Tipp spielt den Film der Reise. Unten in den
+  Einstellungen steht der Schalter „Nächster Termin im Widget“. Es ersetzt den Bewegungstest „Fenster (Test)“ und „Vier Balken (Test)“ (E30-181).
+  Es kommt mit einem eigenen Pull Request für alle; bis dahin hält das große Tor an.
 - **Die Prüfung** (`hidden_switches.py check`, Schritt „No hidden switch in a build for testers“ im Job „Upload setup“,
   Linux, wenige Sekunden, vor jeder Mac-Minute): Sie liest die Liste und die genannten Dateien aus dem Commit. Sind alle
   Merkmale eines Schalters da, steckt er in der App: Das große Tor bricht ab und nennt den Schalter, die Entscheidung,

@@ -35,6 +35,8 @@ struct OwnerCheckWork: Sendable {
         var pictures: OwnerPictures?
         /// Draws a made-up paper and reads it as the analysis does; nil: the report says nothing of it.
         var readsPaper: (@Sendable (OwnerPaper) async throws -> String)?
+        /// Apple's prints of a photo, the whole picture and its parts (`OwnerRooms`); none: it has none. nil: the report says nothing of rooms.
+        var rooms: (@Sendable (AssetID) async throws -> [PhotoPrint])?
         /// When Photos says that each of these came into the library; nil: the report says nothing of it.
         var added: (@Sendable ([AssetID]) async throws -> [AssetID: Date])?
         /// What the last trial with real albums found; nil: this build made none.
@@ -62,10 +64,13 @@ struct OwnerCheckWork: Sendable {
         case rules
         /// The trips are found again on changed copies.
         case detection
+        /// Trips are split, merged and taken apart on a copy. Before the photos: reading those takes most of the room (4.5 of about 7 GB of
+        /// addresses on 30.12.2026), and nothing was left for this (BEFUNDE Z803).
+        case edits
+        /// A few photos of rooms are compared, small, so before the large ones.
+        case rooms
         /// The photos shown as covers and in films are read once more, large.
         case pictures
-        /// Trips are split, merged and taken apart on a copy.
-        case edits
         case report
 
         /// Where a pass stands when `part` of this step is done, 0 to 1: the trips, the photos and the edits take nearly all of the time.
@@ -74,8 +79,9 @@ struct OwnerCheckWork: Sendable {
             case .reading: (0.0, 0.05)
             case .rules: (0.05, 0.1)
             case .detection: (0.15, 0.25)
-            case .pictures: (0.4, 0.3)
-            case .edits: (0.7, 0.25)
+            case .edits: (0.4, 0.22)
+            case .rooms: (0.62, 0.03)
+            case .pictures: (0.65, 0.3)
             case .report: (0.95, 0.05)
             }
             return start + length * min(max(part, 0), 1)
@@ -87,8 +93,8 @@ struct OwnerCheckWork: Sendable {
 
     var pipeline: AnalysisPipeline
     var store: AlbumistStore
-    /// The iPhone got hot, or iOS has little memory left for the app: what can stop does, and the report says so.
-    var tooHot: @Sendable () -> Bool = { false }
+    /// The iPhone got hot, or iOS has little memory left for the app: what can stop does, and the report says why.
+    var halts: @Sendable () -> OwnerStop.Reason? = { nil }
 
     /// `progress`: the stage and how much of it is done, 0 to 1.
     func run(_ surroundings: Surroundings, made: Date = Date(),
@@ -108,10 +114,9 @@ struct OwnerCheckWork: Sendable {
         try Task.checkCancellation()
         let input = SelfCheckInput(library, snapshot: snapshot, settings: surroundings.settings,
                                    kept: await pipeline.suggestionsKept(in: snapshot, trips: library.trips), calendar: calendar)
-        let trips = library.trips, tooHot = tooHot, count = library.travelCount, store = store
+        let trips = library.trips, stop = OwnerStop(halts), count = library.travelCount, store = store
         let home = Self.home(owned.home, detected: owned.detectedHome, at: made)
         let around = TakenOutCheck.Surroundings(albums: library.inventory, home: home, calendar: calendar)
-        let stop: @Sendable () -> Bool = { Task.isCancelled || tooHot() }
         let work = Task.detached(priority: .utility) { () async throws -> OwnerReport in
             let numbers = OwnerNumbers(owned)
             progress(.rules, 0)
@@ -119,18 +124,19 @@ struct OwnerCheckWork: Sendable {
             guard let found = SelfCheck.findings(in: input, stoppingWhen: { Task.isCancelled }) else { throw CancellationError() }
             var checks = OwnerChecks.rules(found, numbers: numbers, seconds: (started.duration(to: .now) / .milliseconds(1)).rounded() / 1_000)
             checks += OwnerSameNumbers.checks(library, snapshot, with: around, numbers: numbers) + OwnerSameNumbers.views(surroundings.views, numbers: numbers)
-            checks += Self.searches(library, names: surroundings.placeNames, home: owned.home, now: made, stoppingWhen: stop)
+            checks += stop.named(Self.searches(library, names: surroundings.placeNames, home: owned.home, now: made, stoppingWhen: stop.isNow))
             try Task.checkCancellation()
             progress(.detection, 0)
-            checks += Self.detected(detection, trips: trips, stoppingWhen: stop, progress: { progress(.detection, $0) })
+            checks += stop.named(Self.detected(detection, trips: trips, stoppingWhen: stop.isNow, progress: { progress(.detection, $0) }))
             try Task.checkCancellation()
-            let pictures = await Self.pictures(surroundings, facts: owned.facts, numbers: numbers, stoppingWhen: stop,
-                                               progress: { progress(.pictures, $0) })
-            checks += pictures.checks
-            try Task.checkCancellation()
-            if let tried = await Self.tried(on: store, surroundings, trips: trips, stoppingWhen: stop, progress: { progress(.edits, $0) }) {
-                checks += tried.outcome.checks(numbers, seconds: tried.seconds)
+            if let tried = await Self.tried(on: store, surroundings, trips: trips, stoppingWhen: stop.isNow, progress: { progress(.edits, $0) }) {
+                checks += stop.named(tried.outcome.checks(numbers, seconds: tried.seconds))
             }
+            let rooms = try await Self.rooms(surroundings.rooms, of: .init(library: owned, trips: trips, home: home), store, stop) { progress(.rooms, $0) }
+            try Task.checkCancellation()
+            let pictures = await Self.pictures(surroundings, facts: owned.facts, numbers: numbers, stoppingWhen: stop.isNow,
+                                               progress: { progress(.pictures, $0) })
+            checks += stop.named(pictures.checks)
             try Task.checkCancellation()
             progress(.report, 0)
             let counted = MapInput.countedTrips(shown: snapshot.proposals, dismissed: snapshot.dismissed)
@@ -141,20 +147,22 @@ struct OwnerCheckWork: Sendable {
             checks += (surroundings.albums?.checks ?? []) + [surroundings.answers.check(numbers)].compactMap { $0 }
             return OwnerReport(owned, numbers: numbers, checks: checks, countries: countries, films: OwnerReport.Film.all(films, numbers: numbers),
                                screens: OwnerReport.Screen.all(screens, numbers: numbers), pictures: pictures.found,
-                               diagnosis: try await Self.diagnosis(surroundings, owned.facts, trips), app: surroundings.app, made: made)
+                               diagnosis: try await Self.diagnosis(surroundings, owned.facts, trips, count) + rooms, app: surroundings.app, made: made)
         }
         return try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
     }
 
-    private static func diagnosis(_ surroundings: Surroundings, _ facts: [AssetFacts], _ trips: [Trip]) async throws -> [String] {
+    private static func diagnosis(_ surroundings: Surroundings, _ facts: [AssetFacts], _ trips: [Trip], _ count: TravelCount) async throws -> [String] {
         // Those of the pass until now, in place of those from its beginning.
         let diagnosis = surroundings.memory.map { lines in surroundings.diagnosis.filter { !$0.hasPrefix(OwnerMemoryLog.mark) } + lines() }
             ?? surroundings.diagnosis
         guard let added = surroundings.added else { return diagnosis }
-        do { return diagnosis + OwnerArrivals(facts, trips: trips, added: try await added(facts.map(\.id))).lines } catch {
-            try Task.checkCancellation()
-            return diagnosis + ["photos added later than taken: Photos did not say"]
-        }
+        var dates: [AssetID: Date] = [:], came = ["photos added later than taken: Photos did not say"]
+        do {
+            dates = try await added(facts.map(\.id))
+            came = OwnerArrivals(facts, trips: trips, added: dates).lines
+        } catch { try Task.checkCancellation() }
+        return diagnosis + came + OwnerFileNumbers(facts, trips: trips, countries: Set(count.countryCodes), added: dates).lines
     }
 
     /// The search page's own index (`AppModel.searchIndex`), asked for each country, town, month and year.
@@ -179,8 +187,10 @@ struct OwnerCheckWork: Sendable {
         var papers: [OwnerReport.CheckResult] = []
         if let read = surroundings.readsPaper { papers = await OwnerPaper.checks(reading: read, stoppingWhen: stop) }
         guard let pictures = surroundings.pictures else { return .init(checks: papers) }
-        let kept = await pictures.looked(stoppingWhen: stop, progress: progress)
-        var looked = OwnerPictures.checks(pictures.shown, kept, facts: facts, numbers: numbers)
+        let begun = ContinuousClock.now, kept = await pictures.looked(stoppingWhen: stop, progress: progress)
+        // Also where iOS held the app in the background: its clock goes on.
+        let isOver = begun.duration(to: .now) >= .seconds(pictures.seconds)
+        var looked = OwnerPictures.checks(pictures.shown, kept, facts: facts, numbers: numbers, isOver: isOver)
         looked.checks = papers + looked.checks
         return looked
     }
@@ -189,7 +199,8 @@ struct OwnerCheckWork: Sendable {
     private func owned(_ library: DerivedLibrary, _ snapshot: ProposalSnapshot, _ surroundings: Surroundings) async throws -> OwnerLibrary {
         OwnerLibrary(
             facts: library.facts, snapshot: snapshot, overrides: try await store.overrides(), corrections: try await pipeline.tripCorrections(),
-            answers: try await pipeline.recurringPlaceAnswers(), home: try await pipeline.homeSettings(),
+            answers: try await pipeline.recurringPlaceAnswers(), regular: try await pipeline.recurringPlaceReport()?.regular ?? [],
+            home: try await pipeline.homeSettings(),
             detectedHome: try await pipeline.detectedHome()?.center, settings: surroundings.settings, scope: snapshot.scope,
             renamed: surroundings.renamed, albums: library.inventory.albums.count, numbers: surroundings.numbers + Self.numbers(of: library)
         )

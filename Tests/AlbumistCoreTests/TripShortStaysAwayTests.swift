@@ -5,12 +5,9 @@ import AlbumistTestSupport
 
 /// Holidays at a place the user keeps going back to, and homes with few photos (Z193, Z207).
 ///
-/// A short stay away counts as time away when the user was at a then habitual place right before
-/// and after it and was there more in the year around it (more days around its photo days,
-/// `HabitualArea.Presence`, Z218), however often the user comes back (Fuchs 15.12.2026, E30-53:
-/// „Nie ausblenden, nachfragen“). Where no place is habitual around it, the place of the nearest
-/// photo day elsewhere on both sides counts, with as much presence in the year before and after
-/// (Z223, Z228, `TripShortStaysAwayTests+RareHome.swift`). From four arrivals within a year on, „Bist du hier öfter?“ asks
+/// The user is at home in one place at a time (`HabitualArea`, A249), and a stay elsewhere is a trip, however often the user comes
+/// back (Fuchs 15.12.2026, E30-53: „Nie ausblenden, nachfragen“). Most libraries here are from the time before that rule, when a
+/// holiday town could be a home, too: each is one that went wrong then. From four arrivals within a year on, „Bist du hier öfter?“ asks
 /// about the place; „Ja“ makes its stays no trips, „Nein, das sind Reisen“ keeps them trips, but
 /// never at the place the user is at most (Z219, `TripShortStaysAwayTests+Answers.swift`).
 @Suite("Short stays away (Z193, Z207)")

@@ -111,7 +111,9 @@ extension FilmMap {
         // A photo stands up to 70 points from its place, on its stem.
         let seen = view.bounds.insetBy(dx: -90, dy: -90)
         for index in stops.indices {
-            let opacity = groundDrawsLine ? (pictures.round[index] == nil ? 0 : flight.markOnDrawnLine(index, at: time)) : markers[index].opacity
+            let softly = softStops[index] != nil || exactStops.contains(index)
+            let onLine = pictures.round[index] == nil ? 0 : flight.markOnDrawnLine(index, softly: softly, at: time)
+            let opacity = groundDrawsLine ? onLine : markers[index].opacity
             let at = opacity > 0 ? point(ofStop: index) : nil
             marks.put(stop: index, at: at.flatMap { seen.contains($0) ? $0 : nil }, opacity: opacity) { dress($0, as: index) }
         }

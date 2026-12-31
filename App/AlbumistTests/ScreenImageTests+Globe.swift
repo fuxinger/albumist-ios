@@ -75,6 +75,22 @@ extension ScreenImageTests {
         }
     }
 
+    /// The places above a trip's photos, on its card here and on its page (E30-223): one chosen, long names, every text size, dark.
+    @Test(arguments: ScreenVariant.forThisRun)
+    func tripPlaces(_ variant: ScreenVariant) async throws {
+        let places = ["Rom", "Musterstrand", "Beispielau an der Muster"].enumerated().map { TripPlace(name: $0.element, main: $0.offset, indices: [$0.offset]) }
+        let row = VStack {
+            TripPlaceChips(places: places, chosen: 1, identifier: "proposal.places") { _ in }
+            Spacer()
+        }
+        .background(Theme.background)
+        let shown = try await ScreenRendering.render(AnyView(row), variant, model: ScreenFixture.model(), expecting: ["Musterstrand"])
+        defer { shown.close() }
+        ScreenRendering.emit("screen-trip-places-\(variant.name)", shown)
+        // The row scrolls: a place at its edge is cut there, so the picture is looked at, not judged.
+        #expect(ScreenTree.shows(shown.elements(), ["Musterstrand"]), "\(variant.name): the places did not draw")
+    }
+
     /// The earth keeps its room at every text size (first Mac pictures, 23.12.2026): the buttons over the cards stand on one line, and the
     /// words under the paper earth stand below it.
     private static func checkRoom(_ name: String, _ variant: ScreenVariant, elements: [ScreenChecks.Element], screen: CGRect) {

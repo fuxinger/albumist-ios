@@ -49,6 +49,19 @@ struct FilmWaitSourceTests {
         #expect(try Self.code("FilmPlayer.swift").contains("map.light.waited = { [weak gauge] in gauge?.lineDrawn(waited: $0) }"))
     }
 
+    /// Z769: the photo with depth had only two pictures to draw into, so the main thread waited in every frame until the screen let one go: 32
+    /// pictures a second at each photo on Fuchs' iPhone, 60 in the flights and at the photo that swings, whose layer has the usual three.
+    @Test("No layer of the film has fewer than three pictures to draw into, and the report hears how long a photo waited for one")
+    func threePictures() throws {
+        for file in AppSource.swiftFiles(under: Self.film) {
+            let counts = AppSource.code(try AppSource.read(file)).components(separatedBy: "maximumDrawableCount = ").dropFirst()
+            #expect(counts.allSatisfy { $0.hasPrefix("3\n") }, "\(file)")
+        }
+        let photo = try Self.code("FilmDepthMetal.swift"), layers = try Self.code("FilmPhotoLayers.swift")
+        #expect(photo.contains("gauge?.photoDrawn(waited: CACurrentMediaTime() - asked)"))
+        #expect(layers.components(separatedBy: "gauge: player.gauge)").count == 4 && layers.contains("gauge: gauge)"))
+    }
+
     /// Z557: a memory warning threw away all the pictures of the ground, and every later flight of that film showed Apple's map alone.
     @Test("The pictures of the ground outlast a memory warning, and one with a piece missing is asked for once more")
     func groundStays() throws {
@@ -84,6 +97,11 @@ struct FilmWaitSourceTests {
         let sizes = try #require(AppSource.body(of: "func withSmallerSizes(_ texture: any MTLTexture) -> (any MTLTexture)?", in: made))
         #expect(sizes.contains("commands.waitUntilCompleted()") && sizes.contains("if commands.status == .completed { return texture }"))
         #expect(sizes.contains("return texture.withoutSmallerSizes"))
+        // Changed places only renew sizes that were waited for before (`TravelBookPress.again` after `draft`).
+        let renews = try #require(AppSource.body(of: "func renewSmallerSizes(of texture: any MTLTexture)", in: made))
+        #expect(renews.contains("generateMipmaps(for: texture)") && made.components(separatedBy: "generateMipmaps(for:").count == 3)
+        let callers = try AppSource.swiftFiles(under: "App/Albumist").filter { try AppSource.read($0).contains(".renewSmallerSizes(") }
+        #expect(callers.map { $0.split(separator: "/").last } == ["TravelBookPress.swift"], "\(callers)")
         // Nowhere else on their own.
         let others = AppSource.swiftFiles(under: Self.film).filter { !$0.hasSuffix("FilmSmallerSizes.swift") }
         #expect(others.count > 60)

@@ -17,7 +17,7 @@ extension AppModel {
         if let answering = store.answering { return answering }
         guard analysedOnce else { return nil }
         let question = store.question
-        // The home's name takes a pass over the photos (off the main thread, `detectedHomePlace`): only asked for while
+        // The home's name takes a pass over the photos (off the main thread, `askedHomePlace`): only asked for while
         // the home can be asked at all.
         let named = question.mayAskHome(settings: homeSettings) && detectedHomeCandidate != nil
         // Places without a town's name stay on their trips (`HomeQuestionStore.unnamed`).
@@ -31,11 +31,14 @@ extension AppModel {
     /// The name a place is asked about by ("Bist du öfter in Augsburg?"): the town near it, never only the region
     /// (`HomeQuestionStore.unnamed`). Nil while it is worked out, started here once per place, off the main thread (it
     /// goes over the photos); the observed store draws the start page again when it is known.
-    func homeQuestionPlaceName(_ candidate: RecurringPlaceCandidate) -> String? {
+    func homeQuestionPlaceName(_ candidate: RecurringPlaceCandidate) -> String? { townName(candidate.id, near: candidate.center) }
+
+    /// The same for the place `id` around `center`.
+    func townName(_ id: AlbumistID, near center: GeoCoordinate) -> String? {
         let store = HomeQuestionStore.shared
-        if let name = store.placeNames[candidate.id] { return name }
-        guard store.startsNaming(candidate.id) else { return nil }
-        let facts = facts, center = candidate.center, id = candidate.id
+        if let name = store.placeNames[id] { return name }
+        guard store.startsNaming(id) else { return nil }
+        let facts = facts
         Task {
             let components = await Task.detached(priority: .userInitiated) { HomeName.components(near: center, facts: facts) }.value
             store.named(id, HomeName(components).town)
@@ -43,12 +46,12 @@ extension AppModel {
         return nil
     }
 
-    /// The home Albumist found as a place to choose: "Stimmt" chooses it with the day the user moved there
-    /// (`chooseHome`). Nil without a found home, while it is named, and without a name (nothing to recognise).
+    /// The home Albumist found, or the place most likely to be it (`askedHome`), as a place to choose: "Stimmt" chooses it with the
+    /// day the user moved there (`chooseHome`). Nil without one, while it is named, and without a name (nothing to recognise).
     var detectedHomeCandidate: HomeCandidate? {
-        guard let place = detectedHomePlace, let components = place.components else { return nil }
+        guard let place = askedHomePlace, let components = place.components else { return nil }
         return HomeCandidate(id: "detected", center: place.center, components: components, photoCount: 0,
-                             photoDays: detectedHome?.photoDays ?? 0)
+                             photoDays: askedHome?.photoDays ?? 0)
     }
 
     /// "Stimmt", or a day chosen under "Seit wann wohnst du dort?": the home Albumist found is the user's home since

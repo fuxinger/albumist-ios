@@ -26,12 +26,14 @@ WHOLE = [APP + "Map/World/FilmTexts.swift", APP + "Map/World/WorldMapDiagnostics
          APP + "Platform/AddressSpace+Now.swift",
          APP + "Views/PhotoViewer/PhotoKitAnswer.swift",
          ".github/film-box/FilmBoxApp.swift", ".github/film-box/FilmBoxBook.swift", ".github/film-box/FilmBoxFilms.swift",
-         ".github/film-box/FilmBoxLook.swift", ".github/film-box/FilmBoxRoads.swift",
+         ".github/film-box/FilmBoxLanden.swift", ".github/film-box/FilmBoxLook.swift", ".github/film-box/FilmBoxRoads.swift",
          ".github/film-box/FilmBoxStage.swift", ".github/film-box/FilmBoxStageWay.swift",
          ".github/film-box/FilmBoxStandIns.swift", ".github/film-box/FilmBoxWelt.swift",
+         ".github/film-box/FilmBoxWeltAlbum.swift",
          # Our own landscape under the sample film (A244), without the page that loads it in the settings.
          APP + "OwnWorld/Core", APP + "OwnWorld/OwnWorld.swift", APP + "OwnWorld/OwnWorldView.swift", APP + "OwnWorld/OwnWorld+Film.swift",
-         APP + "OwnWorld/OwnWorldRequest.swift"]
+         APP + "OwnWorld/OwnWorld+Exact.swift", APP + "OwnWorld/OwnWorldLandings.swift",
+         APP + "OwnWorld/OwnWorldRequest.swift", APP + "OwnWorld/OwnWorldAlbum.swift"]
 # The invented island in its place: the box never has the real one, whose maps are not in this repository.
 ISLAND = ".github/film-box/insel"
 # In the film's folder, but tied to the purchase and the app's screens: only its PIECES. The sound's listener reads the photo library:
@@ -47,7 +49,7 @@ PIECES = [
      ["    static let sharpShare: CGFloat = 0.7", "    nonisolated static func isSharp(_ image: UIImage, for target: CGSize) -> Bool {"]),
     (APP + "Views/ThumbnailCache+Covers.swift", None, ["enum CoverFetch {", "extension UIImage {"]),
     (APP + "Map/World/WorldMapData.swift", "enum WorldMapText",
-     ["    static func when(_ geometry: TripGeometry) -> String {", "    static func placeName(_ trip: MapTrip, _ index: Int) -> String {"]),
+     ["    static func when(_ geometry: TripGeometry, short: Bool = false) -> String {", "    static func placeName(_ trip: MapTrip, _ index: Int) -> String {"]),
 ]
 # The album's surfaces and the world's heights (A185).
 BOOK = [APP + "Map/Resources/TravelBook" + name for name in ("Grain.jpg", "Heights.bin", "Leaves.jpg", "Paper.jpg", "Wood.jpg")]

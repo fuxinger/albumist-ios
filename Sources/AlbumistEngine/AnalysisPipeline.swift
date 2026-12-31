@@ -113,6 +113,8 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
     /// for a town's album (`Suggestions.withheld`, E30-23): never shown; an album that fits one
     /// still counts as sorted. Matched with the dismissed suggestions.
     public var withheld: [AlbumProposal] = []
+    /// How the homes of the trips were found (`RecurringPlaceReport.homeRule`); nil: before 30.12.2026, `HomeRule.photoDays`.
+    public var homeRule: HomeRule?
 
     public init(generatedAt: Date, scope: OrganizationScope, proposals: [AlbumProposal], matches: [AlbumistID: MatchResult],
                 dismissed: [AlbumProposal] = [], standIns: [StandIn] = [], isEarly: Bool = false,
@@ -128,7 +130,7 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
     }
 
     enum CodingKeys: String, CodingKey {
-        case generatedAt, scope, proposals, matches, dismissed, standIns, isEarly, matcherVersion, datedAfterwards, homePlaces, withheld
+        case generatedAt, scope, proposals, matches, dismissed, standIns, isEarly, matcherVersion, datedAfterwards, homePlaces, withheld, homeRule
     }
 
     /// Snapshots stored before dismissed suggestions and stand-ins were kept still load.
@@ -145,6 +147,8 @@ public struct ProposalSnapshot: Sendable, Codable, Hashable {
         datedAfterwards = try c.decodeIfPresent(Set<AssetID>.self, forKey: .datedAfterwards) ?? []
         homePlaces = try c.decodeIfPresent(Set<AlbumistID>.self, forKey: .homePlaces) ?? []
         withheld = try c.decodeIfPresent([AlbumProposal].self, forKey: .withheld) ?? []
+        // One this build does not know (a newer build was here): as none.
+        homeRule = try? c.decodeIfPresent(HomeRule.self, forKey: .homeRule)
     }
 
     /// The suggestions matched with the dismissed ones (`AnalysisPipeline.match`): never shown,
@@ -324,6 +328,8 @@ public actor AnalysisPipeline {
     /// Analyzer errors in a row after which a run stops instead of going through every photo:
     /// when Vision itself fails, each further photo would fail the same way.
     static let analyzerFailureLimit = 5
+    /// So long one run waits in a row for originals from iCloud that do not come (`recognizeText`); one may take three minutes.
+    static let iCloudPatience: TimeInterval = 600
 
     enum Key {
         static let trips = "analysis.trips"
@@ -344,6 +350,8 @@ public actor AnalysisPipeline {
         static let recurringPlaceReport = "analysis.recurringPlaces"
         /// Trip identities across runs (kept by "Analyse neu aufbauen", like other user data).
         static let tripIdentities = "user.tripIdentities"
+        /// The trips found as they were before the home was found another way (`TripsAsBefore`).
+        static let tripsAsBefore = "user.tripsAsBefore"
         static let groupingFeedback = "user.groupingFeedback"
         /// Version of the masks the stored texts went through (see `TextMinimizer.maskVersion`).
         static let textMaskVersion = "analysis.textMaskVersion"
@@ -371,7 +379,10 @@ public actor AnalysisPipeline {
         /// with all photos they are asked anew, once (`cellsToAskAnew`, Z455).
         static let selectionCells = "analysis.selectionCells"
         /// The small raster cells at a border whose photos have their place from a larger one (`Set<GeoCell>`, `borderCellsToAsk`).
-        static let borderCells = "analysis.borderCells"
+        /// A new name whenever more places count as at a border: the look over the library is done once per name (the first one, Z630, knew
+        /// neither the surroundings of tiny countries nor areas without a code, Z737).
+        static let borderCells = "analysis.borderCells.2"
+        static let earlierBorderCells = "analysis.borderCells"
         /// The splits and merges the stored suggestions were made with (`TripCorrections`, `outdatedTrips(in:)`).
         static let suggestedCorrections = "analysis.suggestedCorrections"
         /// Since when a large part of the photos is missing from Photos' list (`Date`, `removeMissing`).
@@ -535,9 +546,11 @@ public actor AnalysisPipeline {
         contentLanes: Int = 4,
         textLanes: Int = 2,
         now: @escaping @Sendable () -> Date = { Date() },
-        earlyGraceOnStop: Duration = .milliseconds(500)
+        earlyGraceOnStop: Duration = .milliseconds(500),
+        findsRegularPlaces: Bool = false
     ) {
         self.now = now
+        self.findsRegularPlaces = findsRegularPlaces
         self.earlyGraceOnStop = earlyGraceOnStop
         self.contentLanes = max(1, contentLanes)
         self.textLanes = max(1, textLanes)
@@ -1497,7 +1510,7 @@ public actor AnalysisPipeline {
                             // says whether the picture is one, before any text is read. Not when
                             // its utility check failed: then it does not say (Z200).
                             if result.utilityCheckFailed == true { report.utilityCheckFailed += 1 }
-                            if !asset.isScreenshotLike && !result.isDocumentLike && result.utilityCheckFailed != true {
+                            if !result.needsTextRecognition(for: asset) && result.utilityCheckFailed != true {
                                 lookedAt.append(asset.id)
                                 if lookedAt.count > 3 { lookedAt.removeFirst() }
                             }
@@ -1653,9 +1666,13 @@ public actor AnalysisPipeline {
     /// and GPS alone (no network, seconds even for a large library). Stored as it goes.
     /// Trips and places detected again when "Dein Zuhause" or the places the user is often at
     /// changed since `generation` (a run that was busy meanwhile follows the change), or the user said „Nicht jetzt“ to a suggestion on
-    /// screen whose trip has grown far beyond it since (Z648); `nil` when nothing changed.
+    /// screen whose trip has grown far beyond it since (Z648), or chose or named one that is found another way since (`TripsAsBefore`);
+    /// `nil` when nothing changed.
     private func patternsAfterAHomeChange(since generation: inout Int, all: [AssetSnapshot]) async throws -> (trips: [Trip], frequent: [FrequentPlace])? {
-        if generation == homeGeneration { guard try await store.aTripIsBeyondWhatTheUserDeclined() else { return nil } }
+        if generation == homeGeneration {
+            let isAnother = try await store.aTripIsBeyondWhatTheUserDeclined()
+            guard try await isAnother ? true : aTripOfBeforeIsMeantSince() else { return nil }
+        }
         generation = homeGeneration
         let (trips, frequent) = try await detectPatterns(all: all)
         return (try await inDestinationTime(trips, all: all), frequent)
@@ -1694,9 +1711,18 @@ public actor AnalysisPipeline {
         let clock = try await patternsClock(all: all, corrections: corrections, answers: answers, progress: progress, stoppingWhen: paused)
         home.timeZone = clock.zone
         try checkPause(.tripsClockChosen)
-        let tripAnalysis = try TripDetector(configuration: settings.trips.advanced, calendar: home)
-            .analyse(in: all, corrections: corrections, places: answers, home: try await homeSettings(), progress: progress,
-                     stoppingWhen: paused)
+        let ownHome = try await homeSettings()
+        let detector = TripDetector(configuration: settings.trips.advanced, calendar: home, homeRule: testedHomeRule)
+        var tripAnalysis = try detector.analyse(in: all, corrections: corrections, places: answers, home: ownHome, progress: progress,
+                                                stoppingWhen: paused)
+        // Those the user chose or named, when the home is found another way since: as they were found before.
+        var asBefore = try await tripsAsBefore(now: tripAnalysis.homeRule)
+        if let before = asBefore, !before.meant.isEmpty {
+            var earlier = detector
+            earlier.homeRule = before.rule
+            let other = try earlier.analyse(in: all, corrections: corrections, places: answers, home: ownHome, stoppingWhen: paused)
+            tripAnalysis = tripAnalysis.keeping(before.meantSpans, as: other, assets: all)
+        }
         try checkPause(.tripsDetected)
         let detected = tripAnalysis.trips
         // Trips keep their identity when their photos change a little (an older photo
@@ -1707,7 +1733,7 @@ public actor AnalysisPipeline {
             known = (try await store.value([Trip].self, forKey: Key.trips) ?? []).map(TripIdentity.init)
         }
         let trips: [Trip]
-        (known, trips) = try await store.carryOver(detected, from: known)
+        (known, trips) = try await store.carryOver(detected, from: known, homeRule: tripAnalysis.homeRule)
         // Photos set aside under "Ausgewählte Fotos" are not deleted: identities bound to them
         // stay, so trips and places come back with their ids (second review of P1-07).
         let setAside = try await store.outOfViewAssetIDs()
@@ -1736,6 +1762,9 @@ public actor AnalysisPipeline {
             part.assetIDs = place.assetIDs.filter(setAside.contains)
             return part
         }
+        let report = try await withRegularPlaces(RecurringPlaceReport(tripAnalysis, trips: trips, answers: answers), home: ownHome) { known in
+            try detector.regularPlaces(in: all, corrections: corrections, places: answers, home: ownHome, known: known, stoppingWhen: paused)
+        }
         // The last moment to stop: from here on everything is stored, all of it or none.
         try checkPause(.tripsBeforeStoring)
         // Only a run or `resuggest()` stores the home time zone, never a read of the facts: it
@@ -1743,7 +1772,9 @@ public actor AnalysisPipeline {
         // while it holds nothing of its own.
         if clock.store { try await store.setValue(clock.zone.identifier, forKey: Key.homeTimeZone) }
         try await rememberIdentities(known, trips, library: Set(all.map(\.id)).union(setAside), setAside: setAside)
-        try await store.setValue(RecurringPlaceReport(tripAnalysis, trips: trips, answers: answers), forKey: Key.recurringPlaceReport)
+        asBefore?.found(trips, in: tripAnalysis.asBefore)
+        try await remember(asBefore)
+        try await store.setValue(report, forKey: Key.recurringPlaceReport)
         // Before the trips: cut off in between, the app shows no trip with a photo that was taken out.
         try await keepTakenOutPhotosOut(of: trips)
         try await store.setValue(trips, forKey: Key.trips)
@@ -1786,7 +1817,7 @@ public actor AnalysisPipeline {
         func homeFound(on zone: TimeZone, progress: (_ grouped: Int, _ of: Int) -> Void = { _, _ in }) throws -> DetectedHome? {
             var clock = calendar
             clock.timeZone = zone
-            return try TripDetector(configuration: settings.trips.advanced, calendar: clock)
+            return try TripDetector(configuration: settings.trips.advanced, calendar: clock, homeRule: testedHomeRule)
                 .detectedHome(in: all, corrections: corrections, places: answers, progress: progress, stoppingWhen: stop)
         }
         guard let found = try homeFound(on: zone, progress: progress),
@@ -1796,6 +1827,10 @@ public actor AnalysisPipeline {
               try await self.zone(ofHomeAt: again.center, components: nil, all: all)?.identifier == other.identifier else { return (zone, changed) }
         return (other, true)
     }
+
+    /// Tests only: finds the home by this rule, as the version before the update did (`HomeRule`).
+    private var testedHomeRule: HomeRule?
+    func setHomeRule(_ rule: HomeRule?) { testedHomeRule = rule }
 
     /// Where a run checks for a Pause in the middle of the trips and suggestions steps (tests:
     /// `setStopPointProbe`, called right before each check).
@@ -1947,8 +1982,8 @@ public actor AnalysisPipeline {
         return failed > 0 ? .fails : .unknown
     }
 
-    /// Whether Vision still reads photos, asked with some it has read before (`stillReads`).
-    private enum VisionAnswer {
+    /// Whether Vision still reads photos, asked with some it has read before (`stillReads`, `stillReadsText`).
+    enum VisionAnswer {
         case reads, fails
         /// None of them is on the iPhone.
         case unknown
@@ -2446,10 +2481,20 @@ public actor AnalysisPipeline {
                 screenshotLabels[asset.id] = Set(contents[asset.id]?.labels.map(\.identifier) ?? [])
             }
         }
-        let candidates = needing.filter { asset in
+        let due = needing.filter { asset in
             guard let previous = done[asset.id] else { return true }
             return previous.shouldRetry(networkAllowed: networkAllowed, now: started)
         }
+        // Those whose original did not come on three evenings come last, the one that waits longest first.
+        let candidates = due.filter { done[$0.id]?.comesLast != true } + due.filter { done[$0.id]?.comesLast == true }
+            .sorted { (done[$0.id]?.lastAttempt ?? .distantPast) < (done[$1.id]?.lastAttempt ?? .distantPast) }
+        // They are read later, as the sheet "Analyse" says in every run and not only in the first one, while originals may be loaded (Z800).
+        let mayLoad = settings.privacy.allowNetworkForAnalysis
+        var late = mayLoad ? Set(needing.lazy.map(\.id).filter { done[$0]?.isReadLater == true }) : []
+        // Of those last ones, how many in a row brought no text today either; and how long this run waited in a row for originals that did
+        // not come. Then what needs its original waits for the next run, and what is new is read from its preview (Z800: in a Wi-Fi that
+        // hangs, each of 200 pictures ran into its time limit of three minutes, and the final suggestions came only after them).
+        var lateMisses = 0, waitedInVain: TimeInterval = 0, askedAt = started
         let toRead = Set(candidates.map(\.id)), secondLooks = old.filter { !toRead.contains($0.id) }
         // Counted over all screenshots and documents, so a later run goes on from the real state.
         let textBefore = needing.count - candidates.count - secondLooks.count
@@ -2485,8 +2530,15 @@ public actor AnalysisPipeline {
                     let asset = candidates[next]
                     let previous = done[asset.id]
                     // Only the original helps it (the preview was read, or the original is in iCloud).
-                    let needsOriginal = previous.map { $0.waitingForOriginal || $0.text?.source == .localPreview } ?? false
-                    var allowNetwork = networkAllowed ? await networkAllowedNow() : false
+                    let comesLast = previous?.comesLast == true
+                    let needsOriginal = previous.map { $0.waitingForOriginal || $0.text?.source == .localPreview } ?? false || comesLast
+                    // iCloud does not answer: the others wait for tomorrow instead of each running into its time limit, night after night.
+                    if comesLast, lateMisses >= Self.analyzerFailureLimit {
+                        next += 1
+                        counted()
+                        continue
+                    }
+                    var allowNetwork = networkAllowed && waitedInVain < Self.iCloudPatience ? await networkAllowedNow() : false
                     // Needed the network and it is gone now: stays as it is for a later run.
                     if needsOriginal, !allowNetwork {
                         next += 1
@@ -2512,6 +2564,7 @@ public actor AnalysisPipeline {
                     let withNetwork = allowNetwork
                     next += 1
                     downloading = withNetwork
+                    if withNetwork { askedAt = now() }
                     inFlight += 1
                     // Cancelled at a Pause instead of finished first (review P4-07).
                     group.addTask {
@@ -2568,13 +2621,12 @@ public actor AnalysisPipeline {
                 case .failure(AnalysisError.originalNotAvailable):
                     result = previous ?? TextResult()
                     if allowNetwork {
-                        // Even the download failed: a few more tries, spaced out, then it stays.
-                        result.waitingForOriginal = false
-                        result.retries = (previous?.retries ?? 0) + 1
-                        result.lastAttempt = now()
+                        // Even the download failed: a few more tries, spaced out.
+                        result = result.failedAgain(isMissing: true, at: now())
                     } else {
                         result.waitingForOriginal = true
-                        outcome.waiting += 1
+                        // Said once where originals may not be loaded; the others are counted below.
+                        if !mayLoad { outcome.waiting += 1 }
                     }
                 case .failure(let error):
                     if error is CancellationError, control.isPaused, !Task.isCancelled {
@@ -2590,15 +2642,18 @@ public actor AnalysisPipeline {
                         if photosQuiet == nil { photosQuiet = quiet }
                         continue
                     }
-                    if !(error is AnalysisError) {
-                        // Vision failed, maybe not because of this photo: nothing is counted yet.
+                    if !(error is AnalysisError), previous?.comesLast != true {
+                        // Vision failed, maybe not because of this photo: nothing is counted yet. One that comes last has had its tries: it is
+                        // asked for again in a week, and neither ends a run nor makes Vision answer for it.
                         suspects.append(asset.id)
                         counted()
                         if suspects.count >= Self.analyzerFailureLimit, outcome.paused == nil, !cancelled, photosQuiet == nil {
                             do {
-                                if try await countIfVisionReads(suspects, last: readLast, of: all, done: done, control: control) {
+                                switch try await countIfVisionReads(suspects, last: readLast, of: all, done: done, control: control) {
+                                case .reads, .unknown:
+                                    // Counted, or nobody can say it: the run goes on with the next pictures (as in the image step, Z787).
                                     suspects = []
-                                } else {
+                                case .fails:
                                     // Going through every picture would use up the tries of all of them: they wait untouched.
                                     outcome.analyzerUnavailable = true
                                     outcome.paused = .timeBudget
@@ -2616,11 +2671,11 @@ public actor AnalysisPipeline {
                         continue
                     }
                     // Unreadable now: what was read before stays; a few more tries in later runs.
-                    result = previous ?? TextResult()
-                    result.waitingForOriginal = false
-                    result.retries = (previous?.retries ?? 0) + 1
-                    result.lastAttempt = now()
+                    result = (previous ?? TextResult()).failedAgain(isMissing: false, at: now())
                 }
+                if previous?.comesLast == true { lateMisses = result.comesLast ? lateMisses + 1 : 0 }
+                if allowNetwork { waitedInVain = result.readsOriginal ? 0 : waitedInVain + now().timeIntervalSince(askedAt) }
+                if !result.isReadLater { late.remove(asset.id) } else if mayLoad { late.insert(asset.id) }
                 try await store.saveResult(result, kind: "text", asset: asset.id, version: Self.textVersion)
                 counted()
             }
@@ -2637,6 +2692,7 @@ public actor AnalysisPipeline {
             if cancelled { throw CancellationError() }
             if let photosQuiet { throw photosQuiet }
         }
+        outcome.waiting += late.count
         if outcome.paused == nil { outcome.paused = try await lookAgain(at: secondLooks, of: all, done: done, total: needing.count, onProgress: onProgress) }
         return outcome
     }
@@ -2644,31 +2700,29 @@ public actor AnalysisPipeline {
     /// One more unsuccessful read of a photo's text: what was read before stays, and it is
     /// tried again later, spaced out (see `TextResult.shouldRetry`).
     private func recordTextFailure(_ id: AssetID, previous: TextResult?) async throws {
-        var result = previous ?? TextResult()
-        result.waitingForOriginal = false
-        result.retries = (previous?.retries ?? 0) + 1
-        result.lastAttempt = now()
-        try await store.saveResult(result, kind: "text", asset: id, version: Self.textVersion)
+        try await store.saveResult((previous ?? TextResult()).failedAgain(isMissing: false, at: now()), kind: "text", asset: id, version: Self.textVersion)
     }
 
-    /// Counts a failed read against each of `suspects` when Vision still reads others (`stillReadsText`); false when it reads none.
+    /// Counts a failed read against each of `suspects` when Vision still reads others (`stillReadsText`), and against none when it does not
+    /// or nobody can say it.
     private func countIfVisionReads(_ suspects: [AssetID], last: AssetSnapshot?, of all: [AssetSnapshot], done: [AssetID: TextResult],
-                                    control: AnalysisRunControl) async throws -> Bool {
-        let reads = try await stillReadsText(last, of: all, done: done, control: control) { [analyzer] in
+                                    control: AnalysisRunControl) async throws -> VisionAnswer {
+        let answer = try await stillReadsText(last, of: all, done: done, control: control) { [analyzer] in
             _ = try await analyzer.recognizeText($0, allowNetwork: false)
         }
-        guard reads else { return false }
+        guard answer == .reads else { return answer }
         for id in suspects { try await recordTextFailure(id, previous: done[id]) }
-        return true
+        return answer
     }
 
     /// Vision failed on pictures in a row: does it read no text any more, or are these the problem (Z538)? It reads once more a picture
     /// it has read before, `last` or one of an earlier run, the newest first; where there is none, a photo the image step could look at.
     /// What it reads there is not kept, and never with the network. Three that fail say Vision does not work; one may be a bad picture
-    /// too. Before, five unreadable screenshots in a row ended every run as if Vision did not work, before the suggestions.
+    /// too. Before, five unreadable screenshots in a row ended every run as if Vision did not work, before the suggestions; and again
+    /// where none of the pictures asked is on the iPhone (a new one, still loading its photos): that says nothing of Vision (Z787).
     /// `read`: how it reads one, as the step that asks does.
     func stillReadsText(_ last: AssetSnapshot?, of all: [AssetSnapshot], done: [AssetID: TextResult], control: AnalysisRunControl,
-                        read: @escaping @Sendable (AssetSnapshot) async throws -> Void) async throws -> Bool {
+                        read: @escaping @Sendable (AssetSnapshot) async throws -> Void) async throws -> VisionAnswer {
         let tries = 20
         var asked = last.map { [$0] } ?? []
         asked += all.reversed().lazy.filter { $0.id != last?.id && done[$0.id].map { $0.text != nil && $0.retries == nil } ?? false }
@@ -2686,7 +2740,7 @@ public actor AnalysisPipeline {
         for picture in asked {
             do {
                 try await control.cancellingOnPause { try await read(picture) }
-                return true
+                return .reads
             } catch is AnalysisError {
                 // This one is not on the iPhone any more, which says nothing of Vision.
                 continue
@@ -2694,10 +2748,11 @@ public actor AnalysisPipeline {
                 throw stop
             } catch {
                 failed += 1
-                if failed == 3 { return false }
+                if failed == 3 { return .fails }
             }
         }
-        return false
+        // Nobody there to ask: then what failed in a row is all there is to go by, and the run ends with every picture untouched.
+        return failed > 0 || asked.isEmpty ? .fails : .unknown
     }
 
     /// iCloud rule: originals only with consent, on Wi-Fi unless cellular is allowed. Read from
@@ -2844,6 +2899,8 @@ public actor AnalysisPipeline {
     /// Pause must take effect within a second). Tests that check the early set after a stop
     /// pass a long one: their simulated clocks reach a stop in far less real time than a device.
     private let earlyGraceOnStop: Duration
+    /// Whether the analysis looks for the places the user is regularly at by itself (`RegularPlace`): only in the owner's builds so far (E30-235).
+    let findsRegularPlaces: Bool
 
     /// Early suggestions of a run that stopped or failed before they were done: cancelled,
     /// they neither save nor say anything (`makeProposals`, `earlySuggestions`). The next run
@@ -3052,6 +3109,9 @@ public actor AnalysisPipeline {
         )
         analysis.applied = Set(Self.assignments(try await store.managedAlbums()).keys)
         analysis.chosen = try await chosenSuggestions()
+        analysis.regularVisits = try await regularPlacesWithoutAnswer().visits(
+            among: analysis.trips, theirs: analysis.applied.union(analysis.chosen).union(overrides.sourcesWithPhotosTakenOut),
+            corrections: try await tripCorrections())
         analysis.forwardedInLibrary = AnalysisSnapshot.forwarded(in: library)
         let engine = ProposalEngine(settings: settings, calendar: home)
         // Which trips were only hours at an airport: as the count of countries judges it, from the whole library (Z389). Without
@@ -3060,45 +3120,41 @@ public actor AnalysisPipeline {
         // would be in no trip and not counted after all.
         let count = TravelCountInput(facts: library, trips: analysis.trips, homeSettings: analysis.home, detectedHome: try await detectedHome(),
                                      now: now())
-        let known = analysis
-        var suggestions = try await offActor(unless: stop) {
-            var input = known
-            input.airportStays = TravelCount.airportStays(count)
-            return engine.suggestions(for: input, overrides: overrides, stoppingWhen: { Task.isCancelled })
-        }
-        try checkStop()
+        var known = analysis, suggestions = Suggestions(open: []), goingOn = DecisionsGoingOn(), held: [AlbumProposal] = []
+        var keptEarly = Set<AlbumistID>(), notWanted: [AlbumProposal] = []
         // A chosen suggestion keeps its photos set aside under "Ausgewählte Fotos" and shows only
         // the shared ones (second review of P1-07).
         let inView = Set(all.map(\.id)), everyPhoto = inView.union(try await store.outOfViewAssetIDs())
         let previous = try await latestProposals()
-        // "Hessen" that is a town now: what the user decided goes on with its photos (Z508).
-        let goingOn = try await decisionsGoingOn(from: previous, to: &suggestions, library: everyPhoto)
-        let decisions = goingOn.decisions
-        // Chosen before a change in "Dein Zuhause", or before the towns came: stays as the user chose
-        // it, in this and every later run, until it is created or deselected.
-        var held = try await toBeHeld(goingOn, since: (pending, previous), onlyTowns: onlyTowns, new: suggestions) { photo in
-            !everyPhoto.contains(photo) || overrides.isExcluded(photo) || overrides.isIgnored(photo)
-        }
-        held = HeldSuggestions.apply(held, decisions: decisions, library: everyPhoto, inView: inView, to: &suggestions)
-        // A country or town held as chosen (chosen before a change in "Dein Zuhause", not made
-        // yet) is shown as chosen, never kept back as well: one suggestion, one match (E30-23).
-        // A choice that is not held rests while its suggestion is kept back: nothing is made of it.
-        let shownIDs = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id))
-        suggestions.withheld.removeAll { shownIDs.contains($0.id) }
-        // The full set after an early one: a suggestion of the early set the user already
-        // decided on stays, even when the full analysis would not make it any more (review
-        // minor: a decision must not lose its suggestion). Without the photos deleted since (Z523); those only set aside under
-        // "Ausgewählte Fotos" stay, or a later run with all photos again would make an album of the shared ones.
-        var keptMatches: [AlbumistID: MatchResult] = [:]
-        var keptEarly = Set<AlbumistID>()
-        if !early, let previous, previous.isEarly {
-            let present = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id)).union(suggestions.withheld.map(\.id))
-            for p in previous.proposals where !present.contains(p.id) && !goingOn.isRenamed(p.id) && (decisions[p.id] ?? .undecided) != .undecided
-                && !p.assetIDs.isDisjoint(with: everyPhoto) {
-                suggestions.open.append(HeldSuggestions.only(everyPhoto, of: p))
-                keptEarly.insert(p.id)
-                keptMatches[p.id] = previous.matches[p.id]
+        // Once, and again with those visits as trips whose photos no suggestion would have after all of this (A274): without such a
+        // visit, as in most libraries, never.
+        while true {
+            let asTrips = known
+            suggestions = try await offActor(unless: stop) {
+                var input = asTrips
+                input.airportStays = TravelCount.airportStays(count)
+                return engine.suggestions(for: input, overrides: overrides, stoppingWhen: { Task.isCancelled })
             }
+            try checkStop()
+            suggestions.putAside(notWanted)
+            // "Hessen" that is a town now: what the user decided goes on with its photos (Z508).
+            goingOn = try await decisionsGoingOn(from: previous, to: &suggestions, library: everyPhoto, after: goingOn)
+            let decisions = goingOn.decisions
+            // Chosen before a change in "Dein Zuhause", or before the towns came: stays as the user chose
+            // it, in this and every later run, until it is created or deselected.
+            held = try await toBeHeld(goingOn, since: (pending, previous), onlyTowns: onlyTowns, new: suggestions) { photo in
+                !everyPhoto.contains(photo) || overrides.isExcluded(photo) || overrides.isIgnored(photo)
+            }
+            held = HeldSuggestions.apply(held, decisions: decisions, library: everyPhoto, inView: inView, to: &suggestions)
+            // A country or town held as chosen (chosen before a change in "Dein Zuhause", not made
+            // yet) is shown as chosen, never kept back as well: one suggestion, one match (E30-23).
+            // A choice that is not held rests while its suggestion is kept back: nothing is made of it.
+            let shownIDs = Set(suggestions.open.map(\.id)).union(suggestions.dismissed.map(\.id))
+            suggestions.withheld.removeAll { shownIDs.contains($0.id) }
+            keptEarly = goingOn.decidedEarly(in: early ? nil : previous, missingIn: &suggestions, library: everyPhoto)
+            let notOffered = suggestions.regularVisitsNotOffered(of: known, overrides: overrides)
+            guard known.keepAsTrips(notOffered) else { break }
+            notWanted += suggestions.albumsPutAside(for: notOffered, overrides: overrides)
         }
         // One name in one area also beside what the user chose before (I-11): those keep their
         // names, a new suggestion of the same name is numbered (nothing to do without them: the
@@ -3132,17 +3188,20 @@ public actor AnalysisPipeline {
                            stoppingWhen: { Task.isCancelled })
             }
         }
-        for (id, match) in keptMatches where matches[id] == nil { matches[id] = match }
+        for id in keptEarly where matches[id] == nil { matches[id] = previous?.matches[id] }
         var snapshot = ProposalSnapshot(generatedAt: now(), scope: scope, proposals: suggestions.open, matches: matches,
                                         dismissed: suggestions.dismissed, standIns: suggestions.standIns, isEarly: early)
         snapshot.homePlaces = suggestions.homePlaces
         snapshot.withheld = suggestions.withheld
+        snapshot.homeRule = try await recurringPlaceReport()?.homeRule
         snapshot.datedAfterwards = Set(facts.filter { ($0.asset.creationDate ?? .distantPast) > snapshot.generatedAt }.map(\.id))
         var values: [String: any Encodable & Sendable] = [
             Key.proposals: snapshot, Key.heldSuggestions: held, Key.suggestionsLanguage: engine.settings.titleLanguage,
         ]
         values[Key.suggestedCorrections] = correctionsOfPatterns.map { $0 as any Encodable & Sendable }
         var removing: Set<String> = []
+        try await newsOfRegularPlaces(known, overrides: overrides, before: pending == nil ? previous : nil, after: snapshot, held: held)
+            .store(in: &values, removing: &removing, key: Self.homeChangeNoticeKey)
         if goingOn.places.isEmpty { removing.insert(Key.decidedPlaces) } else { values[Key.decidedPlaces] = goingOn.places }
         if let pending {
             let heldIDs = Set(held.map(\.id))
@@ -3292,6 +3351,8 @@ public actor AnalysisPipeline {
             values[Key.recurringPlaces] = places
             let old = try await recurringPlaceAnswers()
             changes = changes || old.oftenHere != places.oftenHere
+            // Also „Nein, das sind Reisen“ to a place Albumist found by itself, and that taken back.
+            if !changes { changes = try await regularPlacesWithoutAnswer(old) != regularPlacesWithoutAnswer(places) }
         }
         guard !values.isEmpty else { return }
         // Should that fail, the choice is stored all the same.
@@ -3404,6 +3465,7 @@ public actor AnalysisPipeline {
         // Before the reset is sent: a `rematch()` that read the old suggestions matches again
         // (and finds none) instead of writing them into the fresh store.
         proposalsGeneration += 1
+        try await rememberTripsFound()
         try await store.resetAnalysis(includingDecisions: false)
         lastForegroundOnlineLookup = nil
     }

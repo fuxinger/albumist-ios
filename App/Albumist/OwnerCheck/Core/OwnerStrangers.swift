@@ -97,7 +97,6 @@ struct OwnerStrangers: Decodable, Sendable {
     }
 
     var photos: Int { libraries.reduce(0) { $0 + $1.pictures.count } }
-    var bytes: Int { libraries.reduce(0) { $0 + $1.pictures.values.reduce(0) { $0 + $1.bytes } } }
 
     // MARK: Loading it in pieces
 

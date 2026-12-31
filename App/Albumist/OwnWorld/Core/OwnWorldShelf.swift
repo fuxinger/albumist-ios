@@ -11,6 +11,8 @@ struct OwnWorldPackage: Codable, Hashable, Sendable {
     var photos: [OwnWorldPhoto] = []
     /// The trip its film shows, with the roads as the landscape has them; nil: it brings none (`OwnWorldTrip.sample`).
     var trip: OwnWorldTrip?
+    /// The landscape from exactly above, for the album's page (from edition 8 on).
+    var above: OwnWorldAbove?
     /// Its files with their sizes: all of them have to be there, or none of it is used.
     var files: [String: Int]
 
@@ -30,6 +32,10 @@ struct OwnWorldPackage: Codable, Hashable, Sendable {
     /// Read apart: one the film cannot play loses nothing else the file says.
     struct TripLabel: Decodable {
         var reise: OwnWorldTrip?
+    }
+
+    struct AboveLabel: Decodable {
+        var oben: OwnWorldAbove?
     }
 
     static let label = "paket.json"
@@ -66,6 +72,11 @@ struct OwnWorldShelf: Sendable {
     private var place: URL { folder.appendingPathComponent("welt", isDirectory: true) }
     private var fresh: URL { folder.appendingPathComponent("neu", isDirectory: true) }
     private static let index = "verzeichnis.json"
+    /// The network of `OwnWorldLandings`, ready for this iPhone, and what it found out.
+    var network: URL { folder.appendingPathComponent("netz.mlmodelc", isDirectory: true) }
+    private var found: URL { folder.appendingPathComponent("landungen.json") }
+    /// What the exact endings need of the photos.
+    var reveals: OwnWorldReveals { OwnWorldReveals(folder: folder.appendingPathComponent("genau", isDirectory: true)) }
 
     /// Takes the landscape out of `file`: first every checksum, then every file, then it replaces the one before.
     func load(_ file: URL) throws(Problem) -> OwnWorldPackage {
@@ -80,7 +91,7 @@ struct OwnWorldShelf: Sendable {
 
     private func load(_ data: Data) throws(Problem) -> OwnWorldPackage {
         let archive: OwnWorldArchive, named: [(name: String, entry: OwnWorldArchive.Entry)]
-        var label: OwnWorldPackage.Label?, trip: OwnWorldTrip?
+        var label: OwnWorldPackage.Label?, trip: OwnWorldTrip?, above: OwnWorldAbove?
         do throws(OwnWorldArchive.Problem) {
             archive = try OwnWorldArchive(data)
             named = Self.named(archive.entries)
@@ -89,6 +100,7 @@ struct OwnWorldShelf: Sendable {
                 guard name == OwnWorldPackage.label else { continue }
                 label = try? JSONDecoder().decode(OwnWorldPackage.Label.self, from: bytes)
                 trip = (try? JSONDecoder().decode(OwnWorldPackage.TripLabel.self, from: bytes))?.reise
+                above = (try? JSONDecoder().decode(OwnWorldPackage.AboveLabel.self, from: bytes))?.oben
             }
         } catch {
             throw .archive(error)
@@ -98,7 +110,10 @@ struct OwnWorldShelf: Sendable {
         // A photo the file names but does not hold is left out: that stop has one less.
         let photos = (label?.fotos ?? []).filter { files[$0.file] != nil && $0.stop >= 0 }
         if trip?.isRight == false { trip = nil }
-        let package = OwnWorldPackage(number: label?.nummer, place: label?.ort, sources: label?.quellen ?? [], photos: photos, trip: trip, files: files)
+        // A picture of another place would lie in the album.
+        if let found = above, files[found.file] == nil || !found.isRight || !found.shows((trip ?? .sample).stops.map(\.coordinate)) { above = nil }
+        let package = OwnWorldPackage(number: label?.nummer, place: label?.ort, sources: label?.quellen ?? [], photos: photos, trip: trip, above: above,
+                                      files: files)
         do {
             let manager = FileManager.default
             try? manager.removeItem(at: fresh)
@@ -139,6 +154,22 @@ struct OwnWorldShelf: Sendable {
         try? FileManager.default.removeItem(at: folder)
     }
 
+    /// What is known of the photos of the landscape that lies here; nil once the rules are others.
+    func landings() -> LandingResults? {
+        guard let data = try? Data(contentsOf: found), let known = try? JSONDecoder().decode(LandingResults.self, from: data) else { return nil }
+        return known.rules == LandingResults.rules ? known : nil
+    }
+
+    func keep(_ landings: LandingResults) {
+        guard let data = try? JSONEncoder().encode(landings) else { return }
+        try? data.write(to: found, options: .atomic)
+    }
+
+    /// Another landscape has come: neither its network nor its photos are the old ones.
+    func forgetLandings() {
+        for place in [network, found, reveals.folder] { try? FileManager.default.removeItem(at: place) }
+    }
+
     /// Its files for the page.
     func files(of package: OwnWorldPackage) -> OwnWorldFiles { OwnWorldFiles(root: place, names: Set(package.files.keys)) }
 }
@@ -172,6 +203,9 @@ struct OwnWorldFiles: Hashable, Sendable {
 
     /// Its page draws the line itself (`OwnWorldThread`).
     var drawsLine: Bool { names.contains(OwnWorldThread.file) }
+
+    /// Its page ends softly in the photos (`OwnWorldPhotos`).
+    var takesPhotos: Bool { names.contains(OwnWorldPhotos.file) }
 
     struct Answer: Hashable, Sendable {
         var file: URL

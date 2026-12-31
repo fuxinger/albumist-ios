@@ -20,8 +20,9 @@ extension FilmPlayer {
             return WorldMapDiagnostics.store(ownWorld: measured)
         }
         // A stop without a photo shows its map like one with a fan (`decideFan`).
-        let fans = Set(fanCounts.indices.filter { fanCounts[$0] == 0 || flight.fans($0, photos: fanCounts[$0]) })
-        let own = OwnWorld(asked, flight: flight, fans: fans, size: map.view.bounds.size, addresses: addresses)
+        let soft = asked.files.takesPhotos ? OwnWorldPhotos.stops(flight, counts: fanCounts) : []
+        let fans = soft.union(fanCounts.indices.filter { fanCounts[$0] == 0 || flight.fans($0, photos: fanCounts[$0]) })
+        let own = OwnWorld(asked, flight: flight, fans: fans, soft: soft, size: map.view.bounds.size, addresses: addresses)
         #if DEBUG
         own.log = log
         if asked.isWatched { Self.watched = self }
@@ -48,7 +49,7 @@ extension FilmPlayer {
         frame.camera = view.camera
         map.field = view.field
         map.hold = FilmGroundHold(camera: view.camera, lens: map.lens, share: 1, ground: ground)
-        map.standsAlone(true, withLine: own.drawsLine)
+        map.standsAlone(true, withLine: own.drawsLine, softly: own.softStops, exactly: own.exactStops)
         own.view.carry(map.marks)
         return frame
     }
@@ -63,15 +64,15 @@ extension FilmPlayer {
         #endif
         own.follow(time: playback.time, now: now, isRunning: isRunning, pace: pace)
         if let farewell, let ends = flight.farewell {
-            // The camera stands still from `FilmPlanner`'s last run on, 0.6 s before the album comes.
-            if playback.time > ends - 0.55 { own.keepPicture() }
+            if playback.time > ends - TravelBookFarewellPlayer.rest { own.keepPicture() }
             if isInAlbum, playback.time > ends + 1 { own.rest() }
+            if isInAlbum, own.measurement.hasOwnPage == nil { own.measurement.hasOwnPage = farewell.hasOwnPage }
             if farewell.lastPicture == nil, let picture = own.lastPicture, !isInAlbum {
                 farewell.lastPicture = picture
                 own.measurement.hasLastPicture = true
             }
             // Without it Apple's map would lie in the album: on the Mac the picture came too late (run 52320656916).
-            playback.stand(before: own.awaitsPicture && own.state == .shows ? ends : nil)
+            farewell.awaitsPicture = own.awaitsPicture && own.state == .shows
         }
     }
 

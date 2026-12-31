@@ -132,16 +132,29 @@ class AptTests(unittest.TestCase):
 
 
 class CacheTests(unittest.TestCase):
-    """No Actions cache anywhere: the owner's rule (a Mac build cache only if it provably cannot ship
-    stale code; none is used)."""
+    """The owner's rule: no build cache for the app, and none that could ship stale code. Since T39 (30.12.2026) one place has one:
+    CI's core tests on Linux of a pull request and of a push to main (core_cache.py; how it is used: test_core_cache.py). The full run
+    before a merge (ui.yml) translates everything anew."""
 
-    def test_no_workflow_restores_a_cache(self):
+    def test_only_the_core_tests_on_linux_use_a_cache(self):
         self.assertTrue(WORKFLOWS)
-        for path in WORKFLOWS:
-            text = "\n".join(line.split("#", 1)[0] for line in read(path).splitlines())
-            with self.subTest(workflow=os.path.basename(path)):
-                self.assertNotRegex(text, r"actions/cache(?:/restore|/save)?@")
-                self.assertNotRegex(text, r"\n\s+cache(?:-dependency-path)?:\s*\S")
+        found = []
+        actions = glob.glob(os.path.join(ROOT, ".github", "actions", "*", "action.y*ml"))
+        self.assertTrue(actions)
+        for path in WORKFLOWS + actions:
+            text = "\n".join(line.split("#", 1)[0].rstrip() for line in read(path).splitlines())
+            name = os.path.basename(path)
+            with self.subTest(workflow=name):
+                self.assertNotRegex(text, r"\n\s+cache(?:-dependency-path)?: *\S")
+                uses = re.findall(r"actions/cache([^@\s]*)@", text)
+                if name == "ci.yml":
+                    block = job_blocks(text)["core-linux-part"]
+                    self.assertEqual(uses, re.findall(r"actions/cache([^@\s]*)@", block), "only in the job core-linux-part")
+                    self.assertNotRegex(text.replace(block, ""), r"CORE_CACHE|core_cache")
+                else:
+                    self.assertNotRegex(text, r"CORE_CACHE|core_cache")
+                found += [(name, use.lstrip("/")) for use in uses]
+        self.assertEqual(sorted(found), [("ci.yml", "restore"), ("ci.yml", "save")])
 
     def test_no_checkout_of_another_ref(self):
         # CodeQL actions/cache-poisoning (PR #1, PR #7): nightly.yml checked out another ref
@@ -913,12 +926,12 @@ class HangLimitTests(unittest.TestCase):
         self.assertEqual(watched, 3)
         # 26.11.2026 (runs 45903536608, 45906029051): the Linux build is a step of its own, so the
         # watchdog times the tests alone and a slow build never stops tests that passed.
-        for text in (ci, ui):
+        for text, script in ((ci, "core_cache.py"), (ui, "core_parts.py")):  # T39: CI's build with the compiler's store
             steps = job_steps(text, "core-linux-part")
             names = [name for name, _, _ in steps]
             runs = dict((name, run) for name, _, run in steps)
             with self.subTest(file="ci" if text is ci else "ui"):
-                self.assertEqual(runs["Build the core and its tests"], 'python3 .github/scripts/core_parts.py build "$PART"')
+                self.assertEqual(runs["Build the core and its tests"], f'python3 .github/scripts/{script} build "$PART"')
                 self.assertLess(names.index("Build the core and its tests"), names.index("Build and test"))
                 self.assertTrue(runs["Build and test"].endswith(' -- python3 .github/scripts/core_parts.py test "$PART"'))
         # The same on the Mac (A39 review): the core's build before the watched tests.
@@ -2978,6 +2991,33 @@ class CalledWorkflowPermissionTests(unittest.TestCase):
 
     def test_the_changes_job_may_read_pull_requests(self):
         self.assertEqual(self.asked("changes.yml").get("pull-requests"), 1)
+
+
+
+class NoIndexTests(unittest.TestCase):
+    """Xcode writes an index for its editor beside every Debug build. No job reads it but the look for unused code (Periphery), so
+    every other Debug build leaves it out (A188): ui.yml, nightly.yml and ui-stress.yml still wrote it until 29.12.2026. It changes
+    only the time of a build, never what is compiled; a Release build writes none."""
+
+    def test_only_the_look_for_unused_code_writes_an_index(self):
+        found = {}
+        for path in sorted(glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml"))):
+            for job, body in (yaml.safe_load(read(path)).get("jobs") or {}).items():
+                for step in body.get("steps") or []:
+                    # Each call up to the log it writes to, comments left out.
+                    run = re.sub(r"(?m)^\s*#.*$", "", step.get("run") or "").replace("\\\n", " ")
+                    for call in re.findall(r"xcodebuild\s+(?:build|build-for-testing|test) [^\n>]*", run):
+                        if "SETTINGS" in call:  # mac-proof.yml names them in a list above the call
+                            call += " ".join(re.findall(r"\bSETTINGS=\(([^)]*)\)", run))
+                        if "Release" not in call:
+                            found.setdefault(os.path.basename(path), []).append((job, re.findall(r"COMPILER_INDEX_STORE_ENABLE=(\w+)", call)))
+        self.assertEqual({value[0] if len(value) == 1 else tuple(value) for _, value in found.pop("code-checks.yml")}, {"YES"})
+        for name in ("ci.yml", "mac-proof.yml", "nightly.yml", "sanitize.yml", "ui-stress.yml", "ui.yml"):
+            self.assertIn(name, found)
+        for name, calls in found.items():
+            for job, value in calls:
+                with self.subTest(workflow=name, job=job):
+                    self.assertEqual(value, ["NO"])
 
 
 class ReleaseBuildBeforeTheMergeTests(unittest.TestCase):

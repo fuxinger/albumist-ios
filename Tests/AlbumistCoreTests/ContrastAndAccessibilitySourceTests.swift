@@ -129,7 +129,7 @@ struct ContrastAndAccessibilitySourceTests {
         let words = try #require(theme.firstMatch(of: /static let onFill = Color\(uiColor: UIColor \{ traits in([\s\S]*?)\n    \}\)/)).output.1
         #expect(words.contains("else { return .white }") && words.contains(".high ? .black : UIColor(ThemeColors.groundDark)"), "\(words)")
         #expect(Contrast.ratio(SRGB(red: 1, green: 1, blue: 1), ThemeColors.accentLight) >= 4.5)
-        for (file, chosen) in [("App/Albumist/Views/LibraryView.swift", "b == bucket"), ("App/Albumist/Map/Earth/EarthTripSheet.swift", "isOn")] {
+        for (file, chosen) in [("App/Albumist/Views/LibraryView.swift", "b == bucket"), ("App/Albumist/Map/World/TripPlaces.swift", "isOn")] {
             let code = try Self.code(file)
             #expect(code.contains(".background(\(chosen) ? Theme.fill :") && code.contains(".foregroundStyle(\(chosen) ? Theme.onFill :"), "\(file)")
         }

@@ -52,6 +52,36 @@ struct TravelBookPress: @unchecked Sendable {
         return try finished(sheets, side, side, isColour: true, isStack: true)
     }
 
+    /// A drawing whose single places can still be drawn again before it is first shown (`again`).
+    struct Draft: @unchecked Sendable {
+        let texture: any MTLTexture
+        fileprivate let sheet: CGContext
+
+        /// What lies on it now.
+        var picture: CGImage? { sheet.makeImage() }
+    }
+
+    func draft(_ width: Int, _ height: Int, _ draw: (CGContext) -> Void) throws -> Draft {
+        let sheet = try canvas(width, height, CGColorSpace.sRGB, draw)
+        return Draft(texture: try finished([sheet], width, height, isColour: true, isStack: false), sheet: sheet)
+    }
+
+    /// `draw` draws the whole anew, and only `places` of it, in the draft's own points, take it on.
+    func again(_ draft: Draft, _ places: [CGRect], _ draw: (CGContext) -> Void) {
+        let all = CGRect(x: 0, y: 0, width: draft.texture.width, height: draft.texture.height), row = draft.sheet.bytesPerRow
+        let parts = places.map { $0.integral.intersection(all) }.filter { !$0.isEmpty }
+        guard !parts.isEmpty, let bytes = draft.sheet.data else { return }
+        for part in parts {
+            draft.sheet.saveGState()
+            draft.sheet.clip(to: part)
+            draw(draft.sheet)
+            draft.sheet.restoreGState()
+            draft.texture.replace(region: MTLRegionMake2D(Int(part.minX), Int(part.minY), Int(part.width), Int(part.height)), mipmapLevel: 0,
+                                  withBytes: bytes + Int(part.minY) * row + Int(part.minX) * 4, bytesPerRow: row)
+        }
+        queue.renewSmallerSizes(of: draft.texture)
+    }
+
     /// Draws a picture upright into a context that counts from the top (`sheet`).
     static func put(_ picture: CGImage, in place: CGRect, of context: CGContext) {
         context.saveGState()

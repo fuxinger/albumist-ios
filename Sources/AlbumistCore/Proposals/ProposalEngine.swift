@@ -17,6 +17,8 @@ public struct AnalysisSnapshot: Sendable {
     /// Suggestions the user named in the app (`user.titles`) or chose to create (an accepted
     /// decision): kept like a suggestion that has its album.
     public var chosen: Set<AlbumistID> = []
+    /// The trips in the times of places Albumist found the user to be regularly at, with these places (`[RegularPlace].visits`, A274).
+    public var regularVisits: [AlbumistID: [RegularPlace]] = [:]
     /// The trips that visited nothing abroad but airports, each with the photos there (`TravelCount.airportStays`,
     /// AlbumistMap: the count of countries judges them, so suggestions and count agree). They make no album of the town
     /// there (Fuchs 22.12.2026, E30-106 rule 5, BEFUNDE Z361, Z389), and however often they come each stays a trip of its own.
@@ -83,7 +85,7 @@ public struct ProposalEngine: Sendable {
         if areas.contains(.trips) {
             result += tripProposals(analysis.trips, facts: usable, profile: profile, home: home,
                                     leftOut: LeftOut(forwarded: analysis.forwarded, overrides: overrides),
-                                    airportStays: analysis.airportStays, routineVisits: &standIns)
+                                    airportStays: analysis.airportStays, regularVisits: analysis.regularVisits, routineVisits: &standIns)
         }
         if stop() { return none }
         let users = analysis.applied.union(analysis.chosen)
@@ -119,9 +121,9 @@ public struct ProposalEngine: Sendable {
         if stop() { return none }
         if areas.contains(.places) { standIns += placesOfTrips(kept, standIns: standIns) }
         withheld = keptBack(withheld, trips: result.filter { $0.kind == .trip }, home: home) + insideTrips + moreThemes
-        let dismissed = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
-        return Suggestions(open: kept.filter { !dismissed($0) }, dismissed: kept.filter(dismissed),
-                           standIns: Self.resolved(standIns, kept: kept), homePlaces: notHome.homes, withheld: withheld)
+        let isOut = { (p: AlbumProposal) in overrides.isRejected(p.id) || overrides.mustNotRecreate(p.id) }
+        return wholeRegularPlaces(Suggestions(open: kept.filter { !isOut($0) }, dismissed: kept.filter(isOut), standIns: Self.resolved(standIns, kept: kept),
+                                              homePlaces: notHome.homes, withheld: withheld), of: analysis, overrides: overrides)
     }
 
     /// The place albums to show, and the places worked out all the same and kept back so that
@@ -311,17 +313,18 @@ public struct ProposalEngine: Sendable {
     ///   - airportStays: the trips with photos that make no album of a place (`AnalysisSnapshot.airportStays`). One they are
     ///     most of is no visit anywhere; any other is one as if it did not have them: a weekend with the parents stays that
     ///     with an hour at the airport one changed planes at.
+    ///   - regularVisits: `AnalysisSnapshot.regularVisits`.
     ///   - routineVisits: gets, per routine visit, the album of the place visited that stands
     ///     for it (a routine visit is not a trip of its own).
     func tripProposals(_ trips: [Trip], facts: [AssetFacts], profile: LibraryProfile, home: HomeContext,
                        leftOut: LeftOut = LeftOut(), airportStays: [AlbumistID: AirportHours] = [:],
-                       routineVisits: inout [StandIn]) -> [AlbumProposal] {
+                       regularVisits: [AlbumistID: [RegularPlace]] = [:], routineVisits: inout [StandIn]) -> [AlbumProposal] {
         let byID = Dictionary(facts.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         let collections = settings.trips.placeCollectionForRepeatedTrips
         let visits = trips.filter { airportStays[$0.id]?.isMostOfTheTrip != true }
         var awayFromAirports = byID
         for id in airportStays.values.flatMap(\.photos) { awayFromAirports[id] = nil }
-        let regular = collections ? regularDestinations(visits, facts: awayFromAirports) : RegularDestinations()
+        let regular = collections ? regularDestinations(visits, facts: awayFromAirports, regularVisits: regularVisits) : RegularDestinations()
         // One album per place the user goes to again and again (Scenario B): every routine
         // visit there, and the longer trips there too.
         let routine = routineAlbums(regular, profile: profile, home: home, facts: byID, leftOut: leftOut)
@@ -355,12 +358,14 @@ public struct ProposalEngine: Sendable {
             // album holds it: a destination no map names has no album, and its visits stay trips
             // like a single visit there (Fuchs 16.12.2026, E30-69; before, 0 of 45 photos, Z251).
             if held.contains(trip.id) { continue }
-            let located = trip.geotaggedAssetIDs.compactMap { id in byID[id].flatMap { f in f.gpsPlace.map { ($0, f.asset.usableLocation) } } }
-            let places = located.map(\.0)
+            let located = trip.geotaggedAssetIDs.compactMap { id in byID[id].flatMap { f in f.gpsPlace.map { (f, $0) } } }
+            let places = located.map(\.1), coordinates = located.map(\.0.asset.usableLocation)
             let isHome = { home.isHome($0, at: trip.start) }
-            let (place, key, country) = Self.primaryPlaceName(places, coordinates: located.map(\.1), kind: trip.kind, labels: labels, isHome: isHome)
-            // At home its towns name it (E30-171). The place it is of stays, with the album beside it.
-            let name = Self.primaryPlaceName(places, coordinates: located.map(\.1), kind: trip.kind, labels: labels, atHomeByTowns: true, isHome: isHome).0
+            let (place, key, country) = Self.primaryPlaceName(places, coordinates: coordinates, kind: trip.kind, labels: labels, isHome: isHome)
+            // Abroad the places it stayed at name it (E30-223), at home its towns (E30-171). The place it is of stays, with the album beside it.
+            let days = located.map { $0.0.wallClock(or: calendar.timeZone).map(Self.stayDay) }
+            let name = Self.stayedAt(places, coordinates: coordinates, days: days, kind: trip.kind, isHome: isHome)
+                ?? Self.primaryPlaceName(places, coordinates: coordinates, kind: trip.kind, labels: labels, atHomeByTowns: true, isHome: isHome).0
             // The first day where the first photo was taken, the last day where the last one was
             // (the photos are in time order): Munich – New York – Tokyo ends on Tokyo's date. The
             // zones the places tell: online their own, offline their country's (review P1-15).
@@ -481,7 +486,7 @@ public struct ProposalEngine: Sendable {
             var maybe = Set<AssetID>()
             for tripID in album.trips where places.held.contains(tripID) && standing.insert(tripID).inserted {
                 guard let trip = tripsByID[tripID] else { continue }
-                let visit = seen.intersection(trip.geotaggedAssetIDs)
+                let visit = seen.intersection(regular.photos(of: trip))
                 if !visit.isEmpty {
                     maybe.formUnion(trip.inferredAssetIDs)
                     visits.append(StandIn(area: .trips, suggestion: id, dropped: tripID, assetIDs: visit, reason: .routineVisit))
@@ -578,7 +583,7 @@ public struct ProposalEngine: Sendable {
             var center: GeoCoordinate
             /// Fallback identity when the place has no name yet.
             var anchor: String
-            /// The short trips with days there that are a habit (`habitualVisits`), routine visits among them.
+            /// The trips with days there that are a habit (`habitualVisits`, or `AnalysisSnapshot.regularVisits`), routine visits among them.
             var trips: [AlbumistID] = []
             /// Per trip of `trips`, its photos on the days it spent there and those taken there on its other days (what
             /// makes it an outing, `routineShare`).
@@ -587,10 +592,15 @@ public struct ProposalEngine: Sendable {
         var destinations: [Destination] = []
         /// The trips they were found in.
         var trips: [Trip] = []
-        /// Short trips spent mostly at such places.
+        /// Those of these trips spent mostly at such places.
         var outings: Set<AlbumistID> = []
         /// Per trip with days at such places, its photos with a location (the whole of `routineShare`).
         var locatedPhotos: [AlbumistID: Int] = [:]
+        /// Those of `AnalysisSnapshot.regularVisits`.
+        var regular: Set<AlbumistID> = []
+
+        /// What the album of its place gets of a visit: all of it, of one to a regular place also what was taken at the airport at home.
+        func photos(of trip: Trip) -> [AssetID] { regular.contains(trip.id) ? trip.albumAssetIDs : trip.geotaggedAssetIDs }
 
         /// Marks the trips spent mostly at these places (`routineShare`) as outings.
         mutating func markOutings(facts: [AssetID: AssetFacts]) {
@@ -621,8 +631,10 @@ public struct ProposalEngine: Sendable {
     /// there, and those taken there on its other days.
     static let routineShare = 0.6
 
-    func regularDestinations(_ trips: [Trip], facts: [AssetID: AssetFacts]) -> RegularDestinations {
-        struct DayPoint { var trip: Int; var short: Bool; var members: [AssetID]; var point: GeoCoordinate }
+    /// - Parameter regularVisits: trips to a place the user is regularly at (A274). There every one of them is a routine visit, a long one too, if they
+    ///   were at that very spot on one of its days and mostly around it: a weekend spent in the next town 11 km away is a trip like any other.
+    func regularDestinations(_ trips: [Trip], facts: [AssetID: AssetFacts],
+                             regularVisits: [AlbumistID: [RegularPlace]] = [:]) -> RegularDestinations {
         var points: [DayPoint] = []
         // Days on the photos' own clocks (review P1-15).
         let zone = calendar.timeZone
@@ -634,17 +646,16 @@ public struct ProposalEngine: Sendable {
                 guard let c = facts[id]?.asset.usableLocation, let day = day(id) else { continue }
                 byDay[day, default: []].append((id, c))
             }
-            for day in byDay.keys.sorted() {
-                let items = byDay[day] ?? []
+            for (day, items) in byDay.sorted(by: { $0.key < $1.key }) {
                 // The median, not the mean: the drive there does not move the spot.
                 let lat = items.map(\.1.latitude).sorted()[items.count / 2]
                 let lon = items.map(\.1.longitude).sorted()[items.count / 2]
-                points.append(DayPoint(trip: index, short: short, members: items.map(\.0), point: GeoCoordinate(latitude: lat, longitude: lon)))
+                points.append(DayPoint(trip: index, day: day, short: short, members: items.map(\.0), point: GeoCoordinate(latitude: lat, longitude: lon)))
             }
         }
         guard !points.isEmpty else { return RegularDestinations() }
         let clusters = GeoClusterer(epsilonMeters: Self.destinationRadius, minPoints: 1).cluster(points.map(\.point)).clusters
-        var result = RegularDestinations(trips: trips)
+        var result = RegularDestinations(trips: trips, regular: Set(regularVisits.keys))
         let located = facts.values.compactMap { f -> (id: AssetID, at: GeoCoordinate, day: Int)? in
             guard let c = f.asset.usableLocation, let wall = f.wallClock(or: zone) else { return nil }
             return (f.id, c, LocalTime.day(wall))
@@ -653,9 +664,11 @@ public struct ProposalEngine: Sendable {
         // a trial year's photos, the calendar's).
         func first(_ trip: Trip) -> Int { trip.geotaggedAssetIDs.first.flatMap(day) ?? LocalTime.day(LocalTime.wallClock(trip.start, in: zone)) }
         func last(_ trip: Trip) -> Int { trip.geotaggedAssetIDs.last.flatMap(day) ?? LocalTime.day(LocalTime.wallClock(trip.end, in: zone)) }
+        let regular = Self.placesRegularlyVisited(points, by: trips, among: regularVisits)
         for cluster in clusters {
             let shortTrips = Set(cluster.memberIndices.filter { points[$0].short }.map { points[$0].trip })
-            let routine = Self.habitualVisits(shortTrips.map { (trip: $0, day: first(trips[$0])) })
+            var routine = Self.habitualVisits(shortTrips.map { (trip: $0, day: first(trips[$0])) })
+            routine.formUnion(cluster.memberIndices.lazy.filter { regular[$0] != nil }.map { points[$0].trip })
             guard !routine.isEmpty else { continue }
             // Every photo taken there from the first visit to the last, also on visits too short
             // to count as a trip: the album of the parents' town holds every visit. Nothing from
@@ -674,7 +687,9 @@ public struct ProposalEngine: Sendable {
             // of its own: those of that day taken here count (Z330: 5 of 7 photos in Wien, two of three on Saturday not).
             let there = Set(members)
             var here = Dictionary(routine.map { (trips[$0].id, there.intersection(trips[$0].geotaggedAssetIDs)) }, uniquingKeysWith: { $0.union($1) })
-            for i in cluster.memberIndices where routine.contains(points[i].trip) { here[trips[points[i].trip].id, default: []].formUnion(points[i].members) }
+            for i in cluster.memberIndices where routine.contains(points[i].trip) {
+                here[trips[points[i].trip].id, default: []].formUnion(Self.photos(on: points[i], of: trips, around: regular[i], facts: facts))
+            }
             result.destinations.append(.init(members: members, center: cluster.centroid, anchor: anchor,
                                              trips: routine.sorted().map { trips[$0].id }, routinePhotos: here))
         }
@@ -754,8 +769,7 @@ public struct ProposalEngine: Sendable {
         let country = dominant(.country)
         let atHome = country.map { isHome($0.1) } ?? false
         // Photos on the lake itself name the trip after the lake: "Gardasee", not "Malcesine".
-        if let area = places.compactMap(\.inlandWater).first, kind != .roadTrip,
-           Double(places.filter { $0.inlandWater == area }.count) / Double(places.count) >= 0.6 {
+        if kind != .roadTrip, let area = lakeOfTheTrip(places) {
             return (area, places.first { $0.inlandWater == area }?.key(at: .pointOfInterest), country?.0)
         }
         // A region or a country names a trip that stayed there: a tour from Lisbon to Granada is
@@ -791,6 +805,12 @@ public struct ProposalEngine: Sendable {
         }
         let names = countriesByPhotos(places).prefix(3)
         return (names.isEmpty ? nil : names.joined(separator: " & "), nil, nil)
+    }
+
+    /// The lake with 60 % of the photos on it.
+    static func lakeOfTheTrip(_ places: [PlaceComponents]) -> String? {
+        guard let area = places.compactMap(\.inlandWater).first else { return nil }
+        return Double(places.filter { $0.inlandWater == area }.count) / Double(places.count) >= 0.6 ? area : nil
     }
 
     /// Towns by number of photos (ties: first visited first).

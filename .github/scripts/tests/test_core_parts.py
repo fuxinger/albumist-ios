@@ -127,6 +127,17 @@ class PartsTests(unittest.TestCase):
                 self.assertEqual(whole["steps"][0]["env"], {"PARTS": "${{ needs.core-linux-part.result }}"})
                 self.assertFalse({"if", "continue-on-error"} & set(whole["steps"][0]))
 
+    def test_only_the_engine_runs_on_arm(self):
+        # T29 (29.12.2026, second check A188): the engine's part ends sooner there; "map" and "load" gain nothing that could be
+        # shown, and the load test comes nearer to its time limits. The same machine in both workflows: ui.yml's hard time limits
+        # are those CI measured.
+        for name in ("ci.yml", "ui.yml"):
+            job = workflow(name)["core-linux-part"]
+            rule = job["runs-on"].removeprefix("${{ ").removesuffix(" }}")
+            machines = {part: tw.gh_expr(rule, {"matrix": {"part": part}}) for part in core_parts.PARTS}
+            self.assertEqual({part for part, machine in machines.items() if machine == "ubuntu-24.04-arm"}, {"engine"}, name)
+            self.assertEqual(set(machines.values()), {"ubuntu-24.04-arm", "ubuntu-24.04"}, name)
+
     def test_the_sum_is_green_only_when_all_parts_are(self):
         for name in ("ci.yml", "ui.yml"):
             run = workflow(name)["core-linux"]["steps"][0]["run"]

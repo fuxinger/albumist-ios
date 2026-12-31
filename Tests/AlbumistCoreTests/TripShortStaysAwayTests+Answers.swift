@@ -10,7 +10,7 @@ import AlbumistTestSupport
 /// Fable's second check of Z207 (M1, M2): with photo days deciding which of two places is the
 /// user's, a holiday place with more photo days than home stayed habitual, and „Nein, das sind
 /// Reisen“ never reached the detection. Since Z218 the days around the photo days decide
-/// (`HabitualArea.Presence`, pinned in `HabitualPresenceTests`); since Z219 the answer „Nein“ keeps
+/// (`CommuterArea.Presence`, pinned in `HabitualPresenceTests`); since Z219 the answer „Nein“ keeps
 /// the stays at its place trips, but never at the place the user is at most over the whole
 /// library. Fable's second check of Z218/Z219 (M1 to M3) added the edges: the home town, the
 /// place the user is at most, the newest holidays where home is rarely habitual (Z223, trips since
@@ -214,21 +214,15 @@ extension TripShortStaysAwayTests {
         #expect(tripsByTown(detector.analyse(in: lib.assets, places: no, home: moved)) == ["Hamburg": visits, "München": 4])
     }
 
-    /// Where it still does not hold (Z223): photos at home only every 21st day and eight
-    /// holidays a year in Paris. Around the holidays home has too few photo days to be habitual at
-    /// all, so Paris is where the user lives then: no holiday is a trip and nothing is asked.
-    /// Choosing Munich in „Dein Zuhause“ makes all 16 trips.
-    @Test func manyHolidaysAndAHomePhotographedEveryThreeWeeksAreStillHidden() {
+    /// Photos at home only every 21st day and eight holidays a year in Paris: all 16 are trips, and Albumist asks about Paris, as
+    /// with Munich chosen in „Dein Zuhause“. Until the one rule about home (A249) Paris was where the user lived, no holiday was a
+    /// trip, and nothing was asked (Z223).
+    @Test func manyHolidaysAndAHomePhotographedEveryThreeWeeksAreTrips() {
         let assets = holidayLibrary(homeEvery: 21, perYear: 8)
-        let analysis = detector.analyse(in: assets)
-        #expect(analysis.trips.isEmpty)
-        #expect(asked(analysis).isEmpty)
-        withKnownIssue("Z223: Paris has more days around its photo days than home (Fuchs' card 16.12.2026)") {
+        for analysis in [detector.analyse(in: assets), detector.analyse(in: assets, home: munichAsHome())] {
             #expect(tripsByTown(analysis) == ["Paris": 16])
+            #expect(asked(analysis) == ["Paris": 16])
         }
-        let chosen = detector.analyse(in: assets, home: munichAsHome())
-        #expect(tripsByTown(chosen) == ["Paris": 16])
-        #expect(asked(chosen) == ["Paris": 16])
     }
 }
 

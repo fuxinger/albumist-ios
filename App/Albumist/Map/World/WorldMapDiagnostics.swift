@@ -17,6 +17,7 @@ enum WorldMapDiagnostics {
     private static let alikeKey = "map.film.alike"
     private static let stageKey = "map.film.stage"
     private static let tiltKey = "start.photoTilt"
+    private static let pictureKey = "trip.picture.last"
     #if ALBUMIST_OWNER
     private static let ownWorldKey = "map.film.ownWorld"
 
@@ -32,7 +33,8 @@ enum WorldMapDiagnostics {
     static func lines() -> [String] {
         (load([String].self, summaryKey) ?? []) + (load(FilmMeasurement.self, filmKey)?.lines ?? [])
             + (load([String].self, alikeKey) ?? []) + (load(TravelStageMeasurement.self, stageKey).map { [$0.line] } ?? [])
-            + (load(PhotoTiltMeasurement.self, tiltKey).map { [$0.line("start page")] } ?? []) + ownWorld
+            + (load(PhotoTiltMeasurement.self, tiltKey).map { [$0.line("start page")] } ?? [])
+            + (load(TripPictureMeasurement.self, pictureKey).map { [$0.line] } ?? []) + ownWorld
     }
 
     /// How the trip film played this time (frames, waits for the map, photos), for the next report.
@@ -53,6 +55,9 @@ enum WorldMapDiagnostics {
     static func store(alike found: AlikePhotos.Found, milliseconds: Int) {
         save([found.line(milliseconds: milliseconds)], alikeKey)
     }
+
+    /// The last picture of a trip that was shared (A68): counts only.
+    static func store(picture: TripPictureMeasurement) { save(picture, pictureKey) }
 
     /// The last way from the start page's photo into a film and back, or why there was none (A204).
     static func store(stage: TravelStageMeasurement) {

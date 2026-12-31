@@ -9,7 +9,7 @@ import UIKit
 @MainActor
 @Suite("Silk thread", .serialized)
 struct SilkPictureTests {
-    struct Tile: CustomTestStringConvertible {
+    struct Tile: CustomTestStringConvertible, Sendable {
         let width: Double
         let size: SIMD2<Double>
         /// The draft's picture on a dark ground, the mean colour of every 10 by 10 points of the screen.
@@ -27,7 +27,7 @@ struct SilkPictureTests {
         }
     }
 
-    static let tiles = [
+    nonisolated static let tiles = [
         Tile(width: 2.6, size: SIMD2(150, 60), draft: """
             CAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLGgsPGQkNCgkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCQkLKA4TKA0R\
             DAkLCAgKFAcLEggLCAkLCAkLCAkLCAkLCAkLCAkLHgsPJQsQJgwRCwkLCAkLCAkLCAkLCAkLDQgLFgcLEAkMCAkLCAkLGQwPLBEUCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkLCAkL\

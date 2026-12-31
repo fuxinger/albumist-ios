@@ -49,7 +49,10 @@ struct VoyageLay: Hashable, Sendable {
     /// Ways into the newest photo, where the thread ends: over to the right, then it curls.
     static let curls = [Curl(long: 1.60, wave: 0.55, turns: 4.30, from: 0.38), Curl(long: 1.48, wave: 0.50, turns: 3.90, from: 0.40),
                         Curl(long: 1.72, wave: 0.60, turns: 4.70, from: 0.40)]
-    static let ending = curls.map(\.lay)
+    /// Smaller ones, for a photo where only little room is left beside what stands in front.
+    static let tight = [Curl(long: 1.30, wave: 0.62, turns: 5.10, from: 0.52), Curl(long: 1.02, wave: 0.70, turns: 5.00, from: 0.40),
+                        Curl(long: 1.44, wave: 0.70, turns: 5.30, from: 0.60)]
+    static let ending = (curls + tight).map(\.lay)
 
     /// The other way round, up for down.
     var turned: VoyageLay { VoyageLay(ways: ways.map { Knot(x: $0.x, y: -$0.y, width: $0.width) }) }
@@ -109,6 +112,12 @@ struct VoyageBox: Hashable, Sendable {
         return (head, VoyageBox(left: x - width * 0.9, top: y + height, right: x + width * 1.9, foot: y + height * 7))
     }
 
+    /// Someone seen from behind or far away: no face is known, only where the whole person stands.
+    static func person(whole box: VoyageBox) -> (head: VoyageBox, body: VoyageBox) {
+        let neck = box.top + min((box.foot - box.top) * 0.2, (box.right - box.left) * 0.8)
+        return (VoyageBox(left: box.left, top: box.top, right: box.right, foot: neck), VoyageBox(left: box.left, top: neck, right: box.right, foot: box.foot))
+    }
+
     func holds(_ x: Double, _ y: Double, air: Double) -> Bool { x > left - air && x < right + air && y > top - air && y < foot + air }
 }
 
@@ -120,6 +129,8 @@ struct VoyageRest: Hashable, Sendable {
     let isFree: Bool
     /// How much of the thread is seen at each of its points; nil: all of it. Where no way leads past a person it goes behind them.
     let seen: [Double]?
+    /// Something stands in front of it in the photo (`VoyageFront`).
+    let isBehind: Bool
     /// The curl at its end; nil: the thread goes on.
     private let bend: Bend?
 
@@ -149,28 +160,120 @@ struct VoyageRest: Hashable, Sendable {
     /// - Parameters:
     ///   - from: the height at the page's left edge, `until`: at its right edge; nil: the thread ends in this photo.
     ///   - people: heads and bodies in the photo.
-    init(from: Double, until: Double?, trip: UInt64, people: [(head: VoyageBox, body: VoyageBox)], in room: VoyageRoom) {
+    ///   - front: what stands in front in it; the thread goes behind that. nil: nothing is known of it.
+    ///   - ground: where the photo melts into the dark, in points; nil: it fills the screen. The thread lies in the photo, not under it.
+    init(from: Double, until: Double?, trip: UInt64, people: [(head: VoyageBox, body: VoyageBox)], front: VoyageFront? = nil, ground: Double? = nil,
+         in room: VoyageRoom) {
         isFree = until == nil
-        let ways = until == nil ? VoyageLay.ending : VoyageLay.passing
-        var chance = SilkChance(UInt32(truncatingIfNeeded: trip ^ trip >> 32) | 1)
+        let asked = Asked(from: from, until: until, trip: trip, people: people, ground: ground, room: room)
+        var found = Self.found(asked, front), behind = front
+        // Under a wide sky too little of it might be seen: then it lies on the photo as without.
+        if front?.isGround == true, found.cost > 0.9 { (found, behind) = (Self.found(asked, nil), nil) }
+        (knots, isBehind) = (found.knots, behind != nil)
+        let size = SIMD2(room.width, Self.tall(in: room))
+        bend = until == nil ? Bend(curl: (VoyageLay.curls + VoyageLay.tight)[found.way], isTurned: found.isTurned, size: size) : nil
+        let whole = SilkWay(through: found.knots, pieces: Array(repeating: VoyageThread.pieces, count: found.knots.count - 1))
+        let bare = Self.parted(people, behind, in: room).bare
+        seen = Self.hits(whole.points, bare) < 1 ? nil : Self.behind(bare, whole)
+    }
+
+    private struct Asked {
+        var from: Double
+        var until: Double?
+        var trip: UInt64
+        var people: [(head: VoyageBox, body: VoyageBox)]
+        var ground: Double?
+        var room: VoyageRoom
+    }
+
+    /// Who stands in front, large, hides the thread; of the others it keeps clear.
+    private static func parted(_ people: [(head: VoyageBox, body: VoyageBox)], _ front: VoyageFront?, in room: VoyageRoom)
+        -> (hiding: [(head: VoyageBox, body: VoyageBox)], bare: [(head: VoyageBox, body: VoyageBox)]) {
+        func hides(_ person: (head: VoyageBox, body: VoyageBox)) -> Bool {
+            let head = person.head, middle = front?.covers((head.left + head.right) / 2, (head.top + head.foot) / 2, in: room) ?? 0
+            return middle > 0.5 && person.body.foot - head.top > large
+        }
+        return (people.filter(hides), people.filter { !hides($0) })
+    }
+
+    /// The first way that suits, or the best of all.
+    private static func found(_ asked: Asked, _ front: VoyageFront?) -> Try {
+        let room = asked.room, isFree = asked.until == nil, people = asked.people
+        let ways = isFree ? VoyageLay.ending : VoyageLay.passing, usual = isFree ? VoyageLay.curls.count : ways.count
+        var chance = SilkChance(UInt32(truncatingIfNeeded: asked.trip ^ asked.trip >> 32) | 1)
         _ = chance.next()
-        let first = Int(chance.next() * Double(ways.count)) % ways.count
+        let first = Int(chance.next() * Double(usual)) % usual, (hiding, bare) = parted(people, front, in: room)
+        func placed(_ way: VoyageLay, _ lift: Double) -> [SilkPoint] { Self.placed(way, from: asked.from, until: asked.until, lift: lift, in: room) }
+        // Nothing to look out for: the trip's own way.
+        guard !people.isEmpty || front != nil || asked.ground ?? room.foot < room.foot else {
+            return Try(cost: 0, knots: placed(ways[first], 0), way: first, isTurned: false)
+        }
         var best: Try?
-        for turn in 0..<(people.isEmpty ? 1 : ways.count) {
-            for (row, way) in [ways[(first + turn) % ways.count], ways[(first + turn) % ways.count].turned].enumerated() where row == 0 || !people.isEmpty {
-                for lift in people.isEmpty ? [0] : [0, -0.12, 0.12, -0.24, 0.22, -0.36, -0.46] {
-                    let knots = Self.placed(way, from: from, until: until, lift: lift, in: room)
-                    // A little dearer the further it is from the way it would take: the first one that is free of people wins.
-                    let cost = Self.hits(knots, people) + Double(turn) * 0.01 + Double(row) * 0.015 + abs(lift) * 0.02
-                    if best.map({ cost < $0.cost }) ?? true { best = Try(cost: cost, knots: knots, way: (first + turn) % ways.count, isTurned: row == 1) }
+        for turn in ways.indices {
+            // First the usual ones, from the trip's own on, then those for little room.
+            let number = turn < usual ? (first + turn) % usual : turn
+            for (row, way) in [ways[number], ways[number].turned].enumerated() {
+                for lift in lifts {
+                    // A little dearer the further it is from the way it would take: the first one that suits wins.
+                    var cost = Double(turn) * 0.01 + (turn < usual ? 0 : 0.05) + Double(row) * 0.015 + abs(lift) * 0.02
+                    guard cost < best?.cost ?? .infinity else { continue }
+                    let knots = placed(way, lift), points = steps(along: knots)
+                    cost += hits(points, bare) + lassos(points, people)
+                    if let front {
+                        cost += front.passing(points, free: isFree ? freeEnd : 0, in: room).cost + behindHeads(points, hiding, front, in: room)
+                    }
+                    if let ground = asked.ground { cost += Double(points.count { $0.y > ground }) / Double(points.count) * 2.2 }
+                    if cost < best?.cost ?? .infinity { best = Try(cost: cost, knots: knots, way: number, isTurned: row == 1) }
                 }
             }
         }
-        let found = best ?? Try(cost: 0, knots: Self.placed(ways[first], from: from, until: until, lift: 0, in: room), way: first, isTurned: false)
-        knots = found.knots
-        bend = until == nil ? Bend(curl: VoyageLay.curls[found.way], isTurned: found.isTurned, size: SIMD2(room.width, Self.tall(in: room))) : nil
-        let pieces = Array(repeating: VoyageThread.pieces, count: found.knots.count - 1)
-        seen = found.cost < 1 ? nil : Self.behind(people, SilkWay(through: found.knots, pieces: pieces))
+        return best ?? Try(cost: 0, knots: placed(ways[first], 0), way: first, isTurned: false)
+    }
+
+    /// So far up or down a way is tried, in shares of the room.
+    private static let lifts = [0, -0.12, 0.12, -0.24, 0.22, -0.36, -0.46]
+    /// From this height on a person hides the thread, in points; it keeps clear of smaller ones.
+    private static let large = 170.0
+    /// So much of the free end has to be seen, in points.
+    private static let freeEnd = 90.0
+
+    /// Behind a head the thread looks as if it went through the ears, and it never comes out of one: only where nothing else is left.
+    private static func behindHeads(_ points: [SilkPoint], _ people: [(head: VoyageBox, body: VoyageBox)], _ front: VoyageFront,
+                                    in room: VoyageRoom) -> Double {
+        guard !people.isEmpty else { return 0 }
+        var cost = 0.0, wasHidden: Bool?
+        for point in points {
+            let isHidden = front.covers(point.x, point.y, in: room) > 0.5, isHead = people.contains { $0.head.holds(point.x, point.y, air: 14) }
+            if isHead { cost += wasHidden.map { $0 != isHidden } ?? false ? 1.6 : 0.06 }
+            wasHidden = isHidden
+        }
+        return cost
+    }
+
+    /// Points close enough to each other for judging a way, straight from knot to knot.
+    private static func steps(along knots: [SilkPoint]) -> [SilkPoint] {
+        var made: [SilkPoint] = []
+        made.reserveCapacity(knots.count * 5)
+        for (one, next) in zip(knots, knots.dropFirst()) {
+            for step in 0..<5 {
+                let share = Double(step) / 5
+                made.append(SilkPoint(x: one.x + (next.x - one.x) * share, y: one.y + (next.y - one.y) * share))
+            }
+        }
+        return made + knots.suffix(1)
+    }
+
+    /// Its curl never lies around a head like a sling.
+    private static func lassos(_ points: [SilkPoint], _ people: [(head: VoyageBox, body: VoyageBox)]) -> Double {
+        people.reduce(0) { sum, person in
+            let x = (person.head.left + person.head.right) / 2, y = (person.head.top + person.head.foot) / 2
+            var turned = 0.0
+            for (one, next) in zip(points, points.dropFirst()) {
+                let from = SIMD2(one.x - x, one.y - y), to = SIMD2(next.x - x, next.y - y)
+                turned += atan2(from.x * to.y - from.y * to.x, from.x * to.x + from.y * to.y)
+            }
+            return sum + (abs(turned) > 3.6 ? 1.2 : 0)
+        }
     }
 
     /// The curl opens while the page is pulled up, until its end hangs down (`share`, 0 to 1): the thread goes on from there (`VoyageFall`).
@@ -225,9 +328,9 @@ struct VoyageRest: Hashable, Sendable {
     }
 
     /// 100 for each point on a head, 1 for each on a body.
-    private static func hits(_ knots: [SilkPoint], _ people: [(head: VoyageBox, body: VoyageBox)]) -> Double {
+    private static func hits(_ points: [SilkPoint], _ people: [(head: VoyageBox, body: VoyageBox)]) -> Double {
         guard !people.isEmpty else { return 0 }
-        return SilkWay(through: knots, pieces: Array(repeating: 10, count: knots.count - 1)).points.reduce(0) { sum, point in
+        return points.reduce(0) { sum, point in
             sum + people.reduce(0) { most, person in
                 max(most, person.head.holds(point.x, point.y, air: 10) ? 100 : person.body.holds(point.x, point.y, air: 4) ? 1 : 0)
             }
@@ -350,6 +453,7 @@ struct VoyageThread: Hashable, Sendable {
             let count = page.rest.isFree ? freePoints : points
             defer { from += count - 1 }
             var made = Array(whole[from..<(from + count)])
+            if page.rest.isBehind { for index in made.indices { made[index].hidden = 1 } }
             if let seen = page.rest.seen { for index in seen.indices where index < made.count { made[index].alpha *= seen[index] } }
             var way = SilkWay(points: made)
             if page.rest.isFree { way = way.tapered(over: 34, after: rise.map { VoyageFall.grown($0.share) * 400 } ?? 0) }

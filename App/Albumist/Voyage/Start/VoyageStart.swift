@@ -155,7 +155,7 @@ struct VoyageStart: View {
         let near = [0, -1, 1, -2, 2].map { middle + $0 }.filter(trips.indices.contains)
         let loading = Loading(wanted: near.map { VoyagePhotos.Wanted(trip: ids[$0], photos: model.voyagePhotos(of: trips[$0])) }, size: size(name),
                               times: BackOnScreen.shared.times)
-        let lying = Lying(pages: ids.map { VoyageStrip.Page(trip: VoyageHash.of($0.rawValue), faces: photos[$0]?.faces) }, room: room(name))
+        let lying = Lying(pages: ids.map { VoyageStrip.Page(trip: VoyageHash.of($0.rawValue), stand: photos[$0]?.stand) }, room: room(name))
         return ScrollView(.horizontal) {
             LazyHStack(spacing: VoyageRoom.gap) {
                 ForEach(Array(trips.enumerated()), id: \.element.id) { index, trip in

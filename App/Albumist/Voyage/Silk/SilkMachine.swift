@@ -48,6 +48,18 @@ struct SilkMachine: @unchecked Sendable {
         (fibres, shades) = (try program("silkFibre", "silkFibrePoint"), try program("silkShade", "silkShadePoint"))
     }
 
+    /// What stands in front of a thread, for the chip.
+    func picture(of front: VoyageFront.Full) -> (any MTLTexture)? {
+        guard front.isSound else { return nil }
+        let asked = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .r8Unorm, width: front.columns, height: front.rows, mipmapped: false)
+        guard let made = device.makeTexture(descriptor: asked) else { return nil }
+        front.part.withUnsafeBytes { bytes in
+            guard let base = bytes.baseAddress else { return }
+            made.replace(region: MTLRegionMake2D(0, 0, front.columns, front.rows), mipmapLevel: 0, withBytes: base, bytesPerRow: front.columns)
+        }
+        return made
+    }
+
     /// The screen's usual colours, already as the eye wants them (`onScreen` in the shader).
     static let format = MTLPixelFormat.bgra8Unorm
 

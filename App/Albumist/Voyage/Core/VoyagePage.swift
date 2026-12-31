@@ -38,6 +38,9 @@ enum VoyagePhotoPlan {
 
     /// Where the photo begins to melt, in shares of its own height; nil: it fills the screen.
     static func melts(from height: Double) -> Double? { height >= 0.995 ? nil : 0.62 }
+
+    /// How far down one still sees it, in shares of its own height: to there the thread lies in it, and what is in front hides it.
+    static func isSeen(to height: Double) -> Double { melts(from: height).map { $0 + (1 - $0) * 0.55 } ?? 1 }
 }
 
 /// What needs the person now, the most pressing first (the order of today's start page, `StartTopCards`): the page names only the first one, in

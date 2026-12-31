@@ -13,12 +13,33 @@ struct VoyagePhoto: Equatable, @unchecked Sendable {
     let height: Double
     /// What the shade under the words is worked out from.
     let look: TravelStageShade.Look
-    /// Faces in shares of the page: the thread lies beside them.
-    let faces: [CGRect]
+    /// Who and what stands in it: the thread lies beside or behind them.
+    let stand: VoyageStand
     /// The same picture, small and soft: for the search behind the magnifier.
     let soft: CGImage?
 
     static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.picture === b.picture }
+}
+
+/// What the thread has to know of a photo; the same one only if it is the very same.
+final class VoyageStand: Sendable, Equatable {
+    /// Faces and whole persons in shares of the page.
+    let faces: [CGRect]
+    let people: [CGRect]
+    /// What stands in front in the photo, as sharp as the thread's edge needs it; nil: nothing, or it is not known.
+    let full: VoyageFront.Full?
+    /// The same over the whole page, small, for choosing a way.
+    let front: VoyageFront?
+    /// How much of the page's height the photo takes.
+    let height: Double
+
+    init(faces: [CGRect] = [], people: [CGRect] = [], full: VoyageFront.Full? = nil, height: Double = 1, shape: Double = 2.17) {
+        let seen = full?.melting(from: VoyagePhotoPlan.isSeen(to: height)), front = seen.flatMap { VoyageFront($0, height: height, shape: shape) }
+        (self.faces, self.people, self.height, self.front) = (faces, people, height, front)
+        self.full = front == nil ? nil : seen
+    }
+
+    static func == (a: VoyageStand, b: VoyageStand) -> Bool { a === b }
 }
 
 /// The photos of the trips near the one that is seen; the others are given back.
@@ -50,8 +71,13 @@ final class VoyagePhotos {
     @ObservationIgnored private var size: Size?
     /// Photos; the tests give their own.
     @ObservationIgnored private let source: any CoverSource
+    /// Finds what stands in front; the tests give their own, for a simulator cannot tell.
+    typealias Finder = @Sendable (CGImage) async -> VoyagePhotoFront.Found?
+    @ObservationIgnored private let finder: Finder
 
-    init(from source: any CoverSource = ThumbnailCache.shared) { self.source = source }
+    init(from source: any CoverSource = ThumbnailCache.shared, front finder: @escaping Finder = { await VoyagePhotoFront.found(in: $0) }) {
+        (self.source, self.finder) = (source, finder)
+    }
 
     /// Finds the photos in this order, the one that is seen first. Asked again it only looks for what is not there yet.
     func load(_ wanted: [Wanted], size: Size) async {
@@ -63,7 +89,7 @@ final class VoyagePhotos {
             // Never a photo the person took out of the trip.
             if case .photo(let old)? = shown[one.trip], !one.photos.contains(old.id) { shown[one.trip] = nil }
             for wait in CoverLoader.retryDelays.map(Optional.some) + [nil] {
-                let found = await VoyagePhotoLoader.first(of: one.photos, size: size, from: source)
+                let found = await VoyagePhotoLoader.first(of: one.photos, size: size, from: source, front: finder)
                 guard !Task.isCancelled else { return }
                 if let found {
                     shown[one.trip] = found
@@ -89,7 +115,8 @@ private enum VoyagePhotoLoader {
 
     /// nil: Photos did not answer, nothing is known.
     @MainActor
-    static func first(of photos: [AssetID], size: VoyagePhotos.Size, from source: any CoverSource) async -> VoyagePhotos.Shown? {
+    static func first(of photos: [AssetID], size: VoyagePhotos.Size, from source: any CoverSource,
+                      front finder: VoyagePhotos.Finder) async -> VoyagePhotos.Shown? {
         var colours: [Color] = [], second: VoyagePhoto?
         let full = CGSize(width: size.width * size.scale, height: size.height * size.scale)
         for id in photos {
@@ -98,7 +125,7 @@ private enum VoyagePhotoLoader {
             let loaded = await CoverLoader.load(asked, from: source)
             switch loaded.shown {
             case .photo(let image, let focus):
-                guard let made = await cut(image, id: id, focus: focus, size: size) else { continue }
+                guard let made = await cut(image, id: id, focus: focus, size: size, front: finder) else { continue }
                 if !made.hidesFace { return .photo(made.photo) }
                 second = second ?? made.photo
             case .placeholder(let found):
@@ -111,8 +138,8 @@ private enum VoyagePhotoLoader {
     }
 
     @concurrent
-    nonisolated private static func cut(_ image: UIImage, id: AssetID, focus: UnitPoint, size: VoyagePhotos.Size) async
-        -> (photo: VoyagePhoto, hidesFace: Bool)? {
+    nonisolated private static func cut(_ image: UIImage, id: AssetID, focus: UnitPoint, size: VoyagePhotos.Size,
+                                        front finder: VoyagePhotos.Finder) async -> (photo: VoyagePhoto, hidesFace: Bool)? {
         guard image.size.width > 0, image.size.height > 0, let found = await TravelStageFaces.found(in: image) else { return nil }
         let aspect = image.size.width / image.size.height, height = VoyagePhotoPlan.height(aspect: aspect, width: size.width, height: size.height)
         let faces = found.map { TravelStageCrop.Face(x: $0.x, y: $0.y, width: $0.width, height: $0.height) }
@@ -126,7 +153,13 @@ private enum VoyagePhotoLoader {
             CGRect(x: (face.x - crop.left) / crop.width, y: (face.y - crop.top) / crop.height * height,
                    width: face.width / crop.width, height: face.height / crop.height * height)
         }.filter { $0.maxX > 0 && $0.minX < 1 }
-        return (VoyagePhoto(id: id, picture: picture, height: height, look: look, faces: onPage, soft: soft),
+        // Half as sharp as the screen is enough for the thread's edge, and is found sooner.
+        let half = await TravelBookCut.made(image, columns: columns / 2, rows: rows / 2, window: window)
+        let who = if let half { await finder(half) } else { VoyagePhotoFront.Found?.none }
+        guard !Task.isCancelled else { return nil }
+        let people = (who?.people ?? []).map { CGRect(x: $0.minX, y: $0.minY * height, width: $0.width, height: $0.height * height) }
+        let stand = VoyageStand(faces: onPage, people: people, full: who?.front, height: height, shape: size.height / size.width)
+        return (VoyagePhoto(id: id, picture: picture, height: height, look: look, stand: stand, soft: soft),
                 crop.hidesFace(faces, under: size.words / height))
     }
 }

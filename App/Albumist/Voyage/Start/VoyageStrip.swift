@@ -1,4 +1,5 @@
 #if ALBUMIST_OWNER
+import Metal
 import SwiftUI
 import UIKit
 import AlbumistCore
@@ -11,8 +12,8 @@ final class VoyageStrip {
     struct Page: Equatable {
         /// Always the same number for the same trip.
         var trip: UInt64
-        /// Faces in shares of the page; nil: its photo is not there yet.
-        var faces: [CGRect]?
+        /// Who and what stands in its photo; nil: the photo is not there yet.
+        var stand: VoyageStand?
     }
 
     /// Which photo is in the middle, 3.5 is halfway between two.
@@ -31,6 +32,8 @@ final class VoyageStrip {
     private var pages: [Page] = []
     private var room: VoyageRoom?
     private var rests: [Int: VoyageRest] = [:]
+    /// What stands in front in the photos near by, in the chip's memory.
+    private var fronts: [Int: any MTLTexture] = [:]
     private var bundles: [Yarn: SilkBundle] = [:]
     private var making: Set<Yarn> = []
     private var sway = VoyageSway()
@@ -56,10 +59,10 @@ final class VoyageStrip {
         guard room.isSound, pages != self.pages || room != self.room else { return }
         let isNew = pages.count != self.pages.count || room != self.room || zip(pages, self.pages).contains { $0.trip != $1.trip }
         if isNew {
-            rests = [:]
+            (rests, fronts) = ([:], [:])
             bundles = bundles.filter { $0.key.isFree == ($0.key.number == pages.count - 1) && (!$0.key.isFall || $0.key.isFree) }
         } else {
-            for number in pages.indices where pages[number] != self.pages[number] { rests[number] = nil }
+            for number in pages.indices where pages[number] != self.pages[number] { (rests[number], fronts[number]) = (nil, nil) }
         }
         (self.pages, self.room) = (pages, room)
         rest()
@@ -101,12 +104,19 @@ final class VoyageStrip {
         if let known = rests[number] { return known }
         // The oldest photo's thread comes from before the first trip.
         let older = number > 0 ? pages[number - 1].trip : ~pages[number].trip
-        let people = (pages[number].faces ?? []).map { face in
-            VoyageBox.person(face: face.minX * room.width, face.minY * room.height, width: face.width * room.width, height: face.height * room.height)
+        let stand = pages[number].stand
+        func onScreen(_ part: CGRect) -> CGRect {
+            CGRect(x: part.minX * room.width, y: part.minY * room.height, width: part.width * room.width, height: part.height * room.height)
         }
+        let faces = (stand?.faces ?? []).map(onScreen)
+        let seen = faces.map { VoyageBox.person(face: $0.minX, $0.minY, width: $0.width, height: $0.height) }
+        // Those from behind, whose face nobody knows.
+        let others = (stand?.people ?? []).map(onScreen).filter { person in !faces.contains { person.contains(CGPoint(x: $0.midX, y: $0.midY)) } }
+            .map { VoyageBox.person(whole: VoyageBox(left: $0.minX, top: $0.minY, right: $0.maxX, foot: $0.maxY)) }
+        let height = stand?.height ?? 1, ground = VoyagePhotoPlan.melts(from: height).map { _ in room.height * height * VoyagePhotoPlan.isSeen(to: height) }
         let made = VoyageRest(from: VoyageRest.seam(after: older, in: room),
                               until: number == pages.count - 1 ? nil : VoyageRest.seam(after: pages[number].trip, in: room),
-                              trip: pages[number].trip, people: people, in: room)
+                              trip: pages[number].trip, people: seen + others, front: stand?.front, ground: ground, in: room)
         rests[number] = made
         return made
     }
@@ -123,10 +133,21 @@ final class VoyageStrip {
         var strands = made.compactMap { piece -> SilkStrand? in
             guard piece.number >= first, piece.number <= end, let bundle = bundle(piece.number) else { return nil }
             return SilkStrand(way: VoyageFall.lost(piece.way, share, in: room), bundle: bundle, light: light(on: piece),
-                              shadows: [SilkShadow(beside: SIMD2(1, 4.5), spread: 1.7, dark: 0.42)])
+                              shadows: [SilkShadow(beside: SIMD2(1, 4.5), spread: 1.7, dark: 0.42)], cover: cover(of: piece.number, in: room))
         }
         if let fall = fall(from: made, in: room) { strands.append(fall) }
         return strands
+    }
+
+    /// What stands in front in a photo, where the photo is now.
+    private func cover(of number: Int, in room: VoyageRoom) -> SilkStrand.Cover? {
+        guard let stand = pages[number].stand, let full = stand.full, let texture = fronts[number] ?? machine?.picture(of: full) else { return nil }
+        if fronts[number] == nil {
+            fronts = fronts.filter { abs($0.key - number) <= 2 }
+            fronts[number] = texture
+        }
+        let left = (Double(number) - place) * room.step, top = -(rise?.photoUp ?? 0)
+        return SilkStrand.Cover(texture: texture, place: SilkCoverPlace(place: SIMD4(left, top, room.width, room.height * stand.height)))
     }
 
     /// The thread on its way from the photo to the earth.

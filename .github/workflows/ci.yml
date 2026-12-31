@@ -102,8 +102,9 @@ jobs:
         run: python3 scripts/gen_codemap.py --check
       - name: CI scripts (unit tests)
         # The retry rule of the UI jobs (ui_tests.py) and the test gate (ci_gate.py), with log
-        # snippets of real runs: a simulator failure is repeated, a real finding never.
-        run: python3 -m unittest discover -s .github/scripts/tests -v
+        # snippets of real runs: a simulator failure is repeated, a real finding never. All of them, on
+        # all four cores: one after the other they took up to 272 s of this job's 300 (Z805).
+        run: python3 .github/scripts/script_tests.py
       - name: Time limits only loosened with an entry
         # Review P5-13: Build 36 came from a commit that only let a test wait 20 s instead of 5 s.
         # A longer timeout in a test or a timeout-minutes in a workflow needs a row in
@@ -191,9 +192,9 @@ jobs:
     name: Core tests, ${{ matrix.part }} (Linux)
     # Left out only in the owner's own build that found them green before (input core, A189).
     if: ${{ !inputs.release || inputs.core }}
-    # The engine on GitHub's Arm machines (T29, A188; free for a public repository, the processor family of the iPhone): it builds
-    # there in about 115 instead of 205 s and its tests take as long, so the part ends sooner (median of 4 jobs 705 s, of 45 on x86
-    # 759; 29.12.2026). "load" and "map" gained nothing that could be shown, and the load test is slower there: both stay on x86.
+    # The engine on GitHub's Arm machines (T29, A188; free for a public repository, the processor family of the iPhone): no sooner there
+    # on the whole, but steadier (median 770 s of 22 jobs, 768 of 49 on x86; one in ten over 819 instead of 1,030; 28. to 30.12.2026).
+    # "load" and "map" gained nothing that could be shown, and the load test is slower there: both stay on x86.
     runs-on: ${{ matrix.part == 'engine' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
     container: swift:6.4-noble
     strategy:

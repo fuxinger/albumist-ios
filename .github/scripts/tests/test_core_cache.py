@@ -20,6 +20,7 @@ import earlier_attempts  # noqa: E402
 import test_workflows as tw  # noqa: E402
 
 SLOWEST = 529  # s: the longest build of a part without the store, "core", 22 runs of CI up to 30.12.2026
+LARGEST = 1259  # MB: the largest store after one change of the core, "core", 206 jobs of CI on 30.12.2026
 READ = {"CORE_CACHE_LOADED": "success", "CORE_CACHE_FOUND": "core-1-map-x", "CORE_CACHE_READ": "true", "CORE_CACHE_SAVE": "true"}
 # As Swift 6.4.3 writes it on Linux (30.12.2026), colours and all; the paths are shortened.
 MARK = "\x1b[1m<unknown>:0: \x1b[0m\x1b[0;1;34mremark: \x1b[0m\x1b[1m"
@@ -166,6 +167,22 @@ class BuildTests(unittest.TestCase):
         with mock.patch.object(core_cache, "LIMIT_MB", 2):
             self.assertIn("0 MB, started empty, to be saved", self.build(READ)[1])
             self.assertTrue(self.saved())
+
+    def test_the_store_of_exactly_these_sources_is_read_at_any_size(self):
+        # Z799: thrown away for its size, it was built again at every push, and nothing smaller was saved under a name that exists.
+        with mock.patch.object(core_cache, "LIMIT_MB", 2):
+            for others in ("false", ""):
+                self.store()
+                log = self.build(dict(READ, CORE_CACHE_SAVE=others), HIT)[1]
+                self.assertRegex(log, r"1 of 1 compile jobs from the cache, \d+ s, 3 MB, read, not saved")
+                shutil.rmtree(self.folder)
+            for env in (dict(READ, CORE_CACHE_READ="false"), dict(READ, CORE_CACHE_FOUND="")):  # on main, or arrived in half: never
+                self.store()
+                self.assertIn("started empty", self.build(dict(env, CORE_CACHE_SAVE="false"))[1])
+                shutil.rmtree(self.folder)
+
+    def test_a_store_has_room_for_a_change_of_the_core(self):
+        self.assertGreater(core_cache.LIMIT_MB, LARGEST)
 
     def test_a_red_build_with_the_store_is_no_result(self):
         for second in (0, 1):  # a damaged store (30.12.2026: the compiler stops, exit 1 or a crash) and a fault of the code

@@ -371,6 +371,15 @@ jobs:
           else
             python3 .github/scripts/fast_gate.py check
           fi
+      - name: Upload archive there or on its way
+        # Z807 (30.12.2026): a build ran for nearly two hours, every test green, and only its last step found that no Mac had built
+        # the archive of this app; one with an extension (the widget) can go up in no other way. Red here, before any Mac and any
+        # test; whatever stays open here is decided by the job release-linux, as before (archive_early.py).
+        if: ${{ steps.gate.outputs.gate != 'big' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LINUX: ${{ inputs.way != 'mac' && vars.LINUX_UPLOAD != 'off' }}
+        run: python3 .github/scripts/archive_early.py
       - name: Core tests of this app before
         # A189 (E30-125, Fuchs 23.12.2026: "Aber das muss trotzdem auf jeden Fall schneller werden", "Nicht nur den
         # schnelltest"): CI on main, CI of the pull request (A190, every time limit held) or its full UI run passed them

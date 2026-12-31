@@ -40,8 +40,9 @@ BUILD_FOLDER = ".build"
 # one that hangs or a very slow machine. The step (20 min) has room for a second build without the store.
 SECONDS = 10 * 60
 # A store grows by what each push adds to the last one (30.12.2026, "map": 350 MB for one state, 175 more for a change of the core).
-# One above this is not read again: that build starts empty and saves what it needs itself, a fresh store.
-LIMIT_MB = 900
+# One above this is not read again: that build starts empty and saves what it needs itself, a fresh store. One state takes up to 688 MB, with a
+# change of the core on top up to 1,259 (206 jobs on 30.12.2026); with the 900 from before, 45 of them threw their store away (Z799).
+LIMIT_MB = 1500
 # With -Rcache-compile-job the compiler says for each job whether its answer was there, and names every file it took from there.
 COLOUR = r"(?:\x1b\[[\d;]*m)"
 JOB = re.compile(rf"remark: {COLOUR}*cache (hit|miss) for input file '")
@@ -146,7 +147,9 @@ def build(part: str, folder: str, plain=subprocess.call, seconds: float = SECOND
         # Stopped after its time limit, the loading may still be writing into that folder: no store at all.
         print(f"CORE_CACHE {part}: loading it ended with {env.get('CORE_CACHE_LOADED') or 'nothing'}, built without it", flush=True)
         return core_parts.build(part, plain)
-    if not (env.get("CORE_CACHE_READ") == "true" and env.get("CORE_CACHE_FOUND")) or size_mb(folder) > LIMIT_MB:
+    # The store of exactly these sources is read at any size: it cannot grow, and a smaller one would not be saved under its name.
+    grows = env.get("CORE_CACHE_SAVE") == "true"
+    if not (env.get("CORE_CACHE_READ") == "true" and env.get("CORE_CACHE_FOUND")) or grows and size_mb(folder) > LIMIT_MB:
         throw_away(folder)
     read, begun, run = os.path.isdir(folder), time.monotonic(), Quiet(seconds)
     status = core_parts.build(part, lambda command: run([*command, *options(folder)]))

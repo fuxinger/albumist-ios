@@ -622,9 +622,17 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   der Tabelle. „Re-run failed jobs“ wiederholt nur den Teil, dem ein Download fehlte, und die Summe.
   Bekommt ein Teil keinen Rechner, startet der Wächter den Lauf wie bisher neu (`requeue_no_runner.py only_judges`): Die Summe ist dann
   auch rot, urteilt aber nur.
+- **Die Tests der Bau-Skripte laufen auf allen Kernen** (Z805, 31.12.2026; `script_tests.py`, Job „App rules and strings“ in `ci.yml`): jede
+  Testdatei in einem eigenen Prozess, vier zugleich. Nacheinander brauchten sie auf GitHub 151 bis 278 Sekunden (29 Läufe vom 29. und
+  30.12.2026), der ganze Job bis an seine Grenze von 300. Am 30.12. brach GitHub ihn 2 Sekunden nach dem letzten grünen Schritt ab, und ein Build stand
+  (Lauf 52737765322). Jetzt sind es 86 Sekunden (erster grüner Lauf), die Grenze des Jobs bleibt; eine
+  Datei, die hängt, wird nach 180 Sekunden beendet und ist mit ihrem Namen rot. Auch jeder volle UI-Lauf wartet auf diesen Job, bevor er einen Mac
+  holt. Grün nur, wenn jede Datei sagt, dass sie mindestens einen Test ausgeführt hat und alle bestanden sind; eine Datei, die vorher endet, nichts
+  ausführt oder nicht lesbar ist, ist rot. Im Log steht am Ende `SCRIPT_TESTS: … red: none`, davor jede rote Datei mit ihrem Fehler.
 - **Der Teil „engine“ läuft auf GitHubs Arm-Rechnern** (T29, A188, 30.12.2026; `runs-on` von `core-linux-part` in `ci.yml` und `ui.yml`),
-  kostenlos für öffentliche Repos, dieselbe Prozessor-Familie wie im iPhone. Gemessen am 29.12.2026: 637, 657, 754 und 766 Sekunden, in der
-  Mitte 705 statt 759 (45 grüne Jobs auf x86), weil der Bau dort schneller ist; die Tests dauern gleich lang. „load“ (611, 619, 804 und 833, in
+  kostenlos für öffentliche Repos, dieselbe Prozessor-Familie wie im iPhone. Schneller ist er dort in der Mitte nicht, aber gleichmäßiger:
+  in vollen Läufen 770 statt 768 Sekunden, der langsamste von zehn 819 statt 1.030 (22 grüne Jobs auf Arm, 49 auf x86, 28. bis 30.12.2026).
+  Die ersten vier Jobs hatten noch nach einer Minute Gewinn ausgesehen (705 statt 759). „load“ (611, 619, 804 und 833, in
   der Mitte 712 statt 704) und „map“ gewinnen nichts, was sich belegen lässt, und bleiben auf x86. Der Lasttest käme auf Arm seinen Zeitgrenzen
   auch näher: „early suggestions“ braucht dort bis 79 % seiner Grenze, auf x86 bis 70 %. Keine Grenze wurde geändert.
 - **Was der Compiler schon übersetzt hat, übersetzt CI für die Kerntests auf Linux nicht noch einmal** (T39, E30-224, 30.12.2026;
@@ -650,7 +658,13 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
     leerem Speicher, wie bei jedem Push auf `main`, dauert es eher länger als ohne; je eine Messung: „core“ 354, „load“ 441, „libraries“ 282,
     „engine“ 173, „map“ 145. Seit dem 29.12. bauten 17 von 30 CI-Läufen der Pull Requests Code, den ein früherer Lauf schon übersetzt hatte.
     Nach einer Änderung im Kern (`AlbumistCore`) hilft er kaum: Alles hängt an ihm.
+  - **Im Alltag** (40 CI-Läufe von Pull Requests am 30.12.2026): Kamen „core“ und „load“ aus dem Speicher, dauerte der längste Teil in der
+    Mitte 655 statt 830 Sekunden. Das gelang nur in 7 Läufen. In rund 8 weiteren war der Speicher da und wurde weggeworfen, weil er größer
+    war als die Grenze von damals (900 MB; Z799); in den übrigen war der Kern geändert.
   - **Platz**: GitHub hält je Repo 10 GB kostenlos vor und löscht das am längsten Ungelesene; die Grenze wird nie erhöht (das kostet Geld).
+    Ein Speicher fasst entpackt bis 688 MB für einen Stand und bis 1.259 MB mit einer Änderung im Kern darauf, gepackt bis 263 MB. Über
+    1.500 MB (`LIMIT_MB`) wird er nicht mehr gelesen: Der Bau beginnt leer und sichert einen frischen. Den Speicher für genau diesen Code
+    liest ein Lauf in jeder Größe, denn unter seinem Namen ließe sich kein kleinerer sichern.
 - **Höchstens acht Kerntests zugleich, auch auf Linux** (Z700, 28.12.2026; `core_parts.py`, `AT_ONCE`, und `nightly.yml`): Bis dahin
   begannen alle 1.309 Tests der Analyse auf einmal. Jeder wartete minutenlang auf einen Thread, während seine Zeitgrenze schon lief; auf
   einem langsamen Rechner wurde so jedes Mal ein anderer rot, ohne Fehler der App (fünf Jobs am 28.12.: Läufe 52203680179, 52207857782,
@@ -2052,6 +2066,13 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
 
 - **Immer über den Mac:** das Tor `big` (Builds für Tester und den App Store), denn Fuchs' Ja galt seinen eigenen Builds.
 - **Nie über den Mac:** eine App mit einer Erweiterung („Eine Erweiterung in der App“, unten). Solange eine in `main` ist, gibt es diese Reserve nicht.
+  Darum fragt schon der erste Job des Builds, ob es das Archiv genau dieser App gibt oder ein Mac es gerade baut („Upload archive there or on its
+  way“, `archive_early.py`, Z807), und stoppt sonst vor jedem Test. Am 30.12.2026 hatte Lauf 52744275565 dafür fast zwei Stunden gebraucht: Nach dem
+  vollen Lauf des letzten Pull Requests war noch ein anderer nach `main` gekommen, und diese App hatte nie ein Mac gebaut. Dann braucht es
+  den vollen Lauf eines Pull Requests, der alles aus `main` enthält und in dem mindestens eine Testgruppe läuft (sonst holt er keinen Mac), und nach
+  dessen Merge den Build neu. Antworten GitHub oder git dabei nicht binnen 200 Sekunden, läuft der Build weiter, und `release-linux` entscheidet am
+  Ende wie bisher. Der Tagesbuild versucht es jeden Morgen neu, denn ein Stopp im ersten Job zählt nicht als Test (`daily_build.py`): Bis es das
+  Archiv gibt, ist er jeden Morgen nach rund zwei Minuten rot, ohne einen Mac.
 - **Schalter:** `way: mac` beim Start eines einzelnen Laufs; für alles die Repository-Variable `LINUX_UPLOAD` mit dem Wert `off` (setzt nur Fuchs). Dann
   baut auch kein Mac mehr ein Archiv vorab.
 - **Neues Xcode oder neues iOS:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste geht wieder über Linux.

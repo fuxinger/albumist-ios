@@ -200,13 +200,17 @@ public struct TripPhotos: Hashable, Sendable {
         for (station, places) in stations.enumerated() {
             for place in places where byPlace.indices.contains(place) && holding[place].last != station { holding[place].append(station) }
         }
-        // The stations each photo is in, each once.
+        // The stations each photo is in, each once. A photo is at one place as a rule, and has that one's as they are: looked through for
+        // each photo and each visit, 200 visits by turns at two places took seconds (Z834).
         var owners: [AssetID: [Int]] = [:]
         for (place, ids) in byPlace.enumerated() where !holding[place].isEmpty {
             for id in ids {
-                var known = owners[id] ?? []
-                for station in holding[place] where !known.contains(station) { known.append(station) }
-                owners[id] = known
+                guard let known = owners[id] else {
+                    owners[id] = holding[place]
+                    continue
+                }
+                let already = Set(known)
+                owners[id] = known + holding[place].filter { !already.contains($0) }
             }
         }
         var taken = Array(repeating: [AssetID](), count: stations.count)

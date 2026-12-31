@@ -91,9 +91,17 @@ extension ScreenshotClassifier {
                               "arrival", "terminal", "sitzplatz", "seat", "gepäck", "baggage", "lufthansa", "ryanair",
                               "eurowings", "easyjet", "condor", "discover", "tuifly", "wizz", "klm", "swiss", "austrian",
                               "flughafen", "airport"]
-    /// One of these alone is a flight booking or boarding pass.
+    /// Only a flight booking or boarding pass says these.
     static let flightPhrases = ["boarding pass", "bordkarte", "flugnummer", "flight number", "buchungsbestätigung flug",
-                                "flugbuchung", "flight booking", "booking reference", "buchungscode", "e-ticket", "check-in schließt"]
+                                "flugbuchung", "flight booking"]
+    /// Hotels, trains and concerts say these too: a sign of a flight only beside one that nothing else has, or beside two words of an airport.
+    /// A hotel's confirmation with „Booking reference“ and „Arrival“, and a train ticket with „Buchungscode“, „Ankunft“ and „Sitzplatz“, were
+    /// flights (Z836).
+    static let bookingPhrases = ["booking reference", "buchungscode", "e-ticket", "check-in schließt"]
+    static let airportWords: Set<String> = ["boarding", "gate", "terminal", "airport", "flughafen", "gepäck", "baggage"]
+    /// Words nothing but a flight has. „Swiss“, „Austrian“ and „Discover“ are ordinary words too.
+    static let anchors: Set<String> = ["flug", "flight", "flüge", "flights", "abflug", "lufthansa", "ryanair", "eurowings", "easyjet", "condor",
+                                       "tuifly", "wizz", "klm"]
     static let flightNumber = try? NSRegularExpression(pattern:
         #"\b(LH|FR|EW|U2|DE|X3|4U|TK|BA|AF|KL|LX|OS|SN|IB|VY|W6|EK|QR|UA|AA|DL|AZ|SK|AY|TP|EI|PC|HV|LO|A3|EY|SQ|CX)\s?\d{2,4}\b"#)
     static let airportPair = try? NSRegularExpression(pattern: #"\b[A-Z]{3}\s*(→|->|–|-|>|✈)\s*[A-Z]{3}\b"#)
@@ -101,19 +109,25 @@ extension ScreenshotClassifier {
     static let notFlight = ["flugmodus", "airplane mode", "flugzeugmodus"]
 
     /// Needs a strong sign (flight number, route like "MUC → BCN", "Bordkarte") plus a flight
-    /// word, or several different flight words that include an airline or the word flight.
+    /// word, a boarding pass with a second strong sign (Z836: „Bordkarte“ with a route and no flight word was nothing), or several
+    /// different flight words that include an airline or the word flight.
     static func flight(in text: String) -> (reliability: Reliability, terms: [String])? {
         let lower = text.lowercased()
         let range = NSRange(text.startIndex..., in: text)
-        var strong: [String] = flightPhrases.filter { lower.contains($0) }
+        let passes = flightPhrases.filter { lower.contains($0) }
+        var strong = passes
         if let match = flightNumber?.firstMatch(in: text, range: range), let r = Range(match.range, in: text) { strong.append(String(text[r])) }
         if let match = airportPair?.firstMatch(in: text, range: range), let r = Range(match.range, in: text) { strong.append(String(text[r])) }
         var cleaned = lower
         for phrase in notFlight { cleaned = cleaned.replacingOccurrences(of: phrase, with: " ") }
         let words = Set(cleaned.components(separatedBy: CharacterSet.letters.inverted).filter { !$0.isEmpty })
         let hits = flightWords.filter { words.contains($0) }
-        let anchors: Set<String> = ["flug", "flight", "flüge", "flights", "abflug", "lufthansa", "ryanair", "eurowings", "easyjet", "condor", "tuifly", "wizz"]
-        if !strong.isEmpty && !hits.isEmpty {
+        // A ferry has a „Bordkarte“ and a „Buchungscode“ as well: only a number or a route makes a flight of the two words alone.
+        let isPassWithProof = !passes.isEmpty && strong.count > 1
+        if !strong.isEmpty || hits.contains(where: anchors.contains) || hits.filter(airportWords.contains).count >= 2 {
+            strong += bookingPhrases.filter { lower.contains($0) }
+        }
+        if !strong.isEmpty && (!hits.isEmpty || isPassWithProof) {
             return (strong.count + hits.count >= 4 ? .likely : .plausible, strong + hits)
         }
         if strong.isEmpty, hits.count >= 3, hits.contains(where: anchors.contains) {

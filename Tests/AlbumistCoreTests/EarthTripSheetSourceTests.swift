@@ -70,7 +70,8 @@ struct EarthTripSheetSourceTests {
         #expect(places.contains("TripPlace(name: WorldMapText.placeName(map, $0.mainPlaceIndex), main: $0.mainPlaceIndex, indices: $0.placeIndices)"))
         #expect(sheet.contains("let places = model.tripPlaces(trip.id)"))
         // A tapped photo narrows a trip of several places alone: of one place the photos without a location would be left out, with no way back.
-        #expect(sheet.contains("if let chosen, places.count > 1 { place = places.firstIndex { $0.indices.contains(chosen) } }"))
+        // One of a place that is no longer among them shows all, never none (`FilmAndMapEverydayTests`, Z836).
+        #expect(sheet.contains("place = Self.place(of: chosen, in: places)") && sheet.contains("guard let chosen, places.count > 1 else { return nil }"))
         #expect(sheet.contains("return model.members(of: proposal)"))
         let words = AppSource.code(try AppSource.read("App/Albumist/Views/Start/TripWords.swift"))
         #expect(words.contains("let count = places[proposal.id]?.count, photos = card.photoCount"))

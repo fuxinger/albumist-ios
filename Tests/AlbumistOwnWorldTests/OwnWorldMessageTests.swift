@@ -48,6 +48,19 @@ struct OwnWorldMessageTests {
         #expect(OwnWorldMessage.Picture(nil) == nil && OwnWorldMessage.Picture("data:") == nil)
     }
 
+    /// Z835: a number no `Int` holds ended the app, at every opening of the diagnostics again.
+    @Test(arguments: ["1e20", "-1e20", "1e300", "9223372036854775808", "-5"])
+    func numbersThatCannotBe(_ number: String) throws {
+        let words = ["speicher", "bilder", "ms", "stufe", "ruckler"].map { "\"\($0)\":\(number)" }.joined(separator: ",")
+        let beat = try #require(try Self.beat(#"{"art":"takt","t":4,\#(words)}"#))
+        #expect(try #require(beat.graphics) >= 0 && beat.graphics ?? .infinity <= 99_999)
+        var measured = OwnWorldMeasurement(look: .own)
+        measured.take(beat, off: nil)
+        #expect(measured.lines.contains { $0.contains(number.hasPrefix("-") ? "graphics about 0 MB" : "graphics about 99999 MB") }, "\(measured.lines)")
+        let picture = try #require(OwnWorldMessage.Picture(try Self.said(#"["data:",\#(number),\#(number)]"#)))
+        #expect((0...3_600_000).contains(picture.waited) && (0...3_600_000).contains(picture.made))
+    }
+
     @Test func theFlightGoesInAsData() throws {
         let track = OwnWorldTrack(OwnWorldTrackTests.flight(), fans: [])
         let text = try #require(OwnWorldWord.flight(track, look: .wide, below: 14, height: 874, lead: 17))

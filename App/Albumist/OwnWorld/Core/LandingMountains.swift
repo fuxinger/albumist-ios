@@ -163,6 +163,8 @@ struct LandingMountains: Sendable {
         // A half without one point that counts says nothing: the photo is not sure.
         guard points.contains(where: { $0.weight > 0 }) else { return Half(off: -6, cost: .nan) }
         var level = camera
+        // The wrong way round (`mended` takes it off), and the rule below was learned with it. Turned right and learned again, 23 instead of 14 of
+        // 3 682 wrong places passed as sure (31.12.2026, Z824): turn it only together with a rule learned from more photos.
         level.pitch += best.pitch
         let freedom = Freedom(pitch: 0.4, roll: 0.15, known: LandingCamera(pitch: 0, roll: best.roll, focal: 1))
         let least = Self.least(Self.fits(Self.rays(points, level), (0...120).map { best.direction - 6 + Double($0) / 10 }, on: skyline, freedom: freedom))

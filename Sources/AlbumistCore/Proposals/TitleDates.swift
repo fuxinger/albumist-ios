@@ -68,6 +68,22 @@ extension OrganizationPlanner {
     }
 }
 
+extension DateRangeFormatter {
+    /// As the name Albumist gives a trip tells its time (`ProposalEngine`): its first day where the first of its `photos` was taken, its last
+    /// where the last one was. By the iPhone's own clock a suggested name said another month than the name before it (Z836).
+    /// `home`: the clock of photos without a place.
+    public init(language: TitleLanguage, trip photos: some Sequence<AssetID>, home: TimeZone = .current, fact: (AssetID) -> AssetFacts?) {
+        var finder = TimeZoneFinder(), first: (date: Date, zone: TimeZone)?, last: (date: Date, zone: TimeZone)?
+        for id in photos {
+            guard let fact = fact(id), let date = fact.asset.creationDate,
+                  let zone = finder.zone(of: fact.gpsPlace, at: fact.asset.usableLocation) else { continue }
+            if first.map({ date < $0.date }) ?? true { first = (date, zone) }
+            if last.map({ date > $0.date }) ?? true { last = (date, zone) }
+        }
+        self.init(language: language, timeZone: first?.zone ?? home, endTimeZone: last?.zone)
+    }
+}
+
 extension ProposalEngine {
     /// The dates of a trip's title: its days, in place of the period the title ends with (`NamingTemplate.tripDefault`).
     static func titleDates(ofTrip title: String, start: Date, end: Date, formatter: DateRangeFormatter) -> TitleDates {

@@ -180,7 +180,8 @@ extension TripGeometryBuilder {
     /// Measured on the sphere (`angleToArc`), so the antimeridian and the poles need no
     /// projection. The tolerance is raised just as far as needed in one step: each visit carries
     /// the largest tolerance at which DP would keep it (`significance`), and the `limit - 2`
-    /// inner visits that keep up longest stay (a tie at the cut drops all tied, so never more).
+    /// inner visits that keep up longest stay. Those tied at the cut, as on a trip to and fro between
+    /// the same places, share the points left over evenly, so the route still goes over the whole trip.
     /// Visits of one place that come next to each other then become one visit, from the first's
     /// arrival to the last's departure.
     static func simplified(_ visits: [Visit], coordinates: [GeoCoordinate], limit: Int) -> (visits: [Visit], starts: [Int]) {
@@ -188,9 +189,12 @@ extension TripGeometryBuilder {
         let points = visits.map { UnitVector(coordinates[$0.place]) }
         let keep = significance(points, depthLimit: limit - 1)
         let cut = keep[1..<(visits.count - 1)].sorted(by: >)[limit - 2]
+        let inner = 1..<(visits.count - 1), tied = cut > 0 ? inner.filter { keep[$0] == cut } : []
+        let free = limit - 2 - inner.count { keep[$0] > cut }
+        let among = Set((0..<min(free, tied.count)).map { tied[(2 * $0 + 1) * tied.count / (2 * free)] })
         var result: [Visit] = []
         var starts: [Int] = []
-        for (i, visit) in visits.enumerated() where i == 0 || i == visits.count - 1 || keep[i] > cut {
+        for (i, visit) in visits.enumerated() where i == 0 || i == visits.count - 1 || keep[i] > cut || among.contains(i) {
             if let last = result.last, last.place == visit.place {
                 result[result.count - 1].last = visit.last
             } else {
@@ -240,7 +244,8 @@ extension TripGeometryBuilder {
     /// For each point, the largest tolerance (an angle) at which Douglas–Peucker keeps it: its
     /// distance from the arc it split, capped by that of every split above it (DP stops at a
     /// segment whose farthest point is within the tolerance, whatever lies below). 0: never kept;
-    /// first and last are kept anyway. The farthest point of a segment, ties to the first.
+    /// first and last are kept anyway. The farthest point of a segment, ties to the one nearest its middle: to the first,
+    /// a trip to and fro between the same places was split off one visit at a time and its end never looked at (Z836).
     ///
     /// Splits deeper than `depthLimit` are not worked out: a point there has at least
     /// `depthLimit` splits above it keeping up as long as it does, so it is never among the
@@ -256,7 +261,8 @@ extension TripGeometryBuilder {
             var deviation = -1.0
             for k in (segment.first + 1)..<segment.last {
                 let d = angleToArc(points[k], points[segment.first], points[segment.last])
-                if d > deviation { (farthest, deviation) = (k, d) }
+                let isNearerTheMiddle = abs(2 * k - segment.first - segment.last) < abs(2 * farthest - segment.first - segment.last)
+                if d > deviation || d == deviation && isNearerTheMiddle { (farthest, deviation) = (k, d) }
             }
             guard deviation >= minimumDeviation else { continue }
             let kept = min(deviation, segment.ceiling)

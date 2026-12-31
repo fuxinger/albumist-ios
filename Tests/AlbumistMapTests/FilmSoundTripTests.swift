@@ -36,6 +36,26 @@ struct FilmSoundTripTests {
         #expect(sound.stops.allSatisfy { !$0.shown.isEmpty })
     }
 
+    /// Z822: the photos the film shows counted twice, so one beach photo among them was two, enough for the sea.
+    @Test("One beach photo of a town is no coast, however many it has and whether the film shows it; two are", arguments: [6, 8, 10, 13], [1, 2])
+    func oneBeachPhoto(count: Int, beaches: Int) {
+        let towns = [GeoCoordinate(latitude: 48, longitude: 11), GeoCoordinate(latitude: 48.4, longitude: 11.6)]
+        let geometry = PlaybackFixture.geometry([(towns[0], 0), (towns[1], 1)])
+        let facts = towns.indices.flatMap { place in
+            (0..<count).map { index -> AssetFacts in
+                let taken = Date(timeIntervalSince1970: 1_781_600_000 + Double(place) * 86_400 + Double(index) * 600)
+                let asset = AssetSnapshot(id: AssetID("p\(place)-\(index)"), creationDate: taken, location: towns[place], pixelWidth: 4032, pixelHeight: 3024,
+                                          isFavorite: index < beaches)
+                return AssetFacts(asset: asset, tripID: geometry.id, keywords: index < beaches && place == 0 ? ["beach"] : ["street"], contentKnown: true)
+            }
+        }
+        let photos = TripPhotos.collect(geometry: geometry, facts: facts, looks: true), journey = FilmJourney(geometry: geometry, photos: photos, choices: 3)
+        let sound = FilmSoundTrip(journey: journey, stops: TripFlight.stops(of: journey.stations, geometry: geometry), photos: photos)
+        let scene = sound.stops[0].scene
+        #expect(sound.stops[0].shown.contains(AssetID("p0-0")), "the film shows it")
+        #expect(scene.shows(.sea) == (beaches == 2) && scene.shows(.city), "\(scene.motifs)")
+    }
+
     @Test("The album's pages: the place of the first photo that has one; a trip without places has no sound of its own")
     func pages() throws {
         func trip(_ name: String, _ day: Double, at place: GeoCoordinate?) -> TravelBookTrip {

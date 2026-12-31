@@ -220,7 +220,8 @@ struct MomentsSourceTests {
     @Test func theSuccessTapWaitsForTheMoment() throws {
         let file = try Self.code(Self.review)
         #expect(Self.count(".sensoryFeedback(", in: file) == 2, "the result screen has haptics of its own")
-        #expect(file.contains("ExecutionHaptics(execution: model.execution, holdSuccess: show != nil || momentPending)"))
+        #expect(file.contains("ExecutionHaptics(finished: model.execution.isRunning ? nil : result?.id, failure: failure, "
+                              + "holdSuccess: show != nil || momentPending)"))
         let begin = try Self.body(["struct PlanReviewView", "func beginMoment("], in: file)
         for part in ["momentPending = true", "coverSources = sources",
                      "model.resultCoverStack(for: plan, taken: sources, expected: true)", "prefetch?.cancel()",
@@ -245,7 +246,7 @@ struct MomentsSourceTests {
         #expect(button.contains("beginMoment(plan, sources: sources)"), "\(button)")
         // A plan that did not start, or stopped with an error, has no result: the tap goes.
         let notTaken = try #require(button.range(of: "freshness.notTaken()"))
-        #expect(button[notTaken.upperBound...].prefix(120).contains("if model.execution.finished?.id != plan.id { endMoment() }"),
+        #expect(button[notTaken.upperBound...].prefix(180).contains("if model.execution.finished?.id != plan.id { endMoment() }"),
                 "\(button)")
         let result = try Self.body(["struct PlanReviewView", "func resultCard("], in: file)
         #expect(result.contains("endMoment()"), "\(result)")
@@ -253,7 +254,7 @@ struct MomentsSourceTests {
         let body = try Self.body(["struct PlanReviewView", "var body: some View"], in: file)
         #expect(body.contains(".task(id: momentDue) { await holdMomentAtMost() }"), "\(body)")
         let due = try Self.body(["struct PlanReviewView", "var momentDue: AlbumistID?"], in: file)
-        for part in ["momentPending", "show == nil", "!model.execution.isRunning", "model.execution.finished?.id"] {
+        for part in ["momentPending", "show == nil", "!model.execution.isRunning", "result?.id"] {
             #expect(due.contains(part), "\(part): \(due)")
         }
         let hold = try Self.body(["struct PlanReviewView", "func holdMomentAtMost()"], in: file)

@@ -48,8 +48,12 @@ struct FilmUpkeepSourceTests {
             && letGo.contains("if ended == FilmSnapshotGround.shared.film { FilmSnapshotGround.shared.rest() }"))
         #expect(try Self.body("private func again()", file).contains("playsAgain = true"))
         #expect(try Self.body("func take(_ shots: [FilmGroundShot]", Self.film + "FilmSnapshotGround.swift").contains("film += 1"))
-        let room = try Self.body("private func makeRoom()", Self.film + "FilmSnapshotGround.swift")
+        let ground = Self.film + "FilmSnapshotGround.swift", room = try Self.body("func makeRoom()", ground)
         #expect(room.contains("guard !pictures.isEmpty else { return }"), "a warning in the first second took the whole film its ground: \(room)")
+        // Closed in mid-flight it unpacks nothing more, not even for that warning, until the next film begins (Z823).
+        #expect(try Self.body("func rest()", ground).contains("rests = true"))
+        #expect(try Self.body("func take(_ shots: [FilmGroundShot]", ground).contains("rests = false"))
+        #expect(try Self.body("func follow(_ time: Double)", ground).contains("guard !shots.isEmpty, !rests else { return }"))
     }
 
     /// Z623: iOS tells an app in the background nothing of music that begins or ends, so it is asked at the start, when the film goes on and

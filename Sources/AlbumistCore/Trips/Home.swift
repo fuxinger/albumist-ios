@@ -241,6 +241,8 @@ public struct HomeSettings: Hashable, Sendable, Codable {
 
     public func addingFormer(_ home: FormerHome, date: Date) -> HomeSettings {
         var copy = self
+        // Asked for a second time: the first was stored, but the suggestions could not be made anew, and the form stayed open (Z836).
+        guard !former.contains(where: { $0.place.center == home.place.center && $0.from == home.from && $0.until == home.until }) else { return copy }
         copy.former.append(home)
         copy.former.sort { ($0.until, $0.id.rawValue) < ($1.until, $1.id.rawValue) }
         copy.changedAt = date

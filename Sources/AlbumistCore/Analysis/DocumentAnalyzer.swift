@@ -281,9 +281,9 @@ public struct DocumentAnalyzer: Sendable {
     static func labeledNumber(in text: String, labels: [String]) -> String? {
         let lines = text.components(separatedBy: .newlines)
         for (i, line) in lines.enumerated() {
-            let lower = line.lowercased()
             for label in labels {
-                guard let range = lower.range(of: label) else { continue }
+                // In the line itself: a lowercased copy can be longer („İ“), and a place in it lay behind the line's end (Z811).
+                guard let range = line.range(of: label, options: .caseInsensitive) else { continue }
                 let rest = String(line[range.upperBound...])
                 if let token = firstIdentifier(in: rest) { return token }
                 if i + 1 < lines.count, let token = firstIdentifier(in: lines[i + 1]) { return token }
@@ -351,7 +351,10 @@ public struct DocumentAnalyzer: Sendable {
         let integerPart = cleaned[..<cleaned.index(cleaned.endIndex, offsetBy: -3)].filter(\.isNumber)
         let fraction = cleaned.suffix(2)
         guard let i = Int(integerPart.isEmpty ? "0" : String(integerPart)), let f = Int(fraction) else { return nil }
-        return i * 100 + f
+        // A row of digits before a comma is no amount: more than an `Int` holds ended the app (Z811).
+        let (cents, isTooMuch) = i.multipliedReportingOverflow(by: 100)
+        let (sum, isStillTooMuch) = cents.addingReportingOverflow(f)
+        return isTooMuch || isStillTooMuch ? nil : sum
     }
 
     static func firstDate(in text: String) -> Date? {

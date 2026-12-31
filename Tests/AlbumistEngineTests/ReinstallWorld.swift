@@ -128,7 +128,7 @@ actor ReinstallWorld {
         let checked = try await checkAlbums()
         return UndoPlanner().undoPlan(for: executed, albums: checked.managedAlbums, current: checked.inventory,
                                       foldersByAlbumist: try await store.collectionsMadeByAlbumist(),
-                                      keptForOthers: try await store.keptForOthers(undoing: executed),
+                                      wishes: try await store.wishes(undoing: executed),
                                       earlierUndos: try await store.reverts(of: change), now: now)
     }
 

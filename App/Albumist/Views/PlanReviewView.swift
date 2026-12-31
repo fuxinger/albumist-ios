@@ -31,6 +31,8 @@ struct PlanReviewView: View {
     /// ended, or before a choice made elsewhere, is made again or taken away before it can run
     /// (`makePlanIfNeeded`).
     @State private var freshness = PlanFreshness()
+    /// The run this preview began, with its result: that of another tab's never stands here (Z813).
+    @State private var ownRun = PlanReviewRun()
     /// Why there is no plan any more (`makePlanIfNeeded`, `take`).
     @State private var dropped: Dropped?
     @State private var loading = true
@@ -98,7 +100,7 @@ struct PlanReviewView: View {
                             withAnimation(.smooth(duration: 0.45)) { self.show = nil }
                         }
                         .transition(.opacity)
-                    } else if let result = model.execution.finished, !model.execution.isRunning {
+                    } else if let result, !model.execution.isRunning {
                         resultCard(result)
                             .transition(.opacity.combined(with: .scale(scale: 0.96)))
                     } else if model.execution.isRunning {
@@ -126,7 +128,7 @@ struct PlanReviewView: View {
                         ContentUnavailableView("Nichts zu tun", systemImage: "checkmark.circle",
                                                description: Text("Es gibt gerade keine ausgewählten Vorschläge."))
                     }
-                    if let failure = model.execution.failure {
+                    if let failure {
                         Card {
                             Label("Nicht alles hat geklappt", systemImage: "exclamationmark.triangle").font(.headline)
                             Text(failure).font(.subheadline).foregroundStyle(.noteText)
@@ -155,8 +157,10 @@ struct PlanReviewView: View {
         // Leaving mid-way would look like cancelling; the work goes on either way.
         .navigationBarBackButtonHidden(model.execution.isRunning)
         .navigationBarTitleDisplayMode(.inline)
-        .modifier(ExecutionHaptics(execution: model.execution, holdSuccess: show != nil || momentPending))
-        .modifier(ExecutionAnnouncements(shown: shownResult))
+        .modifier(ExecutionHaptics(finished: model.execution.isRunning ? nil : result?.id, failure: failure, holdSuccess: show != nil || momentPending))
+        .modifier(ExecutionAnnouncements(shown: shownResult, result: result, failure: failure))
+        // Also what was taken back elsewhere, in the history: kept before the next run replaces it.
+        .onChange(of: model.execution.finished) { _, finished in ownRun.keep(finished) }
         .readsSuggestion(model)
         .task(id: momentDue) { await holdMomentAtMost() }
         .task {
@@ -205,7 +209,15 @@ struct PlanReviewView: View {
     /// progress card), its result, the preview.
     private var phase: PlanReviewPhase {
         PlanReviewPhase(running: model.execution.isRunning, runningPlan: model.execution.planID,
-                        previewedPlan: plan?.id, hasResult: model.execution.finished != nil)
+                        previewedPlan: plan?.id, hasResult: result != nil)
+    }
+
+    /// What this preview's own run brought, or taking that back: the app has one run for all previews, and each tab keeps its own open.
+    private var result: ChangePlan? { ownRun.result(model.execution.finished) }
+
+    /// Why this preview's own run, or taking it back, stopped.
+    private var failure: String? {
+        ownRun.owns(model.execution.planID, reverts: model.execution.reverts) ? model.execution.failure : nil
     }
 
     private var factsKey: FactsKey {
@@ -217,7 +229,7 @@ struct PlanReviewView: View {
     /// result and while the plan is made (also again, `makePlanIfNeeded`). One value for the
     /// plan and the bar under it, so the button never stands where the plan is not shown.
     private var previewed: (plan: ChangePlan, facts: PlanReviewFacts, obstacle: Obstacle?)? {
-        guard show == nil, !model.execution.isRunning, model.execution.finished == nil, !loading,
+        guard show == nil, !model.execution.isRunning, result == nil, !loading,
               !freshness.isStale(changes: changes),
               let plan, let facts, factsKey.samePlan(as: factsMadeFor) else { return nil }
         return (plan, facts, obstacle(for: plan, facts))
@@ -514,9 +526,11 @@ struct PlanReviewView: View {
                 // cleared later leaves "Nichts zu tun"), whatever runs on other tabs meanwhile.
                 // A plan that did not start, or stopped with an error, has no result: the moment
                 // ends, and with it the waiting success tap and the loading of covers.
+                ownRun.begin(plan)
                 if await model.execute(plan) { self.plan = nil } else {
                     freshness.notTaken()
                 }
+                ownRun.keep(model.execution.finished)
                 if model.execution.finished?.id != plan.id { endMoment() }
                 starting = false
             }
@@ -557,13 +571,13 @@ struct PlanReviewView: View {
     /// The result on screen: the run is over and the sorting show has ended (as `body` shows it).
     private var shownResult: AlbumistID? {
         guard show == nil, !model.execution.isRunning else { return nil }
-        return model.execution.finished?.id
+        return result?.id
     }
 
     /// The result whose moment is still to come is on screen (after the show, once the run ended).
     private var momentDue: AlbumistID? {
         guard momentPending, show == nil, !model.execution.isRunning else { return nil }
-        return model.execution.finished?.id
+        return result?.id
     }
 
     /// The result shows: the covers stop loading (its stack takes what is kept by now, it never
@@ -733,19 +747,20 @@ struct ExecutionProgressBar: View {
 /// Haptic feedback when the changes are done, or when something went wrong.
 /// (A separate modifier keeps the screen's body quick to type-check.)
 private struct ExecutionHaptics: ViewModifier {
-    var execution: AppModel.ExecutionState
+    /// The result on screen and why its run stopped (`PlanReviewView.result`, `failure`).
+    var finished: AlbumistID?, failure: String?
     /// While the sorting show plays, the success tap waits for its end; then for the result's
     /// moment (the main cover lies down on the stack, draft E3), at most
     /// `ResultCoverFan.successDeadline` (`PlanReviewView.holdMomentAtMost`).
     var holdSuccess: Bool
 
     func body(content: Content) -> some View {
-        let finished: AlbumistID? = holdSuccess ? nil : execution.finished?.id
+        let finished: AlbumistID? = holdSuccess ? nil : self.finished
         return content
             .sensoryFeedback(.success, trigger: finished) { (old: AlbumistID?, new: AlbumistID?) in
                 old == nil && new != nil
             }
-            .sensoryFeedback(.error, trigger: execution.failure) { (old: String?, new: String?) in
+            .sensoryFeedback(.error, trigger: failure) { (old: String?, new: String?) in
                 old == nil && new != nil
             }
     }
@@ -765,6 +780,7 @@ private struct ExecutionAnnouncements: ViewModifier {
     @Environment(AppModel.self) private var model
     /// The plan whose result is on screen (`PlanReviewView.shownResult`).
     var shown: AlbumistID?
+    var result: ChangePlan?, failure: String?
     @State private var onScreen = false
 
     func body(content: Content) -> some View {
@@ -773,7 +789,7 @@ private struct ExecutionAnnouncements: ViewModifier {
             .onDisappear { onScreen = false }
             .onChange(of: shown) { old, new in
                 guard ResultAnnouncement.saysResult(old: old, new: new, onScreen: onScreen),
-                      let plan = model.execution.finished, plan.id == new else { return }
+                      let plan = result, plan.id == new else { return }
                 // Counted as the result card counts (`ResultCard`): the receipt's numbers.
                 let receipt = PlanReceipt(plan: plan, inventory: model.inventory)
                 let headline = ResultHeadline(receipt, plan: plan, albumistAlbums: model.albumistAlbums)
@@ -782,7 +798,7 @@ private struct ExecutionAnnouncements: ViewModifier {
                 AccessibilityNotification.Announcement(spoken).post()
             }
             .onChange(of: model.executionFailures) { _, event in
-                guard let failure = model.execution.failure else { return }
+                guard let failure else { return }
                 ErrorAnnouncer.say(ResultAnnouncement.sentence([String(localized: "Nicht alles hat geklappt"), failure]),
                                    event: event, of: .execution, onScreen: onScreen)
             }

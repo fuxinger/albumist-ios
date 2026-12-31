@@ -61,8 +61,7 @@ struct EarthTripSheet: View {
         .onChange(of: viewing != nil) { _, shows in onCover(shows) }
         .onAppear { photos = allPhotos }
         .onChange(of: chosen, initial: true) { _, chosen in
-            // A trip to one place has no choice, and shows all its photos.
-            if let chosen, places.count > 1 { place = places.firstIndex { $0.indices.contains(chosen) } }
+            place = Self.place(of: chosen, in: places)
         }
     }
 
@@ -150,6 +149,12 @@ struct EarthTripSheet: View {
     }
 
     // MARK: Its places
+
+    /// Which of `places` the map chose; none, and so all photos, for the whole trip's pin (Z836) and for a trip to one place, which has no choice.
+    static func place(of chosen: Int?, in places: [TripPlace]) -> Int? {
+        guard let chosen, places.count > 1 else { return nil }
+        return places.firstIndex { $0.indices.contains(chosen) }
+    }
 
     private func show(_ index: Int?, of places: [TripPlace]) {
         place = index

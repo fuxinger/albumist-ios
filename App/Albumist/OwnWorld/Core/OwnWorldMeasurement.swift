@@ -119,7 +119,8 @@ struct OwnWorldMeasurement: Codable, Hashable, Sendable {
                          + "pictures a second \(say(Self.middle(beats.map(\.pictures)))) (least \(say(beats.map(\.pictures).min()))), "
                          + "ms between them \(say(Self.middle(beats.map(\.milliseconds)))), slowest twentieth \(say(Self.middle(beats.map(\.slowest)))) "
                          + "(most \(say(beats.map(\.slowest).max()))), sharpness step \(steps.min() ?? 0) to \(steps.max() ?? 0), "
-                         + "scale \(say(beats.map(\.scale).min(), 2))" + (graphics.map { ", graphics about \(Int($0)) MB" } ?? ""))
+                         + "scale \(say(beats.map(\.scale).min(), 2))"
+                         + (graphics.map { ", graphics about \(Int(min(max($0, 0), OwnWorldMessage.most))) MB" } ?? ""))
         }
         let hitches = beats.compactMap(\.hitches)
         if !hitches.isEmpty {

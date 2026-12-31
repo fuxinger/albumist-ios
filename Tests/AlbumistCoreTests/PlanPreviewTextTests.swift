@@ -74,6 +74,56 @@ struct PlanPreviewTextTests {
         #expect(PlanReviewPhase(running: false, runningPlan: AlbumistID("undo"), previewedPlan: nil, hasResult: true) == .result)
     }
 
+    /// Two tabs with a preview each, one run for the app (Z813): the result left open in one stays when the other makes an album, and its
+    /// „Rückgängig machen“ takes back its own. Taken back, here or in the history, it says so, also after the next run elsewhere.
+    @Test func eachPreviewKeepsItsOwnResult() {
+        func plan(_ id: String) -> ChangePlan {
+            ChangePlan(id: AlbumistID(id), createdAt: Date(), confirmedAt: nil, status: .completed, baseline: [:], baselineCollectionIDs: [],
+                       steps: [], conflicts: [], notes: [], resolvedKeys: [:])
+        }
+        let trip = plan("trip"), album = plan("album")
+        var undone = plan("undone")
+        undone.reverts = trip.id
+        var trips = PlanReviewRun(), albums = PlanReviewRun()
+        #expect(trips.result(album) == nil && !trips.owns(nil, reverts: nil) && !trips.owns(album.id, reverts: nil))
+        trips.begin(trip)
+        #expect(trips.result(nil) == nil && trips.owns(trip.id, reverts: nil))
+        #expect(trips.result(trip) == trip)
+        trips.keep(trip)
+        albums.begin(album)
+        // The other tab's run, and that a new visit clears the app's last result.
+        for last in [album, nil] {
+            trips.keep(last)
+            #expect(trips.result(last) == trip)
+        }
+        #expect(albums.result(trip) == nil && albums.result(undone) == nil && albums.result(album) == album)
+        #expect(trips.owns(undone.id, reverts: trip.id) && !albums.owns(undone.id, reverts: trip.id))
+        #expect(trips.result(undone) == undone)
+        trips.keep(undone)
+        #expect(trips.result(album) == undone)
+        trips.begin(plan("again"))
+        #expect(trips.result(undone) == nil && trips.result(nil) == nil)
+    }
+
+    /// The preview shows, says and takes back nothing but its own run's result.
+    @Test func thePreviewShowsNoOtherResult() throws {
+        let code = AppSource.code(try AppSource.read(Self.view))
+        let uses = code.split(separator: "\n").filter { $0.contains("model.execution.finished") || $0.contains("model.execution.failure") }
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        #expect(uses == [
+            ".onChange(of: model.execution.finished) { _, finished in ownRun.keep(finished) }",
+            "if model.execution.finished != nil { model.execution.finished = nil }",
+            "if model.execution.failure != nil { model.execution.failure = nil }",
+            "private var result: ChangePlan? { ownRun.result(model.execution.finished) }",
+            "ownRun.owns(model.execution.planID, reverts: model.execution.reverts) ? model.execution.failure : nil",
+            "ownRun.keep(model.execution.finished)",
+            "if model.execution.finished?.id != plan.id { endMoment() }",
+        ])
+        let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel.swift"))
+        let states = AppSource.calls(of: "ExecutionState(", in: model).filter { !$0.isEmpty }
+        #expect(states.count == 4 && states.allSatisfy { $0.contains("reverts:") })
+    }
+
     /// The screen's title is the phase's, and each phase has its own words.
     @Test func theScreenTitleFollowsThePhase() throws {
         let code = AppSource.code(try AppSource.read(Self.view), keepStrings: true)

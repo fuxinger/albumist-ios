@@ -41,6 +41,8 @@ public struct FilmCutout: Sendable {
     /// not carry the effect.
     public init?(photo: FilmPixels, small: FilmPixels, judged: Bool = true) {
         let cut = FilmSkyCut(small)
+        // A strip flatter than 256 to 1 has one row of points, and what is above the edge needs two (Z834).
+        guard cut.width >= 2, cut.height >= 2 else { return nil }
         guard cut.sky.contains(true), cut.sky.contains(false) else { return nil }
         let quality = Self.quality(cut)
         guard !judged || quality.carries else { return nil }

@@ -35,6 +35,20 @@ struct PassportListTests {
         #expect(groups[0].places.map(\.photos) == [32] && groups[2].places.map(\.photos) == [36])
     }
 
+    /// With a year chosen the list is that year's, as the tile „Orte“ counts it, and each place says its photos of that year's trips (Z836).
+    @Test func thePlacesOfAYearAreThatYears() {
+        let again = Fixture.trip("rome-again", ["2022-04-02", "2022-04-03"], at: Places.rome, "IT", "Rom")
+        let trips = [Fixture.rome, again, Fixture.porto], facts = trips.flatMap(\.1)
+        let passport = Self.passport(trips), all = CountryPhotos.townCounts(of: facts)
+        for year in passport.years {
+            let places = passport.places(year: year, photos: all).flatMap(\.places)
+            #expect(places.count == passport.overview(year: year).townCount)
+            #expect(places.reduce(0) { $0 + $1.photos } == passport.trips(year: year).reduce(0) { $0 + $1.towns.values.reduce(0, +) }, "\(year)")
+        }
+        #expect(passport.places(year: 2022, photos: all).flatMap(\.places).map(\.photos) == [again.1.count])
+        #expect(passport.places(photos: all).flatMap(\.places).first { $0.name == "Rom" }?.photos == again.1.count + Fixture.rome.1.count)
+    }
+
     /// Under a country in the list of one year stand its own towns (A229): of a trip over the border the one there, not the trip's main place
     /// in the other country, and of two trips to one town that town once.
     @Test func aCountryOfAYearNamesItsOwnTowns() throws {

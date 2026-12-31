@@ -72,7 +72,9 @@ public struct TripFilm: Hashable, Sendable {
         }
         stationRadiusMeters = radius
         self.stations = stations
-        kind = Self.kind(of: stations, radius: radius)
+        // By the trip's own places and radius, as the film flies (`journeyStations`): merged to the list's fourteen, a holiday of eight days
+        // between the hotel and one other place was a single station and had no film (Z819).
+        kind = Self.kind(of: Self.journeyStations(of: geometry), radius: Self.stationRadius(of: geometry))
         let coordinates = stations.map(\.coordinate)
         let center = GeoMath.centroid(coordinates) ?? geometry.destination
         self.center = center
@@ -111,7 +113,8 @@ public struct TripFilm: Hashable, Sendable {
         struct Visit { var day: LocalDay, order: Int, place: Int }
         var visits: [Visit] = []
         for (order, point) in geometry.route.enumerated() where geometry.places.indices.contains(point.placeIndex) {
-            visits.append(Visit(day: point.day, order: order, place: point.placeIndex))
+            // Never before the visit before it: eastwards over the date line the calendar goes back a day (Z834).
+            visits.append(Visit(day: max(visits.last?.day ?? point.day, point.day), order: order, place: point.placeIndex))
         }
         let routed = Set(visits.map(\.place))
         for index in geometry.places.indices where !routed.contains(index) {

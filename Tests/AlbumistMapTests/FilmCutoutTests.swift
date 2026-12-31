@@ -107,6 +107,17 @@ struct FilmCutoutTests {
         #expect(Scene(tower: 0.86, roof: 0.9).cutout() == nil, "nearly only sky")
     }
 
+    /// Z834: a strip flatter than 256 to 1 has one row of points in its small picture, and the app ended there.
+    @Test("A photo as flat as a line stays as it is", arguments: [(384, 1), (1, 384), (384, 2), (2, 384), (1, 1)])
+    func flatAsALine(width: Int, height: Int) throws {
+        var bytes = [UInt8](repeating: 255, count: width * height * 4)
+        for index in 0..<(width * height) where index < width * height / 2 { (bytes[index * 4], bytes[index * 4 + 1], bytes[index * 4 + 2]) = (92, 143, 219) }
+        let line = try #require(FilmPixels(width: width, height: height, bytes: bytes))
+        // Two points across it is a photo like any other.
+        let cut = FilmCutout(photo: line, small: line, judged: false)
+        #expect(min(width, height) > 1 || cut == nil)
+    }
+
     @Test("It knows where the subject begins, how much of a box it fills, and how light the sky is")
     func measures() throws {
         let cut = try #require(Scene().cutout())

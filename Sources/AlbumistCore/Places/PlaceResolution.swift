@@ -127,14 +127,25 @@ public actor PlaceResolutionService {
         public var hasCountry: Bool
         /// The photo has its town and counts as resolved; only the new answer of a cell `askingAnew` is saved over it.
         public var isAskedAnew: Bool
+        /// The place it has: kept when the new answer names no town (Z812).
+        public var place: PlaceComponents?
         public init(assetID: AssetID, coordinate: GeoCoordinate, priority: Int = 0, hasTown: Bool = false, hasCountry: Bool = false,
-                    isAskedAnew: Bool = false) {
+                    isAskedAnew: Bool = false, place: PlaceComponents? = nil) {
             self.assetID = assetID
             self.coordinate = coordinate
             self.priority = priority
             self.hasTown = hasTown
             self.hasCountry = hasCountry
             self.isAskedAnew = isAskedAnew
+            self.place = place
+        }
+
+        /// Its town, which `answer` does not name although it is of the same country. An empty answer, or one with nothing but a country and
+        /// its region, for a finer cell is no reason to forget the town the coarser one gave (Z812).
+        func townKept(_ answer: PlaceComponents) -> PlaceComponents? {
+            guard let place, place.locality != nil, answer.locality == nil, place.disputedArea == answer.disputedArea,
+                  answer.isoCountryCode == nil || answer.isoCountryCode == place.isoCountryCode else { return nil }
+            return place
         }
     }
 
@@ -481,7 +492,9 @@ public actor PlaceResolutionService {
                     }
                     continue
                 }
-                batch[member.assetID] = ResolvedPlace(components: merged.components, source: .gpsReverseGeocoded, resolvedAt: now(),
+                // Without a town in the answer the one it has stays, and counts as asked for in this cell: the answer will not get better.
+                batch[member.assetID] = ResolvedPlace(components: member.townKept(merged.components) ?? merged.components,
+                                                      source: .gpsReverseGeocoded, resolvedAt: now(),
                                                       precisionMeters: merged.townIsValid ? cell.sizeMeters : nil)
                 if !merged.townIsValid {
                     outcome.pendingOnline.insert(member.assetID)

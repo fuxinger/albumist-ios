@@ -17,7 +17,7 @@ extension SearchTabSourceTests {
     /// and the parse reads the day ("heute", `QueryParser.now`). The revision is raised where the
     /// index is emptied (`resetSearchIndex`: the facts, the albums, the home, the names), where the
     /// library's inputs change (`libraryInputsChanged`: the facts, the states, the settings, the
-    /// part), and at a new day or clock (`timeChanged`). Three marked lines raise it, nothing
+    /// part), and at a new day or clock (`timeChanged`). Two marked lines raise it, nothing
     /// else sets it, and it is not observed (no view draws again for it). The page asks it through
     /// `searchRevisionNow()`, which asks for the index first, so a place's name typed since is
     /// compared and counted before the revision is read, whichever task of the page runs first.
@@ -30,9 +30,9 @@ extension SearchTabSourceTests {
         #expect(raw.contains("\n\(declaration)"), "\(declaration)")
         let now = "    func searchRevisionNow() async -> Int { _ = await searchIndex(); return searchRevision } \(Self.mark)"
         #expect(raw.contains("\n\(now)"), "\(now)")
-        // Raised in three places, each a marked line of its own; set nowhere else.
+        // Raised in two places, each a marked line of its own; set nowhere else.
         let raise = "searchRevision &+= 1"
-        #expect(model.components(separatedBy: raise).count - 1 == 3, "raised elsewhere too")
+        #expect(model.components(separatedBy: raise).count - 1 == 2, "raised elsewhere too")
         for line in raw.split(separator: "\n") where line.contains(raise) {
             #expect(line.hasPrefix("        \(raise) \(Self.mark)"), "unmarked: \(line)")
         }
@@ -43,7 +43,7 @@ extension SearchTabSourceTests {
         let inputs = Self.squeezed(try Self.modelBody(["private func libraryInputsChanged()"]))
         #expect(inputs == "{libraryInputs+=1searchRevision&+=1iflibraryBucketsShown&&!movingInLibrary{makeLibraryBuckets()}}", "\(inputs)")
         let time = Self.squeezed(try Self.modelBody(["func timeChanged()"]))
-        #expect(time.hasPrefix("{searchRevision&+=1guardanalysis.isRunning,"), "raised only while a run is busy: \(time)")
+        #expect(time.hasPrefix("{resetSearchIndex()guardanalysis.isRunning,"), "only while a run is busy, or without the index's zone (Z836): \(time)")
         // Who empties the index and who changes the library's inputs: every input a search reads.
         for (input, call) in [("varfacts:[AssetFacts]=[]{didSet{", "libraryInputsChanged()"),
                               ("varfacts:[AssetFacts]=[]{didSet{", "resetSearchIndex()"),

@@ -32,8 +32,10 @@ public struct FilmSoundTrip: Hashable, Sendable {
         self.stops = stops.enumerated().map { index, stop in
             let shown = journey.best.indices.contains(index) ? journey.best[index] : [], there = taken.indices.contains(index) ? taken[index] : []
             let date = shown.lazy.compactMap { photos.looks[$0]?.taken }.first
+            // Each photo once: one beach photo the film shows counted twice, and a town sounded like the sea (Z822).
+            let isShown = Set(shown)
             let scene = FilmSoundScene(coordinate: stop.coordinate, altitude: stop.height == 0 ? nil : stop.height, taken: date,
-                                       looks: (shown + there.prefix(400)).map { photos.looks[$0] })
+                                       looks: (shown + there.prefix(400).filter { !isShown.contains($0) }).map { photos.looks[$0] })
             let moving = Set(there + shown).filter { photos.looks[$0]?.moves == true }
             let found = moving.map {
                 FilmOwnSound.Candidate(id: $0, coordinate: photos.locations[$0], taken: photos.looks[$0]?.taken, seconds: 3, isLivePhoto: false)

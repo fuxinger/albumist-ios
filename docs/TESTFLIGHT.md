@@ -623,9 +623,10 @@ weist ihn über die Fingerabdrücke nach, statt ihn zu wiederholen.
   Bekommt ein Teil keinen Rechner, startet der Wächter den Lauf wie bisher neu (`requeue_no_runner.py only_judges`): Die Summe ist dann
   auch rot, urteilt aber nur.
 - **Die Tests der Bau-Skripte laufen auf allen Kernen** (Z805, 31.12.2026; `script_tests.py`, Job „App rules and strings“ in `ci.yml`): jede
-  Testdatei in einem eigenen Prozess, vier zugleich. Nacheinander brauchten sie auf GitHub 151 bis 272 Sekunden (28 Läufe vom 29. und
-  30.12.2026), der ganze Job bis 293 von 300. Am 30.12. brach GitHub ihn 2 Sekunden nach dem letzten grünen Schritt ab, und ein Build stand
-  (Lauf 52737765322). Jetzt sind es rund 73 Sekunden, die Grenze des Jobs bleibt. Auch jeder volle UI-Lauf wartet auf diesen Job, bevor er einen Mac
+  Testdatei in einem eigenen Prozess, vier zugleich. Nacheinander brauchten sie auf GitHub 151 bis 278 Sekunden (29 Läufe vom 29. und
+  30.12.2026), der ganze Job bis an seine Grenze von 300. Am 30.12. brach GitHub ihn 2 Sekunden nach dem letzten grünen Schritt ab, und ein Build stand
+  (Lauf 52737765322). Jetzt sind es 86 Sekunden (erster grüner Lauf), die Grenze des Jobs bleibt; eine
+  Datei, die hängt, wird nach 180 Sekunden beendet und ist mit ihrem Namen rot. Auch jeder volle UI-Lauf wartet auf diesen Job, bevor er einen Mac
   holt. Grün nur, wenn jede Datei sagt, dass sie mindestens einen Test ausgeführt hat und alle bestanden sind; eine Datei, die vorher endet, nichts
   ausführt oder nicht lesbar ist, ist rot. Im Log steht am Ende `SCRIPT_TESTS: … red: none`, davor jede rote Datei mit ihrem Fehler.
 - **Der Teil „engine“ läuft auf GitHubs Arm-Rechnern** (T29, A188, 30.12.2026; `runs-on` von `core-linux-part` in `ci.yml` und `ui.yml`),
@@ -2068,8 +2069,10 @@ bis zum Hochladen dauerte das in der Mitte 108 Minuten, gerechnet sind es jetzt 
   Darum fragt schon der erste Job des Builds, ob es das Archiv genau dieser App gibt oder ein Mac es gerade baut („Upload archive there or on its
   way“, `archive_early.py`, Z807), und stoppt sonst vor jedem Test. Am 30.12.2026 hatte Lauf 52744275565 dafür fast zwei Stunden gebraucht: Nach dem
   vollen Lauf des letzten Pull Requests war noch ein anderer nach `main` gekommen, und diese App hatte nie ein Mac gebaut. Dann braucht es
-  den vollen Lauf eines Pull Requests, der alles aus `main` enthält, und nach dessen Merge den Build neu. Antwortet GitHub dabei nicht, läuft der
-  Build weiter, und `release-linux` entscheidet am Ende wie bisher.
+  den vollen Lauf eines Pull Requests, der alles aus `main` enthält und in dem mindestens eine Testgruppe läuft (sonst holt er keinen Mac), und nach
+  dessen Merge den Build neu. Antworten GitHub oder git dabei nicht binnen 200 Sekunden, läuft der Build weiter, und `release-linux` entscheidet am
+  Ende wie bisher. Der Tagesbuild versucht es jeden Morgen neu, denn ein Stopp im ersten Job zählt nicht als Test (`daily_build.py`): Bis es das
+  Archiv gibt, ist er jeden Morgen nach rund zwei Minuten rot, ohne einen Mac.
 - **Schalter:** `way: mac` beim Start eines einzelnen Laufs; für alles die Repository-Variable `LINUX_UPLOAD` mit dem Wert `off` (setzt nur Fuchs). Dann
   baut auch kein Mac mehr ein Archiv vorab.
 - **Neues Xcode oder neues iOS:** Der Vergleich mit dem letzten Build schlägt an, der Mac-Weg baut diesen einen Build, der nächste geht wieder über Linux.

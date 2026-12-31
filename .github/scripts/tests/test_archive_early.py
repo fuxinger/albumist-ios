@@ -4,7 +4,9 @@ Run: python3 -m unittest discover -s .github/scripts/tests -p test_archive_early
 import contextlib
 import io
 import os
+import signal
 import sys
+import time
 import unittest
 from unittest import mock
 
@@ -25,10 +27,9 @@ PLAIN = WIDGET.replace("  AlbumistWidget:\n    type: app-extension\n", "")
 
 
 class EarlyTests(before.Case):
-    def why(self, project=WIDGET, linux=True):
+    def why(self, project=WIDGET, linux=True, commits=None):
         with contextlib.redirect_stdout(io.StringIO()) as out:
-            why = early.why_not(project, linux, lambda: APP, self.get, self.commits, before.REPO, self.sleep,
-                                lambda: before.NOW + early.dt.timedelta(seconds=self.slept))
+            why = early.why_not(project, linux, lambda: APP, self.get, commits or (lambda: self.commits), before.REPO, self.sleep)
         self.said = out.getvalue()
         return why
 
@@ -39,10 +40,44 @@ class EarlyTests(before.Case):
         self.assertEqual(self.slept, 0)
 
     def test_a_mac_that_builds_it_now(self):
-        self.artifacts, self.runs = [artifact(source.BEGUN + APP, minutes=3)], {7: ui_run(status="in_progress")}
-        self.assertIsNone(self.why())
-        self.assertIn("a Mac of run 7 builds it now", self.said)
-        self.assertEqual(self.slept, 0)
+        # Also one that began 31 minutes ago (second check, K2): its steps may take 50, and the upload is an hour away.
+        for minutes in (3, 31, 49):
+            self.artifacts, self.runs = [artifact(source.BEGUN + APP, minutes=minutes)], {7: ui_run(status="in_progress")}
+            self.assertIsNone(self.why())
+            self.assertIn("a Mac of run 7 builds it now", self.said)
+            self.assertEqual(self.slept, 0)
+
+    def test_a_commit_that_git_cannot_fetch_is_no_answer(self):
+        """Second check, M1: the archive was there, one `git fetch` failed, and the build stopped with "no Mac has built" it."""
+        class Reader:
+            """As archive_source.Commits: it fetches a commit once and remembers when that failed."""
+            fails = 0
+
+            def __init__(self):
+                self.kept = {}
+
+            def key(self, commit):
+                if commit not in self.kept:
+                    self.kept[commit] = None if Reader.fails > 0 else APP
+                    Reader.fails -= 1
+                return self.kept[commit]
+
+        self.artifacts = [artifact(source.ARCHIVE + APP)]
+        for fails, slept in ((0, 0), (1, 1), (2, 2)):
+            with self.subTest(fails=fails):
+                Reader.fails, self.slept = fails, 0
+                self.assertIsNone(self.why(commits=Reader))
+                self.assertEqual(self.slept, slept * early.PAUSE)
+        Reader.fails = 99
+        with self.assertRaises(early.NoAnswer):
+            self.why(commits=Reader)
+        # The real reader says None then, and that is no other app: with one of another app the build stops.
+        real, run = source.Commits(), source.ui_evidence.subprocess.run
+        with mock.patch.object(source.ui_evidence.subprocess, "run", lambda command, **how: run(
+                ["false"] if command[:2] == ["git", "fetch"] else command, **how)):
+            self.assertIsNone(real.key("f" * 40))
+        self.commits.keys = {before.MERGE: OTHER}
+        self.assertIn("no Mac has built", self.why())
 
     def test_none_stops_the_build(self):
         """What run 52744275565 met: the archives there are belong to other apps, or to no pull request here."""
@@ -95,9 +130,22 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.run_main(dict(return_value=None))[:2], (0, ""))
 
     def test_no_answer_lets_the_run_go_on(self):
-        code, said, _ = self.run_main(dict(side_effect=OSError("GitHub API: 503")))
+        for error in (OSError("GitHub API: 503"), early.NoAnswer("git")):
+            code, said, _ = self.run_main(dict(side_effect=error))
+            self.assertEqual(code, 0)
+            self.assertIn(f"::warning title=Archive for the upload::not looked for early ({type(error).__name__}: {error})", said)
+
+    def test_a_question_that_hangs_lets_the_run_go_on(self):
+        """A `git fetch` without an end, and one that whoever asks would repeat (mac_keep.again): stopped after LIMIT."""
+        def hangs(*_):
+            early.mac_keep.again(lambda: early.archive_source.ui_evidence.subprocess.run(["sleep", "60"], capture_output=True), pause=60)
+        begun = time.monotonic()
+        with mock.patch.object(early, "LIMIT", 1):
+            code, said, _ = self.run_main(dict(side_effect=hangs))
         self.assertEqual(code, 0)
-        self.assertIn("::warning title=Archive for the upload::not looked for early (OSError: GitHub API: 503)", said)
+        self.assertIn("not looked for early (TooLong: no answer within 1 s)", said)
+        self.assertLess(time.monotonic() - begun, 30)
+        self.assertEqual(signal.alarm(0), 0)  # none is left behind
 
 
 class WorkflowTests(unittest.TestCase):
@@ -114,6 +162,10 @@ class WorkflowTests(unittest.TestCase):
             "env": {"GH_TOKEN": "${{ github.token }}", "LINUX": "${{ inputs.way != 'mac' && vars.LINUX_UPLOAD != 'off' }}"}})
         # The same three conditions as the job that uploads from Linux: gate, way and variable.
         self.assertIn("needs.check.outputs.gate != 'big' && inputs.way != 'mac' && vars.LINUX_UPLOAD != 'off'", jobs["release-linux"]["if"])
+        # The job ends it with everything after it: a red by the job's own limit would name no reason (second check, K3).
+        after = sum(step.get("timeout-minutes", 99) for step in jobs["check"]["steps"][at + 1:])
+        self.assertLessEqual(early.LIMIT + 60 * after + 90, 60 * jobs["check"]["timeout-minutes"])
+        self.assertLessEqual((early.ASKED - 1) * early.PAUSE, early.LIMIT / 2)
         # Nothing was tested before it, so "Re-run failed jobs" may upload once the archive is there.
         self.assertTrue(earlier_attempts.is_machinery(self.NAME))
 

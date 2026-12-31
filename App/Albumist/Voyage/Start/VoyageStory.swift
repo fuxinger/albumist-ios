@@ -37,6 +37,9 @@ final class VoyageStory {
     @ObservationIgnored private var machine: SilkMachine?
     @ObservationIgnored private var link: CADisplayLink?
     @ObservationIgnored private var beat: Double?
+    @ObservationIgnored private var pace = SilkPace()
+    /// For the report: how many photos were ready, and how long they took.
+    @ObservationIgnored private var bringing = "no photos"
     /// The finger on the two photos, or the year it tapped.
     @ObservationIgnored private var touch: (x: Double, since: Double)?
     @ObservationIgnored private var aim: Double?
@@ -46,6 +49,8 @@ final class VoyageStory {
     /// So long the words in the dark stand at least, and so long the photos are waited for.
     static let words = 9.0
     static let patience = 16.0
+    /// The kept numbers of the last one that played, for the report.
+    static let paceKey = "voyage.beginningPace"
 
     /// The one that plays now, for the tests' pictures.
     private(set) static weak var playing: VoyageStory?
@@ -70,6 +75,7 @@ final class VoyageStory {
     func prepares(_ order: Order) async -> Bool {
         let tale = isCalm ? order.tale.calmed : order.tale, began = ContinuousClock.now
         await brings(tale, order, until: began + .seconds(Self.patience))
+        bringing = "\(pictures.count) of \(tale.photos.count) photos after \(Int((ContinuousClock.now - began) / .milliseconds(1))) ms"
         guard phase == .words, let left = tale.without(Set(tale.photos.map(\.id)).subtracting(pictures.keys)), let last = left.photos.last,
               let small = pictures[last.id] else { return false }
         let score = VoyageTaleScore(left), growth = stage.growth(stage: small.window, page: order.newest.window,
@@ -139,7 +145,7 @@ final class VoyageStory {
 
     func begins() {
         guard link == nil, phase != .over else { return }
-        let link = CADisplayLink(target: VoyageBeat { [weak self] in self?.goesOn(to: $0) }, selector: #selector(VoyageBeat.beat(_:)))
+        let link = CADisplayLink(target: VoyageBeat { [weak self] in self?.goesOn(with: $0) }, selector: #selector(VoyageBeat.beat(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         link.add(to: .main, forMode: .common)
         self.link = link
@@ -155,9 +161,20 @@ final class VoyageStory {
 
     /// The start page is there, or the person does not want to see it.
     func ends() {
+        if phase != .over { UserDefaults.standard.set("\(bringing), \(pace.line)", forKey: Self.paceKey) }
         link?.invalidate()
         (link, phase) = (nil, .over)
         if Self.playing === self { Self.playing = nil }
+    }
+
+    /// The person left the app: that is no picture too late.
+    func leaves() { pace.rests() }
+
+    private func goesOn(with link: CADisplayLink) {
+        pace.beats(at: link.timestamp, every: link.targetTimestamp - link.timestamp)
+        let from = CACurrentMediaTime()
+        goesOn(to: link.targetTimestamp)
+        pace.worked(CACurrentMediaTime() - from)
     }
 
     private func goesOn(to now: Double) {
@@ -292,10 +309,10 @@ private extension SilkPoint {
 /// The display link holds its target: so not the story itself.
 @MainActor
 private final class VoyageBeat: NSObject {
-    private let goesOn: (Double) -> Void
+    private let goesOn: (CADisplayLink) -> Void
 
-    init(_ goesOn: @escaping (Double) -> Void) { self.goesOn = goesOn }
+    init(_ goesOn: @escaping (CADisplayLink) -> Void) { self.goesOn = goesOn }
 
-    @objc func beat(_ link: CADisplayLink) { goesOn(link.targetTimestamp) }
+    @objc func beat(_ link: CADisplayLink) { goesOn(link) }
 }
 #endif

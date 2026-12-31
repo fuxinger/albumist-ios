@@ -78,6 +78,7 @@ extension VoyageProbe {
         try? await Task.sleep(for: .seconds(1.5))
         try await picture("after")
         #expect(!VoyageSwitch.shared.beginningIsDue)
+        print("VOYAGE_FACT \(look) the opening: \(UserDefaults.standard.string(forKey: VoyageStory.paceKey) ?? "no numbers")")
     }
 
     /// A finger on the two photos of one place brings the older one back.

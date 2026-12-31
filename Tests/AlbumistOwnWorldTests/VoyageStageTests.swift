@@ -36,7 +36,7 @@ struct VoyageStageTests {
     }
 
     @Test("In the dark its tip is the full stop, and it runs over neither sentence", arguments: stages)
-    func fullStop(_ stage: VoyageStage) {
+    func theThreadIsTheFullStop(_ stage: VoyageStage) {
         for x in stride(from: stage.width * 0.4, through: stage.width * 0.86, by: 20) {
             let stop = SIMD2(x, stage.height * 0.42), way = points(stage.rising(to: stop))
             #expect(abs(way[way.count - 1].x - stop.x) < 0.01 && abs(way[way.count - 1].y - stop.y) < 0.01)
@@ -47,7 +47,7 @@ struct VoyageStageTests {
     }
 
     @Test("At the place it comes back to it leaves at the side: the years have the room under the photo", arguments: stages)
-    func leaves(_ stage: VoyageStage) {
+    func theThreadLeavesTheStage(_ stage: VoyageStage) {
         for trip in 0..<30 as Range<UInt64> {
             let way = points(stage.leaving(stage.lying(in: trip &* 7_919_191, people: [], front: nil, side: .right), .right)), foot = stage.top + stage.photo
             #expect(way[0].x > stage.width && !way.contains { $0.y > foot + 16 && $0.x < stage.width }, "trip \(trip)")
@@ -55,7 +55,7 @@ struct VoyageStageTests {
     }
 
     @Test("The start page's photo lies on the stage point for point, and grows until it is the page")
-    func grows() {
+    func thePageGrowsOutOfTheStage() {
         let stage = Self.stages[0], stageCut = CGRect(x: 0.2, y: 0.1, width: 0.58, height: 0.9)
         let pageCut = CGRect(x: 0.3, y: 0.05, width: 0.37, height: 0.95)
         // The photo's own shape makes both cuts true: as wide as the stage, as high as the page.
@@ -83,7 +83,7 @@ struct VoyageStageTests {
     }
 
     @Test("From photo to photo: hidden only by the photo that is seen, and what is hidden behind a person stays so")
-    func between() {
+    func betweenTwoStages() {
         let stage = Self.stages[0]
         var old = stage.lying(in: 1, people: [], front: nil, side: .right), new = stage.lying(in: 99, people: [], front: nil, side: .right)
         (old.isBehind, new.isBehind) = (true, true)
@@ -129,7 +129,7 @@ struct VoyageStageTests {
     }
 
     @Test("The line of the years has gaps for them and gives way under the finger")
-    func years() {
+    func theLineOfTheYears() {
         let stage = Self.stages[0], gaps = [80.0...140, 260.0...320]
         let rests = stage.years(at: 700, gaps: gaps, touch: nil, pressed: 0).points, held = stage.years(at: 700, gaps: gaps, touch: 200, pressed: 1).points
         #expect(rests.allSatisfy { abs($0.y - 700) < 1e-6 } && rests[0].x < 0 && rests[rests.count - 1].x > stage.width)

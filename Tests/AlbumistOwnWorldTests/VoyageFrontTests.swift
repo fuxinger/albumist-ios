@@ -31,7 +31,7 @@ struct VoyageFrontTests {
     }
 
     @Test("The small picture lies over the page as the photo does, also one that takes only its upper part")
-    func coarse() throws {
+    func coarseInFront() throws {
         let whole = try front { x, y in x > 100 && x < 300 && y > 400 && y < 700 }
         #expect(whole.columns == VoyageFront.wide && whole.covers(200, 550, in: room) > 0.99 && whole.covers(200, 380, in: room) < 0.01)
         #expect(whole.covers(80, 550, in: room) < 0.01 && whole.covers(-5, 550, in: room) == 0 && whole.covers(200, 900, in: room) == 0)
@@ -44,7 +44,7 @@ struct VoyageFrontTests {
     }
 
     @Test("Where the photo has melted nothing hides the thread")
-    func melting() {
+    func meltingInFront() {
         let made = full(height: 0.52) { _, _ in true }.melting(from: 0.8), middle = made.columns / 2
         func at(_ share: Double) -> UInt8 { made.part[Int(share * Double(made.rows - 1)) * made.columns + middle] }
         #expect(at(0.5) == 255 && at(0.79) == 255 && at(0.9) < 140 && at(0.9) > 110 && at(1) < 5)
@@ -63,7 +63,7 @@ struct VoyageFrontTests {
     }
 
     @Test("What is hidden is hidden on the way too, and only where something stands in front")
-    func hidden() throws {
+    func hiddenInFront() throws {
         let front = try front { x, _ in x > 150 && x < 250 }, page = rest(trips[0], isFree: true, front), plain = rest(trips[0], isFree: true, nil)
         let covered = VoyageThread.pieces(of: [.init(number: 3, rest: page)], at: 3, VoyageSway(), in: room)
         #expect(covered.count == 1 && covered[0].way.points.allSatisfy { $0.hidden == 1 })
@@ -72,7 +72,7 @@ struct VoyageFrontTests {
     }
 
     @Test("From photo to photo it stays one thread, whatever stands in them")
-    func seams() throws {
+    func seamsInFront() throws {
         let fronts = [try front { x, y in x > 130 && x < 290 && y > 250 }, try front { x, _ in x < 90 }, try front { _, y in y > 300 }]
         for trip in trips {
             for front in fronts {
@@ -84,7 +84,7 @@ struct VoyageFrontTests {
     }
 
     @Test("Someone large in the photo: never over the face, never out of the head, never like a sling around it", arguments: [true, false])
-    func portrait(isFree: Bool) throws {
+    func portraitInFront(isFree: Bool) throws {
         let face = CGRect(x: 170, y: 250, width: 62, height: 72), person = VoyageBox.person(face: face.minX, face.minY, width: face.width, height: face.height)
         func isIn(_ x: Double, _ y: Double) -> Bool {
             hypot((x - 201) / 48, (y - 280) / 62) < 1 || (y > 330 && abs(x - 201) < min(110, 40 + (y - 330) * 1.4))
@@ -110,7 +110,7 @@ struct VoyageFrontTests {
     }
 
     @Test("Behind a skyline it comes out into the sky; under too little sky it lies on the photo as without")
-    func skyline() throws {
+    func skylineInFront() throws {
         func ground(_ from: Double) throws -> VoyageFront {
             let made = full { _, y in y > from }, all = VoyageFront.Full(columns: made.columns, rows: made.rows, part: made.part, isGround: true)
             return try #require(VoyageFront(all, height: 1, shape: room.height / room.width))
@@ -126,7 +126,7 @@ struct VoyageFrontTests {
     }
 
     @Test("Small people far away: it keeps clear of them, although they are cut out")
-    func farAway() throws {
+    func farAwayInFront() throws {
         let people = [160.0, 230].map { VoyageBox.person(whole: VoyageBox(left: $0, top: 330, right: $0 + 34, foot: 430)) }
         let front = try front { x, y in y > 330 && y < 430 && ((x > 160 && x < 194) || (x > 230 && x < 264)) }
         for trip in trips {
@@ -141,7 +141,7 @@ struct VoyageFrontTests {
     }
 
     @Test("A photo that melts halfway down: the thread stays in it as far as it can")
-    func landscape() {
+    func landscapeInFront() {
         let ground = 390.0
         func under(_ rest: VoyageRest) -> Double {
             let made = points(rest)

@@ -26,7 +26,7 @@ struct VoyageTaleTests {
     }
 
     @Test("It begins at the place it comes back to, and the years pass in between")
-    func theReturn() throws {
+    func theTaleComesBack() throws {
         var photos = (0..<30).map { photo($0) }
         photos += [photo(3, "lake", worth: 0.9, spot: lake), photo(20, "lake", worth: 0.8, spot: lake + SIMD2(0.002, 0.002))]
         let tale = try #require(VoyageTale(from: photos, last: photo(30, "last")))
@@ -43,7 +43,7 @@ struct VoyageTaleTests {
     }
 
     @Test("A place one lives with is no return, nor one of the same year or a street further")
-    func noReturn() throws {
+    func theTaleWithoutAReturn() throws {
         func isSame(_ more: [Photo]) throws -> Bool {
             let tale = try #require(VoyageTale(from: (0..<20).map { photo($0) } + more, last: photo(20, "last")))
             return tale.parts.contains { if case .again(_, _, true) = $0 { true } else { false } }
@@ -69,7 +69,7 @@ struct VoyageTaleTests {
     }
 
     @Test("Hardly any trips: no gap and nothing twice", arguments: 0...4)
-    func few(count: Int) throws {
+    func aTaleOfFewPhotos(count: Int) throws {
         #expect(VoyageTale(from: (0..<count).map { photo($0) }, last: nil) == nil)
         let tale = try #require(VoyageTale(from: (0..<count).map { photo($0) }, last: photo(count, "last")))
         #expect(tale.parts.last == .arrival(photo(count, "last")))
@@ -79,7 +79,7 @@ struct VoyageTaleTests {
     }
 
     @Test("Photos that do not come leave no gap; without the last one there is nothing to tell")
-    func missing() throws {
+    func aTaleWithoutMissingPhotos() throws {
         var photos = (0..<30).map { photo($0) }
         photos += [photo(3, "lake", worth: 0.9, spot: lake), photo(20, "lake", worth: 0.8, spot: lake)]
         let tale = try #require(VoyageTale(from: photos, last: photo(30, "last")))
@@ -91,7 +91,7 @@ struct VoyageTaleTests {
     }
 
     @Test("Thousands of photos are looked through in a moment, and a broken place is none")
-    func many() throws {
+    func aTaleOfManyPhotos() throws {
         let photos = (0..<200).flatMap { trip in
             (0..<60).map { photo(trip, "\($0)", spot: SIMD2(-40 + Double(trip) * 0.4, 10 + Double($0) * 0.01)) }
         } + [photo(3, "x", worth: 0.9, spot: SIMD2(.nan, 8)), photo(90, "x", worth: 0.9, spot: SIMD2(400, 8))]
@@ -102,7 +102,7 @@ struct VoyageTaleTests {
     }
 
     @Test("The same library tells the same, in whatever order its photos come")
-    func sameEachTime() {
+    func theTaleIsAlwaysTheSame() {
         let photos = (0..<40).flatMap { trip in ["a", "b", "c"].map { photo(trip, $0, worth: 0.5) } }
         let one = VoyageTale(from: photos, last: photo(40, "last"))
         for turn in [3, 5, 11, 29] {
@@ -117,7 +117,7 @@ struct VoyageTaleTests {
     }
 
     @Test("One photo after the other, never more than two new ones a second, and at the end it stands")
-    func score() throws {
+    func theTalesScore() throws {
         let two = try #require(VoyageTale(from: [photo(0)], last: photo(1, "last"))), one = try #require(VoyageTale(from: [], last: photo(0, "last")))
         for tale in [try full(), try full(12), two, one] {
             let score = VoyageTaleScore(tale), scenes = score.scenes
@@ -138,7 +138,7 @@ struct VoyageTaleTests {
     }
 
     @Test("Never two names at once, and never a blink between the years")
-    func words() throws {
+    func theTalesWords() throws {
         let score = VoyageTaleScore(try full()), again = try #require(score.again), scenes = score.scenes
         #expect(scenes[again.scene].photo.trip == 40 && scenes[again.scene].kind == .again(old: photo(3, "lake", worth: 0.9, spot: lake), isSamePlace: true))
         #expect(score.words(of: again.scene, at: again.stands + 1) == 1 && abs(again.until - again.stands - VoyageTaleScore.pause) < 1e-9)

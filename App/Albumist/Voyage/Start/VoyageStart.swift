@@ -79,6 +79,7 @@ struct VoyageStart: View {
             if phase == .background {
                 model.startPageLeft()
                 earth.sleeps()
+                story?.leaves()
             }
             if phase == .active, isUp { earth.wakes() }
         }

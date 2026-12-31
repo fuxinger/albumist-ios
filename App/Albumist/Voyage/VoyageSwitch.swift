@@ -53,7 +53,9 @@ final class VoyageSwitch {
     static var reportLine: String {
         let pace = UserDefaults.standard.string(forKey: VoyageStrip.paceKey) ?? "not moved yet"
         let front = UserDefaults.standard.string(forKey: VoyagePhotoFront.paceKey) ?? "no photo"
-        return "new start page \(shared.isOn ? "on" : shared.gaveUp ? "gave up" : "off"), thread \(pace), in front: \(front), \(VoyageEarth.reportLine)"
+        let beginning = UserDefaults.standard.string(forKey: VoyageStory.paceKey) ?? "not seen"
+        return "new start page \(shared.isOn ? "on" : shared.gaveUp ? "gave up" : "off"), thread \(pace), in front: \(front), \(VoyageEarth.reportLine), "
+            + "beginning: \(beginning)"
     }
 
     /// The new page comes up now.

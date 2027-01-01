@@ -69,11 +69,12 @@ final class VoyageSwitch {
 struct VoyageSection: View {
     @State private var store = VoyageSwitch.shared
     @Environment(Navigator.self) private var navigator: Navigator?
+    @Environment(\.locale) private var locale
 
     var body: some View {
         Section {
             Toggle(isOn: Binding { store.isOn } set: { store.turn($0) }) {
-                Label { Text(verbatim: "Neue Startseite (Test)") } icon: { Image(systemName: "photo") }.symbolAboveRowWords()
+                Label { Text(verbatim: words("Neue Startseite (Test)", "New Start Page (Test)")) } icon: { Image(systemName: "photo") }.symbolAboveRowWords()
             }
             .accessibilityIdentifier("settings.voyage")
             if store.isOn {
@@ -81,16 +82,24 @@ struct VoyageSection: View {
                     store.beginsAgain()
                     navigator?.path = []
                 } label: {
-                    Label { Text(verbatim: "Den Anfang noch einmal ansehen") } icon: { Image(systemName: "arrow.counterclockwise") }.symbolAboveRowWords()
+                    Label { Text(verbatim: words("Den Anfang noch einmal ansehen", "Watch the Beginning Again")) } icon: {
+                        Image(systemName: "arrow.counterclockwise")
+                    }
+                    .symbolAboveRowWords()
                 }
                 .accessibilityIdentifier("settings.voyage.beginning")
             }
         } footer: {
             Text(verbatim: store.gaveUp
-                 ? "Die neue Startseite ist zweimal nicht gestartet und darum wieder aus. Nur in deinen eigenen Builds."
-                 : "Ein Foto, ein Ort, ein Faden: „Eine Reise durch deine Reisen“. Ausschalten bringt sofort alles zurück, wie es war. "
-                     + "Nur in deinen eigenen Builds.")
+                 ? words("Die neue Startseite ist zweimal nicht gestartet und darum wieder aus. Nur in deinen eigenen Builds.",
+                         "The new start page failed to start twice, so it’s off again. Only in your own builds.")
+                 : words("Ein Foto, ein Ort, ein Faden: „Eine Reise durch deine Reisen“. Ausschalten bringt sofort alles zurück, wie es war. "
+                             + "Nur in deinen eigenen Builds.",
+                         "One photo, one place, one thread. Turning it off brings everything back at once. Only in your own builds."))
         }
     }
+
+    /// The settings are drawn in English too, and no German word may stand there (`ScreenChecks.germanWords`, CI 53042748071).
+    private func words(_ german: String, _ english: String) -> String { locale.language.languageCode == .english ? english : german }
 }
 #endif

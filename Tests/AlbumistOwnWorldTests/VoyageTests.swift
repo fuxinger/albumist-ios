@@ -158,6 +158,14 @@ struct VoyageRootSourceTests {
         #expect(body.components(separatedBy: "\n        .onChange(").count == 4, "undo notes, screen names and routes")
     }
 
+    /// The picture tests draw today's settings in English too: a German word there was red only on the Mac, after 98 minutes (CI 53042748071).
+    @Test func itsLinesInTheSettingsHaveEnglishWords() throws {
+        let section = try Self.part("App/Albumist/Voyage/VoyageSwitch.swift", from: "struct VoyageSection", until: "private func words(")
+        let pairs = section.matches(of: /words\((?:"[^"]*"\s*\+?\s*)+,\s*"([^"]*)"\)/).map { String($0.1) }
+        #expect(pairs.count == 4 && !section.contains("Text(verbatim: \""), "a text without its English words: \(pairs)")
+        #expect(pairs.allSatisfy { ScreenChecks.germanWord(in: $0) == nil }, "\(pairs)")
+    }
+
     @Test func itIsOffFromTheStartAndTodaysAppStays() throws {
         let root = try Self.part("App/Albumist/Views/RootView.swift", from: "struct RootView", until: "struct NoPhotoAccessView")
         #expect(root.contains("#if ALBUMIST_OWNER\n        case .ready where VoyageSwitch.shared.isOn:\n            VoyageRoot()"))

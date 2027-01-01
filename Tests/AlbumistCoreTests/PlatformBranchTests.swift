@@ -26,6 +26,16 @@ struct PlatformBranchTests {
         "Sources/AlbumistSunWidget/SunWidgetSize.swift": 2,
     ]
 
+    /// Thread Sanitizer cannot see the standard library's `Mutex` on Linux and calls what two threads do under it a race (night runs 51699489425
+    /// and 53067141550): a red night for nothing. `Locked` is the same lock on Apple's systems and one it knows here.
+    @Test func noTestUsesTheLockThreadSanitizerCannotSee() throws {
+        let files = AppSource.swiftFiles(under: "Tests") + AppSource.swiftFiles(under: "Sources")
+        #expect(files.count > 300, "only \(files.count) files read")
+        for file in files where !file.hasSuffix("/Concurrency/Locked.swift") {
+            #expect(!AppSource.code(try AppSource.read(file)).contains(/\bMutex\s*[<(]/), "\(file)")
+        }
+    }
+
     /// The conditions of `code` that depend on the platform; one on DEBUG or the compiler does not.
     static func branches(in code: String) -> Int {
         code.split(separator: "\n").filter { line in

@@ -142,8 +142,20 @@ struct SilkPictureTests {
         view.layoutIfNeeded()
         let strand = try tile.strand(machine)
         view.show([strand])
+        // A view new on the screen draws with the screen's next picture, on a busy Mac after a count that begins at once (nights of 31.12. and
+        // 1.1., Z870), and the window's own first picture may ask for it once more (Mac proof 53098906750). Then it rests.
+        var told: [String] = []
+        for _ in 0..<20 {
+            let before = view.pace.still
+            CATransaction.flush()
+            told.append("\(view.pace.still)\(view.layer.needsDisplay() ? "!" : "")")
+            try await Task.sleep(for: .milliseconds(100))
+            if before > 0, view.pace.still == before { break }
+        }
         let still = view.pace
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(600))
+        print("SILK_FACT at rest: single pictures \(told.joined(separator: " ")), then \(still.still), 600 ms later \(view.pace.still)")
+        #expect((1...2).contains(still.still), "it does not come to rest")
         #expect(view.pace.still == still.still && view.pace.pictures == 0 && !view.isMoving, "it draws although it rests")
         var seconds = 0.0
         view.move({ now in
@@ -159,7 +171,7 @@ struct SilkPictureTests {
         let moved = view.pace
         print("SILK_FACT \(moved.line)")
         #expect(!view.isMoving && moved.pictures > 5)
-        try await Task.sleep(for: .milliseconds(300))
+        try await Task.sleep(for: .milliseconds(600))
         #expect(view.pace.pictures == moved.pictures && view.pace.still == moved.still, "it goes on drawing at rest")
     }
 

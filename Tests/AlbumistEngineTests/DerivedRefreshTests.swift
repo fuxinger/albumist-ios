@@ -438,15 +438,30 @@ struct DerivedRefreshAppTests {
 
     /// P4-09: what the first screens make from all photos at their first draw after a refresh (the
     /// capture dates of the previews) was made on the main
-    /// thread there; the engine makes it off the main thread and the refresh hands it over with
-    /// the facts (after them: a new value of the facts empties these caches).
+    /// thread there; the engine makes it off the main thread and the refresh hands it over in one step with
+    /// the facts.
     @Test func refreshDerivedHandsOverWhatTheFirstDrawMadeOnTheMainThread() throws {
         let body = try Self.refreshBody()
-        let facts = try #require(body.range(of: "(?<![A-Za-z0-9_.])facts = ", options: .regularExpression), "refreshDerived assigns no facts")
-        for cache in ["previewRanksCache = ", "datesCache = ", "factsIndex = "] {
-            let handed = body.range(of: cache, options: .backwards).map { $0.lowerBound > facts.lowerBound } ?? false
-            #expect(handed, "refreshDerived does not hand over \(cache)…: the first draw makes it on the main thread")
+        let handed = AppSource.calls(of: "showFacts(", in: body)
+        #expect(handed.count == 1 && handed.first?.hasPrefix("derived.facts, with: ") == true, "refreshDerived shows no facts")
+        for made in ["byID: derived.factsByID", "ranks: derived.previewRanks", "dates: derived.creationDates"] {
+            #expect(handed.first?.contains(made) == true, "refreshDerived does not hand over \(made): the first draw makes it on the main thread")
         }
+    }
+
+    /// Z869 (UI run 53079817253): new facts set their index to nothing and then counted `factsVersion` up; SwiftUI drew the suggestion's page
+    /// right there, which read the new facts without an index. What comes with the facts is in place before anything observed changes.
+    @Test func whatIsMadeFromTheFactsIsThereBeforeAnybodyIsTold() throws {
+        let model = AppSource.code(try AppSource.read("App/Albumist/Model/AppModel.swift"))
+        #expect(model.contains("var facts: [AssetFacts] = [] { didSet { takeWhatComesWithTheFacts(); "), "something observed changes first")
+        let take = AppSource.body(of: "private func takeWhatComesWithTheFacts(", in: model) ?? ""
+        for line in ["factsIndex = made?.byID", "previewRanksCache = made?.ranks", "datesCache = made?.dates"] { #expect(take.contains(line), "\(line)") }
+        let show = AppSource.body(of: "private func showFacts(", in: model) ?? ""
+        let made = try #require(show.range(of: "comesWithTheFacts = made")), facts = try #require(show.range(of: "self.facts = facts"))
+        #expect(made.lowerBound < facts.lowerBound)
+        // Nobody sets the facts, or their index, past it.
+        #expect(model.components(separatedBy: "self.facts = ").count == 2 && !model.contains(#/\n\s*facts = /#), "facts without what is made from them")
+        #expect(model.components(separatedBy: "factsIndex = ").count == 2)
     }
 
     /// A159 point 4 (rule P4-R1, one source): the app counts trips, countries and towns only with the one count the
@@ -635,7 +650,7 @@ struct DerivedRefreshAppTests {
         let passes = AppSource.calls(of: "pipeline.derivedRefresh(", in: body).contains { $0.hasSuffix("shown: shownFacts") }
         #expect(passes, "refreshDerived does not hand the engine the facts on screen")
         let skip = try #require(body.range(of: "if DerivedLibrary.sameFacts(derived.facts, facts) {"), "refreshDerived assigns unchanged facts")
-        let assign = try #require(body.range(of: "(?<![A-Za-z0-9_.])facts = derived.facts", options: .regularExpression))
+        let assign = try #require(body.range(of: "showFacts(derived.facts"))
         #expect(skip.lowerBound < assign.lowerBound, "the facts are assigned before it is asked whether they changed")
         // Follow-up review, NIT1: a package for facts an older call replaced meanwhile lacks what
         // only the facts make; it is not shown, one more refresh comes instead.
@@ -679,8 +694,9 @@ struct DerivedRefreshAppTests {
     @Test func factsAndTheDetectedHomeAreAssignedOnlyWithWhatIsMadeFromThem() throws {
         let model = AppSource.code(try Self.withoutTestHook(AppSource.read("App/Albumist/Model/AppModel.swift")))
         let refresh = try Self.refreshBody()
-        for name in ["facts", "detectedHome"] {
-            let pattern = try Regex("(?m)^\\s*(self\\.)?\(name)\\s*=[^=]")
+        // The facts come with what is made from them in the same step (`showFacts`, Z869).
+        for (name, line) in [("facts", "showFacts\\("), ("detectedHome", "(self\\.)?detectedHome\\s*=[^=]")] {
+            let pattern = try Regex("(?m)^\\s*\(line)")
             let everywhere = model.matches(of: pattern).count
             let inRefresh = refresh.matches(of: pattern).count
             #expect(everywhere == 1 && inRefresh == 1, "\(name) is assigned \(everywhere) times, \(inRefresh) of them in refreshDerived")

@@ -115,7 +115,7 @@ struct MemoryPressureTests {
         let dropped = purge.contains("factsIndex = nil")
         #expect(!dropped, "a memory warning drops the facts index: the next lookup finds nothing")
         let refresh = AppSource.body(of: "func refreshDerived(", in: model) ?? ""
-        #expect(refresh.contains("factsIndex = derived.factsByID"), "the refresh does not hand over the facts index")
+        #expect(refresh.contains("showFacts(derived.facts, with: MadeFromFacts(byID: derived.factsByID,"), "the refresh does not hand over the facts index")
         let searches = model.contains("factsIndexDropped") || model.contains("facts.first(where:")
         #expect(!searches, "lookups are a search through all photos")
     }

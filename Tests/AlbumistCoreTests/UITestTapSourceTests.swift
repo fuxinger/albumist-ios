@@ -22,6 +22,21 @@ struct UITestTapSourceTests {
         #expect(found == 12, "\(found) helpers")
     }
 
+    /// The simulator's first keyboard may hold the app still for many seconds; a test that typed right after its tap typed into nothing (UI run
+    /// 53101819692, `test05`). Whatever is typed, but the return that ends it, waits for the keyboard first.
+    @Test func nothingIsTypedBeforeTheKeyboardIsThere() throws {
+        var typed = 0
+        for file in AppSource.swiftFiles(under: "App/AlbumistUITests") {
+            let lines = try AppSource.read(file).components(separatedBy: "\n")
+            for (index, line) in lines.enumerated() where line.contains(".typeText(") && !line.contains(".typeText(\"\\n\")") {
+                typed += 1
+                let before = lines[max(0, index - 5)..<index].joined(separator: "\n")
+                #expect(before.contains("UITestWait.keyboard(for: "), "\(file):\(index + 1)")
+            }
+        }
+        #expect(typed >= 9, "only \(typed) found")
+    }
+
     /// Full run 51544517030: right after its launch the app stood still for 3.2 s, longer than the flow tests wait for the start page's title.
     /// They took the first button of its bar for "back": it was the gear, and the settings lay over everything they tapped next.
     @Test func theWayBackNeverTapsTheGearOfTheStartPage() throws {

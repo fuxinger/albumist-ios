@@ -69,6 +69,7 @@ extension UITestScreens {
             var field = app.textFields["Name des neuen Albums"]
             if !field.waitUntilExists(timeout: 5) { field = app.textFields.firstMatch }
             guard tap(field, "name of the new album") else { return false }
+            UITestWait.keyboard(for: field)
             field.typeText(title)
             guard tap(createAlbum(app), "create \(title)") else { return false }
             let preview = app.navigationBars["Vorschau"].waitUntilExists(timeout: 20)
@@ -296,6 +297,7 @@ extension UITestScreens {
             let field = app.textFields.firstMatch
             guard field.waitUntilExists(timeout: 5) else { return missing("name of the new album") }
             field.tap()
+            UITestWait.keyboard(for: field)
             field.typeText(title)
             let create = Unsorted.createAlbum(app)
             guard create.waitUntilExists(timeout: 5) else { return missing("create \(title)") }

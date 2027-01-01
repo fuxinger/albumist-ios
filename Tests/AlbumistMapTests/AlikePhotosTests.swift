@@ -13,7 +13,7 @@ struct AlikePhotosTests {
 
     /// What was asked for, over all rounds.
     final class Asked: Sendable {
-        private let ids = Mutex<[AssetID]>([])
+        private let ids = Locked<[AssetID]>([])
         var all: [AssetID] { ids.withLock { $0 } }
         func add(_ new: [AssetID]) { ids.withLock { $0 += new } }
     }
@@ -184,7 +184,7 @@ struct AlikePhotosTests {
     @Test("The tap goes on at the limit although the search never comes back and stopping it takes long", .timeLimit(.minutes(10)))
     func stuck() async {
         let (never, release) = AsyncStream.makeStream(of: Void.self)
-        let stopping = DispatchSemaphore(value: 0), stoppedLong = Mutex(false)
+        let stopping = DispatchSemaphore(value: 0), stoppedLong = Locked(false)
         let found = await AlikePhotos.inTime(.milliseconds(50)) {
             await withTaskCancellationHandler {
                 await Task.detached { for await _ in never {} }.value

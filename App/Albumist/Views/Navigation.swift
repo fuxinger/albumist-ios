@@ -30,9 +30,8 @@ enum AppScreen: Hashable {
     /// "Weitere Alben" on the start page: everything but the trips, or with them when no other way leads to one.
     case moreAlbums(withTrips: Bool)
     case proposal(ProposalRef)
-    /// The preview of suggestions picked for it ("N Alben anlegen" in a list, "Ergänzen …" on a
-    /// card there): it plans exactly these picks (`AppModel.buildPlan(for:)`), and leaving it
-    /// gives them back.
+    /// The preview of suggestions picked for it ("N Alben anlegen" in a list, "Ergänzen …" on a card there): it plans exactly these
+    /// picks (`AppModel.buildPlan(for:)`), and leaving it gives them back.
     case plan(AppModel.PreviewSelection)
     /// The preview of the starter set, with the set's picks; leaving it gives them back.
     case starterPlan(AppModel.PreviewSelection)
@@ -60,10 +59,12 @@ enum AppScreen: Hashable {
     case selfCheck
     case selfCheckTrip(ProposalRef)
     case selfCheckPhotos
+    #if ALBUMIST_OWNER
+    case voyage(VoyageEntry) // „Neue Startseite (Test)“ (A299)
+    #endif
 
-    /// The same screen as `other`: equal, the same suggestion opened from a list and from
-    /// Siri, Shortcuts or Spotlight, or a second preview of picks over one (each tap picks
-    /// anew, so a second tap on "N Alben anlegen" would otherwise push a second preview).
+    /// The same screen as `other`: equal, the same suggestion opened from a list and from Siri, Shortcuts or Spotlight, or a second preview of
+    /// picks over one (each tap picks anew, so a second tap on "N Alben anlegen" would otherwise push a second preview).
     func isSame(as other: AppScreen) -> Bool {
         if self == other { return true }
         switch (self, other) {
@@ -105,12 +106,14 @@ enum AppScreen: Hashable {
         case .selfCheck: SelfCheckView()
         case .selfCheckTrip(let ref): SelfCheckTripView(ref: ref)
         case .selfCheckPhotos: SelfCheckPhotosView()
+        #if ALBUMIST_OWNER
+        case .voyage(let entry): entry.destination
+        #endif
         }
     }
 }
 
-/// A plan on a path, compared by the plan's id, so comparing paths never compares the steps
-/// of two plans, and a second tap on the same plan's link is recognised (`Navigator.push`).
+/// A plan on a path, compared by its id, so comparing paths never compares two plans' steps, and a second tap is recognised (`Navigator.push`).
 struct PlanToken: Hashable {
     let plan: ChangePlan
 

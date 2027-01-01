@@ -159,6 +159,10 @@ extension SheetSizeSourceTests {
         "SuggestionMenuFlows.swift: AdjustProposalView .short",
         "SuggestionMenuFlows.swift: TripWorkshopView .page",
         "TripFlightView.swift: TripShareSheet .page",
+        "VoyageFirstDay.swift: VoyageNeedsSheet .short",
+        "VoyageNeeds.swift: AnalysisSummarySheet .short",
+        "VoyageRoot.swift: UnlockSheet .fitted",
+        "VoyageStart.swift: VoyageNeedsSheet .short",
         "WorldMapSheet.swift: CountryPhotosView .page",
         "WorldMapView.swift: WorldMapSheet (the map's own)",
     ]

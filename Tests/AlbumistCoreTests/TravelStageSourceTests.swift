@@ -50,12 +50,16 @@ struct TravelStageSourceTests {
             return ["FilmDepthExtractor.analyzeScene(", "FilmDepthExtractor.faces(", "VNImageRequestHandler("].contains { code.contains($0) }
         }
         #expect(Set(callers.map { ($0 as NSString).lastPathComponent })
-            == ["FilmDepthExtractor.swift", "FilmPictureCut.swift", "FilmSwingMaker.swift", "TravelStagePhoto.swift", "TripShare.swift"],
+            == ["FilmDepthExtractor.swift", "FilmPictureCut.swift", "FilmSwingMaker.swift", "TravelStagePhoto.swift", "TripShare.swift",
+                "VoyagePhotoFront.swift"],
                 "a new place that holds a thread")
         // A trip's picture to share (A68) looks at up to 14 photos, one after the other.
         let sheet = AppSource.code(try AppSource.read("App/Albumist/Views/TripShare/TripShare.swift"))
         let share = try #require(AppSource.body(of: ["struct TripShareLook"], in: sheet))
         #expect(share.contains("= OwnQueue(label:") && share.contains("await looking.run {"), "\(share)")
+        // What stands in front of the thread on the new start page (A299): one photo after the other too.
+        let front = AppSource.code(try AppSource.read("App/Albumist/Voyage/Start/VoyagePhotoFront.swift"))
+        #expect(front.contains("= OwnQueue(label:") && front.contains("await looking.run {"), "\(front)")
         let page = try Self.code("TravelStagePage")
         #expect(page.components(separatedBy: "TravelStage.measured(").count == 5, "a size with a layout pass's last digit")
     }

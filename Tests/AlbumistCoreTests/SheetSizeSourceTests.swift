@@ -87,7 +87,7 @@ struct SheetSizeSourceTests {
             }
         }
         #expect(short == ["AdjustProposalView", "AnalysisDetailsSheet", "AnalysisSummarySheet", "AssetDetailView",
-                          "EarthTripSheet", "LearnMoreSheet", "PassportSheetView", "SortedSheet", "UnlockSheet"], "\(short.sorted())")
+                          "EarthTripSheet", "LearnMoreSheet", "PassportSheetView", "SortedSheet", "UnlockSheet", "VoyageNeedsSheet"], "\(short.sorted())")
         // The passport's sheet is a frame around one of several lists: the ones it shows at half height are read by name.
         let passport = ["PassportCountryList", "PassportContinentList", "PassportHomeList", "PassportTransferList", "PassportQuestion"]
         for view in short.subtracting(["PassportSheetView"]).sorted() + passport {

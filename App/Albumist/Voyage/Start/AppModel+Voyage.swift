@@ -1,0 +1,118 @@
+#if ALBUMIST_OWNER
+import Foundation
+import AlbumistCore
+import AlbumistEngine
+import AlbumistMap
+
+/// What the new start page asks of the app (A299). It only reads.
+extension AppModel {
+    /// The trips from the oldest to the newest: those today's start page shows (`StartPage.trips`).
+    var voyageTrips: [AlbumProposal] {
+        let open = startOpenIDs, complete = analysedOnce ? startCompleteTrips : []
+        let trips = proposals.filter { $0.kind.area == .trips && (open.contains($0.id) || complete.contains($0.id)) }
+        let byID = Dictionary(trips.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return VoyageOrder.inTime(trips.map { ($0.id, days(of: $0)) }).compactMap { byID[$0] }
+    }
+
+    /// The photos a trip's page tries, best first.
+    func voyagePhotos(of trip: AlbumProposal) -> [AssetID] {
+        guard !previewHidden(for: trip) else { return [] }
+        let facts = factsByID
+        return VoyageOrder.tries(proposalCoverIDs(for: trip).filter { !$0.rawValue.isEmpty }.map { id in
+            let photo = facts[id]?.asset
+            return (id, photo.flatMap { $0.pixelHeight > 0 ? Double($0.pixelWidth) / Double($0.pixelHeight) : nil })
+        })
+    }
+
+    /// What the first opening tells with (`VoyageTale`): good photos of all trips, never screens, papers, what the person took out of a trip or
+    /// whose preview is hidden. `last`: the photo the start page shows for the newest trip. It looks at every photo of the trips, off the main thread.
+    func voyageTale(_ trips: [AlbumProposal], last: AssetID) async -> VoyageTale? {
+        let removed = removedFromProposals, open = trips.map { previewHidden(for: $0) ? [] : $0.assetIDs.subtracting(removed[$0.id] ?? []) }
+        return await Self.voyageTale(open, last: last, facts: factsByID)
+    }
+
+    @concurrent
+    nonisolated private static func voyageTale(_ trips: [Set<AssetID>], last: AssetID, facts: FactsByID) async -> VoyageTale? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0) ?? .current
+        func photo(_ id: AssetID, _ trip: Int, _ worth: Double) -> VoyageTale.Photo? {
+            guard let fact = facts[id], let taken = fact.wallClock(or: .current) else { return nil }
+            // One does not come back to where one lives or often is.
+            let isUsual = fact.atHome || fact.frequentPlaceID != nil, place = fact.asset.location.flatMap { $0.isPlausible && !isUsual ? $0 : nil }
+            return VoyageTale.Photo(id: id.rawValue, trip: trip, day: LocalTime.day(taken), spot: place.map { SIMD2($0.latitude, $0.longitude) }, worth: worth,
+                                    month: calendar.component(.month, from: taken), year: calendar.component(.year, from: taken))
+        }
+        var good: [VoyageTale.Photo] = []
+        for (number, ids) in trips.enumerated() {
+            guard !Task.isCancelled else { return nil }
+            for id in ids {
+                guard let fact = facts[id], fact.asset.kind == .image, PreviewRank(fact) == .photo, let beauty = fact.aestheticsScore,
+                      beauty > PreviewPicker.poorScore, min(fact.asset.pixelWidth, fact.asset.pixelHeight) >= 1_000 else { continue }
+                photo(id, number, min(beauty + (fact.asset.isFavorite ? 0.25 : 0), 1)).map { good.append($0) }
+            }
+        }
+        return VoyageTale(from: good, last: photo(last, trips.count - 1, 1))
+    }
+
+    /// Where the trips were, from the oldest to the newest, as today's globe on the start page has them (`StartGlobe`): the trip's own place, or
+    /// the middle of its country as long as the map with the places is not made.
+    func voyagePlaces(of trips: [AlbumProposal]) -> [GeoCoordinate] {
+        let summary = travel.map?.summary
+        let countries = Dictionary(travelCount.trips.map { ($0.id, $0.mainCountry) }, uniquingKeysWith: { first, _ in first })
+        return trips.compactMap { trip in
+            if let place = summary?.trip(trip.id)?.geometry.destination, place.isPlausible { return place }
+            return countries[trip.id].flatMap { $0 }.flatMap { PassportGeography.shared.middle(of: $0) }
+        }
+    }
+
+    /// The open suggestions that are no trips: the number today's start page has in „Weitere Alben“ (`StartPage.MoreAlbums.openCount`).
+    var voyageOpenAlbums: Int {
+        StartPage.openCount(proposals: proposals.filter { $0.kind.area != .trips }, open: startOpenIDs, areas: startAreas)
+    }
+
+    /// What needs the person, as the cards of today's start page have it (`StartTopCards`). `asksForAccess`: the page still says that
+    /// Albumist sees only a few photos.
+    func voyageNeeds(asksForAccess: Bool) -> Set<VoyageNeed> {
+        var needs: Set<VoyageNeed> = []
+        if interruptedPlan != nil { needs.insert(.unfinishedAlbums) }
+        if restoredFromBackup != nil { needs.insert(.backup) }
+        if homeQuestionStep != nil || homeChangeNotice != nil { needs.insert(.home) }
+        if recheckedSuggestions > 0 { needs.insert(.rechecked) }
+        if access == .limited, asksForAccess { needs.insert(.access) }
+        switch analysisCard {
+        case .paused?: needs.insert(.paused)
+        case .waiting?: needs.insert(.waiting)
+        case nil: if analysisEnded { needs.insert(.waiting) }
+        default: break
+        }
+        return needs
+    }
+}
+
+extension VoyageNeed {
+    /// The words in the capsule.
+    var words: String {
+        switch self {
+        case .unfinishedAlbums: "Alben nicht fertig"
+        case .backup: "Sicherung ansehen"
+        case .home: "Wo wohnst du?"
+        case .rechecked: "Vorschläge neu geprüft"
+        case .access: "Fotos freigeben"
+        case .paused: "Analyse pausiert"
+        case .waiting: "Analyse wartet"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .unfinishedAlbums: "rectangle.stack.badge.minus"
+        case .backup: "arrow.clockwise.circle"
+        case .home: "house"
+        case .rechecked: "checklist"
+        case .access: "photo.badge.plus"
+        case .paused: "pause.fill"
+        case .waiting: "hourglass"
+        }
+    }
+}
+#endif

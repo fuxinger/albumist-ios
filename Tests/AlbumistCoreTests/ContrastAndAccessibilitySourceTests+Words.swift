@@ -98,7 +98,8 @@ extension ContrastAndAccessibilitySourceTests {
                 #expect(row.matches(of: /\.symbolAboveRowWords\(\)/).count == labels, "\(file), line \(number + 1):\n\(row)")
             }
         }
-        #expect(found.count == 7, "\(found)")
+        // The eighth is „Neue Startseite (Test)“, only in Fuchs' own builds (A299).
+        #expect(found.count == 8, "\(found)")
     }
 
     // MARK: Menus

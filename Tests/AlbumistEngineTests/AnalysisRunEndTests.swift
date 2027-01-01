@@ -511,6 +511,8 @@ struct AnalysisStartCauseTests {
             // "Neu prüfen" in the summary sheet: a tap (S-03 review, 30.11.2026).
             "App/Albumist/Views/AnalysisSummarySheet.swift": [["struct AnalysisSummarySheet", "var summary: some View"]],
             "App/Albumist/Views/AnalysisProgressCard.swift": [["struct AnalysisProgressCard", "var control: some View"]],
+            // „Fortsetzen“ on the new start page's first day, only in Fuchs' own builds: a tap, as on the card of the analysis (A299).
+            "App/Albumist/Voyage/Start/VoyageFirstDay.swift": [["struct VoyageFirstDay", "private func words(_ now: Now)"]],
             "App/Albumist/Platform/UITestSwitches.swift": [["static func didLaunch("]],
             "App/Albumist/Platform/DemoLibrary.swift": [["func seed(then model:"]],
             "App/Albumist/Platform/SamplePhotos.swift": [["func add(model:"], ["func remove(model:"]],
@@ -539,10 +541,10 @@ struct AnalysisStartCauseTests {
                 #expect(allowedHere, "\(path):\(line): a start the user did not ask for passes \"\(call.arguments)\"")
             }
         }
-        // Today: 13 automatic starts and 21 the user asks for. The 13th goes on with what the night left when the app was opened during it
+        // Today: 13 automatic starts and 22 the user asks for. The 13th goes on with what the night left when the app was opened during it
         // (Z634), never under a Pause (`AnalysisRunEnd.goesOnInApp`).
         #expect(automatic == 13, "an automatic start was added or removed: check that it may not end a Pause, then update the count")
-        #expect(asked == 21, "a start the user asks for was added or removed: check that it may end a Pause, then update the count")
+        #expect(asked == 22, "a start the user asks for was added or removed: check that it may end a Pause, then update the count")
     }
 
     /// A run slipped in between storing the user's change and its start (a change in Photos, a

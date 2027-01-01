@@ -4372,6 +4372,7 @@ final class AppModel {
         #if ALBUMIST_OWNER
         lines += OwnerMemoryWatch.shared.lines
         lines += await SunWidgetMaker.shared.lines()
+        lines.append(VoyageSwitch.reportLine)
         #endif
         return lines.joined(separator: "\n")
     }

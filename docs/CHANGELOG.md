@@ -2,6 +2,10 @@
 
 ## 0.1.0 (in Entwicklung)
 ### Hinzugefügt
+- 31.12. Nur in Fuchs' eigenen Builds, hinter dem Schalter „Neue Startseite (Test)“ (Einstellungen, von Anfang an aus; A299, E30-245 bis E30-248): Die App
+  beginnt mit einem Foto, einem Ort und einem roten Seidenfaden, der von Reise zu Reise führt. Ein Wisch geht durch die Zeit. Nach oben gezogen geht die
+  Weltkugel auf, darunter steht alles andere; die Lupe sucht. Der Faden geht in jedem Foto hinter Menschen, Dingen und der Skyline durch, gerechnet nur auf
+  dem iPhone. Beim ersten Mal erzählt sie kurz mit den eigenen Fotos, auch vom gleichen Ort Jahre später. Ausschalten bringt sofort alles zurück.
 - 30.12. Nur in Fuchs' eigenen Builds: Albumist erkennt von selbst, wo man regelmäßig ist, etwa alle zwei oder drei Wochen in einer zweiten Wohnung (A274, E30-235).
   Besuche dort sind dann keine eigenen Reisen mehr, auch lange nicht: Ihre Fotos sind zusammen im Album der Stadt. „Dein Zuhause“ zeigt den Ort mit
   der Zeit, in der das galt, „Nein, das sind Reisen“ nimmt ihn mit einem Tipp zurück. Die Startseite sagt es einmal. Alben sowie gewählte und benannte Reisen bleiben.

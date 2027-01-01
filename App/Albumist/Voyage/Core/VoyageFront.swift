@@ -1,0 +1,140 @@
+#if ALBUMIST_OWNER
+import Foundation
+
+/// What stands in front in a photo, people and things (A299): the thread goes behind it. A small picture over the whole page.
+struct VoyageFront: Hashable, Sendable {
+    let columns: Int
+    let rows: Int
+    /// How much of each point is in front, row after row, 0 to 255.
+    let part: [UInt8]
+    /// Everything under the sky, not one thing or person: the thread may also lie on it, where too little of it would be seen behind.
+    let isGround: Bool
+
+    /// So many columns are enough for choosing a way: about six points of the screen each. The thread's edge is drawn with the full picture.
+    static let wide = 66
+
+    /// nil: the picture does not fit its own size, or nothing stands in front.
+    init?(columns: Int, rows: Int, part: [UInt8], isGround: Bool = false) {
+        guard columns > 1, rows > 1, part.count == columns * rows, part.contains(where: { $0 > 127 }) else { return nil }
+        (self.columns, self.rows, self.part, self.isGround) = (columns, rows, part, isGround)
+    }
+
+    /// From the full picture of what is in front, which lies over the photo alone: it takes `height` of the page, `shape` is the page's height for
+    /// its width.
+    init?(_ full: Full, height: Double, shape: Double) {
+        guard height > 0, shape > 0, full.isSound else { return nil }
+        let columns = min(Self.wide, full.columns), rows = max(2, Int((Double(columns) * shape).rounded()))
+        var part = [UInt8](repeating: 0, count: columns * rows)
+        for row in 0..<rows {
+            // Of the page's rows those the photo takes.
+            let top = Int(Double(row) / Double(rows) / height * Double(full.rows)), foot = Int(Double(row + 1) / Double(rows) / height * Double(full.rows))
+            guard top < full.rows else { break }
+            for column in 0..<columns {
+                let left = column * full.columns / columns, right = max((column + 1) * full.columns / columns, left + 1)
+                var sum = 0, count = 0
+                for y in top..<min(max(foot, top + 1), full.rows) {
+                    for x in left..<right { (sum, count) = (sum + Int(full.part[y * full.columns + x]), count + 1) }
+                }
+                part[row * columns + column] = UInt8(sum / max(count, 1))
+            }
+        }
+        self.init(columns: columns, rows: rows, part: part, isGround: full.isGround)
+    }
+
+    /// What is in front, as sharp as the thread needs it at its edge.
+    struct Full: Hashable, Sendable {
+        let columns: Int
+        let rows: Int
+        private(set) var part: [UInt8]
+        let isGround: Bool
+
+        init(columns: Int, rows: Int, part: [UInt8], isGround: Bool = false) {
+            (self.columns, self.rows, self.part, self.isGround) = (columns, rows, part, isGround)
+        }
+
+        var isSound: Bool { columns > 1 && rows > 1 && part.count == columns * rows }
+
+        /// Where the photo has melted into the dark nothing hides the thread any more (`from`: where that begins, in shares of its height).
+        func melting(from: Double) -> Full {
+            guard isSound, from < 1 else { return self }
+            var made = self
+            for row in 0..<rows {
+                let left = (1 - (Double(row) + 0.5) / Double(rows)) / (1 - from)
+                guard left < 1 else { continue }
+                for index in row * columns..<(row + 1) * columns { made.part[index] = UInt8(Double(part[index]) * max(0, left)) }
+            }
+            return made
+        }
+    }
+
+    /// How much is in front at a point of the page, 0 to 1; outside of it nothing.
+    func covers(_ x: Double, _ y: Double, in room: VoyageRoom) -> Double {
+        guard x >= 0, y >= 0, x <= room.width, y <= room.height else { return 0 }
+        let across = min(max(x / room.width * Double(columns) - 0.5, 0), Double(columns - 1))
+        let down = min(max(y / room.height * Double(rows) - 0.5, 0), Double(rows - 1))
+        let left = min(Int(across), columns - 2), top = min(Int(down), rows - 2), beside = across - Double(left), below = down - Double(top)
+        func at(_ row: Int, _ column: Int) -> Double { Double(part[row * columns + column]) / 255 }
+        let above = at(top, left) * (1 - beside) + at(top, left + 1) * beside, under = at(top + 1, left) * (1 - beside) + at(top + 1, left + 1) * beside
+        return above * (1 - below) + under * below
+    }
+
+    /// How a way through the photo runs behind it.
+    struct Passing: Hashable, Sendable {
+        /// The share of the thread that is seen.
+        var seen = 1.0
+        /// How often it goes behind something.
+        var times = 0
+        /// Stretches so short that the thread looks dashed: seen between two things, or gone behind a thin one.
+        var slivers = 0
+        /// How much of it runs along an edge, half seen.
+        var grazes = 0.0
+        /// How much of its free end is seen.
+        var end = 1.0
+    }
+
+    /// `points`: about the same distance from each other. `free`: so many points of the screen from its end on belong to the free end; 0: it goes on.
+    func passing(_ points: [SilkPoint], free: Double, in room: VoyageRoom) -> Passing {
+        guard points.count > 1 else { return Passing() }
+        var made = Passing(), long = 0.0, seen = 0.0, grazes = 0.0, stretch = 0.0, wasHidden: Bool?, isFirst = true
+        var ends = (seen: 0.0, long: 0.0), lengths = [0.0]
+        for (one, next) in zip(points, points.dropFirst()) { lengths.append((lengths.last ?? 0) + hypot(next.x - one.x, next.y - one.y)) }
+        let whole = lengths[lengths.count - 1]
+        func closes(_ isLast: Bool) {
+            // The first and the last stretch go on in the next photo, or end there.
+            if stretch < (wasHidden == true ? 14 : 22), !isFirst, !isLast { made.slivers += 1 }
+            isFirst = false
+            stretch = 0
+        }
+        for index in 1..<points.count {
+            let step = lengths[index] - lengths[index - 1]
+            let hidden = covers((points[index].x + points[index - 1].x) / 2, (points[index].y + points[index - 1].y) / 2, in: room)
+            long += step
+            seen += step * (1 - hidden)
+            if hidden > 0.15, hidden < 0.85 { grazes += step }
+            if whole - lengths[index] < free { ends = (ends.seen + step * (1 - hidden), ends.long + step) }
+            let isHidden = hidden > 0.5
+            if let wasHidden, wasHidden != isHidden { closes(false) }
+            if isHidden, wasHidden != true { made.times += 1 }
+            wasHidden = isHidden
+            stretch += step
+        }
+        closes(true)
+        made.seen = long > 0 ? seen / long : 1
+        made.grazes = long > 0 ? grazes / long : 0
+        made.end = ends.long > 0 ? ends.seen / ends.long : 1
+        return made
+    }
+}
+
+extension VoyageFront.Passing {
+    /// What speaks against a way: it should go behind something, but be seen, and not come apart. 0 is best.
+    var cost: Double {
+        // Most of it is seen; the end always is.
+        var cost = max(0, 0.62 - seen) * 2.4 + max(0, 0.36 - seen) * 6 + (1 - end) * 4
+        // Behind something once or twice, a good piece of it: that is how it lies in the photo and not on it.
+        cost += max(0, 0.14 - (1 - seen)) * 3
+        cost += Double(max(0, times - 2)) * 0.16 + Double(slivers) * 0.22 + max(0, grazes - 0.05) * 1.6
+        return cost
+    }
+}
+#endif

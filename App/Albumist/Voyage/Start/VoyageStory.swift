@@ -81,7 +81,7 @@ final class VoyageStory {
         bringing = "\(cuts.count + 1) of \(tale.photos.count) photos after \(Int((ContinuousClock.now - began) / .milliseconds(1))) ms"
         guard phase == .words, let last = tale.photos.last, last.id == order.page.id.rawValue,
               let left = tale.without(Set(tale.photos.map(\.id)).subtracting(Array(cuts.keys) + [last.id])),
-              let made = await Self.film(VoyageTaleScore(left), cuts, order.page, order.words, on: stage, isCalm: isCalm) else { return false }
+              let made = await Self.film(VoyageTaleScore(left), cuts, order.page, order.words, on: Ground(stage: stage, isCalm: isCalm)) else { return false }
         // They are read in peace.
         while phase == .words, time < VoyageFilm.words {
             try? await Task.sleep(for: .milliseconds(50))
@@ -96,17 +96,23 @@ final class VoyageStory {
         return true
     }
 
+    /// What it is told on; `isCalm`: Reduce Motion.
+    private struct Ground: Sendable {
+        var stage: VoyageStage
+        var isCalm: Bool
+    }
+
     /// How the thread lies in each photo, worked out beside the screen's own work.
     @concurrent
     nonisolated private static func film(_ score: VoyageTaleScore, _ cuts: [String: VoyageCut], _ page: VoyagePhoto, _ words: [String: Double],
-                                         on stage: VoyageStage, isCalm: Bool) async -> VoyageFilm? {
+                                         on ground: Ground) async -> VoyageFilm? {
         guard let onStage = page.cut.onStage else { return nil }
-        let room = page.size.room
+        let room = page.size.room, stage = ground.stage
         var photos = cuts.reduce(into: [String: VoyageFilm.Photo]()) { $0[$1.key] = $1.value.film(on: stage, words: words[$1.key] ?? 0) }
         photos[page.id.rawValue] = page.cut.film(on: stage, words: words[page.id.rawValue] ?? 0)
         let growth = stage.growth(stage: CGRect(onStage), page: CGRect(page.cut.window), pageHeight: room.height)
         return VoyageFilm(score, photos: photos, newest: .init(rest: page.rest, photo: page.shown, page: SIMD2(room.width, room.height), growth: growth),
-                          on: stage, isCalm: isCalm)
+                          on: stage, isCalm: ground.isCalm)
     }
 
     /// Three at a time, the ones it cannot do without first (`VoyageTale.asBrought`); the newest one is there.

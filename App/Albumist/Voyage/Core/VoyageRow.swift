@@ -46,7 +46,7 @@ struct VoyageRow: Sendable {
             for number in low...high { shot(pages[number - first], at: place, up: up).map { made.shots.append($0) } }
             made.shade = shade(pages[low - first], pages[high - first], over, up: up)
         }
-        made.threads = isCalm ? still(low - first, high - first, over, rise, spot) : silk(low - first, high - first, at: place, sway, rise, spot)
+        made.threads = isCalm ? still(low - first, high - first, over, rise, spot) : silk(low - first...high - first, at: place, sway, rise, spot)
         return made
     }
 
@@ -143,10 +143,10 @@ struct VoyageRow: Sendable {
 
     // MARK: The thread
 
-    private func silk(_ low: Int, _ high: Int, at place: Double, _ sway: VoyageSway, _ rise: VoyageRise?, _ spot: VoyageGlobe.Sight?)
+    private func silk(_ shown: ClosedRange<Int>, at place: Double, _ sway: VoyageSway, _ rise: VoyageRise?, _ spot: VoyageGlobe.Sight?)
         -> [VoyagePicture.Thread] {
         // One more on each side: the thread comes from there.
-        let near = max(low - 1, 0)...min(high + 1, pages.count - 1), up = rise?.photoUp ?? 0, share = rise?.share ?? 0
+        let near = max(shown.lowerBound - 1, 0)...min(shown.upperBound + 1, pages.count - 1), up = rise?.photoUp ?? 0, share = rise?.share ?? 0
         var points: [SilkPoint] = [], from: [Int: Int] = [:]
         for index in near {
             let page = pages[index], left = (Double(page.number) - place) * room.step, count = Double(max(page.rest.points.count - 1, 1))
@@ -164,9 +164,9 @@ struct VoyageRow: Sendable {
 
         // Pulled, it lies over the photo and no longer behind anything in it.
         let tight = min(max(sway.pull / 0.6, 0), 1), behind = (1 - VoyageGlobe.smooth(tight, 0.08, 0.6)) * (1 - VoyageGlobe.smooth(share, 0, 0.25))
-        var light = light(low, high, at: place, sway, up: up), isFalling = false
+        var light = light(shown.lowerBound, shown.upperBound, at: place, sway, up: up), isFalling = false
         var made: [VoyagePicture.Thread] = []
-        for index in low...high {
+        for index in shown {
             let page = pages[index], first = from[index] ?? 0, last = first + page.rest.points.count - 1
             var way = points
             if page.rest.isFree, let rise, let spot, share > 0 {

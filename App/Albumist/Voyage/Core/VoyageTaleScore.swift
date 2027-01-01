@@ -52,27 +52,36 @@ struct VoyageTaleScore: Hashable, Sendable {
     static let pause = 5.6
     static let growing = 3.0
 
+    /// So long the thread runs ahead, the photo comes, stands and goes.
+    private struct Takes {
+        var runs: Double
+        var comes: Double
+        var stands: Double
+        var goes: Double
+    }
+
     init(_ tale: VoyageTale) {
         var scenes: [Scene] = [], time = 0.0
-        /// `stands`: so long it stays once it has come. The next thread sets out as it begins to sink back.
-        func plays(_ kind: Kind, _ photo: VoyageTale.Photo, runs: Double, comes: Double, stands: Double, goes: Double) {
-            let leaves = time + runs + comes + stands
-            scenes.append(Scene(kind: kind, photo: photo, from: time, runs: runs, comes: comes, leaves: leaves, goes: goes, isFirst: scenes.isEmpty))
+        // The next thread sets out as a photo begins to sink back.
+        func plays(_ kind: Kind, _ photo: VoyageTale.Photo, _ takes: Takes) {
+            let leaves = time + takes.runs + takes.comes + takes.stands
+            scenes.append(Scene(kind: kind, photo: photo, from: time, runs: takes.runs, comes: takes.comes, leaves: leaves, goes: takes.goes,
+                                isFirst: scenes.isEmpty))
             time = leaves
         }
         for part in tale.parts {
             switch part {
             // The first of all hangs on the thread already, far away, and stays longest.
-            case .calm(let photo) where scenes.isEmpty: plays(.calm, photo, runs: 0, comes: 3.0, stands: 5.7, goes: 0.9)
-            case .calm(let photo): plays(.calm, photo, runs: 0.5, comes: 1.05, stands: 2.0, goes: 0.8)
+            case .calm(let photo) where scenes.isEmpty: plays(.calm, photo, .init(runs: 0, comes: 3.0, stands: 5.7, goes: 0.9))
+            case .calm(let photo): plays(.calm, photo, .init(runs: 0.5, comes: 1.05, stands: 2.0, goes: 0.8))
             case .quick(let photos):
                 for (number, photo) in photos.enumerated() {
                     let share = (Double(number) + 0.5) / Double(photos.count), slow = 1 - sin(.pi * share)
-                    plays(.quick, photo, runs: 0.27 + 0.08 * slow, comes: 0.58 + 0.12 * slow, stands: 1 / Self.fastest - 0.85 + 0.4 * slow, goes: 0.6)
+                    plays(.quick, photo, .init(runs: 0.27 + 0.08 * slow, comes: 0.58 + 0.12 * slow, stands: 1 / Self.fastest - 0.85 + 0.4 * slow, goes: 0.6))
                 }
             case .again(let old, let new, let isSamePlace):
-                plays(.again(old: old, isSamePlace: isSamePlace), new, runs: 0.55, comes: 1.15, stands: Self.meeting + Self.pause, goes: 0.8)
-            case .arrival(let photo): plays(.arrival, photo, runs: 0.55, comes: 1.15, stands: 1_000, goes: 1)
+                plays(.again(old: old, isSamePlace: isSamePlace), new, .init(runs: 0.55, comes: 1.15, stands: Self.meeting + Self.pause, goes: 0.8))
+            case .arrival(let photo): plays(.arrival, photo, .init(runs: 0.55, comes: 1.15, stands: 1_000, goes: 1))
             }
         }
         let last = scenes.last?.stands ?? 0

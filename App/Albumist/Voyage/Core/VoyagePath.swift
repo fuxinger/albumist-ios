@@ -5,6 +5,11 @@ import Foundation
 /// Far away it comes out from behind something or from the horizon, fine as a hair, swings from side to side, wider and thicker the nearer it
 /// comes, and leaves the photo beside the words. Every photo lays its own way: where it comes from, how often it turns and how far it swings.
 struct VoyagePath: Hashable, Sendable {
+    struct Person: Hashable, Sendable {
+        var head: VoyageBox
+        var body: VoyageBox
+    }
+
     /// What is known of a photo, in points of its place on the stage.
     struct View: Hashable, Sendable {
         var width: Double
@@ -15,11 +20,6 @@ struct VoyagePath: Hashable, Sendable {
         var horizon: [Double] = []
         /// Half the width of the words under it: the thread goes round them.
         var words = 150.0
-
-        struct Person: Hashable, Sendable {
-            var head: VoyageBox
-            var body: VoyageBox
-        }
 
         /// Left for right.
         var mirrored: View {
@@ -84,12 +84,12 @@ struct VoyagePath: Hashable, Sendable {
     ///   - other: another photo of the same place, which the same bow has to suit.
     ///   - turn: which photo of the opening it is, so that no way looks like the last.
     init(through view: View, also other: View? = nil, turn: Int, near: Double = 5.2) {
-        let room = view.room, hiding = view.people.filter { Self.hides($0, view.front, room) }, bare = view.people.filter { !hiding.contains($0) }
-        let others = other?.people.filter { !Self.hides($0, other?.front, room) } ?? []
-        // On the ground the thread lies on what is in front, and only its far end is behind the hills.
-        let lies = view.front?.isGround == true, tips = lies ? Self.ridge(in: view) : Self.tips(in: view)
-        var best: (shape: Shape, cost: Double, isHidden: Bool)?
-        for tip in tips {
+        let photo = Stands(view), others = other.map { Stands($0).bare } ?? []
+        // The one it takes if none is good: up to the middle of the photo.
+        let plain = Shape(exit: SIMD2(view.side, 0.965 * view.height), tip: SIMD2(0.5 * view.width, 0.5 * view.height), bends: 1.5,
+                          wide: 0.3 * view.width, flat: 0.7, far: 0.5, lead: 0, near: near)
+        var best = Found(shape: plain, cost: .infinity, isHidden: false)
+        for tip in photo.lies ? Self.ridge(in: view) : Self.tips(in: view) {
             for number in Self.bends.indices {
                 // The one whose turn it is first, and the others a little dearer.
                 let all = Self.bends[(turn + number) % Self.bends.count]
@@ -101,18 +101,39 @@ struct VoyagePath: Hashable, Sendable {
                         let shape = Shape(exit: exit, tip: tip.place, bends: all - out.lead, wide: wide * out.reach * (0.25 * view.width + 0.75 * exit.x),
                                           flat: flat, far: far, lead: out.lead, near: near)
                         var cost = Double(number) * 0.05 + dear + (isOwn ? 0 : 0.06) + tip.cost
-                        guard cost < best?.cost ?? .infinity else { continue }
+                        guard cost < best.cost else { continue }
                         let points = shape.points(72)
-                        cost += Self.cost(of: points, view, hiding: hiding, bare: bare, lies: lies, isHidden: tip.isHidden, room)
+                        cost += Self.cost(of: points, in: photo, isHidden: tip.isHidden)
                         if !others.isEmpty { cost += Self.cost(of: points, hitting: others) }
-                        if cost < best?.cost ?? .infinity { best = (shape, cost, tip.isHidden) }
+                        if cost < best.cost { best = Found(shape: shape, cost: cost, isHidden: tip.isHidden) }
                     }
                 }
             }
         }
-        let found = best ?? (Shape(exit: SIMD2(view.side, 0.965 * view.height), tip: SIMD2(0.5 * view.width, 0.5 * view.height), bends: 1.5,
-                                   wide: 0.3 * view.width, flat: 0.7, far: 0.5, lead: 0, near: near), 0, false)
-        (points, cost, isHiddenFar) = (found.shape.points(320), found.cost, found.isHidden)
+        (points, cost, isHiddenFar) = (best.shape.points(320), best.cost.isFinite ? best.cost : 0, best.isHidden)
+    }
+
+    private struct Found {
+        var shape: Shape
+        var cost: Double
+        var isHidden: Bool
+    }
+
+    /// Who and what stands in a photo, as the thread has to see it.
+    private struct Stands {
+        let view: View
+        let room: VoyageRoom
+        /// Who stands in front, large, hides the thread; of the others it keeps clear.
+        let hiding: [Person]
+        let bare: [Person]
+        /// On the ground the thread lies on what is in front, and only its far end is behind the hills.
+        let lies: Bool
+
+        init(_ view: View) {
+            let room = view.room, hiding = view.people.filter { VoyagePath.hides($0, view.front, room) }
+            (self.view, self.room, self.hiding) = (view, room, hiding)
+            (bare, lies) = (view.people.filter { !hiding.contains($0) }, view.front?.isGround == true)
+        }
     }
 
     /// How far it swings, how flat it lies between its turns, how much of that is left far away, and what speaks against it: wide and lazy is best.
@@ -175,14 +196,13 @@ struct VoyagePath: Hashable, Sendable {
         return found.map { Tip(place: $0, cost: (lowest - $0.y) / view.height * 0.5 + abs($0.x / view.width - 0.5) * 0.1, isHidden: true) }
     }
 
-    /// Who stands in front, large, hides the thread; of the others it keeps clear.
-    private static func hides(_ person: View.Person, _ front: VoyageFront?, _ room: VoyageRoom) -> Bool {
+    private static func hides(_ person: Person, _ front: VoyageFront?, _ room: VoyageRoom) -> Bool {
         let head = person.head, middle = front?.covers((head.left + head.right) / 2, (head.top + head.foot) / 2, in: room) ?? 0
         return middle > 0.5 && person.body.foot - head.top > 84
     }
 
     /// Never over a face nor close by it, hardly ever over anybody.
-    private static func cost(of points: [SilkPoint], hitting people: [View.Person]) -> Double {
+    private static func cost(of points: [SilkPoint], hitting people: [Person]) -> Double {
         points.reduce(0) { all, point in
             all + people.reduce(0) { sum, person in
                 if person.head.holds(point.x, point.y, air: 10) { return sum + 1 }
@@ -191,10 +211,10 @@ struct VoyagePath: Hashable, Sendable {
         }
     }
 
-    private static func cost(of points: [SilkPoint], _ view: View, hiding: [View.Person], bare: [View.Person], lies: Bool,
-                             isHidden: Bool, _ room: VoyageRoom) -> Double {
-        var cost = self.cost(of: points, hitting: bare) + Double(points.count { $0.x < 8 || $0.x > view.width - 4 }) * 0.03
-        guard let front = view.front, !lies else { return cost }
+    private static func cost(of points: [SilkPoint], in photo: Stands, isHidden: Bool) -> Double {
+        let hiding = photo.hiding, room = photo.room
+        var cost = self.cost(of: points, hitting: photo.bare) + Double(points.count { $0.x < 8 || $0.x > photo.view.width - 4 }) * 0.03
+        guard let front = photo.view.front, !photo.lies else { return cost }
         // It comes out from behind something: then its end does not look out on the other side of it.
         if isHidden { cost += Double(points.suffix(5).count { front.covers($0.x, $0.y, in: room) < 0.5 }) * 0.09 }
         let passing = front.passing(points, free: 0, in: room)

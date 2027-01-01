@@ -26,12 +26,12 @@ extension VoyageFilm {
     /// From below the screen up beside the words to where the sentence ends.
     private func resting(at stop: SIMD2<Double>) -> [SilkPoint] {
         let share = stage.width / 402, right = max(stop.x + 18 * share, 0.955 * stage.width), long = 1.121 * stage.height - stop.y
-        let ways: [(x: Double, up: Double, width: Double, blur: Double, light: Double)] = [
-            (-135, 1, 34, 14, 0.5), (-63, 0.868, 25, 8, 0.7), (-21, 0.721, 16.5, 3.4, 0.85), (-4, 0.559, 10.8, 1, 0.95), (1, 0.397, 7.2, 0.1, 1),
-            (-1, 0.25, 5.2, 0, 1.05), (-7, 0.1235, 4.1, 0, 1.1)]
-        return ways.map { way in
-            SilkPoint(x: right + way.x * share, y: stop.y + way.up * long, width: way.width * share, blur: way.blur * share, light: way.light)
-        } + [SilkPoint(x: stop.x + 4.6, y: stop.y + 22, width: 3.3, light: 1.15), SilkPoint(x: stop.x + 2.4, y: stop.y + 5, width: 2.9, light: 1.2)]
+        func beside(_ x: Double, _ up: Double, _ width: Double, _ blur: Double, _ light: Double) -> SilkPoint {
+            SilkPoint(x: right + x * share, y: stop.y + up * long, width: width * share, blur: blur * share, light: light)
+        }
+        return [beside(-135, 1, 34, 14, 0.5), beside(-63, 0.868, 25, 8, 0.7), beside(-21, 0.721, 16.5, 3.4, 0.85), beside(-4, 0.559, 10.8, 1, 0.95),
+                beside(1, 0.397, 7.2, 0.1, 1), beside(-1, 0.25, 5.2, 0, 1.05), beside(-7, 0.1235, 4.1, 0, 1.1),
+                SilkPoint(x: stop.x + 4.6, y: stop.y + 22, width: 3.3, light: 1.15), SilkPoint(x: stop.x + 2.4, y: stop.y + 5, width: 2.9, light: 1.2)]
     }
 
     /// The moments before the first photo. `time`: since the page is there.
@@ -103,7 +103,7 @@ extension VoyageFilm {
         let place = SIMD4(stage.width / 2 - wide / 2, 214 / 874 * stage.height + (stage.top - 214 / 874 * stage.height) * grown, wide,
                           wide * stage.photo / stage.width)
         let lens = VoyageLens(scale: 1 - 0.14 * gone, centre: SIMD2(stage.width / 2, 0.3776 * stage.height), aside: SIMD2(-46, -34) * gone * share)
-        made.shots.append(farShot(act, place, grown: grown, lit: lit, gone: gone, lens))
+        made.shots.append(farShot(act, place, .init(grown: grown, lit: lit, gone: gone), lens))
 
         // From the photo down in a wide bow and up again to where the sentence ended; then from its side to the person, as it will stay.
         let size = SIMD2(wide / stage.width, wide / stage.width), dim = 0.26 + 0.04 * grown
@@ -150,17 +150,25 @@ extension VoyageFilm {
         if curl > 0.01 { made.threads.append(fullStop(at: now.stop, curl)) }
     }
 
+    /// How near it is, how far it has come out of the dark, and how far it has sunk back.
+    private struct Far {
+        var grown: Double
+        var lit: Double
+        var gone: Double
+    }
+
     /// The first photo while it is far away: small, soft, only its lights, a cloud without edges.
-    private func farShot(_ act: Act, _ place: SIMD4<Double>, grown: Double, lit: Double, gone: Double, _ lens: VoyageLens) -> VoyagePicture.Shot {
+    private func farShot(_ act: Act, _ place: SIMD4<Double>, _ far: Far, _ lens: VoyageLens) -> VoyagePicture.Shot {
+        let (grown, gone) = (far.grown, far.gone)
         /// From far away over the middle of its way to the stage.
         func passing(_ one: Double, _ two: Double, _ three: Double) -> Double {
             grown < 0.61 ? one + (two - one) * grown / 0.61 : two + (three - two) * (grown - 0.61) / 0.39
         }
         let share = stage.width / 402, side = passing(26, 90, 1 + 89 * gone) * share
         var made = VoyagePicture.Shot(photo: act.scene.photo.id, place: lens.place(place), tone: act.tone)
-        made.light = passing(0.52, 0.66, 1.25) * lit * (1 - gone)
-        made.bright = passing(0.9 / act.tone.bright, 0.95 / act.tone.bright, 1) * (0.5 + 0.5 * lit) * (1 - 0.4 * gone)
-        made.soft = passing(1.5, 0.5, 0) + 1.5 * (1 - lit) + 1.5 * gone
+        made.light = passing(0.52, 0.66, 1.25) * far.lit * (1 - gone)
+        made.bright = passing(0.9 / act.tone.bright, 0.95 / act.tone.bright, 1) * (0.5 + 0.5 * far.lit) * (1 - 0.4 * gone)
+        made.soft = passing(1.5, 0.5, 0) + 1.5 * (1 - far.lit) + 1.5 * gone
         made.edges = SIMD4(side, passing(40, 110, stage.edges.y / share) * share, side, passing(40, 64, stage.edges.w / share) * share) * lens.scale
         (made.oval, made.cloud, made.corners) = (passing(1, 0.42, 0.7 * gone), passing(0.7, 0.5, 0.3), passing(0, 0, 0.4))
         made.tone.contrast = passing(1, 1, act.tone.contrast)
@@ -313,7 +321,7 @@ extension VoyageFilm {
     func arrives(_ act: Act, _ now: Now, _ made: inout VoyagePicture) {
         guard let newest else { return }
         let time = now.time - score.grows, page = SIMD4(0, 0, stage.width, stage.height)
-        guard !isCalm else { return melts(act, newest, now, VoyageGlobe.smooth(time, 0, 1), page, &made) }
+        guard !isCalm else { return melts(act, newest, now, VoyageGlobe.smooth(time, 0, 1), &made) }
         let grown = score.grown(at: now.time), fetch = fetched(act, at: now.time), growth = newest.growth.grown(grown)
         let frame = stage.place + (page - stage.place) * grown
         made.shots.append(growing(shot(act, fetch, at: now.time, VoyageLens()), newest, in: grown > 0 ? frame : fetch.place, frame, grown))
@@ -365,7 +373,8 @@ extension VoyageFilm {
     }
 
     /// With Reduce Motion nothing grows: the photo on the stage melts into the page.
-    private func melts(_ act: Act, _ newest: Newest, _ now: Now, _ share: Double, _ page: SIMD4<Double>, _ made: inout VoyagePicture) {
+    private func melts(_ act: Act, _ newest: Newest, _ now: Now, _ share: Double, _ made: inout VoyagePicture) {
+        let page = SIMD4(0, 0, stage.width, stage.height)
         var small = growing(calmShot(act, at: now.time), newest, in: stage.place, stage.place, 0), large = growing(small, newest, in: page, page, 1)
         (small.solid, large.solid) = (small.solid * (1 - VoyageGlobe.smooth(share, 0.6, 1)), share)
         made.shots = share < 1 ? [small, large] : [large]

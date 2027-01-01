@@ -119,7 +119,7 @@ struct VoyageEnd {
     private func inAir(_ numbers: [Double], hasGround: Bool, most: Double) -> Found? {
         let end = 0.30 + 0.42 * numbers[0], low = 0.5 + 0.5 * numbers[1], swing = 0.9 + 0.55 * numbers[2]
         let place = SIMD2(end * room.width, room.top + (room.foot - room.top) * low)
-        let rivers = VoyageRiver.leading(from: begin, from.lean, to: place, nil, swing: swing, nears: 1.8 * numbers[3], halves: 1.6...3)
+        let rivers = VoyageRiver.leading(.init(from: begin, leaves: from.lean, to: place), swing: swing, nears: 1.8 * numbers[3], halves: 1.6...3)
         guard !rivers.isEmpty else { return nil }
         let river = rivers[min(Int(numbers[4] * Double(rivers.count)), rivers.count - 1)]
         var dear = abs(swing - 1.15) * 0.1 + abs(river.halves - 2.1) * 0.05 + abs(end - likes.x) * 0.2 + (1 - low) * 0.34 + (hasGround ? 0.08 : 0)

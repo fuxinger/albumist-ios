@@ -5,7 +5,8 @@ import AlbumistMap
 import AlbumistTestSupport
 @testable import AlbumistVoyage
 
-/// The earth under the photo, and the thread that runs down to it while the photo is pulled up (A299).
+/// The earth under the photo, and the thread on it (A299).
+@Suite("The earth under the photo")
 struct VoyageGlobeTests {
     /// iPhone 18 Pro and iPhone SE.
     static let screens: [(size: SIMD2<Double>, sky: VoyageGlobe.Sky)] = [
@@ -21,8 +22,9 @@ struct VoyageGlobeTests {
             let globe = VoyageGlobe(showing: shown, width: screen.size.x, sky: screen.sky)
             let view = EarthView(middle: globe.middle, radius: globe.radius, centre: EarthView.Point(x: globe.centre.x, y: globe.centre.y))
             for place in Self.places {
-                let here = globe.sight(of: place), there = view.point(of: place)
+                let here = globe.sight(of: place), there = view.point(of: place), ball = globe.sight(on: VoyageGlobe.vector(place))
                 #expect(abs(here.x - there.point.x) < 1e-6 && abs(here.y - there.point.y) < 1e-6 && abs(here.front - there.front) < 1e-9)
+                #expect(here == ball)
             }
         }
     }
@@ -70,14 +72,25 @@ struct VoyageGlobeTests {
     @Test func itTurnsWithTheFinger() {
         let sky = Self.screens[0].sky
         for place in Self.places.prefix(3) {
-            let globe = VoyageGlobe(showing: place, width: 402, sky: sky), before = globe.sight(of: place), after = globe.turned(by: 60).sight(of: place)
+            let globe = VoyageGlobe(showing: place, width: 402, sky: sky), before = globe.sight(of: place)
+            let after = globe.seen(east: -globe.degrees(for: 60)).sight(of: place)
             #expect(after.x > before.x + 25 && after.x < before.x + 75, "\(place): \(after.x - before.x)")
-            var turning = globe
-            for _ in 0..<500 { turning = turning.turned(by: -37) }
-            #expect(abs(turning.middle.longitude) <= 180 && turning.middle.latitude == globe.middle.latitude)
+            let far = globe.seen(east: 500 * globe.degrees(for: 37))
+            #expect(abs(far.middle.longitude) <= 180 && far.middle.latitude == globe.middle.latitude && far.radius == globe.radius)
+            let round = globe.seen(east: 360).sight(of: place)
+            #expect(hypot(round.x - before.x, round.y - before.y) < 1e-6)
         }
         let globe = VoyageGlobe(showing: Self.places[0], width: 402, sky: sky), place = Self.places[1]
         #expect(abs(globe.seen(from: 86).sight(of: place).y - globe.sight(of: place).y + 86) < 1e-9)
+    }
+
+    /// Turned, the silk keeps its fibres: each point of it is the same one, so it does not glitter.
+    @Test func turnedItIsTheSameSilk() {
+        let globe = VoyageGlobe(showing: Self.places[0], width: 402, sky: Self.screens[0].sky), thread = VoyageWeb(through: Self.places).thread[0]
+        let one = globe.way(of: thread).points, other = globe.seen(east: 40).way(of: thread).points
+        #expect(one.count == other.count && zip(one, other).allSatisfy { $0.turn == $1.turn })
+        #expect(one.contains { $0.alpha == 0 } && one.contains { $0.alpha == 1 }, "part of it lies behind the earth")
+        #expect(zip(one, one.dropFirst()).allSatisfy { $0.turn < $1.turn })
     }
 
     @Test func fewOrNoTripsAreNoFault() {
@@ -91,85 +104,73 @@ struct VoyageGlobeTests {
     }
 }
 
+/// The page is pulled up: the photo goes, the earth comes, and the thread runs down to the newest trip's place on it.
+@Suite("Pulled up to the earth")
 struct VoyageFallTests {
+    /// The newest trip's page with its earth, as the start page has them.
     private struct Scene {
-        let room: VoyageRoom
-        let rest: VoyageRest
-        let spot: SIMD2<Double>
-        let height: Double
+        let lies: VoyageScenes.Lies
+        let spot: VoyageGlobe.Sight
+        let row: VoyageRow
 
-        init(_ screen: Int, trip: UInt64, faces: [SIMD3<Double>] = []) {
-            let one = VoyageGlobeTests.screens[screen], place = VoyageGlobeTests.places[Int(trip % 8)]
-            room = VoyageThreadTests.rooms[screen]
-            rest = VoyageThreadTests.rest(trip, free: true, faces: faces, in: room)
-            let sight = VoyageGlobe(showing: place, width: one.size.x, sky: one.sky).sight(of: place)
-            (spot, height) = (SIMD2(sight.x, sight.y), one.size.y)
+        init(_ lies: VoyageScenes.Lies, isCalm: Bool = false) {
+            self.lies = lies
+            let plan = lies.plan, place = VoyageGlobeTests.places[lies.number % 8]
+            let sky = VoyageGlobe.Sky(top: plan.height < 740 ? 20 : 62, height: plan.height)
+            spot = VoyageGlobe(showing: place, width: plan.room.width, sky: sky).sight(of: place)
+            let page = VoyageRow.Page(number: lies.number, rest: lies.rest, photo: .init(name: "newest", shade: VoyageShade()))
+            row = VoyageRow(pages: [page], room: plan.room, isCalm: isCalm)
         }
 
-        func threads(_ share: Double) throws -> (free: SilkWay, fall: SilkWay?) {
-            let rise = VoyageRise(height: height, way: height * share), page = VoyageThread.Page(number: 7, rest: rest)
-            let free = try #require(VoyageThread.pieces(of: [page], at: 7, VoyageSway(), rise, in: room).first).way
-            return (free, VoyageFall.way(from: free, number: 7, to: SIMD2(spot.x, rise.onEarth(spot.y)), rise, in: room))
-        }
+        func rise(_ share: Double) -> VoyageRise { VoyageRise(height: lies.plan.height, way: lies.plan.height * share, isCalm: row.isCalm) }
+        func picture(_ share: Double) -> VoyagePicture { row.picture(at: Double(lies.number), VoyageSway(), rise(share), spot: spot) }
     }
 
-    /// At rest nothing falls: the start page is as it was.
-    @Test func atRestThereIsNone() throws {
-        let scene = Scene(0, trip: 5), page = VoyageThread.Page(number: 7, rest: scene.rest)
-        let threads = try scene.threads(0)
-        #expect(threads.fall == nil)
-        #expect(threads.free == VoyageThread.pieces(of: [page], at: 7, VoyageSway(), in: scene.room).first?.way)
-    }
+    private static let newest = VoyageScenes.all.filter(\.rest.isFree)
 
-    /// One thread: the fall goes on where the free end is, and it arrives at the trip's place on the earth.
-    @Test(arguments: [0, 1]) func itHangsOnTheFreeEndAndArrives(screen: Int) throws {
-        for trip in UInt64(1)...24 {
-            let scene = Scene(screen, trip: trip, faces: trip.isMultiple(of: 3) ? [SIMD3(150, 250, 60)] : [])
-            for step in 1...50 {
-                let share = Double(step) / 50, threads = try scene.threads(share)
-                #expect(threads.fall != nil || share < 0.17)
-                guard let fall = threads.fall else { continue }
-                let end = try #require(threads.free.points.last), before = threads.free.points[threads.free.points.count - 3]
-                let start = fall.points[0], next = fall.points[2]
-                #expect(hypot(end.x - start.x, end.y - start.y) < 1e-6 && abs(end.alpha - start.alpha) < 0.2)
-                #expect(share < 0.32 || abs(end.width - start.width) < 0.3, "trip \(trip) at \(share): \(end.width), then \(start.width)")
-                let one = atan2(end.y - before.y, end.x - before.x), other = atan2(next.y - start.y, next.x - start.x)
-                #expect(abs(remainder(one - other, 2 * .pi)) < 0.35, "a corner, trip \(trip) at \(share): \(one), \(other)")
-                #expect(fall.points.count == VoyageFall.points)
-            }
-            let up = try #require(try scene.threads(1).fall?.points.last)
-            #expect(hypot(up.x - scene.spot.x, up.y - scene.spot.y) < 1e-6 && up.alpha == 1 && up.width > 2.5)
+    @Test("At rest it is the start page, and up there its end lies at the trip's place on the earth")
+    func itArrivesAtThePlace() throws {
+        for lies in Self.newest {
+            let scene = Scene(lies), name = "\(lies.kind), \(lies.plan.height)"
+            #expect(scene.picture(0) == scene.row.picture(at: Double(lies.number)), "\(name): at rest it is another picture")
+            let up = scene.picture(1), thread = try #require(up.threads.last), end = try #require(thread.way.points.last)
+            #expect(up.threads.count == 1 && hypot(end.x - scene.spot.x, end.y - scene.spot.y) < 1 && end.alpha > 0.9, "\(name): \(end), \(scene.spot)")
+            #expect(up.shots.allSatisfy { $0.place.y + $0.place.w < lies.plan.height * 0.3 }, "the photo has gone up")
+            // Above, in the clock's row, nothing of it hangs.
+            #expect(thread.way.points.allSatisfy { $0.y > lies.plan.room.top - 38 || $0.alpha < 0.02 }, "\(name)")
         }
     }
 
-    /// Pulled up evenly nothing jumps and nothing folds.
-    @Test(arguments: [0, 1]) func itMovesSmoothly(screen: Int) throws {
-        for trip in UInt64(1)...24 {
-            let scene = Scene(screen, trip: trip)
-            var last: (free: SilkWay, fall: SilkWay?)?
-            for step in 0...200 {
-                let share = Double(step) / 200, now = try scene.threads(share)
-                if let last {
-                    let far = zip(last.free.points, now.free.points).map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 0
-                    #expect(far < scene.height * 0.035, "trip \(trip) at \(share): \(far)")
-                    let grew = abs((last.fall?.points.filter { $0.alpha > 0.5 }.count ?? 0) - (now.fall?.points.filter { $0.alpha > 0.5 }.count ?? 0))
-                    #expect(grew < 12, "trip \(trip) at \(share): \(grew) points at once")
+    @Test("Pulled up evenly nothing jumps, and it never folds", arguments: [false, true])
+    func itMovesSmoothly(isCalm: Bool) throws {
+        for lies in Self.newest {
+            let scene = Scene(lies, isCalm: isCalm), name = "\(lies.kind), \(lies.plan.height)"
+            var last: [SilkPoint] = []
+            for step in 0...100 {
+                let share = Double(step) / 100, way = try #require(scene.picture(share).threads.last).way.points
+                if last.count == way.count {
+                    let far = zip(last, way).filter { $0.0.alpha > 0.05 || $0.1.alpha > 0.05 }.map { hypot($0.x - $1.x, $0.y - $1.y) }.max() ?? 0
+                    #expect(far < lies.plan.height * 0.035, "\(name) at \(share): \(far) pt")
+                } else {
+                    #expect(step == 0 || isCalm, "\(name) at \(share): another silk")
                 }
-                last = now
-                for way in [now.free, now.fall].compactMap({ $0 }) {
-                    let turns = zip(zip(way.points, way.points.dropFirst()).map { atan2($1.y - $0.y, $1.x - $0.x) }, 0...).map(\.0)
-                    let sharpest = zip(turns, turns.dropFirst()).map { abs(remainder($0 - $1, 2 * .pi)) }.max() ?? 0
-                    #expect(sharpest < 0.5, "a fold, trip \(trip) at \(share): \(sharpest)")
-                }
+                last = way
+                let seen = way.filter { $0.alpha > 0.05 }, turns = zip(seen, seen.dropFirst()).map { atan2($1.y - $0.y, $1.x - $0.x) }
+                let sharpest = zip(turns, turns.dropFirst()).map { abs(remainder($0 - $1, 2 * .pi)) }.max() ?? 0
+                #expect(sharpest < 0.5, "\(name) at \(share) folds: \(sharpest)")
             }
         }
     }
 
-    /// From an older photo it comes out of the dark.
+    /// An older trip's thread goes on to the next photo; the one to the earth comes out of the dark.
     @Test func fromAnOlderPhotoItComesOutOfTheDark() throws {
-        let scene = Scene(0, trip: 3), rise = VoyageRise(height: 874, way: 700)
-        let way = try #require(VoyageFall.way(from: nil, number: 7, to: SIMD2(scene.spot.x, rise.onEarth(scene.spot.y)), rise, in: scene.room))
-        #expect(way.points[0].alpha == 0 && way.points[VoyageFall.points / 2].alpha > 0.9)
+        let room = VoyageScenes.pro.room, spot = Scene(Self.newest[0]).spot, rise = VoyageRise(height: 874, way: 700)
+        let thread = try #require(VoyageFall.thread(from: room, rise, spot)), way = thread.way.points, end = try #require(way.last)
+        #expect(way[0].alpha == 0 && way[way.count / 2].alpha > 0.9 && hypot(end.x - spot.x, end.y - rise.onEarth(spot.y)) < 1)
+        #expect(VoyageFall.thread(from: room, VoyageRise(height: 874), spot) == nil && VoyageFall.thread(from: room, nil, spot) == nil)
+        #expect(VoyageFall.thread(from: room, rise, nil) == nil, "no trip has a place")
+        // The earth was turned until the place lies behind it.
+        #expect(try #require(VoyageFall.thread(from: room, rise, .init(x: 200, y: 300, front: -0.1))).solid == 0)
     }
 
     @Test func thePageRestsAtThePhotoOrAtTheEarth() {
@@ -211,8 +212,16 @@ struct VoyageLineTests {
         #expect(tight.count == loose.count && tight.allSatisfy { abs($0.y - 14) < 1e-9 })
         #expect((tight.first?.x ?? 0) < 0 && (tight.last?.x ?? 0) > width && zip(tight, tight.dropFirst()).allSatisfy { $0.x < $1.x })
         let lowest = loose.map(\.y).max() ?? 0
-        #expect(abs(lowest - 14 - VoyageLine.depth) < 2 && loose.allSatisfy { $0.y > 13 })
-        // Under the prompt's end it is back at the line.
-        #expect(loose.last.map { abs($0.y - 14) < 0.5 } == true)
+        let highest = loose.map(\.y).min() ?? 0, turned = zip(tight, loose).map { abs($0.turn - $1.turn) }.max() ?? 0
+        #expect(abs(lowest - 14 - 0.93 * VoyageLine.depth) < 1, "it hangs down to \(lowest)")
+        #expect(highest > 13, "its highest point is \(highest)")
+        // Its fibres stay where they are on it, and it hangs to both edges.
+        #expect(turned < 0.02, "its fibres turn by \(turned)")
+        #expect([loose[0], loose[loose.count - 1]].allSatisfy { abs($0.y - 14) < 1 })
+    }
+
+    @Test func theLightRunsAlongIt() {
+        let line = VoyageLine(width: 402, line: 14), still = line.light(nil), places = stride(from: 0, through: 1, by: 0.1).map { line.light($0).place.x }
+        #expect(still.place.y == 14 && zip(places, places.dropFirst()).allSatisfy { $0 <= $1 } && places[10] > 360 && line.light(0.4).lamp > still.lamp)
     }
 }

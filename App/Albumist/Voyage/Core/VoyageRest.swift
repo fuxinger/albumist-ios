@@ -77,7 +77,7 @@ struct VoyageRest: Hashable, Sendable {
             return
         }
         let end = SIMD2(room.width + VoyageRoom.gap / 2, until.y), judge = VoyageJudge(view, in: room)
-        let found = Self.passing(from: begin, from.lean, to: end, until.lean, grows: until.width > from.width, judge, &chance)
+        let found = Self.passing(.init(from: begin, leaves: from.lean, to: end, arrives: until.lean), grows: until.width > from.width, judge, &chance)
         cost = found.cost
         let way = Self.silk(found, from: from, until: until).setting(out: from.lean)
         points = SilkWay(points: way.reversed().setting(out: until.lean + .pi).reversed()).resting()
@@ -93,17 +93,16 @@ struct VoyageRest: Hashable, Sendable {
     }
 
     /// From one seam to the other as evenly as a river, between what stands there.
-    private static func passing(from: SIMD2<Double>, _ leaves: Double, to: SIMD2<Double>, _ arrives: Double, grows: Bool, _ judge: VoyageJudge,
-                                _ chance: inout SilkChance) -> Passing {
+    private static func passing(_ ends: VoyageRiver.Ends, grows: Bool, _ judge: VoyageJudge, _ chance: inout SilkChance) -> Passing {
         let liked = SIMD2(0.55 + 0.75 * chance.next(), 1.2 + 1.9 * chance.next())
-        var best: VoyageRiver?, found = Passing(points: [from, to])
+        var best: VoyageRiver?, found = Passing(points: [ends.from, ends.to])
         _ = VoyageTries.best(of: 2, first: 44, &chance) { numbers, most in
             let swing = 0.35 + 1.4 * numbers[0], nears = 3.2 * numbers[1] * (grows ? 1 : -1)
             var least = most
-            for river in VoyageRiver.leading(from: from, leaves, to: to, arrives, swing: swing, nears: nears, halves: 0.5...3.4) {
+            for river in VoyageRiver.leading(ends, swing: swing, nears: nears, halves: 0.5...3.4) {
                 let dear = abs(swing - liked.x) * 0.14 + abs(river.halves - liked.y) * 0.07
                 guard dear < least else { continue }
-                let points = river.points(from: from, to: to, count: 64)
+                let points = river.points(from: ends.from, to: ends.to, count: 64)
                 for behind in judge.hasFront ? [judge.behind(points), 0..<0] : [0..<0] {
                     let cost = dear + judge.cost(.init(points: points, behind: behind))
                     guard cost < least else { continue }
@@ -114,7 +113,7 @@ struct VoyageRest: Hashable, Sendable {
             return least
         }
         guard let best else { return found }
-        let fine = best.points(from: from, to: to, count: 320), isBehind = !found.behind.isEmpty
+        let fine = best.points(from: ends.from, to: ends.to, count: 320), isBehind = !found.behind.isEmpty
         return Passing(points: fine, behind: isBehind ? judge.behind(fine) : 0..<0, cost: found.cost)
     }
 

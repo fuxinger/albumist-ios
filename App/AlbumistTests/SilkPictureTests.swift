@@ -105,8 +105,13 @@ struct SilkPictureTests {
     // MARK: Beside the draft
 
     /// How far the colours of every 10 by 10 points are from the draft's: on the mean and at most, of 255; and how many of them there are.
-    private static func compared(_ bytes: [UInt8], on ground: SIMD3<Double>, _ screen: SilkScreen,
-                                 with draft: String) throws -> (off: Double, most: Double, cells: Int) {
+    private struct Compared {
+        var off: Double
+        var most: Double
+        var cells: Int
+    }
+
+    private static func compared(_ bytes: [UInt8], on ground: SIMD3<Double>, _ screen: SilkScreen, with draft: String) throws -> Compared {
         let draft = try #require(Data(base64Encoded: draft)), side = Int(10 * screen.scale), line = Int(screen.width * screen.scale)
         let columns = Int(screen.width) / 10, rows = Int(screen.height) / 10
         #expect(draft.count == columns * rows * 3)
@@ -125,7 +130,7 @@ struct SilkPictureTests {
                 (off, most, cells) = (off + abs(mine - its), max(most, abs(mine - its)), cells + 1)
             }
         }
-        return (off / Double(max(1, cells)), most, cells)
+        return Compared(off: off / Double(max(1, cells)), most: most, cells: cells)
     }
 
     @Test(arguments: tiles) func itLooksLikeTheDraft(tile: Tile) async throws {

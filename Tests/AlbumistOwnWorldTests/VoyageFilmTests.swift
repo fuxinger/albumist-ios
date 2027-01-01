@@ -1,0 +1,184 @@
+import Foundation
+import Testing
+@testable import AlbumistVoyage
+
+/// The first opening, moment by moment (A299): without a jump from the first word to the start page, every photo fetched by the thread.
+@Suite("The first opening's film")
+struct VoyageFilmTests {
+    static let stage = VoyageStageTests.stages[0]
+    static let stop = SIMD2(318.0, 352)
+
+    private static func photo(_ trip: Int) -> VoyageTale.Photo {
+        VoyageTale.Photo(id: "\(trip)", trip: trip, day: 16_000 + trip * 200, spot: SIMD2(Double(trip), 10), worth: 0.8, month: 5)
+    }
+
+    /// Seven trips, each in another kind of photo; the fifth goes back to where the first one was.
+    private static func film(isCalm: Bool) -> VoyageFilm {
+        let all = (0..<7).map(photo), kinds: [VoyageScenes.Kind] = [.rock, .sea, .town, .nothing, .rock, .portrait, .rock]
+        let tale = VoyageTale(parts: [.calm(all[0]), .quick([all[1], all[2], all[3]]), .again(all[0], all[4], isSamePlace: true), .calm(all[5]),
+                                      .arrival(all[6])])
+        let photos = zip(all, kinds).reduce(into: [String: VoyageFilm.Photo]()) {
+            $0[$1.0.id] = VoyageFilm.Photo(view: VoyageStageTests.view($1.1, on: stage))
+        }
+        // An upright photo of three to four: the page shows all its height, the stage all its width.
+        let page = CGRect(x: 0.193, y: 0, width: 0.6133, height: 1), onStage = CGRect(x: 0, y: 0.03, width: 1, height: 0.9323)
+        let shown = VoyageRow.Photo(name: "6", part: SIMD4(page.minX, page.minY, page.width, page.height))
+        let newest = VoyageFilm.Newest(rest: VoyageScenes.five[4].rest, photo: shown, page: SIMD2(402, 874),
+                                       growth: stage.growth(stage: onStage, page: page, pageHeight: 874))
+        var film = VoyageFilm(VoyageTaleScore(tale), photos: photos, newest: newest, on: stage, isCalm: isCalm)
+        film.since = VoyageFilm.words
+        return film
+    }
+
+    static let moving = film(isCalm: false)
+    static let calm = film(isCalm: true)
+
+    private func now(_ time: Double) -> VoyageFilm.Now { VoyageFilm.Now(time: time, stop: Self.stop, years: (line: 711, gaps: [70...150, 250...330])) }
+
+    /// How far a thread is from where it was: the furthest way of one of its points that is seen to the nearest one of the other.
+    private func off(_ one: VoyagePicture.Thread, _ other: VoyagePicture.Thread) -> Double {
+        func seen(_ point: SilkPoint) -> Bool { point.alpha > 0.1 && point.x > 0 && point.x < 402 && point.y > 0 && point.y < 874 }
+        let all = other.way.points
+        return one.way.points.filter(seen).enumerated().filter { $0.offset.isMultiple(of: 4) }.map { _, point in
+            all.map { hypot($0.x - point.x, $0.y - point.y) }.min() ?? 999
+        }.max() ?? 0
+    }
+
+    // MARK: In the dark
+
+    @Test("Silk rises out of the dark and becomes the full stop of the first sentence, and crosses neither")
+    func theThreadIsTheFullStop() throws {
+        for stage in VoyageStageTests.stages {
+            let film = VoyageFilm(on: stage), stop = SIMD2(stage.width * 0.79, stage.height * 0.4)
+            func dark(_ time: Double) -> VoyagePicture { film.dark(.init(time: time, stop: stop)) }
+            #expect(film.acts.isEmpty && film.picture(.init(stop: stop)) == VoyagePicture() && dark(0).threads[0].way.points.isEmpty)
+            let lengths = [1.0, 2, 3, 4.6].map { dark($0).threads[0].way.length }
+            #expect(zip(lengths, lengths.dropFirst()).allSatisfy { $0 < $1 } && lengths[3] > 600)
+            let end = dark(VoyageFilm.words), way = end.threads[0].way.points, tip = try #require(way.last), dot = try #require(end.threads.last).way.points
+            #expect(end.threads.count == 2 && hypot(tip.x - stop.x, tip.y - stop.y) < 8, "the thread ends at \(tip)")
+            #expect(dot.allSatisfy { hypot($0.x - stop.x, $0.y - stop.y) < 2.2 && $0.alpha == 1 })
+            // The first sentence ends at its tip, the second one stands under it.
+            let low = way.filter { $0.y > stop.y + 44 && $0.y < stop.y + 190 }.map { $0.x - $0.width / 2 }.min() ?? 0
+            #expect(!way.contains { $0.y < stop.y - 4 } && low > stage.width * 0.84, "beside the second sentence it comes in to \(low) of \(stage.width)")
+        }
+    }
+
+    @Test("From the words to the first photo: the same silk goes on")
+    func theWordsGoOverIntoTheFilm() throws {
+        let dark = VoyageFilm(on: Self.stage).dark(now(VoyageFilm.words)), first = Self.moving.picture(now(0))
+        #expect(first.shots.count == 1 && first.shots[0].light == 0, "there is a photo at once")
+        let jump = max(off(dark.threads[0], first.threads[0]), off(first.threads[0], dark.threads[0]))
+        #expect(jump < 4, "the silk jumps by \(jump) pt")
+        #expect(first.threads.count == 2 && zip(first.threads[1].way.points, dark.threads[1].way.points).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 1e-9 })
+    }
+
+    // MARK: The photos
+
+    /// „Die Fotos sollen auch nicht einfach da sein sondern vom Faden geholt werden.“ (Fuchs, 1.1.2027)
+    @Test("Every photo is fetched: the thread is in the dark first, where the photo then begins to glimmer, and pulls it up")
+    func theThreadFetchesEveryPhoto() throws {
+        for act in Self.moving.acts.dropFirst() {
+            let scene = act.scene, id = scene.photo.id
+            func there(_ time: Double) throws -> (shot: VoyagePicture.Shot, thread: VoyagePicture.Thread) {
+                let picture = Self.moving.picture(now(time))
+                return (try #require(picture.shots.last { $0.photo == id }), try #require(picture.threads.last))
+            }
+            let before = try there(scene.caught - 0.07), caught = try there(scene.caught + 0.12 * scene.comes), stands = try there(scene.stands)
+            #expect(before.shot.light < 0.01 && caught.shot.light > 0.01 && caught.shot.light < 0.5 && stands.shot.light > 1.2, "photo \(id)")
+            // Its tip has arrived where the photo will begin, and holds it there.
+            for moment in [before, caught] {
+                let tip = try #require(moment.thread.way.points.first), place = moment.shot.place
+                #expect(tip.x > place.x - 20 && tip.x < place.x + place.z + 20 && tip.y > place.y - 20 && tip.y < place.y + place.w + 20, "photo \(id): \(tip)")
+            }
+            #expect(before.shot.place.z < 0.6 * stands.shot.place.z && abs(stands.shot.place.z - 402) < 1, "it does not come nearer")
+            #expect(moment(of: id, grows: scene), "photo \(id) goes back on its way")
+        }
+    }
+
+    /// It only ever comes nearer.
+    private func moment(of id: String, grows scene: VoyageTaleScore.Scene) -> Bool {
+        let wide = stride(from: scene.caught, through: scene.stands, by: 0.05).compactMap { time in
+            Self.moving.picture(now(time)).shots.last { $0.photo == id }?.place.z
+        }
+        return zip(wide, wide.dropFirst()).allSatisfy { $0 <= $1 + 1e-9 }
+    }
+
+    /// In short windows around every change, sixty pictures a second: the silk and the photos move, they never jump.
+    @Test("Nothing jumps")
+    func nothingJumpsInTheFilm() throws {
+        let score = Self.moving.score
+        var moments = Self.moving.acts.flatMap { act in [act.scene.caught, act.scene.caught + 0.4 * act.scene.comes, act.scene.stands, act.scene.leaves] }
+        moments += [score.grows, score.grows + 1.5, score.arrives - 1, score.arrives] + (score.again.map { [$0.stands, $0.stands - 1.2] } ?? [])
+        for moment in moments where moment < score.arrives + 1 {
+            var last: VoyagePicture?
+            for beat in -3...3 {
+                let time = moment + Double(beat) / 60, picture = Self.moving.picture(now(time))
+                #expect(picture.shots.count <= 3 && picture.threads.count <= 3, "\(time) s: \(picture.shots.count) photos at once")
+                if let last {
+                    for shot in picture.shots {
+                        guard let was = last.shots.last(where: { $0.photo == shot.photo }) else {
+                            #expect(shot.light < 0.1 || shot.solid < 0.1, "\(time) s: photo \(shot.photo) is simply there")
+                            continue
+                        }
+                        let lit = max(abs(was.light - shot.light), abs(was.solid - shot.solid)), grown = abs(was.place.z - shot.place.z)
+                        #expect(lit < 0.2 && grown < 26, "\(time) s: photo \(shot.photo) jumps by \(lit), \(grown) pt")
+                    }
+                    if picture.threads.count == last.threads.count {
+                        // Where it runs ahead there is more of it with each picture, and where it leaves, less.
+                        let jumps = zip(picture.threads, last.threads).map { min(off($0, $1), off($1, $0)) }
+                        #expect(jumps.allSatisfy { $0 < 34 }, "\(time) s: the silk jumps by \(jumps) pt")
+                    }
+                }
+                last = picture
+            }
+        }
+    }
+
+    // MARK: The end
+
+    /// „Am nächsten Morgen: Sofort ist Rom da.“ The last picture is the start page's first one: same photo, same thread, same light.
+    @Test("It ends exactly as the start page begins", arguments: [false, true])
+    func itEndsAsTheStartPage(isCalm: Bool) throws {
+        let film = isCalm ? Self.calm : Self.moving, newest = try #require(film.newest), end = film.picture(now(film.score.arrives))
+        let row = VoyageRow(pages: [.init(number: 0, rest: newest.rest, photo: newest.photo)], room: VoyageScenes.pro.room, isCalm: isCalm)
+        let page = row.picture(at: 0), photo = try #require(end.shots.last), first = try #require(page.shots.first)
+        #expect(end.shots.count == 1 && end.threads.count == 1 && photo.whole == 1 && photo.solid == 1 && photo.light == first.light && photo.corners == 0)
+        for side in 0..<4 { #expect(abs(photo.place[side] - first.place[side]) < 1e-6 && abs(photo.part[side] - first.part[side]) < 1e-9) }
+        #expect(end.shade == page.shade)
+        let (silk, lies) = (end.threads[0], page.threads[0])
+        #expect(silk.way.points.count == newest.rest.points.count)
+        for (one, other) in zip(silk.way.points, lies.way.points) {
+            #expect(hypot(one.x - other.x, one.y - other.y) < 0.05 && abs(one.width - other.width) < 1e-6 && one.hidden == other.hidden)
+        }
+        #expect(silk.light == lies.light && silk.shadow == lies.shadow && silk.cover?.photo == lies.cover?.photo)
+    }
+
+    @Test("Reduce Motion: no photo and no thread moves, they only melt into each other")
+    func theCalmFilm() throws {
+        let film = Self.calm
+        for act in film.acts.dropLast() {
+            let all = [0.3, 0.6, 0.9, 1].map { film.picture(now(act.scene.caught + $0 * act.scene.comes)) }
+            let places = Set(all.flatMap(\.shots).filter { $0.photo == act.scene.photo.id }.map(\.place))
+            #expect(places == [Self.stage.place], "photo \(act.scene.photo.id) moves")
+            let ways = all.compactMap(\.threads.last).map { $0.way.points.map { SIMD2($0.x, $0.y) } }
+            #expect(ways.allSatisfy { $0 == ways[0] }, "the thread of photo \(act.scene.photo.id) moves")
+            #expect(zip(all, all.dropFirst()).allSatisfy { ($0.shots.last?.solid ?? 0) <= ($1.shots.last?.solid ?? 0) })
+        }
+    }
+
+    @Test("Of two photos of one place the finger shows as much of each as it asks for")
+    func betweenTwoYears() throws {
+        let again = try #require(Self.moving.score.again)
+        for (blend, photos) in [(0.0, ["4"]), (0.5, ["0", "4"]), (1, ["0"])] {
+            var asked = now(again.stands + 0.5)
+            (asked.blend, asked.hand, asked.pressed) = (blend, 200, 1)
+            let picture = Self.moving.picture(asked), silk = try #require(picture.threads.last)
+            let line = silk.way.points.filter { abs($0.y - 711) < 32 && $0.x > 0 && $0.x < 402 }
+            #expect(picture.shots.suffix(2).map(\.photo).filter(["0", "4"].contains) == photos)
+            // The line gives way under the finger, and leaves the years free.
+            let side = line.filter { $0.x > 335 }.map { abs($0.y - 711) }.max() ?? 99
+            #expect(line.contains { abs($0.x - 200) < 6 && $0.y > 730 } && side < 9, "beside the newer year it lies \(side) pt off the line")
+            #expect(line.filter { $0.x > 80 && $0.x < 140 }.allSatisfy { $0.alpha < 0.05 })
+        }
+    }
+}

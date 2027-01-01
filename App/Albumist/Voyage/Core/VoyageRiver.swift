@@ -36,20 +36,27 @@ struct VoyageRiver: Hashable, Sendable {
         return made.map { from + SIMD2($0.x * turn.x - $0.y * turn.y, $0.x * turn.y + $0.y * turn.x) }
     }
 
+    /// Where it sets out and where it arrives, and which way it goes there, in radians.
+    struct Ends: Hashable, Sendable {
+        var from: SIMD2<Double>
+        var leaves: Double
+        var to: SIMD2<Double>
+        /// nil: it may end in any direction.
+        var arrives: Double?
+    }
+
     /// The rivers from one place to another that set out and arrive in the directions asked for. `swing`: how far they swing.
-    /// - Parameter arrives: nil: it may end in any direction.
-    static func leading(from: SIMD2<Double>, _ leaves: Double, to: SIMD2<Double>, _ arrives: Double?, swing: Double, nears: Double,
-                        halves most: ClosedRange<Double>) -> [VoyageRiver] {
-        let straight = atan2(to.y - from.y, to.x - from.x)
+    static func leading(_ ends: Ends, swing: Double, nears: Double, halves most: ClosedRange<Double>) -> [VoyageRiver] {
+        let straight = atan2(ends.to.y - ends.from.y, ends.to.x - ends.from.x)
         var made: [VoyageRiver] = []
         for isEarly in [true, false] {
-            for other in arrives == nil ? [0, 0.25, 0.5, 0.75] : [0.0, 1] {
+            for other in ends.arrives == nil ? [0, 0.25, 0.5, 0.75] : [0.0, 1] {
                 for round in 0..<3 {
                     // The straight way of a river that does not swing evenly to both sides is a little turned; twice is near enough.
                     var turned = 0.0, found: VoyageRiver?
                     for _ in 0..<3 {
-                        let first = phase(leaves - straight - turned, swing, isEarly: isEarly)
-                        let last = arrives.map { phase($0 - straight - turned, swing, isEarly: other == 0) } ?? first + 2 * other
+                        let first = phase(ends.leaves - straight - turned, swing, isEarly: isEarly)
+                        let last = ends.arrives.map { phase($0 - straight - turned, swing, isEarly: other == 0) } ?? first + 2 * other
                         let long = (last - first).truncatingRemainder(dividingBy: 2), halves = (long < 0 ? long + 2 : long) + 2 * Double(round)
                         let river = VoyageRiver(swing: swing, begins: first, halves: halves, nears: nears)
                         guard most.contains(halves) else { found = nil; break }

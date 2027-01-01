@@ -108,6 +108,17 @@ struct SilkWay: Hashable, Sendable {
         return made
     }
 
+    /// Its first stretch is lost in the distance: it comes out of nothing.
+    func fading(over length: Double) -> SilkWay {
+        var made = self, gone = 0.0
+        for index in points.indices {
+            if index > 0 { gone += hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y) }
+            guard gone < length else { break }
+            made.points[index].alpha *= SilkRun.veil(VoyageGlobe.smooth(gone, 0, length))
+        }
+        return made
+    }
+
     /// Dark depths and a sheen that comes and goes along the thread: both lie in the silk, so they travel with it.
     func shimmering(by amount: Double = 0.34) -> SilkWay {
         var made = self, gone = 0.0

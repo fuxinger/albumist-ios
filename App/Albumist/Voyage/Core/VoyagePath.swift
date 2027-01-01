@@ -56,21 +56,24 @@ struct VoyagePath: Hashable, Sendable {
         var bends: Double
         var wide: Double
         var flat: Double
+        /// How much smaller the swings are far away: 1 as on the ground, less: they stay wide, as if one stood high above it.
+        var far: Double
         /// How far it is already on its way to the other side where it comes into the photo, in half swings: 0 runs straight up.
         var lead: Double
         /// How thick it is where it leaves the photo.
         var near: Double
 
-        static let far = 0.7
+        static let hair = 0.7
 
-        /// `share`: 0 at the photo's side, 1 far away. As on the ground: equal steps away from the viewer come closer and closer to the horizon,
-        /// so the way lies flatter and the swings and the thread grow smaller.
+        /// `share`: 0 at the photo's side, 1 far away. As on the ground: where it turns it goes away from the viewer, and in between it lies across,
+        /// nearly flat; and equal steps away come closer and closer to the horizon, so the swings and the thread grow smaller.
         func point(_ share: Double) -> SilkPoint {
-            let high = exit.y - tip.y, steps = 1.1 + 0.9 * bends, last = 1 / (1 + steps), depth = max((1 / (1 + steps * share) - last) / (1 - last), 0)
-            let phase = .pi * (lead + bends * share), swing = wide * depth.squareRoot(), from = exit.x - wide * cos(.pi * lead)
-            let middle = from + (tip.x - from) * (1 - pow(depth, 0.6))
-            let y = tip.y + high * (depth - flat * depth * sin(2 * phase) * min(1, share * 6))
-            return SilkPoint(x: middle + swing * cos(phase), y: y, width: Self.far + (near - Self.far) * depth)
+            func gone(_ phase: Double) -> Double { phase + flat / 2 * sin(2 * phase) }
+            let begins = .pi * lead, ends = .pi * (lead + bends), phase = begins + (ends - begins) * share
+            let way = (gone(phase) - gone(begins)) / (gone(ends) - gone(begins)), steps = 1.1 + 0.9 * bends, last = 1 / (1 + steps)
+            let depth = max((1 / (1 + steps * way) - last) / (1 - last), 0), swing = wide * pow(depth, far), from = exit.x - wide * cos(begins)
+            return SilkPoint(x: from + (tip.x - from) * (1 - pow(depth, 0.6)) + swing * cos(phase), y: tip.y + (exit.y - tip.y) * depth,
+                             width: Self.hair + (near - Self.hair) * depth)
         }
 
         func points(_ count: Int) -> [SilkPoint] { (0..<count).map { point(Double($0) / Double(count - 1)) } }
@@ -90,14 +93,14 @@ struct VoyagePath: Hashable, Sendable {
             for number in Self.bends.indices {
                 // The one whose turn it is first, and the others a little dearer.
                 let all = Self.bends[(turn + number) % Self.bends.count]
-                for (wide, far) in [(0.40, 0.0), (0.31, 0.03), (0.22, 0.08)] {
+                for (wide, flat, far, dear) in Self.swings {
                     for (index, out) in Self.exits.enumerated() {
                         let isOwn = index == turn % Self.exits.count, exit = SIMD2(view.side - out.in * view.width, out.foot * view.height)
                         // So far in it would run through the words below.
                         guard exit.x > view.width / 2 + view.words * 0.72 else { continue }
-                        let shape = Shape(exit: exit, tip: tip.place, bends: all - out.lead, wide: wide * (0.25 * view.width + 0.75 * exit.x), flat: 0.17,
-                                          lead: out.lead, near: near)
-                        var cost = Double(number) * 0.05 + far + (isOwn ? 0 : 0.06) + tip.cost
+                        let shape = Shape(exit: exit, tip: tip.place, bends: all - out.lead, wide: wide * out.reach * (0.25 * view.width + 0.75 * exit.x), flat: flat,
+                                          far: far, lead: out.lead, near: near)
+                        var cost = Double(number) * 0.05 + dear + (isOwn ? 0 : 0.06) + tip.cost
                         guard cost < best?.cost ?? .infinity else { continue }
                         let points = shape.points(72)
                         cost += Self.cost(of: points, view, hiding: hiding, bare: bare, lies: lies, isHidden: tip.isHidden, room)
@@ -108,16 +111,21 @@ struct VoyagePath: Hashable, Sendable {
             }
         }
         let found = best ?? (Shape(exit: SIMD2(view.side, 0.965 * view.height), tip: SIMD2(0.5 * view.width, 0.5 * view.height), bends: 1.5,
-                                   wide: 0.3 * view.width, flat: 0.17, lead: 0, near: near), 0, false)
+                                   wide: 0.3 * view.width, flat: 0.7, far: 0.5, lead: 0, near: near), 0, false)
         (points, cost, isHiddenFar) = (found.shape.points(320), found.cost, found.isHidden)
     }
 
+    /// How far it swings, how flat it lies between its turns, how much of that is left far away, and what speaks against it: wide and lazy is best.
+    private static let swings = [(0.46, 0.82, 0.27, 0.0), (0.43, 0.76, 0.38, 0.02), (0.38, 0.70, 0.5, 0.05), (0.30, 0.66, 0.5, 0.09), (0.22, 0.62, 0.5, 0.14)]
     /// How often it swings over, with what it brings along (`Shape.lead`): it is always lost on the way from one side to the other, not in a turn.
     private static let bends = [1.55, 2.5, 1.35, 2.35, 3.45, 1.65, 2.6]
     /// Where it leaves the photo, seen from its furthest point beside the words (`View.side`): right above it, or further in, and then it swings
     /// out around them.
-    private static let exits = [(in: 0.0, foot: 0.96, lead: 0.0), (in: 0.17, foot: 0.97, lead: 0.30), (in: 0.05, foot: 0.95, lead: 0.12),
-                                (in: 0.27, foot: 0.98, lead: 0.36), (in: 0.15, foot: 0.97, lead: 0.0)]
+    /// With a wide reach it comes across the whole photo in one bow.
+    private static let exits = [(in: 0.10, foot: 0.945, lead: 0.46, reach: 1.62), (in: 0.0, foot: 0.96, lead: 0.0, reach: 1.0),
+                                (in: 0.17, foot: 0.97, lead: 0.30, reach: 1.0), (in: 0.12, foot: 0.95, lead: 0.44, reach: 1.4),
+                                (in: 0.05, foot: 0.95, lead: 0.12, reach: 1.0), (in: 0.27, foot: 0.98, lead: 0.36, reach: 1.0),
+                                (in: 0.15, foot: 0.97, lead: 0.0, reach: 1.0)]
 
     private struct Tip {
         var place: SIMD2<Double>
@@ -170,13 +178,16 @@ struct VoyagePath: Hashable, Sendable {
     /// Who stands in front, large, hides the thread; of the others it keeps clear.
     private static func hides(_ person: View.Person, _ front: VoyageFront?, _ room: VoyageRoom) -> Bool {
         let head = person.head, middle = front?.covers((head.left + head.right) / 2, (head.top + head.foot) / 2, in: room) ?? 0
-        return middle > 0.5 && person.body.foot - head.top > 120
+        return middle > 0.5 && person.body.foot - head.top > 84
     }
 
-    /// Never over a face, hardly ever over anybody.
+    /// Never over a face nor close by it, hardly ever over anybody.
     private static func cost(of points: [SilkPoint], hitting people: [View.Person]) -> Double {
         points.reduce(0) { all, point in
-            all + people.reduce(0) { $0 + ($1.head.holds(point.x, point.y, air: 10) ? 1 : $1.body.holds(point.x, point.y, air: 4) ? 0.12 : 0) }
+            all + people.reduce(0) { sum, person in
+                if person.head.holds(point.x, point.y, air: 10) { return sum + 1 }
+                return sum + (person.head.holds(point.x, point.y, air: 26) ? 0.2 : person.body.holds(point.x, point.y, air: 4) ? 0.12 : 0)
+            }
         }
     }
 
@@ -194,6 +205,8 @@ struct VoyagePath: Hashable, Sendable {
         for point in points {
             let isHidden = front.covers(point.x, point.y, in: room) > 0.5
             if hiding.contains(where: { $0.head.holds(point.x, point.y, air: 10) }) { cost += wasHidden.map { $0 != isHidden } ?? false ? 1 : 0.05 }
+            // Beside a face it would look as if it came out of the mouth.
+            if !isHidden, hiding.contains(where: { $0.head.holds(point.x, point.y, air: 26) }) { cost += 0.12 }
             wasHidden = isHidden
         }
         return cost

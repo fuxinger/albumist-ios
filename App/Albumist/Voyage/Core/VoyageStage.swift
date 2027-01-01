@@ -53,15 +53,22 @@ struct VoyageStage: Hashable, Sendable {
         let low = [Self.at(max(from + (out - from) * 0.70, clear), 0.700, 6.0, 0), Self.at(out, 0.768, 7.3, 0), Self.at(out - 0.052, 0.847, 9.8, 0.2),
                    Self.at(out - 0.20, 0.910, 14, 0.9), Self.at(out - 0.45, 0.952, 20, 2.6), Self.at(0.229, 0.993, 29, 6), Self.at(-0.075, 1.064, 40, 12),
                    Self.at(-0.24, 1.115, 46, 14)]
-        // Out of the photo without a corner: the last points in it already say where it goes.
-        let before = [path.points[22], path.points[10], entry].map { SilkPoint(x: $0.x, y: top + $0.y, width: $0.width) }
+        // Out of the photo without a corner: where it comes across, it turns in a wide round, and that begins in the photo already.
+        let earlier = path.points[10], first = SIMD2(low[0].x * width, low[0].y * height - top)
+        func way(_ one: SIMD2<Double>, _ other: SIMD2<Double>) -> SIMD2<Double> { (other - one) / max(hypot(other.x - one.x, other.y - one.y), 1e-6) }
+        let goes = way(SIMD2(earlier.x, earlier.y), SIMD2(entry.x, entry.y)), leads = way(SIMD2(entry.x, entry.y), first)
+        let round = Int(min(max((1 - goes.x * leads.x - goes.y * leads.y) * 46, 0), 34))
+        let before = [22, 10, 0].map { path.points[round + $0] }.map { SilkPoint(x: $0.x, y: top + $0.y, width: $0.width) }
         let knots = before + low.map { SilkPoint(x: $0.x * width, y: $0.y * height, width: $0.width, blur: $0.blur) }, pieces = SilkWay.pieces(through: knots)
         var near = Array(SilkWay(through: knots, pieces: pieces).points.dropFirst(pieces[0] + pieces[1]))
-        var inside = SilkWay(points: path.points.reversed().map { point in
+        var far = SilkWay(points: path.points.dropFirst(round).reversed().map { point in
             var made = point
             made.y += top
             return made
-        }).evened().points
+        }).evened()
+        // It comes out from behind something, or it is lost in the distance.
+        if !path.isHiddenFar { far = far.fading(over: 54) }
+        var inside = far.points
         if !isRight {
             for index in near.indices { near[index].x = width - near[index].x }
             for index in inside.indices { inside[index].x = width - inside[index].x }

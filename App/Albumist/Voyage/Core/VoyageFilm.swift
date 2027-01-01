@@ -85,10 +85,13 @@ struct VoyageFilm: Sendable {
         score.scenes.contains { if case .again(let old, _) = $0.kind { old.id == photo.id } else { false } }
     }
 
-    /// The thread leaves at the right, then at the left: at the right the first time and where it comes back to, and between them in turns.
+    /// The thread leaves at the right the first time and where it comes back to, and in turns before and after that. Where this does not come out
+    /// even, two that hurry past have the same side.
     private static func sides(_ score: VoyageTaleScore) -> [VoyageStage.Side] {
-        let again = score.again?.scene ?? 0
-        return score.scenes.indices.map { number in number == 0 || (number - again).isMultiple(of: 2) ? .right : .left }
+        let again = score.again?.scene ?? 0, quick = score.scenes.firstIndex { $0.kind == .quick } ?? again
+        return score.scenes.indices.map { number in
+            number < min(quick, again) ? (number.isMultiple(of: 2) ? .right : .left) : (number - again).isMultiple(of: 2) ? .right : .left
+        }
     }
 
     // MARK: Parts II to V
@@ -151,8 +154,8 @@ struct VoyageFilm: Sendable {
         if isCalm { pull = SilkRun.Pull() }
         var way = run.drawn(pull).shimmering()
         if isCalm { way = way.veiled(act.scene.isThere(at: time)) }
-        let count = way.points.count, hidden = act.lie.isBehind ? 1.0 : 0
-        if count > 0, hidden > 0 { way = way.hidden(until: act.inside) }
+        let count = way.points.count
+        if act.lie.isBehind { way = way.hidden(until: count) }
         let light = light(act, at: time), share = count > 1 ? min(Double(act.inside) / Double(count), 1) : 1
         return VoyagePicture.Thread(way: lens.place(way), light: lens.place(light),
                                     shadow: SilkShadow(beside: SIMD2(0.9, 2.8), spread: 1.3, dark: 0.45, part: 0...share),

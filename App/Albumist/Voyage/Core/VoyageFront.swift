@@ -95,7 +95,7 @@ struct VoyageFront: Hashable, Sendable {
     /// `points`: about the same distance from each other. `free`: so many points of the screen from its end on belong to the free end; 0: it goes on.
     func passing(_ points: [SilkPoint], free: Double, in room: VoyageRoom) -> Passing {
         guard points.count > 1 else { return Passing() }
-        var made = Passing(), long = 0.0, seen = 0.0, grazes = 0.0, stretch = 0.0, wasHidden: Bool?, isFirst = true
+        var made = Passing(), long = 0.0, seen = 0.0, grazes = 0.0, graze = 0.0, stretch = 0.0, wasHidden: Bool?, isFirst = true
         var ends = (seen: 0.0, long: 0.0), lengths = [0.0]
         for (one, next) in zip(points, points.dropFirst()) { lengths.append((lengths.last ?? 0) + hypot(next.x - one.x, next.y - one.y)) }
         let whole = lengths[lengths.count - 1]
@@ -110,7 +110,13 @@ struct VoyageFront: Hashable, Sendable {
             let hidden = covers((points[index].x + points[index - 1].x) / 2, (points[index].y + points[index - 1].y) / 2, in: room)
             long += step
             seen += step * (1 - hidden)
-            if hidden > 0.15, hidden < 0.85 { grazes += step }
+            // Over an edge is no harm; along it is.
+            if hidden > 0.15, hidden < 0.85 {
+                graze += step
+                if graze > 14 { grazes += step }
+            } else {
+                graze = 0
+            }
             if whole - lengths[index] < free { ends = (ends.seen + step * (1 - hidden), ends.long + step) }
             let isHidden = hidden > 0.5
             if let wasHidden, wasHidden != isHidden { closes(false) }

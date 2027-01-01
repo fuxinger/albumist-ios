@@ -125,7 +125,7 @@ struct VoyageTale: Hashable, Sendable {
         VoyageTale(parts: parts.filter { if case .quick = $0 { false } else { true } })
     }
 
-    private init(parts: [Part]) { self.parts = parts }
+    init(parts: [Part]) { self.parts = parts }
 
     private struct Pair {
         var old: Photo

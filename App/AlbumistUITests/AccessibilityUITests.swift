@@ -481,6 +481,7 @@ final class AccessibilityUITests: XCTestCase {
             let field = app.searchFields.firstMatch
             if field.waitUntilExists(timeout: 5) {
                 field.tap()
+                UITestWait.keyboard(for: field)
                 field.typeText(w.searchQuery)
                 UITestKeyboardTip.dismissIfShown(app, step: "\(tag) search typed", timeout: 1)
                 // The search's answer before the audit: its chips, results or empty state

@@ -866,6 +866,7 @@ final class DeviceConditionUITests: XCTestCase {
         var field = app.textFields["Name des neuen Albums"]
         if !field.waitUntilExists(timeout: 5) { field = app.textFields.firstMatch }
         guard tap(field, "name for \(title)") else { return false }
+        UITestWait.keyboard(for: field)
         field.typeText(title)
         guard tap(UITestScreens.Unsorted.createAlbum(app), "create \(title)") else { return false }
         let plan = app.navigationBars["Vorschau"].waitUntilExists(timeout: 20)
@@ -1525,6 +1526,7 @@ final class DeviceConditionUITests: XCTestCase {
         let field = app.searchFields.firstMatch
         if field.waitUntilExists(timeout: 10) {
             field.tap()
+            UITestWait.keyboard(for: field)
             timed("search Paris", limit: 15, { field.typeText("Paris") }, until: { libraryPhotos.count > 5 || anything("Treffer").exists })
             shot("26-large-search")
         }

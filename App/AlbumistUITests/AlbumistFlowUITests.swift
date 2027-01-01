@@ -644,6 +644,7 @@ final class AlbumistFlowUITests: XCTestCase {
         var field = app.textFields["Name des neuen Albums"]
         if !field.waitUntilExists(timeout: 5) { field = app.textFields.firstMatch }
         guard tap(field, "name for \(title)") else { return false }
+        UITestWait.keyboard(for: field)
         field.typeText(title)
         guard tap(UITestScreens.Unsorted.createAlbum(app), "create \(title)") else { return false }
         return app.navigationBars["Vorschau"].waitUntilExists(timeout: 20)
@@ -1348,6 +1349,7 @@ final class AlbumistFlowUITests: XCTestCase {
             shot("19-search-empty")
             if field.exists {
                 field.tap()
+                UITestWait.keyboard(for: field)
                 field.typeText("Rom")
                 // The search's answer before the screenshot: its chips, results or empty state
                 // (SearchView sets them together), then the screen at rest.
@@ -1816,6 +1818,7 @@ final class AlbumistFlowUITests: XCTestCase {
     /// - Parameter field: The search field, focused, with a query typed.
     private func videoPlaysInThePhotoView(searchingIn field: XCUIElement) {
         let typed = (field.value as? String) ?? ""
+        UITestWait.keyboard(for: field)
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: typed.count + 2) + "Videos")
         // The answer for "Videos", not the one for the query before: its chip, results and count
         // come in one update (SearchView).

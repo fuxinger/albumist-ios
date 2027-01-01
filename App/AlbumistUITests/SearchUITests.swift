@@ -139,6 +139,7 @@ final class AlbumistSearchUITests: XCTestCase {
     /// a completion may have taken the focus away).
     private func replaceQuery(in field: XCUIElement, with text: String) {
         if !((field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false) { field.tap() }
+        UITestWait.keyboard(for: field)
         let current = (field.value as? String) ?? ""
         if !current.isEmpty, current != field.placeholderValue {
             field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2))

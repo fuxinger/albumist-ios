@@ -37,6 +37,18 @@ extension UITestWait {
         return enabled
     }
 
+    /// The keyboard is there and writes into `field`, tapped just before. A simulator's first keyboard holds the app still: 2 to 4 s in the runs
+    /// until 31.12., 12.8 s in UI run 53101819692, where the test had typed before it came. Waits up to half a minute and says so if it took long.
+    /// Fails nothing: what is typed without a keyboard fails by itself.
+    @discardableResult
+    static func keyboard(for field: XCUIElement) -> Bool {
+        let start = Date()
+        let there = holds(timeout: 30, interval: 0.25) { (field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false }
+        let took = Date().timeIntervalSince(start)
+        if !there || took > 2 { print("UI_FACT keyboard for the field after \(String(format: "%.1f", took)) s: \(there)") }
+        return there
+    }
+
     /// The quick looks of an element's wait: for its first `UITestPolling.quickFor` seconds (at
     /// most `timeout`), a look at once and then one after each `UITestPolling.quickPause`.
     private static func quickly(within timeout: TimeInterval, _ look: () -> Bool) -> Bool {

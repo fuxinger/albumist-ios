@@ -14,7 +14,10 @@ struct VoyageFilm: Sendable {
 
     /// The newest photo on the start page: the film ends with it.
     struct Newest: Sendable {
-        /// The thread there, in points of the page, with its free end; how it is lit, and whether something stands in front of it.
+        /// Which picture stands there.
+        var photo = ""
+        /// The thread there, in points of the page, out of the page beside it and with its free end; how it is lit, and whether something stands in
+        /// front of it.
         var run: SilkRun
         var light = SilkLight()
         var isBehind = false

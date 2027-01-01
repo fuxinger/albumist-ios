@@ -29,7 +29,7 @@ extension VoyageFilm {
         let middle = far + (stands - far) * grown, place = SIMD4(middle.x - wide / 2, middle.y - high / 2, wide, high), size = wide / width
 
         // Before it has it, and while it pulls, the silk is straight; it is let go while the photo still glides.
-        let release = scene.caught + 0.40 * scene.comes, loose = Self.falls((time - release) * (isQuick ? 11 : 7.4))
+        let release = scene.caught + 0.40 * scene.comes, since = (time - release) * (isQuick ? 11 : 7.4), loose = Self.falls(since)
         func placed(_ point: SilkPoint) -> SilkPoint {
             var made = point
             (made.x, made.y) = (place.x + point.x * size, place.y + (point.y - stage.top) * size)
@@ -44,15 +44,12 @@ extension VoyageFilm {
             made.y += (edge.y - was.y) * hangs
             return made
         }
-        let tip = points.first ?? edge, hand = points.last ?? edge, line = SIMD2(hand.x - tip.x, hand.y - tip.y), share = act.run.share
-        let across = SIMD2(-line.y, line.x) / max(hypot(line.x, line.y), 1e-6) * side, wave = isCalm ? 0 : waves(scene, at: time) * width
-        if loose < 0.9995 || loose > 1.0005 {
-            for index in points.indices {
-                let along = share[min(index, share.count - 1)], bow = points[index], off = across * wave * sin(2 * .pi * (0.94 * along + 0.03)) * (0.35 + along)
-                let straight = SIMD2(tip.x + line.x * along, tip.y + line.y * along) + off
-                points[index].x = straight.x + (bow.x - straight.x) * loose
-                points[index].y = straight.y + (bow.y - straight.y) * loose
-            }
+        let tip = points.first ?? edge, hand = points.last ?? edge, line = SIMD2(hand.x - tip.x, hand.y - tip.y)
+        if since < 12, points.count == act.run.share.count {
+            let across = SIMD2(-line.y, line.x) / max(hypot(line.x, line.y), 1e-6) * side * (isCalm ? 0 : waves(scene, at: time) * width)
+            // It gives way as a whole first, in one wide curve; then each finer bend runs into it, until it lies in its bow.
+            let falls = (0..<SilkBends.count).map { Self.falls(since * (1 + 0.05 * Double($0)) - 0.24 * Double($0)) }
+            points = SilkBends(points, act.run.share).drawn(falls) { across * sin(2 * .pi * (0.94 * $0 + 0.03)) * (0.35 + $0) * (1 - falls[0]) }
         }
         let run = SilkRun(points)
         var pull = SilkRun.Pull(began: (release, 0.4), time: isCalm ? nil : time)
@@ -104,7 +101,8 @@ extension VoyageFilm {
     func thread(_ act: Act, _ fetch: Fetch, at time: Double, _ lens: VoyageLens) -> VoyagePicture.Thread {
         var way = fetch.run.drawn(fetch.pull).shimmering()
         let count = way.points.count, size = fetch.place.z / stage.width, sway = SIMD2(20 * sin(time * 0.9), 16 * cos(time * 0.7)) * fetch.near
-        if act.lie.isBehind { way = way.hidden(until: count) }
+        // Pulled straight it lies over everything; only as it falls into its bow it slips behind what stands in front.
+        if act.lie.isBehind { way = way.hidden(until: count, by: VoyageGlobe.smooth(fetch.loose, 0.25, 0.85)) }
         let light = SilkLight(around: 0.62, lamp: 3.3, place: fetch.lamp + sway, reach: (104 + 40 * fetch.pull.ahead) * stage.width / 402)
         let share = min(Double(act.inside) / Double(max(fetch.run.points.count, 1)), 1)
         return VoyagePicture.Thread(way: lens.place(way), light: lens.place(light),

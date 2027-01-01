@@ -35,6 +35,10 @@ final class VoyageStrip {
     var isSwiped = false
 
     private(set) weak var view: SilkView?
+    #if DEBUG
+    /// The one on the screen: the picture tests tell it where a finger is.
+    private(set) static weak var latest: VoyageStrip?
+    #endif
     private var pages: [Page] = []
     private var room: VoyageRoom?
     /// The pages near the one in the middle; nil: to be made anew.
@@ -60,6 +64,9 @@ final class VoyageStrip {
 
     func stands(on view: SilkView) {
         self.view = view
+        #if DEBUG
+        Self.latest = self
+        #endif
         rest()
     }
 

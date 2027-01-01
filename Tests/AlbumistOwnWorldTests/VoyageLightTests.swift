@@ -64,6 +64,9 @@ struct VoyageLightTests {
             return down > 0.18 && down < 0.28 ? 225 + 30 * sin(across * 150) * cos(down * 300) : 120
         }
         #expect(cloud.allSatisfy { abs($0 - 0.5) < 0.035 }, "\(cloud)")
+        // What hangs into the photo from above, clouds or leaves, is no end either: there the thread threw a shadow on the sky beside the pagoda.
+        let leaves = try sky { across, down in down < 0.5 && !(down < 0.08 && across > 0.3) ? 190 : nil }
+        #expect(leaves.allSatisfy { abs($0 - 0.5) < 0.035 }, "\(leaves)")
         // A wall from the top to the foot has none; where nothing stands there is only sky.
         #expect(try sky { _, _ in nil }.allSatisfy { $0 == 0 } && sky { _, _ in 130 }.allSatisfy { $0 == 1 })
     }
@@ -82,6 +85,15 @@ struct VoyageLightTests {
         let (near, far) = (ground[50].under, house[50].under)
         #expect(near.beside < far.beside && near.soft < far.soft && near.much > far.much)
         #expect(end[100].lifted > 1.5 && end[20].lifted < 0.01, "the free end rises from the ground")
+        // Beside a tower there is sky down to the ground, and no shadow.
+        var tower = view
+        tower.front = nil
+        tower.sky = [420, 420, 420, 160, 160, 160, 420, 420, 420, 420]
+        let past = VoyageUnder.shaded((0...200).map { SilkPoint(x: 2 * Double($0), y: 330, width: 5) }, in: tower)
+        #expect(past.filter { $0.x < 80 || $0.x > 275 }.allSatisfy { $0.casts < 0.02 } && past[88].casts > 0.95, "\(past.map(\.casts))")
+        // Behind the house it throws none on the sky beside it.
+        let behind = (0...100).map { SilkPoint(x: 150 + 2 * Double($0), y: 300, width: 5, hidden: 1) }
+        #expect(VoyageUnder.shaded(behind, in: view).filter { $0.x < 245 }.allSatisfy { $0.casts < 0.02 })
         // Over from the one to the other it goes softly.
         let over = VoyageUnder.shaded((0...200).map { SilkPoint(x: 150, y: 300 + 2 * Double($0), width: 5) }, in: view)
         #expect(zip(over, over.dropFirst()).allSatisfy { abs($0.casts - $1.casts) < 0.16 && abs($0.lifted - $1.lifted) < 0.3 })

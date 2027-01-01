@@ -352,7 +352,7 @@ extension VoyageStart {
         story = made
         // The start page's own photo comes first: the opening ends with it.
         var waits = 0
-        while photos[newest.id]?.cut.onStage == nil, waits < 80, made.phase != .over {
+        while photos[newest.id]?.cut.onStage == nil, Double(waits) < VoyageStory.patience * 5, made.phase != .over {
             waits += 1
             try? await Task.sleep(for: .milliseconds(100))
         }

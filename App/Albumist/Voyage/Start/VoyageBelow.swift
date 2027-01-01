@@ -141,7 +141,7 @@ struct VoyageBelow: View {
         }
         // The largest letters get the room: „Rückgängig“ is one word.
         .padding(.horizontal, typeSize.isAccessibilitySize ? 20 : 36)
-        .padding(.bottom, max(screen.foot - 8, 8) + screen.note + (typeSize.isAccessibilitySize ? 16 : 0))
+        .padding(.bottom, below)
         .frame(minHeight: height - sky.foot, alignment: .bottom)
         // They come when the earth stands almost still.
         .visualEffect { words, proxy in
@@ -149,6 +149,9 @@ struct VoyageBelow: View {
             return words.opacity(VoyageGlobe.smooth(rise.share, 0.45, 0.95)).offset(y: isCalm ? 0 : -0.45 * max(left, 0))
         }
     }
+
+    /// The last row stands a little nearer to the iPhone's own edge than that asks for, and never nearer to a note („Rückgängig“).
+    private var below: Double { (screen.note > 0 ? screen.foot + screen.note + 8 : max(screen.foot - 8, 8)) + (typeSize.isAccessibilitySize ? 16 : 0) }
 
     private var rows: some View {
         VStack(spacing: 0) {

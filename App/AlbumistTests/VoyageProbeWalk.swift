@@ -54,10 +54,9 @@ extension VoyageProbe {
             }
         }
 
-        /// Every photo that was given is cut and looked at.
-        private func photos() async throws {
-            let isThere = await VoyageProbe.until(25) { VoyageProbe.given > 0 && VoyageProbe.looked >= VoyageProbe.given }
-            if !isThere { print("VOYAGE_FACT \(look) \(VoyageProbe.looked) of \(VoyageProbe.given) photos looked at") }
+        /// Every photo near the one in the middle is there.
+        func photos() async throws {
+            #expect(await VoyageProbe.photosAreThere(model, in: window), "a photo is missing")
             try await wait(0.8)
             await rests()
         }
@@ -157,20 +156,45 @@ extension VoyageProbe {
             #expect(await VoyageProbe.until(5) { abs(moved()) < 0.01 }, "on the table it does not come back")
         }
 
-        /// As a finger draws the next photo in: the thread is pulled and brings it. Then held between the two, and let go.
-        func betweenTwoPhotos() async throws {
-            let strip = try strip, last = strip.contentOffset.x
+        /// As a finger draws the next photo in: the thread comes to it, is pulled and brings the photo. Then held between the two, and let go.
+        func betweenTwoPhotos(_ names: [Int: String] = [8: "swiped8", 14: "swiped14"]) async throws {
+            let strip = try strip, last = strip.contentOffset.x, thread = VoyageStrip.latest, high = window.bounds.height * 0.54
             #expect(abs(last / step - Double(model.voyageTrips.count - 1)) < 0.01, "it begins at \(last / step), not with the newest")
             for beat in 1...14 {
-                strip.contentOffset.x = last - step * 0.5 * VoyageGlobe.smooth(Double(beat), 0, 14)
+                let way = step * 0.5 * VoyageGlobe.smooth(Double(beat), 0, 14)
+                thread?.touch = CGPoint(x: 30 + way, y: high)
+                strip.contentOffset.x = last - way
                 try await wait(0.016)
-                if look == .usual, beat == 8 || beat == 14 { try await picture("swiped\(beat)") }
+                if look == .usual, let name = names[beat] { try await picture(name) }
             }
             try await wait(0.8)
             try await picture("between")
+            thread?.touch = nil
             strip.contentOffset.x = last
             try await wait(1)
             await rests()
+        }
+
+        /// What is laid beside the draft.
+        func sharp() async throws {
+            try #require(await VoyageProbe.until(20) { isThere("voyage.open") }, "the page did not draw: \(known)")
+            try await photos()
+            try await picture("sharp0")
+            try await betweenTwoPhotos([:])
+            let pull = try pull
+            _ = await VoyageProbe.until(20) { live?.earth.still != nil }
+            try await tap("voyage.world") { abs(pull.contentOffset.y - window.bounds.height) < 1 }
+            try await wait(1.5)
+            try await picture("sharpBelow")
+            pull.contentOffset.y = 0
+            try await wait(1)
+            let strip = try strip, last = strip.contentOffset.x
+            for number in 1..<model.voyageTrips.count {
+                try await tap("voyage.older") { abs(strip.contentOffset.x - (last - step * Double(number))) < 1 }
+                try await wait(1)
+                try await photos()
+                try await picture("sharp\(number)")
+            }
         }
 
         /// The button „Frühere Reise“: the thread hears of every step of the way.

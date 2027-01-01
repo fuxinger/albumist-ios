@@ -23,6 +23,9 @@ extension ScreenImageTests {
     func theNewStartPageOnTheFirstDay() async throws { try await VoyageProbe.walk(.firstDay) }
 
     @Test(.enabled(if: FilmProofGate.isOn))
+    func theNewStartPageInFullSharpness() async throws { try await VoyageProbe.sharp() }
+
+    @Test(.enabled(if: FilmProofGate.isOn))
     func theSwitchTurnsTheAppAndBack() async throws { try await VoyageProbe.turn() }
 }
 
@@ -32,19 +35,8 @@ enum VoyageLookOf: String, Sendable {
 
 @MainActor
 enum VoyageProbe {
-    /// How many photos were given, and looked at for what stands in front. A test build takes many seconds for the sky of one, so only the usual
-    /// look has it.
-    static var given = 0
-    private(set) static var looked = 0
-
-    static func front(_ look: VoyageLookOf) -> VoyageCut.Finder {
-        (given, looked) = (0, 0)
-        return { photo in
-            let found = look == .usual ? await VoyagePhotoFront.found(in: photo) : .init()
-            await MainActor.run { looked += 1 }
-            return found
-        }
-    }
+    /// What stands in front in a photo. A test build takes many seconds for the sky of one, so only the usual look has it.
+    static func front(_ look: VoyageLookOf) -> VoyageCut.Finder { { look == .usual ? await VoyagePhotoFront.found(in: $0) : .init() } }
 
     static func open(_ view: some View, _ model: AppModel, _ look: VoyageLookOf = .usual) throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), window = UIWindow(windowScene: scene)
@@ -58,6 +50,8 @@ enum VoyageProbe {
 
     /// The pictures of a walk are printed at its end: printing them holds the main thread for seconds, and with it what is measured.
     private static var kept: [(name: String, data: Data?)] = []
+    /// So many points a point. An iPhone has three; two are enough to find a fault, and a log carries all pictures of a walk.
+    private(set) static var sharpness = 2.0
 
     static func keep(_ picture: UIImage, as name: String, _ window: UIWindow) {
         kept.append(("voyage-\(name)-\(Int(window.bounds.width))", picture.jpegData(compressionQuality: 0.6)))
@@ -100,6 +94,23 @@ enum VoyageProbe {
         if look == .usual { try await page.tripAndNeeds() }
     }
 
+    /// Ten pictures as sharp as the iPhone shows them, to lay beside the draft: every trip, one between two photos, the earth and the search.
+    static func sharp() async throws {
+        guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
+        let seven = trips.filter { $0.value.photo != nil && $0.key != "florenz" }, model = try model(in: folder, of: seven)
+        let window = try open(VoyageRoot(photos: FreePhotos(trips: seven), front: front(.usual)), model)
+        sharpness = 3
+        defer {
+            sharpness = 2
+            printPictures()
+            window.isHidden = true
+            window.rootViewController = nil
+            try? FileManager.default.removeItem(at: folder)
+        }
+        try await Walk(window: window, look: .usual, model: model).sharp()
+    }
+
     /// Off: today's tabs. On in the settings, over them: the new page, and no sheet left. And back the same way.
     static func turn() async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
@@ -134,7 +145,7 @@ enum VoyageProbe {
     /// views where the page has them, and taken out again.
     static func shot(_ window: UIWindow) async throws -> UIImage {
         let machine = await SilkMachine.shared.value, format = UIGraphicsImageRendererFormat()
-        (format.scale, format.opaque) = (2, true)
+        (format.scale, format.opaque) = (sharpness, true)
         var laid: [UIView] = []
         defer { laid.forEach { $0.removeFromSuperview() } }
         func lays(_ picture: UIImage?, into view: UIView) {

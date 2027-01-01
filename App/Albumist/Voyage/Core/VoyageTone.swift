@@ -89,16 +89,23 @@ struct VoyageGlance: Hashable, Sendable {
         func next(after row: Int) -> Int { (row..<rows).first { full(from: $0) >= min(4, rows - $0) } ?? rows }
         func middle(_ part: Range<Int>) -> Double { light[part].reduce(0, +) / Double(part.count) }
         var end = next(after: 0)
-        while end > 2, end < rows {
+        while end < rows {
             // A cloud belongs to it: brighter than the sky above it and below it, which are alike, and not tall.
             guard let over = (end..<rows).first(where: { full(from: $0) < 2 }), over - end <= 18, over + reach <= rows else { break }
-            let above = middle(max(end - reach, 0)..<end), below = middle(over..<over + reach), cloud = light[end..<max(over, end + 1)]
-            guard abs(above - below) <= 0.16, (cloud.max() ?? 0) >= max(above, below) + 0.03, (cloud.min() ?? 0) >= min(above, below) - 0.05 else { break }
+            let below = middle(over..<over + reach)
+            if end > 2 {
+                let above = middle(max(end - reach, 0)..<end), cloud = light[end..<max(over, end + 1)]
+                guard abs(above - below) <= 0.16, (cloud.max() ?? 0) >= max(above, below) + 0.03, (cloud.min() ?? 0) >= min(above, below) - 0.05 else { break }
+            } else if below < 0.3 {
+                // At the photo's upper edge it may be anything that hangs in, leaves or a roof: but under it the sky is light.
+                break
+            }
             let goesOn = next(after: over)
             guard goesOn - over >= 8 else { break }
             end = goesOn
         }
-        return end
+        // Of the rows it was found by, the first one may still be sky.
+        return (end..<rows).first { isFull[$0] } ?? end
     }
 
     /// Each one or the middle one of it and its two neighbours: a single wrong one goes.

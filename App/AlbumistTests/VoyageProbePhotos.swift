@@ -1,4 +1,5 @@
 #if ALBUMIST_OWNER
+import QuartzCore
 import SwiftUI
 import Testing
 import UIKit
@@ -30,12 +31,25 @@ extension VoyageProbe {
 
     private static func trip(of photo: AssetID, in trips: [String: Trip]) -> Trip? { trips.first { photo.rawValue.contains("-\($0.key)-") }?.value }
 
+    /// Every trip near the one in the middle that has a photo shows it, with what stands in front and the thread's own way. A test build needs many
+    /// seconds for one.
+    static func photosAreThere(_ model: AppModel, in window: UIWindow, of trips: [String: Trip] = trips, within seconds: Double = 60) async -> Bool {
+        let strip = ScreenTree.views(in: window, of: UIScrollView.self).max { $0.contentSize.width < $1.contentSize.width }
+        let middle = Int((Double(strip?.contentOffset.x ?? 0) / (window.bounds.width + VoyageRoom.gap)).rounded())
+        let wanted = model.voyageTrips.enumerated().filter { number, proposal in
+            abs(number - middle) <= 2 && proposal.assetIDs.first.flatMap { trip(of: $0, in: trips) }?.photo != nil
+        }.count
+        func there() -> Int { ScreenTree.views(in: window, of: SilkView.self).first { $0.floor != nil }?.now.prints.count ?? 0 }
+        let began = CACurrentMediaTime(), isThere = await until(seconds) { there() >= wanted }
+        print("VOYAGE_FACT \(there()) of \(wanted) photos near trip \(middle) after \(String(format: "%.1f", CACurrentMediaTime() - began)) s")
+        return isThere
+    }
+
     struct FreePhotos: CoverSource {
         var trips = VoyageProbe.trips
 
         func cover(for id: AssetID, pixels: CGSize) async -> CoverFetch {
             guard let name = VoyageProbe.trip(of: id, in: trips)?.photo, let photo = FilmProofTests.photo(named: name) else { return .missing }
-            VoyageProbe.given += 1
             // As large as Photos would give it: it fills what is asked for. Made once: Photos does not draw on the main thread either.
             let scale = max(pixels.width / photo.size.width, pixels.height / photo.size.height, 1)
             let size = CGSize(width: (photo.size.width * scale).rounded(.up), height: (photo.size.height * scale).rounded(.up))

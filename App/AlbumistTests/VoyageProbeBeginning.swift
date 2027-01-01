@@ -37,8 +37,11 @@ extension VoyageProbe {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
         let model = try telling(in: folder), stalls = VoyageStalls()
         VoyageSwitch.shared.beginsAgain()
-        let window = try open(VoyageRoot(photos: FreePhotos(trips: told), front: front(.contrast)), model, look)
+        // In a test build it takes many seconds to see what stands in front in one photo.
+        VoyageStory.patience = 100
+        let window = try open(VoyageRoot(photos: FreePhotos(trips: told), front: front(look)), model, look)
         defer {
+            VoyageStory.patience = 16
             stalls.ends()
             printPictures()
             VoyageSwitch.shared.beginningWasSeen()
@@ -46,10 +49,7 @@ extension VoyageProbe {
             window.rootViewController = nil
             try? FileManager.default.removeItem(at: folder)
         }
-        func picture(_ name: String) async throws {
-            let shown = try await shot(window)
-            keep(shown, as: "\(name)-\(look.rawValue)", window)
-        }
+        func picture(_ name: String) async throws { keep(try await shot(window), as: "\(name)-\(look.rawValue)", window) }
         try #require(await until(20) { VoyageStory.playing != nil }, "the opening does not begin: \(known(window))")
         let story = try #require(VoyageStory.playing), from = CACurrentMediaTime()
         #expect(object("voyage.beginning.skip", in: window) != nil, "no way out: \(known(window))")
@@ -58,7 +58,7 @@ extension VoyageProbe {
             #expect(await until(30) { story.time >= time || story.phase != .words })
             try await picture("opening\(Int(time * 10))")
         }
-        try #require(await until(60) { story.score != nil }, "no photos came")
+        try #require(await until(150) { story.score != nil }, "no photos came")
         let score = try #require(story.score)
         print("VOYAGE_FACT the opening's photos were ready after \(CACurrentMediaTime() - from) s")
         print("VOYAGE_FACT the opening: \(score.scenes.map { "\($0.kind) \($0.photo.id) \(String(format: "%.1f", $0.from))" })")

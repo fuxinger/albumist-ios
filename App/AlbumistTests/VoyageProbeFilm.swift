@@ -100,7 +100,7 @@ extension VoyageProbe {
         let window = try open(VoyageRoot(photos: FreePhotos(trips: seven), front: front(.usual)), model)
         defer { closes(window, folder) }
         try #require(await until(20) { object("voyage.open", in: window) != nil }, "the page did not draw: \(known(window))")
-        try await areThere()
+        #expect(await photosAreThere(model, in: window, of: seven), "a photo is missing")
         let step = window.bounds.width + VoyageRoom.gap, height = window.bounds.height
         let views = ScreenTree.views(in: window, of: UIScrollView.self)
         let strip = try #require(views.max { $0.contentSize.width < $1.contentSize.width })
@@ -108,10 +108,15 @@ extension VoyageProbe {
         let reel = try VoyageReel(of: window, megabits: 2.6)
         try await reel.runs(3.2)
         for _ in 0..<4 {
+            // The finger draws it a good half of the way and lets go.
             let from = strip.contentOffset.x
-            try await reel.runs(1) { strip.contentOffset.x = from - step * VoyageGlobe.smooth($0, 0, 1) }
+            try await reel.runs(1) { share in
+                let way = step * VoyageGlobe.smooth(share, 0, 1)
+                VoyageStrip.latest?.touch = way < step * 0.55 ? CGPoint(x: 40 + way, y: height * 0.54) : nil
+                strip.contentOffset.x = from - way
+            }
             // The next ones come while the film stands still.
-            try await areThere()
+            #expect(await photosAreThere(model, in: window, of: seven), "a photo is missing")
             try await reel.runs(1.3)
         }
         try #require(await until(20) { ScreenTree.views(in: window, of: VoyageEarthLive.self).first?.earth.still != nil }, "the earth was not drawn")
@@ -126,8 +131,10 @@ extension VoyageProbe {
         let model = try telling(in: folder)
         VoyageSwitch.shared.beginsAgain()
         SilkView.isTurnedByHand = true
+        VoyageStory.patience = 100
         let window = try open(VoyageRoot(photos: FreePhotos(trips: told), front: front(.usual)), model)
         defer {
+            VoyageStory.patience = 16
             VoyageSwitch.shared.beginningWasSeen()
             closes(window, folder)
         }
@@ -135,18 +142,12 @@ extension VoyageProbe {
         let story = try #require(VoyageStory.playing), reel = try VoyageReel(of: window, megabits: 1.3)
         // Its words; on an iPhone the photos are ready by then, here the film waits for them.
         while story.phase == .words, story.time < VoyageFilm.words { try await reel.takes() }
-        try #require(await until(120) { story.score != nil || story.phase == .over }, "no photos came")
+        try #require(await until(150) { story.score != nil || story.phase == .over }, "no photos came")
         let score = try #require(story.score)
         print("VOYAGE_FACT the opening: \(score.arrives) s, \(score.scenes.map { "\($0.kind) \($0.photo.id) \(String(format: "%.1f", $0.from))" })")
         while VoyageStory.playing != nil, reel.count < 2_000 { try await reel.takes() }
         try await reel.runs(1.5)
         try await reel.ends(as: "voyage-opening.mp4")
-    }
-
-    /// Every photo that was asked for is there, with what stands in front.
-    private static func areThere() async throws {
-        #expect(await until(60) { given > 0 && looked >= given }, "\(looked) of \(given) photos looked at")
-        try await Task.sleep(for: .milliseconds(700))
     }
 
     private static func closes(_ window: UIWindow, _ folder: URL) {

@@ -43,8 +43,8 @@ final class VoyageStory {
     @ObservationIgnored private var pressed = 0.0
     @ObservationIgnored private var free = 0.0
 
-    /// So long the photos are waited for.
-    static let patience = 16.0
+    /// So long the photos are waited for. A test build needs more.
+    static var patience = 16.0
     /// The kept numbers of the last one that played, for the report.
     static let paceKey = "voyage.beginningPace"
 

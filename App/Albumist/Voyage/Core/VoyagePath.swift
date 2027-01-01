@@ -33,14 +33,16 @@ struct VoyagePath: Hashable, Sendable {
         /// How far out the thread has to go beside the words, in points: clear of them, and never over the edge.
         var side: Double { min(max(width / 2 + words + 34, 0.85 * width), 0.962 * width) }
 
-        /// The far side at a place, and the end of the sky there, as the whole line has it.
-        func level(at x: Double) -> Double? { Self.height(of: horizon, at: x / max(width, 1)) }
-        func sky(at x: Double) -> Double? { Self.height(of: sky, at: x / max(width, 1)) }
+        /// The far side at a place, as the whole line has it.
+        func level(at x: Double) -> Double? { Self.near(x / max(width, 1), in: horizon).map { $0.x + ($0.y - $0.x) * $0.z } }
+        /// Where the sky ends at a place: right beside a tower it goes on down to the ground.
+        func sky(at x: Double) -> Double? { Self.near(x / max(width, 1), in: sky).map { max($0.x, $0.y) } }
 
-        private static func height(of line: [Double], at share: Double) -> Double? {
-            guard line.count > 1 else { return line.first }
-            let place = min(max(share, 0), 1) * Double(line.count - 1), index = min(Int(place), line.count - 2)
-            return line[index] + (line[index + 1] - line[index]) * (place - Double(index))
+        /// The line's heights on the left and on the right of a place, and how far on from the one to the other that lies.
+        private static func near(_ place: Double, in line: [Double]) -> SIMD3<Double>? {
+            guard line.count > 1 else { return line.first.map { SIMD3($0, $0, 0) } }
+            let along = min(max(place, 0), 1) * Double(line.count - 1), index = min(Int(along), line.count - 2)
+            return SIMD3(line[index], line[index + 1], along - Double(index))
         }
 
         fileprivate var room: VoyageRoom { VoyageRoom(width: width, height: height, top: 0, foot: height) }

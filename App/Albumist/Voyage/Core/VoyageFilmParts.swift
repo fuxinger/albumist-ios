@@ -43,8 +43,7 @@ extension VoyageFilm {
         pull.wind = 1 + 0.8 * sin(.pi * bent)
         if isCalm { pull = SilkRun.Pull() }
         let way = SilkRun(through: knots).drawn(pull).tapered(over: between(70, 9) * share, to: between(0.06, 0.8)).shimmering()
-        let sway = isCalm ? SIMD2(0, 0) : SIMD2(20 * sin(time * 0.9), 16 * cos(time * 0.7))
-        let place = SIMD2(between(246, 385) * share, between(566, 540) / 874 * stage.height) + sway
+        let place = SIMD2(between(246, 385) * share, between(566, 540) / 874 * stage.height) + sway(time)
         let light = SilkLight(around: between(0.085, 0.16), lamp: between(1.55, 1.25), place: place, reach: between(138, 118) * share)
         var made = VoyagePicture()
         made.threads = [.init(way: isCalm ? way.veiled(VoyageGlobe.smooth(time, 0.5, 2)) : way, light: light)]
@@ -130,7 +129,7 @@ extension VoyageFilm {
             return knot
         }, from: edge, min(1, 2.4 * sin(.pi * near))) : hang
         let (points, places) = Self.joined(inside, knots), run = SilkRun(points)
-        var pull = SilkRun.Pull(time: now.time, wind: 1 + 0.5 * sin(.pi * bent))
+        var pull = SilkRun.Pull(time: since + now.time, wind: 1 + 0.5 * sin(.pi * bent))
         pull.tip = near > 0 ? tip(of: run, places, near) : 1
         pull.tail = VoyageGlobe.smooth(time, act.scene.leaves - act.scene.from - 0.1, act.scene.gone - act.scene.from) * 1.05
         var way = run.drawn(pull)
@@ -138,10 +137,11 @@ extension VoyageFilm {
         way = entering(way, run, time: time, first: places.first ?? 0).shimmering()
         if act.lie.isBehind { way = way.hidden(in: place, melts: VoyageStage.melts, by: VoyageGlobe.smooth(grown, 0.1, 0.35)) }
         // The lamp goes from the end of the sentence down to the near bend.
-        let walked = VoyageGlobe.smooth(time, 0.1, 2.1), sway = SIMD2(20 * sin(now.time * 0.9), 16 * cos(now.time * 0.7))
+        let walked = VoyageGlobe.smooth(time, 0.1, 2.1)
         let halfway = SIMD2(340 - 40 * min(grown / 0.6, 1), 640 + 86 * min(grown / 0.6, 1)) * SIMD2(share, stage.height / 874)
         let low = halfway + (act.lamp - halfway) * max((grown - 0.6) / 0.4, 0), from = SIMD2(385 * share, 540 / 874 * stage.height)
-        let light = SilkLight(around: 0.62, lamp: 4.8 - 1.5 * grown, place: from + (low - from) * walked + sway, reach: (118 - 14 * grown) * share)
+        let light = SilkLight(around: 0.62, lamp: 4.8 - 1.5 * grown, place: from + (low - from) * walked + sway(since + now.time),
+                              reach: (118 - 14 * grown) * share)
         made.threads.append(.init(way: lens.place(way), light: lens.place(light),
                                   shadow: SilkShadow(beside: SIMD2(0.9, 2.8) * size.x, spread: 1.3, dark: 0.45 * VoyageGlobe.smooth(grown, 0.3, 0.8),
                                                      part: 0...min(Double(inside.count) / Double(max(way.points.count, 1)), 1)),

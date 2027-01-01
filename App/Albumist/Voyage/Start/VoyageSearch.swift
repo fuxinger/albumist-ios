@@ -7,17 +7,19 @@ import AlbumistCore
 struct VoyageSearch: View {
     @Environment(VoyageBackdrop.self) private var backdrop: VoyageBackdrop?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .largeTitle) private var title: CGFloat = 56
-    @ScaledMetric(relativeTo: .title) private var letters: CGFloat = 36
+    @ScaledMetric(relativeTo: .largeTitle) private var title: CGFloat = 62
+    @ScaledMetric(relativeTo: .title) private var letters: CGFloat = 42
     @State private var input = SearchInput(hasOwnField: true)
     @State private var height = 0.0
     @FocusState private var writes: Bool
 
     /// Tight under the finger, and as long as something is written on it.
     private var isTight: Bool { writes || !input.text.isEmpty }
+    private var isLow: Bool { height < 740 }
     /// Little room beside the keyboard: then only the line one writes on stands above the hits.
-    private var isShort: Bool { height < 740 || typeSize.isAccessibilitySize }
+    private var isShort: Bool { isLow || typeSize.isAccessibilitySize }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -41,13 +43,14 @@ struct VoyageSearch: View {
         .onDisappear { writes = false }
     }
 
+    /// The photo the person came from, far away in the dark.
     private var ground: some View {
         Color.black
             .overlay {
                 if let photo = backdrop?.photo {
                     Image(decorative: photo, scale: 1).resizable().interpolation(.high).scaledToFill().blur(radius: 22, opaque: true)
                         .accessibilityIgnoresInvertColors()
-                        .overlay { Color.black.opacity(0.66) }
+                        .overlay { Color.black.opacity(0.74) }
                 }
             }
             .clipped()
@@ -56,19 +59,22 @@ struct VoyageSearch: View {
     }
 
     private var head: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        let size = min(title * (isLow ? 0.87 : 1), 88)
+        return VStack(alignment: .leading, spacing: 0) {
             if !(isShort && writes) {
                 Text(verbatim: "Zeig mir")
-                    .font(.system(size: min(title, 80), weight: .regular, design: .serif))
+                    .font(VoyageType.font(size))
+                    .tracking(VoyageType.close * size)
+                    .lineHeight(.exact(points: size))
                     .accessibilityAddTraits(.isHeader)
+                    .padding(.top, isLow ? 4 : 18)
                     .transition(.opacity)
             }
-            field
+            field.padding(.top, isShort && writes ? 0 : 12)
         }
         .foregroundStyle(VoyageLook.words)
-        .padding(.horizontal, 28)
-        .padding(.top, 4)
-        .padding(.bottom, 6)
+        .padding(.horizontal, 36)
+        .padding(.bottom, 4)
         .background(alignment: .bottom) {
             VoyageLineView(isTight: isTight, isCalm: reduceMotion)
                 .frame(height: VoyageLineView.height)
@@ -80,15 +86,16 @@ struct VoyageSearch: View {
     }
 
     private var field: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            TextField(text: $input.text, prompt: Text(verbatim: "einen Ort, ein Jahr …").foregroundStyle(VoyageLook.words.opacity(0.62))) {
+        let size = min(letters, 64), grey = VoyageLook.words.opacity(contrast == .increased ? 0.85 : 0.55)
+        return HStack(alignment: .firstTextBaseline, spacing: 8) {
+            TextField(text: $input.text, prompt: Text(verbatim: "einen Ort, ein Jahr …").foregroundStyle(grey)) {
                 Text(verbatim: "Suchen")
             }
-            .font(.system(size: min(letters, 60), weight: .regular, design: .serif))
+            .font(VoyageType.font(size))
             .minimumScaleFactor(0.6)
             .focused($writes)
             .submitLabel(.search)
-            .tint(Color(.sRGB, red: 0.93, green: 0.30, blue: 0.36))
+            .tint(VoyageLook.words)
             .accessibilityAddTraits(.isSearchField)
             .accessibilityIdentifier("voyage.search.field")
             if !input.text.isEmpty {
@@ -120,35 +127,34 @@ struct VoyageLineView: UIViewRepresentable {
     @MainActor
     final class Coordinator {
         fileprivate weak var view: SilkView?
-        fileprivate var bundle: SilkBundle?
         fileprivate var isTight = false
         fileprivate var size = CGSize.zero
-        /// How far it hangs now, and where its light is.
+        /// How far it hangs now, and how long it has been tight.
         private var share = 1.0
-        private var lamp = 0.3
+        private var seconds: Double?
 
-        private var strands: [SilkStrand] {
-            guard let bundle else { return [] }
+        private var scene: SilkScene {
+            guard size.width > 0 else { return SilkScene() }
             let line = VoyageLine(width: size.width, line: VoyageLineView.line)
-            return [SilkStrand(way: line.way(hanging: share), bundle: bundle,
-                               light: SilkLight(around: 0.62, lamp: 0.95, place: SIMD2(line.lamp(lamp), VoyageLineView.line), reach: 110))]
+            return SilkScene(picture: VoyagePicture(threads: [.init(way: line.way(hanging: share).shimmering(), light: line.light(seconds),
+                                                                    shadow: SilkShadow(beside: SIMD2(1, 4), spread: 1.6, dark: 0.5))]))
         }
 
         fileprivate func stands() {
-            (share, lamp) = (isTight ? 0 : 1, 0.3)
-            view?.show(strands)
+            (share, seconds) = isTight ? (0, VoyageLine.tightAfter) : (1, nil)
+            view?.show(scene)
         }
 
         /// The finger came or went.
         fileprivate func goes(tight: Bool, calm: Bool) {
             guard tight != isTight else { return }
             isTight = tight
-            guard let view, bundle != nil, !calm else { return stands() }
-            view.move { [weak self] seconds in
+            guard let view, !calm else { return stands() }
+            view.move { [weak self] now in
                 guard let self else { return false }
-                (share, lamp) = (tight ? VoyageLine.tightening(seconds) : VoyageLine.loosening(seconds), tight ? seconds : 0.3)
-                return seconds < (tight ? VoyageLine.tightAfter : VoyageLine.looseAfter)
-            } picture: { [weak self] in self?.strands ?? [] }
+                (share, seconds) = tight ? (VoyageLine.tightening(now), now) : (VoyageLine.loosening(now), nil)
+                return now < (tight ? VoyageLine.tightAfter : VoyageLine.looseAfter)
+            } scene: { [weak self] in self?.scene ?? SilkScene() }
         }
     }
 
@@ -157,12 +163,10 @@ struct VoyageLineView: UIViewRepresentable {
     func makeUIView(context: Context) -> SilkRoom {
         let room = SilkRoom(), thread = context.coordinator
         thread.isTight = isTight
-        room.fills { view, machine in
+        room.fills { [weak room] view, _ in
             thread.view = view
-            room.laysOut = { size in
+            room?.laysOut = { size in
                 thread.size = size
-                let way = VoyageLine(width: size.width, line: Self.line).way(hanging: 0)
-                thread.bundle = SilkBundle(SilkYarn(along: way, spin: .init(width: way.widest)), on: machine)
                 thread.stands()
             }
         }

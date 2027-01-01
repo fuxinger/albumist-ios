@@ -36,33 +36,33 @@ struct VoyageSilkView: UIViewRepresentable {
     func updateUIView(_ view: UIView, context: Context) {}
 }
 
-/// A thread that lies still: on the first day, under the title of the settings.
-struct VoyageStillThread: UIViewRepresentable {
-    /// Its knots for a size.
-    var knots: @Sendable (CGSize) -> [SilkPoint]
-    var isFree = false
-    var light: @Sendable (CGSize) -> SilkLight = { SilkLight(around: 0.62, lamp: 1.0, place: SIMD2($0.width * 0.72, $0.height * 0.4), reach: 150) }
+/// Silk that lies still: on the first day, under the title of the settings.
+struct VoyageStillSilk: UIViewRepresentable {
+    /// What is seen on a page of this size.
+    var picture: @MainActor (CGSize) -> VoyagePicture
 
     func makeUIView(context: Context) -> SilkRoom {
-        let room = SilkRoom(), knots = knots, isFree = isFree, light = light
-        room.fills { view, _ in
-            room.laysOut = { size in
-                var way = SilkWay(through: knots(size))
-                if isFree { way = way.tapered(over: 40) }
-                view.show(SilkScene(picture: VoyagePicture(threads: [.init(way: way.spun().shimmering(), light: light(size))])))
-            }
-        }
+        let room = SilkRoom()
+        room.fills { [weak room] view, _ in room?.laysOut = { [weak view] in view?.show(SilkScene(picture: picture($0))) } }
         return room
     }
 
-    func updateUIView(_ room: SilkRoom, context: Context) {}
+    func updateUIView(_ room: SilkRoom, context: Context) {
+        guard let view = room.silk else { return }
+        room.laysOut = { [weak view] in view?.show(SilkScene(picture: picture($0))) }
+    }
 }
 
 /// Holds a silk's view of its own once the graphics chip's programs are there.
 @MainActor
 final class SilkRoom: UIView {
     private(set) weak var silk: SilkView?
-    var laysOut: ((CGSize) -> Void)? { didSet { setNeedsLayout() } }
+    var laysOut: ((CGSize) -> Void)? {
+        didSet {
+            laidOut = .zero
+            setNeedsLayout()
+        }
+    }
     private var laidOut = CGSize.zero
 
     override init(frame: CGRect) {

@@ -35,16 +35,25 @@ struct VoyageLine: Hashable, Sendable {
         return 1 - exp(-share) * (1 + share)
     }
 
-    /// The thread, from beyond the left edge to beyond the right one. The number of its points is always the same.
+    /// The thread, from beyond the left edge to beyond the right one. The number of its points is always the same, and its fibres stay where they are
+    /// on it while it moves.
     func way(hanging share: Double) -> SilkWay {
-        let knots = (0...16).map { number in
-            let at = -0.06 + Double(number) / 16 * 1.12, near = min(abs(at - 0.41) / 0.43, 1)
-            return SilkPoint(x: at * width, y: line + Self.depth * share * 0.5 * (1 + cos(.pi * near)), width: 3.4, blur: 0)
+        let knots = (0...16).map { number -> SilkPoint in
+            // Lowest left of the middle; at the right it nearly lies already.
+            let at = -0.06 + Double(number) / 16 * 1.12, bow = sin(.pi * min(max(at, 0), 1)), down = bow * (0.9 * bow + 0.34 * sin(5.2 * at + 0.7))
+            return SilkPoint(x: at * width, y: line + Self.depth * share * down, width: 3.6 + 1.6 * min(max(share, 0), 1))
         }
-        return SilkWay(through: knots, pieces: Array(repeating: 18, count: 16))
+        return SilkWay(points: SilkWay(through: knots, pieces: Array(repeating: 18, count: 16)).points.map { point in
+            var made = point
+            made.turn = SilkYarn.turns(along: point.x, width: 3.6)
+            return made
+        })
     }
 
-    /// The light that runs along it while it tightens.
-    func lamp(_ seconds: Double) -> Double { width * (0.1 + 0.8 * min(max(seconds / 0.7, 0), 1)) }
+    /// The light: it runs along the thread while that tightens, and is brighter there.
+    func light(_ seconds: Double?) -> SilkLight {
+        guard let seconds else { return SilkLight(around: 0.72, lamp: 0.8, place: SIMD2(0.57 * width, line), reach: 130) }
+        return SilkLight(around: 0.72, lamp: 1.5, place: SIMD2(width * (0.1 + 0.85 * min(max(seconds / 0.9, 0), 1)), line), reach: 90)
+    }
 }
 #endif

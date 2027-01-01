@@ -29,6 +29,8 @@ final class VoyageStrip {
     var isCalm = false { didSet { if isCalm != oldValue { (row, sway) = (nil, VoyageSway()); rest() } } }
     /// The first opening has the canvas for itself.
     var waits = false
+    /// The photos move under a finger, or still run on.
+    var isSwiped = false
 
     private(set) weak var view: SilkView?
     private var pages: [Page] = []
@@ -92,8 +94,17 @@ final class VoyageStrip {
         view.show(scene())
     }
 
-    /// Back in the app: the layers may have lost their picture.
-    func returns() { view?.floor?.isNew() }
+    /// The first opening is over. It ended with the page's own picture, or the person left it early: then the photo arrives.
+    func takesOver(arriving: Bool) {
+        (waits, arrival) = (false, nil)
+        if arriving { arrives() } else { rest() }
+    }
+
+    /// Back in the app, or from another page: the layers may have lost their picture.
+    func returns() {
+        view?.floor?.isNew()
+        moves()
+    }
 
     private func moves() {
         guard let view, !waits else { return }

@@ -67,6 +67,8 @@ struct VoyageFilm: Sendable {
     /// With Reduce Motion the silk rests and the photos melt into each other.
     let isCalm: Bool
     let acts: [Act]
+    /// So long the words in the dark stood: the silk of the first photo is the same, and breathes on.
+    var since = 0.0
     private let old: [String: VoyageTone]
 
     /// Part I only, until the photos are there.
@@ -168,9 +170,11 @@ struct VoyageFilm: Sendable {
 
     /// Light everywhere, and a lamp that wanders a little at the near bend.
     func light(_ act: Act, at time: Double) -> SilkLight {
-        let sway = isCalm ? SIMD2(0, 0) : SIMD2(20 * sin(time * 0.9), 16 * cos(time * 0.7))
-        return SilkLight(around: 0.62, lamp: 3.3, place: act.lamp + sway, reach: 104 * stage.width / 402)
+        SilkLight(around: 0.62, lamp: 3.3, place: act.lamp + sway(since + time), reach: 104 * stage.width / 402)
     }
+
+    /// The lamp is held by a hand.
+    func sway(_ time: Double) -> SIMD2<Double> { isCalm ? SIMD2(0, 0) : SIMD2(20 * sin(time * 0.9), 16 * cos(time * 0.7)) }
 
     func tone(of photo: String) -> VoyageTone { old[photo] ?? VoyageTone() }
 }

@@ -18,8 +18,11 @@ struct VoyageBelow: View {
     @Environment(AppModel.self) private var model
     @Environment(Navigator.self) private var navigator: Navigator?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.dynamicTypeSize) private var typeSize
     @ScaledMetric(relativeTo: .largeTitle) private var letters: CGFloat = 42
+    @ScaledMetric(relativeTo: .title3) private var text: CGFloat = 21
+    @ScaledMetric(relativeTo: .body) private var number: CGFloat = 17
 
     private var isLow: Bool { screen.size.height < 740 }
 
@@ -54,60 +57,53 @@ struct VoyageBelow: View {
             .allowsHitTesting(false)
     }
 
+    /// The earth, and the dusk over its lower half in which the words stand. It rises more slowly than the page.
     private var sight: some View {
-        let height = Double(screen.size.height), isCalm = reduceMotion
+        let height = Double(screen.size.height), isCalm = reduceMotion, dark = contrast == .increased ? 0.95 : 0.82
         return ZStack(alignment: .top) {
-            ground(height)
-            ZStack(alignment: .top) { ball }
-                .frame(width: screen.size.width, height: height, alignment: .top)
-                // The veil belongs to the words: it does not go with the earth.
-                .visualEffect { ball, proxy in
-                    let left = Double(proxy.frame(in: .scrollView(axis: .vertical)).minY), rise = VoyageRise(height: height, way: height - left, isCalm: isCalm)
-                    return ball.offset(y: rise.onEarth(0) - left)
-                }
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.82), location: 0.3),
-                                   .init(color: .black.opacity(0.9), location: 0.6), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom)
-                .frame(height: height - sky.foot + 60)
-                .padding(.top, sky.foot - 60)
-                .allowsHitTesting(false)
+            ball
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black.opacity(dark)], startPoint: .top, endPoint: .bottom).frame(height: 190)
+                Color.black.opacity(dark)
+            }
+            .padding(.top, sky.foot + 25)
+            .allowsHitTesting(false)
+        }
+        .frame(width: screen.size.width, height: height, alignment: .top)
+        .visualEffect { sight, proxy in
+            let left = Double(proxy.frame(in: .scrollView(axis: .vertical)).minY), rise = VoyageRise(height: height, way: height - left, isCalm: isCalm)
+            return sight.offset(y: rise.onEarth(0) - left)
         }
         .accessibilityHidden(true)
     }
 
-    /// The photo's foot melts into the dark the earth stands in.
-    private func ground(_ height: Double) -> some View {
-        let fade = 330.0
-        return VStack(spacing: 0) {
-            LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: fade)
-            Color.black
-        }
-        .padding(.top, -fade)
-        .visualEffect { ground, proxy in
-            let share = VoyageRise(height: height, way: height - Double(proxy.frame(in: .scrollView(axis: .vertical)).minY)).share
-            return ground.opacity(VoyageGlobe.smooth(share, 0, 0.16)).offset(y: 170 * share)
-        }
-        .allowsHitTesting(false)
-    }
-
     @ViewBuilder
     private var ball: some View {
-        let shape = VoyageGlobe(showing: nil, width: screen.size.width, sky: sky), top = sky.rim - VoyageEarth.Order.glow
-        // Behind it there is no photo, also before its picture is there.
-        Circle()
-            .fill(Color(.sRGB, red: 0.02, green: 0.03, blue: 0.05))
-            .overlay { Circle().strokeBorder(Color(.sRGB, red: 0.36, green: 0.62, blue: 0.86).opacity(earth.still == nil ? 0.4 : 0), lineWidth: 1) }
-            .frame(width: shape.radius * 2, height: shape.radius * 2)
-            .offset(y: sky.rim)
-            .allowsHitTesting(false)
+        let top = sky.rim - VoyageEarth.Order.glow
+        if earth.still == nil { shape }
         ZStack {
             if let still = earth.still {
-                Image(uiImage: still).resizable().accessibilityIgnoresInvertColors().opacity(earth.isTurned ? 0 : 1).transition(.opacity)
+                Image(uiImage: still).resizable().accessibilityIgnoresInvertColors().opacity(earth.isLive ? 0 : 1).transition(.opacity)
             }
-            VoyageEarthLiveView(earth: earth).allowsHitTesting(isUp)
+            VoyageEarthLiveView(earth: earth, isSeen: earth.isLive).allowsHitTesting(isUp)
         }
         .frame(width: screen.size.width, height: screen.size.height - top)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: earth.still == nil)
         .offset(y: top)
+    }
+
+    /// It is not drawn yet, or this iPhone cannot: its shape in the dark. At rest there is nothing of it at the photo's foot.
+    private var shape: some View {
+        let height = Double(screen.size.height), radius = VoyageGlobe(showing: nil, width: screen.size.width, sky: sky).radius
+        return Circle()
+            .fill(Color(.sRGB, red: 0.02, green: 0.03, blue: 0.05))
+            .overlay { Circle().strokeBorder(Color(.sRGB, red: 0.36, green: 0.62, blue: 0.86).opacity(0.4), lineWidth: 1) }
+            .frame(width: radius * 2, height: radius * 2)
+            .offset(y: sky.rim)
+            .visualEffect { shape, proxy in
+                shape.opacity(VoyageGlobe.smooth(Double(proxy.frame(in: .scrollView(axis: .vertical)).minY), height * 0.95, height * 0.6))
+            }
+            .allowsHitTesting(false)
     }
 
     /// Where the rows need more room than the screen has, the words go away in the dark before they come under the bar.
@@ -126,24 +122,25 @@ struct VoyageBelow: View {
     // MARK: The words
 
     private var words: some View {
-        let height = Double(screen.size.height), top = sky.foot, isCalm = reduceMotion
+        let height = Double(screen.size.height), top = sky.foot, isCalm = reduceMotion, size = min(letters * (isLow ? 0.81 : 1), 76)
         return VStack(spacing: 0) {
+            Spacer(minLength: isLow ? 2 : 12)
             Text(verbatim: "Die ganze Welt\nin deiner Hand")
-                .font(.system(size: min(letters * (isLow ? 0.8 : 1), 76), weight: .regular, design: .serif))
+                .font(VoyageType.font(size))
+                .tracking(VoyageType.close * size)
+                .lineHeight(.exact(points: size * 1.04))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity)
-                .padding(.top, isLow ? 4 : 16)
                 .accessibilityLabel(Text(verbatim: "Die ganze Welt in deiner Hand"))
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("voyage.world.title")
-            Spacer(minLength: isLow ? 8 : 20)
-            rows
+            rows.padding(.top, isLow ? 8 : 22)
         }
         // The largest letters get the room: „Rückgängig“ is one word.
         .padding(.horizontal, typeSize.isAccessibilitySize ? 20 : 36)
-        .padding(.bottom, max(screen.foot, 12) + screen.note + (typeSize.isAccessibilitySize ? 16 : 0))
-        .frame(minHeight: height - sky.foot, alignment: .top)
+        .padding(.bottom, max(screen.foot - 8, 8) + screen.note + (typeSize.isAccessibilitySize ? 16 : 0))
+        .frame(minHeight: height - sky.foot, alignment: .bottom)
         // They come when the earth stands almost still.
         .visualEffect { words, proxy in
             let left = Double(proxy.frame(in: .scrollView(axis: .vertical)).minY) - top, rise = VoyageRise(height: height, way: height - left)
@@ -163,12 +160,22 @@ struct VoyageBelow: View {
     }
 
     private func row(_ name: String, _ count: Int?, _ id: String, action: @escaping @MainActor () -> Void) -> some View {
-        Button(action: action) {
+        let isClear = contrast == .increased
+        return Button(action: action) {
             HStack(spacing: 10) {
-                Text(verbatim: name).font(.title3).multilineTextAlignment(.leading)
+                Text(verbatim: name)
+                    .font(.system(size: text))
+                    .tracking(VoyageType.close * text)
+                    .foregroundStyle(VoyageLook.words.opacity(isClear ? 1 : 0.95))
+                    .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)
-                if let count, count > 0 { Text(count, format: .number).foregroundStyle(VoyageLook.words.opacity(0.7)) }
-                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(VoyageLook.words.opacity(0.6)).accessibilityHidden(true)
+                if let count, count > 0 {
+                    Text(count, format: .number).font(.system(size: number)).monospacedDigit().foregroundStyle(VoyageLook.words.opacity(isClear ? 0.9 : 0.66))
+                }
+                Image(systemName: "chevron.right")
+                    .font(.system(size: number * 0.76, weight: .semibold))
+                    .foregroundStyle(VoyageLook.words.opacity(isClear ? 0.8 : 0.5))
+                    .accessibilityHidden(true)
             }
             .padding(.vertical, 4)
             .frame(minHeight: 45)

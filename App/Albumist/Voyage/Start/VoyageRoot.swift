@@ -10,7 +10,7 @@ struct VoyageRoot: View {
     /// Where the photos come from; the tests give their own.
     var photos: any CoverSource = ThumbnailCache.shared
     /// What stands in front in a photo; the tests give their own.
-    var front: VoyagePhotos.Finder = { await VoyagePhotoFront.found(in: $0) }
+    var front: VoyageCut.Finder = { await VoyagePhotoFront.found(in: $0) }
     @Environment(AppModel.self) private var model
     @Environment(\.requestReview) private var requestReview
     @Environment(\.scenePhase) private var scenePhase

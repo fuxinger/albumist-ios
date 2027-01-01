@@ -38,6 +38,9 @@ enum VoyageType {
 
 /// Whose letters they are, and under which licence one may use them.
 struct VoyageTypeLicense: View {
+    /// The row's words, in the language of the settings.
+    var words: String
+
     var body: some View {
         NavigationLink {
             ScrollView {
@@ -52,7 +55,7 @@ struct VoyageTypeLicense: View {
             .navigationTitle(Text(verbatim: "Cormorant Garamond"))
             .navigationBarTitleDisplayMode(.inline)
         } label: {
-            Text(verbatim: "Schrift der neuen Startseite: Cormorant Garamond (SIL Open Font License 1.1).").font(.footnote).foregroundStyle(.noteText)
+            Text(verbatim: words).font(.footnote).foregroundStyle(.noteText)
         }
         .accessibilityIdentifier("voyage.type.license")
     }

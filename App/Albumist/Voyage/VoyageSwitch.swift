@@ -89,6 +89,8 @@ struct VoyageSection: View {
                 }
                 .accessibilityIdentifier("settings.voyage.beginning")
             }
+            VoyageTypeLicense(words: words("Schrift der neuen Startseite: Cormorant Garamond (SIL Open Font License 1.1)",
+                                           "Typeface of the new start page: Cormorant Garamond (SIL Open Font License 1.1)"))
         } footer: {
             Text(verbatim: store.gaveUp
                  ? words("Die neue Startseite ist zweimal nicht gestartet und darum wieder aus. Nur in deinen eigenen Builds.",

@@ -2,41 +2,38 @@
 import SwiftUI
 import AlbumistCore
 
-/// The first opening (A299, parts I to V of the draft): „In deinen Fotos liegt ein Faden.“ Out of the dark come the person's own photos, a place is
-/// found again years later, and the newest trip's photo grows until it is the start page. It lies over the start page and goes away with a tap.
+/// The first opening (A299, parts I to V of the draft): „In deinen Fotos liegt ein Faden.“ The words, and what a finger can do; the photos and the
+/// silk are drawn on the two layers of the start page (`VoyageStory`). It goes away with a tap on „Überspringen“.
 struct VoyageBeginning: View {
-    /// What a photo's words are made of.
-    struct Words: Equatable {
-        var place: String
-        var when: String
-    }
-
     var story: VoyageStory
     var screen: VoyageScreen
     /// Of the trips, the oldest first.
-    var words: (Int) -> Words
+    var words: (Int) -> VoyageCaption.Words
     var onSkip: () -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.colorSchemeContrast) private var contrast
-    @ScaledMetric(relativeTo: .largeTitle) private var large: CGFloat = 44
-    @ScaledMetric(relativeTo: .title2) private var small: CGFloat = 22
+    /// The person's text size, 1 is the usual one.
+    @ScaledMetric(relativeTo: .largeTitle) private var large: CGFloat = 1
 
     private static let space = "voyage.beginning"
 
+    private var caption: VoyageCaption { VoyageCaption(stage: story.stage, large: large) }
+    /// Increase Contrast: no grey words.
+    private var quiet: Double { contrast == .increased ? 0.9 : 0.58 }
+
     var body: some View {
-        ZStack(alignment: .topLeading) {
-            Color.black
-            if story.phase == .words { sentences } else if let score = story.score { photos(score) }
-            VoyageStoryThread(story: story).allowsHitTesting(false).accessibilityHidden(true)
-            if story.phase == .words { fullStop }
-            if story.phase != .words, let score = story.score { captions(score) }
+        ZStack(alignment: .top) {
+            if story.phase == .words || story.time < 1 { sentences }
+            if let score = story.score { captions(score) }
         }
-        .frame(width: screen.size.width, height: screen.size.height)
+        .frame(width: screen.size.width, height: screen.size.height, alignment: .top)
+        .foregroundStyle(VoyageLook.words)
+        .opacity(story.words)
         .coordinateSpace(.named(Self.space))
         .contentShape(Rectangle())
         .environment(\.colorScheme, .dark)
         .onAppear { story.begins() }
-        .onDisappear { story.ends() }
+        .onDisappear { story.breaks() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("voyage.beginning")
         .accessibilityAction(.escape, onSkip)
@@ -45,209 +42,114 @@ struct VoyageBeginning: View {
     // MARK: Part I: in the dark
 
     private var sentences: some View {
-        let first = VoyageGlobe.smooth(story.time, 1.4, 2.6), second = VoyageGlobe.smooth(story.time, 4.4, 5.6)
-        return VStack(alignment: .leading, spacing: 26) {
-            Text(verbatim: "In deinen Fotos liegt ein Faden")
-                .font(.system(size: min(large, 68), weight: .regular, design: .serif))
-                .minimumScaleFactor(0.6)
-                .overlayPreferenceValue(Text.LayoutKey.self) { layouts in
-                    GeometryReader { proxy in
-                        // Its full stop is the thread's tip.
-                        let end = layouts.last.flatMap { found -> SIMD2<Double>? in
-                            guard let line = found.layout.last?.typographicBounds else { return nil }
-                            let corner = proxy.frame(in: .named(Self.space)).origin, from = proxy[found.origin]
-                            return SIMD2(corner.x + from.x + line.rect.maxX + 5, corner.y + from.y + line.origin.y - 2.6)
-                        }
-                        Color.clear.onChange(of: end, initial: true) { _, now in story.stop = now }
-                    }
-                }
-                .accessibilityLabel(Text(verbatim: "In deinen Fotos liegt ein Faden."))
-                .accessibilityAddTraits(.isHeader)
-                .opacity(first)
-            Text(verbatim: "Albumist entdeckt die Reisen in deinen Fotos und verbindet sie miteinander.")
-                .font(.system(size: min(small, 40), weight: .regular, design: .serif))
-                .foregroundStyle(VoyageLook.words.opacity(contrast == .increased ? 1 : 0.8))
-                .opacity(second)
+        let share = screen.size.width / 402, high = screen.size.height / 874, time = story.score == nil ? story.time : VoyageFilm.words
+        let size = 58 * share * min(max(large, 0.9), 1.2), gone = story.score == nil ? 0 : VoyageGlobe.smooth(story.time, 0, 0.7)
+        return VStack(spacing: 0) {
+            VoyageSentence(text: "In deinen Fotos liegt ein Faden", size: size, space: Self.space) { story.stop = $0 }
+                .padding(.horizontal, 18 * share)
+                .opacity(VoyageGlobe.smooth(time, 5.6, 6.9))
+            Spacer(minLength: 20).frame(maxHeight: typeSize.isAccessibilitySize ? 40 : 116 * high)
+            second(size: 27 * share * min(max(large, 0.9), 1.4))
+                .padding(.horizontal, 40 * share)
+                .opacity(VoyageGlobe.smooth(time, 7.2, 8.2))
+            Spacer(minLength: 0)
         }
-        .foregroundStyle(VoyageLook.words)
-        // Room for the thread at the right.
-        .padding(.leading, 32)
-        .padding(.trailing, screen.size.width * 0.12)
-        .padding(.top, screen.size.height * (typeSize.isAccessibilitySize ? 0.16 : 0.28))
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .multilineTextAlignment(.center)
+        .padding(.top, (typeSize.isAccessibilitySize ? 130 : 184) * high)
+        .padding(.bottom, screen.foot + 12)
+        .opacity(1 - gone)
     }
 
-    @ViewBuilder
-    private var fullStop: some View {
-        if let stop = story.stop {
-            Circle()
-                .fill(Color(.sRGB, red: 214 / 255, green: 40 / 255, blue: 66 / 255))
-                .frame(width: 6, height: 6)
-                .position(x: stop.x, y: stop.y)
-                .opacity(VoyageGlobe.smooth(story.time, 3.7, 4.0))
-                .accessibilityHidden(true)
-        }
+    private func second(size: Double) -> some View {
+        Text(verbatim: "Albumist entdeckt die Reisen in deinen Fotos und verbindet sie miteinander.")
+            .font(VoyageType.font(size))
+            .lineHeight(.exact(points: size * 1.26))
+            .foregroundStyle(VoyageLook.words.opacity(contrast == .increased ? 1 : 0.8))
+            .minimumScaleFactor(0.6)
     }
 
-    // MARK: Parts II to V: the photos
-
-    private func photos(_ score: VoyageTaleScore) -> some View {
-        let time = story.time, number = score.scene(at: time), grown = story.isCalm ? 0 : score.grown(at: time)
-        return ZStack(alignment: .topLeading) {
-            if number > 0, score.isThere(number, at: time) < 1 { scene(number - 1, score, grown: 0) }
-            scene(number, score, grown: grown).opacity(score.isThere(number, at: time))
-            edges(grown: grown)
-        }
-        .frame(width: screen.size.width, height: screen.size.height, alignment: .topLeading)
-        .clipped()
-        .accessibilityHidden(true)
-    }
-
-    @ViewBuilder
-    private func scene(_ number: Int, _ score: VoyageTaleScore, grown: Double) -> some View {
-        let scene = score.scenes[number], stage = story.stage
-        // It comes a little nearer all the time, so nothing stands like a slide.
-        let near = story.isCalm || scene.kind == .arrival ? 1 : 1.05 - 0.05 * min(max((story.time - scene.from) / 6, 0), 1)
-        ZStack(alignment: .topLeading) {
-            if let photo = story.pictures[scene.photo.id] {
-                if scene.kind == .arrival, let page = story.page {
-                    // The stage's cut in points of the page, and with it wherever the page is now.
-                    let on = page.growth, now = on.grown(grown), left = -on.left / on.scale, top = (stage.top - on.top) / on.scale
-                    picture(photo.picture, CGRect(x: now.left + left * now.scale, y: now.top + top * now.scale,
-                                                  width: stage.width / on.scale * now.scale, height: stage.photo / on.scale * now.scale))
-                    picture(page.photo.picture, CGRect(x: now.left, y: now.top, width: stage.width * now.scale,
-                                                       height: stage.height * page.photo.height * now.scale))
-                        .opacity(VoyageGlobe.smooth(grown, 0.02, 0.4))
-                } else {
-                    picture(photo.picture, CGRect(x: 0, y: stage.top, width: stage.width, height: stage.photo)).scaleEffect(near)
-                }
-            }
-            if case .again(let old, _) = scene.kind, let photo = story.pictures[old.id], story.blend > 0 {
-                picture(photo.picture, CGRect(x: 0, y: stage.top, width: stage.width, height: stage.photo)).scaleEffect(near).opacity(story.blend)
-            }
-        }
-    }
-
-    private func picture(_ picture: CGImage, _ place: CGRect) -> some View {
-        Image(decorative: picture, scale: 1)
-            .resizable()
-            .accessibilityIgnoresInvertColors()
-            .frame(width: place.width, height: place.height)
-            .position(x: place.midX, y: place.midY)
-    }
-
-    /// The photos melt into the dark above and below; the newest one's dark goes away as it grows.
-    private func edges(grown: Double) -> some View {
-        let stage = story.stage, height = Double(screen.size.height), comes = stage.photo * VoyageStage.comesOut
-        let foot = stage.top + stage.photo, page = height * (story.page?.photo.height ?? 1)
-        let top = stage.top * (1 - grown) - comes * grown, end = foot + (page * 1.02 - foot) * grown
-        let begins = end - stage.photo * (1 - VoyageStage.melts) * (1 - grown * 0.4)
-        func dark(_ y: Double) -> Double { max(1 - VoyageGlobe.smooth(y, top, top + comes), VoyageGlobe.smooth(y, begins, end)) }
-        let steps = (0...8).map { Double($0) / 8 }, places = steps.map { top + comes * $0 } + steps.map { begins + (end - begins) * $0 }
-        return LinearGradient(stops: ([0, height] + places.filter { $0 > 0 && $0 < height }).sorted().map {
-            .init(color: .black.opacity(dark($0)), location: $0 / max(height, 1))
-        }, startPoint: .top, endPoint: .bottom)
-    }
-
-    // MARK: The words under the photos
+    // MARK: Parts II to V: the words under the photos
 
     private func captions(_ score: VoyageTaleScore) -> some View {
-        let number = score.scene(at: story.time), top = story.stage.top + story.stage.photo + 18
+        let number = score.scene(at: story.time)
         return ZStack(alignment: .top) {
             ForEach([number - 1, number].filter(score.scenes.indices.contains), id: \.self) { index in
-                // The newest one's name goes before the photo grows over its place: the start page has its own.
-                let gone = index == score.scenes.count - 1 ? VoyageGlobe.smooth(score.grown(at: story.time), 0, 0.3) : 0
-                let seen = score.words(of: index, at: story.time) * (1 - gone)
+                let seen = score.words(of: index, at: story.time)
                 if seen > 0 { caption(score.scenes[index]).opacity(seen) }
             }
         }
-        .frame(width: screen.size.width)
-        .padding(.top, top)
-        .foregroundStyle(VoyageLook.words)
     }
 
     @ViewBuilder
     private func caption(_ scene: VoyageTaleScore.Scene) -> some View {
-        let words = words(scene.photo.trip)
+        let words = words(scene.photo.trip), caption = caption
         switch scene.kind {
-        case .quick: Text(verbatim: year(scene.photo)).font(serif(1.25)).monospacedDigit().padding(.top, 14)
-        case .calm: name(words.place, year(scene.photo))
-        case .arrival: name(words.place, words.when)
-        case .again(let old, let isSame): again(old, scene.photo, isSame: isSame)
+        case .quick: line(String(scene.photo.year), caption.quick.size, at: caption.quick.line)
+        case .calm: two(words.place, String(scene.photo.year))
+        case .arrival: two(words.place, words.when)
+        case .again(let old, _): again(old, scene.photo, stands: scene.stands)
         }
     }
 
-    private func name(_ place: String, _ when: String) -> some View {
-        VStack(spacing: 4) {
-            Text(verbatim: place).font(serif(1)).lineLimit(2).minimumScaleFactor(0.5).multilineTextAlignment(.center)
-            Text(verbatim: when).font(serif(0.8)).opacity(contrast == .increased ? 1 : 0.62)
+    private func two(_ place: String, _ when: String) -> some View {
+        let caption = caption
+        return ZStack(alignment: .top) {
+            line(place, caption.size(of: place), at: caption.name)
+            line(when, caption.size(of: when), at: caption.under).opacity(quiet)
         }
-        // Clear of the thread beside it.
-        .padding(.horizontal, screen.size.width * 0.13)
         .accessibilityElement(children: .combine)
     }
 
-    /// The place, and under it the two years on the thread: a tap or a finger goes from one to the other.
-    private func again(_ old: VoyageTale.Photo, _ new: VoyageTale.Photo, isSame: Bool) -> some View {
-        let shown = story.blend > 0.5 ? old : new
-        return VStack(spacing: 16) {
-            Text(verbatim: words(shown.trip).place).font(serif(1)).lineLimit(1).minimumScaleFactor(0.5).padding(.horizontal, 24)
-            ZStack {
-                time(old, isSame: isSame, isOlder: true).position(x: screen.size.width * 0.28, y: 32)
-                time(new, isSame: isSame, isOlder: false).position(x: screen.size.width * 0.72, y: 32)
-            }
-            .frame(width: screen.size.width, height: 64)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 6).onChanged { story.touches($0.location.x) }.onEnded { _ in story.letsGo() })
-            .onGeometryChange(for: Double.self) { $0.frame(in: .named(Self.space)).midY } action: { line in
-                let half = isSame ? screen.size.width * 0.1 : screen.size.width * 0.17
-                story.years = (line, [0.28, 0.72].map { screen.size.width * $0 - half...screen.size.width * $0 + half })
-            }
-        }
+    /// Its letters stand on a line so far down.
+    private func line(_ text: String, _ size: Double, at foot: Double) -> some View {
+        Text(verbatim: text)
+            .font(VoyageType.font(size))
+            .tracking(VoyageType.close * size)
+            .lineLimit(2)
+            .minimumScaleFactor(0.6)
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 24)
+            .alignmentGuide(.bottom) { $0[.lastTextBaseline] }
+            .frame(width: screen.size.width, height: foot, alignment: .bottom)
     }
 
-    private func time(_ photo: VoyageTale.Photo, isSame: Bool, isOlder: Bool) -> some View {
-        let share = isOlder ? story.blend : 1 - story.blend, text = isSame ? year(photo) : "\(Self.month(photo.month)) \(year(photo))"
-        return Button { story.chooses(older: isOlder) } label: {
+    /// The place, and under it the two years on the thread: a tap or a finger goes from one to the other.
+    private func again(_ old: VoyageTale.Photo, _ new: VoyageTale.Photo, stands: Double) -> some View {
+        let caption = caption, marks = caption.marks(old, new), since = story.time - stands, places = caption.places, middle = screen.size.width / 2
+        let place = words(new.trip).place, other = words(old.trip).place, share = place == other ? 0 : story.blend
+        // The newer one stood under the name like every year; it goes to its place as the thread becomes the line.
+        let parts = story.isCalm ? 1 : VoyageTaleScore.softer(since, 1.4, 2.6), older = story.isCalm ? 1 : VoyageGlobe.smooth(since, 1.9, 2.7)
+        let small = caption.small / max(marks.size, 1), dim = contrast == .increased ? 0.7 : 0.42, under = caption.under - 0.3185 * caption.small
+        return ZStack(alignment: .top) {
+            line(place, caption.size(of: place), at: caption.name).opacity(1 - share)
+            if share > 0 { line(other, caption.size(of: other), at: caption.name).opacity(share) }
+            mark(marks.old, marks.size, isOlder: true)
+                .opacity((dim + (1 - dim) * story.blend) * older)
+                .position(x: places.x, y: caption.line)
+            mark(marks.new, marks.size, isOlder: false)
+                .opacity(quiet + (dim + (1 - dim) * (1 - story.blend) - quiet) * parts)
+                .scaleEffect(small + (1 - small) * parts)
+                .position(x: middle + (places.y - middle) * parts, y: under + (caption.line - under) * parts)
+        }
+        .frame(width: screen.size.width, height: caption.line + 40)
+        .contentShape(Rectangle().size(width: screen.size.width, height: 88).offset(y: caption.line - 44))
+        .gesture(DragGesture(minimumDistance: 6).onChanged { story.touches($0.location.x) }.onEnded { _ in story.letsGo() })
+    }
+
+    private func mark(_ text: String, _ size: Double, isOlder: Bool) -> some View {
+        Button { story.chooses(older: isOlder) } label: {
             Text(verbatim: text)
-                .font(serif(isSame ? 0.8 : 0.5))
-                .monospacedDigit()
+                .font(VoyageType.font(size))
+                .tracking(VoyageType.close * size)
                 .lineLimit(1)
-                .minimumScaleFactor(0.5)
-                .opacity((contrast == .increased ? 0.7 : 0.45) + (contrast == .increased ? 0.3 : 0.55) * share)
-                .frame(width: screen.size.width * (isSame ? 0.2 : 0.33), height: 60)
+                .fixedSize()
+                .frame(minWidth: 88, minHeight: 64)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(Text(verbatim: "Foto von \(isSame ? year(photo) : text)"))
-        .accessibilityAddTraits(share > 0.5 ? .isSelected : [])
+        .accessibilityLabel(Text(verbatim: "Foto von \(text)"))
+        .accessibilityAddTraits((story.blend > 0.5) == isOlder ? .isSelected : [])
         .accessibilityIdentifier(isOlder ? "voyage.beginning.older" : "voyage.beginning.newer")
     }
-
-    private func serif(_ share: Double) -> Font {
-        let low = screen.size.height < 740 ? 0.86 : 1.0
-        return .system(size: min(large, 60) * share * low * 0.86, weight: .regular, design: .serif)
-    }
-
-    private func year(_ photo: VoyageTale.Photo) -> String { String(photo.year) }
-
-    private static func month(_ number: Int) -> String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: "de_DE")
-        return calendar.shortStandaloneMonthSymbols.indices.contains(number - 1) ? calendar.standaloneMonthSymbols[number - 1] : ""
-    }
-}
-
-/// The thread's layer of the first opening.
-private struct VoyageStoryThread: UIViewRepresentable {
-    let story: VoyageStory
-
-    func makeUIView(context: Context) -> SilkRoom {
-        let room = SilkRoom()
-        room.fills { [story] view, machine in story.stands(on: view, machine) }
-        return room
-    }
-
-    func updateUIView(_ room: SilkRoom, context: Context) {}
 }
 #endif

@@ -46,11 +46,27 @@ struct VoyageArrivalTests {
             if shot.lamp.w > 0, let tip = picture.threads[0].way.points.last { #expect(hypot(tip.x - shot.lamp.x, tip.y - shot.lamp.y) < 1e-6) }
             if shot.lamp.w > 0.1 {
                 #expect(hypot(shot.lamp.x - before.x, shot.lamp.y - before.y) < 45, "the light leaps at \(step)")
-                #expect(shot.lamp.z >= before.z && shot.lamp.w <= before.w)
+                #expect(shot.lamp.z > before.z * 0.995 && shot.lamp.w <= before.w)
             }
             before = shot.lamp
         }
         #expect(before.w == 0)
+    }
+
+    /// Whoever swipes at once does not wait for it, and sees no break: the photo, its light and the thread go on from where they were.
+    @Test(arguments: [0.2, 0.45, 0.7, 1, 1.3]) func aFingerTakesItOverWithoutABreak(time: Double) throws {
+        let before = Self.row.arriving(4, at: time)
+        var row = Self.row
+        row.goesOnArriving(4, at: time, isLate: false)
+        let after = row.picture(at: 4).seen(through: row.lens(after: time)), one = try #require(before.shots.first), other = try #require(after.shots.first)
+        #expect((0..<4).allSatisfy { abs(one.place[$0] - other.place[$0]) < 1e-6 } && one.light == other.light && one.soft == other.soft)
+        #expect(hypot(one.lamp.x - other.lamp.x, one.lamp.y - other.lamp.y) < 8 && abs(one.lamp.z - other.lamp.z) < 1e-6 && one.lamp.w == other.lamp.w)
+        let (its, whole) = (Array(before.threads[0].way.points), Array(seen(after.threads[0])))
+        #expect(abs(its.count - whole.count) < 3)
+        // What has come to rest already lies where it lies; near the tip it still swings.
+        for index in stride(from: 0, to: max(min(its.count, whole.count) - 60, 1), by: 7) {
+            #expect(far(its[index], whole[index]) < 9, "\(index) of \(whole.count) is \(far(its[index], whole[index])) away")
+        }
     }
 
     /// A photo that comes later than its page is not simply there either: its light spreads from where the thread is nearest.

@@ -57,6 +57,8 @@ final class VoyageStrip {
         var time = 0.0
         /// The thread lay there already without a photo: it only lets go and falls into its new bow.
         var isLate: Bool
+        /// A finger took the photos meanwhile.
+        var isTaken = false
     }
 
     /// The kept numbers of the thread's motion, for the report.
@@ -135,10 +137,11 @@ final class VoyageStrip {
         let speed = seconds > 0 ? last.speed + (way / seconds - last.speed) * 0.4 : last.speed
         last = (time, place, speed, up)
         if let now = arrival {
-            // Whoever touches it does not wait for it.
-            let isTaken = abs(place - Double(now.page)) > 0.01 || up != 0
-            arrival?.time += seconds * (isTaken ? 4 : 1)
-            if now.time > VoyageRow.arrives || isTaken && !now.isLate { arrival = nil }
+            // Whoever touches it does not wait for it: the rest of it comes while the photos follow the finger.
+            let isTaken = now.isTaken || abs(place - Double(now.page)) > 0.01 || up != 0
+            arrival?.isTaken = isTaken
+            arrival?.time += seconds * (isTaken ? 3 : 1)
+            if now.time > VoyageRow.arrives { arrival = nil }
         }
         if isCalm {
             sway.rest()
@@ -161,12 +164,15 @@ final class VoyageStrip {
         guard let room, !pages.isEmpty else { return SilkScene() }
         // Until the photo one looks at is there, the page is dark.
         guard pages[middle].photo != nil || pages[middle].isBare || abs(place - Double(middle)) > 0.02 || turns[middle] != nil else { return SilkScene() }
-        var row = near(room)
-        if let arrival, let index = row.pages.firstIndex(where: { $0.number == arrival.page }) {
-            guard arrival.isLate else { return SilkScene(picture: row.arriving(arrival.page, at: arrival.time).leaning(eye), prints: prints) }
-            row.pages[index].seen = VoyageGlobe.smooth(arrival.time, 0, 0.8)
+        var row = near(room), lens = VoyageLens()
+        if let arrival {
+            guard arrival.isLate || arrival.isTaken else {
+                return SilkScene(picture: row.arriving(arrival.page, at: arrival.time).leaning(eye), prints: prints)
+            }
+            row.goesOnArriving(arrival.page, at: arrival.time, isLate: arrival.isLate)
+            if !arrival.isLate { lens = row.lens(after: arrival.time) }
         }
-        return SilkScene(picture: row.picture(at: place, sway, rise, spot: spot).leaning(eye), prints: prints)
+        return SilkScene(picture: row.picture(at: place, sway, rise, spot: spot).seen(through: lens).leaning(eye), prints: prints)
     }
 
     /// The pages round the one in the middle, each with its thread.

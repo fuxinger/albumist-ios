@@ -63,9 +63,18 @@ struct VoyagePicture: Hashable, Sendable {
     func stretched(by way: Double, height: Double) -> VoyagePicture {
         guard way > 0, height > 0 else { return self }
         let middle = (shots.first?.place).map { $0.x + $0.z / 2 } ?? 0
-        let lens = VoyageLens(scale: 1 + way / height, centre: SIMD2(middle, height), aside: SIMD2(0, way))
+        return seen(through: VoyageLens(scale: 1 + way / height, centre: SIMD2(middle, height), aside: SIMD2(0, way)))
+    }
+
+    /// All of it from nearer or further away.
+    func seen(through lens: VoyageLens) -> VoyagePicture {
+        guard lens.scale != 1 || lens.aside != .zero else { return self }
         var made = self
-        for index in shots.indices { made.shots[index].place = lens.place(shots[index].place) }
+        for (index, shot) in shots.enumerated() {
+            made.shots[index].place = lens.place(shot.place)
+            let lamp = lens.place(SIMD4(shot.lamp.x, shot.lamp.y, shot.lamp.z, 0))
+            (made.shots[index].lamp.x, made.shots[index].lamp.y, made.shots[index].lamp.z) = (lamp.x, lamp.y, lamp.z)
+        }
         for index in threads.indices {
             (made.threads[index].way, made.threads[index].light) = (lens.place(threads[index].way), lens.place(threads[index].light))
             made.threads[index].cover?.place = lens.place(threads[index].cover?.place ?? SIMD4(0, 0, 1, 1))

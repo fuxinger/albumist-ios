@@ -29,8 +29,8 @@ struct VoyageStage: Hashable, Sendable {
 
     /// From here on a photo is lost in the dark at its foot, in shares of its height.
     static let melts = 0.834
-    /// How much of the photo melts into the dark, in points: at its left, its top, its right and its foot.
-    var edges: SIMD4<Double> { SIMD4(1, 0.237 * photo, 1, (1 - Self.melts) * photo) }
+    /// How much of the photo melts into the dark, in points: at its left, its top, its right and its foot. At its sides it fills the screen.
+    var edges: SIMD4<Double> { SIMD4(0, 0.237 * photo, 0, (1 - Self.melts) * photo) }
 
     /// How the thread of a photo lies.
     struct Lie: Hashable, Sendable {
@@ -62,7 +62,7 @@ struct VoyageStage: Hashable, Sendable {
         let round = Int(min(max((1 - goes.x * leads.x - goes.y * leads.y) * 46, 0), 34))
         let before = [22, 10, 0].map { path.points[round + $0] }.map { SilkPoint(x: $0.x, y: top + $0.y, width: $0.width) }
         let knots = before + low.map { SilkPoint(x: $0.x * width, y: $0.y * height, width: $0.width, blur: $0.blur) }, pieces = SilkWay.pieces(through: knots)
-        var near = Array(SilkWay(through: knots, pieces: pieces).points.dropFirst(pieces[0] + pieces[1]))
+        let leaves = SilkWay(through: knots, pieces: pieces).points.dropFirst(pieces[0] + pieces[1] + 1)
         var far = SilkWay(points: path.points.dropFirst(round).reversed().map { point in
             var made = point
             made.y += top
@@ -70,7 +70,10 @@ struct VoyageStage: Hashable, Sendable {
         }).evened()
         // It comes out from behind something, or it is lost in the distance.
         if !path.isHiddenFar { far = far.fading(over: 54) }
-        var inside = far.points
+        // Where the two meet it turns in a round.
+        let seam = far.points.count - 1, all = SilkWay.rounded(far.points + leaves, at: seam, over: 96)
+        var (inside, near) = (Array(all[...seam]), Array(all[seam...]))
+        inside = VoyageUnder.shaded(inside, in: isRight ? view : view.mirrored, top: top)
         if !isRight {
             for index in near.indices { near[index].x = width - near[index].x }
             for index in inside.indices { inside[index].x = width - inside[index].x }

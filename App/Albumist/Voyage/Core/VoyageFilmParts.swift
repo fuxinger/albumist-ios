@@ -90,7 +90,7 @@ extension VoyageFilm {
             at += count
             places.append(at)
         }
-        return (inside + all.dropFirst(pieces[0] + pieces[1] + 1), places)
+        return (SilkWay.rounded(inside + all.dropFirst(pieces[0] + pieces[1] + 1), at: inside.count - 1, over: 96), places)
     }
 
     // MARK: Part II: the first photo
@@ -241,8 +241,9 @@ extension VoyageFilm {
         if parts > 0 || tight > 0 {
             inside = SilkBends(inside).taut(0.2 * tight)
             let ends = years(from: inside.last ?? SilkPoint(x: 0, y: 0), heading: Self.heading(inside), to: act.lie.side, line)
-            let knots = zip(Self.evenly(near, 9).dropFirst(), ends).map { $0.mixed(with: $1, parts) }
-            near = Array(Self.joined(inside, knots).points.dropFirst(inside.count - 1))
+            let knots = zip(Self.evenly(near, 9).dropFirst(), ends).map { $0.mixed(with: $1, parts) }, all = Self.joined(inside, knots).points
+            near = Array(all.dropFirst(inside.count - 1))
+            inside = Array(all.prefix(inside.count))
         }
         let lens = lens(act, at: now.time, to: SIMD2(-40, -30), least: 0.86), fetch = fetched(act, at: now.time, inside: inside, near: near)
         twoShots(isCalm ? calmShot(act, at: now.time) : shot(act, fetch, at: now.time, lens), before, now, &made)
@@ -350,7 +351,7 @@ extension VoyageFilm {
         var shown = shot
         let high = 1 - VoyageGlobe.smooth(grown, 0, 0.75)
         (shown.place, shown.part) = (place, newest.part(frame, grown))
-        shown.edges = pointwiseMax(shown.edges * SIMD4(1, high, 1, 1 + 0.5 * VoyageGlobe.smooth(grown, 0.1, 0.6)), SIMD4(repeating: 1))
+        shown.edges *= SIMD4(1, high, 1, 1 + 0.5 * VoyageGlobe.smooth(grown, 0.1, 0.6))
         shown.corners *= 1 - grown
         shown.whole = VoyageGlobe.smooth(grown, 0.85, 1)
         return shown

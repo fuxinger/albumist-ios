@@ -15,11 +15,16 @@ struct SilkPoint: Hashable, Sendable {
     var hidden = 0.0
     /// How often the fibres have gone round each other up to here (`SilkYarn`).
     var turn = 0.0
+    /// What lies under it here: how much of a shadow there is on that, none on the sky; and how high it hangs over that, in measures of how far beside
+    /// it its shadow falls when it lies on something (`VoyageUnder`).
+    var casts = 1.0
+    var lifted = 0.0
 
     /// The same point with everything halfway, or some other share of the way, to another one.
     func mixed(with other: SilkPoint, _ share: Double) -> SilkPoint {
         func at(_ path: KeyPath<SilkPoint, Double>) -> Double { self[keyPath: path] + (other[keyPath: path] - self[keyPath: path]) * share }
-        return SilkPoint(x: at(\.x), y: at(\.y), width: at(\.width), blur: at(\.blur), alpha: at(\.alpha), light: at(\.light), hidden: at(\.hidden))
+        return SilkPoint(x: at(\.x), y: at(\.y), width: at(\.width), blur: at(\.blur), alpha: at(\.alpha), light: at(\.light), hidden: at(\.hidden),
+                         casts: at(\.casts), lifted: at(\.lifted))
     }
 }
 
@@ -72,6 +77,34 @@ struct SilkWay: Hashable, Sendable {
         }
         made.append(last)
         return SilkWay(points: made)
+    }
+
+    /// Where two pieces of it meet it turns in a round and not in a corner: each point there goes where those beside it would have it, the more of them
+    /// the nearer it lies to the seam. `reach`: so far to either side, in points of the screen.
+    static func rounded(_ points: [SilkPoint], at seam: Int, over reach: Double) -> [SilkPoint] {
+        guard points.indices.contains(seam), points.count > 4, reach > 1 else { return points }
+        var gone = [0.0]
+        for (one, next) in zip(points, points.dropFirst()) { gone.append(gone[gone.count - 1] + hypot(next.x - one.x, next.y - one.y)) }
+        var made = points
+        for index in points.indices {
+            let near = 1 - pow((gone[index] - gone[seam]) / reach, 2)
+            guard near > 0 else { continue }
+            // As far to one side as to the other, so the ends stay where they are.
+            let soft = 0.34 * reach * near * near, most = min(2.5 * soft, gone[index] - gone[0], gone[gone.count - 1] - gone[index])
+            guard most > 0.5 else { continue }
+            var x = 0.0, y = 0.0, all = 0.0
+            func counts(_ other: Int) {
+                let wide = gone[min(other + 1, gone.count - 1)] - gone[max(other - 1, 0)], off = (gone[other] - gone[index]) / soft
+                let weight = wide * exp(-off * off / 2)
+                (x, y, all) = (x + points[other].x * weight, y + points[other].y * weight, all + weight)
+            }
+            counts(index)
+            var before = index - 1, after = index + 1
+            while before >= 0, gone[index] - gone[before] <= most { counts(before); before -= 1 }
+            while after < points.count, gone[after] - gone[index] <= most { counts(after); after += 1 }
+            (made[index].x, made[index].y) = (x / all, y / all)
+        }
+        return made
     }
 
     /// How often its fibres have gone round each other at each point: `turn` at the first one, and on from there. Two pieces of a thread made one
@@ -190,7 +223,7 @@ private struct Stretch {
         }
         func eased(_ path: KeyPath<SilkPoint, Double>) -> Double { from[keyPath: path] + (until[keyPath: path] - from[keyPath: path]) * soft }
         return SilkPoint(x: along(\.x), y: along(\.y), width: eased(\.width), blur: eased(\.blur), alpha: eased(\.alpha), light: eased(\.light),
-                         hidden: eased(\.hidden))
+                         hidden: eased(\.hidden), casts: eased(\.casts), lifted: eased(\.lifted))
     }
 }
 #endif

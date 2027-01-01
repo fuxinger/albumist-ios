@@ -96,7 +96,7 @@ struct VoyageRow: Sendable {
     private func frame(_ page: Page, at place: Double, up: Double) -> SIMD4<Double> {
         let away = Double(page.number) - place
         guard !isCalm, away != 0 else { return SIMD4(0, -up, room.width, room.height) }
-        let scale = 1 - 0.09 * VoyageGlobe.smooth(min(abs(away), 1), 0, 1), held = page.rest.points[away < 0 ? page.rest.points.count - 1 : 0]
+        let scale = 1 - 0.03 * VoyageGlobe.smooth(min(abs(away), 1), 0, 1), held = page.rest.points[away < 0 ? page.rest.points.count - 1 : 0]
         return SIMD4(held.x * (1 - scale) + away * room.step, held.y * (1 - scale) - up, room.width * scale, room.height * scale)
     }
 
@@ -105,10 +105,10 @@ struct VoyageRow: Sendable {
         guard let photo = page.photo else { return nil }
         let away = Double(page.number) - place, far = min(abs(away), 1), risen = up / room.height, frame = frame(page, at: place, up: up)
         var made = VoyagePicture.Shot(photo: photo.name, place: frame, part: photo.part, tone: photo.tone)
-        (made.corners, made.whole, made.edges) = (0, 1, SIMD4(repeating: 1))
+        (made.corners, made.whole, made.edges) = (0, 1, SIMD4(repeating: 0))
         if risen > 0 {
             made.whole = 1 - VoyageGlobe.smooth(risen, 0, 0.03)
-            made.edges.w = 1 + 360 * VoyageGlobe.smooth(risen, 0, 0.14)
+            made.edges.w = 360 * VoyageGlobe.smooth(risen, 0, 0.14)
             // Below it the earth comes up, and is the brighter one.
             made.bright = 1 - 0.25 * risen
         }
@@ -125,7 +125,7 @@ struct VoyageRow: Sendable {
         made.part.x -= spare.x / room.width * photo.part.z
         made.part.z += (spare.x + spare.y) / room.width * photo.part.z
         made.light = min(made.light, 1.25 - 0.80 * VoyageGlobe.smooth(far, 0.06, 0.95))
-        made.edges = pointwiseMax(SIMD4(104, 84, 104, 84) * soft, made.edges)
+        made.edges = pointwiseMax(SIMD4(96, 0, 96, 0) * soft, made.edges)
         made.whole = min(made.whole, 1 - VoyageGlobe.smooth(far, 0, 0.05))
         (made.corners, made.soft) = (0.4 * soft, made.soft + 0.9 * VoyageGlobe.smooth(far, 0.35, 1))
         return made

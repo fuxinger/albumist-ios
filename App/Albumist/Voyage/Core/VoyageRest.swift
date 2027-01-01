@@ -18,10 +18,12 @@ struct VoyageSeam: Hashable, Sendable {
         _ = chance.next()
         let high = room.foot - room.top, one = chance.next(), two = chance.next(), three = chance.next(), isOdd = chance.next() < 0.28
         func at(_ from: Double, _ until: Double) -> Double { room.top + high * (from + (until - from) * one) }
-        if isLast { return VoyageSeam(y: at(0.16, 0.50), lean: -0.15 - 0.45 * two, width: 3.6 + 0.5 * three) }
+        if isLast { return VoyageSeam(y: at(0.16, 0.50), lean: -0.15 - 0.45 * two, width: 3.8 + 1.4 * three) }
         // What is near lies low, as on the ground, unless it passes over one's head.
-        if isNear { return VoyageSeam(y: isOdd ? at(0.06, 0.30) : at(0.58, 0.94), lean: (two - 0.5) * 1.5, width: 5.0 + 1.6 * three, blur: 0.25 * three) }
-        return VoyageSeam(y: isOdd ? at(0.52, 0.72) : at(0.10, 0.46), lean: (two - 0.5) * 1.3, width: 2.5 + 0.9 * three)
+        if isNear {
+            return VoyageSeam(y: isOdd ? at(0.06, 0.30) : at(0.58, 0.94), lean: (two - 0.5) * 1.5, width: 6.4 + 3.4 * three, blur: 0.15 + 0.55 * three)
+        }
+        return VoyageSeam(y: isOdd ? at(0.52, 0.72) : at(0.10, 0.46), lean: (two - 0.5) * 1.3, width: 1.7 + 0.8 * three)
     }
 }
 
@@ -70,7 +72,7 @@ struct VoyageRest: Hashable, Sendable {
         let begin = SIMD2(-VoyageRoom.gap / 2, from.y)
         guard let until else {
             let made = VoyageEnd(view, from: from, &chance, in: room)
-            points = SilkWay(points: made.points.setting(out: from.lean)).resting(isFree: true)
+            points = VoyageUnder.shaded(SilkWay(points: made.points.setting(out: from.lean)).resting(isFree: true, glows: 0.24), in: view, isFree: true)
             cost = made.cost
             lamp = points.isEmpty ? begin : points[points.count * 3 / 4].spot
             isBehind = points.contains { $0.hidden > 0 }
@@ -80,9 +82,10 @@ struct VoyageRest: Hashable, Sendable {
         let found = Self.passing(.init(from: begin, leaves: from.lean, to: end, arrives: until.lean), grows: until.width > from.width, judge, &chance)
         cost = found.cost
         let way = Self.silk(found, from: from, until: until).setting(out: from.lean)
-        points = SilkWay(points: way.reversed().setting(out: until.lean + .pi).reversed()).resting()
+        let grows = until.width > from.width, silk = SilkWay(points: way.reversed().setting(out: until.lean + .pi).reversed())
+        points = VoyageUnder.shaded(silk.resting(glows: grows ? 0.24 : 0.76), in: view)
         // Where it is nearest.
-        lamp = points.isEmpty ? begin : points[points.count * (until.width > from.width ? 64 : 36) / 100].spot
+        lamp = points.isEmpty ? begin : points[points.count * (grows ? 64 : 36) / 100].spot
         isBehind = points.contains { $0.hidden > 0 }
     }
 
@@ -152,8 +155,9 @@ private extension [SilkPoint] {
 
 private extension SilkWay {
     /// Ready to be drawn: its points at the same distance from each other, its fibres and its sheen in it. From one seam to the other the fibres go
-    /// round each other a whole number of times, and at a seam there is no sheen, so the next photo's thread goes on without a break.
-    func resting(isFree: Bool = false) -> [SilkPoint] {
+    /// round each other a whole number of times, and at a seam there is no sheen, so the next photo's thread goes on without a break. `glows`: where
+    /// it is lit once more, far from its lamp, in shares of the way.
+    func resting(isFree: Bool = false, glows: Double) -> [SilkPoint] {
         guard points.count > 2, let first = points.first else { return points }
         let long = length, count = max(Int((long / 2).rounded()), 8), step = long / Double(count)
         var made = [first], index = 0, from = 0.0, next = hypot(points[1].x - first.x, points[1].y - first.y)
@@ -171,7 +175,8 @@ private extension SilkWay {
             var point = spun.points[number]
             let gone = Double(number) * step, seam = VoyageGlobe.smooth(gone, 0, 70) * (isFree ? 1 : VoyageGlobe.smooth(long - gone, 0, 70))
             point.turn *= fits
-            point.light += (shiny.points[number].light - point.light) * seam
+            let glow = 1 + 0.9 * exp(-pow((gone - glows * long) / 84, 2))
+            point.light += (shiny.points[number].light * glow - point.light) * seam
             return point
         }
     }

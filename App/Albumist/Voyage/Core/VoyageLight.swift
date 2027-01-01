@@ -8,7 +8,7 @@ struct VoyageLightValues: Hashable, Sendable {
     /// Where it stands, in points of the picture, and which part of the photo that is.
     var place = SIMD4<Float>(0, 0, 1, 1)
     var part = SIMD4<Float>(0, 0, 1, 1)
-    /// How far its edges melt into the dark: left, top, right, foot.
+    /// How far its edges melt into the dark: left, top, right, foot; below one point of the picture it has none there.
     var edges = SIMD4<Float>(repeating: 1)
     /// Its light in red, green and blue, and its contrast.
     var tone = SIMD4<Float>(1, 1, 1, 1)
@@ -25,7 +25,7 @@ struct VoyageLightValues: Hashable, Sendable {
         self.screen = SIMD4(Float((screen.width * scale).rounded()), Float((screen.height * scale).rounded()), grain, Float(max(log2(points / 50), 0)))
         place = SIMD4<Float>(shot.place * scale)
         part = SIMD4<Float>(shot.part)
-        edges = SIMD4<Float>(pointwiseMax(shot.edges * scale, SIMD4(repeating: 1)))
+        edges = SIMD4<Float>(pointwiseMax(shot.edges * scale, SIMD4(repeating: 0.25)))
         let light = shot.bright * shot.tone.bright
         tone = SIMD4(Float(shot.tone.tint.x * light), Float(shot.tone.tint.y * light), Float(shot.tone.tint.z * light), Float(shot.tone.contrast))
         look = SIMD4(Float(shot.light), Float(shot.tone.colour), Float(shot.soft + max(log2(points / here), 0)), Float(shot.solid))

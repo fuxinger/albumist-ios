@@ -42,7 +42,7 @@ enum SilkShader {
 
     static let metal = """
     struct Values { float4 screen, light, lamp, from, gold, coverPlace, coverPart, shadow, shadowPart, table; };
-    struct WayPoint { float4 place, look; };
+    struct WayPoint { float4 place, look, under; };
     struct Fibre { float4 at [[position]]; float4 across, bundle; float2 here; float2 shown; };
     struct Shade { float4 at [[position]]; float2 across; float2 here; float2 shown; };
 
@@ -125,16 +125,16 @@ enum SilkShader {
     vertex Shade silkShade(uint corner [[vertex_id]], constant Values &v [[buffer(0)]], const device WayPoint *way [[buffer(1)]]) {
         int count = int(v.screen.w), i = int(corner / 2), first = int(v.shadowPart.x), last = int(v.shadowPart.y);
         float side = corner % 2 == 0 ? -1. : 1., t = float(i - first) / max(1., float(last - first));
-        float4 place = way[i].place, look = way[i].look;
+        float4 place = way[i].place, look = way[i].look, under = way[i].under;
         float2 along = course(way, i, count);
-        float wide = (place.z * .5 + place.w) * v.screen.z * v.shadow.z, reach = wide * 1.6 + 2.;
-        float2 p = (place.xy + v.shadow.xy) * v.screen.z + float2(along.y, -along.x) * reach * side;
+        float wide = ((place.z * .5 + place.w) * v.shadow.z + under.y) * v.screen.z, reach = wide * 1.6 + 2.;
+        float2 p = (place.xy + v.shadow.xy * under.x) * v.screen.z + float2(along.y, -along.x) * reach * side;
         float ends = smoothstep(0., .12, t) * (1. - smoothstep(.88, 1., t));
         Shade out;
         out.at = clip(p, v.screen.xy);
         out.across = float2(reach * side, max(.5, wide));
         out.here = p;
-        out.shown = float2(look.x * ends, look.z);
+        out.shown = float2(look.x * ends * under.z, look.z);
         return out;
     }
 

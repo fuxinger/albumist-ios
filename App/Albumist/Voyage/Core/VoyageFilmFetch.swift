@@ -39,7 +39,8 @@ extension VoyageFilm {
         let held = inside.map(placed), edge = held.last ?? SilkPoint(x: 0, y: 0), was = inside.last ?? edge, last = Double(max(near.count - 1, 1))
         var points = held + near.enumerated().dropFirst().map { index, point in
             var made = point
-            let hangs = pow(1 - Double(index) / last, 2)
+            // All of it right where it leaves the photo, so it has no corner there.
+            let along = Double(index) / last, hangs = pow(1 - along, 3) * (1 + 3 * along)
             made.x += (edge.x - was.x) * hangs
             made.y += (edge.y - was.y) * hangs
             return made

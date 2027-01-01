@@ -21,7 +21,8 @@ struct SilkLight: Hashable, Sendable {
     }
 }
 
-/// A soft shadow on whatever the thread lies on: how far beside it, how wide, how dark, and along which part of the way (shares, 0 to 1).
+/// A soft shadow on whatever the thread lies on: how far beside it where it is as wide as `SilkPoint.near`, how wide, how dark, and along which part of
+/// the way (shares, 0 to 1). Every point says itself whether anything is under it, and how high it hangs there (`SilkPoint.casts`, `lifted`).
 struct SilkShadow: Hashable, Sendable {
     var beside: SIMD2<Double>
     var spread = 1.5
@@ -74,12 +75,26 @@ extension SilkValues {
     }
 }
 
+extension SilkPoint {
+    /// So wide is silk close by; its shadow falls as far beside it as `SilkShadow.beside` says.
+    static let near = 5.0
+
+    /// Its shadow. What is fine is far away, and so is its shadow from it; what hangs high throws a wide and faint one far beside it.
+    var under: (beside: Double, soft: Double, much: Double) {
+        let size = min(max(width / Self.near, 0.22), 1.6)
+        return (size * (1 + lifted), 0.8 * size * lifted, casts / (1 + 0.28 * lifted))
+    }
+}
+
 extension SilkWay {
-    /// The way as the chip reads it: place, width and blur; then alpha, light, what is hidden and how far its fibres have turned.
+    /// The way as the chip reads it: place, width and blur; then alpha, light, what is hidden and how far its fibres have turned; then its shadow: how
+    /// far beside it, in measures of `SilkShadow.beside`, how much wider than itself, in points, and how much of it there is.
     var forTheChip: [SIMD4<Float>] {
         points.flatMap { point in
-            [SIMD4(Float(point.x), Float(point.y), Float(point.width), Float(point.blur)),
-             SIMD4(Float(point.alpha), Float(point.light), Float(point.hidden), Float(point.turn))]
+            let under = point.under
+            return [SIMD4(Float(point.x), Float(point.y), Float(point.width), Float(point.blur)),
+                    SIMD4(Float(point.alpha), Float(point.light), Float(point.hidden), Float(point.turn)),
+                    SIMD4(Float(under.beside), Float(under.soft), Float(under.much), 0)]
         }
     }
 

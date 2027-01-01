@@ -83,13 +83,12 @@ struct VoyageCut: @unchecked Sendable {
     // MARK: What is known of it
 
     /// As it is seen on its place, for the thread's way through it.
-    var view: VoyagePath.View { found.view(window, width: place.width, height: place.height, horizon: glance.horizon) }
+    var view: VoyagePath.View { found.view(window, width: place.width, height: place.height, lines: (glance.horizon, glance.sky)) }
 
     /// As it stands on the first opening's stage. `words`: half the width of the words under it.
     func film(on stage: VoyageStage, words: Double) -> VoyageFilm.Photo {
-        let part = onStage ?? window
-        return VoyageFilm.Photo(tone: glance.tone, view: found.view(part, width: stage.width, height: stage.photo,
-                                                                    horizon: VoyageFound.horizon(glance.horizon, of: window, in: part), words: words,
+        let part = onStage ?? window, lines = (VoyageFound.line(glance.horizon, of: window, in: part), VoyageFound.line(glance.sky, of: window, in: part))
+        return VoyageFilm.Photo(tone: glance.tone, view: found.view(part, width: stage.width, height: stage.photo, lines: lines, words: words,
                                                                     melts: VoyageStage.melts))
     }
 

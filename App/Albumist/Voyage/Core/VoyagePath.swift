@@ -18,6 +18,8 @@ struct VoyagePath: Hashable, Sendable {
         var front: VoyageFront?
         /// Where the ground or the water ends and the far side begins, at equal distances from left to right; empty: nothing of the kind was found.
         var horizon: [Double] = []
+        /// How far down there is only sky, at equal distances from left to right; empty: nobody has looked.
+        var sky: [Double] = []
         /// Half the width of the words under it: the thread goes round them.
         var words = 150.0
 
@@ -25,17 +27,20 @@ struct VoyagePath: Hashable, Sendable {
         var mirrored: View {
             func turned(_ box: VoyageBox) -> VoyageBox { VoyageBox(left: width - box.right, top: box.top, right: width - box.left, foot: box.foot) }
             return View(width: width, height: height, people: people.map { Person(head: turned($0.head), body: turned($0.body)) }, front: front?.turned,
-                        horizon: horizon.reversed(), words: words)
+                        horizon: horizon.reversed(), sky: sky.reversed(), words: words)
         }
 
         /// How far out the thread has to go beside the words, in points: clear of them, and never over the edge.
         var side: Double { min(max(width / 2 + words + 34, 0.85 * width), 0.962 * width) }
 
-        /// The far side at a place, as the whole line has it.
-        fileprivate func level(at x: Double) -> Double? {
-            guard horizon.count > 1, width > 0 else { return horizon.first }
-            let place = min(max(x / width, 0), 1) * Double(horizon.count - 1), index = min(Int(place), horizon.count - 2)
-            return horizon[index] + (horizon[index + 1] - horizon[index]) * (place - Double(index))
+        /// The far side at a place, and the end of the sky there, as the whole line has it.
+        func level(at x: Double) -> Double? { Self.height(of: horizon, at: x / max(width, 1)) }
+        func sky(at x: Double) -> Double? { Self.height(of: sky, at: x / max(width, 1)) }
+
+        private static func height(of line: [Double], at share: Double) -> Double? {
+            guard line.count > 1 else { return line.first }
+            let place = min(max(share, 0), 1) * Double(line.count - 1), index = min(Int(place), line.count - 2)
+            return line[index] + (line[index + 1] - line[index]) * (place - Double(index))
         }
 
         fileprivate var room: VoyageRoom { VoyageRoom(width: width, height: height, top: 0, foot: height) }

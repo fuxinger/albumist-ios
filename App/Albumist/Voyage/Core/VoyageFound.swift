@@ -17,9 +17,10 @@ struct VoyageFound: Hashable, Sendable {
         SIMD4((window.x - picture.x) / picture.z, (window.y - picture.y) / picture.w, window.z / picture.z, window.w / picture.w)
     }
 
-    /// One part of the photo as it is seen on a page of so many points. `horizon`: in shares of the part; `words`: half the width of the words under it;
-    /// `melts`: from where on it is lost in the dark at its foot, in shares of its height.
-    func view(_ window: SIMD4<Double>, width: Double, height: Double, horizon: [Double] = [], words: Double = 150, melts: Double = 1) -> VoyagePath.View {
+    /// One part of the photo as it is seen on a page of so many points. `lines`: its horizon and the end of its sky, in shares of the part; `words`: half
+    /// the width of the words under it; `melts`: from where on it is lost in the dark at its foot, in shares of its height.
+    func view(_ window: SIMD4<Double>, width: Double, height: Double, lines: (horizon: [Double], sky: [Double]) = ([], []), words: Double = 150,
+              melts: Double = 1) -> VoyagePath.View {
         func placed(_ box: SIMD4<Double>) -> VoyageBox {
             let left = (box.x - window.x) / window.z * width, top = (box.y - window.y) / window.w * height
             return VoyageBox(left: left, top: top, right: left + box.z / window.z * width, foot: top + box.w / window.w * height)
@@ -34,11 +35,11 @@ struct VoyageFound: Hashable, Sendable {
             + others.map(VoyageBox.person(whole:))
         return VoyagePath.View(width: width, height: height, people: who.map { .init(head: $0.head, body: $0.body) },
                                front: front.flatMap { VoyageFront($0, part: part(window), shape: height / max(width, 1)) }?.melting(from: melts),
-                               horizon: horizon.map { $0 * height }, words: words)
+                               horizon: lines.horizon.map { $0 * height }, sky: lines.sky.map { $0 * height }, words: words)
     }
 
-    /// Where the far side begins (`VoyageGlance.horizon`), found in one part of the photo and seen in another one.
-    static func horizon(_ line: [Double], of one: SIMD4<Double>, in other: SIMD4<Double>) -> [Double] {
+    /// Where the far side begins (`VoyageGlance.horizon`), or where the sky ends, found in one part of the photo and seen in another one.
+    static func line(_ line: [Double], of one: SIMD4<Double>, in other: SIMD4<Double>) -> [Double] {
         guard line.count > 1, one != other else { return line }
         let last = Double(line.count - 1)
         return line.indices.map { number in

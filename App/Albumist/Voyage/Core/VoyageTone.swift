@@ -26,6 +26,8 @@ struct VoyageGlance: Hashable, Sendable {
     let tone: VoyageTone
     /// Where the ground or the water ends and the far side begins, at equal distances from left to right, in shares of its height; empty: nowhere.
     let horizon: [Double]
+    /// How far down from its top there is only sky, at equal distances from left to right, in shares of its height: 0 where there is none.
+    let sky: [Double]
     /// For each row how bright its bright parts are, toned.
     let lights: [Double]
 
@@ -49,7 +51,7 @@ struct VoyageGlance: Hashable, Sendable {
         tone.bright = min(max(0.30 / (light + 0.11), 0.48), 0.96)
         tone.contrast = 1.10 + 0.12 * VoyageGlobe.smooth(light, 0.3, 0.6)
         self.tone = tone
-        horizon = Self.horizon(in: Self.softened(grey))
+        (horizon, sky) = (Self.horizon(in: Self.softened(grey)), Self.sky(in: grey))
         // What stands in the middle matters: there the words are.
         let beside = Self.columns / 10
         lights = (0..<Self.rows).map { row in
@@ -62,6 +64,49 @@ struct VoyageGlance: Hashable, Sendable {
     func light(from: Double, until: Double) -> Double {
         let first = min(max(Int(from * Double(Self.rows)), 0), Self.rows - 1), last = min(max(Int(until * Double(Self.rows)), first), Self.rows - 1)
         return lights[first...last].max() ?? 0
+    }
+
+    /// The sky is soft; what stands under it is full of small things. From the top down to where that begins and goes on.
+    private static func sky(in grey: [Double]) -> [Double] {
+        let wide = columns / parts
+        func at(_ row: Int, _ column: Int) -> Double { grey[row * columns + column] }
+        return middles(of: (0..<parts).map { part -> Double in
+            let first = part * wide, last = first + wide, beside = max(first - 1, 0)..<min(last, columns - 1)
+            let isFull = (0..<rows).map { row -> Bool in
+                let across = beside.reduce(0) { $0 + abs(at(row, $1 + 1) - at(row, $1)) } / Double(beside.count)
+                let down = row < rows - 1 ? (first..<last).reduce(0) { $0 + abs(at(row + 1, $1) - at(row, $1)) } / Double(wide) : 0
+                return (across + down) / 2 > 0.030
+            }
+            let light = (0..<rows).map { row in (first..<last).reduce(0) { $0 + at(row, $1) } / Double(wide) }
+            return Double(Self.sky(isFull, light)) / Double(rows)
+        })
+    }
+
+    /// The row where the sky ends in one part of its width. `isFull`: small things are in that row; `light`: how bright it is.
+    private static func sky(_ isFull: [Bool], _ light: [Double]) -> Int {
+        let rows = isFull.count, reach = 6
+        func full(from row: Int) -> Int { isFull[row..<min(row + reach, rows)].count { $0 } }
+        func next(after row: Int) -> Int { (row..<rows).first { full(from: $0) >= min(4, rows - $0) } ?? rows }
+        func middle(_ part: Range<Int>) -> Double { light[part].reduce(0, +) / Double(part.count) }
+        var end = next(after: 0)
+        while end > 2, end < rows {
+            // A cloud belongs to it: brighter than the sky above it and below it, which are alike, and not tall.
+            guard let over = (end..<rows).first(where: { full(from: $0) < 2 }), over - end <= 18, over + reach <= rows else { break }
+            let above = middle(max(end - reach, 0)..<end), below = middle(over..<over + reach), cloud = light[end..<max(over, end + 1)]
+            guard abs(above - below) <= 0.16, (cloud.max() ?? 0) >= max(above, below) + 0.03, (cloud.min() ?? 0) >= min(above, below) - 0.05 else { break }
+            let goesOn = next(after: over)
+            guard goesOn - over >= 8 else { break }
+            end = goesOn
+        }
+        return end
+    }
+
+    /// Each one or the middle one of it and its two neighbours: a single wrong one goes.
+    private static func middles(of values: [Double]) -> [Double] {
+        values.indices.map { index in
+            let around = values[max(0, index - 1)...min(values.count - 1, index + 1)].sorted()
+            return around.count == 3 ? around[1] : (around[0] + around[1]) / 2
+        }
     }
 
     /// The row where the light changes at once right across the photo, and then for each part of its width where exactly.
@@ -95,10 +140,7 @@ struct VoyageGlance: Hashable, Sendable {
             }
             return Double(most.row + 3) / Double(rows)
         }
-        return found.indices.map { index in
-            let around = found[max(0, index - 1)...min(parts - 1, index + 1)].sorted()
-            return around.count == 3 ? around[1] : (around[0] + around[1]) / 2
-        }
+        return middles(of: found)
     }
 
     /// Gauss with a width of 0.8 points, first across, then down.

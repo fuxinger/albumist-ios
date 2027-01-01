@@ -12,8 +12,9 @@ struct VoyageGlobe: Hashable, Sendable {
 
         init(rim: Double, foot: Double) { (self.rim, self.foot) = (rim, foot) }
 
-        /// On a page as high as the screen, under a bar that ends at `top`.
-        init(top: Double, height: Double) { self.init(rim: top + height * 0.0961, foot: height * 0.5) }
+        /// On a page as high as the screen, under the clock's row, which ends at `top`: the earth rises between the two round buttons. Where the
+        /// screen is low the rows under it need more of it.
+        init(top: Double, height: Double) { self.init(rim: top + height * 0.0961, foot: height * (height < 740 ? 0.5 : 0.55)) }
     }
 
     /// A point of the earth on the screen.
@@ -47,11 +48,16 @@ struct VoyageGlobe: Hashable, Sendable {
                   radius: radius, centre: centre)
     }
 
-    /// The finger drew over it sideways, this far in points: the ground goes along.
-    func turned(by way: Double) -> VoyageGlobe {
+    /// Seen from so many degrees further east.
+    func seen(east degrees: Double) -> VoyageGlobe {
+        VoyageGlobe(middle: GeoCoordinate(latitude: middle.latitude, longitude: Self.turned(middle.longitude + degrees)), radius: radius, centre: centre)
+    }
+
+    /// The finger drew over it sideways, this far in points, and the ground goes along: so many degrees further west it is seen from then.
+    func degrees(for way: Double) -> Double {
         // Where the finger lies, well over the middle of the earth.
-        let under = min(max(middle.latitude + 35, -60), 60), degrees = way / (radius * cos(under * .pi / 180)) * 180 / .pi
-        return VoyageGlobe(middle: GeoCoordinate(latitude: middle.latitude, longitude: Self.turned(middle.longitude - degrees)), radius: radius, centre: centre)
+        let under = min(max(middle.latitude + 35, -60), 60)
+        return way / (radius * cos(under * .pi / 180)) * 180 / .pi
     }
 
     /// The same, in a picture whose upper edge lies at `top`.
@@ -72,8 +78,10 @@ struct VoyageGlobe: Hashable, Sendable {
             let sight = sight(of: point.place, lifted: point.lift), out = hypot(sight.x - centre.x, sight.y - centre.y) / radius
             // Behind the earth only what stands out over its rim is seen.
             let seen = sight.front > 0 ? 1 : Self.smooth(out, 1, 1.02)
+            // Its fibres lie in it once for all, however it is turned.
             return SilkPoint(x: sight.x, y: sight.y, width: width * (0.72 + 0.33 * min(max(sight.front, 0), 1)),
-                             alpha: seen * (0.55 + 0.45 * Self.smooth(abs(sight.front), 0, 0.25)), light: 0.75 + 0.4 * Self.smooth(point.lift, 0, 0.05))
+                             alpha: seen * (0.55 + 0.45 * Self.smooth(abs(sight.front), 0, 0.25)), light: 0.75 + 0.4 * Self.smooth(point.lift, 0, 0.05),
+                             turn: SilkYarn.turns(along: point.along * radius, width: width))
         })
     }
 

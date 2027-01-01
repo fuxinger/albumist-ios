@@ -109,6 +109,8 @@ struct VoyageRow: Sendable {
         if risen > 0 {
             made.whole = 1 - VoyageGlobe.smooth(risen, 0, 0.03)
             made.edges.w = 1 + 360 * VoyageGlobe.smooth(risen, 0, 0.14)
+            // Below it the earth comes up, and is the brighter one.
+            made.bright = 1 - 0.25 * risen
         }
         if isCalm { made.solid = page.seen } else { (made.light, made.soft) = (1.25 * page.seen, 1 - page.seen) }
         guard far > 1e-4 else { return made }

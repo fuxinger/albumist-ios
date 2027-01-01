@@ -23,8 +23,17 @@ enum VoyageType {
         return Double((text as NSString).size(withAttributes: [.font: font ?? .systemFont(ofSize: size * 0.9)]).width)
     }
 
-    /// Between the letters of a large line, in shares of their size.
+    /// Between the letters of a large line, in shares of their size; where they are smaller they stand less close.
     static let tracking = -0.02
+    static let close = -0.012
+
+    /// The sizes of a name, in shares of the largest: few, so the names of several trips belong together.
+    private static let steps = [1, 0.92, 0.84, 0.76, 0.68, 0.6, 0.54]
+
+    /// The largest size at which it stands on one line; nil: it needs two.
+    static func fitting(_ text: String, most: Double, in room: Double) -> Double? {
+        steps.map { $0 * most }.first { width(of: text, size: $0) + tracking * $0 * Double(text.count) <= room }
+    }
 }
 
 /// Whose letters they are, and under which licence one may use them.

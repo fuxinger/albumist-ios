@@ -21,7 +21,7 @@ struct VoyageEarthScene: Sendable {
 struct VoyageEarthBrush: @unchecked Sendable {
     let textures: EarthTextures
     let machine: SilkMachine
-    private let earth, knots, dusk: any MTLRenderPipelineState
+    private let earth, knots, dusk, ball: any MTLRenderPipelineState
     private let inks: any MTLBuffer
 
     /// `width`: of the earth's pictures; the globe's whole ones take about 170 MB, half as wide a quarter of it.
@@ -34,15 +34,11 @@ struct VoyageEarthBrush: @unchecked Sendable {
         let table = inks.contents().bindMemory(to: EarthRenderer.Ink.self, capacity: EarthRenderer.countries)
         for number in 0..<EarthRenderer.countries { table[number] = EarthRenderer.Ink() }
         for code in countries { if let number = EarthCountries.numbers[code] { table[number].level.x = 1 } }
-        (self.textures, self.machine, earth, knots, dusk, self.inks) = (textures, machine, built.state, own.knots, own.dusk, inks)
+        (self.textures, self.machine, self.inks) = (textures, machine, inks)
+        (earth, knots, dusk, ball) = (built.state, own.knots, own.dusk, own.ball)
     }
 
-    /// The fibres of the thread on the earth: they stay while it turns.
-    func bundles(_ scene: VoyageEarthScene) -> [SilkBundle?] {
-        scene.web.thread.map { SilkBundle(SilkYarn(along: scene.globe.way(of: $0), spin: .init(width: 2.8)), on: machine) }
-    }
-
-    func draw(_ scene: VoyageEarthScene, _ bundles: [SilkBundle?], with pen: any MTLRenderCommandEncoder) {
+    func draw(_ scene: VoyageEarthScene, with pen: any MTLRenderCommandEncoder) {
         let globe = scene.globe, centre = EarthView.Point(x: globe.centre.x, y: globe.centre.y)
         var values = EarthRenderer.Uniforms(EarthView(middle: globe.middle, radius: globe.radius, centre: centre), size: scene.size, scale: scene.scale,
                                             isDark: true, highContrast: scene.highContrast)
@@ -64,10 +60,8 @@ struct VoyageEarthBrush: @unchecked Sendable {
         }
         let spot = scene.web.stops.first.map { globe.sight(on: $0) }
         let light = SilkLight(around: 0.95, lamp: 0.5, place: SIMD2(spot?.x ?? centre.x, spot?.y ?? centre.y), reach: 120)
-        let strands = zip(scene.web.thread, bundles).compactMap { thread, bundle in
-            bundle.map { SilkStrand(way: globe.way(of: thread), bundle: $0, light: light, shadows: [SilkShadow(beside: SIMD2(0, 2), spread: 1.5, dark: 0.5)]) }
-        }
-        machine.draw(strands, SilkScreen(width: scene.size.width, height: scene.size.height, scale: scene.scale), with: pen)
+        let screen = SilkScreen(width: scene.size.width, height: scene.size.height, scale: scene.scale)
+        machine.draw(Self.threads(of: scene.web, on: globe, light, shadow: SilkShadow(beside: SIMD2(0, 2), spread: 1.5, dark: 0.5)), [:], screen, with: pen)
         // The glow ends in the dark, not at the picture's edge.
         var high = Float(Self.duskHeight * scene.scale)
         pen.setRenderPipelineState(dusk)
@@ -75,21 +69,57 @@ struct VoyageEarthBrush: @unchecked Sendable {
         pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 
+    private static func threads(of web: VoyageWeb, on globe: VoyageGlobe, width: Double = 2.8, _ light: SilkLight,
+                                shadow: SilkShadow?) -> [VoyagePicture.Thread] {
+        web.thread.map { .init(way: globe.way(of: $0, width: width).shimmering(), light: light, shadow: shadow) }
+    }
+
     /// Over so many points from its upper edge the picture comes out of the dark.
     static let duskHeight = 44.0
 
     /// The whole picture in memory.
     func picture(_ scene: VoyageEarthScene) -> CGImage? {
-        let bundles = bundles(scene)
-        return EarthStill.picture(width: Int((scene.size.width * scene.scale).rounded()), height: Int((scene.size.height * scene.scale).rounded()),
-                                  queue: machine.queue) { pen in
-            draw(scene, bundles, with: pen)
+        EarthStill.picture(width: Int((scene.size.width * scene.scale).rounded()), height: Int((scene.size.height * scene.scale).rounded()),
+                           queue: machine.queue) { pen in
+            draw(scene, with: pen)
             pen.endEncoding()
         }
     }
 
-    /// A small red knot with its gleam, and the dusk at the picture's upper edge: it only takes from what is drawn.
-    private static func programs(on device: any MTLDevice) throws -> (knots: any MTLRenderPipelineState, dusk: any MTLRenderPipelineState) {
+    // MARK: The round button's
+
+    /// So large it is, in points, and the pixels of one: a little more than any screen has.
+    static let small = (size: 30.0, scale: 4.4)
+
+    /// The earth by day, as large as a fingertip, seen from over the newest trip, and the person's thread on it.
+    func small(_ web: VoyageWeb, _ newest: GeoCoordinate?) -> CGImage? {
+        let (size, scale) = Self.small, place = newest ?? GeoCoordinate(latitude: 46, longitude: 9)
+        let middle = GeoCoordinate(latitude: min(max(place.latitude - 8, -50), 50), longitude: remainder(place.longitude - 4, 360))
+        let globe = VoyageGlobe(middle: middle, radius: size / 2 - 0.3, centre: SIMD2(size / 2, size / 2))
+        let centre = EarthView.Point(x: globe.centre.x, y: globe.centre.y)
+        let view = EarthRenderer.Uniforms(EarthView(middle: middle, radius: globe.radius, centre: centre), size: CGSize(width: size, height: size),
+                                          scale: scale, isDark: false, highContrast: false)
+        let wide = Double(textures.day.width) / (2 * .pi * globe.radius * scale)
+        let values = [view.right, view.up, view.back, SIMD4(Float(size * scale), Float(globe.radius * scale), Float(max(log2(wide), 0)), 0)]
+        let pixels = Int((size * scale).rounded()), light = SilkLight(around: 1.15, lamp: 0, place: globe.centre, reach: 30)
+        return EarthStill.picture(width: pixels, height: pixels, queue: machine.queue) { pen in
+            pen.setRenderPipelineState(ball)
+            pen.setFragmentBytes(values, length: MemoryLayout<SIMD4<Float>>.stride * values.count, index: 0)
+            pen.setFragmentTextures([textures.day, textures.coverage], range: 0..<2)
+            pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+            machine.draw(Self.threads(of: web, on: globe, width: 1.15, light, shadow: nil), [:], SilkScreen(width: size, height: size, scale: scale), with: pen)
+            pen.endEncoding()
+        }
+    }
+
+    // MARK: The programs
+
+    private struct Programs {
+        let knots, dusk, ball: any MTLRenderPipelineState
+    }
+
+    /// A small red knot with its gleam; the dusk at the picture's upper edge, which only takes from what is drawn; and the small earth by day.
+    private static func programs(on device: any MTLDevice) throws -> Programs {
         let library = try device.makeLibrary(source: """
         #include <metal_stdlib>
         using namespace metal;
@@ -110,8 +140,28 @@ struct VoyageEarthBrush: @unchecked Sendable {
         fragment float4 duskPoint(float4 place [[position]], constant float &high [[buffer(0)]]) {
             return float4(0, 0, 0, smoothstep(0.0, high, place.y - 0.5));
         }
+        vertex float4 ballCorner(uint corner [[vertex_id]]) { return float4(corner == 1 ? 3 : -1, corner == 2 ? 3 : -1, 0, 1); }
+        // v: how it is turned (right, up, back); its picture's size and its radius in pixels, how small a copy of the earth's picture does.
+        fragment float4 ballPoint(float4 place [[position]], constant float4 *v [[buffer(0)]], texture2d<float> day [[texture(0)]],
+                                  texture2d<float> ground [[texture(1)]]) {
+            constexpr sampler s(filter::linear, mip_filter::linear, s_address::repeat, t_address::clamp_to_edge);
+            float2 at = (place.xy - v[3].x * 0.5) / v[3].y;
+            at.y = -at.y;
+            float far = length(at), high = sqrt(max(1 - min(far, 1.0) * min(far, 1.0), 0.0));
+            float3 n = normalize(v[0].xyz * at.x + v[1].xyz * at.y + v[2].xyz * high);
+            float2 uv = float2(atan2(n.x, n.z) / (2 * M_PI_F) + 0.5, 0.5 - asin(clamp(n.y, -1.0, 1.0)) / M_PI_F);
+            float3 c = pow(day.sample(s, uv, level(v[3].z)).rgb, float3(2.2)) * 1.55;
+            c = mix(float3(0.017, 0.053, 0.136), c, smoothstep(0.3, 0.7, ground.sample(s, uv, level(v[3].z)).r));
+            // The sun from the left, its far side in the dusk, a breath of air at the rim.
+            float light = saturate(dot(float3(at, high), normalize(float3(-0.45, 0.55, 0.70))));
+            c = min(c, float3(1.0)) * (0.16 + 1.02 * pow(light, 0.85));
+            c += pow(1 - high, 2.6) * saturate(light * 1.4 + 0.1) * float3(0.136, 0.289, 0.527);
+            float cover = 1 - smoothstep(-0.7, 0.7, (far - 1) * v[3].y);
+            return float4(pow(saturate(c), float3(1 / 2.2)) * cover, cover);
+        }
         """, options: nil)
-        return (try program("knot", in: library, (.one, .oneMinusSourceAlpha)), try program("dusk", in: library, (.zero, .sourceAlpha)))
+        return Programs(knots: try program("knot", in: library, (.one, .oneMinusSourceAlpha)), dusk: try program("dusk", in: library, (.zero, .sourceAlpha)),
+                        ball: try program("ball", in: library, (.one, .oneMinusSourceAlpha)))
     }
 
     private static func program(_ name: String, in library: any MTLLibrary,

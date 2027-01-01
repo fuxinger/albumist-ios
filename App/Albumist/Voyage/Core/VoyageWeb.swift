@@ -11,6 +11,8 @@ struct VoyageWeb: Hashable, Sendable {
         var place: SIMD3<Double>
         /// Over the ground, in radii of the earth.
         var lift: Double
+        /// How much of the thread lies before it, in radii of the earth.
+        var along = 0.0
     }
 
     /// The thread, its newest end last. In pieces only where a way would lead to the other side of the earth.
@@ -61,7 +63,15 @@ struct VoyageWeb: Hashable, Sendable {
             }
             pieces[pieces.count - 1].append(Point(place: until, lift: 0))
         }
-        return pieces.filter { $0.count > 1 }.map(rounded)
+        return pieces.filter { $0.count > 1 }.map { measured(rounded($0)) }
+    }
+
+    private static func measured(_ points: [Point]) -> [Point] {
+        var made = points
+        for index in made.indices.dropFirst() {
+            made[index].along = made[index - 1].along + VoyageGlobe.angle(made[index - 1].place, made[index].place) * (1 + made[index].lift)
+        }
+        return made
     }
 
     /// A smooth way through all knots (Catmull and Rom's with the root of the distances: no loop, no corner), a point about every half degree.

@@ -3,8 +3,9 @@ import SwiftUI
 import UIKit
 import AlbumistCore
 
-/// The earth under the photo (A299, Fuchs 31.12.2026: „Wir nehmen unsere Weltkugel“, „Die Erde lässt sich dann auch drehen?“). At rest it is one
-/// sharp picture; what it was drawn with is let go of. While the page with it is up, it can be turned: then it is drawn anew for every beat.
+/// The earth under the photo (A299, Fuchs 31.12.2026: „Wir nehmen unsere Weltkugel“, „Die Erde lässt sich dann auch drehen?“). While the photo is
+/// seen, its rim stands at the foot as one sharp picture. Pulled up, it turns as it rises until the newest trip lies in front, and then under the
+/// finger: for that it is drawn anew with every picture of the screen.
 @MainActor @Observable
 final class VoyageEarth {
     struct Order: Hashable {
@@ -17,98 +18,147 @@ final class VoyageEarth {
         var sky: VoyageGlobe.Sky
         var scale: Double
         var highContrast: Bool
+        /// Reduce Motion: it rises without turning.
+        var isCalm: Bool
 
         /// So much of the glow over the rim is in the picture.
         static let glow = 60.0
         var top: Double { sky.rim - Self.glow }
     }
 
+    /// While it rises it turns by so many degrees.
+    static let rising = 16.0
+    /// How sharp the earth's pictures are that it is drawn with: about 100 MB, as long as the start page is in front.
+    static let fine = 4_096
     /// Between the photo and the earth, for the report.
     static let reportKey = "voyage.earth"
     static let turnKey = "voyage.earthPace"
 
-    /// The picture for `scene`, turned to the newest trip.
+    /// How it stands under the photo.
     private(set) var still: UIImage?
-    /// It is turned, or was left so: the still picture is not seen.
-    private(set) var isTurned = false
+    /// For the round button: the same earth by day, and the person's thread on it.
+    private(set) var small: UIImage?
+    /// Its own layer shows it: the still picture is not seen.
+    private(set) var isLive = false
     /// The newest trip's place and how far in front it is, in points of the page.
     @ObservationIgnored var moved: (@MainActor (VoyageGlobe.Sight?) -> Void)?
     /// A tap on it, or two fingers apart: the large globe.
     @ObservationIgnored var opens: (@MainActor () -> Void)?
+    /// With the newest trip in front.
     @ObservationIgnored private(set) var scene: VoyageEarthScene?
     @ObservationIgnored private(set) var brush: VoyageEarthBrush?
-    @ObservationIgnored private(set) var bundles: [SilkBundle?] = []
     @ObservationIgnored weak var live: VoyageEarthLive?
     @ObservationIgnored private var order: Order?
     @ObservationIgnored private var waking: Task<Void, Never>?
+    /// How far the page is pulled up, 0 to 1, and how far a finger turned it, in degrees to the east.
+    @ObservationIgnored private var share = 0.0
+    @ObservationIgnored private var turned = 0.0
 
-    // MARK: At rest
+    // MARK: How it stands
 
-    func draw(_ order: Order) async {
-        guard order != self.order || still == nil else { return }
-        let scene = VoyageEarthScene(globe: VoyageGlobe(showing: order.places.last, width: order.width, sky: order.sky).seen(from: order.top),
-                                     web: VoyageWeb(through: order.places), countries: order.countries, highContrast: order.highContrast,
-                                     size: CGSize(width: order.width, height: order.height - order.top), scale: order.scale)
-        let clock = ContinuousClock(), began = clock.now
-        guard let machine = await SilkMachine.shared.value, let drawn = await Self.drawn(scene, on: machine), !Task.isCancelled else { return }
-        UserDefaults.standard.set("earth \(Int((clock.now - began) / .milliseconds(1))) ms, \(drawn.megabytes) MB", forKey: Self.reportKey)
-        sleeps()
-        (self.order, self.scene, still) = (order, scene, UIImage(cgImage: drawn.image, scale: order.scale, orientation: .up))
-        tells(scene.globe)
+    /// So far it is turned away while the photo is seen.
+    private var away: Double { order?.isCalm == false ? -Self.rising : 0 }
+
+    /// As it stands now. Without what it is drawn with it stays as the still picture has it.
+    var globe: VoyageGlobe? { scene.map { $0.globe.seen(east: brush == nil ? away : away * (1 - share) + turned) } }
+
+    /// The page goes up or down.
+    func rises(to share: Double) {
+        guard share != self.share else { return }
+        self.share = share
+        if share > 0 {
+            wakes()
+        } else {
+            turned = 0
+            live?.isLeft(at: 0)
+            if isLive { isLive = false }
+        }
+        stands()
     }
 
-    @concurrent
-    nonisolated private static func drawn(_ scene: VoyageEarthScene, on machine: SilkMachine) async -> (image: CGImage, megabytes: Int)? {
-        guard !Task.isCancelled, let brush = VoyageEarthBrush(width: 4_096, countries: scene.countries, on: machine), !Task.isCancelled,
-              let image = brush.picture(scene) else { return nil }
-        return (image, brush.textures.megabytes)
+    /// The finger drew over it, in points; or it runs out.
+    func turns(by way: Double) {
+        guard let scene, brush != nil, way != 0 else { return }
+        turned -= scene.globe.degrees(for: way)
+        stands()
     }
 
-    private func tells(_ globe: VoyageGlobe) {
-        guard let order, let newest = scene?.web.stops.first else {
+    /// The thread from the photo goes along, and its layer is drawn anew.
+    private func stands() {
+        tells()
+        if share > 0 { live?.changed() }
+    }
+
+    private func tells() {
+        guard let order, let newest = scene?.web.stops.first, var sight = globe?.sight(on: newest) else {
             moved?(nil)
             return
         }
-        var sight = globe.sight(on: newest)
         sight.y += order.top
         moved?(sight)
     }
 
-    // MARK: Under the finger
+    /// Its layer holds the first picture: it takes the still one's place.
+    fileprivate func isDrawn() { if share > 0, !isLive { isLive = true } }
 
-    /// The page with the earth is up: what turning needs is made ready, about 50 MB.
+    // MARK: Its pictures
+
+    func draw(_ order: Order) async {
+        guard order != self.order || still == nil else { return wakes() }
+        let scene = VoyageEarthScene(globe: VoyageGlobe(showing: order.places.last, width: order.width, sky: order.sky).seen(from: order.top),
+                                     web: VoyageWeb(through: order.places), countries: order.countries, highContrast: order.highContrast,
+                                     size: CGSize(width: order.width, height: order.height - order.top), scale: order.scale)
+        let clock = ContinuousClock(), began = clock.now, newest = order.places.last
+        guard let machine = await SilkMachine.shared.value,
+              let made = await Self.drawn(scene, east: order.isCalm ? 0 : -Self.rising, newest, on: machine), !Task.isCancelled else { return }
+        UserDefaults.standard.set("earth \(Int((clock.now - began) / .milliseconds(1))) ms, \(made.brush.textures.megabytes) MB", forKey: Self.reportKey)
+        (self.order, self.scene, brush) = (order, scene, made.brush)
+        (still, small) = (UIImage(cgImage: made.still, scale: order.scale, orientation: .up), made.small.map { UIImage(cgImage: $0) } ?? small)
+        // The page was pulled up before: it goes on from how the still picture stands.
+        turned = away * share
+        stands()
+    }
+
+    private struct Made: @unchecked Sendable {
+        var brush: VoyageEarthBrush
+        var still: CGImage
+        var small: CGImage?
+    }
+
+    @concurrent
+    nonisolated private static func drawn(_ scene: VoyageEarthScene, east: Double, _ newest: GeoCoordinate?, on machine: SilkMachine) async -> Made? {
+        guard !Task.isCancelled, let brush = VoyageEarthBrush(width: fine, countries: scene.countries, on: machine), !Task.isCancelled else { return nil }
+        var resting = scene
+        resting.globe = scene.globe.seen(east: east)
+        return brush.picture(resting).map { Made(brush: brush, still: $0, small: brush.small(scene.web, newest)) }
+    }
+
+    /// The start page is in front again, or it was let go of: what it is drawn with is read once more.
     func wakes() {
         guard brush == nil, waking == nil, let scene else { return }
         waking = Task { [weak self] in
             let made = await Self.woken(scene)
             guard !Task.isCancelled, let self else { return }
             waking = nil
-            guard let made else { return }
-            (brush, bundles) = (made.brush, made.bundles)
+            guard let made, brush == nil else { return }
+            (brush, turned) = (made, away * share)
+            stands()
         }
     }
 
     @concurrent
-    nonisolated private static func woken(_ scene: VoyageEarthScene) async -> (brush: VoyageEarthBrush, bundles: [SilkBundle?])? {
-        guard let machine = await SilkMachine.shared.value, !Task.isCancelled,
-              let brush = VoyageEarthBrush(width: 2_700, countries: scene.countries, on: machine) else { return nil }
-        return (brush, brush.bundles(scene))
+    nonisolated private static func woken(_ scene: VoyageEarthScene) async -> VoyageEarthBrush? {
+        guard let machine = await SilkMachine.shared.value, !Task.isCancelled else { return nil }
+        return VoyageEarthBrush(width: fine, countries: scene.countries, on: machine)
     }
 
-    /// The photo is seen again: the earth stands as it stood, and nothing of it stays in memory but the picture.
+    /// Another page is in front, or memory runs short: only the pictures stay.
     func sleeps() {
-        guard waking != nil || brush != nil || isTurned else { return }
         waking?.cancel()
-        (waking, brush, bundles, isTurned) = (nil, nil, [], false)
-        live?.stands(as: nil)
-        if let scene { tells(scene.globe) }
+        (waking, brush) = (nil, nil)
+        // A picture of its layer stays where it is, until the page goes back to the photo.
+        if share <= 0 { turned = 0 }
     }
-
-    /// Turned to `globe` now: the thread from the photo goes along.
-    func turns(to globe: VoyageGlobe) { tells(globe) }
-
-    /// The first beat is drawn: it takes the still picture's place.
-    func isCovered() { isTurned = true }
 
     /// The line for the diagnostic report.
     static var reportLine: String {
@@ -117,19 +167,17 @@ final class VoyageEarth {
     }
 }
 
-/// The earth while it is turned: its own layer over the still picture, clear until the finger comes.
+/// The earth while it moves: its own layer over the still picture. It is drawn when the screen's next picture is put together, so it stands where the
+/// page has it.
 final class VoyageEarthLive: UIView, UIGestureRecognizerDelegate {
     let earth: VoyageEarth
     private let sheet = CAMetalLayer()
-    /// How it stands now; nil: as in the still picture.
-    private(set) var globe: VoyageGlobe?
     /// How turning kept up so far.
     private(set) var pace = SilkPace()
     private var link: CADisplayLink?
     /// Points a second it still runs after the finger left.
     private var speed = 0.0
     private var isHeld = false
-    private var drawn: VoyageGlobe?
 
     init(_ earth: VoyageEarth) {
         self.earth = earth
@@ -137,7 +185,8 @@ final class VoyageEarthLive: UIView, UIGestureRecognizerDelegate {
         isOpaque = false
         backgroundColor = .clear
         accessibilityElementsHidden = true
-        (sheet.pixelFormat, sheet.framebufferOnly, sheet.isOpaque, sheet.isHidden) = (SilkMachine.format, true, false, true)
+        (sheet.pixelFormat, sheet.framebufferOnly, sheet.isOpaque, sheet.opacity) = (SilkMachine.format, true, false, 0)
+        (sheet.presentsWithTransaction, sheet.colorspace) = (true, CGColorSpace(name: CGColorSpace.sRGB))
         layer.addSublayer(sheet)
         let pan = UIPanGestureRecognizer(target: self, action: #selector(pulled))
         pan.delegate = self
@@ -151,12 +200,15 @@ final class VoyageEarthLive: UIView, UIGestureRecognizerDelegate {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    /// nil: the still picture is seen again.
-    func stands(as globe: VoyageGlobe?) {
-        (self.globe, drawn, speed) = (globe, nil, 0)
-        rests()
-        sheet.isHidden = globe == nil
-    }
+    /// Together with the still picture's going.
+    func isSeen(_ seen: Bool) { withoutFading { sheet.opacity = seen ? 1 : 0 } }
+
+    /// It stands otherwise: it is drawn with the screen's next picture, once.
+    func changed() { layer.setNeedsDisplay() }
+
+    override func display(_ layer: CALayer) { draw() }
+
+    // MARK: Under the finger
 
     @objc private func tapped() { earth.opens?() }
 
@@ -175,16 +227,12 @@ final class VoyageEarthLive: UIView, UIGestureRecognizerDelegate {
     }
 
     func isTaken() {
-        guard earth.brush != nil, let scene = earth.scene else { return }
-        (globe, speed, isHeld) = (globe ?? scene.globe, 0, true)
+        guard earth.brush != nil else { return }
+        (speed, isHeld) = (0, true)
         begins()
     }
 
-    func isTurned(by way: Double) {
-        guard isHeld, let now = globe?.turned(by: way) else { return }
-        globe = now
-        earth.turns(to: now)
-    }
+    func isTurned(by way: Double) { if isHeld { earth.turns(by: way) } }
 
     /// The finger left it: it runs out. `speed`: points a second.
     func isLeft(at speed: Double) {
@@ -195,6 +243,7 @@ final class VoyageEarthLive: UIView, UIGestureRecognizerDelegate {
     private func begins() {
         guard link == nil else { return }
         let made = CADisplayLink(target: Beat(self), selector: #selector(Beat.beat(_:)))
+        made.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         made.add(to: .main, forMode: .common)
         link = made
     }
@@ -208,22 +257,20 @@ final class VoyageEarthLive: UIView, UIGestureRecognizerDelegate {
     }
 
     fileprivate func beat(_ link: CADisplayLink) {
-        guard let now = globe, window != nil else { return rests() }
+        guard window != nil, isHeld || speed != 0 else { return rests() }
         pace.beats(at: link.timestamp, every: link.targetTimestamp - link.timestamp)
-        if speed != 0 {
-            let seconds = min(link.targetTimestamp - link.timestamp, 0.05), next = now.turned(by: speed * seconds)
-            speed *= exp(-seconds / 0.36)
-            if abs(speed) < 4 { speed = 0 }
-            globe = next
-            earth.turns(to: next)
-        }
-        guard let globe, globe != drawn else { return isHeld || speed != 0 ? () : rests() }
-        draw(globe)
+        guard speed != 0 else { return }
+        let seconds = min(link.targetTimestamp - link.timestamp, 0.05)
+        earth.turns(by: speed * seconds)
+        speed *= exp(-seconds / 0.36)
+        if abs(speed) < 4 { speed = 0 }
     }
 
-    private func draw(_ globe: VoyageGlobe) {
+    // MARK: Its picture
+
+    private func draw() {
         let from = CACurrentMediaTime()
-        guard let brush = earth.brush, var scene = earth.scene, bounds.width > 0,
+        guard let brush = earth.brush, var scene = earth.scene, let globe = earth.globe, bounds.width > 0, let window,
               UIApplication.shared.applicationState != .background else { return }
         let size = CGSize(width: (bounds.width * scene.scale).rounded(), height: (bounds.height * scene.scale).rounded())
         if sheet.drawableSize != size { (sheet.contentsScale, sheet.drawableSize) = (scene.scale, size) }
@@ -233,17 +280,17 @@ final class VoyageEarthLive: UIView, UIGestureRecognizerDelegate {
         (pass.colorAttachments[0].loadAction, pass.colorAttachments[0].storeAction) = (.clear, .store)
         pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
         guard let pen = buffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+        // What still lies under the screen's foot is not worked out. It may be a little further up by the time the picture is seen.
+        let low = min(max(convert(CGPoint(x: 0, y: window.bounds.height), from: window).y + 120, 1), bounds.height)
+        pen.setScissorRect(MTLScissorRect(x: 0, y: 0, width: Int(size.width), height: min(Int((low * scene.scale).rounded(.up)), Int(size.height))))
         scene.globe = globe
-        brush.draw(scene, earth.bundles, with: pen)
+        brush.draw(scene, with: pen)
         pen.endEncoding()
-        buffer.present(paper)
         buffer.commit()
+        buffer.waitUntilScheduled()
+        paper.present()
         pace.worked(CACurrentMediaTime() - from)
-        drawn = globe
-        if sheet.isHidden {
-            withoutFading { sheet.isHidden = false }
-            earth.isCovered()
-        }
+        earth.isDrawn()
     }
 
     private func withoutFading(_ change: () -> Void) {
@@ -267,7 +314,7 @@ final class VoyageEarthLive: UIView, UIGestureRecognizerDelegate {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { rests() }
+        if window == nil { rests() } else if earth.isLive { changed() }
     }
 
     /// The display link holds its target: so not the view itself, which could never go.
@@ -286,8 +333,9 @@ final class VoyageEarthLive: UIView, UIGestureRecognizerDelegate {
 
 struct VoyageEarthLiveView: UIViewRepresentable {
     let earth: VoyageEarth
+    var isSeen: Bool
 
     func makeUIView(context: Context) -> VoyageEarthLive { VoyageEarthLive(earth) }
-    func updateUIView(_ view: VoyageEarthLive, context: Context) {}
+    func updateUIView(_ view: VoyageEarthLive, context: Context) { view.isSeen(isSeen) }
 }
 #endif

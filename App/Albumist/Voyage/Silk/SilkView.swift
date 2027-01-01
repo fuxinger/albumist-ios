@@ -56,6 +56,7 @@ final class SilkView: UIView {
     func move(_ step: @escaping @MainActor (Double) -> Bool, scene: @escaping @MainActor () -> SilkScene) {
         stop()
         (self.step, self.scene) = (step, scene)
+        guard !Self.isTurnedByHand else { return }
         let link = CADisplayLink(target: SilkBeat(self), selector: #selector(SilkBeat.beat(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
@@ -71,16 +72,24 @@ final class SilkView: UIView {
         measured.rests()
     }
 
-    var isMoving: Bool { link != nil }
+    var isMoving: Bool { step != nil }
     /// What would be drawn now, for the tests' pictures.
     var now: SilkScene { scene() }
+    /// The tests make a film of it: then no beat comes from the screen, they turn it on themselves (`beats`).
+    static var isTurnedByHand = false
 
     fileprivate func beat(_ link: CADisplayLink) {
-        guard let step else { return stop() }
+        guard step != nil else { return stop() }
         measured.beats(at: link.timestamp, every: link.targetTimestamp - link.timestamp)
-        let start = began ?? link.targetTimestamp
+        beats(at: link.targetTimestamp)
+    }
+
+    /// Everything as it is at this time.
+    func beats(at time: Double) {
+        guard let step else { return }
+        let start = began ?? time
         began = start
-        if !step(link.targetTimestamp - start) { stop() }
+        if !step(time - start) { stop() }
         layer.setNeedsDisplay()
     }
 

@@ -19,7 +19,7 @@ extension ScreenImageTests {
 
 extension VoyageProbe {
     /// The made-up trips with photos the analysis likes, and one place of the oldest trip seen again on a later one.
-    private static func telling(in folder: URL) throws -> AppModel {
+    static func telling(in folder: URL) throws -> AppModel {
         let model = try model(in: folder, of: told), trips = model.voyageTrips
         let first = try #require(trips.first), later = try #require(trips.first { $0.title == told["kyoto"]?.title })
         let place = model.facts.first { first.assetIDs.contains($0.id) }?.asset.location, back = model.facts.first { later.assetIDs.contains($0.id) }?.id

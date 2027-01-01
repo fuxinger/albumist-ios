@@ -1,0 +1,159 @@
+#if ALBUMIST_OWNER
+import AVFoundation
+import QuartzCore
+import SwiftUI
+import Testing
+import UIKit
+import AlbumistCore
+@testable import Albumist
+
+/// The new start page as it moves (A299): the app draws one picture after the other, and they become a small film for the person who decides about it.
+/// The beats are turned by hand, so it moves as on an iPhone however slowly a Mac draws. One film for each run: a log carries no more.
+extension ScreenImageTests {
+    @Test(.enabled(if: FilmProofGate.isOn))
+    func theFirstOpeningMoves() async throws { try await VoyageProbe.openingMoves() }
+
+    @Test(.enabled(if: FilmProofGate.isOn))
+    func theNewStartPageMoves() async throws { try await VoyageProbe.pageMoves() }
+}
+
+/// The pictures of a window one after the other, as an MP4.
+@MainActor
+final class VoyageReel {
+    static let beats = 30
+    private let window: UIWindow
+    private let writer: AVAssetWriter
+    private let input: AVAssetWriterInput
+    private let sheets: AVAssetWriterInputPixelBufferAdaptor
+    private let size: CGSize
+    private(set) var count = 0
+    private let began = CACurrentMediaTime()
+
+    /// `megabits` a second: a log carries about nine megabytes of it.
+    init(of window: UIWindow, megabits: Double) throws {
+        func even(_ length: CGFloat) -> CGFloat { (length * 0.75).rounded() * 2 }
+        (self.window, size) = (window, CGSize(width: even(window.bounds.width), height: even(window.bounds.height)))
+        writer = try AVAssetWriter(outputURL: FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).mp4"), fileType: .mp4)
+        input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+            AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height),
+            AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: Int(megabits * 1_000_000), AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel]
+        ])
+        input.expectsMediaDataInRealTime = false
+        sheets = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: Int(kCVPixelFormatType_32BGRA),
+            kCVPixelBufferWidthKey as String: Int(size.width), kCVPixelBufferHeightKey as String: Int(size.height)
+        ])
+        writer.add(input)
+        try #require(writer.startWriting(), "no film: \(String(describing: writer.error))")
+        writer.startSession(atSourceTime: .zero)
+    }
+
+    /// So many seconds of what moves by itself and, with `hand`, of what a finger does: it hears how far of them have gone, 0 to 1.
+    func runs(_ seconds: Double, hand: (Double) -> Void = { _ in }) async throws {
+        let all = max(Int((seconds * Double(Self.beats)).rounded()), 1)
+        for beat in 1...all {
+            hand(Double(beat) / Double(all))
+            try await takes()
+        }
+    }
+
+    /// One beat on, and its picture.
+    func takes() async throws {
+        // What the finger moved is told to the page first.
+        try await Task.sleep(for: .milliseconds(3))
+        for silk in ScreenTree.views(in: window, of: SilkView.self) { silk.beats(at: Double(count + 1) / Double(Self.beats)) }
+        try await Task.sleep(for: .milliseconds(3))
+        let picture = try #require(try await VoyageProbe.shot(window).cgImage)
+        for _ in 0..<500 where !input.isReadyForMoreMediaData { try await Task.sleep(for: .milliseconds(10)) }
+        var made: CVPixelBuffer?
+        try CVPixelBufferPoolCreatePixelBuffer(nil, #require(sheets.pixelBufferPool), &made)
+        let sheet = try #require(made)
+        CVPixelBufferLockBaseAddress(sheet, [])
+        let form = CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue
+        let pen = CGContext(data: CVPixelBufferGetBaseAddress(sheet), width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+                            bytesPerRow: CVPixelBufferGetBytesPerRow(sheet), space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: form)
+        pen?.interpolationQuality = .high
+        pen?.draw(picture, in: CGRect(origin: .zero, size: size))
+        CVPixelBufferUnlockBaseAddress(sheet, [])
+        try #require(sheets.append(sheet, withPresentationTime: CMTime(value: CMTimeValue(count), timescale: CMTimeScale(Self.beats))))
+        count += 1
+    }
+
+    /// Prints it into the log, as the pictures are.
+    func ends(as name: String) async throws {
+        input.markAsFinished()
+        await withCheckedContinuation { done in writer.finishWriting { done.resume() } }
+        try #require(writer.status == .completed, "no film: \(String(describing: writer.error))")
+        let film = try Data(contentsOf: writer.outputURL)
+        try? FileManager.default.removeItem(at: writer.outputURL)
+        print("VOYAGE_FACT the film \(name): \(count) pictures of \(size) in \(CACurrentMediaTime() - began) s, \(film.count / 1_000) KB")
+        AtlasRenderingTests.emit(name, film)
+    }
+}
+
+extension VoyageProbe {
+    /// The start page as one opens the app: the photo comes, four trips back, and up to the earth.
+    static func pageMoves() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
+        let seven = trips.filter { $0.value.photo != nil && $0.key != "florenz" }, model = try model(in: folder, of: seven)
+        SilkView.isTurnedByHand = true
+        let window = try open(VoyageRoot(photos: FreePhotos(trips: seven), front: front(.usual)), model)
+        defer { closes(window, folder) }
+        try #require(await until(20) { object("voyage.open", in: window) != nil }, "the page did not draw: \(known(window))")
+        try await areThere()
+        let step = window.bounds.width + VoyageRoom.gap, height = window.bounds.height
+        let views = ScreenTree.views(in: window, of: UIScrollView.self)
+        let strip = try #require(views.max { $0.contentSize.width < $1.contentSize.width })
+        let pull = try #require(views.filter { $0.bounds.height > height - 1 }.max { $0.contentSize.height < $1.contentSize.height })
+        let reel = try VoyageReel(of: window, megabits: 2.6)
+        try await reel.runs(3.2)
+        for _ in 0..<4 {
+            let from = strip.contentOffset.x
+            try await reel.runs(1) { strip.contentOffset.x = from - step * VoyageGlobe.smooth($0, 0, 1) }
+            // The next ones come while the film stands still.
+            try await areThere()
+            try await reel.runs(1.3)
+        }
+        try #require(await until(20) { ScreenTree.views(in: window, of: VoyageEarthLive.self).first?.earth.still != nil }, "the earth was not drawn")
+        try await reel.runs(1.7) { pull.contentOffset.y = height * VoyageGlobe.smooth($0, 0, 1) }
+        try await reel.runs(1)
+        try await reel.ends(as: "voyage-page.mp4")
+    }
+
+    /// The first opening from its first sentence to the start page.
+    static func openingMoves() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
+        let model = try telling(in: folder)
+        VoyageSwitch.shared.beginsAgain()
+        SilkView.isTurnedByHand = true
+        let window = try open(VoyageRoot(photos: FreePhotos(trips: told), front: front(.usual)), model)
+        defer {
+            VoyageSwitch.shared.beginningWasSeen()
+            closes(window, folder)
+        }
+        try #require(await until(20) { VoyageStory.playing != nil }, "the opening does not begin: \(known(window))")
+        let story = try #require(VoyageStory.playing), reel = try VoyageReel(of: window, megabits: 1.3)
+        // Its words; on an iPhone the photos are ready by then, here the film waits for them.
+        while story.phase == .words, story.time < VoyageFilm.words { try await reel.takes() }
+        try #require(await until(120) { story.score != nil || story.phase == .over }, "no photos came")
+        let score = try #require(story.score)
+        print("VOYAGE_FACT the opening: \(score.arrives) s, \(score.scenes.map { "\($0.kind) \($0.photo.id) \(String(format: "%.1f", $0.from))" })")
+        while VoyageStory.playing != nil, reel.count < 2_000 { try await reel.takes() }
+        try await reel.runs(1.5)
+        try await reel.ends(as: "voyage-opening.mp4")
+    }
+
+    /// Every photo that was asked for is there, with what stands in front.
+    private static func areThere() async throws {
+        #expect(await until(60) { given > 0 && looked >= given }, "\(looked) of \(given) photos looked at")
+        try await Task.sleep(for: .milliseconds(700))
+    }
+
+    private static func closes(_ window: UIWindow, _ folder: URL) {
+        SilkView.isTurnedByHand = false
+        window.isHidden = true
+        window.rootViewController = nil
+        try? FileManager.default.removeItem(at: folder)
+    }
+}
+#endif

@@ -857,7 +857,7 @@ final class AppModel {
     /// asserts that the index is made from the facts on screen). The image tests' fixture set the
     /// facts alone and the suggestion's page ended the test host (Mac proof run 46355105217).
     func setFactsForTesting(_ facts: [AssetFacts]) {
-        showFacts(facts, with: MadeFromFacts(byID: FactsByID(facts)))
+        showFacts(facts, with: MadeFromFacts(byID: FactsByID(facts), ranks: nil, dates: nil))
     }
 
     /// AlbumistTests only: what the analysis found about places visited again and again.

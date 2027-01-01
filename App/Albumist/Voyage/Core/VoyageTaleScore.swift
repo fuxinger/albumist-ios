@@ -85,7 +85,8 @@ struct VoyageTaleScore: Hashable, Sendable {
     /// Which scene plays; a new one from the moment its photo begins to come.
     func scene(at time: Double) -> Int { max((scenes.firstIndex { $0.from > time } ?? scenes.count) - 1, 0) }
 
-    /// How much of a scene's words is seen: they come when the photo is nearly there and go as it begins to sink back.
+    /// How much of a scene's words is seen: they come when the photo is nearly there and go as it begins to sink back. From year to year they run ahead
+    /// with the thread and go over into each other, so each can be read and none blinks.
     func words(of number: Int, at time: Double) -> Double {
         guard scenes.indices.contains(number) else { return 0 }
         let scene = scenes[number], comes: Double, goes: Double
@@ -93,7 +94,7 @@ struct VoyageTaleScore: Hashable, Sendable {
         // Not before the thread has fallen into its bow around them.
         case .calm where scene.isFirst: (comes, goes) = (scene.from + 5.8, scene.leaves - 0.4)
         case .calm: (comes, goes) = (scene.stands - 0.15, scene.leaves - 0.1)
-        case .quick: (comes, goes) = (scene.stands - 0.25, scene.leaves - 0.05)
+        case .quick: (comes, goes) = (number > 0 && scenes[number - 1].kind == .quick ? scene.from + 0.1 : scene.stands - 0.25, scene.leaves)
         case .again: (comes, goes) = (scene.stands - 0.1, scene.leaves - 0.2)
         case .arrival: (comes, goes) = (scene.stands - 0.1, grows - 0.2)
         }

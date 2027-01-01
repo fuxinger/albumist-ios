@@ -70,7 +70,7 @@ struct VoyageRest: Hashable, Sendable {
         let begin = SIMD2(-VoyageRoom.gap / 2, from.y)
         guard let until else {
             let made = VoyageEnd(view, from: from, &chance, in: room)
-            points = SilkWay(points: made.points).resting(isFree: true)
+            points = SilkWay(points: made.points.setting(out: from.lean)).resting(isFree: true)
             cost = made.cost
             lamp = points.isEmpty ? begin : points[points.count * 3 / 4].spot
             isBehind = points.contains { $0.hidden > 0 }
@@ -79,7 +79,8 @@ struct VoyageRest: Hashable, Sendable {
         let end = SIMD2(room.width + VoyageRoom.gap / 2, until.y), judge = VoyageJudge(view, in: room)
         let found = Self.passing(from: begin, from.lean, to: end, until.lean, grows: until.width > from.width, judge, &chance)
         cost = found.cost
-        points = SilkWay(points: Self.silk(found, from: from, until: until)).resting()
+        let way = Self.silk(found, from: from, until: until).setting(out: from.lean)
+        points = SilkWay(points: way.reversed().setting(out: until.lean + .pi).reversed()).resting()
         // Where it is nearest.
         lamp = points.isEmpty ? begin : points[points.count * (until.width > from.width ? 64 : 36) / 100].spot
         isBehind = points.contains { $0.hidden > 0 }
@@ -130,6 +131,24 @@ struct VoyageRest: Hashable, Sendable {
 
 extension SilkPoint {
     var spot: SIMD2<Double> { SIMD2(x, y) }
+}
+
+private extension [SilkPoint] {
+    /// Its first stretch turned by as much as it needs to set out in exactly this direction: on the other side of the seam the next photo's thread comes
+    /// in from there. It is a few degrees at most, and a few points.
+    func setting(out lean: Double) -> [SilkPoint] {
+        guard count > 8, let first else { return self }
+        func heading(_ index: Int) -> Double { atan2(self[index + 1].y - self[index].y, self[index + 1].x - self[index].x) }
+        let begins = heading(0), off = remainder(lean - begins + remainder(heading(1) - begins, 2 * .pi) / 2, 2 * .pi), long = 90.0
+        var made = self, gone = 0.0
+        for index in indices.dropFirst() {
+            gone += hypot(self[index].x - self[index - 1].x, self[index].y - self[index - 1].y)
+            guard gone < long else { break }
+            let turn = off * pow(1 - gone / long, 2), x = self[index].x - first.x, y = self[index].y - first.y
+            (made[index].x, made[index].y) = (first.x + x * cos(turn) - y * sin(turn), first.y + x * sin(turn) + y * cos(turn))
+        }
+        return made
+    }
 }
 
 private extension SilkWay {

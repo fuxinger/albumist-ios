@@ -211,7 +211,7 @@ struct VoyageRow: Sendable {
             let page = pages[index]
             let way = SilkWay(points: page.rest.points.map { point in
                 var made = point
-                made.y -= up
+                (made.y, made.turn) = (point.y - up, point.turn + page.turn)
                 return made
             }).lost(above: room.top - 38, whole: room.top + 28, by: VoyageGlobe.smooth(rise?.share ?? 0, 0.55, 0.9))
             let place = SIMD4(0, -up, room.width, room.height)

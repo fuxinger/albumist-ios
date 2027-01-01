@@ -29,7 +29,7 @@ final class VoyageEarth {
     /// While it rises it turns by so many degrees.
     static let rising = 16.0
     /// How sharp the earth's pictures are that it is drawn with: about 100 MB, as long as the start page is in front.
-    static let fine = 4_096
+    nonisolated static let fine = 4_096
     /// Between the photo and the earth, for the report.
     static let reportKey = "voyage.earth"
     static let turnKey = "voyage.earthPace"

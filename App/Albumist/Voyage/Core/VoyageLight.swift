@@ -72,8 +72,8 @@ enum VoyageLightShader {
         float3 c = photo.sample(s, in_, level(v.look.z)).rgb;
         float around = dot(photo.sample(s, in_, level(max(v.look.z, v.screen.w))).rgb, eye), own = dot(c, eye), light = v.look.x;
         c = pow(max(mix(float3(own), c, v.look.y), 0.), float3(v.tone.w)) * pow(.18, 1. - v.tone.w);
-        // The brightest parts come first.
-        float turn = 1. - pow(saturate(around), .42), out = smoothstep(turn - .10, turn + .55, light * 1.55);
+        // The brightest parts come first, and they too begin from nothing.
+        float turn = 1. - pow(saturate(around), .42), out = smoothstep(turn - .10, turn + .55, light * 1.55) * saturate(light * 25.);
         c = mix(own * float3(.62, .80, 1.06) * .8, c, smoothstep(.25, .95, light)) * out * v.tone.rgb;
         float lit = mix(seen * seen * (.55 + .45 * seen), 1., v.shape.w);
         float corner = 1. - v.shape.z * smoothstep(.30, 1.05, length((at - float2(.5, .52)) * float2(1.55, 1.75)));
@@ -137,8 +137,9 @@ struct VoyageShade: Hashable, Sendable {
         self.init()
         (low, words) = (max(place.top - 0.155, 0.05), max(place.top - 0.015, 0.2))
         // How much light may be left behind the words, and behind the line, which is a little fainter than they are.
-        let most = isStrong ? (words: 0.086, line: 0.086, clock: 0.16) : (words: 0.162, line: 0.133, clock: 0.30)
-        darks.x = min(max(darks.x, Self.dark(for: glance.light(from: 0.02, until: 0.06), most: most.clock) / 0.80), 0.8)
+        let most = isStrong ? (words: 0.086, line: 0.086, clock: 0.16) : (words: 0.161, line: 0.130, clock: 0.30)
+        // At the clock's foot three quarters of the upper one are left.
+        darks.x = min(max(darks.x, Self.dark(for: glance.light(from: 0.02, until: 0.06), most: most.clock) / 0.74), 0.8)
         darks.y = min(max(darks.y, Self.dark(for: glance.light(from: place.top, until: place.line.lowerBound), most: most.words)), 0.85)
         // Down to the foot it only grows darker: as much as the line and the button ask for.
         func grown(_ y: Double) -> Double { max(VoyageGlobe.smooth(y, words, 1), 0.05) }

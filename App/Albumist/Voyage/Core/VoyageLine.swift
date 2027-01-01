@@ -8,7 +8,7 @@ struct VoyageLine: Hashable, Sendable {
     var width: Double
     var line: Double
 
-    /// So far it hangs down at its lowest.
+    /// How far it hangs: at its lowest 0.93 of this.
     static let depth = 74.0
     /// In so many seconds it is tight; then it still swings a little.
     static let pull = 0.30

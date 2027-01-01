@@ -134,7 +134,7 @@ extension VoyageFilm {
         pull.tail = VoyageGlobe.smooth(time, act.scene.leaves - act.scene.from - 0.1, act.scene.gone - act.scene.from) * 1.05
         var way = run.drawn(pull)
         if near < 0.02 { way = way.tapered(over: 9 + 17 * bent, to: 0.8 - 0.74 * bent) }
-        way = entering(way, run, time: time, first: places.first ?? 0).shimmering()
+        way = entering(way, run, time: time, foot: places.count > 4 ? places[4] : 0).shimmering()
         if act.lie.isBehind { way = way.hidden(in: place, melts: VoyageStage.melts, by: VoyageGlobe.smooth(grown, 0.1, 0.35)) }
         // The lamp goes from the end of the sentence down to the near bend.
         let walked = VoyageGlobe.smooth(time, 0.1, 2.1)
@@ -177,7 +177,8 @@ extension VoyageFilm {
         let bow = [at(246, 580, 5, light: 0.66), at(172, 640, 7.6, 0.4, light: 0.8), at(114, 706, 11, 1.5, light: 0.92), at(118, 790, 14.6, 2.8, light: 0.98)]
         let up = Self.evenly([at(200, 826, 15.4, 3), at(298, 776, 12.2, 1.1, light: 1.05), at(354, 664, 8.4, light: 1.1), at(377, 540, 5.6, light: 1.1),
                               at(377, 440, 4, light: 1.1), SilkPoint(x: stop.x, y: stop.y + 66 * share, width: 3 * share, light: 1.1)], 16)
-        let old = [first] + below + Self.evenly(resting(at: stop), 16), new = [first] + bow + up
+        // Its last bit turns sharply up to the full stop: those two knots stay where they are.
+        let words = resting(at: stop), old = [first] + below + Self.evenly(Array(words.dropLast()), 15) + words.suffix(1), new = [first] + bow + up
         return zip(old, new).enumerated().map { index, pair in
             var knot = pair.0.mixed(with: pair.1, bent)
             // The next ones follow the place where it leaves the photo.
@@ -209,13 +210,15 @@ extension VoyageFilm {
         return run.share[places[index]] * (1 - over) + run.share[places[min(index + 1, 20)]] * over
     }
 
-    /// Light walks along the silk into the dark, before the photo itself is seen.
-    private func entering(_ way: SilkWay, _ run: SilkRun, time: Double, first: Int) -> SilkWay {
-        let from = run.share[min(first, run.share.count - 1)] - 0.11, at = from + (-0.15 - from) * VoyageGlobe.smooth(time, 0.5, 2.7)
+    /// Light walks along the silk into the dark, before the photo itself is seen: from under the screen, where the silk of the words comes from
+    /// (`foot`), up to the photo and into it.
+    private func entering(_ way: SilkWay, _ run: SilkRun, time: Double, foot: Int) -> SilkWay {
+        let from = run.share[min(foot, run.share.count - 1)], walked = VoyageGlobe.smooth(time, 0, 2.7), at = from + (-0.15 - from) * walked
+        let soft = 0.03 + 0.07 * min(walked * 4, 1)
         return SilkWay(points: way.points.enumerated().map { index, point in
             var made = point
             let share = run.share[min(index, run.share.count - 1)]
-            made.alpha = SilkRun.veil(point.alpha * VoyageGlobe.smooth(share, at - 0.10, at + 0.10))
+            made.alpha = SilkRun.veil(point.alpha * VoyageGlobe.smooth(share, at - soft, at + soft))
             return made
         })
     }

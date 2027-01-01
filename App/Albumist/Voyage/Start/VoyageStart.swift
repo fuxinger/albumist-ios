@@ -64,7 +64,7 @@ struct VoyageStart: View {
         }
         // Not a `task`: an analysis that starts meanwhile does not end it.
         .onChange(of: begins && screen.isMeasured, initial: true) { _, isTime in if isTime { Task { await tells(trips) } } }
-        .onChange(of: story?.phase == .over) { _, isOver in if isOver { isTold(story) } }
+        .onChange(of: story?.phase == .over) { _, isOver in if isOver { wasTold(story) } }
         .toolbar { if isTold { away } else { bar } }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
@@ -203,7 +203,7 @@ struct VoyageStart: View {
                                 stage: isTold && number == trips.count - 1 ? stage : nil)
         }, size: .init(room: plan.room, scale: displayScale, words: plan.words, isStrong: contrast == .increased), times: BackOnScreen.shared.times)
         let lying = Lying(pages: zip(ids, hashes).map { id, trip in
-            VoyageStrip.Page(trip: trip, photo: photos[id], isBare: if case .colours? = photos.shown[id] { true } else { false })
+            VoyageStrip.Page(trip: trip, photo: photos[id], isBare: photos.shown[id]?.isBare ?? false)
         }, room: plan.room)
         return ScrollView(.horizontal) {
             LazyHStack(spacing: VoyageRoom.gap) {
@@ -357,7 +357,7 @@ extension VoyageStart {
     }
 
     /// It is over: its last picture is the page's own, and the page's words come. Whoever left it early sees the photo arrive.
-    private func isTold(_ told: VoyageStory?) {
+    private func wasTold(_ told: VoyageStory?) {
         VoyageSwitch.shared.beginningWasSeen()
         strip.takesOver(arriving: told?.isWhole != true)
         withAnimation(.easeInOut(duration: 0.8)) { story = nil }

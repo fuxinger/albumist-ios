@@ -80,7 +80,7 @@ struct VoyagePageView: View {
             step(older, "chevron.left", "Frühere Reise")
             Text(verbatim: words.when.isEmpty ? words.days : words.when)
                 .font(.system(size: min(date, 34)))
-                .foregroundStyle(VoyageLook.quiet)
+                .foregroundStyle(contrast == .increased ? VoyageLook.words : VoyageLook.quiet)
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity)

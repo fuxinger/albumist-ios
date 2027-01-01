@@ -45,6 +45,8 @@ final class VoyagePhotos {
         case photo(VoyagePhoto)
         /// None is sharp on this iPhone: the colours of a small preview, if there was one.
         case colours([Color])
+
+        var isBare: Bool { if case .colours = self { true } else { false } }
     }
 
     struct Wanted: Hashable, Sendable {

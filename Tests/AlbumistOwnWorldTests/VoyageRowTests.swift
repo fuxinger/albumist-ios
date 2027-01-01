@@ -144,6 +144,22 @@ struct VoyageRowTests {
         #expect(VoyageRow(pages: [], room: VoyageScenes.pro.room).picture(at: 0) == VoyagePicture())
     }
 
+    /// Tilted, the thread moves a little before its photo, what is near the most, and nothing tears. The photo stays where it is.
+    @Test(arguments: [SIMD2(1.0, 0.0), SIMD2(-1, 0.6), SIMD2(0.2, -0.3)]) func itAnswersATilt(eye: SIMD2<Double>) throws {
+        for lies in VoyageScenes.five {
+            let still = Self.row.picture(at: Double(lies.number)), tilted = still.leaning(eye), way = (eye * eye).sum().squareRoot()
+            #expect(tilted.shots == still.shots && tilted.shade == still.shade && still.leaning(.zero) == still)
+            let (before, after) = (try #require(still.threads.first), try #require(tilted.threads.first))
+            #expect(after.light.aside == eye && after.cover == before.cover && after.way.points.count == before.way.points.count)
+            let moves = zip(before.way.points, after.way.points).map { SIMD2($1.x - $0.x, $1.y - $0.y) }
+            #expect(moves.allSatisfy { ($0 * eye).sum() < 0 && ($0 * $0).sum().squareRoot() <= 6 * way + 1e-9 }, "it goes the wrong way, or too far")
+            let near = before.way.points.enumerated().max { $0.element.width < $1.element.width }?.offset ?? 0
+            #expect(moves.allSatisfy { ($0 * $0).sum() <= (moves[near] * moves[near]).sum() + 1e-9 }, "what is far moves more than what is near")
+            let steps = zip(moves, moves.dropFirst()).map { one, next in ((next - one) * (next - one)).sum().squareRoot() }
+            #expect((steps.max() ?? 1) < 0.5 * way, "it tears: \(steps.max() ?? 0)")
+        }
+    }
+
     /// „Die Fotos sollen auch nicht einfach da sein sondern vom Faden geholt werden.“ (Fuchs, 1.1.2027): the thread is there first, whole and taut, and
     /// runs into the dark; the photo it brings shows only its lights, and comes out of the dark as it is pulled in.
     @Test func theThreadFetchesTheNextPhoto() throws {

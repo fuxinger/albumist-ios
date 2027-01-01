@@ -108,6 +108,7 @@ struct VoyageStart: View {
                 .allowsHitTesting(!isTold)
                 .accessibilityHidden(isTold)
             if let silk = canvas.silk { VoyageSilkView(silk: silk).opacity(isDark ? 0 : 1) }
+            VoyageTilt(strip: strip, mayMove: !isTold && !isUp && !reduceMotion && !typeSize.isAccessibilitySize && navigator?.path.isEmpty != false)
             if let story { VoyageBeginning(story: story, screen: screen, words: { words(of: $0, trips) }, onSkip: { story.ends() }).transition(.opacity) }
         }
     }

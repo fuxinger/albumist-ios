@@ -25,6 +25,7 @@ final class SilkView: UIView {
     private var link: CADisplayLink?
     private var began: Double?
     private var measured = SilkPace()
+    private var isTilted = false
 
     /// How it kept up so far.
     var pace: SilkPace {
@@ -44,10 +45,11 @@ final class SilkView: UIView {
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
-    /// Rests like this.
-    func show(_ scene: SilkScene) {
+    /// Rests like this. `isTilted`: only the hand that holds the iPhone moved.
+    func show(_ scene: SilkScene, isTilted: Bool = false) {
         stop()
         self.scene = { scene }
+        self.isTilted = isTilted
         changed()
     }
 
@@ -119,7 +121,7 @@ final class SilkView: UIView {
         ground?.present()
         sheet.present()
         measured.worked(CACurrentMediaTime() - from)
-        if !isMoving { measured.drewOnce() }
+        if !isMoving { measured.drewOnce(tilted: isTilted) }
     }
 }
 

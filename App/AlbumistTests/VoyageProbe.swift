@@ -73,10 +73,12 @@ enum VoyageProbe {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
         let model = try model(in: folder)
         if look == .firstDay { model.snapshot = nil }
-        let stalls = VoyageStalls()
+        let stalls = VoyageStalls(), hand = VoyageHand()
+        if look == .usual { PhotoTiltSensor.shared.give { hand.reading() } }
         let window = try open(VoyageRoot(photos: FreePhotos(), front: front(look)), model, look), page = Walk(window: window, look: look, model: model)
         defer {
             stalls.ends()
+            PhotoTiltSensor.shared.give(nil)
             printPictures()
             window.isHidden = true
             window.rootViewController = nil
@@ -84,6 +86,7 @@ enum VoyageProbe {
         }
         if look == .firstDay { return try await page.firstDay() }
         try await page.start()
+        if look == .usual { try await page.tilts(hand) }
         try await page.betweenTwoPhotos()
         try await page.older()
         try await page.below()

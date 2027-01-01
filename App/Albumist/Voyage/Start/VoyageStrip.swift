@@ -25,6 +25,8 @@ final class VoyageStrip {
     var spot: VoyageGlobe.Sight? { didSet { if spot != oldValue, rise?.way ?? 0 > 0 { moves() } } }
     /// Where the finger is that moves the photos.
     var touch: CGPoint? { didSet { if touch != oldValue { moves() } } }
+    /// How the iPhone is tilted (`VoyagePicture.leaning`).
+    var eye = SIMD2<Double>(0, 0) { didSet { if eye != oldValue { leans() } } }
     /// Reduce Motion: it goes along with the photos and does nothing of its own.
     var isCalm = false { didSet { if isCalm != oldValue { (row, sway) = (nil, VoyageSway()); rest() } } }
     /// The first opening has the canvas for itself.
@@ -94,6 +96,12 @@ final class VoyageStrip {
         view.show(scene())
     }
 
+    /// While it moves, the next beat takes the tilt with it.
+    private func leans() {
+        guard let view, !waits, !view.isMoving else { return }
+        view.show(scene(), isTilted: true)
+    }
+
     /// The first opening is over. It ended with the page's own picture, or the person left it early: then the photo arrives.
     func takesOver(arriving: Bool) {
         (waits, arrival) = (false, nil)
@@ -147,10 +155,10 @@ final class VoyageStrip {
         guard pages[middle].photo != nil || pages[middle].isBare || abs(place - Double(middle)) > 0.02 || turns[middle] != nil else { return SilkScene() }
         var row = near(room)
         if let arrival, let index = row.pages.firstIndex(where: { $0.number == arrival.page }) {
-            guard arrival.isLate else { return SilkScene(picture: row.arriving(arrival.page, at: arrival.time), prints: prints) }
+            guard arrival.isLate else { return SilkScene(picture: row.arriving(arrival.page, at: arrival.time).leaning(eye), prints: prints) }
             row.pages[index].seen = VoyageGlobe.smooth(arrival.time, 0, 0.8)
         }
-        return SilkScene(picture: row.picture(at: place, sway, rise, spot: spot), prints: prints)
+        return SilkScene(picture: row.picture(at: place, sway, rise, spot: spot).leaning(eye), prints: prints)
     }
 
     /// The pages round the one in the middle, each with its thread.

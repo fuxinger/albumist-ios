@@ -11,6 +11,8 @@ struct SilkLight: Hashable, Sendable {
     var glint = 0.0
     /// The one warm glint that runs along it when a place is found again: where, how wide, how strong.
     var gold: Gold?
+    /// The iPhone is tilted: how far the light stands beside its usual place, −1 to 1 to the right and to the foot. So its sheen wanders.
+    var aside = SIMD2<Double>(0, 0)
 
     struct Gold: Hashable, Sendable {
         var place: SIMD2<Double>
@@ -44,6 +46,7 @@ extension SilkValues {
         self.screen = SIMD4(Float((screen.width * scale).rounded()), Float((screen.height * scale).rounded()), Float(scale), Float(points))
         self.light = SIMD4(Float(light.around), Float(light.lamp), Float(max(1, light.reach * scale)), Float(light.glint))
         lamp = SIMD4(Float(light.place.x * scale), Float(light.place.y * scale), Float(SilkRun.veil(solid)), cover == nil ? 0 : 1)
+        if light.aside != .zero { from = Self.from(light.aside) }
         if let glint = light.gold {
             gold = SIMD4(Float(glint.place.x * scale), Float(glint.place.y * scale), Float(max(1, glint.reach * scale)), Float(glint.strength))
         }
@@ -53,6 +56,12 @@ extension SilkValues {
             shadowPart.z = cover.other == nil ? 0 : Float(cover.blend)
         }
         table.z = screen.isWide ? 1 : 0
+    }
+
+    /// Where the light comes from, one long.
+    private static func from(_ aside: SIMD2<Double>) -> SIMD4<Float> {
+        let way = SIMD3(-0.62 + 0.42 * aside.x, -0.52 + 0.36 * aside.y, 0.58), one = way / (way * way).sum().squareRoot()
+        return SIMD4(Float(one.x), Float(one.y), Float(one.z), 0)
     }
 
     /// The same picture for its shadow. `part`: the points that are drawn, `solid`: how solid the thread is that throws it.
@@ -123,6 +132,8 @@ struct SilkPace: Hashable, Codable, Sendable {
     private(set) var chipPictures = 0
     /// Single pictures, drawn when the thread was shown or its page laid out: at rest there are no more.
     private(set) var still = 0
+    /// Those that were drawn because the hand that holds the iPhone moved.
+    private(set) var tilted = 0
     private var last: Double?
 
     /// The screen asks for a picture at `time` and shows a new one every `beat` seconds.
@@ -152,13 +163,13 @@ struct SilkPace: Hashable, Codable, Sendable {
         mostChip = max(mostChip, seconds * 1_000)
     }
 
-    mutating func drewOnce() { still += 1 }
+    mutating func drewOnce(tilted isTilted: Bool = false) { if isTilted { tilted += 1 } else { still += 1 } }
 
     var line: String {
         func number(_ value: Double) -> String { String(format: "%.1f", locale: Locale(identifier: "en_US_POSIX"), value) }
         let every = Double(max(1, pictures)), chipEvery = Double(max(1, chipPictures))
         return "silk \(pictures) pictures, late \(late), longest \(number(longest)) ms at a beat of \(number(beat)) ms, "
-            + "app \(number(work / every))/\(number(mostWork)) ms, chip \(number(chip / chipEvery))/\(number(mostChip)) ms, single \(still)"
+            + "app \(number(work / every))/\(number(mostWork)) ms, chip \(number(chip / chipEvery))/\(number(mostChip)) ms, single \(still), tilted \(tilted)"
     }
 }
 #endif

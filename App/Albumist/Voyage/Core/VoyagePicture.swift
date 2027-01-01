@@ -70,6 +70,23 @@ struct VoyagePicture: Hashable, Sendable {
         return made
     }
 
+    /// The iPhone is tilted, −1 to 1 as the eye stands to the right and to the foot: the sheen wanders along the silk, and as the thread lies in
+    /// front of the photo it moves a little before it, most where it is near.
+    func leaning(_ eye: SIMD2<Double>) -> VoyagePicture {
+        guard eye != .zero else { return self }
+        var made = self
+        for index in threads.indices {
+            made.threads[index].light.aside = eye
+            made.threads[index].way = SilkWay(points: threads[index].way.points.map { point in
+                let near = VoyageGlobe.smooth(point.width, 1, 12)
+                var made = point
+                (made.x, made.y) = (point.x - eye.x * (0.8 + 5.2 * near), point.y - eye.y * (0.8 + 5.2 * near))
+                return made
+            })
+        }
+        return made
+    }
+
     /// It sinks back into the dark: 0 as it is, 1 nothing is left.
     func sunk(_ share: Double) -> VoyagePicture {
         guard share > 0 else { return self }

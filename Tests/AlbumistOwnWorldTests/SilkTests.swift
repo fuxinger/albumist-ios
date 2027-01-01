@@ -224,6 +224,15 @@ struct SilkLookTests {
         #expect(way.forTheChip == [SIMD4(1, 2, 3, 4), SIMD4(0.5, 0.6, 0.7, 0.8)])
     }
 
+    /// Tilted, the light comes from a little beside its usual place, and from nowhere else.
+    @Test(arguments: [SIMD2(0.0, 0.0), SIMD2(1, 0), SIMD2(-1, 0), SIMD2(0, 0.6), SIMD2(-0.7, -0.6)]) func itsSheenGoesWithTheHand(aside: SIMD2<Double>) {
+        let screen = SilkScreen(width: 402, height: 874, scale: 3), usual = SilkValues(SilkLight(), on: screen, points: 300).from
+        let from = SilkValues(SilkLight(aside: aside), on: screen, points: 300).from, long = (from * from).sum()
+        #expect(abs(long - 1) < 1e-3 && from.z > 0.4 && from.w == 0)
+        #expect((from == usual) == (aside == .zero))
+        #expect((from.x - usual.x) * Float(aside.x) >= 0 && (from.y - usual.y) * Float(aside.y) >= 0)
+    }
+
     /// Only what can be seen is drawn, and a thick stretch with more fibres than a fine one.
     @Test func itIsDrawnInPiecesAndOnlyWhatIsSeen() {
         let screen = SilkScreen(width: 300, height: 300, scale: 3)
@@ -247,7 +256,8 @@ struct SilkLookTests {
         pace.worked(0.001)
         for time in [0.001, 0.003, -1, .nan] { pace.drew(time) }
         pace.drewOnce()
-        #expect(pace.chipPictures == 2 && abs(pace.chip - 4) < 1e-9 && abs(pace.mostChip - 3) < 1e-9 && pace.still == 1)
-        #expect(pace.line == "silk 6 pictures, late 1, longest 33.3 ms at a beat of 16.7 ms, app 0.5/2.0 ms, chip 2.0/3.0 ms, single 1")
+        for _ in 0..<3 { pace.drewOnce(tilted: true) }
+        #expect(pace.chipPictures == 2 && abs(pace.chip - 4) < 1e-9 && abs(pace.mostChip - 3) < 1e-9 && pace.still == 1 && pace.tilted == 3)
+        #expect(pace.line == "silk 6 pictures, late 1, longest 33.3 ms at a beat of 16.7 ms, app 0.5/2.0 ms, chip 2.0/3.0 ms, single 1, tilted 3")
     }
 }

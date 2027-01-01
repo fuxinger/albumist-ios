@@ -12,7 +12,8 @@ struct SilkRun: Hashable, Sendable {
     let share: [Double]
     let turns: [Double]
 
-    init(_ points: [SilkPoint]) {
+    /// `isSpun`: its points know already how far its fibres have turned.
+    init(_ points: [SilkPoint], isSpun: Bool = false) {
         var gone = [0.0], turns = [0.0]
         gone.reserveCapacity(points.count)
         turns.reserveCapacity(points.count)
@@ -22,6 +23,7 @@ struct SilkRun: Hashable, Sendable {
             turns.append(turns[turns.count - 1] + SilkYarn.turns(along: long, width: (one.width + next.width) / 2))
         }
         let whole = max(gone[gone.count - 1], 1e-6)
+        if isSpun, let first = points.first { turns = points.map { $0.turn - first.turn } }
         (self.points, self.gone, self.turns, share) = (points, gone, turns, gone.map { $0 / whole })
     }
 

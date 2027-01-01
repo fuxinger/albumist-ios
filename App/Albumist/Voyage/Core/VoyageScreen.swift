@@ -25,4 +25,20 @@ struct VoyageScreen: Equatable, Sendable {
         return noted
     }
 }
+
+/// The room a photo's page has on the screen, in points: the whole screen, and between which heights the thread may lie, under the round buttons
+/// and over the place's name.
+struct VoyageRoom: Hashable, Sendable {
+    /// The black between two photos while they pass.
+    static let gap = 12.0
+
+    var width: Double
+    var height: Double
+    var top: Double
+    var foot: Double
+
+    /// From one photo to the next.
+    var step: Double { width + Self.gap }
+    var isSound: Bool { [width, height, top, foot].allSatisfy(\.isFinite) && width > 0 && height > 0 && top >= 0 && foot > top + 40 && foot <= height }
+}
 #endif

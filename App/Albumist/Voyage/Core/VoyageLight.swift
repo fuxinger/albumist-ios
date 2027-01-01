@@ -89,9 +89,9 @@ enum VoyageLightShader {
     }
 
     fragment float4 darkPoint(Spot in [[stage_in]], constant Dark &v [[buffer(0)]]) {
-        float y = in.here.y / v.screen.y, high = v.darks.x * (1. - smoothstep(0., v.heights.x, y));
+        float y = in.here.y / v.screen.y + v.heights.w, high = v.darks.x * (1. - smoothstep(0., v.heights.x, y));
         float low = v.darks.y * smoothstep(v.heights.y, v.heights.z, y) + (v.darks.z - v.darks.y) * smoothstep(v.heights.z, 1., y);
-        float much = saturate(max(high, low) * v.screen.w + (grain(in.here, v.screen.z) - .5) / 200.);
+        float much = saturate(max(high, low) * step(y, 1.) * v.screen.w + (grain(in.here, v.screen.z) - .5) / 200.);
         return float4(onScreen(float3(.0009, .0015, .0030)) * much, much);
     }
 
@@ -108,6 +108,15 @@ struct VoyageShade: Hashable, Sendable {
     var darks = SIMD3<Double>(0.34, 0.34, 0.62)
     /// How much of all that is there.
     var much = 1.0
+    /// How far it is pulled up with the photo, in shares of the height.
+    var up = 0.0
+
+    func mixed(with other: VoyageShade, _ share: Double) -> VoyageShade {
+        guard share > 0, self != other else { return self }
+        func at(_ one: Double, _ two: Double) -> Double { one + (two - one) * share }
+        return VoyageShade(high: at(high, other.high), low: at(low, other.low), words: at(words, other.words), darks: darks + (other.darks - darks) * share,
+                           much: at(much, other.much), up: at(up, other.up))
+    }
 }
 
 struct VoyageShadeValues: Hashable, Sendable {
@@ -117,7 +126,7 @@ struct VoyageShadeValues: Hashable, Sendable {
 
     init(_ shade: VoyageShade, on screen: SilkScreen) {
         self.screen = SIMD4(Float((screen.width * screen.scale).rounded()), Float((screen.height * screen.scale).rounded()), 0, Float(shade.much))
-        heights = SIMD4(Float(shade.high), Float(shade.low), Float(shade.words), 1)
+        heights = SIMD4(Float(shade.high), Float(shade.low), Float(shade.words), Float(shade.up))
         darks = SIMD4(Float(shade.darks.x), Float(shade.darks.y), Float(shade.darks.z), 0)
     }
 }

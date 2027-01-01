@@ -49,16 +49,17 @@ struct VoyageRest: Hashable, Sendable {
         let begin = SIMD2(-VoyageRoom.gap / 2, from.y)
         guard let until else {
             let made = VoyageEnd(view, from: from, &chance, in: room)
-            points = made.points
+            points = SilkWay(points: made.points).resting(isFree: true)
             cost = made.cost
-            lamp = made.points.isEmpty ? begin : SIMD2(made.points[made.points.count * 3 / 4].x, made.points[made.points.count * 3 / 4].y)
+            lamp = points.isEmpty ? begin : points[points.count * 3 / 4].spot
             return
         }
         let end = SIMD2(room.width + VoyageRoom.gap / 2, until.y), judge = VoyageJudge(view, in: room)
         let found = Self.passing(from: begin, from.lean, to: end, until.lean, grows: until.width > from.width, judge, &chance)
         cost = found.cost
-        points = Self.silk(found, from: from, until: until)
-        lamp = points.isEmpty ? begin : SIMD2(points[points.count * (until.width > from.width ? 64 : 36) / 100].x, points[points.count * (until.width > from.width ? 64 : 36) / 100].y)
+        points = SilkWay(points: Self.silk(found, from: from, until: until)).resting()
+        // Where it is nearest.
+        lamp = points.isEmpty ? begin : points[points.count * (until.width > from.width ? 64 : 36) / 100].spot
     }
 
     private struct Passing {
@@ -100,6 +101,37 @@ struct VoyageRest: Hashable, Sendable {
             let share = Double(index) / last, soft = share * share * (3 - 2 * share), deep = 1 - 0.16 * pow(sin(.pi * pow(share, 0.85)), 2)
             return SilkPoint(x: spot.x, y: spot.y, width: (from.width + (until.width - from.width) * soft) * deep,
                              blur: from.blur * pow(1 - share, 3) + until.blur * pow(share, 3), hidden: way.behind.contains(index) ? 1 : 0)
+        }
+    }
+}
+
+extension SilkPoint {
+    var spot: SIMD2<Double> { SIMD2(x, y) }
+}
+
+private extension SilkWay {
+    /// Ready to be drawn: its points at the same distance from each other, its fibres and its sheen in it. From one seam to the other the fibres go
+    /// round each other a whole number of times, and at a seam there is no sheen, so the next photo's thread goes on without a break.
+    func resting(isFree: Bool = false) -> [SilkPoint] {
+        guard points.count > 2, let first = points.first else { return points }
+        let long = length, count = max(Int((long / 2).rounded()), 8), step = long / Double(count)
+        var made = [first], index = 0, from = 0.0, next = hypot(points[1].x - first.x, points[1].y - first.y)
+        for number in 1...count {
+            let aim = min(Double(number) * step, long)
+            while from + next < aim, index < points.count - 2 {
+                from += next
+                index += 1
+                next = hypot(points[index + 1].x - points[index].x, points[index + 1].y - points[index].y)
+            }
+            made.append(points[index].mixed(with: points[index + 1], next > 0 ? min((aim - from) / next, 1) : 0))
+        }
+        let spun = SilkWay(points: made).spun(), whole = spun.points[count].turn, fits = max(whole.rounded(), 1) / max(whole, 1e-6), shiny = spun.shimmering()
+        return made.indices.map { number in
+            var point = spun.points[number]
+            let gone = Double(number) * step, seam = VoyageGlobe.smooth(gone, 0, 70) * (isFree ? 1 : VoyageGlobe.smooth(long - gone, 0, 70))
+            point.turn *= fits
+            point.light += (shiny.points[number].light - point.light) * seam
+            return point
         }
     }
 }

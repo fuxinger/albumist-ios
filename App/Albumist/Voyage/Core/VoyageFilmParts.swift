@@ -313,7 +313,8 @@ extension VoyageFilm {
         let grown = score.grown(at: now.time), fetch = fetched(act, at: now.time), growth = newest.growth.grown(grown)
         let frame = stage.place + (page - stage.place) * grown
         made.shots.append(growing(shot(act, fetch, at: now.time, VoyageLens()), in: grown > 0 ? frame : fetch.place, frame, grown))
-        made.shade = VoyageTaleScore.softer(time, 1.2, 3.0)
+        made.shade = newest.shade
+        made.shade?.much = VoyageTaleScore.softer(time, 1.2, 3.0)
 
         let slips = VoyageTaleScore.softer(time, -0.35, 1.75)
         if slips < 1 {
@@ -343,17 +344,17 @@ extension VoyageFilm {
 
     /// The thread as it lies on the start page; it comes in from the left, out of the older trips.
     private func end(_ growth: VoyageStage.Growth, at time: Double, comes: (at: Double, takes: Double)) -> VoyagePicture.Thread {
-        let points = newest.run.points.map(growth.place), run = SilkRun(points), from = run.share[max((points.firstIndex { $0.x > 0 } ?? 0) - 1, 0)]
+        let run = SilkRun(newest.points.map(growth.place), isSpun: true), from = run.share[max((run.points.firstIndex { $0.x > 0 } ?? 0) - 1, 0)]
         let tip = from + (1 - from) * VoyageTaleScore.softer(time, comes.at, comes.at + comes.takes)
         // When its tip passed a place, for the swing behind it.
         let pull = isCalm ? SilkRun.Pull() : SilkRun.Pull(tip: tip, began: (comes.at - comes.takes * from / max(1 - from, 0.1), comes.takes / max(1 - from, 0.1)),
                                                           time: time)
-        var way = run.drawn(pull).shimmering(), light = newest.light
-        if newest.isBehind { way = way.hidden(until: way.points.count) }
+        var way = run.drawn(pull), light = newest.light
         let spot = growth.place(SilkPoint(x: light.place.x, y: light.place.y))
         (light.place, light.reach) = (SIMD2(spot.x, spot.y), light.reach * growth.scale)
-        return .init(way: way, light: light, shadow: SilkShadow(beside: SIMD2(1, 3.4) * growth.scale, spread: 1.5, dark: 0.45),
-                     cover: newest.isBehind ? .init(photo: newest.photo, place: growth.place(newest.picture)) : nil)
+        var shadow = VoyageRow.shadow()
+        shadow.beside *= growth.scale
+        return .init(way: way, light: light, shadow: shadow, cover: newest.isBehind ? .init(photo: newest.photo, place: growth.place(newest.picture)) : nil)
     }
 
     /// With Reduce Motion nothing grows: the photo on the stage melts into the page.
@@ -361,7 +362,8 @@ extension VoyageFilm {
         var small = growing(calmShot(act, at: now.time), in: stage.place, stage.place, 0), large = growing(small, in: page, page, 1)
         (small.solid, large.solid) = (small.solid * (1 - VoyageGlobe.smooth(share, 0.6, 1)), share)
         made.shots = share < 1 ? [small, large] : [large]
-        made.shade = share
+        made.shade = newest.shade
+        made.shade?.much = share
         var silk = calmThread(act, at: now.time), last = end(newest.growth.grown(1), at: now.time, comes: (0, 1))
         (silk.way, last.way) = (silk.way.veiled(1 - share), last.way.veiled(share))
         made.threads = [silk, last]

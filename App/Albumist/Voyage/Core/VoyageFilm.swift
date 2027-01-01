@@ -16,14 +16,16 @@ struct VoyageFilm: Sendable {
     struct Newest: Sendable {
         /// Which picture stands there.
         var photo = ""
-        /// The thread there, in points of the page, out of the page beside it and with its free end; how it is lit, and whether something stands in
-        /// front of it.
-        var run: SilkRun
+        /// The thread there, in points of the page, out of the page beside it and with its free end (`VoyageRest`); how it is lit, and whether
+        /// something stands in front of it.
+        var points: [SilkPoint]
         var light = SilkLight()
         var isBehind = false
         /// How the page lies on the stage, and where the photo's picture lies on the page.
         var growth: VoyageStage.Growth
         var picture: SIMD4<Double>
+        /// The page's own dark.
+        var shade = VoyageShade()
     }
 
     /// What the person does and the page knows, moment by moment.

@@ -40,16 +40,18 @@ struct SilkBends {
         }
     }
 
-    /// The thread with so much of each bend; what is finer than all of them goes with the last. `off`: what it swings beside that, so far along it.
-    func drawn(_ amounts: [Double], off: (Double) -> SIMD2<Double> = { _ in SIMD2(0, 0) }) -> [SilkPoint] {
-        points.indices.map { index in
-            var made = points[index], all = SIMD2(0.0, 0.0), now = all
+    /// The thread with so much of each bend; what is finer than all of them goes with the last. `line`: from its first point to where its last one is
+    /// now; `off`: what it swings beside that, so far along it.
+    func drawn(_ amounts: [Double], line: SIMD2<Double>? = nil, off: (Double) -> SIMD2<Double> = { _ in SIMD2(0, 0) }) -> [SilkPoint] {
+        let now = line ?? self.line
+        return points.indices.map { index in
+            var made = points[index], all = SIMD2(0.0, 0.0), left = all
             each(index) { bend, height in
                 all += strong[bend] * height
-                now += strong[bend] * height * amounts[bend]
+                left += strong[bend] * height * amounts[bend]
             }
-            let out = now + (beside(index) - all) * amounts[Self.count - 1] + off(share[index])
-            (made.x, made.y) = (tip.x + line.x * share[index] + out.x, tip.y + line.y * share[index] + out.y)
+            let out = left + (beside(index) - all) * amounts[Self.count - 1] + off(share[index])
+            (made.x, made.y) = (tip.x + now.x * share[index] + out.x, tip.y + now.y * share[index] + out.y)
             return made
         }
     }

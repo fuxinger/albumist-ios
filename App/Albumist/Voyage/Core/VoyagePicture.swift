@@ -37,6 +37,9 @@ struct VoyagePicture: Hashable, Sendable {
         var shadow: SilkShadow?
         /// The photos whose front hides it, and where they stand.
         var cover: Cover?
+        /// Which of its points are drawn; the others only say where it comes from and goes to. nil: all of them.
+        var part: ClosedRange<Int>?
+        var solid = 1.0
     }
 
     struct Cover: Hashable, Sendable {
@@ -50,8 +53,8 @@ struct VoyagePicture: Hashable, Sendable {
 
     var shots: [Shot] = []
     var threads: [Thread] = []
-    /// How much of the start page's own dark is there, under the clock and under the words (`VoyageShade`).
-    var shade = 0.0
+    /// The start page's own dark, under the clock and under the words.
+    var shade: VoyageShade?
 }
 
 /// A look at the stage from a little nearer or further away: everything on it grows and moves together, the photo and its thread.

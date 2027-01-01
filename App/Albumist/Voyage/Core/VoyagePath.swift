@@ -35,8 +35,13 @@ struct VoyagePath: Hashable, Sendable {
 
         /// The far side at a place, as the whole line has it.
         func level(at x: Double) -> Double? { Self.near(x / max(width, 1), in: horizon).map { $0.x + ($0.y - $0.x) * $0.z } }
-        /// Where the sky ends at a place: right beside a tower it goes on down to the ground.
-        func sky(at x: Double) -> Double? { Self.near(x / max(width, 1), in: sky).map { max($0.x, $0.y) } }
+        /// Where the sky ends at a place: right beside a tower it goes on down to the ground. Found in parts of the photo's width, the tower fills
+        /// some of them only in part: the lowest end of a part and the two beside it holds.
+        func sky(at x: Double) -> Double? {
+            guard !sky.isEmpty else { return nil }
+            let part = min(max(Int(x / max(width, 1) * Double(sky.count)), 0), sky.count - 1)
+            return sky[max(part - 1, 0)...min(part + 1, sky.count - 1)].max()
+        }
 
         /// The line's heights on the left and on the right of a place, and how far on from the one to the other that lies.
         private static func near(_ place: Double, in line: [Double]) -> SIMD3<Double>? {

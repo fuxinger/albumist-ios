@@ -280,7 +280,7 @@ extension VoyageStart {
     private var bar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
             VoyageRound { Navigator.push(.voyage(VoyageEntry(place: .search, zoom: zoom)), on: navigator) } sign: {
-                Image(systemName: "magnifyingglass").font(.system(size: 19)).imageScale(.medium)
+                Image(systemName: "magnifyingglass").font(.system(size: 18)).imageScale(.medium)
             }
             .accessibilityLabel(Text(verbatim: "Suchen"))
             .accessibilityShowsLargeContentViewer { Label { Text(verbatim: "Suchen") } icon: { Image(systemName: "magnifyingglass") } }

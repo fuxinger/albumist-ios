@@ -62,7 +62,8 @@ enum VoyagePhotoFront {
         // No single thing stands in front: then everything under a clear sky does, as the film already cuts it (`FilmCutout.Quality.carries`).
         if found.front == nil, let cutout = FilmCutoutPictures.cutout(UIImage(cgImage: photo)) {
             let part = stride(from: 3, to: cutout.subject.count, by: 4).map { cutout.subject[$0] }
-            found.front = VoyageFront.Full(columns: cutout.width, rows: cutout.height, part: part, isGround: true)
+            let full = VoyageFront.Full(columns: cutout.width, rows: cutout.height, part: part, isGround: true)
+            found.front = full.closed(over: max(cutout.width / 120, 2))
         }
         return found
     }

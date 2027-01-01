@@ -50,6 +50,21 @@ struct VoyageFrontTests {
         #expect(try front { _, y in y > 830 }.melting(from: 0.8) == nil, "only what has melted stood in front")
     }
 
+    @Test("Windows that mirror the sky make no holes in a house cut out along it; its edge stays where it is")
+    func closedInFront() {
+        // A tower with windows up to its very edge, the sky beside it, and a gap between two towers wide enough to see through.
+        func isTower(_ x: Double, _ y: Double) -> Bool { y > 300 && ((x > 100 && x < 200) || (x > 240 && x < 300)) }
+        func isWindow(_ x: Double, _ y: Double) -> Bool { Int(x / 2) % 5 < 2 && Int(y / 2) % 6 < 3 }
+        let holes = full { isTower($0, $1) && !isWindow($0, $1) }, whole = full(isTower), made = holes.closed(over: 4)
+        #expect(holes.part != whole.part && made.columns == whole.columns && made.rows == whole.rows && made.isGround == whole.isGround)
+        // All holes are gone but for the tower's outermost points, where a window opens to the sky.
+        let wrong = zip(made.part, whole.part).count { $0 != $1 }, before = zip(holes.part, whole.part).count { $0 != $1 }
+        #expect(wrong < before / 20, "\(wrong) of \(before)")
+        #expect(zip(made.part, whole.part).allSatisfy { $0 <= $1 }, "it never grows over the sky")
+        #expect(whole.closed(over: 4) == whole && whole.closed(over: 0) == whole)
+        #expect(VoyageFront.Full(columns: 4, rows: 4, part: []).closed(over: 3).part.isEmpty)
+    }
+
     @Test("Left for right, and back")
     func turnedInFront() throws {
         let one = try front { x, _ in x < 100 }, other = try #require(one.turned)

@@ -36,24 +36,37 @@ enum VoyageType {
     }
 
     /// The same, and where one line is too short the largest size on as few lines as it needs, `lines` at most; no word is ever broken.
-    static func fitting(_ text: String, most: Double, in room: Double, lines: Int) -> (size: Double, lines: Int) {
-        if let size = fitting(text, most: most, in: room) { return (size, 1) }
+    static func fitting(_ text: String, most: Double, in room: Double, lines: Int) -> Fit {
+        if let size = fitting(text, most: most, in: room) { return Fit(size: size, lines: 1, last: text) }
         for size in small.map({ $0 * most }) {
-            let needed = Self.lines(of: text, size: size, in: room)
-            if needed <= lines { return (size, max(needed, 2)) }
+            guard let needed = Self.lines(of: text, size: size, in: room), needed.count <= lines else { continue }
+            return Fit(size: size, lines: max(needed.count, 2), last: needed.last ?? text)
         }
-        return ((small.last ?? 0.3) * most, lines)
+        return Fit(size: (small.last ?? 0.3) * most, lines: lines, last: text)
     }
 
-    /// How many lines it takes, word after word; more than any page has where one word alone is too wide.
-    private static func lines(of text: String, size: Double, in room: Double) -> Int {
-        var count = 1, line = ""
-        for word in text.split(separator: " ") {
-            let longer = line.isEmpty ? String(word) : line + " " + word
-            if width(of: String(word), size: size) > room { return .max }
-            if width(of: longer, size: size) <= room { line = longer } else { (count, line) = (count + 1, String(word)) }
+    /// How large a name stands on how many lines, and what stands on the last one.
+    struct Fit {
+        var size: Double
+        var lines: Int
+        var last: String
+    }
+
+    /// Its lines, word after word; nil: one word alone is too wide.
+    private static func lines(of text: String, size: Double, in room: Double) -> [String]? {
+        var made = [String]()
+        for word in text.split(separator: " ").map(String.init) {
+            guard width(of: word, size: size) <= room else { return nil }
+            if let line = made.last, width(of: line + " " + word, size: size) <= room { made[made.count - 1] = line + " " + word } else { made.append(word) }
         }
-        return count
+        return made
+    }
+
+    /// How far its letters reach below the line they stand on, as they are drawn: „Rom“ nearly nowhere, „Japan“ a quarter of their size.
+    static func depth(of text: String, size: Double) -> Double {
+        let font = isThere ? UIFont(name: name, size: size) : nil
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font ?? .systemFont(ofSize: size * 0.9)]))
+        return max(-Double(CTLineGetBoundsWithOptions(line, .useGlyphPathBounds).minY), 0)
     }
 }
 

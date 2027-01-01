@@ -15,19 +15,23 @@ enum VoyageUnder {
         let found = points.map { point -> SIMD3<Double> in
             let x = min(max(point.x, 2), view.width - 2), y = min(max(point.y - top, 2), view.height - 2)
             // A tower stands before the sky. Where the thread runs behind it nobody sees what is under it.
-            let isCovered = view.front?.covers(x, y, in: page) ?? 0 > 0.5, isBefore = isCovered && !(view.front?.isGround ?? false)
-            let sky = view.sky(at: x).map { VoyageGlobe.smooth(y, $0 + 3, $0 + 27) } ?? 0.5, much = isBefore ? 1 : sky
+            let covered = view.front?.covers(x, y, in: page) ?? 0, isCovered = covered > 0.5, isBefore = isCovered && !(view.front?.isGround ?? false)
+            // Cut out along the sky, the photo says it point by point; else the sky's end is known only roughly.
+            let sky = view.front?.isGround == true ? covered : view.sky(at: x).map { VoyageGlobe.smooth(y, $0 + 3, $0 + 27) } ?? 0.5
+            let much = isBefore ? 1 : sky
             let counts = isCovered && point.hidden > 0.5 ? 0.001 : 1
             // The ground begins softly: where it does is known only roughly.
             guard let level = view.level(at: x) else { return SIMD3(much, isBefore ? before : unknown, 1) * counts }
             return SIMD3(much, before * (1 - (isBefore ? 0.5 : 1) * VoyageGlobe.smooth(y, level - 6, level + 22)), 1) * counts
         }
-        let soft = evened(evened(found)).map { SIMD2($0.x, $0.y) / $0.z }
+        // It grows softly where something begins under it, but on the sky beside a tower it is gone at once: there it has nothing to fall on.
+        let soft = evened(evened(found)).map { SIMD2($0.x, $0.y) / $0.z }, near = evened(found, reach: 2).map { $0.x / $0.z }
         var left = 0.0
         return points.indices.reversed().map { index in
             var made = points[index]
             if index < points.count - 1 { left += hypot(points[index + 1].x - points[index].x, points[index + 1].y - points[index].y) }
-            (made.casts, made.lifted) = (soft[index].x, soft[index].y + (isFree ? end * (1 - VoyageGlobe.smooth(left, 0, 64)) : 0))
+            made.casts = soft[index].x * min(2 * near[index], 1)
+            made.lifted = soft[index].y + (isFree ? end * (1 - VoyageGlobe.smooth(left, 0, 64)) : 0)
             return made
         }.reversed()
     }

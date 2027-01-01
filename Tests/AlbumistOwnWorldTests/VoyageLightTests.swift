@@ -90,7 +90,15 @@ struct VoyageLightTests {
         tower.front = nil
         tower.sky = [420, 420, 420, 160, 160, 160, 420, 420, 420, 420]
         let past = VoyageUnder.shaded((0...200).map { SilkPoint(x: 2 * Double($0), y: 330, width: 5) }, in: tower)
-        #expect(past.filter { $0.x < 80 || $0.x > 275 }.allSatisfy { $0.casts < 0.02 } && past[88].casts > 0.95, "\(past.map(\.casts))")
+        #expect(past.filter { $0.x < 80 || $0.x > 275 }.allSatisfy { $0.casts < 0.02 } && past[88].casts > 0.7, "\(past.map(\.casts))")
+        // Parts it fills only in part end in between: no shadow on the sky beside it there either (the picture of New York had one).
+        tower.sky = [481, 481, 459, 444, 306, 248, 146, 146, 284, 452, 473, 477]
+        #expect(VoyageUnder.shaded((0...200).map { SilkPoint(x: 2 * Double($0), y: 330, width: 5) }, in: tower)
+            .filter { $0.x > 272 }.allSatisfy { $0.casts < 0.02 })
+        // Cut out along the sky, the photo itself says where it ends.
+        tower.front = VoyageFront(columns: 66, rows: 143, part: (0..<66 * 143).map { abs($0 % 66 - 33) < 6 && $0 / 66 > 20 ? 255 : 0 }, isGround: true)
+        let cut = VoyageUnder.shaded((0...200).map { SilkPoint(x: 2 * Double($0), y: 330, width: 5) }, in: tower)
+        #expect(cut.filter { abs($0.x - 204) > 42 }.allSatisfy { $0.casts < 0.02 } && cut[102].casts > 0.7, "\(cut.map(\.casts))")
         // Behind the house it throws none on the sky beside it.
         let behind = (0...100).map { SilkPoint(x: 150 + 2 * Double($0), y: 300, width: 5, hidden: 1) }
         #expect(VoyageUnder.shaded(behind, in: view).filter { $0.x < 245 }.allSatisfy { $0.casts < 0.02 })
@@ -130,11 +138,26 @@ struct VoyageLightTests {
                 }
                 let title = contrast(behind(words.top, words.line.lowerBound)), clock = contrast(behind(0.02, 0.048), letters: 1)
                 let line = contrast(behind(words.line.lowerBound, words.line.upperBound), solid: isStrong ? 1 : 0.88)
+                // On the button there is a breath of light more; with Increase Contrast it is made of night.
+                let (veil, of) = isStrong ? (0.86, 0.067) : ((VoyageVeil.light.top + VoyageVeil.light.foot) / 2, 0.98)
+                let film = contrast(pow(veil * of + (1 - veil) * pow(behind(words.line.upperBound + 0.02, words.foot), 1 / 2.2), 2.2))
+                #expect(film > (isStrong ? 6.9 : 4.45), "\(name): the button \(film) to 1")
                 #expect(title > (isStrong ? 6.9 : 4.45), "\(name): the name \(title) to 1")
                 #expect(line > (isStrong ? 6.9 : 4.45), "\(name): the line \(line) to 1")
                 #expect(clock > (isStrong ? 4.5 : 2.95), "\(name): the clock \(clock) to 1")
             }
         }
+    }
+
+    @Test("A name that reaches below its line stands higher: between its „p“ and the date is as much room as the draft leaves")
+    func liftedNames() {
+        // How deep the draft's letters reach, in shares of their size: „Japan“ .266, „Rom“ and „Island“ nearly nowhere.
+        for (size, date) in [(92.0, 19.0), (76, 19), (62, 19), (50, 19), (80, 19)] {
+            let depth = 0.266 * size, capitals = VoyagePlan.under + (VoyageScenes.pro.line - 0.705 * date) / 2, lift = VoyagePlan.lift(depth: depth)
+            #expect(capitals + lift - depth > 9 && capitals + lift - depth < 12, "\(size): \(capitals + lift - depth) points")
+            #expect(lift < 12, "it stays by the date")
+        }
+        #expect(VoyagePlan.lift(depth: 1.4) == 0 && VoyagePlan.lift(depth: 0) == 0)
     }
 
     @Test("A dark photo keeps its own dark: no more than the draft has")

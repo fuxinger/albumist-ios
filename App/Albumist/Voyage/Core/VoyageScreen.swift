@@ -50,6 +50,8 @@ struct VoyagePlan: Hashable, Sendable {
     /// Between the line and the button, and between the line and the foot of the name's letters.
     static let air = 10.0
     static let under = 9.0
+    /// So much higher a name stands whose letters reach below their line (`depth`): what is between them and the date is then as much as it is anywhere.
+    static func lift(depth: Double) -> Double { max(depth - 14, 0) }
 
     /// The screen's height, and where the button ends.
     let height: Double

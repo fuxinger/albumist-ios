@@ -23,7 +23,7 @@ struct VoyageCapsule: View {
             .modifier(VoyageGlass(form: .capsule))
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .buttonStyle(.plain)
+        .buttonStyle(VoyagePress())
         .accessibilityLabel(Text(verbatim: more > 0 ? "\(need.words), und \(more) weitere Hinweise" : need.words))
         .accessibilityHint(Text(verbatim: "Zeigt, was zu tun ist"))
         .accessibilityIdentifier("voyage.need")

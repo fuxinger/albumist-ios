@@ -7,8 +7,9 @@ enum VoyageLook {
     /// Warm white: the words on the photos.
     static let words = Color(.sRGB, red: 251 / 255, green: 243 / 255, blue: 230 / 255)
     static let quiet = words.opacity(0.88)
-    /// What makes the clear glass of the buttons dark.
-    static let glass = Color(.sRGB, red: 16 / 255, green: 17 / 255, blue: 22 / 255, opacity: 0.42)
+    /// What the buttons are made of: a breath of light, or the night.
+    static let breath = Color(.sRGB, red: 255 / 255, green: 248 / 255, blue: 236 / 255)
+    static let night = Color(.sRGB, red: 16 / 255, green: 17 / 255, blue: 22 / 255)
 }
 
 /// One trip over the whole screen: what stands on its photo, the place, when it was, and the film. The photo itself and the thread in it are drawn
@@ -99,12 +100,12 @@ struct VoyagePageView: View {
         if let action {
             Button(action: action) {
                 Image(systemName: symbol)
-                    .font(.body.weight(.medium))
+                    .font(.callout)
                     .foregroundStyle(VoyageLook.words.opacity(contrast == .increased ? 1 : 0.8))
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(VoyagePress())
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
             .accessibilityLabel(Text(verbatim: label))
             .accessibilityIdentifier(symbol == "chevron.left" ? "voyage.older" : "voyage.newer")
@@ -120,14 +121,14 @@ struct VoyagePageView: View {
                 Text(verbatim: plays ? "Film ansehen" : "Reise ansehen").font(.body.weight(.medium)).lineLimit(1)
             }
             .foregroundStyle(VoyageLook.words)
-            .padding(.horizontal, 18)
+            .padding(.horizontal, plays ? 15 : 20)
             .frame(minHeight: plan.button)
             .contentShape(Capsule())
+            // One sees the photo through it: under it the page is as dark as its words need it (`VoyageShade`).
+            .modifier(VoyageGlass(form: .capsule, isLight: true))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(VoyagePress())
         .dynamicTypeSize(...DynamicTypeSize.accessibility2)
-        // Clear: one sees the photo through it. Under it the page is as dark as its words need it (`VoyageShade`).
-        .glassEffect(contrast == .increased ? .regular.tint(.black.opacity(0.6)).interactive() : .clear.interactive(), in: .capsule)
         .accessibilityLabel(Text(verbatim: "\(plays ? "Film" : "Reise") „\(words.name)“ ansehen\(plays && isLocked ? ", mit der Vollversion" : "")"))
         .accessibilityInputLabels([Text(verbatim: plays ? "Film ansehen" : "Reise ansehen")])
         .accessibilityIdentifier("voyage.film")
@@ -161,6 +162,8 @@ struct VoyageName: View {
 
     var body: some View {
         let fit = VoyageType.fitting(text, most: plan.letters, in: plan.room.width - 72, lines: typeSize.isAccessibilitySize ? 3 : 2)
+        // A „p“ or a „J“ reaches down to the date: then it all stands so much higher.
+        let lift = VoyagePlan.lift(depth: VoyageType.depth(of: fit.last, size: fit.size))
         // No scale factor: with it the letters are cut by a frame that is not theirs (Mac run 53207159011). The size is measured before.
         Group {
             if fit.lines == 1 { name(fit.size).fixedSize() } else { name(fit.size).lineHeight(.exact(points: fit.size * 1.02)).lineLimit(fit.lines) }
@@ -169,7 +172,7 @@ struct VoyageName: View {
         .foregroundStyle(VoyageLook.words)
         .fixedSize(horizontal: false, vertical: true)
         // Its letters stand on a line over the date, whatever reaches below it.
-        .alignmentGuide(.bottom) { $0[.lastTextBaseline] + VoyagePlan.under }
+        .alignmentGuide(.bottom) { $0[.lastTextBaseline] + VoyagePlan.under + lift }
         .frame(width: plan.room.width - 48)
         .frame(width: plan.room.width, height: plan.name + VoyagePlan.under, alignment: .bottom)
     }

@@ -55,6 +55,35 @@ struct VoyageFront: Hashable, Sendable {
         }
 
         var isSound: Bool { columns > 1 && rows > 1 && part.count == columns * rows }
+
+        /// Without its small gaps: where windows mirror the sky, a house cut out along it is full of holes, and the thread showed through them.
+        /// Gaps narrower than twice the `reach` close; an edge stays where it is.
+        func closed(over reach: Int) -> Full {
+            guard isSound, reach > 0 else { return self }
+            let wide = spread(spread(part, by: 1, count: columns, reach, max), by: columns, count: rows, reach, max)
+            return Full(columns: columns, rows: rows, part: spread(spread(wide, by: 1, count: columns, reach, min), by: columns, count: rows, reach, min),
+                        isGround: isGround)
+        }
+
+        /// Of each point and those beside it in one direction the brightest or the darkest; over the picture's edge there is nothing to choose from.
+        private func spread(_ points: [UInt8], by step: Int, count: Int, _ reach: Int, _ chosen: (UInt8, UInt8) -> UInt8) -> [UInt8] {
+            let other = step == 1 ? columns : 1
+            return [UInt8](unsafeUninitializedCapacity: points.count) { made, filled in
+                points.withUnsafeBufferPointer { points in
+                    for line in 0..<points.count / count {
+                        let first = line * other
+                        for index in 0..<count {
+                            var best = points[first + index * step]
+                            for beside in Swift.max(index - reach, 0)...Swift.min(index + reach, count - 1) {
+                                best = chosen(best, points[first + beside * step])
+                            }
+                            made[first + index * step] = best
+                        }
+                    }
+                }
+                filled = points.count
+            }
+        }
     }
 
     /// Where the photo has melted into the dark nothing hides the thread any more (`from`: where that begins, in shares of its height). nil: then

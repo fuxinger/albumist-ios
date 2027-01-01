@@ -146,15 +146,16 @@ struct VoyageShade: Hashable, Sendable {
         self.init()
         (low, words) = (max(place.top - 0.155, 0.05), max(place.top - 0.015, 0.2))
         // How much light may be left behind the words, and behind the line, which is a little fainter than they are.
-        let most = isStrong ? (words: 0.086, line: 0.086, clock: 0.16) : (words: 0.161, line: 0.130, clock: 0.30)
+        // The button lays a breath of light on top of that (`VoyageVeil`), and its letters are small.
+        let most = isStrong ? (words: 0.086, line: 0.086, clock: 0.16) : (words: 0.161, line: 0.130, clock: 0.30), button = isStrong ? 0.086 : 0.104
         // At the clock's foot three quarters of the upper one are left.
         darks.x = min(max(darks.x, Self.dark(for: glance.light(from: 0.02, until: 0.06), most: most.clock) / 0.74), 0.8)
         darks.y = min(max(darks.y, Self.dark(for: glance.light(from: place.top, until: place.line.lowerBound), most: most.words)), 0.85)
         // Down to the foot it only grows darker: as much as the line and the button ask for.
         func grown(_ y: Double) -> Double { max(VoyageGlobe.smooth(y, words, 1), 0.05) }
         let line = Self.dark(for: glance.light(from: place.line.lowerBound, until: place.line.upperBound), most: most.line)
-        let button = Self.dark(for: glance.light(from: place.line.upperBound, until: place.foot), most: most.line)
-        let asked = max((line - darks.y) / grown(place.line.lowerBound), (button - darks.y) / grown(place.line.upperBound + 0.02))
+        let film = Self.dark(for: glance.light(from: place.line.upperBound, until: place.foot), most: button)
+        let asked = max((line - darks.y) / grown(place.line.lowerBound), (film - darks.y) / grown(place.line.upperBound + 0.02))
         darks.z = min(max(darks.z, darks.y + asked), 0.92)
     }
 
@@ -166,6 +167,11 @@ struct VoyageShade: Hashable, Sendable {
         let above = darks.x * (1 - VoyageGlobe.smooth(y, 0, high))
         return much * max(above, darks.y * VoyageGlobe.smooth(y, low, words) + (darks.z - darks.y) * VoyageGlobe.smooth(y, words, 1))
     }
+}
+
+/// The breath of light the film's button is made of: how much of it lies on the photo at its upper edge and at its foot.
+enum VoyageVeil {
+    static let light = (top: 0.15, foot: 0.075)
 }
 
 struct VoyageShadeValues: Hashable, Sendable {

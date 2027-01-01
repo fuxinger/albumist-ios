@@ -1,9 +1,9 @@
 #if ALBUMIST_OWNER
 import Foundation
 
-/// When which photo of the first opening comes, stands and goes (A299, parts II to V, as the draft's film has it): one after the other in the same
-/// place in the dark, the first ones slowly, then quicker and quicker, then slower until the thread finds a place again; and once more until the
-/// newest trip. In seconds from the moment the first photo comes out of the dark.
+/// When which photo of the first opening comes, stands and goes (A299, parts II to V, with the times of the draft's film): each comes out of the dark
+/// while the one before sinks back into it, the first ones slowly, then quicker, then slower until the thread finds a place again; and once more until
+/// the newest trip. In seconds from the moment the words have gone.
 struct VoyageTaleScore: Hashable, Sendable {
     enum Kind: Hashable, Sendable {
         /// The place and the year stand under it.
@@ -19,12 +19,20 @@ struct VoyageTaleScore: Hashable, Sendable {
     struct Scene: Hashable, Sendable {
         var kind: Kind
         var photo: VoyageTale.Photo
-        /// It begins to come.
+        /// It begins to come out of the dark, and so long it takes.
         var from: Double
-        /// It is there.
-        var stands: Double
-        /// The next one begins to come; the last one stays.
-        var until: Double
+        var comes: Double
+        /// It begins to sink back, and so long that takes. The newest one never does.
+        var leaves: Double
+        var goes: Double
+        /// It is the very first: the thread pulls it up from far away.
+        var isFirst = false
+
+        var gone: Double { leaves + goes }
+
+        /// How much of it is there, 0 to 1.
+        func isThere(at time: Double) -> Double { VoyageGlobe.smooth(time, from, from + comes) * (1 - isGone(at: time)) }
+        func isGone(at time: Double) -> Double { VoyageGlobe.smooth(time, leaves, gone) }
     }
 
     let scenes: [Scene]
@@ -32,65 +40,76 @@ struct VoyageTaleScore: Hashable, Sendable {
     let grows: Double
     let arrives: Double
 
-    /// Never more new photos a second than this: they pass, they do not flicker (WCAG 2.3.1 allows three changes; A278: at most three).
-    static let fastest = 2.0
-    /// How long it waits at the place it came back to if nobody touches anything.
-    static let pause = 6.4
-    static let growing = 2.6
+    /// Never more new photos a second than this: they pass, they do not flicker (WCAG 2.3.1 allows three changes).
+    static let fastest = 1.1
+    /// So long the two photos of one place need until the years stand beside each other, and so long the tale waits then if nobody touches anything.
+    static let meeting = 4.4
+    static let pause = 5.6
+    static let growing = 3.0
 
     init(_ tale: VoyageTale) {
         var scenes: [Scene] = [], time = 0.0
-        func plays(_ kind: Kind, _ photo: VoyageTale.Photo, coming: Double, for long: Double) {
-            scenes.append(Scene(kind: kind, photo: photo, from: time, stands: time + coming, until: time + long))
-            time += long
+        /// `next`: so long after it began to sink back the next one comes.
+        func plays(_ kind: Kind, _ photo: VoyageTale.Photo, comes: Double, stays: Double, goes: Double, next: Double) {
+            scenes.append(Scene(kind: kind, photo: photo, from: time, comes: comes, leaves: time + stays, goes: goes, isFirst: scenes.isEmpty))
+            time += stays + next
         }
         for part in tale.parts {
             switch part {
-            // The first of all comes out of the dark for longest.
-            case .calm(let photo): plays(.calm, photo, coming: scenes.isEmpty ? 2.4 : 0.9, for: scenes.isEmpty ? 6.2 : 3.4)
+            // The first of all comes from far away and stays longest.
+            case .calm(let photo) where scenes.isEmpty: plays(.calm, photo, comes: 3.0, stays: 8.6, goes: 0.9, next: 0.25)
+            case .calm(let photo): plays(.calm, photo, comes: 0.9, stays: 2.6, goes: 0.8, next: 0.25)
             case .quick(let photos):
                 for (number, photo) in photos.enumerated() {
-                    let share = (Double(number) + 0.5) / Double(photos.count), pace = 0.9 + (Self.fastest - 0.9) * sin(.pi * share)
-                    plays(.quick, photo, coming: 0.55 / pace, for: 1 / pace)
+                    let share = (Double(number) + 0.5) / Double(photos.count), stays = 1.5 - 0.65 * sin(.pi * share)
+                    plays(.quick, photo, comes: 0.6, stays: stays, goes: 0.6, next: 1 / Self.fastest - 0.85)
                 }
-            case .again(let old, let new, let isSamePlace): plays(.again(old: old, isSamePlace: isSamePlace), new, coming: 1.4, for: 1.4 + Self.pause)
-            case .arrival(let photo): plays(.arrival, photo, coming: scenes.isEmpty ? 2.4 : 1.4, for: scenes.isEmpty ? 4.6 : 3.2)
+            case .again(let old, let new, let isSamePlace):
+                plays(.again(old: old, isSamePlace: isSamePlace), new, comes: 1.1, stays: Self.meeting + Self.pause, goes: 0.8, next: 0.3)
+            case .arrival(let photo): plays(.arrival, photo, comes: 1.1, stays: 1_000, goes: 1, next: 0)
             }
         }
-        (self.scenes, grows, arrives) = (scenes, time, time + Self.growing)
+        let last = scenes.last?.from ?? 0
+        (self.scenes, grows, arrives) = (scenes, last + 2.7, last + 6.7)
     }
+
+    /// The scenes that are seen at a moment, the older one first.
+    func seen(at time: Double) -> [Int] { scenes.indices.filter { scenes[$0].from <= time && time < scenes[$0].gone } }
 
     /// Which scene plays; a new one from the moment its photo begins to come.
     func scene(at time: Double) -> Int { max((scenes.firstIndex { $0.from > time } ?? scenes.count) - 1, 0) }
 
-    /// How much of a scene's photo is there over the one before it, 0 to 1.
-    func isThere(_ number: Int, at time: Double) -> Double {
-        guard scenes.indices.contains(number) else { return 0 }
-        return VoyageGlobe.smooth(time, scenes[number].from, scenes[number].stands)
-    }
-
-    /// How much of a scene's words is seen: they come when the photo is nearly there and go before the next one comes. A year alone stays while the
-    /// photos hurry, so nothing blinks: it only turns into the next one.
+    /// How much of a scene's words is seen: they come when the photo is nearly there and go as it begins to sink back.
     func words(of number: Int, at time: Double) -> Double {
         guard scenes.indices.contains(number) else { return 0 }
-        let scene = scenes[number], isCalm = scene.kind != .quick, coming = scene.stands - scene.from
-        let comes = VoyageGlobe.smooth(time, scene.from + coming * (isCalm ? 0.55 : 0.15), scene.from + coming * (isCalm ? 1.1 : 0.8))
-        guard number < scenes.count - 1 else { return comes }
-        let next = scenes[number + 1], nextComing = next.stands - next.from
-        // From year to year they pass into each other; else the words are gone before the next photo comes.
-        if !isCalm, next.kind == .quick { return comes * (1 - VoyageGlobe.smooth(time, next.from + nextComing * 0.15, next.from + nextComing * 0.8)) }
-        return comes * (1 - VoyageGlobe.smooth(time, scene.until - 0.4, scene.until))
+        let scene = scenes[number], comes: Double, goes: Double
+        switch scene.kind {
+        case .calm where scene.isFirst: (comes, goes) = (scene.from + 5.8, scene.leaves - 0.4)
+        case .calm: (comes, goes) = (scene.from + 0.45, scene.leaves - 0.1)
+        case .quick: (comes, goes) = (scene.from + 0.2, scene.leaves - 0.1)
+        case .again: (comes, goes) = (scene.from + 1.0, scene.leaves - 0.2)
+        case .arrival: (comes, goes) = (scene.from + 1.0, grows + 0.1)
+        }
+        let isQuick = scene.kind == .quick
+        return VoyageGlobe.smooth(time, comes, comes + (isQuick ? 0.4 : 0.6)) * (1 - VoyageGlobe.smooth(time, goes, goes + (isQuick ? 0.35 : 0.6)))
     }
 
     /// Nobody touches the two photos: it shows by itself that one can go from one to the other. 0: the newer one, 1: the older one.
-    static func shows(after stood: Double) -> Double { VoyageGlobe.smooth(stood, 1.3, 2.5) * (1 - VoyageGlobe.smooth(stood, 3.7, 4.9)) }
+    static func shows(after stood: Double) -> Double { VoyageGlobe.smooth(stood, 1.3, 2.5) * (1 - VoyageGlobe.smooth(stood, 3.5, 4.6)) }
 
     /// How far the newest photo has grown into the start page.
-    func grown(at time: Double) -> Double { VoyageGlobe.smooth(time, grows, arrives) }
+    func grown(at time: Double) -> Double { Self.softer(time, grows, grows + Self.growing) }
+
+    /// A step that begins and ends more softly than `VoyageGlobe.smooth`: for what is large.
+    static func softer(_ time: Double, _ from: Double, _ until: Double) -> Double {
+        let share = min(max((time - from) / max(until - from, 1e-9), 0), 1)
+        return share * share * share * (share * (share * 6 - 15) + 10)
+    }
 
     /// When the page with the two photos stands, and until when; nil: there is none.
     var again: Again? {
-        scenes.firstIndex { if case .again = $0.kind { true } else { false } }.map { Again(scene: $0, stands: scenes[$0].stands, until: scenes[$0].until) }
+        scenes.firstIndex { if case .again = $0.kind { true } else { false } }
+            .map { Again(scene: $0, stands: scenes[$0].from + Self.meeting, until: scenes[$0].leaves) }
     }
 
     struct Again: Hashable, Sendable {

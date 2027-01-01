@@ -76,9 +76,13 @@ struct VoyagePath: Hashable, Sendable {
         func points(_ count: Int) -> [SilkPoint] { (0..<count).map { point(Double($0) / Double(count - 1)) } }
     }
 
-    /// The best way through a photo whose thread leaves at the right. `turn`: which photo of the opening it is, so that no way looks like the last.
-    init(through view: View, turn: Int, near: Double = 5.2) {
+    /// The best way through a photo whose thread leaves at the right.
+    /// - Parameters:
+    ///   - other: another photo of the same place, which the same bow has to suit.
+    ///   - turn: which photo of the opening it is, so that no way looks like the last.
+    init(through view: View, also other: View? = nil, turn: Int, near: Double = 5.2) {
         let room = view.room, hiding = view.people.filter { Self.hides($0, view.front, room) }, bare = view.people.filter { !hiding.contains($0) }
+        let others = other?.people.filter { !Self.hides($0, other?.front, room) } ?? []
         // On the ground the thread lies on what is in front, and only its far end is behind the hills.
         let lies = view.front?.isGround == true, tips = lies ? Self.ridge(in: view) : Self.tips(in: view)
         var best: (shape: Shape, cost: Double, isHidden: Bool)?
@@ -95,7 +99,9 @@ struct VoyagePath: Hashable, Sendable {
                                           lead: out.lead, near: near)
                         var cost = Double(number) * 0.05 + far + (isOwn ? 0 : 0.06) + tip.cost
                         guard cost < best?.cost ?? .infinity else { continue }
-                        cost += Self.cost(of: shape.points(72), view, hiding: hiding, bare: bare, lies: lies, isHidden: tip.isHidden, room)
+                        let points = shape.points(72)
+                        cost += Self.cost(of: points, view, hiding: hiding, bare: bare, lies: lies, isHidden: tip.isHidden, room)
+                        if !others.isEmpty { cost += Self.cost(of: points, hitting: others) }
                         if cost < best?.cost ?? .infinity { best = (shape, cost, tip.isHidden) }
                     }
                 }
@@ -103,7 +109,7 @@ struct VoyagePath: Hashable, Sendable {
         }
         let found = best ?? (Shape(exit: SIMD2(view.side, 0.965 * view.height), tip: SIMD2(0.5 * view.width, 0.5 * view.height), bends: 1.5,
                                    wide: 0.3 * view.width, flat: 0.17, lead: 0, near: near), 0, false)
-        (points, cost, isHiddenFar) = (found.shape.points(160), found.cost, found.isHidden)
+        (points, cost, isHiddenFar) = (found.shape.points(320), found.cost, found.isHidden)
     }
 
     /// How often it swings over, with what it brings along (`Shape.lead`): it is always lost on the way from one side to the other, not in a turn.
@@ -167,15 +173,16 @@ struct VoyagePath: Hashable, Sendable {
         return middle > 0.5 && person.body.foot - head.top > 120
     }
 
+    /// Never over a face, hardly ever over anybody.
+    private static func cost(of points: [SilkPoint], hitting people: [View.Person]) -> Double {
+        points.reduce(0) { all, point in
+            all + people.reduce(0) { $0 + ($1.head.holds(point.x, point.y, air: 10) ? 1 : $1.body.holds(point.x, point.y, air: 4) ? 0.12 : 0) }
+        }
+    }
+
     private static func cost(of points: [SilkPoint], _ view: View, hiding: [View.Person], bare: [View.Person], lies: Bool,
                              isHidden: Bool, _ room: VoyageRoom) -> Double {
-        var cost = 0.0
-        for point in points {
-            if point.x < 8 || point.x > view.width - 4 { cost += 0.03 }
-            for person in bare {
-                if person.head.holds(point.x, point.y, air: 10) { cost += 1 } else if person.body.holds(point.x, point.y, air: 4) { cost += 0.12 }
-            }
-        }
+        var cost = self.cost(of: points, hitting: bare) + Double(points.count { $0.x < 8 || $0.x > view.width - 4 }) * 0.03
         guard let front = view.front, !lies else { return cost }
         // It comes out from behind something: then its end does not look out on the other side of it.
         if isHidden { cost += Double(points.suffix(5).count { front.covers($0.x, $0.y, in: room) < 0.5 }) * 0.09 }

@@ -13,17 +13,23 @@ struct SilkPoint: Hashable, Sendable {
     var light = 1.0
     /// How much of it is hidden by whatever stands in front of it in the photo (`SilkScene.Cover`), 0 to 1.
     var hidden = 0.0
+    /// How often the fibres have gone round each other up to here (`SilkYarn`).
+    var turn = 0.0
+
+    /// The same point with everything halfway, or some other share of the way, to another one.
+    func mixed(with other: SilkPoint, _ share: Double) -> SilkPoint {
+        func at(_ path: KeyPath<SilkPoint, Double>) -> Double { self[keyPath: path] + (other[keyPath: path] - self[keyPath: path]) * share }
+        return SilkPoint(x: at(\.x), y: at(\.y), width: at(\.width), blur: at(\.blur), alpha: at(\.alpha), light: at(\.light), hidden: at(\.hidden))
+    }
 }
 
-/// The way of the thread: a smooth curve through a few knots, with a point every so many points of the screen.
+/// The way of the thread: a smooth curve through a few knots, drawn through points that lie as close as its thickness there asks for.
 struct SilkWay: Hashable, Sendable {
     private(set) var points: [SilkPoint]
 
     init(points: [SilkPoint]) { self.points = points }
 
-    /// - Parameters:
-    ///   - pieces: how many points each stretch between two knots gets. A thread that moves keeps those of its rest (`pieces(through:step:)`):
-    ///     its fibres hang on the points (`SilkYarn`).
+    /// `pieces`: how many points each stretch between two knots gets.
     init(through knots: [SilkPoint], pieces: [Int]) {
         guard knots.count > 1, pieces.count == knots.count - 1 else {
             points = knots
@@ -39,12 +45,47 @@ struct SilkWay: Hashable, Sendable {
         points.append(knots[knots.count - 1])
     }
 
-    init(through knots: [SilkPoint], step: Double = 1.6) {
-        self.init(through: knots, pieces: Self.pieces(through: knots, step: step))
+    init(through knots: [SilkPoint]) {
+        self.init(through: knots, pieces: Self.pieces(through: knots))
     }
 
-    static func pieces(through knots: [SilkPoint], step: Double = 1.6) -> [Int] {
-        zip(knots, knots.dropFirst()).map { max(2, Int((hypot($0.x - $1.x, $0.y - $1.y) * 1.25 / max(0.1, step)).rounded(.up))) }
+    static func pieces(through knots: [SilkPoint]) -> [Int] {
+        zip(knots, knots.dropFirst()).map { max(2, Int((hypot($0.x - $1.x, $0.y - $1.y) * 1.15 / step(($0.width + $1.width) / 2)).rounded(.up))) }
+    }
+
+    /// So far apart are two points: fine silk makes small bends, thick silk large ones.
+    static func step(_ width: Double) -> Double { min(max(1.9, 0.32 * width), 8) }
+
+    /// The same way with its points as far apart as they have to be.
+    func evened() -> SilkWay {
+        guard let first = points.first, let last = points.last, points.count > 2 else { return self }
+        var made = [first], left = Self.step(first.width)
+        for (one, next) in zip(points, points.dropFirst()) {
+            let long = hypot(next.x - one.x, next.y - one.y)
+            var at = left
+            while at < long {
+                let point = one.mixed(with: next, at / long)
+                made.append(point)
+                at += Self.step(point.width)
+            }
+            left = at - long
+        }
+        made.append(last)
+        return SilkWay(points: made)
+    }
+
+    /// How often its fibres have gone round each other at each point: `turn` at the first one, and on from there. Two pieces of a thread made one
+    /// after the other fit at their seam.
+    func spun(from turn: Double = 0) -> SilkWay {
+        var made = self, turned = turn
+        for index in points.indices {
+            if index > 0 {
+                let one = points[index - 1], next = points[index]
+                turned += SilkYarn.turns(along: hypot(next.x - one.x, next.y - one.y), width: (one.width + next.width) / 2)
+            }
+            made.points[index].turn = turned
+        }
+        return made
     }
 
     /// The free end: it grows thinner over the last stretch. `after`: so much more thread hangs on it, so the end is not here yet.
@@ -59,23 +100,6 @@ struct SilkWay: Hashable, Sendable {
         return made
     }
 
-    /// Only its first part is there yet, 0 to 1: it grows out of what it hangs on. Its end is thin until it has arrived.
-    func grown(_ share: Double, over length: Double = 34) -> SilkWay {
-        guard share < 1 else { return self }
-        let until = self.length * max(0, share), thin = 0.06 + 0.94 * VoyageGlobe.smooth(share, 0.85, 1)
-        var made = self, gone = 0.0
-        for index in points.indices {
-            if index > 0 { gone += hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y) }
-            let left = (until - gone) / max(1, length)
-            if left <= 0 {
-                (made.points[index].width, made.points[index].alpha) = (points[index].width * thin, 0)
-            } else if left < 1 {
-                made.points[index].width *= thin + (1 - thin) * pow(left, 0.62)
-            }
-        }
-        return made
-    }
-
     /// It is lost upwards between two heights, under the clock and the buttons.
     func lost(above high: Double, whole low: Double, by amount: Double = 1) -> SilkWay {
         guard amount > 0 else { return self }
@@ -84,14 +108,32 @@ struct SilkWay: Hashable, Sendable {
         return made
     }
 
-    /// Dark depths and a sheen that comes and goes along the thread.
-    func shimmering(from start: Double, by amount: Double = 0.34) -> SilkWay {
-        var made = self, gone = start
-        for index in points.indices {
-            if index > 0 { gone += hypot(points[index].x - points[index - 1].x, points[index].y - points[index - 1].y) }
+    /// Dark depths and a sheen that comes and goes along the thread: both lie in the silk, so they travel with it.
+    func shimmering(by amount: Double = 0.34) -> SilkWay {
+        var made = self, gone = 0.0
+        for index in points.indices.reversed() {
+            if index < points.count - 1 { gone -= hypot(points[index].x - points[index + 1].x, points[index].y - points[index + 1].y) }
             let slow = 0.62 * sin(gone / 23), quick = 0.55 * sin(gone / 9.7 + 1.3) * sin(gone / 41 + 0.4)
             made.points[index].light *= 1 + amount * (slow + quick)
         }
+        return made
+    }
+
+    /// Only so much of it is there, all along.
+    func veiled(_ solid: Double) -> SilkWay {
+        guard solid < 1 else { return self }
+        let each = SilkRun.veil(solid)
+        return SilkWay(points: points.map { point in
+            var made = point
+            made.alpha *= each
+            return made
+        })
+    }
+
+    /// What stands in front in the photo hides its first points, up to this one.
+    func hidden(until last: Int, by amount: Double = 1) -> SilkWay {
+        var made = self
+        for index in made.points.indices.prefix(last) { made.points[index].hidden = amount }
         return made
     }
 

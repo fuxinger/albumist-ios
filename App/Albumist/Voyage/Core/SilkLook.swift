@@ -69,11 +69,11 @@ extension SilkValues {
 }
 
 extension SilkWay {
-    /// The way as the chip reads it: place, width and blur; then alpha, light and what is hidden.
+    /// The way as the chip reads it: place, width and blur; then alpha, light, what is hidden and how far its fibres have turned.
     var forTheChip: [SIMD4<Float>] {
         points.flatMap { point in
             [SIMD4(Float(point.x), Float(point.y), Float(point.width), Float(point.blur)),
-             SIMD4(Float(point.alpha), Float(point.light), Float(point.hidden), 0)]
+             SIMD4(Float(point.alpha), Float(point.light), Float(point.hidden), Float(point.turn))]
         }
     }
 }

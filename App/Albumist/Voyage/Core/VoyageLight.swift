@@ -18,6 +18,8 @@ struct VoyageLightValues: Hashable, Sendable {
     var shape = SIMD4<Float>(0, 0.3, 0.4, 0)
     /// How much it covers what lies under it.
     var covers = SIMD4<Float>(1, 0, 0, 0)
+    /// Where its light spreads from, how far, and how much that counts.
+    var lamp = SIMD4<Float>(0, 0, 1, 0)
 
     /// `wide`: so many points the photo's picture is wide.
     init(_ shot: VoyagePicture.Shot, on screen: SilkScreen, wide: Double, grain: Float = 0) {
@@ -31,6 +33,7 @@ struct VoyageLightValues: Hashable, Sendable {
         look = SIMD4(Float(shot.light), Float(shot.tone.colour), Float(shot.soft + max(log2(points / here), 0)), Float(shot.solid))
         shape = SIMD4(Float(shot.oval), Float(shot.cloud), Float(shot.corners), Float(shot.whole))
         covers = SIMD4(Float(shot.covers), 0, 0, 0)
+        lamp = SIMD4(Float(shot.lamp.x * scale), Float(shot.lamp.y * scale), Float(max(shot.lamp.z * scale, 1)), Float(shot.lamp.w))
     }
 }
 
@@ -38,7 +41,7 @@ struct VoyageLightValues: Hashable, Sendable {
 /// edges melt and fray like a cloud. Under the words of the start page lies the page's own dark.
 enum VoyageLightShader {
     static let metal = """
-    struct Light { float4 screen, place, part, edges, tone, look, shape, covers; };
+    struct Light { float4 screen, place, part, edges, tone, look, shape, covers, lamp; };
     struct Spot { float4 at [[position]]; float2 here; };
     struct Dark { float4 screen, heights, darks, glow; };
 
@@ -70,7 +73,9 @@ enum VoyageLightShader {
             seen = mix(seen, 1., v.shape.w);
         }
         float3 c = photo.sample(s, in_, level(v.look.z)).rgb;
-        float around = dot(photo.sample(s, in_, level(max(v.look.z, v.screen.w))).rgb, eye), own = dot(c, eye), light = v.look.x;
+        float2 off = (p - v.lamp.xy) / v.lamp.z;
+        float around = dot(photo.sample(s, in_, level(max(v.look.z, v.screen.w))).rgb, eye), own = dot(c, eye);
+        float light = v.look.x * mix(1., 1. / (1. + dot(off, off)), v.lamp.w);
         c = pow(max(mix(float3(own), c, v.look.y), 0.), float3(v.tone.w)) * pow(.18, 1. - v.tone.w);
         // The brightest parts come first, and they too begin from nothing.
         float turn = 1. - pow(saturate(around), .42), out = smoothstep(turn - .10, turn + .55, light * 1.55) * saturate(light * 25.);

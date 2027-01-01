@@ -28,6 +28,9 @@ struct VoyagePicture: Hashable, Sendable {
         /// How solid it is; and how much it covers what lies under it while it is still dark itself.
         var solid = 1.0
         var covers = 1.0
+        /// While it comes out of the dark its light spreads from one place: where, how far, in points of the screen, and how much that counts; 0: the
+        /// same light is everywhere.
+        var lamp = SIMD4<Double>(0, 0, 1, 0)
     }
 
     /// A piece of silk.

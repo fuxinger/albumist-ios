@@ -163,7 +163,7 @@ struct SilkTests {
         #expect(try names("Light") == own(VoyageLightValues(shot, on: screen, wide: 100)))
         #expect(try names("Dark") == own(VoyageShadeValues(VoyageShade(), on: screen)))
         let sizes: [Int] = [MemoryLayout<SilkValues>.stride, MemoryLayout<VoyageLightValues>.stride, MemoryLayout<VoyageShadeValues>.stride]
-        #expect(sizes == [160, 128, 64])
+        #expect(sizes == [160, 144, 64])
         let app = try AppSource.read("App/Albumist/Voyage/Silk/SilkMachine.swift")
         for name in ["silkFibre", "silkShade", "lightSpot", "darkSpot"] {
             #expect(text.contains(" \(name)(uint corner") && app.contains("\"\(name)\""), "\(name)")

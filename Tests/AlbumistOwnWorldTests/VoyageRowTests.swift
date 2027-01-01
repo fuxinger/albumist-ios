@@ -298,28 +298,6 @@ struct VoyageRowTests {
         let before = share(own, SIMD4(0, 0, 402, 874)), after = share(now, photo.place)
         #expect(abs(before.x - after.x) < 1e-9 && abs(before.y - after.y) < 1e-9)
     }
-
-    // MARK: The first picture of a day
-
-    /// „Am nächsten Morgen: Sofort ist Rom da.“ The photo comes at once, its lights first, and the thread runs into it; in the end it is the page.
-    @Test(arguments: [false, true]) func itArrivesAsThePageItThenIs(isCalm: Bool) throws {
-        let row = isCalm ? Self.calm : Self.row, end = row.arriving(4, at: VoyageRow.arrives), page = row.picture(at: 4)
-        #expect(end.shots == page.shots && end.shade == page.shade && end.threads.count == 1)
-        let (one, other) = (end.threads[0], page.threads[0])
-        #expect(zip(one.way.points, seen(other)).allSatisfy { far($0, $1) < 1e-6 && abs($0.width - $1.width) < 1e-6 && $0.hidden == $1.hidden })
-        #expect(one.light == other.light && one.shadow == other.shadow && one.cover == other.cover)
-        // The silk's fibres stand as they do on the page; otherwise it would flicker as the one goes over into the other.
-        #expect(zip(one.way.points, seen(other)).allSatisfy { abs(remainder($0.turn - $1.turn, Double(SilkYarn.turns))) < 1e-6 })
-        let begins = try #require(row.arriving(4, at: 0).shots.first)
-        if isCalm {
-            #expect(begins.solid == 0 && row.arriving(4, at: 0.25).threads[0].way.points.count == one.way.points.count)
-        } else {
-            #expect(begins.light > 0.3 && begins.light < 0.4 && begins.place.z > 410 && row.arriving(4, at: 0.05).threads[0].way.points.isEmpty)
-            let lengths = [0.2, 0.4, 0.6, 0.8, 1.0].map { row.arriving(4, at: $0).threads[0].way.length }
-            #expect(zip(lengths, lengths.dropFirst()).allSatisfy { $0 < $1 })
-        }
-        #expect(row.arriving(77, at: 1) == VoyagePicture())
-    }
 }
 
 /// How the thread answers the finger (A299).

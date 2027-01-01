@@ -60,20 +60,16 @@ struct VoyageRow: Sendable {
     // MARK: The first picture of a day
 
     /// So long it takes.
-    static let arrives = 1.2
+    static let arrives = 1.4
 
-    /// The app was opened: the photo comes out of the dark at once, a little nearer than it will stand, and the thread runs into it. In the end it is the
-    /// page at rest, point for point.
+    /// The app was opened: the thread runs in at once, and where its tip is the photo comes out of the dark, a little nearer than it will stand. In the
+    /// end it is the page at rest, point for point.
     func arriving(_ number: Int, at time: Double) -> VoyagePicture {
         guard var page = pages.first(where: { $0.number == number }) else { return VoyagePicture() }
         var made = VoyagePicture()
         let near = isCalm ? 0 : 1 - VoyageTaleScore.softer(time, 0, Self.arrives)
         let lens = VoyageLens(scale: 1 + 0.05 * near, centre: SIMD2(room.width / 2, room.height * 0.42))
-        page.seen = isCalm ? VoyageGlobe.smooth(time, 0, 0.5) : 0.28 + 0.72 * VoyageGlobe.smooth(time, 0, 0.8)
-        if var photo = shot(page, at: Double(number), up: 0) {
-            photo.place = lens.place(photo.place)
-            made.shots = [photo]
-        }
+        page.seen = isCalm ? VoyageGlobe.smooth(time, 0, 0.5) : 0.2 + 0.8 * VoyageGlobe.smooth(time, 0.05, 1.4)
         made.shade = page.photo?.shade ?? VoyageShade()
         let run = SilkRun(page.rest.points.map { point in
             var made = point
@@ -91,8 +87,13 @@ struct VoyageRow: Sendable {
             made.turn += last
             return made
         })
+        way = lens.place(way)
+        if var photo = shot(page, at: Double(number), up: 0, from: (way.points.last ?? page.rest.points.first)?.spot) {
+            photo.place = lens.place(photo.place)
+            made.shots = [photo]
+        }
         let place = lens.place(SIMD4(0, 0, room.width, room.height))
-        made.threads = [VoyagePicture.Thread(way: lens.place(way), light: lens.place(page.rest.light), shadow: Self.shadow(),
+        made.threads = [VoyagePicture.Thread(way: way, light: lens.place(page.rest.light), shadow: Self.shadow(),
                                              cover: page.rest.isBehind ? page.photo.map { .init(photo: $0.name, place: place, part: $0.part) } : nil)]
         return made
     }
@@ -105,7 +106,8 @@ struct VoyageRow: Sendable {
     }
 
     /// A photo beside the middle lies in the dark, and as it is pulled in its lights come first. Pulled up it melts at its foot, where the earth rises.
-    private func shot(_ page: Page, at place: Double, up: Double) -> VoyagePicture.Shot? {
+    /// `tip`: the thread runs into it now.
+    private func shot(_ page: Page, at place: Double, up: Double, from tip: SIMD2<Double>? = nil) -> VoyagePicture.Shot? {
         guard let photo = page.photo else { return nil }
         let away = Double(page.number) - place, far = min(abs(away), 1), risen = up / room.height, frame = frame(page, at: place, up: up)
         var made = VoyagePicture.Shot(photo: photo.name, place: frame, part: photo.part, tone: photo.tone)
@@ -116,7 +118,12 @@ struct VoyageRow: Sendable {
             // Below it the earth comes up, and is the brighter one.
             made.bright = 1 - 0.25 * risen
         }
-        if isCalm { made.solid = page.seen } else { (made.light, made.soft) = (1.25 * page.seen, 1 - page.seen) }
+        if isCalm { made.solid = page.seen } else if page.seen < 1 {
+            // No photo is simply there: its light spreads from the thread.
+            let lamp = tip ?? SIMD2(frame.x, frame.y) + page.rest.lamp
+            made.lamp = SIMD4(lamp.x, lamp.y, (0.1 + 1.5 * page.seen * page.seen) * room.width, 0.82 * (1 - VoyageGlobe.smooth(page.seen, 0.4, 1)))
+            (made.light, made.soft) = (1.25 * VoyageGlobe.smooth(page.seen, 0, 0.2), 1 - VoyageGlobe.smooth(page.seen, 0, 0.8))
+        }
         guard far > 1e-4 else { return made }
         guard !isCalm else {
             // The newer one comes over the older one.

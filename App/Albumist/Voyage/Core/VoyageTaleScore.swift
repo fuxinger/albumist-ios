@@ -91,6 +91,9 @@ struct VoyageTaleScore: Hashable, Sendable {
     /// The scenes that are seen at a moment, the older one first.
     func seen(at time: Double) -> [Int] { scenes.indices.filter { scenes[$0].from <= time && time < scenes[$0].gone } }
 
+    /// How many photos the thread has caught so far: each catch is felt in the hand. The very first hangs on it from the beginning.
+    func caught(by time: Double) -> Int { scenes.count { !$0.isFirst && $0.caught <= time } }
+
     /// Which scene plays; a new one from the moment its photo begins to come.
     func scene(at time: Double) -> Int { max((scenes.firstIndex { $0.from > time } ?? scenes.count) - 1, 0) }
 

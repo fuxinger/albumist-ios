@@ -32,12 +32,16 @@ struct VoyageBeginning: View {
         .coordinateSpace(.named(Self.space))
         .contentShape(Rectangle())
         .environment(\.colorScheme, .dark)
+        // The thread has a photo: one feels it, softly, as on the start page.
+        .sensoryFeedback(.impact(flexibility: .soft, intensity: 0.5), trigger: caught) { $1 > $0 }
         .onAppear { story.begins() }
         .onDisappear { story.breaks() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("voyage.beginning")
         .accessibilityAction(.escape, onSkip)
     }
+
+    private var caught: Int { story.isCalm ? 0 : story.score?.caught(by: story.time) ?? 0 }
 
     // MARK: Part I: in the dark
 

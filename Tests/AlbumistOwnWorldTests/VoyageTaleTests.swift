@@ -163,6 +163,17 @@ struct VoyageTaleTests {
         #expect(waits.count > 3 && (waits.min() ?? 0) < (waits.first ?? 0) && (waits.min() ?? 0) < (waits.last ?? 0), "\(waits)")
     }
 
+    @Test("Every catch is felt once, when the thread has the photo; the first photo hangs on it already")
+    func everyCatchIsFelt() throws {
+        let score = VoyageTaleScore(try full()), end = score.arrives
+        let felt = stride(from: 0, through: end, by: 1.0 / 60).map(score.caught(by:))
+        #expect(felt.first == 0 && felt.last == score.scenes.count - 1)
+        #expect(zip(felt, felt.dropFirst()).allSatisfy { $1 == $0 || $1 == $0 + 1 }, "two at once, or one is taken back")
+        for (number, scene) in score.scenes.enumerated().dropFirst() {
+            #expect(score.caught(by: scene.caught - 0.01) == number - 1 && score.caught(by: scene.caught + 0.01) == number)
+        }
+    }
+
     @Test("Never two names at once, every word with its own photo, and never a blink between the years")
     func theTalesWords() throws {
         let score = VoyageTaleScore(try full()), again = try #require(score.again), scenes = score.scenes

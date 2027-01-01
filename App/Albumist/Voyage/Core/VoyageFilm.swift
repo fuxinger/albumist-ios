@@ -111,55 +111,41 @@ struct VoyageFilm: Sendable {
         return made
     }
 
-    /// Out of the dark from one side, and back into it, a little smaller.
-    func lens(_ act: Act, at time: Double, comes: Double, from: SIMD2<Double>, to: SIMD2<Double>, small: Double = 0.80, least: Double = 0.84) -> VoyageLens {
+    /// It sinks back into the dark, a little smaller and to one side.
+    func lens(_ act: Act, at time: Double, to: SIMD2<Double>, least: Double = 0.84) -> VoyageLens {
         guard !isCalm else { return VoyageLens() }
-        let there = VoyageTaleScore.softer(time, act.scene.from, act.scene.from + comes), gone = act.scene.isGone(at: time)
-        return VoyageLens(scale: (small + (1 - small) * there) * (1 - (1 - least) * gone), centre: SIMD2(stage.width / 2, 0.3776 * stage.height),
-                          aside: (from * (1 - there) + to * gone) * (stage.width / 402))
+        let gone = act.scene.isGone(at: time)
+        return VoyageLens(scale: 1 - (1 - least) * gone, centre: SIMD2(stage.width / 2, 0.3776 * stage.height), aside: to * gone * (stage.width / 402))
     }
 
-    /// A photo as it comes and goes.
-    func shot(_ act: Act, at time: Double, _ lens: VoyageLens) -> VoyagePicture.Shot {
-        let scene = act.scene, there = VoyageGlobe.smooth(time, scene.from, scene.from + scene.comes), gone = scene.isGone(at: time)
-        var made = VoyagePicture.Shot(photo: scene.photo.id, place: lens.place(stage.place), tone: act.tone)
-        guard !isCalm else {
-            (made.solid, made.edges) = (there * (1 - gone), stage.edges)
-            return made
-        }
-        // While it is not quite there it is a cloud of light without edges.
-        let loose = max(1 - VoyageTaleScore.softer(time, scene.from + 0.3 * scene.comes, scene.from + scene.comes + 0.5), gone)
-        made.light = 1.25 * there * (1 - gone)
-        made.bright = (0.55 + 0.45 * there) * (1 - 0.5 * gone)
-        made.soft = 2 * (1 - there) + 1.6 * gone
-        made.edges = pointwiseMax(stage.edges, SIMD4(96, 90, 96, 90) * loose * (stage.width / 402)) * lens.scale
-        (made.oval, made.cloud) = (0.75 * loose, max(0.3, 0.6 * loose))
-        made.covers = VoyageGlobe.smooth(made.light, 0.1, 0.9)
+    /// With Reduce Motion a photo only melts into the next one.
+    func calmShot(_ act: Act, at time: Double) -> VoyagePicture.Shot {
+        var made = VoyagePicture.Shot(photo: act.scene.photo.id, place: stage.place, tone: act.tone)
+        (made.solid, made.edges) = (act.scene.isThere(at: time), stage.edges)
         return made
+    }
+
+    func calmThread(_ act: Act, at time: Double) -> VoyagePicture.Thread {
+        var way = act.run.drawn(SilkRun.Pull()).shimmering().veiled(act.scene.isThere(at: time))
+        if act.lie.isBehind { way = way.hidden(until: way.points.count) }
+        return VoyagePicture.Thread(way: way, light: light(act, at: time), shadow: shadow(act, of: way),
+                                    cover: act.lie.isBehind ? .init(photo: act.scene.photo.id, place: stage.place) : nil)
+    }
+
+    /// A hair's shadow on the photo, as far as the thread lies in it.
+    func shadow(_ act: Act, of way: SilkWay) -> SilkShadow {
+        SilkShadow(beside: SIMD2(0.9, 2.8), spread: 1.3, dark: 0.45, part: 0...min(Double(act.inside) / Double(max(way.points.count, 1)), 1))
     }
 
     /// Part III: one photo of many.
     private func passes(_ act: Act, _ now: Now, _ made: inout VoyagePicture) {
-        let scene = act.scene, sign = act.lie.side == .left ? 1.0 : -1, isQuick = scene.kind == .quick
-        let lens = lens(act, at: now.time, comes: scene.comes + 0.3, from: SIMD2(68 * sign, 52), to: SIMD2(50 * sign, -30))
-        made.shots.append(shot(act, at: now.time, lens))
-        var pull = SilkRun.Pull.growing(from: scene.from + (isQuick ? 0.12 : 0.25), takes: isQuick ? 1.0 : 1.5, at: now.time)
-        pull.tail = VoyageGlobe.smooth(now.time, scene.leaves - 0.15, scene.gone - 0.05) * 1.05
-        made.threads.append(thread(act, act.run, pull, now.time, lens))
-    }
-
-    /// The silk of a photo, as it is there now.
-    func thread(_ act: Act, _ run: SilkRun, _ pull: SilkRun.Pull, _ time: Double, _ lens: VoyageLens) -> VoyagePicture.Thread {
-        var pull = pull
-        if isCalm { pull = SilkRun.Pull() }
-        var way = run.drawn(pull).shimmering()
-        if isCalm { way = way.veiled(act.scene.isThere(at: time)) }
-        let count = way.points.count
-        if act.lie.isBehind { way = way.hidden(until: count) }
-        let light = light(act, at: time), share = count > 1 ? min(Double(act.inside) / Double(count), 1) : 1
-        return VoyagePicture.Thread(way: lens.place(way), light: lens.place(light),
-                                    shadow: SilkShadow(beside: SIMD2(0.9, 2.8), spread: 1.3, dark: 0.45, part: 0...share),
-                                    cover: act.lie.isBehind ? .init(photo: act.scene.photo.id, place: lens.place(stage.place)) : nil)
+        guard !isCalm else {
+            made.shots.append(calmShot(act, at: now.time))
+            return made.threads.append(calmThread(act, at: now.time))
+        }
+        let lens = lens(act, at: now.time, to: SIMD2(act.lie.side == .left ? 50 : -50, -30)), fetch = fetched(act, at: now.time)
+        made.shots.append(shot(act, fetch, at: now.time, lens))
+        made.threads.append(thread(act, fetch, at: now.time, lens))
     }
 
     /// Light everywhere, and a lamp that wanders a little at the near bend.

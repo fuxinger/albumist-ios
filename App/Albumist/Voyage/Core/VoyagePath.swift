@@ -200,6 +200,7 @@ struct VoyagePath: Hashable, Sendable {
         let passing = front.passing(points, free: 0, in: room)
         // Most of it is seen; behind something once or twice is best.
         cost += max(0, 0.66 - passing.seen) * 2.6 + Double(max(0, passing.times - 2)) * 0.14 + Double(passing.slivers) * 0.20
+            + Double(passing.loops) * 0.35
         cost += max(0, passing.grazes - 0.06) * 1.2 + max(0, 0.12 - (1 - passing.seen)) * 2
         var wasHidden: Bool?
         for point in points {

@@ -108,7 +108,7 @@ extension VoyageFilm {
 
         // From the photo down in a wide bow and up again to where the sentence ended; then from its side to the person, as it will stay.
         let size = SIMD2(wide / stage.width, wide / stage.width), dim = 0.26 + 0.04 * grown
-        let inside = act.lie.inside.enumerated().map { index, point -> SilkPoint in
+        let whole = act.lie.inside.enumerated().map { index, point -> SilkPoint in
             var made = point, far = Double(index) / Double(max(act.lie.inside.count - 1, 1))
             (made.x, made.y) = (place.x + point.x * size.x, place.y + (point.y - stage.top) * size.y)
             (made.width, made.blur) = (point.width * size.x, point.blur * size.x)
@@ -116,8 +116,10 @@ extension VoyageFilm {
             made.light *= far + (1 - far) * VoyageGlobe.smooth(grown, 0, 0.9)
             return made
         }
-        let edge = inside.last ?? SilkPoint(x: 0, y: 0)
-        let hang = hanging(from: edge, heading: Self.heading(inside), stop: now.stop, bent, dim: dim)
+        // Where its bow lies across, it turns down in a round that begins in the photo.
+        let turns = Int(44 * min(max(1 - Self.heading(whole).y, 0), 1) * (1 - VoyageGlobe.smooth(near, 0.9, 1))), inside = Array(whole.dropLast(turns))
+        let edge = inside.last ?? SilkPoint(x: 0, y: 0), heading = Self.heading(inside) * (1 - 0.6 * Double(turns) / 44)
+        let hang = hanging(from: edge, heading: heading, stop: now.stop, bent, dim: dim)
         let ends = Self.evenly(act.lie.near, 22).dropFirst()
         let knots = near > 0 ? Self.slack(zip(hang, ends).enumerated().map { index, pair -> SilkPoint in
             var knot = pair.0.mixed(with: pair.1, near)
@@ -221,9 +223,49 @@ extension VoyageFilm {
 
     /// The bow is found again; the silk is pulled tight and becomes the line between the years.
     func comesBack(_ act: Act, _ before: VoyageTale.Photo, _ now: Now, _ made: inout VoyagePicture) {
-        let time = now.time - act.scene.from, share = stage.width / 402, newer = 1 - now.blend
-        let lens = lens(act, at: now.time, comes: 1.5, from: SIMD2(66, 56), to: SIMD2(-40, -30), small: 0.82, least: 0.86)
-        var shown = shot(act, at: now.time, lens)
+        let time = now.time - act.scene.stands, share = stage.width / 402, line = now.years?.line ?? 0.8135 * stage.height
+        let parts = isCalm ? 1 : Score.softer(time, 1.3, 2.5), tight = isCalm ? 0 : Score.softer(time, 1.4, 2.4) * (1 - Score.softer(time, 3.5, 4.4))
+        var inside = act.lie.inside, near = act.lie.near
+        if parts > 0 || tight > 0 {
+            inside = tightened(inside, tight)
+            let ends = years(from: inside.last ?? SilkPoint(x: 0, y: 0), heading: Self.heading(inside), to: act.lie.side, line)
+            let knots = zip(Self.evenly(near, 9).dropFirst(), ends).map { $0.mixed(with: $1, parts) }
+            near = Array(Self.joined(inside, knots).points.dropFirst(inside.count - 1))
+        }
+        let lens = lens(act, at: now.time, to: SIMD2(-40, -30), least: 0.86), fetch = fetched(act, at: now.time, inside: inside, near: near)
+        twoShots(isCalm ? calmShot(act, at: now.time) : shot(act, fetch, at: now.time, lens), before, now, &made)
+
+        var silk: VoyagePicture.Thread
+        if isCalm {
+            let way = SilkRun(inside + near.dropFirst()).drawn(SilkRun.Pull()).shimmering().veiled(act.scene.isThere(at: now.time))
+            silk = .init(way: act.lie.isBehind ? way.hidden(until: way.points.count) : way, light: light(act, at: now.time), shadow: shadow(act, of: way),
+                         cover: act.lie.isBehind ? .init(photo: act.scene.photo.id, place: stage.place) : nil)
+        } else {
+            silk = thread(act, fetch, at: now.time, lens)
+        }
+        silk.cover?.other = before.id
+        silk.cover?.blend = now.blend
+        if parts > 0.02 {
+            silk.way = lined(silk.way, from: inside.count, parts, now)
+            // The lamp stands by the line, or where the finger is.
+            let hand = SIMD2(now.pressed > 0.02 ? now.hand : 201 * share, line + 12)
+            silk.light.lamp -= 1.9 * parts
+            silk.light.place += (hand - silk.light.place) * parts
+            silk.light.reach -= 40 * parts * share
+        }
+        // The thread is found again: gold runs along it once.
+        let glint = (time - 2.3) / 1.45
+        if glint > 0, glint < 1, !isCalm, silk.way.points.count > 2 {
+            let spot = silk.way.points[Int((0.06 + 0.93 * glint) * Double(silk.way.points.count - 1))]
+            silk.light.gold = .init(place: SIMD2(spot.x, spot.y), reach: (40 + 22 * glint) * share, strength: 1.5 * pow(sin(.pi * glint), 0.6))
+        }
+        made.threads.append(silk)
+    }
+
+    /// Of the two photos of one place as much of each as the finger asks for.
+    private func twoShots(_ shot: VoyagePicture.Shot, _ before: VoyageTale.Photo, _ now: Now, _ made: inout VoyagePicture) {
+        var shown = shot
+        let newer = 1 - now.blend
         if now.blend > 0.001 {
             var old = shown
             (old.photo, old.tone, old.solid) = (before.id, tone(of: before.id), old.solid * (1 - VoyageGlobe.smooth(newer, 0.72, 1)))
@@ -232,33 +274,6 @@ extension VoyageFilm {
             shown.covers = 1
         }
         if newer > 0.001 { made.shots.append(shown) }
-
-        let parts = isCalm ? 1 : Score.softer(time, 3.1, 4.3), tight = isCalm ? 0 : Score.softer(time, 3.2, 4.2) * (1 - Score.softer(time, 5.3, 6.2))
-        let inside = tightened(act.lie.inside, tight), edge = inside.last ?? SilkPoint(x: 0, y: 0)
-        let line = now.years?.line ?? 0.8135 * stage.height, near = Self.evenly(act.lie.near, 9).dropFirst()
-        let knots = zip(near, years(from: edge, heading: Self.heading(inside), line)).map { $0.mixed(with: $1, parts) }
-        let points = Self.joined(inside, knots).points
-        var pull = SilkRun.Pull.growing(from: act.scene.from + 0.35, takes: 2.1, at: now.time)
-        pull.tail = VoyageGlobe.smooth(now.time, act.scene.leaves - 0.1, act.scene.gone - 0.05) * 1.05
-        pull.wind = 1 - 0.7 * max(tight, parts * 0.6)
-        if isCalm { pull = SilkRun.Pull() }
-        var way = SilkRun(points).drawn(pull).shimmering()
-        if act.lie.isBehind { way = way.hidden(until: way.points.count) }
-        if parts > 0.02 { way = lined(way, from: inside.count, parts, now) }
-        if isCalm { way = way.veiled(act.scene.isThere(at: now.time)) }
-        let hand = SIMD2(now.pressed > 0.02 ? now.hand : 201 * share, line + 12), rest = light(act, at: now.time)
-        var light = SilkLight(around: 0.62, lamp: 3.3 - 1.9 * parts, place: rest.place + (hand - rest.place) * parts, reach: (104 - 40 * parts) * share)
-        let glint = (time - 4.1) / 1.45
-        if glint > 0, glint < 1, !isCalm, way.points.count > 2 {
-            let spot = way.points[Int((0.06 + 0.93 * glint) * Double(way.points.count - 1))]
-            light.gold = .init(place: SIMD2(spot.x, spot.y), reach: (40 + 22 * glint) * share, strength: 1.5 * pow(sin(.pi * glint), 0.6))
-        }
-        var cover = act.lie.isBehind ? VoyagePicture.Cover(photo: act.scene.photo.id, place: lens.place(stage.place)) : nil
-        cover?.other = before.id
-        cover?.blend = now.blend
-        made.threads.append(.init(way: lens.place(way), light: lens.place(light),
-                                  shadow: SilkShadow(beside: SIMD2(0.9, 2.8), spread: 1.3, dark: 0.45,
-                                                     part: 0...min(Double(inside.count) / Double(max(way.points.count, 1)), 1)), cover: cover))
     }
 
     /// Pulled tight it lies nearer to the straight line, but it still is the same bow.
@@ -274,8 +289,8 @@ extension VoyageFilm {
     }
 
     /// Out over the photo's side, and back in from there as the line on which the years stand. It leaves the photo as it lies in it and turns only then.
-    private func years(from edge: SilkPoint, heading: SIMD2<Double>, _ line: Double) -> [SilkPoint] {
-        let width = stage.width, share = width / 402, fine = 5.4 * share, side = edge.x > width / 2 ? 1.0 : -1
+    private func years(from edge: SilkPoint, heading: SIMD2<Double>, to way: VoyageStage.Side, _ line: Double) -> [SilkPoint] {
+        let width = stage.width, share = width / 402, fine = 5.4 * share, side = way == .right ? 1.0 : -1
         func at(_ x: Double, _ y: Double) -> SilkPoint { SilkPoint(x: x, y: y, width: fine, light: 0.77) }
         let turn = SIMD2(edge.x, edge.y) + SIMD2(heading.x + side * 0.45, max(heading.y, 0.3)) * 26 * share, out = turn.y + 24 * share
         func across(_ x: Double) -> Double { side > 0 ? x * width : (1 - x) * width }
@@ -301,11 +316,11 @@ extension VoyageFilm {
 
     /// The dark edges draw back, the photo grows over the whole screen, and only then the silk comes out again and ends: here is its free end.
     func arrives(_ act: Act, _ now: Now, _ made: inout VoyagePicture) {
-        let time = now.time - act.scene.from, grown = isCalm ? VoyageGlobe.smooth(time, 2.7, 3.6) : score.grown(at: now.time), share = stage.width / 402
-        let lens = lens(act, at: now.time, comes: 1.5, from: SIMD2(act.lie.side == .left ? 66 : -66, 56), to: SIMD2(0, 0), small: 0.82)
+        let time = now.time - act.scene.from, grown = isCalm ? VoyageGlobe.smooth(time, 2.7, 3.6) : score.grown(at: now.time)
+        let lens = VoyageLens()
         let page = SIMD4(0, 0, stage.width, stage.height), growth = newest.growth.grown(grown), picture = growth.place(newest.picture)
         let frame = stage.place + (page - stage.place) * grown
-        var shown = shot(act, at: now.time, lens)
+        var shown = shot(act, fetched(act, at: now.time), at: now.time, lens)
         shown.place = lens.place(frame)
         shown.part = SIMD4((frame.x - picture.x) / picture.z, (frame.y - picture.y) / picture.w, frame.z / picture.z, frame.w / picture.w)
         let high = 1 - VoyageGlobe.smooth(grown, 0, 0.75), low = 1 + 0.5 * VoyageGlobe.smooth(grown, 0.1, 0.6)

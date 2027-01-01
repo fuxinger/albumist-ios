@@ -86,6 +86,8 @@ struct VoyageFront: Hashable, Sendable {
         var times = 0
         /// Stretches so short that the thread looks dashed: seen between two things, or gone behind a thin one.
         var slivers = 0
+        /// How often it comes out of something and goes back in right beside that place, like a tongue.
+        var loops = 0
         /// How much of it runs along an edge, half seen.
         var grazes = 0.0
         /// How much of its free end is seen.
@@ -96,7 +98,7 @@ struct VoyageFront: Hashable, Sendable {
     func passing(_ points: [SilkPoint], free: Double, in room: VoyageRoom) -> Passing {
         guard points.count > 1 else { return Passing() }
         var made = Passing(), long = 0.0, seen = 0.0, grazes = 0.0, graze = 0.0, stretch = 0.0, wasHidden: Bool?, isFirst = true
-        var ends = (seen: 0.0, long: 0.0), lengths = [0.0]
+        var ends = (seen: 0.0, long: 0.0), lengths = [0.0], out: SIMD2<Double>?
         for (one, next) in zip(points, points.dropFirst()) { lengths.append((lengths.last ?? 0) + hypot(next.x - one.x, next.y - one.y)) }
         let whole = lengths[lengths.count - 1]
         func closes(_ isLast: Bool) {
@@ -119,7 +121,12 @@ struct VoyageFront: Hashable, Sendable {
             }
             if whole - lengths[index] < free { ends = (ends.seen + step * (1 - hidden), ends.long + step) }
             let isHidden = hidden > 0.5
-            if let wasHidden, wasHidden != isHidden { closes(false) }
+            if let wasHidden, wasHidden != isHidden {
+                let here = SIMD2(points[index].x, points[index].y)
+                if isHidden, let out, hypot(here.x - out.x, here.y - out.y) < 60 { made.loops += 1 }
+                out = isHidden ? nil : here
+                closes(false)
+            }
             if isHidden, wasHidden != true { made.times += 1 }
             wasHidden = isHidden
             stretch += step

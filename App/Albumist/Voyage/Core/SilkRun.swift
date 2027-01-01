@@ -39,6 +39,10 @@ struct SilkRun: Hashable, Sendable {
         var time: Double?
         /// How lively it swings.
         var wind = 1.0
+        /// It is cast out from the near end, and its tip runs ahead into the distance: so far along the way that tip is, 0: it is there.
+        var ahead = 0.0
+        /// Where something holds the silk: its fibres hang on that point. nil: on the tip.
+        var held: Int?
 
         /// The tip sets out at `from` and takes so long, slowly at both ends.
         static func growing(from: Double, takes: Double, at time: Double) -> Pull {
@@ -54,11 +58,11 @@ struct SilkRun: Hashable, Sendable {
         }
 
         static func == (one: Pull, other: Pull) -> Bool {
-            (one.tip, one.tail, one.time, one.wind) == (other.tip, other.tail, other.time, other.wind)
+            (one.tip, one.tail, one.time, one.wind, one.ahead, one.held) == (other.tip, other.tail, other.time, other.wind, other.ahead, other.held)
                 && one.began?.at == other.began?.at && one.began?.takes == other.began?.takes
         }
 
-        func hash(into hasher: inout Hasher) { hasher.combine([tip, tail, time ?? -1, wind]) }
+        func hash(into hasher: inout Hasher) { hasher.combine([tip, tail, time ?? -1, wind, ahead]) }
     }
 
     /// The part that is there now. The silk itself moves along the way: its fibres hang on the tip (`SilkPoint.turn`).
@@ -68,7 +72,8 @@ struct SilkRun: Hashable, Sendable {
         // Exactly as far as it has come, so it does not go in jerks.
         let over = isOnItsWay ? (pull.tip - share[last]) / max(share[last + 1] - share[last], 1e-9) : 0
         let end = isOnItsWay ? gone[last] + (gone[last + 1] - gone[last]) * over : gone[last]
-        let turned = (isOnItsWay ? turns[last] + (turns[last + 1] - turns[last]) * over : turns[last]) + pull.tail * turns[turns.count - 1]
+        let hangs = pull.held.map { turns[min(max($0, 0), turns.count - 1)] } ?? (isOnItsWay ? turns[last] + (turns[last + 1] - turns[last]) * over : turns[last])
+        let turned = hangs + (pull.tail + pull.ahead) * turns[turns.count - 1]
         var made = (0...last).map { index -> SilkPoint in
             var point = swung(index, pull)
             point.turn = turns[index] - turned
@@ -81,6 +86,7 @@ struct SilkRun: Hashable, Sendable {
             let thin = 34 + 2.2 * tip.width
             for index in made.indices { made[index].width *= 0.06 + 0.94 * pow(min(max((end - (index > last ? end : gone[index])) / thin, 0), 1), 0.6) }
         }
+        if pull.ahead > 0 { casts(&made, pull.ahead) }
         if pull.tail > 0 {
             for index in made.indices {
                 let left = VoyageGlobe.smooth(share[min(index, last)], pull.tail - 0.001, pull.tail + 0.07)
@@ -89,6 +95,21 @@ struct SilkRun: Hashable, Sendable {
             }
         }
         return SilkWay(points: made)
+    }
+
+    /// Only what lies between the tip that runs ahead and the near end is there yet.
+    private func casts(_ made: inout [SilkPoint], _ ahead: Double) {
+        guard ahead < 1, let first = share.firstIndex(where: { $0 > ahead }), first > 0, first < made.count else { return made = [] }
+        let over = (ahead - share[first - 1]) / max(share[first] - share[first - 1], 1e-9), from = gone[first - 1] + (gone[first] - gone[first - 1]) * over
+        made[first - 1] = made[first - 1].mixed(with: made[first], over)
+        let thin = 30 + 3.4 * made[first].width
+        for index in first..<made.count {
+            let share = (gone[index] - from) / thin
+            guard share < 1 else { break }
+            made[index].width *= 0.05 + 0.95 * pow(max(share, 0), 0.62)
+        }
+        made[first - 1].width *= 0.05
+        made.removeFirst(first - 1)
     }
 
     /// One point of it as it swings now.

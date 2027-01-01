@@ -1,0 +1,195 @@
+#if ALBUMIST_OWNER
+import Foundation
+
+/// How the thread runs through a photo of the first opening (A299, the draft's sixth law: always another way): like a path through a landscape.
+/// Far away it comes out from behind something or from the horizon, fine as a hair, swings from side to side, wider and thicker the nearer it
+/// comes, and leaves the photo beside the words. Every photo lays its own way: where it comes from, how often it turns and how far it swings.
+struct VoyagePath: Hashable, Sendable {
+    /// What is known of a photo, in points of its place on the stage.
+    struct View: Hashable, Sendable {
+        var width: Double
+        var height: Double
+        var people: [Person] = []
+        var front: VoyageFront?
+        /// Where the ground or the water ends and the far side begins, at equal distances from left to right; empty: nothing of the kind was found.
+        var horizon: [Double] = []
+        /// Half the width of the words under it: the thread goes round them.
+        var words = 150.0
+
+        struct Person: Hashable, Sendable {
+            var head: VoyageBox
+            var body: VoyageBox
+        }
+
+        /// Left for right.
+        var mirrored: View {
+            func turned(_ box: VoyageBox) -> VoyageBox { VoyageBox(left: width - box.right, top: box.top, right: width - box.left, foot: box.foot) }
+            return View(width: width, height: height, people: people.map { Person(head: turned($0.head), body: turned($0.body)) }, front: front?.turned,
+                        horizon: horizon.reversed(), words: words)
+        }
+
+        /// How far out the thread has to go beside the words, in points: clear of them, and never over the edge.
+        var side: Double { min(max(width / 2 + words + 34, 0.85 * width), 0.962 * width) }
+
+        /// The far side at a place, as the whole line has it.
+        fileprivate func level(at x: Double) -> Double? {
+            guard horizon.count > 1, width > 0 else { return horizon.first }
+            let place = min(max(x / width, 0), 1) * Double(horizon.count - 1), index = min(Int(place), horizon.count - 2)
+            return horizon[index] + (horizon[index + 1] - horizon[index]) * (place - Double(index))
+        }
+
+        fileprivate var room: VoyageRoom { VoyageRoom(width: width, height: height, top: 0, foot: height) }
+    }
+
+    /// From the near end at the photo's side to the far one.
+    let points: [SilkPoint]
+    /// What speaks against it.
+    let cost: Double
+    /// Its far end lies behind something; else it is lost in the distance.
+    let isHiddenFar: Bool
+
+    /// One way, as its few numbers.
+    fileprivate struct Shape: Hashable {
+        var exit: SIMD2<Double>
+        var tip: SIMD2<Double>
+        /// How often it swings from one side to the other, how far, and how flat it lies between the turns.
+        var bends: Double
+        var wide: Double
+        var flat: Double
+        /// How far it is already on its way to the other side where it comes into the photo, in half swings: 0 runs straight up.
+        var lead: Double
+        /// How thick it is where it leaves the photo.
+        var near: Double
+
+        static let far = 0.7
+
+        /// `share`: 0 at the photo's side, 1 far away. As on the ground: equal steps away from the viewer come closer and closer to the horizon,
+        /// so the way lies flatter and the swings and the thread grow smaller.
+        func point(_ share: Double) -> SilkPoint {
+            let high = exit.y - tip.y, steps = 1.1 + 0.9 * bends, last = 1 / (1 + steps), depth = max((1 / (1 + steps * share) - last) / (1 - last), 0)
+            let phase = .pi * (lead + bends * share), swing = wide * depth.squareRoot(), from = exit.x - wide * cos(.pi * lead)
+            let middle = from + (tip.x - from) * (1 - pow(depth, 0.6))
+            let y = tip.y + high * (depth - flat * depth * sin(2 * phase) * min(1, share * 6))
+            return SilkPoint(x: middle + swing * cos(phase), y: y, width: Self.far + (near - Self.far) * depth)
+        }
+
+        func points(_ count: Int) -> [SilkPoint] { (0..<count).map { point(Double($0) / Double(count - 1)) } }
+    }
+
+    /// The best way through a photo whose thread leaves at the right. `turn`: which photo of the opening it is, so that no way looks like the last.
+    init(through view: View, turn: Int, near: Double = 5.2) {
+        let room = view.room, hiding = view.people.filter { Self.hides($0, view.front, room) }, bare = view.people.filter { !hiding.contains($0) }
+        // On the ground the thread lies on what is in front, and only its far end is behind the hills.
+        let lies = view.front?.isGround == true, tips = lies ? Self.ridge(in: view) : Self.tips(in: view)
+        var best: (shape: Shape, cost: Double, isHidden: Bool)?
+        for tip in tips {
+            for number in Self.bends.indices {
+                // The one whose turn it is first, and the others a little dearer.
+                let all = Self.bends[(turn + number) % Self.bends.count]
+                for (wide, far) in [(0.40, 0.0), (0.31, 0.03), (0.22, 0.08)] {
+                    for (index, out) in Self.exits.enumerated() {
+                        let isOwn = index == turn % Self.exits.count, exit = SIMD2(view.side - out.in * view.width, out.foot * view.height)
+                        // So far in it would run through the words below.
+                        guard exit.x > view.width / 2 + view.words * 0.72 else { continue }
+                        let shape = Shape(exit: exit, tip: tip.place, bends: all - out.lead, wide: wide * (0.25 * view.width + 0.75 * exit.x), flat: 0.17,
+                                          lead: out.lead, near: near)
+                        var cost = Double(number) * 0.05 + far + (isOwn ? 0 : 0.06) + tip.cost
+                        guard cost < best?.cost ?? .infinity else { continue }
+                        cost += Self.cost(of: shape.points(72), view, hiding: hiding, bare: bare, lies: lies, isHidden: tip.isHidden, room)
+                        if cost < best?.cost ?? .infinity { best = (shape, cost, tip.isHidden) }
+                    }
+                }
+            }
+        }
+        let found = best ?? (Shape(exit: SIMD2(view.side, 0.965 * view.height), tip: SIMD2(0.5 * view.width, 0.5 * view.height), bends: 1.5,
+                                   wide: 0.3 * view.width, flat: 0.17, lead: 0, near: near), 0, false)
+        (points, cost, isHiddenFar) = (found.shape.points(160), found.cost, found.isHidden)
+    }
+
+    /// How often it swings over, with what it brings along (`Shape.lead`): it is always lost on the way from one side to the other, not in a turn.
+    private static let bends = [1.55, 2.5, 1.35, 2.35, 3.45, 1.65, 2.6]
+    /// Where it leaves the photo, seen from its furthest point beside the words (`View.side`): right above it, or further in, and then it swings
+    /// out around them.
+    private static let exits = [(in: 0.0, foot: 0.96, lead: 0.0), (in: 0.17, foot: 0.97, lead: 0.30), (in: 0.05, foot: 0.95, lead: 0.12),
+                                (in: 0.27, foot: 0.98, lead: 0.36), (in: 0.15, foot: 0.97, lead: 0.0)]
+
+    private struct Tip {
+        var place: SIMD2<Double>
+        var cost: Double
+        var isHidden: Bool
+    }
+
+    /// Where it may come from: behind the edge of what stands in front, at the horizon, or somewhere in the distance.
+    private static func tips(in view: View) -> [Tip] {
+        let width = view.width, height = view.height
+        var made: [Tip] = []
+        for share in [0.5, 0.60, 0.40, 0.72, 0.28, 0.84, 0.16] {
+            let aside = abs(share - 0.5) * 0.12
+            if let level = view.level(at: share * width), level > 0.12 * height, level < 0.74 * height {
+                made.append(Tip(place: SIMD2(share * width, level + 1), cost: 0.05 + aside, isHidden: false))
+            }
+            made.append(Tip(place: SIMD2(share * width, 0.50 * height), cost: 0.30 + aside, isHidden: false))
+        }
+        guard let front = view.front else { return made }
+        // The edges of what is in front, seen from left to right at a few heights: a little inside of them.
+        let room = view.room, across = stride(from: 4.0, through: width - 4, by: 6)
+        for share in [0.30, 0.38, 0.46, 0.54, 0.62, 0.70] {
+            let y = share * height
+            var was = front.covers(across.first(where: { _ in true }) ?? 0, y, in: room) > 0.5
+            for x in across {
+                let now = front.covers(x, y, in: room) > 0.5
+                if now != was {
+                    let inside = now ? x + 5 : x - 11
+                    // Best in the middle heights; near the far side, where one is known.
+                    let off = abs(y - (view.level(at: x) ?? 0.5 * height)) / height
+                    if inside > 0.08 * width, inside < 0.92 * width { made.append(Tip(place: SIMD2(inside, y), cost: off * 0.5, isHidden: true)) }
+                }
+                was = now
+            }
+        }
+        return Array(made.sorted { $0.cost < $1.cost }.prefix(26))
+    }
+
+    /// Where the land ends under the sky: in the passes between the hills rather than on their tops.
+    private static func ridge(in view: View) -> [Tip] {
+        guard let front = view.front else { return [] }
+        let room = view.room, across = stride(from: 0.10, through: 0.90, by: 0.05).map { $0 * view.width }
+        let found = across.compactMap { x -> SIMD2<Double>? in
+            stride(from: 2.0, through: view.height * 0.8, by: 4).first { front.covers(x, $0, in: room) > 0.5 }.map { SIMD2(x, $0) }
+        }
+        let lowest = found.map(\.y).max() ?? 0
+        return found.map { Tip(place: $0, cost: (lowest - $0.y) / view.height * 0.5 + abs($0.x / view.width - 0.5) * 0.1, isHidden: true) }
+    }
+
+    /// Who stands in front, large, hides the thread; of the others it keeps clear.
+    private static func hides(_ person: View.Person, _ front: VoyageFront?, _ room: VoyageRoom) -> Bool {
+        let head = person.head, middle = front?.covers((head.left + head.right) / 2, (head.top + head.foot) / 2, in: room) ?? 0
+        return middle > 0.5 && person.body.foot - head.top > 120
+    }
+
+    private static func cost(of points: [SilkPoint], _ view: View, hiding: [View.Person], bare: [View.Person], lies: Bool,
+                             isHidden: Bool, _ room: VoyageRoom) -> Double {
+        var cost = 0.0
+        for point in points {
+            if point.x < 8 || point.x > view.width - 4 { cost += 0.03 }
+            for person in bare {
+                if person.head.holds(point.x, point.y, air: 10) { cost += 1 } else if person.body.holds(point.x, point.y, air: 4) { cost += 0.12 }
+            }
+        }
+        guard let front = view.front, !lies else { return cost }
+        // It comes out from behind something: then its end does not look out on the other side of it.
+        if isHidden { cost += Double(points.suffix(5).count { front.covers($0.x, $0.y, in: room) < 0.5 }) * 0.09 }
+        let passing = front.passing(points, free: 0, in: room)
+        // Most of it is seen; behind something once or twice is best.
+        cost += max(0, 0.66 - passing.seen) * 2.6 + Double(max(0, passing.times - 2)) * 0.14 + Double(passing.slivers) * 0.20
+        cost += max(0, passing.grazes - 0.06) * 1.2 + max(0, 0.12 - (1 - passing.seen)) * 2
+        var wasHidden: Bool?
+        for point in points {
+            let isHidden = front.covers(point.x, point.y, in: room) > 0.5
+            if hiding.contains(where: { $0.head.holds(point.x, point.y, air: 10) }) { cost += wasHidden.map { $0 != isHidden } ?? false ? 1 : 0.05 }
+            wasHidden = isHidden
+        }
+        return cost
+    }
+}
+#endif

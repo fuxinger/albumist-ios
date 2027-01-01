@@ -15,7 +15,7 @@ struct VoyageStage: Hashable, Sendable {
     init(width: Double, height: Double, bar: Double) {
         (self.width, self.height) = (width, height)
         top = bar + 2
-        photo = max(height * 0.60 - top, 40)
+        photo = max(height * 0.645 - top, 40)
     }
 
     /// The thread's side: where it goes up beside the words and into the photo.
@@ -30,6 +30,8 @@ struct VoyageStage: Hashable, Sendable {
         var isBehind = false
         /// Which way round its curl lies.
         var isTurned = false
+        /// What speaks against it (`VoyagePath`).
+        var cost = 0.0
     }
 
     /// Knots from the person to the photo, and those in it (`VoyageLay.knots`).
@@ -96,6 +98,43 @@ struct VoyageStage: Hashable, Sendable {
         }
         return share < 1 ? zip(knots, made).map { between($0, $1, share) } : made
     }
+
+    /// The thread in a photo (`VoyagePath`), and from there under the words towards the person: thick, and out of focus at the screen's corner.
+    func laid(_ view: VoyagePath.View, side: Side, turn: Int) -> Pose {
+        let isRight = side == .right, path = VoyagePath(through: isRight ? view : view.mirrored, turn: turn), entry = path.points[0]
+        // It swings out around the words, further where they are long.
+        let side = view.side / width, out = entry.x / width, clear = 0.5 + (view.words + 20) / width
+        let low = [Self.at(-0.075, 1.064, 40, 12), Self.at(0.229, 0.993, 29, 6), Self.at(side - 0.45, 0.952, 20, 2.6), Self.at(side - 0.20, 0.910, 14, 0.9),
+                   Self.at(side - 0.052, 0.847, 9.8, 0.2), Self.at(side, 0.768, 7.3, 0), Self.at(max(out + (side - out) * 0.70, clear), 0.700, 6.0, 0)]
+        // Into the photo without a corner: the first points in it already say where it goes.
+        let inside = [entry, path.points[5], path.points[11]].map { SilkPoint(x: $0.x, y: top + $0.y, width: $0.width) }
+        let near = low.map { SilkPoint(x: $0.x * width, y: $0.y * height, width: $0.width, blur: $0.blur) } + inside
+        var knots = Self.even(near, count: Self.near + 1, until: low.count).dropLast() + Self.shared(path.points).map { knot in
+            var made = knot
+            made.y += top
+            return made
+        }
+        if !isRight { for index in knots.indices { knots[index].x = width - knots[index].x } }
+        return Pose(knots: Array(knots), isBehind: view.front.map { !$0.isGround } ?? false, cost: path.cost)
+    }
+
+    /// The same way with as many knots as every thread has in a photo, closer to each other where it is fine and far.
+    private static func shared(_ points: [SilkPoint]) -> [SilkPoint] {
+        var gone = [0.0]
+        for (one, next) in zip(points, points.dropFirst()) {
+            gone.append(gone[gone.count - 1] + hypot(next.x - one.x, next.y - one.y) / max(one.width, 0.5).squareRoot())
+        }
+        let whole = gone[gone.count - 1]
+        var from = 0
+        return (0..<VoyageLay.knots).map { number in
+            let aim = whole * Double(number) / Double(VoyageLay.knots - 1)
+            while from < points.count - 2, gone[from + 1] < aim { from += 1 }
+            let long = gone[from + 1] - gone[from]
+            return between(points[from], points[from + 1], long > 0 ? min(max((aim - gone[from]) / long, 0), 1) : 0)
+        }
+    }
+
+    private static func at(_ x: Double, _ y: Double, _ width: Double, _ blur: Double) -> SilkPoint { SilkPoint(x: x, y: y, width: width, blur: blur) }
 
     /// The way from the person past the words up to where it enters the photo.
     func beside(_ entry: SilkPoint, _ side: Side) -> [SilkPoint] {
@@ -293,9 +332,11 @@ struct VoyageStage: Hashable, Sendable {
         SilkPoint(x: x, y: y, width: width, blur: max(0, (width - 8.5) * 0.2))
     }
 
-    /// The same way with knots at equal distances.
-    private static func even(_ ways: [SilkPoint], count: Int = knots) -> [SilkPoint] {
-        let points = SilkWay(through: ways, step: 2).points
+    /// The same way with knots at equal distances. `until`: only up to this one of its points, the others say how it goes on.
+    private static func even(_ ways: [SilkPoint], count: Int = knots, until: Int? = nil) -> [SilkPoint] {
+        let pieces = SilkWay.pieces(through: ways, step: 2)
+        var points = SilkWay(through: ways, pieces: pieces).points
+        if let until { points = Array(points.prefix(pieces.prefix(until).reduce(1, +))) }
         var gone = [0.0]
         for (one, next) in zip(points, points.dropFirst()) { gone.append(gone[gone.count - 1] + hypot(next.x - one.x, next.y - one.y)) }
         let whole = gone[gone.count - 1]

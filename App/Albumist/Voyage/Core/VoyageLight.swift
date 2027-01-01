@@ -1,0 +1,124 @@
+#if ALBUMIST_OWNER
+import Foundation
+
+/// What the graphics chip gets for one photo on the stage; the same groups of four as `Light` in `VoyageLightShader.metal`.
+struct VoyageLightValues: Hashable, Sendable {
+    /// The picture's size, which grain, and how much of the blurred photo its light is taken from, in halvings.
+    var screen = SIMD4<Float>()
+    /// Where it stands, in points of the picture, and which part of the photo that is.
+    var place = SIMD4<Float>(0, 0, 1, 1)
+    var part = SIMD4<Float>(0, 0, 1, 1)
+    /// How far its edges melt into the dark: left, top, right, foot.
+    var edges = SIMD4<Float>(repeating: 1)
+    /// Its light in red, green and blue, and its contrast.
+    var tone = SIMD4<Float>(1, 1, 1, 1)
+    /// How far it has come out of the dark, its colour, how much out of focus, how solid it is.
+    var look = SIMD4<Float>(1.25, 1, 0, 1)
+    /// How round the whole is, how much its edges fray, how dark its corners are, and whether it has edges at all.
+    var shape = SIMD4<Float>(0, 0.3, 0.4, 0)
+    /// How much it covers what lies under it.
+    var covers = SIMD4<Float>(1, 0, 0, 0)
+
+    /// `wide`: so many points the photo's picture is wide.
+    init(_ shot: VoyagePicture.Shot, on screen: SilkScreen, wide: Double, grain: Float = 0) {
+        let scale = screen.scale, points = wide * shot.part.z, here = max(shot.place.z * scale, 1)
+        self.screen = SIMD4(Float((screen.width * scale).rounded()), Float((screen.height * scale).rounded()), grain, Float(max(log2(points / 50), 0)))
+        place = SIMD4<Float>(shot.place * scale)
+        part = SIMD4<Float>(shot.part)
+        edges = SIMD4<Float>(pointwiseMax(shot.edges * scale, SIMD4(repeating: 1)))
+        let light = shot.bright * shot.tone.bright
+        tone = SIMD4(Float(shot.tone.tint.x * light), Float(shot.tone.tint.y * light), Float(shot.tone.tint.z * light), Float(shot.tone.contrast))
+        look = SIMD4(Float(shot.light), Float(shot.tone.colour), Float(shot.soft + max(log2(points / here), 0)), Float(shot.solid))
+        shape = SIMD4(Float(shot.oval), Float(shot.cloud), Float(shot.corners), Float(shot.whole))
+        covers = SIMD4(Float(shot.covers), 0, 0, 0)
+    }
+}
+
+/// A photo as it comes out of the dark (A299, the draft's film): first its lights glimmer, cold and grey, then the rest of it and its colours; its
+/// edges melt and fray like a cloud. Under the words of the start page lies the page's own dark.
+enum VoyageLightShader {
+    static let metal = """
+    struct Light { float4 screen, place, part, edges, tone, look, shape, covers; };
+    struct Spot { float4 at [[position]]; float2 here; };
+    struct Dark { float4 screen, heights, darks; };
+
+    static float hash(float2 q) { return fract(sin(dot(q, float2(127.1, 311.7))) * 43758.5453); }
+    static float cloud(float2 q) {
+        float2 i = floor(q), f = fract(q);
+        f = f * f * (3. - 2. * f);
+        return mix(mix(hash(i), hash(i + float2(1., 0.)), f.x), mix(hash(i + float2(0., 1.)), hash(i + float2(1., 1.)), f.x), f.y);
+    }
+
+    vertex Spot lightSpot(uint corner [[vertex_id]], constant Light &v [[buffer(0)]]) {
+        float2 p = clamp(v.place.xy + float2(corner % 2, corner / 2) * v.place.zw, float2(0.), v.screen.xy);
+        Spot out;
+        out.at = clip(p, v.screen.xy);
+        out.here = p;
+        return out;
+    }
+
+    fragment float4 lightPoint(Spot in [[stage_in]], constant Light &v [[buffer(0)]], texture2d<float> photo [[texture(0)]], sampler s [[sampler(0)]]) {
+        const float3 eye = float3(.2290, .6917, .0793);
+        float2 p = in.here, at = (p - v.place.xy) / v.place.zw, in_ = v.part.xy + at * v.part.zw;
+        float seen = 1.;
+        if (v.shape.w < 1.) {
+            float fray = (cloud(at * 3.1 + 7.) * .6 + cloud(at * 7.3 + 2.) * .3 + cloud(at * 16.) * .1 - .5) * v.shape.y;
+            float4 k = float4(p - v.place.xy, v.place.xy + v.place.zw - p) / v.edges;
+            k = smoothstep(0., 1., k + fray * step(1.5, v.edges) * smoothstep(0., .35, k));
+            seen = k.x * k.y * k.z * k.w;
+            if (v.shape.x > 0.) seen *= mix(1., 1. - smoothstep(.30, 1.02, length((at - float2(.5, .47)) * 2.) + fray * .8), v.shape.x);
+            seen = mix(seen, 1., v.shape.w);
+        }
+        float3 c = photo.sample(s, in_, level(v.look.z)).rgb;
+        float around = dot(photo.sample(s, in_, level(max(v.look.z, v.screen.w))).rgb, eye), own = dot(c, eye), light = v.look.x;
+        c = pow(max(mix(float3(own), c, v.look.y), 0.), float3(v.tone.w)) * pow(.18, 1. - v.tone.w);
+        // The brightest parts come first.
+        float turn = 1. - pow(saturate(around), .42), out = smoothstep(turn - .10, turn + .55, light * 1.55);
+        c = mix(own * float3(.62, .80, 1.06) * .8, c, smoothstep(.25, .95, light)) * out * v.tone.rgb;
+        float lit = mix(seen * seen * (.55 + .45 * seen), 1., v.shape.w);
+        float corner = 1. - v.shape.z * smoothstep(.30, 1.05, length((at - float2(.5, .52)) * float2(1.55, 1.75)));
+        return float4(onScreen(c * lit * corner) + (grain(p, v.screen.z) - .5) / 170. * min(1., seen * 8.), lit * v.covers.x) * v.look.w;
+    }
+
+    vertex Spot darkSpot(uint corner [[vertex_id]], constant Dark &v [[buffer(0)]]) {
+        float2 p = float2(corner % 2, corner / 2) * v.screen.xy;
+        Spot out;
+        out.at = clip(p, v.screen.xy);
+        out.here = p;
+        return out;
+    }
+
+    fragment float4 darkPoint(Spot in [[stage_in]], constant Dark &v [[buffer(0)]]) {
+        float y = in.here.y / v.screen.y, high = v.darks.x * (1. - smoothstep(0., v.heights.x, y));
+        float low = v.darks.y * smoothstep(v.heights.y, v.heights.z, y) + (v.darks.z - v.darks.y) * smoothstep(v.heights.z, 1., y);
+        float much = saturate(max(high, low) * v.screen.w + (grain(in.here, v.screen.z) - .5) / 200.);
+        return float4(onScreen(float3(.0009, .0015, .0030)) * much, much);
+    }
+
+    """
+}
+
+/// The start page's own dark: a little under the clock, more under the words, so they can be read on every photo.
+struct VoyageShade: Hashable, Sendable {
+    /// Down to where the upper one goes, from where the lower one begins, and where it is as dark as the words need it; in shares of the height.
+    var high = 0.15
+    var low = 0.57
+    var words = 0.71
+    /// How dark: at the top, at the words, at the foot.
+    var darks = SIMD3<Double>(0.34, 0.34, 0.62)
+    /// How much of all that is there.
+    var much = 1.0
+}
+
+struct VoyageShadeValues: Hashable, Sendable {
+    var screen: SIMD4<Float>
+    var heights: SIMD4<Float>
+    var darks: SIMD4<Float>
+
+    init(_ shade: VoyageShade, on screen: SilkScreen) {
+        self.screen = SIMD4(Float((screen.width * screen.scale).rounded()), Float((screen.height * screen.scale).rounded()), 0, Float(shade.much))
+        heights = SIMD4(Float(shade.high), Float(shade.low), Float(shade.words), 1)
+        darks = SIMD4(Float(shade.darks.x), Float(shade.darks.y), Float(shade.darks.z), 0)
+    }
+}
+#endif

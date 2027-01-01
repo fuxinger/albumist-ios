@@ -20,9 +20,12 @@ struct VoyageSway: Hashable, Sendable {
         abs(pull) < 0.002 && abs(pullSpeed) < 0.02 && abs(lag) < 0.05 && abs(lagSpeed) < 0.5 && abs(hold) < 0.002 && abs(holdSpeed) < 0.02
     }
 
-    /// Goes on by `seconds`. `place`: which photo is seen, 3.5 is halfway between two; `speed`: photos a second.
-    mutating func goesOn(by seconds: Double, place: Double, speed: Double, touch: SIMD2<Double>?) {
+    /// Goes on by `seconds`. `place`: which photo is seen, 3.5 is halfway between two; `speed`: photos a second; `way`: so far to the right the photos
+    /// went since then, in points.
+    mutating func goesOn(by seconds: Double, place: Double, speed: Double, way: Double, touch: SIMD2<Double>?) {
         let between = abs(place - place.rounded()), tight = sin(.pi * min(1, between * 1.6) / 2) * 0.62
+        // What it took hold of goes on with the photos, also when the finger has let go: nothing else of the thread slides through it.
+        finger.x += way
         if let touch { finger = hold < 0.02 ? touch : finger + (touch - finger) * min(1, seconds * 22) }
         // In small steps of their own length: the same swing on every screen.
         var left = min(max(seconds, 0), 0.1)
@@ -40,10 +43,13 @@ struct VoyageSway: Hashable, Sendable {
     /// How tight it is between two photos, 0 to 1.
     var tight: Double { min(max(pull / 0.6, 0), 1) }
 
+    /// How firmly the finger has it, 0 to 1. Only between two photos: whoever pulls the page up leaves the thread in the photo.
+    var held: Double { min(max(hold, 0), 1) * VoyageGlobe.smooth(tight, 0.04, 0.72) }
+
     /// The finger takes the thread: the part beside it comes to the fingertip, all the way from close by and a good part of it from far, and what is held
     /// or pulled comes out of the photo towards the eye. What comes back: how well the finger has it, 0 to 1.
     func takes(_ points: inout [SilkPoint]) -> Double {
-        let hold = min(max(hold, 0), 1)
+        let hold = held
         var high = 0.0, beside = 0.0
         if hold > 1e-3 {
             for point in points {

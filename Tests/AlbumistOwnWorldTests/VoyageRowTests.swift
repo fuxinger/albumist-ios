@@ -170,9 +170,13 @@ struct VoyageRowTests {
             #expect(picture.shots.map(\.photo) == ["2", "3"] && picture.threads.count == 2)
             let inTheDark = seen(picture.threads[0])
             #expect(inTheDark.allSatisfy { $0.alpha == 1 && $0.hidden == 0 }, "the thread lies over both photos and is seen all along")
-            // The photo hangs on the thread: where that leaves it, it stays on it.
+            // Photo beside photo, both as high as the screen, and between them the draft's narrow dark gap (`s1.jpg`).
             let held = try #require(inTheDark.last), edge = next.place.x + next.place.z
-            #expect(held.x > edge - 60 && held.x < edge + 12)
+            #expect(held.x > edge && held.x < edge + 12 && abs(old.place.x - edge - VoyageRoom.gap) < 1e-6)
+            for shot in [next, old] {
+                #expect(shot.place.y == 0 && shot.place.w == 874 && shot.whole == 1)
+                #expect(shot.edges == .zero && shot.part == SIMD4(0.2, 0, 0.5, 1))
+            }
             #expect(old.light > next.light || pulled >= 0.5)
             lights.append(next.light)
         }
@@ -208,14 +212,16 @@ struct VoyageRowTests {
         #expect(tight.allSatisfy { $0.cover == nil && seen($0).allSatisfy { $0.hidden == 0 } } && loose.contains { $0.cover != nil })
     }
 
-    /// From one photo to the next in a second, with the thread's own swing: nothing jumps, neither the photos nor the silk nor the light.
+    /// From one photo to the next in a second under a finger that lets go halfway, with the thread's own swing: nothing jumps, neither the photos nor
+    /// the silk nor the light.
     @Test(arguments: [false, true]) func nothingJumpsOnTheWay(isCalm: Bool) throws {
         let row = isCalm ? Self.calm : Self.row
         var sway = VoyageSway(), last: VoyagePicture?, lastPlace = 4.0
         for beat in 0...150 {
-            let place = 4 - VoyageGlobe.smooth(Double(beat), 5, 65)
-            let touch = beat < 30 ? SIMD2(200 - Double(beat) * 4, 480) : nil
-            if !isCalm { sway.goesOn(by: 1.0 / 60, place: place, speed: (place - lastPlace) * 60, touch: touch) }
+            let place = 4 - VoyageGlobe.smooth(Double(beat), 5, 65), way = (lastPlace - place) * row.room.step
+            // The photos follow the finger.
+            let touch = beat < 30 ? SIMD2(110 + (4 - place) * row.room.step, 480) : nil
+            if !isCalm { sway.goesOn(by: 1.0 / 60, place: place, speed: (place - lastPlace) * 60, way: way, touch: touch) }
             let now = row.picture(at: place, sway)
             if let last {
                 for shot in now.shots {
@@ -255,6 +261,33 @@ struct VoyageRowTests {
         }
     }
 
+    /// Beyond the oldest and the newest trip there is no photo: as long as there is more of the one that is seen, it fills the screen.
+    @Test func beyondTheLastPhotoItGoesOn() throws {
+        let after = try #require(Self.row.picture(at: 4.08).shots.last), before = try #require(Self.row.picture(at: -0.08).shots.first)
+        #expect(after.place.x + after.place.z > 402 && after.part.z > 0.5 && after.part.x == 0.2)
+        #expect(before.place.x < 0 && before.part.x < 0.2 && abs(before.part.x + before.part.z - 0.7) < 1e-9)
+    }
+
+    /// Wherever the finger takes the thread, it comes over as a whole and never in one leap. Once it slid on under a finger that had let go, and what
+    /// lay beside that place changed at once, by 76 points from one picture to the next (1.1.2027).
+    @Test func itNeverLeapsToTheFinger() {
+        for (from, to) in [(4.0, 3.0), (1.0, 0.0), (0.0, 1.0), (2.0, 3.0)] {
+            for high in [300.0, 480, 640] {
+                var sway = VoyageSway(), last: [SilkPoint] = [], lastPlace = from, most = 0.0
+                for beat in 0...70 {
+                    let place = from + (to - from) * VoyageGlobe.smooth(Double(beat), 5, 65), way = (lastPlace - place) * Self.row.room.step
+                    let touch = beat < 30 ? SIMD2((from > to ? 110 : 300) + (from - place) * Self.row.room.step, high) : nil
+                    sway.goesOn(by: 1.0 / 60, place: place, speed: (place - lastPlace) * 60, way: way, touch: touch)
+                    let now = Self.row.picture(at: place, sway).threads.last?.way.points ?? []
+                    // Beside the photos' own way.
+                    if now.count == last.count { most = max(most, zip(last, now).map { hypot($1.x - $0.x - way, $1.y - $0.y) }.max() ?? 0) }
+                    (last, lastPlace) = (now, place)
+                }
+                #expect(most > 1 && most < 26, "from \(from) to \(to), finger at \(high): \(most) pt")
+            }
+        }
+    }
+
     /// Pulled down beyond its top everything grows: no gap above the photo, and the thread stays where it lies in it.
     @Test func pulledDownItStretches() throws {
         let picture = Self.row.picture(at: 1, VoyageSway(), VoyageRise(height: 874, way: -60)), photo = try #require(picture.shots.first)
@@ -291,24 +324,58 @@ struct VoyageRowTests {
 
 /// How the thread answers the finger (A299).
 struct VoyageSwayTests {
+    /// A straight thread, so far over the finger at (200, 500).
+    private func held(_ over: Double, pull: Double = 0.62, hold: Double = 1) -> (held: Double, points: [SilkPoint]) {
+        var points = (0...400).map { SilkPoint(x: Double($0), y: 500 - over, width: 2, blur: 0.5) }
+        let sway = VoyageSway(pull: pull, finger: SIMD2(200, 500), hold: hold), held = sway.takes(&points)
+        return (held, points)
+    }
+
+    /// The draft's page s1: the finger draws the thread, and it runs right through the fingertip. From far away it only leans over.
+    @Test func itRunsThroughTheFingertip() {
+        for over in [0.0, 40, -90] {
+            let (well, points) = held(over)
+            #expect(abs(points[200].y - 500) < 0.5 && well > 0.99, "\(over): it lies at \(points[200].y)")
+            #expect(abs(points[0].y - (500 - over)) < 12 && abs(points[400].y - (500 - over)) < 12, "its ends stay")
+        }
+        let far = held(420)
+        #expect(far.points[200].y > 80 + 150 && far.points[200].y < 80 + 181 && far.held < 0.01, "\(far.points[200].y)")
+        // What is pulled comes nearer, most where the finger is; the slopes stay gentle.
+        #expect(far.points[200].width > 4.9 && far.points[0].width > 2.5 && far.points[0].width < 3.5 && far.points[200].blur < 0.02)
+        #expect(zip(far.points, far.points.dropFirst()).allSatisfy { abs($0.y - $1.y) < 1.4 })
+        // Let go and at rest it is as it was.
+        let rest = held(40, pull: 0, hold: 0)
+        #expect(rest.held == 0 && rest.points.allSatisfy { $0.y == 460 && $0.width == 2 && $0.blur == 0.5 })
+        // No thread beside the finger: nothing to hold.
+        var short = (0...50).map { SilkPoint(x: Double($0), y: 100, width: 2) }
+        #expect(VoyageSway(pull: 0.3, finger: SIMD2(300, 500), hold: 1).takes(&short) == 0 && short.allSatisfy { $0.y == 100 })
+    }
+
+    @Test func itsLightIsThereOnlyWhereItIsHeld() throws {
+        let row = VoyageScenes.pages
+        func glow(_ hold: Double, _ y: Double) throws -> SIMD4<Double> {
+            try #require(row.picture(at: 2.5, VoyageSway(pull: 0.6, finger: SIMD2(200, y), hold: hold)).shade).glow
+        }
+        #expect(try glow(0, 300).w == 0 && glow(1, 300).w > 0.3 && glow(1, 860).w < 0.05)
+        #expect(try glow(1, 300).x == 200 && glow(1, 300).y == 300 && row.picture(at: 2).shade?.glow.w == 0)
+    }
+
     @Test(arguments: [1.0 / 60, 1.0 / 120]) func itTightensUnderTheFingerAndComesToRest(beat: Double) {
         var sway = VoyageSway(), time = 0.0
         #expect(sway.rests)
         while time < 0.4 {
-            sway.goesOn(by: beat, place: time / 0.8, speed: 1.25, touch: SIMD2(200 - time * 300, 500))
+            sway.goesOn(by: beat, place: time / 0.8, speed: 1.25, way: -beat * 300, touch: SIMD2(200 - time * 300, 500))
             time += beat
         }
         #expect(sway.pull > 0.4 && sway.hold > 0.9 && !sway.rests)
-        // Close to the finger it comes over, far from it it stays.
-        #expect(abs(sway.gives(to: sway.finger + SIMD2(0, 40))) > 8 && abs(sway.gives(to: sway.finger + SIMD2(300, 40))) < 0.1)
         var after = 0.0
         while !sway.rests, after < 5 {
-            sway.goesOn(by: beat, place: 1, speed: 0, touch: nil)
+            sway.goesOn(by: beat, place: 1, speed: 0, way: 0, touch: nil)
             after += beat
         }
         #expect(after > 0.5 && after < 2.5, "it rests after \(after) s")
         // A picture that came late moves it on, not away.
-        sway.goesOn(by: 3, place: 1.5, speed: 40, touch: SIMD2(0, 0))
+        sway.goesOn(by: 3, place: 1.5, speed: 40, way: 0, touch: SIMD2(0, 0))
         #expect(abs(sway.pull) < 2 && abs(sway.lag) < 60)
     }
 }

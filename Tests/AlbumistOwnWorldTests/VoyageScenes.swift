@@ -34,8 +34,8 @@ enum VoyageScenes {
 
     static func view(_ kind: Kind, in plan: VoyagePlan) -> VoyagePath.View {
         let found = VoyageFound(faces: kind == .portrait ? [face] : [], front: front(kind)), level = kind == .town ? 0.5 : 0.47
-        return found.view(SIMD4(0, 0, 1, 1), width: plan.room.width, height: plan.height,
-                          horizon: kind == .nothing || kind == .portrait ? [] : Array(repeating: level, count: 12))
+        let line = kind == .nothing || kind == .portrait ? [] : Array(repeating: level, count: 12)
+        return found.view(SIMD4(0, 0, 1, 1), width: plan.room.width, height: plan.height, lines: (horizon: line, sky: line))
     }
 
     static func trip(_ number: Int) -> UInt64 { UInt64(number + 1) &* 0x9E37_79B9_7F4A_7C15 }

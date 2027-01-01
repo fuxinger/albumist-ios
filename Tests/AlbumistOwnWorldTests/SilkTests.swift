@@ -163,7 +163,7 @@ struct SilkTests {
         #expect(try names("Light") == own(VoyageLightValues(shot, on: screen, wide: 100)))
         #expect(try names("Dark") == own(VoyageShadeValues(VoyageShade(), on: screen)))
         let sizes: [Int] = [MemoryLayout<SilkValues>.stride, MemoryLayout<VoyageLightValues>.stride, MemoryLayout<VoyageShadeValues>.stride]
-        #expect(sizes == [160, 128, 48])
+        #expect(sizes == [160, 128, 64])
         let app = try AppSource.read("App/Albumist/Voyage/Silk/SilkMachine.swift")
         for name in ["silkFibre", "silkShade", "lightSpot", "darkSpot"] {
             #expect(text.contains(" \(name)(uint corner") && app.contains("\"\(name)\""), "\(name)")
@@ -221,7 +221,11 @@ struct SilkLookTests {
         let cast = values.casting(SilkShadow(beside: SIMD2(1, 3), spread: 1.4, dark: 0.7, part: 0.5...1), of: 10...310, solid: 0.5)
         #expect(cast.shadow == SIMD4(1, 3, 1.4, 0.35) && cast.shadowPart == SIMD4(160, 310, 0.25, 0) && cast.lamp == values.lamp)
         let way = SilkWay(points: [SilkPoint(x: 1, y: 2, width: 3, blur: 4, alpha: 0.5, light: 0.6, hidden: 0.7, turn: 0.8)])
-        #expect(way.forTheChip == [SIMD4(1, 2, 3, 4), SIMD4(0.5, 0.6, 0.7, 0.8)])
+        // Its shadow lies as far beside it as it is thick; what hangs high throws a wide one.
+        #expect(way.forTheChip == [SIMD4(1, 2, 3, 4), SIMD4(0.5, 0.6, 0.7, 0.8), SIMD4(0.6, 0, 1, 0)])
+        let high = SilkPoint(x: 0, y: 0, width: 10, casts: 0.5, lifted: 2).under
+        #expect(abs(high.beside - 4.8) < 1e-9 && abs(high.soft - 2.56) < 1e-9 && abs(high.much - 0.5 / 1.56) < 1e-9)
+        #expect(SilkPoint(x: 0, y: 0, width: 0.1).under.beside == 0.22)
     }
 
     /// Tilted, the light comes from a little beside its usual place, and from nowhere else.

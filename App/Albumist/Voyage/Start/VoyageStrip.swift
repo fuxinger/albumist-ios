@@ -136,7 +136,8 @@ final class VoyageStrip {
         if isCalm {
             sway.rest()
         } else {
-            sway.goesOn(by: seconds, place: place, speed: speed, touch: touch.map { SIMD2(Double($0.x), Double($0.y)) })
+            let finger = touch.map { SIMD2(Double($0.x), Double($0.y)) }
+            sway.goesOn(by: seconds, place: place, speed: speed, way: -way * (room?.step ?? 0), touch: finger)
         }
         guard way == 0, !isPulled, touch == nil, arrival == nil, sway.rests, abs(speed) < 0.01, abs(place - place.rounded()) < 0.002 else { return true }
         sway.rest()

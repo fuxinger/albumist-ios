@@ -84,6 +84,17 @@ struct VoyageGlobeTests {
         #expect(abs(globe.seen(from: 86).sight(of: place).y - globe.sight(of: place).y + 86) < 1e-9)
     }
 
+    /// It turns from the newest trip to the one whose photo is pulled up, the short way round.
+    @Test func itTurnsToAnotherTrip() {
+        let sky = Self.screens[0].sky, from = VoyageGlobe(showing: Self.places[0], width: 402, sky: sky)
+        for place in Self.places {
+            let other = VoyageGlobe(showing: place, width: 402, sky: sky), there = from.turned(to: other, 1).sight(of: place), aim = other.sight(of: place)
+            #expect(hypot(there.x - aim.x, there.y - aim.y) < 1e-6 && from.turned(to: other, 0) == from, "\(place)")
+            let ways = (0...50).map { from.turned(to: other, Double($0) / 50).middle.longitude }
+            #expect(zip(ways, ways.dropFirst()).allSatisfy { abs(remainder($0 - $1, 360)) <= 180.0 / 50 + 1e-6 })
+        }
+    }
+
     /// Turned, the silk keeps its fibres: each point of it is the same one, so it does not glitter.
     @Test func turnedItIsTheSameSilk() {
         let globe = VoyageGlobe(showing: Self.places[0], width: 402, sky: Self.screens[0].sky), thread = VoyageWeb(through: Self.places).thread[0]
@@ -127,10 +138,12 @@ struct VoyageFallTests {
     }
 
     private static let newest = VoyageScenes.all.filter(\.rest.isFree)
+    /// Under an older photo it is the same: its thread, which goes on to the next one, comes down.
+    private static let pulled = newest + VoyageScenes.five.prefix(4)
 
     @Test("At rest it is the start page, and up there its end lies at the trip's place on the earth")
     func itArrivesAtThePlace() throws {
-        for lies in Self.newest {
+        for lies in Self.pulled {
             let scene = Scene(lies), name = "\(lies.kind), \(lies.plan.height)"
             #expect(scene.picture(0) == scene.row.picture(at: Double(lies.number)), "\(name): at rest it is another picture")
             let up = scene.picture(1), thread = try #require(up.threads.last), end = try #require(thread.way.points.last)
@@ -143,7 +156,7 @@ struct VoyageFallTests {
 
     @Test("Pulled up evenly nothing jumps, and it never folds", arguments: [false, true])
     func itMovesSmoothly(isCalm: Bool) throws {
-        for lies in Self.newest {
+        for lies in Self.pulled {
             let scene = Scene(lies, isCalm: isCalm), name = "\(lies.kind), \(lies.plan.height)"
             var last: [SilkPoint] = []
             for step in 0...100 {
@@ -162,8 +175,8 @@ struct VoyageFallTests {
         }
     }
 
-    /// An older trip's thread goes on to the next photo; the one to the earth comes out of the dark.
-    @Test func fromAnOlderPhotoItComesOutOfTheDark() throws {
+    /// Reduce Motion: no thread moves in the photo; the one to the earth comes out of the dark.
+    @Test func calmItComesOutOfTheDark() throws {
         let room = VoyageScenes.pro.room, spot = Scene(Self.newest[0]).spot, rise = VoyageRise(height: 874, way: 700)
         let thread = try #require(VoyageFall.thread(from: room, rise, spot)), way = thread.way.points, end = try #require(way.last)
         #expect(way[0].alpha == 0 && way[way.count / 2].alpha > 0.9 && hypot(end.x - spot.x, end.y - rise.onEarth(spot.y)) < 1)

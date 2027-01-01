@@ -12,7 +12,7 @@ struct VoyageStageTests {
     static func view(_ kind: VoyageScenes.Kind, on stage: VoyageStage, words: Double = 120) -> VoyagePath.View {
         let horizon = kind == .nothing || kind == .portrait ? [] : Array(repeating: 0.47, count: 12)
         return VoyageFound(faces: kind == .portrait ? [VoyageScenes.face] : [], front: VoyageScenes.front(kind))
-            .view(SIMD4(0, 0, 1, 1), width: stage.width, height: stage.photo, horizon: horizon, words: words, melts: VoyageStage.melts)
+            .view(SIMD4(0, 0, 1, 1), width: stage.width, height: stage.photo, lines: (horizon: horizon, sky: horizon), words: words, melts: VoyageStage.melts)
     }
 
     /// Every kind of photo on both sides, one after the other as in the film. Worked out once.
@@ -58,6 +58,25 @@ struct VoyageStageTests {
                 #expect(bow > max(3, 0.55 * wide), "\(kind), \(lie.side): a bow of \(bow) pt at \(index), \(wide) pt wide")
             }
         }
+    }
+
+    /// Out of the photo and past the words it goes on in the same way: the two parts are worked out apart, and once one saw where they met (Mac run
+    /// 53207159011, 12 degrees in the middle and 23 at worst).
+    @Test("No kink where it leaves the photo")
+    func noKinkAtThePhotosFoot() throws {
+        for (stage, kind, lie) in Self.lies {
+            let way = lie.run.points, seam = lie.inside.count - 1
+            try #require(seam > 8 && seam < way.count - 8)
+            func heads(_ one: SilkPoint, _ other: SilkPoint) -> SIMD2<Double> { SIMD2(other.x - one.x, other.y - one.y) }
+            let before = heads(way[seam - 3], way[seam]), after = heads(way[seam], way[seam + 3])
+            let turn = abs(atan2(before.x * after.y - before.y * after.x, before.x * after.x + before.y * after.y)) * 180 / .pi
+            #expect(turn < 7, "\(kind), \(lie.side), \(stage.width): \(turn) degrees")
+        }
+        // The rounding moves only what lies near the seam, and no end.
+        let corner = (0...60).map { SilkPoint(x: Double(min($0, 30)) * 4, y: Double(max($0 - 30, 0)) * 4, width: 3) }
+        let round = SilkWay.rounded(corner, at: 30, over: 40)
+        #expect(round.count == corner.count && round.first == corner.first && round.last == corner.last && round[10] == corner[10] && round[50] == corner[50])
+        #expect(hypot(round[30].x - corner[30].x, round[30].y - corner[30].y) > 3 && SilkWay.rounded(corner, at: 99, over: 40) == corner)
     }
 
     /// „Überall gleich“ must never be true again: each photo's thread lies differently, also where the photos are alike.

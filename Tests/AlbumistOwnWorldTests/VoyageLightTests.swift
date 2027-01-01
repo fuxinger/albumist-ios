@@ -42,10 +42,52 @@ struct VoyageLightTests {
     @Test("Seen in another part of the photo the shore lies where it is there")
     func theHorizonElsewhere() {
         let line = [0.4, 0.5, 0.6], whole = SIMD4(0.0, 0, 1, 1), middle = SIMD4(0.25, 0.25, 0.5, 0.5)
-        #expect(VoyageFound.horizon(line, of: whole, in: whole) == line && VoyageFound.horizon([], of: whole, in: middle).isEmpty)
-        let seen = VoyageFound.horizon(line, of: whole, in: middle)
+        #expect(VoyageFound.line(line, of: whole, in: whole) == line && VoyageFound.line([], of: whole, in: middle).isEmpty)
+        let seen = VoyageFound.line(line, of: whole, in: middle)
         // At a quarter, the half and three quarters of the width it is at .45, .5 and .55 of the height.
         for (one, other) in zip(seen, [0.4, 0.5, 0.6]) { #expect(abs(one - other) < 1e-9, "\(seen)") }
+    }
+
+    /// Roofs, leaves, stones: light and dark side by side.
+    private func things(_ across: Double, _ down: Double) -> Double { (Int(across * 48) + Int(down * 120)).isMultiple(of: 2) ? 60 : 140 }
+
+    @Test("It finds where the sky ends: over roofs, over a tower that stands before it, and behind a cloud")
+    func theSky() throws {
+        func sky(_ isSky: @escaping (Double, Double) -> Double?) throws -> [Double] { try glance { isSky($0, $1) ?? self.things($0, $1) }.sky }
+        let roofs = try sky { _, down in down < 0.4 ? 210 - 60 * down : nil }
+        #expect(roofs.count == 12 && roofs.allSatisfy { abs($0 - 0.4) < 0.035 }, "\(roofs)")
+        let tower = try sky { across, down in down < 0.5 && !(abs(across - 0.5) < 0.13 && down > 0.2) ? 200 : nil }
+        #expect(abs(tower[5] - 0.2) < 0.035 && abs(tower[6] - 0.2) < 0.035 && abs(tower[1] - 0.5) < 0.035 && abs(tower[10] - 0.5) < 0.035, "\(tower)")
+        // A cloud is bright and frayed, and over and under it the sky is the same.
+        let cloud = try sky { across, down in
+            guard down < 0.5 else { return nil }
+            return down > 0.18 && down < 0.28 ? 225 + 30 * sin(across * 150) * cos(down * 300) : 120
+        }
+        #expect(cloud.allSatisfy { abs($0 - 0.5) < 0.035 }, "\(cloud)")
+        // A wall from the top to the foot has none; where nothing stands there is only sky.
+        #expect(try sky { _, _ in nil }.allSatisfy { $0 == 0 } && sky { _, _ in 130 }.allSatisfy { $0 == 1 })
+    }
+
+    @Test("No shadow on the sky, one right beside the thread on the ground, a far faint one before a house")
+    func theShadow() {
+        let front = VoyageFront(columns: 66, rows: 143, part: (0..<66 * 143).map { $0 % 66 > 40 && $0 / 66 > 20 ? 255 : 0 })
+        let view = VoyagePath.View(width: 402, height: 874, people: [], front: front, horizon: [437, 437], sky: [420, 420])
+        func under(_ y: Double, _ xs: ClosedRange<Double>, isFree: Bool = false) -> [SilkPoint] {
+            let step = (xs.upperBound - xs.lowerBound) / 100
+            return VoyageUnder.shaded((0...100).map { SilkPoint(x: xs.lowerBound + step * Double($0), y: y, width: 5) }, in: view, isFree: isFree)
+        }
+        #expect(under(200, 10...200).allSatisfy { $0.casts < 0.01 })
+        let ground = under(640, 10...200), house = under(300, 290...395), end = under(640, 10...200, isFree: true)
+        #expect(ground.allSatisfy { $0.casts > 0.99 && $0.lifted < 0.01 } && house.allSatisfy { $0.casts > 0.95 && $0.lifted > 1.5 })
+        let (near, far) = (ground[50].under, house[50].under)
+        #expect(near.beside < far.beside && near.soft < far.soft && near.much > far.much)
+        #expect(end[100].lifted > 1.5 && end[20].lifted < 0.01, "the free end rises from the ground")
+        // Over from the one to the other it goes softly.
+        let over = VoyageUnder.shaded((0...200).map { SilkPoint(x: 150, y: 300 + 2 * Double($0), width: 5) }, in: view)
+        #expect(zip(over, over.dropFirst()).allSatisfy { abs($0.casts - $1.casts) < 0.16 && abs($0.lifted - $1.lifted) < 0.3 })
+        for (number, point) in under(200, 10...200).enumerated() {
+            #expect(abs(point.x - 10 - 1.9 * Double(number)) < 1e-9 && point.y == 200 && point.width == 5, "only the shadow is new")
+        }
     }
 
     // MARK: Behind the words
@@ -105,8 +147,8 @@ struct VoyageLightTests {
         // The page shows the photo's middle half. In it one face with its body, one person from behind; a third one stands outside of it.
         let people = [SIMD4(0.42, 0.28, 0.16, 0.5), SIMD4(0.60, 0.4, 0.08, 0.3), SIMD4(0.02, 0.4, 0.1, 0.3)]
         let found = VoyageFound(faces: [SIMD4(0.45, 0.30, 0.10, 0.08)], people: people)
-        let view = found.view(SIMD4(0.25, 0, 0.5, 1), width: 400, height: 800, horizon: [0.5, 0.25], words: 120)
-        #expect(view.people.count == 2 && view.horizon == [400, 200] && view.words == 120 && view.front == nil)
+        let view = found.view(SIMD4(0.25, 0, 0.5, 1), width: 400, height: 800, lines: (horizon: [0.5, 0.25], sky: [0.4, 0.2]), words: 120)
+        #expect(view.people.count == 2 && view.horizon == [400, 200] && view.sky == [320, 160] && view.words == 120 && view.front == nil)
         let first = try #require(view.people.first), head = first.head
         #expect(head.holds(200, 272, air: 0) && !head.holds(60, 272, air: 0))
         #expect(view.people[1].body.holds(310, 440, air: 0), "\(view.people[1])")

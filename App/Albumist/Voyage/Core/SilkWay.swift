@@ -141,10 +141,14 @@ struct SilkWay: Hashable, Sendable {
         })
     }
 
-    /// What stands in front in the photo hides its first points, up to this one.
-    func hidden(until last: Int, by amount: Double = 1) -> SilkWay {
+    /// What stands in front in a photo hides it, as far down as the photo can be seen: `place`: where it stands (left, top, width, height); `melts`:
+    /// from where on it is lost in the dark, in shares of its height.
+    func hidden(in place: SIMD4<Double>, melts: Double = 1, by amount: Double = 1) -> SilkWay {
         var made = self
-        for index in made.points.indices.prefix(last) { made.points[index].hidden = amount }
+        for index in made.points.indices {
+            let left = melts < 1 ? min(max((1 - (made.points[index].y - place.y) / max(place.w, 1)) / (1 - melts), 0), 1) : 1
+            made.points[index].hidden = amount * left
+        }
         return made
     }
 

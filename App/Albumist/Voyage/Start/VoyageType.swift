@@ -1,0 +1,54 @@
+#if ALBUMIST_OWNER
+import CoreText
+import SwiftUI
+import UIKit
+
+/// The letters of the new start page (A299): Cormorant Garamond, as the draft has them. Its figures stand as high as the capitals. It is free (SIL Open
+/// Font License, `VoyageTypeLicense`); the file holds only the letters that are needed here.
+enum VoyageType {
+    private static let name = "CormorantGaramond-Medium"
+    /// Made known to this app once, when the first word is set. false: Apple's own letters with serifs stand in.
+    private static let isThere: Bool = {
+        guard let file = Bundle.main.url(forResource: name, withExtension: "ttf") else { return false }
+        CTFontManagerRegisterFontsForURL(file as CFURL, .process, nil)
+        return UIFont(name: name, size: 12) != nil
+    }()
+
+    /// `size` in points, as large as the page wants it: whoever asks has seen to the person's text size already.
+    static func font(_ size: Double) -> Font { isThere ? .custom(name, fixedSize: size) : .system(size: size * 0.86, weight: .regular, design: .serif) }
+
+    /// How wide a line is, without drawing it.
+    static func width(of text: String, size: Double) -> Double {
+        let font = isThere ? UIFont(name: name, size: size) : nil
+        return Double((text as NSString).size(withAttributes: [.font: font ?? .systemFont(ofSize: size * 0.9)]).width)
+    }
+
+    /// Between the letters of a large line, in shares of their size.
+    static let tracking = -0.02
+}
+
+/// Whose letters they are, and under which licence one may use them.
+struct VoyageTypeLicense: View {
+    var body: some View {
+        NavigationLink {
+            ScrollView {
+                // As its authors wrote it, so in English.
+                Text(verbatim: Self.license)
+                    .font(.footnote.monospaced())
+                    .textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .environment(\.locale, Locale(identifier: "en"))
+                    .padding(Theme.Spacing.l)
+            }
+            .navigationTitle(Text(verbatim: "Cormorant Garamond"))
+            .navigationBarTitleDisplayMode(.inline)
+        } label: {
+            Text(verbatim: "Schrift der neuen Startseite: Cormorant Garamond (SIL Open Font License 1.1).").font(.footnote).foregroundStyle(.noteText)
+        }
+        .accessibilityIdentifier("voyage.type.license")
+    }
+
+    private static let license: String = Bundle.main.url(forResource: "LICENSE-CormorantGaramond", withExtension: "txt")
+        .flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "https://openfontlicense.org"
+}
+#endif

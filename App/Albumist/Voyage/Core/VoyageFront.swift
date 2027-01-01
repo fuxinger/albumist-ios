@@ -47,7 +47,7 @@ struct VoyageFront: Hashable, Sendable {
     struct Full: Hashable, Sendable {
         let columns: Int
         let rows: Int
-        private(set) var part: [UInt8]
+        let part: [UInt8]
         let isGround: Bool
 
         init(columns: Int, rows: Int, part: [UInt8], isGround: Bool = false) {
@@ -55,18 +55,19 @@ struct VoyageFront: Hashable, Sendable {
         }
 
         var isSound: Bool { columns > 1 && rows > 1 && part.count == columns * rows }
+    }
 
-        /// Where the photo has melted into the dark nothing hides the thread any more (`from`: where that begins, in shares of its height).
-        func melting(from: Double) -> Full {
-            guard isSound, from < 1 else { return self }
-            var made = self
-            for row in 0..<rows {
-                let left = (1 - (Double(row) + 0.5) / Double(rows)) / (1 - from)
-                guard left < 1 else { continue }
-                for index in row * columns..<(row + 1) * columns { made.part[index] = UInt8(Double(part[index]) * max(0, left)) }
-            }
-            return made
+    /// Where the photo has melted into the dark nothing hides the thread any more (`from`: where that begins, in shares of its height). nil: then
+    /// nothing is left in front.
+    func melting(from: Double) -> VoyageFront? {
+        guard from < 1 else { return self }
+        var made = part
+        for row in 0..<rows {
+            let left = (1 - (Double(row) + 0.5) / Double(rows)) / (1 - from)
+            guard left < 1 else { continue }
+            for index in row * columns..<(row + 1) * columns { made[index] = UInt8(Double(part[index]) * max(0, left)) }
         }
+        return VoyageFront(columns: columns, rows: rows, part: made, isGround: isGround)
     }
 
     /// How much is in front at a point of the page, 0 to 1; outside of it nothing.

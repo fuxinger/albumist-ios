@@ -100,9 +100,9 @@ extension VoyageFilm {
     /// The silk of a photo as it is there now.
     func thread(_ act: Act, _ fetch: Fetch, at time: Double, _ lens: VoyageLens) -> VoyagePicture.Thread {
         var way = fetch.run.drawn(fetch.pull).shimmering()
-        let count = way.points.count, size = fetch.place.z / stage.width, sway = SIMD2(20 * sin(time * 0.9), 16 * cos(time * 0.7)) * fetch.near
+        let size = fetch.place.z / stage.width, sway = SIMD2(20 * sin(time * 0.9), 16 * cos(time * 0.7)) * fetch.near
         // Pulled straight it lies over everything; only as it falls into its bow it slips behind what stands in front.
-        if act.lie.isBehind { way = way.hidden(until: count, by: VoyageGlobe.smooth(fetch.loose, 0.25, 0.85)) }
+        if act.lie.isBehind { way = way.hidden(in: fetch.place, melts: VoyageStage.melts, by: VoyageGlobe.smooth(fetch.loose, 0.25, 0.85)) }
         let light = SilkLight(around: 0.62, lamp: 3.3, place: fetch.lamp + sway, reach: (104 + 40 * fetch.pull.ahead) * stage.width / 402)
         let share = min(Double(act.inside) / Double(max(fetch.run.points.count, 1)), 1)
         return VoyagePicture.Thread(way: lens.place(way), light: lens.place(light),

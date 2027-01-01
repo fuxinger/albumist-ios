@@ -27,8 +27,10 @@ struct VoyageStage: Hashable, Sendable {
     /// Where the photos stand: left, top, width, height.
     var place: SIMD4<Double> { SIMD4(0, top, width, photo) }
 
+    /// From here on a photo is lost in the dark at its foot, in shares of its height.
+    static let melts = 0.834
     /// How much of the photo melts into the dark, in points: at its left, its top, its right and its foot.
-    var edges: SIMD4<Double> { SIMD4(1, 0.237 * photo, 1, 0.166 * photo) }
+    var edges: SIMD4<Double> { SIMD4(1, 0.237 * photo, 1, (1 - Self.melts) * photo) }
 
     /// How the thread of a photo lies.
     struct Lie: Hashable, Sendable {

@@ -33,6 +33,16 @@ enum VoyagePhotoFront {
         }
     }
 
+    /// Where there is most to see from left to right, for a part of the photo this wide (in shares of it); nil: nowhere more than in the middle.
+    static func middle(of photo: UIImage, wide: Double) async -> Double? {
+        await looking.run { () -> Double? in
+            guard photo.imageOrientation == .up, let points = photo.cgImage else { return nil }
+            let asked = VNGenerateAttentionBasedSaliencyImageRequest()
+            try? VNImageRequestHandler(cgImage: points, orientation: .up, options: [:]).perform([asked])
+            return asked.results?.first.flatMap { picture(of: $0.pixelBuffer) }.flatMap { VoyageFound.middle(of: $0, wide: wide) }
+        } ?? nil
+    }
+
     nonisolated private static func look(at photo: CGImage) -> Found {
         let handler = VNImageRequestHandler(cgImage: photo, orientation: .up, options: [:])
         let subjects = VNGenerateForegroundInstanceMaskRequest(), people = VNDetectHumanRectanglesRequest()

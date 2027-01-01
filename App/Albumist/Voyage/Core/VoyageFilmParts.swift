@@ -135,7 +135,8 @@ extension VoyageFilm {
         pull.tail = VoyageGlobe.smooth(time, act.scene.leaves - act.scene.from - 0.1, act.scene.gone - act.scene.from) * 1.05
         var way = run.drawn(pull)
         if near < 0.02 { way = way.tapered(over: 9 + 17 * bent, to: 0.8 - 0.74 * bent) }
-        way = entering(way, act, run, time: time, grown: grown, first: places.first ?? 0).shimmering()
+        way = entering(way, run, time: time, first: places.first ?? 0).shimmering()
+        if act.lie.isBehind { way = way.hidden(in: place, melts: VoyageStage.melts, by: VoyageGlobe.smooth(grown, 0.1, 0.35)) }
         // The lamp goes from the end of the sentence down to the near bend.
         let walked = VoyageGlobe.smooth(time, 0.1, 2.1), sway = SIMD2(20 * sin(now.time * 0.9), 16 * cos(now.time * 0.7))
         let halfway = SIMD2(340 - 40 * min(grown / 0.6, 1), 640 + 86 * min(grown / 0.6, 1)) * SIMD2(share, stage.height / 874)
@@ -209,14 +210,12 @@ extension VoyageFilm {
     }
 
     /// Light walks along the silk into the dark, before the photo itself is seen.
-    private func entering(_ way: SilkWay, _ act: Act, _ run: SilkRun, time: Double, grown: Double, first: Int) -> SilkWay {
+    private func entering(_ way: SilkWay, _ run: SilkRun, time: Double, first: Int) -> SilkWay {
         let from = run.share[min(first, run.share.count - 1)] - 0.11, at = from + (-0.15 - from) * VoyageGlobe.smooth(time, 0.5, 2.7)
-        let front = act.lie.isBehind ? VoyageGlobe.smooth(grown, 0.1, 0.35) : 0
         return SilkWay(points: way.points.enumerated().map { index, point in
             var made = point
             let share = run.share[min(index, run.share.count - 1)]
             made.alpha = SilkRun.veil(point.alpha * VoyageGlobe.smooth(share, at - 0.10, at + 0.10))
-            made.hidden = front
             return made
         })
     }
@@ -239,8 +238,9 @@ extension VoyageFilm {
 
         var silk: VoyagePicture.Thread
         if isCalm {
-            let way = SilkRun(inside + near.dropFirst()).drawn(SilkRun.Pull()).shimmering().veiled(act.scene.isThere(at: now.time))
-            silk = .init(way: act.lie.isBehind ? way.hidden(until: way.points.count) : way, light: light(act, at: now.time), shadow: shadow(act, of: way),
+            var way = SilkRun(inside + near.dropFirst()).drawn(SilkRun.Pull()).shimmering().veiled(act.scene.isThere(at: now.time))
+            if act.lie.isBehind { way = way.hidden(in: stage.place, melts: VoyageStage.melts) }
+            silk = .init(way: way, light: light(act, at: now.time), shadow: shadow(act, of: way),
                          cover: act.lie.isBehind ? .init(photo: act.scene.photo.id, place: stage.place) : nil)
         } else {
             silk = thread(act, fetch, at: now.time, lens)

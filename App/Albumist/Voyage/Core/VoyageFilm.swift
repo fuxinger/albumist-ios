@@ -145,7 +145,7 @@ struct VoyageFilm: Sendable {
 
     func calmThread(_ act: Act, at time: Double) -> VoyagePicture.Thread {
         var way = act.run.drawn(SilkRun.Pull()).shimmering().veiled(act.scene.isThere(at: time))
-        if act.lie.isBehind { way = way.hidden(until: way.points.count) }
+        if act.lie.isBehind { way = way.hidden(in: stage.place, melts: VoyageStage.melts) }
         return VoyagePicture.Thread(way: way, light: light(act, at: time), shadow: shadow(act, of: way),
                                     cover: act.lie.isBehind ? .init(photo: act.scene.photo.id, place: stage.place) : nil)
     }

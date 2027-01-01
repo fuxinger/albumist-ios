@@ -319,7 +319,7 @@ final class AppModel {
     var snapshot: ProposalSnapshot?
     var decisions: [AlbumistID: ProposalDecision] = [:]
     var userTitles: [AlbumistID: String] = [:]
-    var facts: [AssetFacts] = [] { didSet { libraryInputsChanged(); countryCache = [:]; townCountsCache = nil; shortenedTrips = [:]; datesCache = nil; previewRanksCache = nil; factsIndex = nil; homeCandidatesCache = nil; homeCandidatesTask = nil; factsVersion &+= 1; detectedHomePlaceCache = nil; detectedHomeNameTask?.cancel(); detectedHomeNameTask = nil; resetSearchIndex() } }
+    var facts: [AssetFacts] = [] { didSet { takeWhatComesWithTheFacts(); libraryInputsChanged(); countryCache = [:]; townCountsCache = nil; shortenedTrips = [:]; homeCandidatesCache = nil; homeCandidatesTask = nil; factsVersion &+= 1; detectedHomePlaceCache = nil; detectedHomeNameTask?.cancel(); detectedHomeNameTask = nil; resetSearchIndex() } }
     var states: [AssetID: AssetOrganizationState] = [:] { didSet { libraryInputsChanged() } }
     /// The photos the user ignored, and the state of each once it is no longer ignored, from
     /// the last count with the taps since laid over it (`IgnoreChange`): "Ignorieren" and
@@ -383,6 +383,27 @@ final class AppModel {
     @ObservationIgnored private var datesCache: [AssetID: Date]?
     @ObservationIgnored private var previewRanksCache: [AssetID: PreviewRank]?
     @ObservationIgnored private var factsIndex: FactsByID?
+
+    /// What the engine made from all facts, off the main thread.
+    private struct MadeFromFacts { var byID: FactsByID, ranks: [AssetID: PreviewRank]?, dates: [AssetID: Date]? }
+    /// Set right before the facts it goes with (`showFacts`).
+    @ObservationIgnored private var comesWithTheFacts: MadeFromFacts?
+
+    /// The facts with what is made from them, in one step for everybody who reads them.
+    private func showFacts(_ facts: [AssetFacts], with made: MadeFromFacts) {
+        comesWithTheFacts = made
+        self.facts = facts
+    }
+
+    /// The first thing that happens with new facts, before anything observed changes: SwiftUI may draw a page right at that change, and the
+    /// page found new facts without their index (Z869: the app ended in UI run 53079817253, `factsVersion` → `ProposalDetailView` → `factsByID`).
+    private func takeWhatComesWithTheFacts() {
+        let made = comesWithTheFacts
+        comesWithTheFacts = nil
+        factsIndex = made?.byID
+        previewRanksCache = made?.ranks
+        datesCache = made?.dates
+    }
 
     /// Facts by photo id (search hits, photo view): each id's place in the facts, made off the
     /// main thread with them and handed over by `refreshDerived`, the only place the facts are
@@ -836,8 +857,7 @@ final class AppModel {
     /// asserts that the index is made from the facts on screen). The image tests' fixture set the
     /// facts alone and the suggestion's page ended the test host (Mac proof run 46355105217).
     func setFactsForTesting(_ facts: [AssetFacts]) {
-        self.facts = facts
-        factsIndex = FactsByID(facts)
+        showFacts(facts, with: MadeFromFacts(byID: FactsByID(facts)))
     }
 
     /// AlbumistTests only: what the analysis found about places visited again and again.
@@ -2718,15 +2738,10 @@ final class AppModel {
                 // of the home a screen shows (delta review, N2: a spinner and VoiceOver's focus
                 // lost at every refresh).
                 if DerivedLibrary.sameFacts(derived.facts, facts) { return }
-                facts = derived.facts
-                // Made with the facts off the main thread (a new value of the facts empties
-                // them): the first draw of the overview, the photo view and the search hits do
-                // not go over all photos on the main thread (review P4-09). Not what only one
-                // screen needs (the name of the detected home): made when it asks (second review
-                // of P4-09, SHOULD-1).
-                previewRanksCache = derived.previewRanks
-                datesCache = derived.creationDates
-                factsIndex = derived.factsByID
+                // Made with the facts off the main thread: the first draw of the overview, the photo view and the search hits do
+                // not go over all photos on the main thread (review P4-09). Not what only one screen needs (the name of the detected
+                // home): made when it asks (second review of P4-09, SHOULD-1).
+                showFacts(derived.facts, with: MadeFromFacts(byID: derived.factsByID, ranks: derived.previewRanks, dates: derived.creationDates))
             }
             // The one count (A159 point 4) follows the stored trips, the suggestions and the home
             // as well as the facts, so it comes with every refresh; only a count that changed is

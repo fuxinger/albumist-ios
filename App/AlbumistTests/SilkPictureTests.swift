@@ -142,9 +142,12 @@ struct SilkPictureTests {
         view.layoutIfNeeded()
         let strand = try tile.strand(machine)
         view.show([strand])
+        // Its one picture comes with the screen's next one, on a busy Mac after the count began (nights of 31.12. and 1.1., Z870): drawn now.
+        view.layer.displayIfNeeded()
         let still = view.pace
         try await Task.sleep(for: .milliseconds(300))
-        #expect(view.pace.still == still.still && view.pace.pictures == 0 && !view.isMoving, "it draws although it rests")
+        print("SILK_FACT at rest: \(still.still) single pictures, 300 ms later \(view.pace.still)")
+        #expect(still.still == 1 && view.pace.still == 1 && view.pace.pictures == 0 && !view.isMoving, "it draws although it rests")
         var seconds = 0.0
         view.move({ now in
             seconds = now

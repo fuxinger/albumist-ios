@@ -6,7 +6,7 @@ import Testing
 @testable import AlbumistSunWidget
 
 /// How often the widget was told to look again.
-private final class Reloads: Sendable { let count = Mutex(0) }
+private final class Reloads: Sendable { let count = Locked(0) }
 
 /// The order in which the sun widget's folder is changed (A254, E30-203): what may not show any more goes first, what is uncertain is not done,
 /// and nobody writes after everything was wiped (BEFUNDE Z779, Z780, Z791).
@@ -63,7 +63,7 @@ struct SunWidgetRoundTests {
         await world.fill()
         #expect(world.isWhole && world.isDone && world.reloads.count.withLock { $0 } == 2)
         let gone = try world.photo(.large, 3)
-        let calls = Mutex(0), stillThere = Mutex(0)
+        let calls = Locked(0), stillThere = Locked(0)
         await world.fill(gone: [gone.source]) { source, size, day in
             calls.withLock { $0 += 1 }
             if world.folder.hasScene(gone.name) || world.folder.readPlan()?.photos.contains(gone.source) != false { stillThere.withLock { $0 += 1 } }
@@ -132,7 +132,7 @@ struct SunWidgetRoundTests {
         let world = World(), turns = SunWidgetTurns(), (began, begin) = AsyncStream.makeStream(of: Void.self)
         let making = Task {
             await turns.run(mayStop: true) {
-                let calls = Mutex(0)
+                let calls = Locked(0)
                 await world.fill { source, size, day in
                     // In the middle of a scene: it notices after its picture that it is to stop.
                     if calls.withLock({ $0 += 1; return $0 }) == 5 {
@@ -155,7 +155,7 @@ struct SunWidgetRoundTests {
 
     @Test("One after the other: making stops for what comes next, taking away never stops")
     @MainActor func turns() async {
-        let turns = SunWidgetTurns(), log = Mutex<[String]>([]), (began, begin) = AsyncStream.makeStream(of: Void.self)
+        let turns = SunWidgetTurns(), log = Locked<[String]>([]), (began, begin) = AsyncStream.makeStream(of: Void.self)
         let first = Task {
             await turns.run(mayStop: true) {
                 begin.yield()

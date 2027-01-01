@@ -1177,6 +1177,8 @@
 - Diagnosebericht: Akkuverbrauch der Analyse „etwa höchstens N % pro 1.000 Fotos“ und Zahlen aus
   MetricKit (Hänger, Akku), ohne Fotos, Namen oder Orte.
 ### Korrigiert
+- 1.1. Nimmt man ein Foto aus einem Vorschlag, konnte dessen Seite sehr selten in genau dem Moment gezeichnet werden, in dem die Fotodaten wechselten, und
+  fand sie nur halb vor: Testfassungen endeten dann (Z869, Nachtlauf), andere hätten kurz keine Fotos gezeigt. Jetzt kommt alles in einem Schritt.
 - 31.12. Alben anlegen und rückgängig machen, Fehler aus der Code-Prüfung (A288): „Fehlendes erneut versuchen“ und „Rest anlegen“ kennen, was der Nutzer
   danach entschieden hat. Ein schon wiederholter Beleg bietet nichts ein zweites Mal an, ein mit „passt nicht“ abgelehntes Album bekommt keine Fotos mehr und
   behält Namen und Platz, und ein wiederholtes Rückgängig lässt Fotos liegen, die der Nutzer selbst zurückgelegt hat. Sind alle Änderungen

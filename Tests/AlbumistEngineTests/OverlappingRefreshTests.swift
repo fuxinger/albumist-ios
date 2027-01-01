@@ -17,8 +17,7 @@ import AlbumistTestSupport
 struct OverlappingRefreshTests {
     /// Everything the overview shows from a refresh.
     static let shown = ["snapshot", "recheckedSuggestions", "recurringPlaceReport", "detectedHome", "homeChangeNotice",
-                        "facts", "previewRanksCache", "inventory", "mergeSuggestions", "historyHasMore", "history",
-                        "undonePlans", "removedFromProposals", "datesCache", "factsIndex"]
+                        "inventory", "mergeSuggestions", "historyHasMore", "history", "undonePlans", "removedFromProposals"]
 
     /// The rule itself: a call assigns only when it is newer than the result on screen. Of two
     /// overlapping calls the older one never puts its result over the newer one's, whichever
@@ -67,6 +66,8 @@ struct OverlappingRefreshTests {
             #expect(!early, "refreshDerived assigns \(name) before it knows it is the newest call")
             #expect(late, "refreshDerived does not assign \(name) after the guard")
         }
+        // The facts, and in the same step what is made from them (Z869).
+        #expect(!parts[0].contains("showFacts(") && parts[1].contains("showFacts("), "refreshDerived shows the facts before its guard, or not at all")
         // Handed to the engine call that reads them (`DerivedRefresh.Once`), before the guard.
         let reopensFirst = parts[0].contains("reopenAfterRecheck(reopened)") && parts[0].contains("DerivedRefresh.Once(")
         #expect(reopensFirst, "the reopenings after a recheck depend on the call being the newest")

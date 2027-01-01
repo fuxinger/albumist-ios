@@ -114,8 +114,47 @@ struct VoyageShade: Hashable, Sendable {
     func mixed(with other: VoyageShade, _ share: Double) -> VoyageShade {
         guard share > 0, self != other else { return self }
         func at(_ one: Double, _ two: Double) -> Double { one + (two - one) * share }
-        return VoyageShade(high: at(high, other.high), low: at(low, other.low), words: at(words, other.words), darks: darks + (other.darks - darks) * share,
-                           much: at(much, other.much), up: at(up, other.up))
+        var made = self
+        (made.high, made.low, made.words) = (at(high, other.high), at(low, other.low), at(words, other.words))
+        (made.darks, made.much, made.up) = (darks + (other.darks - darks) * share, at(much, other.much), at(up, other.up))
+        return made
+    }
+
+    /// Where the words stand on the page, in shares of its height.
+    struct Words: Hashable, Sendable {
+        /// The name's upper edge, and where the small line under it stands.
+        var top = 0.725
+        var line = 0.826...0.854
+        /// Down to the foot of the button.
+        var foot = 0.93
+    }
+
+    init() {}
+
+    /// As dark as the draft has it, and darker where the photo's own light asks for it: the name and the small line are read as well as the small
+    /// letters of a book (4.5 to 1), the clock as well as large ones (3 to 1). `isStrong`: Increase Contrast, 7 to 1.
+    init(for glance: VoyageGlance, words place: Words, isStrong: Bool = false) {
+        self.init()
+        (low, words) = (max(place.top - 0.155, 0.05), max(place.top - 0.015, 0.2))
+        // How much light may be left behind the words, and behind the line, which is a little fainter than they are.
+        let most = isStrong ? (words: 0.086, line: 0.086, clock: 0.16) : (words: 0.162, line: 0.133, clock: 0.30)
+        darks.x = min(max(darks.x, Self.dark(for: glance.light(from: 0.02, until: 0.06), most: most.clock) / 0.80), 0.8)
+        darks.y = min(max(darks.y, Self.dark(for: glance.light(from: place.top, until: place.line.lowerBound), most: most.words)), 0.85)
+        // Down to the foot it only grows darker: as much as the line and the button ask for.
+        func grown(_ y: Double) -> Double { max(VoyageGlobe.smooth(y, words, 1), 0.05) }
+        let line = Self.dark(for: glance.light(from: place.line.lowerBound, until: place.line.upperBound), most: most.line)
+        let button = Self.dark(for: glance.light(from: place.line.upperBound, until: place.foot), most: most.line)
+        let asked = max((line - darks.y) / grown(place.line.lowerBound), (button - darks.y) / grown(place.line.upperBound + 0.02))
+        darks.z = min(max(darks.z, darks.y + asked), 0.92)
+    }
+
+    /// How much of the page's dark leaves no more light than that. It is mixed in as the screen shows light, not as the eye adds it.
+    static func dark(for light: Double, most: Double) -> Double { light > most ? 1 - pow(most / light, 1 / 2.2) : 0 }
+
+    /// How dark it is at a height, 0 to 1; the same sum as in `VoyageLightShader`.
+    func dark(at y: Double) -> Double {
+        let above = darks.x * (1 - VoyageGlobe.smooth(y, 0, high))
+        return much * max(above, darks.y * VoyageGlobe.smooth(y, low, words) + (darks.z - darks.y) * VoyageGlobe.smooth(y, words, 1))
     }
 }
 

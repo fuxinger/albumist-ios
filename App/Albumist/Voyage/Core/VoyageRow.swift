@@ -126,8 +126,7 @@ struct VoyageRow: Sendable {
             if page.rest.isFree, let rise, let spot, share > 0 {
                 way = Array(way.prefix(first)) + VoyageFall.fallen(Array(way[first...last]), to: SIMD2(spot.x, rise.onEarth(spot.y)), share)
                 isFalling = true
-                // The lamp goes down with it.
-                light.place += (way[first + (last - first) * 7 / 10].spot - light.place) * VoyageFall.drawn(share)
+                light = VoyageFall.lit(light, at: way[first + (last - first) * 8 / 10].spot, share)
             }
             for number in first...last { way[number].hidden *= behind }
             let cover = page.photo.flatMap { photo in
@@ -153,7 +152,9 @@ struct VoyageRow: Sendable {
         func lamp(_ page: Page) -> SIMD2<Double> { page.rest.lamp + SIMD2((Double(page.number) - place) * room.step, -up) }
         let one = lamp(pages[low]), other = lamp(pages[high]), hold = min(max(sway.hold, 0), 1)
         let rested = one + (other - one) * VoyageGlobe.smooth(place - Double(pages[low].number), 0, 1)
-        return SilkLight(around: 0.60 - 0.08 * hold, lamp: 0.95 + 0.25 * hold, place: rested + (sway.finger - rested) * hold, reach: 105)
+        var made = pages[low].rest.light
+        (made.around, made.lamp, made.place) = (made.around - 0.08 * hold, made.lamp + 0.25 * hold, rested + (sway.finger - rested) * hold)
+        return made
     }
 
     /// Reduce Motion: each photo has its own thread, and they melt as the photos do.
@@ -168,8 +169,9 @@ struct VoyageRow: Sendable {
                 return made
             }).lost(above: room.top - 38, whole: room.top + 28, by: VoyageGlobe.smooth(rise?.share ?? 0, 0.55, 0.9))
             let place = SIMD4(0, -up, room.width, room.height)
-            var thread = VoyagePicture.Thread(way: way, light: SilkLight(around: 0.60, lamp: 0.95, place: page.rest.lamp - SIMD2(0, up), reach: 105),
-                                              shadow: Self.shadow(),
+            var light = page.rest.light
+            light.place.y -= up
+            var thread = VoyagePicture.Thread(way: way, light: light, shadow: Self.shadow(),
                                               cover: page.rest.isBehind ? page.photo.map { .init(photo: $0.name, place: place, part: $0.part) } : nil)
             thread.solid = seen
             made.append(thread)

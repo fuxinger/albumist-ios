@@ -1,9 +1,8 @@
 #if ALBUMIST_OWNER
 import Foundation
 
-/// What a photo's own light says of it (A299): how it is toned, so that the red silk and the warm words glow on it, and where its far side begins,
-/// the shore, the hills, the end of the street. Worked out from a very small picture of it. The draft's photos were toned by hand; these numbers give
-/// them the same within a few hundredths.
+/// How a photo is toned, so that the red silk and the warm words glow on it (A299). The draft's photos were toned by hand; the numbers worked out by
+/// `VoyageGlance` give them the same within a few hundredths.
 struct VoyageTone: Hashable, Sendable {
     /// Its light by this much, its contrast around the middle, its colour.
     var bright = 0.8
@@ -11,30 +10,58 @@ struct VoyageTone: Hashable, Sendable {
     var colour = 0.92
     /// A little cooler, as at dusk.
     var tint = SIMD3<Double>(0.97, 0.99, 1.03)
+
+    /// How bright a point is once it is toned, from its light in red, green and blue: the same sum as in `VoyageLightShader`.
+    func light(_ point: SIMD3<Double>) -> Double {
+        let eye = SIMD3(0.2290, 0.6917, 0.0793), own = (point * eye).sum(), middle = pow(0.18, 1 - contrast)
+        let mixed = SIMD3(repeating: own) + (point - SIMD3(repeating: own)) * colour
+        func toned(_ part: Double) -> Double { pow(max(part, 0), contrast) * middle * bright }
+        return (SIMD3(toned(mixed.x), toned(mixed.y), toned(mixed.z)) * tint * eye).sum()
+    }
+}
+
+/// One look at a very small picture of a photo (A299): how it is toned, where its far side begins, the shore, the hills, the end of the street, and how
+/// dark it has to be under the words.
+struct VoyageGlance: Hashable, Sendable {
+    let tone: VoyageTone
     /// Where the ground or the water ends and the far side begins, at equal distances from left to right, in shares of its height; empty: nowhere.
-    var horizon: [Double] = []
+    let horizon: [Double]
+    /// For each row how bright its bright parts are, toned.
+    let lights: [Double]
 
     static let columns = 48
     static let rows = 120
     private static let parts = 12
 
-    init() {}
-
     /// `picture`: red, green, blue, whatever, for each point, row after row, `columns` times `rows`, as the screen shows them.
     init?(of picture: [UInt8]) {
         let count = Self.columns * Self.rows
         guard picture.count == count * 4 else { return nil }
-        func part(_ point: Int, _ colour: Int) -> Double { Double(picture[point * 4 + colour]) / 255 }
-        var light = 0.0, grey = [Double](repeating: 0, count: count)
+        var light = 0.0, grey = [Double](repeating: 0, count: count), colours = [SIMD3<Double>](repeating: .zero, count: count)
         for point in 0..<count {
-            let red = part(point, 0), green = part(point, 1), blue = part(point, 2)
-            light += 0.2126 * pow(red, 2.2) + 0.7152 * pow(green, 2.2) + 0.0722 * pow(blue, 2.2)
-            grey[point] = 0.299 * red + 0.587 * green + 0.114 * blue
+            let here = SIMD3(Double(picture[point * 4]), Double(picture[point * 4 + 1]), Double(picture[point * 4 + 2])) / 255
+            colours[point] = SIMD3(pow(here.x, 2.2), pow(here.y, 2.2), pow(here.z, 2.2))
+            light += (colours[point] * SIMD3(0.2126, 0.7152, 0.0722)).sum()
+            grey[point] = (here * SIMD3(0.299, 0.587, 0.114)).sum()
         }
         light /= Double(count)
-        bright = min(max(0.30 / (light + 0.11), 0.48), 0.96)
-        contrast = 1.10 + 0.12 * VoyageGlobe.smooth(light, 0.3, 0.6)
+        var tone = VoyageTone()
+        tone.bright = min(max(0.30 / (light + 0.11), 0.48), 0.96)
+        tone.contrast = 1.10 + 0.12 * VoyageGlobe.smooth(light, 0.3, 0.6)
+        self.tone = tone
         horizon = Self.horizon(in: Self.softened(grey))
+        // What stands in the middle matters: there the words are.
+        let beside = Self.columns / 10
+        lights = (0..<Self.rows).map { row in
+            let line = (beside..<Self.columns - beside).map { tone.light(colours[row * Self.columns + $0]) }.sorted()
+            return line[line.count * 9 / 10]
+        }
+    }
+
+    /// The brightest row between two heights, in shares of the whole.
+    func light(from: Double, until: Double) -> Double {
+        let first = min(max(Int(from * Double(Self.rows)), 0), Self.rows - 1), last = min(max(Int(until * Double(Self.rows)), first), Self.rows - 1)
+        return lights[first...last].max() ?? 0
     }
 
     /// The row where the light changes at once right across the photo, and then for each part of its width where exactly.

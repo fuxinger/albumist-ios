@@ -14,18 +14,19 @@ struct VoyageFilm: Sendable {
 
     /// The newest photo on the start page: the film ends with it.
     struct Newest: Sendable {
-        /// Which picture stands there.
-        var photo = ""
-        /// The thread there, in points of the page, out of the page beside it and with its free end (`VoyageRest`); how it is lit, and whether
-        /// something stands in front of it.
-        var points: [SilkPoint]
-        var light = SilkLight()
-        var isBehind = false
-        /// How the page lies on the stage, and where the photo's picture lies on the page.
+        /// The thread there, in points of the page, out of the page beside it and with its free end.
+        var rest: VoyageRest
+        var photo: VoyageRow.Photo
+        /// The page's size.
+        var page: SIMD2<Double>
+        /// How the page lies on the stage.
         var growth: VoyageStage.Growth
-        var picture: SIMD4<Double>
-        /// The page's own dark.
-        var shade = VoyageShade()
+
+        /// Where the whole of the photo's picture lies on the page.
+        var picture: SIMD4<Double> {
+            let wide = page.x / photo.part.z, high = page.y / photo.part.w
+            return SIMD4(-photo.part.x * wide, -photo.part.y * high, wide, high)
+        }
     }
 
     /// What the person does and the page knows, moment by moment.

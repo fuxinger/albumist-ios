@@ -85,7 +85,8 @@ struct SilkRun: Hashable, Sendable {
             var tip = made[last].mixed(with: swung(last + 1, pull), over)
             tip.turn = -pull.tail * turns[turns.count - 1]
             made.append(tip)
-            let thin = 34 + 2.2 * tip.width
+            // The last few points before it is there: what remains is the silk's own end.
+            let thin = (34 + 2.2 * tip.width) * min(max((gone[gone.count - 1] - end) / 24, 0.02), 1)
             for index in made.indices { made[index].width *= 0.06 + 0.94 * pow(min(max((end - (index > last ? end : gone[index])) / thin, 0), 1), 0.6) }
         }
         if pull.ahead > 0 { casts(&made, pull.ahead) }

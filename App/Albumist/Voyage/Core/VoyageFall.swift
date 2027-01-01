@@ -16,14 +16,27 @@ enum VoyageFall {
             // As it hangs: a long quiet swing to the left and a smaller one to the right.
             beside * (0.055 * sin(.pi * along) + 0.05 * sin(2 * .pi * along)) * down
         }
+        let long = hypot(line.x, line.y)
         return made.enumerated().map { index, point in
-            let along = Double(index) / Double(made.count - 1)
             var point = point
-            // It comes nearer on its way: thicker in the middle, fine where it meets the earth.
-            point.width += (2.9 + 2.2 * sin(.pi * pow(along, 0.8)) - point.width) * down
-            point.light += (1 - point.light) * 0.5 * down
+            point.width += (Self.width(long * (1 - Double(index) / Double(made.count - 1))) - point.width) * down
+            point.light += (1.1 - point.light) * 0.6 * down
             return point
         }
+    }
+
+    /// It comes nearer on its way from the photo to the earth: fine where it meets that, thick a hand's breadth over it. `left`: so far to go, in points.
+    private static func width(_ left: Double) -> Double { 2.4 + 4.8 * VoyageGlobe.smooth(left, 0, 190) * (1 - 0.6 * VoyageGlobe.smooth(left, 260, 760)) }
+
+    /// Between the photo and the earth it is dark: the light goes with the thread, and reaches further.
+    static func lit(_ light: SilkLight, at spot: SIMD2<Double>, _ share: Double) -> SilkLight {
+        let down = drawn(share)
+        var made = light
+        made.place += (spot - light.place) * down
+        made.around += 0.35 * down
+        made.lamp += 0.65 * down
+        made.reach += 75 * down
+        return made
     }
 
     /// The earth is turned and the place goes behind it: the thread goes with it.
@@ -35,15 +48,15 @@ enum VoyageFall {
         let grown = VoyageGlobe.smooth(rise.share, 0.12, 0.78)
         guard grown > 0 else { return nil }
         let start = SIMD2(room.width * 0.63, rise.height * 0.80 - rise.photoUp), end = SIMD2(spot.x, rise.onEarth(spot.y)), line = end - start
-        let beside = SIMD2(-line.y, line.x)
+        let beside = SIMD2(-line.y, line.x), long = hypot(line.x, line.y)
         let points = (0...220).map { index -> SilkPoint in
             let along = Double(index) / 220, place = start + line * along + beside * (-0.06 * sin(2 * .pi * along) * (1 - 0.3 * along))
-            return SilkPoint(x: place.x, y: place.y, width: 2.9 + 2.4 * sin(.pi * pow(along, 0.8)))
+            return SilkPoint(x: place.x, y: place.y, width: width(long * (1 - along)))
         }
         let way = SilkRun(points).drawn(.init(tip: grown)).fading(over: 90).shimmering()
             .lost(above: room.top - 38, whole: room.top + 28, by: VoyageGlobe.smooth(rise.share, 0.55, 0.9))
-        var made = VoyagePicture.Thread(way: way, light: SilkLight(around: 0.62, lamp: 0.9, place: SIMD2(room.width * 0.6, room.height * (0.5 - 0.3 * rise.share)),
-                                                                   reach: 110), shadow: VoyageRow.shadow(0, rise.share))
+        let light = SilkLight(around: 0.95, lamp: 1.6, place: start + line * 0.6, reach: 180)
+        var made = VoyagePicture.Thread(way: way, light: light, shadow: VoyageRow.shadow(0, rise.share))
         made.solid = seen(spot)
         return made
     }

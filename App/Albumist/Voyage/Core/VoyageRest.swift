@@ -37,7 +37,11 @@ struct VoyageRest: Hashable, Sendable {
     let cost: Double
 
     /// Something stands in front of it.
-    var isBehind: Bool { points.contains { $0.hidden > 0 } }
+    let isBehind: Bool
+    /// How often its fibres go round each other on its way.
+    var turns: Double { (points.last?.turn ?? 0) - (points.first?.turn ?? 0) }
+    /// How it is lit while nothing moves.
+    var light: SilkLight { SilkLight(around: 0.68, lamp: 1.25, place: lamp, reach: 120) }
 
     /// - Parameters:
     ///   - until: where it goes on into the next photo; nil: it ends in this one.
@@ -52,6 +56,7 @@ struct VoyageRest: Hashable, Sendable {
             points = SilkWay(points: made.points).resting(isFree: true)
             cost = made.cost
             lamp = points.isEmpty ? begin : points[points.count * 3 / 4].spot
+            isBehind = points.contains { $0.hidden > 0 }
             return
         }
         let end = SIMD2(room.width + VoyageRoom.gap / 2, until.y), judge = VoyageJudge(view, in: room)
@@ -60,6 +65,7 @@ struct VoyageRest: Hashable, Sendable {
         points = SilkWay(points: Self.silk(found, from: from, until: until)).resting()
         // Where it is nearest.
         lamp = points.isEmpty ? begin : points[points.count * (until.width > from.width ? 64 : 36) / 100].spot
+        isBehind = points.contains { $0.hidden > 0 }
     }
 
     private struct Passing {

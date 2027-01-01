@@ -76,7 +76,7 @@ struct VoyageTaleScore: Hashable, Sendable {
             }
         }
         let last = scenes.last?.stands ?? 0
-        (self.scenes, grows, arrives) = (scenes, last + 1.5, last + 5.5)
+        (self.scenes, grows, arrives) = (scenes, last + 1.5, last + 5.8)
     }
 
     /// The scenes that are seen at a moment, the older one first.

@@ -1,4 +1,5 @@
 #if ALBUMIST_OWNER
+import AlbumistCore
 import SwiftUI
 
 /// Measures the screen where nothing on it can change the answer: an empty view of its own beside the pages. They are as large as what it finds; when

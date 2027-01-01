@@ -182,23 +182,6 @@ final class VoyageStrip {
     }
 }
 
-/// Between which seams the thread lies in a trip's photo. Always the same for the same neighbours.
-struct VoyageLies: Hashable, Sendable {
-    var trip: UInt64
-    var from: VoyageSeam
-    /// nil: it ends there.
-    var until: VoyageSeam?
-
-    /// `trips`: the oldest first.
-    init(_ number: Int, of trips: [UInt64], in room: VoyageRoom) {
-        let last = trips.count - 1
-        // The oldest photo's thread comes from before the first trip.
-        trip = trips[number]
-        from = .after(number > 0 ? trips[number - 1] : ~trips[number], isNear: number.isMultiple(of: 2), isLast: number == last, in: room)
-        until = number == last ? nil : .after(trips[number], isNear: !number.isMultiple(of: 2), isLast: number == last - 1, in: room)
-    }
-}
-
 /// Tells the thread where the finger is, while the photos follow it as always.
 struct VoyageFinger: UIGestureRecognizerRepresentable {
     let strip: VoyageStrip

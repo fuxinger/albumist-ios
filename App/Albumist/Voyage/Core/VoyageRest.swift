@@ -25,6 +25,23 @@ struct VoyageSeam: Hashable, Sendable {
     }
 }
 
+/// Between which seams the thread lies in a trip's photo. Always the same for the same neighbours.
+struct VoyageLies: Hashable, Sendable {
+    var trip: UInt64
+    var from: VoyageSeam
+    /// nil: it ends there.
+    var until: VoyageSeam?
+
+    /// `trips`: the oldest first.
+    init(_ number: Int, of trips: [UInt64], in room: VoyageRoom) {
+        let last = trips.count - 1
+        // The oldest photo's thread comes from before the first trip.
+        trip = trips[number]
+        from = .after(number > 0 ? trips[number - 1] : ~trips[number], isNear: number.isMultiple(of: 2), isLast: number == last, in: room)
+        until = number == last ? nil : .after(trips[number], isNear: !number.isMultiple(of: 2), isLast: number == last - 1, in: room)
+    }
+}
+
 /// How the thread lies in one photo of the start page while nothing moves (A299): a way of its own for every photo, worked out from what stands in it.
 struct VoyageRest: Hashable, Sendable {
     /// In points of the page, dense enough to be drawn: from beside its left edge to beside its right one, or to its free end.

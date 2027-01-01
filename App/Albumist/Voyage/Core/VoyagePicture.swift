@@ -55,6 +55,31 @@ struct VoyagePicture: Hashable, Sendable {
     var threads: [Thread] = []
     /// The start page's own dark, under the clock and under the words.
     var shade: VoyageShade?
+
+    /// The page is pulled down beyond its top: all of it grows, so there is never a gap above the photo.
+    func stretched(by way: Double, height: Double) -> VoyagePicture {
+        guard way > 0, height > 0 else { return self }
+        let middle = (shots.first?.place).map { $0.x + $0.z / 2 } ?? 0
+        let lens = VoyageLens(scale: 1 + way / height, centre: SIMD2(middle, height), aside: SIMD2(0, way))
+        var made = self
+        for index in shots.indices { made.shots[index].place = lens.place(shots[index].place) }
+        for index in threads.indices {
+            (made.threads[index].way, made.threads[index].light) = (lens.place(threads[index].way), lens.place(threads[index].light))
+            made.threads[index].cover?.place = lens.place(threads[index].cover?.place ?? SIMD4(0, 0, 1, 1))
+        }
+        return made
+    }
+
+    /// It sinks back into the dark: 0 as it is, 1 nothing is left.
+    func sunk(_ share: Double) -> VoyagePicture {
+        guard share > 0 else { return self }
+        var made = self
+        for (index, shot) in shots.enumerated() {
+            (made.shots[index].light, made.shots[index].bright) = (shot.light * (1 - share), shot.bright * (1 - share))
+        }
+        for index in threads.indices { made.threads[index].solid = threads[index].solid * (1 - share) }
+        return made
+    }
 }
 
 /// A look at the stage from a little nearer or further away: everything on it grows and moves together, the photo and its thread.

@@ -2,18 +2,25 @@
 import QuartzCore
 import UIKit
 
-/// The silk thread over a photo or over black: clear where it is not. It draws one picture when it is told to (`show`), or one for every beat of
-/// the screen while something moves (`move`), and nothing at all while the thread rests. Drawn when the screen's next picture is put together, once,
-/// so the thread stands where the photo under it stands.
+/// What is seen at a moment, and the photos of it in the chip's memory, by their names.
+struct SilkScene {
+    var picture = VoyagePicture()
+    var prints: [String: SilkPrint] = [:]
+}
+
+/// The silk thread over a page: clear where it is not (A299). It draws one picture when it is told to (`show`), or one for every beat of the screen
+/// while something moves (`move`), and nothing at all while the thread rests. With a floor it draws the photos there, for the same moment: both are
+/// drawn when the screen's next picture is put together, once, so the thread stands where the photo under it stands.
 @MainActor
 final class SilkView: UIView {
     override static var layerClass: AnyClass { CAMetalLayer.self }
 
     private var metal: CAMetalLayer? { layer as? CAMetalLayer }
     private let machine: SilkMachine
+    /// Where the photos are; nil: only silk is drawn.
+    let floor: SilkFloor?
     private let chip = SilkChipTimes()
-    /// The thread as it is now.
-    private var picture: @MainActor () -> [SilkStrand] = { [] }
+    private var scene: @MainActor () -> SilkScene = { SilkScene() }
     private var step: (@MainActor (Double) -> Bool)?
     private var link: CADisplayLink?
     private var began: Double?
@@ -26,39 +33,29 @@ final class SilkView: UIView {
         return made
     }
 
-    init(_ machine: SilkMachine) {
-        self.machine = machine
+    init(_ machine: SilkMachine, over floor: SilkFloor? = nil) {
+        (self.machine, self.floor) = (machine, floor)
         super.init(frame: .zero)
-        backgroundColor = .clear
-        isOpaque = false
-        isUserInteractionEnabled = false
-        isAccessibilityElement = false
-        accessibilityIgnoresInvertColors = true
-        guard let metal else { return }
-        metal.device = machine.device
-        metal.pixelFormat = SilkMachine.format
-        metal.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
-        metal.isOpaque = false
-        metal.framebufferOnly = true
-        // In the same picture of the screen as the photo it lies in.
-        metal.presentsWithTransaction = true
+        metal?.belongs(to: machine, isSolid: false)
+        stands()
+        floor?.changed = { [weak self] in self?.changed() }
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { nil }
 
     /// Rests like this.
-    func show(_ strands: [SilkStrand]) {
+    func show(_ scene: SilkScene) {
         stop()
-        picture = { strands }
-        layer.setNeedsDisplay()
+        self.scene = { scene }
+        changed()
     }
 
-    /// Asks `step` at every beat, with the seconds since the start, whether the thread still moves, and `picture` for the thread when it is drawn;
-    /// false: it rests after one more picture.
-    func move(_ step: @escaping @MainActor (Double) -> Bool, picture: @escaping @MainActor () -> [SilkStrand]) {
+    /// Asks `step` at every beat, with the seconds since the start, whether something still moves, and `scene` for the picture when it is drawn; false:
+    /// it rests after one more picture.
+    func move(_ step: @escaping @MainActor (Double) -> Bool, scene: @escaping @MainActor () -> SilkScene) {
         stop()
-        (self.step, self.picture) = (step, picture)
+        (self.step, self.scene) = (step, scene)
         let link = CADisplayLink(target: SilkBeat(self), selector: #selector(SilkBeat.beat(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
         link.add(to: .main, forMode: .common)
@@ -75,8 +72,8 @@ final class SilkView: UIView {
     }
 
     var isMoving: Bool { link != nil }
-    /// The thread as it would be drawn now, for the tests' pictures.
-    var strands: [SilkStrand] { picture() }
+    /// What would be drawn now, for the tests' pictures.
+    var now: SilkScene { scene() }
 
     fileprivate func beat(_ link: CADisplayLink) {
         guard let step else { return stop() }
@@ -91,30 +88,113 @@ final class SilkView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        guard let metal else { return }
-        let scale = max(1, traitCollection.displayScale), size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
-        guard size.width > 0, size.height > 0, metal.drawableSize != size || metal.contentsScale != scale else { return }
-        (metal.contentsScale, metal.drawableSize) = (scale, size)
-        layer.setNeedsDisplay()
+        if metal?.fits(bounds.size, scale: traitCollection.displayScale) == true { changed() }
     }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if window == nil { stop() } else { layer.setNeedsDisplay() }
+        if window == nil { stop() } else { changed() }
     }
 
     private func draw() {
         guard let metal, window != nil, metal.drawableSize.width > 0, UIApplication.shared.applicationState != .background else { return }
-        let from = CACurrentMediaTime(), scale = metal.contentsScale
-        guard let sheet = metal.nextDrawable(), let buffer = machine.queue.makeCommandBuffer() else { return }
-        machine.draw(picture(), on: sheet.texture, SilkScreen(width: bounds.width, height: bounds.height, scale: scale), with: buffer)
+        let from = CACurrentMediaTime(), scene = scene()
+        let screen = SilkScreen(width: bounds.width, height: bounds.height, scale: metal.contentsScale, isWide: true)
+        guard let buffer = machine.queue.makeCommandBuffer(), let sheet = metal.nextDrawable() else { return }
+        let ground = floor?.draws(scene, with: buffer)
+        machine.pass(on: sheet.texture, with: buffer) { machine.draw(scene.picture.threads, scene.prints, screen, with: $0) }
         // `@Sendable`: Metal calls it on a thread of its own.
         buffer.addCompletedHandler { @Sendable [chip] in chip.add($0.gpuEndTime - $0.gpuStartTime) }
         buffer.commit()
         buffer.waitUntilScheduled()
+        ground?.present()
         sheet.present()
         measured.worked(CACurrentMediaTime() - from)
         if !isMoving { measured.drewOnce() }
+    }
+}
+
+/// The layer under everything on the page: the photos in the dark and the dark under the words, black where there is nothing. It draws nothing itself:
+/// the silk's view does, and only when something on it changed.
+@MainActor
+final class SilkFloor: UIView {
+    override static var layerClass: AnyClass { CAMetalLayer.self }
+
+    private var metal: CAMetalLayer? { layer as? CAMetalLayer }
+    private let machine: SilkMachine
+    /// It is new on the screen or has another size: it has to be drawn.
+    fileprivate var changed: (() -> Void)?
+    private var drawn: Drawn?
+
+    private struct Drawn: Equatable {
+        var shots: [VoyagePicture.Shot]
+        var shade: VoyageShade?
+        /// Those of its photos that were there.
+        var prints: [ObjectIdentifier]
+    }
+
+    init(_ machine: SilkMachine) {
+        self.machine = machine
+        super.init(frame: .zero)
+        metal?.belongs(to: machine, isSolid: true)
+        stands()
+        (backgroundColor, isOpaque) = (.black, true)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    /// nil: it stands there already as it should.
+    fileprivate func draws(_ scene: SilkScene, with buffer: any MTLCommandBuffer) -> (any CAMetalDrawable)? {
+        guard let metal, window != nil, metal.drawableSize.width > 0 else { return nil }
+        let picture = scene.picture, now = Drawn(shots: picture.shots, shade: picture.shade,
+                                                 prints: picture.shots.compactMap { scene.prints[$0.photo].map(ObjectIdentifier.init) })
+        guard now != drawn, let sheet = metal.nextDrawable() else { return nil }
+        drawn = now
+        let screen = SilkScreen(width: bounds.width, height: bounds.height, scale: metal.contentsScale, isWide: true)
+        machine.pass(on: sheet.texture, isSolid: true, with: buffer) { machine.draw(picture.shots, picture.shade, scene.prints, screen, with: $0) }
+        return sheet
+    }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        if metal?.fits(bounds.size, scale: traitCollection.displayScale) == true { isNew() }
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        if window != nil { isNew() }
+    }
+
+    /// The layer may have lost its picture.
+    func isNew() {
+        drawn = nil
+        changed?()
+    }
+}
+
+private extension UIView {
+    /// Nothing one touches or hears.
+    func stands() {
+        (backgroundColor, isOpaque, isUserInteractionEnabled, isAccessibilityElement) = (.clear, false, false, false)
+        accessibilityIgnoresInvertColors = true
+    }
+}
+
+private extension CAMetalLayer {
+    func belongs(to machine: SilkMachine, isSolid: Bool) {
+        (device, pixelFormat, framebufferOnly, isOpaque) = (machine.device, SilkMachine.format, true, isSolid)
+        colorspace = CGColorSpace(name: CGColorSpace.displayP3)
+        // In the same picture of the screen as what moves between the two.
+        presentsWithTransaction = true
+    }
+
+    /// true: it has another size now.
+    func fits(_ size: CGSize, scale: CGFloat) -> Bool {
+        let scale = max(1, scale), pixels = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+        guard pixels.width > 0, pixels.height > 0, drawableSize != pixels || contentsScale != scale else { return false }
+        (contentsScale, drawableSize) = (scale, pixels)
+        return true
     }
 }
 

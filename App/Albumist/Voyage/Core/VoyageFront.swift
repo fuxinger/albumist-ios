@@ -19,23 +19,25 @@ struct VoyageFront: Hashable, Sendable {
         (self.columns, self.rows, self.part, self.isGround) = (columns, rows, part, isGround)
     }
 
-    /// From the full picture of what is in front, which lies over the photo alone: it takes `height` of the page, `shape` is the page's height for
+    /// From the full picture of what is in front. `part`: what the page shows of it, in shares: left, top, width, height; `shape`: the page's height for
     /// its width.
-    init?(_ full: Full, height: Double, shape: Double) {
-        guard height > 0, shape > 0, full.isSound else { return nil }
-        let columns = min(Self.wide, full.columns), rows = max(2, Int((Double(columns) * shape).rounded()))
+    init?(_ full: Full, part shown: SIMD4<Double> = SIMD4(0, 0, 1, 1), shape: Double) {
+        guard shape > 0, full.isSound, shown.z > 0, shown.w > 0 else { return nil }
+        let left = shown.x * Double(full.columns), top = shown.y * Double(full.rows), wide = shown.z * Double(full.columns), high = shown.w * Double(full.rows)
+        let columns = min(Self.wide, max(Int(wide), 2)), rows = max(2, Int((Double(columns) * shape).rounded()))
+        /// The full picture's columns or rows under one of these.
+        func under(_ index: Int, _ count: Int, _ from: Double, _ long: Double, _ last: Int) -> Range<Int> {
+            let first = min(max(Int(from + Double(index) / Double(count) * long), 0), last - 1)
+            return first..<min(max(Int(from + Double(index + 1) / Double(count) * long), first + 1), last)
+        }
+        let across = (0..<columns).map { under($0, columns, left, wide, full.columns) }
         var part = [UInt8](repeating: 0, count: columns * rows)
         for row in 0..<rows {
-            // Of the page's rows those the photo takes.
-            let top = Int(Double(row) / Double(rows) / height * Double(full.rows)), foot = Int(Double(row + 1) / Double(rows) / height * Double(full.rows))
-            guard top < full.rows else { break }
-            for column in 0..<columns {
-                let left = column * full.columns / columns, right = max((column + 1) * full.columns / columns, left + 1)
-                var sum = 0, count = 0
-                for y in top..<min(max(foot, top + 1), full.rows) {
-                    for x in left..<right { (sum, count) = (sum + Int(full.part[y * full.columns + x]), count + 1) }
-                }
-                part[row * columns + column] = UInt8(sum / max(count, 1))
+            let down = under(row, rows, top, high, full.rows)
+            for (column, beside) in across.enumerated() {
+                var sum = 0
+                for y in down { for x in beside { sum += Int(full.part[y * full.columns + x]) } }
+                part[row * columns + column] = UInt8(sum / max(down.count * beside.count, 1))
             }
         }
         self.init(columns: columns, rows: rows, part: part, isGround: full.isGround)

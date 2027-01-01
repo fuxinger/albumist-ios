@@ -98,8 +98,8 @@ struct VoyagePath: Hashable, Sendable {
                         let isOwn = index == turn % Self.exits.count, exit = SIMD2(view.side - out.in * view.width, out.foot * view.height)
                         // So far in it would run through the words below.
                         guard exit.x > view.width / 2 + view.words * 0.72 else { continue }
-                        let shape = Shape(exit: exit, tip: tip.place, bends: all - out.lead, wide: wide * out.reach * (0.25 * view.width + 0.75 * exit.x), flat: flat,
-                                          far: far, lead: out.lead, near: near)
+                        let shape = Shape(exit: exit, tip: tip.place, bends: all - out.lead, wide: wide * out.reach * (0.25 * view.width + 0.75 * exit.x),
+                                          flat: flat, far: far, lead: out.lead, near: near)
                         var cost = Double(number) * 0.05 + dear + (isOwn ? 0 : 0.06) + tip.cost
                         guard cost < best?.cost ?? .infinity else { continue }
                         let points = shape.points(72)

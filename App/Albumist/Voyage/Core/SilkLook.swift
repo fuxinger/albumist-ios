@@ -27,43 +27,40 @@ struct SilkShadow: Hashable, Sendable {
     var part = 0.0...1.0
 }
 
-/// Where the picture lies that says what stands in front of the thread: on the screen, and which part of it (shares).
-struct SilkCoverPlace: Hashable, Sendable {
-    /// Left, top, width, height.
-    var place: SIMD4<Double>
-    var part = SIMD4<Double>(0, 0, 1, 1)
-}
-
 /// The screen a thread is drawn on: its size in points and how many pixels a point has.
 struct SilkScreen: Hashable, Sendable {
     var width: Double
     var height: Double
     var scale: Double
+    /// It shows the wide colours (Display P3), as the photos on it have them.
+    var isWide = false
 }
 
 extension SilkValues {
-    /// Everything in pixels, as the chip draws it. `points`: how many the way has.
-    init(_ light: SilkLight, on screen: SilkScreen, points: Int, solid: Double = 1, cover: SilkCoverPlace? = nil) {
+    /// Everything in pixels, as the chip draws it. `points`: how many the way has. `solid`: how solid the whole thread is, made of many fibres.
+    init(_ light: SilkLight, on screen: SilkScreen, points: Int, solid: Double = 1, cover: VoyagePicture.Cover? = nil) {
         let scale = screen.scale
         self.init()
         self.screen = SIMD4(Float((screen.width * scale).rounded()), Float((screen.height * scale).rounded()), Float(scale), Float(points))
         self.light = SIMD4(Float(light.around), Float(light.lamp), Float(max(1, light.reach * scale)), Float(light.glint))
-        lamp = SIMD4(Float(light.place.x * scale), Float(light.place.y * scale), Float(solid), cover == nil ? 0 : 1)
+        lamp = SIMD4(Float(light.place.x * scale), Float(light.place.y * scale), Float(SilkRun.veil(solid)), cover == nil ? 0 : 1)
         if let glint = light.gold {
             gold = SIMD4(Float(glint.place.x * scale), Float(glint.place.y * scale), Float(max(1, glint.reach * scale)), Float(glint.strength))
         }
         if let cover {
             coverPlace = SIMD4<Float>(cover.place * scale)
             coverPart = SIMD4<Float>(cover.part)
+            shadowPart.z = cover.other == nil ? 0 : Float(cover.blend)
         }
+        table.z = screen.isWide ? 1 : 0
     }
 
-    /// The same picture for one of its shadows.
-    func casting(_ shade: SilkShadow, points: Int) -> SilkValues {
+    /// The same picture for its shadow. `part`: the points that are drawn, `solid`: how solid the thread is that throws it.
+    func casting(_ shade: SilkShadow, of part: ClosedRange<Int>, solid: Double = 1) -> SilkValues {
         var made = self
-        let last = Double(max(0, points - 1))
-        made.shadow = SIMD4(Float(shade.beside.x), Float(shade.beside.y), Float(shade.spread), Float(shade.dark))
-        made.shadowPart = SIMD4(Float((shade.part.lowerBound * last).rounded()), Float((shade.part.upperBound * last).rounded()), 0, 0)
+        func at(_ share: Double) -> Float { Float((Double(part.lowerBound) + share * Double(part.upperBound - part.lowerBound)).rounded()) }
+        made.shadow = SIMD4(Float(shade.beside.x), Float(shade.beside.y), Float(shade.spread), Float(shade.dark * solid))
+        (made.shadowPart.x, made.shadowPart.y) = (at(shade.part.lowerBound), at(shade.part.upperBound))
         return made
     }
 }
@@ -74,6 +71,35 @@ extension SilkWay {
         points.flatMap { point in
             [SIMD4(Float(point.x), Float(point.y), Float(point.width), Float(point.blur)),
              SIMD4(Float(point.alpha), Float(point.light), Float(point.hidden), Float(point.turn))]
+        }
+    }
+
+    /// A stretch of it that is drawn at once, with as many fibres as its thickest place needs.
+    struct Piece: Hashable, Sendable {
+        /// From one of its points to another one.
+        var from: Int
+        var until: Int
+        /// Which of the yarn's bundles it is made of (`SilkYarn.Bundle.all`).
+        var bundle: Int
+    }
+
+    /// What is drawn of it between two of its points; not what is beside the screen, nor what is not there yet. A later stretch lies over an earlier
+    /// one where the thread crosses itself.
+    func pieces(of part: ClosedRange<Int>, on screen: SilkScreen, each: Int = 20) -> [Piece] {
+        let first = max(part.lowerBound, 0), last = min(part.upperBound, points.count - 1)
+        guard first < last else { return [] }
+        return stride(from: first, to: last, by: each).compactMap { from in
+            let until = min(from + each, last)
+            var most = 0.0, low = SIMD2(Double.infinity, .infinity), high = SIMD2(-Double.infinity, -.infinity), isThere = false
+            for point in points[from...until] {
+                // So far its loose fibres stand off.
+                let reach = 1.4 * point.width + 2 * point.blur + 3, spot = SIMD2(point.x, point.y)
+                (low, high) = (pointwiseMin(low, spot - reach), pointwiseMax(high, spot + reach))
+                most = max(most, SilkYarn.fibres(width: point.width, blur: point.blur))
+                isThere = isThere || point.alpha > 0.002
+            }
+            guard isThere, high.x > 0, high.y > 0, low.x < screen.width, low.y < screen.height else { return nil }
+            return Piece(from: from, until: until, bundle: SilkYarn.Bundle.holding(most))
         }
     }
 }

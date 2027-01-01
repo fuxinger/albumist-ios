@@ -308,11 +308,12 @@ extension VoyageFilm {
     /// It is fetched like the others. Then the silk is let go: its end slips back into the photo, the dark edges draw back, the photo grows over the
     /// whole screen, and the silk comes again out of the older trips and ends here: this is its free end.
     func arrives(_ act: Act, _ now: Now, _ made: inout VoyagePicture) {
+        guard let newest else { return }
         let time = now.time - score.grows, page = SIMD4(0, 0, stage.width, stage.height)
-        guard !isCalm else { return melts(act, now, VoyageGlobe.smooth(time, 0, 1), page, &made) }
+        guard !isCalm else { return melts(act, newest, now, VoyageGlobe.smooth(time, 0, 1), page, &made) }
         let grown = score.grown(at: now.time), fetch = fetched(act, at: now.time), growth = newest.growth.grown(grown)
         let frame = stage.place + (page - stage.place) * grown
-        made.shots.append(growing(shot(act, fetch, at: now.time, VoyageLens()), in: grown > 0 ? frame : fetch.place, frame, grown))
+        made.shots.append(growing(shot(act, fetch, at: now.time, VoyageLens()), newest, in: grown > 0 ? frame : fetch.place, frame, grown))
         made.shade = newest.photo.shade
         made.shade?.much *= VoyageTaleScore.softer(time, 1.2, 3.0)
 
@@ -325,24 +326,19 @@ extension VoyageFilm {
             let near = growth.scale / newest.growth.scale, lens = VoyageLens(scale: near, centre: SIMD2(0, 0), aside: SIMD2(
                 growth.left - newest.growth.left * near, growth.top - newest.growth.top * near))
             var silk = thread(act, loose, at: now.time, lens)
-            silk.cover?.part = part(stage.place, 0)
+            silk.cover?.part = newest.part(stage.place, 0)
             made.threads.append(silk)
         }
         guard time > 1.5 else { return }
-        made.threads.append(end(growth, at: now.time, comes: (score.grows + 1.5, 2.6)))
-    }
-
-    /// Which part of the newest photo's picture is seen in a frame on the stage.
-    private func part(_ frame: SIMD4<Double>, _ grown: Double) -> SIMD4<Double> {
-        let picture = newest.growth.grown(grown).place(newest.picture)
-        return SIMD4((frame.x - picture.x) / picture.z, (frame.y - picture.y) / picture.w, frame.z / picture.z, frame.w / picture.w)
+        made.threads.append(end(newest, growth, at: now.time, comes: (score.grows + 1.5, 2.6)))
     }
 
     /// The newest photo between the stage and the page. `frame`: what is seen of the page then.
-    private func growing(_ shot: VoyagePicture.Shot, in place: SIMD4<Double>, _ frame: SIMD4<Double>, _ grown: Double) -> VoyagePicture.Shot {
+    private func growing(_ shot: VoyagePicture.Shot, _ newest: Newest, in place: SIMD4<Double>, _ frame: SIMD4<Double>, _ grown: Double)
+        -> VoyagePicture.Shot {
         var shown = shot
         let high = 1 - VoyageGlobe.smooth(grown, 0, 0.75)
-        (shown.place, shown.part) = (place, part(frame, grown))
+        (shown.place, shown.part) = (place, newest.part(frame, grown))
         shown.edges = pointwiseMax(shown.edges * SIMD4(1, high, 1, 1 + 0.5 * VoyageGlobe.smooth(grown, 0.1, 0.6)), SIMD4(repeating: 1))
         shown.corners *= 1 - grown
         shown.whole = VoyageGlobe.smooth(grown, 0.85, 1)
@@ -351,12 +347,12 @@ extension VoyageFilm {
 
     /// The thread as it lies on the start page; it comes in from the left, out of the older trips, and comes to rest: the last picture is the start
     /// page's first one.
-    private func end(_ growth: VoyageStage.Growth, at time: Double, comes: (at: Double, takes: Double)) -> VoyagePicture.Thread {
+    private func end(_ newest: Newest, _ growth: VoyageStage.Growth, at time: Double, comes: (at: Double, takes: Double)) -> VoyagePicture.Thread {
         let rest = newest.rest, run = SilkRun(rest.points.map(growth.place), isSpun: true)
-        let from = run.share[max((run.points.firstIndex { $0.x > 0 } ?? 0) - 1, 0)], tip = from + (1 - from) * Score.softer(time, comes.at, comes.at + comes.takes)
+        let from = run.share[max((run.points.firstIndex { $0.x > 0 } ?? 0) - 1, 0)], left = max(1 - from, 0.1)
+        let tip = from + (1 - from) * Score.softer(time, comes.at, comes.at + comes.takes)
         // When its tip passed a place, for the swing behind it.
-        var pull = isCalm ? SilkRun.Pull() : SilkRun.Pull(tip: tip, began: (comes.at - comes.takes * from / max(1 - from, 0.1), comes.takes / max(1 - from, 0.1)),
-                                                          time: time)
+        var pull = isCalm ? SilkRun.Pull() : SilkRun.Pull(tip: tip, began: (comes.at - comes.takes * from / left, comes.takes / left), time: time)
         pull.wind = 1 - VoyageGlobe.smooth(time, score.arrives - 1.1, score.arrives - 0.05)
         var light = rest.light, shadow = VoyageRow.shadow()
         let spot = growth.place(SilkPoint(x: light.place.x, y: light.place.y))
@@ -366,14 +362,14 @@ extension VoyageFilm {
     }
 
     /// With Reduce Motion nothing grows: the photo on the stage melts into the page.
-    private func melts(_ act: Act, _ now: Now, _ share: Double, _ page: SIMD4<Double>, _ made: inout VoyagePicture) {
-        var small = growing(calmShot(act, at: now.time), in: stage.place, stage.place, 0), large = growing(small, in: page, page, 1)
+    private func melts(_ act: Act, _ newest: Newest, _ now: Now, _ share: Double, _ page: SIMD4<Double>, _ made: inout VoyagePicture) {
+        var small = growing(calmShot(act, at: now.time), newest, in: stage.place, stage.place, 0), large = growing(small, newest, in: page, page, 1)
         (small.solid, large.solid) = (small.solid * (1 - VoyageGlobe.smooth(share, 0.6, 1)), share)
         made.shots = share < 1 ? [small, large] : [large]
         made.shade = newest.photo.shade
         made.shade?.much *= share
-        var silk = calmThread(act, at: now.time), last = end(newest.growth.grown(1), at: now.time, comes: (0, 1))
-        silk.cover?.part = part(stage.place, 0)
+        var silk = calmThread(act, at: now.time), last = end(newest, newest.growth.grown(1), at: now.time, comes: (0, 1))
+        silk.cover?.part = newest.part(stage.place, 0)
         (silk.way, last.way) = (silk.way.veiled(1 - share), last.way.veiled(share))
         made.threads = share < 1 ? [silk, last] : [last]
     }

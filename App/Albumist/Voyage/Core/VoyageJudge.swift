@@ -107,7 +107,9 @@ struct VoyageJudge: Sendable {
             let isGone = cover > 0.5 && way.behind.contains(index)
             passes(point, far, cover, isGone, &made)
             if way.isFree, index > points.count * 7 / 10 { made.end += SIMD2(isGone ? 0 : far, far) }
-            if !isGone, cover > 0.5 { if index < way.behind.lowerBound || !way.isFree && index >= way.behind.upperBound { made.enters += far } else { made.over += far } }
+            if !isGone, cover > 0.5 {
+                if index < way.behind.lowerBound || !way.isFree && index >= way.behind.upperBound { made.enters += far } else { made.over += far }
+            }
             guard index > 0, index < last else { continue }
             let next = points[index + 1] - point, angle = abs(atan2(step.x * next.y - step.y * next.x, step.x * next.x + step.y * next.y))
             made.turned += angle
@@ -160,7 +162,8 @@ struct VoyageJudge: Sendable {
         let tall = (made.low - made.high) / max(room.foot - room.top, 1)
         // Round something it may lie before it, if one sees how it comes round.
         let isSeenRound = way.isRound && way.turn.map { !isCovered(way.points[$0]) } ?? false
-        let over = made.over / long * (isLand ? 0.05 : isSeenRound ? 0.35 : way.isFree ? 2.2 * pow(1 - filled, 2) : 0.55) + made.enters / long * (isLand ? 0.05 : 0.4)
+        let dear = isLand ? 0.05 : isSeenRound ? 0.35 : way.isFree ? 2.2 * pow(1 - filled, 2) : 0.55
+        let over = made.over / long * dear + made.enters / long * (isLand ? 0.05 : 0.4)
         var parts = [made.out / count * 9, made.side * 0.06, made.sharp / count * 2.2, turns, way.isFree ? 0 : max(0, 0.30 - tall) * 2.2, made.harm]
         parts += [max(0, 0.62 - seen) * 2.7 + max(0, 0.4 - seen) * 4, over, hasFront ? (isLand ? 0.05 : 0.24) * (1 - min(hidden / 40, 1)) : 0]
         parts += [Double(max(0, made.times - 2)) * 0.14, Double(made.slivers) * 0.20, Double(made.loops) * 0.35]

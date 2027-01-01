@@ -27,6 +27,12 @@ struct VoyageFilm: Sendable {
             let wide = page.x / photo.part.z, high = page.y / photo.part.w
             return SIMD4(-photo.part.x * wide, -photo.part.y * high, wide, high)
         }
+
+        /// Which part of it is seen in a frame on the stage, when it has grown so far.
+        func part(_ frame: SIMD4<Double>, _ grown: Double) -> SIMD4<Double> {
+            let picture = growth.grown(grown).place(picture)
+            return SIMD4((frame.x - picture.x) / picture.z, (frame.y - picture.y) / picture.w, frame.z / picture.z, frame.w / picture.w)
+        }
     }
 
     /// What the person does and the page knows, moment by moment.
@@ -56,11 +62,17 @@ struct VoyageFilm: Sendable {
 
     let stage: VoyageStage
     let score: VoyageTaleScore
-    let newest: Newest
+    /// nil: there are only the words in the dark yet.
+    let newest: Newest?
     /// With Reduce Motion the silk rests and the photos melt into each other.
     let isCalm: Bool
     let acts: [Act]
     private let old: [String: VoyageTone]
+
+    /// Part I only, until the photos are there.
+    init(on stage: VoyageStage, isCalm: Bool = false) {
+        (self.stage, self.isCalm, score, newest, acts, old) = (stage, isCalm, VoyageTaleScore(VoyageTale(parts: [])), nil, [], [:])
+    }
 
     init(_ score: VoyageTaleScore, photos: [String: Photo], newest: Newest, on stage: VoyageStage, isCalm: Bool = false) {
         (self.score, self.newest, self.stage, self.isCalm) = (score, newest, stage, isCalm)

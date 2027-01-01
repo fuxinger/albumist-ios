@@ -74,7 +74,8 @@ struct SilkRun: Hashable, Sendable {
         // Exactly as far as it has come, so it does not go in jerks.
         let over = isOnItsWay ? (pull.tip - share[last]) / max(share[last + 1] - share[last], 1e-9) : 0
         let end = isOnItsWay ? gone[last] + (gone[last + 1] - gone[last]) * over : gone[last]
-        let hangs = pull.held.map { turns[min(max($0, 0), turns.count - 1)] } ?? (isOnItsWay ? turns[last] + (turns[last + 1] - turns[last]) * over : turns[last])
+        let atTip = isOnItsWay ? turns[last] + (turns[last + 1] - turns[last]) * over : turns[last]
+        let hangs = pull.held.map { turns[min(max($0, 0), turns.count - 1)] } ?? atTip
         let turned = hangs + (pull.tail + pull.ahead) * turns[turns.count - 1]
         var made = (0...last).map { index -> SilkPoint in
             var point = swung(index, pull)

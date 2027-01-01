@@ -120,7 +120,8 @@ struct SilkRun: Hashable, Sendable {
     private func swung(_ index: Int, _ pull: Pull) -> SilkPoint {
         var point = points[index]
         guard let time = pull.time else { return point }
-        let swing = Self.swing(width: point.width, since: pull.since(share[index]), gone: gone[index], time: time) * pull.wind
+        // Counted from its end, which stays where it is, however long the rest of the way is by now.
+        let swing = Self.swing(width: point.width, since: pull.since(share[index]), gone: gone[index] - gone[gone.count - 1], time: time) * pull.wind
         let before = points[max(index - 3, 0)], after = points[min(index + 3, points.count - 1)]
         let along = SIMD2(after.x - before.x, after.y - before.y), long = max(hypot(along.x, along.y), 1e-6)
         point.x -= along.y / long * swing

@@ -125,6 +125,8 @@ final class SilkFloor: UIView {
     /// It is new on the screen or has another size: it has to be drawn.
     fileprivate var changed: (() -> Void)?
     private var drawn: Drawn?
+    /// How often it was drawn so far, for the tests.
+    private(set) var pictures = 0
 
     private struct Drawn: Equatable {
         var shots: [VoyagePicture.Shot]
@@ -150,7 +152,7 @@ final class SilkFloor: UIView {
         let picture = scene.picture, now = Drawn(shots: picture.shots, shade: picture.shade,
                                                  prints: picture.shots.compactMap { scene.prints[$0.photo].map(ObjectIdentifier.init) })
         guard now != drawn, let sheet = metal.nextDrawable() else { return nil }
-        drawn = now
+        (drawn, pictures) = (now, pictures + 1)
         let screen = SilkScreen(width: bounds.width, height: bounds.height, scale: metal.contentsScale, isWide: true)
         machine.pass(on: sheet.texture, isSolid: true, with: buffer) { machine.draw(picture.shots, picture.shade, scene.prints, screen, with: $0) }
         return sheet

@@ -49,7 +49,17 @@ extension VoyageProbe {
             let isThere = await VoyageProbe.until(25) { VoyageProbe.given > 0 && VoyageProbe.looked >= VoyageProbe.given }
             if !isThere { print("VOYAGE_FACT \(look) \(VoyageProbe.looked) of \(VoyageProbe.given) photos looked at") }
             try await wait(0.8)
+            await rests()
         }
+
+        /// The photo has come out of the dark, and the thread lies in it.
+        private func rests() async {
+            let isStill = await VoyageProbe.until(8) { silk?.isMoving == false }
+            #expect(isStill, "the thread does not come to rest: \(silk?.pace.line ?? "there is none")")
+        }
+
+        /// The start page's own thread, over its photos.
+        private var silk: SilkView? { ScreenTree.views(in: window, of: SilkView.self).first { $0.floor != nil } }
 
         private func wait(_ seconds: Double) async throws { try await Task.sleep(for: .seconds(seconds)) }
         private func tap(_ id: String, until isDone: () -> Bool) async throws { try await VoyageProbe.tap(id, in: window, until: isDone) }
@@ -109,21 +119,25 @@ extension VoyageProbe {
             #expect(abs(photo.minY) < 1 && abs(photo.height - window.bounds.height) < 1, "the page lies at \(photo)")
         }
 
-        /// By hand between two photos, as a finger holds them.
+        /// As a finger draws the next photo in: the thread is pulled and brings it. Then held between the two, and let go.
         func betweenTwoPhotos() async throws {
             let strip = try strip, last = strip.contentOffset.x
             #expect(abs(last / step - Double(model.voyageTrips.count - 1)) < 0.01, "it begins at \(last / step), not with the newest")
-            strip.contentOffset.x = last - step * 0.45
-            try await wait(0.5)
+            for beat in 1...14 {
+                strip.contentOffset.x = last - step * 0.5 * VoyageGlobe.smooth(Double(beat), 0, 14)
+                try await wait(0.016)
+                if look == .usual, beat == 8 || beat == 14 { try await picture("swiped\(beat)") }
+            }
+            try await wait(0.8)
             try await picture("between")
             strip.contentOffset.x = last
-            try await wait(2)
+            try await wait(1)
+            await rests()
         }
 
         /// The button „Frühere Reise“: the thread hears of every step of the way.
         func older() async throws {
-            let strip = try strip, last = strip.contentOffset.x, silk = try #require(ScreenTree.views(in: window, of: SilkView.self).first, "no thread")
-            let before = silk.pace.pictures
+            let strip = try strip, last = strip.contentOffset.x, silk = try #require(silk, "no thread"), before = silk.pace.pictures
             try await tap("voyage.older") { abs(strip.contentOffset.x - (last - step)) < 1 }
             try await wait(2.5)
             let drawn = silk.pace.pictures - before
@@ -176,7 +190,8 @@ extension VoyageProbe {
         func turnsTheEarth() async throws {
             let live = try #require(live, "no earth"), earth = live.earth
             try #require(await VoyageProbe.until(15) { earth.brush != nil }, "nothing to turn it with")
-            let before = try #require(earth.scene?.globe.middle.longitude)
+            #expect(earth.isLive, "it rose without being drawn anew")
+            let before = try #require(earth.globe).middle.longitude
             live.isTaken()
             for _ in 0..<60 {
                 live.isTurned(by: 4)
@@ -184,15 +199,11 @@ extension VoyageProbe {
             }
             live.isLeft(at: 900)
             try await wait(0.2)
-            #expect(earth.isTurned, "the turned earth was not drawn")
+            try await picture("turned")
             try await wait(3)
-            let after = try #require(live.globe).middle.longitude
+            let after = try #require(earth.globe).middle.longitude
             print("VOYAGE_FACT the earth turned from \(before) to \(after), \(earth.brush?.textures.megabytes ?? 0) MB: \(live.pace.line)")
             #expect(remainder(before - after, 360) > 20, "it did not turn")
-            var scene = try #require(earth.scene)
-            scene.globe = try #require(live.globe)
-            let drawn = try #require(earth.brush?.picture(scene), "no picture")
-            VoyageProbe.keep(UIImage(cgImage: drawn), as: "turned", window)
         }
 
         /// The ways under the earth, there and back.
@@ -223,7 +234,7 @@ extension VoyageProbe {
             try await picture("notePage")
             // Does an opened page know of the note? Its list then ends above it.
             let ends = ScreenTree.views(in: window, of: UIScrollView.self).map { Int($0.adjustedContentInset.bottom) }
-            print("VOYAGE_FACT \(look) the lists of the opened page end \(ends) above the screen's foot, the edge itself is \(window.safeAreaInsets.bottom)")
+            print("VOYAGE_FACT \(look) the opened page's lists end \(ends) above the screen's foot, the edge is \(window.safeAreaInsets.bottom)")
             isLargeEnough(["quickCreate.undo"], least: 28)
             try await goBack(to: 1)
             state.banner = note
@@ -245,12 +256,13 @@ extension VoyageProbe {
             pull.contentOffset.y = height
         }
 
-        /// Up again: the photo as it was, and nothing of the turned earth is kept.
+        /// Up again: the photo as it was, and the earth as its still picture has it.
         func photoAgain() async throws {
             let pull = try pull
             pull.contentOffset.y = 0
             try await wait(1)
-            #expect(live?.earth.brush == nil && live?.earth.isTurned == false, "what turning needs is still there")
+            await rests()
+            #expect(live?.earth.isLive == false, "the earth is still drawn anew")
         }
 
         /// The line loose, tight, and with a word on it.
@@ -259,10 +271,10 @@ extension VoyageProbe {
             try await wait(1.5)
             isDarkToTheFoot(try await picture("searchLoose"), "searchLoose")
             let field = try #require(ScreenTree.views(in: window, of: UITextField.self).first, "no field")
-            let silk = ScreenTree.views(in: window, of: SilkView.self).last
+            let line = ScreenTree.views(in: window, of: SilkView.self).first { $0.floor == nil }
             #expect(field.becomeFirstResponder())
             try await wait(1.6)
-            print("VOYAGE_FACT \(look) the line tightens: \(silk?.pace.line ?? "no thread")")
+            print("VOYAGE_FACT \(look) the line tightens: \(line?.pace.line ?? "no thread")")
             try await picture("searchTight")
             field.insertText("Rom")
             try await wait(1.6)

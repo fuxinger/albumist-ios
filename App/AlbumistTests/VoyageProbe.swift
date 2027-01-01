@@ -32,37 +32,12 @@ enum VoyageLookOf: String, Sendable {
 
 @MainActor
 enum VoyageProbe {
-    /// The project's free photos (`FilmProof/FOTOS.md`) stand for the made-up trips' own; those of a trip not named here are not on the iPhone.
-    struct FreePhotos: CoverSource {
-        static let names = ["wien": "castellina", "rom": "montepulciano", "paris": "paris", "newyork": "lissabon-bica", "kopenhagen": "kopenhagen",
-                            "florenz": "florenz", "kyoto": "siena", "lissabon": "lissabon-tram", "bodensee": "lissabon-abend", "island": "lissabon-balkon"]
-
-        func cover(for id: AssetID, pixels: CGSize) async -> CoverFetch {
-            guard let trip = Self.names.keys.first(where: { id.rawValue.contains("-\($0)-") }), let name = Self.names[trip],
-                  let photo = FilmProofTests.photo(named: name) else { return .missing }
-            VoyageProbe.given += 1
-            // As large as Photos would give it: it fills what is asked for. Made once: Photos does not draw on the main thread either.
-            let scale = max(pixels.width / photo.size.width, pixels.height / photo.size.height, 1)
-            let size = CGSize(width: (photo.size.width * scale).rounded(.up), height: (photo.size.height * scale).rounded(.up))
-            if let known = Self.drawn[name], known.size == size { return .image(known, screenshot: false) }
-            let format = UIGraphicsImageRendererFormat()
-            (format.scale, format.opaque) = (1, true)
-            let large = UIGraphicsImageRenderer(size: size, format: format).image { _ in photo.draw(in: CGRect(origin: .zero, size: size)) }
-            Self.drawn[name] = large
-            return .image(large, screenshot: false)
-        }
-
-        private static var drawn: [String: UIImage] = [:]
-
-        func lookUp(_ ids: [AssetID]) async {}
-    }
-
     /// How many photos were given, and looked at for what stands in front. A test build takes many seconds for the sky of one, so only the usual
     /// look has it.
-    private(set) static var given = 0
+    static var given = 0
     private(set) static var looked = 0
 
-    static func front(_ look: VoyageLookOf) -> VoyagePhotos.Finder {
+    static func front(_ look: VoyageLookOf) -> VoyageCut.Finder {
         (given, looked) = (0, 0)
         return { photo in
             let found = look == .usual ? await VoyagePhotoFront.found(in: photo) : .init()
@@ -96,7 +71,7 @@ enum VoyageProbe {
     static func walk(_ look: VoyageLookOf) async throws {
         guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
-        let model = try PassportFixture.modelOfTrips(in: folder)
+        let model = try model(in: folder)
         if look == .firstDay { model.snapshot = nil }
         let stalls = VoyageStalls()
         let window = try open(VoyageRoot(photos: FreePhotos(), front: front(look)), model, look), page = Walk(window: window, look: look, model: model)
@@ -152,26 +127,31 @@ enum VoyageProbe {
 
     // MARK: Helpers
 
-    /// The window with the thread: Metal's own layer is not in UIKit's pictures, so it is drawn once more over them.
+    /// The window as one sees it. What the graphics chip draws is not in UIKit's pictures: so its layers are drawn once more, laid into their own
+    /// views where the page has them, and taken out again.
     static func shot(_ window: UIWindow) async throws -> UIImage {
-        let machine = await SilkMachine.shared.value, threads = ScreenTree.views(in: window, of: SilkView.self).filter { $0.window != nil }
-        let format = UIGraphicsImageRendererFormat()
+        let machine = await SilkMachine.shared.value, format = UIGraphicsImageRendererFormat()
         (format.scale, format.opaque) = (2, true)
-        return try UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
-            window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
-            // The first one lies on top (`ScreenTree.views`).
-            guard let machine, let top = threads.first, window.rootViewController?.presentedViewController == nil else { return }
-            let size = top.bounds.size, screen = SilkScreen(width: size.width, height: size.height, scale: 2)
-            guard let drawn = try? SilkPictureTests.drawn(top.strands, screen, machine) else { return }
-            clear(drawn.bytes, Int(size.width * 2), Int(size.height * 2))?.draw(in: top.convert(top.bounds, to: window))
+        var laid: [UIView] = []
+        defer { laid.forEach { $0.removeFromSuperview() } }
+        func lays(_ picture: UIImage?, into view: UIView) {
+            let copy = UIImageView(image: picture)
+            copy.frame = view.bounds
+            view.addSubview(copy)
+            laid.append(copy)
         }
-    }
-
-    private static func clear(_ bytes: [UInt8], _ width: Int, _ height: Int) -> UIImage? {
-        let form = CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
-        guard let data = CGDataProvider(data: Data(bytes) as CFData), let colours = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
-        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4, space: colours, bitmapInfo: form,
-                       provider: data, decode: nil, shouldInterpolate: true, intent: .defaultIntent).map { UIImage(cgImage: $0) }
+        for silk in ScreenTree.views(in: window, of: SilkView.self) where silk.bounds.width > 0 {
+            guard let machine else { break }
+            let scene = silk.now
+            if let floor = silk.floor, floor.window != nil { lays(try SilkPictureTests.picture(scene, floor.bounds.size, isFloor: true, machine), into: floor) }
+            lays(try SilkPictureTests.picture(scene, silk.bounds.size, machine), into: silk)
+        }
+        for live in ScreenTree.views(in: window, of: VoyageEarthLive.self) where live.earth.isLive {
+            guard var scene = live.earth.scene, let globe = live.earth.globe else { continue }
+            scene.globe = globe
+            lays(live.earth.brush?.picture(scene).map { UIImage(cgImage: $0) }, into: live)
+        }
+        return UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
     }
 
     static func tap(_ id: String, in window: UIWindow, until isDone: () -> Bool) async throws {

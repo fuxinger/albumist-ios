@@ -15,7 +15,7 @@ struct VoyageWeb: Hashable, Sendable {
         var along = 0.0
     }
 
-    /// The thread, its newest end last. In pieces only where a way would lead to the other side of the earth.
+    /// The thread's ways from stop to stop, the newest last. None where it would lead to the other side of the earth.
     let thread: [[Point]]
     /// Every region that was seen, on a ball of radius 1; the newest first.
     let stops: [SIMD3<Double>]
@@ -43,27 +43,23 @@ struct VoyageWeb: Hashable, Sendable {
         return (stops, order)
     }
 
-    /// One thread through all stops, round at each: every way bends a little to its left, so there and back lie side by side.
+    /// Tied to every stop as to a pin, and from one to the next a quiet bow: it bends a little to its left, so there and back lie side by side. Where it
+    /// went round the stops it made loops as wide as an ocean, and nobody saw any more where one had been (pictures of 1.1.2027).
     private static func thread(_ stops: [SIMD3<Double>]) -> [[Point]] {
-        var pieces: [[Point]] = [Array(stops.prefix(1)).map { Point(place: $0, lift: 0) }]
-        for (from, until) in zip(stops, stops.dropFirst()) {
+        zip(stops, stops.dropFirst()).compactMap { from, until in
             let wide = VoyageGlobe.angle(from, until)
             // Opposite each other there is no shortest way.
-            guard wide < .pi - 1e-3 else {
-                pieces.append([Point(place: until, lift: 0)])
-                continue
-            }
+            guard wide < .pi - 1e-3 else { return nil }
             let side = VoyageGlobe.unit(VoyageGlobe.cross(from, until)), bend = min(0.07, wide * 0.17), high = min(0.07, wide * 0.13)
             // A long way has more knots: it stays on the ball between them.
-            let knots = max(2, Int((wide / 0.35).rounded(.up)))
-            for step in 1..<knots {
+            let knots = max(4, Int((wide / 0.35).rounded(.up)))
+            let way = (0...knots).map { step -> Point in
                 let share = Double(step) / Double(knots), over = sin(.pi * share)
                 let on = (from * sin((1 - share) * wide) + until * sin(share * wide)) / sin(wide)
-                pieces[pieces.count - 1].append(Point(place: VoyageGlobe.unit(on + side * bend * over), lift: high * over))
+                return Point(place: VoyageGlobe.unit(on + side * bend * over), lift: high * over)
             }
-            pieces[pieces.count - 1].append(Point(place: until, lift: 0))
+            return measured(rounded(way))
         }
-        return pieces.filter { $0.count > 1 }.map { measured(rounded($0)) }
     }
 
     private static func measured(_ points: [Point]) -> [Point] {

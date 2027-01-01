@@ -16,6 +16,8 @@ struct VoyageEarthScene: Sendable {
     var scale: Double
     /// So much of the glow of the air is taken away: over the whole page it would be the brightest thing there.
     var calm = 0.0
+    /// How much is there of the thread on it and of its knots: under the photo one sees only the rim, and nothing crosses that.
+    var tied = 1.0
 }
 
 /// What it is drawn with: the pictures and the program of the app's own globe, untouched (`EarthImages`, `EarthRenderer.pipeline`), and on it the
@@ -56,8 +58,8 @@ struct VoyageEarthBrush: @unchecked Sendable {
             pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         }
         // The knots under the thread: it is tied to them.
-        let marks = globe.knots(of: scene.web).prefix(200).map {
-            SIMD4(Float($0.x), Float($0.y), Float(6 * (0.55 + 0.45 * $0.front)), Float(VoyageGlobe.smooth($0.front, 0.05, 0.3)))
+        let marks = scene.tied < 0.01 ? [] : globe.knots(of: scene.web).prefix(200).map {
+            SIMD4(Float($0.x), Float($0.y), Float(6 * (0.55 + 0.45 * $0.front)), Float(VoyageGlobe.smooth($0.front, 0.05, 0.3) * scene.tied))
         }
         if !marks.isEmpty {
             var size = SIMD2(Float(scene.size.width), Float(scene.size.height))
@@ -66,10 +68,14 @@ struct VoyageEarthBrush: @unchecked Sendable {
             pen.setVertexBytes(&size, length: MemoryLayout<SIMD2<Float>>.stride, index: 1)
             pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: marks.count)
         }
+        // Of one dark red, whichever way it runs; the one that comes down from the photo has the gleam.
         let spot = scene.web.stops.first.map { globe.sight(on: $0) }
-        let light = SilkLight(around: 0.95, lamp: 0.5, place: SIMD2(spot?.x ?? centre.x, spot?.y ?? centre.y), reach: 120)
+        let light = SilkLight(around: 1, lamp: 0.25, place: SIMD2(spot?.x ?? centre.x, spot?.y ?? centre.y), reach: 120, matt: 0.9)
         let screen = SilkScreen(width: scene.size.width, height: scene.size.height, scale: scene.scale)
-        machine.draw(Self.threads(of: scene.web, on: globe, light, shadow: SilkShadow(beside: SIMD2(0, 2), spread: 1.5, dark: 0.5)), [:], screen, with: pen)
+        if scene.tied > 0.01 {
+            let shadow = SilkShadow(beside: SIMD2(0, 2), spread: 1.5, dark: 0.5 * scene.tied)
+            machine.draw(Self.threads(of: scene.web, on: globe, light, shadow: shadow, solid: scene.tied), [:], screen, with: pen)
+        }
         // The glow ends in the dark, not at the picture's edge.
         var high = Float(Self.duskHeight * scene.scale)
         pen.setRenderPipelineState(dusk)
@@ -77,9 +83,13 @@ struct VoyageEarthBrush: @unchecked Sendable {
         pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 
-    private static func threads(of web: VoyageWeb, on globe: VoyageGlobe, width: Double = 2.8, _ light: SilkLight,
-                                shadow: SilkShadow?) -> [VoyagePicture.Thread] {
-        web.thread.map { .init(way: globe.way(of: $0, width: width).shimmering(), light: light, shadow: shadow) }
+    private static func threads(of web: VoyageWeb, on globe: VoyageGlobe, width: Double = 2.7, _ light: SilkLight, shadow: SilkShadow?,
+                                solid: Double = 1) -> [VoyagePicture.Thread] {
+        web.thread.map {
+            var thread = VoyagePicture.Thread(way: globe.way(of: $0, width: width).shimmering(), light: light, shadow: shadow)
+            thread.solid = solid
+            return thread
+        }
     }
 
     /// Over so many points from its upper edge the picture comes out of the dark.
@@ -167,8 +177,8 @@ struct VoyageEarthBrush: @unchecked Sendable {
             float3 c = pow(day.sample(s, uv, level(v[3].z)).rgb, float3(2.2)) * 1.55;
             c = mix(float3(0.017, 0.053, 0.136), c, smoothstep(0.3, 0.7, ground.sample(s, uv, level(v[3].z)).r));
             // The sun from the left, its far side in the dusk, a breath of air at the rim.
-            float light = saturate(dot(float3(at, high), normalize(float3(-0.45, 0.55, 0.70))));
-            c = min(c, float3(1.0)) * (0.16 + 1.02 * pow(light, 0.85));
+            float light = saturate(dot(float3(at, high), normalize(float3(-0.40, 0.50, 0.77))));
+            c = min(c, float3(1.0)) * (0.24 + 1.16 * pow(light, 0.85));
             c += pow(1 - high, 2.6) * saturate(light * 1.4 + 0.1) * float3(0.136, 0.289, 0.527);
             float cover = 1 - smoothstep(-0.7, 0.7, (far - 1) * v[3].y);
             return float4(pow(saturate(c), float3(1 / 2.2)) * cover, cover);

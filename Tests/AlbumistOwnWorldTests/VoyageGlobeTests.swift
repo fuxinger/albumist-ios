@@ -41,18 +41,23 @@ struct VoyageGlobeTests {
     @Test func theThreadLeadsThroughTheLastTripsToTheNewest() throws {
         let screen = Self.screens[0], newest = Self.places[0], places = Array(Self.places.dropLast(2)) + [newest]
         let globe = VoyageGlobe(showing: newest, width: screen.size.x, sky: screen.sky), spot = globe.sight(of: newest)
-        let web = VoyageWeb(through: places), way = globe.way(of: try #require(web.thread.first)), end = try #require(way.points.last)
-        #expect(web.thread.count == 1 && hypot(end.x - spot.x, end.y - spot.y) < 0.01)
-        // It goes through every one of the last places, without a jump and without a corner.
-        for place in places.suffix(VoyageWeb.ways + 1) {
-            let sight = globe.sight(of: place)
-            #expect(way.points.contains { hypot($0.x - sight.x, $0.y - sight.y) < 0.01 }, "\(place)")
+        let web = VoyageWeb(through: places), ways = web.thread.map { globe.way(of: $0).points }, last = Array(places.suffix(VoyageWeb.ways + 1))
+        let end = try #require(ways.last?.last)
+        #expect(ways.count == VoyageWeb.ways && hypot(end.x - spot.x, end.y - spot.y) < 0.01)
+        // From each of the last places to the next one, tied to both, without a jump and without a corner.
+        for (number, way) in ways.enumerated() {
+            let (from, until) = (globe.sight(of: last[number]), globe.sight(of: last[number + 1])), first = way[0], foot = way[way.count - 1]
+            #expect(hypot(first.x - from.x, first.y - from.y) < 0.01 && hypot(foot.x - until.x, foot.y - until.y) < 0.01, "way \(number)")
+            #expect(zip(way, way.dropFirst()).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 14 })
+            #expect(way.allSatisfy { hypot($0.x - globe.centre.x, $0.y - globe.centre.y) < globe.radius * 1.12 })
         }
-        #expect(zip(way.points, way.points.dropFirst()).allSatisfy { hypot($0.x - $1.x, $0.y - $1.y) < 14 })
-        #expect(way.points.allSatisfy { hypot($0.x - globe.centre.x, $0.y - globe.centre.y) < globe.radius * 1.12 })
         for thread in web.thread {
             let steps = zip(thread, thread.dropFirst()).map { VoyageGlobe.unit($1.place - $0.place) }
-            #expect(zip(steps, steps.dropFirst()).allSatisfy { ($0 * $1).sum() > 0.35 })
+            #expect(zip(steps, steps.dropFirst()).allSatisfy { ($0 * $1).sum() > 0.9 }, "a quiet bow")
+            // Never a loop: it stays by the shortest way, a fifth of it beside it at most.
+            let (from, until) = (thread[0].place, thread[thread.count - 1].place), wide = VoyageGlobe.angle(from, until)
+            let across = VoyageGlobe.unit(VoyageGlobe.cross(from, until))
+            #expect(thread.allSatisfy { abs(($0.place * across).sum()) < 0.2 * wide + 1e-6 })
         }
     }
 
@@ -62,10 +67,10 @@ struct VoyageGlobeTests {
         let kyoto = GeoCoordinate(latitude: 35, longitude: 135.8)
         #expect(VoyageWeb(through: [rome, tivoli, kyoto]).stops.count == 2)
         let many = VoyageWeb(through: (0..<200).map { GeoCoordinate(latitude: Double($0 * 37 % 110) - 50, longitude: Double($0 * 53 % 340) - 170) })
-        #expect(many.thread.count == 1 && many.stops.count > 100 && many.thread[0].count < 2_000)
+        #expect(many.thread.count == VoyageWeb.ways && many.stops.count > 100 && many.thread.reduce(0) { $0 + $1.count } < 2_000)
         // There and back lie side by side, not on each other.
-        let back = VoyageWeb(through: [rome, kyoto, tivoli]).thread[0], middle = back[back.count / 4].place
-        #expect(back.suffix(back.count / 2).allSatisfy { VoyageGlobe.angle($0.place, middle) > 0.08 })
+        let ways = VoyageWeb(through: [rome, kyoto, tivoli]).thread, middle = ways[0][ways[0].count / 2].place
+        #expect(ways.count == 2 && ways[1].allSatisfy { VoyageGlobe.angle($0.place, middle) > 0.08 })
     }
 
     /// Under the finger the ground goes along, however far it turns, also over the date line.
@@ -149,6 +154,9 @@ struct VoyageFallTests {
             let up = scene.picture(1), thread = try #require(up.threads.last), end = try #require(thread.way.points.last)
             #expect(up.threads.count == 1 && hypot(end.x - scene.spot.x, end.y - scene.spot.y) < 1 && end.alpha > 0.9, "\(name): \(end), \(scene.spot)")
             #expect(up.shots.allSatisfy { $0.place.y + $0.place.w < lies.plan.height * 0.3 }, "the photo has gone up")
+            // It hangs: over its place it swings out to one side, by more than a finger's width, and comes in from above nearly upright.
+            let hangs = thread.way.points.filter { $0.y > lies.plan.room.top && $0.y < scene.spot.y }, out = hangs.map { abs($0.x - scene.spot.x) }.max() ?? 0
+            #expect(out > min(18, 0.1 * (scene.spot.y - lies.plan.room.top)) && out < 60, "\(name): \(out) points beside its place")
             // Above, in the clock's row, nothing of it hangs.
             #expect(thread.way.points.allSatisfy { $0.y > lies.plan.room.top - 38 || $0.alpha < 0.02 }, "\(name)")
         }

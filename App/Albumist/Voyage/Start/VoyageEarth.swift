@@ -70,7 +70,10 @@ final class VoyageEarth {
     }
 
     /// The higher it stands, the calmer its rim.
-    var calm: Double { 0.38 * VoyageGlobe.smooth(share, 0.1, 0.9) }
+    var calm: Double { Self.restingCalm + 0.3 * VoyageGlobe.smooth(share, 0.1, 0.9) }
+    nonisolated private static let restingCalm = 0.25
+    /// The thread on it comes as it rises.
+    var tied: Double { VoyageGlobe.smooth(share, 0.05, 0.35) }
 
     /// Reduce Motion: it stays as it stands, with the newest trip in front.
     private var goes: GeoCoordinate? { order?.isCalm == false && brush != nil ? goal : nil }
@@ -142,7 +145,7 @@ final class VoyageEarth {
     nonisolated private static func drawn(_ scene: VoyageEarthScene, east: Double, _ places: [GeoCoordinate], on machine: SilkMachine) async -> Made? {
         guard !Task.isCancelled, let brush = VoyageEarthBrush(width: fine, countries: scene.countries, on: machine), !Task.isCancelled else { return nil }
         var resting = scene
-        resting.globe = scene.globe.seen(east: east)
+        (resting.globe, resting.calm, resting.tied) = (scene.globe.seen(east: east), restingCalm, 0)
         return brush.picture(resting).map { Made(brush: brush, still: $0, small: brush.small(places)) }
     }
 
@@ -296,7 +299,7 @@ final class VoyageEarthLive: UIView, UIGestureRecognizerDelegate {
         // What still lies under the screen's foot is not worked out. It may be a little further up by the time the picture is seen.
         let low = min(max(convert(CGPoint(x: 0, y: window.bounds.height), from: window).y + 120, 1), bounds.height)
         pen.setScissorRect(MTLScissorRect(x: 0, y: 0, width: Int(size.width), height: min(Int((low * scene.scale).rounded(.up)), Int(size.height))))
-        (scene.globe, scene.calm) = (globe, earth.calm)
+        (scene.globe, scene.calm, scene.tied) = (globe, earth.calm, earth.tied)
         brush.draw(scene, with: pen)
         pen.endEncoding()
         buffer.commit()

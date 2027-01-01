@@ -20,7 +20,8 @@ struct SilkValues: Hashable, Sendable {
     var shadow = SIMD4<Float>()
     /// Between which points of the way it lies, and how much of the other cover counts.
     var shadowPart = SIMD4<Float>()
-    /// Every how many points of the way a fibre's place is looked up, and the screen's colours: 0 the usual ones, 1 the wide ones.
+    /// Every how many points of the way a fibre's place is looked up, the screen's colours (0 the usual ones, 1 the wide ones), how much of the hard
+    /// gleam is gone.
     var table = SIMD4<Float>(Float(SilkYarn.steps), Float(SilkYarn.places), 0, 0)
 }
 
@@ -109,8 +110,9 @@ enum SilkShader {
         float tl = dot(T, L), th = dot(T, H), sl = sqrt(max(0., 1. - tl * tl)), sh = sqrt(max(0., 1. - th * th));
         float away = length((in.here - v.lamp.xy) / v.light.z), lit = (v.light.x + v.light.y * exp(-away * away)) * in.bundle.z;
         float deep = mix(.05, 1., smoothstep(-.75, .80, in.bundle.x)), r = in.across.x / max(h, .3), round_ = .55 + .45 * sqrt(max(0., 1. - r * r * .8));
-        float3 k = float3(.0040, .0001, .0008) + float3(.150, .0028, .0125) * pow(sl, 1.5) * round_ + float3(.52, .0150, .0310) * pow(sh, 22.) * .80
-            + float3(1., .300, .205) * pow(sh, 150.) * .95 * smoothstep(.25, 1., shade);
+        float hard = 1. - v.table.w;
+        float3 k = float3(.0040, .0001, .0008) + float3(.150, .0028, .0125) * (1. + .9 * v.table.w) * pow(sl, 1.5) * round_
+            + (float3(.52, .0150, .0310) * pow(sh, 22.) * .80 + float3(1., .300, .205) * pow(sh, 150.) * .95 * smoothstep(.25, 1., shade)) * hard;
         k *= deep * lit * (.55 + .75 * shade);
         k += (float3(.60, .075, .05) * pow(sh, 14.) + float3(1., .55, .36) * pow(sh, 110.)) * deep * v.light.w * in.bundle.z * (.5 + .8 * shade);
         if (v.gold.w > 0.) {

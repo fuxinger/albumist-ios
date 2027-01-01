@@ -202,7 +202,7 @@ struct VoyageRow: Sendable {
             var way = whole.points
             // Whichever photo it is: its thread comes down to the place on the earth.
             if Double(page.number) == place.rounded(), let rise, let spot, share > 0 {
-                way = Array(way.prefix(first)) + VoyageFall.fallen(Array(way[first...last]), to: SIMD2(spot.x, rise.onEarth(spot.y)), share)
+                way = Array(way.prefix(first)) + VoyageFall.fallen(Array(way[first...last]), to: spot, rise, in: room)
                 isFalling = true
                 light = VoyageFall.lit(light, at: way[first + (last - first) * 8 / 10].spot, share)
             }

@@ -9,6 +9,8 @@ struct SilkLight: Hashable, Sendable {
     var reach = 100.0
     /// A glint over the whole thread.
     var glint = 0.0
+    /// So much of its hard gleam is gone: fine threads over dark ground are of one red, whichever way they run.
+    var matt = 0.0
     /// The one warm glint that runs along it when a place is found again: where, how wide, how strong.
     var gold: Gold?
     /// The iPhone is tilted: how far the light stands beside its usual place, −1 to 1 to the right and to the foot. So its sheen wanders.
@@ -56,7 +58,7 @@ extension SilkValues {
             coverPart = SIMD4<Float>(cover.part)
             shadowPart.z = cover.other == nil ? 0 : Float(cover.blend)
         }
-        table.z = screen.isWide ? 1 : 0
+        (table.z, table.w) = (screen.isWide ? 1 : 0, Float(light.matt))
     }
 
     /// Where the light comes from, one long.

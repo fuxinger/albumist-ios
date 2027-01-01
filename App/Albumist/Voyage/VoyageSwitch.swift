@@ -12,8 +12,8 @@ final class VoyageSwitch {
     static let brokenKey = "voyage.brokenStarts"
     static let mostBroken = 2
 
-    /// The first opening was seen, or the person did not want to.
-    static let seenKey = "voyage.beginningSeen"
+    /// The first opening was seen, or the person did not want to. The number goes up when it was made anew: then it is shown once more.
+    static let seenKey = "voyage.beginningSeen.2"
 
     private(set) var isOn: Bool
     /// The new start page begins with its first opening (`VoyageBeginning`): once, and again when it is asked for in the settings.

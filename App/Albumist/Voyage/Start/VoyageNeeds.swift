@@ -16,10 +16,14 @@ struct VoyageCapsule: View {
                 Text(verbatim: need.words).font(.subheadline.weight(.medium)).lineLimit(1)
                 if more > 0 { Text(verbatim: "+\(more)").font(.subheadline).opacity(0.75) }
             }
-            .padding(.horizontal, 4)
+            .foregroundStyle(VoyageLook.words)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .contentShape(.capsule)
+            .modifier(VoyageGlass(form: .capsule))
         }
         .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
-        .buttonStyle(.glass)
+        .buttonStyle(.plain)
         .accessibilityLabel(Text(verbatim: more > 0 ? "\(need.words), und \(more) weitere Hinweise" : need.words))
         .accessibilityHint(Text(verbatim: "Zeigt, was zu tun ist"))
         .accessibilityIdentifier("voyage.need")

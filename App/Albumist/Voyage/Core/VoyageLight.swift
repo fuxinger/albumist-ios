@@ -40,7 +40,7 @@ enum VoyageLightShader {
     static let metal = """
     struct Light { float4 screen, place, part, edges, tone, look, shape, covers; };
     struct Spot { float4 at [[position]]; float2 here; };
-    struct Dark { float4 screen, heights, darks; };
+    struct Dark { float4 screen, heights, darks, glow; };
 
     static float hash(float2 q) { return fract(sin(dot(q, float2(127.1, 311.7))) * 43758.5453); }
     static float cloud(float2 q) {
@@ -92,7 +92,9 @@ enum VoyageLightShader {
         float y = in.here.y / v.screen.y + v.heights.w, high = v.darks.x * (1. - smoothstep(0., v.heights.x, y));
         float low = v.darks.y * smoothstep(v.heights.y, v.heights.z, y) + (v.darks.z - v.darks.y) * smoothstep(v.heights.z, 1., y);
         float much = saturate(max(high, low) * step(y, 1.) * v.screen.w + (grain(in.here, v.screen.z) - .5) / 200.);
-        return float4(onScreen(float3(.0009, .0015, .0030)) * much, much);
+        float2 g = (in.here - v.glow.xy) / v.glow.z;
+        float warm = v.glow.w * exp(-dot(g, g));
+        return float4(mix(onScreen(float3(.0009, .0015, .0030)) * much, float3(1., .92, .81), warm), mix(much, 1., warm));
     }
 
     """
@@ -110,6 +112,8 @@ struct VoyageShade: Hashable, Sendable {
     var much = 1.0
     /// How far it is pulled up with the photo, in shares of the height.
     var up = 0.0
+    /// A little warm light where a finger holds the thread: where, how wide, how strong.
+    var glow = SIMD4<Double>(0, 0, 1, 0)
 
     func mixed(with other: VoyageShade, _ share: Double) -> VoyageShade {
         guard share > 0, self != other else { return self }
@@ -163,11 +167,13 @@ struct VoyageShadeValues: Hashable, Sendable {
     var screen: SIMD4<Float>
     var heights: SIMD4<Float>
     var darks: SIMD4<Float>
+    var glow: SIMD4<Float>
 
     init(_ shade: VoyageShade, on screen: SilkScreen) {
         self.screen = SIMD4(Float((screen.width * screen.scale).rounded()), Float((screen.height * screen.scale).rounded()), 0, Float(shade.much))
         heights = SIMD4(Float(shade.high), Float(shade.low), Float(shade.words), Float(shade.up))
         darks = SIMD4(Float(shade.darks.x), Float(shade.darks.y), Float(shade.darks.z), 0)
+        glow = SIMD4(Float(shade.glow.x * screen.scale), Float(shade.glow.y * screen.scale), Float(max(shade.glow.z * screen.scale, 1)), Float(shade.glow.w))
     }
 }
 #endif

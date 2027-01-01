@@ -21,7 +21,7 @@ final class VoyageStrip {
     var place = 0.0 { didSet { if place != oldValue { moves() } } }
     /// How far the page is pulled up; nil: the page has no earth below.
     var rise: VoyageRise? { didSet { if rise != oldValue { moves() } } }
-    /// The newest trip's place on the earth once the page is up, and how far in front it is; nil: there is no earth yet.
+    /// The trip's place on the earth once the page is up, and how far in front it is; nil: there is no earth yet.
     var spot: VoyageGlobe.Sight? { didSet { if spot != oldValue, rise?.way ?? 0 > 0 { moves() } } }
     /// Where the finger is that moves the photos.
     var touch: CGPoint? { didSet { if touch != oldValue { moves() } } }

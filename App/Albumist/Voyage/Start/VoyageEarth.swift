@@ -4,8 +4,8 @@ import UIKit
 import AlbumistCore
 
 /// The earth under the photo (A299, Fuchs 31.12.2026: „Wir nehmen unsere Weltkugel“, „Die Erde lässt sich dann auch drehen?“). While the photo is
-/// seen, its rim stands at the foot as one sharp picture. Pulled up, it turns as it rises until the newest trip lies in front, and then under the
-/// finger: for that it is drawn anew with every picture of the screen.
+/// seen, its rim stands at the foot as one sharp picture. Pulled up, it turns as it rises until the place of the photo's trip lies in front, and then
+/// under the finger: for that it is drawn anew with every picture of the screen.
 @MainActor @Observable
 final class VoyageEarth {
     struct Order: Hashable {
@@ -40,7 +40,9 @@ final class VoyageEarth {
     private(set) var small: UIImage?
     /// Its own layer shows it: the still picture is not seen.
     private(set) var isLive = false
-    /// The newest trip's place and how far in front it is, in points of the page.
+    /// Where the photo's trip was; nil: as the newest one.
+    @ObservationIgnored var goal: GeoCoordinate?
+    /// The place the thread comes down to and how far in front it is, in points of the page.
     @ObservationIgnored var moved: (@MainActor (VoyageGlobe.Sight?) -> Void)?
     /// A tap on it, or two fingers apart: the large globe.
     @ObservationIgnored var opens: (@MainActor () -> Void)?
@@ -60,7 +62,18 @@ final class VoyageEarth {
     private var away: Double { order?.isCalm == false ? -Self.rising : 0 }
 
     /// As it stands now. Without what it is drawn with it stays as the still picture has it.
-    var globe: VoyageGlobe? { scene.map { $0.globe.seen(east: brush == nil ? away : away * (1 - share) + turned) } }
+    var globe: VoyageGlobe? {
+        guard let scene, let order else { return nil }
+        guard brush != nil else { return scene.globe.seen(east: away) }
+        let aim = goes.map { VoyageGlobe(showing: $0, width: order.width, sky: order.sky) }
+        return (aim.map { scene.globe.turned(to: $0, VoyageGlobe.smooth(share, 0.04, 0.96)) } ?? scene.globe).seen(east: away * (1 - share) + turned)
+    }
+
+    /// The higher it stands, the calmer its rim.
+    var calm: Double { 0.38 * VoyageGlobe.smooth(share, 0.1, 0.9) }
+
+    /// Reduce Motion: it stays as it stands, with the newest trip in front.
+    private var goes: GeoCoordinate? { order?.isCalm == false && brush != nil ? goal : nil }
 
     /// The page goes up or down.
     func rises(to share: Double) {
@@ -90,7 +103,7 @@ final class VoyageEarth {
     }
 
     private func tells() {
-        guard let order, let newest = scene?.web.stops.first, var sight = globe?.sight(on: newest) else {
+        guard let order, let place = goes.map(VoyageGlobe.vector) ?? scene?.web.stops.first, var sight = globe?.sight(on: place) else {
             moved?(nil)
             return
         }
@@ -108,9 +121,9 @@ final class VoyageEarth {
         let scene = VoyageEarthScene(globe: VoyageGlobe(showing: order.places.last, width: order.width, sky: order.sky).seen(from: order.top),
                                      web: VoyageWeb(through: order.places), countries: order.countries, highContrast: order.highContrast,
                                      size: CGSize(width: order.width, height: order.height - order.top), scale: order.scale)
-        let clock = ContinuousClock(), began = clock.now, newest = order.places.last
+        let clock = ContinuousClock(), began = clock.now
         guard let machine = await SilkMachine.shared.value,
-              let made = await Self.drawn(scene, east: order.isCalm ? 0 : -Self.rising, newest, on: machine), !Task.isCancelled else { return }
+              let made = await Self.drawn(scene, east: order.isCalm ? 0 : -Self.rising, order.places, on: machine), !Task.isCancelled else { return }
         UserDefaults.standard.set("earth \(Int((clock.now - began) / .milliseconds(1))) ms, \(made.brush.textures.megabytes) MB", forKey: Self.reportKey)
         (self.order, self.scene, brush) = (order, scene, made.brush)
         (still, small) = (UIImage(cgImage: made.still, scale: order.scale, orientation: .up), made.small.map { UIImage(cgImage: $0) } ?? small)
@@ -126,11 +139,11 @@ final class VoyageEarth {
     }
 
     @concurrent
-    nonisolated private static func drawn(_ scene: VoyageEarthScene, east: Double, _ newest: GeoCoordinate?, on machine: SilkMachine) async -> Made? {
+    nonisolated private static func drawn(_ scene: VoyageEarthScene, east: Double, _ places: [GeoCoordinate], on machine: SilkMachine) async -> Made? {
         guard !Task.isCancelled, let brush = VoyageEarthBrush(width: fine, countries: scene.countries, on: machine), !Task.isCancelled else { return nil }
         var resting = scene
         resting.globe = scene.globe.seen(east: east)
-        return brush.picture(resting).map { Made(brush: brush, still: $0, small: brush.small(scene.web, newest)) }
+        return brush.picture(resting).map { Made(brush: brush, still: $0, small: brush.small(places)) }
     }
 
     /// The start page is in front again, or it was let go of: what it is drawn with is read once more.
@@ -283,7 +296,7 @@ final class VoyageEarthLive: UIView, UIGestureRecognizerDelegate {
         // What still lies under the screen's foot is not worked out. It may be a little further up by the time the picture is seen.
         let low = min(max(convert(CGPoint(x: 0, y: window.bounds.height), from: window).y + 120, 1), bounds.height)
         pen.setScissorRect(MTLScissorRect(x: 0, y: 0, width: Int(size.width), height: min(Int((low * scene.scale).rounded(.up)), Int(size.height))))
-        scene.globe = globe
+        (scene.globe, scene.calm) = (globe, earth.calm)
         brush.draw(scene, with: pen)
         pen.endEncoding()
         buffer.commit()

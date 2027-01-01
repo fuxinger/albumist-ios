@@ -37,11 +37,35 @@ struct VoyageSway: Hashable, Sendable {
 
     mutating func rest() { self = VoyageSway() }
 
-    /// Through the fingers: the thread close to them comes over, so far up, in points.
-    func gives(to spot: SIMD2<Double>) -> Double {
-        guard hold > 1e-3 else { return 0 }
-        let away = spot - finger
-        return away.y * exp(-(away.x * away.x) / 9_800) * exp(-(away.y * away.y) / 48_000) * 0.5 * hold
+    /// How tight it is between two photos, 0 to 1.
+    var tight: Double { min(max(pull / 0.6, 0), 1) }
+
+    /// The finger takes the thread: the part beside it comes to the fingertip, all the way from close by and a good part of it from far, and what is held
+    /// or pulled comes out of the photo towards the eye. What comes back: how well the finger has it, 0 to 1.
+    func takes(_ points: inout [SilkPoint]) -> Double {
+        let hold = min(max(hold, 0), 1)
+        var high = 0.0, beside = 0.0
+        if hold > 1e-3 {
+            for point in points {
+                let away = (point.x - finger.x) / 26, much = exp(-away * away)
+                (high, beside) = (high + much * point.y, beside + much)
+            }
+        }
+        let isThere = beside > 0.5, asked = isThere ? finger.y - high / beside : 0, way = Self.reach(asked) * hold, wide = 84 + 0.4 * abs(way)
+        for index in points.indices {
+            let away = points[index].x - finger.x, near = tight * (0.35 + 0.65 * hold * exp(-away * away / 16_900))
+            points[index].y += way * exp(-away * away / (wide * wide))
+            points[index].width += max(5 - points[index].width, 0) * near
+            points[index].blur *= 1 - near
+        }
+        let left = (asked - Self.reach(asked)) / 40
+        return isThere ? hold * exp(-left * left) : 0
+    }
+
+    /// So far it comes, in points.
+    static func reach(_ asked: Double) -> Double {
+        let far = abs(asked), near = 100.0
+        return far <= near ? asked : (asked < 0 ? -1 : 1) * (near + 80 * (1 - exp((near - far) / 80)))
     }
 
     #if DEBUG

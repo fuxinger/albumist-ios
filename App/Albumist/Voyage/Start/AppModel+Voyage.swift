@@ -70,6 +70,9 @@ extension AppModel {
         StartPage.openCount(proposals: proposals.filter { $0.kind.area != .trips }, open: startOpenIDs, areas: startAreas)
     }
 
+    /// The albums Albumist made or added to: the number the album page has over them („Alle 12“).
+    var voyageOwnAlbums: Int { AlbumTabSections(inventory: inventory, managed: managedAlbums, history: history, undone: undonePlans).albumistAlbums.count }
+
     /// What needs the person, as the cards of today's start page have it (`StartTopCards`). `asksForAccess`: the page still says that
     /// Albumist sees only a few photos.
     func voyageNeeds(asksForAccess: Bool) -> Set<VoyageNeed> {

@@ -123,7 +123,7 @@ struct VoyageStart: View {
                     if trips.isEmpty { VoyageFirstDay(screen: screen) } else { sideBySide(trips, isTold: isTold) }
                 }
                 .frame(width: screen.size.width, height: height)
-                VoyageBelow(earth: earth, screen: screen, sky: sky, isUp: isUp, showsAccess: model.access == .limited && !asksForAccess,
+                VoyageBelow(earth: earth, screen: screen, sky: sky, isUp: isUp, showsAccess: model.access == .limited && !asksForAccess, trips: trips.count,
                             onWorld: openWorld, onNeeds: { showsNeeds = true })
             }
         }
@@ -172,6 +172,11 @@ struct VoyageStart: View {
     }
 
     private func pulled(_ rise: VoyageRise) {
+        // The pull begins: the earth will turn to where this photo's trip was.
+        if rise.way > 0, strip.rise?.way ?? 0 <= 0 {
+            let trips = model.voyageTrips
+            earth.goal = (trips.first { $0.id == seen } ?? trips.last).flatMap { model.voyagePlaces(of: [$0]).first }
+        }
         strip.rise = rise
         earth.rises(to: rise.share)
         let up = rise.share > 0.5
@@ -274,10 +279,14 @@ extension VoyageStart {
     @ToolbarContentBuilder
     private var bar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            Button { Navigator.push(.voyage(VoyageEntry(place: .search, zoom: zoom)), on: navigator) } label: { Image(systemName: "magnifyingglass") }
-                .accessibilityLabel(Text(verbatim: "Suchen"))
-                .accessibilityIdentifier("voyage.search")
+            VoyageRound { Navigator.push(.voyage(VoyageEntry(place: .search, zoom: zoom)), on: navigator) } sign: {
+                Image(systemName: "magnifyingglass").font(.system(size: 19)).imageScale(.medium)
+            }
+            .accessibilityLabel(Text(verbatim: "Suchen"))
+            .accessibilityShowsLargeContentViewer { Label { Text(verbatim: "Suchen") } icon: { Image(systemName: "magnifyingglass") } }
+            .accessibilityIdentifier("voyage.search")
         }
+        .sharedBackgroundVisibility(.hidden)
         .matchedTransitionSource(id: VoyageEntry.source, in: zoom)
         ToolbarItem(placement: .principal) {
             if let first = VoyageNeed.first(of: model.voyageNeeds(asksForAccess: asksForAccess)) {
@@ -286,10 +295,12 @@ extension VoyageStart {
         }
         ToolbarItem(placement: .topBarTrailing) {
             // First to the earth under the photo, from there to the large one.
-            Button { if isUp { openWorld() } else { goesUp() } } label: { VoyageSmallEarth(picture: earth.small) }
+            VoyageRound { if isUp { openWorld() } else { goesUp() } } sign: { VoyageSmallEarth(picture: earth.small) }
                 .accessibilityLabel(Text(verbatim: isUp ? "Weltkugel und Reisepass" : "Zur Weltkugel und zu allem anderen"))
+                .accessibilityShowsLargeContentViewer { Label { Text(verbatim: "Weltkugel") } icon: { Image(systemName: "globe.europe.africa") } }
                 .accessibilityIdentifier("voyage.world")
         }
+        .sharedBackgroundVisibility(.hidden)
     }
 
     /// The first opening has the page for itself. Its way out stands in the bar too: so the bar keeps its height, and the thread its place at the end.

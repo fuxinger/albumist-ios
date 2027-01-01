@@ -79,16 +79,22 @@ extension SilkPoint {
     /// So wide is silk close by; its shadow falls as far beside it as `SilkShadow.beside` says.
     static let near = 5.0
 
-    /// Its shadow. What is fine is far away, and so is its shadow from it; what hangs high throws a wide and faint one far beside it.
-    var under: (beside: Double, soft: Double, much: Double) {
+    /// Its shadow: how far beside it, in measures of `SilkShadow.beside`, how much wider than itself, in points, and how much of it there is.
+    struct Under: Hashable, Sendable {
+        var beside: Double
+        var soft: Double
+        var much: Double
+    }
+
+    /// What is fine is far away, and so is its shadow from it; what hangs high throws a wide and faint one far beside it.
+    var under: Under {
         let size = min(max(width / Self.near, 0.22), 1.6)
-        return (size * (1 + lifted), 0.8 * size * lifted, casts / (1 + 0.28 * lifted))
+        return Under(beside: size * (1 + lifted), soft: 0.8 * size * lifted, much: casts / (1 + 0.28 * lifted))
     }
 }
 
 extension SilkWay {
-    /// The way as the chip reads it: place, width and blur; then alpha, light, what is hidden and how far its fibres have turned; then its shadow: how
-    /// far beside it, in measures of `SilkShadow.beside`, how much wider than itself, in points, and how much of it there is.
+    /// The way as the chip reads it: place, width and blur; then alpha, light, what is hidden and how far its fibres have turned; then its shadow.
     var forTheChip: [SIMD4<Float>] {
         points.flatMap { point in
             let under = point.under

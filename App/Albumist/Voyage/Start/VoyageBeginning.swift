@@ -69,7 +69,7 @@ struct VoyageBeginning: View {
             .font(VoyageType.font(size))
             .lineHeight(.exact(points: size * 1.26))
             .foregroundStyle(VoyageLook.words.opacity(contrast == .increased ? 1 : 0.8))
-            .minimumScaleFactor(0.6)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     // MARK: Parts II to V: the words under the photos

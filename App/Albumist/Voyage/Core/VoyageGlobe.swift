@@ -53,6 +53,13 @@ struct VoyageGlobe: Hashable, Sendable {
         VoyageGlobe(middle: GeoCoordinate(latitude: middle.latitude, longitude: Self.turned(middle.longitude + degrees)), radius: radius, centre: centre)
     }
 
+    /// On the way to how another one stands: 0 as this one, 1 as that one.
+    func turned(to other: VoyageGlobe, _ share: Double) -> VoyageGlobe {
+        let east = remainder(other.middle.longitude - middle.longitude, 360)
+        return VoyageGlobe(middle: GeoCoordinate(latitude: middle.latitude + (other.middle.latitude - middle.latitude) * share,
+                                                 longitude: Self.turned(middle.longitude + east * share)), radius: radius, centre: centre)
+    }
+
     /// The finger drew over it sideways, this far in points, and the ground goes along: so many degrees further west it is seen from then.
     func degrees(for way: Double) -> Double {
         // Where the finger lies, well over the middle of the earth.
@@ -80,7 +87,7 @@ struct VoyageGlobe: Hashable, Sendable {
             let seen = sight.front > 0 ? 1 : Self.smooth(out, 1, 1.02)
             // Its fibres lie in it once for all, however it is turned.
             return SilkPoint(x: sight.x, y: sight.y, width: width * (0.72 + 0.33 * min(max(sight.front, 0), 1)),
-                             alpha: seen * (0.55 + 0.45 * Self.smooth(abs(sight.front), 0, 0.25)), light: 0.75 + 0.4 * Self.smooth(point.lift, 0, 0.05),
+                             alpha: seen * (0.55 + 0.45 * Self.smooth(abs(sight.front), 0, 0.25)), light: 0.72 + 0.24 * Self.smooth(point.lift, 0, 0.05),
                              turn: SilkYarn.turns(along: point.along * radius, width: width))
         })
     }

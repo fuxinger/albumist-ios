@@ -14,6 +14,8 @@ struct VoyageEarthScene: Sendable {
     /// The picture's size in points, and the pixels of one.
     var size: CGSize
     var scale: Double
+    /// So much of the glow of the air is taken away: over the whole page it would be the brightest thing there.
+    var calm = 0.0
 }
 
 /// What it is drawn with: the pictures and the program of the app's own globe, untouched (`EarthImages`, `EarthRenderer.pipeline`), and on it the
@@ -21,7 +23,7 @@ struct VoyageEarthScene: Sendable {
 struct VoyageEarthBrush: @unchecked Sendable {
     let textures: EarthTextures
     let machine: SilkMachine
-    private let earth, knots, dusk, ball: any MTLRenderPipelineState
+    private let earth, knots, dusk, ring, ball: any MTLRenderPipelineState
     private let inks: any MTLBuffer
 
     /// `width`: of the earth's pictures; the globe's whole ones take about 170 MB, half as wide a quarter of it.
@@ -35,7 +37,7 @@ struct VoyageEarthBrush: @unchecked Sendable {
         for number in 0..<EarthRenderer.countries { table[number] = EarthRenderer.Ink() }
         for code in countries { if let number = EarthCountries.numbers[code] { table[number].level.x = 1 } }
         (self.textures, self.machine, self.inks) = (textures, machine, inks)
-        (earth, knots, dusk, ball) = (built.state, own.knots, own.dusk, own.ball)
+        (earth, knots, dusk, ring, ball) = (built.state, own.knots, own.dusk, own.ring, own.ball)
     }
 
     func draw(_ scene: VoyageEarthScene, with pen: any MTLRenderCommandEncoder) {
@@ -47,6 +49,12 @@ struct VoyageEarthBrush: @unchecked Sendable {
         pen.setFragmentBuffer(inks, offset: 0, index: 1)
         pen.setFragmentTextures(textures.all, range: 0..<textures.all.count)
         pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        if scene.calm > 0.001 {
+            var air = SIMD4(Float(centre.x * scene.scale), Float(centre.y * scene.scale), Float(globe.radius * scene.scale), Float(scene.calm))
+            pen.setRenderPipelineState(ring)
+            pen.setFragmentBytes(&air, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
+            pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        }
         // The knots under the thread: it is tied to them.
         let marks = globe.knots(of: scene.web).prefix(200).map {
             SIMD4(Float($0.x), Float($0.y), Float(6 * (0.55 + 0.45 * $0.front)), Float(VoyageGlobe.smooth($0.front, 0.05, 0.3)))
@@ -91,9 +99,9 @@ struct VoyageEarthBrush: @unchecked Sendable {
     /// So large it is, in points, and the pixels of one: a little more than any screen has.
     static let small = (size: 30.0, scale: 4.4)
 
-    /// The earth by day, as large as a fingertip, seen from over the newest trip, and the person's thread on it.
-    func small(_ web: VoyageWeb, _ newest: GeoCoordinate?) -> CGImage? {
-        let (size, scale) = Self.small, place = newest ?? GeoCoordinate(latitude: 46, longitude: 9)
+    /// The earth by day, as large as a fingertip, seen from over the newest trip, and the last two ways of the person's thread: more would be a knot there.
+    func small(_ places: [GeoCoordinate]) -> CGImage? {
+        let (size, scale) = Self.small, place = places.last ?? GeoCoordinate(latitude: 46, longitude: 9), web = VoyageWeb(through: places, ways: 2)
         let middle = GeoCoordinate(latitude: min(max(place.latitude - 8, -50), 50), longitude: remainder(place.longitude - 4, 360))
         let globe = VoyageGlobe(middle: middle, radius: size / 2 - 0.3, centre: SIMD2(size / 2, size / 2))
         let centre = EarthView.Point(x: globe.centre.x, y: globe.centre.y)
@@ -115,10 +123,11 @@ struct VoyageEarthBrush: @unchecked Sendable {
     // MARK: The programs
 
     private struct Programs {
-        let knots, dusk, ball: any MTLRenderPipelineState
+        let knots, dusk, ring, ball: any MTLRenderPipelineState
     }
 
-    /// A small red knot with its gleam; the dusk at the picture's upper edge, which only takes from what is drawn; and the small earth by day.
+    /// A small red knot with its gleam; the dusk at the picture's upper edge and the one on the air over the earth's rim, which only take from what is
+    /// drawn; and the small earth by day.
     private static func programs(on device: any MTLDevice) throws -> Programs {
         let library = try device.makeLibrary(source: """
         #include <metal_stdlib>
@@ -139,6 +148,11 @@ struct VoyageEarthBrush: @unchecked Sendable {
         vertex float4 duskCorner(uint corner [[vertex_id]]) { return float4(corner == 1 ? 3 : -1, corner == 2 ? 3 : -1, 0, 1); }
         fragment float4 duskPoint(float4 place [[position]], constant float &high [[buffer(0)]]) {
             return float4(0, 0, 0, smoothstep(0.0, high, place.y - 0.5));
+        }
+        vertex float4 ringCorner(uint corner [[vertex_id]]) { return float4(corner == 1 ? 3 : -1, corner == 2 ? 3 : -1, 0, 1); }
+        // air: the earth's middle and its radius in pixels, how much is taken.
+        fragment float4 ringPoint(float4 place [[position]], constant float4 &air [[buffer(0)]]) {
+            return float4(0, 0, 0, 1 - air.w * smoothstep(0.94, 1.0, length(place.xy - air.xy) / air.z));
         }
         vertex float4 ballCorner(uint corner [[vertex_id]]) { return float4(corner == 1 ? 3 : -1, corner == 2 ? 3 : -1, 0, 1); }
         // v: how it is turned (right, up, back); its picture's size and its radius in pixels, how small a copy of the earth's picture does.
@@ -161,6 +175,7 @@ struct VoyageEarthBrush: @unchecked Sendable {
         }
         """, options: nil)
         return Programs(knots: try program("knot", in: library, (.one, .oneMinusSourceAlpha)), dusk: try program("dusk", in: library, (.zero, .sourceAlpha)),
+                        ring: try program("ring", in: library, (.zero, .sourceAlpha)),
                         ball: try program("ball", in: library, (.one, .oneMinusSourceAlpha)))
     }
 

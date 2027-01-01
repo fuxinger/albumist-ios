@@ -7,6 +7,8 @@ enum VoyageLook {
     /// Warm white: the words on the photos.
     static let words = Color(.sRGB, red: 251 / 255, green: 243 / 255, blue: 230 / 255)
     static let quiet = words.opacity(0.88)
+    /// What makes the clear glass of the buttons dark.
+    static let glass = Color(.sRGB, red: 16 / 255, green: 17 / 255, blue: 22 / 255, opacity: 0.42)
 }
 
 /// One trip over the whole screen: what stands on its photo, the place, when it was, and the film. The photo itself and the thread in it are drawn
@@ -58,12 +60,12 @@ struct VoyagePageView: View {
             }
             .padding(.bottom, height - plan.end + screen.note)
             .frame(width: screen.size.width, height: height)
-            // They are gone before the photo sinks into the dark, and come when the next one stands.
+            // They go with their photo, and are gone before it sinks into the dark. Reduce Motion: they stay where they are and melt as the photos do.
             .visualEffect { words, proxy in
                 let rise = VoyageRise(height: height, way: -Double(proxy.frame(in: .scrollView(axis: .vertical)).minY), isCalm: isCalm)
                 let aside = Double(proxy.frame(in: .scrollView(axis: .horizontal)).minX)
                 return words
-                    .opacity((1 - VoyageGlobe.smooth(abs(aside) / step, 0.06, 0.52)) * (1 - VoyageGlobe.smooth(rise.share, 0, 0.42)))
+                    .opacity((isCalm ? 1 - VoyageGlobe.smooth(abs(aside) / step, 0.06, 0.52) : 1) * (1 - VoyageGlobe.smooth(rise.share, 0, 0.42)))
                     .offset(x: isCalm ? -aside : 0, y: rise.way - rise.photoUp)
             }
         }
@@ -158,19 +160,22 @@ struct VoyageName: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let size = VoyageType.fitting(text, most: plan.letters, in: plan.room.width - 48), two = plan.letters * 0.46
-        Text(verbatim: text)
-            .font(VoyageType.font(size ?? two))
-            .tracking(VoyageType.tracking * (size ?? two))
-            .lineHeight(.exact(points: (size ?? two) * 1.02))
-            .lineLimit(size != nil ? 1 : typeSize.isAccessibilitySize ? 3 : 2)
-            .minimumScaleFactor(0.5)
-            .multilineTextAlignment(.center)
-            .foregroundStyle(VoyageLook.words)
-            // Its letters stand on a line over the date, whatever reaches below it.
-            .alignmentGuide(.bottom) { $0[.lastTextBaseline] + VoyagePlan.under }
-            .padding(.horizontal, 24)
-            .frame(width: plan.room.width, height: plan.name + VoyagePlan.under, alignment: .bottom)
+        let fit = VoyageType.fitting(text, most: plan.letters, in: plan.room.width - 72, lines: typeSize.isAccessibilitySize ? 3 : 2)
+        // No scale factor: with it the letters are cut by a frame that is not theirs (Mac run 53207159011). The size is measured before.
+        Group {
+            if fit.lines == 1 { name(fit.size).fixedSize() } else { name(fit.size).lineHeight(.exact(points: fit.size * 1.02)).lineLimit(fit.lines) }
+        }
+        .multilineTextAlignment(.center)
+        .foregroundStyle(VoyageLook.words)
+        .fixedSize(horizontal: false, vertical: true)
+        // Its letters stand on a line over the date, whatever reaches below it.
+        .alignmentGuide(.bottom) { $0[.lastTextBaseline] + VoyagePlan.under }
+        .frame(width: plan.room.width - 48)
+        .frame(width: plan.room.width, height: plan.name + VoyagePlan.under, alignment: .bottom)
+    }
+
+    private func name(_ size: Double) -> Text {
+        Text(verbatim: text).font(VoyageType.font(size)).tracking(VoyageType.tracking * size)
     }
 }
 

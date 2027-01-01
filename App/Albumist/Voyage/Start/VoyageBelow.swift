@@ -13,6 +13,8 @@ struct VoyageBelow: View {
     var isUp: Bool
     /// The capsule no longer says that Albumist sees only a few photos: then this page does.
     var showsAccess: Bool
+    /// So many photos lie side by side above it.
+    var trips: Int
     var onWorld: @MainActor () -> Void
     var onNeeds: @MainActor () -> Void
     @Environment(AppModel.self) private var model
@@ -151,9 +153,9 @@ struct VoyageBelow: View {
     private var rows: some View {
         VStack(spacing: 0) {
             if showsAccess { row("Fotos freigeben", nil, "voyage.access", action: onNeeds) }
-            row("Alle Reisen", nil, "voyage.trips") { Navigator.push(.areaProposals(.trips), on: navigator) }
+            row("Alle Reisen", trips, "voyage.trips") { Navigator.push(.areaProposals(.trips), on: navigator) }
             row("Album-Vorschläge", model.voyageOpenAlbums, "voyage.suggestions") { Navigator.push(.moreAlbums(withTrips: false), on: navigator) }
-            row("Alben", nil, "voyage.albums") { Navigator.push(.voyage(VoyageEntry(place: .albums)), on: navigator) }
+            row("Alben", model.voyageOwnAlbums, "voyage.albums") { Navigator.push(.voyage(VoyageEntry(place: .albums)), on: navigator) }
             row("Verlauf und Rückgängig", nil, "voyage.history") { Navigator.push(.history, on: navigator) }
             row("Einstellungen", nil, "voyage.settings") { Navigator.push(.voyage(VoyageEntry(place: .settings)), on: navigator) }
         }

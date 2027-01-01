@@ -26,9 +26,9 @@ struct VoyageWeb: Hashable, Sendable {
     static let ways = 5
 
     /// `places`: where the trips were, the oldest first.
-    init(through places: [GeoCoordinate]) {
+    init(through places: [GeoCoordinate], ways: Int = Self.ways) {
         let (stops, order) = Self.stops(of: places)
-        (self.stops, thread) = (stops, Self.thread(order.prefix(Self.ways + 1).reversed().map { stops[$0] }))
+        (self.stops, thread) = (stops, Self.thread(order.prefix(ways + 1).reversed().map { stops[$0] }))
     }
 
     /// The regions, and in which order they were seen, the newest first. A region stands where its newest trip was.
@@ -53,7 +53,7 @@ struct VoyageWeb: Hashable, Sendable {
                 pieces.append([Point(place: until, lift: 0)])
                 continue
             }
-            let side = VoyageGlobe.unit(VoyageGlobe.cross(from, until)), bend = min(0.07, wide * 0.17), high = min(0.10, wide * 0.16)
+            let side = VoyageGlobe.unit(VoyageGlobe.cross(from, until)), bend = min(0.07, wide * 0.17), high = min(0.07, wide * 0.13)
             // A long way has more knots: it stays on the ball between them.
             let knots = max(2, Int((wide / 0.35).rounded(.up)))
             for step in 1..<knots {

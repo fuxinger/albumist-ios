@@ -46,7 +46,13 @@ struct VoyageRow: Sendable {
             for number in low...high { shot(pages[number - first], at: place, up: up).map { made.shots.append($0) } }
             made.shade = shade(pages[low - first], pages[high - first], over, up: up)
         }
-        made.threads = isCalm ? still(low - first, high - first, over, rise, spot) : silk(low - first...high - first, at: place, sway, rise, spot)
+        guard !isCalm else {
+            made.threads = still(low - first, high - first, over, rise, spot)
+            return made
+        }
+        let way = way(near: low - first...high - first, at: place, sway, up: up)
+        made.threads = silk(way, low - first...high - first, at: place, sway, rise, spot)
+        made.shade?.glow = SIMD4(sway.finger.x, sway.finger.y, 34, 0.5 * way.held)
         return made
     }
 
@@ -92,12 +98,9 @@ struct VoyageRow: Sendable {
 
     // MARK: The photos
 
-    /// Where a page's photo stands now, and how much smaller it is there: it hangs on the thread where that leaves it.
+    /// Where a page's photo stands now.
     private func frame(_ page: Page, at place: Double, up: Double) -> SIMD4<Double> {
-        let away = Double(page.number) - place
-        guard !isCalm, away != 0 else { return SIMD4(0, -up, room.width, room.height) }
-        let scale = 1 - 0.03 * VoyageGlobe.smooth(min(abs(away), 1), 0, 1), held = page.rest.points[away < 0 ? page.rest.points.count - 1 : 0]
-        return SIMD4(held.x * (1 - scale) + away * room.step, held.y * (1 - scale) - up, room.width * scale, room.height * scale)
+        SIMD4(isCalm ? 0 : (Double(page.number) - place) * room.step, -up, room.width, room.height)
     }
 
     /// A photo beside the middle lies in the dark, and as it is pulled in its lights come first. Pulled up it melts at its foot, where the earth rises.
@@ -119,15 +122,14 @@ struct VoyageRow: Sendable {
             if away > 0 { made.solid *= Self.melted(1 - far) }
             return made
         }
-        let soft = VoyageGlobe.smooth(far, 0, 0.26), spare = photo.spare * (1 - VoyageGlobe.smooth(far, 0.05, 0.34)), scale = frame.z / room.width
-        made.place.x -= spare.x * scale
-        made.place.z += (spare.x + spare.y) * scale
+        // Where no trip follows, more of the photo comes in, as long as there is some.
+        let spare = SIMD2(page.number == pages.first?.number && away > 0 ? photo.spare.x : 0, page.number == pages.last?.number && away < 0 ? photo.spare.y : 0)
+        made.place.x -= spare.x
+        made.place.z += spare.x + spare.y
         made.part.x -= spare.x / room.width * photo.part.z
         made.part.z += (spare.x + spare.y) / room.width * photo.part.z
         made.light = min(made.light, 1.25 - 0.80 * VoyageGlobe.smooth(far, 0.06, 0.95))
-        made.edges = pointwiseMax(SIMD4(96, 0, 96, 0) * soft, made.edges)
-        made.whole = min(made.whole, 1 - VoyageGlobe.smooth(far, 0, 0.05))
-        (made.corners, made.soft) = (0.4 * soft, made.soft + 0.9 * VoyageGlobe.smooth(far, 0.35, 1))
+        (made.corners, made.soft) = (0.4 * VoyageGlobe.smooth(far, 0, 0.26), made.soft + 0.9 * VoyageGlobe.smooth(far, 0.35, 1))
         return made
     }
 
@@ -143,33 +145,45 @@ struct VoyageRow: Sendable {
 
     // MARK: The thread
 
-    private func silk(_ shown: ClosedRange<Int>, at place: Double, _ sway: VoyageSway, _ rise: VoyageRise?, _ spot: VoyageGlobe.Sight?)
-        -> [VoyagePicture.Thread] {
+    /// The whole way the thread takes past the screen: where each page's part of it begins, and how firmly a finger has it, 0 to 1.
+    private struct Way {
+        var points: [SilkPoint] = []
+        var from: [Int: Int] = [:]
+        var held = 0.0
+    }
+
+    private func way(near shown: ClosedRange<Int>, at place: Double, _ sway: VoyageSway, up: Double) -> Way {
+        var made = Way()
         // One more on each side: the thread comes from there.
-        let near = max(shown.lowerBound - 1, 0)...min(shown.upperBound + 1, pages.count - 1), up = rise?.photoUp ?? 0, share = rise?.share ?? 0
-        var points: [SilkPoint] = [], from: [Int: Int] = [:]
-        for index in near {
+        for index in max(shown.lowerBound - 1, 0)...min(shown.upperBound + 1, pages.count - 1) {
             let page = pages[index], left = (Double(page.number) - place) * room.step, count = Double(max(page.rest.points.count - 1, 1))
-            from[index] = max(points.count - 1, 0)
-            for (number, point) in page.rest.points.enumerated() where number > 0 || points.isEmpty {
-                var made = point
+            made.from[index] = max(made.points.count - 1, 0)
+            for (number, point) in page.rest.points.enumerated() where number > 0 || made.points.isEmpty {
+                var moved = point
                 let along = Double(number) / count, inside = page.rest.isFree ? along : sin(.pi * along)
-                made.x += left + sway.lag * inside
-                made.turn += page.turn
-                points.append(made)
+                moved.x += left + sway.lag * inside
+                moved.y -= up
+                moved.turn += page.turn
+                made.points.append(moved)
             }
         }
-        points = SilkWay(points: points).pulled(sway.pull)
-        for index in points.indices { points[index].y -= up + sway.gives(to: SIMD2(points[index].x, points[index].y - up)) }
+        made.points = SilkWay(points: made.points).pulled(sway.pull)
+        made.held = sway.takes(&made.points)
+        return made
+    }
 
+    private func silk(_ whole: Way, _ shown: ClosedRange<Int>, at place: Double, _ sway: VoyageSway, _ rise: VoyageRise?, _ spot: VoyageGlobe.Sight?)
+        -> [VoyagePicture.Thread] {
+        let up = rise?.photoUp ?? 0, share = rise?.share ?? 0
         // Pulled, it lies over the photo and no longer behind anything in it.
-        let tight = min(max(sway.pull / 0.6, 0), 1), behind = (1 - VoyageGlobe.smooth(tight, 0.08, 0.6)) * (1 - VoyageGlobe.smooth(share, 0, 0.25))
+        let behind = (1 - VoyageGlobe.smooth(sway.tight, 0.08, 0.6)) * (1 - VoyageGlobe.smooth(share, 0, 0.25))
         var light = light(shown.lowerBound, shown.upperBound, at: place, sway, up: up), isFalling = false
         var made: [VoyagePicture.Thread] = []
         for index in shown {
-            let page = pages[index], first = from[index] ?? 0, last = first + page.rest.points.count - 1
-            var way = points
-            if page.rest.isFree, let rise, let spot, share > 0 {
+            let page = pages[index], first = whole.from[index] ?? 0, last = first + page.rest.points.count - 1
+            var way = whole.points
+            // Whichever photo it is: its thread comes down to the place on the earth.
+            if Double(page.number) == place.rounded(), let rise, let spot, share > 0 {
                 way = Array(way.prefix(first)) + VoyageFall.fallen(Array(way[first...last]), to: SIMD2(spot.x, rise.onEarth(spot.y)), share)
                 isFalling = true
                 light = VoyageFall.lit(light, at: way[first + (last - first) * 8 / 10].spot, share)
@@ -179,12 +193,11 @@ struct VoyageRow: Sendable {
                 behind > 0 && page.rest.isBehind ? VoyagePicture.Cover(photo: photo.name, place: frame(page, at: place, up: up), part: photo.part) : nil
             }
             let silk = SilkWay(points: way).lost(above: room.top - 38, whole: room.top + 28, by: VoyageGlobe.smooth(share, 0.55, 0.9))
-            var thread = VoyagePicture.Thread(way: silk, light: light, shadow: Self.shadow(tight, share), cover: cover)
+            var thread = VoyagePicture.Thread(way: silk, light: light, shadow: Self.shadow(sway.tight, share), cover: cover)
             thread.part = first...last
             thread.solid = isFalling ? 1 - VoyageGlobe.smooth(share, 0.5, 0.9) * (1 - VoyageFall.seen(spot)) : 1
             made.append(thread)
         }
-        if !isFalling, let fall = VoyageFall.thread(from: room, rise, spot) { made.append(fall) }
         return made
     }
 

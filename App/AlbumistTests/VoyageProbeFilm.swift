@@ -143,23 +143,31 @@ extension VoyageProbe {
         let reel = try VoyageReel(of: window, megabits: 2.6)
         guard try await isShown(reel) else { return }
         try await reel.runs(3.2)
+        // SwiftUI hears of a finger by its touches only, not when a test moves the photos: the arrow goes there first, and the next ones come while the
+        // film stands still.
+        func goesBack() async throws {
+            let to = strip.contentOffset.x - step
+            try await tap("voyage.older", in: window) { abs(strip.contentOffset.x - to) < 1 }
+            try await Task.sleep(for: .milliseconds(700))
+        }
         for _ in 0..<3 {
-            // The finger draws it a good half of the way and lets go.
             let from = strip.contentOffset.x
+            try await goesBack()
+            #expect(await photosAreThere(model, in: window, of: seven), "a photo is missing")
+            strip.contentOffset.x = from
+            // The finger draws it a good half of the way and lets go.
             try await reel.runs(1) { share in
                 let way = step * VoyageGlobe.smooth(share, 0, 1)
                 reel.finger = way < step * 0.55 ? CGPoint(x: 40 + way, y: height * 0.54) : nil
                 VoyageStrip.latest?.touch = reel.finger
                 strip.contentOffset.x = from - way
             }
-            // The next ones come while the film stands still.
-            #expect(await photosAreThere(model, in: window, of: seven), "a photo is missing")
             try await reel.runs(1.3)
         }
         // „Zeig mir Paris“, as the search does it while it closes: the page is dark and goes over there, and the thread brings that photo.
         let line = try #require(VoyageStrip.latest)
         line.holds()
-        strip.contentOffset.x = 0
+        while strip.contentOffset.x > step / 2 { try await goesBack() }
         try await reel.runs(0.4)
         line.fetches()
         // Its photo is worked out while the film stands still.

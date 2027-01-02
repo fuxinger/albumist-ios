@@ -70,6 +70,7 @@ NOT_FILLED = {
     "PressReportingButtonStyle": "plain; it says when the card is held",
     "TravelStageButtonStyle": "the label alone, a little smaller while held: white on the stage's photo, no accent",
     "TravelStagePhotoStyle": "the label alone, the photo that opens the trip; it says when it is held",
+    "VoyagePress": "the label alone, a little smaller and lighter while held: the buttons of „Neue Startseite“, of smoked glass (A299)",
     "ClearButtonStyle": "the clear button over the sun widget on the Home Screen (App/Albumist/SunWidget/Widget, E30-203)",
     ".plain": "the label alone",
     "PlainButtonStyle": "the label alone",

@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import AlbumistCore
 import AlbumistTestSupport
 @testable import AlbumistVoyage
 
@@ -19,11 +20,74 @@ struct VoyagePageTests {
         #expect(VoyageOrder.tries((0..<30).map { (id: $0, aspect: $0 == 20 ? 0.75 : 1.5) }) == [0, 1, 2, 3, 4])
     }
 
+    /// „Zeig mir Meer“: the trips with the sea in them, the newest first.
+    @Test func aSearchFindsTrips() {
+        typealias Trip = VoyageOrder.Trip<String, Int>
+        let trips = [Trip(id: "old", photos: Set(0..<100), covers: [5, 7]), Trip(id: "one by chance", photos: Set(100..<200), covers: [100]),
+                     Trip(id: "short", photos: Set(200..<212)), Trip(id: "new", photos: Set(300..<400), covers: [399, 301])]
+        let worth: (Int) -> Double? = { $0 == 7 || $0 == 205 ? 1 : 0.5 }
+        let found = VoyageOrder.found([301, 302, 303, 205, 204, 150, 9, 7, 8], in: trips, worth: worth)
+        // A trip's own cover where the search found it, else the best photo it found there.
+        #expect(found.map(\.id) == ["new", "short", "old"] && found.map(\.photo) == [301, 205, 7])
+        // Of two that are as good the first one; a photo of no trip, and one the person took out of its trip, count nowhere.
+        #expect(VoyageOrder.found([9, 8, 10, 999], in: trips).map(\.photo) == [9])
+        #expect(VoyageOrder.found([11, 12, 13], in: [Trip(id: "taken out", photos: [1, 11, 12, 13], covers: [2])]).map(\.photo) == [11])
+        // Nowhere more than one: then that one is the answer.
+        #expect(VoyageOrder.found([150], in: trips).map(\.id) == ["one by chance"])
+        // A paper nobody shall see stands for no trip; the trip is found all the same.
+        #expect(VoyageOrder.found([150], in: trips) { _ in nil }.map(\.photo) == [nil])
+        #expect(VoyageOrder.found([], in: trips).isEmpty && VoyageOrder.found([1], in: [Trip]()).isEmpty)
+    }
+
+    /// Fifty thousand hits in three hundred trips, at every letter one types: fast enough.
+    @Test func aLargeSearchIsSortedQuickly() {
+        let trips = (0..<300).map { trip in VoyageOrder.Trip(id: trip, photos: Set((0..<200).map { trip * 200 + $0 }), covers: [trip * 200 + 5]) }
+        let hits = Array((0..<50_000).reversed()), began = ContinuousClock.now
+        let found = VoyageOrder.found(hits, in: trips) { Double($0 % 7) }, took = ContinuousClock.now - began
+        #expect(found.count == 250 && found.first?.id == 249 && found.first?.photo == 249 * 200 + 5)
+        #expect(took < .seconds(2), "\(took)")
+    }
+
     @Test func theMostPressingIsNamedFirst() {
         #expect(VoyageNeed.first(of: []) == nil)
         let some = VoyageNeed.first(of: [.waiting, .home, .unfinishedAlbums])
         #expect(some?.need == .unfinishedAlbums && some?.more == 2)
         #expect(VoyageNeed.allCases.sorted() == [.unfinishedAlbums, .backup, .home, .rechecked, .access, .paused, .waiting])
+    }
+}
+
+/// What one writes on the thread, and how it goes on, from a small library of photos.
+struct VoyageAskTests {
+    private static let index: SearchIndex = {
+        let places = [("IT", "Italien", "Rom"), ("IT", "Italien", "Rom"), ("IT", "Italien", "Rimini"), ("DE", "Deutschland", "München"),
+                      ("DE", "Deutschland", "Garmisch-Partenkirchen")]
+        return SearchIndex(facts: places.enumerated().map { number, place in
+            var fact = AssetFacts(asset: AssetSnapshot(id: AssetID("photo-\(number)"), kind: .image, creationDate: Fixture.date("2024-05-1\(number)"),
+                                                       location: number < 3 ? Fixture.Places.rome : Fixture.Places.munichHome))
+            fact.place = PlaceComponents(isoCountryCode: place.0, country: place.1, locality: place.2)
+            fact.placeSource = .gpsReverseGeocoded
+            return fact
+        }, calendar: Fixture.calendar)
+    }()
+
+    private static func ask(_ text: String) -> VoyageAsk? { VoyageAsk(index.search(text), beside: index.suggestions(for: text), for: text) }
+
+    /// „Ro“ finds nothing, but Rom is there: it is what is searched, and the rest of it stands behind what is typed.
+    @Test func aWordThatIsNoneYetGoesOn() throws {
+        let rome = try #require(Self.ask("Ro"))
+        #expect(rome.whole == "Rom" && rome.rest(after: "Ro") == "m" && Self.index.search(rome.whole).ids.count == 2)
+        // It stays while one types on towards it, and goes as soon as one types something else, or nothing.
+        #expect(rome.rest(after: "ro") == "m" && rome.rest(after: "Rom") == nil && rome.rest(after: "Rot") == nil && rome.rest(after: "") == nil)
+        let second = try #require(Self.ask("Italien ri"))
+        #expect(second.whole == "Italien Rimini" && second.rest(after: "Italien ri") == "mini" && Self.index.search(second.whole).ids.count == 1)
+        // Without its dots, and the middle of a name.
+        #expect(Self.ask("mun")?.rest(after: "mun") == "chen")
+        let middle = try #require(Self.ask("Parten"))
+        #expect(middle.rest(after: "Parten")?.trimmingCharacters(in: .whitespaces) == "Garmisch-Partenkirchen" && middle.rest(after: "Partenk") == nil)
+    }
+
+    @Test(arguments: ["Rom", "Rom ", "Italien", "R", "xyzzy", "Ro ", ""]) func aWholeWordOrAnUnknownOneDoesNot(text: String) {
+        #expect(Self.ask(text) == nil)
     }
 }
 
@@ -150,6 +214,19 @@ struct VoyageRootSourceTests {
         #expect(large.measured(told).under(foot: 96).note == 62 && VoyageScreen().under(foot: 96) == VoyageScreen())
         let root = try AppSource.read("App/Albumist/Voyage/Start/VoyageRoot.swift")
         #expect(root.contains(/\.background\(VoyageFootMeasure\(backdrop: backdrop\)\)\s*\.showsQuickCreateBanner\(\)/), "measured where no note is")
+    }
+
+    /// „Zeig mir“: calm until one writes, then the trips, and a tap leads back to the photo, which the thread fetches.
+    @Test func theSearchLeadsToTheTrips() throws {
+        let page = try AppSource.read("App/Albumist/Views/SearchView.swift")
+        for quiet in ["if !input.hasOwnField { startingPoints }", "if !suggestions.isEmpty, !input.hasOwnField { suggestionList }",
+                      "if !result.tokens.isEmpty, !input.hasOwnField {", "if !result.top.isEmpty, !input.hasOwnField {"] {
+            #expect(page.contains(quiet), "the calm page lost \(quiet)")
+        }
+        let hits = try AppSource.read("App/Albumist/Voyage/Start/VoyageHits.swift"), start = try AppSource.read("App/Albumist/Voyage/Start/VoyageStart.swift")
+        #expect(hits.contains(/backdrop\?\.wanted = hit\.id\s*navigator\?\.path = \[\]/), "a tap closes the search and names the trip")
+        #expect(start.contains(".onChange(of: backdrop?.wanted, initial: true) { _, trip in if let trip { fetches(trip) } }"))
+        #expect(start.contains("strip.holds()") && start.contains("strip.fetches()"))
     }
 
     /// The first screen shows one trip; albums, undo and the settings are two taps away: the globe or a pull, then a row under the earth.

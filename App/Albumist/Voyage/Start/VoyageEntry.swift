@@ -34,6 +34,12 @@ final class VoyageBackdrop {
     var photo: CGImage?
     /// What is taken of the screen below, a note with „Rückgängig“ included (`VoyageFootMeasure`).
     var foot = 0.0
+    /// The trip the search was asked for: the thread fetches it (`VoyageStart`).
+    var wanted: AlbumistID?
+    /// Where the photos come from; the tests give their own.
+    @ObservationIgnored let photos: any CoverSource
+
+    init(photos: any CoverSource = ThumbnailCache.shared) { self.photos = photos }
 }
 
 /// Today's page „Alben“, with the way to „Unsortiert“, which has no place of its own here.

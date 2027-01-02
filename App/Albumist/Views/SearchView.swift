@@ -57,14 +57,15 @@ struct SearchView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Theme.Spacing.m) {
                 if isEmptyQuery {
-                    startingPoints
+                    // The search of „Neue Startseite“ is calm until one writes, and says less then (A299).
+                    if !input.hasOwnField { startingPoints }
                 } else {
-                    if !suggestions.isEmpty { suggestionList }
+                    if !suggestions.isEmpty, !input.hasOwnField { suggestionList }
                     if let rewrite = model.lastSearchRewrite, !answer.searching {
                         Label("Verstanden als: \(rewrite)", systemImage: "apple.intelligence")
                             .font(.footnote).foregroundStyle(.noteText)
                     }
-                    if !result.tokens.isEmpty {
+                    if !result.tokens.isEmpty, !input.hasOwnField {
                         FlowLayout(spacing: Theme.Spacing.xs) {
                             ForEach(Array(result.tokens.enumerated()), id: \.offset) { _, token in
                                 SearchTokenChip(token: token, dropped: result.dropped.contains(token))
@@ -77,17 +78,18 @@ struct SearchView: View {
                         if answer.text.isEmpty {
                             // The first answer is worked out: calm tiles where the hits will be
                             // (design wave 3, DS-18: no spinner).
-                            waitingTiles(count: 6)
+                            waitingTiles(count: input.hasOwnField ? 0 : 6)
                                 .accessibilityLabel(Text("Suche läuft"))
                         } else {
-                            emptyState
+                            nothing
                         }
                     } else {
                         hits
                     }
                 }
             }
-            .padding(.horizontal, Theme.Spacing.l)
+            // Under the words on the thread everything begins where they do.
+            .padding(.horizontal, input.hasOwnField ? 36 : Theme.Spacing.l)
         }
         .background(input.hasOwnField ? Color.clear : Theme.background)
         .navigationTitle("Suchen")
@@ -137,7 +139,10 @@ struct SearchView: View {
             suggestions = completions
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
-            let found = await model.search(text)
+            var found = await model.search(text)
+            #if ALBUMIST_OWNER
+            if input.hasOwnField { (found, input.ask) = await model.voyageSearch(found, beside: completions, for: text) }
+            #endif
             guard !Task.isCancelled else { return }
             // A word the completions continue is still being typed, never "nicht erkannt" (P3-13).
             result = found.beside(completions, for: text)
@@ -327,9 +332,20 @@ extension SearchView {
         .accessibilityIdentifier("search.empty")
     }
 
+    @ViewBuilder private var nothing: some View {
+        #if ALBUMIST_OWNER
+        if input.hasOwnField { VoyageNothing(state: result.emptyState, text: answer.text) } else { emptyState }
+        #else
+        emptyState
+        #endif
+    }
+
     @ViewBuilder private var hits: some View {
+        #if ALBUMIST_OWNER
+        if input.hasOwnField { VoyageHits(found: result) }
+        #endif
         // The best hits first when the analysis is surer about some photos than others.
-        if !result.top.isEmpty {
+        if !result.top.isEmpty, !input.hasOwnField {
             Text("Beste Treffer").font(.headline)
             ScrollView(.horizontal) {
                 HStack(spacing: 3) {
@@ -354,6 +370,7 @@ extension SearchView {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
+            .tint(input.hasOwnField ? Color.primary : nil)
         }
         PhotoTileGrid(count: min(result.ids.count, shown)) {
             ForEach(result.ids.prefix(shown), id: \.self) { id in
@@ -396,6 +413,10 @@ extension SearchView {
 final class SearchInput {
     /// The page has a field of its own and its own ground: neither the system's field nor today's background is drawn („Neue Startseite“, A299).
     @ObservationIgnored let hasOwnField: Bool
+    #if ALBUMIST_OWNER
+    /// How the word in that field goes on, while it is none yet.
+    var ask: VoyageAsk?
+    #endif
     var text = ""
     var isPresented = false
     /// Raised to take the keyboard away (`leftInCode`); the field's modifier answers each raise

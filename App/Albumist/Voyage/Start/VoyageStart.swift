@@ -65,6 +65,7 @@ struct VoyageStart: View {
         // Not a `task`: an analysis that starts meanwhile does not end it.
         .onChange(of: begins && screen.isMeasured, initial: true) { _, isTime in if isTime { Task { await tells(trips) } } }
         .onChange(of: story?.phase == .over) { _, isOver in if isOver { wasTold(story) } }
+        .onChange(of: backdrop?.wanted, initial: true) { _, trip in if let trip { fetches(trip) } }
         .toolbar { if isTold { away } else { bar } }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
@@ -265,6 +266,23 @@ struct VoyageStart: View {
     private func go(to trip: AlbumistID) {
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.5)) { seen = trip }
     }
+
+    /// „Zeig mir Rom“ (`VoyageHits`): while the search closes the page is dark and goes over to that trip, and then the thread fetches its photo.
+    private func fetches(_ trip: AlbumistID) {
+        backdrop?.wanted = nil
+        guard model.voyageTrips.contains(where: { $0.id == trip }) else { return }
+        strip.holds()
+        var atOnce = Transaction()
+        atOnce.disablesAnimations = true
+        withTransaction(atOnce) {
+            seen = trip
+            pull.scrollTo(edge: .top)
+        }
+        Task {
+            try? await Task.sleep(for: .milliseconds(450))
+            strip.fetches()
+        }
+    }
 }
 
 // MARK: The bar
@@ -373,22 +391,6 @@ extension VoyageStart {
         VoyageSwitch.shared.beginningWasSeen()
         strip.takesOver(arriving: told?.isWhole != true)
         withAnimation(.easeInOut(duration: 0.8)) { story = nil }
-    }
-}
-
-/// A trip's number for the thread: always the same one for the same trip (FNV-1a).
-enum VoyageHash {
-    static func of(_ text: String) -> UInt64 { text.utf8.reduce(14_695_981_039_346_656_037) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 } }
-}
-
-/// „Fotos freigeben“ is said on the first three visits only, then it stands under the earth.
-enum VoyageAccessAsk {
-    static let key = "voyage.accessSeen"
-    static var isDue: Bool { UserDefaults.standard.integer(forKey: key) < 3 }
-
-    static func wasSeen(limited: Bool) {
-        guard limited, isDue else { return }
-        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: key) + 1, forKey: key)
     }
 }
 #endif

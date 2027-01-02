@@ -63,6 +63,9 @@ struct OwnerCheckSourceTests {
         "RootView.swift: case .ready where VoyageSwitch.shared.isOn:", "RootView.swift: VoyageRoot()", "RootView.swift: .modifier(JourneyOverTheApp())",
         "SettingsView.swift: VoyageSection()",
         "AppModel.swift: lines.append(VoyageSwitch.reportLine)",
+        "SearchView.swift: if input.hasOwnField { (found, input.ask) = await model.voyageSearch(found, beside: completions, for: text) }",
+        "SearchView.swift: if input.hasOwnField { VoyageNothing(state: result.emptyState, text: answer.text) } else { emptyState }",
+        "SearchView.swift: if input.hasOwnField { VoyageHits(found: result) }", "SearchView.swift: var ask: VoyageAsk?"
     ]
 
     /// The rest of the app names it only behind the same condition: its row in the settings, the end of the night's work, and

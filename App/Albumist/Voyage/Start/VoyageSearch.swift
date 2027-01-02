@@ -3,7 +3,8 @@ import SwiftUI
 import UIKit
 import AlbumistCore
 
-/// The search behind the magnifier (A299): „Zeig mir“, and one writes on the thread. Below it are today's starting points and hits.
+/// The search behind the magnifier (A299): „Zeig mir“, and one writes on the thread. Until then the page is calm; below the thread come the trips that
+/// were found, and all photos.
 struct VoyageSearch: View {
     @Environment(VoyageBackdrop.self) private var backdrop: VoyageBackdrop?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,9 +15,14 @@ struct VoyageSearch: View {
     @State private var input = SearchInput(hasOwnField: true)
     @State private var height = 0.0
     @FocusState private var writes: Bool
+    /// As the field itself tells it: SwiftUI heard nothing of it when something else than a finger put the cursor there.
+    @State private var isEdited = false
+
+    /// Between the thread and the first trip.
+    private static let air = 26.0
 
     /// Tight under the finger, and as long as something is written on it.
-    private var isTight: Bool { writes || !input.text.isEmpty }
+    private var isTight: Bool { writes || isEdited || !input.text.isEmpty }
     private var isLow: Bool { height < 740 }
     /// Little room beside the keyboard: then only the line one writes on stands above the hits.
     private var isShort: Bool { isLow || typeSize.isAccessibilitySize }
@@ -26,8 +32,16 @@ struct VoyageSearch: View {
             head
             SearchView(input: input)
                 .scrollDismissesKeyboard(.immediately)
-                // The loose thread hangs down into the page.
-                .padding(.top, isTight ? 10 : VoyageLine.depth + 24)
+                .contentMargins(.top, Self.air, for: .scrollContent)
+                // What is scrolled up is gone before it comes to the thread.
+                .mask {
+                    VStack(spacing: 0) {
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: Self.air)
+                        Color.black
+                    }
+                    .ignoresSafeArea()
+                }
+                .padding(.top, 4)
         }
         .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: isTight)
         // The page's own ground, not one behind its content: that ended above the keyboard and left a white strip.
@@ -38,6 +52,9 @@ struct VoyageSearch: View {
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
         .toolbarColorScheme(.dark, for: .navigationBar)
         .onGeometryChange(for: Double.self) { Double($0.size.height + $0.safeAreaInsets.top + $0.safeAreaInsets.bottom) } action: { height = max(height, $0) }
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidBeginEditingNotification)) { _ in isEdited = true }
+        .onReceive(NotificationCenter.default.publisher(for: UITextField.textDidEndEditingNotification)) { _ in isEdited = false }
+        .onChange(of: input.text.isEmpty) { _, isEmpty in if isEmpty { input.ask = nil } }
         // A route took the person elsewhere (`SearchInput.leftInCode`), or another page lies on this one.
         .onChange(of: input.keyboardAway) { writes = false }
         .onDisappear { writes = false }
@@ -95,8 +112,11 @@ struct VoyageSearch: View {
             .minimumScaleFactor(0.6)
             .focused($writes)
             .submitLabel(.search)
+            .onSubmit { if let ask = input.ask, ask.rest(after: input.text) != nil { input.text = ask.whole + " " } }
             .tint(VoyageLook.words)
+            .background(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) { rest(size, grey) }
             .accessibilityAddTraits(.isSearchField)
+            .accessibilityHint(Text(verbatim: input.ask.map { "Gesucht wird nach \($0.word)" } ?? ""))
             .accessibilityIdentifier("voyage.search.field")
             if !input.text.isEmpty {
                 Button { input.text = "" } label: {
@@ -112,6 +132,25 @@ struct VoyageSearch: View {
         .frame(minHeight: 52)
         .contentShape(Rectangle())
         .onTapGesture { writes = true }
+    }
+
+    /// „m“ behind „Ro“ (`VoyageAsk`): the same line once more under the field's own, with only its end to be seen. Too long for the field: not at all.
+    @ViewBuilder
+    private func rest(_ size: Double, _ grey: Color) -> some View {
+        if let rest = input.ask?.rest(after: input.text) {
+            ViewThatFits(in: .horizontal) {
+                Text(Self.line(input.text, rest, grey)).font(VoyageType.font(size)).fixedSize()
+                Color.clear.frame(width: 0, height: 0)
+            }
+            .accessibilityHidden(true)
+        }
+    }
+
+    private static func line(_ typed: String, _ rest: String, _ grey: Color) -> AttributedString {
+        var one = AttributedString(typed), other = AttributedString(rest)
+        one.foregroundColor = Color.clear
+        other.foregroundColor = grey
+        return one + other
     }
 }
 

@@ -31,8 +31,17 @@ final class VoyageStrip {
     var isCalm = false { didSet { if isCalm != oldValue { (row, sway) = (nil, VoyageSway()); rest() } } }
     /// The first opening has the canvas for itself.
     var waits = false
-    /// The photos move under a finger, or still run on.
-    var isSwiped = false
+    /// The photos move under a finger, or still run on. Whoever swipes does not wait for what the search asked for.
+    var isSwiped = false { didSet { if isSwiped { fetch = nil } } }
+    /// The search was asked for the trip in the middle: the page is dark until the thread brings its photo.
+    private var fetch: Fetch?
+
+    private enum Fetch {
+        /// The search still lies over the page.
+        case isCovered
+        /// As soon as the photo is there.
+        case isDue
+    }
 
     private(set) weak var view: SilkView?
     #if DEBUG
@@ -79,6 +88,7 @@ final class VoyageStrip {
         if room != self.room || pages.map(\.trip) != old.map(\.trip) { (bare, turns) = ([:], [:]) }
         (self.pages, self.room, row) = (pages, room, nil)
         prints = Dictionary(pages.compactMap { page in page.photo?.print.map { (page.photo?.name ?? "", $0) } }, uniquingKeysWith: { first, _ in first })
+        if fetch != nil { return fetchesIfItCan() }
         // The photo one looks at is there now: the thread brings it.
         if pages.indices.contains(middle), pages[middle].photo != nil || pages[middle].isBare {
             let before = old.indices.contains(middle) && old[middle].trip == pages[middle].trip ? old[middle] : nil
@@ -95,6 +105,26 @@ final class VoyageStrip {
         guard pages.indices.contains(number), pages[number].photo != nil || pages[number].isBare else { return }
         arrival = Arrival(page: number, isLate: false)
         moves()
+    }
+
+    /// „Zeig mir Rom“: under the search the page goes over to that trip, in the dark.
+    func holds() {
+        (fetch, arrival) = (.isCovered, nil)
+        moves()
+    }
+
+    /// The search is gone: the thread fetches the photo.
+    func fetches() {
+        guard fetch != nil else { return }
+        fetch = .isDue
+        fetchesIfItCan()
+    }
+
+    private func fetchesIfItCan() {
+        guard fetch == .isDue, pages.indices.contains(middle), pages[middle].photo != nil || pages[middle].isBare else { return moves() }
+        // The way over here was no swipe: nothing swings.
+        (fetch, sway, last) = (nil, VoyageSway(), (last.time, place, 0, rise?.way ?? 0))
+        arrives(at: middle)
     }
 
     private var middle: Int { min(max(Int(place.rounded()), 0), max(pages.count - 1, 0)) }
@@ -161,7 +191,7 @@ final class VoyageStrip {
     // MARK: The picture
 
     private func scene() -> SilkScene {
-        guard let room, !pages.isEmpty else { return SilkScene() }
+        guard let room, !pages.isEmpty, fetch == nil else { return SilkScene() }
         // Until the photo one looks at is there, the page is dark.
         guard pages[middle].photo != nil || pages[middle].isBare || abs(place - Double(middle)) > 0.02 || turns[middle] != nil else { return SilkScene() }
         var row = near(room), lens = VoyageLens()
@@ -202,6 +232,11 @@ final class VoyageStrip {
         bare[number] = made
         return made
     }
+}
+
+/// A trip's number for the thread: always the same one for the same trip (FNV-1a).
+enum VoyageHash {
+    static func of(_ text: String) -> UInt64 { text.utf8.reduce(14_695_981_039_346_656_037) { ($0 ^ UInt64($1)) &* 1_099_511_628_211 } }
 }
 
 /// Tells the thread where the finger is, while the photos follow it as always.

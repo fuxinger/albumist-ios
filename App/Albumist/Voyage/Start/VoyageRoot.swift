@@ -8,14 +8,19 @@ import AlbumistCore
 /// Spotlight and notifications open, „Rückgängig“ and the question about a rating.
 struct VoyageRoot: View {
     /// Where the photos come from; the tests give their own.
-    var photos: any CoverSource = ThumbnailCache.shared
+    private let photos: any CoverSource
     /// What stands in front in a photo; the tests give their own.
-    var front: VoyageCut.Finder = { await VoyagePhotoFront.found(in: $0) }
+    private let front: VoyageCut.Finder
     @Environment(AppModel.self) private var model
     @Environment(\.requestReview) private var requestReview
     @Environment(\.scenePhase) private var scenePhase
     @State private var navigator = Navigator()
-    @State private var backdrop = VoyageBackdrop()
+    @State private var backdrop: VoyageBackdrop
+
+    init(photos: any CoverSource = ThumbnailCache.shared, front: @escaping VoyageCut.Finder = { await VoyagePhotoFront.found(in: $0) }) {
+        (self.photos, self.front) = (photos, front)
+        _backdrop = State(initialValue: VoyageBackdrop(photos: photos))
+    }
 
     var body: some View {
         // Read here, not in the sheet's binding (as in `MainTabs`).

@@ -22,6 +22,37 @@ enum VoyageOrder {
         let rest = near.filter { ($0.aspect ?? 1.5) > Self.upright }
         return Array((upright.prefix(3) + rest).prefix(most)).map(\.id)
     }
+
+    /// A trip as a search sees it: all its photos, and those its page shows, best first.
+    struct Trip<ID: Sendable, Photo: Hashable & Sendable>: Sendable {
+        var id: ID
+        var photos: Set<Photo>
+        var covers: [Photo] = []
+    }
+
+    /// The trips in which a search found something, the newest first, each with the photo that stands for it: the first of its own covers that was
+    /// found, or the best photo the search found there. One with no more than a photo or two of them stands there only if no other has more.
+    /// `hits`: of two that are as good the first one is taken; `trips`: from the oldest to the newest; `worth`: how good a photo is, nil: it is never
+    /// shown as the one that stands for others.
+    static func found<ID, Photo>(_ hits: [Photo], in trips: [Trip<ID, Photo>], worth: (Photo) -> Double? = { _ in 0 }) -> [(id: ID, photo: Photo?)] {
+        var homes: [Photo: [Int]] = [:]
+        for (number, trip) in trips.enumerated() { for photo in trip.photos { homes[photo, default: []].append(number) } }
+        var counts = trips.map { _ in 0 }, best = [(photo: Photo, worth: Double)?](repeating: nil, count: trips.count)
+        for photo in hits {
+            guard let here = homes[photo] else { continue }
+            let own = worth(photo) ?? -.infinity
+            for number in here {
+                counts[number] += 1
+                if own > best[number]?.worth ?? -.infinity { best[number] = (photo, own) }
+            }
+        }
+        let all = Set(hits), some = trips.indices.reversed().filter { counts[$0] > 0 }
+        let much = some.filter { counts[$0] > 2 || counts[$0] * 10 >= trips[$0].photos.count }
+        return (much.isEmpty ? some : much).map { number in
+            let trip = trips[number]
+            return (trip.id, trip.covers.first { trip.photos.contains($0) && all.contains($0) } ?? best[number]?.photo)
+        }
+    }
 }
 
 /// What needs the person now, the most pressing first (the order of today's start page, `StartTopCards`): the page names only the first one, in

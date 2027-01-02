@@ -7,6 +7,15 @@ import AlbumistCore
 import AlbumistEngine
 @testable import Albumist
 
+/// A hand that holds the iPhone: it turns it to the right so fast, in degrees a second, or lays it on a table.
+@MainActor
+final class VoyageHand {
+    var turns = 0.0
+    var isFlat = false
+
+    func reading() -> PhotoTilt.Reading { PhotoTilt.Reading(time: CACurrentMediaTime(), turnsRight: turns, flat: isFlat ? -1 : -0.6) }
+}
+
 extension VoyageProbe {
     /// A made-up trip of `PassportFixture`, named as the app names one, and the project's free photo (`FilmProof/FOTOS.md`) that stands for its own.
     struct Trip: Sendable {
@@ -72,6 +81,8 @@ extension VoyageProbe {
         model.setFactsForTesting(model.facts.map { fact in
             var fact = fact
             if fact.id.rawValue.contains("-rom-") { fact.asset.creationDate = fact.asset.creationDate?.addingTimeInterval(later) }
+            // „Zeig mir Meer“ finds these three.
+            if ["-island-", "-lissabon-", "-kopenhagen-"].contains(where: fact.id.rawValue.contains) { fact.categories["nature.sea"] = .certain }
             return fact
         })
         var snapshot = try #require(model.snapshot)

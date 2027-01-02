@@ -58,4 +58,15 @@ struct VoyageNeedsSheet: View {
         }
     }
 }
+
+/// „Fotos freigeben“ is said on the first three visits only, then it stands under the earth.
+enum VoyageAccessAsk {
+    static let key = "voyage.accessSeen"
+    static var isDue: Bool { UserDefaults.standard.integer(forKey: key) < 3 }
+
+    static func wasSeen(limited: Bool) {
+        guard limited, isDue else { return }
+        UserDefaults.standard.set(UserDefaults.standard.integer(forKey: key) + 1, forKey: key)
+    }
+}
 #endif

@@ -54,6 +54,34 @@ extension AppModel {
         return VoyageTale(from: good, last: photo(last, trips.count - 1, 1))
     }
 
+    /// The search on the thread (`VoyageSearch`): a word that is none yet is searched as the library knows it.
+    func voyageSearch(_ found: SearchResult, beside completions: [SearchSuggestion], for text: String) async -> (found: SearchResult, ask: VoyageAsk?) {
+        guard let ask = VoyageAsk(found, beside: completions, for: text) else { return (found, nil) }
+        return (await search(ask.whole), ask)
+    }
+
+    /// The trips in which a search found something (`VoyageOrder.found`), worked out off the main thread.
+    func voyageHits(_ found: SearchResult) async -> [VoyageHit] {
+        guard !found.ids.isEmpty else { return [] }
+        let removed = removedFromProposals, all = voyageTrips
+        let trips = all.map { VoyageOrder.Trip(id: $0.id, photos: $0.assetIDs.subtracting(removed[$0.id] ?? []), covers: voyagePhotos(of: $0)) }
+        let byID = Dictionary(all.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return await Self.voyageHits(found.top + found.ids, trips, facts: factsByID).compactMap { hit in
+            byID[hit.id].map { VoyageHit(trip: $0, photo: hit.photo) }
+        }
+    }
+
+    @concurrent
+    nonisolated private static func voyageHits(_ hits: [AssetID], _ trips: [VoyageOrder.Trip<AlbumistID, AssetID>],
+                                               facts: FactsByID) async -> [(id: AlbumistID, photo: AssetID?)] {
+        var seen = Set<AssetID>()
+        return VoyageOrder.found(hits.filter { seen.insert($0).inserted }, in: trips) { id in
+            guard let fact = facts[id] else { return nil }
+            let rank = PreviewRank(fact)
+            return rank == .sensitive ? nil : (fact.aestheticsScore ?? 0) + (fact.asset.isFavorite ? 0.25 : 0) - 4 * Double(rank.rawValue)
+        }
+    }
+
     /// Where the trips were, from the oldest to the newest, as today's globe on the start page has them (`StartGlobe`): the trip's own place, or
     /// the middle of its country as long as the map with the places is not made.
     func voyagePlaces(of trips: [AlbumProposal]) -> [GeoCoordinate] {

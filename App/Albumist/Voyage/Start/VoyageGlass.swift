@@ -23,8 +23,8 @@ struct VoyageGlass<Form: InsettableShape>: ViewModifier {
     private var ground: AnyShapeStyle {
         if contrast == .increased || isSolid { return AnyShapeStyle(VoyageLook.night.opacity(0.86)) }
         guard isLight else { return AnyShapeStyle(VoyageLook.night.opacity(0.42)) }
-        let light = VoyageVeil.light
-        return AnyShapeStyle(LinearGradient(colors: [VoyageLook.breath.opacity(light.top), VoyageLook.breath.opacity(light.foot)], startPoint: .top, endPoint: .bottom))
+        let light = [VoyageVeil.light.top, VoyageVeil.light.foot].map { VoyageLook.breath.opacity($0) }
+        return AnyShapeStyle(LinearGradient(colors: light, startPoint: .top, endPoint: .bottom))
     }
 }
 

@@ -61,7 +61,7 @@ struct VoyageBelow: View {
 
     /// The earth, and the dusk over its lower half in which the words stand. It rises more slowly than the page.
     private var sight: some View {
-        let height = Double(screen.size.height), isCalm = reduceMotion, dark = contrast == .increased ? 0.95 : 0.82
+        let height = Double(screen.size.height), isCalm = reduceMotion, rim = sky.rim, dark = contrast == .increased ? 0.95 : 0.82
         return ZStack(alignment: .top) {
             ball
             VStack(spacing: 0) {
@@ -74,8 +74,8 @@ struct VoyageBelow: View {
         }
         .frame(width: screen.size.width, height: height, alignment: .top)
         .visualEffect { sight, proxy in
-            let left = Double(proxy.frame(in: .scrollView(axis: .vertical)).minY), rise = VoyageRise(height: height, way: height - left, isCalm: isCalm)
-            return sight.offset(y: rise.onEarth(0) - left)
+            let left = Double(proxy.frame(in: .scrollView(axis: .vertical)).minY)
+            return sight.offset(y: VoyageRise(height: height, way: height - left, isCalm: isCalm, rim: rim).onEarth(0) - left)
         }
         .accessibilityHidden(true)
     }

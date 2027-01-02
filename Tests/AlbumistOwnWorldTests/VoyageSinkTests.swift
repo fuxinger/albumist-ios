@@ -28,7 +28,9 @@ struct VoyageSinkTests {
         }
 
         var name: String { "\(lies.kind) \(lies.number), \(lies.plan.height)" }
-        func rise(_ share: Double) -> VoyageRise { VoyageRise(height: lies.plan.height, way: lies.plan.height * share, isCalm: row.isCalm) }
+        func rise(_ share: Double) -> VoyageRise {
+            VoyageRise(height: lies.plan.height, way: lies.plan.height * share, isCalm: row.isCalm, rim: sky.rim)
+        }
         func ground(_ share: Double) -> VoyageGround {
             VoyageGround(globe: row.isCalm ? still : still.risen(from: still, share, away: -16), web: web, foot: sky.foot)
         }

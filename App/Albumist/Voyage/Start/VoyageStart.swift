@@ -139,12 +139,12 @@ struct VoyageStart: View {
         .scrollIndicators(.hidden)
         .scrollEdgeEffectHidden(true, for: .all)
         .onScrollGeometryChange(for: Double.self) { Double($0.contentOffset.y + $0.contentInsets.top) } action: { _, way in
-            pulled(VoyageRise(height: height, way: way, isCalm: isCalm))
+            pulled(VoyageRise(height: height, way: way, isCalm: isCalm, rim: sky.rim))
         }
         .accessibilityIdentifier("voyage.pull")
         .frame(width: screen.size.width, height: height)
-        .onChange(of: Standing(height: height, isCalm: isCalm), initial: true) { _, now in
-            strip.rise = VoyageRise(height: now.height, way: strip.rise?.way ?? 0, isCalm: now.isCalm)
+        .onChange(of: Standing(height: height, isCalm: isCalm, rim: sky.rim), initial: true) { _, now in
+            strip.rise = VoyageRise(height: now.height, way: strip.rise?.way ?? 0, isCalm: now.isCalm, rim: now.rim)
             strip.isCalm = now.isCalm
         }
         .onChange(of: trips.isEmpty, initial: true) { _, isEmpty in
@@ -162,6 +162,7 @@ struct VoyageStart: View {
     private struct Standing: Equatable {
         var height: Double
         var isCalm: Bool
+        var rim: Double
     }
 
     /// What the picture of the earth hangs on.

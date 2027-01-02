@@ -188,13 +188,17 @@ struct VoyageRise: Hashable, Sendable {
     var way = 0.0
     /// Reduce Motion: photo and earth go exactly as the finger does.
     var isCalm = false
+    /// Where the earth's upper rim stands once the page is up (`VoyageGlobe.Sky`), on an iPhone 18 Pro.
+    var rim = 146.0
 
     /// Of the photo's page: 0 one sees the photo, 1 the earth.
     var share: Double { height > 0 ? min(max(way / height, 0), 1) : 0 }
 
     /// The photo goes slower than the finger, the earth too: it stands behind.
     static let photo = 0.78
-    static let earth = 0.808
+    private var earth: Double { height > 0 ? 1 - (rim + Self.peek) / height : 0 }
+    /// While one sees the photo so much of the earth looks over the page's foot, on every iPhone: on the small one it stood behind the button.
+    static let peek = 22.0
 
     /// Where the photo is, how far up from where it lies at rest.
     var photoUp: Double { isCalm || way < 0 ? way : way * Self.photo }
@@ -202,7 +206,7 @@ struct VoyageRise: Hashable, Sendable {
     /// Where something on the earth stands on the screen, that stands at `y` once the page is up.
     func onEarth(_ y: Double) -> Double {
         let left = height - way
-        return y + (left > 0 && !isCalm ? left * Self.earth : left)
+        return y + (left > 0 && !isCalm ? left * earth : left)
     }
 
     /// Where the page comes to rest when the finger lets it go: at the photo or at the earth, below that wherever it runs out.

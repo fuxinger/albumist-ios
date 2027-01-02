@@ -203,6 +203,18 @@ struct VoyageRiseTests {
         let rise = VoyageRise(height: 874, way: 874)
         #expect(rise.share == 1 && rise.onEarth(320) == 320 && VoyageRise(height: 874, way: 900).onEarth(320) == 294)
     }
+
+    /// On the small iPhone its blue edge ran through the button under the photo (Mac pictures of 2 January 2027).
+    @Test func underThePhotoTheEarthStandsBehindNoButton() {
+        // SE, 13 mini, 17e, 18 Pro, 18 Pro Max, and the SE with everything shown larger: size, where the clock's row ends, the bar at the foot.
+        for (size, clock, bar) in [(CGSize(width: 375, height: 667), 20.0, 0.0), (CGSize(width: 375, height: 812), 50, 34),
+                                   (CGSize(width: 390, height: 844), 47, 34), (CGSize(width: 402, height: 874), 62, 34),
+                                   (CGSize(width: 440, height: 956), 62, 34), (CGSize(width: 320, height: 568), 20, 0)] {
+            let plan = VoyagePlan(VoyageScreen(size: size, top: clock + 54, foot: bar), letters: 90), sky = VoyageGlobe.Sky(top: clock, height: size.height)
+            let rim = VoyageRise(height: size.height, rim: sky.rim).onEarth(sky.rim)
+            #expect(abs(rim - (size.height - 22)) < 1e-9 && rim > plan.end + 12, "\(size): the earth at \(rim), the button down to \(plan.end)")
+        }
+    }
 }
 
 /// The line one searches on (A299): it hangs, tightens and swings out without a jump.

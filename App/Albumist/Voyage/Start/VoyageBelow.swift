@@ -4,7 +4,7 @@ import AlbumistCore
 import AlbumistEngine
 
 /// Under the photo (A299, chosen by Fuchs 31.12.2026: „Die Erde geht auf“): the earth rises with the thread on it, and below it stand the ways to
-/// all the rest. A finger turns the earth sideways; a tap on it, or two fingers apart, opens it large.
+/// all the rest. A finger takes the earth into the hand, and the words make room (`VoyageGrasp`); a tap on it opens it large.
 struct VoyageBelow: View {
     var earth: VoyageEarth
     var screen: VoyageScreen
@@ -69,6 +69,7 @@ struct VoyageBelow: View {
                 Color.black.opacity(dark)
             }
             .padding(.top, sky.foot + 25)
+            .modifier(VoyageMakesRoom(earth: earth))
             .allowsHitTesting(false)
         }
         .frame(width: screen.size.width, height: height, alignment: .top)
@@ -81,7 +82,6 @@ struct VoyageBelow: View {
 
     @ViewBuilder
     private var ball: some View {
-        let top = sky.rim - VoyageEarth.Order.glow
         if earth.still == nil { shape }
         ZStack {
             if let still = earth.still {
@@ -94,10 +94,9 @@ struct VoyageBelow: View {
             }
             VoyageEarthLiveView(earth: earth, isSeen: earth.isLive).allowsHitTesting(isUp)
         }
-        .frame(width: screen.size.width, height: screen.size.height - top)
+        .frame(width: screen.size.width, height: screen.size.height)
         // It turned at the photo's foot: one picture goes over into the other.
         .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: earth.still.map { ObjectIdentifier($0) })
-        .offset(y: top)
     }
 
     /// It is not drawn yet, or this iPhone cannot: its shape in the dark. At rest there is nothing of it at the photo's foot.
@@ -154,6 +153,7 @@ struct VoyageBelow: View {
             let left = Double(proxy.frame(in: .scrollView(axis: .vertical)).minY) - top, rise = VoyageRise(height: height, way: height - left)
             return words.opacity(VoyageGlobe.smooth(rise.share, 0.45, 0.95)).offset(y: isCalm ? 0 : -0.45 * max(left, 0))
         }
+        .modifier(VoyageMakesRoom(earth: earth, way: isCalm ? 0 : 0.8 * (height - sky.foot)))
     }
 
     /// The last row stands a little nearer to the iPhone's own edge than that asks for, and never nearer to a note („Rückgängig“).
@@ -196,6 +196,22 @@ struct VoyageBelow: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier(id)
+    }
+}
+
+/// What stands under the earth makes room while somebody has that in the hand: it slides down and away, and comes again (Fuchs, 2 January 2027).
+private struct VoyageMakesRoom: ViewModifier {
+    var earth: VoyageEarth
+    /// So far down it goes, in points.
+    var way = 0.0
+
+    func body(content: Content) -> some View {
+        let alone = earth.alone
+        content
+            .offset(y: way * alone)
+            .opacity(1 - VoyageGlobe.smooth(alone, 0.25, 0.95))
+            // The earth has every finger then.
+            .allowsHitTesting(alone < 0.1)
     }
 }
 

@@ -4,10 +4,12 @@ import UIKit
 import AlbumistCore
 import AlbumistMap
 
-/// The earth under the photo as one picture shows it (A299): how it is turned, the thread on it, the countries that shine.
+/// The earth under the photo as one picture shows it (A299): how it is turned, the places on it, the countries that shine. The thread on it is the
+/// photo's own and lies over the page (`VoyageSink`).
 struct VoyageEarthScene: Sendable {
-    /// In points of the picture.
+    /// In points of the picture, which is the whole page.
     var globe: VoyageGlobe
+    /// Its places are small lights.
     var web: VoyageWeb
     var countries: [String]
     var highContrast: Bool
@@ -16,16 +18,18 @@ struct VoyageEarthScene: Sendable {
     var scale: Double
     /// So much of the glow of the air is taken away: over the whole page it would be the brightest thing there.
     var calm = 0.0
-    /// How much is there of the thread on it and of its knots: under the photo one sees only the rim, and nothing crosses that.
+    /// How much is there of the lights on it: under the photo one sees only the rim, and nothing shines there.
     var tied = 1.0
+    /// From there on it comes out of the dark, in points from above (`VoyageEarthBrush.duskHeight`).
+    var dusk = 0.0
 }
 
 /// What it is drawn with: the pictures and the program of the app's own globe, untouched (`EarthImages`, `EarthRenderer.pipeline`), and on it the
-/// silk and the knots. Made off the main thread; one after the other draws with it, never two at once.
+/// lights of the places. Made off the main thread; one after the other draws with it, never two at once.
 struct VoyageEarthBrush: @unchecked Sendable {
     let textures: EarthTextures
     let machine: SilkMachine
-    private let earth, knots, dusk, ring, ball: any MTLRenderPipelineState
+    private let earth, lights, dusk, ring, ball: any MTLRenderPipelineState
     private let inks: any MTLBuffer
 
     /// `width`: of the earth's pictures; the globe's whole ones take about 170 MB, half as wide a quarter of it.
@@ -39,7 +43,7 @@ struct VoyageEarthBrush: @unchecked Sendable {
         for number in 0..<EarthRenderer.countries { table[number] = EarthRenderer.Ink() }
         for code in countries { if let number = EarthCountries.numbers[code] { table[number].level.x = 1 } }
         (self.textures, self.machine, self.inks) = (textures, machine, inks)
-        (earth, knots, dusk, ring, ball) = (built.state, own.knots, own.dusk, own.ring, own.ball)
+        (earth, lights, dusk, ring, ball) = (built.state, own.lights, own.dusk, own.ring, own.ball)
     }
 
     func draw(_ scene: VoyageEarthScene, with pen: any MTLRenderCommandEncoder) {
@@ -57,38 +61,27 @@ struct VoyageEarthBrush: @unchecked Sendable {
             pen.setFragmentBytes(&air, length: MemoryLayout<SIMD4<Float>>.stride, index: 0)
             pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         }
-        // The knots under the thread: it is tied to them.
-        let marks = scene.tied < 0.01 ? [] : globe.knots(of: scene.web).prefix(200).map {
-            SIMD4(Float($0.x), Float($0.y), Float(6 * (0.55 + 0.45 * $0.front)), Float(VoyageGlobe.smooth($0.front, 0.05, 0.3) * scene.tied))
-        }
-        if !marks.isEmpty {
+        let shining = scene.tied < 0.01 ? [] : Self.lights(globe, scene.web, scene.tied)
+        if !shining.isEmpty {
             var size = SIMD2(Float(scene.size.width), Float(scene.size.height))
-            pen.setRenderPipelineState(knots)
-            pen.setVertexBytes(marks, length: MemoryLayout<SIMD4<Float>>.stride * marks.count, index: 0)
+            pen.setRenderPipelineState(lights)
+            pen.setVertexBytes(shining, length: MemoryLayout<SIMD4<Float>>.stride * shining.count, index: 0)
             pen.setVertexBytes(&size, length: MemoryLayout<SIMD2<Float>>.stride, index: 1)
-            pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: marks.count)
+            pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4, instanceCount: shining.count)
         }
-        // Of one dark red, whichever way it runs; the one that comes down from the photo has the gleam.
-        let spot = scene.web.stops.first.map { globe.sight(on: $0) }
-        let light = SilkLight(around: 1, lamp: 0.25, place: SIMD2(spot?.x ?? centre.x, spot?.y ?? centre.y), reach: 120, matt: 0.9)
-        let screen = SilkScreen(width: scene.size.width, height: scene.size.height, scale: scene.scale)
-        if scene.tied > 0.01 {
-            let shadow = SilkShadow(beside: SIMD2(0, 2), spread: 1.5, dark: 0.5 * scene.tied)
-            machine.draw(Self.threads(of: scene.web, on: globe, light, shadow: shadow, solid: scene.tied), screen, with: pen)
-        }
-        // The glow ends in the dark, not at the picture's edge.
-        var high = Float(Self.duskHeight * scene.scale)
+        // The glow ends in the dark, not at an edge.
+        var high = SIMD2(Float(scene.dusk * scene.scale), Float(Self.duskHeight * scene.scale))
         pen.setRenderPipelineState(dusk)
-        pen.setFragmentBytes(&high, length: MemoryLayout<Float>.stride, index: 0)
+        pen.setFragmentBytes(&high, length: MemoryLayout<SIMD2<Float>>.stride, index: 0)
         pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
     }
 
-    private static func threads(of web: VoyageWeb, on globe: VoyageGlobe, width: Double = 2.7, _ light: SilkLight, shadow: SilkShadow?,
-                                solid: Double = 1) -> [VoyagePicture.Thread] {
-        web.thread.map {
-            var thread = VoyagePicture.Thread(way: globe.way(of: $0, width: width).shimmering(), light: light, shadow: shadow)
-            thread.solid = solid
-            return thread
+    /// A small warm light for each place: where it stands, how far it reaches, in points, and how bright it is. The last places shine most, towards the
+    /// rim they fade.
+    private static func lights(_ globe: VoyageGlobe, _ web: VoyageWeb, _ tied: Double) -> [SIMD4<Float>] {
+        globe.lights(of: web).prefix(200).map { place in
+            let much = place.light * tied * min((place.sight.front - 0.05) / 0.25, 1)
+            return SIMD4(Float(place.sight.x), Float(place.sight.y), Float(15 * (0.6 + 0.4 * place.sight.front)), Float(much))
         }
     }
 
@@ -109,9 +102,9 @@ struct VoyageEarthBrush: @unchecked Sendable {
     /// So large it is, in points, and the pixels of one: a little more than any screen has.
     static let small = (size: 30.0, scale: 4.4)
 
-    /// The earth by day, as large as a fingertip, seen from over the newest trip, and the last two ways of the person's thread: more would be a knot there.
+    /// The earth by day, as large as a fingertip, seen from over the newest trip, and the person's thread as it comes there.
     func small(_ places: [GeoCoordinate]) -> CGImage? {
-        let (size, scale) = Self.small, place = places.last ?? GeoCoordinate(latitude: 46, longitude: 9), web = VoyageWeb(through: places, ways: 2)
+        let (size, scale) = Self.small, place = places.last ?? GeoCoordinate(latitude: 46, longitude: 9), web = VoyageWeb(through: places)
         let middle = GeoCoordinate(latitude: min(max(place.latitude - 8, -50), 50), longitude: remainder(place.longitude - 4, 360))
         let globe = VoyageGlobe(middle: middle, radius: size / 2 - 0.3, centre: SIMD2(size / 2, size / 2))
         let centre = EarthView.Point(x: globe.centre.x, y: globe.centre.y)
@@ -125,7 +118,8 @@ struct VoyageEarthBrush: @unchecked Sendable {
             pen.setFragmentBytes(values, length: MemoryLayout<SIMD4<Float>>.stride * values.count, index: 0)
             pen.setFragmentTextures([textures.day, textures.coverage], range: 0..<2)
             pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            machine.draw(Self.threads(of: web, on: globe, width: 1.15, light, shadow: nil), SilkScreen(width: size, height: size, scale: scale), with: pen)
+            let thread = VoyagePicture.Thread(way: globe.way(of: web.comes, width: 1.15).shimmering(), light: light)
+            machine.draw([thread], SilkScreen(width: size, height: size, scale: scale), with: pen)
             pen.endEncoding()
         }
     }
@@ -133,31 +127,30 @@ struct VoyageEarthBrush: @unchecked Sendable {
     // MARK: The programs
 
     private struct Programs {
-        let knots, dusk, ring, ball: any MTLRenderPipelineState
+        let lights, dusk, ring, ball: any MTLRenderPipelineState
     }
 
-    /// A small red knot with its gleam; the dusk at the picture's upper edge and the one on the air over the earth's rim, which only take from what is
-    /// drawn; and the small earth by day.
+    /// A small light with its glow, which only adds to what is drawn; the dusk above the earth and the one on the air over its rim, which only take from
+    /// it; and the small earth by day.
     private static func programs(on device: any MTLDevice) throws -> Programs {
         let library = try device.makeLibrary(source: """
         #include <metal_stdlib>
         using namespace metal;
-        struct Knot { float4 place [[position]]; float2 at; float share; };
-        vertex Knot knotCorner(uint corner [[vertex_id]], uint number [[instance_id]], constant float4 *knots [[buffer(0)]],
-                               constant float2 &size [[buffer(1)]]) {
-            float2 at = float2(corner & 1, corner >> 1) * 2 - 1, place = knots[number].xy + at * knots[number].z;
-            return { float4(place.x / size.x * 2 - 1, 1 - place.y / size.y * 2, 0, 1), at, knots[number].w };
+        struct Light { float4 place [[position]]; float2 at; float much; };
+        vertex Light lightCorner(uint corner [[vertex_id]], uint number [[instance_id]], constant float4 *lights [[buffer(0)]],
+                                 constant float2 &size [[buffer(1)]]) {
+            float2 at = float2(corner & 1, corner >> 1) * 2 - 1, place = lights[number].xy + at * lights[number].z;
+            return { float4(place.x / size.x * 2 - 1, 1 - place.y / size.y * 2, 0, 1), at, lights[number].w };
         }
-        fragment float4 knotPoint(Knot in [[stage_in]]) {
-            float far = length(in.at) * 6;
-            float core = 1 - smoothstep(0.6, 1.7, far), body = 1 - smoothstep(1.4, 2.6, far), gleam = 0.26 * (1 - smoothstep(1.5, 6.0, far));
-            float share = max(body * 0.9, gleam);
-            float3 colour = mix(float3(0.80, 0.09, 0.17), float3(1.0, 0.80, 0.76), core);
-            return float4(colour * share, share) * in.share;
+        fragment float4 lightPoint(Light in [[stage_in]]) {
+            float far = dot(in.at, in.at), left = max(0.0, 1 - far);
+            float3 c = 0.95 * exp(-far / 0.0072) * float3(1.0, 0.80, 0.56) + 0.16 * pow(1 + far / 0.03, -1.5) * left * float3(1.0, 0.42, 0.22);
+            return float4(max(1.055 * pow(in.much * c, float3(0.41666)) - 0.055, 0.0), 0);
         }
         vertex float4 duskCorner(uint corner [[vertex_id]]) { return float4(corner == 1 ? 3 : -1, corner == 2 ? 3 : -1, 0, 1); }
-        fragment float4 duskPoint(float4 place [[position]], constant float &high [[buffer(0)]]) {
-            return float4(0, 0, 0, smoothstep(0.0, high, place.y - 0.5));
+        // high: from where on, and over how much of it, in pixels.
+        fragment float4 duskPoint(float4 place [[position]], constant float2 &high [[buffer(0)]]) {
+            return float4(0, 0, 0, smoothstep(0.0, high.y, place.y - 0.5 - high.x));
         }
         vertex float4 ringCorner(uint corner [[vertex_id]]) { return float4(corner == 1 ? 3 : -1, corner == 2 ? 3 : -1, 0, 1); }
         // air: the earth's middle and its radius in pixels, how much is taken.
@@ -184,7 +177,7 @@ struct VoyageEarthBrush: @unchecked Sendable {
             return float4(pow(saturate(c), float3(1 / 2.2)) * cover, cover);
         }
         """, options: nil)
-        return Programs(knots: try program("knot", in: library, (.one, .oneMinusSourceAlpha)), dusk: try program("dusk", in: library, (.zero, .sourceAlpha)),
+        return Programs(lights: try program("light", in: library, (.one, .one)), dusk: try program("dusk", in: library, (.zero, .sourceAlpha)),
                         ring: try program("ring", in: library, (.zero, .sourceAlpha)),
                         ball: try program("ball", in: library, (.one, .oneMinusSourceAlpha)))
     }

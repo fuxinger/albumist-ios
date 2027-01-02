@@ -62,12 +62,12 @@ struct VoyagePageView: View {
             }
             .padding(.bottom, height - plan.end + screen.note)
             .frame(width: screen.size.width, height: height)
-            // They go with their photo, and are gone before it sinks into the dark. Reduce Motion: they stay where they are and melt as the photos do.
+            // They go with their photo, and are gone before that grows small. Reduce Motion: they stay where they are and melt as the photos do.
             .visualEffect { words, proxy in
                 let rise = VoyageRise(height: height, way: -Double(proxy.frame(in: .scrollView(axis: .vertical)).minY), isCalm: isCalm)
                 let aside = Double(proxy.frame(in: .scrollView(axis: .horizontal)).minX)
                 return words
-                    .opacity((isCalm ? 1 - VoyageGlobe.smooth(abs(aside) / step, 0.06, 0.52) : 1) * (1 - VoyageGlobe.smooth(rise.share, 0, 0.42)))
+                    .opacity((isCalm ? 1 - VoyageGlobe.smooth(abs(aside) / step, 0.06, 0.52) : 1) * (1 - VoyageGlobe.smooth(rise.share, 0, 0.14)))
                     .offset(x: isCalm ? -aside : 0, y: rise.way - rise.photoUp)
             }
         }

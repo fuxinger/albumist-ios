@@ -21,8 +21,16 @@ final class VoyageStrip {
     var place = 0.0 { didSet { if place != oldValue { moves() } } }
     /// How far the page is pulled up; nil: the page has no earth below.
     var rise: VoyageRise? { didSet { if rise != oldValue { moves() } } }
-    /// The trip's place on the earth once the page is up, and how far in front it is; nil: there is no earth yet.
-    var spot: VoyageGlobe.Sight? { didSet { if spot != oldValue, rise?.way ?? 0 > 0 { moves() } } }
+    /// The earth under the page and the thread on it, as it stands now; nil: there is none yet.
+    var ground: VoyageGround? {
+        didSet {
+            guard ground != oldValue, rise?.way ?? 0 > 0 else { return }
+            isTurning = true
+            moves()
+        }
+    }
+    /// The earth stood otherwise a moment ago.
+    private var isTurning = false
     /// Where the finger is that moves the photos.
     var touch: CGPoint? { didSet { if touch != oldValue { moves() } } }
     /// How the iPhone is tilted (`VoyagePicture.leaning`).
@@ -185,10 +193,12 @@ final class VoyageStrip {
 
     // MARK: The light at rest
 
-    /// After a while. Never against Low Power Mode or a hot iPhone, and not for ever: whoever leaves the page lying there keeps the battery.
+    /// After a while, over the photo and over the earth. Never against Low Power Mode or a hot iPhone, and not for ever: whoever leaves the page lying
+    /// there keeps the battery.
     private func waitsForTheNextLight() {
         pause?.cancel()
-        guard !isCalm, breaths < VoyageBreath.most, rise?.way ?? 0 == 0, fetch == nil else { return }
+        let up = rise?.share ?? 0
+        guard !isCalm, breaths < VoyageBreath.most, up == 0 || up == 1, fetch == nil else { return }
         #if DEBUG
         guard Self.breathesByItself else { return }
         #endif
@@ -217,10 +227,10 @@ final class VoyageStrip {
 
     private func goesOn(until time: Double) -> Bool {
         guard !waits else { return false }
-        let seconds = min(max(time - last.time, 0), 0.05), way = place - last.place, up = rise?.way ?? 0, isPulled = up != last.way
+        let seconds = min(max(time - last.time, 0), 0.05), way = place - last.place, up = rise?.way ?? 0, isPulled = up != last.way || isTurning
         // The finger's own trembling is no speed.
         let speed = seconds > 0 ? last.speed + (way / seconds - last.speed) * 0.4 : last.speed
-        last = (time, place, speed, up)
+        (last, isTurning) = ((time, place, speed, up), false)
         if let now = arrival {
             // Whoever touches it does not wait for it: the rest of it comes while the photos follow the finger.
             let isTaken = now.isTaken || abs(place - Double(now.page)) > 0.01 || up != 0
@@ -276,7 +286,7 @@ final class VoyageStrip {
         let now = arrival?.now(isCalm: isCalm)
         if let arrival, let now { row.goesOnArriving(arrival.page, now, from: bare[arrival.page]) }
         row.winds(round: middle)
-        let picture = row.picture(at: place, sway, rise, spot: spot)
+        let picture = row.picture(at: place, sway, rise, on: ground)
         return SilkScene(picture: (now.map { row.coming(picture, $0) } ?? picture).leaning(eye), prints: prints)
     }
 

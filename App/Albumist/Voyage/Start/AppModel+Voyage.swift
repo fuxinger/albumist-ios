@@ -96,14 +96,15 @@ extension AppModel {
         }
     }
 
-    /// Where the trips were, from the oldest to the newest, as today's globe on the start page has them (`StartGlobe`): the trip's own place, or
-    /// the middle of its country as long as the map with the places is not made.
-    func voyagePlaces(of trips: [AlbumProposal]) -> [GeoCoordinate] {
+    /// Where each of the trips was, as today's globe on the start page has it (`StartGlobe`): the trip's own place, or the middle of its country as
+    /// long as the map with the places is not made.
+    func voyageStops(of trips: [AlbumProposal]) -> [VoyageEarth.Stop] {
         let summary = travel.map?.summary
         let countries = Dictionary(travelCount.trips.map { ($0.id, $0.mainCountry) }, uniquingKeysWith: { first, _ in first })
-        return trips.compactMap { trip in
-            if let place = summary?.trip(trip.id)?.geometry.destination, place.isPlausible { return place }
-            return countries[trip.id].flatMap { $0 }.flatMap { PassportGeography.shared.middle(of: $0) }
+        return trips.map { trip in
+            let own = summary?.trip(trip.id)?.geometry.destination
+            let country = countries[trip.id].flatMap { $0 }.flatMap { PassportGeography.shared.middle(of: $0) }
+            return VoyageEarth.Stop(trip: trip.id, place: own.flatMap { $0.isPlausible ? $0 : nil } ?? country)
         }
     }
 

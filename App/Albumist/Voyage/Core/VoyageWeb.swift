@@ -38,13 +38,14 @@ struct VoyageWeb: Hashable, Sendable {
     private static let tails = (comes: 0.95, goes: 0.5)
 
     /// - Parameters:
-    ///   - places: where the trips were, the oldest first.
-    ///   - number: which of them one is looking at; nil: the newest.
-    init(through places: [GeoCoordinate], at number: Int? = nil) {
-        let known = places.enumerated().filter { $0.element.latitude.isFinite && $0.element.longitude.isFinite && abs($0.element.latitude) <= 90 }
-            .map { (number: $0.offset, place: VoyageGlobe.vector($0.element)) }
+    ///   - places: where the trips were, the oldest first; nil: nobody knows.
+    ///   - number: which of them one is looking at; nil: the newest one that has a place.
+    init(through places: [GeoCoordinate?], at number: Int? = nil) {
+        let known = places.enumerated().compactMap { number, place in
+            place.flatMap { $0.latitude.isFinite && $0.longitude.isFinite && abs($0.latitude) <= 90 ? (number: number, place: VoyageGlobe.vector($0)) : nil }
+        }
         stops = Self.stops(of: known.map(\.place))
-        guard let middle = known.lastIndex(where: { $0.number <= number ?? .max }) ?? known.indices.first else {
+        guard let middle = number.map({ number in known.firstIndex { $0.number == number } }) ?? known.indices.last else {
             (comes, goes, here) = ([], [], nil)
             return
         }

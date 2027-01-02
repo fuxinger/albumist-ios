@@ -1,0 +1,152 @@
+import Foundation
+import Testing
+import AlbumistCore
+@testable import AlbumistVoyage
+
+/// The page is pulled up (A299): the photo hangs over the earth on its silk, grows small and sinks into the place where it was taken; pulled down, the
+/// light there opens into the photo again.
+@Suite("The photo sinks into its place")
+struct VoyageSinkTests {
+    /// A trip's page with the earth under it, as the start page has them.
+    private struct Scene {
+        let lies: VoyageScenes.Lies
+        let row: VoyageRow
+        let web: VoyageWeb
+        private let still: VoyageGlobe
+        private let sky: VoyageGlobe.Sky
+
+        /// `isKnown`: one knows where the trip was.
+        init(_ lies: VoyageScenes.Lies, isCalm: Bool = false, isKnown: Bool = true) {
+            self.lies = lies
+            let plan = lies.plan, places = VoyageGlobeTests.places, number = lies.rest.isFree ? 7 : lies.number % 7
+            sky = VoyageGlobe.Sky(top: plan.height < 740 ? 20 : 62, height: plan.height)
+            still = VoyageGlobe(showing: places[number], width: plan.room.width, sky: sky)
+            web = VoyageWeb(through: places.enumerated().map { isKnown || $0.offset != number ? $0.element : nil }, at: number)
+            let page = VoyageRow.Page(number: lies.number, rest: lies.rest, photo: .init(name: "photo", shade: VoyageShade()))
+            row = VoyageRow(pages: [page], room: plan.room, isCalm: isCalm)
+        }
+
+        var name: String { "\(lies.kind) \(lies.number), \(lies.plan.height)" }
+        func rise(_ share: Double) -> VoyageRise { VoyageRise(height: lies.plan.height, way: lies.plan.height * share, isCalm: row.isCalm) }
+        func ground(_ share: Double) -> VoyageGround {
+            VoyageGround(globe: row.isCalm ? still : still.risen(from: still, share, away: -16), web: web, foot: sky.foot)
+        }
+        /// Where the trip's place stands on the screen then.
+        func spot(_ share: Double) throws -> SIMD2<Double> {
+            let sight = try #require(ground(share).spot)
+            return SIMD2(sight.x, rise(share).onEarth(sight.y))
+        }
+        func picture(_ share: Double, _ sway: VoyageSway = VoyageSway(), breath: Double? = nil) -> VoyagePicture {
+            var row = row
+            row.breath = breath.map { VoyageBreath(page: lies.number, time: $0) }
+            return row.picture(at: Double(lies.number), sway, rise(share), on: ground(share))
+        }
+    }
+
+    private static let newest = VoyageScenes.all.filter(\.rest.isFree)
+    /// Under an older photo its silk goes on to the next trip.
+    private static let pulled = newest + VoyageScenes.five.prefix(4)
+    private static func far(_ one: SIMD2<Double>, _ other: SIMD2<Double>) -> Double { hypot(one.x - other.x, one.y - other.y) }
+
+    @Test("At rest it is the start page, and up there only the light at the trip's place is left of the photo")
+    func itArrivesAtThePlace() throws {
+        for lies in Self.pulled {
+            let scene = Scene(lies), spot = try scene.spot(1)
+            #expect(scene.picture(0) == scene.row.picture(at: Double(lies.number)), "\(scene.name): at rest it is another picture")
+            let up = scene.picture(1), thread = try #require(up.threads.last), points = thread.way.points
+            #expect(up.threads.count == 1 && up.shots.isEmpty && up.shade?.much ?? 0 == 0, "\(scene.name)")
+            // The silk lies through the place: where it ends, its free end stands a finger's width off at most.
+            let near = points.filter { $0.alpha > 0.5 }.map { Self.far($0.spot, spot) }.min() ?? 99, end = try #require(points.last)
+            #expect(near < 2, "\(scene.name): \(near) points beside its place")
+            if lies.rest.isFree { #expect(Self.far(end.spot, spot) < 16 && end.alpha > 0.9, "\(scene.name): it ends at \(end.spot), \(spot)") }
+            let lights = up.sparks.filter { $0.strength > 0.02 }
+            #expect(lights.count == 1 && Self.far(lights[0].place, spot) < 0.01, "\(scene.name): \(up.sparks)")
+        }
+    }
+
+    /// „der Punkt … ist nicht an der richtigen Stelle“ (Fuchs, 2 January 2027): the light of the place is there before the photo, on its true spot, and it
+    /// shines most as that lands.
+    @Test func itsLightIsWhereTheTripWas() throws {
+        for lies in Self.newest {
+            let scene = Scene(lies)
+            func light(_ share: Double) throws -> Double {
+                let spot = try scene.spot(share)
+                return scene.picture(share).sparks.filter { Self.far($0.place, spot) < 0.01 }.map(\.strength).max() ?? 0
+            }
+            let row = try stride(from: 0.2, through: 1, by: 0.02).map { (share: $0, light: try light($0)) }
+            let most = try #require(row.max { $0.light < $1.light })
+            #expect(row[0].light < 0.01 && (0.82...0.96).contains(most.share) && most.light > 0.45, "\(scene.name): \(most)")
+            #expect((0.15...0.4).contains(row[row.count - 1].light), "\(scene.name): \(row[row.count - 1]) stays")
+            // A light that comes along the silk makes it glow up there too.
+            let spot = try scene.spot(1), glows = scene.picture(1, breath: VoyageBreath.runs).sparks.filter { Self.far($0.place, spot) < 0.01 }
+            #expect(glows.map(\.strength).max() ?? 0 > row[row.count - 1].light + 0.2, "\(scene.name): \(glows)")
+        }
+    }
+
+    /// It is no card in the dark: its sides melt before one sees that it grows small, and it lies over the earth only once the words have gone.
+    @Test func itMeltsBeforeItGrowsSmall() throws {
+        for lies in Self.newest {
+            let scene = Scene(lies), rest = try #require(scene.picture(0).shots.first)
+            var before = rest.place.z
+            for share in stride(from: 0.01, through: 0.9, by: 0.01) {
+                let now = scene.picture(share), shot = try #require(now.shots.first), small = shot.place.z / rest.place.z
+                #expect(small <= before + 1e-9, "\(scene.name) at \(share)")
+                before = small
+                let melts = shot.edges.x / shot.place.z * (1 - shot.whole)
+                #expect(small > 0.995 || melts > (small > 0.97 ? 0.08 : 0.3), "\(scene.name) at \(share): it is \(small) large, its side melts over \(melts)")
+                #expect(now.isAbove == (share > 0.2) && (!now.isAbove || (now.shade?.much ?? 0) < 0.001), "\(scene.name) at \(share)")
+            }
+            #expect(before < 0.06, "\(scene.name): \(before) of it is left")
+        }
+    }
+
+    @Test("Pulled up evenly nothing jumps, and the silk never folds")
+    func itMovesSmoothly() throws {
+        for lies in Self.pulled.enumerated().filter({ $0.offset % 2 == 0 }).map(\.element) {
+            let scene = Scene(lies)
+            var last: [SilkPoint] = [], shot: SIMD4<Double>?, rested = 0.0
+            for step in 0...100 {
+                let share = Double(step) / 100, now = scene.picture(share), way = try #require(now.threads.last).way.points.filter { $0.alpha > 0.05 }
+                if step > 1 {
+                    // Every eighth point of it lies near where the silk lay before.
+                    let moved = stride(from: 0, to: way.count, by: 8).map { index in last.map { Self.far($0.spot, way[index].spot) }.min() ?? 0 }.max() ?? 0
+                    #expect(moved < lies.plan.height * 0.05, "\(scene.name) at \(share): \(moved) pt")
+                }
+                if let old = shot, let new = now.shots.first?.place {
+                    let off = Self.far(SIMD2(old.x + old.z / 2, old.y + old.w / 2), SIMD2(new.x + new.z / 2, new.y + new.w / 2))
+                    #expect(off < lies.plan.height * 0.03 && abs(old.w - new.w) < lies.plan.height * 0.03, "\(scene.name) at \(share): the photo jumps")
+                }
+                (last, shot) = (way, now.shots.first?.place)
+                let turns = zip(way, way.dropFirst()).filter { Self.far($0.spot, $1.spot) > 0.3 }.map { atan2($1.y - $0.y, $1.x - $0.x) }
+                let sharpest = zip(turns, turns.dropFirst()).map { abs(remainder($0 - $1, 2 * .pi)) }.max() ?? 0
+                if step == 0 { rested = sharpest }
+                #expect(sharpest < max(rested * 1.3, 0.3), "\(scene.name) at \(share) has a corner: \(sharpest), at rest \(rested)")
+            }
+        }
+    }
+
+    /// Nobody knows where the trip was, or the earth is not drawn yet: the photo sinks all the same, and nothing of its silk is left.
+    @Test func withoutAPlaceItOnlyGoes() throws {
+        let scene = Scene(Self.newest[0], isKnown: false)
+        for share in [0.1, 0.5, 0.9, 1] {
+            for now in [scene.picture(share), scene.row.picture(at: Double(scene.lies.number), VoyageSway(), scene.rise(share))] {
+                let points = now.threads.flatMap(\.way.points)
+                #expect(points.allSatisfy { $0.x.isFinite && $0.y.isFinite && $0.alpha.isFinite } && now.shots.allSatisfy { $0.place.z > 0 })
+                if share > 0.95 { #expect(points.allSatisfy { $0.alpha < 0.01 } && now.sparks.allSatisfy { $0.strength < 0.01 }) }
+            }
+        }
+    }
+
+    /// Reduce Motion: the photo goes as the page does, as large as it is, and the thread on the earth comes out of the dark.
+    @Test func calmNothingFlies() throws {
+        let scene = Scene(Self.newest[0], isCalm: true), rest = try #require(scene.picture(0).shots.first)
+        for share in [0.2, 0.5, 0.8] {
+            let now = scene.picture(share), shot = try #require(now.shots.first)
+            #expect(shot.place == rest.place - SIMD4(0, scene.lies.plan.height * share, 0, 0) && !now.isAbove)
+        }
+        let up = scene.picture(1), thread = try #require(up.threads.last), spot = try scene.spot(1), end = try #require(thread.way.points.last)
+        #expect(up.shots.isEmpty && thread.solid > 0.99 && Self.far(end.spot, spot) < 1 && end.alpha > 0.9, "\(end), \(spot)")
+        #expect(scene.picture(0.3).threads.count == 1, "\(scene.picture(0.3).threads.map(\.solid)), \(scene.picture(0.5).threads.map(\.solid))")
+        #expect(up.sparks.count == 1 && Self.far(up.sparks[0].place, spot) < 1)
+    }
+}

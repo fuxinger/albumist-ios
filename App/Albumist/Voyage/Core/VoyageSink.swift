@@ -112,7 +112,8 @@ struct VoyageSink: Hashable, Sendable {
         let up = min(max(atan2(-on.y, on.x), -.pi), .pi), turn = on.x >= 0 ? min(max(0.9 - up, -0.8), 0.8) : max(min(.pi - 0.9 - up, 0.8), -0.8)
         let rests = isFree ? SIMD2(cos(up + turn), -sin(up + turn)) * 13 : on * 4
         let bends = (0..<SilkBends.count).map { lens.scale * pow(1 - calm, 1 + 0.35 * Double($0)) }
-        let wide = ground.map { Self.wide(on: $0.globe) } ?? 2.6, near = pow(lens.scale, 0.9), fine = VoyageGlobe.smooth(share, 0.3, 0.95), behind = 1 - VoyageGlobe.smooth(share, 0.3, 0.6)
+        let wide = ground.map { Self.wide(on: $0.globe) } ?? 2.6, near = pow(lens.scale, 0.9)
+        let fine = VoyageGlobe.smooth(share, 0.3, 0.95), behind = 1 - VoyageGlobe.smooth(share, 0.3, 0.6)
         return SilkBends(lies).drawn(bends, line: line + (rests - line) * calm).map { point in
             var made = point
             (made.x, made.y) = (point.x + from.x - first.x, point.y + from.y - first.y)

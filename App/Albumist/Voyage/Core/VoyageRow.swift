@@ -250,8 +250,9 @@ struct VoyageRow: Sendable {
             })), place = SIMD4(0, -up, room.width, room.height)
             var light = page.rest.light
             light.place.y -= up
-            var thread = VoyagePicture.Thread(way: way.lost(above: room.top - 68, whole: room.top - 24, by: min(up / 60, 1)), light: light, shadow: Self.shadow(),
-                                              cover: page.rest.isBehind ? page.photo.map { .init(photo: $0.name, place: place, part: $0.part) } : nil)
+            let cover = page.rest.isBehind ? page.photo.map { VoyagePicture.Cover(photo: $0.name, place: place, part: $0.part) } : nil
+            var thread = VoyagePicture.Thread(way: way.lost(above: room.top - 68, whole: room.top - 24, by: min(up / 60, 1)), light: light,
+                                              shadow: Self.shadow(), cover: cover)
             thread.solid = seen * (page.grown ?? 1)
             made.threads.append(thread)
             if let end = way.points.last { made.sparks += lights(page, end: end.spot, seen: thread.solid) }

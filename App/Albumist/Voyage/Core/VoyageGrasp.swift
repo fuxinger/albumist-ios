@@ -25,14 +25,24 @@ struct VoyageGrasp: Hashable, Sendable {
         var near = 1.0
     }
 
-    /// The screen, and what of it the clock's row and the iPhone's own foot take.
-    var room: Room
+    /// The screen, and between which heights of it nothing else stands: under the round buttons and over the iPhone's own foot.
     struct Room: Hashable, Sendable {
         var width: Double
         var height: Double
         var top: Double
         var foot: Double
+
+        init(width: Double, height: Double, top: Double, foot: Double) { (self.width, self.height, self.top, self.foot) = (width, height, top, foot) }
+
+        /// A note at the foot („Rückgängig“) does not count: it goes again.
+        init(_ screen: VoyageScreen) {
+            self.init(width: screen.size.width, height: screen.size.height, top: screen.top - 4, foot: screen.size.height - max(screen.foot, 11))
+        }
     }
+
+    let room: Room
+    /// Reduce Motion: it turns under the finger and does nothing by itself. It stays as large as it is, and as it was turned, until the page goes.
+    let isCalm: Bool
 
     private var phase = Phase.lies
     private var stand = Stand()
@@ -52,13 +62,15 @@ struct VoyageGrasp: Hashable, Sendable {
     /// So much of the screen's width the whole earth takes, from its middle to its rim.
     private static let whole = 0.455
 
-    init(room: Room) { self.room = room }
+    init(room: Room, isCalm: Bool = false) { (self.room, self.isCalm) = (room, isCalm) }
 
     /// 0: it lies over the words, which are there. 1: it is alone.
     var alone: Double { stand.hold }
     var isHeld: Bool { phase == .held }
     /// Nothing moves, and nothing will by itself.
     var isStill: Bool { phase == .lies }
+    /// Two fingers went on apart where it came no nearer: now the large globe is asked for.
+    var wantsMore: Bool { stand.near > (isCalm ? 1.15 : Self.nearest * 1.04) }
 
     /// How it is seen. `rests`: as the page has it.
     func globe(_ rests: VoyageGlobe) -> VoyageGlobe {
@@ -67,6 +79,7 @@ struct VoyageGrasp: Hashable, Sendable {
         let times = pow(radius / rests.radius, share) * (1 + (stand.near - 1) * share), high = room.top + free * 0.47
         let middle = GeoCoordinate(latitude: min(max(rests.middle.latitude + stand.north, -80), 80),
                                    longitude: remainder(rests.middle.longitude + stand.east, 360))
+        guard !isCalm else { return VoyageGlobe(middle: middle, radius: rests.radius, centre: rests.centre, wide: rests.wide) }
         return VoyageGlobe(middle: middle, radius: rests.radius * times,
                            centre: SIMD2(rests.centre.x + (room.width / 2 - rests.centre.x) * share, rests.centre.y + (high - rests.centre.y) * share),
                            wide: rests.wide * times)
@@ -88,7 +101,8 @@ struct VoyageGrasp: Hashable, Sendable {
         let way = finger - self.finger
         self.finger = finger
         // Beyond its nearest it gives way a little, as everything on the iPhone does.
-        stand.near = min(max(stand.near * (stand.near * near > Self.nearest || stand.near * near < 1 ? pow(near, 0.3) : near), 0.8), Self.nearest * 1.2)
+        let much = !isCalm && (stand.near * near > Self.nearest || stand.near * near < 1) ? pow(near, 0.3) : near
+        stand.near = min(max(stand.near * much, 0.8), Self.nearest * 1.2)
         if grabbed != nil { follows(rests) } else {
             // Beside the earth it is turned all the same.
             let rate = 180 / .pi / globe(rests).radius
@@ -105,9 +119,10 @@ struct VoyageGrasp: Hashable, Sendable {
 
     /// The person wants the words back, or the page goes: now, and quicker.
     mutating func lets(go takes: Double? = nil) {
-        guard stand != Stand() else { return phase = .lies }
+        if case .returns = phase { return }
+        guard stand.hold > 0 else { return phase = .lies }
         let far = hypot(stand.east * cos(stand.north * .pi / 180), stand.north)
-        phase = .returns(0, takes: takes ?? 1.5 + 1.1 * min(far / 180, 1), from: stand)
+        phase = .returns(0, takes: takes ?? (isCalm ? 0.7 : 1.5 + 1.1 * min(far / 180, 1)), from: stand)
         (grabbed, speed, rise) = (nil, SIMD2(0, 0), 0)
     }
 
@@ -146,6 +161,7 @@ struct VoyageGrasp: Hashable, Sendable {
             before = now
         case .left(let since):
             rises(seconds)
+            if isCalm { speed = SIMD2(0, 0) }
             speed.clamp(lowerBound: SIMD2(repeating: -260), upperBound: SIMD2(repeating: 260))
             turns(by: speed * seconds, rests)
             speed *= exp(-seconds / 0.7)
@@ -158,8 +174,8 @@ struct VoyageGrasp: Hashable, Sendable {
             // First it turns, then it comes nearer, and the words with it.
             let gone = since + seconds, away = 1 - Self.softest(gone / takes / 0.76), left = 1 - Self.softest((gone / takes - 0.32) / 0.68)
             stand = Stand(hold: from.hold * left, east: remainder(from.east, 360) * away, north: from.north * away, near: 1 + (from.near - 1) * left)
-            phase = .returns(gone, takes: takes, from: from)
-            if gone >= takes { (phase, stand) = (.lies, Stand()) }
+            if isCalm { (stand.east, stand.north, stand.near) = (from.east, from.north, 1) }
+            phase = gone >= takes ? .lies : .returns(gone, takes: takes, from: from)
         }
     }
 

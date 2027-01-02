@@ -152,7 +152,7 @@ struct VoyageStart: View {
             strip.shows([], in: plan.room)
             backdrop?.photo = nil
         }
-        .onAppear { earth.moved = { [strip] in strip.spot = $0 } }
+        .onAppear { earth.moved = { [strip] in strip.ground = $0 } }
         .task(id: Ground(trips: trips.map(\.id), map: model.travel.map.map(ObjectIdentifier.init), width: Double(screen.size.width), height: height, sky: sky,
                          scale: Double(displayScale), highContrast: contrast == .increased, isCalm: isCalm, waits: story != nil)) {
             await drawsEarth(trips, sky)
@@ -189,7 +189,7 @@ struct VoyageStart: View {
     /// To where this photo's trip was: at the photo's foot once it rests, else as the page is pulled up.
     private func turnsTheEarth() {
         let trips = model.voyageTrips
-        earth.goal = (trips.first { $0.id == seen } ?? trips.last).flatMap { model.voyagePlaces(of: [$0]).first }
+        earth.goal = trips.first { $0.id == seen }?.id ?? trips.last?.id
     }
 
     /// The photo comes first, then the earth. The places come with the trips' map; without one the middles of the countries stand in after a while.
@@ -202,8 +202,8 @@ struct VoyageStart: View {
         guard !Task.isCancelled else { return }
         await PassportGeography.shared.load(from: model.worldMap, countries: [])
         guard !Task.isCancelled else { return }
-        await earth.draw(VoyageEarth.Order(places: model.voyagePlaces(of: trips), countries: model.travelCount.countries.map(\.code).sorted(),
-                                           width: Double(screen.size.width), height: Double(screen.size.height), sky: sky, scale: Double(displayScale),
+        await earth.draw(VoyageEarth.Order(stops: model.voyageStops(of: trips), countries: model.travelCount.countries.map(\.code).sorted(),
+                                           room: VoyageGrasp.Room(screen), sky: sky, scale: Double(displayScale),
                                            highContrast: contrast == .increased, isCalm: reduceMotion))
         turnsTheEarth()
     }

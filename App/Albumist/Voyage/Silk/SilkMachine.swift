@@ -63,7 +63,7 @@ struct SilkMachine: @unchecked Sendable {
     // MARK: A whole picture
 
     /// On a sheet of its own, which is clear (or black, `isSolid`) before.
-    func pass(on target: any MTLTexture, isSolid: Bool = false, with buffer: any MTLCommandBuffer, _ draws: (any MTLRenderCommandEncoder) -> Void) {
+    private func pass(on target: any MTLTexture, isSolid: Bool = false, with buffer: any MTLCommandBuffer, _ draws: (any MTLRenderCommandEncoder) -> Void) {
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = target
         (pass.colorAttachments[0].loadAction, pass.colorAttachments[0].storeAction) = (.clear, .store)
@@ -114,7 +114,7 @@ struct SilkMachine: @unchecked Sendable {
     }
 
     /// Before anything is drawn with it: how much of the silk's light arrives where, on a small sheet of its own. nil: nothing shines.
-    @MainActor func light(_ moment: Moment, in room: SilkField, with buffer: any MTLCommandBuffer) -> (any MTLTexture)? {
+    @MainActor private func light(_ moment: Moment, in room: SilkField, with buffer: any MTLCommandBuffer) -> (any MTLTexture)? {
         guard !moment.lamps.isEmpty, let sheet = room.canvas(for: moment.screen, on: device), let lamps = device.silkBuffer(moment.lamps) else { return nil }
         pass(on: sheet, with: buffer) { pen in
             let small = SilkScreen(width: moment.screen.width, height: moment.screen.height, scale: Double(sheet.width) / max(moment.screen.width, 1))
@@ -128,10 +128,24 @@ struct SilkMachine: @unchecked Sendable {
         return sheet
     }
 
-    /// The photos, the older ones first, over them the page's own dark, and the light of the silk. Of the photos only those are drawn that are there.
-    func draw(photosOf moment: Moment, lit field: (any MTLTexture)? = nil, with pen: any MTLRenderCommandEncoder) {
+    /// The page's two sheets: the floor lies under everything on the page, the top over everything. `alone`: there is no floor under it.
+    enum Sheet { case floor, top, alone }
+
+    /// One of the sheets, whole. The silk's light falls where the photos are: on the floor, or on the top while they lie over the page.
+    @MainActor func draw(_ sheet: Sheet, of moment: Moment, in room: SilkField, on target: any MTLTexture, with buffer: any MTLCommandBuffer) {
+        let hasPhotos = sheet != .alone && (sheet == .floor) != moment.scene.picture.isAbove, isLit = hasPhotos || sheet == .alone
+        let field = isLit ? light(moment, in: room, with: buffer) : nil
+        pass(on: target, isSolid: sheet == .floor, with: buffer) { pen in
+            pen.setFragmentSamplerState(sampler, index: 0)
+            if hasPhotos { draw(photosOf: moment, lit: field, with: pen) }
+            if isLit { shine(moment, lit: field, isAlone: sheet != .floor, with: pen) }
+            if sheet != .floor { draw(silkOf: moment, with: pen) }
+        }
+    }
+
+    /// The photos, the older ones first, and over them the page's own dark. Only those are drawn that are there.
+    private func draw(photosOf moment: Moment, lit field: (any MTLTexture)?, with pen: any MTLRenderCommandEncoder) {
         let picture = moment.scene.picture, screen = moment.screen
-        pen.setFragmentSamplerState(sampler, index: 0)
         pen.setFragmentTexture(field ?? nothing, index: 1)
         pen.setRenderPipelineState(photos)
         for shot in picture.shots where shot.solid > 0.001 && shot.light > 0.001 {
@@ -145,13 +159,10 @@ struct SilkMachine: @unchecked Sendable {
             pen.setSilkValues(VoyageShadeValues(shade, on: screen))
             pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         }
-        shine(moment, lit: field, isAlone: false, with: pen)
     }
 
-    /// The silk, the first thread lowest. Around it the sheet stays as it was. `isAlone`: nothing of this moment lies under it, so its light comes too.
-    func draw(silkOf moment: Moment, lit field: (any MTLTexture)? = nil, isAlone: Bool = false, with pen: any MTLRenderCommandEncoder) {
-        pen.setFragmentSamplerState(sampler, index: 0)
-        if isAlone { shine(moment, lit: field, isAlone: true, with: pen) }
+    /// The silk, the first thread lowest, and the hearts of the single lights. Around it the sheet stays as it was.
+    private func draw(silkOf moment: Moment, with pen: any MTLRenderCommandEncoder) {
         for laid in moment.laid { draw(laid, moment.screen, with: pen) }
         pen.setRenderPipelineState(cores)
         for spark in moment.sparks {
@@ -162,6 +173,7 @@ struct SilkMachine: @unchecked Sendable {
 
     /// The silk alone, on whatever there is.
     func draw(_ threads: [VoyagePicture.Thread], _ screen: SilkScreen, with pen: any MTLRenderCommandEncoder) {
+        pen.setFragmentSamplerState(sampler, index: 0)
         draw(silkOf: moment(SilkScene(picture: VoyagePicture(threads: threads)), on: screen), with: pen)
     }
 

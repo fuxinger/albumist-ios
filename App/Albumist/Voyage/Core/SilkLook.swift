@@ -67,6 +67,14 @@ extension SilkValues {
         return SIMD4(Float(one.x), Float(one.y), Float(one.z), 0)
     }
 
+    /// The same picture for the gleam around it. `part`: the points that are drawn. `isAlone`: nothing lies under the silk's own sheet, so the light
+    /// covers what is there instead of adding to it.
+    func gleaming(of part: ClosedRange<Int>, isAlone: Bool) -> SilkValues {
+        var made = self
+        (made.shadowPart.x, made.shadowPart.y, made.glow.w) = (Float(part.lowerBound), Float(part.upperBound), isAlone ? 1 : 0)
+        return made
+    }
+
     /// The same picture for its shadow. `part`: the points that are drawn, `solid`: how solid the thread is that throws it.
     func casting(_ shade: SilkShadow, of part: ClosedRange<Int>, solid: Double = 1) -> SilkValues {
         var made = self
@@ -96,14 +104,18 @@ extension SilkPoint {
 }
 
 extension SilkWay {
-    /// The way as the chip reads it: place, width and blur; then alpha, light, what is hidden and how far its fibres have turned; then its shadow.
-    var forTheChip: [SIMD4<Float>] {
-        points.flatMap { point in
+    /// The way as the chip reads it: place, width and blur; then alpha, light, what is hidden and how far its fibres have turned; then its shadow, and
+    /// how much light comes from it.
+    func forTheChip(_ glow: SilkGlow = SilkGlow(much: 0)) -> [SIMD4<Float>] {
+        var made: [SIMD4<Float>] = []
+        made.reserveCapacity(points.count * 3)
+        for (point, shine) in zip(points, shining(glow)) {
             let under = point.under
-            return [SIMD4(Float(point.x), Float(point.y), Float(point.width), Float(point.blur)),
-                    SIMD4(Float(point.alpha), Float(point.light), Float(point.hidden), Float(point.turn)),
-                    SIMD4(Float(under.beside), Float(under.soft), Float(under.much), 0)]
+            made.append(SIMD4(Float(point.x), Float(point.y), Float(point.width), Float(point.blur)))
+            made.append(SIMD4(Float(point.alpha), Float(point.light), Float(point.hidden), Float(point.turn)))
+            made.append(SIMD4(Float(under.beside), Float(under.soft), Float(under.much), Float(shine)))
         }
+        return made
     }
 
     /// A stretch of it that is drawn at once, with as many fibres as its thickest place needs.

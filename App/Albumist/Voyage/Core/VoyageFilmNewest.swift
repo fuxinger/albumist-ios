@@ -26,6 +26,7 @@ extension VoyageFilm {
             var silk = thread(act, loose, at: now.time, lens)
             silk.cover?.part = newest.part(stage.place, 0)
             made.threads.append(silk)
+            if let spark = tip(of: act, silk.way, at: now.time) { made.sparks.append(spark) }
         }
         guard time > 1.5 else { return }
         made.threads.append(end(newest, growth, at: now.time, comes: (score.grows + 1.5, 2.6)))

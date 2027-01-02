@@ -2,7 +2,8 @@
 import Foundation
 import AlbumistCore
 
-/// The words of the first opening, as the draft's film sets them on its screen of 402 by 874 points: how large they are, and where they stand.
+/// The words of the first opening, on a screen of 402 by 874 points: how large they are, and where they stand. The photos reach far down, and the words
+/// stand under them in the dark: „Schrift weiter runter“ (Fuchs, 2 January 2027).
 struct VoyageCaption {
     /// What the words under a trip's photo are made of.
     struct Words: Equatable {
@@ -27,16 +28,16 @@ struct VoyageCaption {
 
     init(stage: VoyageStage, large: Double) {
         self.stage = stage
-        unit = min(stage.width / 402, (stage.height - stage.top - stage.photo) / 310.3)
+        unit = stage.unit
         self.large = min(max(large, 0.9), 1.4)
     }
 
     /// Where the photos end.
     var foot: Double { stage.top + stage.photo }
     /// How far down the letters stand: the place's name, under it the year; a year that hurries past; the line on which two of them stand.
-    var name: Double { foot + 85.8 * unit }
+    var name: Double { foot + (47 - 30 * (large - 1)) * unit }
     var under: Double { name + 45 * unit * large }
-    var quick: (line: Double, size: Double) { (foot + 112 * unit, 64 * unit * large) }
+    var quick: (line: Double, size: Double) { (foot + 66 * unit, 64 * unit * large) }
     var line: Double { name + 61.5 * unit * large }
     var small: Double { 40 * unit * large }
 

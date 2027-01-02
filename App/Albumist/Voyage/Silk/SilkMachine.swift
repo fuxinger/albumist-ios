@@ -2,13 +2,13 @@
 import CoreGraphics
 import Metal
 
-/// What the start page's pictures are drawn with (A299): the graphics chip's programs for the photos in the dark, for the dark under the words and
-/// for the silk (`SilkShader`, `VoyageLightShader`), and the one yarn all threads are made of. Made off the main thread, once; Metal's things may be
-/// used from any thread when they are made.
+/// What the start page's pictures are drawn with (A299): the graphics chip's programs for the photos in the dark, for the dark under the words, for
+/// the silk and for its light (`SilkShader`, `VoyageLightShader`, `SilkGlowShader`), and the one yarn all threads are made of. Made off the main
+/// thread, once; Metal's things may be used from any thread when they are made.
 struct SilkMachine: @unchecked Sendable {
     let device: any MTLDevice
     let queue: any MTLCommandQueue
-    private let fibres, shades, photos, darks: any MTLRenderPipelineState
+    private let fibres, shades, photos, darks, gleams, fields, hazes, cores: any MTLRenderPipelineState
     private let sampler: any MTLSamplerState
     /// Stands in where nothing covers the thread.
     private let nothing: any MTLTexture
@@ -29,15 +29,15 @@ struct SilkMachine: @unchecked Sendable {
 
     init(device: any MTLDevice) throws {
         guard let queue = device.makeCommandQueue() else { throw Missing() }
-        let library = try device.makeLibrary(source: SilkShader.common + SilkShader.metal + VoyageLightShader.metal, options: nil)
-        func program(_ vertex: String, _ fragment: String) throws -> any MTLRenderPipelineState {
+        let library = try device.makeLibrary(source: SilkShader.common + SilkShader.metal + VoyageLightShader.metal + SilkGlowShader.metal, options: nil)
+        func program(_ vertex: String, _ fragment: String, _ format: MTLPixelFormat = Self.format) throws -> any MTLRenderPipelineState {
             let asked = MTLRenderPipelineDescriptor()
             asked.label = vertex
             (asked.vertexFunction, asked.fragmentFunction) = (library.makeFunction(name: vertex), library.makeFunction(name: fragment))
             guard let colour = asked.colorAttachments[0] else { throw Missing() }
-            colour.pixelFormat = Self.format
-            // The colour comes ready with its share, as Core Animation wants it.
-            colour.isBlendingEnabled = true
+            colour.pixelFormat = format
+            // The colour comes ready with its share, as Core Animation wants it. Light without a share adds to what is there.
+            colour.isBlendingEnabled = format == Self.format
             (colour.sourceRGBBlendFactor, colour.destinationRGBBlendFactor) = (.one, .oneMinusSourceAlpha)
             (colour.sourceAlphaBlendFactor, colour.destinationAlphaBlendFactor) = (.one, .oneMinusSourceAlpha)
             return try device.makeRenderPipelineState(descriptor: asked)
@@ -53,6 +53,8 @@ struct SilkMachine: @unchecked Sendable {
         (self.device, self.queue, self.sampler, self.nothing, self.table, self.kinds, self.orders) = (device, queue, sampler, nothing, table, kinds, orders)
         (fibres, shades) = (try program("silkFibre", "silkFibrePoint"), try program("silkShade", "silkShadePoint"))
         (photos, darks) = (try program("lightSpot", "lightPoint"), try program("darkSpot", "darkPoint"))
+        (gleams, hazes) = (try program("silkGleam", "silkGleamPoint"), try program("hazeSpot", "hazePoint"))
+        (fields, cores) = (try program("hazeSpot", "fieldPoint", SilkField.format), try program("sparkSpot", "sparkPoint"))
     }
 
     /// The colours as the eye wants them already (`onScreen` in the programs): the chip adds nothing to them.
@@ -71,41 +73,122 @@ struct SilkMachine: @unchecked Sendable {
         pen.endEncoding()
     }
 
-    /// The photos, the older ones first, and over them the page's own dark. `prints`: what is known by name is drawn.
-    func draw(_ shots: [VoyagePicture.Shot], _ shade: VoyageShade?, _ prints: [String: SilkPrint], _ screen: SilkScreen,
-              with pen: any MTLRenderCommandEncoder) {
+    /// One moment made ready for the chip: every thread's way, for its gleam, its shadow and its fibres, and the lamps its light is made of.
+    struct Moment {
+        let scene: SilkScene
+        let screen: SilkScreen
+        let lamps: [SilkLamp]
+        /// The single lights that are seen, three at most.
+        let sparks: ArraySlice<SilkSpark>
+        fileprivate let laid: [Laid]
+    }
+
+    /// A thread in the chip's memory.
+    fileprivate struct Laid {
+        let way: any MTLBuffer
+        let part: ClosedRange<Int>
+        let pieces: [SilkWay.Piece]
+        let values: SilkValues
+        let front, other: (any MTLTexture)?
+        let shadow: SilkShadow?
+        let solid: Double
+        let shines: Bool
+    }
+
+    func moment(_ scene: SilkScene, on screen: SilkScreen) -> Moment {
+        let picture = scene.picture, size = SIMD2(screen.width, screen.height)
+        let sparks = picture.sparks.filter { $0.strength > 0.002 }.suffix(SilkHazeValues.most)
+        return Moment(scene: scene, screen: screen, lamps: picture.lamps(on: size), sparks: sparks,
+                      laid: picture.threads.compactMap { laid($0, scene.prints, screen) })
+    }
+
+    private func laid(_ thread: VoyagePicture.Thread, _ prints: [String: SilkPrint], _ screen: SilkScreen) -> Laid? {
+        let last = thread.way.points.count - 1, from = max(thread.part?.lowerBound ?? 0, 0), until = min(thread.part?.upperBound ?? last, last)
+        guard from < until, thread.solid > 0.001 else { return nil }
+        let part = from...until, pieces = thread.way.pieces(of: part, on: screen)
+        guard !pieces.isEmpty, let way = device.silkBuffer(thread.way.forTheChip(thread.glow)) else { return nil }
+        let front = thread.cover.flatMap { prints[$0.photo]?.front }, other = thread.cover?.other.flatMap { prints[$0]?.front }
+        let values = SilkValues(thread.light, on: screen, points: last + 1, solid: thread.solid, cover: front == nil && other == nil ? nil : thread.cover)
+        return Laid(way: way, part: part, pieces: pieces, values: values, front: front, other: other, shadow: thread.shadow, solid: thread.solid,
+                    shines: thread.glow.much > 0)
+    }
+
+    /// Before anything is drawn with it: how much of the silk's light arrives where, on a small sheet of its own. nil: nothing shines.
+    @MainActor func light(_ moment: Moment, in room: SilkField, with buffer: any MTLCommandBuffer) -> (any MTLTexture)? {
+        guard !moment.lamps.isEmpty, let sheet = room.canvas(for: moment.screen, on: device), let lamps = device.silkBuffer(moment.lamps) else { return nil }
+        pass(on: sheet, with: buffer) { pen in
+            let small = SilkScreen(width: moment.screen.width, height: moment.screen.height, scale: Double(sheet.width) / max(moment.screen.width, 1))
+            var values = SilkHazeValues(on: small, lamps: moment.lamps.count)
+            (values.screen.x, values.screen.y) = (Float(sheet.width), Float(sheet.height))
+            pen.setRenderPipelineState(fields)
+            pen.setSilkValues(values)
+            pen.setFragmentBuffer(lamps, offset: 0, index: 1)
+            pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        }
+        return sheet
+    }
+
+    /// The photos, the older ones first, over them the page's own dark, and the light of the silk. Of the photos only those are drawn that are there.
+    func draw(photosOf moment: Moment, lit field: (any MTLTexture)? = nil, with pen: any MTLRenderCommandEncoder) {
+        let picture = moment.scene.picture, screen = moment.screen
         pen.setFragmentSamplerState(sampler, index: 0)
+        pen.setFragmentTexture(field ?? nothing, index: 1)
         pen.setRenderPipelineState(photos)
-        for shot in shots where shot.solid > 0.001 && shot.light > 0.001 {
-            guard let print = prints[shot.photo] else { continue }
-            pen.setSilkValues(VoyageLightValues(shot, on: screen, wide: Double(print.picture.width)))
+        for shot in picture.shots where shot.solid > 0.001 && shot.light > 0.001 {
+            guard let print = moment.scene.prints[shot.photo] else { continue }
+            pen.setSilkValues(VoyageLightValues(shot, on: screen, wide: Double(print.picture.width), isLit: field != nil))
             pen.setFragmentTexture(print.picture, index: 0)
             pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         }
-        guard let shade, shade.much > 0.001 else { return }
-        pen.setRenderPipelineState(darks)
-        pen.setSilkValues(VoyageShadeValues(shade, on: screen))
-        pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        if let shade = picture.shade, shade.much > 0.001 {
+            pen.setRenderPipelineState(darks)
+            pen.setSilkValues(VoyageShadeValues(shade, on: screen))
+            pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        }
+        shine(moment, lit: field, isAlone: false, with: pen)
     }
 
-    /// The silk, the first thread lowest. Around it the sheet stays as it was.
-    func draw(_ threads: [VoyagePicture.Thread], _ prints: [String: SilkPrint], _ screen: SilkScreen, with pen: any MTLRenderCommandEncoder) {
+    /// The silk, the first thread lowest. Around it the sheet stays as it was. `isAlone`: nothing of this moment lies under it, so its light comes too.
+    func draw(silkOf moment: Moment, lit field: (any MTLTexture)? = nil, isAlone: Bool = false, with pen: any MTLRenderCommandEncoder) {
         pen.setFragmentSamplerState(sampler, index: 0)
-        for thread in threads { draw(thread, prints, screen, with: pen) }
+        if isAlone { shine(moment, lit: field, isAlone: true, with: pen) }
+        for laid in moment.laid { draw(laid, moment.screen, with: pen) }
+        pen.setRenderPipelineState(cores)
+        for spark in moment.sparks {
+            pen.setSilkValues(SilkHazeValues(on: moment.screen, sparks: [spark]))
+            pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        }
     }
 
-    private func draw(_ thread: VoyagePicture.Thread, _ prints: [String: SilkPrint], _ screen: SilkScreen, with pen: any MTLRenderCommandEncoder) {
-        let last = thread.way.points.count - 1, from = max(thread.part?.lowerBound ?? 0, 0), until = min(thread.part?.upperBound ?? last, last)
-        guard from < until, thread.solid > 0.001 else { return }
-        let part = from...until, pieces = thread.way.pieces(of: part, on: screen)
-        guard !pieces.isEmpty, let way = device.silkBuffer(thread.way.forTheChip) else { return }
-        let front = thread.cover.flatMap { prints[$0.photo]?.front }, other = thread.cover?.other.flatMap { prints[$0]?.front }
-        let values = SilkValues(thread.light, on: screen, points: last + 1, solid: thread.solid, cover: front == nil && other == nil ? nil : thread.cover)
-        pen.setVertexBuffer(way, offset: 0, index: 1)
-        pen.setFragmentTexture(front ?? nothing, index: 0)
-        pen.setFragmentTexture(other ?? nothing, index: 1)
-        if let shadow = thread.shadow, shadow.dark > 0.002 {
-            let cast = values.casting(shadow, of: part, solid: thread.solid), first = Int(cast.shadowPart.x), end = Int(cast.shadowPart.y)
+    /// The silk alone, on whatever there is.
+    func draw(_ threads: [VoyagePicture.Thread], _ screen: SilkScreen, with pen: any MTLRenderCommandEncoder) {
+        draw(silkOf: moment(SilkScene(picture: VoyagePicture(threads: threads)), on: screen), with: pen)
+    }
+
+    /// The haze the silk lights, the single lights, and the gleam right at the silk.
+    private func shine(_ moment: Moment, lit field: (any MTLTexture)?, isAlone: Bool, with pen: any MTLRenderCommandEncoder) {
+        if let field {
+            pen.setRenderPipelineState(hazes)
+            pen.setSilkValues(SilkHazeValues(on: moment.screen, sparks: moment.sparks, isAlone: isAlone))
+            pen.setFragmentTexture(field, index: 0)
+            pen.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+        }
+        for laid in moment.laid where laid.shines {
+            pen.setRenderPipelineState(gleams)
+            pen.setSilkValues(laid.values.gleaming(of: laid.part, isAlone: isAlone))
+            pen.setVertexBuffer(laid.way, offset: 0, index: 1)
+            pen.setFragmentTexture(laid.front ?? nothing, index: 0)
+            pen.setFragmentTexture(laid.other ?? nothing, index: 1)
+            pen.drawPrimitives(type: .triangleStrip, vertexStart: laid.part.lowerBound * 2, vertexCount: laid.part.count * 2)
+        }
+    }
+
+    private func draw(_ laid: Laid, _ screen: SilkScreen, with pen: any MTLRenderCommandEncoder) {
+        pen.setVertexBuffer(laid.way, offset: 0, index: 1)
+        pen.setFragmentTexture(laid.front ?? nothing, index: 0)
+        pen.setFragmentTexture(laid.other ?? nothing, index: 1)
+        if let shadow = laid.shadow, shadow.dark > 0.002 {
+            let cast = laid.values.casting(shadow, of: laid.part, solid: laid.solid), first = Int(cast.shadowPart.x), end = Int(cast.shadowPart.y)
             if end > first {
                 pen.setRenderPipelineState(shades)
                 pen.setSilkValues(cast)
@@ -113,16 +196,33 @@ struct SilkMachine: @unchecked Sendable {
             }
         }
         pen.setRenderPipelineState(fibres)
-        pen.setSilkValues(values)
+        pen.setSilkValues(laid.values)
         pen.setVertexBuffer(table, offset: 0, index: 2)
         pen.setVertexBuffer(kinds, offset: 0, index: 3)
         var bundle: Int?
-        for piece in pieces {
+        for piece in laid.pieces {
             if bundle != piece.bundle { pen.setVertexBuffer(orders[piece.bundle], offset: 0, index: 4) }
             bundle = piece.bundle
             pen.drawPrimitives(type: .triangle, vertexStart: piece.from * 6, vertexCount: (piece.until - piece.from) * 6,
                                instanceCount: SilkYarn.Bundle.all[piece.bundle])
         }
+    }
+}
+
+/// The small sheet that says how much of the silk's light arrives where: one for each view that draws silk, and only while it shines.
+@MainActor
+final class SilkField {
+    nonisolated static let format = MTLPixelFormat.rgba16Float
+    private var made: (any MTLTexture)?
+
+    /// As many points of the screen to one of its own as `SilkGlowShader.cell` says.
+    fileprivate func canvas(for screen: SilkScreen, on device: any MTLDevice) -> (any MTLTexture)? {
+        let width = max(Int((screen.width / SilkGlowShader.cell).rounded()), 1), height = max(Int((screen.height / SilkGlowShader.cell).rounded()), 1)
+        if let made, made.width == width, made.height == height { return made }
+        let asked = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: Self.format, width: width, height: height, mipmapped: false)
+        (asked.storageMode, asked.usage) = (.private, [.renderTarget, .shaderRead])
+        made = device.makeTexture(descriptor: asked)
+        return made
     }
 }
 

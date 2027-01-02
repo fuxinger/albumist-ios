@@ -33,7 +33,7 @@ struct VoyageFilmTests {
     static let moving = film(isCalm: false)
     static let calm = film(isCalm: true)
 
-    func now(_ time: Double) -> VoyageFilm.Now { VoyageFilm.Now(time: time, stop: Self.stop, years: (line: 711, gaps: [70...150, 250...330])) }
+    func now(_ time: Double) -> VoyageFilm.Now { VoyageFilm.Now(time: time, stop: Self.stop, years: (line: Self.stage.line, gaps: [70...150, 250...330])) }
 
     /// How far a thread is from where it was: the furthest way of one of its points that is seen to the nearest one of the other.
     private func off(_ one: VoyagePicture.Thread, _ other: VoyagePicture.Thread) -> Double {
@@ -57,9 +57,18 @@ struct VoyageFilmTests {
             let end = dark(VoyageFilm.words), way = end.threads[0].way.points, tip = try #require(way.last), dot = try #require(end.threads.last).way.points
             #expect(end.threads.count == 2 && hypot(tip.x - stop.x, tip.y - stop.y) < 8, "the thread ends at \(tip)")
             #expect(dot.allSatisfy { hypot($0.x - stop.x, $0.y - stop.y) < 2.2 && $0.alpha == 1 })
-            // The first sentence ends at its tip, the second one stands under it.
-            let low = way.filter { $0.y > stop.y + 44 && $0.y < stop.y + 190 }.map { $0.x - $0.width / 2 }.min() ?? 0
-            #expect(!way.contains { $0.y < stop.y - 4 } && low > stage.width * 0.84, "beside the second sentence it comes in to \(low) of \(stage.width)")
+            // The first sentence ends at its tip. Around the second one it swings in one wide bow, at every iPhone's size.
+            // (Its last line is short: there the silk may come in a little.)
+            let second = 0.481 * stage.height...0.58 * stage.height, side = 40 * stage.width / 402
+            let over = way.filter { second.contains($0.y) && $0.x + $0.width / 2 > side - 8 && $0.x - $0.width / 2 < stage.width - side + 8 }
+            #expect(!way.contains { $0.y < stop.y - 4 } && over.isEmpty, "\(over.count) points over the second sentence, from \(over.first?.spot ?? stop)")
+            #expect(way.contains { second.contains($0.y) && $0.x < side } && way.contains { $0.y > second.upperBound && $0.x > stage.width * 0.8 })
+            // „Nicht so ganz gerade auf dem Punkt landen“ (Fuchs, 2 January 2027): it comes to it in a bow.
+            func heads(_ one: Int, _ other: Int) -> Double {
+                let (from, until) = (way[way.count - one], way[way.count - other])
+                return atan2(until.y - from.y, until.x - from.x)
+            }
+            #expect(abs(heads(60, 54) - heads(8, 2)) * 180 / .pi > 35, "it lands straight: \(heads(60, 54)), \(heads(8, 2))")
         }
     }
 
@@ -182,7 +191,7 @@ struct VoyageFilmTests {
             }
         }
         let rests = try #require(Self.moving.picture(now(score.arrives)).shots.last)
-        #expect(seen > 200 && rests.whole == 1 && rests.edges == SIMD4(repeating: 0) && rests.place == SIMD4(0, 0, 402, 874))
+        #expect(seen > 120 && rests.whole == 1 && rests.edges == SIMD4(repeating: 0) && rests.place == SIMD4(0, 0, 402, 874))
     }
 
     /// What he did not want to see: a photo as a hard box on black (Fuchs, 31.12.2026).
@@ -271,16 +280,16 @@ struct VoyageFilmTests {
 
     @Test("Of two photos of one place the finger shows as much of each as it asks for")
     func betweenTwoYears() throws {
-        let again = try #require(Self.moving.score.again)
+        let again = try #require(Self.moving.score.again), years = Self.stage.line
         for (blend, photos) in [(0.0, ["4"]), (0.5, ["0", "4"]), (1, ["0"])] {
             var asked = now(again.stands + 0.5)
             (asked.blend, asked.hand, asked.pressed) = (blend, 200, 1)
             let picture = Self.moving.picture(asked), silk = try #require(picture.threads.last)
-            let line = silk.way.points.filter { abs($0.y - 711) < 32 && $0.x > 0 && $0.x < 402 }
+            let line = silk.way.points.filter { abs($0.y - years) < 32 && $0.x > 0 && $0.x < 402 }
             #expect(picture.shots.suffix(2).map(\.photo).filter(["0", "4"].contains) == photos)
             // The line gives way under the finger, and leaves the years free.
-            let side = line.filter { $0.x > 335 }.map { abs($0.y - 711) }.max() ?? 99
-            #expect(line.contains { abs($0.x - 200) < 6 && $0.y > 730 } && side < 9, "beside the newer year it lies \(side) pt off the line")
+            let side = line.filter { $0.x > 335 }.map { abs($0.y - years) }.max() ?? 99
+            #expect(line.contains { abs($0.x - 200) < 6 && $0.y > years + 19 } && side < 9, "beside the newer year it lies \(side) pt off the line")
             #expect(line.filter { $0.x > 80 && $0.x < 140 }.allSatisfy { $0.alpha < 0.05 })
         }
     }

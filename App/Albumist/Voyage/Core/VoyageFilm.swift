@@ -10,6 +10,8 @@ struct VoyageFilm: Sendable {
         var tone = VoyageTone()
         /// Who and what stands in it, in points of its place on the stage.
         var view: VoyagePath.View
+        /// So dark it has to be under the clock (`VoyageShade.clock`).
+        var clock = 0.34
     }
 
     /// The newest photo on the start page: the film ends with it.
@@ -40,6 +42,8 @@ struct VoyageFilm: Sendable {
         var time = 0.0
         /// Where the first sentence ends: the thread's tip is its full stop.
         var stop: SIMD2<Double>
+        /// From where to where the second sentence goes, in points: the silk swings around it. nil: as on the draft's screen.
+        var second: ClosedRange<Double>?
         /// The line of the years: how high it lies, and where the words stand on it.
         var years: (line: Double, gaps: [ClosedRange<Double>])?
         /// Of the two photos of one place: 0 the newer one, 1 the older one.
@@ -71,16 +75,17 @@ struct VoyageFilm: Sendable {
     /// So long the words in the dark stood: the silk of the first photo is the same, and breathes on.
     var since = 0.0
     private let old: [String: VoyageTone]
+    private let clocks: [String: Double]
 
     /// Part I only, until the photos are there.
     init(on stage: VoyageStage, isCalm: Bool = false) {
-        (self.stage, self.isCalm, score, newest, acts, old) = (stage, isCalm, VoyageTaleScore(VoyageTale(parts: [])), nil, [], [:])
+        (self.stage, self.isCalm, score, newest, acts, old, clocks) = (stage, isCalm, VoyageTaleScore(VoyageTale(parts: [])), nil, [], [:], [:])
     }
 
     init(_ score: VoyageTaleScore, photos: [String: Photo], newest: Newest, on stage: VoyageStage, isCalm: Bool = false) {
         (self.score, self.newest, self.stage, self.isCalm) = (score, newest, stage, isCalm)
         func view(_ photo: VoyageTale.Photo) -> VoyagePath.View { photos[photo.id]?.view ?? VoyagePath.View(width: stage.width, height: stage.photo) }
-        old = photos.mapValues(\.tone)
+        (old, clocks) = (photos.mapValues(\.tone), photos.mapValues(\.clock))
         let sides = Self.sides(score)
         // The place it comes back to: the same bow in both photos, and already when it was seen for the first time.
         var bow: VoyageStage.Lie?
@@ -129,7 +134,21 @@ struct VoyageFilm: Sendable {
             case .calm, .quick: passes(act, now, &made)
             }
         }
+        shades(&made)
         return made
+    }
+
+    /// The photos reach under the clock and „Überspringen“: there it is a little darker, as on the start page, as far as one of them is there.
+    private func shades(_ made: inout VoyagePicture) {
+        let dark = made.shots.map { shot in
+            (clocks[shot.photo] ?? 0) * min(shot.light, 1) * shot.solid * VoyageGlobe.smooth(shot.place.z / stage.width, 0.72, 1)
+        }.max() ?? 0
+        guard dark > 0.002 || made.shade != nil else { return }
+        var shade = made.shade ?? .under(clock: 0)
+        // At the end the page's own dark is there, with all its words need.
+        (shade.darks, shade.much) = (shade.darks * shade.much, 1)
+        shade.darks.x = max(shade.darks.x, dark)
+        made.shade = shade
     }
 
     /// It draws back into the dark, to the side to which its silk leaves the screen: one still sees it there when the thread has the next one already, at
@@ -138,8 +157,7 @@ struct VoyageFilm: Sendable {
         guard !isCalm else { return VoyageLens() }
         if act.scene.isLooped { return drawnBack(act, at: time) }
         let back = VoyageGlobe.smooth(time, act.scene.leaves, act.scene.leaves + act.scene.draws)
-        return VoyageLens(scale: 1 - 0.34 * back, centre: SIMD2(stage.width / 2, 0.3776 * stage.height),
-                          aside: SIMD2(act.lie.side == .left ? 0.2 : -0.2, -0.1) * back * stage.width)
+        return VoyageLens(scale: 1 - 0.34 * back, centre: stage.middle, aside: SIMD2(act.lie.side == .left ? 0.2 : -0.2, -0.1) * back * stage.width)
     }
 
     /// It is one thread: where it left the photo before this one it turns around, and runs on to this one. nil: this is the first.
@@ -149,7 +167,7 @@ struct VoyageFilm: Sendable {
         let before = acts[act.number - 1]
         if before.scene.isLooped { return (pulled(before), false) }
         if case .again = before.scene.kind {
-            return (SIMD2(before.lie.side == .right ? -0.075 * stage.width : 1.075 * stage.width, 0.8135 * stage.height), true)
+            return (SIMD2(before.lie.side == .right ? -0.075 * stage.width : 1.075 * stage.width, stage.line), true)
         }
         return (before.lie.near.last?.spot ?? SIMD2(stage.width / 2, stage.height), false)
     }
@@ -182,6 +200,7 @@ struct VoyageFilm: Sendable {
         let fetch = fetched(act, at: now.time)
         made.shots.append(shot(act, fetch, at: now.time))
         made.threads.append(thread(act, fetch, at: now.time))
+        if let spark = made.threads.last.flatMap({ tip(of: act, $0.way, at: now.time) }) { made.sparks.append(spark) }
     }
 
     /// Light everywhere, and a lamp that wanders a little at the near bend.

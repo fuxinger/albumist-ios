@@ -79,7 +79,7 @@ struct VoyageFirstDay: View {
         let stop = stop
         return VoyageStillSilk { size in
             guard let stop, size.width > 0 else { return VoyagePicture() }
-            return VoyageFilm(on: VoyageStage(width: size.width, height: size.height, bar: 54), isCalm: true).dark(.init(time: 100, stop: stop))
+            return VoyageFilm(on: VoyageStage(width: size.width, height: size.height), isCalm: true).dark(.init(time: 100, stop: stop))
         }
     }
 }

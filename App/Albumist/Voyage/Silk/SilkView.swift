@@ -9,8 +9,8 @@ struct SilkScene {
 }
 
 /// The silk thread over a page: clear where it is not (A299). It draws one picture when it is told to (`show`), or one for every beat of the screen
-/// while something moves (`move`), and nothing at all while the thread rests. With a floor it draws the photos there, for the same moment: both are
-/// drawn when the screen's next picture is put together, once, so the thread stands where the photo under it stands.
+/// while something moves (`move`), and nothing at all while the thread rests. With a floor it draws the photos there, for the same moment, and the light
+/// that falls on them: both are drawn when the screen's next picture is put together, once, so the thread stands where the photo under it stands.
 @MainActor
 final class SilkView: UIView {
     override static var layerClass: AnyClass { CAMetalLayer.self }
@@ -20,6 +20,7 @@ final class SilkView: UIView {
     /// Where the photos are; nil: only silk is drawn.
     let floor: SilkFloor?
     private let chip = SilkChipTimes()
+    private let field = SilkField()
     private var scene: @MainActor () -> SilkScene = { SilkScene() }
     private var step: (@MainActor (Double) -> Bool)?
     private var link: CADisplayLink?
@@ -111,8 +112,10 @@ final class SilkView: UIView {
         let from = CACurrentMediaTime(), scene = scene()
         let screen = SilkScreen(width: bounds.width, height: bounds.height, scale: metal.contentsScale, isWide: true)
         guard let buffer = machine.queue.makeCommandBuffer(), let sheet = metal.nextDrawable() else { return }
-        let ground = floor?.draws(scene, with: buffer)
-        machine.pass(on: sheet.texture, with: buffer) { machine.draw(scene.picture.threads, scene.prints, screen, with: $0) }
+        let moment = machine.moment(scene, on: screen), ground = floor?.draws(moment, with: buffer)
+        // Without a floor its light falls on its own sheet.
+        let isAlone = floor == nil, light = isAlone ? machine.light(moment, in: field, with: buffer) : nil
+        machine.pass(on: sheet.texture, with: buffer) { machine.draw(silkOf: moment, lit: light, isAlone: isAlone, with: $0) }
         // `@Sendable`: Metal calls it on a thread of its own.
         buffer.addCompletedHandler { @Sendable [chip] in chip.add($0.gpuEndTime - $0.gpuStartTime) }
         buffer.commit()
@@ -124,8 +127,8 @@ final class SilkView: UIView {
     }
 }
 
-/// The layer under everything on the page: the photos in the dark and the dark under the words, black where there is nothing. It draws nothing itself:
-/// the silk's view does, and only when something on it changed.
+/// The layer under everything on the page: the photos in the dark, the dark under the words and the silk's light on all of that, black where there is
+/// nothing. It draws nothing itself: the silk's view does, and only when something on it changed.
 @MainActor
 final class SilkFloor: UIView {
     override static var layerClass: AnyClass { CAMetalLayer.self }
@@ -135,6 +138,7 @@ final class SilkFloor: UIView {
     /// It is new on the screen or has another size: it has to be drawn.
     fileprivate var changed: (() -> Void)?
     private var drawn: Drawn?
+    private let field = SilkField()
     /// How often it was drawn so far, for the tests.
     private(set) var pictures = 0
 
@@ -143,6 +147,9 @@ final class SilkFloor: UIView {
         var shade: VoyageShade?
         /// Those of its photos that were there.
         var prints: [ObjectIdentifier]
+        /// The silk's light: it moves with the silk.
+        var lamps: [SilkLamp]
+        var sparks: [SilkSpark]
     }
 
     init(_ machine: SilkMachine) {
@@ -157,14 +164,16 @@ final class SilkFloor: UIView {
     required init?(coder: NSCoder) { nil }
 
     /// nil: it stands there already as it should.
-    fileprivate func draws(_ scene: SilkScene, with buffer: any MTLCommandBuffer) -> (any CAMetalDrawable)? {
+    fileprivate func draws(_ moment: SilkMachine.Moment, with buffer: any MTLCommandBuffer) -> (any CAMetalDrawable)? {
         guard let metal, window != nil, metal.drawableSize.width > 0 else { return nil }
-        let picture = scene.picture, now = Drawn(shots: picture.shots, shade: picture.shade,
-                                                 prints: picture.shots.compactMap { scene.prints[$0.photo].map(ObjectIdentifier.init) })
+        let screen = SilkScreen(width: bounds.width, height: bounds.height, scale: metal.contentsScale, isWide: true)
+        let moment = screen == moment.screen ? moment : machine.moment(moment.scene, on: screen), picture = moment.scene.picture
+        let prints = picture.shots.compactMap { moment.scene.prints[$0.photo].map(ObjectIdentifier.init) }
+        let now = Drawn(shots: picture.shots, shade: picture.shade, prints: prints, lamps: moment.lamps, sparks: Array(moment.sparks))
         guard now != drawn, let sheet = metal.nextDrawable() else { return nil }
         (drawn, pictures) = (now, pictures + 1)
-        let screen = SilkScreen(width: bounds.width, height: bounds.height, scale: metal.contentsScale, isWide: true)
-        machine.pass(on: sheet.texture, isSolid: true, with: buffer) { machine.draw(picture.shots, picture.shade, scene.prints, screen, with: $0) }
+        let light = machine.light(moment, in: field, with: buffer)
+        machine.pass(on: sheet.texture, isSolid: true, with: buffer) { machine.draw(photosOf: moment, lit: light, with: $0) }
         return sheet
     }
 

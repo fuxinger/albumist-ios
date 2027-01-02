@@ -133,7 +133,7 @@ struct VoyageCut: @unchecked Sendable {
     func film(on stage: VoyageStage, words: Double) -> VoyageFilm.Photo {
         let part = onStage ?? window, lines = (VoyageFound.line(glance.horizon, of: window, in: part), VoyageFound.line(glance.sky, of: window, in: part))
         return VoyageFilm.Photo(tone: glance.tone, view: found.view(part, width: stage.width, height: stage.photo, lines: lines, words: words,
-                                                                    melts: VoyageStage.melts))
+                                                                    melts: VoyageStage.melts), clock: VoyageShade.clock(for: glance))
     }
 
     /// A face lies under the words, which begin so far down.

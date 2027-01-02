@@ -6,8 +6,7 @@ import Testing
 @Suite("The first opening's stage")
 struct VoyageStageTests {
     /// The large iPhone, the small one, the 17e.
-    static let stages = [VoyageStage(width: 402, height: 874, bar: 62), VoyageStage(width: 375, height: 667, bar: 20),
-                         VoyageStage(width: 390, height: 844, bar: 47)]
+    static let stages = [VoyageStage(width: 402, height: 874), VoyageStage(width: 375, height: 667), VoyageStage(width: 390, height: 844)]
 
     static func view(_ kind: VoyageScenes.Kind, on stage: VoyageStage, words: Double = 120) -> VoyagePath.View {
         let horizon = kind == .nothing || kind == .portrait ? [] : Array(repeating: 0.47, count: 12)
@@ -38,8 +37,9 @@ struct VoyageStageTests {
             let way = lie.run.points, foot = stage.top + stage.photo
             let edge = try #require(lie.inside.last), far = try #require(way.first), near = try #require(way.last)
             #expect(way.allSatisfy { [$0.x, $0.y, $0.width, $0.blur, $0.alpha].allSatisfy(\.isFinite) })
-            // The place and the year stand some 90 points under the photo (`VoyageCaption`), 120 to either side.
-            let words = way.filter { $0.y > foot + 48 && $0.y < foot + 138 && abs($0.x - stage.width / 2) < 120 + $0.width / 2 }
+            // The place and the year stand close under the photo (`VoyageCaption`), 120 to either side.
+            let band = foot + 16 * stage.unit...foot + 98 * stage.unit
+            let words = way.filter { band.contains($0.y) && abs($0.x - stage.width / 2) < 120 + $0.width / 2 }
             #expect(words.isEmpty, "\(kind), \(lie.side): \(words.count) points over the words")
             // Fine and far away in the photo; it leaves it at its side, and comes thick out of the picture.
             #expect(far.width < 1.2 && far.y > stage.top && far.y < foot && near.y > stage.height + 30 && near.width > 30)
@@ -54,8 +54,9 @@ struct VoyageStageTests {
         for (_, kind, lie) in Self.lies {
             let way = lie.run.points
             for index in 6..<(way.count - 6) {
+                // Far away one looks along the ground: there a wide turn is a flat one.
                 let (bow, wide) = (bow(way, index), way[index].width)
-                #expect(bow > max(3, 0.55 * wide), "\(kind), \(lie.side): a bow of \(bow) pt at \(index), \(wide) pt wide")
+                #expect(bow > max(wide < 1 ? 2.4 : 3, 0.55 * wide), "\(kind), \(lie.side): a bow of \(bow) pt at \(index), \(wide) pt wide")
             }
         }
     }

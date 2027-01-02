@@ -54,6 +54,11 @@ struct VoyageBeginning: View {
                 .opacity(VoyageGlobe.smooth(time, 5.6, 6.9))
             Spacer(minLength: 20).frame(maxHeight: typeSize.isAccessibilitySize ? 40 : 116 * high)
             second(size: 27 * share * min(max(large, 0.9), 1.4))
+                // The silk swings around it.
+                .onGeometryChange(for: ClosedRange<Double>.self) { proxy in
+                    let place = proxy.frame(in: .named(Self.space))
+                    return place.minY...max(place.maxY, place.minY)
+                } action: { story.second = $0 }
                 .padding(.horizontal, 40 * share)
                 .opacity(VoyageGlobe.smooth(time, 7.2, 8.2))
             Spacer(minLength: 0)

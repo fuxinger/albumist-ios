@@ -20,9 +20,11 @@ struct VoyageLightValues: Hashable, Sendable {
     var covers = SIMD4<Float>(1, 0, 0, 0)
     /// Where its light spreads from, how far, and how much that counts.
     var lamp = SIMD4<Float>(0, 0, 1, 0)
+    /// The silk shines on it: how much that adds to what is seen, how much it brings out of the dark, and whether it shines at all.
+    var silk = SIMD4<Float>()
 
-    /// `wide`: so many points the photo's picture is wide.
-    init(_ shot: VoyagePicture.Shot, on screen: SilkScreen, wide: Double, grain: Float = 0) {
+    /// `wide`: so many points the photo's picture is wide. `isLit`: the silk's light is known (`SilkGlowShader`).
+    init(_ shot: VoyagePicture.Shot, on screen: SilkScreen, wide: Double, grain: Float = 0, isLit: Bool = false) {
         let scale = screen.scale, points = wide * shot.part.z, here = max(shot.place.z * scale, 1)
         self.screen = SIMD4(Float((screen.width * scale).rounded()), Float((screen.height * scale).rounded()), grain, Float(max(log2(points / 50), 0)))
         place = SIMD4<Float>(shot.place * scale)
@@ -34,6 +36,7 @@ struct VoyageLightValues: Hashable, Sendable {
         shape = SIMD4(Float(shot.oval), Float(shot.cloud), Float(shot.corners), Float(shot.whole))
         covers = SIMD4(Float(shot.covers), 0, 0, 0)
         lamp = SIMD4(Float(shot.lamp.x * scale), Float(shot.lamp.y * scale), Float(max(shot.lamp.z * scale, 1)), Float(shot.lamp.w))
+        if isLit { silk = SIMD4(SilkGlowShader.onPhoto.x, SilkGlowShader.onPhoto.y, 1, 0) }
     }
 }
 
@@ -41,7 +44,7 @@ struct VoyageLightValues: Hashable, Sendable {
 /// edges melt and fray like a cloud. Under the words of the start page lies the page's own dark.
 enum VoyageLightShader {
     static let metal = """
-    struct Light { float4 screen, place, part, edges, tone, look, shape, covers, lamp; };
+    struct Light { float4 screen, place, part, edges, tone, look, shape, covers, lamp, silk; };
     struct Spot { float4 at [[position]]; float2 here; };
     struct Dark { float4 screen, heights, darks, glow; };
 
@@ -60,7 +63,8 @@ enum VoyageLightShader {
         return out;
     }
 
-    fragment float4 lightPoint(Spot in [[stage_in]], constant Light &v [[buffer(0)]], texture2d<float> photo [[texture(0)]], sampler s [[sampler(0)]]) {
+    fragment float4 lightPoint(Spot in [[stage_in]], constant Light &v [[buffer(0)]], texture2d<float> photo [[texture(0)]],
+                               texture2d<float> field [[texture(1)]], sampler s [[sampler(0)]]) {
         const float3 eye = float3(.2290, .6917, .0793);
         float2 p = in.here, at = (p - v.place.xy) / v.place.zw, in_ = v.part.xy + at * v.part.zw;
         float seen = 1.;
@@ -75,11 +79,13 @@ enum VoyageLightShader {
         float3 c = photo.sample(s, in_, level(v.look.z)).rgb;
         float2 off = (p - v.lamp.xy) / v.lamp.z;
         float around = dot(photo.sample(s, in_, level(max(v.look.z, v.screen.w))).rgb, eye), own = dot(c, eye);
-        float light = v.look.x * mix(1., 1. / (1. + dot(off, off)), v.lamp.w);
+        // What lies beside the silk is lit by it; what hides it gets half of that.
+        float4 near = v.silk.z > 0. ? field.sample(s, p / v.screen.xy) : float4(0.);
+        float silk = near.r + near.g * .5, light = v.look.x * mix(1., 1. / (1. + dot(off, off)), v.lamp.w) + v.silk.y * silk;
         c = pow(max(mix(float3(own), c, v.look.y), 0.), float3(v.tone.w)) * pow(.18, 1. - v.tone.w);
         // The brightest parts come first, and they too begin from nothing.
         float turn = 1. - pow(saturate(around), .42), out = smoothstep(turn - .10, turn + .55, light * 1.55) * saturate(light * 25.);
-        c = mix(own * float3(.62, .80, 1.06) * .8, c, smoothstep(.25, .95, light)) * out * v.tone.rgb;
+        c = mix(own * float3(.62, .80, 1.06) * .8, c, smoothstep(.25, .95, light)) * out * v.tone.rgb * (1. + v.silk.x * glowing(silk));
         float lit = mix(seen * seen * (.55 + .45 * seen), 1., v.shape.w);
         float corner = 1. - v.shape.z * smoothstep(.30, 1.05, length((at - float2(.5, .52)) * float2(1.55, 1.75)));
         return float4(onScreen(c * lit * corner) + (grain(p, v.screen.z) - .5) / 170. * min(1., seen * 8.), lit * v.covers.x) * v.look.w;
@@ -148,8 +154,7 @@ struct VoyageShade: Hashable, Sendable {
         // How much light may be left behind the words, and behind the line, which is a little fainter than they are.
         // The button lays a breath of light on top of that (`VoyageVeil`), and its letters are small.
         let most = isStrong ? (words: 0.086, line: 0.086, clock: 0.16) : (words: 0.161, line: 0.130, clock: 0.30), button = isStrong ? 0.086 : 0.104
-        // At the clock's foot three quarters of the upper one are left.
-        darks.x = min(max(darks.x, Self.dark(for: glance.light(from: 0.02, until: 0.06), most: most.clock) / 0.74), 0.8)
+        darks.x = Self.clock(for: glance, most: most.clock)
         darks.y = min(max(darks.y, Self.dark(for: glance.light(from: place.top, until: place.line.lowerBound), most: most.words)), 0.85)
         // Down to the foot it only grows darker: as much as the line and the button ask for.
         func grown(_ y: Double) -> Double { max(VoyageGlobe.smooth(y, words, 1), 0.05) }
@@ -157,6 +162,18 @@ struct VoyageShade: Hashable, Sendable {
         let film = Self.dark(for: glance.light(from: place.line.upperBound, until: place.foot), most: button)
         let asked = max((line - darks.y) / grown(place.line.lowerBound), (film - darks.y) / grown(place.line.upperBound + 0.02))
         darks.z = min(max(darks.z, darks.y + asked), 0.92)
+    }
+
+    /// How dark it has to be at the top for the clock. At its foot three quarters of that are left.
+    static func clock(for glance: VoyageGlance, most: Double = 0.30) -> Double {
+        min(max(VoyageShade().darks.x, dark(for: glance.light(from: 0.02, until: 0.06), most: most) / 0.74), 0.8)
+    }
+
+    /// Only that: where no words stand on the photo.
+    static func under(clock dark: Double) -> VoyageShade {
+        var made = VoyageShade()
+        made.darks = SIMD3(dark, 0, 0)
+        return made
     }
 
     /// How much of the page's dark leaves no more light than that. It is mixed in as the screen shows light, not as the eye adds it.

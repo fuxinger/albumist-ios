@@ -23,6 +23,8 @@ struct SilkValues: Hashable, Sendable {
     /// Every how many points of the way a fibre's place is looked up, the screen's colours (0 the usual ones, 1 the wide ones), how much of the hard
     /// gleam is gone.
     var table = SIMD4<Float>(Float(SilkYarn.steps), Float(SilkYarn.places), 0, 0)
+    /// Its own light: how much of it is seen in the fibres, how much right around them; and whether that covers what lies there.
+    var glow = SIMD4<Float>(0.75, 0.019, 0, 0)
 }
 
 /// The silk as Metal draws it: every fibre a narrow strip, lit as a hair is (light runs along it), behind it soft shadows. The look and every
@@ -38,13 +40,15 @@ enum SilkShader {
     static float3 wide(float3 c, float much) {
         return mix(c, float3(dot(c, float3(.8225, .1774, 0.)), dot(c, float3(.0332, .9669, 0.)), dot(c, float3(.0171, .0724, .9108))), much);
     }
+    // The colour of the silk's light: crimson where there is little of it, warm gold where there is much.
+    static float3 glowing(float e) { return e * mix(float3(1., .075, .085), float3(1., .46, .24), saturate((e - .35) * .55)); }
 
     """
 
     static let metal = """
-    struct Values { float4 screen, light, lamp, from, gold, coverPlace, coverPart, shadow, shadowPart, table; };
+    struct Values { float4 screen, light, lamp, from, gold, coverPlace, coverPart, shadow, shadowPart, table, glow; };
     struct WayPoint { float4 place, look, under; };
-    struct Fibre { float4 at [[position]]; float4 across, bundle; float2 here; float2 shown; };
+    struct Fibre { float4 at [[position]]; float4 across, bundle; float2 here; float3 shown; };
     struct Shade { float4 at [[position]]; float2 across; float2 here; float2 shown; };
 
     static float covered(constant Values &v, texture2d<float> cover, texture2d<float> other, sampler s, float2 p, float hidden) {
@@ -77,7 +81,8 @@ enum SilkShader {
         float4 place = way[i].place, look = way[i].look, kind = kinds[fibre];
         Fibre out;
         out.across = out.bundle = float4(0.);
-        out.here = out.shown = float2(0.);
+        out.here = float2(0.);
+        out.shown = float3(0.);
         out.at = float4(2., 2., 0., 1.);
         if (there(way[from].place, fibre, kind) <= 0. && there(way[from + 1].place, fibre, kind) <= 0.) return out;
         float at = look.w * v.table.x;
@@ -96,7 +101,7 @@ enum SilkShader {
         out.across = float4(reach * side, half_, blur, back);
         out.bundle = float4(deep, atan2(own.y, own.x), look.y, kind.y);
         out.here = p;
-        out.shown = float2(look.x * there(place, fibre, kind), look.z);
+        out.shown = float3(look.x * there(place, fibre, kind), look.z, way[i].under.w);
         return out;
     }
 
@@ -115,6 +120,10 @@ enum SilkShader {
             + (float3(.52, .0150, .0310) * pow(sh, 22.) * .80 + float3(1., .300, .205) * pow(sh, 150.) * .95 * smoothstep(.25, 1., shade)) * hard;
         k *= deep * lit * (.55 + .75 * shade);
         k += (float3(.60, .075, .05) * pow(sh, 14.) + float3(1., .55, .36) * pow(sh, 110.)) * deep * v.light.w * in.bundle.z * (.5 + .8 * shade);
+        // Its own light comes from within: a faint red everywhere, and gold where a brighter one runs along it.
+        float shine = in.shown.z;
+        k += v.glow.x * round_ * (float3(.30, .012, .020) * shine * (.25 + .75 * deep)
+            + glowing(max(0., shine - 1.05)) * float3(.9, .8, .7) * (.35 + .65 * deep));
         if (v.gold.w > 0.) {
             float g = exp(-pow(length(in.here - v.gold.xy) / v.gold.z, 2.) * 1.4) * v.gold.w;
             k += (float3(.42, .135, .030) * pow(sl, 1.2) * round_ + float3(1., .62, .24) * pow(sh, 26.) * .9 + float3(1., .84, .52) * pow(sh, 130.) * 1.5)

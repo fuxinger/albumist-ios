@@ -152,7 +152,7 @@ struct SilkTests {
 
     /// As many numbers as the graphics chip reads, in the same order, and every program the app asks it for.
     @Test func swiftAndTheChipAgreeOnTheNumbers() throws {
-        let text = SilkShader.common + SilkShader.metal + VoyageLightShader.metal
+        let text = SilkShader.common + SilkShader.metal + VoyageLightShader.metal + SilkGlowShader.metal
         func names(_ group: String) throws -> [String] {
             let from = try #require(text.range(of: "struct \(group) { float4 ")), rest = text[from.upperBound...]
             return rest[..<(try #require(rest.firstIndex(of: ";")))].split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }
@@ -162,13 +162,15 @@ struct SilkTests {
         #expect(try names("Values") == own(SilkValues()))
         #expect(try names("Light") == own(VoyageLightValues(shot, on: screen, wide: 100)))
         #expect(try names("Dark") == own(VoyageShadeValues(VoyageShade(), on: screen)))
+        #expect(try names("Haze") == own(SilkHazeValues(on: screen)))
+        #expect(try names("Lamp") == own(SilkLamp(near: .zero, far: .zero)))
         let sizes: [Int] = [MemoryLayout<SilkValues>.stride, MemoryLayout<VoyageLightValues>.stride, MemoryLayout<VoyageShadeValues>.stride]
-        #expect(sizes == [160, 144, 64])
+        #expect(sizes == [176, 160, 64] && MemoryLayout<SilkHazeValues>.stride == 80 && MemoryLayout<SilkLamp>.stride == 32)
         let app = try AppSource.read("App/Albumist/Voyage/Silk/SilkMachine.swift")
-        for name in ["silkFibre", "silkShade", "lightSpot", "darkSpot"] {
+        for name in ["silkFibre", "silkShade", "silkGleam", "lightSpot", "darkSpot", "hazeSpot", "sparkSpot"] {
             #expect(text.contains(" \(name)(uint corner") && app.contains("\"\(name)\""), "\(name)")
         }
-        for name in ["silkFibrePoint", "silkShadePoint", "lightPoint", "darkPoint"] {
+        for name in ["silkFibrePoint", "silkShadePoint", "silkGleamPoint", "lightPoint", "darkPoint", "fieldPoint", "hazePoint", "sparkPoint"] {
             #expect(text.contains("fragment float4 \(name)(") && app.contains("\"\(name)\""), "\(name)")
         }
     }
@@ -222,7 +224,8 @@ struct SilkLookTests {
         #expect(cast.shadow == SIMD4(1, 3, 1.4, 0.35) && cast.shadowPart == SIMD4(160, 310, 0.25, 0) && cast.lamp == values.lamp)
         let way = SilkWay(points: [SilkPoint(x: 1, y: 2, width: 3, blur: 4, alpha: 0.5, light: 0.6, hidden: 0.7, turn: 0.8)])
         // Its shadow lies as far beside it as it is thick; what hangs high throws a wide one.
-        #expect(way.forTheChip == [SIMD4(1, 2, 3, 4), SIMD4(0.5, 0.6, 0.7, 0.8), SIMD4(0.6, 0, 1, 0)])
+        #expect(way.forTheChip() == [SIMD4(1, 2, 3, 4), SIMD4(0.5, 0.6, 0.7, 0.8), SIMD4(0.6, 0, 1, 0)])
+        #expect(way.forTheChip(SilkGlow()).map(\.w) == [4, 0.8, Float(0.62 + 0.38 * 0.6)])
         let high = SilkPoint(x: 0, y: 0, width: 10, casts: 0.5, lifted: 2).under
         #expect(abs(high.beside - 4.8) < 1e-9 && abs(high.soft - 2.56) < 1e-9 && abs(high.much - 0.5 / 1.56) < 1e-9)
         #expect(SilkPoint(x: 0, y: 0, width: 0.1).under.beside == 0.22)

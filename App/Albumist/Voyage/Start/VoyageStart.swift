@@ -341,7 +341,7 @@ extension VoyageStart {
 
 extension VoyageStart {
     /// Where its photos stand.
-    private var stage: VoyageStage { VoyageStage(width: screen.size.width, height: screen.size.height, bar: min(max(screen.clock - 8, 20), 54)) }
+    private var stage: VoyageStage { VoyageStage(width: screen.size.width, height: screen.size.height) }
 
     /// Once there are trips, never over another page, and not while the first analysis still finds more. For VoiceOver the start page says it all.
     private func begins(_ trips: [AlbumProposal]) -> Bool {

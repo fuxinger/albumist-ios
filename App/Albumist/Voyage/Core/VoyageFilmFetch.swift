@@ -25,11 +25,11 @@ extension VoyageFilm {
         let scene = act.scene, width = stage.width, isHung = scene.hangs > 0
         guard !scene.isFirst else { return (sinking(act, at: time).place(stage.place), 1) }
         // It comes quickly at first and lands softly, a little nearer with every step.
-        let drawn = Self.drawn((time - scene.caught) / scene.comes), small = (isHung ? 0.60 : scene.kind == .quick ? 0.44 : 0.32) * width
+        let drawn = Self.drawn((time - scene.caught) / scene.comes), small = (isHung ? 0.47 : scene.kind == .quick ? 0.40 : 0.30) * width
         let wide = small * pow(width / small, drawn), grown = (wide - small) / (width - small), high = wide * stage.photo / width
         // Far away it lies at the other side than the thread comes from, beside the one before, which draws back.
         let turn = turn(before: act), from = turn.map { $0.spot.x < width / 2 ? 1.0 : -1 } ?? (act.lie.side == .right ? 1 : -1)
-        let far = isHung ? SIMD2(0.5 * width + 0.17 * width * from, 0.585 * stage.height) : SIMD2(0.5 * width + 0.17 * width * from, 0.4 * stage.height)
+        let far = isHung ? SIMD2((0.5 + 0.235 * from) * width, 0.545 * stage.height) : SIMD2((0.5 + 0.17 * from) * width, 0.42 * stage.height)
         let stands = SIMD2(width / 2, stage.top + stage.photo / 2), middle = far + (stands - far) * grown
         return (sinking(act, at: time).place(SIMD4(middle.x - wide / 2, middle.y - high / 2, wide, high)), grown)
     }
@@ -153,8 +153,10 @@ extension VoyageFilm {
         made.light = 1.25 * there * (1 - gone)
         made.bright = (0.6 + 0.4 * there) * (1 - 0.5 * gone) * (1 - 0.15 * back)
         made.soft = 1.5 * (1 - there) + 1.6 * gone
-        let sides = melting(fetch.place), least = 96 * gone * unit
-        let soft = SIMD4(max(sides.left, least), 110 * (far * size + gone) * unit, max(sides.right, least), 104 * (far * size + gone) * unit)
+        // The last dark at its sides goes as it arrives; one that hurries past has less time for that.
+        let whole = scene.stands + min(0.45, 0.5 * (scene.leaves - scene.stands)), least = 96 * gone * unit
+        let sides = melting(fetch.place, opens: VoyageGlobe.smooth(time, scene.caught + 0.55 * scene.comes, whole))
+        let soft = SIMD4(max(sides.x, least), max(sides.y, 110 * (far * size + gone) * unit), max(sides.z, least), 104 * (far * size + gone) * unit)
         made.edges = pointwiseMax(stage.edges * size, soft)
         (made.oval, made.cloud) = (min(1, 1.2 * far + 0.4 * back + 0.75 * gone), max(0.3, 0.7 * loose, 0.6 * back))
         made.corners = 0.4 * fetch.near
@@ -168,10 +170,13 @@ extension VoyageFilm {
         return VoyageGlobe.smooth(time, scene.isLooped ? scene.gone - VoyageTaleScore.both - 0.12 : scene.leaves + 0.35 * scene.goes, scene.gone)
     }
 
-    /// As long as one sees a side of a photo it melts into the dark, each by its own gap; what stands on the stage ends with the screen.
-    func melting(_ place: SIMD4<Double>) -> (left: Double, right: Double) {
-        func soft(_ gap: Double) -> Double { min(3.4 * max(gap, 0), 0.24 * place.z) }
-        return (soft(place.x), soft(stage.width - place.x - place.z))
+    /// As long as one sees a side of a photo it melts into the dark, each by its own gap; what stands on the stage ends with the screen. `opens`: the
+    /// last dark at its sides is there until the photo has arrived, and only then goes, like an eye that opens: so it never has an edge.
+    /// Left, top, right.
+    func melting(_ place: SIMD4<Double>, opens: Double) -> SIMD3<Double> {
+        let dark = 64 * (1 - opens) * place.z / 402
+        func soft(_ gap: Double) -> Double { min(3.4 * max(gap, 0) + dark, 0.24 * place.z) }
+        return SIMD3(soft(place.x), soft(place.y), soft(stage.width - place.x - place.z))
     }
 
     /// The silk of a photo as it is there now.
@@ -186,7 +191,8 @@ extension VoyageFilm {
         return VoyagePicture.Thread(way: lens.place(way), light: lens.place(light),
                                     shadow: SilkShadow(beside: SIMD2(0.9, 2.8) * size, spread: 1.3, dark: 0.45 * VoyageGlobe.smooth(fetch.near, 0.4, 1),
                                                        part: 0...share),
-                                    cover: act.lie.isBehind ? .init(photo: act.scene.photo.id, place: lens.place(fetch.place)) : nil)
+                                    cover: act.lie.isBehind ? .init(photo: act.scene.photo.id, place: lens.place(fetch.place)) : nil,
+                                    glow: glow(of: act, at: time))
     }
 }
 #endif

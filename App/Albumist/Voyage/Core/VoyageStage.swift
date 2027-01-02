@@ -1,8 +1,9 @@
 #if ALBUMIST_OWNER
 import Foundation
 
-/// The first opening's stage (A299, as the draft's film has it): the photos stand one after the other in the upper part of the dark. In each of them
-/// the thread comes from far away, runs towards the person, past the words, and leaves under the screen's corner, thick and out of focus.
+/// The first opening's stage (A299): the photos stand one after the other, as large as the screen is wide, from its top edge down to the words: „Die
+/// Bilder sind zu klein. Sollten viel größer sein. Schrift weiter runter“ (Fuchs, 2 January 2027). In each of them the thread comes from far away, runs
+/// towards the person, past the words, and leaves under the screen's corner, thick and out of focus.
 struct VoyageStage: Hashable, Sendable {
     var width: Double
     var height: Double
@@ -10,12 +11,19 @@ struct VoyageStage: Hashable, Sendable {
     var top: Double
     var photo: Double
 
-    /// `bar`: the height of the clock's row.
-    init(width: Double, height: Double, bar: Double) {
+    init(width: Double, height: Double) {
         (self.width, self.height) = (width, height)
-        top = bar + 2
-        photo = max(height * 0.645 - top, 40)
+        (top, photo) = (0, max(height * 0.82, 40))
     }
+
+    /// The point around which a photo draws back into the dark.
+    var middle: SIMD2<Double> { SIMD2(width / 2, top + 0.54 * photo) }
+
+    /// One point of the draft's screen for the words under a photo: the small iPhone has less room there.
+    var unit: Double { min(width / 402, (height - top - photo) / 157.3) }
+
+    /// How far down the line of the years lies, where the page has not said so.
+    var line: Double { 0.944 * height }
 
     /// The thread's side: where it leaves the photo and goes down beside the words.
     enum Side: Hashable, Sendable {
@@ -29,8 +37,8 @@ struct VoyageStage: Hashable, Sendable {
 
     /// From here on a photo is lost in the dark at its foot, in shares of its height.
     static let melts = 0.834
-    /// How much of the photo melts into the dark, in points: at its left, its top, its right and its foot. At its sides it fills the screen.
-    var edges: SIMD4<Double> { SIMD4(0, 0.237 * photo, 0, (1 - Self.melts) * photo) }
+    /// How much of the photo melts into the dark, in points: at its left, its top, its right and its foot. Everywhere else it fills the screen.
+    var edges: SIMD4<Double> { SIMD4(0, 0, 0, (1 - Self.melts) * photo) }
 
     /// How the thread of a photo lies.
     struct Lie: Hashable, Sendable {
@@ -52,9 +60,9 @@ struct VoyageStage: Hashable, Sendable {
         let path = VoyagePath(through: isRight ? view : view.mirrored, also: isRight ? other : other?.mirrored, turn: turn), entry = path.points[0]
         // It swings out around the words, further where they are long.
         let out = view.side / width, from = entry.x / width, clear = 0.5 + (view.words + 20) / width
-        let low = [Self.at(max(from + (out - from) * 0.70, clear), 0.700, 6.0, 0), Self.at(out, 0.768, 7.3, 0), Self.at(out - 0.052, 0.847, 9.8, 0.2),
-                   Self.at(out - 0.20, 0.910, 14, 0.9), Self.at(out - 0.45, 0.952, 20, 2.6), Self.at(0.229, 0.993, 29, 6), Self.at(-0.075, 1.064, 40, 12),
-                   Self.at(-0.24, 1.115, 46, 14)]
+        let low = [Self.at(max(from + (out - from) * 0.70, clear), 0.828, 6.3, 0), Self.at(out, 0.872, 7.9, 0), Self.at(out - 0.036, 0.922, 10.8, 0.3),
+                   Self.at(out - 0.17, 0.966, 15.5, 1.1), Self.at(out - 0.42, 0.997, 22, 3), Self.at(0.229, 1.030, 31, 7), Self.at(-0.075, 1.088, 42, 12.5),
+                   Self.at(-0.24, 1.132, 47, 14)]
         // Out of the photo without a corner: where it comes across, it turns in a wide round, and that begins in the photo already.
         let earlier = path.points[10], first = SIMD2(low[0].x * width, low[0].y * height - top)
         func way(_ one: SIMD2<Double>, _ other: SIMD2<Double>) -> SIMD2<Double> { (other - one) / max(hypot(other.x - one.x, other.y - one.y), 1e-6) }

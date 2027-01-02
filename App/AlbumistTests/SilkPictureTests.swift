@@ -24,8 +24,9 @@ struct SilkPictureTests {
             return SilkWay(through: knots).evened().spun().shimmering()
         }
 
+        /// Without its own light: the draft had none.
         var thread: VoyagePicture.Thread {
-            VoyagePicture.Thread(way: way, light: SilkLight(), shadow: SilkShadow(beside: SIMD2(1.5, 2.5), spread: 1.6, dark: 0.4))
+            VoyagePicture.Thread(way: way, light: SilkLight(), shadow: SilkShadow(beside: SIMD2(1.5, 2.5), spread: 1.6, dark: 0.4), glow: SilkGlow(much: 0))
         }
 
         func screen(_ scale: Double = 3) -> SilkScreen { SilkScreen(width: size.x, height: size.y, scale: scale) }
@@ -63,18 +64,15 @@ struct SilkPictureTests {
 
     /// One of the two layers of a scene: the photos with the dark over them, on black (`isFloor`), or the silk alone. Blue, green, red and share of
     /// every pixel.
-    static func drawn(_ scene: SilkScene, isFloor: Bool = false, _ screen: SilkScreen,
+    static func drawn(_ scene: SilkScene, isFloor: Bool = false, isAlone: Bool = false, _ screen: SilkScreen,
                       _ machine: SilkMachine) throws -> (bytes: [UInt8], milliseconds: Double) {
         let width = Int((screen.width * screen.scale).rounded()), height = Int((screen.height * screen.scale).rounded())
         let form = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: SilkMachine.format, width: width, height: height, mipmapped: false)
         form.usage = [.renderTarget, .shaderRead]
         let target = try #require(machine.device.makeTexture(descriptor: form)), buffer = try #require(machine.queue.makeCommandBuffer())
+        let moment = machine.moment(scene, on: screen), light = isFloor || isAlone ? machine.light(moment, in: SilkField(), with: buffer) : nil
         machine.pass(on: target, isSolid: isFloor, with: buffer) { pen in
-            if isFloor {
-                machine.draw(scene.picture.shots, scene.picture.shade, scene.prints, screen, with: pen)
-            } else {
-                machine.draw(scene.picture.threads, scene.prints, screen, with: pen)
-            }
+            if isFloor { machine.draw(photosOf: moment, lit: light, with: pen) } else { machine.draw(silkOf: moment, lit: light, isAlone: isAlone, with: pen) }
         }
         buffer.commit()
         buffer.waitUntilCompleted()
@@ -85,9 +83,10 @@ struct SilkPictureTests {
     }
 
     /// The same as a picture in the wide colours, as the iPhone's screen has it: for the pictures of whole pages (`VoyageProbe`).
-    static func picture(_ scene: SilkScene, _ size: CGSize, isFloor: Bool = false, _ machine: SilkMachine) throws -> UIImage? {
+    static func picture(_ scene: SilkScene, _ size: CGSize, isFloor: Bool = false, isAlone: Bool = false, _ machine: SilkMachine) throws -> UIImage? {
         let screen = SilkScreen(width: size.width, height: size.height, scale: 2, isWide: true)
-        let bytes = try drawn(scene, isFloor: isFloor, screen, machine).bytes, space = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let bytes = try drawn(scene, isFloor: isFloor, isAlone: isAlone, screen, machine).bytes
+        let space = try #require(CGColorSpace(name: CGColorSpace.displayP3))
         return image(bytes, Int((screen.width * 2).rounded()), Int((screen.height * 2).rounded()), space)
     }
 
@@ -254,10 +253,14 @@ struct SilkPictureTests {
         #expect(first > 0, "there is no photo's layer")
         thread.light.around = 0.5
         try await shows()
-        #expect(floor.pictures == first, "the photo is drawn again though only the thread moved")
+        #expect(floor.pictures == first, "the photo is drawn again though only the sheen of the thread moved")
         shade.much = 0.4
         try await shows()
         #expect(floor.pictures == first + 1, "the photo's layer stays as it was: \(floor.pictures) after \(first)")
+        // The silk's light falls on it: where that changes, it is another picture.
+        thread.glow = SilkGlow()
+        try await shows()
+        #expect(floor.pictures == first + 2, "the silk shines and the photo does not know: \(floor.pictures) after \(first)")
     }
 
     /// The whole start page of an iPhone 18 Pro, a photo and a thread as wide as the draft's: how long the chip needs. Only told: a Mac's simulator is no
@@ -272,10 +275,54 @@ struct SilkPictureTests {
         let photo = try #require(Self.image(bytes, 1_206, 2_622, CGColorSpaceCreateDeviceRGB())?.cgImage)
         let shot = VoyagePicture.Shot(photo: "grey", place: SIMD4(0, 0, 402, 874)), grey = try #require(SilkPrint(photo, on: machine))
         let scene = SilkScene(picture: VoyagePicture(shots: [shot], threads: [thread], shade: VoyageShade()), prints: ["grey": grey])
-        let silk = try (0..<12).map { _ in try Self.drawn(scene, screen, machine).milliseconds }.sorted()
-        let floor = try (0..<12).map { _ in try Self.drawn(scene, isFloor: true, screen, machine).milliseconds }.sorted()
-        print("SILK_FACT whole screen, \(way.points.count) points made in \(made) ms, chip for the silk \(silk[6]) ms, for the photo \(floor[6]) ms")
-        #expect(silk[6].isFinite && floor[6].isFinite)
+        var dark = scene
+        dark.picture.threads[0].glow.much = 0
+        func takes(_ scene: SilkScene, isFloor: Bool) throws -> Double {
+            try (0..<12).map { _ in try Self.drawn(scene, isFloor: isFloor, screen, machine).milliseconds }.sorted()[6]
+        }
+        let silk = try takes(scene, isFloor: false), floor = try takes(scene, isFloor: true), without = try takes(dark, isFloor: true)
+        let lamps = CACurrentMediaTime(), many = scene.picture.lamps(on: SIMD2(402, 874)).count, counted = (CACurrentMediaTime() - lamps) * 1_000
+        print("SILK_FACT whole screen, \(way.points.count) points made in \(made) ms, \(many) lamps in \(counted) ms, chip for the silk \(silk) ms, "
+            + "for the photo \(floor) ms, without the silk's light \(without) ms")
+        #expect(silk.isFinite && floor.isFinite)
+    }
+}
+
+// MARK: Its own light
+
+extension SilkPictureTests {
+    /// „Ganz leicht und mystisch leuchten“ (Fuchs, 2 January 2027): a photo beside the silk is lit by it, and the dark around it too, faintly; further
+    /// away nothing changes. A light that runs along it is much brighter.
+    @Test func theSilkLightsWhatLiesAroundIt() async throws {
+        let machine = try await Self.machine(), screen = SilkScreen(width: 200, height: 300, scale: 3), space = CGColorSpaceCreateDeviceRGB()
+        let way = SilkWay(points: (0...150).map { SilkPoint(x: 60, y: Double($0) * 2, width: 3) })
+        let plain = try #require(Self.image([UInt8](repeating: 128, count: 64 * 64 * 4), 64, 64, space)?.cgImage)
+        let grey = try #require(SilkPrint(plain, on: machine)), shot = VoyagePicture.Shot(photo: "grey", place: SIMD4(0, 0, 200, 150))
+        func red(_ glow: SilkGlow, x: Int, y: Int) throws -> SIMD2<Int> {
+            let picture = VoyagePicture(shots: [shot], threads: [.init(way: way, light: SilkLight(), glow: glow)])
+            let bytes = try Self.drawn(SilkScene(picture: picture, prints: ["grey": grey]), isFloor: true, screen, machine).bytes
+            var sum = SIMD2(0, 0)
+            for off in 0..<36 {
+                let at = ((y * 3 + off / 6) * 600 + x * 3 + off % 6) * 4
+                sum &+= SIMD2(Int(bytes[at + 2]), Int(bytes[at + 1]))
+            }
+            return SIMD2(sum.x / 36, sum.y / 36)
+        }
+        let none = SilkGlow(much: 0), calm = SilkGlow(), runs = SilkGlow(runs: [.init(at: 0.25)])
+        var told: [String] = []
+        // On the photo, 8 and 110 points beside the silk; in the dark under it the same.
+        for (y, name) in [(75, "photo"), (240, "dark")] {
+            let (off, near, bright) = (try red(none, x: 68, y: y), try red(calm, x: 68, y: y), try red(runs, x: 68, y: y)), far = try red(calm, x: 170, y: y)
+            told.append("\(name): \(off.x) \(off.y), lit \(near.x) \(near.y), by a light \(bright.x) \(bright.y), far \(far.x) \(far.y)")
+            #expect(near.x > off.x + 12 && near.x < off.x + 90 && near.x - off.x > 2 * (near.y - off.y), "\(told)")
+            #expect(abs(far.x - off.x) < 12)
+            if y == 75 { #expect(bright.x > near.x + 20, "\(told)") }
+        }
+        print("SILK_FACT light \(told.joined(separator: "; "))")
+        // Alone on its sheet it only adds to what will lie under it.
+        let alone = VoyagePicture(threads: [.init(way: way, light: SilkLight())], sparks: [.init(place: SIMD2(150, 150), reach: 12, strength: 1)])
+        let bytes = try Self.drawn(SilkScene(picture: alone), isAlone: true, screen, machine).bytes, spark = (450 * 600 + 450) * 4
+        #expect(bytes[spark + 2] > 240 && bytes[spark + 3] > 240 && bytes[(450 * 600 + 300) * 4 + 3] < 60, "the single light is missing, or covers all")
     }
 }
 #endif

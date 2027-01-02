@@ -74,7 +74,7 @@ struct VoyageEarthBrush: @unchecked Sendable {
         let screen = SilkScreen(width: scene.size.width, height: scene.size.height, scale: scene.scale)
         if scene.tied > 0.01 {
             let shadow = SilkShadow(beside: SIMD2(0, 2), spread: 1.5, dark: 0.5 * scene.tied)
-            machine.draw(Self.threads(of: scene.web, on: globe, light, shadow: shadow, solid: scene.tied), [:], screen, with: pen)
+            machine.draw(Self.threads(of: scene.web, on: globe, light, shadow: shadow, solid: scene.tied), screen, with: pen)
         }
         // The glow ends in the dark, not at the picture's edge.
         var high = Float(Self.duskHeight * scene.scale)
@@ -125,7 +125,7 @@ struct VoyageEarthBrush: @unchecked Sendable {
             pen.setFragmentBytes(values, length: MemoryLayout<SIMD4<Float>>.stride * values.count, index: 0)
             pen.setFragmentTextures([textures.day, textures.coverage], range: 0..<2)
             pen.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
-            machine.draw(Self.threads(of: web, on: globe, width: 1.15, light, shadow: nil), [:], SilkScreen(width: size, height: size, scale: scale), with: pen)
+            machine.draw(Self.threads(of: web, on: globe, width: 1.15, light, shadow: nil), SilkScreen(width: size, height: size, scale: scale), with: pen)
             pen.endEncoding()
         }
     }

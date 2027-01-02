@@ -37,8 +37,7 @@ extension VoyageFilm {
     /// Where the two photos are meanwhile: the old one above at its silk's side, the next one lower at the other.
     func drawnBack(_ act: Act, at time: Double) -> VoyageLens {
         let back = Self.back(act.scene, at: time), side = act.lie.side == .right ? 1.0 : -1
-        return VoyageLens(scale: 1 - 0.42 * back, centre: SIMD2(stage.width / 2, 0.3776 * stage.height),
-                          aside: SIMD2(0.21 * side * stage.width, -0.085 * stage.height) * back)
+        return VoyageLens(scale: 1 - 0.50 * back, centre: stage.middle, aside: SIMD2(0.235 * side * stage.width, -0.145 * stage.height) * back)
     }
 
     /// 0: it stands, 1: it has drawn back and hangs there beside the next one.

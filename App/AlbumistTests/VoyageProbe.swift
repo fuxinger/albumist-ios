@@ -178,7 +178,7 @@ enum VoyageProbe {
             guard let machine else { break }
             let scene = silk.now
             if let floor = silk.floor, floor.window != nil { lays(try SilkPictureTests.picture(scene, floor.bounds.size, isFloor: true, machine), for: floor) }
-            lays(try SilkPictureTests.picture(scene, silk.bounds.size, machine), for: silk)
+            lays(try SilkPictureTests.picture(scene, silk.bounds.size, isAlone: silk.floor == nil, machine), for: silk)
         }
         for live in ScreenTree.views(in: window, of: VoyageEarthLive.self) where live.earth.isLive {
             guard var scene = live.earth.scene, let globe = live.earth.globe else { continue }

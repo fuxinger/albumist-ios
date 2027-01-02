@@ -48,7 +48,9 @@ private struct VoyageSettingsHead: View {
                                                                 SIMD3(84, 68, 3.4), SIMD3(8, 72, 3.0)]
         let way = SilkWay(through: knots.map { SilkPoint(x: $0.x * share, y: $0.y, width: $0.z) }).tapered(over: 30).spun().shimmering()
         let light = SilkLight(around: isDark ? 0.7 : 0.78, lamp: 0.9, place: SIMD2(214 * share, 74), reach: 110)
-        return VoyagePicture(threads: [.init(way: way, light: light, shadow: SilkShadow(beside: SIMD2(1, 3), spread: 1.5, dark: isDark ? 0.5 : 0.22))])
+        // It shines in the dark; on white there is nothing for it to light.
+        return VoyagePicture(threads: [.init(way: way, light: light, shadow: SilkShadow(beside: SIMD2(1, 3), spread: 1.5, dark: isDark ? 0.5 : 0.22),
+                                             glow: SilkGlow(much: isDark ? 1 : 0))])
     }
 }
 

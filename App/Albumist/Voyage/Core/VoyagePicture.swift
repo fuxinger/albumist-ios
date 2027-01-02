@@ -43,6 +43,8 @@ struct VoyagePicture: Hashable, Sendable {
         /// Which of its points are drawn; the others only say where it comes from and goes to. nil: all of them.
         var part: ClosedRange<Int>?
         var solid = 1.0
+        /// Its own light.
+        var glow = SilkGlow()
     }
 
     struct Cover: Hashable, Sendable {
@@ -56,6 +58,7 @@ struct VoyagePicture: Hashable, Sendable {
 
     var shots: [Shot] = []
     var threads: [Thread] = []
+    var sparks: [SilkSpark] = []
     /// The start page's own dark, under the clock and under the words.
     var shade: VoyageShade?
 
@@ -78,6 +81,9 @@ struct VoyagePicture: Hashable, Sendable {
         for index in threads.indices {
             (made.threads[index].way, made.threads[index].light) = (lens.place(threads[index].way), lens.place(threads[index].light))
             made.threads[index].cover?.place = lens.place(threads[index].cover?.place ?? SIMD4(0, 0, 1, 1))
+        }
+        for (index, spark) in sparks.enumerated() {
+            (made.sparks[index].place, made.sparks[index].reach) = (lens.place(spark.place), spark.reach * lens.scale)
         }
         return made
     }
@@ -107,6 +113,7 @@ struct VoyagePicture: Hashable, Sendable {
             (made.shots[index].light, made.shots[index].bright) = (shot.light * (1 - share), shot.bright * (1 - share))
         }
         for index in threads.indices { made.threads[index].solid = threads[index].solid * (1 - share) }
+        for index in sparks.indices { made.sparks[index].strength = sparks[index].strength * (1 - share) }
         return made
     }
 }

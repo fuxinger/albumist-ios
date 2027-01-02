@@ -26,6 +26,8 @@ final class VoyageStory {
     private(set) var showsWayOut = false
     /// Where the first sentence ends: the thread's tip is its full stop.
     @ObservationIgnored var stop: SIMD2<Double>?
+    /// From where to where the second one goes, in points.
+    @ObservationIgnored var second: ClosedRange<Double>?
 
     let stage: VoyageStage
     let isCalm: Bool
@@ -250,7 +252,8 @@ final class VoyageStory {
 
     private var scene: SilkScene {
         guard let stop else { return SilkScene() }
-        let now = VoyageFilm.Now(time: time, stop: stop, years: years, blend: blend, hand: touch ?? (0.72 - 0.44 * blend) * stage.width, pressed: pressed)
+        let hand = touch ?? (0.72 - 0.44 * blend) * stage.width
+        let now = VoyageFilm.Now(time: time, stop: stop, second: second, years: years, blend: blend, hand: hand, pressed: pressed)
         let picture = score == nil ? film.dark(now) : film.picture(now)
         return SilkScene(picture: picture.sunk(VoyageGlobe.smooth(sinks ?? 0, 0, 0.35)), prints: prints)
     }

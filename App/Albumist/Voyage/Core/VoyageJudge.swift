@@ -86,7 +86,7 @@ struct VoyageJudge: Sendable {
         var long = 0.0, seen = 0.0, over = 0.0, enters = 0.0, grazed = 0.0
         var end = SIMD2(0.0, 0.0)
         var times = 0, slivers = 0, loops = 0, feet = 0, heads = 0
-        var high = Double.infinity, low = -Double.infinity
+        var high = Double.infinity, low = -Double.infinity, right = 0.0
         fileprivate var stretch = 0.0, graze = 0.0, isFirst = true, wasGone: Bool?, cameOut: SIMD2<Double>?
 
         /// The first and the last stretch go on in the next photo, or end there.
@@ -125,6 +125,7 @@ struct VoyageJudge: Sendable {
         made.long += far
         if !isGone {
             made.seen += far
+            made.right = max(made.right, point.x)
             made.harm += cell(point.x, point.y).map { harm[$0] } ?? 0
         }
         // Over an edge is no harm; along it is.
@@ -153,18 +154,20 @@ struct VoyageJudge: Sendable {
     func cost(_ way: Way) -> Double { parts(way).reduce(0, +) }
 
     /// Each reason by itself, in this order.
-    static let reasons = ["out", "side", "sharp", "turned", "flat", "harm", "seen", "over", "never", "times", "slivers", "loops", "grazes", "feet", "heads",
+    static let reasons = ["out", "side", "sharp", "turned", "small", "harm", "seen", "over", "never", "times", "slivers", "loops", "grazes", "feet", "heads",
                           "end", "tangled"]
 
     func parts(_ way: Way) -> [Double] {
         let made = walk(way), count = Double(max(way.points.count, 1)), long = max(made.long, 1), seen = made.seen / long, hidden = made.long - made.seen
         let most = way.isFree ? 7.4 : 5.2, turns = max(0, made.turned - most) * 0.2 + max(0, 1.5 - made.turned) * 0.35
-        let tall = (made.low - made.high) / max(room.foot - room.top, 1)
+        // It swings out wide, as in the draft: over two thirds of the page where it ends, and high and low where it goes on.
+        let tall = (made.low - made.high) / max(room.foot - room.top, 1), wide = made.right / room.width
+        let small = way.isFree ? max(0, 0.72 - wide) * 0.9 + max(0, 0.62 - tall) * 0.6 : max(0, 0.45 - tall) * 1.4
         // Round something it may lie before it, if one sees how it comes round.
         let isSeenRound = way.isRound && way.turn.map { !isCovered(way.points[$0]) } ?? false
         let dear = isLand ? 0.05 : isSeenRound ? 0.35 : way.isFree ? 2.2 * pow(1 - filled, 2) : 0.55
         let over = made.over / long * dear + made.enters / long * (isLand ? 0.05 : 0.4)
-        var parts = [made.out / count * 9, made.side * 0.06, made.sharp / count * 2.2, turns, way.isFree ? 0 : max(0, 0.30 - tall) * 2.2, made.harm]
+        var parts = [made.out / count * 9, made.side * 0.06, made.sharp / count * 2.2, turns, small, made.harm]
         parts += [max(0, 0.62 - seen) * 2.7 + max(0, 0.4 - seen) * 4, over, hasFront ? (isLand ? 0.05 : 0.24) * (1 - min(hidden / 40, 1)) : 0]
         parts += [Double(max(0, made.times - 2)) * 0.14, Double(made.slivers) * 0.20, Double(made.loops) * 0.35]
         parts += [max(0, made.grazed / long - 0.06) * 1.2, Double(made.feet) * (way.isFree ? 0.3 : 0.45), Double(made.heads)]

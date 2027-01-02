@@ -16,14 +16,14 @@ struct VoyageSeam: Hashable, Sendable {
     static func after(_ older: UInt64, isNear: Bool, isLast: Bool = false, in room: VoyageRoom) -> VoyageSeam {
         var chance = SilkChance(UInt32(truncatingIfNeeded: older ^ older >> 32) | 1)
         _ = chance.next()
-        let high = room.foot - room.top, one = chance.next(), two = chance.next(), three = chance.next(), isOdd = chance.next() < 0.28
+        let high = room.foot - room.top, one = chance.next(), two = chance.next(), three = chance.next(), isOdd = chance.next() < 0.16
         func at(_ from: Double, _ until: Double) -> Double { room.top + high * (from + (until - from) * one) }
         if isLast { return VoyageSeam(y: at(0.16, 0.50), lean: -0.15 - 0.45 * two, width: 3.8 + 1.4 * three) }
         // What is near lies low, as on the ground, unless it passes over one's head.
         if isNear {
-            return VoyageSeam(y: isOdd ? at(0.06, 0.30) : at(0.58, 0.94), lean: (two - 0.5) * 1.5, width: 8.6 + 4.6 * three, blur: 0.15 + 0.6 * three)
+            return VoyageSeam(y: isOdd ? at(0.06, 0.30) : at(0.66, 1), lean: (two - 0.5) * 1.5, width: 8.6 + 4.6 * three, blur: 0.15 + 0.6 * three)
         }
-        return VoyageSeam(y: isOdd ? at(0.52, 0.72) : at(0.10, 0.46), lean: (two - 0.5) * 1.3, width: 1.7 + 0.8 * three)
+        return VoyageSeam(y: isOdd ? at(0.52, 0.72) : at(0.04, 0.36), lean: (two - 0.5) * 1.3, width: 1.7 + 0.8 * three)
     }
 }
 
@@ -36,11 +36,12 @@ struct VoyageLies: Hashable, Sendable {
 
     /// `trips`: the oldest first.
     init(_ number: Int, of trips: [UInt64], in room: VoyageRoom) {
-        let last = trips.count - 1
+        // Counted from the newest photo: into it the thread comes at half height, so it is near just before, and the second photo has a wide swing too.
+        let last = trips.count - 1, isNear = !(last - number).isMultiple(of: 2)
         // The oldest photo's thread comes from before the first trip.
         trip = trips[number]
-        from = .after(number > 0 ? trips[number - 1] : ~trips[number], isNear: number.isMultiple(of: 2), isLast: number == last, in: room)
-        until = number == last ? nil : .after(trips[number], isNear: !number.isMultiple(of: 2), isLast: number == last - 1, in: room)
+        from = .after(number > 0 ? trips[number - 1] : ~trips[number], isNear: isNear, isLast: number == last, in: room)
+        until = number == last ? nil : .after(trips[number], isNear: !isNear, isLast: number == last - 1, in: room)
     }
 }
 

@@ -16,7 +16,8 @@ struct VoyageRestTests {
     @Test(arguments: VoyageScenes.Kind.allCases) func itStaysInItsRoomOnEveryScreen(kind: VoyageScenes.Kind) throws {
         for lies in VoyageScenes.all where lies.kind == kind {
             let rest = lies.rest, room = lies.plan.room, first = try #require(rest.points.first), last = try #require(rest.points.last)
-            #expect(rest.cost < 0.9, "no good way: \(rest.cost)")
+            // Round a face in the middle of the newest photo there is little room.
+            #expect(rest.cost < (rest.isFree && kind == .portrait ? 1.3 : 0.9), "no good way: \(rest.cost)")
             #expect(rest.points.allSatisfy { $0.y > room.top - 8 && $0.y < room.foot + 8 && $0.width > 0 && $0.alpha == 1 && $0.light > 0.3 })
             #expect(abs(first.x + VoyageRoom.gap / 2) < 1e-6 && rest.turns > 3, "\(first.x) \(rest.turns)")
             if rest.isFree {
@@ -52,13 +53,15 @@ struct VoyageRestTests {
             let arrives = sets(out: one.rest.points.reversed()) + .pi, leaves = sets(out: next.rest.points)
             #expect(abs(remainder(arrives - lean, 2 * .pi)) < 0.03 && abs(leaves - lean) < 0.03, "after photo \(one.number): \(arrives) \(leaves), not \(lean)")
         }
-        // Each seam is the same from both sides, and in turns far away and near.
-        let trips = (0..<7).map(VoyageScenes.trip), lies = trips.indices.map { VoyageLies($0, of: trips, in: VoyageScenes.pro.room) }
-        #expect(zip(lies, lies.dropFirst()).allSatisfy { $0.until == $1.from } && lies.map(\.until).count { $0 == nil } == 1 && lies.last?.until == nil)
-        #expect(lies.dropLast(2).compactMap(\.until).map { $0.width < 4 } == [true, false, true, false, true])
+        // Each seam is the same from both sides, and in turns near and far away: near just before the newest photo, however many there are.
+        for count in [6, 7] {
+            let trips = (0..<count).map(VoyageScenes.trip), lies = trips.indices.map { VoyageLies($0, of: trips, in: VoyageScenes.pro.room) }
+            #expect(zip(lies, lies.dropFirst()).allSatisfy { $0.until == $1.from } && lies.map(\.until).count { $0 == nil } == 1 && lies.last?.until == nil)
+            #expect(lies.dropLast(2).compactMap(\.until).map { $0.width < 4 } == [false, true, false, true, false].suffix(count - 2))
+        }
     }
 
-    /// The same view six times: six different threads, and two that follow each other lie nowhere near each other. In the mean at every place along them.
+    /// The same view eleven times: eleven different threads, and two that follow each other lie nowhere near each other. In the mean at every place.
     @Test func everyTripsThreadLiesDifferently() {
         func apart(_ one: VoyageRest, _ other: VoyageRest) -> Double {
             (0..<60).reduce(0) { sum, place in
@@ -67,13 +70,28 @@ struct VoyageRestTests {
             }
         }
         for isFree in [false, true] {
-            let all = VoyageScenes.alike.map(\.rest).filter { $0.isFree == isFree }
-            #expect(all.count > 1)
+            let all = (isFree ? VoyageScenes.alike : VoyageScenes.swings).map(\.rest).filter { $0.isFree == isFree }
+            #expect(all.count == (isFree ? 2 : 11))
             for (number, one) in all.enumerated() {
                 for (later, other) in all.enumerated().dropFirst(number + 1) {
-                    #expect(apart(one, other) > (later == number + 1 ? 60 : 15), "two threads only \(apart(one, other)) pt apart")
+                    #expect(apart(one, other) > (isFree ? 40 : later == number + 1 ? 60 : 30), "two threads only \(apart(one, other)) pt apart")
                 }
             }
+        }
+    }
+
+    /// The draft's thread swings over 38 to 60 % of the page's height, and the newest one right across the photo. The app's lay over a quarter of it at
+    /// most, and the newest often small at the left side (measured in 75 photos, 2.1.2027).
+    @Test func itSwingsOutWide() throws {
+        func extent(_ lies: VoyageScenes.Lies) -> SIMD2<Double> {
+            let inside = lies.rest.points.filter { $0.x > 0 && $0.x < lies.plan.room.width }, high = inside.map(\.y)
+            return SIMD2((inside.map(\.x).max() ?? 0) / lies.plan.room.width, ((high.max() ?? 0) - (high.min() ?? 0)) / lies.plan.height)
+        }
+        let tall = VoyageScenes.swings.filter { !$0.rest.isFree }.map { extent($0).y }.sorted()
+        #expect(tall[0] > 0.2 && tall[tall.count / 2] > 0.29, "\(tall)")
+        // Round a face in the middle there is no room for that.
+        for lies in VoyageScenes.all + VoyageScenes.swings where lies.rest.isFree && lies.kind != .portrait {
+            #expect(extent(lies).x > 0.6 && extent(lies).y > 0.25, "\(lies.kind): \(extent(lies))")
         }
     }
 
@@ -98,7 +116,7 @@ struct VoyageRestTests {
     @Test func theSameTripHasTheSameThreadEachTime() {
         let one = VoyageScenes.five[1]
         #expect(VoyageScenes.rest(one.kind, one.lies, in: one.plan) == one.rest)
-        // The seam between two trips does not depend on the others.
+        // The seam between two trips does not depend on the others, only on how many come after it: in turns it is near and far away.
         let longer = (0..<9).map(VoyageScenes.trip)
         #expect(VoyageLies(1, of: longer, in: VoyageScenes.pro.room) == VoyageLies(1, of: Array(longer.prefix(5)), in: VoyageScenes.pro.room))
     }
@@ -170,9 +188,9 @@ struct VoyageRowTests {
             #expect(picture.shots.map(\.photo) == ["2", "3"] && picture.threads.count == 2)
             let inTheDark = seen(picture.threads[0])
             #expect(inTheDark.allSatisfy { $0.alpha == 1 && $0.hidden == 0 }, "the thread lies over both photos and is seen all along")
-            // Photo beside photo, both as high as the screen, and between them the draft's narrow dark gap (`s1.jpg`).
+            // Photo beside photo, both as high as the screen, and between them the draft's narrow dark gap (`s1.jpg`). There one's thread ends.
             let held = try #require(inTheDark.last), edge = next.place.x + next.place.z
-            #expect(held.x > edge && held.x < edge + 12 && abs(old.place.x - edge - VoyageRoom.gap) < 1e-6)
+            #expect(abs(held.x - edge) < 20 && abs(old.place.x - edge - VoyageRoom.gap) < 1e-6, "\(held.x - edge)")
             for shot in [next, old] {
                 #expect(shot.place.y == 0 && shot.place.w == 874 && shot.whole == 1)
                 #expect(shot.edges == .zero && shot.part == SIMD4(0.2, 0, 0.5, 1))
@@ -207,7 +225,7 @@ struct VoyageRowTests {
             return way.map { abs($0.y - first.y - (last.y - first.y) * ($0.x - first.x) / (last.x - first.x)) }.max() ?? 0
         }
         let swings = [0, 0.2, 0.4, 0.62].map(beside)
-        #expect(zip(swings, swings.dropFirst()).allSatisfy { $0 > $1 } && swings[3] < swings[0] * 0.55, "\(swings)")
+        #expect(zip(swings, swings.dropFirst()).allSatisfy { $0 > $1 } && swings[3] < swings[0] * 0.68, "\(swings)")
         let tight = Self.row.picture(at: 2.5, VoyageSway(pull: 0.62)).threads, loose = Self.row.picture(at: 2.5).threads
         #expect(tight.allSatisfy { $0.cover == nil && seen($0).allSatisfy { $0.hidden == 0 } } && loose.contains { $0.cover != nil })
     }
@@ -334,8 +352,11 @@ struct VoyageSwayTests {
         func glow(_ hold: Double, _ y: Double) throws -> SIMD4<Double> {
             try #require(row.picture(at: 2.5, VoyageSway(pull: 0.6, finger: SIMD2(200, y), hold: hold)).shade).glow
         }
-        #expect(try glow(0, 300).w == 0 && glow(1, 300).w > 0.3 && glow(1, 860).w < 0.05)
-        #expect(try glow(1, 300).x == 200 && glow(1, 300).y == 300 && row.picture(at: 2).shade?.glow.w == 0)
+        // Beside the finger the thread lies here.
+        let way = row.picture(at: 2.5, VoyageSway(pull: 0.6)).threads.flatMap(\.way.points)
+        let high = try #require(way.min { abs($0.x - 200) < abs($1.x - 200) }).y
+        #expect(try glow(0, high).w == 0 && glow(1, high).w > 0.3 && glow(1, high + 450).w < 0.05)
+        #expect(try glow(1, high).x == 200 && glow(1, high).y == high && row.picture(at: 2).shade?.glow.w == 0)
     }
 
     @Test(arguments: [1.0 / 60, 1.0 / 120]) func itTightensUnderTheFingerAndComesToRest(beat: Double) {

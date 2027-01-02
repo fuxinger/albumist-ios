@@ -69,6 +69,8 @@ enum VoyageScenes {
     /// The same view of the sea in six photos, twice a newest one.
     static let alike = row([.sea, .sea, .sea, .sea], from: 50, in: pro) + [row([.nothing, .sea], from: 60, in: pro)[1]]
     static var all: [Lies] { five + ends + others + alike }
+    /// A long row of photos of the sea.
+    static let swings = row([Kind](repeating: .sea, count: 12), from: 70, in: pro)
 
     /// The row as the start page has it.
     static let pages: VoyageRow = {

@@ -126,22 +126,22 @@ extension VoyageProbe {
                 let ways = zip(silk.now.picture.threads.last?.way.points ?? [], before?.way.points ?? []).map { $0.x - $1.x }
                 return ways.max { abs($0) < abs($1) } ?? 0
             }
+            // While it is turned: a Mac that stands still for a moment loses what it read, and begins anew with the next turn.
+            func turned(_ speed: Double, _ name: String) async throws -> Double {
+                hand.turns = speed
+                let goes = await VoyageProbe.until(8) { moved() * speed > 90 }, most = moved()
+                hand.turns = 0
+                #expect(goes, "\(name): the thread goes \(most) points along")
+                try await wait(0.8)
+                try await picture(name)
+                return most
+            }
             // It asks the sensors a moment after the page came, and answers once the hand was still.
             try await wait(2)
-            hand.turns = 30
-            try await wait(0.6)
-            hand.turns = 0
-            try await wait(0.8)
-            try await picture("tiltedRight")
-            let right = moved(), drawn = silk.pace.tilted, rested = await rests(silk)
+            let right = try await turned(30, "tiltedRight"), drawn = silk.pace.tilted, rested = await rests(silk)
             #expect(drawn > 5 && rested, "\(drawn) pictures while it was turned, \(silk.pace.tilted) a while later")
-            hand.turns = -30
-            try await wait(1.2)
-            hand.turns = 0
-            try await wait(0.8)
-            try await picture("tiltedLeft")
-            print("VOYAGE_FACT \(look) tilted to the right it moves \(right) points, to the left \(moved()), \(silk.pace.line)")
-            #expect(right > 1 && moved() < -1)
+            let left = try await turned(-30, "tiltedLeft")
+            print("VOYAGE_FACT \(look) tilted to the right it moves \(right) points, to the left \(left), \(silk.pace.line)")
             hand.isFlat = true
             #expect(await VoyageProbe.until(5) { abs(moved()) < 0.01 }, "on the table it does not come back")
         }

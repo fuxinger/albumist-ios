@@ -29,6 +29,8 @@ final class VoyagePinchRecognizer: UIPinchGestureRecognizer, UIGestureRecognizer
     private var pinch: VoyagePinch?
     private var run: (out: VoyagePinch.RunOut, since: CFTimeInterval)?
     private var link: CADisplayLink?
+    /// Where it put the page last. Lies that elsewhere, somebody else has moved it.
+    private var put: CGFloat?
 
     func acts() {
         // Once a finger is gone the speed may be no number at all.
@@ -84,13 +86,14 @@ final class VoyagePinchRecognizer: UIPinchGestureRecognizer, UIGestureRecognizer
     private func pulls(to way: Double) {
         guard let page else { return }
         page.contentOffset.y = CGFloat(way) - page.adjustedContentInset.top
+        put = page.contentOffset.y
     }
 
     // MARK: After they let go
 
     fileprivate func goesOn(at time: CFTimeInterval) {
-        // A finger that moves the page has it; one that only lies there holds it.
-        guard let page, let run, !page.isDragging else { return stops() }
+        // A finger that moves the page has it, and so has a button that sends it somewhere; a finger that only lies there holds it.
+        guard let page, let run, let put, !page.isDragging, abs(page.contentOffset.y - put) < 1 else { return stops() }
         guard !page.isTracking else {
             self.run = (VoyagePinch.RunOut(from: Double(page.contentOffset.y + page.adjustedContentInset.top), to: run.out.to), time)
             return
@@ -102,7 +105,7 @@ final class VoyagePinchRecognizer: UIPinchGestureRecognizer, UIGestureRecognizer
 
     private func stops() {
         link?.invalidate()
-        (link, run) = (nil, nil)
+        (link, run, put) = (nil, nil, nil)
     }
 
     // MARK: Which page

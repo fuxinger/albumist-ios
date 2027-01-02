@@ -42,6 +42,14 @@ extension VoyageProbe.Walk {
         }
         page.contentOffset.y = 0
         try await wait(0.6)
+        // While it still goes on by itself somebody sends the page elsewhere, as the button with the globe does: it stays there.
+        pinch.begins()
+        pinch.follows(0.45)
+        pinch.letsGo(at: 0.45, speed: 0)
+        try await wait(0.05)
+        page.contentOffset.y = 0
+        try await wait(0.6)
+        #expect(abs(page.contentOffset.y) < 0.5, "what the fingers began goes on after somebody else moved the page: \(page.contentOffset.y)")
     }
 }
 #endif

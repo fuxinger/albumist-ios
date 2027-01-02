@@ -2,105 +2,142 @@
 import Foundation
 import AlbumistCore
 
-/// The thread on the earth from trip to trip (A299), in order however many there are (Fuchs 31.12.2026: „Man muss schauen das der Faden nicht zu
-/// unordentlich aussieht“). Only the last trips hang on it; every place before is a small red knot. Tried with 10, 30 and 80 trips from free data:
-/// ways between all of them were a tangle from 30 on, also when they were fainter and ran side by side.
+/// The thread on the earth (A299): one quiet piece of silk. It comes out of the distance, goes from the trip before to the trip one is looking at, and
+/// on towards the next one, or it ends there. Through five places it crossed itself over Europe („das Durcheinander des Fadens auf der Welt. Das muss
+/// besser werden“, Fuchs, 2 January 2027). Every other place is a small light.
 struct VoyageWeb: Hashable, Sendable {
     struct Point: Hashable, Sendable {
         /// On a ball of radius 1.
         var place: SIMD3<Double>
         /// Over the ground, in radii of the earth.
-        var lift: Double
+        var lift = 0.0
+        /// How much of it is there: its ends are lost in the distance.
+        var alpha = 1.0
         /// How much of the thread lies before it, in radii of the earth.
         var along = 0.0
     }
 
-    /// The thread's ways from stop to stop, the newest last. None where it would lead to the other side of the earth.
-    let thread: [[Point]]
-    /// Every region that was seen, on a ball of radius 1; the newest first.
-    let stops: [SIMD3<Double>]
+    /// A region that was seen, and how bright its light is, 0 to 1.
+    struct Stop: Hashable, Sendable {
+        var place: SIMD3<Double>
+        var light: Double
+    }
 
-    /// Places closer than this are one stop, in degrees.
+    /// From the trip before to this one's place; empty: there is no trip.
+    let comes: [Point]
+    /// From there on towards the next trip; empty: this is the newest one's, and the silk ends here.
+    let goes: [Point]
+    /// Where this trip was; nil: there is none.
+    let here: SIMD3<Double>?
+    /// Every region, the newest first.
+    let stops: [Stop]
+
+    /// Places closer than this are one region, in degrees.
     static let region = 3.0
-    /// So many ways the thread has.
-    static let ways = 5
+    /// So far it is still seen before the trip before, and after this one, in radii of the earth.
+    private static let tails = (comes: 0.95, goes: 0.5)
 
-    /// `places`: where the trips were, the oldest first.
-    init(through places: [GeoCoordinate], ways: Int = Self.ways) {
-        let (stops, order) = Self.stops(of: places)
-        (self.stops, thread) = (stops, Self.thread(order.prefix(ways + 1).reversed().map { stops[$0] }))
-    }
-
-    /// The regions, and in which order they were seen, the newest first. A region stands where its newest trip was.
-    private static func stops(of places: [GeoCoordinate]) -> (stops: [SIMD3<Double>], order: [Int]) {
-        var stops: [SIMD3<Double>] = [], order: [Int] = []
-        for place in places.reversed() where place.latitude.isFinite && place.longitude.isFinite && abs(place.latitude) <= 90 {
-            let here = VoyageGlobe.vector(place), known = stops.firstIndex { VoyageGlobe.angle($0, here) < region * .pi / 180 }
-            if known == nil { stops.append(here) }
-            let stop = known ?? stops.count - 1
-            if order.last != stop { order.append(stop) }
+    /// - Parameters:
+    ///   - places: where the trips were, the oldest first.
+    ///   - number: which of them one is looking at; nil: the newest.
+    init(through places: [GeoCoordinate], at number: Int? = nil) {
+        let known = places.enumerated().filter { $0.element.latitude.isFinite && $0.element.longitude.isFinite && abs($0.element.latitude) <= 90 }
+            .map { (number: $0.offset, place: VoyageGlobe.vector($0.element)) }
+        stops = Self.stops(of: known.map(\.place))
+        guard let middle = known.lastIndex(where: { $0.number <= number ?? .max }) ?? known.indices.first else {
+            (comes, goes, here) = ([], [], nil)
+            return
         }
-        return (stops, order)
+        let here = known[middle].place
+        func isElsewhere(_ place: SIMD3<Double>, than other: SIMD3<Double>) -> Bool { VoyageGlobe.angle(place, other) > Self.region * .pi / 180 }
+        self.here = here
+        // The trips before it, each in another region than the next one; opposite each other on the earth there is no way between them.
+        let first = known[..<middle].last { isElsewhere($0.place, than: here) && VoyageGlobe.angle($0.place, here) < .pi - 0.02 }
+        let second = first.flatMap { first in known[..<middle].last { $0.number < first.number && isElsewhere($0.place, than: first.place) } }
+        let next = known[(middle + 1)...].first { isElsewhere($0.place, than: here) }
+        var way: [Point]
+        if let first {
+            let bow = Self.bow(from: first.place, until: here), back = VoyageGlobe.unit(bow[0].place - bow[1].place)
+            way = Self.tail(from: first.place, back, Self.tails.comes, towards: second?.place, most: 0.9).dropFirst().reversed() + bow
+        } else {
+            // The first trip of all: it comes out of the west.
+            let west = VoyageGlobe.cross(here, SIMD3(0, 0, 1)), isPole = (west * west).sum() < 1e-6
+            way = Self.tail(from: here, isPole ? SIMD3(1, 0, 0) : VoyageGlobe.unit(west), Self.tails.comes, towards: nil, most: 0).reversed()
+        }
+        let on = VoyageGlobe.unit(way[way.count - 1].place - way[way.count - 2].place)
+        let after = next.map { Self.tail(from: here, on, Self.tails.goes, towards: $0.place, most: 1.5) } ?? []
+        Self.measure(&way, from: 0)
+        var rest = after
+        Self.measure(&rest, from: way[way.count - 1].along)
+        (comes, goes) = (way, rest)
     }
 
-    /// Tied to every stop as to a pin, and from one to the next a quiet bow: it bends a little to its left, so there and back lie side by side. Where it
-    /// went round the stops it made loops as wide as an ocean, and nobody saw any more where one had been (pictures of 1.1.2027).
-    private static func thread(_ stops: [SIMD3<Double>]) -> [[Point]] {
-        zip(stops, stops.dropFirst()).compactMap { from, until in
-            let wide = VoyageGlobe.angle(from, until)
-            // Opposite each other there is no shortest way.
-            guard wide < .pi - 1e-3 else { return nil }
-            let side = VoyageGlobe.unit(VoyageGlobe.cross(from, until)), bend = min(0.07, wide * 0.17), high = min(0.07, wide * 0.13)
-            // A long way has more knots: it stays on the ball between them.
-            let knots = max(4, Int((wide / 0.35).rounded(.up)))
-            let way = (0...knots).map { step -> Point in
-                let share = Double(step) / Double(knots), over = sin(.pi * share)
-                let on = (from * sin((1 - share) * wide) + until * sin(share * wide)) / sin(wide)
-                return Point(place: VoyageGlobe.unit(on + side * bend * over), lift: high * over)
+    /// A region stands where its newest trip was. The last ones shine most, and where one was often it is brighter too.
+    private static func stops(of places: [SIMD3<Double>]) -> [Stop] {
+        var stops: [(place: SIMD3<Double>, often: Int)] = []
+        for here in places.reversed() {
+            if let known = stops.firstIndex(where: { VoyageGlobe.angle($0.place, here) < region * .pi / 180 }) { stops[known].often += 1 } else {
+                stops.append((here, 1))
             }
-            return measured(rounded(way))
+        }
+        return stops.enumerated().map { number, stop in
+            Stop(place: stop.place, light: min(0.30 + 0.45 * exp(-Double(number) / 5) + 0.08 * Double(min(stop.often - 1, 4)), 1))
         }
     }
 
-    private static func measured(_ points: [Point]) -> [Point] {
-        var made = points
-        for index in made.indices.dropFirst() {
-            made[index].along = made[index - 1].along + VoyageGlobe.angle(made[index - 1].place, made[index].place) * (1 + made[index].lift)
+    /// From one place to the other in one quiet bow, to the north of the shortest way or, where it runs north, to the west of it; over the middle it hangs a
+    /// little in the air.
+    private static func bow(from: SIMD3<Double>, until: SIMD3<Double>) -> [Point] {
+        let wide = VoyageGlobe.angle(from, until), count = max(24, Int((wide * 150).rounded()))
+        var side = VoyageGlobe.unit(VoyageGlobe.cross(from, until))
+        let middle = VoyageGlobe.unit(from + until), west = VoyageGlobe.cross(middle, SIMD3(0, 0, 1))
+        if abs(side.z) > 0.3 ? side.z < 0 : (side * west).sum() < 0 { side = -side }
+        let bend = min(0.10, wide * 0.20), high = min(0.07, wide * 0.12)
+        return (0...count).map { step in
+            let share = Double(step) / Double(count), over = sin(.pi * share)
+            let on = (from * sin((1 - share) * wide) + until * sin(share * wide)) / sin(wide)
+            return Point(place: VoyageGlobe.unit(on + side * bend * over), lift: high * over * over)
+        }
+    }
+
+    /// From a place on into the distance, `heading` on the ground there, until it is lost. It turns towards another place as it goes, by `most` at most.
+    private static func tail(from place: SIMD3<Double>, _ heading: SIMD3<Double>, _ far: Double, towards other: SIMD3<Double>?, most: Double) -> [Point] {
+        let count = max(Int((far * 150).rounded()), 8), step = far / Double(count)
+        var here = place, on = VoyageGlobe.unit(heading - here * (heading * here).sum()), turn = 0.0
+        if let other {
+            let way = VoyageGlobe.unit(other - here * (other * here).sum()), left = VoyageGlobe.cross(here, on)
+            turn = min(max(atan2((way * left).sum(), (way * on).sum()), -most), most)
+        }
+        var made = [Point(place: here)]
+        for index in 1...count {
+            let next = here * cos(step) + on * sin(step)
+            on = VoyageGlobe.unit(on * cos(step) - here * sin(step))
+            here = VoyageGlobe.unit(next)
+            // It lies in slow waves, as silk does.
+            let left = VoyageGlobe.cross(here, on), by = turn / Double(count) + 0.9 * step * cos(Double(index) * step * 7.5)
+            on = on * cos(by) + left * sin(by)
+            made.append(Point(place: here, alpha: 1 - VoyageGlobe.smooth(Double(index) / Double(count), 0.1, 1)))
         }
         return made
     }
 
-    /// A smooth way through all knots (Catmull and Rom's with the root of the distances: no loop, no corner), a point about every half degree.
-    private static func rounded(_ knots: [Point]) -> [Point] {
-        let all = [knots[0].mirrored(at: knots[1])] + knots + [knots[knots.count - 1].mirrored(at: knots[knots.count - 2])]
-        var made: [Point] = []
-        for index in 1..<(all.count - 2) {
-            let four = Array(all[(index - 1)...(index + 2)]), far = VoyageGlobe.angle(four[1].place, four[2].place)
-            let count = max(4, Int((far * 110).rounded()))
-            for step in 0..<count { made.append(between(four, Double(step) / Double(count))) }
+    private static func measure(_ points: inout [Point], from: Double) {
+        for index in points.indices {
+            let before = index > 0 ? points[index - 1] : nil
+            points[index].along = before.map { $0.along + VoyageGlobe.angle($0.place, points[index].place) * (1 + points[index].lift) } ?? from
         }
-        return made + knots.suffix(1)
-    }
-
-    private static func between(_ four: [Point], _ share: Double) -> Point {
-        var times = [0.0]
-        for (one, next) in zip(four, four.dropFirst()) {
-            times.append(times[times.count - 1] + max(1e-3, VoyageGlobe.angle(one.place, next.place).squareRoot()))
-        }
-        let time = times[1] + (times[2] - times[1]) * share
-        var row = four.map { SIMD4($0.place, $0.lift) }
-        for level in 1...3 {
-            row = (0..<(4 - level)).map { index in
-                // The last level lies between the two middle knots, the ones before reach one knot further.
-                let from = level == 3 ? times[1] : times[index], until = level == 3 ? times[2] : times[index + level], part = (time - from) / (until - from)
-                return row[index] * (1 - part) + row[index + 1] * part
-            }
-        }
-        return Point(place: VoyageGlobe.unit(SIMD3(row[0].x, row[0].y, row[0].z)), lift: max(0, row[0].w))
     }
 }
 
-private extension VoyageWeb.Point {
-    func mirrored(at next: Self) -> Self { Self(place: place * 2 - next.place, lift: 0) }
+/// The earth as it stands under the page, and the thread on it: for whoever lays the silk there.
+struct VoyageGround: Hashable, Sendable {
+    /// In points of the page once it is up.
+    var globe: VoyageGlobe
+    var web: VoyageWeb
+    /// From there on the words stand, in points of the page.
+    var foot: Double
+
+    /// Where the trip was that one is looking at.
+    var spot: VoyageGlobe.Sight? { web.here.map(globe.sight(on:)) }
 }
 #endif

@@ -61,6 +61,8 @@ struct VoyagePicture: Hashable, Sendable {
     var sparks: [SilkSpark] = []
     /// The start page's own dark, under the clock and under the words.
     var shade: VoyageShade?
+    /// The photos lie over the page and no longer behind it: over the earth, as they sink (`VoyageSink`).
+    var isAbove = false
 
     /// The page is pulled down beyond its top: all of it grows, so there is never a gap above the photo.
     func stretched(by way: Double, height: Double) -> VoyagePicture {

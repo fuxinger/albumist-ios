@@ -28,10 +28,12 @@ struct VoyageGlobe: Hashable, Sendable {
     let middle: GeoCoordinate
     let radius: Double
     let centre: SIMD2<Double>
+    /// So many times larger than it is once the page is up (`wider`).
+    let wide: Double
     private let right, up, back: SIMD3<Double>
 
-    init(middle: GeoCoordinate, radius: Double, centre: SIMD2<Double>) {
-        (self.middle, self.radius, self.centre) = (middle, radius, centre)
+    init(middle: GeoCoordinate, radius: Double, centre: SIMD2<Double>, wide: Double = 1) {
+        (self.middle, self.radius, self.centre, self.wide) = (middle, radius, centre, wide)
         let longitude = middle.longitude * .pi / 180
         back = Self.vector(middle)
         right = SIMD3(-sin(longitude), cos(longitude), 0)
@@ -50,21 +52,30 @@ struct VoyageGlobe: Hashable, Sendable {
 
     /// Seen from so many degrees further east.
     func seen(east degrees: Double) -> VoyageGlobe {
-        VoyageGlobe(middle: GeoCoordinate(latitude: middle.latitude, longitude: Self.turned(middle.longitude + degrees)), radius: radius, centre: centre)
+        VoyageGlobe(middle: GeoCoordinate(latitude: middle.latitude, longitude: Self.turned(middle.longitude + degrees)), radius: radius, centre: centre,
+                    wide: wide)
+    }
+
+    /// So near that it is this many times larger, its rim where it was: „Ganz allmählich beginnt sich der Horizont zu krümmen“ (Fuchs' script).
+    func wider(_ times: Double) -> VoyageGlobe {
+        VoyageGlobe(middle: middle, radius: radius * times, centre: SIMD2(centre.x, centre.y + radius * (times - 1)), wide: wide * times)
     }
 
     /// On the way to how another one stands: 0 as this one, 1 as that one.
     func turned(to other: VoyageGlobe, _ share: Double) -> VoyageGlobe {
         let east = remainder(other.middle.longitude - middle.longitude, 360)
         return VoyageGlobe(middle: GeoCoordinate(latitude: middle.latitude + (other.middle.latitude - middle.latitude) * share,
-                                                 longitude: Self.turned(middle.longitude + east * share)), radius: radius, centre: centre)
+                                                 longitude: Self.turned(middle.longitude + east * share)), radius: radius, centre: centre, wide: wide)
     }
 
     /// While the page is pulled up, `share` of its way, `other` being how it stood before: in the first half of it this one's place comes to the front, so
-    /// the thread has somewhere to go, and the whole way it turns on by `away` degrees.
+    /// the thread has somewhere to go, and the whole way it turns on by `away` degrees. At first one is so near that its rim is almost a line.
     func risen(from other: VoyageGlobe, _ share: Double, away: Double) -> VoyageGlobe {
-        other.turned(to: self, Self.smooth(share, 0.04, 0.55)).seen(east: away * (1 - share))
+        other.turned(to: self, Self.smooth(share, 0.04, 0.55)).seen(east: away * (1 - share)).wider(Self.near(share))
     }
+
+    /// How many times larger it is while the page comes up.
+    static func near(_ share: Double) -> Double { 1 + 1.3 * pow(1 - min(max(share, 0), 1), 2) }
 
     /// The finger drew over it sideways, this far in points, and the ground goes along: so many degrees further west it is seen from then.
     func degrees(for way: Double) -> Double {
@@ -74,7 +85,7 @@ struct VoyageGlobe: Hashable, Sendable {
     }
 
     /// The same, in a picture whose upper edge lies at `top`.
-    func seen(from top: Double) -> VoyageGlobe { VoyageGlobe(middle: middle, radius: radius, centre: SIMD2(centre.x, centre.y - top)) }
+    func seen(from top: Double) -> VoyageGlobe { VoyageGlobe(middle: middle, radius: radius, centre: SIMD2(centre.x, centre.y - top), wide: wide) }
 
     /// Of a place on a ball of radius 1 (`VoyageWeb.stops`).
     func sight(on ball: SIMD3<Double>) -> Sight { sight(of: ball, lifted: 0) }
@@ -89,16 +100,18 @@ struct VoyageGlobe: Hashable, Sendable {
         SilkWay(points: thread.map { point in
             let sight = sight(of: point.place, lifted: point.lift), out = hypot(sight.x - centre.x, sight.y - centre.y) / radius
             // Behind the earth only what stands out over its rim is seen.
-            let seen = sight.front > 0 ? 1 : Self.smooth(out, 1, 1.02)
+            let seen = (sight.front > 0 ? 1 : Self.smooth(out, 1, 1.02)) * point.alpha
             // Its fibres lie in it once for all, however it is turned.
             return SilkPoint(x: sight.x, y: sight.y, width: width * (0.72 + 0.33 * min(max(sight.front, 0), 1)),
                              alpha: seen * (0.55 + 0.45 * Self.smooth(abs(sight.front), 0, 0.25)), light: 0.72 + 0.24 * Self.smooth(point.lift, 0, 0.05),
-                             turn: SilkYarn.turns(along: point.along * radius, width: width))
+                             turn: SilkYarn.turns(along: point.along * radius / wide, width: width))
         })
     }
 
-    /// The knots of the places before, those in sight; towards the rim they fade.
-    func knots(of web: VoyageWeb) -> [Sight] { web.stops.map { sight(of: $0, lifted: 0) }.filter { $0.front > 0.05 } }
+    /// The lights of the places, those in sight, and how bright each is: towards the rim they fade.
+    func lights(of web: VoyageWeb) -> [(sight: Sight, light: Double)] {
+        web.stops.map { (sight(on: $0.place), $0.light) }.filter { $0.0.front > 0.05 }
+    }
 
     // MARK: On a ball
 

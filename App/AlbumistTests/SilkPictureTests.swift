@@ -332,18 +332,27 @@ extension SilkPictureTests {
     /// 53279793058). Worked out, that was 22 times the light beside a straight stretch; now it is one and a half times.
     @Test func aNarrowBendDoesNotBurn() async throws {
         let machine = try await Self.machine(), screen = SilkScreen(width: 200, height: 300, scale: 3)
-        let down = (0...70).map { SIMD2(80, Double($0) * 2.5) }, up = down.reversed().map { SIMD2(110, $0.y) }
-        let round = (1..<24).map { Double($0) / 24 * .pi }.map { SIMD2(95 - 15 * cos($0), 175 + 15 * sin($0)) }
+        let down: [SIMD2<Double>] = (0...70).map { step in SIMD2<Double>(80, Double(step) * 2.5) }
+        let up: [SIMD2<Double>] = down.reversed().map { spot in SIMD2<Double>(110, spot.y) }
+        let round: [SIMD2<Double>] = (1..<24).map { step in
+            let turn = Double(step) / 24 * Double.pi, x: Double = 95 - 15 * cos(turn), y: Double = 175 + 15 * sin(turn)
+            return SIMD2<Double>(x, y)
+        }
         func brightest(_ spots: [SIMD2<Double>]) throws -> Int {
             let way = SilkWay(points: spots.map { SilkPoint(x: $0.x, y: $0.y, width: 16) })
-            let bytes = try Self.drawn(SilkScene(picture: VoyagePicture(threads: [.init(way: way, light: SilkLight())])), isAlone: true, screen, machine).bytes
+            let scene = SilkScene(picture: VoyagePicture(threads: [.init(way: way, light: SilkLight())]))
+            let bytes = try Self.drawn(scene, isAlone: true, screen, machine).bytes
             var most = 0
             for y in stride(from: 20, to: 280, by: 3) {
                 for x in stride(from: 10, to: 190, by: 3) {
-                    let off = spots.map { SIMD2($0.x - Double(x), $0.y - Double(y)) }.map { $0.x * $0.x + $0.y * $0.y }.min() ?? 0
                     // Beside the silk itself, which is eight points wide to each side.
-                    guard off > 121 else { continue }
-                    let sum = (0..<25).reduce(0) { $0 + Int(bytes[((y * 3 + $1 / 5) * 600 + x * 3 + $1 % 5) * 4 + 2]) }
+                    let here = SIMD2<Double>(Double(x), Double(y)), isOnSilk = spots.contains { spot in hypot(spot.x - here.x, spot.y - here.y) < 11 }
+                    if isOnSilk { continue }
+                    var sum = 0
+                    for pixel in 0..<25 {
+                        let row = y * 3 + pixel / 5, column = x * 3 + pixel % 5
+                        sum += Int(bytes[(row * 600 + column) * 4 + 2])
+                    }
                     most = max(most, sum / 25)
                 }
             }

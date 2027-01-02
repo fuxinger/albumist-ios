@@ -53,7 +53,10 @@ final class VoyagePinchRecognizer: UIPinchGestureRecognizer, UIGestureRecognizer
         for scroll in [page] + Self.scrolls(in: page) {
             // One finger came a moment before the other and has moved the page or the photos already: they let go of it now.
             let pan = scroll.panGestureRecognizer
-            if [.began, .changed].contains(pan.state) { (pan.isEnabled, pan.isEnabled) = (false, true) }
+            if pan.state == .began || pan.state == .changed {
+                pan.isEnabled = false
+                pan.isEnabled = true
+            }
             // And the photos go back to where they were.
             let place = Double(scroll.contentOffset.x), rests = step > 0 ? (place / step).rounded() * step : place
             if scroll !== page, scroll.contentSize.width > scroll.bounds.width, abs(place - rests) > 0.5 {
@@ -108,8 +111,8 @@ final class VoyagePinchRecognizer: UIPinchGestureRecognizer, UIGestureRecognizer
     static func page(around view: UIView?) -> UIScrollView? {
         guard let view else { return nil }
         func isPage(_ scroll: UIScrollView) -> Bool { scroll.bounds.height > 0 && scroll.contentSize.height > scroll.bounds.height * 1.5 }
-        let above = sequence(first: view, next: \.superview).lazy.compactMap { $0 as? UIScrollView }.first(where: isPage)
-        return above ?? scrolls(in: view).first(where: isPage)
+        let above = sequence(first: view, next: \.superview).compactMap { $0 as? UIScrollView }.first { isPage($0) }
+        return above ?? scrolls(in: view).first { isPage($0) }
     }
 
     private static func scrolls(in view: UIView) -> [UIScrollView] {

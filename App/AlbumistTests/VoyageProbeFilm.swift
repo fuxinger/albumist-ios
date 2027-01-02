@@ -195,9 +195,13 @@ extension VoyageProbe {
 
     /// Two fingers take the photo and come together: it sinks to the earth under them, as large as they are apart, and let go it lands there.
     private static func twoFingers(on pull: UIScrollView, _ reel: VoyageReel) async throws {
-        let size = pull.bounds.size, pinch = VoyagePinch(height: Double(size.height)), least = 0.40, out = pinch.lets(go: least, speed: 0)
+        let wide = Double(pull.bounds.width), high = Double(pull.bounds.height), pinch = VoyagePinch(height: high), least = 0.40
+        let out = pinch.lets(go: least, speed: 0)
         func fingers(_ scale: Double) -> [CGPoint] {
-            [1.0, -1].map { CGPoint(x: size.width * (0.5 + 0.31 * scale * $0), y: size.height * (0.47 - 0.10 * scale * $0)) }
+            [1.0, -1.0].map { (side: Double) -> CGPoint in
+                let far: Double = scale * side, x: Double = wide * (0.5 + 0.31 * far), y: Double = high * (0.47 - 0.10 * far)
+                return CGPoint(x: x, y: y)
+            }
         }
         reel.fingers = fingers(1)
         try await reel.runs(0.25)

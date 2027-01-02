@@ -44,6 +44,8 @@ enum VoyageProbe {
     static func open(_ view: some View, _ model: AppModel, _ look: VoyageLookOf = .usual) throws -> UIWindow {
         // Without it no window has a tree of elements (run 53233297937: the film found no page, alone in its run).
         guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
+        // The pictures are of a page at rest; a film asks for the light that runs through the thread there (`VoyageStrip.breathes`).
+        VoyageStrip.breathesByItself = false
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), window = UIWindow(windowScene: scene)
         // A window of a test does not count as in front by itself (run 53223391831: the thread did not answer the hand).
         let host = UIHostingController(rootView: view.environment(model).environment(Purchases.shared).environment(\.scenePhase, .active)

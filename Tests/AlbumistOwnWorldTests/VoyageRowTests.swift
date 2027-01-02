@@ -349,14 +349,20 @@ struct VoyageSwayTests {
 
     @Test func itsLightIsThereOnlyWhereItIsHeld() throws {
         let row = VoyageScenes.pages
-        func glow(_ hold: Double, _ y: Double) throws -> SIMD4<Double> {
-            try #require(row.picture(at: 2.5, VoyageSway(pull: 0.6, finger: SIMD2(200, y), hold: hold)).shade).glow
+        /// How much light comes from the silk in all, and where it is brightest.
+        func light(_ hold: Double, _ y: Double) throws -> (much: Double, x: Double) {
+            let thread = try #require(row.picture(at: 2.5, VoyageSway(pull: 0.6, finger: SIMD2(200, y), hold: hold)).threads.first { thread in
+                (thread.part ?? 0...0).contains { abs(thread.way.points[$0].x - 200) < 3 }
+            })
+            let part = try #require(thread.part), shines = thread.way.shining(thread.glow), best = try #require(part.max { shines[$0] < shines[$1] })
+            return (shines[best], thread.way.points[best].x)
         }
         // Beside the finger the thread lies here.
         let way = row.picture(at: 2.5, VoyageSway(pull: 0.6)).threads.flatMap(\.way.points)
         let high = try #require(way.min { abs($0.x - 200) < abs($1.x - 200) }).y
-        #expect(try glow(0, high).w == 0 && glow(1, high).w > 0.3 && glow(1, high + 450).w < 0.05)
-        #expect(try glow(1, high).x == 200 && glow(1, high).y == high && row.picture(at: 2).shade?.glow.w == 0)
+        let (off, on, far) = (try light(0, high), try light(1, high), try light(1, high + 450))
+        #expect(on.much > 1.8 * off.much && abs(on.x - 200) < 12 && far.much < 1.1 * off.much, "\(off), \(on), \(far)")
+        #expect(row.picture(at: 2).threads.allSatisfy { $0.glow.runs.isEmpty })
     }
 
     @Test(arguments: [1.0 / 60, 1.0 / 120]) func itTightensUnderTheFingerAndComesToRest(beat: Double) {

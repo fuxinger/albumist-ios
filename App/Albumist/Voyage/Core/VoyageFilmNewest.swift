@@ -28,9 +28,19 @@ extension VoyageFilm {
             made.threads.append(silk)
             if let spark = tip(of: act, silk.way, at: now.time) { made.sparks.append(spark) }
         }
-        guard time > 1.5 else { return }
-        made.threads.append(end(newest, growth, at: now.time, comes: (score.grows + 1.5, 2.6)))
+        guard time > Self.ends.at else { return }
+        let silk = end(newest, growth, at: now.time, comes: (score.grows + Self.ends.at, Self.ends.takes))
+        made.threads.append(silk)
+        // With its tip comes a light; where the silk ends it flares up, and from there it is the page's (`VoyageBreath`).
+        guard let tip = silk.way.points.last else { return }
+        let arrives = time - Self.ends.at - Self.ends.takes, here = VoyageGlobe.smooth(arrives, -0.5, 0)
+        var light = VoyageBreath.ember(at: tip.spot, VoyageBreath(page: 0, time: VoyageBreath.runs + arrives).flare, seen: here)
+        light.strength = max(light.strength, 0.28 * VoyageGlobe.smooth(time, Self.ends.at, Self.ends.at + 0.2) * (1 - here))
+        made.sparks.append(light)
     }
+
+    /// When the page's own silk comes, after the photo began to grow, and how long that takes.
+    private static let ends = (at: 1.5, takes: 2.6)
 
     /// The newest photo between the stage and the page. `frame`: what is seen of the page then.
     private func growing(_ shot: VoyagePicture.Shot, _ newest: Newest, in place: SIMD4<Double>, _ frame: SIMD4<Double>, _ grown: Double)
@@ -74,6 +84,7 @@ extension VoyageFilm {
         silk.cover?.part = newest.part(stage.place, 0)
         (silk.way, last.way) = (silk.way.veiled(1 - share), last.way.veiled(share))
         made.threads = share < 1 ? [silk, last] : [last]
+        if let end = last.way.points.last { made.sparks = [VoyageBreath.ember(at: end.spot, seen: share)] }
     }
 }
 #endif

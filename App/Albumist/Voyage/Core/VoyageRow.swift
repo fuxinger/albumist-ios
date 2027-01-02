@@ -36,6 +36,10 @@ struct VoyageRow: Sendable {
     var isCalm = false
     /// So much of the thread one sees before the page it runs into, in points.
     var lead = 12.0
+    /// The light at the tip that runs in: how far it reaches, and how strong it is.
+    var ahead = (reach: 0.0, strength: 0.0)
+    /// The light that runs through the silk now and then while nothing else moves.
+    var breath: VoyageBreath?
 
     /// The silk's fibres go on from page to page without a break. Whatever changes beside it, this page keeps its own.
     mutating func winds(round number: Int) {
@@ -57,12 +61,10 @@ struct VoyageRow: Sendable {
             made.shade = shade(pages[low - first], pages[high - first], over, up: up)
         }
         guard !isCalm else {
-            made.threads = still(low - first, high - first, over, rise, spot)
+            still(low - first, high - first, over, rise, spot, &made)
             return made
         }
-        made.threads = silk(way, at: place, sway, rise, spot)
-        // The silk warms the photo where the finger has it.
-        if way.held > 0 { made.shade?.glow = SIMD4(sway.finger.x, sway.finger.y, 34, 0.5 * way.held) }
+        silk(way, at: place, sway, rise, spot, &made)
         return made
     }
 
@@ -170,7 +172,7 @@ struct VoyageRow: Sendable {
         return made
     }
 
-    private func silk(_ whole: Way, at place: Double, _ sway: VoyageSway, _ rise: VoyageRise?, _ spot: VoyageGlobe.Sight?) -> [VoyagePicture.Thread] {
+    private func silk(_ whole: Way, at place: Double, _ sway: VoyageSway, _ rise: VoyageRise?, _ spot: VoyageGlobe.Sight?, _ made: inout VoyagePicture) {
         let up = rise?.photoUp ?? 0, share = rise?.share ?? 0
         // Pulled, it lies over the photo and no longer behind anything in it.
         let behind = (1 - VoyageGlobe.smooth(sway.tight, 0.08, 0.6)) * (1 - VoyageGlobe.smooth(share, 0, 0.25))
@@ -180,7 +182,6 @@ struct VoyageRow: Sendable {
             let runs = 1 - VoyageGlobe.smooth(page.seen, 0.45, 1)
             (light.lamp, light.place) = (light.lamp + 1.8 * runs, light.place + (whole.points[tip].spot - light.place) * runs)
         }
-        var made: [VoyagePicture.Thread] = []
         for index in whole.shown {
             let page = pages[index], first = whole.from[index] ?? 0, last = first + page.rest.points.count - 1
             // What runs in comes from the trip before, or from before the first one. Nothing is there yet beyond its tip.
@@ -202,9 +203,10 @@ struct VoyageRow: Sendable {
             var thread = VoyagePicture.Thread(way: silk, light: light, shadow: Self.shadow(sway.tight, share), cover: cover)
             thread.part = begin...tip
             thread.solid = isFalling ? 1 - VoyageGlobe.smooth(share, 0.5, 0.9) * (1 - VoyageFall.seen(spot)) : 1
-            made.append(thread)
+            thread.glow = glow(silk, begin...tip, of: page, sway, held: whole.held)
+            made.threads.append(thread)
+            made.sparks += lights(page, end: way[last].spot, tip: whole.tip.map { way[min($0, last)].spot }, seen: thread.solid)
         }
-        return made
     }
 
     /// A hair's shadow on the photo; what is pulled up from it throws a softer one.
@@ -223,9 +225,8 @@ struct VoyageRow: Sendable {
     }
 
     /// Reduce Motion: each photo has its own thread, and they melt as the photos do.
-    private func still(_ low: Int, _ high: Int, _ over: Double, _ rise: VoyageRise?, _ spot: VoyageGlobe.Sight?) -> [VoyagePicture.Thread] {
+    private func still(_ low: Int, _ high: Int, _ over: Double, _ rise: VoyageRise?, _ spot: VoyageGlobe.Sight?, _ made: inout VoyagePicture) {
         let up = rise?.photoUp ?? 0, next = low == high ? 0 : Self.melted(over)
-        var made: [VoyagePicture.Thread] = []
         for (index, seen) in [(low, 1 - next), (high, next)] where seen > 0.01 {
             let page = pages[index]
             let way = VoyageFall.lost(SilkWay(points: page.rest.points.map { point in
@@ -239,10 +240,10 @@ struct VoyageRow: Sendable {
             var thread = VoyagePicture.Thread(way: way, light: light, shadow: Self.shadow(),
                                               cover: page.rest.isBehind ? page.photo.map { .init(photo: $0.name, place: place, part: $0.part) } : nil)
             thread.solid = seen * (page.grown ?? 1)
-            made.append(thread)
+            made.threads.append(thread)
+            if let end = way.points.last { made.sparks += lights(page, end: end.spot, seen: thread.solid) }
         }
-        if let fall = VoyageFall.thread(from: room, rise, spot) { made.append(fall) }
-        return made
+        if let fall = VoyageFall.thread(from: room, rise, spot) { made.threads.append(fall) }
     }
 }
 

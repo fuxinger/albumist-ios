@@ -43,7 +43,7 @@ extension SilkWay {
     }
 
     /// How far along each point is, in thicknesses of the silk: what is fine is far away.
-    private var depths: [Double] {
+    var depths: [Double] {
         var gone = [0.0]
         gone.reserveCapacity(points.count)
         for (one, next) in zip(points, points.dropFirst()) {

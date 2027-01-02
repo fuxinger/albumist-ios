@@ -252,7 +252,8 @@ struct VoyageFilmTests {
     @Test("It ends exactly as the start page begins", arguments: [false, true])
     func itEndsAsTheStartPage(isCalm: Bool) throws {
         let film = isCalm ? Self.calm : Self.moving, newest = try #require(film.newest), end = film.picture(now(film.score.arrives))
-        let row = VoyageRow(pages: [.init(number: 0, rest: newest.rest, photo: newest.photo)], room: VoyageScenes.pro.room, isCalm: isCalm)
+        var row = VoyageRow(pages: [.init(number: 0, rest: newest.rest, photo: newest.photo)], room: VoyageScenes.pro.room, isCalm: isCalm)
+        if !isCalm { row.breath = VoyageBreath(page: 0, time: VoyageBreath.told) }
         let page = row.picture(at: 0), photo = try #require(end.shots.last), first = try #require(page.shots.first)
         #expect(end.shots.count == 1 && end.threads.count == 1 && photo.whole == 1 && photo.solid == 1 && photo.light == first.light && photo.corners == 0)
         for side in 0..<4 { #expect(abs(photo.place[side] - first.place[side]) < 1e-6 && abs(photo.part[side] - first.part[side]) < 1e-9) }
@@ -262,7 +263,10 @@ struct VoyageFilmTests {
         for (one, other) in zip(silk.way.points, lies.way.points) {
             #expect(hypot(one.x - other.x, one.y - other.y) < 0.05 && abs(one.width - other.width) < 1e-6 && one.hidden == other.hidden)
         }
-        #expect(silk.light == lies.light && silk.shadow == lies.shadow && silk.cover?.photo == lies.cover?.photo)
+        #expect(silk.light == lies.light && silk.shadow == lies.shadow && silk.cover?.photo == lies.cover?.photo && silk.glow == lies.glow)
+        let (glows, ember) = (try #require(end.sparks.last), try #require(page.sparks.first))
+        #expect(end.sparks.count == 1 && abs(glows.strength - ember.strength) < 0.005 && abs(glows.reach - ember.reach) < 0.1, "\(glows), \(ember)")
+        #expect(hypot(glows.place.x - ember.place.x, glows.place.y - ember.place.y) < 0.1 && ember.strength > (isCalm ? 0.12 : 0.7))
     }
 
     @Test("Reduce Motion: no photo and no thread moves, they only melt into each other")

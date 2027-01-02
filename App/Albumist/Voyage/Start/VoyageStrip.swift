@@ -28,7 +28,7 @@ final class VoyageStrip {
     /// How the iPhone is tilted (`VoyagePicture.leaning`).
     var eye = SIMD2<Double>(0, 0) { didSet { if eye != oldValue { leans() } } }
     /// Reduce Motion: it goes along with the photos and does nothing of its own.
-    var isCalm = false { didSet { if isCalm != oldValue { (row, sway) = (nil, VoyageSway()); rest() } } }
+    var isCalm = false { didSet { if isCalm != oldValue { (row, sway, breath) = (nil, VoyageSway(), nil); rest() } } }
     /// The first opening has the canvas for itself.
     var waits = false
     /// The photos move under a finger, or still run on. Whoever swipes does not wait for what the search asked for.
@@ -64,6 +64,15 @@ final class VoyageStrip {
     private var arrival: Arrival?
     /// Photos that came while the pages move, and the thread lay there already without them: seconds since then. It only goes over into its new bow.
     private var late: [Int: Double] = [:]
+
+    /// The light that runs through the silk now and then while nobody touches the page; how many there were since somebody did; and what waits for the next.
+    private var breath: VoyageBreath?
+    private var breaths = 0
+    private var pause: Task<Void, Never>?
+    #if DEBUG
+    /// The tests' pictures are of a page at rest: they ask for a light when they want one (`breathes`).
+    static var breathesByItself = true
+    #endif
 
     private struct Arrival {
         var page: Int
@@ -163,12 +172,39 @@ final class VoyageStrip {
     /// The first opening is over. It ended with the page's own picture, or the person left it early: then the photo arrives.
     func takesOver(arriving: Bool) {
         (waits, arrival) = (false, nil)
-        if arriving { arrives() } else { rest() }
+        guard !arriving else { return arrives() }
+        // The opening's last light has just arrived at the silk's end.
+        if isCalm { rest() } else { breathes(VoyageBreath(page: middle, time: VoyageBreath.told)) }
     }
 
     /// Back in the app, or from another page: the layers may have lost their picture.
     func returns() {
         view?.floor?.isNew()
+        moves()
+    }
+
+    // MARK: The light at rest
+
+    /// After a while. Never against Low Power Mode or a hot iPhone, and not for ever: whoever leaves the page lying there keeps the battery.
+    private func waitsForTheNextLight() {
+        pause?.cancel()
+        guard !isCalm, breaths < VoyageBreath.most, rise?.way ?? 0 == 0, fetch == nil else { return }
+        #if DEBUG
+        guard Self.breathesByItself else { return }
+        #endif
+        pause = Task { [weak self, wait = breaths == 0 ? VoyageBreath.waits : VoyageBreath.pause] in
+            try? await Task.sleep(for: .seconds(wait))
+            guard !Task.isCancelled, let self, let view, view.window != nil, !view.isMoving, pages.indices.contains(middle) else { return }
+            let iPhone = ProcessInfo.processInfo
+            guard !iPhone.isLowPowerModeEnabled, iPhone.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else { return }
+            breathes(VoyageBreath(page: middle))
+        }
+    }
+
+    /// A light runs through the silk.
+    func breathes(_ breath: VoyageBreath? = nil) {
+        guard !waits, !isCalm, pages.indices.contains(middle) else { return }
+        (self.breath, breaths) = (breath ?? VoyageBreath(page: middle), breaths + 1)
         moves()
     }
 
@@ -200,6 +236,14 @@ final class VoyageStrip {
             }
         }
         late = late.mapValues { $0 + seconds }.filter { $0.value < VoyageArrival.takes }
+        // Something else moves: the light goes out, and they are counted anew.
+        let isAlone = way == 0 && !isPulled && touch == nil && arrival == nil && abs(place - place.rounded()) < 0.002
+        if !isAlone { breaths = 0 }
+        if var now = breath {
+            now.time += seconds
+            if !isAlone { now.much -= seconds / VoyageBreath.goesOut }
+            breath = now.isOver ? nil : now
+        }
         if isCalm {
             sway.rest()
         } else {
@@ -208,10 +252,11 @@ final class VoyageStrip {
             // The photo hangs on it. From then on that a finger has taken it, the same silk swings on by itself.
             if let arrival, !arrival.isTaken { sway.isPulled(by: arrival.now(isCalm: false)) }
         }
-        let isQuiet = arrival == nil && late.isEmpty && sway.rests && abs(speed) < 0.01
+        let isQuiet = arrival == nil && breath == nil && late.isEmpty && sway.rests && abs(speed) < 0.01
         guard way == 0, !isPulled, touch == nil, isQuiet, abs(place - place.rounded()) < 0.002 else { return true }
         sway.rest()
         if let view { UserDefaults.standard.set(view.pace.line, forKey: Self.paceKey) }
+        waitsForTheNextLight()
         return false
     }
 
@@ -226,6 +271,7 @@ final class VoyageStrip {
         let isAhead = arrival.map { $0.kind == .runsAhead && $0.time >= 0 } ?? false, isResting = abs(place - Double(middle)) <= 0.02
         guard pages[middle].photo != nil || pages[middle].isBare || !isResting || turns[middle] != nil || isAhead else { return SilkScene() }
         var row = near(room)
+        row.breath = breath
         for (number, time) in late { row.isLate(number, at: time, from: bare[number]) }
         let now = arrival?.now(isCalm: isCalm)
         if let arrival, let now { row.goesOnArriving(arrival.page, now, from: bare[arrival.page]) }

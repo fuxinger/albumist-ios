@@ -144,7 +144,7 @@ struct VoyageFilmGlowTests {
     func calmLight() throws {
         for time in stride(from: 0.0, to: VoyageFilmTests.calm.score.arrives, by: 1.3) {
             let picture = VoyageFilmTests.calm.picture(VoyageFilmTests().now(time))
-            #expect(picture.sparks.isEmpty && picture.threads.allSatisfy { $0.glow == SilkGlow() }, "\(time) s")
+            #expect(picture.sparks.allSatisfy { $0.strength <= 0.13 } && picture.threads.allSatisfy { $0.glow == SilkGlow() }, "\(time) s")
         }
         let words = VoyageFilm(on: Self.stage, isCalm: true)
         func dark(_ time: Double) -> VoyagePicture { words.dark(.init(time: time, stop: VoyageFilmTests.stop)) }

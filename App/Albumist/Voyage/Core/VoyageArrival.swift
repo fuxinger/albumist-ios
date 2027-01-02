@@ -83,6 +83,14 @@ struct VoyageArrival: Hashable, Sendable {
         return (next.pull - last.pull) / 0.004
     }
 
+    /// The light at the tip that runs in: as the tip has the photo it flares up, and then it is the silk's.
+    var ahead: (reach: Double, strength: Double) {
+        guard !isCalm, kind != .waited else { return (0, 0) }
+        let flares = kind == .runsIn ? VoyageGlobe.smooth(time, Self.caught - 0.12, Self.caught + 0.03) : 0
+        let goes = 1 - VoyageGlobe.smooth(time, kind == .runsIn ? Self.caught + 0.05 : Self.caught - 0.2, kind == .runsIn ? Self.takes - 0.3 : Self.caught)
+        return (9 + 12 * flares * goes, VoyageGlobe.smooth(time, 0.03, 0.15) * goes * (0.28 + 0.45 * flares))
+    }
+
     /// From where one sees the page: nearer by the same share with every moment, as something that really comes.
     func lens(in room: VoyageRoom) -> VoyageLens {
         VoyageLens(scale: pow(Self.far, 1 - near), centre: SIMD2(room.width * 0.8, room.height * 0.42))
@@ -108,7 +116,7 @@ extension VoyageRow {
     mutating func goesOnArriving(_ number: Int, _ arrival: VoyageArrival, from bare: VoyageRest? = nil) {
         guard let index = pages.firstIndex(where: { $0.number == number }) else { return }
         for other in pages.indices where other != index { pages[other].seen = min(pages[other].seen, arrival.near) }
-        (pages[index].seen, pages[index].grown, lead) = (arrival.seen, arrival.grown, arrival.lead(in: room))
+        (pages[index].seen, pages[index].grown, lead, ahead) = (arrival.seen, arrival.grown, arrival.lead(in: room), arrival.ahead)
         if arrival.kind != .runsIn, let bare { pages[index].rest = bare.goingOver(to: pages[index].rest, arrival.kind == .waited ? arrival.turned : 0) }
     }
 

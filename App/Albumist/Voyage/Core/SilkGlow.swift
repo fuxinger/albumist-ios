@@ -15,9 +15,11 @@ struct SilkGlow: Hashable, Sendable {
         var strength = 1.0
         /// It runs towards the last point; else towards the first one.
         var isForward = true
+        /// How long its tail is: 1 the usual. Where the silk is short and thick it would light all of it at once.
+        var long = 1.0
 
         /// The same light on a silk that is laid the other way round.
-        var turned: Run { Run(at: 1 - at, strength: strength, isForward: !isForward) }
+        var turned: Run { Run(at: 1 - at, strength: strength, isForward: !isForward, long: long) }
 
         /// How far it reaches before itself and behind itself, in thicknesses of the silk: a small head, a long tail.
         static let head = 6.0
@@ -40,7 +42,7 @@ extension SilkWay {
         return zip(points, gone).map { point, here in
             comes(point) * glow.runs.reduce(SilkGlow.calm(point.light)) { light, run in
                 let off = (here - run.at * whole) * (run.isForward ? 1 : -1)
-                let near = off > 0 ? exp(-pow(off / SilkGlow.Run.head, 2)) : exp(-pow(-off / SilkGlow.Run.tail, 1.5))
+                let near = off > 0 ? exp(-pow(off / SilkGlow.Run.head, 2)) : exp(-pow(-off / (SilkGlow.Run.tail * run.long), 1.5))
                 return light + SilkGlow.Run.bright * run.strength * near
             }
         }

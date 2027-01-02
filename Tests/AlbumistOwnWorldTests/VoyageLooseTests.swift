@@ -148,6 +148,13 @@ struct VoyageLooseTests {
             if let run = thread.glow.runs.last {
                 #expect(run.at > max(last, 0.05) && run.at <= 1, "at \(time) s the light is at \(run.at) after \(last)")
                 last = run.at
+                // One light on its way, and not all of it lit at once.
+                let points = thread.way.points, shines = thread.way.shining(thread.glow)
+                let lit = points.indices.dropFirst().reduce(0.0) { much, index in
+                    let (one, next) = (points[index - 1], points[index])
+                    return shines[index] > 1.7 ? much + hypot(next.x - one.x, next.y - one.y) : much
+                }
+                #expect(lit < 200, "at \(time) s \(lit) points of it are lit")
             }
             let light = picture.sparks.filter { hypot($0.place.x - tip.x, $0.place.y - tip.y) < 0.01 }.map(\.strength).max() ?? 0
             if light > brightest.light { brightest = (time, light) }

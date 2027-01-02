@@ -246,8 +246,11 @@ extension VoyageProbe {
         #expect(live.earth.alone > 0.95, "the words did not make room")
         try await reel.runs(4)
         #expect(live.earth.looseEnd == 1, "the thread's loose end hangs out by \(live.earth.looseEnd)")
-        try await reel.runs(5.6)
+        // It hangs there for some seconds from when the earth stands still, and then the earth goes back.
+        try await reel.runs(4)
+        for _ in 0..<20 where !live.earth.isStill { try await reel.runs(0.25) }
         #expect(live.earth.isStill, "it does not go back")
+        try await reel.runs(0.6)
     }
 
     /// „Zeig mir Paris“: behind the magnifier the thread one writes on hangs loose and tightens, the trip is found and tapped, and the thread brings its

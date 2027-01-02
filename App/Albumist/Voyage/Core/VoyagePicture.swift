@@ -21,6 +21,8 @@ struct VoyagePicture: Hashable, Sendable {
         var edges = SIMD4<Double>(repeating: 0)
         var cloud = 0.3
         var oval = 0.0
+        /// So far it is drawn beyond its own edges, in points: what lies at them goes on there.
+        var beyond = 0.0
         /// Its corners lie a little in the shade.
         var corners = 0.4
         /// 1: it has no edges any more.

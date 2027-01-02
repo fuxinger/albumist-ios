@@ -84,17 +84,23 @@ struct VoyageSinkTests {
         }
     }
 
-    /// It is no card in the dark: its sides melt before one sees that it grows small, and it lies over the earth only once the words have gone.
-    @Test func itMeltsBeforeItGrowsSmall() throws {
+    /// It is no card in the dark and has no frame: the light goes down around it while it still fills the screen, so one never sees where it ends. And it
+    /// lies over the earth only once the words have gone.
+    @Test func itsLightGoesDownBeforeOneSeesWhereItEnds() throws {
         for lies in Self.newest {
-            let scene = Scene(lies), rest = try #require(scene.picture(0).shots.first)
-            var before = rest.place.z
+            let scene = Scene(lies), rest = try #require(scene.picture(0).shots.first), room = lies.plan.room
+            var (before, round) = (rest.place.z, 0.0)
+            #expect(rest.oval == 0 && rest.beyond == 0 && rest.whole == 1, "\(scene.name): at rest it has no edges")
             for share in stride(from: 0.01, through: 0.9, by: 0.01) {
                 let now = scene.picture(share), shot = try #require(now.shots.first), small = shot.place.z / rest.place.z
                 #expect(small <= before + 1e-9, "\(scene.name) at \(share)")
                 before = small
-                let melts = shot.edges.x / shot.place.z * (1 - shot.whole)
-                #expect(small > 0.995 || melts > (small > 0.97 ? 0.08 : 0.3), "\(scene.name) at \(share): it is \(small) large, its side melts over \(melts)")
+                // So far its edges have come into the screen.
+                let come = max(shot.place.x, shot.place.y, room.width - shot.place.x - shot.place.z, room.height - shot.place.y - shot.place.w)
+                #expect(come <= shot.beyond || shot.oval > 0.999, "\(scene.name) at \(share): \(come) pt beside it are dark, it is round by \(shot.oval)")
+                #expect(small > 0.9 || shot.edges.x > shot.place.z * 0.3, "\(scene.name) at \(share): its sides melt over \(shot.edges.x) pt")
+                #expect(shot.oval >= round && shot.oval - round < 0.25, "\(scene.name) at \(share): the light goes down at once")
+                round = shot.oval
                 #expect(now.isAbove == (share > 0.2) && (!now.isAbove || (now.shade?.much ?? 0) < 0.001), "\(scene.name) at \(share)")
             }
             #expect(before < 0.06, "\(scene.name): \(before) of it is left")

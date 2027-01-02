@@ -116,6 +116,29 @@ enum VoyageType {
     }
 }
 
+/// Words in the system's letters that go on between two of them, never inside one: where the longest is too wide all are set smaller (the largest text).
+struct VoyageWholeWords: View {
+    var text: String
+    var size: Double
+    var weight = Font.Weight.regular
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            ForEach([1, 0.92, 0.84, 0.76, 0.68, 0.6], id: \.self) { part in
+                Text(verbatim: text)
+                    .font(.system(size: size * part, weight: weight))
+                    .frame(idealWidth: longest(at: size * part))
+            }
+        }
+    }
+
+    /// „Fetter Text“ makes them a little wider.
+    private func longest(at size: Double) -> Double {
+        let font = UIFont.systemFont(ofSize: size, weight: weight == .regular ? .regular : .semibold)
+        return text.split(separator: " ").map { Double((String($0) as NSString).size(withAttributes: [.font: font]).width) * 1.04 }.max() ?? 0
+    }
+}
+
 /// Whose letters they are, and under which licence one may use them.
 struct VoyageTypeLicense: View {
     /// The row's words, in the language of the settings.

@@ -41,6 +41,7 @@ struct VoyageHits: View {
     @Environment(\.colorSchemeContrast) private var contrast
     @ScaledMetric(relativeTo: .title3) private var letters: CGFloat = 19
     @ScaledMetric(relativeTo: .title3) private var side: CGFloat = 58
+    @ScaledMetric(relativeTo: .subheadline) private var small: CGFloat = 15
     @State private var showsAll = false
     /// So many at first.
     private static let first = 5
@@ -69,8 +70,8 @@ struct VoyageHits: View {
             HStack(spacing: 16) {
                 VoyageTile(photo: hit.photo, side: min(side, 96))
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(verbatim: words.name).font(.system(size: min(letters, 38), weight: .medium)).foregroundStyle(VoyageLook.words)
-                    if !when.isEmpty { Text(verbatim: when).font(.subheadline).foregroundStyle(quiet) }
+                    VoyageWholeWords(text: words.name, size: min(letters, 38), weight: .medium).foregroundStyle(VoyageLook.words)
+                    if !when.isEmpty { VoyageWholeWords(text: when, size: min(small, 30)).foregroundStyle(quiet) }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

@@ -16,7 +16,8 @@ struct VoyageLightValues: Hashable, Sendable {
     var look = SIMD4<Float>(1.25, 1, 0, 1)
     /// How round the whole is, how much its edges fray, how dark its corners are, and whether it has edges at all.
     var shape = SIMD4<Float>(0, 0.3, 0.4, 0)
-    /// How much it covers what lies under it, and whether its light covers that too: the page lies under it then, not the dark.
+    /// How much it covers what lies under it, and whether its light covers that too: the page lies under it then, not the dark; and how far it is drawn
+    /// beyond its edges.
     var covers = SIMD4<Float>(1, 0, 0, 0)
     /// Where its light spreads from, how far, and how much that counts.
     var lamp = SIMD4<Float>(0, 0, 1, 0)
@@ -34,7 +35,7 @@ struct VoyageLightValues: Hashable, Sendable {
         tone = SIMD4(Float(shot.tone.tint.x * light), Float(shot.tone.tint.y * light), Float(shot.tone.tint.z * light), Float(shot.tone.contrast))
         look = SIMD4(Float(shot.light), Float(shot.tone.colour), Float(shot.soft + max(log2(points / here), 0)), Float(shot.solid))
         shape = SIMD4(Float(shot.oval), Float(shot.cloud), Float(shot.corners), Float(shot.whole))
-        covers = SIMD4(Float(shot.covers), isAbove ? 1 : 0, 0, 0)
+        covers = SIMD4(Float(shot.covers), isAbove ? 1 : 0, Float(shot.beyond * scale), 0)
         lamp = SIMD4(Float(shot.lamp.x * scale), Float(shot.lamp.y * scale), Float(max(shot.lamp.z * scale, 1)), Float(shot.lamp.w))
         if isLit { silk = SIMD4(SilkGlowShader.onPhoto.x, SilkGlowShader.onPhoto.y, 1, 0) }
     }
@@ -56,7 +57,7 @@ enum VoyageLightShader {
     }
 
     vertex Spot lightSpot(uint corner [[vertex_id]], constant Light &v [[buffer(0)]]) {
-        float2 p = clamp(v.place.xy + float2(corner % 2, corner / 2) * v.place.zw, float2(0.), v.screen.xy);
+        float2 p = clamp(v.place.xy - v.covers.z + float2(corner % 2, corner / 2) * (v.place.zw + 2. * v.covers.z), float2(0.), v.screen.xy);
         Spot out;
         out.at = clip(p, v.screen.xy);
         out.here = p;
@@ -70,7 +71,7 @@ enum VoyageLightShader {
         float seen = 1.;
         if (v.shape.w < 1.) {
             float fray = (cloud(at * 3.1 + 7.) * .6 + cloud(at * 7.3 + 2.) * .3 + cloud(at * 16.) * .1 - .5) * v.shape.y;
-            float4 k = float4(p - v.place.xy, v.place.xy + v.place.zw - p) / v.edges;
+            float4 k = (float4(p - v.place.xy, v.place.xy + v.place.zw - p) + v.covers.z) / v.edges;
             k = smoothstep(0., 1., k + fray * step(1.5, v.edges) * smoothstep(0., .35, k));
             seen = k.x * k.y * k.z * k.w;
             if (v.shape.x > 0.) seen *= mix(1., 1. - smoothstep(.30, 1.02, length((at - float2(.5, .47)) * 2.) + fray * .8), v.shape.x);

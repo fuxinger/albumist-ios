@@ -31,6 +31,8 @@ extension VoyageProbe {
         if isFirstDay { model.snapshot = nil } else { givesTiles(model, to: "paris", from: ["start-paris", "paris"]) }
         // Nobody looks for what stands in front in a photo: here only the letters count.
         let root = VoyageRoot(photos: FreePhotos(), front: front(.largest)).environment(\.legibilityWeight, name == "strong" ? .bold : .regular)
+        // The page before says once more how strong its letters are while it goes.
+        try await Task.sleep(for: .seconds(0.5))
         let window = try open(root, model), page = Walk(window: window, look: .usual, model: model)
         defer {
             window.isHidden = true
@@ -40,6 +42,11 @@ extension VoyageProbe {
         if isFirstDay {
             try #require(await until(10) { page.isThere("voyage.first.title") }, "no first day: \(page.known)")
             try await page.wait(3)
+            if let strong = UIFont(name: "CormorantGaramond-Bold", size: 100) {
+                let wide = Double(("Noch keine Reisen" as NSString).size(withAttributes: [.font: strong]).width)
+                let isStrong = abs(VoyageType.width(of: "Noch keine Reisen", size: 100) - wide) < 0.5
+                #expect(isStrong == (name == "strong"), "\(name): the letters are \(isStrong ? "bold" : "not bold")")
+            }
             try await page.picture("letters-\(name)-first")
             return
         }

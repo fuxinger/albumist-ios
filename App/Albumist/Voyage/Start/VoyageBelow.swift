@@ -129,10 +129,13 @@ struct VoyageBelow: View {
     // MARK: The words
 
     private var words: some View {
-        let height = Double(screen.size.height), top = sky.foot, isCalm = reduceMotion, size = min(letters * (isLow ? 0.81 : 1), 76)
+        let height = Double(screen.size.height), top = sky.foot, isCalm = reduceMotion, side = typeSize.isAccessibilitySize ? 20.0 : 36
+        // Two lines also in the largest text, or they cover the earth.
+        let lines = ["Die ganze Welt", "in deiner Hand"], most = min(Double(letters) * (isLow ? 0.81 : 1), 76), room = Double(screen.size.width) - 2 * side - 8
+        let size = lines.map { VoyageType.fitting($0, most: most, in: room) ?? most * 0.5 }.min() ?? most
         return VStack(spacing: 0) {
             Spacer(minLength: isLow ? 2 : 12)
-            Text(verbatim: "Die ganze Welt\nin deiner Hand")
+            Text(verbatim: lines.joined(separator: "\n"))
                 .font(VoyageType.font(size))
                 .tracking(VoyageType.close * size)
                 .lineHeight(.exact(points: size * 1.04))
@@ -144,8 +147,7 @@ struct VoyageBelow: View {
                 .accessibilityIdentifier("voyage.world.title")
             rows.padding(.top, isLow ? 8 : 28)
         }
-        // The largest letters get the room: „Einstellungen“ is one word.
-        .padding(.horizontal, typeSize.isAccessibilitySize ? 20 : 36)
+        .padding(.horizontal, side)
         .padding(.bottom, below)
         .frame(minHeight: height - sky.foot, alignment: .bottom)
         // They come when the earth stands almost still.
@@ -175,8 +177,7 @@ struct VoyageBelow: View {
         let isClear = contrast == .increased
         return Button(action: action) {
             HStack(spacing: 10) {
-                Text(verbatim: name)
-                    .font(.system(size: text))
+                VoyageWholeWords(text: name, size: text)
                     .foregroundStyle(VoyageLook.words.opacity(isClear ? 1 : 0.95))
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 8)

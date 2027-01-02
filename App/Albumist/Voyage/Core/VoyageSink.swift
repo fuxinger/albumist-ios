@@ -39,17 +39,20 @@ struct VoyageSink: Hashable, Sendable {
 
     // MARK: The photo
 
-    /// It melts on every side before one sees that it has one, then it is a round glow, and at last it goes out into the light of its place.
+    /// The light goes down around it while it still fills the screen (`beyond` its own edges what lies there goes on, so no frame shows), then it is a
+    /// round glow that melts on every side, and at last it goes out into the light of its place.
     func shot(_ shot: VoyagePicture.Shot) -> VoyagePicture.Shot? {
         var made = shot
         made.solid *= 1 - VoyageGlobe.smooth(share, 0.80, 0.97)
         guard made.solid > 0.002 else { return nil }
         made.place = lens.place(shot.place)
-        let lamp = lens.place(SIMD4(shot.lamp.x, shot.lamp.y, shot.lamp.z, 0)), melts = Self.begun(share / 0.12)
+        let lamp = lens.place(SIMD4(shot.lamp.x, shot.lamp.y, shot.lamp.z, 0))
+        let melts = Self.begun((1 - lens.scale) / 0.14) * VoyageGlobe.smooth(share, 0.04, 0.10)
         (made.lamp.x, made.lamp.y, made.lamp.z) = (lamp.x, lamp.y, lamp.z)
-        made.whole = shot.whole * (1 - VoyageGlobe.smooth(share, 0, 0.03))
+        made.whole = shot.whole * (1 - VoyageGlobe.smooth(share, 0, 0.01))
+        made.beyond = 24 * (1 - VoyageGlobe.smooth(share, 0.07, 0.10))
         made.edges = SIMD4(0.46 * made.place.z, 0.42 * made.place.w, 0.46 * made.place.z, 0.36 * made.place.w) * melts
-        (made.oval, made.cloud) = (Self.begun(share / 0.16), 0.3 + 0.5 * melts)
+        (made.oval, made.cloud) = (VoyageGlobe.smooth(share, 0, 0.07), 0.3 + 0.5 * melts)
         made.bright *= 1 + 0.9 * VoyageGlobe.smooth(share, 0.5, 0.9)
         return made
     }
@@ -87,13 +90,13 @@ struct VoyageSink: Hashable, Sendable {
         let end = points[points.count - 1].spot, begin = points[0]
         var seams: [SIMD2<Double>] = []
         if let last {
-            let rises = lying + Self.air(last, to: Joint(point: begin, heading: Self.heading(points, at: 0)))
+            let rises = comesOut(lying + Self.air(last, to: Joint(point: begin, heading: Self.heading(points, at: 0))), beside: begin.spot)
             points = Self.turned(back: rises, from: begin) + points
             seams = [last.point.spot, begin.spot]
             if !isFree, grown >= 1, let goes = ground.flatMap({ Ground($0.globe, $0.web.goes, rise, isComing: false) }) {
                 let leaves = points[points.count - 1], (lying, first) = goes.lying(below: leaves.spot)
                 let falls = Self.air(Joint(point: leaves, heading: Self.heading(points, at: points.count - 1)), to: first)
-                points += Self.turned(on: falls + lying, from: leaves)
+                points += Self.turned(on: comesOut(falls + lying, beside: leaves.spot), from: leaves)
                 seams += [leaves.spot, first.point.spot]
             }
         }
@@ -360,5 +363,15 @@ extension VoyageSink {
 
     /// So much of that silk is there.
     var lies: Double { VoyageGlobe.smooth(share, 0.35, 0.8) }
+
+    /// While the photo still fills the screen one sees only the silk in it, and that goes on a little way: no second one lies across the words.
+    private func comesOut(_ points: [SilkPoint], beside spot: SIMD2<Double>) -> [SilkPoint] {
+        let much = VoyageGlobe.smooth(share, 0.04, 0.14)
+        return points.map { point in
+            var made = point
+            made.alpha *= max(much, 1 - VoyageGlobe.smooth(hypot(point.x - spot.x, point.y - spot.y), 10, 90))
+            return made
+        }
+    }
 }
 #endif

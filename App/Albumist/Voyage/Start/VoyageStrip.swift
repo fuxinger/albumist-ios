@@ -35,6 +35,8 @@ final class VoyageStrip {
     var isSwiped = false { didSet { if isSwiped { fetch = nil } } }
     /// The search was asked for the trip in the middle: the page is dark until the thread brings its photo.
     private var fetch: Fetch?
+    /// Once the thread has that photo, one feels it, as after a swipe.
+    private var isAsked = false
 
     private enum Fetch {
         /// The search still lies over the page.
@@ -123,7 +125,7 @@ final class VoyageStrip {
     private func fetchesIfItCan() {
         guard fetch == .isDue, pages.indices.contains(middle), pages[middle].photo != nil || pages[middle].isBare else { return moves() }
         // The way over here was no swipe: nothing swings.
-        (fetch, sway, last) = (nil, VoyageSway(), (last.time, place, 0, rise?.way ?? 0))
+        (fetch, sway, last, isAsked) = (nil, VoyageSway(), (last.time, place, 0, rise?.way ?? 0), true)
         arrives(at: middle)
     }
 
@@ -171,6 +173,10 @@ final class VoyageStrip {
             let isTaken = now.isTaken || abs(place - Double(now.page)) > 0.01 || up != 0
             arrival?.isTaken = isTaken
             arrival?.time += seconds * (isTaken ? 3 : 1)
+            if isAsked, isTaken || now.time > VoyageRow.caught {
+                isAsked = false
+                if !isTaken { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.5) }
+            }
             if now.time > VoyageRow.arrives { arrival = nil }
         }
         if isCalm {

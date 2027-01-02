@@ -66,6 +66,8 @@ struct VoyageRow: Sendable {
     /// So long after the app was opened: how far the photo has come out of the dark, and how much of the thread is there.
     static func seen(after time: Double) -> Double { 0.2 + 0.8 * VoyageGlobe.smooth(time, 0.05, arrives) }
     private static let grows = (from: 0.1, takes: 0.95)
+    /// By then it has run all through the photo: it has it.
+    static let caught = grows.from + grows.takes
 
     /// At first one stands a little nearer.
     private func near(after time: Double) -> Double { isCalm ? 0 : 1 - VoyageTaleScore.softer(time, 0, Self.arrives) }

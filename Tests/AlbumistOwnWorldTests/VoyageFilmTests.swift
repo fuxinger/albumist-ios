@@ -113,7 +113,9 @@ struct VoyageFilmTests {
                 guard threads.count == 2, let left = threads[0].way.points.last, let comes = threads[1].way.points.last else { continue }
                 // It turns outside the screen: no end of it is ever seen there.
                 let isOutside = left.x < -20 && comes.x < -20 || left.x > 422 && comes.x > 422
-                #expect(isOutside && abs(left.x - comes.x) < 30, "photo \(act.number), \(time) s: it left at \(left.spot) and comes from \(comes.spot)")
+                let isLine = act.number - 1 == Self.moving.score.again?.scene
+                #expect(isOutside && abs(left.x - comes.x) < 30 && (!isLine || abs(left.y - comes.y) < 30),
+                        "photo \(act.number), \(time) s: it left at \(left.spot) and comes from \(comes.spot)")
                 seen += 1
             }
             #expect(seen > 3, "photo \(act.number): \(seen)")
@@ -121,6 +123,47 @@ struct VoyageFilmTests {
             let rests = try #require(Self.moving.picture(now(act.scene.stands + 0.3)).threads.last?.way.points.last)
             #expect((rests.x > 201) == (act.lie.near.last.map { $0.x > 201 }), "photo \(act.number) stands with its silk at \(rests)")
         }
+    }
+
+    /// After the two years the silk slides off their line to its end and runs on from there. In the film of 2 January the new thread crossed the line,
+    /// which stood there until it was suddenly gone.
+    @Test("The next thread never crosses the line of the years: that slides off to its end first")
+    func theLineOfTheYearsSlidesOff() throws {
+        let again = try #require(Self.moving.score.again), scene = Self.moving.score.scenes[again.scene], low = Self.stage.top + Self.stage.photo + 20
+        var ends: [Double] = []
+        for time in stride(from: scene.leaves, to: scene.gone, by: 1.0 / 60) {
+            let threads = Self.moving.picture(now(time)).threads
+            guard threads.count == 2 else { continue }
+            // Where the line of the years is, under the photo and on the screen.
+            func seen(_ thread: VoyagePicture.Thread) -> [SilkPoint] {
+                thread.way.points.filter { $0.alpha > 0.1 && $0.x > 0 && $0.x < 402 && $0.y > low && $0.y < 874 }
+            }
+            let line = seen(threads[0]), next = seen(threads[1])
+            ends.append(line.map(\.x).max() ?? 0)
+            let near = next.map { one in line.map { hypot($0.x - one.x, $0.y - one.y) }.min() ?? 999 }.min() ?? 999
+            #expect(near > 6, "\(time - scene.leaves) s: they touch")
+        }
+        // From its far end to the one where the next thread sets out.
+        let isLeft = Self.moving.acts[again.scene].lie.side == .right
+        #expect(ends.count > 30 && ends[0] > 380 && ends.last == 0 && isLeft)
+        // Between the two years' own places, 80 points wide, there is none of it anyway.
+        #expect(zip(ends, ends.dropFirst()).allSatisfy { $1 < $0 + 3 && $0 - $1 < 125 }, "it does not slide: \(ends.map(Int.init))")
+        #expect((9...20).contains(ends.count { $0 > 0 && $0 < 380 }), "too quick to be seen, or too slow: \(ends.map(Int.init))")
+    }
+
+    @Test("The newest photo has no edge above or under it while it grows over the page")
+    func theNewestPhotoGrowsWithoutAnEdge() throws {
+        let score = Self.moving.score
+        var seen = 0
+        for time in stride(from: score.grows, to: score.grows + VoyageTaleScore.growing, by: 1.0 / 60) {
+            let shot = try #require(Self.moving.picture(now(time)).shots.last), above = shot.place.y, under = 874 - shot.place.y - shot.place.w
+            for (gap, soft) in [(above, shot.edges.y), (under, shot.edges.w)] where gap > 0.3 {
+                #expect(soft >= min(2.5 * gap, 60) && shot.whole == 0, "\(time - score.grows) s: \(gap) pt of dark, and it melts over \(soft)")
+                seen += 1
+            }
+        }
+        let rests = try #require(Self.moving.picture(now(score.arrives)).shots.last)
+        #expect(seen > 200 && rests.whole == 1 && rests.edges == SIMD4(repeating: 0) && rests.place == SIMD4(0, 0, 402, 874))
     }
 
     /// What he did not want to see: a photo as a hard box on black (Fuchs, 31.12.2026).

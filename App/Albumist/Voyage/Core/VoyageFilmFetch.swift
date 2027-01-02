@@ -49,8 +49,13 @@ extension VoyageFilm {
         var line = SIMD2(foot.x - tip.x, foot.y - tip.y)
         if let turn = turn(before: act, at: time) {
             // It comes from where it left the photo before, and swings over to its own side, under the screen, as it falls.
-            let over = min(Self.falls(since), 1), away = SIMD2(turn.x - foot.x, max(turn.y, foot.y) - foot.y)
-            line += away * (1 - over) + SIMD2(0, 50 * sin(.pi * over) * min(abs(away.x) / width, 1))
+            let over = min(Self.falls(since), 1), away = turn.spot - SIMD2(foot.x, foot.y)
+            if turn.isLine {
+                // From the end of the years' line beside the screen: down there first, and only then under it.
+                line += SIMD2(away.x * (1 - pow(over, 2.6)), away.y * pow(1 - over, 2))
+            } else {
+                line += SIMD2(away.x, max(away.y, 0)) * (1 - over) + SIMD2(0, 50 * sin(.pi * over) * min(abs(away.x) / width, 1))
+            }
         }
         if since < 12, points.count == act.run.share.count {
             let across = SIMD2(-line.y, line.x) / max(hypot(line.x, line.y), 1e-6) * side * (isCalm ? 0 : waves(scene, at: time) * width)
@@ -64,6 +69,8 @@ extension VoyageFilm {
         pull.wind = 0.2 + 0.8 * min(max(loose, 0), 1)
         pull.held = held.count - 1
         pull.tail = VoyageGlobe.smooth(time, scene.leaves - 0.12, scene.gone - 0.1) * 1.05
+        // Off the years' line it has slid by the time the next photo is pulled here: that thread set out from the line's end.
+        if case .again = scene.kind { pull.tail = pow(VoyageGlobe.smooth(time, scene.leaves - 0.12, scene.leaves + 0.58), 0.6) * 1.05 }
         let runs = SIMD2(tip.x + line.x * pull.ahead, tip.y + line.y * pull.ahead)
         return Fetch(place: place, near: grown, loose: loose, run: run, pull: pull, lamp: runs + (act.lamp - runs) * VoyageGlobe.smooth(loose, 0, 1))
     }

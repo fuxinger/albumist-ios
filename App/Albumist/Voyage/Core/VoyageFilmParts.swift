@@ -311,7 +311,7 @@ extension VoyageFilm {
             var made = point
             let words = (years.gaps.map { gap in VoyageGlobe.smooth(min(point.x - gap.lowerBound, gap.upperBound - point.x), -4, 4) }.max() ?? 0)
                 * (1 - VoyageGlobe.smooth(abs(point.y - years.line), 8 * share, 30 * share))
-            made.alpha = SilkRun.veil(1 - 0.86 * words * VoyageGlobe.smooth(parts, 0.55, 0.95))
+            made.alpha *= SilkRun.veil(1 - 0.86 * words * VoyageGlobe.smooth(parts, 0.55, 0.95))
             made.y += now.pressed * 27 * share * exp(-pow((point.x - now.hand) / reach, 2))
             return made
         })
@@ -351,11 +351,13 @@ extension VoyageFilm {
     private func growing(_ shot: VoyagePicture.Shot, _ newest: Newest, in place: SIMD4<Double>, _ frame: SIMD4<Double>, _ grown: Double)
         -> VoyagePicture.Shot {
         var shown = shot
-        let high = 1 - VoyageGlobe.smooth(grown, 0, 0.75)
         (shown.place, shown.part) = (place, newest.part(frame, grown))
-        shown.edges *= SIMD4(1, high, 1, 1 + 0.5 * VoyageGlobe.smooth(grown, 0.1, 0.6))
+        shown.edges.w *= 1 + 0.5 * VoyageGlobe.smooth(grown, 0.1, 0.6)
+        // As long as there is dark above and under it, it melts into it: no edge of it is ever seen.
+        let above = place.y, under = stage.height - place.y - place.w
+        if grown > 0 { (shown.edges.y, shown.edges.w) = (min(shown.edges.y, 3.4 * max(above, 0)), min(shown.edges.w, 3.4 * max(under, 0))) }
         shown.corners *= 1 - grown
-        shown.whole = VoyageGlobe.smooth(grown, 0.85, 1)
+        shown.whole = grown < 1 ? 0 : 1
         return shown
     }
 

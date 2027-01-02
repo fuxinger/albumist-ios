@@ -145,15 +145,14 @@ struct VoyageFilm: Sendable {
     }
 
     /// It is one thread: where it left the photo before this one it turns around, and runs on to this one. nil: this is the first.
-    func turn(before act: Act, at time: Double) -> SIMD2<Double>? {
+    /// `isLine`: that is the end of the years' line, beside the screen and not under it.
+    func turn(before act: Act, at time: Double) -> (spot: SIMD2<Double>, isLine: Bool)? {
         guard act.number > 0, !isCalm else { return nil }
-        let before = acts[act.number - 1], lens = sinking(before, at: min(time, act.scene.caught)), foot: SIMD2<Double>
+        let before = acts[act.number - 1], lens = sinking(before, at: min(time, act.scene.caught))
         if case .again = before.scene.kind {
-            foot = SIMD2(before.lie.side == .right ? -0.075 * stage.width : 1.075 * stage.width, 0.8135 * stage.height)
-        } else {
-            foot = before.lie.near.last.map { SIMD2($0.x, $0.y) } ?? SIMD2(stage.width / 2, stage.height)
+            return (lens.place(SIMD2(before.lie.side == .right ? -0.075 * stage.width : 1.075 * stage.width, 0.8135 * stage.height)), true)
         }
-        return lens.place(foot)
+        return (lens.place(before.lie.near.last.map { SIMD2($0.x, $0.y) } ?? SIMD2(stage.width / 2, stage.height)), false)
     }
 
     /// With Reduce Motion a photo only melts into the next one.

@@ -11,7 +11,10 @@ import AlbumistCore
 /// The beats are turned by hand, so it moves as on an iPhone however slowly a Mac draws. One film for each run: a log carries no more.
 extension ScreenImageTests {
     @Test(.enabled(if: FilmProofGate.isOn))
-    func theFirstOpeningMoves() async throws { try await VoyageProbe.openingMoves() }
+    func theFirstOpeningMoves() async throws { try await VoyageProbe.openingMoves(isSecondHalf: false) }
+
+    @Test(.enabled(if: FilmProofGate.isOn))
+    func theFirstOpeningMovesOn() async throws { try await VoyageProbe.openingMoves(isSecondHalf: true) }
 
     @Test(.enabled(if: FilmProofGate.isOn))
     func theNewStartPageMoves() async throws { try await VoyageProbe.pageMoves() }
@@ -27,6 +30,7 @@ final class VoyageReel {
     private let sheets: AVAssetWriterInputPixelBufferAdaptor
     private let size: CGSize
     private(set) var count = 0
+    private(set) var beat = 0
     /// Where a finger lies on the screen: the film shows it as a soft light spot, as a recording of an iPhone's screen does.
     var finger: CGPoint?
     private let began = CACurrentMediaTime()
@@ -41,7 +45,7 @@ final class VoyageReel {
             AVVideoCodecKey: AVVideoCodecType.h264, AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height),
             AVVideoCompressionPropertiesKey: [
                 AVVideoAverageBitRateKey: Int(megabits * 1_000_000), AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
-                AVVideoExpectedSourceFrameRateKey: Self.beats, AVVideoAllowFrameReorderingKey: false
+                AVVideoExpectedSourceFrameRateKey: Self.beats, AVVideoAllowFrameReorderingKey: false, AVVideoMaxKeyFrameIntervalKey: 8 * Self.beats
             ] as [String: Any]
         ])
         input.expectsMediaDataInRealTime = false
@@ -63,12 +67,18 @@ final class VoyageReel {
         }
     }
 
-    /// One beat on, and its picture.
-    func takes() async throws {
+    /// One beat on, without a picture.
+    func passes() async throws {
         // What the finger moved is told to the page first.
         try await Task.sleep(for: .milliseconds(3))
-        for silk in ScreenTree.views(in: window, of: SilkView.self) { silk.beats(at: Double(count + 1) / Double(Self.beats)) }
+        beat += 1
+        for silk in ScreenTree.views(in: window, of: SilkView.self) { silk.beats(at: Double(beat) / Double(Self.beats)) }
         try await Task.sleep(for: .milliseconds(3))
+    }
+
+    /// One beat on, and its picture.
+    func takes() async throws {
+        try await passes()
         let picture = try #require(try await VoyageProbe.shot(window).cgImage)
         try await waits()
         var made: CVPixelBuffer?
@@ -204,8 +214,9 @@ extension VoyageProbe {
         try await reel.runs(3)
     }
 
-    /// The first opening from its first sentence to the start page.
-    static func openingMoves() async throws {
+    /// The first opening from its first sentence to the start page, in two halves: a log carries only so many megabytes, and fine silk in the dark needs
+    /// them. The second half begins at the same rest at which the first one ends.
+    static func openingMoves(isSecondHalf: Bool) async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
         let model = try telling(in: folder)
         VoyageSwitch.shared.beginsAgain()
@@ -218,16 +229,21 @@ extension VoyageProbe {
             closes(window, folder)
         }
         try #require(await until(60) { VoyageStory.playing != nil }, "the opening does not begin: \(known(window))")
-        let story = try #require(VoyageStory.playing), reel = try VoyageReel(of: window, megabits: 1)
+        let story = try #require(VoyageStory.playing), reel = try VoyageReel(of: window, megabits: 2.2)
         guard try await isShown(reel) else { return }
+        func goesOn(_ isShown: Bool) async throws { if isShown { try await reel.takes() } else { try await reel.passes() } }
         // Its words; on an iPhone the photos are ready by then, here the film waits for them.
-        while story.phase == .words, story.time < VoyageFilm.words { try await reel.takes() }
+        while story.phase == .words, story.time < VoyageFilm.words { try await goesOn(!isSecondHalf) }
         try #require(await until(150) { story.score != nil || story.phase == .over }, "no photos came")
-        let score = try #require(story.score)
+        let score = try #require(story.score), rest = try #require(score.scenes.dropFirst(2).first).stands + 0.9
         print("VOYAGE_FACT the opening: \(score.arrives) s, \(score.scenes.map { "\($0.kind) \($0.photo.id) \(String(format: "%.1f", $0.from))" })")
-        while VoyageStory.playing != nil, reel.count < 2_000 { try await reel.takes() }
-        try await reel.runs(1.5)
-        try await reel.ends(as: "\(tongue)-opening.mp4")
+        while VoyageStory.playing != nil, reel.beat < 2_000 {
+            let isBefore = story.phase == .words || story.time < rest
+            if !isBefore, !isSecondHalf { break }
+            try await goesOn(isBefore != isSecondHalf)
+        }
+        if isSecondHalf { try await reel.runs(1.5) }
+        try await reel.ends(as: "\(tongue)-opening\(isSecondHalf ? "2" : "1").mp4")
     }
 
     private static func closes(_ window: UIWindow, _ folder: URL) {

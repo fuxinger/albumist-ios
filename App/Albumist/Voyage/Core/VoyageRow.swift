@@ -42,72 +42,19 @@ struct VoyageRow: Sendable {
         var made = VoyagePicture()
         guard let first = pages.first?.number, let last = pages.last?.number else { return made }
         let low = min(max(Int(place.rounded(.down)), first), last), high = min(max(Int(place.rounded(.up)), low), last)
-        let over = min(max(place - Double(low), 0), 1), up = rise?.photoUp ?? 0
+        let over = min(max(place - Double(low), 0), 1), up = rise?.photoUp ?? 0, way = way(past: low - first...high - first, at: place, sway, up: up)
         if up < room.height {
-            for number in low...high { shot(pages[number - first], at: place, up: up).map { made.shots.append($0) } }
+            for number in low...high { shot(pages[number - first], at: place, up: up, from: way.tips[number - first]).map { made.shots.append($0) } }
             made.shade = shade(pages[low - first], pages[high - first], over, up: up)
         }
         guard !isCalm else {
             made.threads = still(low - first, high - first, over, rise, spot)
             return made
         }
-        let way = way(past: low - first...high - first, at: place, sway, up: up)
         made.threads = silk(way, at: place, sway, rise, spot)
         // The silk warms the photo where the finger has it.
         if way.held > 0 { made.shade?.glow = SIMD4(sway.finger.x, sway.finger.y, 34, 0.5 * way.held) }
         return made
-    }
-
-    // MARK: The first picture of a day
-
-    /// So long it takes.
-    static let arrives = 1.4
-
-    /// So long after the app was opened: how far the photo has come out of the dark, and how much of the thread is there.
-    static func seen(after time: Double) -> Double { 0.2 + 0.8 * VoyageGlobe.smooth(time, 0.05, arrives) }
-    private static let grows = (from: 0.1, takes: 0.95)
-    /// By then it has run all through the photo: it has it.
-    static let caught = grows.from + grows.takes
-
-    /// At first one stands a little nearer.
-    private func near(after time: Double) -> Double { isCalm ? 0 : 1 - VoyageTaleScore.softer(time, 0, Self.arrives) }
-    func lens(after time: Double) -> VoyageLens { VoyageLens(scale: 1 + 0.05 * near(after: time), centre: SIMD2(room.width / 2, room.height * 0.42)) }
-
-    /// A finger took the photos while this one still arrived, or its photo comes later than its page: the rest of it comes while they move.
-    mutating func goesOnArriving(_ number: Int, at time: Double, isLate: Bool) {
-        guard let index = pages.firstIndex(where: { $0.number == number }) else { return }
-        pages[index].seen = isCalm ? VoyageGlobe.smooth(time, 0, 0.5) : min(Self.seen(after: time), isLate ? VoyageGlobe.smooth(time, 0, 0.15) : 1)
-        pages[index].grown = isLate || isCalm ? nil : SilkRun.Pull.growing(from: Self.grows.from, takes: Self.grows.takes, at: time).tip
-    }
-
-    /// The app was opened: the thread runs in at once, and where its tip is the photo comes out of the dark. In the end it is the page at rest, point for
-    /// point.
-    func arriving(_ number: Int, at time: Double) -> VoyagePicture {
-        guard var page = pages.first(where: { $0.number == number }) else { return VoyagePicture() }
-        var made = VoyagePicture()
-        page.seen = isCalm ? VoyageGlobe.smooth(time, 0, 0.5) : Self.seen(after: time)
-        made.shade = page.photo?.shade ?? VoyageShade()
-        let run = SilkRun(page.rest.points.map { point in
-            var made = point
-            made.turn += page.turn
-            return made
-        }, isSpun: true)
-        var pull = isCalm ? SilkRun.Pull() : .growing(from: Self.grows.from, takes: Self.grows.takes, at: time)
-        pull.wind = near(after: time)
-        var way = run.drawn(pull)
-        if isCalm { way = way.veiled(page.seen) }
-        // Its free end does not turn: there the next day's thread goes on.
-        let last = page.rest.turns + page.turn
-        way = SilkWay(points: way.points.map { point in
-            var made = point
-            made.turn += last
-            return made
-        })
-        shot(page, at: Double(number), up: 0, from: (way.points.last ?? page.rest.points.first)?.spot).map { made.shots = [$0] }
-        let place = SIMD4(0, 0, room.width, room.height)
-        made.threads = [VoyagePicture.Thread(way: way, light: page.rest.light, shadow: Self.shadow(),
-                                             cover: page.rest.isBehind ? page.photo.map { .init(photo: $0.name, place: place, part: $0.part) } : nil)]
-        return made.seen(through: lens(after: time))
     }
 
     // MARK: The photos
@@ -132,7 +79,7 @@ struct VoyageRow: Sendable {
         }
         if isCalm { made.solid = page.seen } else if page.seen < 1 {
             // No photo is simply there: its light spreads from the thread.
-            let own = page.grown.map { page.rest.points[page.rest.last(grown: $0)].spot } ?? page.rest.lamp, lamp = tip ?? SIMD2(frame.x, frame.y) + own
+            let lamp = tip ?? SIMD2(frame.x, frame.y) + page.rest.lamp
             made.lamp = SIMD4(lamp.x, lamp.y, (0.1 + 1.5 * page.seen * page.seen) * room.width, 0.82 * (1 - VoyageGlobe.smooth(page.seen, 0.4, 1)))
             (made.light, made.soft) = (1.25 * VoyageGlobe.smooth(page.seen, 0, 0.2), 1 - VoyageGlobe.smooth(page.seen, 0, 0.8))
         }
@@ -170,13 +117,15 @@ struct VoyageRow: Sendable {
         var shown: ClosedRange<Int>
         var points: [SilkPoint] = []
         var from: [Int: Int] = [:]
+        /// Where the tip of a thread is that still runs in.
+        var tips: [Int: SIMD2<Double>] = [:]
         var held = 0.0
     }
 
     private func way(past shown: ClosedRange<Int>, at place: Double, _ sway: VoyageSway, up: Double) -> Way {
         var made = Way(shown: shown)
-        // One more on each side: the thread comes from there.
-        for index in max(shown.lowerBound - 1, 0)...min(shown.upperBound + 1, pages.count - 1) {
+        // Two more on each side: the thread comes from there, and however tight it is, it lies the same when a third one comes near.
+        for index in max(shown.lowerBound - 2, 0)...min(shown.upperBound + 2, pages.count - 1) {
             let page = pages[index], left = (Double(page.number) - place) * room.step, count = Double(max(page.rest.points.count - 1, 1))
             made.from[index] = max(made.points.count - 1, 0)
             for (number, point) in page.rest.points.enumerated() where number > 0 || made.points.isEmpty {
@@ -188,8 +137,22 @@ struct VoyageRow: Sendable {
                 made.points.append(moved)
             }
         }
+        // The very first trip's thread comes from before it: one sees where it runs in from.
+        if let first = made.points.first, let next = made.points.dropFirst().first, pages[shown.lowerBound].grown != nil, shown.lowerBound == 0 {
+            let step = SIMD2(next.x - first.x, next.y - first.y), count = Int(160 / max(hypot(step.x, step.y), 0.5))
+            made.points = (1...count).reversed().map { back in
+                var point = first
+                (point.x, point.y) = (first.x - step.x * Double(back), first.y - step.y * Double(back))
+                point.turn -= (next.turn - first.turn) * Double(back)
+                return point
+            } + made.points
+            for index in made.from.keys { made.from[index]? += count }
+        }
         made.points = SilkWay(points: made.points).pulled(sway.pull)
         made.held = sway.takes(&made.points)
+        for index in shown {
+            if let grown = pages[index].grown { made.tips[index] = made.points[(made.from[index] ?? 0) + pages[index].rest.last(grown: grown)].spot }
+        }
         return made
     }
 
@@ -216,7 +179,8 @@ struct VoyageRow: Sendable {
             }
             let silk = VoyageFall.lost(SilkWay(points: way), share, in: room)
             var thread = VoyagePicture.Thread(way: silk, light: light, shadow: Self.shadow(sway.tight, share), cover: cover)
-            thread.part = first...tip
+            // What runs in comes from the trip before, or from before the first one.
+            thread.part = (page.grown != nil && index == whole.shown.lowerBound ? whole.from[index - 1] ?? 0 : first)...tip
             thread.solid = isFalling ? 1 - VoyageGlobe.smooth(share, 0.5, 0.9) * (1 - VoyageFall.seen(spot)) : 1
             made.append(thread)
         }
@@ -254,7 +218,7 @@ struct VoyageRow: Sendable {
             light.place.y -= up
             var thread = VoyagePicture.Thread(way: way, light: light, shadow: Self.shadow(),
                                               cover: page.rest.isBehind ? page.photo.map { .init(photo: $0.name, place: place, part: $0.part) } : nil)
-            thread.solid = seen
+            thread.solid = seen * (page.grown ?? 1)
             made.append(thread)
         }
         if let fall = VoyageFall.thread(from: room, rise, spot) { made.append(fall) }

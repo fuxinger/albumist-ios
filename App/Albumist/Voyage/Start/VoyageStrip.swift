@@ -173,17 +173,19 @@ final class VoyageStrip {
             let isTaken = now.isTaken || abs(place - Double(now.page)) > 0.01 || up != 0
             arrival?.isTaken = isTaken
             arrival?.time += seconds * (isTaken ? 3 : 1)
-            if isAsked, isTaken || now.time > VoyageRow.caught {
+            if isAsked, isTaken || now.time > VoyageArrival.caught {
                 isAsked = false
                 if !isTaken { UIImpactFeedbackGenerator(style: .soft).impactOccurred(intensity: 0.5) }
             }
-            if now.time > VoyageRow.arrives { arrival = nil }
+            if now.time > VoyageArrival.takes { arrival = nil }
         }
         if isCalm {
             sway.rest()
         } else {
             let finger = touch.map { SIMD2(Double($0.x), Double($0.y)) }
             sway.goesOn(by: seconds, place: place, speed: speed, way: -way * (room?.step ?? 0), touch: finger)
+            // The photo hangs on it. From then on that a finger has taken it, the same silk swings on by itself.
+            if let arrival, !arrival.isLate, !arrival.isTaken { sway.isPulled(by: VoyageArrival(time: arrival.time)) }
         }
         guard way == 0, !isPulled, touch == nil, arrival == nil, sway.rests, abs(speed) < 0.01, abs(place - place.rounded()) < 0.002 else { return true }
         sway.rest()
@@ -200,15 +202,13 @@ final class VoyageStrip {
         guard let room, !pages.isEmpty, fetch == nil else { return SilkScene() }
         // Until the photo one looks at is there, the page is dark.
         guard pages[middle].photo != nil || pages[middle].isBare || abs(place - Double(middle)) > 0.02 || turns[middle] != nil else { return SilkScene() }
-        var row = near(room), lens = VoyageLens()
+        var row = near(room), now: VoyageArrival?
         if let arrival {
-            guard arrival.isLate || arrival.isTaken else {
-                return SilkScene(picture: row.arriving(arrival.page, at: arrival.time).leaning(eye), prints: prints)
-            }
-            row.goesOnArriving(arrival.page, at: arrival.time, isLate: arrival.isLate)
-            if !arrival.isLate { lens = row.lens(after: arrival.time) }
+            if arrival.isLate { row.isLate(arrival.page, at: arrival.time) } else { now = VoyageArrival(time: arrival.time, isCalm: isCalm) }
+            if let now { row.goesOnArriving(arrival.page, now) }
         }
-        return SilkScene(picture: row.picture(at: place, sway, rise, spot: spot).seen(through: lens).leaning(eye), prints: prints)
+        let picture = row.picture(at: place, sway, rise, spot: spot)
+        return SilkScene(picture: (now.map { row.coming(picture, $0) } ?? picture).leaning(eye), prints: prints)
     }
 
     /// The pages round the one in the middle, each with its thread.

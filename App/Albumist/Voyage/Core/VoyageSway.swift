@@ -40,6 +40,9 @@ struct VoyageSway: Hashable, Sendable {
 
     mutating func rest() { self = VoyageSway() }
 
+    /// The photo that is fetched hangs on it. Whoever takes the photos over then has it just as it is.
+    mutating func isPulled(by arrival: VoyageArrival) { (pull, pullSpeed) = (arrival.pull, arrival.pullSpeed) }
+
     /// How tight it is between two photos, 0 to 1.
     var tight: Double { min(max(pull / 0.6, 0), 1) }
 

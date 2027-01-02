@@ -114,7 +114,7 @@ struct VoyageSink: Hashable, Sendable {
     private var hangs: Double { ground?.spot.map { max(rise.onEarth($0.y) - place.y, 0) } ?? room.height }
 
     /// The smaller the photo is, the fewer bends its silk has.
-    private var calm: Double { VoyageGlobe.smooth(share, 0.26, 0.84) }
+    private var calm: Double { VoyageGlobe.smooth(share, 0.22, 0.84) }
 
     /// Where the silk comes into the photo. The smaller that is, the more it comes from below, else it would be a little hook beside it; and once the photo
     /// lies on its place, there.
@@ -127,7 +127,7 @@ struct VoyageSink: Hashable, Sendable {
     /// The silk in the photo: as that grows small it unrolls, the tight bends first, and in the end only a short free end is left, which the air lifts a
     /// little off the earth. It is turned and never moved point by point: so it cannot fold.
     private func inside(_ lies: [SilkPoint], from: SIMD2<Double>, isFree: Bool, on heading: SIMD2<Double>?) -> [SilkPoint] {
-        let lens = lens, calm = calm, ways = Self.unrolled(lies, by: calm, to: rests(lies, isFree: isFree, on: heading))
+        let lens = lens, calm = calm, ways = Self.unrolled(lies, by: calm, to: rests(lies, isFree: isFree, on: heading), isFree: isFree)
         func wide(_ spots: [SIMD2<Double>]) -> Double { spots.reduce(0) { max($0, hypot($1.x - spots[0].x, $1.y - spots[0].y)) } }
         let size = (wide(lies.map(\.spot)) * lens.scale * (1 - calm) + (isFree ? 14 : 4) * calm) / max(wide(ways), 1e-6)
         let thin = ground.map { Self.wide(on: $0.globe) } ?? 2.6, near = pow(lens.scale, 0.9)
@@ -160,8 +160,9 @@ struct VoyageSink: Hashable, Sendable {
         return min(max(up, -1.1), 1.1) * (on.y > 0 ? min(abs(on.x) / 0.15, 1) : 1)
     }
 
-    /// The same silk with less of its bends, from its first point on. 0: as it lies. 1: one bow, `rests` at its two ends.
-    private static func unrolled(_ lies: [SilkPoint], by calm: Double, to rests: SIMD2<Double>) -> [SIMD2<Double>] {
+    /// The same silk with less of its bends, from its first point on. 0: as it lies. 1: one bow, `rests` at its two ends. Where it comes out of the photo it
+    /// turns first and the rest follows, as silk does; if all of it turned at once, it would lie flat on itself for a moment where it has to turn round.
+    private static func unrolled(_ lies: [SilkPoint], by calm: Double, to rests: SIMD2<Double>, isFree: Bool) -> [SIMD2<Double>] {
         var turns: [Double] = [], sums = [0.0], steps: [Double] = []
         for (one, next) in zip(lies, lies.dropFirst()) {
             let way = atan2(one.y - next.y, next.x - one.x), last = turns.last ?? way
@@ -180,7 +181,8 @@ struct VoyageSink: Hashable, Sendable {
         for index in turns.indices {
             let at = Double(index) + 0.5, low = max(at - reach, 0), high = min(at + reach, count)
             let soft = high - low > 1 ? (sum(high) - sum(low)) / (high - low) : turns[index]
-            let turn = soft * (1 - calm) + (rests.x + (rests.y - rests.x) * at / count + whole) * calm
+            let inner = isFree ? at / count : 1 - abs(2 * at / count - 1), now = 1 - pow(1 - calm, 3 - 2 * inner)
+            let turn = soft * (1 - now) + (rests.x + (rests.y - rests.x) * at / count + whole) * now
             made.append(made[index] + SIMD2(cos(turn), -sin(turn)) * steps[index])
         }
         return made
@@ -217,6 +219,10 @@ struct VoyageSink: Hashable, Sendable {
     }
 
     // MARK: Its light
+
+    /// The silk on the earth begins with the next trip (`VoyageWeb.isTurned`): a light that comes from the older ones runs back along it. Not yet while it
+    /// still lies in the photo as at rest, where it always comes from the left.
+    var isTurned: Bool { share > 0.5 && ground?.web.isTurned == true }
 
     /// The lamp goes with the photo and lights the silk on the earth in the end.
     func light(_ light: SilkLight) -> SilkLight {

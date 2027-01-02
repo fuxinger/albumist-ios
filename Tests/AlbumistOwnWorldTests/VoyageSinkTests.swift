@@ -15,11 +15,11 @@ struct VoyageSinkTests {
         private let still: VoyageGlobe
         private let sky: VoyageGlobe.Sky
 
-        /// `isKnown`: one knows where the trip was. `trips`: where they went, the shown one at last.
+        /// `isKnown`: one knows where the trip was. `trips`: where they went, the shown one at last, or the one after it where its silk goes on.
         init(_ lies: VoyageScenes.Lies, isCalm: Bool = false, isKnown: Bool = true, trips: [GeoCoordinate]? = nil) {
             self.lies = lies
             let plan = lies.plan, places = trips ?? VoyageGlobeTests.places
-            let number = trips.map { $0.count - 1 } ?? (lies.rest.isFree ? 7 : lies.number % 7)
+            let number = trips.map { $0.count - (lies.rest.isFree ? 1 : 2) } ?? (lies.rest.isFree ? 7 : lies.number % 7)
             sky = VoyageGlobe.Sky(top: plan.height < 740 ? 20 : 62, height: plan.height)
             still = VoyageGlobe(showing: places[number], width: plan.room.width, sky: sky)
             web = VoyageWeb(through: places.enumerated().map { isKnown || $0.offset != number ? $0.element : nil }, at: number)
@@ -170,6 +170,68 @@ struct VoyageSinkTests {
             if turn > most.turn { most = (turn, point.spot) }
         }
         return most
+    }
+
+    /// „das Durcheinander des Fadens auf der Welt“ (Fuchs, 2 January 2027), for trips from anywhere to anywhere: on its way into the photo the silk does not
+    /// lie across itself, and it turns in bows. Tied to the photo as the trips follow each other, it crossed itself under 45 of 100 older photos at random.
+    @Test func betweenAnyTripsItStaysInOrder() throws {
+        var (crossed, sharp, state) = ([String](), [String](), UInt64(299))
+        func any(_ count: Int) -> Int {
+            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+            return Int(state >> 33) % count
+        }
+        for number in 0..<40 {
+            let lies = Self.pulled[number % Self.pulled.count]
+            var left = Self.cities
+            let trips = (0..<(lies.rest.isFree ? 3 : 4)).map { _ in left.remove(at: any(left.count)) }
+            let scene = Scene(lies, trips: trips.map { GeoCoordinate(latitude: $0.0, longitude: $0.1) }), room = lies.plan.room
+            func isSeen(_ point: SilkPoint) -> Bool {
+                point.alpha > 0.08 && point.hidden < 0.5 && (-6...room.width + 6).contains(point.x) && (0...lies.plan.height).contains(point.y)
+            }
+            let rest = Self.crossings(try #require(scene.picture(0).threads.last).way.points.filter(isSeen))
+            for share in [0.3, 0.46, 0.62] {
+                let now = scene.picture(share), way = try #require(now.threads.last).way.points, photo = now.shots.first?.place ?? SIMD4(0, 0, 0, 0)
+                if Self.crossings(way.filter(isSeen)) > rest { crossed.append("\(scene.name) at \(share): \(trips)") }
+                let bend = Self.narrowest(way) { point in
+                    let isInPhoto = (photo.x...photo.x + photo.z).contains(point.x) && (photo.y...photo.y + photo.w).contains(point.y)
+                    return !isInPhoto && isSeen(point)
+                }
+                if bend.turn > 2 { sharp.append("\(scene.name) at \(share): \(trips), \(bend)") }
+            }
+        }
+        #expect(crossed.count <= 1 && sharp.count <= 3, "of 120 it crosses itself in \(crossed), and turns sharply in \(sharp)")
+    }
+
+    private static let cities = [(41.9, 12.5), (48.9, 2.3), (40.7, -74.0), (34.0, -118.0), (35.7, 139.7), (-33.9, 151.2), (-33.9, 18.4), (30.0, 31.2),
+                                 (-22.9, -43.2), (64.1, -21.9), (55.7, 12.6), (13.8, 100.5), (21.3, -157.9), (38.7, -9.1)]
+
+    /// How often a silk lies across itself.
+    private static func crossings(_ way: [SilkPoint]) -> Int {
+        let ends = stride(from: 0, to: way.count, by: 3).map { way[$0].spot }, steps = zip(ends, ends.dropFirst()).filter { far($0, $1) < 24 }
+        func side(_ one: SIMD2<Double>, _ other: SIMD2<Double>, _ spot: SIMD2<Double>) -> Double {
+            (other.x - one.x) * (spot.y - one.y) - (other.y - one.y) * (spot.x - one.x)
+        }
+        var count = 0
+        for (index, one) in steps.enumerated() {
+            for other in steps.dropFirst(index + 3) where far(one.0, other.0) < 24 {
+                let isApart = side(one.0, one.1, other.0) * side(one.0, one.1, other.1) < 0
+                if isApart, side(other.0, other.1, one.0) * side(other.0, other.1, one.1) < 0 { count += 1 }
+            }
+        }
+        return count
+    }
+
+    /// The light that runs along the silk comes from the older trips, also over the earth where that begins with the next one.
+    @Test func itsLightComesFromTheOlderTrips() throws {
+        let lies = try #require(Self.pulled.last), munich = (48.1, 11.6), cairo = (30.0, 31.2), newYork = (40.7, -74.0)
+        for (trips, isTurned) in [([cairo, munich, newYork], true), ([newYork, munich, cairo], false)] {
+            let scene = Scene(lies, trips: trips.map { GeoCoordinate(latitude: $0.0, longitude: $0.1) })
+            #expect(!lies.rest.isFree && scene.web.isTurned == isTurned)
+            func run(_ share: Double) throws -> SilkGlow.Run { try #require(scene.picture(share, breath: 0.9).threads.last?.glow.runs.first) }
+            let photo = try run(0.1), earth = try run(1)
+            #expect(photo.isForward && photo.at < 0.5, "\(photo)")
+            #expect(earth.isForward != isTurned && (earth.at > 0.5) == isTurned && earth.strength > 0.5, "\(trips): \(earth)")
+        }
     }
 
     /// Nobody knows where the trip was, or the earth is not drawn yet: the photo sinks all the same, and nothing of its silk is left.

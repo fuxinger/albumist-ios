@@ -46,7 +46,8 @@ struct VoyageGlobeTests {
             #expect(web.here == here && VoyageGlobe.angle(end.place, here) < 1e-6 && end.alpha == 1, "trip \(number)")
             #expect(web.goes.isEmpty == (number == Self.places.count - 1), "trip \(number) goes on to \(web.goes.count) points")
             // Tied to the trip before it, and its other end is lost in the distance.
-            let before = VoyageGlobe.vector(Self.places[number - 1]), near = web.comes.map { VoyageGlobe.angle($0.place, before) }.min() ?? 9
+            let before = VoyageGlobe.vector(Self.places[number - 1]), older = web.isTurned ? web.goes : web.comes
+            let near = older.map { VoyageGlobe.angle($0.place, before) }.min() ?? 9
             #expect(near < 1e-6 && (web.comes.first?.alpha ?? 1) < 0.01 && (web.goes.last?.alpha ?? 0) < 0.01, "trip \(number)")
             let thread = web.comes + web.goes.dropFirst(), steps = zip(thread, thread.dropFirst()).map { VoyageGlobe.unit($1.place - $0.place) }
             #expect(zip(steps, steps.dropFirst()).allSatisfy { ($0 * $1).sum() > 0.985 }, "trip \(number): a corner")

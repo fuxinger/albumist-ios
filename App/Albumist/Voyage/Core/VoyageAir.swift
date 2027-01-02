@@ -38,7 +38,8 @@ extension VoyageSink {
             made.alpha = one.point.alpha + (other.point.alpha - one.point.alpha) * solid
             (made.casts, made.lifted, made.hidden) = (0.7 * (1 - VoyageGlobe.smooth(high, 0, 0.5)), 9 * high, 0)
             if ground.front < 0, let ball = ground.ball {
-                let here = VoyageGlobe.smooth(ground.front + 1.2 * high, -0.15, 0), over = VoyageGlobe.smooth(hypot(spot.x - ball.x, spot.y - ball.y) / max(ball.z, 1), 1, 1.02)
+                let here = VoyageGlobe.smooth(ground.front + 1.2 * high, -0.15, 0)
+                let over = VoyageGlobe.smooth(hypot(spot.x - ball.x, spot.y - ball.y) / max(ball.z, 1), 1, 1.02)
                 made.alpha *= here + (1 - here) * over
             }
             return made
@@ -103,8 +104,16 @@ extension VoyageSink {
             }
             let near = at(back: back).joint
             var (next, joint) = at(back: back + min(8 + 0.35 * high, 56) * tan(min(turn(near), 2.9) / 2) * near.across)
+            // None at all: the whole of it lies the wrong way round. Then it would hook into the ground; it comes out of the distance instead.
+            let fits = 1 - VoyageGlobe.smooth(turn(joint), 1.4, 2)
+            (joint.point.alpha, joint.across) = (joint.point.alpha * fits, joint.across * fits)
             if !isComing { joint.heading = -joint.heading }
-            return (isComing ? points[..<next] + [joint.point] : [joint.point] + points[next...], joint)
+            let lies = (isComing ? points[..<next] : points[next...]).map { point in
+                var made = point
+                made.alpha *= fits
+                return made
+            }
+            return (isComing ? lies + [joint.point] : [joint.point] + lies, joint)
         }
 
         /// So far before the photo's place, or behind it where it goes on, in points of the screen as if the earth were flat: the next point of it, and how

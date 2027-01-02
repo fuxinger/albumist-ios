@@ -16,6 +16,9 @@ struct SilkGlow: Hashable, Sendable {
         /// It runs towards the last point; else towards the first one.
         var isForward = true
 
+        /// The same light on a silk that is laid the other way round.
+        var turned: Run { Run(at: 1 - at, strength: strength, isForward: !isForward) }
+
         /// How far it reaches before itself and behind itself, in thicknesses of the silk: a small head, a long tail.
         static let head = 6.0
         static let tail = 21.0

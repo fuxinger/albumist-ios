@@ -122,7 +122,7 @@ extension VoyageProbe {
         try #require(await until(20) { ScreenTree.views(in: window, of: VoyageEarthLive.self).first?.earth.still != nil }, "the earth was not drawn")
         try await reel.runs(1.7) { pull.contentOffset.y = height * VoyageGlobe.smooth($0, 0, 1) }
         try await reel.runs(1)
-        try await reel.ends(as: "voyage-page.mp4")
+        try await reel.ends(as: "\(tongue)-page.mp4")
     }
 
     /// The first opening from its first sentence to the start page.
@@ -147,7 +147,7 @@ extension VoyageProbe {
         print("VOYAGE_FACT the opening: \(score.arrives) s, \(score.scenes.map { "\($0.kind) \($0.photo.id) \(String(format: "%.1f", $0.from))" })")
         while VoyageStory.playing != nil, reel.count < 2_000 { try await reel.takes() }
         try await reel.runs(1.5)
-        try await reel.ends(as: "voyage-opening.mp4")
+        try await reel.ends(as: "\(tongue)-opening.mp4")
     }
 
     private static func closes(_ window: UIWindow, _ folder: URL) {

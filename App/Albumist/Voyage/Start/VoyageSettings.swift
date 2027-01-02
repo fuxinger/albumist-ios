@@ -9,6 +9,9 @@ struct VoyageSettings: View {
         SettingsView()
             .environment(\.settingsHead, AnyView(VoyageSettingsHead()))
             .toggleStyle(VoyageToggle())
+            // The thread's red is the page's only colour: words alone, values in grey, links in the letters' colour.
+            .environment(\.quietRows, true)
+            .tint(Color.primary)
             // The page has its title in large letters; the bar keeps it for VoiceOver and the way back only.
             .toolbar { ToolbarItem(placement: .principal) { Color.clear.frame(width: 1, height: 1).accessibilityHidden(true) } }
     }

@@ -10,6 +10,7 @@ import AlbumistEngine
 /// Its own view: the analysis' many changes redraw these rows, not the whole form.
 struct LibraryStatusSection: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.quietRows) private var isQuiet
     @Binding var sheet: LibraryStatusSheet?
     /// Brings "Zählt als sortiert" on screen, further down in the settings.
     var showCounting: () -> Void
@@ -75,7 +76,7 @@ struct LibraryStatusSection: View {
             RingCardRow(title: Self.title(line), chevron: true) {
                 Image(systemName: line.isDone ? "checkmark.circle.fill" : "hourglass")
                     .font(.title2)
-                    .foregroundStyle(line.isDone ? Theme.accent : Color.noteText)
+                    .foregroundStyle(line.isDone ? (isQuiet ? Color.primary : Theme.accent) : Color.noteText)
                     .accessibilityHidden(true)
             } detail: {
                 if line.restFollows {
@@ -212,7 +213,7 @@ struct LibraryStatusSection: View {
         RingCardRow(title: Text("Nichts zu sortieren"), titleFont: Self.ringTitleFont) {
             Image(systemName: "checkmark.circle")
                 .font(.title2)
-                .foregroundStyle(Theme.accent)
+                .rowAccent()
                 .accessibilityHidden(true)
         } detail: {
             VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
@@ -265,7 +266,7 @@ private struct SortedRingRow: View {
                     .overlay(alignment: .bottomTrailing) {
                         Image(systemName: "info.circle.fill")
                             .font(.system(size: min(infoSide, 28), weight: .semibold))
-                            .foregroundStyle(Theme.accent)
+                            .rowAccent()
                             .background(Circle().fill(Theme.card))
                             .offset(x: 3, y: 3)
                     }
@@ -302,7 +303,7 @@ private struct SortedRingRow: View {
                         if recounted {
                             Text("Neu gezählt · Mehr dazu")
                                 .font(.subheadline)
-                                .foregroundStyle(Theme.accent)
+                                .rowAccent()
                         }
                     }
                     .fixedSize(horizontal: false, vertical: true)

@@ -233,7 +233,7 @@ struct VoyageRootSourceTests {
     @Test func theRowsUnderTheEarthLeadToTodaysPages() throws {
         let ways = ["VoyageBelow": [".areaProposals(.trips)", ".moreAlbums(withTrips: false)", "VoyageEntry(place: .albums)", ".history",
                                     "VoyageEntry(place: .settings)", "action: onNeeds"],
-                    "VoyageSettings": ["SettingsView()"],
+                    "VoyageSettings": ["SettingsView()", ".environment(\\.quietRows, true)"],
                     "VoyageStart": ["VoyageNeedsSheet()", ".push(.world(", "VoyageEntry(place: .search"],
                     "VoyageEntry": ["AlbumsView()", "LibraryView()", "VoyageSearch()", "VoyageSettings()"], "VoyageSearch": ["SearchView(input: input)"],
                     "VoyageNeeds": ["StartTopCards(empty: EmptyLibraryCard.state(for: model)"]]

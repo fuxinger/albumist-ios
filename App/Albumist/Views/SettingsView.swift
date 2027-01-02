@@ -309,6 +309,20 @@ extension SettingsView {
 extension EnvironmentValues {
     /// A page of a stack that shows the settings gives them its own head, and has its own way back; nil: the sheet as it always was.
     @Entry var settingsHead: AnyView?
+    /// A page that keeps its one colour for itself: its rows have their words alone, their values in grey, and their ring, check mark and
+    /// links in the letters' colour (`rowAccent`). False: symbols and the app's accent, as everywhere.
+    @Entry var quietRows = false
+}
+
+extension View {
+    /// The colour of a settings row's check mark or link: the app's accent, on a quiet page (`quietRows`) the letters'.
+    func rowAccent() -> some View { modifier(RowAccent()) }
+}
+
+private struct RowAccent: ViewModifier {
+    @Environment(\.quietRows) private var isQuiet
+
+    func body(content: Content) -> some View { content.foregroundStyle(isQuiet ? Color.primary : Theme.accent) }
 }
 
 // The settings' bindings, outside the view's body.
@@ -334,7 +348,7 @@ extension SettingsView {
     private var purchaseSection: some View {
         Section("Vollversion") {
             if purchases.isUnlocked {
-                Label("Freigeschaltet", systemImage: "checkmark.seal.fill").foregroundStyle(Theme.accent)
+                Label("Freigeschaltet", systemImage: "checkmark.seal.fill").rowAccent()
             } else if !purchases.hasReadEntitlements {
                 // Not read yet (KAUF-02): no counts and no purchase, so a buyer never reads "noch 0 von 3".
                 Text("Albumist fragt den App Store noch, ob du die Vollversion hast.")

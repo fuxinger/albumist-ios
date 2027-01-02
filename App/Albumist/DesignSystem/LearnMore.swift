@@ -35,7 +35,7 @@ struct LearnMore: View {
             } label: {
                 Text("Mehr erfahren")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(Theme.accent)
+                    .rowAccent()
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(minHeight: 44, alignment: .leading)

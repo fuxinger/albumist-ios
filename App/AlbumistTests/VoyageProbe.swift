@@ -53,8 +53,11 @@ enum VoyageProbe {
     /// So many points a point. An iPhone has three; two are enough to find a fault, and a log carries all pictures of a walk.
     private(set) static var sharpness = 2.0
 
+    /// The run's second pass has the months in German: its pictures have names of their own, so a log can be told to carry those alone.
+    static let tongue = ProcessInfo.processInfo.environment["ALBUMIST_SCREEN_LANGUAGE"] == "de" ? "voyage-de" : "voyage"
+
     static func keep(_ picture: UIImage, as name: String, _ window: UIWindow) {
-        kept.append(("voyage-\(name)-\(Int(window.bounds.width))", picture.jpegData(compressionQuality: 0.6)))
+        kept.append(("\(tongue)-\(name)-\(Int(window.bounds.width))", picture.jpegData(compressionQuality: 0.6)))
     }
 
     static func printPictures() {

@@ -100,6 +100,24 @@ struct VoyageGlobeTests {
         }
     }
 
+    /// Pulled up half way the photo's place is there, wherever it stood before: the thread comes straight down to it (before, it left the screen at its
+    /// side, for Japan was still behind the earth).
+    @Test func halfPulledUpThePlaceIsInSight() {
+        for screen in Self.screens {
+            let globes = Self.places.map { VoyageGlobe(showing: $0, width: screen.size.x, sky: screen.sky) }
+            for (place, aim) in zip(Self.places, globes) {
+                let end = aim.sight(of: place)
+                for from in globes {
+                    #expect(aim.risen(from: from, 0, away: -16) == from.seen(east: -16) && aim.risen(from: from, 1, away: -16).sight(of: place).front > 0.3)
+                    for share in [0.5, 0.6, 0.8] {
+                        let sight = aim.risen(from: from, share, away: -16).sight(of: place)
+                        #expect(sight.front > 0.2 && abs(sight.x - end.x) < 0.3 * screen.size.x, "\(place) at \(share): \(sight), \(end)")
+                    }
+                }
+            }
+        }
+    }
+
     /// Turned, the silk keeps its fibres: each point of it is the same one, so it does not glitter.
     @Test func turnedItIsTheSameSilk() {
         let globe = VoyageGlobe(showing: Self.places[0], width: 402, sky: Self.screens[0].sky), thread = VoyageWeb(through: Self.places).thread[0]

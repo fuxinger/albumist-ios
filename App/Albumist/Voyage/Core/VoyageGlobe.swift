@@ -60,6 +60,12 @@ struct VoyageGlobe: Hashable, Sendable {
                                                  longitude: Self.turned(middle.longitude + east * share)), radius: radius, centre: centre)
     }
 
+    /// While the page is pulled up, `share` of its way, `other` being how it stood before: in the first half of it this one's place comes to the front, so
+    /// the thread has somewhere to go, and the whole way it turns on by `away` degrees.
+    func risen(from other: VoyageGlobe, _ share: Double, away: Double) -> VoyageGlobe {
+        other.turned(to: self, Self.smooth(share, 0.04, 0.55)).seen(east: away * (1 - share))
+    }
+
     /// The finger drew over it sideways, this far in points, and the ground goes along: so many degrees further west it is seen from then.
     func degrees(for way: Double) -> Double {
         // Where the finger lies, well over the middle of the earth.

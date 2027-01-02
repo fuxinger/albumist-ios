@@ -66,6 +66,7 @@ struct VoyageStart: View {
         .onChange(of: begins && screen.isMeasured, initial: true) { _, isTime in if isTime { Task { await tells(trips) } } }
         .onChange(of: story?.phase == .over) { _, isOver in if isOver { wasTold(story) } }
         .onChange(of: backdrop?.wanted, initial: true) { _, trip in if let trip { fetches(trip) } }
+        .onChange(of: seen) { turnsTheEarth() }
         .toolbar { if isTold { away } else { bar } }
         .navigationBarTitleDisplayMode(.inline)
         .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
@@ -173,15 +174,17 @@ struct VoyageStart: View {
     }
 
     private func pulled(_ rise: VoyageRise) {
-        // The pull begins: the earth will turn to where this photo's trip was.
-        if rise.way > 0, strip.rise?.way ?? 0 <= 0 {
-            let trips = model.voyageTrips
-            earth.goal = (trips.first { $0.id == seen } ?? trips.last).flatMap { model.voyagePlaces(of: [$0]).first }
-        }
+        if rise.way > 0, strip.rise?.way ?? 0 <= 0 { turnsTheEarth() }
         strip.rise = rise
         earth.rises(to: rise.share)
         let up = rise.share > 0.5
         if up != isUp { isUp = up }
+    }
+
+    /// To where this photo's trip was: at the photo's foot once it rests, else as the page is pulled up.
+    private func turnsTheEarth() {
+        let trips = model.voyageTrips
+        earth.goal = (trips.first { $0.id == seen } ?? trips.last).flatMap { model.voyagePlaces(of: [$0]).first }
     }
 
     /// The photo comes first, then the earth. The places come with the trips' map; without one the middles of the countries stand in after a while.
@@ -197,6 +200,7 @@ struct VoyageStart: View {
         await earth.draw(VoyageEarth.Order(places: model.voyagePlaces(of: trips), countries: model.travelCount.countries.map(\.code).sorted(),
                                            width: Double(screen.size.width), height: Double(screen.size.height), sky: sky, scale: Double(displayScale),
                                            highContrast: contrast == .increased, isCalm: reduceMotion))
+        turnsTheEarth()
     }
 
     // MARK: The trips side by side

@@ -85,12 +85,18 @@ struct VoyageBelow: View {
         if earth.still == nil { shape }
         ZStack {
             if let still = earth.still {
-                Image(uiImage: still).resizable().accessibilityIgnoresInvertColors().opacity(earth.isLive ? 0 : 1).transition(.opacity)
+                Image(uiImage: still)
+                    .resizable()
+                    .accessibilityIgnoresInvertColors()
+                    .opacity(earth.isLive ? 0 : 1)
+                    .id(ObjectIdentifier(still))
+                    .transition(.opacity)
             }
             VoyageEarthLiveView(earth: earth, isSeen: earth.isLive).allowsHitTesting(isUp)
         }
         .frame(width: screen.size.width, height: screen.size.height - top)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: earth.still == nil)
+        // It turned at the photo's foot: one picture goes over into the other.
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.4), value: earth.still.map { ObjectIdentifier($0) })
         .offset(y: top)
     }
 

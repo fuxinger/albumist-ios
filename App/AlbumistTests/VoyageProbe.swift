@@ -42,6 +42,8 @@ enum VoyageProbe {
     static func front(_ look: VoyageLookOf) -> VoyageCut.Finder { { look == .usual ? await VoyagePhotoFront.found(in: $0) : .init() } }
 
     static func open(_ view: some View, _ model: AppModel, _ look: VoyageLookOf = .usual) throws -> UIWindow {
+        // Without it no window has a tree of elements (run 53233297937: the film found no page, alone in its run).
+        guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first), window = UIWindow(windowScene: scene)
         // A window of a test does not count as in front by itself (run 53223391831: the thread did not answer the hand).
         let host = UIHostingController(rootView: view.environment(model).environment(Purchases.shared).environment(\.scenePhase, .active)
@@ -71,7 +73,6 @@ enum VoyageProbe {
     }
 
     static func walk(_ look: VoyageLookOf) async throws {
-        guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
         let model = try model(in: folder)
         if look == .firstDay { model.snapshot = nil }
@@ -105,7 +106,6 @@ enum VoyageProbe {
     /// Ten pictures as sharp as the iPhone shows them, to lay beside the draft: every trip, one between two photos, the earth and the search.
     /// `named`: only these trips, with other names.
     static func sharp(named other: [String: String] = [:]) async throws {
-        guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
         let all = trips.filter { $0.value.photo != nil && $0.key != "florenz" }
         let seven = other.isEmpty ? all : Dictionary(uniqueKeysWithValues: other.map { ($0.key, Trip(title: $0.value, photo: all[$0.key]?.photo)) })

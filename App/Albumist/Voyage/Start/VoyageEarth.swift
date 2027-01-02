@@ -41,7 +41,7 @@ final class VoyageEarth {
     /// Its own layer shows it: the still picture is not seen.
     private(set) var isLive = false
     /// Where the photo's trip was; nil: as the newest one.
-    @ObservationIgnored var goal: GeoCoordinate?
+    @ObservationIgnored var goal: GeoCoordinate? { didSet { if goal != oldValue { turnsTheStill() } } }
     /// The place the thread comes down to and how far in front it is, in points of the page.
     @ObservationIgnored var moved: (@MainActor (VoyageGlobe.Sight?) -> Void)?
     /// A tap on it, or two fingers apart: the large globe.
@@ -52,6 +52,9 @@ final class VoyageEarth {
     @ObservationIgnored weak var live: VoyageEarthLive?
     @ObservationIgnored private var order: Order?
     @ObservationIgnored private var waking: Task<Void, Never>?
+    /// What the still picture has in front; nil: the newest trip's place. And the next one is being drawn.
+    @ObservationIgnored private var front: GeoCoordinate?
+    @ObservationIgnored private var facing: Task<Void, Never>?
     /// How far the page is pulled up, 0 to 1, and how far a finger turned it, in degrees to the east.
     @ObservationIgnored private var share = 0.0
     @ObservationIgnored private var turned = 0.0
@@ -63,10 +66,15 @@ final class VoyageEarth {
 
     /// As it stands now. Without what it is drawn with it stays as the still picture has it.
     var globe: VoyageGlobe? {
+        guard let stands = showing(front) else { return nil }
+        guard brush != nil else { return stands.seen(east: away) }
+        return (showing(goes) ?? stands).risen(from: stands, share, away: away).seen(east: turned)
+    }
+
+    /// With this place in front, and not turned away; nil: with the newest trip's.
+    private func showing(_ place: GeoCoordinate?) -> VoyageGlobe? {
         guard let scene, let order else { return nil }
-        guard brush != nil else { return scene.globe.seen(east: away) }
-        let aim = goes.map { VoyageGlobe(showing: $0, width: order.width, sky: order.sky) }
-        return (aim.map { scene.globe.turned(to: $0, VoyageGlobe.smooth(share, 0.04, 0.96)) } ?? scene.globe).seen(east: away * (1 - share) + turned)
+        return place.map { scene.globe.turned(to: VoyageGlobe(showing: $0, width: order.width, sky: order.sky), 1) } ?? scene.globe
     }
 
     /// The higher it stands, the calmer its rim.
@@ -75,8 +83,8 @@ final class VoyageEarth {
     /// The thread on it comes as it rises.
     var tied: Double { VoyageGlobe.smooth(share, 0.05, 0.35) }
 
-    /// Reduce Motion: it stays as it stands, with the newest trip in front.
-    private var goes: GeoCoordinate? { order?.isCalm == false && brush != nil ? goal : nil }
+    /// Where the thread comes down to. Reduce Motion: nothing turns under the finger, it is what the still picture has in front.
+    private var goes: GeoCoordinate? { order?.isCalm == false && brush != nil ? goal : front }
 
     /// The page goes up or down.
     func rises(to share: Double) {
@@ -88,8 +96,28 @@ final class VoyageEarth {
             turned = 0
             live?.isLeft(at: 0)
             if isLive { isLive = false }
+            turnsTheStill()
         }
         stands()
+    }
+
+    /// The photo rests: at its foot the earth turns to the photo's place, so a pull finds it there, and the thread goes straight down to it.
+    private func turnsTheStill() {
+        facing?.cancel()
+        let place = goal
+        guard share <= 0, let brush, let order, var resting = scene, place ?? order.places.last != front ?? order.places.last,
+              let globe = showing(place) else { return }
+        (resting.globe, resting.calm, resting.tied) = (globe.seen(east: away), Self.restingCalm, 0)
+        facing = Task { [weak self, resting] in
+            guard (try? await Task.sleep(for: .milliseconds(300))) != nil, let made = await Self.still(resting, with: brush), !Task.isCancelled,
+                  let self, share <= 0 else { return }
+            (front, still) = (place, UIImage(cgImage: made.still, scale: order.scale, orientation: .up))
+        }
+    }
+
+    @concurrent
+    nonisolated private static func still(_ scene: VoyageEarthScene, with brush: VoyageEarthBrush) async -> Made? {
+        Task.isCancelled ? nil : brush.picture(scene).map { Made(brush: brush, still: $0) }
     }
 
     /// The finger drew over it, in points; or it runs out.
@@ -128,11 +156,13 @@ final class VoyageEarth {
         guard let machine = await SilkMachine.shared.value,
               let made = await Self.drawn(scene, east: order.isCalm ? 0 : -Self.rising, order.places, on: machine), !Task.isCancelled else { return }
         UserDefaults.standard.set("earth \(Int((clock.now - began) / .milliseconds(1))) ms, \(made.brush.textures.megabytes) MB", forKey: Self.reportKey)
-        (self.order, self.scene, brush) = (order, scene, made.brush)
+        facing?.cancel()
+        (self.order, self.scene, brush, front) = (order, scene, made.brush, nil)
         (still, small) = (UIImage(cgImage: made.still, scale: order.scale, orientation: .up), made.small.map { UIImage(cgImage: $0) } ?? small)
         // The page was pulled up before: it goes on from how the still picture stands.
         turned = away * share
         stands()
+        turnsTheStill()
     }
 
     private struct Made: @unchecked Sendable {
@@ -159,6 +189,7 @@ final class VoyageEarth {
             guard let made, brush == nil else { return }
             (brush, turned) = (made, away * share)
             stands()
+            turnsTheStill()
         }
     }
 
@@ -171,6 +202,7 @@ final class VoyageEarth {
     /// Another page is in front, or memory runs short: only the pictures stay.
     func sleeps() {
         waking?.cancel()
+        facing?.cancel()
         (waking, brush) = (nil, nil)
         // A picture of its layer stays where it is, until the page goes back to the photo.
         if share <= 0 { turned = 0 }

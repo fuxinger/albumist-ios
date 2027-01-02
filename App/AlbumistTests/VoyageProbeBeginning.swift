@@ -33,7 +33,6 @@ extension VoyageProbe {
     }
 
     static func beginning(_ look: VoyageLookOf) async throws {
-        guard AccessibilityHost.enabled else { throw ScreenRendering.RenderError.noAccessibility }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
         let model = try telling(in: folder), stalls = VoyageStalls()
         VoyageSwitch.shared.beginsAgain()

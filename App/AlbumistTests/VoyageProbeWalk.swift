@@ -133,9 +133,8 @@ extension VoyageProbe {
             hand.turns = 0
             try await wait(0.8)
             try await picture("tiltedRight")
-            let right = moved(), drawn = silk.pace.tilted
-            try await wait(0.5)
-            #expect(silk.pace.tilted == drawn && drawn > 5, "\(drawn) pictures while it was turned, \(silk.pace.tilted) after a rest")
+            let right = moved(), drawn = silk.pace.tilted, rested = await rests(silk)
+            #expect(drawn > 5 && rested, "\(drawn) pictures while it was turned, \(silk.pace.tilted) a while later")
             hand.turns = -30
             try await wait(1.2)
             hand.turns = 0
@@ -145,6 +144,16 @@ extension VoyageProbe {
             #expect(right > 1 && moved() < -1)
             hand.isFlat = true
             #expect(await VoyageProbe.until(5) { abs(moved()) < 0.01 }, "on the table it does not come back")
+        }
+
+        /// Nothing is drawn for the hand any more, for half a second: a Mac draws more slowly than an iPhone, so the thread takes longer to its place.
+        private func rests(_ silk: SilkView) async -> Bool {
+            for _ in 0..<8 {
+                let drawn = silk.pace.tilted
+                try? await Task.sleep(for: .seconds(0.5))
+                if silk.pace.tilted == drawn { return true }
+            }
+            return false
         }
 
         /// As a finger draws the next photo in: the thread comes to it, is pulled and brings the photo. Then held between the two, and let go.

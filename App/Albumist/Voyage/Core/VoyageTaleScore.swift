@@ -23,7 +23,7 @@ struct VoyageTaleScore: Hashable, Sendable {
         var from: Double
         var runs: Double
         var comes: Double
-        /// It begins to sink back, and so long that takes. The newest one never does.
+        /// It begins to draw back, and so long it is still seen. The newest one never does.
         var leaves: Double
         var goes: Double
         /// It is the very first: the thread pulls it up from far away.
@@ -33,6 +33,8 @@ struct VoyageTaleScore: Hashable, Sendable {
         var caught: Double { from + runs }
         var stands: Double { from + runs + comes }
         var gone: Double { leaves + goes }
+        /// So long it draws back: it is nearly there as the thread has the next one.
+        var draws: Double { 1.35 * (goes - VoyageTaleScore.both) }
 
         /// How much of it is there, 0 to 1.
         func isThere(at time: Double) -> Double { VoyageGlobe.smooth(time, caught, stands) * (1 - isGone(at: time)) }
@@ -52,36 +54,38 @@ struct VoyageTaleScore: Hashable, Sendable {
     static let pause = 5.6
     static let growing = 3.0
 
-    /// So long the thread runs ahead, the photo comes, stands and goes.
+    /// So long one sees two photos at once: the next one has begun to come, and the one before still glimmers at the other side.
+    static let both = 0.47
+
+    /// So long the thread runs ahead, the photo comes and stands.
     private struct Takes {
         var runs: Double
         var comes: Double
         var stands: Double
-        var goes: Double
     }
 
     init(_ tale: VoyageTale) {
         var scenes: [Scene] = [], time = 0.0
-        // The next thread sets out as a photo begins to sink back.
+        // The next thread sets out as a photo begins to draw back, and that one is seen until the thread has had the next one for a moment.
         func plays(_ kind: Kind, _ photo: VoyageTale.Photo, _ takes: Takes) {
             let leaves = time + takes.runs + takes.comes + takes.stands
-            scenes.append(Scene(kind: kind, photo: photo, from: time, runs: takes.runs, comes: takes.comes, leaves: leaves, goes: takes.goes,
-                                isFirst: scenes.isEmpty))
+            if let before = scenes.indices.last { scenes[before].goes = takes.runs + Self.both }
+            scenes.append(Scene(kind: kind, photo: photo, from: time, runs: takes.runs, comes: takes.comes, leaves: leaves, goes: 1, isFirst: scenes.isEmpty))
             time = leaves
         }
         for part in tale.parts {
             switch part {
             // The first of all hangs on the thread already, far away, and stays longest.
-            case .calm(let photo) where scenes.isEmpty: plays(.calm, photo, .init(runs: 0, comes: 3.0, stands: 5.7, goes: 0.9))
-            case .calm(let photo): plays(.calm, photo, .init(runs: 0.5, comes: 1.05, stands: 2.0, goes: 0.8))
+            case .calm(let photo) where scenes.isEmpty: plays(.calm, photo, .init(runs: 0, comes: 3.0, stands: 5.7))
+            case .calm(let photo): plays(.calm, photo, .init(runs: 0.5, comes: 1.05, stands: 2.0))
             case .quick(let photos):
                 for (number, photo) in photos.enumerated() {
                     let share = (Double(number) + 0.5) / Double(photos.count), slow = 1 - sin(.pi * share)
-                    plays(.quick, photo, .init(runs: 0.27 + 0.08 * slow, comes: 0.58 + 0.12 * slow, stands: 1 / Self.fastest - 0.85 + 0.4 * slow, goes: 0.6))
+                    plays(.quick, photo, .init(runs: 0.27 + 0.08 * slow, comes: 0.58 + 0.12 * slow, stands: 1 / Self.fastest - 0.85 + 0.4 * slow))
                 }
             case .again(let old, let new, let isSamePlace):
-                plays(.again(old: old, isSamePlace: isSamePlace), new, .init(runs: 0.55, comes: 1.15, stands: Self.meeting + Self.pause, goes: 0.8))
-            case .arrival(let photo): plays(.arrival, photo, .init(runs: 0.55, comes: 1.15, stands: 1_000, goes: 1))
+                plays(.again(old: old, isSamePlace: isSamePlace), new, .init(runs: 0.55, comes: 1.15, stands: Self.meeting + Self.pause))
+            case .arrival(let photo): plays(.arrival, photo, .init(runs: 0.55, comes: 1.15, stands: 1_000))
             }
         }
         let last = scenes.last?.stands ?? 0

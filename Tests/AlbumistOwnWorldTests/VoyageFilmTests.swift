@@ -125,6 +125,22 @@ struct VoyageFilmTests {
         }
     }
 
+    /// Fuchs' words for the film: „Das erste Foto entfernt sich ein wenig … während bereits das nächste aus der Dunkelheit auftaucht“. In the film of
+    /// 2 January the old photo had gone out in the same place where the next one glimmered a moment later.
+    @Test("Two photos at once: as the thread has the next one the one before is still seen, drawn back to the other side")
+    func theOldPhotoIsStillThere() throws {
+        for act in Self.moving.acts.dropFirst() {
+            let shots = Self.moving.picture(now(act.scene.caught + 0.05)).shots
+            try #require(shots.count == 2, "photo \(act.number): \(shots.count)")
+            let middles = shots.map { $0.place.x + $0.place.z / 2 }, foot = try #require(Self.moving.turn(before: act)).spot.x
+            #expect(shots[0].light > 0.6 && shots[1].light > 0, "photo \(act.number): \(shots.map(\.light))")
+            // The silk comes from the side of the old photo and goes past it to the new one.
+            #expect((middles[1] - middles[0]) * (foot < 201 ? 1 : -1) > 110, "photo \(act.number), its silk from \(foot): \(middles)")
+            let seen = Self.moving.picture(now(act.scene.caught + 0.25)).shots
+            #expect(seen.count == 2 && seen[0].light > 0.1, "photo \(act.number): the old one is gone already")
+        }
+    }
+
     /// After the two years the silk slides off their line to its end and runs on from there. In the film of 2 January the new thread crossed the line,
     /// which stood there until it was suddenly gone.
     @Test("The next thread never crosses the line of the years: that slides off to its end first")

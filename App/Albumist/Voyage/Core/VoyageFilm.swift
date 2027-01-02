@@ -132,27 +132,24 @@ struct VoyageFilm: Sendable {
         return made
     }
 
-    /// It sinks back into the dark, a little smaller and to one side.
+    /// It draws back into the dark, to the side to which its silk leaves the screen: one still sees it there when the thread has the next one already, at
+    /// the other side. The silk itself stays with the person and glides out of it.
     func sinking(_ act: Act, at time: Double) -> VoyageLens {
         guard !isCalm else { return VoyageLens() }
-        let gone = act.scene.isGone(at: time), to: SIMD2<Double>, least: Double
-        switch act.scene.kind {
-        case .again: (to, least) = (SIMD2(-40, -30), 0.86)
-        case .calm where act.scene.isFirst: (to, least) = (SIMD2(-46, -34), 0.86)
-        default: (to, least) = (SIMD2(act.lie.side == .left ? 50 : -50, -30), 0.84)
-        }
-        return VoyageLens(scale: 1 - (1 - least) * gone, centre: SIMD2(stage.width / 2, 0.3776 * stage.height), aside: to * gone * (stage.width / 402))
+        let back = VoyageGlobe.smooth(time, act.scene.leaves, act.scene.leaves + act.scene.draws)
+        return VoyageLens(scale: 1 - 0.34 * back, centre: SIMD2(stage.width / 2, 0.3776 * stage.height),
+                          aside: SIMD2(act.lie.side == .left ? 0.2 : -0.2, -0.1) * back * stage.width)
     }
 
     /// It is one thread: where it left the photo before this one it turns around, and runs on to this one. nil: this is the first.
     /// `isLine`: that is the end of the years' line, beside the screen and not under it.
-    func turn(before act: Act, at time: Double) -> (spot: SIMD2<Double>, isLine: Bool)? {
+    func turn(before act: Act) -> (spot: SIMD2<Double>, isLine: Bool)? {
         guard act.number > 0, !isCalm else { return nil }
-        let before = acts[act.number - 1], lens = sinking(before, at: min(time, act.scene.caught))
+        let before = acts[act.number - 1]
         if case .again = before.scene.kind {
-            return (lens.place(SIMD2(before.lie.side == .right ? -0.075 * stage.width : 1.075 * stage.width, 0.8135 * stage.height)), true)
+            return (SIMD2(before.lie.side == .right ? -0.075 * stage.width : 1.075 * stage.width, 0.8135 * stage.height), true)
         }
-        return (lens.place(before.lie.near.last.map { SIMD2($0.x, $0.y) } ?? SIMD2(stage.width / 2, stage.height)), false)
+        return (before.lie.near.last?.spot ?? SIMD2(stage.width / 2, stage.height), false)
     }
 
     /// With Reduce Motion a photo only melts into the next one.
@@ -180,9 +177,9 @@ struct VoyageFilm: Sendable {
             made.shots.append(calmShot(act, at: now.time))
             return made.threads.append(calmThread(act, at: now.time))
         }
-        let lens = sinking(act, at: now.time), fetch = fetched(act, at: now.time)
-        made.shots.append(shot(act, fetch, at: now.time, lens))
-        made.threads.append(thread(act, fetch, at: now.time, lens))
+        let fetch = fetched(act, at: now.time)
+        made.shots.append(shot(act, fetch, at: now.time))
+        made.threads.append(thread(act, fetch, at: now.time))
     }
 
     /// Light everywhere, and a lamp that wanders a little at the near bend.

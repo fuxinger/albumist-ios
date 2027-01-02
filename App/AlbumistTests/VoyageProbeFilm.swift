@@ -219,6 +219,7 @@ extension VoyageProbe {
     static func openingMoves(isSecondHalf: Bool) async throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
         let model = try telling(in: folder)
+        givesFilms(model)
         VoyageSwitch.shared.beginsAgain()
         SilkView.isTurnedByHand = true
         VoyageStory.patience = 100

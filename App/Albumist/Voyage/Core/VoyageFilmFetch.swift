@@ -25,8 +25,11 @@ extension VoyageFilm {
         // It comes quickly at first and lands softly, a little nearer with every step.
         let drawn = Self.drawn((time - scene.caught) / scene.comes), small = (isQuick ? 0.44 : 0.32) * width
         let wide = small * pow(width / small, drawn), grown = (wide - small) / (width - small), high = wide * stage.photo / width
-        let far = SIMD2(0.5 * width + 0.13 * width * side, 0.335 * stage.height), stands = SIMD2(width / 2, stage.top + stage.photo / 2)
-        let middle = far + (stands - far) * grown, place = SIMD4(middle.x - wide / 2, middle.y - high / 2, wide, high), size = wide / width
+        // Far away it lies at the other side than the thread comes from, beside the one before, which draws back.
+        let turn = turn(before: act), from = turn.map { $0.spot.x < width / 2 ? 1.0 : -1 } ?? side
+        let far = SIMD2(0.5 * width + 0.17 * width * from, 0.4 * stage.height), stands = SIMD2(width / 2, stage.top + stage.photo / 2)
+        let middle = far + (stands - far) * grown, place = sinking(act, at: time).place(SIMD4(middle.x - wide / 2, middle.y - high / 2, wide, high))
+        let size = place.z / width
 
         // Before it has it, and while it pulls, the silk is straight; it is let go while the photo still glides.
         let release = scene.caught + 0.40 * scene.comes, since = (time - release) * (isQuick ? 11 : 7.4), loose = Self.falls(since)
@@ -47,7 +50,7 @@ extension VoyageFilm {
         }
         let tip = points.first ?? edge, foot = points.last ?? edge
         var line = SIMD2(foot.x - tip.x, foot.y - tip.y)
-        if let turn = turn(before: act, at: time) {
+        if let turn {
             // It comes from where it left the photo before, and swings over to its own side, under the screen, as it falls.
             let over = min(Self.falls(since), 1), away = turn.spot - SIMD2(foot.x, foot.y)
             if turn.isLine {
@@ -94,20 +97,25 @@ extension VoyageFilm {
     }
 
     /// The photo on its way: small, soft, only its lights, a cloud without edges; then all of it.
-    func shot(_ act: Act, _ fetch: Fetch, at time: Double, _ lens: VoyageLens) -> VoyagePicture.Shot {
-        let scene = act.scene, there = VoyageGlobe.smooth(time, scene.caught - 0.06, scene.caught + 0.9 * scene.comes), gone = scene.isGone(at: time)
-        var made = VoyagePicture.Shot(photo: scene.photo.id, place: lens.place(fetch.place), tone: act.tone)
+    func shot(_ act: Act, _ fetch: Fetch, at time: Double) -> VoyagePicture.Shot {
+        let scene = act.scene, there = VoyageGlobe.smooth(time, scene.caught - 0.06, scene.caught + 0.9 * scene.comes), gone = fades(scene, at: time)
+        var made = VoyagePicture.Shot(photo: scene.photo.id, place: fetch.place, tone: act.tone)
         let far = pow(1 - fetch.near, 1.4), size = fetch.place.z / stage.width, loose = max(far, gone), unit = stage.width / 402
         made.light = 1.25 * there * (1 - gone)
         made.bright = (0.6 + 0.4 * there) * (1 - 0.5 * gone)
         made.soft = 1.5 * (1 - there) + 1.6 * gone
         let sides = melting(fetch.place), least = 96 * gone * unit
         let soft = SIMD4(max(sides.left, least), 110 * (far * size + gone) * unit, max(sides.right, least), 104 * (far * size + gone) * unit)
-        made.edges = pointwiseMax(stage.edges * size, soft) * lens.scale
+        made.edges = pointwiseMax(stage.edges * size, soft)
         (made.oval, made.cloud) = (min(1, 1.2 * far + 0.75 * gone), max(0.3, 0.7 * loose))
         made.corners = 0.4 * fetch.near
-        made.covers = VoyageGlobe.smooth(made.light, 0.1, 0.9)
+        made.covers = VoyageGlobe.smooth(made.light, 0, 0.4)
         return made
+    }
+
+    /// Its light goes out only once it has drawn back a good way.
+    func fades(_ scene: VoyageTaleScore.Scene, at time: Double) -> Double {
+        isCalm ? scene.isGone(at: time) : VoyageGlobe.smooth(time, scene.leaves + 0.35 * scene.goes, scene.gone)
     }
 
     /// As long as one sees a side of a photo it melts into the dark, each by its own gap; what stands on the stage ends with the screen.
@@ -117,7 +125,7 @@ extension VoyageFilm {
     }
 
     /// The silk of a photo as it is there now.
-    func thread(_ act: Act, _ fetch: Fetch, at time: Double, _ lens: VoyageLens) -> VoyagePicture.Thread {
+    func thread(_ act: Act, _ fetch: Fetch, at time: Double, _ lens: VoyageLens = VoyageLens()) -> VoyagePicture.Thread {
         var way = fetch.run.drawn(fetch.pull).shimmering()
         let size = fetch.place.z / stage.width
         // Pulled straight it lies over everything; only as it falls into its bow it slips behind what stands in front.

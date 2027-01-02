@@ -110,6 +110,21 @@ struct VoyageLightTests {
         }
     }
 
+    @Test("None of its light comes through whoever stands in front of it, only a little past their edge")
+    func noLightThroughAFace() {
+        // From 250 on somebody stands there, up to the page's side.
+        let front = VoyageFront(columns: 66, rows: 143, part: (0..<66 * 143).map { $0 % 66 > 40 ? 255 : 0 })
+        let view = VoyagePath.View(width: 402, height: 874, people: [], front: front)
+        func light(hidden: Double) -> [Double] {
+            let points = (0...100).map { SilkPoint(x: 200 + 2 * Double($0), y: 500, width: 5, hidden: hidden) }
+            return SilkWay(points: VoyageUnder.shaded(points, in: view)).shining(SilkGlow())
+        }
+        let behind = light(hidden: 1)
+        #expect(behind.prefix(18).allSatisfy { $0 == 1 } && behind.dropFirst(34).allSatisfy { $0 < 0.01 }, "\(behind)")
+        #expect(behind[25] > 0.5 && zip(behind, behind.dropFirst()).allSatisfy { $0 >= $1 && $0 - $1 < 0.4 }, "it goes softly: \(behind[16...36])")
+        #expect(light(hidden: 0).allSatisfy { $0 == 1 }, "before them it shines as always")
+    }
+
     // MARK: Behind the words
 
     /// The light that is left at a place: the page's dark is mixed in as the screen shows light.

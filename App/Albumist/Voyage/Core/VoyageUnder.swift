@@ -2,10 +2,13 @@
 import Foundation
 
 /// What lies under the thread in a photo (A299): on the ground its shadow falls right beside it; before something that stands there it hangs in the air,
-/// and its shadow falls far beside it, wide and faint; before the sky there is none. So one sees how deep in the photo it is.
+/// and its shadow falls far beside it, wide and faint; before the sky there is none. So one sees how deep in the photo it is. And behind somebody nobody
+/// sees its light.
 enum VoyageUnder {
     /// How high it hangs before what stands there, and where nothing is known of the photo; at its free end it rises from the ground once more.
     private static let before = 1.2, unknown = 0.8, end = 1.2
+    /// So far behind the edge of what stands there the last of its light comes past, in points.
+    private static let past = 12.0
 
     /// The same points with their shadows. `top`: where the photo begins on the screen; `isFree`: the thread ends with them.
     static func shaded(_ points: [SilkPoint], in view: VoyagePath.View, top: Double = 0, isFree: Bool = false) -> [SilkPoint] {
@@ -32,8 +35,20 @@ enum VoyageUnder {
             if index < points.count - 1 { left += hypot(points[index + 1].x - points[index].x, points[index + 1].y - points[index].y) }
             made.casts = soft[index].x * min(2 * near[index], 1)
             made.lifted = soft[index].y + (isFree ? end * (1 - VoyageGlobe.smooth(left, 0, 64)) : 0)
+            made.deep = view.front.map { deep(SIMD2(made.x, made.y - top), behind: $0, in: page) } ?? 0
             return made
         }.reversed()
+    }
+
+    /// Nothing at the edge of what stands there, all of it where only that is around.
+    private static func deep(_ spot: SIMD2<Double>, behind front: VoyageFront, in page: VoyageRoom) -> Double {
+        let around = (0..<8).reduce(0) { sum, side in
+            let angle = Double(side) * .pi / 4
+            // Whoever stands at the page's side goes on there.
+            let x = min(max(spot.x + past * cos(angle), 0), page.width), y = min(max(spot.y + past * sin(angle), 0), page.height)
+            return sum + front.covers(x, y, in: page)
+        }
+        return VoyageGlobe.smooth(around / 8, 0.5, 1)
     }
 
     /// Each one as those beside it are: no shadow begins or ends at once.

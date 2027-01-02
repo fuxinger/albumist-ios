@@ -19,12 +19,14 @@ struct SilkPoint: Hashable, Sendable {
     /// it its shadow falls when it lies on something (`VoyageUnder`).
     var casts = 1.0
     var lifted = 0.0
+    /// How deep it runs behind whatever stands there, 0 to 1: that lets no light of it through (`VoyageUnder`).
+    var deep = 0.0
 
     /// The same point with everything halfway, or some other share of the way, to another one.
     func mixed(with other: SilkPoint, _ share: Double) -> SilkPoint {
         func at(_ path: KeyPath<SilkPoint, Double>) -> Double { self[keyPath: path] + (other[keyPath: path] - self[keyPath: path]) * share }
         return SilkPoint(x: at(\.x), y: at(\.y), width: at(\.width), blur: at(\.blur), alpha: at(\.alpha), light: at(\.light), hidden: at(\.hidden),
-                         turn: at(\.turn), casts: at(\.casts), lifted: at(\.lifted))
+                         turn: at(\.turn), casts: at(\.casts), lifted: at(\.lifted), deep: at(\.deep))
     }
 }
 

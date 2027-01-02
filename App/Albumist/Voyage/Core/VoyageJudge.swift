@@ -66,11 +66,12 @@ struct VoyageJudge: Sendable {
     }
 
     /// Where it goes behind what stands in front: everywhere but over what stands at the page's side, where it comes in or goes out. There it is always
-    /// seen, for it goes on in the next photo.
+    /// seen, for it goes on in the next photo; only never across a face: it goes behind whoever stands there.
     func behind(_ points: [SIMD2<Double>], until last: Int? = nil) -> Range<Int> {
         guard hasFront, let first = points.firstIndex(where: { $0.x > 0 && !isCovered($0) }) else { return 0..<0 }
-        let end = last ?? (points.lastIndex { $0.x < room.width && !isCovered($0) } ?? first) + 1
-        return first..<max(end, first)
+        let end = max(last ?? (points.lastIndex { $0.x < room.width && !isCovered($0) } ?? first) + 1, first)
+        func isHead(_ spot: SIMD2<Double>) -> Bool { cell(spot.x, spot.y).map { heads[$0] } ?? false }
+        return (points[..<first].contains(where: isHead) ? 0 : first)..<(last == nil && points[end...].contains(where: isHead) ? points.count : end)
     }
 
     /// How much is in front there, 0 to 1.

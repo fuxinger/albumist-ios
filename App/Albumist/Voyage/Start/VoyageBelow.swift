@@ -166,14 +166,14 @@ struct VoyageBelow: View {
 
     private var rows: some View {
         VStack(spacing: 0) {
-            if showsAccess { row("Fotos freigeben", nil, "voyage.access", action: onNeeds) }
-            row("Alle Reisen", trips, "voyage.trips") { Navigator.push(.areaProposals(.trips), on: navigator) }
-            row("Alben", model.voyageOwnAlbums, "voyage.albums") { Navigator.push(.voyage(VoyageEntry(place: .albums)), on: navigator) }
-            row("Einstellungen", nil, "voyage.settings") { Navigator.push(.voyage(VoyageEntry(place: .settings)), on: navigator) }
+            if showsAccess { row("Fotos freigeben", nil, identifier: "voyage.access", action: onNeeds) }
+            row("Alle Reisen", trips, identifier: "voyage.trips") { Navigator.push(.areaProposals(.trips), on: navigator) }
+            row("Alben", model.voyageOwnAlbums, identifier: "voyage.albums") { Navigator.push(.voyage(VoyageEntry(place: .albums)), on: navigator) }
+            row("Einstellungen", nil, identifier: "voyage.settings") { Navigator.push(.voyage(VoyageEntry(place: .settings)), on: navigator) }
         }
     }
 
-    private func row(_ name: String, _ count: Int?, _ id: String, action: @escaping @MainActor () -> Void) -> some View {
+    private func row(_ name: String, _ count: Int?, identifier: String, action: @escaping @MainActor () -> Void) -> some View {
         let isClear = contrast == .increased
         return Button(action: action) {
             HStack(spacing: 10) {
@@ -194,7 +194,7 @@ struct VoyageBelow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityIdentifier(id)
+        .accessibilityIdentifier(identifier)
     }
 }
 

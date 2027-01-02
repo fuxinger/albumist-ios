@@ -123,6 +123,18 @@ struct VoyageFrontTests {
         #expect(try reason("heads", outOfHead, person) >= 1)
     }
 
+    @Test("Across the face of somebody at the page's side it does not come in or go out either: there it is behind them; across a sleeve it is seen")
+    func theJudgeAtTheSides() {
+        // The page's edges cut through two who stand there, and so their heads are known only roughly (an old photo of a couple, 2 January 2027).
+        let faces = [SIMD4(0, 0.25, 0.14, 0.09), SIMD4(0.86, 0.25, 0.14, 0.09)]
+        let found = VoyageFound(faces: faces, front: full { x, y in (x < 80 || x > 322) && y > 190 })
+        let judge = VoyageJudge(found.view(SIMD4(0, 0, 1, 1), width: 402, height: 874), in: room)
+        func goes(_ y: Double) -> [SIMD2<Double>] { (0...103).map { SIMD2(4 * Double($0) - 4, y) } }
+        let sleeves = judge.behind(goes(650))
+        #expect(judge.behind(goes(260)) == 0..<104 && sleeves.lowerBound > 18 && sleeves.upperBound < 84, "\(sleeves)")
+        #expect(judge.behind(goes(260), until: 50) == 0..<50, "round something it still comes back before it")
+    }
+
     @Test("Under a tree it comes out, under a rock it does not")
     func theJudgeOfFeet() throws {
         func judge(_ isIn: @escaping (Double, Double) -> Bool) -> VoyageJudge {

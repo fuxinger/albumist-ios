@@ -14,14 +14,20 @@ struct VoyageBreathTests {
         return row.picture(at: Double(page))
     }
 
-    /// Where the silk shines brightest, and how much.
+    /// Where the silk shines brightest, and how much; behind something one does not see it (`VoyageLightTests.noLightThroughAFace`).
     private struct Shine {
         var along: Int
         var much: Double
     }
 
     private func brightest(_ picture: VoyagePicture) throws -> Shine {
-        let thread = try #require(picture.threads.first), part = try #require(thread.part), shines = thread.way.shining(thread.glow)
+        let thread = try #require(picture.threads.first), part = try #require(thread.part)
+        let open = SilkWay(points: thread.way.points.map { point in
+            var made = point
+            made.hidden = 0
+            return made
+        })
+        let shines = open.shining(thread.glow)
         let best = try #require(part.max { shines[$0] < shines[$1] })
         return Shine(along: best - part.lowerBound, much: shines[best])
     }

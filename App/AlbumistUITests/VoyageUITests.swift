@@ -16,7 +16,8 @@ final class VoyageUITests: XCTestCase {
         mayReadThePhotos()
         UITestOnboarding.completeIfNeeded(app, in: "voyage")
         turnsItOn()
-        let words = app.element(id: "voyage.world.title")
+        // Of what stands under the earth a row can be tapped as soon as one sees it; its words let fingers through to the earth.
+        let rows = app.element(id: "voyage.trips")
         app.waitFor(id: "voyage.open", "the photo", timeout: 30)
         UITestWait.screenAtRest(app, "the new start page at rest")
         shot("v1-photo")
@@ -29,29 +30,28 @@ final class VoyageUITests: XCTestCase {
         shot("v2-swiped")
 
         // Two fingers together: the photo sinks, and the earth is there with its words.
-        XCTAssertFalse(words.isHittable, "the words under the earth are there already")
+        XCTAssertFalse(isThere(rows), "what stands under the earth is there already")
         app.pinch(withScale: 0.3, velocity: -1.5)
-        let isThere = UITestWait.until("the earth after two fingers", timeout: 10) { words.isHittable }
+        let isBelow = UITestWait.until("the earth after two fingers", timeout: 10) { isThere(rows) }
         shot("v3-pinched")
         // So the rest is seen too.
-        if !isThere {
+        if !isBelow {
             drags(from: CGVector(dx: 0.5, dy: 0.8), to: CGVector(dx: 0.5, dy: 0.1))
-            UITestWait.until("the earth after one finger", timeout: 10) { words.isHittable }
+            UITestWait.until("the earth after one finger", timeout: 10) { isThere(rows) }
             shot("v3-pulled")
         }
 
         // A finger on the earth: what stands under it makes room, until somebody taps beside it.
         drags(from: CGVector(dx: 0.72, dy: 0.34), to: CGVector(dx: 0.30, dy: 0.38))
-        UITestWait.until("the earth alone", timeout: 10) { !words.isHittable }
+        UITestWait.until("the earth alone", timeout: 10) { !isThere(rows) }
         shot("v4-turned")
         at(CGVector(dx: 0.5, dy: 0.93)).tap()
-        UITestWait.until("the words again after a tap beside the earth", timeout: 10) { words.isHittable }
-        print("UI_FACT voyage: the words lie at \(words.exists ? "\(words.frame)" : "-"), hittable \(words.exists && words.isHittable)")
-        shot("v4-words")
+        UITestWait.until("the rows again after a tap beside the earth", timeout: 10) { isThere(rows) }
+        shot("v4-rows")
 
         // Pulled down below it: the photo again.
         drags(from: CGVector(dx: 0.5, dy: 0.66), to: CGVector(dx: 0.5, dy: 0.99))
-        UITestWait.until("the photo after pulling down", timeout: 10) { !words.isHittable && shown != nil }
+        UITestWait.until("the photo after pulling down", timeout: 10) { !isThere(rows) && shown != nil }
         shot("v5-back")
     }
 
@@ -94,6 +94,8 @@ final class VoyageUITests: XCTestCase {
         // The switch itself stands at the row's end; its words turn nothing.
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
     }
+
+    private func isThere(_ row: XCUIElement) -> Bool { row.exists && row.isHittable }
 
     private func at(_ place: CGVector) -> XCUICoordinate { app.coordinate(withNormalizedOffset: place) }
 

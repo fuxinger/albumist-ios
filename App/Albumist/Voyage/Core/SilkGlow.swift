@@ -31,13 +31,14 @@ struct SilkGlow: Hashable, Sendable {
 }
 
 extension SilkWay {
-    /// How much light comes from each of its points.
+    /// How much light comes from each of its points: none from deep behind somebody, or it would shine through a face.
     func shining(_ glow: SilkGlow) -> [Double] {
         guard glow.much > 0, !points.isEmpty else { return points.map { _ in 0 } }
-        guard !glow.runs.isEmpty else { return points.map { SilkGlow.calm($0.light) * glow.much } }
+        func comes(_ point: SilkPoint) -> Double { glow.much * (1 - min(max(point.hidden, 0), 1) * point.deep) }
+        guard !glow.runs.isEmpty else { return points.map { SilkGlow.calm($0.light) * comes($0) } }
         let gone = depths, whole = gone[gone.count - 1]
         return zip(points, gone).map { point, here in
-            glow.much * glow.runs.reduce(SilkGlow.calm(point.light)) { light, run in
+            comes(point) * glow.runs.reduce(SilkGlow.calm(point.light)) { light, run in
                 let off = (here - run.at * whole) * (run.isForward ? 1 : -1)
                 let near = off > 0 ? exp(-pow(off / SilkGlow.Run.head, 2)) : exp(-pow(-off / SilkGlow.Run.tail, 1.5))
                 return light + SilkGlow.Run.bright * run.strength * near

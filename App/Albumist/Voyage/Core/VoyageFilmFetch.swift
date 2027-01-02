@@ -155,7 +155,7 @@ extension VoyageFilm {
         made.soft = 1.5 * (1 - there) + 1.6 * gone
         // Its light opens to the corners once its sides have left the stage; one that hurries past has less time for that.
         let whole = scene.stands + min(0.6, 0.5 * (scene.leaves - scene.stands)), least = 96 * gone * unit
-        let opens = VoyageGlobe.smooth(time, scene.caught + 0.9 * scene.comes, whole), sides = melting(fetch.place, opens: opens)
+        let opens = VoyageGlobe.smooth(time, scene.caught + 0.9 * scene.comes, whole), sides = melting(fetch.place)
         let soft = SIMD4(max(sides.x, least), max(sides.y, 110 * (far * size + gone) * unit), max(sides.z, least), 104 * (far * size + gone) * unit)
         made.edges = pointwiseMax(stage.edges * size, soft)
         made.oval = max(min(1, 1.2 * far), Self.round(scene, opens, at: time))
@@ -177,12 +177,10 @@ extension VoyageFilm {
         return VoyageGlobe.smooth(time, scene.isLooped ? scene.gone - VoyageTaleScore.both - 0.12 : scene.leaves + 0.35 * scene.goes, scene.gone)
     }
 
-    /// As long as one sees a side of a photo it melts into the dark, each by its own gap; what stands on the stage ends with the screen. `opens`: the
-    /// last dark at its sides is there until the photo has arrived, and only then goes, like an eye that opens: so it never has an edge.
-    /// Left, top, right.
-    func melting(_ place: SIMD4<Double>, opens: Double) -> SIMD3<Double> {
-        let dark = 18 * (1 - opens) * place.z / 402
-        func soft(_ gap: Double) -> Double { min(3.4 * max(gap, 0) + dark, 0.24 * place.z) }
+    /// As long as one sees a side of a photo it melts into the dark, each by its own gap; what stands on the stage ends with the screen, and nothing dark is
+    /// left there: with that its light opens (`round`), and not behind a thin dark frame. Left, top, right.
+    func melting(_ place: SIMD4<Double>) -> SIMD3<Double> {
+        func soft(_ gap: Double) -> Double { min(3.4 * max(gap, 0), 0.24 * place.z) }
         return SIMD3(soft(place.x), soft(place.y), soft(stage.width - place.x - place.z))
     }
 

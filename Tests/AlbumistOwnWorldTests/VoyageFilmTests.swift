@@ -217,12 +217,6 @@ struct VoyageFilmTests {
             let shot = try #require(Self.moving.picture(now(rests)).shots.last { $0.photo == id })
             #expect(max(shot.edges.x, shot.edges.z, shot.place.x) < 0.01, "photo \(id) rests with a side: \(shot.edges), \(shot.place)")
         }
-        // They come and go as round lights that open and close like an eye, no boxes with soft sides: as long as a side is on the stage it is dark there.
-        for time in stride(from: 0, through: Self.moving.score.grows, by: 1.0 / 30) {
-            for shot in Self.moving.picture(now(time)).shots where shot.light > 0.1 && max(shot.place.x, 402 - shot.place.x - shot.place.z) > 3 {
-                #expect(shot.oval > 0.9, "photo \(shot.photo) is a box at \(time): \(shot.oval), \(shot.place)")
-            }
-        }
     }
 
     /// In short windows around every change, sixty pictures a second: the silk and the photos move, they never jump.
@@ -307,6 +301,21 @@ struct VoyageFilmTests {
             let side = line.filter { $0.x > 335 }.map { abs($0.y - years) }.max() ?? 99
             #expect(line.contains { abs($0.x - 200) < 6 && $0.y > years + 19 } && side < 9, "beside the newer year it lies \(side) pt off the line")
             #expect(line.filter { $0.x > 80 && $0.x < 140 }.allSatisfy { $0.alpha < 0.05 })
+        }
+    }
+}
+
+extension VoyageFilmTests {
+    /// They come and go as round lights that open and close, no boxes with soft sides: as long as a side is on the stage it is dark there. And once the eye
+    /// opens, no thin dark frame is left around the screen.
+    @Test("Photos open and close like an eye") func photosOpenLikeAnEye() {
+        for time in stride(from: 0, through: Self.moving.score.grows, by: 1.0 / 30) {
+            for shot in Self.moving.picture(now(time)).shots where shot.light > 0.1 {
+                let (left, right) = (shot.place.x, 402 - shot.place.x - shot.place.z)
+                #expect(max(left, right) < 3 || shot.oval > 0.9, "photo \(shot.photo) is a box at \(time): \(shot.oval), \(shot.place)")
+                let dark = max(left + shot.edges.x, right + shot.edges.z, shot.place.y + shot.edges.y)
+                #expect(shot.oval > 0.8 || dark < 1, "photo \(shot.photo) stands in a dark frame of \(dark) at \(time): \(shot.oval)")
+            }
         }
     }
 }

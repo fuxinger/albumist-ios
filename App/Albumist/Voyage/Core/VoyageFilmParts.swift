@@ -114,7 +114,7 @@ extension VoyageFilm {
         let wide = small * pow(over * stage.width / small, comes), grown = (wide - small) / (stage.width - small)
         let place = sinking(act, at: now.time).place(SIMD4(
             stage.width / 2 - wide / 2, 182 / 874 * stage.height + (stage.top - 182 / 874 * stage.height) * grown, wide, wide * stage.photo / stage.width))
-        made.shots.append(farShot(act, place, .init(grown: min(grown, 1), lit: lit, back: Self.back(act.scene, at: now.time), gone: gone, opens: opens,
+        made.shots.append(farShot(act, place, .init(grown: min(grown, 1), lit: lit, back: Self.back(act.scene, at: now.time), gone: gone,
                                               round: Self.round(act.scene, opens, at: now.time))))
 
         // From the photo down in a wide bow and up again to where the sentence ended; then from its side to the person, as it will stay.
@@ -182,8 +182,6 @@ extension VoyageFilm {
         var lit: Double
         var back: Double
         var gone: Double
-        /// How far the last dark at its sides has gone.
-        var opens: Double
         /// How round its light is.
         var round: Double
     }
@@ -195,7 +193,7 @@ extension VoyageFilm {
         func passing(_ one: Double, _ two: Double, _ three: Double) -> Double {
             grown < 0.61 ? one + (two - one) * grown / 0.61 : two + (three - two) * (grown - 0.61) / 0.39
         }
-        let share = stage.width / 402, side = passing(26, 90, 90 * gone) * share, melts = melting(place, opens: far.opens), size = place.z / stage.width
+        let share = stage.width / 402, side = passing(26, 90, 90 * gone) * share, melts = melting(place), size = place.z / stage.width
         var made = VoyagePicture.Shot(photo: act.scene.photo.id, place: place, tone: act.tone)
         made.light = passing(0.52, 0.66, 1.25) * far.lit * (1 - gone)
         // Not there at all before the thread's light comes: that would light it in the dark already.

@@ -34,6 +34,15 @@ struct VoyageRow: Sendable {
     var room: VoyageRoom
     /// Reduce Motion: the photos melt into each other where they are, and the silk rests.
     var isCalm = false
+    /// So much of the thread one sees before the page it runs into, in points.
+    var lead = 12.0
+
+    /// The silk's fibres go on from page to page without a break. Whatever changes beside it, this page keeps its own.
+    mutating func winds(round number: Int) {
+        guard let index = pages.firstIndex(where: { $0.number == number }) else { return }
+        for later in pages.indices where later > index { pages[later].turn = pages[later - 1].turn + pages[later - 1].rest.turns }
+        for earlier in pages.indices.reversed() where earlier < index { pages[earlier].turn = pages[earlier + 1].turn - pages[earlier].rest.turns }
+    }
 
     /// Everything there is to see. `place`: which photo is in the middle, 3.5 is halfway between two; `spot`: where the newest trip was, on the earth
     /// as it will stand when the page is up; nil: there is no earth yet.
@@ -82,6 +91,8 @@ struct VoyageRow: Sendable {
             let lamp = page.grown == nil ? SIMD2(frame.x, frame.y) + page.rest.lamp : tip ?? SIMD2(0, 0)
             made.lamp = SIMD4(lamp.x, lamp.y, (0.1 + 1.5 * page.seen * page.seen) * room.width, 0.82 * (1 - VoyageGlobe.smooth(page.seen, 0.4, 1)))
             (made.light, made.soft) = (1.25 * VoyageGlobe.smooth(page.seen, 0, 0.2), 1 - VoyageGlobe.smooth(page.seen, 0, 0.8))
+            // As long as nothing of it is lit it is no hole in the dark either.
+            made.solid = VoyageGlobe.smooth(page.seen, 0, 0.1)
         }
         guard far > 1e-4 else { return made }
         guard !isCalm else {
@@ -153,7 +164,7 @@ struct VoyageRow: Sendable {
         if let index = shown.first(where: { pages[$0].grown != nil }), let grown = pages[index].grown, let first = made.from[index], first > 0 {
             // It runs in from the screen's edge, as far away as the photo lies then.
             let one = made.points[first - 1].spot, next = made.points[first].spot, step = max(hypot(next.x - one.x, next.y - one.y), 0.5)
-            let begin = max(first - Int(VoyageArrival.lead(in: room) / step), 0), last = first + pages[index].rest.points.count - 1
+            let begin = max(first - Int(lead / step), 0), last = first + pages[index].rest.points.count - 1
             made.tip = begin + Int(Double(last - begin) * min(max(grown, 0), 1))
         }
         return made

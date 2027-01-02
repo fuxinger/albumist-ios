@@ -117,6 +117,88 @@ struct VoyageArrivalTests {
         #expect(most < 14, "the silk leaps by \(most)")
     }
 
+    /// How the thread lies on this page as long as there is no photo.
+    private static func bare(_ number: Int) -> VoyageRest {
+        VoyageScenes.rest(.nothing, VoyageLies(number, of: row.pages.map { VoyageScenes.trip($0.number) }, in: row.room), in: VoyageScenes.pro)
+    }
+
+    private static func without(_ number: Int, _ bare: VoyageRest) -> VoyageRow {
+        var made = row
+        (made.pages[number].photo, made.pages[number].rest) = (nil, bare)
+        made.winds(round: number)
+        return made
+    }
+
+    /// How far the silk goes from one picture to the next: the farthest point of it from wherever it lies then, and how far its fibres turn.
+    private func leaps(_ one: VoyagePicture, _ other: VoyagePicture) -> SIMD2<Double> {
+        guard let from = one.threads.first, let to = other.threads.first else { return SIMD2(999, 999) }
+        let then = Array(seen(to))
+        var most = SIMD2(0.0, 0.0)
+        for point in seen(from) where (0...402).contains(point.x) {
+            let nearest = then.indices.min { far(then[$0], point) < far(then[$1], point) } ?? 0
+            let beside = [max(nearest - 1, 0), nearest].map { index -> SIMD2<Double> in
+                // Measured to the line between two points, not to the nearer one of them.
+                let (a, b) = (then[index], then[min(index + 1, then.count - 1)]), along = SIMD2(b.x - a.x, b.y - a.y)
+                let share = min(max(((point.x - a.x) * along.x + (point.y - a.y) * along.y) / max((along * along).sum(), 1e-9), 0), 1)
+                return SIMD2(hypot(a.x + along.x * share - point.x, a.y + along.y * share - point.y), abs(a.turn + (b.turn - a.turn) * share - point.turn))
+            }
+            most = pointwiseMax(most, beside[0].x < beside[1].x ? beside[0] : beside[1])
+        }
+        return most
+    }
+
+    /// Whoever swipes on faster than the photos come sees the thread waiting in the dark. It does not vanish and run in once more: it tightens from where
+    /// it lies, pulls the photo here and falls into its bow.
+    @Test(arguments: [1, 2, 4], [0, 0.36]) func theThreadThatWaitedPullsIt(number: Int, held: Double) throws {
+        let bare = Self.bare(number), waits = Self.without(number, bare).picture(at: Double(number), VoyageSway(pull: held))
+        func picture(_ time: Double) -> VoyagePicture { Self.row.arriving(number, VoyageArrival(time: time, kind: .waited, held: held), from: bare) }
+        let begins = picture(0), end = picture(VoyageArrival.takes), page = Self.row.picture(at: Double(number))
+        #expect(begins.shots.allSatisfy { $0.solid == 0 } && leaps(waits, begins).max() < 0.01, "\(leaps(waits, begins))")
+        #expect(end.shots == page.shots && leaps(end, page) == SIMD2(0, 0))
+        var before = begins, light = 0.0, tight = 0.0
+        for step in 1...102 {
+            let time = Double(step) / 60, now = picture(time), shot = try #require(now.shots.first), leap = leaps(before, now)
+            // The thread that runs in goes up to 20 points from one picture to the next as it is let go.
+            #expect(leap.x < 20 && leap.y < 1, "the silk leaps at \(time): \(leap)")
+            #expect(now.threads[0].way.points.contains { $0.x < 0 } && now.threads[0].solid == 1, "it is not whole at \(time)")
+            #expect(shot.solid > 0 && shot.light >= min(light, 1) - 1e-9, "the photo's light goes back at \(time)")
+            if shot.place.x > 1 { #expect(shot.edges.x > 6 * min(shot.place.x, 15) && shot.whole == 0, "a hard box at \(time)") }
+            (before, light, tight) = (now, shot.light, max(tight, VoyageArrival(time: time, kind: .waited, held: held).pull))
+        }
+        #expect(tight > 0.8 && picture(0.9).shots[0].place.x <= 0, "nobody pulls")
+    }
+
+    /// As long as a photo has to be found, the thread runs ahead into the dark. Nothing of a photo is there then, and it stays as it lies.
+    @Test func itRunsAheadOfAPhotoThatIsToBeFound() throws {
+        let bare = Self.bare(4), rests = Self.without(4, bare).picture(at: 4, VoyageSway(pull: VoyageArrival(time: 0.5, kind: .runsAhead).pull))
+        for row in [Self.without(4, bare), Self.row] {
+            var long = 0
+            for step in 1...30 {
+                let picture = row.arriving(4, VoyageArrival(time: Double(step) / 60, kind: .runsAhead), from: bare)
+                let tip = picture.threads[0].part?.upperBound ?? 0
+                #expect(tip >= long && picture.shots.filter { $0.photo == Self.row.pages[4].photo?.name }.allSatisfy { $0.solid == 0 })
+                long = tip
+            }
+            let end = row.arriving(4, VoyageArrival(time: VoyageArrival.caught, kind: .runsAhead), from: bare)
+            #expect(leaps(rests, end).max() < 0.01 && VoyageArrival(time: 0.51, kind: .runsAhead).isOver)
+        }
+        // Reduce Motion: it goes out where it lay, and comes again where it lies then.
+        let (out, half, back) = (0.0, 0.2, 0.4), calm = Self.calm
+        func solid(_ time: Double) -> Double { calm.arriving(4, VoyageArrival(time: time, isCalm: true, kind: .waited), from: bare).threads.first?.solid ?? 0 }
+        #expect(solid(out) == 1 && solid(half) == 0 && solid(back) == 1)
+    }
+
+    /// The fibres go on from page to page, also while one page's thread goes over into another bow.
+    @Test func theFibresGoOnWhileAPhotoComes() {
+        for time in [0.0, 0.1, 0.2, 0.34, 0.5] {
+            var row = Self.row
+            row.isLate(2, at: time, from: Self.bare(2))
+            row.winds(round: 3)
+            #expect(row.pages[3].turn == Self.row.pages[3].turn)
+            for (one, next) in zip(row.pages, row.pages.dropFirst()) { #expect(abs(one.turn + one.rest.turns - next.turn) < 1e-9) }
+        }
+    }
+
     /// A photo that comes later than its page is not simply there either: its light spreads from where the thread is nearest.
     @Test func aLatePhotoComesOutOfTheDark() throws {
         var row = Self.row

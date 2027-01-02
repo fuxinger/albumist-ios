@@ -24,7 +24,7 @@ struct SilkPoint: Hashable, Sendable {
     func mixed(with other: SilkPoint, _ share: Double) -> SilkPoint {
         func at(_ path: KeyPath<SilkPoint, Double>) -> Double { self[keyPath: path] + (other[keyPath: path] - self[keyPath: path]) * share }
         return SilkPoint(x: at(\.x), y: at(\.y), width: at(\.width), blur: at(\.blur), alpha: at(\.alpha), light: at(\.light), hidden: at(\.hidden),
-                         casts: at(\.casts), lifted: at(\.lifted))
+                         turn: at(\.turn), casts: at(\.casts), lifted: at(\.lifted))
     }
 }
 

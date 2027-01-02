@@ -90,6 +90,27 @@ struct VoyageRest: Hashable, Sendable {
         isBehind = points.contains { $0.hidden > 0 }
     }
 
+    private init(_ points: [SilkPoint], lamp: SIMD2<Double>, as other: VoyageRest) {
+        (self.points, self.lamp, isFree, cost, isBehind) = (points, lamp, other.isFree, other.cost, other.isBehind)
+    }
+
+    /// The thread lay here while there was no photo, and goes over to where that one has it. `share`: 0 it still lies here, 1 it is there.
+    func goingOver(to next: VoyageRest, _ share: Double) -> VoyageRest {
+        guard share < 1, points.count > 1, next.points.count > 1 else { return next }
+        // As many points as it is long then: they lie at the same distance from each other all the time, or it would tighten in another way.
+        let count = points.count + Int((Double(next.points.count - points.count) * share).rounded())
+        let made = (0..<count).map { index in
+            let along = Double(index) / Double(count - 1)
+            return point(at: along).mixed(with: next.point(at: along), share)
+        }
+        return VoyageRest(made, lamp: lamp + (next.lamp - lamp) * share, as: next)
+    }
+
+    private func point(at along: Double) -> SilkPoint {
+        let place = along * Double(points.count - 1), low = min(Int(place), points.count - 2)
+        return points[low].mixed(with: points[low + 1], place - Double(low))
+    }
+
     private struct Passing {
         var points: [SIMD2<Double>] = []
         var behind = 0..<0

@@ -144,7 +144,7 @@ struct SearchView: View {
             guard !Task.isCancelled else { return }
             var found = await model.search(text)
             #if ALBUMIST_OWNER
-            if input.hasOwnField { found = await model.voyageSearch(found, for: text, in: input) }
+            if input.hasOwnField, let own = await model.voyageSearch(found, for: text) { (found, input.voyage) = (own.found, own) }
             #endif
             guard !Task.isCancelled else { return }
             // A word the completions continue is still being typed, never "nicht erkannt" (P3-13).
@@ -345,7 +345,7 @@ extension SearchView {
 
     @ViewBuilder private var hits: some View {
         #if ALBUMIST_OWNER
-        if input.hasOwnField { VoyageHits(found: result, hits: input.hits) }
+        if input.hasOwnField { VoyageHits(found: result, hits: input.voyage.hits) }
         #endif
         // The best hits first when the analysis is surer about some photos than others.
         if !result.top.isEmpty, !input.hasOwnField {
@@ -417,10 +417,8 @@ final class SearchInput {
     /// The page has a field of its own and its own ground: neither the system's field nor today's background is drawn („Neue Startseite“, A299).
     @ObservationIgnored let hasOwnField: Bool
     #if ALBUMIST_OWNER
-    /// How the word in that field goes on, while it is none yet; the trips in which something was found, and which photos those were.
-    var ask: VoyageAsk?
-    var hits: [VoyageHit] = []
-    var finds: Int?
+    /// What the search of that field said last.
+    var voyage = VoyageAnswer()
     #endif
     var text = ""
     var isPresented = false

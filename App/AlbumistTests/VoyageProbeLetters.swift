@@ -1,0 +1,52 @@
+#if ALBUMIST_OWNER
+import SwiftUI
+import Testing
+import UIKit
+@testable import Albumist
+
+extension ScreenImageTests {
+    @Test(.enabled(if: FilmProofGate.isOn))
+    func theNewStartPageInThreeTypefaces() async throws { try await VoyageProbe.letters() }
+}
+
+extension VoyageProbe {
+    /// The first sentence, a trip and the search, as sharp as the iPhone shows them: in the letters they have, and in Apple's own two, with serifs and
+    /// without („Schau auch mal was bei Apple für den Design Award die perfekt Schrift ist“, Fuchs, 2 January 2027).
+    static func letters() async throws {
+        defer {
+            VoyageType.trial = nil
+            sharpness = 2
+            printPictures()
+        }
+        sharpness = 3
+        for (face, name) in [(VoyageType.Face.own, "own"), (.serif, "serif"), (.sans, "sans")] {
+            VoyageType.trial = face
+            for isFirstDay in [true, false] { try await letters(name, isFirstDay) }
+        }
+    }
+
+    private static func letters(_ name: String, _ isFirstDay: Bool) async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("voyage-\(UUID().uuidString)", isDirectory: true)
+        let model = try model(in: folder)
+        if isFirstDay { model.snapshot = nil }
+        // Nobody looks for what stands in front in a photo: here only the letters count.
+        let window = try open(VoyageRoot(photos: FreePhotos(), front: front(.largest)), model), page = Walk(window: window, look: .usual, model: model)
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+            try? FileManager.default.removeItem(at: folder)
+        }
+        if isFirstDay {
+            try #require(await until(10) { page.isThere("voyage.first.title") }, "no first day: \(page.known)")
+            try await page.wait(3)
+            try await page.picture("letters-\(name)-first")
+            return
+        }
+        try #require(await until(60) { page.isThere("voyage.open") }, "the page did not draw: \(page.known)")
+        try await page.photos()
+        try await page.picture("letters-\(name)-trip")
+        try await page.asks(for: "Paris")
+        try await page.picture("letters-\(name)-search")
+    }
+}
+#endif

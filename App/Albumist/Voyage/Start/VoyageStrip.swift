@@ -81,6 +81,14 @@ final class VoyageStrip {
     /// The tests' pictures are of a page at rest: they ask for a light when they want one (`breathes`).
     static var breathesByItself = true
     #endif
+    /// A light may run through the silk while nobody touches the page: not while the iPhone saves power or is hot.
+    static var mayBreathe: Bool {
+        #if DEBUG
+        guard breathesByItself else { return false }
+        #endif
+        let iPhone = ProcessInfo.processInfo
+        return !iPhone.isLowPowerModeEnabled && iPhone.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue
+    }
 
     private struct Arrival {
         var page: Int
@@ -199,15 +207,10 @@ final class VoyageStrip {
         pause?.cancel()
         let up = rise?.share ?? 0
         guard !isCalm, breaths < VoyageBreath.most, up == 0 || up > 0.995, fetch == nil else { return }
-        #if DEBUG
-        guard Self.breathesByItself else { return }
-        #endif
         pause = Task { [weak self, wait = breaths == 0 ? VoyageBreath.waits : VoyageBreath.pause] in
             try? await Task.sleep(for: .seconds(wait))
             guard !Task.isCancelled, let self, let view, view.window != nil, !view.isMoving, pages.indices.contains(middle) else { return }
-            let iPhone = ProcessInfo.processInfo
-            guard !iPhone.isLowPowerModeEnabled, iPhone.thermalState.rawValue < ProcessInfo.ThermalState.serious.rawValue else { return }
-            breathes(VoyageBreath(page: middle))
+            if Self.mayBreathe { breathes(VoyageBreath(page: middle)) }
         }
     }
 

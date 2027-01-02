@@ -56,17 +56,14 @@ extension AppModel {
 
     /// The search on the thread (`VoyageSearch`), and the trips it found something in, worked out before any of it is shown: so the photos do not
     /// move down once more as their trips come.
-    func voyageSearch(_ found: SearchResult, for text: String, in input: SearchInput) async -> SearchResult {
-        let made = await voyageSearch(found, for: text), hits = await voyageHits(made.found)
-        guard !Task.isCancelled else { return made.found }
-        (input.ask, input.hits) = (made.ask, hits)
-        input.finds = made.found.ids.isEmpty ? nil : made.found.ids.hashValue
-        return made.found
+    func voyageSearch(_ found: SearchResult, for text: String) async -> VoyageAnswer? {
+        let made = await asked(found, for: text), hits = await voyageHits(made.found)
+        return Task.isCancelled ? nil : VoyageAnswer(found: made.found, ask: made.ask, hits: hits)
     }
 
     /// A word that is none yet is searched as the library knows it, and of all it can become the first one is taken that leads to a trip: „Ba“ is
     /// Barcelona, not the trees at home.
-    private func voyageSearch(_ found: SearchResult, for text: String) async -> (found: SearchResult, ask: VoyageAsk?) {
+    private func asked(_ found: SearchResult, for text: String) async -> (found: SearchResult, ask: VoyageAsk?) {
         let asks = VoyageAsk.all(found, beside: await searchSuggestions(for: text, limit: 40), for: text)
         guard let first = asks.first else { return (found, nil) }
         let trips = voyageTrips.map(\.assetIDs)

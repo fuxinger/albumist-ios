@@ -14,13 +14,43 @@ enum VoyageType {
         return UIFont(name: name, size: 12) != nil
     }()
 
+    /// Whose letters: these, or Apple's own, with serifs (New York) and without (San Francisco). Theirs are larger at the same size.
+    enum Face: Sendable { case own, serif, sans }
+    private static var face: Face {
+        #if DEBUG
+        if let trial { return trial }
+        #endif
+        return isThere ? .own : .serif
+    }
+    #if DEBUG
+    /// The tests lay the pages in other letters beside these (`VoyageProbe.letters`).
+    nonisolated(unsafe) static var trial: Face?
+    #endif
+    private static let scale = (serif: 0.84, sans: 0.8)
+
     /// `size` in points, as large as the page wants it: whoever asks has seen to the person's text size already.
-    static func font(_ size: Double) -> Font { isThere ? .custom(name, fixedSize: size) : .system(size: size * 0.86, weight: .regular, design: .serif) }
+    static func font(_ size: Double) -> Font {
+        switch face {
+        case .own: .custom(name, fixedSize: size)
+        case .serif: .system(size: size * scale.serif, weight: .regular, design: .serif)
+        case .sans: .system(size: size * scale.sans, weight: .medium)
+        }
+    }
+
+    /// The same letters for whoever measures them.
+    private static func letters(_ size: Double) -> UIFont {
+        switch face {
+        case .own: return UIFont(name: name, size: size) ?? .systemFont(ofSize: size * scale.sans)
+        case .serif:
+            let plain = UIFont.systemFont(ofSize: size * scale.serif)
+            return plain.fontDescriptor.withDesign(.serif).map { UIFont(descriptor: $0, size: 0) } ?? plain
+        case .sans: return .systemFont(ofSize: size * scale.sans, weight: .medium)
+        }
+    }
 
     /// How wide a line is, without drawing it.
     static func width(of text: String, size: Double) -> Double {
-        let font = isThere ? UIFont(name: name, size: size) : nil
-        return Double((text as NSString).size(withAttributes: [.font: font ?? .systemFont(ofSize: size * 0.9)]).width)
+        Double((text as NSString).size(withAttributes: [.font: letters(size)]).width)
     }
 
     /// Between the letters of a large line, in shares of their size; where they are smaller they stand less close.
@@ -67,8 +97,7 @@ enum VoyageType {
 
     /// How far its letters reach below the line they stand on, as they are drawn: „Rom“ nearly nowhere, „Japan“ a quarter of their size.
     static func depth(of text: String, size: Double) -> Double {
-        let font = isThere ? UIFont(name: name, size: size) : nil
-        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: font ?? .systemFont(ofSize: size * 0.9)]))
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: letters(size)]))
         return max(-Double(CTLineGetBoundsWithOptions(line, .useGlyphPathBounds).minY), 0)
     }
 }

@@ -13,6 +13,22 @@ struct VoyageHit: Identifiable, Equatable {
     static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.photo == b.photo }
 }
 
+/// What the thread's own search said (`AppModel.voyageSearch`): the photos, how the word goes on that is none yet, and the trips they are from.
+struct VoyageAnswer {
+    var found = SearchResult()
+    var ask: VoyageAsk?
+    var hits: [VoyageHit] = []
+    /// Other photos, another number: then a light runs along the thread. nil: nothing was found.
+    var mark: Int?
+
+    init() {}
+
+    init(found: SearchResult, ask: VoyageAsk?, hits: [VoyageHit]) {
+        (self.found, self.ask, self.hits) = (found, ask, hits)
+        mark = found.ids.isEmpty ? nil : found.ids.hashValue
+    }
+}
+
 /// What a search found, trip by trip, under the thread one writes on (A299), as the draft has it: a photo, the name, and when it was. After a tap the
 /// search closes, and the thread fetches the trip (`VoyageStart`).
 struct VoyageHits: View {

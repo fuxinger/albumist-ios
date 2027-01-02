@@ -60,7 +60,7 @@ enum VoyageProbe {
     /// The pictures of a walk are printed at its end: printing them holds the main thread for seconds, and with it what is measured.
     private static var kept: [(name: String, data: Data?)] = []
     /// So many points a point. An iPhone has three; two are enough to find a fault, and a log carries all pictures of a walk.
-    private(set) static var sharpness = 2.0
+    static var sharpness = 2.0
 
     /// The run's second pass has the months in German: its pictures have names of their own, so a log can be told to carry those alone.
     static let tongue = ProcessInfo.processInfo.environment["ALBUMIST_SCREEN_LANGUAGE"] == "de" ? "voyage-de" : "voyage"

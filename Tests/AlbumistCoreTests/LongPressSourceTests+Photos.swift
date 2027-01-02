@@ -59,9 +59,9 @@ extension LongPressSourceTests {
         }
         let grids = [
             GridOfItsOwn(path: Self.albums, declaration: ["struct AlbumScreen", "private func tile("],
-                         call: ".photoMenu(photo, place: .album, side: Self.photoSide)", side: 110, photo: "photo"),
+                         call: ".photoMenu(photo, place: .album, side: photoSide)", side: 110, photo: "photo"),
             GridOfItsOwn(path: Self.search, declaration: ["struct SearchView", "private func thumbnail("],
-                         call: ".photoMenu(id, place: .search, side: Self.photoSide, available: hit != nil)", side: 110, photo: "id",
+                         call: ".photoMenu(id, place: .search, side: photoSide, available: hit != nil)", side: 110, photo: "id",
                          extensions: ["extension SearchView"]),
         ]
         for grid in grids {
@@ -70,9 +70,9 @@ extension LongPressSourceTests {
             // The lifted photo is the image the cell asked for: the same side (review C of design
             // wave 2, M2).
             let type = try Self.body([grid.declaration[0]], in: grid.path)
-            #expect(type.contains("private static let photoSide: CGFloat = \(grid.side)"), "\(grid.path)")
+            #expect(type.contains("private var photoSide: CGFloat { columns.map { CGFloat($0.side) } ?? \(grid.side) }"), "\(grid.path)")
             // Then where it was taken, as the thumbnail's value (A144, D-67).
-            #expect(type.contains("AssetThumbnail(id: \(grid.photo), side: Self.photoSide, place: "), "\(grid.path)")
+            #expect(type.contains("AssetThumbnail(id: \(grid.photo), side: photoSide, place: "), "\(grid.path)")
             #expect(!type.contains("AssetThumbnail(id: \(grid.photo), side: \(grid.side))"), "\(grid.path): a second side")
             for declaration in grid.extensions {
                 let parts = try Self.body([declaration], in: grid.path)

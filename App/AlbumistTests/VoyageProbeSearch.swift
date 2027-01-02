@@ -39,6 +39,19 @@ extension VoyageProbe.Walk {
         try await fetches(try #require(rows.last, "nothing to tap"))
     }
 
+    /// The search with a word on the line, its hits, and no keyboard.
+    func asks(for word: String) async throws {
+        try await tap("voyage.search") { isThere("voyage.search.field") }
+        try await wait(1)
+        let field = try #require(ScreenTree.views(in: window, of: UITextField.self).first, "no field")
+        #expect(field.becomeFirstResponder())
+        try await wait(1)
+        field.insertText(word)
+        try #require(await VoyageProbe.until(12) { isThere("voyage.search.trip") }, "„\(word)“ finds no trip: \(known)")
+        field.resignFirstResponder()
+        try await wait(2.5)
+    }
+
     /// A tap on a trip that was found: the search closes, the page is dark, and the thread brings that trip's photo.
     private func fetches(_ row: NSObject) async throws {
         let name = try #require(row.accessibilityLabel)

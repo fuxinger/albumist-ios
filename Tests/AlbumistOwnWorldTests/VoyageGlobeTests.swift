@@ -223,6 +223,21 @@ struct VoyageLineTests {
         let line = VoyageLine(width: 402, line: 14), still = line.light(nil), places = stride(from: 0, through: 1, by: 0.1).map { line.light($0).place.x }
         #expect(still.place.y == 14 && zip(places, places.dropFirst()).allSatisfy { $0 <= $1 } && places[10] > 360 && line.light(0.4).lamp > still.lamp)
     }
+
+    /// A light runs along it when it is pulled tight, when something was found, and now and then while it hangs: it comes and goes without a jump.
+    @Test func somethingFoundSendsALightAlongIt() {
+        #expect(VoyageLine.glow(tight: nil).runs.isEmpty && VoyageLine.glow(tight: VoyageLine.tightAfter).runs.isEmpty)
+        #expect(VoyageLine.glow(tight: 1).much > VoyageLine.glow(tight: nil).much)
+        for long in [VoyageLine.finds, VoyageBreath.runs] {
+            let runs = (0...400).map { step -> SilkGlow.Run? in
+                let now = Double(step) / 400 * long * 1.01
+                return (long == VoyageLine.finds ? VoyageLine.glow(tight: 1, found: now) : VoyageLine.glow(tight: nil, rests: now)).runs.first
+            }
+            let strengths = runs.map { $0?.strength ?? 0 }, places = runs.compactMap { $0?.at }
+            #expect(strengths[0] == 0 && strengths[400] == 0 && (strengths.max() ?? 0) > 0.75)
+            #expect(zip(strengths, strengths.dropFirst()).allSatisfy { abs($0 - $1) < 0.05 } && zip(places, places.dropFirst()).allSatisfy { $0 < $1 })
+        }
+    }
 }
 
 private extension VoyageGlobe {

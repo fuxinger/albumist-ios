@@ -29,6 +29,8 @@ enum UITestMotion {
         "ShowAndHandwritingUITests/test2_SortingShowCountsThePhotosItSorts",
         // The film of a trip and the camera's flight on the map.
         "WorldMapUITests",
+        // The new start page: its photos, its thread and its earth follow the finger and run on.
+        "VoyageUITests",
         // Measurements, compared with the runs before: launch, scroll and analysis, the large
         // library, the stress test.
         "PerformanceUITests",

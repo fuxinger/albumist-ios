@@ -1,0 +1,95 @@
+import XCTest
+
+/// „Neue Startseite (Test)“ (A299) under real fingers, on the demo library: a swipe brings the trip before, two fingers that come together let the photo
+/// sink to the earth, a finger turns that while everything under it makes room, and pulled down the photo is back.
+///
+/// The page's own tests have no fingers. What they ask for its two fingers they have to ask the recogniser themselves, and SwiftUI puts that in only when
+/// a finger comes (Mac proof 53290518308, 2 January 2027: none of the page's views had it). How the pages look is the part of `ScreenImageTests`, how far
+/// the page goes with the fingers that of `VoyagePinchTests` on Linux.
+@MainActor
+final class VoyageUITests: XCTestCase {
+    private var app = XCUIApplication()
+
+    func test1_FingersOnTheNewStartPage() {
+        continueAfterFailure = true
+        launch(["-AlbumistUITestFastStart", UITestOnboarding.analysedLibrary])
+        mayReadThePhotos()
+        UITestOnboarding.completeIfNeeded(app, in: "voyage")
+        turnsItOn()
+        let rows = app.element(id: "voyage.settings")
+        app.waitFor(id: "voyage.open", "the photo", timeout: 30)
+        UITestWait.screenAtRest(app, "the new start page at rest")
+        shot("v1-photo")
+
+        // One finger sideways: the trip before.
+        let newest = shown
+        app.swipeRight()
+        UITestWait.until("another trip after a swipe", timeout: 10) { shown != nil && shown != newest }
+        print("UI_FACT voyage: first \(newest ?? "-"), after a swipe \(shown ?? "-")")
+        shot("v2-swiped")
+
+        // Two fingers together: the photo sinks, and the earth is there with its rows.
+        XCTAssertFalse(rows.isHittable, "the rows under the earth are there already")
+        app.pinch(withScale: 0.3, velocity: -1.5)
+        let isThere = UITestWait.until("the earth after two fingers", timeout: 10) { rows.isHittable }
+        shot("v3-pinched")
+        // So the rest is seen too.
+        if !isThere { drags(from: CGVector(dx: 0.5, dy: 0.8), to: CGVector(dx: 0.5, dy: 0.1)) }
+
+        // A finger on the earth: what stands under it makes room, until somebody taps beside it.
+        drags(from: CGVector(dx: 0.72, dy: 0.34), to: CGVector(dx: 0.30, dy: 0.38))
+        UITestWait.until("the earth alone", timeout: 10) { !rows.isHittable }
+        shot("v4-turned")
+        at(CGVector(dx: 0.5, dy: 0.93)).tap()
+        UITestWait.until("the rows again after a tap beside the earth", timeout: 10) { rows.isHittable }
+
+        // Pulled down below it: the photo again.
+        drags(from: CGVector(dx: 0.5, dy: 0.66), to: CGVector(dx: 0.5, dy: 0.99))
+        UITestWait.until("the photo after pulling down", timeout: 10) { !rows.isHittable && shown != nil }
+        shot("v5-back")
+    }
+
+    // MARK: Helpers
+
+    private func launch(_ extra: [String]) {
+        app = XCUIApplication()
+        app.launchArguments = ["-AppleLanguages", "(de)", "-AppleLocale", "de_DE", "-AlbumistUITestUnlocked"]
+            + UITestStalls.arguments(besides: extra) + extra + UITestMotion.markers(for: name)
+        UITestAppEnd.launch(app)
+    }
+
+    /// Where nobody has let the app at the photos yet (a short proof; the UI runs do it beforehand), its page that asks for that comes first.
+    private func mayReadThePhotos() {
+        let ask = app.buttons["access.continue"], tabs = app.tabBars.firstMatch
+        _ = UITestWait.holds(timeout: 20) { ask.exists || tabs.exists }
+        guard ask.exists else { return }
+        ask.tap()
+        UITestOnboarding.allowPhotosIfAsked(app)
+    }
+
+    /// The trip in the middle; its neighbours are there too.
+    private var shown: String? {
+        let wide = app.frame.width
+        return app.elements(id: "voyage.open").allElementsBoundByIndex.first { $0.exists && $0.frame.midX > 0 && $0.frame.midX < wide }?.label
+    }
+
+    /// The switch at the end of the settings, as Fuchs finds it.
+    private func turnsItOn() {
+        app.tap(id: "overview.settings", "the settings", timeout: 20)
+        app.waitFor(id: "settings.done", "the settings are open", timeout: 10)
+        let row = app.element(id: "settings.voyage")
+        for _ in 0..<16 where !(row.exists && row.isHittable) { app.swipeUp() }
+        XCTAssertTrue(row.exists && row.isHittable, "the settings have no switch for the new start page")
+        UITestWait.screenAtRest(app, "the switch at rest")
+        // The switch itself stands at the row's end; its words turn nothing.
+        row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
+    }
+
+    private func at(_ place: CGVector) -> XCUICoordinate { app.coordinate(withNormalizedOffset: place) }
+
+    private func drags(from: CGVector, to: CGVector) {
+        at(from).press(forDuration: 0.05, thenDragTo: at(to), withVelocity: .default, thenHoldForDuration: 0)
+    }
+
+    private func shot(_ name: String) { UITestReport.shot(name, in: self) }
+}

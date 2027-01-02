@@ -8,12 +8,18 @@ extension VoyageProbe.Walk {
     /// Two fingers on the photo, as `VoyagePinchRecognizer` hears of them: it is as large as they are apart, comes back after a small pinch and lands on the
     /// earth after a large one.
     func twoFingers(_ page: UIScrollView) async throws {
-        let all = ScreenTree.views(in: window, of: UIView.self).flatMap { $0.gestureRecognizers ?? [] }
-        let pinch = try #require(all.compactMap { $0 as? VoyagePinchRecognizer }.first, "nobody waits for two fingers"), height = Double(window.bounds.height)
+        let strip = try strip, height = Double(window.bounds.height), all = ScreenTree.views(in: window, of: UIView.self)
+        let waiting = Set(all.flatMap { view in (view.gestureRecognizers ?? []).map { "\(type(of: $0)) on \(type(of: view))" } }).sorted()
+        print("VOYAGE_FACT \(look) waiting for fingers: \(waiting)")
+        // SwiftUI puts its own in when a finger comes (`VoyageUITests` has real ones), so this one is put where that lies.
+        let pinch = VoyagePinchRecognizer()
+        pinch.step = step
+        strip.addGestureRecognizer(pinch)
+        defer { strip.removeGestureRecognizer(pinch) }
         #expect(VoyagePinchRecognizer.page(around: pinch.view) === page, "the fingers find another page")
         #expect(pinch.gestureRecognizerShouldBegin(pinch), "two fingers on the photo are not heard")
         // While a finger moves the photos sideways, they go on with that.
-        let strip = try strip, rests = strip.contentOffset.x
+        let rests = strip.contentOffset.x
         strip.contentOffset.x = rests - step * 0.3
         #expect(!pinch.gestureRecognizerShouldBegin(pinch), "two fingers stop a swipe")
         strip.contentOffset.x = rests

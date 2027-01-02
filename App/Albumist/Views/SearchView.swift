@@ -28,6 +28,7 @@ struct SearchView: View {
     @State private var shown = Self.page
     private static let page = 2_000
     @Environment(\.photoColumns) private var columns
+    @Environment(\.dynamicTypeSize) private var typeSize
     /// The side a photo's thumbnail is asked for, and its long press lifts that image.
     private var photoSide: CGFloat { columns.map { CGFloat($0.side) } ?? 110 }
     @Namespace private var zoom
@@ -363,7 +364,9 @@ extension SearchView {
             }
             .scrollIndicators(.hidden)
         }
-        HStack {
+        // In the largest text count and button stand below each other: side by side each broke over four lines.
+        let line = input.hasOwnField && typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout())
+        line {
             Text("\(result.ids.count) \(result.ids.count.formatted()) Treffer").font(.footnote).foregroundStyle(.noteText).monospacedDigit()
                 .accessibilityIdentifier("search.count")
             Spacer()
@@ -372,6 +375,7 @@ extension SearchView {
             Button { addingToAlbum = result.ids } label: {
                 Text("Zu Album hinzufügen …")
                     .font(.footnote.weight(.semibold))
+                    .multilineTextAlignment(input.hasOwnField ? .leading : .center)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }

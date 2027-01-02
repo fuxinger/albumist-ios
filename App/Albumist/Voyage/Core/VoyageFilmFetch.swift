@@ -155,13 +155,20 @@ extension VoyageFilm {
         made.soft = 1.5 * (1 - there) + 1.6 * gone
         // The last dark at its sides goes as it arrives; one that hurries past has less time for that.
         let whole = scene.stands + min(0.45, 0.5 * (scene.leaves - scene.stands)), least = 96 * gone * unit
-        let sides = melting(fetch.place, opens: VoyageGlobe.smooth(time, scene.caught + 0.55 * scene.comes, whole))
+        let opens = VoyageGlobe.smooth(time, scene.caught + 0.55 * scene.comes, whole), sides = melting(fetch.place, opens: opens)
         let soft = SIMD4(max(sides.x, least), max(sides.y, 110 * (far * size + gone) * unit), max(sides.z, least), 104 * (far * size + gone) * unit)
         made.edges = pointwiseMax(stage.edges * size, soft)
-        (made.oval, made.cloud) = (min(1, 1.2 * far + 0.4 * back + 0.75 * gone), max(0.3, 0.7 * loose, 0.6 * back))
+        made.oval = max(min(1, 1.2 * far), Self.round(scene, opens, at: time))
+        made.cloud = max(0.3, 0.7 * loose, 0.7 * made.oval)
         made.corners = 0.4 * fetch.near
         made.covers = VoyageGlobe.smooth(made.light, 0, 0.4)
         return made
+    }
+
+    /// How round its light is: a glow as it comes (`opens`, as in `melting`) and one again as soon as it leaves; only while it stands it fills the stage.
+    static func round(_ scene: VoyageTaleScore.Scene, _ opens: Double, at time: Double) -> Double {
+        max(1 - opens, scene.isLooped ? VoyageGlobe.smooth(back(scene, at: time), 0, 0.3)
+            : VoyageGlobe.smooth(time, scene.leaves, scene.leaves + 0.35 * scene.goes))
     }
 
     /// Its light goes out only once it has drawn back a good way.

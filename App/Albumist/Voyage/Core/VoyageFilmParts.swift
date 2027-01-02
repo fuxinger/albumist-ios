@@ -107,15 +107,15 @@ extension VoyageFilm {
 
     /// The silk lets go of the sentence and pulls: something hangs on it, far away in the dark. It comes nearer until it stands on the stage.
     func isPulledUp(_ act: Act, _ now: Now, _ made: inout VoyagePicture) {
-        let time = now.time - act.scene.from, share = stage.width / 402, gone = fades(act.scene, at: now.time)
+        let time = now.time - act.scene.from, share = stage.width / 402, gone = fades(act.scene, at: now.time), opens = VoyageGlobe.smooth(time, 4.3, 6.2)
         let bent = Score.softer(time, 0, 2.1), near = Score.softer(time, 2.3, 6.1), lit = VoyageGlobe.smooth(time, 1.9, 3.4)
         // It comes a little too near and sinks back, so its sides leave the screen while it is still quick: else one sees a box around it for a while.
         let comes = Score.softer(time, 2.3, 5.6), over = 1.02 - 0.02 * Score.softer(time, 4.9, 6.1), small = 0.42 * stage.width
         let wide = small * pow(over * stage.width / small, comes), grown = (wide - small) / (stage.width - small)
         let place = sinking(act, at: now.time).place(SIMD4(
             stage.width / 2 - wide / 2, 182 / 874 * stage.height + (stage.top - 182 / 874 * stage.height) * grown, wide, wide * stage.photo / stage.width))
-        made.shots.append(farShot(act, place, .init(grown: min(grown, 1), lit: lit, back: Self.back(act.scene, at: now.time), gone: gone,
-                                              opens: VoyageGlobe.smooth(time, 4.3, 6.2))))
+        made.shots.append(farShot(act, place, .init(grown: min(grown, 1), lit: lit, back: Self.back(act.scene, at: now.time), gone: gone, opens: opens,
+                                              round: Self.round(act.scene, opens, at: now.time))))
 
         // From the photo down in a wide bow and up again to where the sentence ended; then from its side to the person, as it will stay.
         let size = SIMD2(place.z / stage.width, place.z / stage.width), dim = 0.26 + 0.04 * grown
@@ -184,6 +184,8 @@ extension VoyageFilm {
         var gone: Double
         /// How far the last dark at its sides has gone.
         var opens: Double
+        /// How round its light is.
+        var round: Double
     }
 
     /// The first photo while it is far away: small, soft, only its lights, a cloud without edges.
@@ -202,7 +204,8 @@ extension VoyageFilm {
         made.soft = passing(1.5, 0.5, 0) + 1.5 * (1 - far.lit) + 1.5 * gone
         made.edges = SIMD4(max(side, melts.x), max(passing(40, 110, 110 * gone) * share, melts.y), max(side, melts.z),
                            passing(40, 64, stage.edges.w * size / share) * share)
-        (made.oval, made.cloud, made.corners) = (passing(1, 0.42, min(0.4 * back + 0.7 * gone, 1)), passing(0.7, 0.5, max(0.3, 0.6 * back)), passing(0, 0, 0.4))
+        made.oval = max(passing(1, 0.42, 0), far.round)
+        (made.cloud, made.corners) = (max(0.3, 0.7 * made.oval), passing(0, 0, 0.4))
         made.tone.contrast = passing(1, 1, act.tone.contrast)
         made.tone.colour = passing(0.5, 0.8, act.tone.colour)
         return made

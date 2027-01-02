@@ -217,6 +217,12 @@ struct VoyageFilmTests {
             let shot = try #require(Self.moving.picture(now(rests)).shots.last { $0.photo == id })
             #expect(max(shot.edges.x, shot.edges.z, shot.place.x) < 0.01, "photo \(id) rests with a side: \(shot.edges), \(shot.place)")
         }
+        // They come and go as round lights, no boxes with soft sides: wherever both sides have drawn well in, the corners are dark.
+        for time in stride(from: 0, through: Self.moving.score.grows, by: 1.0 / 15) {
+            for shot in Self.moving.picture(now(time)).shots where shot.light > 0.1 && shot.place.z < 0.84 * 402 {
+                #expect(shot.oval > 0.8, "photo \(shot.photo) is a box at \(time): \(shot.oval), \(shot.place.z) pt wide")
+            }
+        }
     }
 
     /// In short windows around every change, sixty pictures a second: the silk and the photos move, they never jump.

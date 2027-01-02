@@ -61,6 +61,10 @@ struct VoyageArrival: Hashable, Sendable {
         return 1 - left * (1 - VoyageGlobe.smooth(clock, Self.caught + 0.55, Self.caught + 1))
     }
 
+    /// How round its light still is: it comes as a glow, and reaches the corners only when its sides have left the screen. As a box with soft sides it
+    /// looked like a card somebody pushes in.
+    var round: Double { isCalm || kind == .runsAhead ? 0 : 1 - VoyageGlobe.smooth(clock, Self.caught + 0.3, Self.caught + 0.9) }
+
     /// How tight the silk is, as in `VoyageSway`: it flies in half loose, tightens as it has the photo, and is let go while the photo still glides.
     var pull: Double {
         guard !isCalm, clock < Self.takes else { return 0 }
@@ -133,11 +137,11 @@ extension VoyageRow {
         let lens = arrival.lens(in: room)
         var made = picture.seen(through: lens)
         if arrival.kind == .waited { made.threads = picture.threads }
-        guard lens.scale < 1 else { return made }
-        for (index, shot) in made.shots.enumerated() {
+        let round = arrival.round
+        for (index, shot) in made.shots.enumerated() where round > 0 {
             let place = shot.place, beside = SIMD4(place.x, place.y, room.width - place.x - place.z, room.height - place.y - place.w)
             made.shots[index].edges = pointwiseMax(shot.edges, pointwiseMin(beside * 7, SIMD4(repeating: 0.36 * place.z)))
-            (made.shots[index].whole, made.shots[index].cloud, made.shots[index].oval) = (0, 0.3 + 0.4 * (1 - arrival.near), 0.8 * (1 - arrival.near))
+            (made.shots[index].whole, made.shots[index].cloud, made.shots[index].oval) = (0, 0.3 + 0.4 * round, round)
         }
         return made
     }

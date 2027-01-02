@@ -16,7 +16,7 @@ final class VoyageUITests: XCTestCase {
         mayReadThePhotos()
         UITestOnboarding.completeIfNeeded(app, in: "voyage")
         turnsItOn()
-        // Of what stands under the earth a row can be tapped as soon as one sees it; its words let fingers through to the earth.
+        // The first row under the earth.
         let rows = app.element(id: "voyage.trips")
         app.waitFor(id: "voyage.open", "the photo", timeout: 30)
         UITestWait.screenAtRest(app, "the new start page at rest")
@@ -49,10 +49,22 @@ final class VoyageUITests: XCTestCase {
         UITestWait.until("the rows again after a tap beside the earth", timeout: 10) { isThere(rows) }
         shot("v4-rows")
 
+        tells("below", ["voyage.trips", "voyage.world.title", "voyage.earth", "voyage.search", "voyage.world"])
+
         // Pulled down below it: the photo again.
         drags(from: CGVector(dx: 0.5, dy: 0.66), to: CGVector(dx: 0.5, dy: 0.99))
         UITestWait.until("the photo after pulling down", timeout: 10) { !isThere(rows) && shown != nil }
         shot("v5-back")
+
+        // Once more to the earth: a tap on a row opens its page, and the way back leads to the earth.
+        app.pinch(withScale: 0.3, velocity: -1.5)
+        UITestWait.until("the earth a second time", timeout: 10) { isThere(rows) }
+        rows.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        UITestWait.until("all trips after a tap on their row", timeout: 10) { app.element(id: "suggestion.row").exists }
+        shot("v6-trips")
+        app.navigationBars.buttons.firstMatch.tap()
+        UITestWait.until("the earth after the way back", timeout: 10) { isThere(rows) }
+        shot("v7-earth")
     }
 
     // MARK: Helpers
@@ -95,7 +107,19 @@ final class VoyageUITests: XCTestCase {
         row.coordinate(withNormalizedOffset: CGVector(dx: 0.92, dy: 0.5)).tap()
     }
 
-    private func isThere(_ row: XCUIElement) -> Bool { row.exists && row.isHittable }
+    /// On the screen. Not `isHittable`: that said no of a row in plain sight (Mac proof 53312344421), so a tap on it has to prove that it can be tapped.
+    private func isThere(_ row: XCUIElement) -> Bool { row.exists && app.frame.contains(CGPoint(x: row.frame.midX, y: row.frame.midY)) }
+
+    /// What the run's log has to say where a test finds something else than one sees.
+    private func tells(_ step: String, _ ids: [String]) {
+        for id in ids {
+            let one = app.element(id: id)
+            print("UI_FACT voyage \(step): \(id) \(one.exists ? "\(one.isHittable ? "free" : "covered") at \(one.frame)" : "not there")")
+        }
+        for line in app.debugDescription.split(separator: "\n") where line.contains("voyage.") {
+            print("UI_FACT voyage \(step) tree: \(line.trimmingCharacters(in: .whitespaces).prefix(220))")
+        }
+    }
 
     private func at(_ place: CGVector) -> XCUICoordinate { app.coordinate(withNormalizedOffset: place) }
 

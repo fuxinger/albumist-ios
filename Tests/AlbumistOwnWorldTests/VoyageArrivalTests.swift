@@ -53,6 +53,9 @@ struct VoyageArrivalTests {
             #expect(!isHere || isWhole, "its sides come back at \(time)")
             // As long as one sees its sides they melt into the dark.
             if shot.place.x > 1 { #expect(shot.edges.x > 6 * min(shot.place.x, 15) && shot.whole == 0, "a hard box at \(time)") }
+            // And it is a round light, no box with soft sides: they have left the screen before its corners are lit.
+            if shot.place.x > 1 { #expect(shot.oval > 0.9, "a soft box at \(time): \(shot.oval)") }
+            #expect(abs(shot.oval - before.oval) < 0.06, "its corners are lit at once at \(time)")
             if time > 0.15 {
                 let first = try #require(now.threads[0].way.points.first)
                 #expect(first.x < 0, "the silk begins on the screen at \(time): \(first.x)")
@@ -163,6 +166,9 @@ struct VoyageArrivalTests {
             #expect(now.threads[0].way.points.contains { $0.x < 0 } && now.threads[0].solid == 1, "it is not whole at \(time)")
             #expect(shot.solid > 0 && shot.light >= min(light, 1) - 1e-9, "the photo's light goes back at \(time)")
             if shot.place.x > 1 { #expect(shot.edges.x > 6 * min(shot.place.x, 15) && shot.whole == 0, "a hard box at \(time)") }
+            // And it is a round light, no box with soft sides: they have left the screen before its corners are lit.
+            if shot.place.x > 1 { #expect(shot.oval > 0.9, "a soft box at \(time): \(shot.oval)") }
+            #expect(abs(shot.oval - (before.shots.first?.oval ?? shot.oval)) < 0.06, "its corners are lit at once at \(time)")
             (before, light, tight) = (now, shot.light, max(tight, VoyageArrival(time: time, kind: .waited, held: held).pull))
         }
         #expect(tight > 0.8 && picture(0.9).shots[0].place.x <= 0, "nobody pulls")
